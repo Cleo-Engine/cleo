@@ -176,26 +176,37 @@ the 3D view it is in [Simulation](#simulation).
 
 ### Primitive Geometries
 
-Simple shapes to build and test with, each a model with the default material. The flat ones are drawn on both sides.
+Simple shapes to build and test with, each a model with the default material: PBR, white, roughness 0.5. The
+flat ones are drawn on both sides.
 
 | Entry | What you get |
 |---|---|
 | **Cube** | A 1 m cube. |
+| **Rounded Cube** | A 1 m cube with its edges and corners rounded off, 10 cm round. |
 | **Sphere** | A ball 1 m across. |
+| **Geodesic Sphere** | A ball 1 m across made of near-equal triangles, which shades and deforms more evenly than Sphere's. |
+| **Hemisphere** | Half a ball, 1 m across and 0.5 m tall, on a flat base. |
 | **Capsule** | A pill 1 m tall: a 0.5 m cylinder with half-spheres on its ends. |
 | **Cylinder** | A cylinder 1 m across and 1 m tall. |
 | **Cone** | A cone 1 m across its base and 1 m tall. |
+| **Frustum** | A cone with its top cut off: 1 m across the base, 0.5 m across the top, 1 m tall. |
 | **Torus** | A ring, like a doughnut, 1 m across. |
 | **Pyramid** | A four-sided pyramid on a 1 m square base, 1 m tall. |
+| **Triangular Prism** | An upright prism on a triangle with 1 m sides, 1 m tall. |
+| **Hexagonal Prism** | An upright prism on a hexagon 1 m across its corners, 1 m tall. |
+| **Tetrahedron** | Four triangles: the smallest solid with flat faces. Its corners touch a ball 1 m across. |
+| **Octahedron** | Eight triangles, like two pyramids base to base. Its corners touch a ball 1 m across. |
+| **Dodecahedron** | Twelve pentagons. Its corners touch a ball 1 m across. |
+| **Icosahedron** | Twenty triangles. Its corners touch a ball 1 m across. |
 | **Quad** | A flat 1 m square, drawn on both sides. |
-| **Plane** | A flat 2 m square cut into 16 × 16 cells, so it can be displaced into a surface. |
 | **Circle** | A flat disc 1 m across. |
+| **Ring** | A flat disc 1 m across with a hole half as wide. |
 | **Triangle** | A flat triangle. |
 
 ### Complex Geometries
 
-Unit-size blockout shells for laying a level out. Scale one to fit the space; put it under a Collider to make
-it solid.
+Unit-size blockout shells for laying a level out, and a few shapes to dress it with. Scale one to fit the
+space; put it under a Collider to make it solid.
 
 | Entry | What you get |
 |---|---|
@@ -203,9 +214,21 @@ it solid.
 | **Corner Ramp** | A wedge rising towards one corner, for the corner of two ramps. |
 | **Stairs** | A flight of 8 steps, 1 m wide, deep and tall. |
 | **Spiral Stairs** | 12 steps winding round a centre column, 1 m tall. |
+| **Quarter Pipe** | A curve sweeping up from the floor to a flat deck: 1 m wide and deep, 0.8 m tall. |
 | **Arch** | A rounded doorway. |
-| **Tube** | A hollow cylinder: a pipe, a tunnel, a well. |
+| **Doorway** | A 1 m square wall, 10 cm thick, with a door cut through it to the floor. |
+| **Window Wall** | A 1 m square wall, 10 cm thick, with a window through its middle. |
+| **Curved Wall** | A quarter of a round wall, 1 m tall, curving 1 m along each side. |
+| **Column** | A round pillar 1 m tall on a square plinth, under a square capital. |
 | **Hollow Box** | A 1 m box with walls but no inside: a room to block out. |
+| **Tube** | A hollow cylinder: a pipe, a tunnel, a well. |
+| **Pipe Bend** | A pipe turning a corner, a quarter of a ring. |
+| **Ladder** | Two rails and six rungs, 1 m tall. |
+| **Railing** | Three posts under a top rail, 1 m long and 1 m tall. |
+| **Spring** | A coil of four turns, 1 m tall. |
+| **Torus Knot** | A tube that loops through itself, a trefoil about 1 m across. |
+| **Gear** | A gear wheel 1 m across with twelve teeth and an axle hole. |
+| **Star** | A five-pointed star 1 m across, 20 cm thick. |
 
 ### Environment
 
@@ -237,11 +260,10 @@ effects, and the force fields that push particles around.
 | **Particle System** | Starts with the default effect (soft rising puffs) so it is visibly doing something; **Create asset** on its slot turns that into a reusable `.vfx`. |
 | **Force Field** | A spherical vortex that pushes the particles of emitters with the Force Fields module. |
 
-> **A freshly added primitive does not take a decal's colour.** Every primitive and complex geometry
-> starts with the Blinn-Phong default material, which is shaded forward. A decal's colour, normal
-> and roughness only reach deferred-shaded surfaces: PBR meshes, landscapes, foliage and deferred
-> custom materials. Give the mesh a PBR material and the decal appears on it. The full list of
-> limits is in
+> **Decals land on PBR surfaces.** A decal's colour, normal and roughness only reach deferred-shaded
+> surfaces: PBR meshes (every freshly added primitive and complex geometry among them), landscapes,
+> foliage and deferred custom materials. A Blinn-Phong or Cel material is shaded forward and takes
+> only the decal's emissive. The full list of limits is in
 > [Node types](../reference/node-types.md#decalnode--decal).
 
 ### Simulation

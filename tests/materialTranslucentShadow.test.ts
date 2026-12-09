@@ -35,7 +35,7 @@ const triangle = () => new Geometry([0, 0, 0, 1, 0, 0, 0, 1, 0], [0, 0, 1, 0, 0,
 
 describe('Translucent shadow option', () => {
     it('is off by default and not written out', () => {
-        for (const m of [Material.PBR(), Material.Default({}), Material.Basic({}), Material.Cel()]) {
+        for (const m of [Material.PBR(), Material.BlinnPhong({}), Material.Basic({}), Material.Cel()]) {
             expect(m.config.translucentShadow, m.type).toBeUndefined();
             expect('translucentShadow' in m.serialize().config, m.type).toBe(false);
         }
@@ -50,7 +50,7 @@ describe('Translucent shadow option', () => {
 
     it('keeps an on through a save and a load, on every shading model', () => {
         const on = { transparent: true, translucentShadow: true };
-        for (const m of [Material.PBR({}, on), Material.Default({}, on), Material.Basic({}, on), Material.Cel({}, on)]) {
+        for (const m of [Material.PBR({}, on), Material.BlinnPhong({}, on), Material.Basic({}, on), Material.Cel({}, on)]) {
             expect(m.serialize().config.translucentShadow, m.type).toBe(true);
             expect(roundTrip(m).config.translucentShadow, m.type).toBe(true);
         }

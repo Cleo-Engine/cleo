@@ -1,5 +1,6 @@
 import { vec2, vec3 } from "gl-matrix";
 import { BVH } from "./bvh";
+import { add3, cross3, dot3, normalize3, scale3, sub3 } from "./math";
 // A leaf: decoding an image needs nothing else from graphics (see imageLoad.ts).
 import { imageToArray } from "../graphics/imageLoad";
 
@@ -33,6 +34,24 @@ function toFlat(input: AttributeInput | undefined, stride: number): Float32Array
 
 const EMPTY_F32 = new Float32Array(0);
 const EMPTY_U32 = new Uint32Array(0);
+
+type V3 = [number, number, number];
+type V2 = [number, number];
+
+// The regular icosahedron as three golden rectangles: 12 vertices (unnormalized) and 20 faces, wound CCW from
+// outside. The source of `Icosahedron`, `Icosphere` and, as its dual, `Dodecahedron`.
+const GOLDEN = (1 + Math.sqrt(5)) / 2;
+const ICOSAHEDRON_VERTICES: readonly V3[] = [
+    [-1, GOLDEN, 0], [1, GOLDEN, 0], [-1, -GOLDEN, 0], [1, -GOLDEN, 0],
+    [0, -1, GOLDEN], [0, 1, GOLDEN], [0, -1, -GOLDEN], [0, 1, -GOLDEN],
+    [GOLDEN, 0, -1], [GOLDEN, 0, 1], [-GOLDEN, 0, -1], [-GOLDEN, 0, 1],
+];
+const ICOSAHEDRON_FACES: readonly (readonly [number, number, number])[] = [
+    [0, 11, 5], [0, 5, 1], [0, 1, 7], [0, 7, 10], [0, 10, 11],
+    [1, 5, 9], [5, 11, 4], [11, 10, 2], [10, 7, 6], [7, 1, 8],
+    [3, 9, 4], [3, 4, 2], [3, 2, 6], [3, 6, 8], [3, 8, 9],
+    [4, 9, 5], [2, 4, 11], [6, 2, 10], [8, 6, 7], [9, 8, 1],
+];
 
 /**
  * Vertex data for a mesh, stored as **flat typed arrays** (`positions[i*3 + 0..2]`) — the shape
@@ -1163,6 +1182,339 @@ export class Geometry {
         return new Geometry(positions, normals, uvs, [], [], indices);
     }
 
+    // ---------------------------------------------------------------------------------------------
+    // Round shapes, prisms, the flat ring and the Platonic solids. Centred on the origin by their bounds,
+    // Y up, wound CCW from outside like everything above.
+    // ---------------------------------------------------------------------------------------------
+
+    /**
+     * Half a sphere standing on its flat base, centred on the origin by its bounds: the base at `-radius/2`,
+     * the top of the dome at `+radius/2`. The dome's last row closes on one apex vertex PER SEGMENT, as
+     * `Cone`'s does, so no triangle collapses to a point; the base is a disc round a real centre vertex.
+     */
+    public static Hemisphere(segments: number = 32, radius: number = 0.5): Geometry {
+        const positions: V3[] = [];
+        const normals: V3[] = [];
+        const uvs: V2[] = [];
+        const indices: number[] = [];
+
+        const seg = Math.max(3, Math.floor(segments));
+        const rings = Math.max(2, Math.round(seg / 4));
+        const yShift = -radius / 2;
+        const row = seg + 1;
+
+        // Rows from the equator (j = 0) up to the last row below the apex.
+        for (let j = 0; j < rings; ++j) {
+            const phi = (j / rings) * Math.PI / 2;
+            const cosPhi = Math.cos(phi), sinPhi = Math.sin(phi);
+            for (let i = 0; i <= seg; ++i) {
+                const theta = (i / seg) * 2 * Math.PI;
+                const n: V3 = [Math.cos(theta) * cosPhi, sinPhi, Math.sin(theta) * cosPhi];
+                positions.push([n[0] * radius, n[1] * radius + yShift, n[2] * radius]);
+                normals.push(n);
+                uvs.push([i / seg, j / rings]);
+            }
+        }
+        // (i, j) -> (i, j+1) runs up the meridian and (i+1, j) round the parallel; up x round is outward.
+        for (let j = 0; j < rings - 1; ++j)
+            for (let i = 0; i < seg; ++i) {
+                const a = j * row + i, b = a + row;
+                indices.push(a, b, b + 1, a, b + 1, a + 1);
+            }
+
+        const lastRow = (rings - 1) * row;
+        for (let i = 0; i < seg; ++i) {
+            const apex = positions.length;
+            positions.push([0, radius + yShift, 0]);
+            normals.push([0, 1, 0]);
+            uvs.push([(i + 0.5) / seg, 1]);
+            indices.push(lastRow + i, apex, lastRow + i + 1);
+        }
+
+        // The base: a disc round a real centre vertex, wound CCW seen from below (Cone's base).
+        const centre = positions.length;
+        positions.push([0, yShift, 0]);
+        normals.push([0, -1, 0]);
+        uvs.push([0.5, 0.5]);
+        for (let i = 0; i <= seg; ++i) {
+            const theta = (i / seg) * 2 * Math.PI;
+            const x = Math.cos(theta) * radius, z = Math.sin(theta) * radius;
+            positions.push([x, yShift, z]);
+            normals.push([0, -1, 0]);
+            uvs.push([0.5 + x / radius / 2, 0.5 - z / radius / 2]);
+        }
+        for (let i = 0; i < seg; ++i) indices.push(centre, centre + 1 + i, centre + 2 + i);
+
+        return new Geometry(positions, normals, uvs, [], [], indices);
+    }
+
+    /**
+     * A geodesic sphere: an icosahedron whose every triangle is split in four `detail` times and pushed out onto
+     * the sphere. Its triangles are near-equal everywhere, where `Sphere`'s crowd at the poles, so it shades
+     * and deforms evenly. Smooth normals; uv is the same equirectangular mapping as `Sphere`'s, with the
+     * triangles that straddle its seam given their own vertices past u = 1 and each pole vertex split per
+     * triangle, so no triangle smears the whole texture across itself.
+     */
+    public static Icosphere(detail: number = 2, radius: number = 0.5): Geometry {
+        const verts: V3[] = ICOSAHEDRON_VERTICES.map(v => normalize3(v));
+        let faces = ICOSAHEDRON_FACES.map(f => [f[0], f[1], f[2]] as [number, number, number]);
+
+        const levels = Math.max(0, Math.min(6, Math.floor(detail)));
+        for (let l = 0; l < levels; ++l) {
+            const midpoints = new Map<string, number>();
+            const mid = (a: number, b: number): number => {
+                const key = a < b ? `${a}_${b}` : `${b}_${a}`;
+                let m = midpoints.get(key);
+                if (m === undefined) {
+                    m = verts.push(normalize3(add3(verts[a], verts[b]))) - 1;
+                    midpoints.set(key, m);
+                }
+                return m;
+            };
+            const next: [number, number, number][] = [];
+            for (const [a, b, c] of faces) {
+                const ab = mid(a, b), bc = mid(b, c), ca = mid(c, a);
+                next.push([a, ab, ca], [b, bc, ab], [c, ca, bc], [ab, bc, ca]);
+            }
+            faces = next;
+        }
+
+        const positions: V3[] = [];
+        const normals: V3[] = [];
+        const uvs: V2[] = [];
+        const indices: number[] = [];
+        // Sphere's mapping: u = 1 - theta / 2pi round +Y from +X toward +Z, v = 0 at the top.
+        for (const v of verts) {
+            let theta = Math.atan2(v[2], v[0]);
+            if (theta < 0) theta += 2 * Math.PI;
+            positions.push(scale3(v, radius));
+            normals.push([v[0], v[1], v[2]]);
+            uvs.push([1 - theta / (2 * Math.PI), Math.acos(Math.min(1, Math.max(-1, v[1]))) / Math.PI]);
+        }
+        // By the normal, which every copy below shares with its source (the unit position).
+        const isPole = (i: number) => Math.abs(normals[i][1]) > 1 - 1e-9;
+        const copyWithU = (i: number, u: number): number => {
+            positions.push([...positions[i]]);
+            normals.push([...normals[i]]);
+            uvs.push([u, uvs[i][1]]);
+            return positions.length - 1;
+        };
+        const wrapped = new Map<number, number>();
+
+        for (const face of faces) {
+            const tri = [...face];
+            // Outward by construction (the table is CCW from outside and the split keeps it); checked anyway.
+            const pa = verts[tri[0]], pb = verts[tri[1]], pc = verts[tri[2]];
+            if (dot3(cross3(sub3(pb, pa), sub3(pc, pa)), add3(add3(pa, pb), pc)) < 0) [tri[1], tri[2]] = [tri[2], tri[1]];
+
+            const off = tri.filter(i => !isPole(i));
+            const us = off.map(i => uvs[i][0]);
+            if (Math.max(...us) - Math.min(...us) > 0.5)
+                for (let k = 0; k < 3; ++k) {
+                    const i = tri[k];
+                    if (isPole(i) || uvs[i][0] >= 0.5) continue;
+                    let w = wrapped.get(i);
+                    if (w === undefined) { w = copyWithU(i, uvs[i][0] + 1); wrapped.set(i, w); }
+                    tri[k] = w;
+                }
+            for (let k = 0; k < 3; ++k)
+                if (isPole(tri[k])) {
+                    const others = tri.filter((_, m) => m !== k);
+                    tri[k] = copyWithU(tri[k], (uvs[others[0]][0] + uvs[others[1]][0]) / 2);
+                }
+            indices.push(tri[0], tri[1], tri[2]);
+        }
+
+        return new Geometry(positions, normals, uvs, [], [], indices);
+    }
+
+    /**
+     * A box with rounded edges and corners, centred on the origin. `radius` is the rounding (kept under half
+     * the smallest side) and `segments` the rows across each rounded edge. Each face is a grid whose outer rows
+     * sit at `inner + radius * tan(angle)`; pushing every grid point out from the inner box by `radius` lands
+     * those rows on the rounding at even angles, and two neighbouring faces meet exactly at 45 degrees, so the
+     * six grids close without a seam.
+     */
+    public static RoundedCube(width: number = 1, height: number = 1, depth: number = 1,
+                              radius: number = 0.1, segments: number = 4): Geometry {
+        const positions: V3[] = [];
+        const normals: V3[] = [];
+        const uvs: V2[] = [];
+        const indices: number[] = [];
+
+        const half: V3 = [width / 2, height / 2, depth / 2];
+        const r = Math.min(Math.max(radius, 1e-4), Math.min(half[0], half[1], half[2]) * 0.999);
+        const inner: V3 = [half[0] - r, half[1] - r, half[2] - r];
+        const seg = Math.max(1, Math.floor(segments));
+
+        // Grid coordinates along one axis: the flat middle is one cell, each rounded band `seg` cells.
+        const coordsOf = (axis: number): number[] => {
+            const band: number[] = [];
+            for (let k = 0; k <= seg; ++k) band.push(inner[axis] + r * Math.tan((k / seg) * Math.PI / 4));
+            return [...band.map(c => -c).reverse(), ...band];
+        };
+        const coords = [coordsOf(0), coordsOf(1), coordsOf(2)];
+
+        for (let k = 0; k < 3; ++k)
+            for (const s of [1, -1]) {
+                // e_i x e_j = s * e_k, so the grid's (i, j) order winds CCW from outside.
+                let i = (k + 1) % 3, j = (k + 2) % 3;
+                if (s < 0) [i, j] = [j, i];
+                const ci = coords[i], cj = coords[j];
+                const base = positions.length;
+                for (let b = 0; b < cj.length; ++b)
+                    for (let a = 0; a < ci.length; ++a) {
+                        const p: V3 = [0, 0, 0];
+                        p[k] = s * half[k];
+                        p[i] = ci[a];
+                        p[j] = cj[b];
+                        const q: V3 = [
+                            Math.min(inner[0], Math.max(-inner[0], p[0])),
+                            Math.min(inner[1], Math.max(-inner[1], p[1])),
+                            Math.min(inner[2], Math.max(-inner[2], p[2])),
+                        ];
+                        const n = normalize3(sub3(p, q));
+                        positions.push(add3(q, scale3(n, r)));
+                        normals.push(n);
+                        uvs.push([(ci[a] + half[i]) / (2 * half[i]), (cj[b] + half[j]) / (2 * half[j])]);
+                    }
+                const rowLen = ci.length;
+                for (let b = 0; b < cj.length - 1; ++b)
+                    for (let a = 0; a < rowLen - 1; ++a) {
+                        const v00 = base + b * rowLen + a, v10 = v00 + 1, v01 = v00 + rowLen, v11 = v01 + 1;
+                        indices.push(v00, v10, v11, v00, v11, v01);
+                    }
+            }
+
+        return new Geometry(positions, normals, uvs, [], [], indices);
+    }
+
+    /**
+     * A truncated cone, Y-aligned and centred on the origin: radius `bottomRadius` at `-height/2`, `topRadius` at
+     * `+height/2`. A smooth slanted side and a disc on each end round a real centre vertex. Either radius is kept
+     * above zero: a frustum with a point for a top is a `Cone`.
+     */
+    public static Frustum(segments: number = 32, topRadius: number = 0.25, bottomRadius: number = 0.5,
+                          height: number = 1): Geometry {
+        const positions: V3[] = [];
+        const normals: V3[] = [];
+        const uvs: V2[] = [];
+        const indices: number[] = [];
+        Geometry._pushFrustum(positions, normals, uvs, indices, segments,
+            Math.max(1e-4, bottomRadius), Math.max(1e-4, topRadius), -height / 2, height / 2, true);
+        return new Geometry(positions, normals, uvs, [], [], indices);
+    }
+
+    /**
+     * A right prism on a regular polygon of `sides` sides, Y-aligned: flat walls with hard creases, and a cap on
+     * each end fanned round a real centre vertex. `radius` is the polygon's circumradius; one corner points
+     * toward +Z. Centred on the origin by its bounds, which for an odd number of sides moves the polygon's own
+     * centre off it along Z.
+     */
+    public static Prism(sides: number = 6, radius: number = 0.5, height: number = 1): Geometry {
+        const positions: V3[] = [];
+        const normals: V3[] = [];
+        const uvs: V2[] = [];
+        const indices: number[] = [];
+
+        const n = Math.max(3, Math.floor(sides));
+        const hh = height / 2;
+        const angleOf = (k: number) => Math.PI / 2 + (2 * Math.PI * k) / n;
+        const ring: V2[] = [];
+        for (let k = 0; k < n; ++k) ring.push([Math.cos(angleOf(k)) * radius, Math.sin(angleOf(k)) * radius]);
+
+        for (let k = 0; k < n; ++k) {
+            const p0 = ring[k], p1 = ring[(k + 1) % n];
+            const am = angleOf(k + 0.5);
+            // A regular polygon's edge faces the angle half way between its corners. Tube's outer-wall order.
+            Geometry._pushQuad(positions, normals, uvs, indices,
+                [p0[0], -hh, p0[1]], [p0[0], hh, p0[1]], [p1[0], hh, p1[1]], [p1[0], -hh, p1[1]],
+                [Math.cos(am), 0, Math.sin(am)]);
+        }
+        for (const s of [1, -1]) {
+            const centre = positions.length;
+            positions.push([0, s * hh, 0]);
+            normals.push([0, s, 0]);
+            uvs.push([0.5, 0.5]);
+            for (const p of ring) {
+                positions.push([p[0], s * hh, p[1]]);
+                normals.push([0, s, 0]);
+                uvs.push([0.5 + p[0] / radius / 2, 0.5 - s * p[1] / radius / 2]);
+            }
+            for (let k = 0; k < n; ++k) {
+                const a = centre + 1 + k, b = centre + 1 + ((k + 1) % n);
+                if (s > 0) indices.push(centre, b, a);
+                else indices.push(centre, a, b);
+            }
+        }
+
+        Geometry._recentre(positions);
+        return new Geometry(positions, normals, uvs, [], [], indices);
+    }
+
+    /** A flat annulus on the XY plane facing +Z, centred on the origin, like `Circle` with a hole. */
+    public static Ring(outerDiameter: number = 1, innerDiameter: number = 0.5, segments: number = 32): Geometry {
+        const positions: V3[] = [];
+        const normals: V3[] = [];
+        const uvs: V2[] = [];
+        const indices: number[] = [];
+
+        const seg = Math.max(3, Math.floor(segments));
+        const outer = outerDiameter / 2;
+        const inner = Math.min(Math.max(innerDiameter / 2, 1e-4), outer - 1e-4);
+        for (let i = 0; i <= seg; ++i) {
+            const theta = (i / seg) * 2 * Math.PI;
+            const c = Math.cos(theta), s = Math.sin(theta);
+            for (const r of [inner, outer]) {
+                positions.push([c * r, s * r, 0]);
+                normals.push([0, 0, 1]);
+                uvs.push([0.5 + (c * r) / outer / 2, 0.5 + (s * r) / outer / 2]);
+            }
+        }
+        for (let i = 0; i < seg; ++i) {
+            const in0 = 2 * i, out0 = in0 + 1, in1 = in0 + 2, out1 = in0 + 3;
+            indices.push(in0, out0, out1, in0, out1, in1);
+        }
+
+        return new Geometry(positions, normals, uvs, [], [], indices);
+    }
+
+    /** A regular tetrahedron with circumradius `radius`, centred on the origin. Flat faces. */
+    public static Tetrahedron(radius: number = 0.5): Geometry {
+        return Geometry._polyhedron([[1, 1, 1], [1, -1, -1], [-1, 1, -1], [-1, -1, 1]],
+            [[2, 1, 0], [0, 3, 2], [1, 3, 0], [2, 3, 1]], radius);
+    }
+
+    /** A regular octahedron with circumradius `radius`, a corner on each axis. Flat faces. */
+    public static Octahedron(radius: number = 0.5): Geometry {
+        return Geometry._polyhedron([[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]],
+            [[0, 2, 4], [0, 4, 3], [0, 3, 5], [0, 5, 2], [1, 2, 5], [1, 5, 3], [1, 3, 4], [1, 4, 2]], radius);
+    }
+
+    /** A regular icosahedron with circumradius `radius`, centred on the origin. Flat faces. */
+    public static Icosahedron(radius: number = 0.5): Geometry {
+        return Geometry._polyhedron([...ICOSAHEDRON_VERTICES], ICOSAHEDRON_FACES.map(f => [...f]), radius);
+    }
+
+    /**
+     * A regular dodecahedron with circumradius `radius`, centred on the origin. Built as the icosahedron's dual:
+     * a corner at the centre of each icosahedron face, a pentagon round each icosahedron corner.
+     */
+    public static Dodecahedron(radius: number = 0.5): Geometry {
+        const ico = ICOSAHEDRON_VERTICES.map(v => normalize3(v));
+        const corners = ICOSAHEDRON_FACES.map(f => normalize3(add3(add3(ico[f[0]], ico[f[1]]), ico[f[2]])));
+        const faces = ico.map((axis, vi) => {
+            const around = ICOSAHEDRON_FACES.map((f, fi) => (f.includes(vi) ? fi : -1)).filter(fi => fi >= 0);
+            // Order the five corners by angle round the axis: CCW seen from outside.
+            const first = corners[around[0]];
+            const t = normalize3(sub3(first, scale3(axis, dot3(first, axis))));
+            const b = cross3(axis, t);
+            const angle = (fi: number) => Math.atan2(dot3(corners[fi], b), dot3(corners[fi], t));
+            return around.sort((p, q) => angle(p) - angle(q));
+        });
+        return Geometry._polyhedron(corners, faces, radius);
+    }
+
     /**
      * Flat horizontal grid on the XZ plane (Y up), centred on the origin. `cols`/`rows` are the number of
      * quads along X/Z, producing (cols+1)*(rows+1) vertices. Intended as the base mesh for terrain that is
@@ -1543,6 +1895,647 @@ export class Geometry {
             at(outer, sweep, -hd), at(innerR, sweep, -hd), at(innerR, sweep, hd), at(outer, sweep, hd),
             endN(sweep, -1));
 
+        return new Geometry(positions, normals, uvs, [], [], indices);
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    // More helpers, for the shapes below and the round ones above.
+    // ---------------------------------------------------------------------------------------------
+
+    /**
+     * Append an axis-aligned rectangle in the plane `axis = at`, facing `sign` along that axis. `a` runs along
+     * the next axis round (x -> y -> z -> x) and `b` along the one after, which is what lets one corner order
+     * wind CCW from the facing side whatever the axis. `uvFrame` (`[aMin, aSpan, bMin, bSpan]`) maps uv from a
+     * larger face the rectangle is one strip of, so the strips tile as one face; by default it runs 0..1.
+     */
+    private static _pushRect(
+        positions: V3[], normals: V3[], uvs: V2[], indices: number[],
+        axis: number, at: number, sign: number, a0: number, a1: number, b0: number, b1: number,
+        uvFrame?: [number, number, number, number],
+    ): void {
+        const i = (axis + 1) % 3, j = (axis + 2) % 3;
+        const n: V3 = [0, 0, 0];
+        n[axis] = sign > 0 ? 1 : -1;
+        const [fa, fs, fb, ft] = uvFrame ?? [a0, a1 - a0, b0, b1 - b0];
+        const corners: V2[] = sign > 0 ? [[a0, b0], [a1, b0], [a1, b1], [a0, b1]] : [[a0, b0], [a0, b1], [a1, b1], [a1, b0]];
+        const base = positions.length;
+        for (const [a, b] of corners) {
+            const p: V3 = [0, 0, 0];
+            p[axis] = at;
+            p[i] = a;
+            p[j] = b;
+            positions.push(p);
+            normals.push([n[0], n[1], n[2]]);
+            uvs.push([(a - fa) / fs, (b - fb) / ft]);
+        }
+        indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
+    }
+
+    /**
+     * Append a Y-aligned frustum (a cylinder when the radii match): a smooth side from `y0` at radius `r0` to
+     * `y1` at radius `r1`, and with `caps` a disc on each end round a real centre vertex. Both radii must be
+     * above zero.
+     */
+    private static _pushFrustum(
+        positions: V3[], normals: V3[], uvs: V2[], indices: number[],
+        segments: number, r0: number, r1: number, y0: number, y1: number, caps: boolean,
+    ): void {
+        const seg = Math.max(3, Math.floor(segments));
+        const h = y1 - y0;
+        const side = positions.length;
+        for (let i = 0; i <= seg; ++i) {
+            const theta = (i / seg) * 2 * Math.PI;
+            const c = Math.cos(theta), s = Math.sin(theta);
+            // The slant normal: for a profile from (r0, y0) to (r1, y1), outward is (h, r0 - r1) in (radial, y).
+            const n = normalize3([c * h, r0 - r1, s * h]);
+            positions.push([c * r0, y0, s * r0], [c * r1, y1, s * r1]);
+            normals.push(n, [n[0], n[1], n[2]]);
+            uvs.push([i / seg, 0], [i / seg, 1]);
+        }
+        for (let i = 0; i < seg; ++i) {
+            const b0 = side + 2 * i, t0 = b0 + 1, b1 = b0 + 2, t1 = b0 + 3;
+            indices.push(b0, t0, b1, t0, t1, b1);
+        }
+        if (!caps) return;
+        for (const [y, r, ny] of [[y0, r0, -1], [y1, r1, 1]]) {
+            const centre = positions.length;
+            positions.push([0, y, 0]);
+            normals.push([0, ny, 0]);
+            uvs.push([0.5, 0.5]);
+            for (let i = 0; i <= seg; ++i) {
+                const theta = (i / seg) * 2 * Math.PI;
+                const x = Math.cos(theta) * r, z = Math.sin(theta) * r;
+                positions.push([x, y, z]);
+                normals.push([0, ny, 0]);
+                uvs.push([0.5 + x / r / 2, 0.5 + ny * z / r / 2]);
+            }
+            // The bottom is Cone's base (CCW seen from below); the top runs the other way round.
+            for (let i = 0; i < seg; ++i)
+                if (ny < 0) indices.push(centre, centre + 1 + i, centre + 2 + i);
+                else indices.push(centre, centre + 2 + i, centre + 1 + i);
+        }
+    }
+
+    /**
+     * A convex polyhedron from corner directions (scaled onto `radius`) and faces (corner indices, any polygon).
+     * Every face owns its corners, so the creases stay hard; it is fanned from its first corner and mapped
+     * planar 0..1. A face listed clockwise is turned round: the solid is convex and centred, so its outward
+     * side is the one away from the origin, and no table order can wind it inside out.
+     */
+    private static _polyhedron(directions: readonly (readonly number[])[], faces: readonly (readonly number[])[], radius: number): Geometry {
+        const positions: V3[] = [];
+        const normals: V3[] = [];
+        const uvs: V2[] = [];
+        const indices: number[] = [];
+
+        const corners = directions.map(d => scale3(normalize3(d), radius));
+        for (const face of faces) {
+            let poly = face.map(i => corners[i]);
+            const centre = scale3(poly.reduce((s, p) => add3(s, p), [0, 0, 0] as V3), 1 / poly.length);
+            let n = normalize3(cross3(sub3(poly[1], poly[0]), sub3(poly[2], poly[0])));
+            if (dot3(n, centre) < 0) {
+                poly = [...poly].reverse();
+                n = scale3(n, -1);
+            }
+            const t = normalize3(sub3(poly[0], centre));
+            const b = cross3(n, t);
+            const local = poly.map(p => [dot3(sub3(p, centre), t), dot3(sub3(p, centre), b)]);
+            const extent = Math.max(...local.map(([u, v]) => Math.max(Math.abs(u), Math.abs(v)))) || 1;
+
+            const base = positions.length;
+            poly.forEach((p, k) => {
+                positions.push([p[0], p[1], p[2]]);
+                normals.push([n[0], n[1], n[2]]);
+                uvs.push([0.5 + local[k][0] / extent / 2, 0.5 + local[k][1] / extent / 2]);
+            });
+            for (let k = 1; k < poly.length - 1; ++k) indices.push(base, base + k, base + k + 1);
+        }
+
+        return new Geometry(positions, normals, uvs, [], [], indices);
+    }
+
+    /**
+     * Move a factory's positions so its bounds are centred on the origin, for the shapes whose natural origin
+     * is not (an odd-sided polygon, a sector, a helix). Replaces each entry rather than editing it: the helpers
+     * push shared corner tuples, and editing one in place would move it once per slot that holds it.
+     */
+    private static _recentre(positions: V3[]): void {
+        const min: V3 = [Infinity, Infinity, Infinity], max: V3 = [-Infinity, -Infinity, -Infinity];
+        for (const p of positions)
+            for (let k = 0; k < 3; ++k) {
+                if (p[k] < min[k]) min[k] = p[k];
+                if (p[k] > max[k]) max[k] = p[k];
+            }
+        const c: V3 = [(min[0] + max[0]) / 2, (min[1] + max[1]) / 2, (min[2] + max[2]) / 2];
+        for (let i = 0; i < positions.length; ++i) positions[i] = sub3(positions[i], c);
+    }
+
+    /** Replace the uvs from `from` on with a planar projection: `u` from axis `ua`, `v` from axis `va`. */
+    private static _planarUvs(positions: V3[], uvs: V2[], from: number, ua: number, va: number, scale: number): void {
+        for (let i = from; i < positions.length; ++i)
+            uvs[i] = [0.5 + positions[i][ua] * scale, 0.5 + positions[i][va] * scale];
+    }
+
+    /**
+     * Append a tube swept along a curve: `rings + 1` cross-sections of `radialSegments` sides, the i-th at
+     * `frame(i / rings)`, which gives the centre `c`, the tangent `t` and a unit normal `n` across it (the
+     * binormal is `t x n`). Smooth normals. With `caps`, a disc closes each end round a real centre vertex.
+     * Torus's winding: across x along is outward when the frame is right-handed this way.
+     */
+    private static _pushSweep(
+        positions: V3[], normals: V3[], uvs: V2[], indices: number[],
+        rings: number, radialSegments: number, tube: number,
+        frame: (s: number) => { c: V3; t: V3; n: V3 }, caps: boolean,
+    ): void {
+        const J = Math.max(3, Math.floor(radialSegments));
+        const base = positions.length;
+        const ringAt: { c: V3; t: V3; n: V3; b: V3 }[] = [];
+        for (let i = 0; i <= rings; ++i) {
+            const f = frame(i / rings);
+            const b = normalize3(cross3(f.t, f.n));
+            ringAt.push({ ...f, b });
+            for (let j = 0; j <= J; ++j) {
+                const v = (j / J) * 2 * Math.PI;
+                const nrm = add3(scale3(f.n, Math.cos(v)), scale3(b, Math.sin(v)));
+                positions.push(add3(f.c, scale3(nrm, tube)));
+                normals.push(nrm);
+                uvs.push([i / rings, j / J]);
+            }
+        }
+        for (let i = 0; i < rings; ++i)
+            for (let j = 0; j < J; ++j) {
+                const k1 = base + i * (J + 1) + j, k2 = k1 + J + 1;
+                indices.push(k1, k1 + 1, k2, k1 + 1, k2 + 1, k2);
+            }
+        if (!caps) return;
+        for (const [end, sign] of [[0, -1], [rings, 1]]) {
+            const { c, t, n, b } = ringAt[end];
+            const centre = positions.length;
+            const normal = scale3(t, sign);
+            positions.push([c[0], c[1], c[2]]);
+            normals.push(normal);
+            uvs.push([0.5, 0.5]);
+            for (let j = 0; j <= J; ++j) {
+                const v = (j / J) * 2 * Math.PI;
+                positions.push(add3(c, scale3(add3(scale3(n, Math.cos(v)), scale3(b, Math.sin(v))), tube)));
+                normals.push([normal[0], normal[1], normal[2]]);
+                uvs.push([0.5 + Math.cos(v) / 2, 0.5 + Math.sin(v) / 2]);
+            }
+            // n x b = t: a fan in rising j faces along the tangent, which is outward at the far end.
+            for (let j = 0; j < J; ++j)
+                if (sign > 0) indices.push(centre, centre + 1 + j, centre + 2 + j);
+                else indices.push(centre, centre + 2 + j, centre + 1 + j);
+        }
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    // More blockout pieces, and the decorative shapes.
+    // ---------------------------------------------------------------------------------------------
+
+    /**
+     * A wall slab, `width` along X, `height` along Y and `thickness` along Z, centred on the origin, with an
+     * optional rectangular `opening` through it: centred along the wall, `bottom` above its foot (0 makes a
+     * doorway, more a window). One closed shell with no faces inside it: each side is framed by up to four
+     * strips round the opening, and the opening is lined by its reveals.
+     */
+    public static Wall(width: number = 1, height: number = 1, thickness: number = 0.1,
+                       opening?: { width: number; height: number; bottom?: number }): Geometry {
+        const positions: V3[] = [];
+        const normals: V3[] = [];
+        const uvs: V2[] = [];
+        const indices: number[] = [];
+
+        const hw = width / 2, hh = height / 2, ht = thickness / 2;
+        if (!opening) {
+            Geometry._pushBox(positions, normals, uvs, indices, [0, 0, 0], [hw, hh, ht]);
+            return new Geometry(positions, normals, uvs, [], [], indices);
+        }
+        const rect = (axis: number, at: number, sign: number, a0: number, a1: number, b0: number, b1: number,
+                      frame?: [number, number, number, number]) =>
+            Geometry._pushRect(positions, normals, uvs, indices, axis, at, sign, a0, a1, b0, b1, frame);
+
+        // Kept inside the wall: a jamb, a lintel (and a sill) of at least a millimetre each.
+        const ow = Math.min(Math.max(opening.width, 1e-3), width - 2e-3);
+        const bottom = Math.min(Math.max(opening.bottom ?? 0, 0), height - 2e-3);
+        const oh = Math.min(Math.max(opening.height, 1e-3), height - bottom - 1e-3);
+        const x0 = -ow / 2, x1 = ow / 2, y0 = -hh + bottom, y1 = y0 + oh;
+        const sill = bottom > 1e-9;
+
+        // Both broad sides (z, so a = x and b = y), each as one face for its uv.
+        const side: [number, number, number, number] = [-hw, width, -hh, height];
+        for (const s of [1, -1]) {
+            rect(2, s * ht, s, -hw, x0, -hh, hh, side);
+            rect(2, s * ht, s, x1, hw, -hh, hh, side);
+            rect(2, s * ht, s, x0, x1, y1, hh, side);
+            if (sill) rect(2, s * ht, s, x0, x1, -hh, y0, side);
+        }
+        // The ends (x: a = y, b = z), the top and the foot (y: a = z, b = x); a doorway splits the foot in two.
+        rect(0, -hw, -1, -hh, hh, -ht, ht);
+        rect(0, hw, 1, -hh, hh, -ht, ht);
+        rect(1, hh, 1, -ht, ht, -hw, hw);
+        if (sill) rect(1, -hh, -1, -ht, ht, -hw, hw);
+        else {
+            rect(1, -hh, -1, -ht, ht, -hw, x0);
+            rect(1, -hh, -1, -ht, ht, x1, hw);
+        }
+        // The reveals, facing into the opening.
+        rect(0, x0, 1, y0, y1, -ht, ht);
+        rect(0, x1, -1, y0, y1, -ht, ht);
+        rect(1, y1, -1, -ht, ht, x0, x1);
+        if (sill) rect(1, y0, 1, -ht, ht, x0, x1);
+
+        return new Geometry(positions, normals, uvs, [], [], indices);
+    }
+
+    /**
+     * A column: a square plinth and a matching capital, `capWidth` across and `capHeight` tall, with a round
+     * shaft of `radius` between them, `height` tall overall and centred on the origin. Three closed pieces that
+     * touch; the faces where they meet point opposite ways, so culling never draws both.
+     */
+    public static Column(segments: number = 16, radius: number = 0.15, height: number = 1,
+                         capHeight: number = 0.1, capWidth: number = 0.4): Geometry {
+        const positions: V3[] = [];
+        const normals: V3[] = [];
+        const uvs: V2[] = [];
+        const indices: number[] = [];
+
+        const hh = height / 2;
+        const ch = Math.min(Math.max(capHeight, 1e-3), height * 0.45);
+        const cw = Math.max(capWidth, 1e-3);
+        Geometry._pushBox(positions, normals, uvs, indices, [0, -hh + ch / 2, 0], [cw / 2, ch / 2, cw / 2]);
+        Geometry._pushBox(positions, normals, uvs, indices, [0, hh - ch / 2, 0], [cw / 2, ch / 2, cw / 2]);
+        const r = Math.max(radius, 1e-4);
+        Geometry._pushFrustum(positions, normals, uvs, indices, segments, r, r, -hh + ch, hh - ch, true);
+
+        return new Geometry(positions, normals, uvs, [], [], indices);
+    }
+
+    /**
+     * A quarter pipe: a concave quarter circle of `radius` rising from the floor at +Z to a flat `deck` at the
+     * back (-Z), extruded `width` along X. `radius` tall and `deck + radius` deep, centred on the origin. The
+     * curve is smooth-shaded; each end is tiled by upright columns under the curve, like `Stairs`' sides.
+     */
+    public static QuarterPipe(segments: number = 16, width: number = 1, radius: number = 1, deck: number = 0.2): Geometry {
+        const positions: V3[] = [];
+        const normals: V3[] = [];
+        const uvs: V2[] = [];
+        const indices: number[] = [];
+
+        const seg = Math.max(2, Math.floor(segments));
+        const R = Math.max(radius, 1e-3);
+        const dk = Math.max(0, deck);
+        const hw = width / 2;
+        const depth = dk + R;
+        const y0 = -R / 2, z0 = -depth / 2;
+        // The curve at alpha: from the deck's edge (alpha 0) down to the floor (alpha pi/2), round the
+        // centre (z0 + depth, y0 + R); its outward normal points back at that centre.
+        const curve = (i: number): { y: number; z: number; n: V3 } => {
+            const alpha = (i / seg) * Math.PI / 2;
+            return { y: y0 + R - R * Math.sin(alpha), z: z0 + dk + R - R * Math.cos(alpha),
+                     n: [0, Math.sin(alpha), Math.cos(alpha)] };
+        };
+        const rect = (axis: number, at: number, sign: number, a0: number, a1: number, b0: number, b1: number) =>
+            Geometry._pushRect(positions, normals, uvs, indices, axis, at, sign, a0, a1, b0, b1);
+
+        rect(1, y0, -1, z0, z0 + depth, -hw, hw);
+        rect(2, z0, -1, -hw, hw, y0, y0 + R);
+        if (dk > 0) rect(1, y0 + R, 1, z0, z0 + dk, -hw, hw);
+
+        const strip = positions.length;
+        for (let i = 0; i <= seg; ++i) {
+            const { y, z, n } = curve(i);
+            positions.push([-hw, y, z], [hw, y, z]);
+            normals.push(n, [n[0], n[1], n[2]]);
+            uvs.push([0, i / seg], [1, i / seg]);
+        }
+        for (let i = 0; i < seg; ++i) {
+            const a = strip + 2 * i, b = a + 1, d = a + 2, c = a + 3;
+            indices.push(a, d, c, a, c, b);
+        }
+
+        for (const s of [1, -1]) {
+            const x = s * hw;
+            const from = positions.length;
+            if (dk > 0) rect(0, x, s, y0, y0 + R, z0, z0 + dk);
+            for (let i = 0; i < seg; ++i) {
+                const p = curve(i), q = curve(i + 1);
+                const a: V3 = [x, y0, p.z], b: V3 = [x, p.y, p.z], c: V3 = [x, q.y, q.z], d: V3 = [x, y0, q.z];
+                // The last column's far edge has no height left: a triangle.
+                if (i === seg - 1) {
+                    if (s > 0) Geometry._pushTri(positions, normals, uvs, indices, a, b, c, [1, 0, 0]);
+                    else Geometry._pushTri(positions, normals, uvs, indices, a, c, b, [-1, 0, 0]);
+                } else if (s > 0) Geometry._pushQuad(positions, normals, uvs, indices, a, b, c, d, [1, 0, 0]);
+                else Geometry._pushQuad(positions, normals, uvs, indices, a, d, c, b, [-1, 0, 0]);
+            }
+            Geometry._planarUvs(positions, uvs, from, 2, 1, 1 / Math.max(depth, R));
+        }
+
+        return new Geometry(positions, normals, uvs, [], [], indices);
+    }
+
+    /**
+     * A curved wall: an annular sector of `sweep` radians (a quarter turn by default) on the XZ plane, `radius`
+     * to its outer face and `thickness` deep, extruded `height` along Y. Smooth-shaded faces, flat ends and
+     * caps; centred on the origin by its bounds.
+     */
+    public static CurvedWall(segments: number = 16, radius: number = 1, thickness: number = 0.1, height: number = 1,
+                             sweep: number = Math.PI / 2): Geometry {
+        const positions: V3[] = [];
+        const normals: V3[] = [];
+        const uvs: V2[] = [];
+        const indices: number[] = [];
+
+        const seg = Math.max(1, Math.floor(segments));
+        const outer = Math.max(radius, 2e-4);
+        const inner = Math.min(Math.max(outer - thickness, 1e-4), outer - 1e-4);
+        const turn = Math.min(Math.max(sweep, 1e-3), 2 * Math.PI - 1e-3);
+        const hh = height / 2;
+        const at = (r: number, a: number, y: number): V3 => [Math.cos(a) * r, y, Math.sin(a) * r];
+
+        // The two curved faces, smooth: outer as Tube's outer wall, inner as its inner one.
+        for (const [r, sign] of [[outer, 1], [inner, -1]]) {
+            const base = positions.length;
+            for (let i = 0; i <= seg; ++i) {
+                const a = (i / seg) * turn;
+                const n: V3 = [Math.cos(a) * sign, 0, Math.sin(a) * sign];
+                positions.push(at(r, a, -hh), at(r, a, hh));
+                normals.push(n, [n[0], n[1], n[2]]);
+                uvs.push([i / seg, 0], [i / seg, 1]);
+            }
+            for (let i = 0; i < seg; ++i) {
+                const b0 = base + 2 * i, t0 = b0 + 1, b1 = b0 + 2, t1 = b0 + 3;
+                if (sign > 0) indices.push(b0, t0, t1, b0, t1, b1);
+                else indices.push(b1, t1, t0, b1, t0, b0);
+            }
+        }
+        // Top and bottom, Tube's cap order; then the two cut ends, facing back and forward along the turn.
+        const caps = positions.length;
+        for (let i = 0; i < seg; ++i) {
+            const a0 = (i / seg) * turn, a1 = ((i + 1) / seg) * turn;
+            Geometry._pushQuad(positions, normals, uvs, indices,
+                at(inner, a0, hh), at(inner, a1, hh), at(outer, a1, hh), at(outer, a0, hh), [0, 1, 0]);
+            Geometry._pushQuad(positions, normals, uvs, indices,
+                at(outer, a0, -hh), at(outer, a1, -hh), at(inner, a1, -hh), at(inner, a0, -hh), [0, -1, 0]);
+        }
+        Geometry._planarUvs(positions, uvs, caps, 0, 2, 1 / (2 * outer));
+        Geometry._pushQuad(positions, normals, uvs, indices,
+            at(inner, 0, -hh), at(inner, 0, hh), at(outer, 0, hh), at(outer, 0, -hh), [0, 0, -1]);
+        Geometry._pushQuad(positions, normals, uvs, indices,
+            at(inner, turn, -hh), at(outer, turn, -hh), at(outer, turn, hh), at(inner, turn, hh),
+            [-Math.sin(turn), 0, Math.cos(turn)]);
+
+        Geometry._recentre(positions);
+        return new Geometry(positions, normals, uvs, [], [], indices);
+    }
+
+    /**
+     * A ladder: two rails `railWidth` square-ish (`depth` deep) at the sides of `width`, and `rungs` square bars
+     * between them evenly up its `height`. Centred on the origin; closed boxes that touch.
+     */
+    public static Ladder(rungs: number = 6, width: number = 0.5, height: number = 1, depth: number = 0.05,
+                         railWidth: number = 0.05): Geometry {
+        const positions: V3[] = [];
+        const normals: V3[] = [];
+        const uvs: V2[] = [];
+        const indices: number[] = [];
+
+        const n = Math.max(1, Math.floor(rungs));
+        const hw = width / 2, hh = height / 2, hd = depth / 2;
+        const rw = Math.min(Math.max(railWidth, 1e-3), width / 3);
+        Geometry._pushBox(positions, normals, uvs, indices, [-hw + rw / 2, 0, 0], [rw / 2, hh, hd]);
+        Geometry._pushBox(positions, normals, uvs, indices, [hw - rw / 2, 0, 0], [rw / 2, hh, hd]);
+        const span = width - 2 * rw;
+        const bar = Math.min(rw * 0.7, depth * 0.9, height / (n + 1) / 2);
+        for (let k = 1; k <= n; ++k)
+            Geometry._pushBox(positions, normals, uvs, indices, [0, -hh + (k * height) / (n + 1), 0], [span / 2, bar / 2, bar / 2]);
+
+        return new Geometry(positions, normals, uvs, [], [], indices);
+    }
+
+    /**
+     * A railing `length` long along X: `posts` square posts `postSize` across, a top rail `railHeight` tall
+     * resting on them, and a thinner rail between each pair of posts half way up. Centred on the origin;
+     * closed boxes that touch.
+     */
+    public static Railing(posts: number = 3, length: number = 1, height: number = 1, postSize: number = 0.06,
+                          railHeight: number = 0.06): Geometry {
+        const positions: V3[] = [];
+        const normals: V3[] = [];
+        const uvs: V2[] = [];
+        const indices: number[] = [];
+
+        const n = Math.max(2, Math.floor(posts));
+        const hl = length / 2, hh = height / 2;
+        const ps = Math.min(Math.max(postSize, 1e-3), length / n);
+        const rh = Math.min(Math.max(railHeight, 1e-3), height / 2);
+        const postH = height - rh;
+        const xs: number[] = [];
+        for (let k = 0; k < n; ++k) xs.push(-hl + ps / 2 + (k * (length - ps)) / (n - 1));
+
+        for (const x of xs)
+            Geometry._pushBox(positions, normals, uvs, indices, [x, -hh + postH / 2, 0], [ps / 2, postH / 2, ps / 2]);
+        Geometry._pushBox(positions, normals, uvs, indices, [0, hh - rh / 2, 0], [hl, rh / 2, ps / 2]);
+        const bar = ps / 2;
+        for (let k = 0; k < n - 1; ++k) {
+            const xa = xs[k] + ps / 2, xb = xs[k + 1] - ps / 2;
+            if (xb - xa > 1e-6)
+                Geometry._pushBox(positions, normals, uvs, indices, [(xa + xb) / 2, -hh + postH / 2, 0], [(xb - xa) / 2, bar / 2, bar / 2]);
+        }
+
+        return new Geometry(positions, normals, uvs, [], [], indices);
+    }
+
+    /**
+     * A pipe bend: a tube of `pipeRadius` swept `sweep` radians (a quarter turn by default) round a circle of
+     * `bendRadius` on the XZ plane, both ends capped. Centred on the origin by its bounds.
+     */
+    public static PipeBend(radialSegments: number = 16, tubularSegments: number = 16, bendRadius: number = 0.5,
+                           pipeRadius: number = 0.15, sweep: number = Math.PI / 2): Geometry {
+        const positions: V3[] = [];
+        const normals: V3[] = [];
+        const uvs: V2[] = [];
+        const indices: number[] = [];
+
+        const R = Math.max(bendRadius, 2e-4);
+        const r = Math.min(Math.max(pipeRadius, 1e-4), R - 1e-4);
+        const turn = Math.min(Math.max(sweep, 1e-3), 2 * Math.PI - 1e-3);
+        Geometry._pushSweep(positions, normals, uvs, indices, Math.max(1, Math.floor(tubularSegments)), radialSegments, r,
+            s => {
+                const a = s * turn;
+                const c = Math.cos(a), sn = Math.sin(a);
+                return { c: [c * R, 0, sn * R], t: [-sn, 0, c], n: [c, 0, sn] };
+            }, true);
+
+        Geometry._recentre(positions);
+        return new Geometry(positions, normals, uvs, [], [], indices);
+    }
+
+    /**
+     * A coil spring: a wire of `wireRadius` wound `turns` times round the Y axis at `coilRadius`, `height` tall
+     * overall, both ends capped. The cross-section's frame is the exact one a helix has (the radial direction is
+     * square to its tangent), so the wire never twists. Centred on the origin by its bounds.
+     */
+    public static Spring(turns: number = 4, coilRadius: number = 0.35, wireRadius: number = 0.05, height: number = 1,
+                         segmentsPerTurn: number = 32, radialSegments: number = 12): Geometry {
+        const positions: V3[] = [];
+        const normals: V3[] = [];
+        const uvs: V2[] = [];
+        const indices: number[] = [];
+
+        const T = Math.max(0.25, turns);
+        const Rc = Math.max(coilRadius, 2e-4);
+        const r = Math.min(Math.max(wireRadius, 1e-4), Rc * 0.9);
+        const rise = Math.max(0, height - 2 * r);
+        const total = 2 * Math.PI * T;
+        const rings = Math.max(4, Math.ceil(T * Math.max(8, Math.floor(segmentsPerTurn))));
+        Geometry._pushSweep(positions, normals, uvs, indices, rings, radialSegments, r, s => {
+            const theta = s * total;
+            const c = Math.cos(theta), sn = Math.sin(theta);
+            return {
+                c: [Rc * c, -rise / 2 + rise * s, Rc * sn],
+                t: normalize3([-Rc * sn * total, rise, Rc * c * total]),
+                n: [c, 0, sn],
+            };
+        }, true);
+
+        Geometry._recentre(positions);
+        return new Geometry(positions, normals, uvs, [], [], indices);
+    }
+
+    /**
+     * A (p, q) torus knot lying on the XZ plane: a closed tube of radius `tube` that winds `p` times round the
+     * axis and `q` times through the hole of a torus of size `radius`. Centred on the origin by its bounds.
+     */
+    public static TorusKnot(tubularSegments: number = 128, radialSegments: number = 12, radius: number = 0.35,
+                            tube: number = 0.08, p: number = 2, q: number = 3): Geometry {
+        const positions: V3[] = [];
+        const normals: V3[] = [];
+        const uvs: V2[] = [];
+        const indices: number[] = [];
+
+        const P = Math.max(1, Math.floor(p)), Q = Math.max(1, Math.floor(q));
+        const span = 2 * Math.PI * P;
+        // The usual knot curve, turned to lie on XZ (y -> -z, z -> y: a rotation, so the winding is kept).
+        const curve = (u: number): V3 => {
+            const cs = Math.cos((Q / P) * u);
+            const x = radius * (2 + cs) * 0.5 * Math.cos(u);
+            const y = radius * (2 + cs) * 0.5 * Math.sin(u);
+            const z = radius * Math.sin((Q / P) * u) * 0.5;
+            return [x, z, -y];
+        };
+        Geometry._pushSweep(positions, normals, uvs, indices, Math.max(8, Math.floor(tubularSegments)), radialSegments,
+            Math.max(tube, 1e-4), s => {
+                const u = s * span;
+                const c = curve(u), ahead = curve(u + 1e-3), behind = curve(u - 1e-3);
+                const t = normalize3(sub3(ahead, behind));
+                // Square the direction from the knot's centre off the tangent: a normal that turns with the knot.
+                const out = add3(ahead, behind);
+                return { c, t, n: normalize3(sub3(out, scale3(t, dot3(out, t)))) };
+            }, false);
+
+        Geometry._recentre(positions);
+        return new Geometry(positions, normals, uvs, [], [], indices);
+    }
+
+    /**
+     * A spur gear lying on the XZ plane, `thickness` along Y: `teeth` flat-topped teeth from `rootRadius` out to
+     * `outerRadius`, and an axle hole of `holeRadius`. Flat walls; each face is strips between the hole and the
+     * rim. Centred on the origin by its bounds.
+     */
+    public static Gear(teeth: number = 12, outerRadius: number = 0.5, rootRadius: number = 0.4, thickness: number = 0.2,
+                       holeRadius: number = 0.1): Geometry {
+        const positions: V3[] = [];
+        const normals: V3[] = [];
+        const uvs: V2[] = [];
+        const indices: number[] = [];
+
+        const n = Math.max(3, Math.floor(teeth));
+        const Ro = Math.max(outerRadius, 3e-3);
+        const Rr = Math.min(Math.max(rootRadius, 2e-3), Ro - 1e-4);
+        const Rh = Math.min(Math.max(holeRadius, 1e-3), Rr - 1e-3);
+        const hh = thickness / 2;
+        const pitch = (2 * Math.PI) / n;
+
+        // Four corners per tooth: up the flank, across the tip, down the flank; the root runs to the next tooth.
+        const profile: { a: number; r: number }[] = [];
+        for (let k = 0; k < n; ++k) {
+            const a = k * pitch;
+            profile.push({ a, r: Rr }, { a: a + 0.15 * pitch, r: Ro }, { a: a + 0.45 * pitch, r: Ro }, { a: a + 0.6 * pitch, r: Rr });
+        }
+        const m = profile.length;
+        const rim = (k: number, y: number): V3 => [Math.cos(profile[k].a) * profile[k].r, y, Math.sin(profile[k].a) * profile[k].r];
+        const hole = (k: number, y: number): V3 => [Math.cos(profile[k].a) * Rh, y, Math.sin(profile[k].a) * Rh];
+
+        const faces = positions.length;
+        for (let k = 0; k < m; ++k) {
+            const k1 = (k + 1) % m;
+            Geometry._pushQuad(positions, normals, uvs, indices, hole(k, hh), hole(k1, hh), rim(k1, hh), rim(k, hh), [0, 1, 0]);
+            Geometry._pushQuad(positions, normals, uvs, indices, rim(k, -hh), rim(k1, -hh), hole(k1, -hh), hole(k, -hh), [0, -1, 0]);
+        }
+        Geometry._planarUvs(positions, uvs, faces, 0, 2, 1 / (2 * Ro));
+        for (let k = 0; k < m; ++k) {
+            const k1 = (k + 1) % m;
+            // An edge running CCW round +Y faces (dz, -dx) outward; the hole's walls face the other way.
+            const e = sub3(rim(k1, 0), rim(k, 0));
+            Geometry._pushQuad(positions, normals, uvs, indices, rim(k, -hh), rim(k, hh), rim(k1, hh), rim(k1, -hh),
+                normalize3([e[2], 0, -e[0]]));
+            const eh = sub3(hole(k1, 0), hole(k, 0));
+            Geometry._pushQuad(positions, normals, uvs, indices, hole(k1, -hh), hole(k1, hh), hole(k, hh), hole(k, -hh),
+                normalize3([-eh[2], 0, eh[0]]));
+        }
+
+        Geometry._recentre(positions);
+        return new Geometry(positions, normals, uvs, [], [], indices);
+    }
+
+    /**
+     * A star of `points` points on the XY plane, `outerRadius` to its tips and `innerRadius` to the notches
+     * between them, extruded `depth` along Z; one tip points up. Each face is a fan round a real centre vertex
+     * (a star is fan-able from its centre); flat walls. Centred on the origin by its bounds.
+     */
+    public static Star(points: number = 5, outerRadius: number = 0.5, innerRadius: number = 0.2, depth: number = 0.2): Geometry {
+        const positions: V3[] = [];
+        const normals: V3[] = [];
+        const uvs: V2[] = [];
+        const indices: number[] = [];
+
+        const n = Math.max(3, Math.floor(points));
+        const R = Math.max(outerRadius, 2e-4);
+        const r = Math.min(Math.max(innerRadius, 1e-4), R - 1e-4);
+        const hd = depth / 2;
+        const ring: V2[] = [];
+        for (let k = 0; k < 2 * n; ++k) {
+            const a = Math.PI / 2 + (k * Math.PI) / n;
+            const rad = k % 2 === 0 ? R : r;
+            ring.push([Math.cos(a) * rad, Math.sin(a) * rad]);
+        }
+        const count = ring.length;
+
+        for (const s of [1, -1]) {
+            const centre = positions.length;
+            positions.push([0, 0, s * hd]);
+            normals.push([0, 0, s]);
+            uvs.push([0.5, 0.5]);
+            for (const p of ring) {
+                positions.push([p[0], p[1], s * hd]);
+                normals.push([0, 0, s]);
+                uvs.push([0.5 + (s * p[0]) / R / 2, 0.5 + p[1] / R / 2]);
+            }
+            for (let k = 0; k < count; ++k) {
+                const a = centre + 1 + k, b = centre + 1 + ((k + 1) % count);
+                if (s > 0) indices.push(centre, a, b);
+                else indices.push(centre, b, a);
+            }
+        }
+        for (let k = 0; k < count; ++k) {
+            const q0 = ring[k], q1 = ring[(k + 1) % count];
+            // The outline runs CCW seen from +Z, so an edge (dx, dy) faces (dy, -dx).
+            Geometry._pushQuad(positions, normals, uvs, indices,
+                [q0[0], q0[1], -hd], [q1[0], q1[1], -hd], [q1[0], q1[1], hd], [q0[0], q0[1], hd],
+                normalize3([q1[1] - q0[1], -(q1[0] - q0[0]), 0]));
+        }
+
+        Geometry._recentre(positions);
         return new Geometry(positions, normals, uvs, [], [], indices);
     }
 

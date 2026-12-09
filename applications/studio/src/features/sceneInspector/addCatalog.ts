@@ -83,9 +83,13 @@ import {
   ButtonIcon, ProgressIcon, SliderIcon, ToggleIcon, TextInputIcon, KeyCaptureIcon,
 } from './uiIcons'
 import {
-  CubeIcon, SphereIcon, CylinderIcon, CapsuleIcon, ConeIcon, TorusIcon, PyramidIcon,
-  QuadIcon, CircleIcon, TriangleIcon,
-  RampIcon, CornerRampIcon, StairsIcon, SpiralStairsIcon, ArchIcon, TubeIcon, HollowBoxIcon,
+  CubeIcon, RoundedCubeIcon, SphereIcon, GeodesicSphereIcon, HemisphereIcon, CylinderIcon, CapsuleIcon, ConeIcon,
+  FrustumIcon, TorusIcon, PyramidIcon, TriangularPrismIcon, HexagonalPrismIcon,
+  TetrahedronIcon, OctahedronIcon, DodecahedronIcon, IcosahedronIcon,
+  QuadIcon, CircleIcon, RingIcon, TriangleIcon,
+  RampIcon, CornerRampIcon, StairsIcon, SpiralStairsIcon, QuarterPipeIcon, ArchIcon, DoorwayIcon, WindowWallIcon,
+  CurvedWallIcon, ColumnIcon, TubeIcon, HollowBoxIcon, PipeBendIcon, LadderIcon, RailingIcon,
+  SpringIcon, TorusKnotIcon, GearIcon, StarIcon,
 } from './primitiveIcons'
 import {
   EmptyIcon, TriggerIcon, PlayerSpawnIcon, CameraIcon, CameraRigIcon, CharacterAddIcon, ControllerAddIcon,
@@ -162,6 +166,13 @@ export function addDimensionOf(ctx: Pick<AddContext, 'dimension' | 'editorScene'
 
 /** How a new sprite faces: flat in a 2D scene's plane ('free'), toward the camera in a 3D one. */
 const spriteFacing = (ctx: AddContext): 'free' | 'spherical' => (addDimensionOf(ctx) === '2D' ? 'free' : 'spherical');
+
+/**
+ * A primitive or complex geometry's node: the shape with the default material (`Material.Default`, which is PBR),
+ * drawn on both sides when it is flat so it does not vanish when orbited past.
+ */
+const shapeNode = (name: string, geometry: Geometry, doubleSided = false): ModelNode =>
+  new ModelNode(name, new Model(geometry, Material.Default({}, doubleSided ? { side: 'double' } : undefined)));
 
 /** How far in front of the art a light added in a 2D view hangs (LightNode.height2D): a torch's pool a few tiles wide. */
 export const LIGHT_HEIGHT_2D = 1.5;
@@ -372,96 +383,185 @@ export const ADD_ITEMS: AddItem[] = [
   },
 
   // Primitives. Solids first, then the flat shapes, which are double-sided so they do not vanish when
-  // orbited past. Cube/Sphere/Cylinder keep their original geometry arguments and node scales; the later
-  // additions are authored at unit size with an identity transform.
+  // orbited past. Every one starts with the default material (Material.Default: PBR, roughness 0.5).
+  // Cube/Sphere/Cylinder keep their original geometry arguments and node scales; the later additions are
+  // authored at unit size with an identity transform.
   {
     id: 'cube', label: 'Cube', icon: CubeIcon, category: 'primitives', dimension: '3D',
-    create: async () => new ModelNode('cube', new Model(Geometry.Cube(), Material.Default({}))),
+    create: async () => shapeNode('cube', Geometry.Cube()),
+  },
+  {
+    id: 'roundedCube', label: 'Rounded Cube', icon: RoundedCubeIcon, category: 'primitives', dimension: '3D',
+    create: async () => shapeNode('roundedCube', Geometry.RoundedCube(1, 1, 1, 0.1, 4)),
   },
   {
     id: 'sphere', label: 'Sphere', icon: SphereIcon, category: 'primitives', dimension: '3D',
     create: async () => {
-      const sphereNode = new ModelNode('sphere', new Model(Geometry.Sphere(), Material.Default({})));
+      const sphereNode = shapeNode('sphere', Geometry.Sphere());
       sphereNode.setUniformScale(0.5);
       return sphereNode;
     },
   },
   {
+    // Near-equal triangles everywhere, where a UV sphere's crowd at its poles.
+    id: 'geodesicSphere', label: 'Geodesic Sphere', icon: GeodesicSphereIcon, category: 'primitives', dimension: '3D',
+    create: async () => shapeNode('geodesicSphere', Geometry.Icosphere(3, 0.5)),
+  },
+  {
+    id: 'hemisphere', label: 'Hemisphere', icon: HemisphereIcon, category: 'primitives', dimension: '3D',
+    create: async () => shapeNode('hemisphere', Geometry.Hemisphere(32, 0.5)),
+  },
+  {
     id: 'capsule', label: 'Capsule', icon: CapsuleIcon, category: 'primitives', dimension: '3D',
     // radius 0.25 + a 0.5 straight section = 1 unit tall overall (Capsule's height argument is the
     // straight section only, matching Shape.Capsule).
-    create: async () => new ModelNode('capsule', new Model(Geometry.Capsule(24, 0.25, 0.5), Material.Default({}))),
+    create: async () => shapeNode('capsule', Geometry.Capsule(24, 0.25, 0.5)),
   },
   {
     id: 'cylinder', label: 'Cylinder', icon: CylinderIcon, category: 'primitives', dimension: '3D',
     create: async () => {
-      const cylinderNode = new ModelNode('cylinder', new Model(Geometry.Cylinder(16), Material.Default({})));
+      const cylinderNode = shapeNode('cylinder', Geometry.Cylinder(16));
       cylinderNode.setScale([0.5, 1, 0.5]);
       return cylinderNode;
     },
   },
   {
     id: 'cone', label: 'Cone', icon: ConeIcon, category: 'primitives', dimension: '3D',
-    create: async () => new ModelNode('cone', new Model(Geometry.Cone(24, 0.5, 1), Material.Default({}))),
+    create: async () => shapeNode('cone', Geometry.Cone(24, 0.5, 1)),
+  },
+  {
+    id: 'frustum', label: 'Frustum', icon: FrustumIcon, category: 'primitives', dimension: '3D',
+    create: async () => shapeNode('frustum', Geometry.Frustum(24, 0.25, 0.5, 1)),
   },
   {
     id: 'torus', label: 'Torus', icon: TorusIcon, category: 'primitives', dimension: '3D',
-    create: async () => new ModelNode('torus', new Model(Geometry.Torus(32, 16, 0.35, 0.15), Material.Default({}))),
+    create: async () => shapeNode('torus', Geometry.Torus(32, 16, 0.35, 0.15)),
   },
   {
     id: 'pyramid', label: 'Pyramid', icon: PyramidIcon, category: 'primitives', dimension: '3D',
-    create: async () => new ModelNode('pyramid', new Model(Geometry.Pyramid(1, 1), Material.Default({}))),
+    create: async () => shapeNode('pyramid', Geometry.Pyramid(1, 1)),
+  },
+  {
+    // Sides 1 m long: a circumradius of 1/sqrt(3).
+    id: 'triangularPrism', label: 'Triangular Prism', icon: TriangularPrismIcon, category: 'primitives', dimension: '3D',
+    create: async () => shapeNode('triangularPrism', Geometry.Prism(3, 1 / Math.sqrt(3), 1)),
+  },
+  {
+    id: 'hexagonalPrism', label: 'Hexagonal Prism', icon: HexagonalPrismIcon, category: 'primitives', dimension: '3D',
+    create: async () => shapeNode('hexagonalPrism', Geometry.Prism(6, 0.5, 1)),
+  },
+  {
+    id: 'tetrahedron', label: 'Tetrahedron', icon: TetrahedronIcon, category: 'primitives', dimension: '3D',
+    create: async () => shapeNode('tetrahedron', Geometry.Tetrahedron(0.5)),
+  },
+  {
+    id: 'octahedron', label: 'Octahedron', icon: OctahedronIcon, category: 'primitives', dimension: '3D',
+    create: async () => shapeNode('octahedron', Geometry.Octahedron(0.5)),
+  },
+  {
+    id: 'dodecahedron', label: 'Dodecahedron', icon: DodecahedronIcon, category: 'primitives', dimension: '3D',
+    create: async () => shapeNode('dodecahedron', Geometry.Dodecahedron(0.5)),
+  },
+  {
+    id: 'icosahedron', label: 'Icosahedron', icon: IcosahedronIcon, category: 'primitives', dimension: '3D',
+    create: async () => shapeNode('icosahedron', Geometry.Icosahedron(0.5)),
   },
   {
     id: 'quad', label: 'Quad', icon: QuadIcon, category: 'primitives', dimension: '3D',
-    create: async () => new ModelNode('quad', new Model(Geometry.Quad(), Material.Default({}, { side: 'double' }))),
-  },
-  {
-    // A Quad with interior vertices. `Geometry.Plane` has existed and been documented for exactly this
-    // and had no caller at all, which meant the one primitive built to carry a height field was the one
-    // nobody could place. 16x16 gives 512 triangles, so it shades smoothly under per-vertex lighting.
-    id: 'plane', label: 'Plane', icon: QuadIcon, category: 'primitives', dimension: '3D',
-    create: async () => new ModelNode('plane', new Model(Geometry.Plane(2, 2, 16, 16), Material.Default({}, { side: 'double' }))),
+    create: async () => shapeNode('quad', Geometry.Quad(), true),
   },
   {
     id: 'circle', label: 'Circle', icon: CircleIcon, category: 'primitives', dimension: '3D',
-    create: async () => new ModelNode('circle', new Model(Geometry.Circle(1, 32), Material.Default({}, { side: 'double' }))),
+    create: async () => shapeNode('circle', Geometry.Circle(1, 32), true),
+  },
+  {
+    id: 'ring', label: 'Ring', icon: RingIcon, category: 'primitives', dimension: '3D',
+    create: async () => shapeNode('ring', Geometry.Ring(1, 0.5, 32), true),
   },
   {
     id: 'triangle', label: 'Triangle', icon: TriangleIcon, category: 'primitives', dimension: '3D',
-    create: async () => new ModelNode('triangle', new Model(Geometry.Triangle(), Material.Default({}, { side: 'double' }))),
+    create: async () => shapeNode('triangle', Geometry.Triangle(), true),
   },
 
-  // Complex geometries: parametric level-blockout pieces, authored at unit size with an identity transform
-  // as solid single-sided shells, so scaling the node is how one is fitted to a space. Bare ModelNodes:
-  // put one under a Collider and fit its shapes to make it solid.
+  // Complex geometries: parametric level-blockout pieces and a few decorative shapes, authored at unit size
+  // with an identity transform as solid single-sided shells, so scaling the node is how one is fitted to a
+  // space. Bare ModelNodes: put one under a Collider and fit its shapes to make it solid.
   {
     id: 'ramp', label: 'Ramp', icon: RampIcon, category: 'complex', dimension: '3D',
-    create: async () => new ModelNode('ramp', new Model(Geometry.Ramp(1, 1, 1), Material.Default({}))),
+    create: async () => shapeNode('ramp', Geometry.Ramp(1, 1, 1)),
   },
   {
     id: 'cornerRamp', label: 'Corner Ramp', icon: CornerRampIcon, category: 'complex', dimension: '3D',
-    create: async () => new ModelNode('cornerRamp', new Model(Geometry.CornerRamp(1, 1, 1), Material.Default({}))),
+    create: async () => shapeNode('cornerRamp', Geometry.CornerRamp(1, 1, 1)),
   },
   {
     id: 'stairs', label: 'Stairs', icon: StairsIcon, category: 'complex', dimension: '3D',
-    create: async () => new ModelNode('stairs', new Model(Geometry.Stairs(8, 1, 1, 1), Material.Default({}))),
+    create: async () => shapeNode('stairs', Geometry.Stairs(8, 1, 1, 1)),
   },
   {
     id: 'spiralStairs', label: 'Spiral Stairs', icon: SpiralStairsIcon, category: 'complex', dimension: '3D',
-    create: async () => new ModelNode('spiralStairs', new Model(Geometry.SpiralStairs(12, 0.12, 0.5, 1), Material.Default({}))),
+    create: async () => shapeNode('spiralStairs', Geometry.SpiralStairs(12, 0.12, 0.5, 1)),
+  },
+  {
+    // 1 m wide and deep, 0.8 m tall: a 0.8 m curve under a 0.2 m deck.
+    id: 'quarterPipe', label: 'Quarter Pipe', icon: QuarterPipeIcon, category: 'complex', dimension: '3D',
+    create: async () => shapeNode('quarterPipe', Geometry.QuarterPipe(16, 1, 0.8, 0.2)),
   },
   {
     id: 'arch', label: 'Arch', icon: ArchIcon, category: 'complex', dimension: '3D',
-    create: async () => new ModelNode('arch', new Model(Geometry.Arch(24, 0.5, 0.15, 0.3), Material.Default({}))),
+    create: async () => shapeNode('arch', Geometry.Arch(24, 0.5, 0.15, 0.3)),
   },
   {
-    id: 'tube', label: 'Tube', icon: TubeIcon, category: 'complex', dimension: '3D',
-    create: async () => new ModelNode('tube', new Model(Geometry.Tube(32, 0.5, 0.35, 1), Material.Default({}))),
+    id: 'doorway', label: 'Doorway', icon: DoorwayIcon, category: 'complex', dimension: '3D',
+    create: async () => shapeNode('doorway', Geometry.Wall(1, 1, 0.1, { width: 0.4, height: 0.8, bottom: 0 })),
+  },
+  {
+    id: 'windowWall', label: 'Window Wall', icon: WindowWallIcon, category: 'complex', dimension: '3D',
+    create: async () => shapeNode('windowWall', Geometry.Wall(1, 1, 0.1, { width: 0.5, height: 0.4, bottom: 0.35 })),
+  },
+  {
+    id: 'curvedWall', label: 'Curved Wall', icon: CurvedWallIcon, category: 'complex', dimension: '3D',
+    create: async () => shapeNode('curvedWall', Geometry.CurvedWall(16, 1, 0.1, 1)),
+  },
+  {
+    id: 'column', label: 'Column', icon: ColumnIcon, category: 'complex', dimension: '3D',
+    create: async () => shapeNode('column', Geometry.Column(16, 0.15, 1, 0.1, 0.4)),
   },
   {
     id: 'hollowBox', label: 'Hollow Box', icon: HollowBoxIcon, category: 'complex', dimension: '3D',
-    create: async () => new ModelNode('hollowBox', new Model(Geometry.HollowBox(1, 1, 1, 0.1), Material.Default({}))),
+    create: async () => shapeNode('hollowBox', Geometry.HollowBox(1, 1, 1, 0.1)),
+  },
+  {
+    id: 'tube', label: 'Tube', icon: TubeIcon, category: 'complex', dimension: '3D',
+    create: async () => shapeNode('tube', Geometry.Tube(32, 0.5, 0.35, 1)),
+  },
+  {
+    id: 'pipeBend', label: 'Pipe Bend', icon: PipeBendIcon, category: 'complex', dimension: '3D',
+    create: async () => shapeNode('pipeBend', Geometry.PipeBend(16, 16, 0.5, 0.15)),
+  },
+  {
+    id: 'ladder', label: 'Ladder', icon: LadderIcon, category: 'complex', dimension: '3D',
+    create: async () => shapeNode('ladder', Geometry.Ladder(6, 0.5, 1, 0.05, 0.05)),
+  },
+  {
+    id: 'railing', label: 'Railing', icon: RailingIcon, category: 'complex', dimension: '3D',
+    create: async () => shapeNode('railing', Geometry.Railing(3, 1, 1, 0.06, 0.06)),
+  },
+  {
+    id: 'spring', label: 'Spring', icon: SpringIcon, category: 'complex', dimension: '3D',
+    create: async () => shapeNode('spring', Geometry.Spring(4, 0.35, 0.05, 1)),
+  },
+  {
+    id: 'torusKnot', label: 'Torus Knot', icon: TorusKnotIcon, category: 'complex', dimension: '3D',
+    create: async () => shapeNode('torusKnot', Geometry.TorusKnot(128, 12, 0.35, 0.08)),
+  },
+  {
+    id: 'gear', label: 'Gear', icon: GearIcon, category: 'complex', dimension: '3D',
+    create: async () => shapeNode('gear', Geometry.Gear(12, 0.5, 0.4, 0.2, 0.1)),
+  },
+  {
+    id: 'star', label: 'Star', icon: StarIcon, category: 'complex', dimension: '3D',
+    create: async () => shapeNode('star', Geometry.Star(5, 0.5, 0.2, 0.2)),
   },
 
   {
