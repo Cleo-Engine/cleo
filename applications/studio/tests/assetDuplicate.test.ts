@@ -64,6 +64,32 @@ describe('the asset explorer Duplicate', () => {
     expect(planDuplicate(VFS, ['/Poly Haven/Models/Stool'], inside).folders).toEqual(['/Stool'])
   })
 
+  it("copies a texture once, not its image too, which would come back as a third, hash-named texture", () => {
+    const vfs: VfsIndex = {
+      version: 1,
+      folders: ['/Chair', '/Chair/Oak', '/Chair/Oak/Textures', '/Chair/Oak/Textures/Source', '/Chair/Sfx', '/Chair/Sfx/Source', '/Chair/Empty'],
+      entries: [
+        entry('/Chair/Oak/Oak.mat', 'material', 'oak'),
+        entry('/Chair/Oak/Textures/oak_diff.tex', 'texture', 'oak_diff.png'),
+        entry('/Chair/Oak/Textures/Source/oak_diff.png', 'image', 'oak_diff.png'),
+        entry('/Chair/Sfx/creak.sound', 'soundSample', 'creak.wav'),
+        entry('/Chair/Sfx/Source/creak.wav', 'audioSource', 'creak.wav'),
+      ],
+    }
+    const plan = planDuplicate(vfs, ['/Chair'], { roots: [], landing: '/' })
+    expect(plan.copies.map(c => c.path).sort()).toEqual([
+      '/Chair (2)/Oak/Oak.mat', '/Chair (2)/Oak/Textures/oak_diff.tex', '/Chair (2)/Sfx/creak.sound',
+    ])
+    // No Source folders the skipped files alone would have filled; an empty folder is still copied.
+    expect(plan.folders.sort()).toEqual(['/Chair (2)', '/Chair (2)/Empty', '/Chair (2)/Oak', '/Chair (2)/Oak/Textures', '/Chair (2)/Sfx'])
+    // Selected on its own, an image is still copied.
+    expect(planDuplicate(vfs, ['/Chair/Oak/Textures/Source/oak_diff.png'], { roots: [], landing: '/' }).copies.map(c => c.path))
+      .toEqual(['/Chair/Oak/Textures/Source/oak_diff (2).png'])
+    // Selected with its texture, it is not.
+    expect(planDuplicate(vfs, ['/Chair/Oak/Textures/oak_diff.tex', '/Chair/Oak/Textures/Source/oak_diff.png'], { roots: [], landing: '/' })
+      .copies.map(c => c.source.kind)).toEqual(['texture'])
+  })
+
   it('never copies a root or something that is not there', () => {
     expect(planDuplicate(VFS, ['/', '/Poly Haven', '/Nope.mat'], OPTS)).toEqual({ folders: [], copies: [] })
   })

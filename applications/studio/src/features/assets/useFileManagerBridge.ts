@@ -21,7 +21,7 @@ import { toast } from '@cleo/app-kit/feedback/toastStore'
 import { isCreatorLinked } from '../creator/creatorPins'
 import { copyRefusal, createRefusal, deleteRefusal, moveRefusal, renameRefusal } from '../../utils/assetRoots'
 import { applyImportRewrites, importRewritesFor } from './assetOps'
-import { planDuplicate, type PlannedCopy } from './duplicatePlan'
+import { planDuplicate, withoutSharedSources, type PlannedCopy } from './duplicatePlan'
 
 /**
  * What Poly Haven and Creator allow (utils/assetRoots.ts): their assets move into the game's folders, nothing goes
@@ -441,9 +441,9 @@ export function useFileManagerBridge() {
         }
       })
 
-      // `newEntries` already carry the paths SVAR gave the copies; a scene's copy is indexed by the reconcile (its
-      // stray tree node is swept by the next store sync).
-      const cloned = mintCopies(newEntries.map(e => ({ source: e, path: e.path })))
+      // `newEntries` already carry the paths SVAR gave the copies; a scene's copy is indexed by the reconcile, and an
+      // image copied with its texture is left out (withoutSharedSources). Their stray tree nodes go at the next store sync.
+      const cloned = mintCopies(withoutSharedSources(newEntries.map(e => ({ source: e, path: e.path }))))
 
       setVfs(v => ({
         ...v,
