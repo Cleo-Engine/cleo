@@ -186,15 +186,19 @@ export interface SourceRequest {
   readonly variant: string;
 }
 
-/** The material maps a texture download can bring. `orm` is one image packing occlusion, roughness, metalness in R, G, B. */
-export type MaterialMapSlot = 'baseColor' | 'normal' | 'orm' | 'roughness' | 'metallic' | 'occlusion' | 'displacement';
+/**
+ * The material maps a texture download can bring. `orm` is one image packing occlusion, roughness, metalness in R, G, B;
+ * `normal` is OpenGL-style (green up); `emissive` glows at its colour; `opacity` is a grayscale cutout (white kept).
+ */
+export type MaterialMapSlot =
+  | 'baseColor' | 'normal' | 'orm' | 'roughness' | 'metallic' | 'occlusion' | 'displacement' | 'emissive' | 'opacity';
 
 /**
  * A finished download, normalised for Studio's importers:
  * - a model is the files of one model (a .gltf, its .bin and its textures), each with its folder-relative path in
  *   `relativePath` (as a dropped folder gives it), so the model importer keeps them together;
  * - a material is one image per map, and the real-world size one repeat of it covers (metres), when known;
- * - an HDRI is one Radiance .hdr equirectangular panorama, and the exposure to bake its sky at.
+ * - an HDRI is one equirectangular panorama, a Radiance .hdr or an OpenEXR .exr, and the exposure to bake its sky at.
  */
 export type SourceDownload = (
   | {

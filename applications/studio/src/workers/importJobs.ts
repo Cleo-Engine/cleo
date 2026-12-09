@@ -18,6 +18,7 @@ import { refineImportedMaterials } from 'cleo/graphics/utils/importMaterials'
 import { readMtl, type MtlLibrary } from 'cleo/graphics/utils/mtlReader'
 import { objPbrOf, objAsParseResult } from 'cleo/graphics/utils/objMaterials'
 import { decodeRadianceHdr } from '../utils/hdri/rgbe'
+import { decodeExr, isExr } from '../utils/hdri/exr'
 import { equirectToCubeFaces } from '../utils/hdri/equirectToCube'
 
 /** Non-glTF formats (.obj/.fbx/.glb) — assimp's WASM converter. */
@@ -120,7 +121,9 @@ export async function runImportJob(job: ImportJob, onProgress: ProgressSink = ()
   switch (job.kind) {
     case 'hdriToCube': {
       onProgress(0.05, 'Reading the HDRI')
-      const image = decodeRadianceHdr(new Uint8Array(await job.file.arrayBuffer()))
+      // A Radiance .hdr (Poly Haven) or an OpenEXR .exr (ambientCG), told apart by their first bytes, not the name.
+      const bytes = new Uint8Array(await job.file.arrayBuffer())
+      const image = isExr(bytes) ? await decodeExr(bytes) : decodeRadianceHdr(bytes)
       onProgress(0.3, 'Building the sky')
       const faceSize = job.faceSize ?? Math.min(2048, Math.max(16, Math.round(image.width / 4)))
       const { size, faces } = equirectToCubeFaces(image, { faceSize, exposureEv: job.exposureEv })
