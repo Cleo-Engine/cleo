@@ -21,6 +21,7 @@ Input.heldSeconds(action: string): number
 Input.phase(action: string): 'idle' | 'started' | 'performed' | 'canceled'
 Input.state(action: string): Readonly<ActionState>
 Input.device(action: string): DeviceKind | null  // what last drove it
+Input.presses(action: string): readonly InputPress[]  // this frame's presses and releases, each with its own time
 Input.hasTouchScreen: boolean                    // a phone or tablet: where the on-screen controls are drawn
 ```
 
@@ -40,6 +41,38 @@ onUpdate(delta: number) {
 ```
 
 `Move` arrives **analog**: a half-pushed stick walks at half speed, while a key is always full.
+
+A tap quicker than one frame is never lost: a key, mouse button or on-screen button pressed and let go
+between two frames reads as `started` (and `pressed`) on the next frame and `released` on the one after.
+
+## Exact press times
+
+`started` says which frame a press landed in, and a frame is 16 ms or more. A rhythm game, a timed
+parry or a "hit it on the beat" mechanic needs the moment itself: `Input.presses` lists the action's
+presses and releases this frame, each dated to when the device reported it.
+
+```ts
+for (const press of Input.presses('Lane1')) {
+  if (press.down) this.judge(press.time)      // ms on the performance.now() clock
+}
+```
+
+```ts
+interface InputPress {
+  time: number            // ms, performance.now() clock: the input event's own time
+  down: boolean           // true for a press, false for a release
+  device: DeviceKind
+  part?: CompositePart    // the composite part it came through ('up', 'left', 'positive'...)
+}
+```
+
+The list is empty on most frames and holds several when the player is quick or two keys bound to the
+action go down together: each physical press counts. Keys, mouse buttons, pad buttons and on-screen
+buttons report presses; sticks, the pointer and gestures do not. A pad press is dated by the pad's own
+timestamp when it gives one (a few ms off at worst), otherwise by the frame.
+
+To compare a press with the music, turn it into the audio clock's time with the Music node:
+`music.timeOfPress(press)` and `music.offBeat(press)` (see [Audio](audio.md#the-music-clock)).
 
 ## Push instead of poll
 

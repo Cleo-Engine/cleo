@@ -108,7 +108,10 @@ export { parseMusic, defaultMusic, musicSampleIds, musicPartId, MUSIC_QUANTIZE }
 export type { MusicData, MusicStem, MusicSection, MusicMarker, MusicTransition, MusicStinger, MusicQuantize } from "./audio/music/musicData";
 export { beatSeconds as musicBeatSeconds, barSeconds as musicBarSeconds, sectionStart, sectionLength, sectionNamed, firstSection, barBeatAt, transitionFor, untilBoundary, crossings as musicCrossings } from "./audio/music/musicTime";
 export { MusicPlayer, MUSIC_LEAD } from "./audio/music/musicPlayer";
-export type { MusicPlayerHost } from "./audio/music/musicPlayer";
+export type { MusicPlayerHost, MusicSpan } from "./audio/music/musicPlayer";
+// The audio clock as heard: context time leaving the speakers, mapped onto performance.now() (input, frames).
+export { AudioClock } from "./audio/audioClock";
+export type { AudioClockContext } from "./audio/audioClock";
 export { AUDIO_CHANNEL, fireAudioEvent } from "./audio/audioEvents";
 export type { MusicEventInfo, MusicEventName, DialogueEventInfo, DialogueEventName } from "./audio/audioEvents";
 export type { ExposureOverrides } from "./core/scene/nodes/exposureVolumeNode";
@@ -355,8 +358,10 @@ export type { ActionListener, BindingSlot, RebindFilter, Unsubscribe } from "./i
 export { Input } from "./input/inputApi";
 export type { MouseApi, MousePickOptions, MousePhysicsPickOptions } from "./input/mouseApi";
 export type {
-    ActionChange, DeviceSnapshot, GamepadReading, PointerReading, ResolveResult, ResolveState,
+    ActionChange, DeviceSnapshot, GamepadReading, InputEdge, InputPress, PointerReading, ResolveResult, ResolveState,
 } from "./input/resolveActions";
+export { eventTime } from "./input/deviceSampler";
+export type { VirtualEdge } from "./input/virtualControls";
 export { TextureManager } from "./graphics/systems/textureManager";
 // Channel packing: metallic/roughness/occlusion (and specular/reflectivity) source maps combined into
 // one texture before the shaders sample them. `isDerivedTextureId` identifies the results, which are

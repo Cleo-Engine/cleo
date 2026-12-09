@@ -2,8 +2,9 @@ import { vec3 } from "gl-matrix";
 import { v4 as uuidv4 } from 'uuid';
 import { Node } from "./node";
 import { AudioManager } from "../../../audio/audioManager";
-import { MusicPlayer } from "../../../audio/music/musicPlayer";
+import { MusicPlayer, type MusicSpan } from "../../../audio/music/musicPlayer";
 import { defaultMusic, parseMusic, type MusicData, type MusicQuantize } from "../../../audio/music/musicData";
+import { beatSeconds } from "../../../audio/music/musicTime";
 import { clamp01, finiteOr } from "../../math";
 
 export interface MusicNodeOptions {
@@ -150,6 +151,48 @@ export class MusicNode extends Node {
     public get beat(): number { return this._player?.beat ?? 1; }
     /** Seconds into the section heard now. */
     public get sectionTime(): number { return this._player?.position ?? 0; }
+
+    // -----------------------------------------------------------------------------------------------
+    // The clock as heard (audioClock.ts)
+    // -----------------------------------------------------------------------------------------------
+
+    /** The audio-clock time being heard now: what `info.time` of a music event and {@link timeOfPress} are on. */
+    public get heardTime(): number { return AudioManager.Instance.clock.heardNow(); }
+    /**
+     * Seconds from bar 1 beat 1 of the song heard now, smooth from frame to frame; 0 when silent. A loop going round
+     * comes back to its section's start; a move jumps to where the new section lies in the song.
+     */
+    public get songTime(): number { return this._player?.songTime ?? 0; }
+    /** Beats from bar 1 beat 1 heard now, with the fraction: 4.5 is halfway between the fifth and sixth beat. */
+    public get songBeat(): number { return this.songTime / beatSeconds(this._music); }
+    /** 0..1 through the beat heard now: 0 on the beat. What a pulse, a bob or a flash on the beat animates by. */
+    public get beatPhase(): number { const b = this.songBeat; return b - Math.floor(b); }
+
+    /**
+     * The song's playback between audio times `from` and `to` (default: the next 4 s heard), as spans: what is
+     * scheduled, then what the song will play by itself (a loop going round, a section leading on). See MusicSpan.
+     */
+    public timeline(from?: number, to?: number): MusicSpan[] {
+        if (!this._player) return [];
+        const now = this.heardTime;
+        return this._player.timeline(from ?? now, to ?? now + 4);
+    }
+
+    /**
+     * The audio-clock time a press (`Input.presses`) was heard at: what the player was hearing the moment they
+     * pressed, to compare with a beat or a note's time. Exact to the press, whatever the frame rate.
+     */
+    public timeOfPress(press: { time: number }): number { return AudioManager.Instance.clock.ctxAtPerf(press.time); }
+
+    /**
+     * Seconds from the beat nearest a press to the press: negative early, positive late, null when silent. A
+     * rhythm-action game's "on the beat" test: `Math.abs(music.offBeat(press) ?? 1) < 0.08`.
+     */
+    public offBeat(press: { time: number }): number | null {
+        const t = this.timeOfPress(press);
+        const beat = this._player?.nearestBeat(t);
+        return beat === null || beat === undefined ? null : t - beat;
+    }
 
     // -----------------------------------------------------------------------------------------------
     // Serialization

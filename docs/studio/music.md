@@ -107,8 +107,8 @@ header shows the section and bar heard.
 
 As the music plays it fires, on the `audio` channel, at the Music node: **Section** (each section as it starts),
 **Transition**, **Bar**, **Beat**, **Marker** (and each marker by its own name), **Stinger**, **Loop**, **MusicStart**
-and **MusicEnd**, each as the audio clock passes it. A script listens with `@onMusicEvent` (see
-[Events](../scripting/events.md)).
+and **MusicEnd**, each as the player hears it: the output delay (a few ms on wired speakers, far more on Bluetooth)
+after the audio is made. A script listens with `@onMusicEvent` (see [Events](../scripting/events.md)).
 
 ## From a script
 
@@ -120,7 +120,10 @@ music.stinger('Victory')
 music.intensity = 0.8                 // the stems for a tense moment
 music.setLayer('Drums', -12, 2)       // dB, over seconds
 music.section ; music.bar ; music.beat
+music.songTime ; music.beatPhase      // seconds from bar 1, and 0..1 through the beat, as heard
 ```
+
+The song's clock as heard, and presses against it, are in [Audio](../scripting/audio.md#the-music-clock).
 
 ## Publishing
 

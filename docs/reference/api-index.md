@@ -151,9 +151,9 @@ Types: `ActionKind`, `ActionPhase`, `ActionState`, `CompositePart`, `InputAction
 `stepVirtualControls`, plus their types.
 
 **Runtime:** `Input` (the facade a script uses), `InputSystem`, `DeviceSampler`, `GamepadSampler`,
-`createDeviceSnapshot`, `createResolveState`, `resolveFrame`. Types: `ActionListener`,
+`createDeviceSnapshot`, `createResolveState`, `resolveFrame`, `eventTime`. Types: `ActionListener`,
 `RebindFilter`, `Unsubscribe`, `ActionChange`, `DeviceSnapshot`, `GamepadReading`, `PointerReading`,
-`ResolveResult`, `ResolveState`.
+`ResolveResult`, `ResolveState`, `InputPress` (`Input.presses`), `InputEdge`, `VirtualEdge`.
 
 See [Input (scripting)](../scripting/input.md) and [Input bindings](input-bindings.md).
 
@@ -287,7 +287,8 @@ types under their historical `Animation*` names.
 
 ## Audio
 
-`Audio`, `AudioManager`, `Sound`, `Mixer`, `MixerGraph`, `EffectRack`, `BUS_IDS`, `BUS_ID_PATTERN`, `isBusId`,
+`Audio`, `AudioManager`, `AudioClock` (the clock as heard; type `AudioClockContext`), `Sound`, `Mixer`, `MixerGraph`,
+`EffectRack`, `BUS_IDS`, `BUS_ID_PATTERN`, `isBusId`,
 `EFFECT_KINDS`, `DISTANCE_MODELS`, `DEFAULT_SOUND_SETTINGS`, `DEFAULT_SPATIAL_SETTINGS`, `defaultEffect`,
 `normalizeEffect`, `normalizeEffects`, `clampSettings`, `parseSoundSettings`, `parseSpatialSettings`, `rackShapeOf`,
 `attenuationAt`, `defaultMixerConfig`, `parseMixerConfig`, `defaultBus`, `isBuiltinBus`, `dbToGain`, `gainToDb`,

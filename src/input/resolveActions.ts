@@ -24,7 +24,7 @@
 
 import { DEFAULT_PRESS_POINT, idleState } from "./actionMap";
 import type {
-    ActionKind, ActionPhase, ActionState, InputAction, InputActionMap, InputBinding,
+    ActionKind, ActionPhase, ActionState, CompositePart, InputAction, InputActionMap, InputBinding,
 } from "./actionMap";
 import { GAMEPAD_AXES, GAMEPAD_BUTTONS, sourceKey } from "./inputSources";
 import type { BindingSource, DeviceKind, ModifierSource, MouseButton } from "./inputSources";
@@ -60,12 +60,44 @@ export interface PointerReading {
 }
 
 /**
+ * A button-like source going down or coming up, at the moment the device reported it: the input event's own
+ * `timeStamp` (keys, mouse buttons, touches on on-screen buttons) or the pad's `timestamp`, on the
+ * `performance.now()` clock. What a rhythm game judges a press by, rather than the frame it was read in.
+ */
+export interface InputEdge {
+    source: BindingSource;
+    down: boolean;
+    /** Milliseconds on the `performance.now()` clock. */
+    time: number;
+}
+
+/** One press or release of an action's button-like binding this frame (`Input.presses`). */
+export interface InputPress {
+    /** Milliseconds on the `performance.now()` clock: when the device reported it, not when the frame read it. */
+    time: number;
+    /** True for a press, false for a release. */
+    down: boolean;
+    /** Which device it came from. */
+    device: DeviceKind;
+    /** The composite part of the binding it came through (`up`, `left`, `positive`...), if it has one. */
+    part?: CompositePart;
+}
+
+/**
  * Everything the devices report this frame. The ONLY thing the DOM layer hands the resolver, and
  * deliberately made of plain sets, numbers and maps so a test can build one by hand.
  */
 export interface DeviceSnapshot {
     /** `KeyboardEvent.code` values currently down. A raw code set — no whitelist filters it. */
     keys: ReadonlySet<string>;
+    /**
+     * Codes that went down / came up since the last frame. A key tapped inside one frame is in both and not in
+     * `keys`: it still reads as down for this one frame, so the tap is never lost.
+     */
+    keysPressed: ReadonlySet<string>;
+    keysReleased: ReadonlySet<string>;
+    /** Button-like sources that went down or came up since the last frame, timestamped, in time order. */
+    edges: readonly InputEdge[];
     mouseButtons: ReadonlySet<MouseButton>;
     /** Buttons that went down / came up since the last frame ended. A click inside one frame is in both. */
     mousePressed: ReadonlySet<MouseButton>;
@@ -83,6 +115,9 @@ export interface DeviceSnapshot {
 export function createDeviceSnapshot(): DeviceSnapshot {
     return {
         keys: new Set<string>(),
+        keysPressed: new Set<string>(),
+        keysReleased: new Set<string>(),
+        edges: [],
         mouseButtons: new Set<MouseButton>(),
         mousePressed: new Set<MouseButton>(),
         mouseReleased: new Set<MouseButton>(),
@@ -125,6 +160,8 @@ export interface ResolveResult {
     states: Map<string, ActionState>;
     changed: ActionChange[];
     next: ResolveState;
+    /** Each action's timestamped presses and releases this frame, keyed like `states`; absent: none. */
+    presses: ReadonlyMap<string, readonly InputPress[]>;
 }
 
 // ---------------------------------------------------------------------------------------------------
@@ -175,10 +212,18 @@ function gamepadAxisValue(snapshot: DeviceSnapshot, axis: string, player: number
 
 function readSource(source: BindingSource, snapshot: DeviceSnapshot): Reading {
     switch (source.device) {
+        // Held, or pressed since the last frame: a tap that went down and up between two frames still reads as
+        // down for this one, so it starts here and releases on the next frame instead of never being seen.
         case 'key':
-            return { value: snapshot.keys.has(source.code) ? 1 : 0, vector: NO_VECTOR };
+            return {
+                value: snapshot.keys.has(source.code) || snapshot.keysPressed.has(source.code) ? 1 : 0,
+                vector: NO_VECTOR,
+            };
         case 'mouse':
-            return { value: snapshot.mouseButtons.has(source.button) ? 1 : 0, vector: NO_VECTOR };
+            return {
+                value: snapshot.mouseButtons.has(source.button) || snapshot.mousePressed.has(source.button) ? 1 : 0,
+                vector: NO_VECTOR,
+            };
         case 'pointer':
             return { value: snapshot.pointer[source.axis], vector: NO_VECTOR };
         case 'gamepad':
@@ -240,6 +285,22 @@ export function sourceHeld(source: BindingSource, snapshot: DeviceSnapshot): boo
         }
         default:
             return false;
+    }
+}
+
+/**
+ * Whether an edge came from what a binding reads: the same key, mouse button or on-screen button, or the same pad
+ * button on the binding's player (any player when it names none). Only button-like sources have edges.
+ */
+function edgeMatches(bound: BindingSource, edge: BindingSource): boolean {
+    switch (bound.device) {
+        case 'key': return edge.device === 'key' && edge.code === bound.code;
+        case 'mouse': return edge.device === 'mouse' && edge.button === bound.button;
+        case 'gamepad':
+            return edge.device === 'gamepad' && edge.button === bound.button
+                && (typeof bound.player !== 'number' || edge.player === bound.player);
+        case 'virtual': return edge.device === 'virtual' && edge.control === bound.control;
+        default: return false;
     }
 }
 
@@ -306,7 +367,7 @@ function louder(a: Contribution, b: Contribution): Contribution {
 
 function resolveAction(
     action: InputAction, mapName: string, snapshot: DeviceSnapshot, suppressed: ReadonlySet<string>,
-    prev: ResolveState, next: ResolveState, dt: number, consumed: SourceKeys,
+    prev: ResolveState, next: ResolveState, dt: number, consumed: SourceKeys, presses: InputPress[] | null,
 ): ActionState {
     const scratch: Vec2 = [0, 0];
 
@@ -329,6 +390,16 @@ function resolveAction(
             continue;
         // Held through a menu opening or closing (InputSystem.consumeHeld): it reads nothing until let go.
         if (consumed.size > 0 && consumed.has(sourceKey(binding.source))) continue;
+
+        // Every physical press and release counts, even one on a second key while the first is held: two keys on
+        // one lane of a rhythm game are two hits.
+        if (presses)
+            for (const edge of snapshot.edges) {
+                if (!edgeMatches(binding.source, edge.source)) continue;
+                const press: InputPress = { time: edge.time, down: edge.down, device: edge.source.device };
+                if (binding.part) press.part = binding.part;
+                presses.push(press);
+            }
 
         const reading = readSource(binding.source, snapshot);
         const slot = smoothingSlot(next, prev, `${mapName}/${action.name}/${binding.id}`, binding);
@@ -460,6 +531,10 @@ export function resolveFrame(
     const next: ResolveState = { states: {}, smoothing: {} };
     const states = new Map<string, ActionState>();
     const changed: ActionChange[] = [];
+    // Almost every frame has no edges at all: then nothing is gathered and the shared empty map is handed back.
+    const hasEdges = snapshot.edges.length > 0;
+    let presses: Map<string, InputPress[]> | null = null;
+    let scratch: InputPress[] = [];
 
     for (const map of maps) {
         const live = enabled.has(map.name);
@@ -468,13 +543,20 @@ export function resolveFrame(
         for (const action of map.actions) {
             const qualified = `${map.name}/${action.name}`;
             const previous = prev.states[qualified];
+            const gather = live && hasEdges ? scratch : null;
             const state = live
-                ? resolveAction(action, map.name, snapshot, suppressed, prev, next, dt, consumed)
+                ? resolveAction(action, map.name, snapshot, suppressed, prev, next, dt, consumed, gather)
                 : disabledState(action.kind, previous);
 
             next.states[qualified] = state;
             states.set(qualified, state);
             if (phaseChanged(previous, state)) changed.push({ map: map.name, action: action.name, state });
+            if (gather && gather.length > 0) {
+                // Edges are in time order per device; two devices on one action interleave, so sort.
+                if (gather.length > 1) gather.sort((a, b) => a.time - b.time);
+                (presses ??= new Map()).set(qualified, gather);
+                scratch = [];
+            }
         }
     }
 
@@ -490,10 +572,27 @@ export function resolveFrame(
         for (const action of map.actions)
             if (!states.has(action.name)) states.set(action.name, states.get(`${map.name}/${action.name}`)!);
 
-    return { states, changed, next };
+    // Bare names for presses follow the same rule as states: the first ENABLED map that defines the action.
+    if (presses) {
+        const bare = new Map<string, InputPress[]>();
+        for (const map of maps) {
+            if (!enabled.has(map.name)) continue;
+            for (const action of map.actions) {
+                if (bare.has(action.name)) continue;
+                const list = presses.get(`${map.name}/${action.name}`);
+                // An empty list still claims the bare name, so a later map's presses cannot leak into it.
+                bare.set(action.name, list ?? EMPTY_PRESSES);
+            }
+        }
+        for (const [name, list] of bare) if (list.length > 0) presses.set(name, list);
+    }
+
+    return { states, changed, next, presses: presses ?? NO_PRESSES };
 }
 
 const EMPTY_SET: ReadonlySet<string> = new Set<string>();
+const EMPTY_PRESSES: InputPress[] = [];
+const NO_PRESSES: ReadonlyMap<string, readonly InputPress[]> = new Map();
 
 /** Source keys (`sourceKey`) a frame skips: a set, or the keys of a map. */
 export type SourceKeys = { has(key: string): boolean; readonly size: number };

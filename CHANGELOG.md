@@ -10,6 +10,14 @@ Sections written before that are generated commit lists.
 
 ## Unreleased
 
+- **Presses at their own time, music as heard:** a key, mouse button or on-screen button tapped and let go between two
+  frames is no longer lost (it starts on the next frame and releases on the one after; a rebind capture takes it too),
+  and `Input.presses(action)` lists each press and release of the frame with the moment the device reported it, so a
+  rhythm game or a timed parry judges the press, not the frame. Music now keeps time by the audio clock as the player
+  hears it (the new `AudioClock`, from the output timestamp, smooth and never running back): its events fire when heard,
+  a few ms (wired) to 100 ms or more (Bluetooth) later than before, and the Music node reads `songTime`, `songBeat`,
+  `beatPhase`, `timeline()`, `timeOfPress(press)` and `offBeat(press)`. A game whose only sound is music no longer
+  falls silent after 30 seconds (Howler suspended the context under it).
 - **Creator foliage arrives ready:** a Cleo Creator tree, bush or grass reaches Studio as a model wearing its own
   material instance of each Creator material (the parents read-only in /Creator, the instances in Material Instances,
   kept with what was changed on them across re-publishes); projects synced before upgrade on their own. Far levels

@@ -26,8 +26,12 @@ import { GamepadSampler } from "./gamepadSampler";
 import { createResolveState, resolveFrame, sourceHeld } from "./resolveActions";
 // eventBus is a dependency-free leaf, so importing it here closes no cycle.
 import { authoring, engineEventBus } from "../core/eventBus";
-import type { ActionChange, DeviceSnapshot, ResolveState } from "./resolveActions";
+import type { ActionChange, DeviceSnapshot, InputEdge, InputPress, ResolveState } from "./resolveActions";
 import type { VirtualReading } from "./virtualControls";
+
+const NO_PRESSES: ReadonlyMap<string, readonly InputPress[]> = new Map();
+const EMPTY_PRESSES: readonly InputPress[] = [];
+const EMPTY_EDGES: readonly InputEdge[] = [];
 
 /** Called when an action changes phase. Returns nothing; throwing is the caller's problem to guard. */
 export type ActionListener = (state: ActionState, action: string, map: string) => void;
@@ -78,6 +82,9 @@ export class InputSystem {
     private _resolveState: ResolveState = createResolveState();
     private _states = new Map<string, ActionState>();
     private _changed: ActionChange[] = [];
+    private _presses: ReadonlyMap<string, readonly InputPress[]> = NO_PRESSES;
+    private _edges: readonly InputEdge[] = EMPTY_EDGES;
+    private _frameTime = 0;
 
     /** Subscribers keyed by bare or qualified action name, plus `*` for "every action". */
     private readonly _listeners = new Map<string, Set<ActionListener>>();
@@ -324,9 +331,26 @@ export class InputSystem {
      * which `Scene.update` already handles.
      */
     public beginFrame(dt: number): void {
-        const snapshot: DeviceSnapshot = { ...this._device.sample(dt), gamepads: this._gamepads.poll() };
+        const now = typeof performance !== 'undefined' ? performance.now() : 0;
+        this._frameTime = now;
+        const sampled = this._device.sample(dt);
+        const gamepads = this._gamepads.poll(now);
+        const padEdges = this._gamepads.edges;
+        // Pad edges join the DOM ones in time order; a frame with neither keeps the sampler's shared empty list.
+        const edges = padEdges.length === 0 ? sampled.edges
+            : sampled.edges.length === 0 ? padEdges
+            : [...sampled.edges, ...padEdges].sort((a, b) => a.time - b.time);
+        const snapshot: DeviceSnapshot = { ...sampled, gamepads, edges };
+        this._edges = edges;
 
-        if (this._rebindResolve) { this._captureRebind(snapshot); return; }
+        if (this._rebindResolve) {
+            this._captureRebind(snapshot);
+            // Nothing resolves while a capture listens, so nothing changed: what changed on the last real frame must
+            // not be delivered again on every frame of the capture.
+            this._changed = [];
+            this._presses = NO_PRESSES;
+            return;
+        }
 
         this._lastSnapshot = snapshot;
         if (this._consumed.size > 0)
@@ -337,6 +361,7 @@ export class InputSystem {
         this._states = result.states;
         this._changed = result.changed;
         this._resolveState = result.next;
+        this._presses = result.presses;
 
         for (const change of this._changed) this._dispatch(change);
         // Gated exactly as the property-level SCENE_CHANGED kinds are: a published game must not pay an
@@ -353,6 +378,30 @@ export class InputSystem {
 
     /** Every action that changed phase this frame. What `Scene.update` drains into node `onAction`s. */
     public get changedThisFrame(): readonly ActionChange[] { return this._changed; }
+
+    /**
+     * When this frame's input was read, ms on the `performance.now()` clock: the moment {@link beginFrame} ran.
+     * Every press this frame happened at or before it.
+     */
+    public get frameTime(): number { return this._frameTime; }
+
+    /**
+     * Every button-like device edge this frame (keys, mouse buttons, pad buttons, on-screen buttons), timestamped
+     * and in time order, whatever the action maps say: what a "press anything" prompt or a calibration listens to.
+     * Read even while a map is disabled or a screen blocks game input.
+     */
+    public get edgesThisFrame(): readonly InputEdge[] { return this._edges; }
+
+    /**
+     * An action's presses and releases this frame, each dated to the moment the device reported it rather than to
+     * the frame, in time order: by bare name (first enabled map wins) or `Map/Action`. Several in one frame when the
+     * player is quick, or when two keys bound to the action go down together; empty on most frames. Only
+     * button-like bindings (keys, mouse buttons, pad buttons, on-screen buttons) report them.
+     */
+    public presses(action: string): readonly InputPress[] {
+        if (!this._asked.has(action)) this.noteAsked(action);
+        return this._presses.get(action) ?? EMPTY_PRESSES;
+    }
 
     private _dispatch(change: ActionChange): void {
         this._notify(change.action, change);
@@ -536,8 +585,11 @@ export class InputSystem {
     /** Everything the snapshot says is active right now, as bindable sources. Order is priority. */
     private static _candidateSources(snapshot: DeviceSnapshot): BindingSource[] {
         const out: BindingSource[] = [];
+        // Held, or tapped since the last frame: a quick tap is still the key the player pressed.
         for (const code of snapshot.keys) out.push({ device: 'key', code });
+        for (const code of snapshot.keysPressed) if (!snapshot.keys.has(code)) out.push({ device: 'key', code });
         for (const button of snapshot.mouseButtons) out.push({ device: 'mouse', button });
+        for (const button of snapshot.mousePressed) if (!snapshot.mouseButtons.has(button)) out.push({ device: 'mouse', button });
 
         for (let player = 0; player < snapshot.gamepads.length; player++) {
             const pad = snapshot.gamepads[player];
@@ -651,6 +703,8 @@ export class InputSystem {
         this._resolveState = createResolveState();
         this._states = new Map();
         this._changed = [];
+        this._presses = NO_PRESSES;
+        this._edges = EMPTY_EDGES;
         this._consumed.clear();
         this._lastSnapshot = null;
         this._asked.clear();

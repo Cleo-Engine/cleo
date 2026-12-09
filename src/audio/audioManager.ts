@@ -19,6 +19,7 @@ import { OneShots, type OneShotOptions } from "./oneShots";
 import { surfaceLibrary } from "./surfaces";
 import type { MusicPlayerHost } from "./music/musicPlayer";
 import { configureCaptions } from "./captionsApi";
+import { AudioClock } from "./audioClock";
 
 /**
  * The runtime registry of playable samples, and the audio stack's single entry point.
@@ -62,6 +63,20 @@ export class AudioManager {
         // A bus added or removed can change where a sample's rack belongs: one on a missing bus plays on SFX until
         // its bus exists, and one on a deleted bus moves to SFX.
         this._mixer.onRoutesChanged(() => { for (const sound of this._sounds.values()) sound.rewire(); });
+        // Howler suspends the context 30 s after its last voice stops, counting only its own voices: music stems and
+        // stingers are buffer sources of their own, so a game whose only sound is music went silent half a minute in,
+        // its clock (and every beat, marker and rhythm note on it) stopped with it.
+        Howler.autoSuspend = false;
+    }
+
+    private _clock: AudioClock | null = null;
+    /**
+     * The audio clock as heard (audioClock.ts): what context time is leaving the speakers now, and the context time
+     * heard at any `performance.now()` moment (an input event's `timeStamp`). What music events, songTime and rhythm
+     * judging run on.
+     */
+    public get clock(): AudioClock {
+        return this._clock ??= new AudioClock(() => (this.hasWebAudio ? Howler.ctx : null));
     }
 
     public static get Instance(): AudioManager {
@@ -149,6 +164,7 @@ export class AudioManager {
     public musicHost(): MusicPlayerHost {
         return {
             ctx: () => (this.hasWebAudio ? Howler.ctx : null),
+            heard: () => this.clock.heardNow(),
             buffer: id => this.decodedBuffer(id),
             input: id => this._sounds.get(id)?.inputNode ?? null,
             slice: (id, name) => {
