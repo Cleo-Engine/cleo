@@ -1,0 +1,535 @@
+import * as cleo from 'cleo'
+import type { Node } from 'cleo'
+import { buildMusicAsset, type MusicAsset } from '../../utils/musicAssets'
+import { buildDialogueAsset, type DialogueAsset } from '../../utils/dialogueAssets'
+import { buildAiBrainAsset, type AiBrainAsset } from '../../utils/aiBrains'
+import { buildParticleSystemAsset, type ParticleSystemAsset } from '../../utils/particleSystems'
+import { buildSequenceAsset, type SequenceAsset } from '../../utils/sequenceAssets'
+import { buildSpriteAnimAsset, readSpriteAnimAsset, type SpriteAnimAsset } from '../../utils/spriteAnimAssets'
+import { buildSurfaceAsset, type SurfaceAsset } from '../../utils/surfaces'
+import { buildTilesetAsset, normalizeTilesetAsset, resliceTileset, toRuntimeTileset, type TilesetAsset } from '../../utils/tilesets'
+import { buildTerrainMaterialAsset, parseTerrainMaterialAsset, type TerrainMaterialAsset } from '../../utils/terrainMaterials'
+import { buildControllerAsset, controllerMachineOf, type AnimControllerAsset } from '../../utils/animationControllers'
+import { DEFAULT_TEXTURE_SETTINGS, fromTextureConfig, toTextureConfig, type TextureAsset, type TextureSettings } from '../../utils/textureAssets'
+import type { SoundSampleAsset } from '../../utils/soundSamples'
+import { atlasTileSize } from '../tileset/atlasGrid'
+import { byName, notFound, type BridgeHost } from './bridgeHost'
+import { nearestNames } from './inspect'
+
+// The data-backed asset kinds an agent writes with asset_write, each as Studio's own code makes, saves and links
+// it: a song is built by buildMusicAsset, checked by the engine's parseMusic, saved by saveMusicAsset (which pushes
+// it into every Music node that links it) and linked by linkMusicAssetToNode, exactly as the Music tab does. The
+// table here only says which of those each kind uses, and what of an asset the agent sees as its `data`.
+//
+// Kind names are the tools' (applications/mcp/src/catalog.mjs WRITABLE_KINDS and LINK_KINDS, which the Studio
+// suite checks against these tables).
+
+type Engine = BridgeHost['engine']
+
+export interface AssetCodec<A extends { id: string; name: string } = any> {
+  /** What the asset is called in an answer: "song", "AI brain". */
+  label: string
+  list(e: Engine): A[]
+  /** The asset's content as the agent reads and writes it (its `data`). */
+  data(e: Engine, a: A): unknown
+  /** Data for a new asset when the call gives none: the kind's own default (asset_read `example`). */
+  example(e: Engine): unknown
+  /** A new asset from data, checked by the kind's parser. Throws when the data cannot make one. */
+  build(e: Engine, name: string, data: unknown): A
+  /** The asset with new data, checked by the kind's parser. */
+  with(e: Engine, a: A, data: unknown): A
+  rename(a: A, name: string): A
+  add(e: Engine, a: A): void
+  /** Persist an edit, and push it into whatever links the asset (re-embed). */
+  save(e: Engine, a: A): void
+  remove(e: Engine, id: string): void
+  /** Assets of this kind are made only by importing (texture, sound): asset_write edits their settings. */
+  importOnly?: boolean
+}
+
+const clone = <T,>(v: T): T => (v === undefined ? v : JSON.parse(JSON.stringify(v)))
+const obj = (v: unknown): Record<string, any> => (v && typeof v === 'object' && !Array.isArray(v) ? v as Record<string, any> : {})
+
+/** A texture or tileset by name or id. */
+function textureId(e: Engine, ref: unknown): string {
+  if (typeof ref !== 'string' || !ref) throw new Error('A tileset needs `texture`: the atlas image\'s texture, by name or id (asset_import brings one in).')
+  const found = e.textures.find(t => t.id === ref) ?? byName(e.textures, ref)
+  if (found) return found.id
+  if (cleo.TextureManager.Instance.getTexture(ref)) return ref
+  throw notFound('texture', ref, e.textures)
+}
+
+const tilesetData = (e: Engine, a: TilesetAsset) => {
+  const { id: _id, name: _name, textureId: tex, textureIds: _ids, thumbnail: _t, imageWidth: _w, imageHeight: _h, columns: _c, rows: _r, ...rest } = a
+  return { texture: e.textures.find(t => t.id === tex)?.name ?? tex, ...clone(rest) }
+}
+
+const SLICING = ['tileWidth', 'tileHeight', 'margin', 'spacing', 'regions'] as const
+
+const brainData = (a: AiBrainAsset) => a.kind === 'goals'
+  ? { kind: 'goals', graph: clone(a.graph), fuzzy: clone(a.fuzzy) }
+  : { kind: 'behavior', machine: clone(a.machine), fuzzy: clone(a.fuzzy) }
+
+function brainWith(a: AiBrainAsset, raw: unknown): AiBrainAsset {
+  const d = obj(raw)
+  const kind = d.kind === 'goals' ? 'goals' : d.kind === undefined || d.kind === 'behavior' ? (d.kind ?? a.kind) : null
+  if (!kind) throw new Error('An AI brain\'s kind is "behavior" (a behaviour machine: states and transitions) or "goals" (a goal graph).')
+  return {
+    ...a, kind,
+    machine: kind === 'behavior' ? cleo.parseBehaviorMachine(d.machine ?? a.machine) : a.machine,
+    graph: kind === 'goals' ? cleo.parseGoalGraph(d.graph ?? a.graph) : a.graph,
+    fuzzy: cleo.parseFuzzyModel(d.fuzzy ?? a.fuzzy),
+  }
+}
+
+function spriteAnimWith(e: Engine, a: SpriteAnimAsset, raw: unknown): SpriteAnimAsset {
+  const d = obj(raw)
+  let tilesetId = a.tilesetId
+  if (d.tileset !== undefined) {
+    if (d.tileset === null) tilesetId = null
+    else {
+      const t = e.tilesets.find(x => x.id === d.tileset) ?? byName(e.tilesets, String(d.tileset))
+      if (!t) throw notFound('tileset', String(d.tileset), e.tilesets)
+      tilesetId = t.id
+    }
+  }
+  const read = readSpriteAnimAsset({ id: a.id, name: a.name, tilesetId, set: d.set ?? a.set, parameters: d.parameters ?? a.parameters, layout: a.layout })
+  if (!read) throw new Error('That is not a sprite animation set: {clips: [{name, frames: [{tile}], fps, loop}], defaultClip, machine?}.')
+  return read
+}
+
+function controllerWith(e: Engine, a: AnimControllerAsset, raw: unknown): AnimControllerAsset {
+  const d = obj(raw)
+  const machine = obj(d.machine ?? a.machine) as cleo.AnimationStateMachine
+  for (const key of ['parameters', 'states', 'transitions'] as const)
+    if (machine[key] !== undefined && !Array.isArray(machine[key])) throw new Error(`machine.${key} is a list.`)
+  const states = (machine.states ?? []) as cleo.AnimationState[]
+  const names = new Set<string>()
+  for (const s of states) {
+    if (!s || typeof s.name !== 'string' || !s.name) throw new Error('Every state has a name (and a clipName: the clip it plays).')
+    if (names.has(s.name)) throw new Error(`Two states are named "${s.name}".`)
+    names.add(s.name)
+  }
+  for (const t of (machine.transitions ?? []) as cleo.AnimationTransition[]) {
+    if (t.from !== '*' && !names.has(t.from)) throw new Error(`A transition leaves "${t.from}", which is no state: ${[...names].join(', ') || 'none'}.`)
+    if (!names.has(t.to)) throw new Error(`A transition goes to "${t.to}", which is no state: ${[...names].join(', ') || 'none'}.`)
+  }
+  let rigId = a.rigId
+  if (d.rig !== undefined) {
+    if (d.rig === null) rigId = undefined
+    else {
+      const rig = e.rigs.find(r => r.id === d.rig) ?? byName(e.rigs, String(d.rig))
+      if (!rig) throw notFound('rig', String(d.rig), e.rigs)
+      rigId = rig.id
+    }
+  }
+  const full = { ...{ parameters: [], states: [], transitions: [], events: [] }, ...machine } as cleo.AnimationStateMachine
+  const out: AnimControllerAsset = { ...a, machine: controllerMachineOf(full) }
+  if (rigId) out.rigId = rigId
+  else delete out.rigId
+  return out
+}
+
+/** Texture sampling settings: only the fields a texture has, normalized as Studio reads a stored config. */
+function textureSettingsWith(a: TextureAsset, raw: unknown): TextureAsset {
+  const d = obj(raw)
+  const allowed = new Set([...Object.keys(DEFAULT_TEXTURE_SETTINGS), 'lodMin', 'lodMax'])
+  for (const k of Object.keys(d)) if (!allowed.has(k)) throw new Error(`"${k}" is not a texture setting. Settings: ${[...allowed].join(', ')}.`)
+  const next = { ...a.settings, ...d } as TextureSettings
+  const round = fromTextureConfig(toTextureConfig(next))
+  return { ...a, settings: { ...round, colorSpace: next.colorSpace === 'linear' ? 'linear' : 'srgb', precision: next.precision === 'high' ? 'high' : 'low' } }
+}
+
+export const CODECS: Record<string, AssetCodec> = {
+  music: {
+    label: 'song',
+    list: e => e.musicAssets,
+    data: (_e, a: MusicAsset) => clone(a.music),
+    example: () => cleo.defaultMusic(),
+    build: (_e, name, data) => ({ ...buildMusicAsset(name), music: cleo.parseMusic(clone(data)) }),
+    with: (_e, a: MusicAsset, data) => ({ ...a, music: cleo.parseMusic(clone(data)) }),
+    rename: (a, name) => ({ ...a, name }),
+    add: (e, a) => e.addMusicAsset(a),
+    save: (e, a) => e.saveMusicAsset(a),
+    remove: (e, id) => e.removeMusicAsset(id),
+  } satisfies AssetCodec<MusicAsset>,
+  dialogue: {
+    label: 'dialogue',
+    list: e => e.dialogueAssets,
+    data: (_e, a: DialogueAsset) => clone(a.dialogue),
+    example: () => cleo.defaultDialogue(),
+    build: (_e, name, data) => ({ ...buildDialogueAsset(name), dialogue: cleo.parseDialogue(clone(data)) }),
+    with: (_e, a: DialogueAsset, data) => ({ ...a, dialogue: cleo.parseDialogue(clone(data)) }),
+    rename: (a, name) => ({ ...a, name }),
+    add: (e, a) => e.addDialogueAsset(a),
+    save: (e, a) => e.saveDialogueAsset(a),
+    remove: (e, id) => e.removeDialogueAsset(id),
+  } satisfies AssetCodec<DialogueAsset>,
+  aiBrain: {
+    label: 'AI brain',
+    list: e => e.aiBrains,
+    data: (_e, a: AiBrainAsset) => brainData(a),
+    example: () => brainData(buildAiBrainAsset('Brain', 'behavior')),
+    build: (_e, name, data) => brainWith(buildAiBrainAsset(name, obj(data).kind === 'goals' ? 'goals' : 'behavior'), data),
+    with: (_e, a: AiBrainAsset, data) => brainWith(a, data),
+    rename: (a, name) => ({ ...a, name }),
+    add: (e, a) => e.addAiBrain(a),
+    save: (e, a) => e.saveAiBrain(a),
+    remove: (e, id) => e.removeAiBrain(id),
+  } satisfies AssetCodec<AiBrainAsset>,
+  particleSystem: {
+    label: 'particle system',
+    list: e => e.particleSystems,
+    data: (_e, a: ParticleSystemAsset) => clone(a.system),
+    example: () => cleo.defaultParticleSystem(),
+    build: (_e, name, data) => ({ ...buildParticleSystemAsset(name), system: cleo.parseParticleSystem(clone(data)) }),
+    with: (_e, a: ParticleSystemAsset, data) => ({ ...a, system: cleo.parseParticleSystem(clone(data)) }),
+    rename: (a, name) => ({ ...a, name }),
+    add: (e, a) => e.addParticleSystem(a),
+    save: (e, a) => e.saveParticleSystem(a),
+    remove: (e, id) => e.removeParticleSystem(id),
+  } satisfies AssetCodec<ParticleSystemAsset>,
+  sequence: {
+    label: 'sequence',
+    list: e => e.sequences,
+    data: (_e, a: SequenceAsset) => clone(a.sequence),
+    example: () => cleo.emptySequence('Sequence'),
+    build: (_e, name, data) => buildSequenceAsset(name, cleo.parseSequence(clone(data))),
+    with: (_e, a: SequenceAsset, data) => ({ ...a, sequence: { ...cleo.parseSequence(clone(data)), name: a.name } }),
+    rename: (a, name) => ({ ...a, name, sequence: { ...a.sequence, name } }),
+    add: (e, a) => e.addSequence(a),
+    save: (e, a) => { e.saveSequence(a) },
+    remove: (e, id) => e.removeSequence(id),
+  } satisfies AssetCodec<SequenceAsset>,
+  spriteAnim: {
+    label: 'sprite animation',
+    list: e => e.spriteAnimAssets,
+    data: (e, a: SpriteAnimAsset) => ({
+      tileset: a.tilesetId ? e.tilesets.find(t => t.id === a.tilesetId)?.name ?? a.tilesetId : null,
+      set: (({ id: _i, name: _n, ...rest }) => clone(rest))(a.set),
+      ...(a.parameters?.length ? { parameters: clone(a.parameters) } : {}),
+    }),
+    example: () => ({ tileset: null, set: { clips: [{ name: 'idle', frames: [{ tile: 0 }], fps: 8, loop: 'loop' }], defaultClip: 'idle' } }),
+    build: (e, name, data) => spriteAnimWith(e, buildSpriteAnimAsset(name), data),
+    with: (e, a: SpriteAnimAsset, data) => spriteAnimWith(e, a, data),
+    rename: (a, name) => ({ ...a, name, set: { ...a.set, name } }),
+    add: (e, a) => e.addSpriteAnimAsset(a),
+    save: (e, a) => e.saveSpriteAnimAsset(a),
+    remove: (e, id) => e.removeSpriteAnimAsset(id),
+  } satisfies AssetCodec<SpriteAnimAsset>,
+  surface: {
+    label: 'sound surface',
+    list: e => e.surfaces,
+    data: (_e, a: SurfaceAsset) => (({ id: _i, name: _n, ...rest }) => clone(rest))(a),
+    example: () => (({ id: _i, name: _n, ...rest }) => rest)(buildSurfaceAsset('Surface')),
+    build: (_e, name, data) => {
+      const s = cleo.parseSurface({ ...clone(obj(data)), id: buildSurfaceAsset(name).id, name })
+      if (!s) throw new Error('That is not a surface: {footsteps?: {...}, impacts?: {...}} (asset_read {kind:"surface", example:true}).')
+      return s
+    },
+    with: (_e, a: SurfaceAsset, data) => {
+      const s = cleo.parseSurface({ ...clone(obj(data)), id: a.id, name: a.name })
+      if (!s) throw new Error('That is not a surface.')
+      return s
+    },
+    rename: (a, name) => ({ ...a, name }),
+    add: (e, a) => e.addSurface(a),
+    save: (e, a) => e.saveSurface(a),
+    remove: (e, id) => e.removeSurface(id),
+  } satisfies AssetCodec<SurfaceAsset>,
+  tileset: {
+    label: 'tileset',
+    list: e => e.tilesets,
+    data: (e, a: TilesetAsset) => tilesetData(e, a),
+    example: () => ({ texture: '<texture name>', tileWidth: 16, tileHeight: 16, margin: 0, spacing: 0, pixelsPerUnit: 16, tiles: {}, terrains: [], variantSets: [] }),
+    build: (e, name, data) => {
+      const d = obj(data)
+      const tex = textureId(e, d.texture)
+      const t = cleo.TextureManager.Instance.getTexture(tex)
+      const w = t?.width ?? 0, h = t?.height ?? 0
+      if (!(w > 0 && h > 0)) throw new Error(`The texture "${d.texture}" has no pixels yet (still loading?): try again in a moment.`)
+      const { texture: _t, ...rest } = d
+      const tile = d.tileWidth || d.tileHeight ? {} : atlasTileSize(tex, w, h)
+      return normalizeTilesetAsset(buildTilesetAsset(name, tex, w, h, { ...tile, ...clone(rest) }))
+    },
+    with: (e, a: TilesetAsset, data) => {
+      const d = obj(data)
+      if (d.texture !== undefined && textureId(e, d.texture) !== a.textureId) throw new Error('A tileset keeps its atlas texture: make a new tileset for another image.')
+      const { texture: _t, ...rest } = d
+      // A new cut re-slices: the grid is re-derived and the tiles' metadata follows them (resliceTileset).
+      const cut = Object.fromEntries(SLICING.filter(k => rest[k] !== undefined && JSON.stringify(rest[k]) !== JSON.stringify(a[k])).map(k => [k, rest[k]]))
+      const sliced = Object.keys(cut).length ? resliceTileset(a, cut as Partial<TilesetAsset>) : a
+      const others = Object.fromEntries(Object.entries(rest).filter(([k]) => !(SLICING as readonly string[]).includes(k)))
+      return normalizeTilesetAsset({ ...sliced, ...clone(others), id: a.id, name: a.name, textureId: a.textureId, columns: sliced.columns, rows: sliced.rows })
+    },
+    rename: (a, name) => ({ ...a, name }),
+    add: (e, a) => e.addTileset(a),
+    save: (e, a) => e.saveTileset(a),
+    remove: (e, id) => e.removeTileset(id),
+  } satisfies AssetCodec<TilesetAsset>,
+  terrainMaterial: {
+    label: 'landscape material',
+    list: e => e.terrainMaterials,
+    data: (_e, a: TerrainMaterialAsset) => clone(a.material),
+    example: () => new cleo.TerrainMaterial().serialize(),
+    build: (_e, name, data) => buildTerrainMaterialAsset(cleo.TerrainMaterial.parse(clone(data)), name, ''),
+    with: (_e, a: TerrainMaterialAsset, data) => {
+      const tm = parseTerrainMaterialAsset({ ...a, material: clone(data) })
+      return buildTerrainMaterialAsset(tm, a.name, a.thumbnail, a.id)
+    },
+    rename: (a, name) => ({ ...a, name }),
+    add: (e, a) => e.addTerrainMaterial(a),
+    save: (e, a) => e.updateTerrainMaterial(a.id, a),
+    remove: (e, id) => e.removeTerrainMaterial(id),
+  } satisfies AssetCodec<TerrainMaterialAsset>,
+  animController: {
+    label: 'animator',
+    list: e => e.animControllers,
+    data: (e, a: AnimControllerAsset) => ({ rig: a.rigId ? e.rigs.find(r => r.id === a.rigId)?.name ?? a.rigId : null, machine: clone(a.machine) }),
+    example: () => ({ rig: '<rig name>', machine: {
+      parameters: [{ name: 'speed', type: 'float', defaultValue: 0 }],
+      states: [{ name: 'Idle', clipName: 'Idle', loop: true, speed: 1 }, { name: 'Run', clipName: 'Run', loop: true, speed: 1 }],
+      transitions: [
+        { from: 'Idle', to: 'Run', conditions: [{ parameter: 'speed', mode: 'greater', threshold: 0.1 }] },
+        { from: 'Run', to: 'Idle', conditions: [{ parameter: 'speed', mode: 'less', threshold: 0.1 }] },
+      ],
+      events: [],
+    } }),
+    build: (e, name, data) => controllerWith(e, buildControllerAsset(name), data),
+    with: (e, a: AnimControllerAsset, data) => controllerWith(e, a, data),
+    rename: (a, name) => ({ ...a, name }),
+    add: (e, a) => e.addAnimController(a),
+    // The library change re-embeds every live character playing it (EngineContext reembedLiveMachines).
+    save: (e, a) => e.updateAnimController(a.id, a),
+    remove: (e, id) => e.removeAnimController(id),
+  } satisfies AssetCodec<AnimControllerAsset>,
+  texture: {
+    label: 'texture',
+    importOnly: true,
+    list: e => e.textures,
+    data: (_e, a: TextureAsset) => clone(a.settings),
+    example: () => clone(DEFAULT_TEXTURE_SETTINGS),
+    build: () => { throw new Error('A texture comes from an image: bring one in with asset_import, then asset_write its settings.') },
+    with: (_e, a: TextureAsset, data) => textureSettingsWith(a, data),
+    rename: (a, name) => ({ ...a, name }),
+    add: () => {},
+    save: (e, a) => e.saveTexture(a),
+    remove: () => {},
+  } satisfies AssetCodec<TextureAsset>,
+  sound: {
+    label: 'sound',
+    importOnly: true,
+    list: e => e.soundSamples,
+    data: (_e, a: SoundSampleAsset) => clone(a.settings),
+    example: () => clone(cleo.DEFAULT_SOUND_SETTINGS),
+    build: () => { throw new Error('A sound comes from an audio file: bring one in with asset_import, then asset_write its settings.') },
+    with: (_e, a: SoundSampleAsset, data) => ({ ...a, settings: cleo.parseSoundSettings({ ...clone(a.settings), ...clone(obj(data)) }) }),
+    rename: (a, name) => ({ ...a, name }),
+    add: () => {},
+    save: (e, a) => e.saveSoundSample(a),
+    remove: () => {},
+  } satisfies AssetCodec<SoundSampleAsset>,
+}
+
+// --- node links ------------------------------------------------------------------------------------------
+
+export interface AssetLink {
+  /** What links it, in an error: "a Music node". */
+  takes: string
+  fits(node: Node): boolean
+  list(e: Engine): { id: string; name: string }[]
+  /** Link `asset` to the node (null unlinks, keeping what the node holds). Returns the outline tag. */
+  apply(e: Engine, node: Node, asset: { id: string; name: string } | null): string
+  /** A refusal for this pairing beyond its type (a template that cannot be a player). */
+  check?(e: Engine, asset: { id: string; name: string }): string | null
+}
+
+/**
+ * What a node links by kind: scene_edit `assets` and asset_write `assignTo`. Each is the call Studio's own slot
+ * makes when an asset is dropped on it, so the node gets its copy and the link that keeps it current.
+ */
+export const LINKS: Record<string, AssetLink> = {
+  tileset: {
+    takes: 'a sprite or animated sprite (a tilemap\'s layers name their own)',
+    fits: n => n instanceof cleo.SpriteNode,
+    list: e => e.tilesets,
+    apply: (e, node, asset) => {
+      const sprite = node as cleo.SpriteNode
+      const full = asset ? e.tilesets.find(t => t.id === asset.id) ?? asset as TilesetAsset : null
+      sprite.tileset = full ? toRuntimeTileset(full as TilesetAsset) : null
+      if (full) sprite.tileIndex = 0
+      e.eventEmitter.emit('TEXTURES_CHANGED')
+      return `tileset=${asset?.name ?? 'none'}`
+    },
+  },
+  sequence: {
+    takes: 'a Sequence node',
+    fits: n => n instanceof cleo.SequenceNode,
+    list: e => e.sequences,
+    apply: (e, node, asset) => { e.linkSequenceToNode(node as cleo.SequenceNode, asset?.id ?? null); return `sequence=${asset?.name ?? 'none'}` },
+  },
+  particleSystem: {
+    takes: 'a Particle System node',
+    fits: n => n instanceof cleo.ParticleSystemNode,
+    list: e => e.particleSystems,
+    apply: (e, node, asset) => { e.linkParticleSystemToNode(node as cleo.ParticleSystemNode, asset?.id ?? null); return `particles=${asset?.name ?? 'none'}` },
+  },
+  spriteAnim: {
+    takes: 'an Animated Sprite',
+    fits: n => n instanceof cleo.AnimatedSpriteNode,
+    list: e => e.spriteAnimAssets,
+    apply: (e, node, asset) => {
+      e.linkSpriteAnimAssetToNode(node as cleo.AnimatedSpriteNode, asset?.id ?? null)
+      e.eventEmitter.emit('TEXTURES_CHANGED')
+      return `spriteAnim=${asset?.name ?? 'none'}`
+    },
+  },
+  music: {
+    takes: 'a Music node',
+    fits: n => n instanceof cleo.MusicNode,
+    list: e => e.musicAssets,
+    apply: (e, node, asset) => { e.linkMusicAssetToNode(node as cleo.MusicNode, asset?.id ?? null); return `music=${asset?.name ?? 'none'}` },
+  },
+  dialogue: {
+    takes: 'a Dialogue node',
+    fits: n => n instanceof cleo.DialogueNode,
+    list: e => e.dialogueAssets,
+    apply: (e, node, asset) => { e.linkDialogueAssetToNode(node as cleo.DialogueNode, asset?.id ?? null); return `dialogue=${asset?.name ?? 'none'}` },
+  },
+  aiBrain: {
+    takes: 'a Controller (its Source set to AI)',
+    fits: n => n instanceof cleo.ControllerNode,
+    list: e => e.aiBrains,
+    apply: (e, node, asset) => { e.linkBrainToController(node as cleo.ControllerNode, asset?.id ?? null); return `brain=${asset?.name ?? 'none'}` },
+  },
+  surface: {
+    takes: 'a Collider (or a 2D body)',
+    fits: n => 'surface' in (n as any) && (n instanceof cleo.ColliderNode || n instanceof cleo.Body2DNode),
+    list: e => e.surfaces,
+    apply: (_e, node, asset) => { (node as any).surface = asset?.id ?? null; return `surface=${asset?.name ?? 'default'}` },
+  },
+  playerTemplate: {
+    takes: 'a Player Spawn',
+    fits: n => n instanceof cleo.PlayerSpawnNode,
+    list: e => e.templates,
+    check: (e, asset) => {
+      const t = e.templates.find(x => x.id === asset.id)
+      const problem = t ? cleo.playerTemplateProblem(t.nodeJson) : null
+      if (!problem) return null
+      const fit = e.templates.filter(x => cleo.isPlayerTemplate(x.nodeJson)).map(x => x.name)
+      return `Template "${asset.name}" cannot be a player: ${problem}. Templates a player can be made from: ${fit.join(', ') || 'none (make one from a Character and a player Controller)'}.`
+    },
+    apply: (_e, node, asset) => { (node as cleo.PlayerSpawnNode).templateId = asset?.id ?? null; return `playerTemplate=${asset?.name ?? 'none'}` },
+  },
+}
+
+/** The asset a link names (by name or id), or null for an unlink; throws with the names there are. */
+export function linkTarget(e: Engine, kind: string, ref: string | null, extra: readonly { id: string; name: string }[] = []): { id: string; name: string } | null {
+  if (ref === null) return null
+  const link = LINKS[kind]
+  const list = [...link.list(e), ...extra]
+  const found = list.find(a => a.id === ref) ?? byName(list, ref)
+  if (!found) throw notFound(CODECS[kind]?.label ?? kind, ref, list)
+  return found
+}
+
+// --- checking what the parsers kept -------------------------------------------------------------------------
+
+/** What a value counts as when a parser leaves it out: nothing was lost. */
+const isBlank = (v: unknown) => v === undefined || v === null || v === '' || v === false || v === 0
+  || (Array.isArray(v) && v.length === 0) || (typeof v === 'object' && v !== null && !Array.isArray(v) && Object.keys(v).length === 0)
+
+/** Every key any object in `v` has, merged through arrays: the shape the parser's output allows. */
+function shapeOf(v: unknown): unknown {
+  if (Array.isArray(v)) {
+    const items = v.map(shapeOf)
+    const merged = items.reduce((a, b) => merge(a, b), undefined as unknown)
+    return [merged]
+  }
+  if (v && typeof v === 'object') {
+    const out: Record<string, unknown> = {}
+    for (const [k, x] of Object.entries(v)) out[k] = shapeOf(x)
+    return out
+  }
+  return v === undefined ? undefined : true
+}
+
+function merge(a: unknown, b: unknown): unknown {
+  if (a === undefined) return b
+  if (b === undefined) return a
+  if (Array.isArray(a) && Array.isArray(b)) return [merge(a[0], b[0])]
+  if (a && b && typeof a === 'object' && typeof b === 'object' && !Array.isArray(a) && !Array.isArray(b)) {
+    const out: Record<string, unknown> = { ...(a as object) }
+    for (const [k, x] of Object.entries(b)) out[k] = merge(out[k], x)
+    return out
+  }
+  return a
+}
+
+/**
+ * The fields of `input` that the kind's parser dropped (a misspelt key, one the format does not have): the
+ * parsers repair what they cannot read, silently, so this is how an agent learns that "loops" was never "loop".
+ * Values the parser normalized or clamped are fine; blank values left out are fine.
+ */
+export function droppedFields(input: unknown, kept: unknown): string[] {
+  const out: string[] = []
+  const walk = (inp: unknown, shape: unknown, path: string) => {
+    if (Array.isArray(inp)) {
+      const item = Array.isArray(shape) ? shape[0] : undefined
+      if (item === undefined) return
+      inp.forEach((x, i) => walk(x, item, `${path}.${i}`))
+      return
+    }
+    if (!inp || typeof inp !== 'object') return
+    if (!shape || typeof shape !== 'object' || Array.isArray(shape)) return
+    const keys = Object.keys(shape as object)
+    for (const [k, v] of Object.entries(inp)) {
+      const at = path ? `${path}.${k}` : k
+      if (!(k in (shape as object))) {
+        if (isBlank(v)) continue
+        const near = nearestNames(k, keys, 3)
+        out.push(`${at}${near.length ? ` (did you mean ${near.join(', ')}?)` : ''}`)
+      } else walk(v, (shape as Record<string, unknown>)[k], at)
+    }
+  }
+  walk(input, shapeOf(kept), '')
+  return out
+}
+
+// --- `set`: dotted paths into data ----------------------------------------------------------------------------
+
+/**
+ * Apply `set` to a copy of `data`: each key a dotted path ("sections.0.bars", "eventTracks.0.events.-" appends),
+ * each value what goes there; null deletes (a key, or an array entry). The same grammar as scene_edit `props`.
+ */
+export function applySet(data: unknown, set: Record<string, unknown>): unknown {
+  const root = clone(data ?? {}) as any
+  for (const [path, value] of Object.entries(set)) {
+    const parts = path.split('.').filter(Boolean)
+    if (!parts.length) throw new Error('A `set` key is a dotted path, e.g. "tempo" or "sections.0.bars".')
+    let at: any = root
+    for (let i = 0; i < parts.length - 1; i++) {
+      const key = Array.isArray(at) ? index(at, parts[i], path) : parts[i]
+      if (at[key] === undefined || at[key] === null) at[key] = /^\d+$|^-$/.test(parts[i + 1]) ? [] : {}
+      if (typeof at[key] !== 'object') throw new Error(`"${parts.slice(0, i + 1).join('.')}" is a ${typeof at[key]}, not an object or list: "${path}" cannot reach into it.`)
+      at = at[key]
+    }
+    const last = parts[parts.length - 1]
+    if (Array.isArray(at)) {
+      if (last === '-') { if (value !== null) at.push(clone(value)); continue }
+      const i = index(at, last, path)
+      if (value === null) at.splice(i, 1)
+      else at[i] = clone(value)
+    } else if (value === null) delete at[last]
+    else at[last] = clone(value)
+  }
+  return root
+}
+
+function index(list: unknown[], part: string, path: string): number {
+  if (part === '-') return list.length
+  if (!/^\d+$/.test(part)) throw new Error(`"${path}": "${part}" indexes a list, so it is a number (or "-" to append).`)
+  const i = Number(part)
+  if (i > list.length) throw new Error(`"${path}": the list has ${list.length} entries.`)
+  return i
+}

@@ -15,7 +15,7 @@ import { z } from 'zod';
 import { BridgeError } from './bridge.mjs';
 import { discoveryFilePath } from './discovery.mjs';
 import { EngineApi } from './engineApi.mjs';
-import { ASSET_KINDS, addTypesText } from './catalog.mjs';
+import { ASSET_KINDS, LINK_KINDS, WRITABLE_KINDS, addTypesBrief } from './catalog.mjs';
 
 /** This checkout's root: applications/mcp/src -> the engine repo. */
 const ENGINE_ROOT = process.env.CLEO_ENGINE_ROOT || path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
@@ -102,6 +102,8 @@ const materialFields = {
 
 /** Asset kinds workspace openAsset opens, and asset_list lists. */
 const assetKind = z.enum(/** @type {[string, ...string[]]} */ (ASSET_KINDS));
+/** Where a created asset is filed in the Assets explorer: a feature's folder, never the root. */
+const folder = z.string().optional().describe('Assets folder for what this makes, e.g. "/Characters/Player/Scripts" (default: its kind\'s folder, never the root).');
 
 /**
  * @typedef {{ name: string, config: { title: string, description: string, inputSchema: Record<string, any>,
@@ -217,7 +219,7 @@ export function toolDefinitions(bridge, opts = {}) {
     const op = z.looseObject({
         op: z.enum(['create', 'update', 'delete', 'move', 'attachScript', 'detachScript', 'select', 'makeTemplate', 'unpack', 'revertOverrides', 'makeVariant']),
         node: z.string().nullable().optional().describe('Target of every op but create (select null clears).'),
-        type: z.string().optional().describe(`create, by category: ${addTypesText()}`),
+        type: z.string().optional().describe(`create, by category: ${addTypesBrief()}`),
         template: z.string().optional().describe('create: a template (prefab) by name instead.'),
         model: z.string().optional().describe('create: an imported model by name instead.'),
         as: z.string().optional().describe('create: "$alias" for later ops and capture.focus.'),
@@ -225,6 +227,7 @@ export function toolDefinitions(bridge, opts = {}) {
         index: z.number().int().optional().describe('move: position among siblings.'),
         script: z.string().optional().describe('create/attachScript: script asset name.'),
         name: z.string().optional().describe('Also makeTemplate/makeVariant: the new template\'s name.'),
+        folder: z.string().optional().describe('makeTemplate/makeVariant: where the template is filed.'),
         position: vec3.optional().describe('Local metres (2D: units).'),
         rotation: vec3.optional().describe('Local Euler DEGREES.'),
         scale: vec3.optional(),
@@ -237,13 +240,8 @@ export function toolDefinitions(bridge, opts = {}) {
             + 'only: [{type: box|sphere|capsule|cylinder|plane, width/height/depth or radius/height, offset}], or "fit" (boxes the '
             + 'meshes under it). A collider is the rigid body (what is under it moves with it): props mass (0 = static), '
             + 'friction, layer, mask. A trigger fires onTriggerEnter/Exit on itself; in 2D: props size/offset.'),
-        assets: z.strictObject({
-            tileset: z.string().nullable().optional(),
-            sequence: z.string().nullable().optional(),
-            particleSystem: z.string().nullable().optional(),
-            playerTemplate: z.string().nullable().optional(),
-            spriteAnim: z.string().nullable().optional(),
-        }).optional().describe('Link library assets by name (null unlinks): sprite tileset, sequence, particle effect, playerSpawn template, animated sprite spriteAnim.'),
+        assets: z.partialRecord(z.enum(/** @type {[string, ...string[]]} */ (LINK_KINDS)), z.string().nullable()).optional()
+            .describe('Link library assets by name (null unlinks): a sprite\'s tileset, an animated sprite\'s spriteAnim, a node\'s sequence, particleSystem, music, dialogue, a controller\'s aiBrain, a collider\'s surface, a player spawn\'s playerTemplate.'),
         layers: z.array(z.record(z.string(), z.any())).optional().describe('tilemap: [{layer: id or name, lit, collision, '
             + 'visible, opacity, ySorted, locked, order, zOffset, parallax, tileset, name}], {add: name, ...}, {layer, remove: true}.'),
         replace: z.boolean().optional().describe('makeTemplate: swap the node for an instance of the new template (default true).'),
@@ -265,6 +263,7 @@ export function toolDefinitions(bridge, opts = {}) {
         inputSchema: {
             ops: z.array(op).min(1).max(500),
             label: z.string().optional().describe('Undo label.'),
+            folder: z.string().optional().describe('Where the templates and inline materials this call makes are filed.'),
             atomic: z.boolean().optional().describe('false: on a failure, keep the ops before it.'),
             capture,
         },
@@ -273,17 +272,24 @@ export function toolDefinitions(bridge, opts = {}) {
 
     relay('script_write', 'script.write', {
         title: 'Write script',
-        description: 'Create or replace a script asset (by name) with TypeScript, or patch it with `edits`, optionally attach it, '
-            + 'and check it: the runtime compile and Studio\'s type-check against the engine API. Returns diagnostics '
-            + '(line:col message) and the public fields. A script with errors is still saved: fix it and call again. The class '
-            + 'extends the type of the node it attaches to (Node attaches anywhere). Updating a script re-seeds every node using '
-            + 'it. To see it run, follow with play_control {action:"simulate", capture:true, stopAfter:true}.',
+        description: 'Create or replace a script asset (by name) with TypeScript, or patch it with `edits`, file it, optionally attach it, '
+            + 'and check it: the runtime compile and Studio\'s type-check against the engine API and the other scripts. Returns '
+            + 'diagnostics (line:col message), the public fields and its import path. A script with errors is still saved: fix it '
+            + 'and call again. The class extends the type of the node it attaches to (Node attaches anywhere), or another script\'s '
+            + 'class (import it by its path). `scripts` writes several in one call and undo step (a base class before what extends '
+            + 'it). Updating a script re-seeds every node using it. Then play_control to see it run.',
         inputSchema: {
-            name: z.string().min(1).describe('Script asset name.'),
+            name: z.string().min(1).optional().describe('Script asset name.'),
             source: z.string().min(1).optional().describe('The whole source.'),
             edits: z.array(z.strictObject({ old: z.string().min(1), new: z.string() })).min(1).max(50).optional()
                 .describe('Instead of source: exact replacements in the saved source, each `old` found exactly once.'),
             attach: z.array(ref).optional().describe('Nodes to attach it to (replacing their script), e.g. ["@selected"].'),
+            folder,
+            scripts: z.array(z.strictObject({
+                name: z.string().min(1), source: z.string().min(1).optional(),
+                edits: z.array(z.strictObject({ old: z.string().min(1), new: z.string() })).min(1).max(50).optional(),
+                attach: z.array(ref).optional(), folder: z.string().optional(),
+            })).min(1).max(30).optional().describe('Several scripts at once, instead of name/source (folder: the default for them).'),
             check: z.boolean().optional().describe('Run the type-check (default true).'),
         },
         annotations: WRITE,
@@ -307,12 +313,39 @@ export function toolDefinitions(bridge, opts = {}) {
         annotations: READ,
     }, args => engineApi.answer(args));
 
-    relay('script_read', 'script.read', {
-        title: 'Read script',
-        description: 'The source of a script asset, its base type, its public fields and the nodes in the open scene that use it.',
-        inputSchema: { name: z.string().min(1) },
+    relay('asset_read', 'asset.read', {
+        title: 'Read asset',
+        description: 'An asset\'s content: a script\'s source, fields, import path and users; a material\'s properties; a song, '
+            + 'dialogue, AI brain, particle effect, sequence, sprite animation, tileset, surface, landscape material or animator as '
+            + 'the JSON asset_write takes; other kinds as JSON. No name: that kind\'s assets. example:true: a new one\'s data, '
+            + 'the shape to write.',
+        inputSchema: {
+            kind: assetKind,
+            name: z.string().optional(),
+            example: z.boolean().optional(),
+        },
         annotations: READ,
     });
+
+    relay('asset_write', 'asset.write', {
+        title: 'Write asset',
+        description: 'Create or change a data asset by kind and name, checked by the engine\'s own parser, filed in `folder`, saved '
+            + 'into every node linking it, and linked to nodes (`assignTo`): one undo step. data replaces the content; set patches '
+            + 'paths ({"tempo":140, "sections.0.bars":16, "eventTracks.-":{...}}; null deletes). A field the format lacks is an '
+            + 'error naming the nearest. asset_read {kind, example:true} shows the shape. Textures and sounds come from '
+            + 'asset_import; here their settings (texture: {"magFilter":"nearest"}).',
+        inputSchema: {
+            kind: z.enum(/** @type {[string, ...string[]]} */ (WRITABLE_KINDS)),
+            name: z.string().min(1),
+            data: z.any().optional(),
+            set: z.record(z.string(), z.any()).optional(),
+            rename: z.string().optional(),
+            folder,
+            assignTo: z.array(ref).optional().describe('Nodes that link it (a Music node a song, a Controller a brain...).'),
+            capture,
+        },
+        annotations: WRITE,
+    }, { timeoutMs: a => 30000 + extraMs(a) });
 
     relay('material_write', 'material.write', {
         title: 'Write material',
@@ -325,6 +358,8 @@ export function toolDefinitions(bridge, opts = {}) {
         inputSchema: {
             name: z.string().min(1),
             ...materialFields,
+            instanceOf: z.string().optional().describe('Make (or update) an instance of this material: only what changes is kept, so the parent\'s later changes reach it.'),
+            folder,
             assignTo: z.array(ref).optional(),
             capture,
         },

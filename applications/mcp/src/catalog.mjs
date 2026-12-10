@@ -49,3 +49,30 @@ export const ASSET_KINDS = [
     'rig', 'aiBrain', 'particleSystem', 'sequence', 'surface', 'music', 'dialogue', 'sound', 'texture', 'tileset',
     'spriteAnim',
 ];
+
+/**
+ * The kinds asset_write makes and changes as data (Studio: agentBridge/assetCodecs.ts CODECS). Textures and sounds
+ * come from asset_import; asset_write edits their settings.
+ */
+export const WRITABLE_KINDS = [
+    'music', 'dialogue', 'aiBrain', 'particleSystem', 'sequence', 'spriteAnim', 'surface', 'tileset', 'terrainMaterial',
+    'animController', 'texture', 'sound',
+];
+
+/** What a node links by kind: scene_edit `assets` and asset_write `assignTo` (Studio: assetCodecs.ts LINKS). */
+export const LINK_KINDS = [
+    'tileset', 'sequence', 'particleSystem', 'spriteAnim', 'music', 'dialogue', 'aiBrain', 'surface', 'playerTemplate',
+];
+
+/**
+ * The `type` field's text in brief: every category, the shape lists (primitives, complex) by a few examples and
+ * their count. Every tool's schema rides on every request; the unknown-type error names the closest ids, and
+ * docs/reference/node-types.md has them all.
+ */
+export function addTypesBrief() {
+    const SHORT = { primitives: 6, complex: 6 };
+    return Object.entries(ADD_TYPES).map(([cat, ids]) => {
+        const n = /** @type {Record<string, number>} */ (SHORT)[cat];
+        return n && ids.length > n ? `${cat}: ${ids.slice(0, n).join(', ')}… (${ids.length})` : `${cat}: ${ids.join(', ')}`;
+    }).join('; ') + `. Experimental: ${EXPERIMENTAL_TYPES.join(', ')}.`;
+}

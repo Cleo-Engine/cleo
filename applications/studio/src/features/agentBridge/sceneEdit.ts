@@ -13,7 +13,8 @@ import { cryptoRandomId } from '../../utils/ids'
 import { instantiateModelAsset } from '../../utils/models'
 import { applyMaterialAsset } from '../../utils/materials'
 import { applyScriptAsset, getScriptIdOf, unlinkScript, upgradeScriptVar, type ScriptVarSchema } from '../../utils/scripts'
-import { toRuntimeTileset } from '../../utils/tilesets'
+import { LINKS, linkTarget } from './assetCodecs'
+import { folderFor, placeNew } from './placement'
 import { planLayerEdits } from './tilemapLayers'
 import { meshPositions, shapeFitSource } from '../../utils/editorHelpers'
 import { fitShapeToPoints } from '../nodeInspector/physicsEditors/shapeListOps'
@@ -90,6 +91,8 @@ export interface EditCtx {
   made: MadeMaterials
   /** Templates made by makeTemplate in this call, by lowercased name (the library is stale React state). */
   madeTemplates: Map<string, Template>
+  /** The call's folder: where the templates and materials it makes are filed (each kind's own folder without one). */
+  folder?: string
   signal?: AbortSignal
 }
 
@@ -165,10 +168,10 @@ export const OP_FIELDS: Record<string, ReadonlySet<string>> = {
   attachScript: new Set(['op', 'node', 'script']),
   detachScript: new Set(['op', 'node']),
   select: new Set(['op', 'node']),
-  makeTemplate: new Set(['op', 'node', 'name', 'replace']),
+  makeTemplate: new Set(['op', 'node', 'name', 'replace', 'folder']),
   unpack: new Set(['op', 'node']),
   revertOverrides: new Set(['op', 'node', 'field']),
-  makeVariant: new Set(['op', 'node', 'name']),
+  makeVariant: new Set(['op', 'node', 'name', 'folder']),
 }
 
 /** Fields an older version took, and what does their job now. */
@@ -206,62 +209,30 @@ function opMaterial(ctx: EditCtx, node: Node, value: unknown, nodeName?: string)
   // Named after the node as the op leaves it: a create's `name` is applied after this is worked out.
   const name = spec.name?.trim() || uniqueMaterialName(ctx.h, `${nodeName?.trim() || node.name} Material`, ctx.made)
   // Updating an existing material re-applies it everywhere it is linked (upsertMaterial propagates it).
-  return () => upsertMaterial(ctx.h, ctx.getHost, name, spec, { made: ctx.made, label: ctx.label }).asset
+  return () => upsertMaterial(ctx.h, ctx.getHost, name, spec, { made: ctx.made, label: ctx.label, folder: ctx.folder }).asset
 }
 
-interface AssetLinks { tileset?: string | null; sequence?: string | null; particleSystem?: string | null; playerTemplate?: string | null; spriteAnim?: string | null }
+/** Library assets to link by kind (assetCodecs.ts LINKS), each by name or id, or null to unlink. */
+type AssetLinks = Record<string, string | null>
 
-/** The `assets` field checked against the node and the libraries; returns the change to make. */
+/**
+ * Check every link a node is given before anything changes, and return the step that makes them: each is the call
+ * Studio's own slot makes when that asset is dropped on it (the node gets its copy, and the link that keeps it
+ * current). A template made earlier in this call can be a Player Spawn's player.
+ */
 function opAssets(ctx: EditCtx, node: Node, links: AssetLinks): () => string[] {
   const e = ctx.h.engine
   const steps: (() => string)[] = []
-  if (links.tileset !== undefined) {
-    if (!(node instanceof cleo.SpriteNode))
-      throw new Error(`"${node.name}" is a ${node.nodeType}: a tileset links to a sprite or animated sprite (a tilemap's layers are painted in Studio).`)
-    const asset = links.tileset === null ? null : byName(e.tilesets, links.tileset)
-    if (links.tileset !== null && !asset) throw notFound('tileset', links.tileset, e.tilesets)
-    steps.push(() => {
-      node.tileset = asset ? toRuntimeTileset(asset) : null
-      if (asset) node.tileIndex = 0
-      e.eventEmitter.emit('TEXTURES_CHANGED')
-      return asset ? `tileset=${asset.name}` : 'tileset=none'
-    })
-  }
-  if (links.sequence !== undefined) {
-    if (!(node instanceof cleo.SequenceNode)) throw new Error(`"${node.name}" is a ${node.nodeType}: a sequence links to a sequence node.`)
-    const asset = links.sequence === null ? null : byName(e.sequences, links.sequence)
-    if (links.sequence !== null && !asset) throw notFound('sequence', links.sequence, e.sequences)
-    steps.push(() => { ctx.getHost().engine.linkSequenceToNode(node, asset?.id ?? null); return `sequence=${asset?.name ?? 'none'}` })
-  }
-  if (links.particleSystem !== undefined) {
-    if (!(node instanceof cleo.ParticleSystemNode)) throw new Error(`"${node.name}" is a ${node.nodeType}: a particle system links to a particle system node.`)
-    const asset = links.particleSystem === null ? null : byName(e.particleSystems, links.particleSystem)
-    if (links.particleSystem !== null && !asset) throw notFound('particle system', links.particleSystem, e.particleSystems)
-    steps.push(() => { ctx.getHost().engine.linkParticleSystemToNode(node, asset?.id ?? null); return `particles=${asset?.name ?? 'none'}` })
-  }
-  if (links.spriteAnim !== undefined) {
-    if (!(node instanceof cleo.AnimatedSpriteNode)) throw new Error(`"${node.name}" is a ${node.nodeType}: a sprite animation links to an animated sprite.`)
-    const asset = links.spriteAnim === null ? null : byName(e.spriteAnimAssets, links.spriteAnim)
-    if (links.spriteAnim !== null && !asset) throw notFound('sprite animation', links.spriteAnim, e.spriteAnimAssets)
-    steps.push(() => {
-      ctx.getHost().engine.linkSpriteAnimAssetToNode(node, asset?.id ?? null)
-      e.eventEmitter.emit('TEXTURES_CHANGED')
-      return `spriteAnim=${asset?.name ?? 'none'}`
-    })
-  }
-  if (links.playerTemplate !== undefined) {
-    if (!(node instanceof cleo.PlayerSpawnNode)) throw new Error(`"${node.name}" is a ${node.nodeType}: a player template goes on a Player Spawn.`)
-    const name = links.playerTemplate
-    const asset = name === null ? null : byName(e.templates, name) ?? e.templates.find(t => t.id === name)
-    if (name !== null && !asset) throw notFound('template', name, e.templates)
-    if (asset) {
-      const problem = cleo.playerTemplateProblem(asset.nodeJson)
-      if (problem) {
-        const fit = e.templates.filter(t => cleo.isPlayerTemplate(t.nodeJson)).map(t => t.name)
-        throw new Error(`Template "${asset.name}" cannot be a player: ${problem}. Templates a player can be made from: ${fit.join(', ') || 'none (make one from a Character and a player Controller)'}.`)
-      }
+  for (const [kind, ref] of Object.entries(links)) {
+    const link = LINKS[kind]
+    if (!link) throw new Error(`assets.${kind}: links are ${Object.keys(LINKS).join(', ')}.`)
+    if (!link.fits(node)) throw new Error(`"${node.name}" is a ${node.nodeType}: a ${kind} links to ${link.takes}.`)
+    const asset = linkTarget(e, kind, ref, kind === 'playerTemplate' ? [...ctx.madeTemplates.values()] : [])
+    if (asset && link.check) {
+      const refusal = link.check(e, asset)
+      if (refusal) throw new Error(refusal)
     }
-    steps.push(() => { node.templateId = asset?.id ?? null; return `playerTemplate=${asset?.name ?? 'none'}` })
+    steps.push(() => link.apply(ctx.getHost().engine, node, asset))
   }
   return () => steps.map(s => s())
 }
@@ -550,6 +521,7 @@ async function opMakeTemplate(ctx: EditCtx, op: any): Promise<string> {
   const built = await buildTemplateFromNode(node, { scripts: h.engine.scripts }, h.engine.scriptAssets)
   // A template is named after its root node (its tab saves it under the root's name), so the root is renamed.
   const template: Template = { ...built, name, nodeJson: { ...built.nodeJson, name } }
+  placeNew('template', template.id, op.folder ?? ctx.folder)
   const add = () => ctx.getHost().engine.addTemplate(template)
   add()
   // Under the call's node changes: undone after the instance is gone, redone before it comes back.
@@ -669,6 +641,7 @@ async function opMakeVariant(ctx: EditCtx, op: any): Promise<string> {
   }
   content.nodeJson.name = name
   const variant = variantFromContent(base, content, cryptoRandomId(), name)
+  placeNew('template', variant.id, op.folder ?? ctx.folder)
   const add = () => ctx.getHost().engine.addTemplate(variant)
   add()
   h.history.pushFirst({ label: ctx.label, undo: () => ctx.getHost().engine.removeTemplate(variant.id), redo: add })
@@ -715,16 +688,22 @@ export async function sceneEdit(p: any, getHost: GetHost, signal?: AbortSignal):
   const ops: any[] = Array.isArray(p.ops) ? p.ops : []
   // Every op's fields first: a misspelt field costs nothing, and the message names what the op takes.
   for (let i = 0; i < ops.length; i++) {
-    try { checkOpFields(ops[i]) } catch (err) {
+    try {
+      checkOpFields(ops[i])
+      if (ops[i]?.folder !== undefined) folderFor('template', ops[i].folder)
+    } catch (err) {
       return { text: `Op ${i + 1} (${ops[i]?.op}): ${err instanceof Error ? err.message : String(err)}\nNothing was changed.`, isError: true }
     }
+  }
+  if (p.folder !== undefined) {
+    try { folderFor('template', p.folder) } catch (err) { return { text: `${err instanceof Error ? err.message : String(err)}\nNothing was changed.`, isError: true } }
   }
   const done: string[] = []
   // Widened on purpose: it is assigned inside the transaction's callback, which narrowing cannot see.
   let failure = null as string | null
   const ctx: EditCtx = {
     h, getHost, scene, aliases: new Map(), track: async () => {}, label,
-    selectedId: h.engine.selectedNode ?? null, made: new Map(), madeTemplates: new Map(), signal,
+    selectedId: h.engine.selectedNode ?? null, made: new Map(), madeTemplates: new Map(), folder: p.folder, signal,
   }
   try {
     await h.history.transaction(label, async track => {

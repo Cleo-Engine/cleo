@@ -1,11 +1,12 @@
 import { Material, type Node } from 'cleo'
 import { buildMaterialAsset, type MaterialAsset } from '../../utils/materials'
-import { isMaterialInstance } from '../../utils/materialInstances'
+import { buildInstanceAsset, isMaterialInstance } from '../../utils/materialInstances'
 import { renderMaterialAssetThumbnail } from '../../utils/modelThumbnails'
 import type { TextureAsset } from '../../utils/textureAssets'
 import { byName, notFound, type BridgeHost, type GetHost } from './bridgeHost'
 import { nearestNames, round, simpleValue } from './inspect'
 import { isLockedInCopy } from '../../utils/copyEditing'
+import { folderFor, placeNew } from './placement'
 
 // Materials as the agent writes them: a spec (a shading model, colours, texture slots by texture NAME, any
 // other property) applied to the asset's SERIALIZED form and read back through Material.parse, so exactly
@@ -268,7 +269,7 @@ export function uniqueMaterialName(h: BridgeHost, base: string, made?: MadeMater
  * everywhere the material is used. With `label`, it is an undo entry of the open transaction, under the
  * call's node changes (pushFirst): undone after them, redone before them. Its thumbnail follows later.
  */
-export function upsertMaterial(h: BridgeHost, getHost: GetHost, name: string, spec: MaterialSpec, opts: { made?: MadeMaterials; label?: string } = {}): { asset: MaterialAsset; created: boolean; retyped: boolean } {
+export function upsertMaterial(h: BridgeHost, getHost: GetHost, name: string, spec: MaterialSpec, opts: { made?: MadeMaterials; label?: string; folder?: string } = {}): { asset: MaterialAsset; created: boolean; retyped: boolean; filed?: string } {
   const existing = findMaterial(h, name, opts.made)
   const existingKind = existing ? materialKind(existing.material) : null
   if (existing && !['pbr', 'foliage', 'cel', 'unlit'].includes(existingKind!) && !spec.type)
@@ -287,6 +288,8 @@ export function upsertMaterial(h: BridgeHost, getHost: GetHost, name: string, sp
   const { material } = buildChecked(json, spec)
   const asset = buildMaterialAsset(material, existing?.name ?? name, existing?.thumbnail ?? '', existing?.id)
   const prev = existing
+  // A new material is filed in a folder (the call's, else /Materials), never at the project root.
+  const filed = prev ? undefined : placeNew('material', asset.id, opts.folder)
 
   const apply = (next: MaterialAsset, before: MaterialAsset | undefined) => {
     const e = getHost().engine
@@ -312,7 +315,39 @@ export function upsertMaterial(h: BridgeHost, getHost: GetHost, name: string, sp
       if (thumbnail && current) getHost().engine.updateMaterial(asset.id, { ...current, thumbnail })
     }).catch(() => { /* a thumbnail is cosmetic */ })
   }
-  return { asset, created: !existing, retyped }
+  return { asset, created: !existing, retyped, filed }
+}
+
+/**
+ * Create or update the material INSTANCE `name` of the material `parentName`: the parent's look with only what
+ * `spec` changes kept as the instance's overrides, so a later change to the parent reaches it (what the material
+ * tab's "New instance" makes). A new one lands in `folder`, else beside its parent in MaterialInstances.
+ */
+export function upsertInstance(h: BridgeHost, getHost: GetHost, name: string, parentName: string, spec: MaterialSpec, opts: { label: string; folder?: string }): { asset: MaterialAsset; created: boolean } {
+  const parent = findMaterial(h, parentName)
+  if (!parent) throw notFound('material to make an instance of', parentName, h.engine.materials.filter(m => !isMaterialInstance(m)))
+  if (isMaterialInstance(parent)) throw new Error(`"${parent.name}" is an instance itself: make the instance of its parent material.`)
+  if (spec.type && spec.type !== materialKind(parent.material)) throw new Error(`An instance keeps its parent's type (${materialKind(parent.material)}).`)
+  const json = JSON.parse(JSON.stringify(parent.material))
+  applySpec(json, spec, h.engine.textures)
+  buildChecked(json, spec)
+  const overrides: Record<string, unknown> = {}
+  for (const [k, v] of Object.entries(json)) if (JSON.stringify(v) !== JSON.stringify(parent.material[k])) overrides[k] = v
+  const existing = findMaterial(h, name)
+  if (existing && !(isMaterialInstance(existing) && existing.instance.parentMaterialId === parent.id))
+    throw new Error(`A material named "${name}" exists already and is not an instance of "${parent.name}": pass another name.`)
+  if (existing) {
+    const prev = existing
+    const next = buildInstanceAsset(parent, { id: prev.id, name: prev.name, overrides, owner: (prev as any).instance.owner })
+    const apply = (a: MaterialAsset) => { const e = getHost().engine; e.updateMaterial(a.id, a); e.propagateMaterialAsset(a) }
+    apply(next)
+    h.history.pushFirst({ label: opts.label, undo: () => apply(prev), redo: () => apply(next) })
+    return { asset: next, created: false }
+  }
+  const made = h.engine.createMaterialInstance(parent, { name, overrides, ...(opts.folder !== undefined ? { folder: folderFor('material', opts.folder) } : {}) })
+  if (!made) throw new Error(`Could not make an instance of "${parent.name}".`)
+  h.history.pushFirst({ label: opts.label, undo: () => getHost().engine.removeMaterial(made.id), redo: () => getHost().engine.addMaterial(made) })
+  return { asset: made, created: true }
 }
 
 /** One line per property for the agent: `name=value`, numbers rounded. */
