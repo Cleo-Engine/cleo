@@ -627,5 +627,6 @@ export class MusicPlayer {
         this._stemGains.clear();
         this._events = [];
         this._pending = null;
+        this._paused = null;
     }
 }

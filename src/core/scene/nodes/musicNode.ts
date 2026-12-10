@@ -138,6 +138,8 @@ export class MusicNode extends Node {
 
     /** Fade out over `fade` seconds and stop. */
     public stop(fade = 0.5): void { this._player?.stop(fade); }
+    /** Stop at once and let go of the player (its scene is being dropped); a later play makes a new one. */
+    public dispose(): void { this._player?.dispose(); this._player = null; this._pausedByGame = false; }
     public pause(): void { this._player?.pause(); }
     public resume(): void { this._player?.resume(); }
 

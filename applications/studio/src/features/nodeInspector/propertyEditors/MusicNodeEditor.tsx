@@ -35,7 +35,8 @@ export default function MusicNodeEditor(props: { node: MusicNode }) {
   const [where, setWhere] = useState('')
   useEffect(() => {
     const id = window.setInterval(() => {
-      if (!isPlayMode && node.isPlaying) node.frame(false)
+      // A node whose scene is gone (the play scene a Stop dropped, still shown here) is stepped no more.
+      if (!isPlayMode && node.isPlaying && node.scene) node.frame(false)
       setWhere(node.isPlaying && node.section ? `${node.section} · ${node.bar}.${node.beat}` : '')
     }, 50)
     return () => window.clearInterval(id)

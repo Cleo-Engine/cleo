@@ -6,6 +6,7 @@ import { MUSIC_CHANNEL } from '../src/audio/audioEvents';
 import { getChannel } from '../src/core/events/hub';
 import { MusicNode } from '../src/core/scene/nodes/musicNode';
 import { Node } from '../src/core/scene/nodes/node';
+import { Scene } from '../src/core/scene/scene';
 import { parseNodeJson } from '../src/core/scene/nodes/parseNodeJson';
 import { FakeAudioContext, FakeBuffer, type FakeNode } from './helpers/fakeAudioContext';
 
@@ -211,6 +212,27 @@ describe('the music player', () => {
 });
 
 describe('a Music node', () => {
+    it('falls silent for good when its scene is dropped, a looping section too (Studio\'s Stop)', () => {
+        const ctx = new FakeAudioContext();
+        const scene = new Scene();
+        const node = new MusicNode('Score', { music: piece(), playOnStart: false });
+        scene.addNode(node);
+        // Its player on the fake context, playing a looping section: sources with no end of their own.
+        const player = new MusicPlayer(node.music, host(ctx), 'Theme');
+        (node as any)._player = player;
+        player.play();
+        for (let t = 0; t <= 0.5; t += 0.1) { ctx.currentTime = t; player.update(); }
+        const started = sources(ctx).filter(s => s.starts.length);
+        expect(started.length).toBeGreaterThan(0);
+        expect(started.some(s => s.loop && !s.stops.length)).toBe(true);
+
+        scene.dispose();
+
+        expect(started.every(s => s.stops.length > 0)).toBe(true);
+        expect(player.isPlaying).toBe(false);
+        expect(node.isPlaying).toBe(false);
+    });
+
     it('keeps its music and settings through a save', async () => {
         const node = new MusicNode('Score', { musicId: 'theme', musicName: 'Theme', music: piece(), playOnStart: false, volume: 0.5, intensity: 0.3, pausesWithGame: true });
         const json = await node.serialize() as any;

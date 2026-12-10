@@ -5932,18 +5932,18 @@ export function EngineProvider(props: { children: React.ReactNode }) {
   // ---- Music -----------------------------------------------------------------------------------------
   const { enterMusicEditor, saveMusicAsset, linkMusicAssetToNode } = useMusicEditor({
     musicAssetsRef, tabsRef, setTabs, addMusicAsset, updateMusicAsset, setActiveTab, commitTab, clearTabDirty,
-    liveScenes: () => liveScenes(), onScenesChanged: () => eventEmitter.current.emit('SCENE_CHANGED'),
+    liveScenes: () => liveScenes(), onScenesChanged: () => eventEmitter.current.emit('SCENE_CHANGED'), withoutDirty,
   });
   // ---- Dialogue --------------------------------------------------------------------------------------
   const { enterDialogueEditor, saveDialogueAsset, linkDialogueAssetToNode } = useDialogueEditor({
     dialogueAssetsRef, tabsRef, setTabs, addDialogueAsset, updateDialogueAsset, setActiveTab, commitTab, clearTabDirty,
-    liveScenes: () => liveScenes(), onScenesChanged: () => eventEmitter.current.emit('SCENE_CHANGED'),
+    liveScenes: () => liveScenes(), onScenesChanged: () => eventEmitter.current.emit('SCENE_CHANGED'), withoutDirty,
   });
   // ---- Sprite animation ------------------------------------------------------------------------------
   const { enterSpriteAnimEditor, saveSpriteAnimAsset, linkSpriteAnimAssetToNode } = useSpriteAnimEditor({
     spriteAnimAssetsRef, tilesetsRef, templatesRef, updateTemplate, tabsRef, setTabs, addSpriteAnimAsset, updateSpriteAnimAsset,
     setActiveTab, commitTab, clearTabDirty,
-    liveScenes: () => liveScenes(), onScenesChanged: () => eventEmitter.current.emit('SCENE_CHANGED'),
+    liveScenes: () => liveScenes(), onScenesChanged: () => eventEmitter.current.emit('SCENE_CHANGED'), withoutDirty,
   });
   // The game's surface library follows Studio's (and the project's default), so a Play hears what is authored.
   useEffect(() => { surfaceLibrary.configure(surfaces, audioSettings.defaultSurface); }, [surfaces, audioSettings.defaultSurface]);

@@ -28,6 +28,8 @@ export function useSpriteAnimEditor(deps: {
   clearTabDirty: (id: string) => void
   liveScenes: () => Scene[]
   onScenesChanged: () => void
+  /** Run `fn` with no change it makes marking a tab unsaved. */
+  withoutDirty: (fn: () => void) => void
 }) {
   const { spriteAnimAssetsRef, tabsRef, setTabs, addSpriteAnimAsset, updateSpriteAnimAsset, setActiveTab, commitTab, clearTabDirty } = deps
 
@@ -65,8 +67,12 @@ export function useSpriteAnimEditor(deps: {
     spriteAnimAssetsRef.current = spriteAnimAssetsRef.current.map(a => (a.id === asset.id ? asset : a))
     const tileset = tilesetOf(asset)
     let n = 0
-    for (const scene of deps.liveScenes()) n += reembedSpriteAnim(scene, asset, tileset)
-    if (n) deps.onScenesChanged()
+    // Propagation, not an edit: run so neither this tab (its mark cleared below) nor the scene on screen is marked unsaved
+    // by it. A scene refreshes a linked node's copy again as it loads (utils/sceneResync.ts).
+    deps.withoutDirty(() => {
+      for (const scene of deps.liveScenes()) n += reembedSpriteAnim(scene, asset, tileset)
+      if (n) deps.onScenesChanged()
+    })
     let templates = 0
     for (const t of deps.templatesRef.current) {
       const nodeJson = reembedSpriteAnimInJson(t.nodeJson, asset)

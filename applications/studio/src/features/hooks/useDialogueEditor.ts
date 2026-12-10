@@ -20,6 +20,8 @@ export function useDialogueEditor(deps: {
   clearTabDirty: (id: string) => void
   liveScenes: () => Scene[]
   onScenesChanged: () => void
+  /** Run `fn` with no change it makes marking a tab unsaved. */
+  withoutDirty: (fn: () => void) => void
 }) {
   const { dialogueAssetsRef, tabsRef, setTabs, addDialogueAsset, updateDialogueAsset, setActiveTab, commitTab, clearTabDirty } = deps
 
@@ -46,8 +48,12 @@ export function useDialogueEditor(deps: {
     updateDialogueAsset(asset.id, asset)
     dialogueAssetsRef.current = dialogueAssetsRef.current.map(m => (m.id === asset.id ? asset : m))
     let n = 0
-    for (const scene of deps.liveScenes()) n += reembedDialogue(scene, asset)
-    if (n) deps.onScenesChanged()
+    // Propagation, not an edit: run so neither this tab (its mark cleared below) nor the scene on screen is marked unsaved
+    // by it. A scene refreshes a linked node's copy again as it loads (utils/sceneResync.ts).
+    deps.withoutDirty(() => {
+      for (const scene of deps.liveScenes()) n += reembedDialogue(scene, asset)
+      if (n) deps.onScenesChanged()
+    })
     const open = tabsRef.current.find(t => t.kind === 'dialogue' && t.dialogueId === asset.id)
     if (open) {
       clearTabDirty(open.id)

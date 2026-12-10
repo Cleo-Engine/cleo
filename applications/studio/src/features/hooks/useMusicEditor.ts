@@ -20,6 +20,8 @@ export function useMusicEditor(deps: {
   clearTabDirty: (id: string) => void
   liveScenes: () => Scene[]
   onScenesChanged: () => void
+  /** Run `fn` with no change it makes marking a tab unsaved. */
+  withoutDirty: (fn: () => void) => void
 }) {
   const { musicAssetsRef, tabsRef, setTabs, addMusicAsset, updateMusicAsset, setActiveTab, commitTab, clearTabDirty } = deps
 
@@ -46,8 +48,12 @@ export function useMusicEditor(deps: {
     updateMusicAsset(asset.id, asset)
     musicAssetsRef.current = musicAssetsRef.current.map(m => (m.id === asset.id ? asset : m))
     let n = 0
-    for (const scene of deps.liveScenes()) n += reembedMusic(scene, asset)
-    if (n) deps.onScenesChanged()
+    // Propagation, not an edit: run so neither this tab (its mark cleared below) nor the scene on screen is marked unsaved
+    // by it. A scene refreshes a linked node's copy again as it loads (utils/sceneResync.ts).
+    deps.withoutDirty(() => {
+      for (const scene of deps.liveScenes()) n += reembedMusic(scene, asset)
+      if (n) deps.onScenesChanged()
+    })
     const open = tabsRef.current.find(t => t.kind === 'music' && t.musicId === asset.id)
     if (open) {
       clearTabDirty(open.id)

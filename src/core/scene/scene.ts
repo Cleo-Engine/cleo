@@ -580,6 +580,11 @@ export class Scene {
         // Voices outlive the scene that started them — a Howl is owned by the AudioManager, not here —
         // so a scene torn down mid-play would otherwise keep sounding over the next one.
         for (const sound of this.sounds) sound.stop();
+        // Music is no Howl: its stems are buffer sources scheduled ahead on the shared context, and a looping section's
+        // has no end. Nothing else stops them once the scene is dropped (a Stop releases the play scene this way, with no
+        // despawn), so they would play on under the next scene, a looping one forever. A dialogue's voice and caption too.
+        for (const music of this.musics) music.dispose();
+        for (const dialogue of this.dialogues) dialogue.stop(false);
 
         for (const landscape of this.landscapes) landscape.terrain.dispose();
         for (const tilemap of this.tilemaps) tilemap.tilemap.dispose();
