@@ -5,7 +5,6 @@ import TransformGizmoView, { type GizmoBus } from '@cleo/app-kit/gizmo/Transform
 import BoxVolumeGizmoView, { type VolumeTarget } from '@cleo/app-kit/gizmo/BoxVolumeGizmo';
 import type { TransformPatch } from '@cleo/app-kit/gizmo/gizmoDrag';
 import type { GizmoMode, GizmoSpace } from '@cleo/app-kit/gizmo/types';
-import { captureViewport, isViewportCaptured, releaseViewport } from '@cleo/app-kit/utils/pointerCapture';
 import { fluidDims } from '../fluidCpu';
 import { MIN_REGION, normaliseFx, type FxParams } from '../fxParams';
 import type { FxBody, FxScene } from '../fxScene';
@@ -213,15 +212,13 @@ export function FxGizmos({ instance, scene, bus, stage, volume, viewportRef, par
     return () => { bus.off('GIZMO_DRAG_START', onStart); bus.off('GIZMO_DRAG_END', onEnd); };
   }, [bus]);
 
-  // Orbit and pan drags capture the mouse, as Studio's viewport does (EngineViewport): once a press
-  // has moved 5 px -- so a plain click never hides the cursor -- and never under a gizmo drag, which takes
-  // the capture itself. A press and release in place is a click: it selects.
+  // A press and release in place is a click: it selects. A press that moved 5 px is an orbit or a pan (the
+  // workspace's viewport captures the mouse for it, app/workspace.tsx), never a click.
   useEffect(() => {
     const el = viewportRef.current;
     if (!el || !instance) return;
     let down: { x: number; y: number; button: number } | null = null;
     let dragged = false;
-    let captured = false;
     const onDown = (e: MouseEvent) => {
       if ((e.target as HTMLElement | null)?.closest?.('[data-cleo-overlay]')) return;
       down = { x: e.clientX, y: e.clientY, button: e.button };
@@ -231,14 +228,12 @@ export function FxGizmos({ instance, scene, bus, stage, volume, viewportRef, par
       if (!down || dragged || gizmoDragging.current) return;
       if (Math.hypot(e.clientX - down.x, e.clientY - down.y) <= 5) return;
       dragged = true;
-      if (!isViewportCaptured()) { captureViewport(instance); captured = true; }
     };
     const onUp = (e: MouseEvent) => {
       const start = down;
       const wasDrag = dragged;
       down = null;
       dragged = false;
-      if (captured) { captured = false; if (isViewportCaptured()) releaseViewport(); }
       if (!start || wasDrag || e.button !== 0 || start.button !== 0) return;
       if (performance.now() - lastDragEnd.current < 150) return;
       if ((e.target as HTMLElement | null)?.closest?.('[data-cleo-overlay]')) return;
@@ -268,7 +263,6 @@ export function FxGizmos({ instance, scene, bus, stage, volume, viewportRef, par
       el.removeEventListener('mousedown', onDown);
       document.removeEventListener('mousemove', onMove);
       document.removeEventListener('mouseup', onUp);
-      if (captured && isViewportCaptured()) releaseViewport();
     };
   }, [instance, viewportRef]);
 

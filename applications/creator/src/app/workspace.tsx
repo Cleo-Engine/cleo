@@ -4,6 +4,8 @@ import { isTextEntryEvent } from 'cleo';
 import { DockShell, lockAnchorPanel } from '@cleo/app-kit/layout/DockShell';
 import ConsolePanel from '@cleo/app-kit/feedback/ConsolePanel';
 import { ViewportHost } from '@cleo/app-kit/engine/ViewportHost';
+import { useEngineHost } from '@cleo/app-kit/engine/EngineHost';
+import { useViewportDragCapture } from '@cleo/app-kit/engine/useViewportDragCapture';
 import { ParamForm } from '@cleo/app-kit/params/ParamForm';
 import type { GenericParamSpec } from '@cleo/app-kit/params/ParamField';
 import {
@@ -94,6 +96,17 @@ const RIGHT_WIDTH = 340;
 
 const Renderers = createContext<Record<string, () => ReactNode>>({});
 
+/**
+ * The viewport, where a camera drag captures the mouse and a right-click opens no browser menu, as in Studio
+ * (useViewportDragCapture). Uses the mode's own ref when it passes one (gizmos and picking read it).
+ */
+function CreatorViewport({ viewportRef, children }: { viewportRef?: RefObject<HTMLDivElement>; children: ReactNode }) {
+  const own = useRef<HTMLDivElement>(null);
+  const ref = viewportRef ?? own;
+  useViewportDragCapture(ref, useEngineHost().eventEmitter);
+  return <ViewportHost viewportRef={ref}>{children}</ViewportHost>;
+}
+
 function PanelSlot({ id }: { id: string }) {
   const render = useContext(Renderers)[id];
   return <>{render?.()}</>;
@@ -103,7 +116,7 @@ export function CreatorWorkspace(props: CreatorWorkspaceProps) {
   const { id, page, toolbar, assetState, asset, toolbarStatus, primaryAction, left, right, bottom = [], viewport, viewportRef, generation } = props;
 
   const renderers: Record<string, () => ReactNode> = {
-    viewport: () => <ViewportHost viewportRef={viewportRef}>{viewport}</ViewportHost>,
+    viewport: () => <CreatorViewport viewportRef={viewportRef}>{viewport}</CreatorViewport>,
     console: () => <ConsolePanel />,
     assets: () => <AssetsPanel />,
   };

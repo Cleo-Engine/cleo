@@ -10,6 +10,10 @@ Sections written before that are generated commit lists.
 
 ## Unreleased
 
+- **Fixed: a right-drag in the Creator's viewport opened the browser's menu:** a drag in any Creator tool now captures
+  the mouse as the Editor's viewport does, whichever button turns or pans the view (the cursor hides once the press
+  has moved a few pixels and comes back when the button is let go), and a right-click over the view opens no menu.
+  A drag on a joint, a gizmo or a brush is left to it. The app kit gains `useViewportDragCapture`.
 - **The music tab's tempo lane:** a lane of its own under the ruler for the music's tempo and meter changes, the tempo
   along its top row and the meter along its bottom one. Click a row to add a change there (a tempo change on the grid,
   a meter change on the nearest bar), drag one to move it, double-click one to set it (the opening tempo and meter at

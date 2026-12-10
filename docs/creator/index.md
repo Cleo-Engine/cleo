@@ -71,7 +71,10 @@ Every tool is laid out the same way, so what you learn in one carries to the oth
 - **Left dock** — what is being built: the World's layers, the FX scene. Foliage and Motion have none
   (Motion poses the figure in the viewport, its keys on the Timeline).
 - **Viewport** — the live preview. Numbers top-left; the **Stage** menu, the tool's controls and
-  **Frame** top-right. **F** frames the asset in every tool.
+  **Frame** top-right. **F** frames the asset in every tool. Left-drag turns the view, right- or
+  middle-drag pans it, the wheel zooms. As in the Editor, a drag captures the mouse once it has moved a
+  few pixels (the cursor hides and the drag runs past the panel's edge) and lets it go when the button
+  comes up; a right-click never opens the browser's menu over the view.
 - **Right dock** — **Parameters** first, with the preset name, **Reset** and **Presets ▾** at its top,
   then the tool's other tabs: Materials, LOD, Bake, Export, Parts.
 - **Bottom** — **Assets** and the **Console**, with the World's **Map** and the Motion's **Timeline** beside
