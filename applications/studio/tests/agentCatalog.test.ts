@@ -4,7 +4,7 @@ import path from 'node:path'
 import { ADD_ITEMS, ADD_CATEGORIES } from '../src/features/sceneInspector/addCatalog'
 import { LIBRARIES, OPENERS } from '../src/features/agentBridge/libraries'
 // The MCP server's own catalog: plain data, read here so it cannot drift from Studio's.
-import { ADD_TYPES, ALL_ADD_TYPES, ASSET_KINDS, EXPERIMENTAL_TYPES, LINK_KINDS, TYPES_2D, WRITABLE_KINDS, addTypesText } from '../../mcp/src/catalog.mjs'
+import { ADD_TYPES, ALL_ADD_TYPES, ASSET_KINDS, EXPERIMENTAL_TYPES, LINK_KINDS, PROJECT_SECTIONS, TYPES_2D, WRITABLE_KINDS, addTypesText } from '../../mcp/src/catalog.mjs'
 import { CODECS, LINKS } from '../src/features/agentBridge/assetCodecs'
 import { experimentalFeatureOfAddItem } from '../src/features/projectFeatures/featureUi'
 
@@ -50,6 +50,12 @@ describe('the MCP catalog matches Studio', () => {
     expect(Object.keys(LINKS).sort()).toEqual([...LINK_KINDS].sort())
     // Every writable kind is a library asset_list lists and workspace opens.
     for (const k of WRITABLE_KINDS) expect(ASSET_KINDS).toContain(k)
+    // project.ts reads Studio's publish window and options, so its table is read as text here.
+    const projectTs = fs.readFileSync(path.resolve(__dirname, '../src/features/agentBridge/project.ts'), 'utf8')
+    const start = projectTs.indexOf('export const SECTIONS')
+    const table = projectTs.slice(start, projectTs.indexOf('\n}\n', start))
+    const sections = [...table.matchAll(/^ {2}(\w+): /gm)].map(m => m[1])
+    expect(sections.sort()).toEqual([...PROJECT_SECTIONS].sort())
   })
 
   it('relays every tool to a method Studio answers', async () => {

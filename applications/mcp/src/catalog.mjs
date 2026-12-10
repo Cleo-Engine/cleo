@@ -76,3 +76,8 @@ export function addTypesBrief() {
         return n && ids.length > n ? `${cat}: ${ids.slice(0, n).join(', ')}… (${ids.length})` : `${cat}: ${ids.join(', ')}`;
     }).join('; ') + `. Experimental: ${EXPERIMENTAL_TYPES.join(', ')}.`;
 }
+
+/** The project tool's sections (Studio: agentBridge/project.ts SECTIONS). */
+export const PROJECT_SECTIONS = [
+    'input', 'layers', 'physics', 'audio', 'render', 'uiTheme', 'strings', 'autoloads', 'twoD', 'splash', 'identity', 'publish',
+];

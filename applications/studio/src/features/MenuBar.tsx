@@ -451,6 +451,15 @@ export default function MenuBar() {
     setPublishGo(null);
     void publishTo(publishGo);
   }, [publishGo]); // eslint-disable-line react-hooks/exhaustive-deps -- this render's publishTo is the point
+  // The agent's project {section:"publish", build} opens the same window, for the user to accept or stop.
+  useEffect(() => {
+    const onAgent = (e: Event) => {
+      const target = (e as CustomEvent<{ target: PublishTarget }>).detail?.target;
+      if (target === 'web' || target === 'desktop' || target === 'installer') setPublishAsk(target);
+    };
+    window.addEventListener('cleo:agent-publish', onAgent);
+    return () => window.removeEventListener('cleo:agent-publish', onAgent);
+  }, []);
   const onPublishWeb = () => setPublishAsk('web');
   const onPublishDesktop = (installer: boolean) => setPublishAsk(installer ? 'installer' : 'desktop');
 

@@ -30,6 +30,7 @@ import { enginePack } from './engineFiles'
 import { assetFiles, assetTree } from './assetFiles'
 import { assetRead, assetWrite } from './assetWrite'
 import { scriptWrite } from './scriptWrite'
+import { project } from './project'
 import { playerSpawnStatus } from '../../utils/playerSpawnStatus'
 import { describeLayer } from './tilemapLayers'
 
@@ -241,6 +242,8 @@ const commands: Record<string, Command> = {
   // Any asset as data (scripts' source, materials, songs, brains...), and the data-backed kinds written: assetWrite.ts.
   'asset.read': assetRead,
   'asset.write': assetWrite,
+  // The project's settings by section (input actions, layers, physics, audio, render, UI theme...): project.ts.
+  project,
 
   async 'material.write'(p, getHost, signal) {
     const h = ready(getHost)

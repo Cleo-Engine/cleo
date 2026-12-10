@@ -15,7 +15,7 @@ import { z } from 'zod';
 import { BridgeError } from './bridge.mjs';
 import { discoveryFilePath } from './discovery.mjs';
 import { EngineApi } from './engineApi.mjs';
-import { ASSET_KINDS, LINK_KINDS, WRITABLE_KINDS, addTypesBrief } from './catalog.mjs';
+import { ASSET_KINDS, LINK_KINDS, PROJECT_SECTIONS, WRITABLE_KINDS, addTypesBrief } from './catalog.mjs';
 
 /** This checkout's root: applications/mcp/src -> the engine repo. */
 const ENGINE_ROOT = process.env.CLEO_ENGINE_ROOT || path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
@@ -365,6 +365,27 @@ export function toolDefinitions(bridge, opts = {}) {
         },
         annotations: WRITE,
     }, { timeoutMs: a => 30000 + extraMs(a) });
+
+    relay('project', 'project', {
+        title: 'Project settings',
+        description: 'The project\'s settings by section, read or changed as data, each change one undo step. input: actions '
+            + '[{name, kind?: button|axis|vector, map?, bind: ["key:Space","pad:a","mouse:left","wasd","stick:left","key:KeyQ>negative"], '
+            + 'remove?}]. layers: 16 names (set {"4":"Enemies"}; the first 4 are fixed). physics, audio, render (the open scene\'s: '
+            + 'exposure, tone mapping, bloom...), uiTheme, strings, autoloads (template names), twoD, splash, identity, publish '
+            + '(reading it runs the publish checks; build opens the Publish window for the user to accept: only when asked). No '
+            + 'section: the list; a section alone: its data; set patches paths, data replaces it; a field it lacks is named.',
+        inputSchema: {
+            section: z.enum(/** @type {[string, ...string[]]} */ (PROJECT_SECTIONS)).optional(),
+            data: z.any().optional(),
+            set: z.record(z.string(), z.any()).optional(),
+            actions: z.array(z.strictObject({
+                name: z.string().min(1), map: z.string().optional(), kind: z.enum(['button', 'axis', 'vector']).optional(),
+                bind: z.array(z.string()).max(16).optional(), remove: z.boolean().optional(),
+            })).min(1).max(40).optional(),
+            build: z.enum(['web', 'desktop', 'installer']).optional(),
+        },
+        annotations: WRITE,
+    }, { timeoutMs: 30_000 });
 
     relay('asset_list', 'asset.list', {
         title: 'List assets',
