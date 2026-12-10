@@ -5,13 +5,21 @@
 An AI agent such as Claude Code or Claude Desktop can work in Studio alongside you. It can:
 
 - build scenes, add nodes and change their properties
-- make templates (prefabs) and variants, and place them
-- write scripts and attach them to nodes
-- make materials: PBR, cel, foliage or unlit, with textures from the project
+- make templates (prefabs) and variants, and place them, one or many at once
+- write scripts, several at once, and attach them to nodes
+- make materials (PBR, cel, foliage or unlit, with textures from the project) and material instances
+- write data assets: songs and their event tracks, dialogue, AI brains, particle effects, sequences, sprite
+  animations, tilesets, sound surfaces, landscape materials and animators
+- set up the project: input actions and their bindings, collision layers, physics, audio, render settings,
+  the UI theme and strings, autoloads, and the publish settings, with the publish checks read back
+- import images, sounds and models from this computer or a link, or from Poly Haven and ambientCG
+- paint a tilemap's tiles, sculpt and paint a landscape and grow its foliage
+- bake a nav mesh, light probes and a GI volume
 - open and create scenes, and open assets in their tabs
 - organise the Assets explorer: move and rename assets and folders, make folders, delete assets
 - take screenshots of the viewport, from up to four angles at once
-- play the game, press its keys, and read back how things moved and what the console said
+- play the game, press its keys, a gamepad's buttons and sticks or the touch screen, and read back how things
+  moved and what the console said
 
 Two addons make this up ([Addons](addons.md)), each turned on or off for the project in Project ▸ Addons:
 
@@ -163,17 +171,39 @@ The chip's menu shows how many commands have run and the last one. It also has t
   the control.
 - **Disconnect** stops the link until you connect again.
 
+## How the agent builds
+
+The agent builds a game the way Cleo is meant to be used, and its tools steer it there:
+
+- **Everything it makes goes in a folder.** It files a feature together (`/Characters/Player/Scripts`,
+  `/Characters/Player/Materials`); given no folder, a script goes to `/Scripts`, a material to `/Materials`, a
+  template to `/Templates`, a scene to `/Scenes`, a song to `/Audio/Music`, and so on. Nothing lands at the root.
+- **One job per script.** Health, a pickup, a spawner and a HUD readout are separate scripts on the nodes they
+  are about, not one manager holding the game. A script that grows past about 300 lines or six handlers comes
+  back with a note to split it.
+- **Shared behaviour in a base class.** An enemy script that others extend, a pickup that a gem and a key
+  specialise.
+- **Repeated things are templates, and their kinds are variants.** Placing three plain copies of a node comes
+  back with a note to make it a template.
+
+The [Cookbook](../scripting/cookbook.md) shows these with working scripts, and the agent reads it, the API and
+the example projects' scripts through its `engine_api` tool.
+
 ## What to expect
 
 - **Edits land on your undo stack.** Each request the agent makes is one step, labelled with what it did,
   so Ctrl+Z reverts the whole request, including the scripts, materials and templates it made or changed.
   A request that fails part-way changes nothing at all. Opening another scene starts that scene's undo
   history fresh, as it does for you; a new scene stays in the project.
+- **Imports are not undo steps.** An image, sound or model the agent imports stays until it is deleted from the
+  Assets explorer. A downloaded Poly Haven or ambientCG asset comes with its licence, which the agent reports.
+- **Publishing is yours.** The agent can read the publish settings and their checks, but a build only opens the
+  Publish window for you to accept.
 - **Nothing is saved until someone saves.** The agent's edits mark the tab unsaved like yours do. The
   agent saves only when asked.
 - **Play stays separate.** While the game runs, the agent can watch it, capture it, read its logs and
-  press keys and mouse buttons in it (a test of a player controller), but it cannot edit the scene. Stop
-  discards anything changed during play, as it does for you. The agent always plays in Studio: a game
+  press keys, mouse buttons, a gamepad and the touch screen in it (a test of a player controller), but it
+  cannot edit the scene. Stop discards anything changed during play, as it does for you. The agent always plays in Studio: a game
   you started in its own window (Play target **Window**) it can only stop or pause.
 - **Mouse look under pointer lock cannot be pressed for.** A browser grants pointer lock only to a real
   click, so an agent tests looking around through a drag binding (a mouse button held while moving).

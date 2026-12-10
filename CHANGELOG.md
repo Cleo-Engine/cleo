@@ -10,6 +10,24 @@ Sections written before that are generated commit lists.
 
 ## Unreleased
 
+- **An AI agent can build a whole game (cleo-mcp 0.8):** the agent tools reach what used to need hand-written
+  JavaScript, each change one undo step. **asset_write** makes and changes data assets (songs and their event tracks,
+  dialogue, AI brains, particle effects, sequences, sprite animations, tilesets, sound surfaces, landscape materials,
+  animators), checked by Studio's own parsers with a misspelt field named, and links them to nodes. **project** sets
+  input actions (keys, mouse, gamepad and sticks in one short form), collision layers, physics, audio, render, the UI
+  theme and strings, autoloads and the publish settings, and reads the publish checks. **world_edit** paints a
+  tilemap from a picture of rows and autotiles its terrains, sculpts and paints a landscape and grows its foliage, and
+  bakes nav meshes, light probes and GI. **asset_import** brings in images, sounds and models from the computer or a
+  link, or from Poly Haven and ambientCG with their licence. Play tests press a gamepad and the touch screen; scripts
+  are written several at a time, a base class with what extends it; `material_write` makes material instances;
+  `scene_edit` places many copies at once. Everything the agent makes is filed in a folder, never at the project root.
+- **The agent builds the way Cleo is meant to be used:** one job per script on the node it is about, shared behaviour
+  in base classes, repeated things as templates and their kinds as variants, all in feature folders; its tools add a
+  note when a call goes the other way (a script grown too large, plain copies that want a template). A new
+  [Cookbook](docs/scripting/cookbook.md) shows common mechanics built that way (health and damage, pickups, a HUD,
+  spawning, doors, checkpoints, scene flow, timers, enemies with a base class, music-driven events, a tilemap level),
+  every script in it type-checked against the engine by a test. The agent's `engine_api` lookup now searches the
+  example projects' scripts as well as the API and docs.
 - **Listen to a whole channel, or several events at once:** `'lights:*'` hears every event on the lights channel
   (`Events.current.name` says which), and a list hears each of its names: `@onEvent(['lights:Flash', 'fx:Flash'])`.
   Both work in `@onEvent`, `@eventListener`, `Events.on` / `once` / `off`, `this.listen`, `this.addEventListener` and

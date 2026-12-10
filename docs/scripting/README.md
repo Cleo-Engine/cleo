@@ -31,6 +31,7 @@ Read [Getting started](getting-started.md) first — it is short and everything 
 | [Rendering](rendering.md) | Materials, lights, cameras, post-processing |
 | [Terrain and tilemaps](terrain-tilemap.md) | Querying and editing at runtime |
 | [Math and utilities](math-and-utils.md) | Vectors, easing, raycasting, logging |
+| [Cookbook](cookbook.md) | Common mechanics built the way Cleo is meant to be used: one job per script, base classes, templates and variants, feature folders |
 | [Patterns](patterns.md) | Recipes, and a consolidated list of gotchas |
 
 ## The shortest useful script

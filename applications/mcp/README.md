@@ -1,8 +1,11 @@
 # cleo-mcp
 
-Lets an AI agent drive a **running Cleo Studio**: build and change scenes, write and attach scripts (with
-type errors reported back), make materials, look at the viewport, play the game and read its logs. It
-works live on the project you have open, and each change is one step on Studio's undo stack.
+Lets an AI agent drive a **running Cleo Studio** and build a game in it: build and change scenes, write and
+attach scripts (with type errors reported back), write materials and data assets (songs, dialogue, AI brains,
+effects, tilesets...), set up the project (input actions, layers, physics, render), import content, paint
+tilemaps and landscapes, bake nav meshes and lighting, look at the viewport, play the game with keys, a
+gamepad or touch, and read its logs. It works live on the project you have open, files what it makes in
+folders, and each change is one step on Studio's undo stack.
 
 There are two ways in:
 - **Claude Code inside Studio.** Click **Claude** in the menu bar. The panel runs the user's own
@@ -11,7 +14,7 @@ There are two ways in:
 - **External agents** such as Claude Code in any terminal or IDE, or Claude Desktop, through the stdio MCP
   server.
 
-Status: cleo-mcp 0.7. Dev builds of Studio run it from this checkout; web Studio and the installed desktop
+Status: cleo-mcp 0.8. Dev builds of Studio run it from this checkout; web Studio and the installed desktop
 app run it in the **Cleo Companion** (`applications/companion`), see [In the Cleo Companion](#in-the-cleo-companion).
 
 ## Quick start
@@ -165,20 +168,25 @@ name, `"$alias"` from an earlier create in the same call, or `"@selected"` (Stud
 | `editor_status` | Project, scenes, active tab and its kind, the scene's dimension (2D/3D), play state (and a game in its own window), the viewport's split, unsaved work, selection. |
 | `scene_tree` | Outline of the scene, or a type/name search returning paths and ids; the header names the selection and the dimension. `with` adds world position, size or id to each line. |
 | `node_get` | One node or several (`nodes`), with `fields` to pick parts: transform, world bounds, children, script fields, shapes, material (type, properties, textures by name), linked assets (tileset, sprite clips, sequence, effect, tilemap layers), variables, and its **settable props**. |
-| `scene_edit` | A batch of ops as one undo step, **all or nothing** (`atomic: false` keeps the ops before a failure): `create` (from the Add catalog, a template or a model, taking every field `update` does: material, shapes, script, script fields, props, asset links, tilemap layers), `update`, `delete`, `move`, `attachScript`, `detachScript`, `select`, and for templates `makeTemplate`, `unpack`, `revertOverrides`, `makeVariant`. A tilemap's `layers` are set as the Tilemap Layers panel sets them, by the layer ids `node_get` reports or by name: lit, collision, visibility, opacity, order, parallax, tileset, a new layer (`add`) or `remove` (tiles are painted in Studio). Every op's fields are checked before any op runs. `capture` returns a screenshot of the result. |
-| `script_write` / `script_read` | Create or replace a class script, or patch it with exact `edits`, and attach it; returns the runtime-compile and TypeScript diagnostics. One undo step, the asset included. |
-| `material_write` | Create or update a material, PBR, cel, foliage or unlit, with texture slots by texture name and any other property by name; answers with every property. Updates reach everything using it. One undo step. |
+| `scene_edit` | A batch of ops as one undo step, **all or nothing** (`atomic: false` keeps the ops before a failure): `create` (from the Add catalog, a template or a model, taking every field `update` does: material, shapes, script, script fields, props, asset links, tilemap layers), `update`, `delete`, `move`, `attachScript`, `detachScript`, `select`, and for templates `makeTemplate`, `unpack`, `revertOverrides`, `makeVariant`. `create` with `at: [[x,y,z], ...]` places numbered copies (three plain copies add a note to make it a template). Templates, variants and inline materials are filed in `folder`, never the root. Asset links (`assets`) take a tileset, sequence, effect, sprite animation, song, dialogue, brain, surface or player template by name. A tilemap's `layers` are set as the Tilemap Layers panel sets them, by the layer ids `node_get` reports or by name: lit, collision, visibility, opacity, order, parallax, tileset, a new layer (`add`) or `remove` (tiles are painted with `world_edit`). Every op's fields are checked before any op runs. `capture` returns a screenshot of the result. |
+| `script_write` | Create or replace a class script, or patch it with exact `edits`, file it in `folder` and attach it; returns the runtime-compile and TypeScript diagnostics. `scripts` writes several in one call and one undo step, ordered so a base class is written before what imports it, and type-checked once at the end. A script past about 300 lines or six handlers gets a note: split it across child nodes or a base class. |
+| `asset_read` | An asset's content: a script's source, fields, import path and users; a material's properties; a song, dialogue, AI brain, particle effect, sequence, sprite animation, tileset, surface, landscape material or animator as the JSON `asset_write` takes. `example: true` gives a new one's data, the shape to write. |
+| `asset_write` | Create or change a data asset (the kinds above, plus a texture's or sound's settings) by name, parsed by Studio's own loader: `data` replaces it, `set` patches paths (`"sections.0.bars": 16`, `"eventTracks.-": {...}` appends, `null` deletes). A field the parser drops is refused with the nearest names. Filed in `folder`, saved into every node using it, linked to nodes with `assignTo`; one undo step. Refused while the asset's tab has unsaved edits. |
+| `material_write` | Create or update a material, PBR, cel, foliage or unlit, with texture slots by texture name and any other property by name; answers with every property. `instanceOf` makes or updates a material instance that keeps only what differs from its parent. Filed in `folder`. Updates reach everything using it. One undo step. |
+| `project` | The project's settings by section, read or changed as data, each change one undo step: `input` (actions and bindings in one compact form: `key:Space`, `pad:a`, `mouse:left`, `wasd`, `stick:left`, `key:KeyQ>negative`), `layers`, `physics`, `audio`, `render`, `uiTheme`, `strings`, `autoloads`, `twoD`, `splash`, `identity`, `publish` (reading it runs the publish checks; `build` opens the Publish window for the user to accept). A field a section lacks is named. |
+| `world_edit` | Paints and bakes the world, one undo step: a tilemap's tiles as a picture (`rows` and a `legend`), cells and filled rectangles, a tileset's terrains autotiled; a landscape sculpted (raise, lower, smooth, flatten, ramp, noise, terrace, erode), its layers painted and its foliage grown; bakes of a nav mesh (2D or 3D), light probes and a GI volume's capture. |
+| `asset_import` | Brings content in, filed in `folder`: images as textures (`pixelArt` for crisp filtering), audio as sounds, a model with its `.bin` and textures as a model and its materials, without the review window. From a file or folder on this machine, a URL or base64, read by the MCP server and sent with the call (40 MB at most); or Poly Haven and ambientCG searched, or an asset downloaded with its licence named. Not an undo step. |
 | `asset_list` | Templates, models, materials, landscape materials, scripts, clips, animation fields, controllers, rigs, brains, particles, sequences, sound surfaces, music, dialogue, sounds, textures, tilesets, sprite animations; `ids` adds ids. `tree` (with `folder`) lists the Assets explorer's folders and files as paths. |
 | `asset_files` | Changes the Assets explorer as its own actions do: `move` (into a folder, or to a new path, which renames; scripts importing a moved script are rewritten, a template's root is renamed), `newFolder`, `delete` (an asset still in use only with `inUse: true`). `/Poly Haven` and `/Creator` are roots of their own: assets move out of them into the game's folders, never into them, and Creator assets are not renamed or deleted. Moves and new folders are one undo step; deletes are not undoable. |
 | `view_capture` | Screenshot of the viewport (the game view during Play): the editing pane of a split view (`pane: "all"` for every pane), optionally framing a node, from up to four angles in one image (`views: "quad"`). |
-| `play_control` | Play, Simulate, `run` (keep a running game going), pause, stop. A run lasts N seconds (returning early on the first error) with the new log lines; `input` presses keys, mouse buttons and project actions in the game (a click over game UI reaches the element under the cursor, not the game), `watch` samples nodes as numbers (position, yaw, velocity, grounded, animation state, named props); `capture` and `stopAfter` make a test one call. A game in its own window is stopped or paused from here. |
+| `play_control` | Play, Simulate, `run` (keep a running game going), pause, stop. A run lasts N seconds (returning early on the first error) with the new log lines; `input` presses keys, mouse buttons, gamepad buttons and sticks (a standard pad per player, read by the game as a real one), touches and swipes, and project actions in the game (a click over game UI reaches the element under the cursor, not the game), `watch` samples nodes as numbers (position, yaw, velocity, grounded, animation state, named props); `capture` and `stopAfter` make a test one call. A game in its own window is stopped or paused from here. |
 | `game_ui` | The game's menus and HUD: `tree` lists every UI element with its text or value, its rect in canvas pixels and whether it is interactive, disabled, focused or hidden, and during play the open screens and the focus. In a running game, `press` clicks an element through the page as a player would (a screen covering it takes the click, and is named), sets a slider's `value` or types into a text input (`submit` presses Enter); `navigate` plays the UI map's keys (`["down", "submit"]`) and says where the focus went. |
 | `workspace` | Scenes and tabs: list, open, create, rename, set main, duplicate, switch 2D/3D; open an asset in its tab (a template or model tab is then what `scene_edit` edits), switch and close tabs. Leaving unsaved work takes `unsaved: "save"` or `"discard"`. |
 | `logs_read` | Console entries after a cursor; repeated lines collapsed. A window game's logs (`Game/<scope>`) match their plain scope. |
 | `history` | Undo or redo whole steps (not during Play). |
 | `scene_save` | Save the active tab. |
 | `execute_js` | Escape hatch: async JavaScript in the Studio page; `await track(node)` before changing a node makes the change undoable. |
-| `engine_api` | The scripting API and docs as small lookups, answered by the server itself (no editor needed): a word search, a class with every member, one member's signatures and doc, or one docs section. |
+| `engine_api` | The scripting API, the docs and the example projects' scripts as small lookups, answered by the server itself (no editor needed): a word search, a class with every member (inherited ones too) and the examples using it, one member's signatures and doc, one docs section (the [cookbook](../../docs/scripting/cookbook.md) among them), or `example` words for working scripts and their matching lines. |
 
 So *"add a red cube and show me"* is one `scene_edit` (a create op with `material`, `as`, and `capture`),
 *"make the selected node spin"* is `script_write` with `attach: ["@selected"]` plus one `play_control`
@@ -187,7 +195,7 @@ So *"add a red cube and show me"* is one `scene_edit` (a create op with `materia
 answered with the distance it moved.
 
 **Speed.** Studio runs changes one at a time (two history transactions at once would merge their undo
-steps), but pure reads (`status`, `scene.tree`, `node.get`, `asset.list`, `logs.read`, `script.read`) skip
+steps), but pure reads (`status`, `scene.tree`, `node.get`, `asset.list`, `asset.read`, `logs.read`) skip
 that queue, so a look at the scene never waits behind a capture, a Play run or a type check. The script type
 checker loads in the background after the first call. Results are compact JSON and cut at 40,000 characters,
 under Claude Code's 50,000-character limit, past which a result is spilled to a file.
@@ -204,6 +212,8 @@ node changes (`pushFirst`), so undo removes a new material only once no node use
 over an object or an empty link (a sprite's tileset has its own `assets` field), and a miss names the
 nearest property. The Add types and asset kinds the schemas list live in `src/catalog.mjs`, which the
 Studio suite checks against the real catalog (`applications/studio/tests/agentCatalog.test.ts`).
+
+**Folders and design.** Everything an agent makes is filed: a call's `folder`, or else a folder per kind (`/Scripts`, `/Materials`, `/Templates`, `/Scenes`, `/Audio/Music`, `/AI`, `/Effects`...), never the project root, and the answer says where it went. The instructions ask for feature folders (`/Characters/Player/Scripts`), one job per script on the node it is about, shared behaviour in base classes, and repeated things as templates and variants; `script_write` and `scene_edit` add a note when a call goes the other way.
 
 **Engine API lookup** (`src/engineApi.mjs`). `engine_api` answers from the engine's own type declarations
 (`dist/**/*.d.ts`, written by `npm run build`): exactly what `import { ... } from 'cleo'` gives a script and
@@ -222,12 +232,15 @@ Resources: `cleo://docs/...` (all of `docs/`) and `cleo://examples/...` (each ex
 
 ```sh
 npm test                    # bridge security, peer relay and cancel, the stdio server through the SDK v2 client (strict inputs), the catalog's size budget, hosted terminal (node:test, real sockets, a real pty)
-node scripts/smoke.mjs      # end to end through the host against a running editor (its MCP server addon on): an atomic failure, a quad capture, a cel material, a script patched, a WASD run checked by its numbers, a cancelled run, makeTemplate, undo of all of it (--keep leaves the result, --workspace also makes a scene)
+node scripts/smoke.mjs      # end to end through the host against a running editor (its MCP server addon on): an atomic failure, a quad capture, a cel material, an input action bound to keys and a stick, a script patched, WASD and gamepad runs checked by their numbers, a cancelled run, makeTemplate, a song written as data into a folder, a base class and its subclass in one call, copies, a nav mesh bake, an example lookup, undo of all of it (--keep leaves the result, --workspace also makes a scene)
 ```
 
 The Studio half is tested by `applications/studio/tests/agentBridge.test.ts` (refs, props, materials, op
 fields), `agentPlayInput.test.ts` (input plans, traces, script patches, pane crops), `agentCatalog.test.ts`
-(the catalog against Studio), `agentFrameNode.test.ts` and `claudePanel.test.ts`.
+(the catalog against Studio), `agentAssetCodecs.test.ts` (asset parsing, dropped fields, `set` paths, copies, folders),
+`agentInputBinds.test.ts` (the binding grammar), `agentTilePlan.test.ts` (tile pictures and terrains),
+`agentFrameNode.test.ts` and `claudePanel.test.ts`. `test/cookbook.test.mjs` type-checks every script in
+`docs/scripting/cookbook.md` against the built engine, as Studio checks a script.
 
 To run the smoke test beside a session you are using, give it its own host and editor: start a Studio dev
 server and the smoke script with `CLEO_AGENT_BRIDGE_FILE` and `CLEO_MCP_PORT` pointing elsewhere (and
@@ -258,10 +271,12 @@ server and the smoke script with `CLEO_AGENT_BRIDGE_FILE` and `CLEO_MCP_PORT` po
   tab)".
 - **Not undoable:** property changes `execute_js` makes without `track`, a new or duplicated scene, a
   scene rename or main-scene change.
-- **Input:** keys, mouse buttons, movement and wheel, and project actions through their key or mouse
-  binding. No gamepad, and no pointer lock (a browser grants it only to a real click).
+- **Input:** keys, mouse buttons, movement and wheel, gamepad buttons and sticks, touches, and project actions
+  through any of those bindings. No pointer lock (a browser grants it only to a real click).
 - **Window play** is outside the agent's reach except stop and pause: the game runs in another process.
-- **Missing:** imports, tilemap painting, custom (shader) materials and screen materials, bakes.
+- **Not undoable:** imports (`asset_files delete` removes one) and a publish build.
+- **Missing:** custom (shader) materials and screen materials, lightmap bakes, Sketchfab downloads (they need the
+  user's sign-in).
 - **One hosted Claude Code at a time**, per host. It runs in the engine checkout (the companion: in its engine
   mirror), not in a folder of the project (projects live in IndexedDB).
 - **Protocol version.** The stdio server is on MCP SDK v2 (`@modelcontextprotocol/server`); `serveStdio`

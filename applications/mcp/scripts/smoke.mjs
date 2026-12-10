@@ -1,9 +1,11 @@
 #!/usr/bin/env node
 // End-to-end smoke test: starts the MCP server the way Claude Code does (stdio), waits for a Cleo Studio to
 // connect, then drives the authoring loop through the real tools -- an all-or-nothing edit that fails, a
-// build seen from four sides, a stray field refused, a cel material, a script written and patched, a Play
-// run driven by WASD and checked by its numbers, a cancelled run, a template made and placed -- undoes it
-// all, and saves what it saw.
+// build seen from four sides, a stray field refused, a cel material, an input action bound to keys and a
+// gamepad stick, a script written and patched, Play runs driven by WASD and by the stick and checked by their
+// numbers, a cancelled run, a template made and placed, a song written as data and filed in a folder, a base
+// class and its subclass written in one call, copies placed, a nav mesh baked, an example script looked up --
+// undoes it all, and saves what it saw.
 //
 //   1. start Studio:  npm run studio:dev   (open a project you do not mind changing, with the MCP server addon on)
 //   2. node applications/mcp/scripts/smoke.mjs [--out <dir>] [--keep] [--workspace]
@@ -117,8 +119,15 @@ const toon = await call('material_write', { name: 'Smoke Toon', type: 'cel', bas
 check(/\(cel\)/.test(toon.text) && /bands=4/.test(toon.text), 'a cel material with its own property');
 await call('material_write', { name: 'Smoke Toon', roughness: 0.5 }, { expectError: true });
 
-// A script that drives the cube from the Move action; first with a type error, then patched.
-const mover = "import { ColliderNode, Input } from 'cleo'\nexport default class SmokeMover extends ColliderNode {\n  public speed = 3\n  onUpdate(delta: number) {\n    const [x, y] = Input.vectr('Move')\n    const v = this.velocity\n    this.velocity = [x * this.speed, v[1], y * this.speed]\n  }\n}\n";
+// An input action of its own, bound to WASD and the left stick, as one undo step; a typo in a section is named.
+const inputBefore = (await call('project', { section: 'input' })).text;
+const action = await call('project', { section: 'input', actions: [{ name: 'Smoke Move', bind: ['wasd', 'stick:left'] }] });
+check(/added .*Smoke Move \(vector/.test(action.text), 'an action bound to keys and a stick');
+const typo = await call('project', { section: 'physics', set: { gravty: -5 } }, { expectError: true });
+check(/gravity/.test(typo.text), 'a misspelt physics field is refused with the real name');
+
+// A script that drives the cube from that action; first with a type error, then patched.
+const mover = "import { ColliderNode, Input } from 'cleo'\nexport default class SmokeMover extends ColliderNode {\n  public speed = 3\n  onUpdate(delta: number) {\n    const [x, y] = Input.vectr('Smoke Move')\n    const v = this.velocity\n    this.velocity = [x * this.speed, v[1], y * this.speed]\n  }\n}\n";
 const bad = await call('script_write', { name: 'Smoke Mover', source: mover, attach: ['Smoke Cube'] });
 check(/TS\d+ error/.test(bad.text), 'the type error is reported');
 const fixed = await call('script_write', { name: 'Smoke Mover', edits: [{ old: 'Input.vectr', new: 'Input.vector' }] });
@@ -132,6 +141,10 @@ check(moved > 1, `holding W moved the cube (${moved} m)`);
 const endY = Number(/Smoke Cube: moved [\d.]+ m \[[^\]]*\] -> \[[^,]*,([-\d.]+)/.exec(run.text)?.[1] ?? -1);
 check(!/airborne throughout/.test(run.text) && endY > 0.4, `the cube stayed on the floor its collider was fitted to (y ${endY})`);
 check(/Stopped; back to editing/.test(run.text), 'the run stopped itself');
+// The same action from a gamepad: the game reads a standard pad, as it would a real one.
+const padRun = await call('play_control', { action: 'play', input: [{ at: 0.3, stick: 'left', axis: [0, 1], hold: 1.2 }], watch: ['Smoke Cube'], stopAfter: true });
+const padMoved = Number(/Smoke Cube: moved ([\d.]+) m/.exec(padRun.text)?.[1] ?? 0);
+check(padMoved > 1, `pushing the left stick moved the cube (${padMoved} m)`);
 
 // A long run cancelled from the client stops the game in Studio.
 const ac = new AbortController();
@@ -151,6 +164,36 @@ const tpl = await call('scene_edit', {
 check(/placed copy of it/.test(tpl.text) && /template Smoke Lamp Prefab/.test(tpl.text), 'makeTemplate and a placement in one call');
 await call('execute_js', { code: 'const cube = find("Smoke Cube"); await track(cube); cube.setPosition([0, 3, 0]); return cube.position' });
 
+// Data assets: the shape to write, a song with an event track filed in its feature's folder, a typo refused.
+const shape = await call('asset_read', { kind: 'music', example: true });
+check(/tempo/.test(shape.text), 'asset_read shows the shape of a new song');
+const song = await call('asset_write', { kind: 'music', name: 'Smoke Song', folder: '/Smoke/Audio', set: { tempo: 128 } });
+check(/Created .*Smoke Song/.test(song.text) && /\/Smoke\/Audio/.test(song.text), 'a song made as data and filed in /Smoke/Audio');
+const songTypo = await call('asset_write', { kind: 'music', name: 'Smoke Song', set: { tempoo: 90 } }, { expectError: true });
+check(/tempo/.test(songTypo.text), 'a field the format lacks is refused with the nearest name');
+
+// A base class and what extends it, in one call and one undo step, subclass first: the batch orders them.
+const base = "import { Node } from 'cleo'\nimport { attribute } from 'cleo/decorators'\nexport default class SmokeBaseNode extends Node {\n  @attribute speed = 2\n  step(delta: number) { this.rotateY(this.speed * delta) }\n  onUpdate(delta: number) { this.step(delta) }\n}\n";
+const kid = "import SmokeBaseNode from '@/Smoke/Scripts/Smoke Base'\nexport default class SmokeFastNode extends SmokeBaseNode {\n  step(delta: number) { super.step(delta * 3) }\n}\n";
+const batch = await call('script_write', { folder: '/Smoke/Scripts', scripts: [{ name: 'Smoke Fast', source: kid }, { name: 'Smoke Base', source: base }] });
+check(!/TS\d+ error/.test(batch.text) && /Smoke\/Scripts/.test(batch.text), 'a base class and its subclass type-check together, filed in /Smoke/Scripts');
+check(/script "Smoke Fast"[^\n]*\nPublic fields[^\n]*speed: number = 2/.test(batch.text), 'the subclass has the field it inherits (its scriptFields can set it)');
+
+// Copies in one op, with the note that repeated plain nodes want a template.
+const copies = await call('scene_edit', { ops: [{ op: 'create', type: 'cube', name: 'Smoke Post', scale: [0.2, 1, 0.2], at: [[3, 0.5, 3], [-3, 0.5, 3], [3, 0.5, -3]] }] });
+check(/Smoke Post 3/.test(copies.text) && /template/i.test(copies.text), 'three copies placed, with the template note');
+
+// A nav mesh over the floor, baked.
+const nav = await call('scene_edit', { ops: [{ op: 'create', type: 'navMesh', name: 'Smoke Nav' }] });
+if (!nav.res.isError) {
+    const baked = await call('world_edit', { node: 'Smoke Nav', bake: 'navmesh' });
+    check(/nav mesh baked: \d+ region/.test(baked.text), 'the nav mesh baked');
+}
+
+// Answered by the server itself: working scripts from the example projects.
+const ex = await call('engine_api', { example: 'enemy patrol' });
+check(/^Example scripts for/m.test(ex.text) && /\.ts \(\d+ lines\)/.test(ex.text), 'engine_api finds example scripts');
+
 if (WORKSPACE) {
     const made = await call('workspace', { action: 'newScene', name: 'Smoke Scene', unsaved: 'save' });
     check(/Created and opened scene "Smoke Scene/.test(made.text), 'a new scene was made and opened');
@@ -161,7 +204,7 @@ if (WORKSPACE) {
 
 if (!KEEP && !WORKSPACE) {
     // Undo is per call: walk back one step at a time until nothing this run added is left.
-    for (let i = 0; i < 16; i++) {
+    for (let i = 0; i < 32; i++) {
         const tree = (await client.callTool({ name: 'scene_tree', arguments: { name: 'Smoke' } })).content[0].text;
         if (!/Smoke (Ground|Cube|Lamp|Camera)/.test(tree)) break;
         await call('history', { action: 'undo', steps: 1 });
@@ -170,7 +213,8 @@ if (!KEEP && !WORKSPACE) {
     const left = await call('scene_tree', { name: 'Smoke' });
     check(!/Smoke (Ground|Cube|Lamp|Camera)/.test(left.text), 'undo removed everything the run added');
     const assets = await call('asset_list', { query: 'Smoke' });
-    check(assets.text === assetsBefore, 'undo put the libraries back as they were (materials, script, template)');
+    check(assets.text === assetsBefore, 'undo put the libraries back as they were (materials, scripts, template, song)');
+    check((await call('project', { section: 'input' })).text === inputBefore, 'undo put the input actions back as they were');
 }
 
 await client.close();
