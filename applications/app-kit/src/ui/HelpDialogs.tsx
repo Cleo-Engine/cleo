@@ -2,6 +2,7 @@ import type React from 'react';
 import { Modal, ModalHeader } from './Modal';
 import { Button } from './Button';
 import { cn } from './cn';
+import { sectionTitleClass } from './typography';
 import { renderInline } from './DocTooltip';
 import { getDocIndex } from '../docs/docIndex';
 import { sectionRows } from '../docs/parseDocs';
@@ -9,27 +10,44 @@ import { ChangelogView, type ChangelogSection } from '../docs/viewer/ChangelogVi
 
 // The Help menu's two dialogs, shared by Studio and Cleo Creator.
 
-/**
- * Help ▸ Keyboard Shortcuts: the rows of a docs page's shortcuts table (`page`, section `anchor`), read
- * from the bundled docs rather than written here, so the dialog and the docs never disagree.
- */
-export function ShortcutsDialog({ title = 'Keyboard shortcuts', page, anchor, onClose }: {
-  title?: string;
+/** One table of shortcuts in Help ▸ Keyboard Shortcuts: a docs page's section, under a heading of its own. */
+export interface ShortcutSection {
+  /** The heading it is shown under ("Music tab", "Everywhere"). */
+  title: string;
+  /** The docs page and the heading whose table rows it lists. */
   page: string;
   anchor: string;
+}
+
+/**
+ * Help ▸ Keyboard Shortcuts: the rows of docs shortcuts tables, read from the bundled docs rather than written here, so
+ * the dialog and the docs never disagree. Either one table (`page`, section `anchor`), or `sections`, the tables of
+ * what is open, in order (an app passes the ones of its tab or mode first, then those that work everywhere); a
+ * section whose table the docs lack is left out. `context` names what is open, beside the title.
+ */
+export function ShortcutsDialog({ title = 'Keyboard shortcuts', page, anchor, sections, context, onClose }: {
+  title?: string;
+  page?: string;
+  anchor?: string;
+  sections?: readonly ShortcutSection[];
+  context?: string;
   onClose: () => void;
 }) {
-  const rows = sectionRows(getDocIndex(), page, anchor);
+  const index = getDocIndex();
+  const tables = (sections ?? (page && anchor ? [{ title: '', page, anchor }] : []))
+    .map(s => ({ ...s, rows: sectionRows(index, s.page, s.anchor) }))
+    .filter(s => s.rows.length > 0);
   return (
-    <Modal onClose={onClose} className='w-[520px]'>
-      <ModalHeader title={title} doc={false} />
-      <div className='px-4 py-3'>
-        {rows.length === 0
-          ? <p className='text-ui text-muted'>The docs list no shortcuts here.</p>
-          : (
+    <Modal onClose={onClose} className='w-[560px] flex flex-col overflow-hidden'>
+      <ModalHeader title={title} doc={false} aside={context} />
+      <div className='min-h-0 max-h-[65vh] overflow-y-auto px-4 py-3 flex flex-col gap-3'>
+        {tables.length === 0 && <p className='text-ui text-muted'>The docs list no shortcuts here.</p>}
+        {tables.map(table => (
+          <section key={`${table.page}#${table.anchor}`}>
+            {table.title && <h3 className={cn(sectionTitleClass, 'mb-1')}>{table.title}</h3>}
             <table className='w-full text-ui'>
               <tbody>
-                {rows.map((row, i) => (
+                {table.rows.map((row, i) => (
                   <tr key={i} className='border-b border-border-subtle last:border-0'>
                     <td className='py-1.5 pr-4 align-top font-semibold whitespace-nowrap'>{row.label}</td>
                     <td className='py-1.5 align-top text-muted'>{renderInline(row.body)}</td>
@@ -37,9 +55,10 @@ export function ShortcutsDialog({ title = 'Keyboard shortcuts', page, anchor, on
                 ))}
               </tbody>
             </table>
-          )}
+          </section>
+        ))}
       </div>
-      <div className='flex justify-end px-4 pb-3'>
+      <div className='flex justify-end px-4 py-3 border-t border-control shrink-0'>
         <Button size='sm' onClick={onClose}>Close</Button>
       </div>
     </Modal>

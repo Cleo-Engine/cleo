@@ -42,6 +42,7 @@ import { useSelection } from "./SelectionContext";
 import { editorPrefsStore, useEditorPrefs } from "./options/editorPrefs";
 import { setOptionsPage } from "@cleo/app-kit/ui/OptionsShell";
 import { isTextEntryEvent } from "cleo";
+import { shortcutsFor } from './docs/shortcutSections';
 import { ACTIVE_TINT, AboutDialog, AppMenuBar, BookIcon, Button, LogoButton, MenuItem, ShortcutsDialog, UpdateButton, UpdateIcon, UpdateStatusLine, WhatsThisIcon, cn, type MenuSpec } from "@cleo/app-kit/ui";
 import { checkForUpdates, getUpdaterBridge, productVersion, setUpdatePanelOpen, useUpdaterState } from "@cleo/app-kit/platform/desktopUpdater";
 import { toast } from "@cleo/app-kit/feedback/toastStore";
@@ -807,7 +808,8 @@ export default function MenuBar() {
         {featureCheck && <FeatureCheckModal uses={featureCheck.uses} onAnswer={featureCheck.answer} />}
         {showMultiplayer && <MultiplayerModal onClose={() => setShowMultiplayer(false)} build={buildWindowPlayData} size={windowSize} />}
         {helpDialog === 'shortcuts' && (
-          <ShortcutsDialog page='studio/interface' anchor='keyboard-shortcuts' onClose={() => setHelpDialog(null)} />
+          // What is open decides the tables: the tab's or mode's own keys first, then those that work everywhere.
+          <ShortcutsDialog {...shortcutsFor(editorMode)} onClose={() => setHelpDialog(null)} />
         )}
         {helpDialog === 'about' && (
           <AboutDialog appName='Cleo Engine' version={VERSION_LABEL} logo={LOGO}

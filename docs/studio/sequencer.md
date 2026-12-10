@@ -117,6 +117,10 @@ for Control.
 
 Every edit is one undo step; a drag records once, when you let go.
 
+### Timeline keys
+
+While the timeline has focus. **Help ▸ Keyboard Shortcuts** lists them in Sequencer mode.
+
 | Key | |
 |---|---|
 | **Space** | Play or pause the preview. |

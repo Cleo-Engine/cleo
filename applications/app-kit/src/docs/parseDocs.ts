@@ -289,7 +289,9 @@ export function parsePage(id: string, markdown: string): DocPage {
 
   const add = (kind: DocEntryKind, label: string, terms: string[], body: string, heading: number, line: number, meta: DocMeta[] = [], parts: string[] = []) => {
     const { keys, looseKeys, partKeys } = keysOf(terms, parts);
-    if (!keys.length) return;
+    // A row whose label is all punctuation (a shortcut such as **,** / **.** or **←** / **→**) has nothing to look up
+    // by, but it is still a row of its table: Help ▸ Keyboard Shortcuts (sectionRows) lists it.
+    if (!keys.length && kind !== 'row') return;
     page.entries.push({ page: id, kind, label, keys, looseKeys, partKeys, body, meta, heading, line });
   };
 

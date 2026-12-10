@@ -34,7 +34,7 @@ screen's pixel scan across it, and its tooltip names the open project.
 | **Edit** | **Undo** and **Redo** (named after what they undo), **Delete** the selected node. |
 | **View** | **Frame Selected** (F), **Saved Views** (the camera views kept with Ctrl+1…9: go to one, save the current one, clear them; see [Saved views](scene-authoring.md#selecting-and-moving)), **High-Fidelity Screenshot** and its **Screenshot Size** (see [High-fidelity screenshots](#high-fidelity-screenshots)), **Reset Layout** and, in the desktop app, **Reload Studio** (it asks about unsaved changes first; the desktop app has no Ctrl+R). |
 | **Project** | **Import Project…** (a project `.zip`), **Export Project** (the whole project to a `.zip`), **Features…** (the engine features the games ship, see [Project features](project-features.md)), **Addons…** (editor addons: the MCP server and Claude Code, see [Addons](addons.md)), and **Publish ▸** Web (HTML), Desktop (Electron) or Desktop installer. See [Projects](projects.md) and [Publishing](publishing.md). |
-| **Help** | **Documentation** (F1), **What's This?** (Shift+F1), **Keyboard Shortcuts…** (the table below), **Check for Updates…** (desktop, see [Updates](#updates)) and **About Cleo Engine…** (the version and what changed in it). See [Help and the docs](#help-and-the-docs). |
+| **Help** | **Documentation** (F1), **What's This?** (Shift+F1), **Keyboard Shortcuts…** (the keys of what is open, see [Keyboard shortcuts](#keyboard-shortcuts)), **Check for Updates…** (desktop, see [Updates](#updates)) and **About Cleo Engine…** (the version and what changed in it). See [Help and the docs](#help-and-the-docs). |
 
 Click a menu to open it; while one is open, pointing at another opens that one instead. The arrow keys move
 through the menus and their items, Enter chooses, Esc closes.
@@ -214,12 +214,33 @@ returns you to whatever the scene tab was doing.
 
 ## Keyboard shortcuts
 
+**Help ▸ Keyboard Shortcuts** shows the keys of what you have open: the tab or mode in front first (the scene, the
+Sequencer, Landscape or Tilemap mode, a music tab), then the keys that work everywhere. Each list is the table on the
+page that describes it, so the dialog and these docs always agree.
+
+### Everywhere
+
 | Shortcut | Does |
 |---|---|
 | **Ctrl/Cmd + S** | Save the active tab |
 | **Ctrl/Cmd + Shift + S** | Save all |
 | **Ctrl/Cmd + Z** | Undo |
 | **Ctrl + Shift + Z** or **Ctrl + Y** | Redo |
+| **Ctrl + Shift + P** | Command palette: find any command, action or node to add by name |
+| **F1** | Open the docs for what the pointer is over (see [Documentation](#documentation)) |
+| **Shift + F1** | What's This?: click any part of Studio to open its docs |
+| **F8** / **F10** / **F11** / **Shift + F11** | Continue or pause, step over, step into, step out, while a game is being debugged (see [Debugging scripts](debugging.md)) |
+
+Save is captured before anything else sees it, so it works while you are typing in the code editor.
+Undo is *not*, so text fields and the code editor keep their own undo history — which is what you
+want when you are editing a script.
+
+### In a scene
+
+The scene tree and the viewport, in Scene, Template, UI, Landscape, Tilemap and Sequencer modes.
+
+| Shortcut | Does |
+|---|---|
 | **W** / **E** / **R** | Move / Rotate / Scale gizmo |
 | **X** | Switch the gizmo between local and world axes (the viewport's globe and box buttons) |
 | **Ctrl** / **Alt** while dragging a gizmo | Fine drag (a fraction of the pointer's speed) / snap to the steps in Options |
@@ -239,21 +260,13 @@ returns you to whatever the scene tab was doing.
 | **Ctrl + Shift + C** / **V** | Copy the selected node's transform / paste it onto the selection |
 | **V** while moving | Snap the moved node's pivot onto the nearest mesh corner |
 | A number while dragging | Move, turn or scale by exactly that much (metres, degrees, a factor) |
-| **Ctrl + Shift + P** | Command palette: find any command, action or node to add by name |
 | **Tab** | In the viewport: Scene mode to Tilemap mode (a 2D scene) or Landscape mode (a 3D one), and back |
 | **Ctrl/Cmd + D** | Duplicate the selected nodes (in the Scene panel or the viewport) |
 | **Ctrl/Cmd + C** / **X** / **V** | Copy, cut, paste nodes (see [Context menu](scene-authoring.md#context-menu)) |
 | **Ctrl/Cmd + G** | Group the selected nodes under a new node |
-| **F1** | Open the docs for what the pointer is over (see [Documentation](#documentation)) |
-| **Shift + F1** | What's This?: click any part of Studio to open its docs |
-| **F8** / **F10** / **F11** / **Shift + F11** | Continue or pause, step over, step into, step out, while a game is being debugged (see [Debugging scripts](debugging.md)) |
 
-Every shortcut in this table but Save, Undo/Redo, F1, the debugger's keys and the bookmark digits can be changed in
-**Options ▸ Studio ▸ Keyboard**; the table shows the defaults.
-
-Save is captured before anything else sees it, so it works while you are typing in the code editor.
-Undo is *not*, so text fields and the code editor keep their own undo history — which is what you
-want when you are editing a script.
+Every shortcut in these two tables but Save, Undo/Redo, F1, the debugger's keys and the bookmark digits can be changed in
+**Options ▸ Studio ▸ Keyboard**; the tables show the defaults.
 
 The letter shortcuts never fire while a text field, a dropdown or the code editor has the keyboard —
 the letter is typed instead — nor while a mouse button is held, since **W**, **E** and **Q** also fly

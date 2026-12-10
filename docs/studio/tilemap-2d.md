@@ -289,6 +289,19 @@ the cell under the pointer: **Pick this tile**, **Select all of this tile** (eve
 holding the same tile), **Paint its layer** (choose among the layers that have a tile there), **Fill
 here** and **Erase here** on the layer being painted.
 
+### Tilemap keys
+
+The keys of Tilemap mode, which **Help ▸ Keyboard Shortcuts** lists while it is on.
+
+| Key | Does |
+|---|---|
+| **1** … **0** | Brush, Eraser, Line, Rect, Bucket, Select, Pick, Random, Terrain, Room |
+| **X** / **Y** / **Z** | Flip X / Flip Y / Turn what the brush places |
+| **Shift** with a tool that lays tiles | Clear them instead |
+| **Alt** with any tool | Pick: a click takes one tile, a drag a block |
+| **Ctrl+Z** | Undo the whole stroke |
+| **Tab** | Back to Scene mode (with the pointer over the view) |
+
 Every key can be changed in **Options ▸ Studio ▸ Keyboard** (the Tilemap group), where they show as they are
 now. They only work in Tilemap mode, so they can be the same as keys used elsewhere.
 

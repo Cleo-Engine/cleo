@@ -68,7 +68,10 @@ edge to move its start, its end kept. With **Snap** on, all of it lands on the g
 | **Onsets** | Marks on each stem where a sound in it starts, to line beats and events up with. |
 | **Follow** | Keep the playhead in view while it plays. |
 
-**Keys**, while the tab has focus (click in it; the keyboard icon's tooltip lists them too):
+### Keys
+
+The tab's keys work while it has focus (click in it). **Help ▸ Keyboard Shortcuts** lists them while a music tab
+is open.
 
 | Key | Does |
 |---|---|
@@ -85,6 +88,7 @@ edge to move its start, its end kept. With **Snap** on, all of it lands on the g
 | **M** | Metronome on / off |
 | **F** | Follow on / off |
 | **+** / **−** / **0** | Zoom in / out / to fit |
+| **Wheel** | Zoom about the pointer (**Shift**+wheel scrolls sideways) |
 
 ### Clock
 

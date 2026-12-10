@@ -37,6 +37,11 @@ Sections written before that are generated commit lists.
   agent's edit or a panel's "something changed" included, so a saved asset could show as unsaved again at once. A
   change to that scene now marks the scene's own tab. With dirty logging on and verbose (`cleoDirtyDebug`), each mark
   names where it came from.
+- **Help ▸ Keyboard Shortcuts shows the keys of what is open:** the keys of the open tab or mode come first, then the
+  ones that work everywhere (save, undo, the command palette, help, the debugger). A scene gives the gizmo, selection
+  and camera keys; the Sequencer adds its timeline's, Landscape its brushes', Tilemap its painting and tile-selection
+  keys, and a music tab only the music's own. The music tab's keyboard hint moved there, and it now lists the wheel's
+  zoom too.
 - **Icons coloured by category, nodes and assets alike:** a node's icon is coloured by what the node is and an
   asset's by the same rule, so a Sound node and the sound it plays are the same pink wherever they appear: the scene
   tree, the graph view, the Add palette and menus, the viewport icons, the node's inspector card and the asset slots,

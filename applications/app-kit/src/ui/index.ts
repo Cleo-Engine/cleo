@@ -30,6 +30,7 @@ export { MenuPanel, expandMore, isSelectable, moreRowCount, nextSelectable, rows
 export type { MenuEntry, MenuLevelProps, MenuPanelProps, MenuStateOptions } from './MenuList';
 export { LogoButton } from './LogoButton';
 export { AboutDialog, ShortcutsDialog } from './HelpDialogs';
+export type { ShortcutSection } from './HelpDialogs';
 export { UpdateButton, UpdateStatusLine } from './UpdateButton';
 export type { MenuItemProps } from './MenuItem';
 export { ContextMenu, useContextMenu } from './ContextMenu';

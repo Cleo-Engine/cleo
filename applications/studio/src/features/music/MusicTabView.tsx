@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { isTextEntryEvent, musicBarSeconds, musicLoopRange, musicPartId, sectionStart, sectionLength, tempoMap } from 'cleo'
 import type { MusicData, TempoMap } from 'cleo'
 import {
-  DocScope, Select, Slider, cn, PlayIcon, StingerIcon, MetronomeIcon, OnsetIcon, SnapIcon, KeyboardIcon, FollowIcon,
+  DocScope, Select, Slider, cn, PlayIcon, StingerIcon, MetronomeIcon, OnsetIcon, SnapIcon, FollowIcon,
   FitWidthIcon, JOINED_GROUP_CLASS, JOINED_DIVIDER_CLASS, useContextMenu, type MenuEntry,
 } from '@cleo/app-kit/ui'
 import { MarkerLane, NoteLanes, RegionLane, TimeRuler, TransportBar, type LaneMarker } from '@cleo/app-kit/timeline'
@@ -46,23 +46,8 @@ const MIN_PX_PER_BAR = 12, MAX_PX_PER_BAR = 800
 /** With the snap off, the arrow keys nudge by a sixteenth of a beat. */
 const FREE_NUDGE = 1 / 16
 
-/** The keys the music tab binds (while it has focus), for the keyboard button's tooltip and the docs. */
-export const MUSIC_TAB_KEYS: readonly [string, string][] = [
-  ['Space', 'Play / pause'],
-  ['Home / End', 'Cursor to the start / end'],
-  [', / .', 'Cursor back / forward a beat'],
-  ['Esc', 'Select nothing'],
-  ['Delete', 'Delete the selected events, section, or tempo or meter change'],
-  ['Ctrl+D', 'Duplicate the selection'],
-  ['Ctrl+A', 'Select every event'],
-  ['← / →', 'Nudge the selected events a grid step (Shift: a bar)'],
-  ['↑ / ↓', 'Move them a track up / down'],
-  ['N', 'Snap on / off'],
-  ['M', 'Metronome'],
-  ['F', 'Follow the playhead'],
-  ['+ / − / 0', 'Zoom in / out / to fit'],
-  ['Wheel', 'Zoom about the pointer (Shift+wheel: scroll)'],
-]
+// The keys the tab binds (onKeyDown, while it has focus) are listed in music.md's Keys table, which Help ▸ Keyboard
+// Shortcuts shows while a music tab is open (features/docs/shortcutSections.ts).
 
 /** Bars on the music's tempo map: where bar `b` starts, and the bar (fractional) at music seconds `t`. */
 function barClock(map: TempoMap) {
@@ -437,7 +422,6 @@ export default function MusicTabView() {
   }
 
   const toggle = (on: boolean) => cn('px-2 py-1', on ? 'bg-primary/20 text-highlight' : 'text-dim hover:text-fg')
-  const keysTitle = `Keys, while the music tab has focus:\n${MUSIC_TAB_KEYS.map(([key, does]) => `${key}: ${does}`).join('\n')}`
 
   return (
     <DocScope page='studio/music'>
@@ -496,7 +480,6 @@ export default function MusicTabView() {
               title='Follow (F): keep the playhead in view while it plays' onClick={() => setFollow(v => !v)}>
               <span className='block h-3.5 w-3.5'><FollowIcon /></span></button>
           </div>
-          <span className='block h-4 w-4 text-dim' title={keysTitle}><KeyboardIcon /></span>
           <div className='ml-auto flex items-center gap-2'>
             <div className='w-48'>
               <Slider label='Intensity' min={0} max={1} step={0.01} value={preview.intensity} onChange={preview.setIntensity} readoutClassName='w-[40px]' />
