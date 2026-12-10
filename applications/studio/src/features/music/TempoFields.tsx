@@ -1,16 +1,90 @@
 import { useRef, useState } from 'react'
-import { NumberInput, CloseIcon, MetronomeIcon, OnsetIcon } from '@cleo/app-kit/ui'
+import { Field, NumberInput, CloseIcon, MetronomeIcon, OnsetIcon, cn, hintClass } from '@cleo/app-kit/ui'
 import type { MusicData } from 'cleo'
 import { useMusic } from './MusicEditorContext'
 import { bpmFromTaps } from './tapTempo'
 import { useSamplePeaks } from '../sound/samplePeaks'
 import { detectOnsets } from '../sound/sliceDetect'
+import { FIRST_TEMPO_BEAT, moveMeterChange, moveTempoChange, removeMeterChange, removeTempoChange, setMeterAt, setTempoAt } from './tempoEdit'
 
-// The Clock card's tempo tools, under its tempo and meter: tap tempo, the first stem's first sound as bar 1 (Fit
-// offset), and the tempo and meter changes along the music. Every edit is an undo step; documented in music.md.
+// The Clock card's tempo and meter: only the one selected in the music tab's tempo lane (a click on it), or, with none
+// selected, the opening tempo and meter; then the tempo tools, tap tempo and the first stem's first sound as bar 1 (Fit
+// offset). The changes themselves are added, moved and deleted in the lane. Every edit is an undo step; documented in
+// music.md.
 
-const sortedBy = <T,>(list: T[], key: (x: T) => number) => [...list].sort((a, b) => key(a) - key(b))
+const tool = 'flex items-center gap-1 rounded border border-border px-2 py-0.5 text-ui-xs text-dim hover:text-fg disabled:opacity-40'
 
+/** The tempo or meter selected in the tempo lane, or the opening ones with none selected. */
+export function ClockChange() {
+  const { music, edit, selection, select } = useMusic()
+  if (!music) return null
+  const set = (change: (m: MusicData) => MusicData, label: string, coalesce?: string) => edit(change, { label, ...(coalesce ? { coalesce } : {}) })
+  const tempoField = (beat: number, bpm: number) => (
+    <Field label='Tempo'>
+      <NumberInput value={bpm} min={20} max={400} step={1}
+        onChange={v => set(m => setTempoAt(m, beat, Math.min(400, Math.max(20, v))), beat > 0 ? 'Tempo change' : 'Tempo', `tempo:${beat}`)} />
+    </Field>
+  )
+  const meterField = (bar: number, beatsPerBar: number) => (
+    <Field label='Beats per bar'>
+      <NumberInput value={beatsPerBar} min={1} max={16} step={1}
+        onChange={v => set(m => setMeterAt(m, bar, Math.min(16, Math.max(1, Math.round(v)))), bar > 1 ? 'Meter change' : 'Beats per bar', `meter:${bar}`)} />
+    </Field>
+  )
+  const remove = (title: string, onClick: () => void) => (
+    <button type='button' className={cn(tool, 'self-start hover:text-danger-fg')} title={title} onClick={onClick}>
+      <span className='block h-3 w-3'><CloseIcon /></span>
+    </button>
+  )
+
+  if (selection?.kind === 'tempo') {
+    const change = selection.beat > 0 ? (music.tempoChanges ?? []).find(c => c.beat === selection.beat) : undefined
+    if (selection.beat <= 0 || !change) return tempoField(0, music.tempo)
+    return (
+      <>
+        <Field label='From beat'>
+          <NumberInput value={change.beat} min={FIRST_TEMPO_BEAT} step={1} title='The music beat it starts at (from 0 at bar 1)'
+            onChange={v => {
+              const to = Math.round(Math.max(FIRST_TEMPO_BEAT, v) * 1e6) / 1e6
+              if (to === change.beat) return
+              set(m => moveTempoChange(m, change.beat, to), 'Move tempo change')
+              select({ kind: 'tempo', beat: to })
+            }} />
+        </Field>
+        {tempoField(change.beat, change.bpm)}
+        {remove('Delete this tempo change: the tempo before it runs on', () => { set(m => removeTempoChange(m, change.beat), 'Delete tempo change'); select(null) })}
+      </>
+    )
+  }
+  if (selection?.kind === 'meter') {
+    const change = selection.bar > 1 ? (music.meterChanges ?? []).find(c => c.bar === selection.bar) : undefined
+    if (selection.bar <= 1 || !change) return meterField(1, music.beatsPerBar)
+    return (
+      <>
+        <Field label='From bar'>
+          <NumberInput value={change.bar} min={2} step={1} title='The bar it starts at'
+            onChange={v => {
+              const to = Math.max(2, Math.round(v))
+              if (to === change.bar) return
+              set(m => moveMeterChange(m, change.bar, to), 'Move meter change')
+              select({ kind: 'meter', bar: to })
+            }} />
+        </Field>
+        {meterField(change.bar, change.beatsPerBar)}
+        {remove('Delete this meter change: the meter before it runs on', () => { set(m => removeMeterChange(m, change.bar), 'Delete meter change'); select(null) })}
+      </>
+    )
+  }
+  return (
+    <>
+      {tempoField(0, music.tempo)}
+      {meterField(1, music.beatsPerBar)}
+      <span className={hintClass}>Click a tempo or meter change in the tempo lane to set it here; click the lane to add one.</span>
+    </>
+  )
+}
+
+/** Tap tempo and Fit offset. */
 export default function TempoFields() {
   const { music, edit } = useMusic()
   const taps = useRef<number[]>([])
@@ -19,8 +93,6 @@ export default function TempoFields() {
   const peaks = useSamplePeaks(firstStem?.sampleId ?? null)
   if (!music) return null
   const set = (change: (m: MusicData) => MusicData, label: string, coalesce?: string) => edit(change, { label, ...(coalesce ? { coalesce } : {}) })
-  const tempoChanges = music.tempoChanges ?? []
-  const meterChanges = music.meterChanges ?? []
 
   const tap = (e: React.PointerEvent) => {
     taps.current = [...taps.current, e.timeStamp].slice(-32)
@@ -35,65 +107,14 @@ export default function TempoFields() {
   }
 
   return (
-    <div className='flex flex-col gap-1'>
-      <div className='flex items-center gap-1'>
-        <button type='button' className='flex items-center gap-1 rounded border border-border px-2 py-0.5 text-ui-xs text-dim hover:text-fg'
-          title='Tap tempo: tap along with the beat; the tempo follows your taps' onPointerDown={tap}>
-          <span className='block h-3 w-3'><MetronomeIcon /></span>
-          {tapped !== null && <span className='tabular-nums'>{tapped}</span>}
-        </button>
-        <button type='button' className='flex items-center gap-1 rounded border border-border px-2 py-0.5 text-ui-xs text-dim hover:text-fg disabled:opacity-40'
-          title='Fit offset: put bar 1 on the first sound of the first stem' disabled={!peaks} onClick={fitOffset}>
-          <span className='block h-3 w-3'><OnsetIcon /></span>
-        </button>
-      </div>
-
-      <div className='mt-1 flex items-center text-ui-xs text-dim'>
-        <span className='flex-1' title='From a beat, another tempo'>Tempo changes</span>
-        <button type='button' className='px-1 text-ui-sm hover:text-fg' title='Add a tempo change'
-          onClick={() => set(m => {
-            const last = (m.tempoChanges ?? []).at(-1)
-            const beat = (last?.beat ?? 0) + 16
-            return { ...m, tempoChanges: [...(m.tempoChanges ?? []), { beat, bpm: last?.bpm ?? m.tempo }] }
-          }, 'Add tempo change')}>+</button>
-      </div>
-      {tempoChanges.map((c, i) => (
-        <div key={i} className='flex items-center gap-1'>
-          <span className='text-ui-2xs text-dim'>Beat</span>
-          <NumberInput className='w-16' value={c.beat} min={0.25} step={1} title='The music beat it starts at (from 0 at bar 1)'
-            onChange={v => set(m => ({ ...m, tempoChanges: sortedBy((m.tempoChanges ?? []).map((x, j) => (j === i ? { ...x, beat: Math.max(0.25, v) } : x)), x => x.beat) }), 'Tempo change', `tc-beat:${i}`)} />
-          <NumberInput className='w-16' value={c.bpm} min={20} max={400} step={1} title='Beats per minute from there'
-            onChange={v => set(m => ({ ...m, tempoChanges: (m.tempoChanges ?? []).map((x, j) => (j === i ? { ...x, bpm: v } : x)) }), 'Tempo change', `tc-bpm:${i}`)} />
-          <span className='text-ui-2xs text-dim'>bpm</span>
-          <button type='button' className='ml-auto p-0.5 text-dim hover:text-danger-fg' title='Remove this tempo change'
-            onClick={() => set(m => ({ ...m, tempoChanges: (m.tempoChanges ?? []).filter((_, j) => j !== i) }), 'Remove tempo change')}>
-            <span className='block h-3 w-3'><CloseIcon /></span>
-          </button>
-        </div>
-      ))}
-
-      <div className='mt-1 flex items-center text-ui-xs text-dim'>
-        <span className='flex-1' title='From a bar, another meter'>Meter changes</span>
-        <button type='button' className='px-1 text-ui-sm hover:text-fg' title='Add a meter change'
-          onClick={() => set(m => {
-            const last = (m.meterChanges ?? []).at(-1)
-            return { ...m, meterChanges: [...(m.meterChanges ?? []), { bar: (last?.bar ?? 1) + 4, beatsPerBar: last?.beatsPerBar ?? m.beatsPerBar }] }
-          }, 'Add meter change')}>+</button>
-      </div>
-      {meterChanges.map((c, i) => (
-        <div key={i} className='flex items-center gap-1'>
-          <span className='text-ui-2xs text-dim'>Bar</span>
-          <NumberInput className='w-16' value={c.bar} min={2} step={1} title='The bar it starts at'
-            onChange={v => set(m => ({ ...m, meterChanges: sortedBy((m.meterChanges ?? []).map((x, j) => (j === i ? { ...x, bar: Math.max(2, Math.round(v)) } : x)), x => x.bar) }), 'Meter change', `mc-bar:${i}`)} />
-          <NumberInput className='w-16' value={c.beatsPerBar} min={1} max={16} step={1} title='Beats per bar from there'
-            onChange={v => set(m => ({ ...m, meterChanges: (m.meterChanges ?? []).map((x, j) => (j === i ? { ...x, beatsPerBar: Math.round(v) } : x)) }), 'Meter change', `mc-per:${i}`)} />
-          <span className='text-ui-2xs text-dim'>beats</span>
-          <button type='button' className='ml-auto p-0.5 text-dim hover:text-danger-fg' title='Remove this meter change'
-            onClick={() => set(m => ({ ...m, meterChanges: (m.meterChanges ?? []).filter((_, j) => j !== i) }), 'Remove meter change')}>
-            <span className='block h-3 w-3'><CloseIcon /></span>
-          </button>
-        </div>
-      ))}
+    <div className='flex items-center gap-1'>
+      <button type='button' className={tool} title='Tap tempo: tap along with the beat; the opening tempo follows your taps' onPointerDown={tap}>
+        <span className='block h-3 w-3'><MetronomeIcon /></span>
+        {tapped !== null && <span className='tabular-nums'>{tapped}</span>}
+      </button>
+      <button type='button' className={tool} title='Fit offset: put bar 1 on the first sound of the first stem' disabled={!peaks} onClick={fitOffset}>
+        <span className='block h-3 w-3'><OnsetIcon /></span>
+      </button>
     </div>
   )
 }

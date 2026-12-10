@@ -10,6 +10,16 @@ Sections written before that are generated commit lists.
 
 ## Unreleased
 
+- **The music tab's Clock card shows the tempo or meter you select:** click a tempo or meter change in the tempo lane
+  and the card shows only that one, where it starts and its value (✕ deletes it); with none selected, the opening
+  tempo and meter. The lists of every change are gone: changes are added, moved and deleted in the lane, and the
+  Delete key deletes the selected one.
+- **The music's transitions have a dock tab of their own,** **Transitions**, beside **Music**, so their rules keep the
+  rail's height while the music's cards are open (**+ Rule** adds one).
+- **Fixed: a music, dialogue, surface or sound tab was marked unsaved by a change to the scene shown behind it,** an
+  agent's edit or a panel's "something changed" included, so a saved asset could show as unsaved again at once. A
+  change to that scene now marks the scene's own tab. With dirty logging on and verbose (`cleoDirtyDebug`), each mark
+  names where it came from.
 - **Icons coloured by category, nodes and assets alike:** a node's icon is coloured by what the node is and an
   asset's by the same rule, so a Sound node and the sound it plays are the same pink wherever they appear: the scene
   tree, the graph view, the Add palette and menus, the viewport icons, the node's inspector card and the asset slots,

@@ -42,6 +42,7 @@ import SurfaceTabView from '../surfaces/SurfaceTabView';
 import SurfaceProperties from '../surfaces/SurfaceProperties';
 import MusicTabView from '../music/MusicTabView';
 import MusicProperties from '../music/MusicProperties';
+import MusicTransitions from '../music/MusicTransitions';
 import DialogueTabView from '../dialogue/DialogueTabView';
 import DialogueProperties from '../dialogue/DialogueProperties';
 import CaptionsLayer from '../dialogue/CaptionsLayer';
@@ -228,6 +229,11 @@ function PropertiesPanel(_: IDockviewPanelProps) {
       {node && <PropertyEditor node={node} readOnly={readOnly || node.isEditorOwned} />}
     </SidePanel>
   );
+}
+
+// The music tab's moves between sections, the tab beside Music (Properties): shown in music mode only.
+function MusicTransitionsPanel(_: IDockviewPanelProps) {
+  return <SidePanel><MusicTransitions /></SidePanel>;
 }
 
 function ScriptsPanel(_: IDockviewPanelProps) {
@@ -482,6 +488,7 @@ const panelComponents = {
   rigRagdoll: RigRagdollPanel,
   rigReactions: RigReactionsPanel,
   rigBoneMasks: RigBoneMasksPanel,
+  musicTransitions: MusicTransitionsPanel,
   optionsEngine: EngineOptionsDockPanel,
   optionsEditor: EditorOptionsDockPanel,
   optionsProject: ProjectOptionsDockPanel,

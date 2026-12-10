@@ -52,7 +52,7 @@ export const MUSIC_TAB_KEYS: readonly [string, string][] = [
   ['Home / End', 'Cursor to the start / end'],
   [', / .', 'Cursor back / forward a beat'],
   ['Esc', 'Select nothing'],
-  ['Delete', 'Delete the selected events or section'],
+  ['Delete', 'Delete the selected events, section, or tempo or meter change'],
   ['Ctrl+D', 'Duplicate the selection'],
   ['Ctrl+A', 'Select every event'],
   ['← / →', 'Nudge the selected events a grid step (Shift: a bar)'],
@@ -328,6 +328,14 @@ export default function MusicTabView() {
     })),
   ]
   const markerOf = (id: string) => { const [kind, at] = id.split(':'); return { kind: kind as 'tempo' | 'meter', at: Number(at) } }
+  /** Select a tempo or meter change: the Clock card in Properties edits the one selected. */
+  const selectMarker = (kind: 'tempo' | 'meter', at: number) => select(kind === 'tempo' ? { kind: 'tempo', beat: at } : { kind: 'meter', bar: at })
+  const selectedMarker = selection?.kind === 'tempo' ? `tempo:${selection.beat}` : selection?.kind === 'meter' ? `meter:${selection.bar}` : null
+  const deleteMarker = (kind: 'tempo' | 'meter', at: number) => {
+    if (kind === 'tempo' ? at <= 0 : at <= 1) return
+    edit(m => (kind === 'tempo' ? removeTempoChange(m, at) : removeMeterChange(m, at)), { label: kind === 'tempo' ? 'Delete tempo change' : 'Delete meter change' })
+    select(null)
+  }
   /** Where a change dragged to `t` lands: a beat on the grid (a tempo change) or a whole bar (a meter change). */
   const markerTarget = (id: string, t: number) => {
     const { kind, at } = markerOf(id)
@@ -340,12 +348,14 @@ export default function MusicTabView() {
     return { at: bar, t: m.secondsAtBeat(m.beatAtBar(bar)) }
   }
   const addTempoAt = (t: number) => {
-    const beat = Math.max(FIRST_TEMPO_BEAT, beatOfTime(t))
+    const beat = Math.round(Math.max(FIRST_TEMPO_BEAT, beatOfTime(t)) * 1e6) / 1e6
     edit(m => addTempoChange(m, beat, map.bpmAt(beat)), { label: 'Add tempo change' })
+    selectMarker('tempo', beat)
   }
   const addMeterAt = (t: number) => {
     const bar = Math.max(2, nearestBar(map, t))
     edit(m => addMeterChange(m, bar, map.barAt(map.beatAtBar(bar)).beatsPerBar), { label: 'Add meter change' })
+    selectMarker('meter', bar)
   }
   const setMarkerValue = (id: string, text: string) => {
     const { kind, at } = markerOf(id), v = Number(text)
@@ -366,8 +376,8 @@ export default function MusicTabView() {
       { kind: 'item', label: 'Play from here', icon: <PlayIcon />, onSelect: () => preview.playFrom(tempoMarkers.find(m => m.id === id)?.t ?? 0) },
       ...(opening ? [] : [
         { kind: 'separator' } as MenuEntry,
-        { kind: 'item', label: 'Delete', danger: true, title: kind === 'tempo' ? 'The tempo before it runs on' : 'The meter before it runs on',
-          onSelect: () => edit(m => (kind === 'tempo' ? removeTempoChange(m, at) : removeMeterChange(m, at)), { label: kind === 'tempo' ? 'Delete tempo change' : 'Delete meter change' }) } as MenuEntry,
+        { kind: 'item', label: 'Delete', shortcut: 'Delete', danger: true, title: kind === 'tempo' ? 'The tempo before it runs on' : 'The meter before it runs on',
+          onSelect: () => deleteMarker(kind, at) } as MenuEntry,
       ]),
     ])
   }
@@ -408,6 +418,8 @@ export default function MusicTabView() {
         e.preventDefault()
         if (keys.length) deleteEvents(keys)
         else if (selection?.kind === 'section') deleteSection(selection.id)
+        else if (selection?.kind === 'tempo') deleteMarker('tempo', selection.beat)
+        else if (selection?.kind === 'meter') deleteMarker('meter', selection.bar)
         break
       case 'ArrowLeft': case 'ArrowRight':
         if (keys.length) { e.preventDefault(); nudgeEvents(keys, k === 'ArrowLeft' ? -step : step, 0) }
@@ -545,7 +557,9 @@ export default function MusicTabView() {
                   const { kind, at } = markerOf(id), to = markerTarget(id, t).at
                   if (to === at) return
                   edit(m => (kind === 'tempo' ? moveTempoChange(m, at, to) : moveMeterChange(m, at, to)), { label: kind === 'tempo' ? 'Move tempo change' : 'Move meter change' })
+                  selectMarker(kind, to)
                 }}
+                selectedId={selectedMarker} onSelect={id => { const { kind, at } = markerOf(id); selectMarker(kind, at) }}
                 onAdd={(t, row) => (row === 0 ? addTempoAt(t) : addMeterAt(t))}
                 onEdit={setMarkerValue} onMarkerMenu={tempoMarkerMenu} onLaneMenu={tempoLaneMenu} editRequest={markerEdit} />
               <RegionLane regions={regions} pxPerSec={pxPerSec} height={LANE}

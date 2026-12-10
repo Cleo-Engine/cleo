@@ -316,7 +316,8 @@ disturb your layout.
 | **Texture** | Properties while a texture tab is open: how the image is sampled and imported. |
 | **Sound** | Properties while a sound sample is open: loudness, loop points, fades, bus and effects. |
 | **Dialogue** | Properties while a dialogue is open: how its lines play, its speakers and the selected line. |
-| **Music** | Properties while a piece of music is open: its clock, stems, the selected section, the moves between sections, stingers and markers. |
+| **Music** | Properties while a piece of music is open: its clock (the tempo or meter selected in the tempo lane), event tracks, stems, the selected section and stingers. |
+| **Transitions** | The rules for moving between a piece of music's sections, the tab beside Music (music tab only). See [Transitions](music.md#transitions). |
 | **Surface** | Properties while a surface is open: its name and colour, and the footstep and impact sounds it makes. |
 | **Skeleton** | The bone tree in place of the Scene tree while you edit an animator, a clip or a rig; in a rig tab, Properties too, where the rig's clips, retargeting, sockets and poses live. |
 | **Behaviors** | Script slot, and the node's values for the script's attributes. |

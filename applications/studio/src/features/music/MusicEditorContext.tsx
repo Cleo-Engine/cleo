@@ -26,6 +26,10 @@ export type MusicSelection =
   | { kind: 'stem'; id: string }
   | { kind: 'stinger'; id: string }
   | { kind: 'event'; keys: string[] }
+  /** A tempo change in the tempo lane, by its beat (0: the opening tempo). */
+  | { kind: 'tempo'; beat: number }
+  /** A meter change in the tempo lane, by its bar (1: the opening meter). */
+  | { kind: 'meter'; bar: number }
   | null
 
 /** The divisions of a beat events snap to: whole beats to eighths of a beat (32nd notes in 4/4), triplets too. */

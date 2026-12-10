@@ -16,7 +16,8 @@ the asset is saved.
 - the ruler counts bars;
 - the tempo lane under it holds the [tempo and meter changes](#tempo-and-meter-changes), the tempo along its top row and
   the meter along its bottom one: click a row to add a change there (a tempo change on the grid, a meter change on the
-  nearest bar), drag one to move it, double-click one (the opening tempo and meter at bar 1 too) to set its value;
+  nearest bar), click a change to select it (the [Clock](#clock) card then shows it), drag one to move it, double-click
+  one (the opening tempo and meter at bar 1 too) to set its value;
 - the sections lane holds the **sections**: drag one to move it, its edges to resize it (in whole bars), across empty
   lane to make one, double-click its name to rename it;
 - the loops lane under it shows, for each looping section, the bars that go round (↻): drag its edges to loop only
@@ -26,7 +27,8 @@ the asset is saved.
 - a lane per **stem** shows its sample's waveform on the music's clock.
 
 Every bar and beat follows the music's [tempo and meter changes](#tempo-and-meter-changes). The settings are in
-Properties; every change is an undo step, and **Ctrl+S** saves the music into every Music node that plays it. The tab's
+Properties (titled **Music**), and the [transitions](#transitions) in the **Transitions** tab beside it; every change is
+an undo step, and **Ctrl+S** saves the music into every Music node that plays it. The tab's
 unsaved mark says whether the music differs from what was saved: an undo back to it clears the mark, and unsaved edits
 stay through leaving the tab (another tab, a Play) and coming back.
 
@@ -74,7 +76,7 @@ edge to move its start, its end kept. With **Snap** on, all of it lands on the g
 | **Home** / **End** | The cursor to the start / the end of the last section |
 | **,** / **.** | The cursor back / forward a beat |
 | **Esc** | Select nothing |
-| **Delete** | Delete the selected events, or the selected section |
+| **Delete** | Delete the selected events, the selected section, or the selected tempo or meter change |
 | **Ctrl+D** | Duplicate the selected events, or the selected section |
 | **Ctrl+A** | Select every event |
 | **←** / **→** | Nudge the selected events a grid step (a sixteenth of a beat with Snap off; **Shift**: a bar) |
@@ -86,18 +88,19 @@ edge to move its start, its end kept. With **Snap** on, all of it lands on the g
 
 ### Clock
 
-The music's clock: what a bar and a beat are, and where the first one falls.
+The music's clock: what a bar and a beat are, and where the first one falls. It shows the tempo or the meter selected in
+the tempo lane (click one there), and with none selected the opening tempo and meter, at bar 1.
 
 | Setting | Meaning |
 |---|---|
-| **Tempo** | Beats per minute at the start; [tempo changes](#tempo-and-meter-changes) move it along the music. |
-| **Beats per bar** | The meter at the start: 4 for 4/4, 3 for a waltz. |
+| **Tempo** | Beats per minute: at the start, or from the selected tempo change on; [tempo changes](#tempo-and-meter-changes) move it along the music. |
+| **Beats per bar** | The meter: 4 for 4/4, 3 for a waltz. At the start, or from the selected meter change on. |
+| **From beat** | Where the selected tempo change starts: a music beat, counted from 0 at bar 1. ✕ deletes the change. |
+| **From bar** | Where the selected meter change starts. ✕ deletes the change. |
 | **Offset** | Seconds into every stem the first beat of bar 1 falls at: the silence or pickup before it. |
 | **Start** | The section a play starts from. |
-| **Tap tempo** | Tap along with the beat: the tempo follows your taps (their median gap; a pause of two seconds starts again). |
+| **Tap tempo** | Tap along with the beat: the opening tempo follows your taps (their median gap; a pause of two seconds starts again). |
 | **Fit offset** | Sets **Offset** to where the first sound of the first stem starts. |
-| **Tempo changes** | From a music beat (counted from 0 at bar 1), another tempo. |
-| **Meter changes** | From a bar, another number of beats per bar. |
 
 ### Event tracks
 
@@ -150,8 +153,9 @@ The section selected in the arrangement.
 
 ### Transitions
 
-The rules for moving between sections. A move takes the rule for its two sections, else the one from its section to
-**Any**, else from **Any** to its target, else **Any** to **Any**; with none, it lands on the next bar, cut.
+The rules for moving between sections, in a dock tab of their own beside **Music** (**+ Rule** adds one). A move takes
+the rule for its two sections, else the one from its section to **Any**, else from **Any** to its target, else **Any**
+to **Any**; with none, it lands on the next bar, cut.
 
 | Setting | Meaning |
 |---|---|
@@ -174,7 +178,8 @@ the preview.
 
 A piece of music whose tempo or meter changes along the way keeps every beat where it is heard: from a given beat the tempo is
 another, and from a given bar the meter is. Sections, transitions, beats and event tracks all follow. A piece of music with none
-keeps one tempo and one meter throughout. They are set in the music tab's tempo lane, or in the Clock card's lists.
+keeps one tempo and one meter throughout. They are added, moved and set in the music tab's tempo lane, and the
+[Clock](#clock) card sets the one selected there.
 
 ## Event tracks and channels
 

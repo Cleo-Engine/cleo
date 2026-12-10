@@ -1179,6 +1179,12 @@ export function viewCameraPrefs(): ViewCameraPrefs {
   };
 }
 
+/**
+ * Asset tabs that own no scene: their working copy is edited in a provider of their own, which marks the tab unsaved
+ * itself, and the engine shows the open scene behind them (they have no tab runtime).
+ */
+const SCENELESS_ASSET_TABS: ReadonlySet<TabKind> = new Set<TabKind>(['music', 'dialogue', 'surface', 'soundSample'])
+
 export function EngineProvider(props: { children: React.ReactNode }) {
   const instanceRef = useRef<CleoEngine | null>(null);
   /**
@@ -7037,6 +7043,16 @@ export function EngineProvider(props: { children: React.ReactNode }) {
       // (Should its preview not be up, the change went straight into the scene: the scene tab is the one it dirtied.)
       if (activeTabKindRef.current === 'sequence') {
         if (sequenceKeyingActive()) return logDirtySkip('sequence-tab', e);
+        markTabDirty(SCENE_TAB_ID, describeChange(e));
+        return;
+      }
+      // A music, dialogue, surface or sound tab edits an asset, never a scene: its provider marks it unsaved itself
+      // (an edit of its working copy), and the scene it shows behind it is the open scene. A change to that scene is
+      // the scene tab's, as in a Sequencer tab; before this, any such change (an agent's edit, a panel's
+      // "something changed") marked the asset's tab unsaved, the moment it was saved too.
+      if (SCENELESS_ASSET_TABS.has(activeTabKindRef.current)) {
+        if (e?.scene !== undefined && e.scene !== instanceRef.current?.scene) return logDirtySkip('other-scene', e);
+        if (!e?.node) return logDirtySkip('asset-tab', e);
         markTabDirty(SCENE_TAB_ID, describeChange(e));
         return;
       }

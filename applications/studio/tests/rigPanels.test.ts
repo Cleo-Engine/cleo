@@ -19,7 +19,7 @@ describe('the rig mode has Foot Placement, Ragdoll, Reactions and Bone Masks tab
     expect(dock).toMatch(/const CHROME_PANELS = \[[\s\S]*\.\.\.RIG_PANELS[\s\S]*\] as const/)
     expect(dock).toContain("if (mode !== 'rig') for (const id of RIG_PANELS) hidden.add(id)")
     // Tabbed beside Properties, which rig mode keeps as Skeleton.
-    expect(dock).toMatch(/for \(const id of \[[^\]]*\.\.\.RIG_PANELS\]\) \{\s+api\.addPanel\(\{\s+id, component: id, title: PANEL_TITLES\[id\],\s+position: \{ referencePanel: 'properties', direction: 'within' \}/)
+    expect(dock).toMatch(/for \(const id of \[[^\]]*\.\.\.RIG_PANELS(, \.\.\.MUSIC_PANELS)?\]\) \{\s+api\.addPanel\(\{\s+id, component: id, title: PANEL_TITLES\[id\],\s+position: \{ referencePanel: 'properties', direction: 'within' \}/)
   })
 
   it('registers a component and a title for each', () => {

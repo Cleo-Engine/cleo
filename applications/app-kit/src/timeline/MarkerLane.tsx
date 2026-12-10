@@ -41,18 +41,22 @@ export interface MarkerLaneProps {
   onLaneMenu?: (t: number, row: number, event: React.MouseEvent) => void;
   /** Open this marker's inline editor, as a double-click does (a menu's Edit): a new object each time it is asked. */
   editRequest?: { id: string } | null;
+  /** The marker shown selected (its chip outlined), e.g. the one Properties edits. */
+  selectedId?: string | null;
+  /** A marker pressed: select it (a drag that follows still moves it). */
+  onSelect?: (id: string) => void;
   className?: string;
 }
 
 /**
  * A lane of markers at points of a timeline, in one or more rows: a piece of music's tempo and meter changes, cue points.
- * Drag a marker to move it (drawn where `snap` puts it, committed on release), double-click one to edit its value
- * inline, click an empty spot to add one there, right-click either for a menu. Sits inside the scrolled content, under a
+ * Click a marker to select it, drag it to move it (drawn where `snap` puts it, committed on release), double-click one
+ * to edit its value inline, click an empty spot to add one there, right-click either for a menu. Sits inside the scrolled content, under a
  * TimeRuler with the same `pxPerSec` and `gutter`.
  */
 export function MarkerLane({
   markers, pxPerSec, gutter = 0, height = 22, rows = 1, snap, onMove, onAdd, onEdit, onMarkerMenu, onLaneMenu, editRequest,
-  className,
+  selectedId, onSelect, className,
 }: MarkerLaneProps) {
   const laneRef = useRef<HTMLDivElement>(null);
   const [drag, setDrag] = useState<{ id: string; t: number } | null>(null);
@@ -70,6 +74,7 @@ export function MarkerLane({
   const onMarkerDown = (m: LaneMarker, e: React.PointerEvent) => {
     if (e.button !== 0 || editing) return;
     e.stopPropagation();
+    onSelect?.(m.id);
     if (m.locked || !onMove) return;
     const at = (dx: number) => { const t = Math.max(0, m.t + dx / pxPerSec); return snap ? snap(m.id, t) : t; };
     startPointerDrag(e, {
@@ -95,7 +100,7 @@ export function MarkerLane({
             style={{ left: timeToX(t, pxPerSec, gutter), top, height: rowHeight }}
             onPointerDown={e => onMarkerDown(m, e)}
             onDoubleClick={e => { if (onEdit && m.edit !== undefined) { e.stopPropagation(); setEditing(m.id); } }}
-            onContextMenu={e => { if (onMarkerMenu) { e.stopPropagation(); onMarkerMenu(m.id, e); } }}>
+            onContextMenu={e => { if (onMarkerMenu) { e.stopPropagation(); onSelect?.(m.id); onMarkerMenu(m.id, e); } }}>
             <span className='h-full w-[2px] shrink-0' style={{ background: color }} />
             {editing === m.id ? (
               <input autoFocus defaultValue={m.edit} className='ml-0.5 w-14 rounded-sm bg-control px-0.5 text-ui-2xs text-fg outline-none'
@@ -108,7 +113,10 @@ export function MarkerLane({
                 }} />
             ) : (
               <span className='ml-px whitespace-nowrap rounded-r-sm px-1 text-ui-2xs leading-none text-fg'
-                style={{ background: `color-mix(in srgb, ${color} 28%, transparent)` }}>{m.label}</span>
+                style={{
+                  background: `color-mix(in srgb, ${color} ${selectedId === m.id ? 55 : 28}%, transparent)`,
+                  boxShadow: selectedId === m.id ? `inset 0 0 0 1px ${color}` : undefined,
+                }}>{m.label}</span>
             )}
           </div>
         );

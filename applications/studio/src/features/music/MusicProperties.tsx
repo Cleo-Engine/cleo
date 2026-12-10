@@ -1,31 +1,31 @@
 import { useMemo } from 'react'
-import { musicPartId, MUSIC_QUANTIZE } from 'cleo'
+import { musicPartId } from 'cleo'
 import type { MusicData, MusicQuantize } from 'cleo'
 import {
   Collapsable, ComboSelect, DocScope, Field, NumberInput, Select, Slider, TextInput, Toggle, CloseIcon, PlayIcon, cn,
 } from '@cleo/app-kit/ui'
 import { useCleoEngine } from '../EngineContext'
 import { useMusic } from './MusicEditorContext'
-import TempoFields from './TempoFields'
+import TempoFields, { ClockChange } from './TempoFields'
 import { EventCard, EventTracksCard } from './EventCards'
 import { loopBarsOf, setSectionLoopBars } from './sectionEdit'
 
-// The music inspector, hosted in Properties: the music's clock (with its tempo and meter changes), its event tracks and
-// the events selected, its stems, the selected section, the moves between sections and its stingers.
-// Every edit is an undo step; documented in music.md.
+// The music inspector, hosted in Properties: the music's clock (the tempo or meter selected in the tempo lane), its event
+// tracks and the events selected, its stems, the selected section and its stingers. The moves between sections have a
+// dock panel of their own, Transitions (MusicTransitions.tsx). Every edit is an undo step; documented in music.md.
 
-const card = 'w-full p-2 flex flex-col gap-1'
-const AT_LABEL: Record<MusicQuantize, string> = { now: 'At once', beat: 'Next beat', bar: 'Next bar', end: 'Section end' }
+export const card = 'w-full p-2 flex flex-col gap-1'
+export const AT_LABEL: Record<MusicQuantize, string> = { now: 'At once', beat: 'Next beat', bar: 'Next bar', end: 'Section end' }
 
 /** A small ✕ that removes a row. */
-const Remove = (props: { title: string; onClick: () => void }) => (
+export const Remove = (props: { title: string; onClick: () => void }) => (
   <button type='button' className='shrink-0 p-0.5 text-dim hover:text-danger-fg' title={props.title} onClick={props.onClick}>
     <span className='block h-3 w-3'><CloseIcon /></span>
   </button>
 )
 
 /** A + that adds a row, in a card's header. */
-const Add = (props: { title: string; onClick: () => void }) => (
+export const Add = (props: { title: string; onClick: () => void }) => (
   <button type='button' className='px-1 text-ui-sm text-dim hover:text-fg' title={props.title}
     onClick={e => { e.stopPropagation(); props.onClick() }}>+</button>
 )
@@ -36,8 +36,6 @@ export default function MusicProperties() {
   const samples = useMemo(() => soundSamples.map(s => ({ value: s.id, label: s.name })), [soundSamples])
   if (!music) return null
   const set = (change: (m: MusicData) => MusicData, label: string, coalesce?: string) => edit(change, { label, ...(coalesce ? { coalesce } : {}) })
-  const sectionChoices = music.sections.map(s => ({ value: s.id, label: s.name }))
-  const anyChoices = [{ value: '*', label: 'Any' }, ...sectionChoices]
   const section = selection?.kind === 'section' ? music.sections.find(s => s.id === selection.id) ?? null : null
 
   return (
@@ -45,8 +43,7 @@ export default function MusicProperties() {
       <div className='flex flex-col'>
         <Collapsable title='Clock' persistKey='music.clock'>
           <div className={card}>
-            <Field label='Tempo'><NumberInput value={music.tempo} min={20} max={400} step={1} onChange={v => set(m => ({ ...m, tempo: v }), 'Tempo', 'tempo')} /></Field>
-            <Field label='Beats per bar'><NumberInput value={music.beatsPerBar} min={1} max={16} step={1} onChange={v => set(m => ({ ...m, beatsPerBar: Math.round(v) }), 'Beats per bar', 'bpb')} /></Field>
+            <ClockChange />
             <Field label='Offset'><NumberInput value={music.offset} min={0} max={600} step={0.001} onChange={v => set(m => ({ ...m, offset: v }), 'Offset', 'offset')} /></Field>
             <Field label='Start'>
               <Select className='w-full' value={music.start ?? ''} onChange={e => set(m => ({ ...m, start: e.target.value || null }), 'Start section')}>
@@ -153,32 +150,6 @@ export default function MusicProperties() {
                 </div>
               </>
             )}
-          </div>
-        </Collapsable>
-
-        <Collapsable title='Transitions' persistKey='music.transitions' badge={music.transitions.length || undefined}
-          right={<Add title='Add a rule for moving between sections' onClick={() => set(m => ({ ...m, transitions: [...m.transitions, { id: musicPartId('transition'), from: '*', to: '*', at: 'bar', fade: 0 }] }), 'Add transition')} />}>
-          <div className={card}>
-            {music.transitions.length === 0 && <span className='text-ui-sm text-dim'>Without a rule, a move lands on the next bar, cut.</span>}
-            {music.transitions.map(t => (
-              <div key={t.id} className='flex flex-col gap-1 rounded border border-border p-1'>
-                <div className='flex items-center gap-1'>
-                  <div className='min-w-0 flex-1'><ComboSelect value={t.from} choices={anyChoices} noun='section' allowCustom={false} allowEmpty={false}
-                    onChange={v => set(m => ({ ...m, transitions: m.transitions.map(x => (x.id === t.id ? { ...x, from: v } : x)) }), 'Transition from')} /></div>
-                  <span className='text-dim'>→</span>
-                  <div className='min-w-0 flex-1'><ComboSelect value={t.to} choices={anyChoices} noun='section' allowCustom={false} allowEmpty={false}
-                    onChange={v => set(m => ({ ...m, transitions: m.transitions.map(x => (x.id === t.id ? { ...x, to: v } : x)) }), 'Transition to')} /></div>
-                  <Remove title='Remove this rule' onClick={() => set(m => ({ ...m, transitions: m.transitions.filter(x => x.id !== t.id) }), 'Remove transition')} />
-                </div>
-                <Field label='At'>
-                  <Select className='w-full' value={t.at} onChange={e => set(m => ({ ...m, transitions: m.transitions.map(x => (x.id === t.id ? { ...x, at: e.target.value as MusicQuantize } : x)) }), 'Transition timing')}>
-                    {MUSIC_QUANTIZE.map(q => <option key={q} value={q}>{AT_LABEL[q]}</option>)}
-                  </Select>
-                </Field>
-                <Slider label='Fade' min={0} max={8} step={0.05} unit='s' value={t.fade} readoutClassName='w-[62px]'
-                  onChange={v => set(m => ({ ...m, transitions: m.transitions.map(x => (x.id === t.id ? { ...x, fade: v } : x)) }), 'Transition fade', `tr-fade:${t.id}`)} />
-              </div>
-            ))}
           </div>
         </Collapsable>
 

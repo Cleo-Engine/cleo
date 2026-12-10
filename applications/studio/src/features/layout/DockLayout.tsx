@@ -87,10 +87,13 @@ const OLD_DOCK_LAYOUT_KEYS = [
 // 35: Script mode opens with a narrower Scene panel (sizeScriptScene), so the code has the width. Nothing else
 // changed, so a store at 32, 33 or 34 is still read; only its Script tree is dropped (as 23 did for Options),
 // rebuilding that one mode at the new size.
+// 36: the music tab's Transitions moved out of the Music card list into a tab of its own beside Music. Nothing else
+// changed, so a store at 32 to 35 is still read; only its Music tree is dropped (as 23 did for Options), rebuilding that
+// one mode with the new tab.
 // Addon dock tabs (layout/addonPanels.ts) do NOT move it: they are added and closed at runtime, the way the
 // Debugger is (syncAddonPanels), and every one of them is the one `addonPanel` component, so a stored tree
 // holding one still resolves whether or not its addon is on.
-const LAYOUT_VERSION = 35;
+const LAYOUT_VERSION = 36;
 
 /**
  * One saved arrangement per editor mode. There is deliberately no key for play: play is a restriction
@@ -167,6 +170,12 @@ const LANDSCAPE_PANELS = ['landscapeTools', 'landscapeLayers'] as const;
  */
 const RIG_PANELS = ['rigFootPlacement', 'rigRagdoll', 'rigReactions', 'rigBoneMasks'] as const;
 
+/**
+ * Music-mode panels: the moves between sections (Transitions), the tab beside Music (Properties), so its rules keep the
+ * rail's height while the music's cards are open. Shown only in music mode.
+ */
+const MUSIC_PANELS = ['musicTransitions'] as const;
+
 /** The two Add palettes, stacked as tabs above the Scene tree. Ordinary chrome, shown wherever the tree is. */
 const ADD_PANELS = ['sceneAdd', 'uiAdd'] as const;
 
@@ -192,7 +201,7 @@ const SEQUENCER_PANELS = ['sequencer'] as const;
 const CHROME_PANELS = [
   'scene', 'properties', 'scripts', 'logger', 'assets', 'debugger', 'saves', 'mixer',
   ...STATE_MACHINE_PANELS, ...ANIMATION_FIELD_PANELS, ...CLIP_PANELS, ...PARTICLE_PANELS, ...TILEMAP_PANELS, ...LANDSCAPE_PANELS,
-  ...RIG_PANELS, ...ADD_PANELS, ...SEQUENCER_PANELS,
+  ...RIG_PANELS, ...MUSIC_PANELS, ...ADD_PANELS, ...SEQUENCER_PANELS,
 ] as const;
 
 
@@ -241,7 +250,7 @@ function buildDefaultLayout(api: DockviewApi) {
   // The animation panels share the Properties tab strip; they are hidden everywhere but the one mode that
   // owns them, where Properties itself is hidden. `clipInspector` joins them; `clipTimeline` goes below.
   // The rig panels are tabs beside Properties, which rig mode keeps (as Skeleton) and opens on.
-  for (const id of [...STATE_MACHINE_PANELS, 'animField', 'clipInspector', 'tilemapTools', 'landscapeTools', ...RIG_PANELS]) {
+  for (const id of [...STATE_MACHINE_PANELS, 'animField', 'clipInspector', 'tilemapTools', 'landscapeTools', ...RIG_PANELS, ...MUSIC_PANELS]) {
     api.addPanel({
       id, component: id, title: PANEL_TITLES[id],
       position: { referencePanel: 'properties', direction: 'within' },
@@ -432,14 +441,18 @@ function loadLayouts(): LayoutStore['layouts'] {
     if (!saved?.layouts) return {};
     // See LAYOUT_VERSION: a stored tree cannot gain or lose a panel, so older arrangements are dropped. A store at 32
     // differs in the Tilemap and Landscape trees and where Saves is; one at 33 in the last two; each of them, and one
-    // at 34, in the Script tree's width.
+    // at 34, in the Script tree's width; all of them, and one at 35, in the Music tree's Transitions tab.
     const version = saved.version as number;
     if (version === 32 || version === 33) {
-      const { tilemap, landscape: _landscape, script: _script, ...rest } = saved.layouts;
+      const { tilemap, landscape: _landscape, script: _script, music: _music, ...rest } = saved.layouts;
       return moveSavesInLayouts<EditorMode>(version === 32 ? rest : { ...rest, tilemap });
     }
     if (version === 34) {
-      const { script: _script, ...rest } = saved.layouts;
+      const { script: _script, music: _music, ...rest } = saved.layouts;
+      return rest;
+    }
+    if (version === 35) {
+      const { music: _music, ...rest } = saved.layouts;
       return rest;
     }
     if (version !== LAYOUT_VERSION) return {};
@@ -535,6 +548,7 @@ export function hiddenPanelIds(
   if (mode !== 'animation') for (const id of CLIP_PANELS) hidden.add(id);
   if (mode !== 'particleSystem') for (const id of PARTICLE_PANELS) hidden.add(id);
   if (mode !== 'rig') for (const id of RIG_PANELS) hidden.add(id);
+  if (mode !== 'music') for (const id of MUSIC_PANELS) hidden.add(id);
   // The Sequencer edits a `.sequence` asset in its own tab, over the open scene: Sequencer mode alone shows it.
   if (mode !== 'sequence') for (const id of SEQUENCER_PANELS) hidden.add(id);
 

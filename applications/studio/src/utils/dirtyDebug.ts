@@ -38,7 +38,19 @@ export function describeChange(e?: SceneChange): string {
 /** A tab just went clean -> dirty. `reason` is the change description or a call-site label. */
 export function logDirtyMark(tabLabel: string, reason: string): void {
   if (!enabled) return;
-  Logger.info(`dirty  ${tabLabel}  <- ${reason}`, 'Dirty');
+  Logger.info(`dirty  ${tabLabel}  <- ${reason}${verbose ? `  @ ${callSite()}` : ''}`, 'Dirty');
+}
+
+/**
+ * Where a mark came from, for verbose mode: the nearest few frames outside this module and the marking itself, so a
+ * "direct" or payload-less reason still names its caller.
+ */
+function callSite(): string {
+  const lines = (new Error().stack ?? '').split('\n').slice(1).map(l => l.trim());
+  const ours = /dirtyDebug|logDirtyMark|markTabDirty|EventEmitter|eventemitter|\bemit\b/;
+  return lines.filter(l => !ours.test(l)).slice(0, 4)
+    .map(l => l.replace(/^at\s+/, '').replace(/\(?(https?|app):\/\/[^/]+\//, '(').replace(/\?[^:)]*/, ''))
+    .join(' < ') || 'unknown';
 }
 
 /** A tab was saved or reset. Logged so the panel reads as a timeline. */

@@ -14,6 +14,7 @@ export const PANEL_TITLES: Record<string, string> = {
   tilemapTools: 'Tilemap Tools', tilemapLayers: 'Tilemap Layers',
   landscapeTools: 'Landscape Tools', landscapeLayers: 'Landscape Layers',
   rigFootPlacement: 'Foot Placement', rigRagdoll: 'Ragdoll', rigReactions: 'Reactions', rigBoneMasks: 'Bone Masks',
+  musicTransitions: 'Transitions',
   optionsEngine: 'Engine', optionsEditor: 'Studio', optionsProject: 'Project',
   sequencer: 'Sequencer',
 };
@@ -90,6 +91,7 @@ const PANEL_DOC_PAGE: Record<string, string> = {
   landscapeTools: 'studio/terrain', landscapeLayers: 'studio/terrain',
   // The ragdoll is documented with the rest of physics.
   rigFootPlacement: 'studio/animation', rigRagdoll: 'studio/physics', rigReactions: 'studio/reactions', rigBoneMasks: 'studio/animation',
+  musicTransitions: 'studio/music',
   optionsEngine: 'studio/options', optionsEditor: 'studio/options', optionsProject: 'studio/options',
   sequencer: 'studio/sequencer',
   // Each addon panel narrows this to its own page (AddonPanelSpec.docPage).
