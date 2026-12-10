@@ -71,7 +71,7 @@ between them. Search covers the root you are browsing.
 | **AI Brain** | `.brain` | **+ Add ▸ AI Brain (Machine \| Goals)** | [AI Brain mode](ai-brains.md) | linked from a Controller |
 | **Particle System** | `.vfx` | **+ Add ▸ Particle System**, or **Create asset from this effect** on a Particle System node | [Particle System mode](modes.md) | linked from a Particle System node, which embeds a copy |
 | **Dialogue** | `.dialogue` | **+ Add ▸ Dialogue**, or the pencil on a Dialogue node | Its tab: the lines, each voice with its timed caption | linked from a Dialogue node, which embeds a copy |
-| **Music** | `.music` | **+ Add ▸ Music**, or the pencil on a Music node | Its tab: the song's arrangement, heard as you shape it | linked from a Music node, which embeds a copy |
+| **Music** | `.music` | **+ Add ▸ Music**, or the pencil on a Music node | Its tab: the music's arrangement, heard as you shape it | linked from a Music node, which embeds a copy |
 | **Surface** | `.surface` | **+ Add ▸ Surface** | Its tab: the footstep and impact sounds, heard on pads | named by id from colliders, landscape surfaces, water and Footsteps nodes |
 | **Sequence** | `.sequence` | **+ Add ▸ Sequence**, or **Edit in Sequencer** on a Sequence node | [Sequencer mode](sequencer.md#sequencer-mode), over the open scene | linked from a Sequence node, which embeds a copy |
 | **Sprite Animation** | `.spriteanim` | **+ Add ▸ Sprite Animation**, or the pencil (or save button) in an Animated Sprite's **Clips** | [Its tab](sprite-animation.md): clips on a frame strip, the state machine on a graph | linked from an Animated Sprite, which embeds a copy and shows its tileset |

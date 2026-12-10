@@ -3,7 +3,7 @@
 // connect, then drives the authoring loop through the real tools -- an all-or-nothing edit that fails, a
 // build seen from four sides, a stray field refused, a cel material, an input action bound to keys and a
 // gamepad stick, a script written and patched, Play runs driven by WASD and by the stick and checked by their
-// numbers, a cancelled run, a template made and placed, a song written as data and filed in a folder, a base
+// numbers, a cancelled run, a template made and placed, a piece of music written as data and filed in a folder, a base
 // class and its subclass written in one call, copies placed, a nav mesh baked, an example script looked up --
 // undoes it all, and saves what it saw.
 //
@@ -164,13 +164,13 @@ const tpl = await call('scene_edit', {
 check(/placed copy of it/.test(tpl.text) && /template Smoke Lamp Prefab/.test(tpl.text), 'makeTemplate and a placement in one call');
 await call('execute_js', { code: 'const cube = find("Smoke Cube"); await track(cube); cube.setPosition([0, 3, 0]); return cube.position' });
 
-// Data assets: the shape to write, a song with an event track filed in its feature's folder, a typo refused.
+// Data assets: the shape to write, a piece of music with an event track filed in its feature's folder, a typo refused.
 const shape = await call('asset_read', { kind: 'music', example: true });
-check(/tempo/.test(shape.text), 'asset_read shows the shape of a new song');
-const song = await call('asset_write', { kind: 'music', name: 'Smoke Song', folder: '/Smoke/Audio', set: { tempo: 128 } });
-check(/Created .*Smoke Song/.test(song.text) && /\/Smoke\/Audio/.test(song.text), 'a song made as data and filed in /Smoke/Audio');
-const songTypo = await call('asset_write', { kind: 'music', name: 'Smoke Song', set: { tempoo: 90 } }, { expectError: true });
-check(/tempo/.test(songTypo.text), 'a field the format lacks is refused with the nearest name');
+check(/tempo/.test(shape.text), 'asset_read shows the shape of new music');
+const music = await call('asset_write', { kind: 'music', name: 'Smoke Music', folder: '/Smoke/Audio', set: { tempo: 128 } });
+check(/Created .*Smoke Music/.test(music.text) && /\/Smoke\/Audio/.test(music.text), 'a piece of music made as data and filed in /Smoke/Audio');
+const musicTypo = await call('asset_write', { kind: 'music', name: 'Smoke Music', set: { tempoo: 90 } }, { expectError: true });
+check(/tempo/.test(musicTypo.text), 'a field the format lacks is refused with the nearest name');
 
 // A base class and what extends it, in one call and one undo step, subclass first: the batch orders them.
 const base = "import { Node } from 'cleo'\nimport { attribute } from 'cleo/decorators'\nexport default class SmokeBaseNode extends Node {\n  @attribute speed = 2\n  step(delta: number) { this.rotateY(this.speed * delta) }\n  onUpdate(delta: number) { this.step(delta) }\n}\n";
@@ -213,7 +213,7 @@ if (!KEEP && !WORKSPACE) {
     const left = await call('scene_tree', { name: 'Smoke' });
     check(!/Smoke (Ground|Cube|Lamp|Camera)/.test(left.text), 'undo removed everything the run added');
     const assets = await call('asset_list', { query: 'Smoke' });
-    check(assets.text === assetsBefore, 'undo put the libraries back as they were (materials, scripts, template, song)');
+    check(assets.text === assetsBefore, 'undo put the libraries back as they were (materials, scripts, template, music)');
     check((await call('project', { section: 'input' })).text === inputBefore, 'undo put the input actions back as they were');
 }
 

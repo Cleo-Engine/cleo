@@ -27,7 +27,7 @@ export const SNAP_DIVISIONS = [1, 2, 3, 4, 6, 8] as const
 export interface MusicSession {
   asset: MusicAsset | null
   music: MusicData | null
-  /** Change the song (an undo step; drags pass `coalesce` with a key of their own). */
+  /** Change the music (an undo step; drags pass `coalesce` with a key of their own). */
   edit: (change: (m: MusicData) => MusicData, opts?: { label?: string; coalesce?: string }) => void
   rename: (name: string) => void
   selection: MusicSelection
@@ -39,15 +39,15 @@ export interface MusicSession {
   preview: {
     playing: boolean
     play: (section?: string) => void
-    /** Play from song seconds `t` (a click on the ruler). */
+    /** Play from music seconds `t` (a click on the ruler). */
     playFrom: (t: number) => void
     goTo: (section: string) => void
     stop: () => void
     stinger: (name: string) => void
     intensity: number
     setIntensity: (v: number) => void
-    /** Song seconds (from bar 1) heard now, or null when silent: the arrangement's playhead. */
-    songTime: () => number | null
+    /** Music seconds (from bar 1) heard now, or null when silent: the arrangement's playhead. */
+    musicTime: () => number | null
     /** The section heard now, '' when silent. */
     section: () => string
     /** A tick on every beat while it plays, the first of each bar higher. */
@@ -173,10 +173,10 @@ export function MusicEditorProvider({ children }: { children: React.ReactNode })
     stop: () => { playerRef.current?.stop(0.4); clicksRef.current?.stopAll(); setPlaying(false) },
     stinger: name => { const p = ensurePlayer(); p?.stinger(name) },
     setIntensity: v => { setIntensityState(v); if (playerRef.current) playerRef.current.intensity = v },
-    // The song's time as heard: continuous across a loop going round, where the section's own clock starts over.
-    songTime: () => {
+    // The music's time as heard: continuous across a loop going round, where the section's own clock starts over.
+    musicTime: () => {
       const p = playerRef.current
-      return p && p.isPlaying ? p.songTime : null
+      return p && p.isPlaying ? p.musicTime : null
     },
     section: () => playerRef.current?.section ?? '',
   }), [playing, intensity, metronome, ensurePlayer])

@@ -185,7 +185,7 @@ export function remapDeep(obj: any, r: Remaps): void {
     // A Sequence node's link to the `.sequence` asset it copied. The `sequence` beside it is the embedded
     // copy: its slots name scene nodes, not assets, so nothing in it is remapped here.
     if (key === 'sequenceId') { obj[key] = sub(r.seq, val); continue }
-    // A Music node's link to the `.music` asset it copied. The song beside it is the embedded copy, walked on so
+    // A Music node's link to the `.music` asset it copied. The music beside it is the embedded copy, walked on so
     // its stems' and stingers' samples follow their re-mints.
     if (key === 'musicId') { obj[key] = sub(r.music, val); continue }
     // A Dialogue node's link to the `.dialogue` asset it copied; its lines' voices are walked on beside it.
@@ -395,7 +395,7 @@ export function planMerge(bundle: BundleData, local: LocalState): MergeResult {
   // A surface's footstep and impact samples follow their re-mints through remapDeep's `sampleId` branch.
   const surfaces = (data.libraries.surfaces ?? []).map(s => ({ ...s, id: sub(r.surface, s.id) }))
   for (const s of surfaces) remapDeep(s, r)
-  // A song's stems and stingers follow their samples' re-mints through the `sampleId` branch.
+  // A piece of music's stems and stingers follow their samples' re-mints through the `sampleId` branch.
   const musicAssets = (data.libraries.musicAssets ?? []).map(m => ({ ...m, id: sub(r.music, m.id) }))
   for (const m of musicAssets) remapDeep(m, r)
   // A dialogue's line voices follow their samples' re-mints through the `sampleId` branch.

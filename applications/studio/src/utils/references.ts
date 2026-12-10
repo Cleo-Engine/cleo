@@ -365,7 +365,7 @@ export function collectReferencedDialogueIds(scene: Scene | null | undefined): S
   return set
 }
 
-/** MUSIC asset ids a scene's Music nodes link (each embeds a copy of the song; this is about the links). */
+/** MUSIC asset ids a scene's Music nodes link (each embeds a copy of the music; this is about the links). */
 export function collectReferencedMusicIds(scene: Scene | null | undefined): Set<string> {
   const set = new Set<string>()
   for (const node of scene?.musics ?? []) if (node.musicId) set.add(node.musicId)
@@ -539,9 +539,9 @@ export function collectPublishedSoundIds(node: any, set: Set<string>): void {
   const walk = (n: any) => {
     const id = n?.sound?.sampleId
     if (typeof id === 'string' && id) set.add(id)
-    // A Music node's embedded song: its stems and stingers.
-    const song = n?.music?.music
-    for (const part of [...(song?.stems ?? []), ...(song?.stingers ?? [])]) if (typeof part?.sampleId === 'string' && part.sampleId) set.add(part.sampleId)
+    // A Music node's embedded music: its stems and stingers.
+    const music = n?.music?.music
+    for (const part of [...(music?.stems ?? []), ...(music?.stingers ?? [])]) if (typeof part?.sampleId === 'string' && part.sampleId) set.add(part.sampleId)
     // A Dialogue node's embedded lines: their voices.
     for (const line of n?.dialogue?.dialogue?.lines ?? []) if (typeof line?.sampleId === 'string' && line.sampleId) set.add(line.sampleId)
     for (const child of (n?.children ?? [])) walk(child)

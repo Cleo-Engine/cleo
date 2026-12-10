@@ -1,10 +1,10 @@
 /**
- * The arithmetic of a song's clock, pure: beats and bars in seconds, where a section lies, which rule a move between
+ * The arithmetic of a piece of music's clock, pure: beats and bars in seconds, where a section lies, which rule a move between
  * sections follows, how long until the next beat or bar, and the beats, bars and event-track events a stretch of
  * playback passes.
  * Positions are SECTION-RELATIVE seconds (0 at the section's first beat) unless they say otherwise.
  *
- * Every beat and bar goes through the song's tempo map (tempoMap.ts), so a song whose tempo or meter changes keeps
+ * Every beat and bar goes through the music's tempo map (tempoMap.ts), so a piece of music whose tempo or meter changes keeps
  * its beats where they are heard; one that never changes is the constant arithmetic it always was.
  */
 
@@ -12,11 +12,11 @@ import { lowerBound } from '../../core/math';
 import type { MusicData, MusicEventTrack, MusicQuantize, MusicSection, MusicTransition } from './musicData';
 import { tempoMap, type TempoMap } from './tempoMap';
 
-/** Seconds a beat and a bar last at the song's OPENING tempo and meter (all song long when they never change). */
+/** Seconds a beat and a bar last at the music's OPENING tempo and meter (throughout when they never change). */
 export const beatSeconds = (d: Pick<MusicData, 'tempo'>): number => 60 / Math.max(1e-3, d.tempo);
 export const barSeconds = (d: Pick<MusicData, 'tempo' | 'beatsPerBar'>): number => beatSeconds(d) * Math.max(1, d.beatsPerBar);
 
-/** Song seconds (from bar 1) a section starts at, and its length. */
+/** Music seconds (from bar 1) a section starts at, and its length. */
 export function sectionStart(d: MusicData, s: MusicSection): number {
     const map = tempoMap(d);
     return map.constant ? (s.startBar - 1) * barSeconds(d) : map.secondsAtBeat(map.beatAtBar(s.startBar));
@@ -33,10 +33,10 @@ export function sectionNamed(d: MusicData, idOrName: string | null | undefined):
     return d.sections.find(s => s.id === idOrName) ?? d.sections.find(s => s.name === idOrName) ?? null;
 }
 
-/** The section the song starts with. */
+/** The section the music starts with. */
 export const firstSection = (d: MusicData): MusicSection | null => sectionNamed(d, d.start) ?? d.sections[0] ?? null;
 
-/** 1-based bar and beat of the SONG at song seconds `t` (from bar 1). */
+/** 1-based bar and beat of the MUSIC at music seconds `t` (from bar 1). */
 export function barBeatAt(d: MusicData, t: number): { bar: number; beat: number } {
     const map = tempoMap(d);
     const beat = Math.floor(map.beatAtSeconds(Math.max(0, t)) + 1e-6);
@@ -71,8 +71,8 @@ export function untilBoundary(d: MusicData, section: MusicSection, pos: number, 
         return Math.max(0, Math.min(next, length) - pos);
     }
     const start = sectionStart(d, section);
-    const song = start + pos;
-    const b = map.beatAtSeconds(song - epsilon);
+    const here = start + pos;
+    const b = map.beatAtSeconds(here - epsilon);
     let nextBeat: number;
     if (at === 'beat') nextBeat = Math.ceil(b - 1e-9);
     else {
@@ -102,7 +102,7 @@ export function crossings(d: MusicData, section: MusicSection, from: number, to:
     const map = tempoMap(d);
     if (map.constant) return constantCrossings(d, section, from, to, inclusive, out);
     const start = sectionStart(d, section), length = sectionLength(d, section);
-    const at = (songBeat: number) => map.secondsAtBeat(songBeat) - start;
+    const at = (musicBeat: number) => map.secondsAtBeat(musicBeat) - start;
     let i = Math.ceil(map.beatAtSeconds(start + from) - 1e-6);
     if (!inclusive && Math.abs(at(i) - from) < 1e-6) i++;
     for (; at(i) <= to + 1e-9 && at(i) < length - 1e-9; i++) {
@@ -130,7 +130,7 @@ function constantCrossings(d: MusicData, section: MusicSection, from: number, to
     return out;
 }
 
-/** An event track's events in song seconds: when each starts, in track order (which is time order). */
+/** An event track's events in music seconds: when each starts, in track order (which is time order). */
 export interface TrackTimes {
     track: MusicEventTrack;
     secs: Float64Array;
@@ -138,7 +138,7 @@ export interface TrackTimes {
 
 const trackTimesCache = new WeakMap<readonly MusicEventTrack[], { map: TempoMap; times: TrackTimes[] }>();
 
-/** The song-seconds times of every event track's events, cached per track list and tempo map. */
+/** The music-seconds times of every event track's events, cached per track list and tempo map. */
 export function eventTrackTimes(d: MusicData): TrackTimes[] {
     const tracks = d.eventTracks;
     if (!tracks?.length) return NO_TRACKS;

@@ -226,28 +226,28 @@ The nodes that play sound fire events at themselves, on a channel of their own. 
 
 | Node | Channel | Events |
 |---|---|---|
-| Music | `music` | `Section` (each section as it starts), `Transition`, `Bar`, `Beat`, `Stinger`, `Loop`, `MusicStart`, `MusicEnd`; and each event of the song's event tracks, by its name, on its track's channel (see [Music → Event tracks and channels](../studio/music.md#event-tracks-and-channels)). Fired as the audio clock passes them. |
+| Music | `music` | `Section` (each section as it starts), `Transition`, `Bar`, `Beat`, `Stinger`, `Loop`, `MusicStart`, `MusicEnd`; and each event of the music's event tracks, by its name, on its track's channel (see [Music → Event tracks and channels](../studio/music.md#event-tracks-and-channels)). Fired as the audio clock passes them. |
 | Dialogue | `dialogue` | `DialogueStart`, `Line` (each line as it starts), each line's own event, `LineEnd`, `DialogueEnd`. |
 | An animator | `animation` | Each clip marker by its own name, and the machine's events (see [Animation events](#animation-events)). |
 
 Each of these nodes has a **Channel** field. Give a node a channel of its own to keep its events apart
-from another's of the same kind. A radio's song on `radio` and the level's song on `music` never mix:
+from another's of the same kind. A radio's music on `radio` and the level's music on `music` never mix:
 
 ```ts
-@onEvent('music:Beat') pulse() { this.flash() }                   // the level's song
-@onEvent('radio:*') radio(info) { this.dial.show(info.event) }     // everything the radio's song does
+@onEvent('music:Beat') pulse() { this.flash() }                   // the level's music
+@onEvent('radio:*') radio(info) { this.dial.show(info.event) }     // everything the radio's music does
 @onEvent('dialogue:Line', { where: { speaker: 'Mara' } }) mara(info) { this.portrait.show('Mara') }
 @onEvent('music:Bar', { where: { section: 'Combat' } }) bar(info) { … }
 ```
 
 `@eventListener` hears only the music or dialogue that this node, or a node beneath it, plays:
-`@eventListener('music:Section')` on a radio hears only the radio's song.
+`@eventListener('music:Section')` on a radio hears only the radio's music.
 
 `where` narrows by any field of what the event carries:
 
 | Node | Each event carries |
 |---|---|
-| Music | `{ event, music, section, bar, beat, time, name, from, to, node }`; a track event adds `track`, `songBeat`, `value`, `length` (beats) and `duration` (s) |
+| Music | `{ event, music, section, bar, beat, time, name, from, to, node }`; a track event adds `track`, `musicBeat`, `value`, `length` (beats) and `duration` (s) |
 | Dialogue | `{ event, dialogue, line, index, speaker, text, node }` |
 | A clip marker | `{ event, clip, state, layer, node, animator }` |
 

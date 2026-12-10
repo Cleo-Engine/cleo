@@ -10,8 +10,8 @@ import { edgesOfAsset } from '../src/utils/assetEdges'
 import { collectPublishedSoundIds, collectReferencedMusicIds } from '../src/utils/references'
 
 /**
- * The `.music` asset kind in Studio: its file kind, the samples a song plays, linking and re-embedding into Music nodes,
- * a bundle merge carrying a re-minted song's links and its stems' samples, and publishing shipping a node's samples.
+ * The `.music` asset kind in Studio: its file kind, the samples a piece of music plays, linking and re-embedding into Music nodes,
+ * a bundle merge carrying re-minted music's links and its stems' samples, and publishing shipping a node's samples.
  */
 
 const theme = () => {
@@ -58,7 +58,7 @@ describe('the music asset kind', () => {
     expect([...set].sort()).toEqual(['hit.wav', 'pads.wav'])
   })
 
-  it('re-mints a colliding song in a merge, and its node link and samples follow', async () => {
+  it('re-mints colliding music in a merge, and its node link and samples follow', async () => {
     const node = new MusicNode('Score', { musicId: 'theme', music: theme().music })
     const bundle: BundleData = {
       manifest: { formatVersion: BUNDLE_FORMAT_VERSION, kind: 'project', createdAt: 0 },

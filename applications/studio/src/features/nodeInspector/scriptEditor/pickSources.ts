@@ -237,7 +237,7 @@ const ANIMATION_EVENTS = ['StateEnter', 'StateExit', 'ActionFinished', 'ClipFini
 
 /**
  * The events a script can listen to (or send), as `channel:Name`, from what the tree under `root` holds: each Music
- * node's events and its song's event-track events, each Dialogue node's (a line's own event too), the
+ * node's events and its music's event-track events, each Dialogue node's (a line's own event too), the
  * animators' events and their clips' markers. Grouped by the node they come from. With `listening`, each channel's
  * `channel:*` too (sending `*` is refused).
  */

@@ -1,6 +1,6 @@
 /**
  * What the sound does that game logic follows, as events: a Music node's sections, bars, beats, stingers and its
- * song's event tracks, a Dialogue node's lines. Each node fires on a channel of its own choosing (`channel`; by
+ * music's event tracks, a Dialogue node's lines. Each node fires on a channel of its own choosing (`channel`; by
  * default `music` and `dialogue`): AT the node (so `@eventListener` on it or an ancestor hears it), then to the
  * channel's own listeners (`@onEvent('music:Bar')`, `@onEvent('music:*')`). A name an author wrote (a dialogue line's
  * event, an event track's) may say another channel: `'fx:Reveal'`.
@@ -16,7 +16,7 @@ export const MUSIC_CHANNEL = 'music';
 /** The channel a Dialogue node fires on unless it names another. */
 export const DIALOGUE_CHANNEL = 'dialogue';
 
-/** The events a Music node fires of its own (an event track's events are named by the song). */
+/** The events a Music node fires of its own (an event track's events are named by the music). */
 export const MUSIC_EVENTS = ['MusicStart', 'MusicEnd', 'Section', 'Transition', 'Bar', 'Beat', 'Stinger', 'Loop'] as const;
 export type MusicEventName = typeof MUSIC_EVENTS[number];
 
@@ -38,7 +38,7 @@ export interface MusicEventInfo {
     music: string;
     /** The node playing it (a MusicNode), or null for a player with none (Studio's preview). */
     node: object | null;
-    /** The section playing (its name), '' between songs. */
+    /** The section playing (its name), '' between pieces of music. */
     section: string;
     /** 1-based bar and beat within the section where it happened. */
     bar: number;
@@ -49,9 +49,9 @@ export interface MusicEventInfo {
     from?: string;
     to?: string;
     name?: string;
-    /** An event track's event: its track (the name), its song beat (from 0 at bar 1), its value. */
+    /** An event track's event: its track (the name), its music beat (from 0 at bar 1), its value. */
     track?: string;
-    songBeat?: number;
+    musicBeat?: number;
     value?: string | number;
     /** An event track's event that lasts: in beats, and in seconds. */
     length?: number;

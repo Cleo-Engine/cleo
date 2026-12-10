@@ -4,7 +4,7 @@ import { cryptoRandomId } from './ids'
 
 /**
  * A conversation or a set of barks as Studio keeps it: one `.dialogue` asset each (engine: src/audio/dialogue). A
- * Dialogue node EMBEDS a copy of what it plays and records `dialogueId` as the link, as a Music node does its song:
+ * Dialogue node EMBEDS a copy of what it plays and records `dialogueId` as the link, as a Music node does its music:
  * re-embedded into the nodes that link it when the asset is saved.
  */
 export type DialogueAsset = { id: string; name: string; dialogue: DialogueData }

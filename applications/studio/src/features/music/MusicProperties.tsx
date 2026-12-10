@@ -9,7 +9,7 @@ import { useMusic } from './MusicEditorContext'
 import TempoFields from './TempoFields'
 import { EventCard, EventTracksCard } from './EventCards'
 
-// The music inspector, hosted in Properties: the song's clock (with its tempo and meter changes), its event tracks and
+// The music inspector, hosted in Properties: the music's clock (with its tempo and meter changes), its event tracks and
 // the events selected, its stems, the selected section, the moves between sections and its stingers.
 // Every edit is an undo step; documented in music.md.
 
@@ -42,7 +42,7 @@ export default function MusicProperties() {
   return (
     <DocScope page='studio/music'>
       <div className='flex flex-col'>
-        <Collapsable title='Song' persistKey='music.song'>
+        <Collapsable title='Clock' persistKey='music.clock'>
           <div className={card}>
             <Field label='Tempo'><NumberInput value={music.tempo} min={20} max={400} step={1} onChange={v => set(m => ({ ...m, tempo: v }), 'Tempo', 'tempo')} /></Field>
             <Field label='Beats per bar'><NumberInput value={music.beatsPerBar} min={1} max={16} step={1} onChange={v => set(m => ({ ...m, beatsPerBar: Math.round(v) }), 'Beats per bar', 'bpb')} /></Field>

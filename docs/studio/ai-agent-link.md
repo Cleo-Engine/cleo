@@ -8,7 +8,7 @@ An AI agent such as Claude Code or Claude Desktop can work in Studio alongside y
 - make templates (prefabs) and variants, and place them, one or many at once
 - write scripts, several at once, and attach them to nodes
 - make materials (PBR, cel, foliage or unlit, with textures from the project) and material instances
-- write data assets: songs and their event tracks, dialogue, AI brains, particle effects, sequences, sprite
+- write data assets: pieces of music and their event tracks, dialogue, AI brains, particle effects, sequences, sprite
   animations, tilesets, sound surfaces, landscape materials and animators
 - set up the project: input actions and their bindings, collision layers, physics, audio, render settings,
   the UI theme and strings, autoloads, and the publish settings, with the publish checks read back
@@ -177,7 +177,7 @@ The agent builds a game the way Cleo is meant to be used, and its tools steer it
 
 - **Everything it makes goes in a folder.** It files a feature together (`/Characters/Player/Scripts`,
   `/Characters/Player/Materials`); given no folder, a script goes to `/Scripts`, a material to `/Materials`, a
-  template to `/Templates`, a scene to `/Scenes`, a song to `/Audio/Music`, and so on. Nothing lands at the root.
+  template to `/Templates`, a scene to `/Scenes`, a piece of music to `/Audio/Music`, and so on. Nothing lands at the root.
 - **One job per script.** Health, a pickup, a spawner and a HUD readout are separate scripts on the nodes they
   are about, not one manager holding the game. A script that grows past about 300 lines or six handlers comes
   back with a note to split it.

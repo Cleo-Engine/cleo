@@ -13,7 +13,7 @@ export interface TimeRulerProps {
   /**
    * What the ticks count: seconds (the default; `fine` goes down to milliseconds, for a waveform zoomed to its
    * samples), or bars and beats on a tempo grid (labelled with bar numbers), or on a beat clock whose tempo and
-   * meter may change along the way (a song's tempo map).
+   * meter may change along the way (a piece of music's tempo map).
    */
   grid?: { mode: 'seconds'; fine?: boolean } | ({ mode: 'bars' } & BarGrid) | { mode: 'beats'; clock: BeatClock };
   /** The label of a major tick in seconds mode; absent: "2s", "0.25s". */

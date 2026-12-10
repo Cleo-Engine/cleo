@@ -15,7 +15,7 @@ import { MUSIC_DRAG_MIME } from '../../../utils/musicAssets'
 import { MusicIcon } from '../sectionIcons'
 import DeclaredSections, { useNodeTick } from '../../properties/DeclaredSections'
 
-// The Music node inspector: the song it plays (a `.music` asset, copied onto the node and kept in step when the asset is
+// The Music node inspector: the music it plays (a `.music` asset, copied onto the node and kept in step when the asset is
 // saved), a transport to hear it from any section, and how it plays (declared rows, documented in music.md). While the
 // game plays, the header shows the section and bar heard.
 
@@ -51,10 +51,10 @@ export default function MusicNodeEditor(props: { node: MusicNode }) {
         <div className='w-full p-2 flex flex-col gap-2'>
           <div className={cn('flex items-center gap-1 rounded', dragOver && 'ring-1 ring-highlight')} {...dropProps}>
             <div className='min-w-0 flex-1'>
-              <ComboSelect value={node.musicId ?? ''} choices={choices} noun='song' allowCustom={false} onChange={link}
-                title='The song it plays: a .music asset, copied onto the node (drop one from the Assets panel)' />
+              <ComboSelect value={node.musicId ?? ''} choices={choices} noun='music' allowCustom={false} onChange={link}
+                title='The music it plays: a .music asset, copied onto the node (drop one from the Assets panel)' />
             </div>
-            <button type='button' className='p-1 text-dim hover:text-fg' title={node.musicId ? 'Open the song' : 'Make a new song for it'}
+            <button type='button' className='p-1 text-dim hover:text-fg' title={node.musicId ? 'Open the music' : 'Make new music for it'}
               onClick={() => {
                 if (node.musicId) { enterMusicEditor(node.musicId); return }
                 const made = enterMusicEditor(undefined, undefined, `${node.name} Music`)
@@ -65,7 +65,7 @@ export default function MusicNodeEditor(props: { node: MusicNode }) {
           </div>
           <div className='flex flex-wrap items-center gap-1'>
             <div className={JOINED_GROUP_CLASS}>
-              <button type='button' className='px-2 py-1 text-dim hover:text-fg' title='Play from the song’s start' onClick={() => play()}>
+              <button type='button' className='px-2 py-1 text-dim hover:text-fg' title='Play from the music’s start' onClick={() => play()}>
                 <span className='block h-3.5 w-3.5'><PlayIcon /></span>
               </button>
               <button type='button' className={cn(JOINED_DIVIDER_CLASS, 'px-2 py-1 text-dim hover:text-fg')} title='Stop, fading out'
@@ -75,7 +75,7 @@ export default function MusicNodeEditor(props: { node: MusicNode }) {
             </div>
             {node.music.sections.map(s => (
               <button key={s.id} type='button' className='rounded border border-border px-1.5 py-0.5 text-ui-xs text-dim hover:text-fg'
-                title={`Move to ${s.name} as the song's rules say (or play from it)`}
+                title={`Move to ${s.name} as the music's rules say (or play from it)`}
                 onClick={() => (node.isPlaying ? node.goTo(s.id) : play(s.id))}>{s.name}</button>
             ))}
           </div>

@@ -663,7 +663,7 @@ export const ADD_ITEMS: AddItem[] = [
     create: async () => new FootstepsNode('footsteps'),
   },
   {
-    // Adaptive music: plays a song (a .music asset, picked in its card) on the audio clock, moving between sections on
+    // Adaptive music: plays a piece of music (a .music asset, picked in its card) on the audio clock, moving between sections on
     // the beat or the bar. Not placed: it is heard everywhere, through its stems' buses.
     id: 'music', label: 'Music', icon: MusicIcon, category: 'audio', placeable: false,
     create: async () => new MusicNode('music'),

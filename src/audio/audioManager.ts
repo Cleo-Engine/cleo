@@ -78,7 +78,7 @@ export class AudioManager {
     private _clock: AudioClock | null = null;
     /**
      * The audio clock as heard (audioClock.ts): what context time is leaving the speakers now, and the context time
-     * heard at any `performance.now()` moment (an input event's `timeStamp`). What music events and songTime run on,
+     * heard at any `performance.now()` moment (an input event's `timeStamp`). What music events and musicTime run on,
      * and what a script times a press against the music with.
      */
     public get clock(): AudioClock {

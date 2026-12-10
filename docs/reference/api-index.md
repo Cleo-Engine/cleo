@@ -296,8 +296,8 @@ types under their historical `Animation*` names.
 `BusId`, `SoundEffect`, `EffectKind`, `SoundSettings`, `SpatialSettings`, `DistanceModel`, `FilterKind`, `Oversample`,
 `MixerConfig`, `BusConfig`, `BusSend`, `DuckRule`, `SnapshotConfig`, `AudioProjectSettings`, `MeterReading`.
 
-**Music:** `tempoMap` (a song's beats and bars against its seconds, tempo and meter changes included), `eventTrackTimes`
-(each event track's events in song seconds), `musicTrackCrossings`, `MUSIC_CHANNEL`, `MUSIC_EVENTS`, `eventChannelOr`,
+**Music:** `tempoMap` (a piece of music's beats and bars against its seconds, tempo and meter changes included), `eventTrackTimes`
+(each event track's events in music seconds), `musicTrackCrossings`, `MUSIC_CHANNEL`, `MUSIC_EVENTS`, `eventChannelOr`,
 `MAX_EVENT_TRACKS`, `MAX_TRACK_EVENTS`. Types: `TempoMap`, `TempoSource`, `MusicTempoChange`, `MusicMeterChange`,
 `MusicEventTrack`, `MusicTrackEvent`, `MusicEventInfo`. See [Audio](../scripting/audio.md#the-music-clock).
 

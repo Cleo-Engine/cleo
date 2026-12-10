@@ -89,7 +89,7 @@ declareProperties(FootstepsNode, 'Footsteps', [
     ] },
 ], { docs: 'studio/surfaces', section: 'footsteps-node' });
 
-// Documented in Music › The Music node. The card's slot picks the song; these are how this node plays it.
+// Documented in Music › The Music node. The card's slot picks the music; these are how this node plays it.
 declareProperties(MusicNode, 'Music', [
     { title: '', props: [
         { key: 'playOnStart', label: 'Play on start', type: Boolean, divider: true },

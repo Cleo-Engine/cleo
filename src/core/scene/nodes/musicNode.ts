@@ -26,12 +26,12 @@ export interface MusicNodeOptions {
 }
 
 /**
- * Adaptive music: plays a song (a `.music` asset, embedded like a sequence: `musicId` records where the copy came from)
- * on the audio clock — sections that loop or lead on, moves between them on the beat or the bar by the song's rules,
+ * Adaptive music: plays a piece of music (a `.music` asset, embedded like a sequence: `musicId` records where the copy came from)
+ * on the audio clock — sections that loop or lead on, moves between them on the beat or the bar by the music's rules,
  * stems faded in by `intensity` or by script, stingers on the beat — and fires its sections, bars, beats and markers
  * at itself on its event channel (`music` unless it names another): `@onEvent('music:Beat')`.
  *
- *   music.goTo('Combat')          // when the song's rule from the section playing says (the next bar, say)
+ *   music.goTo('Combat')          // when the music's rule from the section playing says (the next bar, say)
  *   music.intensity = 0.8         // the stems for a tense moment
  *   music.stinger('Victory')
  */
@@ -61,7 +61,7 @@ export class MusicNode extends Node {
     }
 
     /**
-     * The event channel it fires on, as typed: '' (or a name that can't be a channel) fires on `music`. Two songs
+     * The event channel it fires on, as typed: '' (or a name that can't be a channel) fires on `music`. Two pieces of music
      * playing at once each on a channel of their own are told apart by their listeners: `@onEvent('radio:Beat')`.
      */
     public get channel(): string { return this._channel; }
@@ -72,7 +72,7 @@ export class MusicNode extends Node {
     /** The channel its events are on now: {@link channel} when it names one, else `music`. */
     public get eventChannel(): string { return eventChannelOr(this._channel, MUSIC_CHANNEL); }
 
-    /** The song it plays (its own copy). Setting it takes effect at the next change; what plays goes on. */
+    /** The music it plays (its own copy). Setting it takes effect at the next change; what plays goes on. */
     public get music(): MusicData { return this._music; }
     public set music(data: MusicData) {
         this._music = parseMusic(data);
@@ -116,7 +116,7 @@ export class MusicNode extends Node {
     // -----------------------------------------------------------------------------------------------
 
     /**
-     * Start from a section (its name or id; the song's start by default), or move to it if already playing. Silent while
+     * Start from a section (its name or id; the music's start by default), or move to it if already playing. Silent while
      * the scene has its sound off (Studio, authoring) unless auditioned.
      */
     public play(section?: string): void {
@@ -130,7 +130,7 @@ export class MusicNode extends Node {
         try { this.play(section); } finally { this._auditioning = false; }
     }
 
-    /** Move to a section by the song's rules, or `at` (now, beat, bar, end) and `fade` overriding them. */
+    /** Move to a section by the music's rules, or `at` (now, beat, bar, end) and `fade` overriding them. */
     public goTo(section: string, options?: { at?: MusicQuantize; fade?: number }): void {
         if (!this._player?.isPlaying) { this.play(section); return; }
         this._player.goTo(section, options);
@@ -179,18 +179,18 @@ export class MusicNode extends Node {
     /** The audio-clock time being heard now: what `info.time` of a music event and {@link timeOfPress} are on. */
     public get heardTime(): number { return AudioManager.Instance.clock.heardNow(); }
     /**
-     * Seconds from bar 1 beat 1 of the song heard now, smooth from frame to frame; 0 when silent. A loop going round
-     * comes back to its section's start; a move jumps to where the new section lies in the song.
+     * Seconds from bar 1 beat 1 of the music heard now, smooth from frame to frame; 0 when silent. A loop going round
+     * comes back to its section's start; a move jumps to where the new section lies in the music.
      */
-    public get songTime(): number { return this._player?.songTime ?? 0; }
+    public get musicTime(): number { return this._player?.musicTime ?? 0; }
     /** Beats from bar 1 beat 1 heard now, with the fraction: 4.5 is halfway between the fifth and sixth beat. */
-    public get songBeat(): number { return tempoMap(this._music).beatAtSeconds(this.songTime); }
+    public get musicBeat(): number { return tempoMap(this._music).beatAtSeconds(this.musicTime); }
     /** 0..1 through the beat heard now: 0 on the beat. What a pulse, a bob or a flash on the beat animates by. */
-    public get beatPhase(): number { const b = this.songBeat; return b - Math.floor(b); }
+    public get beatPhase(): number { const b = this.musicBeat; return b - Math.floor(b); }
 
     /**
-     * The song's playback between audio times `from` and `to` (default: the next 4 s heard), as spans: what is
-     * scheduled, then what the song will play by itself (a loop going round, a section leading on). See MusicSpan.
+     * The music's playback between audio times `from` and `to` (default: the next 4 s heard), as spans: what is
+     * scheduled, then what the music will play by itself (a loop going round, a section leading on). See MusicSpan.
      */
     public timeline(from?: number, to?: number): MusicSpan[] {
         if (!this._player) return [];

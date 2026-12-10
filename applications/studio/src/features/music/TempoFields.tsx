@@ -6,8 +6,8 @@ import { bpmFromTaps } from './tapTempo'
 import { useSamplePeaks } from '../sound/samplePeaks'
 import { detectOnsets } from '../sound/sliceDetect'
 
-// The Song card's tempo tools, under its tempo and meter: tap tempo, the first stem's first sound as bar 1 (Fit
-// offset), and the tempo and meter changes along the song. Every edit is an undo step; documented in music.md.
+// The Clock card's tempo tools, under its tempo and meter: tap tempo, the first stem's first sound as bar 1 (Fit
+// offset), and the tempo and meter changes along the music. Every edit is an undo step; documented in music.md.
 
 const sortedBy = <T,>(list: T[], key: (x: T) => number) => [...list].sort((a, b) => key(a) - key(b))
 
@@ -60,7 +60,7 @@ export default function TempoFields() {
       {tempoChanges.map((c, i) => (
         <div key={i} className='flex items-center gap-1'>
           <span className='text-ui-2xs text-dim'>Beat</span>
-          <NumberInput className='w-16' value={c.beat} min={0.25} step={1} title='The song beat it starts at (from 0 at bar 1)'
+          <NumberInput className='w-16' value={c.beat} min={0.25} step={1} title='The music beat it starts at (from 0 at bar 1)'
             onChange={v => set(m => ({ ...m, tempoChanges: sortedBy((m.tempoChanges ?? []).map((x, j) => (j === i ? { ...x, beat: Math.max(0.25, v) } : x)), x => x.beat) }), 'Tempo change', `tc-beat:${i}`)} />
           <NumberInput className='w-16' value={c.bpm} min={20} max={400} step={1} title='Beats per minute from there'
             onChange={v => set(m => ({ ...m, tempoChanges: (m.tempoChanges ?? []).map((x, j) => (j === i ? { ...x, bpm: v } : x)) }), 'Tempo change', `tc-bpm:${i}`)} />

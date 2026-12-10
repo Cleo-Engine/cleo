@@ -41,7 +41,7 @@ describe('AudioClock', () => {
         const heard = clock.heardNow();
         expect(heard).toBeCloseTo(ctx.currentTime - 0.03, 9);
         expect(clock.source).toBe('timestamp');
-        // A press 25 ms ago was hearing 25 ms less of the song.
+        // A press 25 ms ago was hearing 25 ms less of the music.
         expect(clock.ctxAtPerf(perf() - 25)).toBeCloseTo(heard - 0.025, 9);
         expect(clock.perfAtCtx(clock.ctxAtPerf(perf() - 25))).toBeCloseTo(perf() - 25, 6);
         expect(clock.outputDelay).toBeCloseTo(0.03, 6);

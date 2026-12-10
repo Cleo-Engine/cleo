@@ -10,14 +10,14 @@ import { parseNodeJson } from '../src/core/scene/nodes/parseNodeJson';
 import { FakeAudioContext, FakeBuffer, type FakeNode } from './helpers/fakeAudioContext';
 
 /**
- * Adaptive music: the song data and its tolerant parse, the clock arithmetic (bars and beats, the next boundary, which
+ * Adaptive music: the music data and its tolerant parse, the clock arithmetic (bars and beats, the next boundary, which
  * rule a move follows, what a stretch of playback passes), and the player on a fake Web Audio context: its stems started
  * together and looping a section's bars, moves landing on the bar with their fades, a section that leads on, stingers on
  * the beat, layers, and the events it fires as the clock passes them.
  */
 
 // 120 bpm, 4/4: a beat is 0.5 s, a bar 2 s.
-const song = (): MusicData => parseMusic({
+const piece = (): MusicData => parseMusic({
     tempo: 120, beatsPerBar: 4, offset: 0.25, start: 'calm',
     stems: [
         { id: 'pads', name: 'Pads', sampleId: 'pads.wav', volume: -6 },
@@ -38,7 +38,7 @@ const song = (): MusicData => parseMusic({
 });
 
 describe('music data', () => {
-    it('reads a song from anything, clamped, with ids that are unique and links that resolve', () => {
+    it('reads a piece of music from anything, clamped, with ids that are unique and links that resolve', () => {
         const d = parseMusic({ tempo: 9999, beatsPerBar: 0, sections: [{ id: 'a', bars: 0, next: 'nowhere' }, { id: 'a' }], stems: [{ name: 'no sample' }] });
         expect(d.tempo).toBe(400);
         expect(d.beatsPerBar).toBe(1);
@@ -48,12 +48,12 @@ describe('music data', () => {
         expect(d.stems).toEqual([]);
         expect(d.start).toBe('a');
         expect(defaultMusic().sections[0].loop).toBe(true);
-        expect(musicSampleIds(song())).toEqual(['pads.wav', 'drums.wav', 'hit.wav']);
+        expect(musicSampleIds(piece())).toEqual(['pads.wav', 'drums.wav', 'hit.wav']);
     });
 });
 
 describe('the music clock', () => {
-    const d = song();
+    const d = piece();
     const calm = sectionNamed(d, 'calm')!;
 
     it('counts bars and beats, and how long until the next one', () => {
@@ -107,7 +107,7 @@ describe('the music player', () => {
     it('starts every stem together, looping the section, into its sample', () => {
         const ctx = new FakeAudioContext();
         const h = host(ctx);
-        const player = new MusicPlayer(song(), h, 'Theme');
+        const player = new MusicPlayer(piece(), h, 'Theme');
         player.play();
         const [pads, drums] = sources(ctx);
         expect(pads.starts).toEqual([{ when: MUSIC_LEAD, offset: 0.25 }]);
@@ -121,7 +121,7 @@ describe('the music player', () => {
         const ctx = new FakeAudioContext();
         let decoded = false;
         const h = host(ctx);
-        const player = new MusicPlayer(song(), { ...h, buffer: id => (decoded ? h.buffer(id) : null) }, 'Theme');
+        const player = new MusicPlayer(piece(), { ...h, buffer: id => (decoded ? h.buffer(id) : null) }, 'Theme');
         player.play();
         expect(sources(ctx)).toHaveLength(0);
         expect(player.isPlaying).toBe(true);
@@ -133,7 +133,7 @@ describe('the music player', () => {
     it('fires the sections, bars, beats and the old markers (now track events) as the clock passes them', () => {
         const ctx = new FakeAudioContext();
         const log = listen(['MusicStart', 'Section', 'Bar', 'Marker', 'Drop', 'Loop']);
-        const player = new MusicPlayer(song(), host(ctx), 'Theme');
+        const player = new MusicPlayer(piece(), host(ctx), 'Theme');
         player.play();
         for (let t = 0; t <= 8.2; t += 0.05) { ctx.currentTime = t; player.update(); }
         expect(log.slice(0, 3)).toEqual(['MusicStart:Calm@1.1', 'Section:Calm@1.1', 'Bar:Calm@1.1']);
@@ -147,7 +147,7 @@ describe('the music player', () => {
     it('moves on the beat by the rule, crossfading, and the new section starts at its own bars', () => {
         const ctx = new FakeAudioContext();
         const log = listen(['Transition', 'Section']);
-        const player = new MusicPlayer(song(), host(ctx), 'Theme');
+        const player = new MusicPlayer(piece(), host(ctx), 'Theme');
         player.play();
         ctx.currentTime = 1.2; player.update();
         player.goTo('Combat');
@@ -166,7 +166,7 @@ describe('the music player', () => {
 
     it('a section that does not loop leads on to its next one at its end, seamlessly', () => {
         const ctx = new FakeAudioContext();
-        const player = new MusicPlayer(song(), host(ctx), 'Theme');
+        const player = new MusicPlayer(piece(), host(ctx), 'Theme');
         player.play('Intro');
         const intro = sources(ctx)[0];
         expect(intro.loop).toBe(false);
@@ -180,7 +180,7 @@ describe('the music player', () => {
     it('lays a stinger on the next bar, and fades intensity-ranged stems', () => {
         const ctx = new FakeAudioContext();
         const h = host(ctx);
-        const player = new MusicPlayer(song(), h, 'Theme');
+        const player = new MusicPlayer(piece(), h, 'Theme');
         player.play();
         ctx.currentTime = 0.6; player.update();
         expect(player.stinger('Hit')).toBe(true);
@@ -196,7 +196,7 @@ describe('the music player', () => {
     it('stops with a fade, and holds its place through a pause', () => {
         const ctx = new FakeAudioContext();
         const log = listen(['MusicEnd']);
-        const player = new MusicPlayer(song(), host(ctx), 'Theme');
+        const player = new MusicPlayer(piece(), host(ctx), 'Theme');
         player.play();
         ctx.currentTime = 1; player.update();
         player.pause();
@@ -211,8 +211,8 @@ describe('the music player', () => {
 });
 
 describe('a Music node', () => {
-    it('keeps its song and settings through a save', async () => {
-        const node = new MusicNode('Score', { musicId: 'theme', musicName: 'Theme', music: song(), playOnStart: false, volume: 0.5, intensity: 0.3, pausesWithGame: true });
+    it('keeps its music and settings through a save', async () => {
+        const node = new MusicNode('Score', { musicId: 'theme', musicName: 'Theme', music: piece(), playOnStart: false, volume: 0.5, intensity: 0.3, pausesWithGame: true });
         const json = await node.serialize() as any;
         const root = new Node('root');
         parseNodeJson(root, json);
@@ -224,7 +224,7 @@ describe('a Music node', () => {
     });
 
     it('fires on the channel it names, else on music, and keeps it through a save', async () => {
-        const node = new MusicNode('Radio', { music: song(), playOnStart: false, channel: 'radio' });
+        const node = new MusicNode('Radio', { music: piece(), playOnStart: false, channel: 'radio' });
         expect(node.eventChannel).toBe('radio');
         const root = new Node('root');
         parseNodeJson(root, await node.serialize());
@@ -232,7 +232,7 @@ describe('a Music node', () => {
         node.channel = 'two words';
         expect(node.eventChannel).toBe(MUSIC_CHANNEL);
         const ctx = new FakeAudioContext();
-        const player = new MusicPlayer(song(), host(ctx), 'Theme');
+        const player = new MusicPlayer(piece(), host(ctx), 'Theme');
         player.channel = 'radio';
         const heard: string[] = [];
         const offs = [getChannel('radio').on('Bar', (i: any) => heard.push(`radio ${i.event}`)), getChannel(MUSIC_CHANNEL).on('Bar', () => heard.push('music'))];

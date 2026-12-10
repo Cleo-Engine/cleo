@@ -152,7 +152,7 @@ export const MODE_RENDERS_VIEWPORT: Record<EditorMode, boolean> = {
   particleSystem: true,  // the effect plays in a staging scene over a ground plane
   sequence: true,        // the open scene itself, previewed at the playhead
   surface: false,        // two sound choices on a page: no viewport
-  music: false,          // the song's arrangement fills the panel
+  music: false,          // the music's arrangement fills the panel
   dialogue: false,       // the lines and the selected one's voice fill the panel
   spriteAnim: false,     // the preview, frames and state graph fill the panel
 };

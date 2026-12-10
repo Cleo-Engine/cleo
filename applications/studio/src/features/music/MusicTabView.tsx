@@ -13,12 +13,12 @@ import { detectOnsets } from '../sound/sliceDetect'
 import { SNAP_DIVISIONS, useMusic } from './MusicEditorContext'
 import { addEvent, addTrack, eventKey, moveEvents, nextEventName, removeEvents, setEventLength, snapBeat } from './eventEdit'
 
-// The music tab's arrangement, in the viewport's place: the song along bars — its sections (drag to move and resize,
+// The music tab's arrangement, in the viewport's place: the music along bars — its sections (drag to move and resize,
 // across empty lane to make one, double-click to rename), its event tracks (a lane each, its events named on it: click
 // for an event, drag for one that lasts, drag events to move them), a lane per stem with its waveform placed on the
-// song's clock (and, on demand, where each sound in it starts) — with the preview's transport, its sections and
+// music's clock (and, on demand, where each sound in it starts) — with the preview's transport, its sections and
 // stingers to play, its metronome, and its intensity. Its settings are in Properties. Every bar and beat follows the
-// song's tempo map.
+// music's tempo map.
 
 const HEADER = 150
 const RULER = 22
@@ -29,7 +29,7 @@ const STEM = 46
 const SECTION_COLORS = ['#7c6cf0', '#3fa7a0', '#d0884a', '#c25b8e', '#5b8fd0', '#8fae4a']
 const SNAP_LABEL: Record<number, string> = { 1: '1 beat', 2: '1/2 beat', 3: '1/3 beat', 4: '1/4 beat', 6: '1/6 beat', 8: '1/8 beat' }
 
-/** Bars on the song's tempo map: where bar `b` starts, and the bar (fractional) at song seconds `t`. */
+/** Bars on the music's tempo map: where bar `b` starts, and the bar (fractional) at music seconds `t`. */
 function barClock(map: TempoMap) {
   const secondsAtBar = (b: number) => map.secondsAtBeat(map.beatAtBar(b))
   const barAtSeconds = (t: number) => { const w = map.barAt(map.beatAtSeconds(Math.max(0, t))); return w.bar + w.beatInBar / w.beatsPerBar }
@@ -49,7 +49,7 @@ export default function MusicTabView() {
   useEffect(() => {
     let raf = 0
     const tick = () => {
-      const t = preview.songTime()
+      const t = preview.musicTime()
       const el = headRef.current
       if (el && music) {
         if (t === null) el.style.display = 'none'
@@ -107,20 +107,20 @@ export default function MusicTabView() {
         {/* Toolbar: the transport, the sections and stingers to play, the snap and the tools, the intensity, the zoom. */}
         <div className='flex shrink-0 flex-wrap items-center gap-2 border-b border-border px-2 py-1.5'>
           <input className='w-36 rounded border border-border bg-control px-1.5 py-0.5 text-ui-sm' value={asset.name}
-            onChange={e => rename(e.target.value)} title='The song’s name, which its events carry' />
+            onChange={e => rename(e.target.value)} title='The music’s name, which its events carry' />
           <div className={JOINED_GROUP_CLASS}>
-            <button type='button' className='px-2 py-1 text-dim hover:text-fg' title='Play from the song’s start section (or click the ruler to play from there)'
+            <button type='button' className='px-2 py-1 text-dim hover:text-fg' title='Play from the music’s start section (or click the ruler to play from there)'
               onClick={() => preview.play()}><span className='block h-3.5 w-3.5'><PlayIcon /></span></button>
             <button type='button' className={cn(JOINED_DIVIDER_CLASS, 'px-2 py-1 text-dim hover:text-fg')} title='Stop, fading out'
               onClick={() => preview.stop()}><span className='block h-3.5 w-3.5'><StopIcon /></span></button>
           </div>
-          <span className='text-ui-xs tabular-nums text-dim' title='Tempo and meter at the start (Properties ▸ Song)'>{music.tempo} bpm · {music.beatsPerBar}/4</span>
-          {/* Each section: click to move there by the song's rules (play from it when silent). */}
+          <span className='text-ui-xs tabular-nums text-dim' title='Tempo and meter at the start (Properties ▸ Clock)'>{music.tempo} bpm · {music.beatsPerBar}/4</span>
+          {/* Each section: click to move there by the music's rules (play from it when silent). */}
           <div className='flex flex-wrap gap-1'>
             {music.sections.map((s, i) => (
               <button key={s.id} type='button' className='rounded border px-1.5 py-0.5 text-ui-xs hover:text-fg'
                 style={{ borderColor: SECTION_COLORS[i % SECTION_COLORS.length], color: preview.section() === s.name ? SECTION_COLORS[i % SECTION_COLORS.length] : undefined }}
-                title={`Move to ${s.name}, as the song's rules say (or play from it)`} onClick={() => preview.goTo(s.id)}>{s.name}</button>
+                title={`Move to ${s.name}, as the music's rules say (or play from it)`} onClick={() => preview.goTo(s.id)}>{s.name}</button>
             ))}
           </div>
           {music.stingers.length > 0 && (
@@ -161,7 +161,7 @@ export default function MusicTabView() {
           {/* Row headers. */}
           <div className='shrink-0 border-r border-border' style={{ width: HEADER }}>
             <div style={{ height: RULER }} />
-            <div className='flex items-center px-2 text-ui-xs text-dim' style={{ height: LANE }} title='The song’s sections: drag across the lane to add one'>Sections</div>
+            <div className='flex items-center px-2 text-ui-xs text-dim' style={{ height: LANE }} title='The music’s sections: drag across the lane to add one'>Sections</div>
             {tracks.map((track, i) => (
               <div key={track.id} className='flex items-center gap-1 border-t border-border/60 px-2 text-ui-xs' style={{ height: EVENT_LANE }}
                 title={`${track.name}: its events fire on the ${track.channel || 'Music node’s'} channel. Click for an event, drag for one that lasts`}>
@@ -171,7 +171,7 @@ export default function MusicTabView() {
               </div>
             ))}
             <button type='button' className='flex w-full items-center border-t border-border/60 px-2 text-left text-ui-xs text-dim hover:text-fg' style={{ height: EVENT_LANE }}
-              title='Add an event track: a lane of events the song fires on one channel' onClick={() => newTrack()}>+</button>
+              title='Add an event track: a lane of events the music fires on one channel' onClick={() => newTrack()}>+</button>
             {music.stems.map(stem => (
               <button key={stem.id} type='button' style={{ height: STEM }}
                 className={cn('flex w-full flex-col justify-center border-t border-border px-2 text-left',
@@ -243,7 +243,7 @@ export default function MusicTabView() {
               <div ref={headRef} className='pointer-events-none absolute top-0 bottom-0 left-0 w-px bg-highlight' style={{ display: 'none' }} />
             </div>
             {music.stems.length === 0 && (
-              <div className='pointer-events-none p-4 text-ui-sm text-dim'>Add stems in Properties ▸ Stems: each a sample playing along the whole song.</div>
+              <div className='pointer-events-none p-4 text-ui-sm text-dim'>Add stems in Properties ▸ Stems: each a sample playing along the whole piece.</div>
             )}
           </div>
         </div>
@@ -253,7 +253,7 @@ export default function MusicTabView() {
 }
 
 /**
- * One stem's lane: its sample's waveform on the song's clock (shifted by the song's offset into the audio), and with
+ * One stem's lane: its sample's waveform on the music's clock (shifted by the music's offset into the audio), and with
  * `onsets` a tick where each sound in it starts.
  */
 function StemLane(props: { sampleId: string; offset: number; pxPerSec: number; width: number; selected: boolean; onsets: boolean; onSelect: () => void }) {

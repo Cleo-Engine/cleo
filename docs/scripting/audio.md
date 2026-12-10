@@ -96,7 +96,7 @@ one itself: `fx:Reveal` fires `Reveal` on `fx`.
 
 ## Music
 
-A [Music](../studio/music.md) node plays a song: sections on the audio clock, moved between on the beat or the bar.
+A [Music](../studio/music.md) node plays a piece of music: sections on the audio clock, moved between on the beat or the bar.
 
 ```ts
 import { MusicNode } from 'cleo'
@@ -104,15 +104,15 @@ import { onEvent } from 'cleo/decorators'
 
 const music = this.findNode('Score') as MusicNode
 music.play() ; music.stop(1)                 // from the start section; a 1 s fade out
-music.goTo('Combat')                         // when the song's rule says (`{ at: 'bar', fade: 2 }` overrides it)
+music.goTo('Combat')                         // when the music's rule says (`{ at: 'bar', fade: 2 }` overrides it)
 music.stinger('Victory') ; music.intensity = 0.8 ; music.setLayer('Drums', -12, 2)
 music.section ; music.bar ; music.beat ; music.isPlaying
-music.songTime ; music.songBeat ; music.beatPhase   // as heard, smooth from frame to frame
+music.musicTime ; music.musicBeat ; music.beatPhase   // as heard, smooth from frame to frame
 
 @onEvent('music:Beat', { where: { section: 'Combat' } }) pulse(info) { this.light.intensity = 2 }
 ```
 
-A Music node fires on the `music` channel unless its **Channel** names another: two songs playing at once, each on a
+A Music node fires on the `music` channel unless its **Channel** names another: two pieces of music playing at once, each on a
 channel of its own, are told apart that way.
 
 ### The music clock
@@ -122,11 +122,11 @@ the output delay (a few ms on wired speakers, 100 ms or more on Bluetooth) after
 and every read below moves, on that clock.
 
 ```ts
-music.songTime        // seconds from bar 1 beat 1 of what is heard (a loop going round comes back to its start)
-music.songBeat        // beats from bar 1 beat 1, with the fraction
+music.musicTime        // seconds from bar 1 beat 1 of what is heard (a loop going round comes back to its start)
+music.musicBeat        // beats from bar 1 beat 1, with the fraction
 music.beatPhase       // 0..1 through the beat: 0 on the beat. Animate a pulse or a bob by it
 music.heardTime       // the audio-clock time heard now: what a music event's info.time is on
-music.timeline()      // the song's playback for the next 4 s: what is scheduled, then what it will play by itself
+music.timeline()      // the music's playback for the next 4 s: what is scheduled, then what it will play by itself
 
 // A press against the beat: what the player heard at the moment they pressed, exact whatever the frame rate.
 for (const press of Input.presses('Attack')) {
@@ -139,10 +139,10 @@ music.timeOfPress(press)                  // the audio-clock time it was heard a
 
 `AudioManager.Instance.clock` is the clock itself (`heardNow()`, `ctxAtPerf(ms)`, `perfAtCtx(t)`, `outputDelay`):
 what maps an input event's time onto the audio clock and back. The music clock does not follow `Game.timeScale`: a
-hit-stop or slow motion slows the game, never the song. The tempo map behind every beat is `tempoMap(song)`
+hit-stop or slow motion slows the game, never the music. The tempo map behind every beat is `tempoMap(music)`
 (`secondsAtBeat`, `beatAtSeconds`, `beatAtBar`, `barAt`).
 
-A game played to the music (presses on the beat, cues to hit as they come) is made of these pieces and the song's
+A game played to the music (presses on the beat, cues to hit as they come) is made of these pieces and the music's
 [event tracks](../studio/music.md#event-tracks-and-channels): lay the cues out as events (a track per kind, a lasting
 event for a held one, its value for anything else), hear them as they pass with `@onEvent('cues:*')`, and show the ones
 coming up from the playback ahead, each at the heard time it will sound:
@@ -151,12 +151,12 @@ coming up from the playback ahead, each at the heard time it will sound:
 import { eventTrackTimes } from 'cleo'
 
 const now = music.heardTime, ahead = 2
-const times = eventTrackTimes(music.music)              // per track: its events' song seconds, in order
+const times = eventTrackTimes(music.music)              // per track: its events' music seconds, in order
 for (const span of music.timeline(now, now + ahead)) {  // the playback ahead, a loop going round included
-  const end = span.songStart + (span.ctxEnd - span.ctxStart)
+  const end = span.musicStart + (span.ctxEnd - span.ctxStart)
   times.forEach(({ track, secs }) => secs.forEach((s, i) => {
-    if (s < span.songStart || s >= end) return
-    const at = span.ctxStart + (s - span.songStart)     // the heard time it sounds at
+    if (s < span.musicStart || s >= end) return
+    const at = span.ctxStart + (s - span.musicStart)     // the heard time it sounds at
     if (at < now || at >= now + ahead) return
     this.showCue(`${span.serial}.${span.pass}.${track.id}.${i}`, track.events[i], at - now)   // id, event, s until
   }))

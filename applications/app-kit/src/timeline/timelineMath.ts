@@ -201,13 +201,13 @@ export function barTicks(g: BarGrid, from: number, to: number, pxPerSec: number,
 }
 
 /**
- * Musical time whose tempo or meter may change along the way: song beats (from 0 at bar 1 beat 1) and seconds, both
+ * Musical time whose tempo or meter may change along the way: music beats (from 0 at bar 1 beat 1) and seconds, both
  * ways, and the bars. The engine's tempo map (cleo `tempoMap`) is one; `constantBeatClock` makes one of a BarGrid.
  */
 export interface BeatClock {
   secondsAtBeat(beat: number): number;
   beatAtSeconds(t: number): number;
-  /** The song beat bar `bar` (1-based) starts at. */
+  /** The music beat bar `bar` (1-based) starts at. */
   beatAtBar(bar: number): number;
   /** The bar (1-based) a beat falls in, how far into it (beats, from 0), and that bar's beats. */
   barAt(beat: number): { bar: number; beatInBar: number; beatsPerBar: number };

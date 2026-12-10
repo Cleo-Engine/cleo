@@ -6,7 +6,7 @@ import { metronomeTicks } from '../src/features/music/previewClicks'
 
 // The music tab's tools: the beat grid events snap to, tap tempo, and the preview's metronome.
 
-const song = (): MusicData => parseMusic({
+const piece = (): MusicData => parseMusic({
   tempo: 120, beatsPerBar: 4,
   sections: [{ id: 'main', name: 'Main', startBar: 1, bars: 2, loop: true }],
 })
@@ -30,7 +30,7 @@ describe('tap tempo', () => {
 
 describe('the metronome', () => {
   it('ticks every beat of what is scheduled, accenting bars', () => {
-    const music = song()
+    const music = piece()
     const host: MusicPlayerHost = {
       ctx: () => ({ currentTime: 0 } as unknown as BaseAudioContext),
       buffer: () => null, input: () => null,

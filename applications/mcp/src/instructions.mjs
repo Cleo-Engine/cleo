@@ -17,7 +17,7 @@ Fewest calls
 Building a game
 1 engine_api: the cookbook ({"doc":"scripting/cookbook.md"}), the API, the examples ({"example":"enemy patrol"}).
 2 project: input actions (bind keys AND pad), collision layers.
-3 asset_import, asset_write (songs, dialogue, brains, effects, tilesets...), material_write.
+3 asset_import, asset_write (pieces of music, dialogue, brains, effects, tilesets...), material_write.
 4 script_write, 5 scene_edit (build, makeTemplate, makeVariant, place), 6 world_edit (tiles, landscape, navmesh), 7 play_control, fix.
 Design: one job per script on the node it is about (Health, Pickup, Spawner, a HUD text), never one manager script holding the game; shared behaviour in a base class others extend; repeated things are templates, their kinds variants; tuning numbers are @attributes.
 Folders: give everything you create a feature folder (folder:"/Characters/Player/Scripts"), never the root.

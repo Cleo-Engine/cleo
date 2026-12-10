@@ -1,4 +1,4 @@
-// Ranges on a timeline lane (a sound's slices and loop, a song's sections, a caption's segments): what a press hits,
+// Ranges on a timeline lane (a sound's slices and loop, a piece of music's sections, a caption's segments): what a press hits,
 // and where a drag of a region, or of one of its edges, puts it. Pure: no DOM.
 
 export interface TimeRange { start: number; end: number }

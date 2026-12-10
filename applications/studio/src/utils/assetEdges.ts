@@ -114,7 +114,7 @@ export function walkRefs(obj: any, out: EdgeSpec[]): void {
     // A Sequence node's link to the `.sequence` asset it copied. The `sequence` beside it is the embedded
     // copy; its slots name scene NODES (`nodeId`), never assets.
     if (key === 'sequenceId') { push(out, 'sequence', val, key); continue }
-    // A Music node's link to the `.music` asset it copied. The song beside it is the embedded copy, walked on for
+    // A Music node's link to the `.music` asset it copied. The music beside it is the embedded copy, walked on for
     // the samples its stems and stingers play.
     if (key === 'musicId') { push(out, 'music', val, key); continue }
     // A Dialogue node's link to the `.dialogue` asset it copied; the lines beside it are walked on for their voices.
@@ -270,7 +270,7 @@ export function edgesOfAsset(kind: AssetKind, asset: any): EdgeSpec[] {
     case 'spriteAnim':
       if (typeof asset.tilesetId === 'string' && asset.tilesetId) push(out, 'tileset', asset.tilesetId, 'tilesetId')
       break
-    // A song plays its stems' and stingers' samples.
+    // A piece of music plays its stems' and stingers' samples.
     case 'music':
       for (const s of asset.music?.stems ?? []) push(out, 'soundSample', s.sampleId, 'stems[].sampleId')
       for (const s of asset.music?.stingers ?? []) push(out, 'soundSample', s.sampleId, 'stingers[].sampleId')

@@ -1062,7 +1062,7 @@ frame(gamePaused)               // run by the scene's audio pass
 
 ### MusicNode — `'music'`
 
-Adaptive music (audio/music): plays its song (`music`, an embedded copy; `musicId` the `.music` asset it came from) on
+Adaptive music (audio/music): plays its music (`music`, an embedded copy; `musicId` the `.music` asset it came from) on
 the audio clock, each stem a buffer source into its sample's rack, and fires its events at itself on its channel
 (`music` unless `channel` names another).
 
@@ -1073,7 +1073,7 @@ channel: string ; get eventChannel: string   // as typed; the one it fires on ('
 play(section?) ; audition(section?) ; stop(fade?) ; pause() ; resume()
 goTo(section, { at?: 'now' | 'beat' | 'bar' | 'end', fade? }) ; stinger(name): boolean ; setLayer(stem, dB, seconds?)
 get isPlaying ; get isPaused ; get section: string ; get bar: number ; get beat: number ; get sectionTime: number
-get heardTime ; get songTime ; get songBeat ; get beatPhase   // on the audio clock as heard
+get heardTime ; get musicTime ; get musicBeat ; get beatPhase   // on the audio clock as heard
 timeline(from?, to?): MusicSpan[] ; timeOfPress(press): number ; offBeat(press): number | null
 frame(gamePaused)               // run by the scene's audio pass
 ```

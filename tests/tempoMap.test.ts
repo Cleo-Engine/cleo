@@ -6,7 +6,7 @@ import { barBeatAt, crossings, sectionLength, sectionStart, trackCrossings, unti
 // The tempo map: where beats and bars fall when the tempo or the meter changes. Without changes it is the constant
 // arithmetic the music clock always used.
 
-describe('a song without tempo changes', () => {
+describe('a piece of music without tempo changes', () => {
     const d = parseMusic({ tempo: 120, beatsPerBar: 4, sections: [{ id: 's', startBar: 3, bars: 2 }] });
     const map = tempoMap(d);
 
@@ -25,7 +25,7 @@ describe('a song without tempo changes', () => {
         expect('meterChanges' in d).toBe(false);
     });
 
-    it('is cached per song object', () => {
+    it('is cached per music object', () => {
         expect(tempoMap(d)).toBe(map);
     });
 });
@@ -54,7 +54,7 @@ describe('tempo and meter changes', () => {
         expect(map.beatAtBar(3)).toBe(8);
         expect(map.beatAtBar(4)).toBe(11);
         expect(map.barAt(12)).toEqual({ bar: 4, beatInBar: 1, beatsPerBar: 3 });
-        expect(barBeatAt(d, 7)).toEqual({ bar: 4, beat: 1 });       // song beat 11 at 7 s
+        expect(barBeatAt(d, 7)).toEqual({ bar: 4, beat: 1 });       // music beat 11 at 7 s
         expect(barBeatAt(d, 8)).toEqual({ bar: 4, beat: 2 });
     });
 
@@ -72,7 +72,7 @@ describe('tempo and meter changes', () => {
             'Bar@1.1+0', 'Beat@1.1+0', 'Beat@1.2+1', 'Beat@1.3+2',
             'Bar@2.1+3', 'Beat@2.1+3', 'Beat@2.2+4',
         ]);
-        // The old marker at bar 4 beat 2 is song beat 12, now an event of the Markers track: 4 s into section B.
+        // The old marker at bar 4 beat 2 is music beat 12, now an event of the Markers track: 4 s into section B.
         expect(d.eventTracks![0].events).toEqual([{ beat: 12, name: 'Drop' }]);
         const events = trackCrossings(d, b, 0, 4.5, true);
         expect(events.map(e => [e.track, e.index, +e.at.toFixed(9)])).toEqual([[0, 0, 4]]);

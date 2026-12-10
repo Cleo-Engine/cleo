@@ -6,12 +6,12 @@ import { MUSIC_CHANNEL } from '../src/audio/audioEvents';
 import { allChannels, Events, getChannel, resetScriptChannels } from '../src/core/events';
 import { FakeAudioContext, FakeBuffer } from './helpers/fakeAudioContext';
 
-// Event tracks: lanes of a song's events, each sent on a channel as the music passes it — a light show on `lights`,
+// Event tracks: lanes of a piece of music's events, each sent on a channel as the music passes it — a light show on `lights`,
 // spawns on `enemies`. Parsed tolerantly (old markers become one), crossed by the same rules as beats, fired at the
 // heard time on every pass of a looping section.
 
 // 120 bpm, 4/4: a beat is 0.5 s, a bar 2 s. Calm loops bars 1-2 (4 s); Combat is bars 3-4.
-const song = (extra: Partial<Record<string, unknown>> = {}): MusicData => parseMusic({
+const piece = (extra: Partial<Record<string, unknown>> = {}): MusicData => parseMusic({
     tempo: 120, beatsPerBar: 4, start: 'calm',
     stems: [{ id: 'pads', name: 'Pads', sampleId: 'pads.wav', volume: 0 }],
     sections: [
@@ -52,7 +52,7 @@ describe('event track data', () => {
         expect(d.eventTracks).toHaveLength(1);
     });
 
-    it('keeps a song without tracks as it was, and caps a track\'s events', () => {
+    it('keeps a piece of music without tracks as it was, and caps a track\'s events', () => {
         expect('eventTracks' in parseMusic({})).toBe(false);
         const many = Array.from({ length: MAX_TRACK_EVENTS + 5 }, (_, i) => ({ beat: i, name: 'E' }));
         expect(parseMusic({ eventTracks: [{ events: many }] }).eventTracks![0].events).toHaveLength(MAX_TRACK_EVENTS);
@@ -71,7 +71,7 @@ describe('event track data', () => {
 });
 
 describe('crossing track events', () => {
-    const d = song();
+    const d = piece();
     const calm = sectionNamed(d, 'calm')!, combat = sectionNamed(d, 'combat')!;
 
     it('passes those in (from, to], at from with inclusive, never at the section\'s end', () => {
@@ -87,7 +87,7 @@ describe('crossing track events', () => {
 });
 
 describe('a player firing its event tracks', () => {
-    function play(d = song()) {
+    function play(d = piece()) {
         const ctx = new FakeAudioContext();
         const player = new MusicPlayer(d, host(ctx), 'Theme');
         player.play();
@@ -105,7 +105,7 @@ describe('a player firing its event tracks', () => {
         to(3.2);
         expect(heard).toEqual(['lights Flash@0', 'music:Cue', 'lights Strobe@0.75', 'enemies Spawn@1', 'fx:Burst', 'lights Flash@3']);
         const strobe = infos[1];
-        expect(strobe).toMatchObject({ event: 'Strobe', source: 'music', music: 'Theme', section: 'Calm', track: 'Lights', songBeat: 1.5, value: 'red', length: 2, bar: 1, beat: 2 });
+        expect(strobe).toMatchObject({ event: 'Strobe', source: 'music', music: 'Theme', section: 'Calm', track: 'Lights', musicBeat: 1.5, value: 'red', length: 2, bar: 1, beat: 2 });
         expect(strobe.duration).toBeCloseTo(1, 9);
         expect(infos[2]).toMatchObject({ event: 'Flash', value: 3, bar: 2, beat: 3 });
         expect(infos[2].length).toBeUndefined();
@@ -139,7 +139,7 @@ describe('a player firing its event tracks', () => {
     });
 
     it('a track with no channel, or one that can\'t be one, fires on the player\'s', () => {
-        const d = song({ eventTracks: [{ name: 'Bad', channel: 'not one', events: [{ beat: 0, name: 'Go' }] }] });
+        const d = piece({ eventTracks: [{ name: 'Bad', channel: 'not one', events: [{ beat: 0, name: 'Go' }] }] });
         const heard: string[] = [];
         getChannel('radio').on('Go', () => heard.push('radio'));
         getChannel(MUSIC_CHANNEL).on('Go', () => heard.push('music'));

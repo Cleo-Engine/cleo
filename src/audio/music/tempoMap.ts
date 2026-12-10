@@ -1,12 +1,12 @@
 /**
- * A song's tempo map: where every beat and bar falls in seconds when the tempo or the meter changes along the way.
+ * A piece of music's tempo map: where every beat and bar falls in seconds when the tempo or the meter changes along the way.
  *
- * Beats are counted from 0 at bar 1 beat 1 (a "song beat"), and may be fractional: 4.5 is halfway between the fifth
- * and sixth beat. Seconds are song seconds, from bar 1 beat 1 too. A tempo change takes effect AT its beat (the beat
+ * Beats are counted from 0 at bar 1 beat 1 (a "music beat"), and may be fractional: 4.5 is halfway between the fifth
+ * and sixth beat. Seconds are music seconds, from bar 1 beat 1 too. A tempo change takes effect AT its beat (the beat
  * before it is still the old length); a meter change at the start of its bar. With neither, every function below is
  * the constant-tempo arithmetic the music clock always used, to the last bit that matters.
  *
- * Pure, and cached per song object (a song is replaced, never edited in place, on every Studio edit).
+ * Pure, and cached per music object (a piece of music is replaced, never edited in place, on every Studio edit).
  */
 
 import type { MusicData } from './musicData';
@@ -15,17 +15,17 @@ import type { MusicData } from './musicData';
 export type TempoSource = Pick<MusicData, 'tempo' | 'beatsPerBar'> & Partial<Pick<MusicData, 'tempoChanges' | 'meterChanges'>>;
 
 export interface TempoMap {
-    /** Whether the tempo and meter never change: one beat length, one bar length all song. */
+    /** Whether the tempo and meter never change: one beat length, one bar length throughout. */
     readonly constant: boolean;
-    /** Song seconds at song beat `beat` (beats past the last change run on at its tempo; before 0, at the first). */
+    /** Music seconds at music beat `beat` (beats past the last change run on at its tempo; before 0, at the first). */
     secondsAtBeat(beat: number): number;
-    /** Song beat (fractional) at song seconds `t`. */
+    /** Music beat (fractional) at music seconds `t`. */
     beatAtSeconds(t: number): number;
-    /** Song beat bar `bar` (1-based; fractional bars run on in that bar's meter) starts at. */
+    /** Music beat bar `bar` (1-based; fractional bars run on in that bar's meter) starts at. */
     beatAtBar(bar: number): number;
-    /** The bar (1-based) a song beat falls in, how far into it (beats, from 0) and that bar's beats. */
+    /** The bar (1-based) a music beat falls in, how far into it (beats, from 0) and that bar's beats. */
     barAt(beat: number): { bar: number; beatInBar: number; beatsPerBar: number };
-    /** Beats per minute at a song beat. */
+    /** Beats per minute at a music beat. */
     bpmAt(beat: number): number;
 }
 
@@ -91,7 +91,7 @@ function build(d: TempoSource): TempoMap {
 interface Cached { map: TempoMap; tempo: number; per: number; tempos: unknown; meters: unknown }
 const cache = new WeakMap<object, Cached>();
 
-/** The tempo map of a song, built once per song object (and again if its tempo fields are replaced). */
+/** The tempo map of a piece of music, built once per music object (and again if its tempo fields are replaced). */
 export function tempoMap(d: TempoSource): TempoMap {
     const hit = cache.get(d);
     if (hit && hit.tempo === d.tempo && hit.per === d.beatsPerBar && hit.tempos === d.tempoChanges && hit.meters === d.meterChanges)

@@ -7,7 +7,7 @@ import {
   setEventTrack, setEventValue, setTrackChannel, snapBeat,
 } from './eventEdit'
 
-// The music inspector's event-track cards: the song's event tracks (each a lane of events fired on one channel), and
+// The music inspector's event-track cards: the music's event tracks (each a lane of events fired on one channel), and
 // the events selected in the arrangement. Every edit is an undo step; documented in music.md.
 
 const card = 'w-full p-2 flex flex-col gap-1'

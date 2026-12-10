@@ -609,17 +609,17 @@ const EngineContext = createContext<{
   /** Drops the library entry, unlinks every Music node in every live scene (they keep their copy) and closes its tabs. */
   removeMusicAsset: (id: string) => void;
   updateMusicAsset: (id: string, m: MusicAsset) => void;
-  /** The song the active tab edits, or null when the active tab is not a music tab. */
+  /** The music the active tab edits, or null when the active tab is not a music tab. */
   editingMusicId: string | null;
-  /** Open (or focus) a song's tab, minting a new one (named `name`) when called with no id. Returns the asset. */
+  /** Open (or focus) a piece of music's tab, minting a new one (named `name`) when called with no id. Returns the asset. */
   enterMusicEditor: (id?: string, adoptTabId?: string, name?: string) => MusicAsset | undefined;
-  /** Persist an edited song and push it into every Music node in every live scene that links it. */
+  /** Persist edited music and push it into every Music node in every live scene that links it. */
   saveMusicAsset: (asset: MusicAsset) => void;
-  /** Copy a library song onto a node and record the link, or pass null to unlink keeping the copy. */
+  /** Copy library music onto a node and record the link, or pass null to unlink keeping the copy. */
   linkMusicAssetToNode: (node: import('cleo').MusicNode, id: string | null) => void;
   /** MusicEditorProvider hands its Apply back here, so Ctrl+S and Save All reach a music tab. */
   registerMusicApply: (reg: { tabId: string; apply: () => void } | null) => void;
-  // Dialogue (`.dialogue`: lines with speakers, captions and voices, embedded into Dialogue nodes like a song)
+  // Dialogue (`.dialogue`: lines with speakers, captions and voices, embedded into Dialogue nodes like a piece of music)
   dialogueAssets: DialogueAsset[];
   addDialogueAsset: (d: DialogueAsset) => void;
   /** Drops the library entry, unlinks every Dialogue node in every live scene (they keep their copy) and closes its tabs. */
@@ -2166,7 +2166,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     for (const open of tabsRef.current.filter(t => t.kind === 'surface' && t.surfaceId === id)) removeTabById(open.id);
   };
 
-  // MUSIC. The sequence arrangement: a Music node keeps a full copy of the song it plays, so this library is the
+  // MUSIC. The sequence arrangement: a Music node keeps a full copy of the music it plays, so this library is the
   // authoring source and the copies are refreshed from it on SAVE (saveMusicAsset / reembedMusic).
   const [musicAssets, setMusicAssets] = useState<MusicAsset[]>([]);
   const musicAssetsLoadedRef = useRef(false);
@@ -2189,7 +2189,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
   const removeMusicAsset = (id: string) => {
     setMusicAssets(prev => prev.filter(x => x.id !== id));
     musicAssetsRef.current = musicAssetsRef.current.filter(x => x.id !== id);
-    // The LINK only: every node keeps the song it copied and goes on playing it.
+    // The LINK only: every node keeps the music it copied and goes on playing it.
     let changed = false;
     for (const scene of liveScenes()) if (detachMusic(scene, id)) changed = true;
     if (changed) eventEmitter.current.emit('SCENE_CHANGED');
@@ -4369,7 +4369,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
       case 'sequence': return !!tab.sequenceId && sequencesRef.current.some(q => q.id === tab.sequenceId);
       // A surface tab is two sound choices over the record: only the asset must exist.
       case 'surface': return !!tab.surfaceId && surfacesRef.current.some(s => s.id === tab.surfaceId);
-      // A music tab is the song's arrangement over the record: only the asset must exist.
+      // A music tab is the music's arrangement over the record: only the asset must exist.
       case 'music': return !!tab.musicId && musicAssetsRef.current.some(m => m.id === tab.musicId);
       // A dialogue tab is the lines over the record: only the asset must exist.
       case 'dialogue': return !!tab.dialogueId && dialogueAssetsRef.current.some(d => d.id === tab.dialogueId);

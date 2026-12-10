@@ -785,7 +785,7 @@ export async function regenerateThumbnail(
     case 'sequence':
     // A surface is two sound choices: its card shows the kind glyph.
     case 'surface':
-    // A song is stems on a clock: its card shows the kind glyph.
+    // A piece of music is stems on a clock: its card shows the kind glyph.
     case 'music':
     // A dialogue is lines of text and voices: its card shows the kind glyph.
     case 'dialogue':
@@ -874,8 +874,8 @@ export function deleteConsequence(kind: AssetKind): string {
     case 'sequence': return 'sequence nodes keep the timeline they copied, but stop tracking this asset'
     // Named by id, never copied: what named it falls back to the default surface.
     case 'surface': return 'colliders, landscape surfaces and water that name it fall back to the default surface'
-    // Embedded like a sequence: a Music node keeps the song it copied and goes on playing it.
-    case 'music': return 'music nodes keep the song they copied, but stop tracking this asset'
+    // Embedded like a sequence: a Music node keeps the music it copied and goes on playing it.
+    case 'music': return 'music nodes keep the music they copied, but stop tracking this asset'
     case 'dialogue': return 'dialogue nodes keep the lines they copied, but stop tracking this asset'
     case 'spriteAnim': return 'animated sprites keep the clips they copied, but stop tracking this asset'
     case 'landscapeGeometry': return 'landscapes made from it keep their shape, but stop tracking this asset'
@@ -981,7 +981,7 @@ const GLYPHS: Record<AssetKind | 'folder', Glyph> = {
   // A sequence: a film strip, the cinematic laid out over time.
   sequence: { stroke: '#f5a95c', body: `<rect x="3" y="5" width="18" height="14" rx="2" fill="#b4621f" fill-opacity=".2"/><path d="M3 9h18M3 15h18M7.5 5v4M12 5v4M16.5 5v4M7.5 15v4M12 15v4M16.5 15v4"/>` },
   // A surface: the ground, a footprint on it and the sound it makes.
-  // A song: two notes on a stave, its sections laid along it.
+  // A piece of music: two notes on a stave, its sections laid along it.
   // A sprite animation: three frames of a strip, the figure in them stepping forward.
   spriteAnim: { stroke: '#9fd36a', body: `<rect x="2.5" y="5.5" width="6" height="13" rx="1" fill="#4f7a26" fill-opacity=".25"/><rect x="9" y="5.5" width="6" height="13" rx="1" fill="#4f7a26" fill-opacity=".25"/><rect x="15.5" y="5.5" width="6" height="13" rx="1" fill="#4f7a26" fill-opacity=".25"/><path d="M5.5 9v6M12 9l-1 6M12 12l1.5 3M18.5 9l-1.5 6M18.5 12l2 3" stroke-opacity=".85"/>` },
   // A landscape's shape: ridges over a grid of ground, the mesh a landscape material is laid on.

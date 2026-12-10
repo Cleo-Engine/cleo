@@ -318,7 +318,7 @@ export function toolDefinitions(bridge, opts = {}) {
 
     relay('asset_read', 'asset.read', {
         title: 'Read asset',
-        description: 'An asset\'s content: a script\'s source, fields, import path and users; a material\'s properties; a song, '
+        description: 'An asset\'s content: a script\'s source, fields, import path and users; a material\'s properties; a piece of music, '
             + 'dialogue, AI brain, particle effect, sequence, sprite animation, tileset, surface, landscape material or animator as '
             + 'the JSON asset_write takes; other kinds as JSON. No name: that kind\'s assets. example:true: a new one\'s data, '
             + 'the shape to write.',
@@ -344,7 +344,7 @@ export function toolDefinitions(bridge, opts = {}) {
             set: z.record(z.string(), z.any()).optional(),
             rename: z.string().optional(),
             folder,
-            assignTo: z.array(ref).optional().describe('Nodes that link it (a Music node a song, a Controller a brain...).'),
+            assignTo: z.array(ref).optional().describe('Nodes that link it (a Music node a piece of music, a Controller a brain...).'),
             capture,
         },
         annotations: WRITE,

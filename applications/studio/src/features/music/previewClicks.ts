@@ -6,7 +6,7 @@ import { tempoMap } from 'cleo'
 import type { MusicData, MusicSpan } from 'cleo'
 
 export interface PreviewTick {
-  /** Unique per beat per pass of the song, so asking again does not schedule it twice. */
+  /** Unique per beat per pass of the music, so asking again does not schedule it twice. */
   key: string
   /** Audio-clock seconds. */
   at: number
@@ -21,9 +21,9 @@ export function metronomeTicks(music: MusicData, spans: readonly MusicSpan[], fr
     if (!span.scheduled) continue
     const lo = Math.max(from, span.ctxStart), hi = Math.min(to, span.ctxEnd)
     if (!(hi > lo)) continue
-    const songLo = span.songStart + (lo - span.ctxStart)
-    for (let b = Math.ceil(map.beatAtSeconds(songLo) - 1e-6); ; b++) {
-      const at = span.ctxStart + (map.secondsAtBeat(b) - span.songStart)
+    const musicLo = span.musicStart + (lo - span.ctxStart)
+    for (let b = Math.ceil(map.beatAtSeconds(musicLo) - 1e-6); ; b++) {
+      const at = span.ctxStart + (map.secondsAtBeat(b) - span.musicStart)
       if (at >= hi) break
       if (at < lo - 1e-9) continue
       out.push({ key: `m.${span.serial}.${span.pass}.${b}`, at, accent: map.barAt(b).beatInBar < 1e-6 })

@@ -296,7 +296,7 @@ export function useSaving(deps: {
       animation: 0,
       material: 0, terrainMaterial: 0, script: 0, stateMachine: 0, animationField: 0, tileset: 0, texture: 0,
       soundSample: 0, aiBrain: 0, surface: 0,
-      // Leaf like a sequence: a song names samples, and re-embeds into the scene before it is written.
+      // Leaf like a sequence: a piece of music names samples, and re-embeds into the scene before it is written.
       music: 0,
       // Leaf too: a dialogue names samples, and re-embeds into the scene before it is written.
       dialogue: 0,

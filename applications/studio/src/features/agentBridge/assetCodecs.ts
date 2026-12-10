@@ -17,7 +17,7 @@ import { byName, notFound, type BridgeHost } from './bridgeHost'
 import { nearestNames } from './inspect'
 
 // The data-backed asset kinds an agent writes with asset_write, each as Studio's own code makes, saves and links
-// it: a song is built by buildMusicAsset, checked by the engine's parseMusic, saved by saveMusicAsset (which pushes
+// it: a piece of music is built by buildMusicAsset, checked by the engine's parseMusic, saved by saveMusicAsset (which pushes
 // it into every Music node that links it) and linked by linkMusicAssetToNode, exactly as the Music tab does. The
 // table here only says which of those each kind uses, and what of an asset the agent sees as its `data`.
 //
@@ -27,7 +27,7 @@ import { nearestNames } from './inspect'
 type Engine = BridgeHost['engine']
 
 export interface AssetCodec<A extends { id: string; name: string } = any> {
-  /** What the asset is called in an answer: "song", "AI brain". */
+  /** What the asset is called in an answer: "music", "AI brain". */
   label: string
   list(e: Engine): A[]
   /** The asset's content as the agent reads and writes it (its `data`). */
@@ -142,7 +142,7 @@ function textureSettingsWith(a: TextureAsset, raw: unknown): TextureAsset {
 
 export const CODECS: Record<string, AssetCodec> = {
   music: {
-    label: 'song',
+    label: 'music',
     list: e => e.musicAssets,
     data: (_e, a: MusicAsset) => clone(a.music),
     example: () => cleo.defaultMusic(),

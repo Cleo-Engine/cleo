@@ -5,7 +5,7 @@ import { cryptoRandomId } from '../../utils/ids'
 import type { EditorTab } from '../engineContextTypes'
 
 /**
- * The music-tab slice, in the shape of `useSurfaceEditor`. A music tab owns no scene: it is a song's arrangement,
+ * The music-tab slice, in the shape of `useSurfaceEditor`. A music tab owns no scene: it is a piece of music's arrangement,
  * edited as a working copy (MusicEditorContext) and saved back into the library here, then re-embedded into every Music
  * node of every live scene that links it.
  */
@@ -23,7 +23,7 @@ export function useMusicEditor(deps: {
 }) {
   const { musicAssetsRef, tabsRef, setTabs, addMusicAsset, updateMusicAsset, setActiveTab, commitTab, clearTabDirty } = deps
 
-  /** Open a song's tab, minting one when called with no id (the "+ Add > Music" path). */
+  /** Open a piece of music's tab, minting one when called with no id (the "+ Add > Music" path). */
   const enterMusicEditor = (musicId?: string, adoptTabId?: string, name?: string): MusicAsset | undefined => {
     let asset = musicId ? musicAssetsRef.current.find(m => m.id === musicId) : undefined
     if (!musicId) {
@@ -41,7 +41,7 @@ export function useMusicEditor(deps: {
     return asset
   }
 
-  /** Persist an edited song, and push it into every Music node that links it. */
+  /** Persist edited music, and push it into every Music node that links it. */
   const saveMusicAsset = (asset: MusicAsset) => {
     updateMusicAsset(asset.id, asset)
     musicAssetsRef.current = musicAssetsRef.current.map(m => (m.id === asset.id ? asset : m))
@@ -56,7 +56,7 @@ export function useMusicEditor(deps: {
     Logger.info(`Music "${asset.name}" saved${n ? `, into ${n} node${n === 1 ? '' : 's'}` : ''}`, 'Studio')
   }
 
-  /** Copy a library song onto a node and record the link; null unlinks, keeping the copy. */
+  /** Copy library music onto a node and record the link; null unlinks, keeping the copy. */
   const linkMusicAssetToNode = (node: MusicNode, id: string | null) => {
     linkMusicToNode(node, id ? musicAssetsRef.current.find(m => m.id === id) ?? null : null)
   }

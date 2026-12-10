@@ -11,15 +11,15 @@ import { expandCopies } from '../src/features/agentBridge/sceneEdit'
 const engine = { musicAssets: [], dialogueAssets: [], surfaces: [], particleSystems: [], sequences: [], aiBrains: [], tilesets: [], textures: [], rigs: [] } as any
 
 describe('asset data through the engine\'s parsers', () => {
-  it('builds a song from data, keeps what the format has, and changes it by path', () => {
+  it('builds a piece of music from data, keeps what the format has, and changes it by path', () => {
     const music = CODECS.music
-    const song = music.build(engine, 'Battle', { ...music.example(engine) as object, tempo: 140 })
-    expect(song.name).toBe('Battle')
-    expect((music.data(engine, song) as any).tempo).toBe(140)
-    const next = music.with(engine, song, applySet(music.data(engine, song), { tempo: 96, 'sections.0.bars': 16 }))
+    const piece = music.build(engine, 'Battle', { ...music.example(engine) as object, tempo: 140 })
+    expect(piece.name).toBe('Battle')
+    expect((music.data(engine, piece) as any).tempo).toBe(140)
+    const next = music.with(engine, piece, applySet(music.data(engine, piece), { tempo: 96, 'sections.0.bars': 16 }))
     expect((next as any).music.tempo).toBe(96)
     expect((next as any).music.sections[0].bars).toBe(16)
-    expect(next.id).toBe(song.id)
+    expect(next.id).toBe(piece.id)
   })
 
   it('names a field the parser dropped, with the nearest it has, and lets blank or normalized values be', () => {

@@ -12,7 +12,7 @@ import { tempoMap } from './tempoMap';
 export type MusicQuantize = 'now' | 'beat' | 'bar' | 'end';
 export const MUSIC_QUANTIZE: readonly MusicQuantize[] = ['now', 'beat', 'bar', 'end'];
 
-/** One stem: a sample playing along the whole song, from bar 1 at the song's offset into it. */
+/** One stem: a sample playing along the whole piece, from bar 1 at the music's offset into it. */
 export interface MusicStem {
     id: string;
     name: string;
@@ -40,7 +40,7 @@ export interface MusicSection {
  * holds it). A name that says a channel (`'fx:Flash'`) fires there instead of on its track's.
  */
 export interface MusicTrackEvent {
-    /** Song beat (from 0 at bar 1 beat 1; 4.5 is halfway between the fifth and sixth beat). */
+    /** Music beat (from 0 at bar 1 beat 1; 4.5 is halfway between the fifth and sixth beat). */
     beat: number;
     name: string;
     /** Beats it lasts (a light held, a strobe running): passed on with it; absent: a moment. */
@@ -50,7 +50,7 @@ export interface MusicTrackEvent {
 }
 
 /**
- * A lane of events of the song, all sent on one event channel: a light show on `lights`, spawns on `enemies`. A game
+ * A lane of events of the music, all sent on one event channel: a light show on `lights`, spawns on `enemies`. A game
  * listens to the channel (`@onEvent('lights:*')`) or to one event (`@onEvent('lights:Flash')`).
  */
 export interface MusicEventTrack {
@@ -85,15 +85,15 @@ export interface MusicStinger {
 }
 
 /**
- * The tempo changing along the song: from song beat `beat` (counted from 0 at bar 1 beat 1, fractional allowed) it
- * plays at `bpm`. The song's own `tempo` is the opening one.
+ * The tempo changing along the music: from music beat `beat` (counted from 0 at bar 1 beat 1, fractional allowed) it
+ * plays at `bpm`. The music's own `tempo` is the opening one.
  */
 export interface MusicTempoChange {
     beat: number;
     bpm: number;
 }
 
-/** The meter changing along the song: from bar `bar` (1-based, at least 2) a bar has `beatsPerBar` beats. */
+/** The meter changing along the music: from bar `bar` (1-based, at least 2) a bar has `beatsPerBar` beats. */
 export interface MusicMeterChange {
     bar: number;
     beatsPerBar: number;
@@ -111,15 +111,15 @@ export interface MusicData {
     sections: MusicSection[];
     transitions: MusicTransition[];
     stingers: MusicStinger[];
-    /** Where the tempo changes, in song order; absent: one tempo all song. */
+    /** Where the tempo changes, in order; absent: one tempo throughout. */
     tempoChanges?: MusicTempoChange[];
-    /** Where the meter changes, in bar order; absent: one meter all song. */
+    /** Where the meter changes, in bar order; absent: one meter throughout. */
     meterChanges?: MusicMeterChange[];
-    /** Event tracks: what the song fires, each track on its channel; absent: none. */
+    /** Event tracks: what the music fires, each track on its channel; absent: none. */
     eventTracks?: MusicEventTrack[];
 }
 
-/** At most this many event tracks in a song, and events in a track. */
+/** At most this many event tracks in a piece of music, and events in a track. */
 export const MAX_EVENT_TRACKS = 32;
 export const MAX_TRACK_EVENTS = 10_000;
 
@@ -127,13 +127,13 @@ export const MAX_TRACK_EVENTS = 10_000;
 const beatOf = (v: number): number => Math.round(v * 1e6) / 1e6;
 
 let counter = 0;
-/** A short id for a new part of a song. */
+/** A short id for a new part of a piece of music. */
 export function musicPartId(prefix: string): string {
     counter = (counter + 1) % 1e6;
     return `${prefix}-${Date.now().toString(36)}${counter.toString(36)}`;
 }
 
-/** A song with nothing in it but one 8-bar looping section. */
+/** A piece of music with nothing in it but one 8-bar looping section. */
 export function defaultMusic(): MusicData {
     return {
         tempo: 120, beatsPerBar: 4, offset: 0, start: 'main',
@@ -148,7 +148,7 @@ const list = (v: unknown): any[] => (Array.isArray(v) ? v : []);
 const quantize = (v: unknown, fallback: MusicQuantize): MusicQuantize =>
     (MUSIC_QUANTIZE as readonly string[]).includes(v as string) ? v as MusicQuantize : fallback;
 
-/** Read a song from anything: a missing or partial one reads as the parts it has, every number clamped. */
+/** Read a piece of music from anything: a missing or partial one reads as the parts it has, every number clamped. */
 export function parseMusic(raw: unknown): MusicData {
     const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
     const seen = new Set<string>();
@@ -207,7 +207,7 @@ export function parseMusic(raw: unknown): MusicData {
         tempo, beatsPerBar,
         offset: clamp(finiteOr(r.offset, 0), 0, 600),
         start, stems, sections, transitions, stingers,
-        // Written only when there are some: a song without them keeps exactly the file it had.
+        // Written only when there are some: a piece of music without them keeps exactly the file it had.
         ...(tempoChanges.length ? { tempoChanges } : {}),
         ...(meterChanges.length ? { meterChanges } : {}),
         ...(eventTracks.length ? { eventTracks } : {}),
@@ -263,7 +263,7 @@ function parseMeterChanges(raw: unknown): MusicMeterChange[] {
     return out.filter((c, i) => i === out.length - 1 || out[i + 1].bar !== c.bar);
 }
 
-/** Every sample a song plays: its stems and stingers. */
+/** Every sample a piece of music plays: its stems and stingers. */
 export function musicSampleIds(data: Pick<MusicData, 'stems' | 'stingers'>): string[] {
     const out = new Set<string>();
     for (const s of data.stems) out.add(s.sampleId);

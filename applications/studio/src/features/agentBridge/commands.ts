@@ -241,7 +241,7 @@ const commands: Record<string, Command> = {
 
   'script.write': scriptWrite,
 
-  // Any asset as data (scripts' source, materials, songs, brains...), and the data-backed kinds written: assetWrite.ts.
+  // Any asset as data (scripts' source, materials, pieces of music, brains...), and the data-backed kinds written: assetWrite.ts.
   'asset.read': assetRead,
   'asset.write': assetWrite,
   // The project's settings by section (input actions, layers, physics, audio, render, UI theme...): project.ts.

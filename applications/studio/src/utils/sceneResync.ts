@@ -463,7 +463,7 @@ export function resyncScene(
     if (reembedSequences(scene, libs.sequences)) changed = true
   }
 
-  // --- Music: the same pull-side refresh of each linked Music node's song (only where it differs) ---
+  // --- Music: the same pull-side refresh of each linked Music node's music (only where it differs) ---
   if (libs.musicAssets) {
     const byId = new Map(libs.musicAssets.map(m => [m.id, m]))
     for (const node of scene.musics ?? []) {

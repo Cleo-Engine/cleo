@@ -1,4 +1,4 @@
-// Edits of a song's event tracks, pure: each takes a song and returns the changed song (the Music tab's `edit` parses it
+// Edits of a piece of music's event tracks, pure: each takes a piece of music and returns the changed music (the Music tab's `edit` parses it
 // again, which sorts each track's events and keeps one per beat and name). An event is named by its key: its track's
 // id, its beat and its name, which is what the arrangement selects. An edit that changes any of those returns the
 // event's new key, so the selection follows it.
@@ -8,7 +8,7 @@ import type { MusicData, MusicEventTrack, MusicTrackEvent } from 'cleo'
 
 const SEP = '\u0000'
 
-/** An event's key: its track, beat and name (unique in a song). */
+/** An event's key: its track, beat and name (unique in a piece of music). */
 export const eventKey = (trackId: string, e: Pick<MusicTrackEvent, 'beat' | 'name'>): string => `${trackId}${SEP}${e.beat}${SEP}${e.name}`
 
 /** What a key names. */
@@ -17,10 +17,10 @@ export function parseEventKey(key: string): { trackId: string; beat: number; nam
   return { trackId, beat: Number(beat), name: name.join(SEP) }
 }
 
-/** Beats kept to a millionth, as the song keeps them. */
+/** Beats kept to a millionth, as the music keeps them. */
 const beatOf = (v: number): number => Math.round(v * 1e6) / 1e6
 
-/** A song beat snapped to the nearest 1/`division` of a beat. */
+/** A music beat snapped to the nearest 1/`division` of a beat. */
 export function snapBeat(beat: number, division: number): number {
   const d = Math.max(1, Math.round(division))
   return beatOf(Math.round(beat * d) / d)
@@ -28,7 +28,7 @@ export function snapBeat(beat: number, division: number): number {
 
 const tracksOf = (m: MusicData): MusicEventTrack[] => m.eventTracks ?? []
 
-/** The song with track `id` changed by `fn`. */
+/** The music with track `id` changed by `fn`. */
 function withTrack(m: MusicData, id: string, fn: (t: MusicEventTrack) => MusicEventTrack): MusicData {
   return { ...m, eventTracks: tracksOf(m).map(t => (t.id === id ? fn(t) : t)) }
 }
@@ -43,7 +43,7 @@ export function eventAt(m: MusicData, key: string): { track: MusicEventTrack; ev
 
 // -- tracks ----------------------------------------------------------------------------------------------------------
 
-/** A new track at the bottom, on the Music node's channel. Returns the song and the track's id. */
+/** A new track at the bottom, on the Music node's channel. Returns the music and the track's id. */
 export function addTrack(m: MusicData, name?: string): { music: MusicData; id: string } {
   const tracks = tracksOf(m)
   if (tracks.length >= MAX_EVENT_TRACKS) return { music: m, id: '' }
@@ -81,7 +81,7 @@ export function removeTrack(m: MusicData, id: string): MusicData {
 
 // -- events ----------------------------------------------------------------------------------------------------------
 
-/** An event added; one already at that beat with that name is replaced. Returns the song and the event's key. */
+/** An event added; one already at that beat with that name is replaced. Returns the music and the event's key. */
 export function addEvent(m: MusicData, trackId: string, event: MusicTrackEvent): { music: MusicData; key: string } {
   const e: MusicTrackEvent = {
     beat: beatOf(Math.max(0, event.beat)), name: event.name.trim() || 'Event',
@@ -105,7 +105,7 @@ export function removeEvents(m: MusicData, keys: readonly string[]): MusicData {
 
 /**
  * Events moved by `beats` and by `tracks` places in the track list (kept within the tracks and after beat 0). One that
- * lands on an event of the same name and beat takes its place. Returns the song and the moved events' new keys.
+ * lands on an event of the same name and beat takes its place. Returns the music and the moved events' new keys.
  */
 export function moveEvents(m: MusicData, keys: readonly string[], beats: number, tracks: number): { music: MusicData; keys: string[] } {
   const all = tracksOf(m)
@@ -152,7 +152,7 @@ export function setEventLength(m: MusicData, key: string, length: number): Music
   }).music
 }
 
-/** An event renamed (blank: Event). Returns the song and its new key. */
+/** An event renamed (blank: Event). Returns the music and its new key. */
 export function renameEvent(m: MusicData, key: string, name: string): { music: MusicData; key: string } {
   return withEvent(m, key, e => ({ ...e, name: name.trim() || 'Event' }))
 }
@@ -173,7 +173,7 @@ export function setEventValue(m: MusicData, key: string, text: string): MusicDat
   }).music
 }
 
-/** An event moved to another track. Returns the song and its new key. */
+/** An event moved to another track. Returns the music and its new key. */
 export function setEventTrack(m: MusicData, key: string, trackId: string): { music: MusicData; key: string } {
   const all = tracksOf(m)
   const from = all.findIndex(t => t.id === parseEventKey(key).trackId)

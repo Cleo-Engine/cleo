@@ -475,7 +475,7 @@ function AssetsExplorerHost({ active }: { active: boolean }) {
     { label: 'Sequence', icon: <img src={iconFor('sequence')} className='w-3.5 h-3.5' alt='' draggable={false} />, run: () => enterSequenceEditor(), title: 'Create a cinematic timeline, opened in Sequencer mode over the open scene' },
     // What a footstep on it and a hit against it sound like: colliders, a landscape's surfaces and water name one.
     { label: 'Surface', icon: <img src={iconFor('surface')} className='w-3.5 h-3.5' alt='' draggable={false} />, run: () => { enterSurfaceEditor() }, title: 'Create a sound surface: the footsteps and impacts of a material (wood, stone, grass, water)' },
-    // A song of stems on one clock: sections, moves on the beat or the bar, stingers and markers. Opened at once.
+    // Music: stems on one clock: sections, moves on the beat or the bar, stingers and markers. Opened at once.
     { label: 'Music', icon: <img src={iconFor('music')} className='w-3.5 h-3.5' alt='' draggable={false} />, run: () => { enterMusicEditor() }, title: 'Create adaptive music: stems, sections that move on the beat or the bar, stingers and markers' },
     // A conversation or a set of barks: lines with their speakers, captions and voices. Opened at once.
     { label: 'Dialogue', icon: <img src={iconFor('dialogue')} className='w-3.5 h-3.5' alt='' draggable={false} />, run: () => { enterDialogueEditor() }, title: 'Create dialogue: lines with speakers, captions timed over their voices, and events' },

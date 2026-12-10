@@ -307,7 +307,7 @@ describe('music events, on the Music node’s channel', () => {
         fireAudioEvent('Drop', 'music', null, e => info(e, 'Calm'));
         // Under the radio: it does.
         fireAudioEvent('Section', 'music', node, e => info(e, 'Combat'));
-        // A song on a channel of its own, and a name that says another channel.
+        // A piece of music on a channel of its own, and a name that says another channel.
         fireAudioEvent('Beat', 'radio', null, e => info(e, 'Calm'));
         fireAudioEvent('radio:Chorus', 'music', null, e => info(e, 'Calm'));
         expect(node.log).toEqual(['bar 3', 'drop in Calm', 'radio Beat', 'radio Chorus']);

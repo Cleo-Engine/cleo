@@ -11,7 +11,7 @@ Sections written before that are generated commit lists.
 ## Unreleased
 
 - **An AI agent can build a whole game (cleo-mcp 0.8):** the agent tools reach what used to need hand-written
-  JavaScript, each change one undo step. **asset_write** makes and changes data assets (songs and their event tracks,
+  JavaScript, each change one undo step. **asset_write** makes and changes data assets (pieces of music and their event tracks,
   dialogue, AI brains, particle effects, sequences, sprite animations, tilesets, sound surfaces, landscape materials,
   animators), checked by Studio's own parsers with a misspelt field named, and links them to nodes. **project** sets
   input actions (keys, mouse, gamepad and sticks in one short form), collision layers, physics, audio, render, the UI
@@ -39,22 +39,22 @@ Sections written before that are generated commit lists.
   `channel:Name` (its Music nodes' events and event tracks, its Dialogue nodes', its animators' events and clip
   markers), and `channel:*` where a listener can take a whole channel; a string inside a list is offered the same,
   which also brings typed names (`ClipName[]`) to lists.
-- **Event tracks in songs:** a song (`.music`) holds event tracks, each a lane of events sent on a channel of its
+- **Event tracks in music:** a music asset (`.music`) holds event tracks, each a lane of events sent on a channel of its
   choosing: a light show on `lights`, spawns on `enemies`. Each event sits at any beat, has a name and may last some
   beats or carry a value; it fires as the music is heard passing it, on every pass of a looping section, and a script
   hears it with `@onEvent('lights:Flash')` or the whole track with `@onEvent('lights:*')`. The Music tab draws a lane
   per track under the sections (click for an event, drag for one that lasts, drag across lanes to move it to another
-  track), and Properties gains the Event tracks and Event cards. Markers are gone: an older song's markers read as a
+  track), and Properties gains the Event tracks and Event cards. Markers are gone: older music's markers read as a
   Markers track on the Music node's channel, so `@onEvent('music:Drop')` still hears them. Player contract 84.
 - **Sound nodes fire on channels of their own:** the Music and Dialogue nodes fire on `music` and `dialogue` (the
-  shared `audio` channel is gone), or on the channel their new **Channel** field names, so two songs playing at once
+  shared `audio` channel is gone), or on the channel their new **Channel** field names, so two pieces of music playing at once
   each keep to their own; a dialogue line's event can name one itself (`fx:Reveal`). Scripts hear them with
   `@onEvent` and `@eventListener` and narrow them with `where`: `@onEvent('music:Bar', { where: { section: 'Combat'
   } })`.
 - **Removed: `@onClipEvent`** (and the unreleased `@onMusicEvent` and `@onDialogueEvent`). They were `@eventListener`
   and `@onEvent` with a channel and a filter: write `@eventListener('animation:hit')`, and for one clip
   `@eventListener('animation:hit', { where: { clip: 'Swing' } })`.
-- **Tempo and meter changes, and music tools:** a song's tempo and meter can change along the way (Properties ▸ Song
+- **Tempo and meter changes, and music tools:** a piece of music's tempo and meter can change along the way (Properties ▸ Clock
   lists the changes; every beat, bar, section and event follows), **Tap tempo** sets the tempo from taps and **Fit
   offset** puts bar 1 on the first sound. In the Music tab, **Metronome** ticks every beat on the audio clock,
   **Onsets** marks where each stem's sounds start, a click on the ruler plays from there, and the ruler follows the
@@ -64,8 +64,8 @@ Sections written before that are generated commit lists.
   and `Input.presses(action)` lists each press and release of the frame with the moment the device reported it, so a
   timed parry or a press on the beat is judged by the press, not the frame. Music now keeps time by the audio clock as
   the player hears it (the new `AudioClock`, from the output timestamp, smooth and never running back): its events fire
-  when heard, a few ms (wired) to 100 ms or more (Bluetooth) later than before, and the Music node reads `songTime`,
-  `songBeat`, `beatPhase`, `timeline()`, `timeOfPress(press)` and `offBeat(press)`. A game whose only sound is music
+  when heard, a few ms (wired) to 100 ms or more (Bluetooth) later than before, and the Music node reads `musicTime`,
+  `musicBeat`, `beatPhase`, `timeline()`, `timeOfPress(press)` and `offBeat(press)`. A game whose only sound is music
   no longer falls silent after 30 seconds (Howler suspended the context under it).
 - **Creator foliage arrives ready:** a Cleo Creator tree, bush or grass reaches Studio as a model wearing its own
   material instance of each Creator material (the parents read-only in /Creator, the instances in Material Instances,
@@ -330,9 +330,9 @@ Sections written before that are generated commit lists.
   ("[door creaks]", with the side it came from and a count when it repeats). The project sets how they start (Options ▸
   Project ▸ Audio ▸ Captions); the player's own choice is kept in the game's save storage, and a settings menu changes
   it through `Captions`. Player contract 64.
-- **Adaptive music:** a new **Music** asset (Assets ▸ + Add ▸ Music) is a song of stems on one clock, cut into
+- **Adaptive music:** a new **Music** asset (Assets ▸ + Add ▸ Music) is stems on one clock, cut into
   sections that loop or lead on, with rules for moving between them on the beat, the bar or a section's end (with a
-  fade), stingers laid over on the beat, and markers. Its tab lays the song out along its bars: drag sections to shape
+  fade), stingers laid over on the beat, and markers. Its tab lays the music out along its bars: drag sections to shape
   them, hear it from any section, move between them as a game would, try the stingers and the intensity. A new
   **Music** node (Audio ▸ Music) plays one; scripts move it (`goTo`, `stinger`, `intensity`, `setLayer`), and follow it
   with `@onEvent('music:Beat')`: its sections, bars, beats, markers and stingers fire on its channel as the audio

@@ -39,7 +39,7 @@ export interface RegionLaneProps {
 }
 
 /**
- * A lane of named, coloured ranges on a timeline: a sound's slices, a song's sections, a line's caption segments.
+ * A lane of named, coloured ranges on a timeline: a sound's slices, a piece of music's sections, a line's caption segments.
  * Click selects, dragging a body moves it and dragging an edge resizes it (snapped through `limits.snap`), dragging
  * across empty lane makes a new one, double-clicking a label renames it. Sits inside the scrolled content, under a
  * TimeRuler with the same `pxPerSec` and `gutter`.

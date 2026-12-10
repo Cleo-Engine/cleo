@@ -103,7 +103,7 @@ export { Captions, configureCaptions } from "./audio/captionsApi";
 export { mountCaptions } from "./core/screens/captionsOverlay";
 export { loadPlayerPrefs, playerPref, setPlayerPref, hasPlayerPref, onPlayerPrefs, resetPlayerPrefs, PLAYER_PREFS_SLOT } from "./core/save/playerPrefs";
 export type { MusicNodeOptions } from "./core/scene/nodes/musicNode";
-// Music: the song data, its clock and the player (a MusicNode plays one; Studio previews one).
+// Music: the music data, its clock and the player (a MusicNode plays one; Studio previews one).
 export { parseMusic, defaultMusic, musicSampleIds, musicPartId, MUSIC_QUANTIZE, MAX_EVENT_TRACKS, MAX_TRACK_EVENTS } from "./audio/music/musicData";
 export type {
     MusicData, MusicStem, MusicSection, MusicTransition, MusicStinger, MusicQuantize,

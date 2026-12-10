@@ -370,8 +370,8 @@ export default class GoblinNode extends EnemyNode {
 
 ## Music that drives the game
 
-A song's event tracks fire on channels of their own as the music is heard passing them: waves on the beat, a boss
-on the drop. The data is in the song (`asset_write {"kind":"music", ...}`); the game only listens.
+A piece of music's event tracks fire on channels of their own as the music is heard passing them: waves on the beat, a boss
+on the drop. The data is in the music (`asset_write {"kind":"music", ...}`); the game only listens.
 
 ```text
 asset_write {"kind":"music","name":"Arena Theme","folder":"/Audio/Music","set":{"eventTracks":[
@@ -384,7 +384,7 @@ asset_write {"kind":"music","name":"Arena Theme","folder":"/Audio/Music","set":{
 import { Node, type TemplateName } from 'cleo'
 import { attribute, onEvent } from 'cleo/decorators'
 
-/** Spawns a wave on the song's Wave events, and its boss on Boss. */
+/** Spawns a wave on the music's Wave events, and its boss on Boss. */
 export default class WaveDirectorNode extends Node {
   @attribute enemy: TemplateName = ''
   @attribute perWave = 3

@@ -36,7 +36,7 @@ function quantile(values: Float32Array, q: number): number {
 /**
  * Where each sound in a recording starts (seconds), read off its RMS envelope `rms` (one value per `window` seconds):
  * the same onsets Detect cuts its slices from, before a slice's start is moved back to where its sound began to rise.
- * What a beat grid or a song's events line up with. Empty for silence, or for nothing rising out of the floor.
+ * What a beat grid or a piece of music's events line up with. Empty for silence, or for nothing rising out of the floor.
  */
 export function detectOnsets(rms: Float32Array, window: number, opts: SliceDetectOptions = {}): number[] {
   const found = findOnsets(rms, window, opts)

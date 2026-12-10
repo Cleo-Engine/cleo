@@ -9,8 +9,8 @@
  *
  * `getOutputTimestamp()` answers the real question: which context time is leaving the speakers, and at what
  * `performance.now()` moment. Their difference is one OFFSET between the two clocks, and with it any moment on one
- * clock is a moment on the other: a key press's `event.timeStamp` becomes the song time the player heard when they
- * pressed, and a frame's time becomes the song time to draw. The offset is measured every sync, checked (browsers
+ * clock is a moment on the other: a key press's `event.timeStamp` becomes the music time the player heard when they
+ * pressed, and a frame's time becomes the music time to draw. The offset is measured every sync, checked (browsers
  * have shipped zeroed, stale and wrongly scaled timestamps), smoothed so a noisy reading cannot shake notes on
  * screen, and snapped only when it moves a lot (the context resumed, the tab came back).
  *
