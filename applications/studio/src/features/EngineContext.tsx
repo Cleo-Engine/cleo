@@ -6163,7 +6163,11 @@ export function EngineProvider(props: { children: React.ReactNode }) {
         setStage(i, 'review', missing.length
           ? `${missing.length} texture${missing.length === 1 ? '' : 's'} missing — awaiting review`
           : 'Awaiting review');
-        const decision = await new Promise<ModelImportDecision | null>(resolve => {
+        const given = options?.decision;
+        const decision = given ? {
+          extraFiles: [], separate: false, merge: false, ...given,
+          normalize: given.normalize ?? (options?.normalizeByDefault ?? true), targetSize: given.targetSize ?? 2,
+        } as ModelImportDecision : await new Promise<ModelImportDecision | null>(resolve => {
           pendingResolverRef.current = resolve;
           setPendingModelImport({
             bundleName: bundle.name,

@@ -1,6 +1,7 @@
 import type { Node, Scene } from 'cleo'
 import type { useCleoEngine } from '../EngineContext'
 import type { useHistory } from '../HistoryContext'
+import type { useSourceIngest } from '../assetSources/useSourceIngest'
 import { resolveNodeRef } from './nodeRefs'
 import { round } from './inspect'
 
@@ -12,6 +13,8 @@ import { round } from './inspect'
 export interface BridgeHost {
   engine: ReturnType<typeof useCleoEngine>
   history: ReturnType<typeof useHistory>
+  /** Download and import an asset-source item as the source browser does (assetSources/useSourceIngest.ts). */
+  ingest?: ReturnType<typeof useSourceIngest>
 }
 export type GetHost = () => BridgeHost
 

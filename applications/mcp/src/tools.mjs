@@ -15,6 +15,7 @@ import { z } from 'zod';
 import { BridgeError } from './bridge.mjs';
 import { discoveryFilePath } from './discovery.mjs';
 import { EngineApi } from './engineApi.mjs';
+import { readImport } from './importFiles.mjs';
 import { ASSET_KINDS, LINK_KINDS, PROJECT_SECTIONS, WRITABLE_KINDS, addTypesBrief } from './catalog.mjs';
 
 /** This checkout's root: applications/mcp/src -> the engine repo. */
@@ -159,12 +160,14 @@ export function toolDefinitions(bridge, opts = {}) {
     } });
     /**
      * @param {string} name @param {string} method @param {any} config
-     * @param {{ timeoutMs?: number | ((args: any) => number) }} [opts]
+     * @param {{ timeoutMs?: number | ((args: any) => number), prepare?: (args: any) => Promise<any> }} [opts]
      */
     const relay = (name, method, config, opts = {}) => defs.push({ name, config: { _meta: LOAD, ...config }, handler: async (/** @type {any} */ args, /** @type {any} */ ctx) => {
         try {
             const timeoutMs = typeof opts.timeoutMs === 'function' ? opts.timeoutMs(args) : opts.timeoutMs;
-            return toToolResult(await bridge.call(method, args ?? {}, { timeoutMs, signal: ctx?.mcpReq?.signal }));
+            // What Studio cannot do itself (read this machine's files, fetch a URL) is done here first.
+            const params = opts.prepare ? await opts.prepare(args ?? {}) : args ?? {};
+            return toToolResult(await bridge.call(method, params, { timeoutMs, signal: ctx?.mcpReq?.signal }));
         } catch (err) {
             return toErrorResult(err);
         }
@@ -408,6 +411,39 @@ export function toolDefinitions(bridge, opts = {}) {
         },
         annotations: WRITE,
     }, { timeoutMs: a => (a?.bake === 'gi' ? 150_000 : 60_000) + extraMs(a) });
+
+    relay('asset_import', 'asset.import', {
+        title: 'Import assets',
+        description: 'Bring content into the project, filed in `folder`: images become textures (pixelArt: crisp filtering), '
+            + 'audio becomes sounds, a model (.glb .gltf .fbx .obj; give its folder as path so its .bin and textures come) becomes '
+            + 'a model with its materials, without the review window (normalize: a size in metres, default 2, or false to keep '
+            + 'its own). From path (a file or folder on this machine), url, or base64 {name, data}. source: {from: "polyhaven" | '
+            + '"ambientcg", kind: model|material|hdri, query} searches; with id it downloads and imports (the licence is in the '
+            + 'answer). Not an undo step: asset_files delete removes an import.',
+        inputSchema: {
+            path: z.string().optional(),
+            url: z.string().optional(),
+            base64: z.strictObject({ name: z.string().min(1), data: z.string().min(1) }).optional(),
+            source: z.strictObject({
+                from: z.string(), kind: z.enum(['model', 'material', 'hdri']).optional(), query: z.string().optional(),
+                id: z.string().optional(), variant: z.string().optional(),
+            }).optional(),
+            folder,
+            name: z.string().optional().describe('A single model\'s name.'),
+            normalize: z.union([z.literal(false), z.number().positive()]).optional(),
+            pixelArt: z.boolean().optional(),
+            separate: z.boolean().optional().describe('A model file\'s parts as one model each.'),
+            merge: z.boolean().optional().describe('A model file\'s meshes as one mesh (one node, one animator).'),
+        },
+        annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
+    }, {
+        timeoutMs: 180_000,
+        prepare: async (/** @type {any} */ a) => {
+            if (a.source) return a;
+            const { path: p, url, base64, ...rest } = a;
+            return { ...rest, files: await readImport({ path: p, url, base64 }) };
+        },
+    });
 
     relay('asset_list', 'asset.list', {
         title: 'List assets',

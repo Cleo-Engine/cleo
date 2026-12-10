@@ -32,6 +32,7 @@ import { assetRead, assetWrite } from './assetWrite'
 import { scriptWrite } from './scriptWrite'
 import { project } from './project'
 import { worldEdit } from './worldEdit'
+import { assetImport } from './imports'
 import { playerSpawnStatus } from '../../utils/playerSpawnStatus'
 import { describeLayer } from './tilemapLayers'
 
@@ -247,6 +248,8 @@ const commands: Record<string, Command> = {
   project,
   // Tiles, landscape sculpting and painting, and the world's bakes: worldEdit.ts.
   'world.edit': worldEdit,
+  // Files, URLs and asset sources into the project: imports.ts.
+  'asset.import': assetImport,
 
   async 'material.write'(p, getHost, signal) {
     const h = ready(getHost)

@@ -47,6 +47,11 @@ export type ModelImportOptions = {
    * folder for each inside it.
    */
   folder?: string;
+  /**
+   * The review modal's answer given up front (the agent's asset_import): the import runs without the modal, as if
+   * these were chosen in it. Absent, the modal asks.
+   */
+  decision?: Partial<Pick<ModelImportDecision, 'normalize' | 'targetSize' | 'separate' | 'merge'>>;
 };
 
 /** What an import made: the model assets and material assets it added to the library, in order. */
