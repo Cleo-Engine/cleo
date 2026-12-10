@@ -310,7 +310,7 @@ function reachTip(rig: MotionRig, start: MotionPose, limb: Limb, target: vec3, l
  * to the plane the limb must bend in, then the lower bone folded about that hinge alone -- an elbow never
  * bends sideways. The fold stays between straight and HINGE_MAX; a target past reach straightens toward it.
  */
-function solveHinge(rig: MotionRig, pose: MotionPose, limb: Limb, target: vec3, limits: boolean): MotionPose {
+function solveHinge(rig: MotionRig, pose: MotionPose, limb: Limb, target: vec3, limits: boolean, pole?: vec3): MotionPose {
   const [rs, ms, ts] = LIMB_CHAINS[limb];
   const r = rig.bySlot.get(rs)!, m = rig.bySlot.get(ms)!, t = rig.bySlot.get(ts)!;
   const hinge = limbHinge(rig, limb);
@@ -332,7 +332,12 @@ function solveHinge(rig: MotionRig, pose: MotionPose, limb: Limb, target: vec3, 
   // The hinge as the upper bone carries it now, square to the way to the target: the bend plane's normal.
   const axisNow = vec3.transformQuat(vec3.create(), hinge.hingeLocal, model.rot[r]);
   let n = vec3.scaleAndAdd(vec3.create(), axisNow, dir, -vec3.dot(axisNow, dir));
-  if (vec3.length(n) < 0.15) {
+  // A pole (where the elbow or knee is wanted) chooses the plane instead: the middle joint bends toward it.
+  const towardPole = pole ? vec3.sub(vec3.create(), pole, root) : null;
+  if (towardPole) vec3.scaleAndAdd(towardPole, towardPole, dir, -vec3.dot(towardPole, dir));
+  if (towardPole && vec3.length(towardPole) > Math.max(1e-6, a * 0.05)) {
+    vec3.cross(n, vec3.normalize(towardPole, towardPole), dir);
+  } else if (vec3.length(n) < 0.15) {
     // The target lies along the hinge: bend in the plane the limb is in now instead.
     const upperNow = vec3.sub(vec3.create(), model.pos[m], root);
     const c = vec3.cross(vec3.create(), dir, vec3.cross(vec3.create(), upperNow, dir));
@@ -361,6 +366,19 @@ function solveHinge(rig: MotionRig, pose: MotionPose, limb: Limb, target: vec3, 
   const fold = quat.rotationTo(quat.create(), vec3.normalize(lowerNow, lowerNow), vec3.normalize(lowerNew, lowerNew));
   next = setModelRot(rig, next, m, quat.multiply(quat.create(), fold, model.rot[m]));
   return next;
+}
+
+/**
+ * Put a limb's hand or foot on `tip`, its elbow or knee toward `mid` when given (else keeping the bend plane
+ * it has), every length kept and the spine left alone: what fitting the figure to the video does with a limb
+ * (fitPose.ts). A foot keeps its turn, sole level, as a dragged one does.
+ */
+export function placeLimb(rig: MotionRig, pose: MotionPose, limb: Limb, tip: vec3, mid: vec3 | null, limits: boolean): MotionPose {
+  if (!limbReadySlots(rig, limb)) return pose;
+  const t = rig.bySlot.get(LIMB_CHAINS[limb][2])!;
+  const before = shown(rig, pose);
+  const next = solveHinge(rig, pose, limb, tip, limits, mid ?? undefined);
+  return limb === 'footL' || limb === 'footR' ? setModelRot(rig, next, t, before.rot[t]) : next;
 }
 
 /** After a swing, a forearm or shin found folded backwards is put back straight. */

@@ -16,12 +16,11 @@ import { cameraBasis, projectPoint, videoFovOfView, viewportFov, type ReferenceC
 import { defaultCalibration, solveCalibration, type CalibrationDoc } from '../reference/calibrate';
 import { analysisFrameAt, readAnalysis } from '../reference/cv/analysisView';
 import { followCrop } from '../reference/cv/signal';
-import { newTrack, plantFeet as plantFeetIn, withSeed, type TrackRole } from '../reference/tracks';
+import { plantFeet as plantFeetIn, type TrackPart } from '../reference/tracks';
 import type { Extremity } from '../reference/cv/silhouette';
 import { useReference } from './useReference';
 import { ReferenceOverlay } from './ReferenceOverlay';
 import { CalibrationOverlay } from './CalibrationOverlay';
-import { TrackOverlay } from './TrackOverlay';
 import { useReferenceBackdrop } from './referenceBackdrop';
 import type { MotionStage, MotionStageSettings } from './motionStage';
 import type { View } from './motionContext';
@@ -44,10 +43,12 @@ export interface ReferenceToolsInput {
   clipRef: MutableRefObject<BakedClip | null>;
   stageSettings: MotionStageSettings;
   view: View;
+  /** Map mode: the video beside the figure, not over or behind it. */
+  mapMode: boolean;
 }
 
 export function useReferenceTools(input: ReferenceToolsInput) {
-  const { instance, camera, doc, docRef, setDoc, rig, stageRef, orbit, transport, clipRef, stageSettings, view } = input;
+  const { instance, camera, doc, docRef, setDoc, rig, stageRef, orbit, transport, clipRef, stageSettings, view, mapMode } = input;
   const reference = useReference(doc.reference?.videoId, stageSettings.refProxy);
   const referenceRef = useRef(reference);
   referenceRef.current = reference;
@@ -117,6 +118,8 @@ export function useReferenceTools(input: ReferenceToolsInput) {
     setLookThroughState(on);
     if (!on) { const c = orbit.current?.current(); if (c) orbit.current!.frame({ ...c, roll: undefined, fov: undefined }); }
   };
+  // No camera to look through any more (undone, the video unlinked): the view lets go of it.
+  useEffect(() => { if (lookThrough && !doc.reference?.camera) setLookThrough(false); }, [doc.reference?.camera]); // eslint-disable-line react-hooks/exhaustive-deps
   /** The view as a reference camera: the orbit, with the video's lens (from the view's when it has none). */
   const viewCamera = (): ReferenceCamera | null => {
     const o = orbit.current?.current(), gv = gateRef.current;
@@ -150,7 +153,7 @@ export function useReferenceTools(input: ReferenceToolsInput) {
     return out;
   };
   // Behind: the frames to the renderer's backdrop, the floor out of the way.
-  const behind = !!doc.reference && stageSettings.refMode === 'behind' && view !== 'clip';
+  const behind = !!doc.reference && stageSettings.refMode === 'behind' && view !== 'clip' && !mapMode;
   useReferenceBackdrop(instance, reference.player, gateView.gate, gateView.view, behind, stageSettings.refFlip);
   useEffect(() => { stageRef.current?.setFloorSuppressed(behind); }, [behind, rig]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -180,7 +183,7 @@ export function useReferenceTools(input: ReferenceToolsInput) {
 
   // --- Tracking ---
   const [showTracks, setShowTracks] = useState(false);
-  const [trackRole, setTrackRole] = useState<TrackRole>('footL');
+  const [trackPart, setTrackPart] = useState<TrackPart | undefined>('foot.L');
   const [placingTrack, setPlacingTrack] = useState(false);
   const [suggestions, setSuggestions] = useState<Extremity[]>([]);
   useEffect(() => { setSuggestions([]); setPlacingTrack(false); }, [doc.reference?.videoId]);
@@ -197,16 +200,8 @@ export function useReferenceTools(input: ReferenceToolsInput) {
     setSuggestions(found);
     if (!found.length) toast.info('No moving subject on this frame: the suggestions need a still camera and something moving.');
   };
-  const placeTrack = (frame: number, x: number, y: number) => {
-    const r = referenceRef.current;
-    r.setTracks({ ...r.tracks, tracks: [...r.tracks.tracks, newTrack(trackRole, frame, x, y)] });
-    setPlacingTrack(false);
-    setSuggestions(s => s.filter(p => Math.hypot(p.x - x, p.y - y) > 0.01));
-  };
-  const seedTrack = (id: string, frame: number, x: number, y: number) => {
-    const r = referenceRef.current;
-    r.setTracks({ ...r.tracks, tracks: r.tracks.tracks.map(t => (t.id === id ? withSeed(t, frame, x, y) : t)) });
-  };
+  /** A suggestion taken (a track started on it): no longer offered. */
+  const dropSuggestion = (x: number, y: number) => setSuggestions(s => s.filter(p => Math.hypot(p.x - x, p.y - y) > 0.01));
   const plantFeet = () => {
     const d = docRef.current, ref = d.reference, v = referenceRef.current.video, stage = stageRef.current;
     if (!ref?.camera || !v || !rig || !stage) { toast.info('Set up the reference camera first (Camera, Calibrate or Match pose).'); return; }
@@ -222,7 +217,7 @@ export function useReferenceTools(input: ReferenceToolsInput) {
   };
 
   /** The subject crop for the Over display (none while looking through, Behind or tracking: they need the whole frame). */
-  const cropMode = lookThrough || showTracks || stageSettings.refMode !== 'over' || !analysisView ? 'none' : stageSettings.refCrop;
+  const cropMode = lookThrough || showTracks || mapMode || stageSettings.refMode !== 'over' || !analysisView ? 'none' : stageSettings.refCrop;
   const cropAt = useMemo(() => {
     if (cropMode !== 'follow' || !analysisView?.followSize || !reference.analysis) return null;
     const times = reference.analysis.times, size = analysisView.followSize;
@@ -250,12 +245,12 @@ export function useReferenceTools(input: ReferenceToolsInput) {
 
   /** What the reference draws over the viewport: the video, the calibration's lines and pins, the tracks. */
   const overlays = (<>
-    <ReferenceOverlay player={reference.player} visible={!!doc.reference && stageSettings.refMode === 'over' && view !== 'clip'}
+    <ReferenceOverlay player={reference.player} visible={!!doc.reference && stageSettings.refMode === 'over' && view !== 'clip' && !mapMode}
                       opacity={stageSettings.refOpacity} difference={stageSettings.refDifference} flip={stageSettings.refFlip}
                       gate={stageSettings.refGate && !!doc.reference && stageSettings.refMode !== 'off' && view !== 'clip'}
                       crop={cropMode === 'union' ? analysisView?.union : null} cropAt={cropAt} boxAt={boxAt}
                       onGate={(gate, v) => setGateView({ gate, view: v })} />
-    {calibration && video && gateView.gate && calibrating !== 'off' && view !== 'clip' && (
+    {calibration && video && gateView.gate && calibrating !== 'off' && view !== 'clip' && !mapMode && (
       <CalibrationOverlay gate={gateView.gate} videoW={video.width} videoH={video.height} calib={calibration}
                           solve={solve?.ok ? solve.solve : null} show={{ lines: calibrating === 'lines', pins: calibrating === 'pins' }}
                           projected={calibrating === 'pins' ? projectedPins() : undefined}
@@ -267,18 +262,13 @@ export function useReferenceTools(input: ReferenceToolsInput) {
                           }}
                           onChange={setCalibration} />
     )}
-    {showTracks && video && gateView.gate && reference.timestamps && view !== 'clip' && (
-      <TrackOverlay gate={gateView.gate} videoW={video.width} videoH={video.height} player={reference.player} timestamps={reference.timestamps}
-                    state={reference.tracks} placing={placingTrack} suggestions={suggestions}
-                    onPlace={placeTrack} onSeed={seedTrack} />
-    )}
   </>);
 
   return {
     reference, referenceRef, linkVideo, setReference,
     gate: gateView.gate, viewSize: gateView.view, lookThrough, setLookThrough, viewCamera, setCamera,
     calibrating, setCalibrating, calibration, setCalibration, solve, placingPin, setPlacingPin, jointPositions, subjectHeight,
-    analysisView, addKeysAtCandidates, showTracks, setShowTracks, trackRole, setTrackRole, placingTrack, setPlacingTrack,
-    suggestions, suggestPoints, plantFeet, overlays,
+    analysisView, addKeysAtCandidates, showTracks, setShowTracks, trackPart, setTrackPart, placingTrack, setPlacingTrack,
+    suggestions, dropSuggestion, suggestPoints, plantFeet, overlays,
   };
 }

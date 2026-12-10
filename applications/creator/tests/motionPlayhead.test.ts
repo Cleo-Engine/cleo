@@ -141,3 +141,24 @@ describe('files dropped on the Motion Creator', () => {
     expect(classifyImport([f('notes.txt')]).kind).toBeNull();
   });
 });
+
+describe('undo of a link to the video', () => {
+  it('gives the clip’s tracks back with the step, and forward again on redo', async () => {
+    const { MotionHistory } = await import('../src/motion/ui/motionHistory');
+    const { normaliseMotion, DEFAULT_MOTION } = await import('../src/motion/motionDoc');
+    const d = normaliseMotion(DEFAULT_MOTION);
+    const none = { tracks: [], result: null };
+    const one = { tracks: [{ id: 't', part: 'hand.L', seeds: [{ frame: 0, x: 0.5, y: 0.5 }] }], result: null };
+    const h = new MotionHistory();
+    h.record(d, 'Link the left hand', undefined, { videoId: 'v', tracks: none });
+    const back = h.undoStep(d, { videoId: 'v', tracks: one })!;
+    expect(back.doc).toBe(d);
+    expect(back.side).toEqual({ videoId: 'v', tracks: none });
+    const again = h.redoStep(d, { videoId: 'v', tracks: none })!;
+    expect(again.side!.tracks).toBe(one);
+    // A step without tracks gives none back.
+    h.record(d, 'Pose');
+    expect(h.undoStep(d)!.side).toBeUndefined();
+  });
+});
+

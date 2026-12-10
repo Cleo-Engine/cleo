@@ -74,6 +74,8 @@ export interface CreatorWorkspaceProps {
   /** Overlay drawn over the viewport (a `ViewportOverlay`, gizmos). */
   viewport: ReactNode;
   viewportRef?: RefObject<HTMLDivElement>;
+  /** The viewport shared side by side with another view (Motion's Map mode: the figure beside its video). */
+  viewportSplit?: ViewportSplit | null;
   generation: { status: GenerationStatus; onCancel: () => void; idle?: string };
   /** F: frame the asset. */
   onFrame?: () => void;
@@ -89,6 +91,22 @@ export interface CreatorWorkspaceProps {
   focusPanelRef?: { current: ((id: string) => void) | null };
 }
 
+/**
+ * A view beside the 3D one, inside the viewport panel: the 3D view keeps `ratio` of the width on the left (it
+ * stays the viewport: gizmos, picking and its overlays measure it), `beside` takes the rest, a divider between
+ * them. `over` is laid across both (lines from one to the other).
+ */
+export interface ViewportSplit {
+  beside: ReactNode;
+  over?: ReactNode;
+  ratio: number;
+  onRatio: (ratio: number) => void;
+}
+
+/** Narrowest the 3D view and the view beside it get, px: room for the 3D view's top-right controls. */
+const SPLIT_MIN_LEFT = 420;
+const SPLIT_MIN_RIGHT = 280;
+
 /** Bumped when the default layout changes, so stored layouts are rebuilt. */
 const LAYOUT_VERSION = 13;
 const LEFT_WIDTH = 280;
@@ -100,11 +118,43 @@ const Renderers = createContext<Record<string, () => ReactNode>>({});
  * The viewport, where a camera drag captures the mouse and a right-click opens no browser menu, as in Studio
  * (useViewportDragCapture). Uses the mode's own ref when it passes one (gizmos and picking read it).
  */
-function CreatorViewport({ viewportRef, children }: { viewportRef?: RefObject<HTMLDivElement>; children: ReactNode }) {
+function CreatorViewport({ viewportRef, split, children }: { viewportRef?: RefObject<HTMLDivElement>; split?: ViewportSplit | null; children: ReactNode }) {
   const own = useRef<HTMLDivElement>(null);
   const ref = viewportRef ?? own;
+  const box = useRef<HTMLDivElement>(null);
   useViewportDragCapture(ref, useEngineHost().eventEmitter);
-  return <ViewportHost viewportRef={ref}>{children}</ViewportHost>;
+  // The 3D view is always the first child, split or not, so nothing that holds its element ever loses it.
+  const ratio = split ? Math.min(0.85, Math.max(0.15, split.ratio)) : 1;
+  const drag = (e: React.PointerEvent<HTMLDivElement>) => {
+    const el = box.current;
+    if (!split || !el || e.button !== 0) return;
+    e.preventDefault();
+    const bar = e.currentTarget;
+    bar.setPointerCapture(e.pointerId);
+    const move = (ev: PointerEvent) => {
+      const r = el.getBoundingClientRect();
+      if (r.width < 1) return;
+      const lo = Math.min(0.5, SPLIT_MIN_LEFT / r.width), hi = Math.max(0.5, 1 - SPLIT_MIN_RIGHT / r.width);
+      split.onRatio(Math.min(hi, Math.max(lo, (ev.clientX - r.left) / r.width)));
+    };
+    const up = () => { bar.removeEventListener('pointermove', move); bar.removeEventListener('pointerup', up); bar.removeEventListener('pointercancel', up); };
+    bar.addEventListener('pointermove', move);
+    bar.addEventListener('pointerup', up);
+    bar.addEventListener('pointercancel', up);
+  };
+  return (
+    <div ref={box} className='relative flex h-full w-full overflow-hidden'>
+      <div className='relative h-full min-w-0' style={{ flex: split ? `0 0 ${(ratio * 100).toFixed(3)}%` : '1 1 auto' }}>
+        <ViewportHost viewportRef={ref}>{children}</ViewportHost>
+      </div>
+      {split && (<>
+        <div data-cleo-overlay className='relative z-30 w-1 shrink-0 cursor-col-resize bg-border hover:bg-primary/60' onPointerDown={drag}
+             title='Drag to share the width between the two views' />
+        <div className='relative h-full min-w-0 flex-1 overflow-hidden'>{split.beside}</div>
+        {split.over}
+      </>)}
+    </div>
+  );
 }
 
 function PanelSlot({ id }: { id: string }) {
@@ -116,7 +166,7 @@ export function CreatorWorkspace(props: CreatorWorkspaceProps) {
   const { id, page, toolbar, assetState, asset, toolbarStatus, primaryAction, left, right, bottom = [], viewport, viewportRef, generation } = props;
 
   const renderers: Record<string, () => ReactNode> = {
-    viewport: () => <CreatorViewport viewportRef={viewportRef}>{viewport}</CreatorViewport>,
+    viewport: () => <CreatorViewport viewportRef={viewportRef} split={props.viewportSplit}>{viewport}</CreatorViewport>,
     console: () => <ConsolePanel />,
     assets: () => <AssetsPanel />,
   };

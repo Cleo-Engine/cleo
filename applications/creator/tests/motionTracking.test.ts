@@ -120,9 +120,10 @@ describe('reference tracking: planting the feet', async () => {
   const camera = { target: [0, 0.8, 0] as [number, number, number], distance: 4, pitch: 10, yaw: 180, roll: 0, vfov: 45 };
   const video = { width: 1280, height: 720, fps: 30 };
 
-  it('puts a planted foot’s goal where its tracked point meets the ground', () => {
-    // The left foot's sole touches the floor at (0.2, 0, 0.3) for frames 0–14, then lifts.
-    const world: [number, number, number] = [0.2, 0, 0.3];
+  it('puts a planted foot’s goal where its tracked ankle is, at the foot’s standing height', () => {
+    // The left ankle stands at (0.2, 0.08, 0.3) for frames 0–14, then lifts. (Its track was a Left foot role, as
+    // tracks were before they were linked to joints: it is the left foot's link now.)
+    const world: [number, number, number] = [0.2, 0.08, 0.3];
     const px = projectPoint(cameraBasis(camera), camera.vfov, video.width, video.height, world)!.px;
     const n = 30, points: number[] = [];
     for (let i = 0; i < n; i++) points.push(px[0] / video.width + (i < 15 ? 0 : (i - 14) * 0.01), px[1] / video.height);
@@ -142,5 +143,78 @@ describe('reference tracking: planting the feet', async () => {
     const other = out.keys.find(x => Math.abs(x.time - 0.8) < 1e-6)!;
     expect(other.poseId).not.toBe(k.poseId);
     expect(out.poses.find(p => p.id === other.poseId)!.ik).toBeUndefined();
+  });
+});
+
+describe('reference tracking: links to joints', async () => {
+  const { isStale, mergeTrackResult, normaliseTracks, partColor, partLabel, seedsKey, trackPointAt, tracksBlob, boneOfPart, partOfBone } =
+    await import('../src/motion/reference/tracks');
+  const { buildRig } = await import('../src/motion/motionRig');
+  const { humanoidSkin } = await import('./support/motionRigs');
+
+  it('reads the roles tracks had before as the joints they meant', () => {
+    const state = normaliseTracks({ tracks: [
+      { id: 'a', role: 'footL', seeds: [{ frame: 0, x: 0.1, y: 0.2 }] },
+      { id: 'b', role: 'handR', seeds: [{ frame: 0, x: 0.1, y: 0.2 }] },
+      { id: 'c', role: 'head', seeds: [{ frame: 0, x: 0.1, y: 0.2 }] },
+      { id: 'd', role: 'other', seeds: [{ frame: 0, x: 0.1, y: 0.2 }] },
+      { id: 'e', part: 'foreArm.L', seeds: [{ frame: 0, x: 0.1, y: 0.2 }] },
+    ], result: null });
+    expect(state.tracks.map(t => t.part)).toEqual(['foot.L', 'hand.R', 'head', undefined, 'foreArm.L']);
+    expect(state.tracks.every(t => !('role' in t))).toBe(true);
+  });
+
+  it('names and colours a joint, and finds it on a rig by its slot or its name', () => {
+    const rig = buildRig(humanoidSkin('mixamo'));
+    expect(partLabel('foreArm.L')).toBe('Left elbow');
+    expect(partLabel('hips')).toBe('Hips');
+    expect(partLabel('bone:mixamorig:LeftHandIndex1')).toBe('LeftHandIndex1');
+    expect(partLabel(undefined)).toBe('Not linked');
+    expect(partColor('hand.L')).not.toBe(partColor('hand.R'));
+    const elbow = rig.bySlot.get('foreArm.L')!;
+    expect(partOfBone(rig, elbow)).toBe('foreArm.L');
+    expect(boneOfPart(rig, 'foreArm.L')).toBe(elbow);
+    const finger = rig.byName.get('mixamorig:LeftHandIndex1')!;
+    expect(boneOfPart(rig, partOfBone(rig, finger))).toBe(finger);
+    expect(boneOfPart(rig, 'tail.L')).toBeUndefined();
+  });
+
+  it('reads a point by its seed first, else where it was followed to (by time), and nothing once it changed', () => {
+    const times = [0, 0.1, 0.2, 0.3];
+    const t = { id: 't', part: 'hand.L', seeds: [{ frame: 1, x: 0.5, y: 0.5 }] };
+    const state = { tracks: [t], result: { times, points: { t: [0.1, 0.1, 0.2, 0.2, NaN, NaN, 0.4, 0.4] }, error: {}, made: { t: seedsKey(t.seeds) } } };
+    expect(trackPointAt(state, t, 1, 0.1)).toEqual([0.5, 0.5]);       // the seed wins
+    expect(trackPointAt(state, t, 3, 0.3)).toEqual([0.4, 0.4]);
+    expect(trackPointAt(state, t, 2, 0.2)).toBeNull();                // lost there
+    expect(isStale(state, t)).toBe(false);
+    // A correction on another frame: the followed points no longer count until it is tracked again.
+    const moved = { ...t, seeds: [...t.seeds, { frame: 3, x: 0.6, y: 0.6 }] };
+    const after = { ...state, tracks: [moved] };
+    expect(isStale(after, moved)).toBe(true);
+    expect(trackPointAt(after, moved, 0, 0)).toBeNull();
+    expect(trackPointAt(after, moved, 3, 0.3)).toEqual([0.6, 0.6]);
+  });
+
+  it('merges a result into the last when both read the same frames, and keeps nothing of removed tracks', () => {
+    const prev = { times: [0, 1], points: { a: [1, 1, 1, 1], b: [2, 2, 2, 2] }, error: {}, made: { a: 'ka', b: 'kb' } };
+    const next = { times: [0, 1], points: { b: [3, 3, 3, 3] }, error: {}, made: { b: 'kb2' } };
+    const m = mergeTrackResult(prev, next, new Set(['a', 'b']));
+    expect(m.points).toEqual({ a: [1, 1, 1, 1], b: [3, 3, 3, 3] });
+    expect(m.made).toEqual({ a: 'ka', b: 'kb2' });
+    expect(Object.keys(mergeTrackResult(prev, next, new Set(['b'])).points)).toEqual(['b']);
+    // Other frames (another decode): only the new result stands.
+    const other = mergeTrackResult(prev, { ...next, times: [0, 0.5, 1], points: { b: [0, 0, 0, 0, 0, 0] } });
+    expect(Object.keys(other.points)).toEqual(['b']);
+  });
+
+  it('keeps a small file: points rounded, no per-frame error, and a kept result counts as followed from its seeds', async () => {
+    const t = { id: 't', part: 'head', seeds: [{ frame: 0, x: 0.25, y: 0.5 }] };
+    const blob = tracksBlob({ tracks: [t], result: { times: [0], points: { t: [0.1234567891, NaN], gone: [1, 1] }, error: { t: [0.5] }, made: {} } });
+    const back = normaliseTracks(JSON.parse(await blob.text()));
+    expect(back.result!.points.t[0]).toBeCloseTo(0.12346, 6);
+    expect(Number.isNaN(back.result!.points.t[1])).toBe(true);
+    expect(back.result!.points.gone).toBeUndefined();
+    expect(back.result!.error).toEqual({});
+    expect(isStale(back, back.tracks[0])).toBe(false);
   });
 });

@@ -15,7 +15,7 @@ import type { Rect } from '../reference/gate';
 import type { ReferenceCamera, Vec3 } from '../reference/referenceCamera';
 import type { CalibrationDoc, SolveResult } from '../reference/calibrate';
 import type { AnalysisView } from '../reference/cv/analysisView';
-import type { TrackRole } from '../reference/tracks';
+import type { TrackPart } from '../reference/tracks';
 import type { Extremity } from '../reference/cv/silhouette';
 
 // The Motion Creator's shared state, for the panels around the viewport. Dockview unmounts a panel whose
@@ -122,9 +122,9 @@ export interface MotionState {
   /** Reference ▸ Tracking over the video. */
   showTracks: boolean;
   setShowTracks: (on: boolean) => void;
-  /** The role a new track takes, and whether a click on the frame starts one. */
-  trackRole: TrackRole;
-  setTrackRole: (r: TrackRole) => void;
+  /** The joint a new track follows (Add point), and whether a click on the frame starts one. */
+  trackPart: TrackPart | undefined;
+  setTrackPart: (p: TrackPart | undefined) => void;
   placingTrack: boolean;
   setPlacingTrack: (on: boolean) => void;
   /** The silhouette's furthest points on the frame shown, offered as tracks. */
@@ -132,6 +132,21 @@ export interface MotionState {
   suggestPoints: () => Promise<void>;
   /** IK foot goals from the foot tracks' contacts, in the keys inside them. */
   plantFeet: () => void;
+  /** A link's joint by name on screen ("Left elbow"), as the figure's handle is called. */
+  linkLabel: (part: TrackPart | undefined) => string;
+  /** Change which joint a track follows (undoable). */
+  setTrackPartOf: (trackId: string, part: TrackPart | undefined) => void;
+  /** Remove a track (undoable). */
+  removeTrack: (trackId: string) => void;
+  /** Map mode: the figure and the video side by side, to link joints to points on the video. */
+  mapMode: boolean;
+  setMapMode: (on: boolean) => void;
+  /** Pose the frame at the playhead so its linked joints land on their points (needs the reference camera). */
+  fitFrame: () => void;
+  /** The same in every key inside the video. */
+  fitKeys: () => void;
+  /** The reference camera from the linked joints on this frame and their points (four or more). */
+  matchCameraFromLinks: () => void;
   /** The key selected on the timeline: its blend (the way into it) is the one being edited. */
   keyId: string | null;
   setKeyId: (id: string | null) => void;

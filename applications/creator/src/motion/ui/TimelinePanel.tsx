@@ -13,7 +13,7 @@ import { POSE_DRAG_TYPE, useMotion } from './motionContext';
 import { PartBlendFields } from './PartsPanel';
 import { VIDEO_LANE_H, VideoLane } from './VideoLane';
 import { ANALYSIS_LANE_H, AnalysisLane } from './AnalysisLane';
-import { footContacts, roleOf, trackTurns } from '../reference/tracks';
+import { footContacts, isFootPart, isStale, isTurnPart, partColor, trackTurns } from '../reference/tracks';
 import { snapToGrid, timelineTimeOf, videoFrameAt } from '../reference/referenceDoc';
 import { rateLabel } from '../reference/videoDoc';
 
@@ -49,7 +49,7 @@ export function TimelinePanel() {
   const {
     doc, setDoc, view, setView, keyId, setKeyId, partId, setPartId, applyLibraryPose,
     playing, togglePlay, scrub, stageTime, clip, savedPresets, transport, transportState, stepFrames, toStart, toEnd, grid,
-    timelineEnd, reference, setReference, keyFromFrame, analysisView,
+    timelineEnd, reference, setReference, keyFromFrame, analysisView, linkLabel,
   } = useMotion();
   const [easing, setEasingState] = useState(() => localStorage.getItem(EASING_KEY) === '1');
   const setEasing = (on: boolean) => { setEasingState(on); try { localStorage.setItem(EASING_KEY, on ? '1' : '0'); } catch { /* quota */ } };
@@ -81,13 +81,14 @@ export function TimelinePanel() {
     const turnMarks: { t: number; color: string; label: string }[] = [];
     for (const t of reference.tracks.tracks) {
       const pts = res.points[t.id];
-      if (!pts) continue;
-      const role = roleOf(t.role);
-      if (t.role === 'footL' || t.role === 'footR') for (const [a, b] of footContacts(pts, fpsV)) contacts.push({ t0: at(a), t1: at(b), color: role.color, label: role.label });
-      else for (const i of trackTurns(pts, fpsV)) turnMarks.push({ t: at(i), color: role.color, label: role.label });
+      if (!pts || isStale(reference.tracks, t)) continue;
+      const color = partColor(t.part), label = linkLabel(t.part);
+      // A foot's (or its toes') still stretches; a hand's or the head's reversals. Other links mark nothing here.
+      if (isFootPart(t.part)) for (const [a, b] of footContacts(pts, fpsV)) contacts.push({ t0: at(a), t1: at(b), color, label });
+      else if (isTurnPart(t.part)) for (const i of trackTurns(pts, fpsV)) turnMarks.push({ t: at(i), color, label });
     }
     return { contacts, turns: turnMarks, times: Float64Array.from(res.times) };
-  }, [reference.tracks, reference.video, doc.reference]);
+  }, [reference.tracks, reference.video, doc.reference, linkLabel]);
   const analysisLane = videoLane && ((!!analysisView && !!reference.analysis) || !!trackMarks);
   const top = RULER_H + (videoLane ? VIDEO_LANE_H : 0) + (analysisLane ? ANALYSIS_LANE_H : 0);
   const x = (t: number) => timeToX(t, pxPerSec, GUTTER);

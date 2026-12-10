@@ -66,6 +66,10 @@ export interface MotionStageSettings {
   refShowBox: boolean;
   /** Zoom the video onto the subject: not at all, the box it never leaves, or following it. */
   refCrop: 'none' | 'union' | 'follow';
+  /** Map mode: the share of the viewport the figure takes, the video the rest (0.25..0.75). */
+  mapSplit: number;
+  /** Fit: first place the whole figure (where it stands, how far, which way it faces) from its trunk's links. */
+  fitPlaceBody: boolean;
 }
 
 export type ReferenceMode = 'off' | 'over' | 'behind';
@@ -73,7 +77,7 @@ export type ReferenceMode = 'off' | 'over' | 'behind';
 export const DEFAULT_MOTION_STAGE: MotionStageSettings = {
   grid: true, ground: true, skeleton: true, keepLengths: true, chain: 0, limits: true, hipsFeet: 'ask', details: false, sunYaw: 35, sunElevation: 40,
   refMode: 'over', refOpacity: 0.5, refDifference: false, refFlip: false, refGate: true, refSound: true, refSnap: true, refProxy: 720,
-  refKeySensitivity: 0.5, refShowBox: false, refCrop: 'none',
+  refKeySensitivity: 0.5, refShowBox: false, refCrop: 'none', mapSplit: 0.5, fitPlaceBody: true,
 };
 
 export class MotionStage {

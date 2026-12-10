@@ -1,19 +1,20 @@
 import { useState } from 'react';
-import { Button, Collapsable, FileButton, NumberInput, SegmentedControl, Select, Slider, Toggle } from '@cleo/app-kit/ui';
+import { Button, Collapsable, FileButton, LinkIcon, NumberInput, SegmentedControl, Select, Slider, Toggle } from '@cleo/app-kit/ui';
 import { PanelBody } from '../../app/workspace';
 import { referenceSpan, videoFrameAt, videoTimeOf } from '../reference/referenceDoc';
 import { rateLabel } from '../reference/videoDoc';
 import { VIDEO_ACCEPT } from '../reference/videoImport';
 import { useMotion } from './motionContext';
 import { ReferenceCameraSections } from './ReferenceCameraSections';
-import { TRACK_ROLES, footContacts, roleOf, type TrackRole } from '../reference/tracks';
+import { footContacts, isFootPart, isStale, partColor, partOfBone, type TrackDoc } from '../reference/tracks';
 import type { ReferenceMode } from './motionStage';
 
 // The Video tab: a video the motion is made against, drawn over the viewport so the figure can be posed onto
 // it frame by frame. Up front: the clip (a new file, or one already in the library under /Video), how
-// see-through it is, mirrored or not, its sound. Under Advanced: lining its time up with the motion's
-// (offset, the rate it was filmed at, in and out), how it is drawn, matching the stage camera to the one
-// that filmed it, the clip's analysis and point tracking.
+// see-through it is, mirrored or not, its sound; then the links between the figure's joints and the video
+// (Map mode, tracking them, fitting the figure to them). Under Advanced: lining its time up with the motion's
+// (offset, the rate it was filmed at, in and out), how it is drawn, the clip's analysis, and matching the
+// stage camera to the one that filmed it.
 
 const PROXIES = [[480, '480 px'], [720, '720 px'], [1080, '1080 px'], [0, 'Full size']] as const;
 
@@ -101,6 +102,8 @@ export function ReferencePanel() {
         <Toggle label='Sound' checked={stage.refSound} disabled={!video?.hasAudio} onChange={v => setStage({ ...stage, refSound: v })} />
       </Collapsable>
 
+      <TrackingSection />
+
       <Collapsable title='Advanced' persistKey='cleo_creator_motion_ref_advanced' defaultOpen={false}>
       <Collapsable title='Timing' persistKey='cleo_creator_motion_ref_timing'>
         <Row label='Filmed at' title='The rate the camera filmed at: higher than the file’s for slow motion (a phone’s 240 fps clip plays at 30). The motion runs at real speed.'>
@@ -146,8 +149,6 @@ export function ReferencePanel() {
       </Collapsable>
 
       <AnalysisSection />
-
-      <TrackingSection />
 
       <ReferenceCameraSections />
 
@@ -203,68 +204,94 @@ function AnalysisSection() {
   );
 }
 
-/** Reference ▸ Tracking: points followed through the clip, and the feet planted from them. */
+/**
+ * Video ▸ Tracking: the links between the figure's joints and points on the video -- made in Map mode (or one
+ * at a time here), followed through the clip, and what they are for: fitting the figure, planting its feet.
+ */
 function TrackingSection() {
   const {
-    reference: r, showTracks, setShowTracks, trackRole, setTrackRole, placingTrack, setPlacingTrack, suggestions, suggestPoints, plantFeet, doc,
+    reference: r, rig, handles, showTracks, setShowTracks, trackPart, setTrackPart, placingTrack, setPlacingTrack, suggestions, suggestPoints,
+    plantFeet, doc, linkLabel, setTrackPartOf, removeTrack, mapMode, setMapMode, fitFrame, fitKeys, stage, setStage,
   } = useMotion();
   const tracks = r.tracks.tracks;
   const busy = r.tracking !== null;
   const fps = r.video?.fps ?? 30;
-  const summary = (id: string, role: TrackRole) => {
-    const pts = r.tracks.result?.points[id];
+  // The joints a link can follow: the figure's handles, by the part they are kept as.
+  const joints = rig ? handles.map(h => ({ part: partOfBone(rig, h.bone), label: h.label })) : [];
+  const options = (part: string | undefined) => {
+    const list = part && !joints.some(j => j.part === part) ? [...joints, { part, label: linkLabel(part) }] : joints;
+    return [<option key='' value=''>Not linked</option>, ...list.map(j => <option key={j.part} value={j.part}>{j.label}</option>)];
+  };
+  const summary = (t: TrackDoc) => {
+    const pts = r.tracks.result?.points[t.id];
     if (!pts) return 'not tracked yet';
+    if (isStale(r.tracks, t)) return 'changed: track again';
     let found = 0;
     for (let i = 0; i < pts.length; i += 2) if (Number.isFinite(pts[i])) found++;
     const share = `${Math.round((found / Math.max(1, pts.length / 2)) * 100)}% followed`;
-    return role === 'footL' || role === 'footR' ? `${share} · ${footContacts(pts, fps).length} contacts` : share;
+    return isFootPart(t.part) ? `${share} · ${footContacts(pts, fps).length} contacts` : share;
   };
-  const remove = (id: string) => r.setTracks({ ...r.tracks, tracks: tracks.filter(t => t.id !== id) });
-  const setRole = (id: string, role: TrackRole) => r.setTracks({ ...r.tracks, tracks: tracks.map(t => (t.id === id ? { ...t, role } : t)) });
+  const stale = tracks.filter(t => t.seeds.length && isStale(r.tracks, t)).length;
   return (
     <Collapsable title='Tracking' persistKey='cleo_creator_motion_ref_tracking'>
       <div className='pb-1 text-ui-xs text-dim'>
-        Follow a foot, a hand or the head through the clip: put a point on it, Track, and correct it on any frame by dragging it there.
+        Link the figure’s joints to where they are on the video, follow them through the clip, and fit the figure to them.
       </div>
-      <Toggle label='Show the tracks' checked={showTracks} onChange={on => { setShowTracks(on); if (!on) setPlacingTrack(false); }} />
-      <div className='flex items-center gap-1 pt-1'>
-        <Select className='min-w-0 flex-1' value={trackRole} onChange={e => setTrackRole(e.target.value as TrackRole)} title='What the next point is'>
-          {TRACK_ROLES.map(x => <option key={x.id} value={x.id}>{x.label}</option>)}
-        </Select>
-        <Button size='sm' active={placingTrack} title='Then click it on the frame' onClick={() => { setShowTracks(true); setPlacingTrack(!placingTrack); }}>
-          {placingTrack ? 'Click the frame…' : 'Add point'}
+      <div className='flex items-center gap-1'>
+        <Button size='sm' active={mapMode} onClick={() => setMapMode(!mapMode)}
+                title='The figure and the frame side by side (M): pick a joint, click where it is on the video'>
+          <span className='block h-3.5 w-3.5'><LinkIcon /></span>{mapMode ? 'Mapping' : 'Map'}
         </Button>
-        <Button size='sm' variant='ghost' disabled={!r.player} title='The subject’s furthest points on this frame (head, hands, feet, a tail): click one to track it'
-                onClick={() => { setShowTracks(true); void suggestPoints(); }}>Suggest</Button>
+        <div className='flex-1' />
+        <Button size='sm' disabled={!tracks.length || busy || !r.player} onClick={() => void r.trackAll()}
+                title='Follow the links through the clip (in the background), from every frame each was set on; those changed since are followed again'>
+          {busy ? 'Tracking…' : stale && stale < tracks.length ? `Track ${stale}` : 'Track'}
+        </Button>
+        {busy && <Button size='sm' variant='ghost' onClick={r.cancelTracking} title='Stop tracking'>Stop</Button>}
       </div>
-      {suggestions.length > 0 && <div className='pt-1 text-ui-xs text-dim'>{suggestions.length} suggestions on the frame: click one to track it as the {roleOf(trackRole).label.toLowerCase()}.</div>}
+      {busy && (
+        <div className='mt-1 h-1.5 overflow-hidden rounded bg-surface'>
+          <div className='h-full bg-primary' style={{ width: `${Math.round((r.tracking ?? 0) * 100)}%` }} />
+        </div>
+      )}
       {tracks.length > 0 && (
         <div className='flex flex-col pt-1'>
           {tracks.map(t => (
             <div key={t.id} className='flex items-center gap-1 text-ui-sm'>
-              <span className='inline-block h-2.5 w-2.5 shrink-0 rounded-full' style={{ background: roleOf(t.role).color }} />
-              <Select className='w-28' value={t.role} onChange={e => setRole(t.id, e.target.value as TrackRole)}>
-                {TRACK_ROLES.map(x => <option key={x.id} value={x.id}>{x.label}</option>)}
+              <span className='inline-block h-2.5 w-2.5 shrink-0 rounded-full' style={{ background: partColor(t.part) }} />
+              <Select className='w-32' value={t.part ?? ''} title='The joint this link follows' onChange={e => setTrackPartOf(t.id, e.target.value || undefined)}>
+                {options(t.part)}
               </Select>
-              <span className='min-w-0 flex-1 truncate text-ui-xs text-dim' title={`${t.seeds.length} frame${t.seeds.length === 1 ? '' : 's'} set by hand`}>{summary(t.id, t.role)}</span>
-              <Button size='sm' variant='remove' onClick={() => remove(t.id)} title='Remove the track'>Remove</Button>
+              <span className='min-w-0 flex-1 truncate text-ui-xs text-dim' title={`${t.seeds.length} frame${t.seeds.length === 1 ? '' : 's'} set by hand`}>{summary(t)}</span>
+              <Button size='sm' variant='remove' onClick={() => removeTrack(t.id)} title='Remove the link'>Remove</Button>
             </div>
           ))}
         </div>
       )}
       <div className='flex items-center gap-1 pt-1'>
-        <Button size='sm' disabled={!tracks.length || busy || !r.player} onClick={() => void r.trackAll()}
-                title='Follow every point through the clip (in the background), from each frame it was set on'>{busy ? 'Tracking…' : 'Track'}</Button>
-        {busy && (
-          <div className='h-1.5 min-w-0 flex-1 overflow-hidden rounded bg-surface'>
-            <div className='h-full bg-primary' style={{ width: `${Math.round((r.tracking ?? 0) * 100)}%` }} />
-          </div>
-        )}
+        <Button size='sm' disabled={!doc.reference?.camera} onClick={fitFrame}
+                title={doc.reference?.camera ? 'Pose the figure at the playhead so its linked joints land on their points' : 'Needs the video’s camera (Map ▸ Match camera, Calibrate or Match pose)'}>Fit this frame</Button>
+        <Button size='sm' disabled={!doc.reference?.camera} onClick={fitKeys}
+                title={doc.reference?.camera ? 'The same in every key inside the video, as one step' : 'Needs the video’s camera'}>Fit every key</Button>
         <div className='flex-1' />
         <Button size='sm' disabled={!r.tracks.result || !doc.reference?.camera}
-                title={doc.reference?.camera ? 'In every key where a tracked foot is planted, put the foot’s IK goal where it meets the ground' : 'Needs the reference camera (Camera, Calibrate or Match pose)'}
+                title={doc.reference?.camera ? 'In every key where a tracked foot is planted, put the foot’s IK goal where it stands' : 'Needs the reference camera (Camera, Calibrate or Match pose)'}
                 onClick={plantFeet}>Plant feet</Button>
       </div>
+      <Toggle label='Place the body first' checked={stage.fitPlaceBody} onChange={v => setStage({ ...stage, fitPlaceBody: v })} />
+      <Toggle label='Show the tracks' checked={showTracks} onChange={on => { setShowTracks(on); if (!on) setPlacingTrack(false); }} />
+      <div className='flex items-center gap-1 pt-1'>
+        <Select className='min-w-0 flex-1' value={trackPart ?? ''} onChange={e => setTrackPart(e.target.value || undefined)} title='The joint the next point follows'>
+          {options(trackPart)}
+        </Select>
+        <Button size='sm' active={placingTrack} disabled={mapMode} title='Then click it on the frame over the figure (in Map mode, click the video beside it)'
+                onClick={() => { setShowTracks(true); setPlacingTrack(!placingTrack); }}>
+          {placingTrack ? 'Click the frame…' : 'Add point'}
+        </Button>
+        <Button size='sm' variant='ghost' disabled={!r.player} title='The subject’s furthest points on this frame (head, hands, feet, a tail): click one to link it'
+                onClick={() => { if (!mapMode) setShowTracks(true); void suggestPoints(); }}>Suggest</Button>
+      </div>
+      {suggestions.length > 0 && <div className='pt-1 text-ui-xs text-dim'>{suggestions.length} suggestions on the frame: click one to link {mapMode ? 'the picked joint' : `the ${linkLabel(trackPart).toLowerCase()}`} there.</div>}
     </Collapsable>
   );
 }

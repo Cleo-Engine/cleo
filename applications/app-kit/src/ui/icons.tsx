@@ -298,3 +298,49 @@ export const FollowIcon = (props: IconProps) => (
 export const FitWidthIcon = (props: IconProps) => (
   <Glyph {...props}><path d='M3 5v14M21 5v14' /><path d='M7 12h10M10 9l-3 3 3 3M14 9l3 3-3 3' /></Glyph>
 );
+
+/** Two chain links pulled apart: undo a link. */
+export const UnlinkIcon = (props: IconProps) => (
+  <Glyph {...props}>
+    <path d='M9.5 14.5 7.6 16.4a3.2 3.2 0 0 1-4.5-4.5L5 10' />
+    <path d='M14.5 9.5l1.9-1.9a3.2 3.2 0 0 1 4.5 4.5L19 14' />
+    <path d='M8 3.5 9 6M3.5 8 6 9M16 20.5 15 18M20.5 16 18 15' />
+  </Glyph>
+);
+
+/** A point's path through the frames, dotted, to where it is now: follow points through a clip. */
+export const TrackPointsIcon = (props: IconProps) => (
+  <Glyph {...props}>
+    <path d='M3.5 19c2.5-.5 4-3 5.5-5.5S12.5 9 15 8.5' strokeDasharray='2 2.6' />
+    <circle cx='18' cy='7.5' r='2.6' />
+  </Glyph>
+);
+
+/** A target: points offered to pick from. */
+export const TargetIcon = (props: IconProps) => (
+  <Glyph {...props}><circle cx='12' cy='12' r='7' /><circle cx='12' cy='12' r='2.2' /><path d='M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3' /></Glyph>
+);
+
+/** A camera: the camera a video was filmed with. */
+export const CameraIcon = (props: IconProps) => (
+  <Glyph {...props}>
+    <path d='M4 8h3l1.5-2h7L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1Z' />
+    <circle cx='12' cy='13.5' r='3.5' />
+  </Glyph>
+);
+
+/** A jointed figure: pose a figure (fit it to what it is matched against). */
+export const FigureIcon = (props: IconProps) => (
+  <Glyph {...props}>
+    <circle cx='12' cy='4.8' r='2' />
+    <path d='M12 7v6.5M6.5 9.5 12 8.5l5.5 1M12 13.5l-3.5 7M12 13.5l3.5 7' />
+  </Glyph>
+);
+
+/** Three keys on a line: every key of a timeline. */
+export const KeysIcon = (props: IconProps) => (
+  <Glyph {...props}>
+    <path d='M2 12h20' strokeOpacity='0.45' />
+    <path d='M5.5 8.5 9 12l-3.5 3.5L2 12ZM12 8.5l3.5 3.5-3.5 3.5L8.5 12ZM18.5 8.5 22 12l-3.5 3.5L15 12Z' />
+  </Glyph>
+);

@@ -32,3 +32,27 @@ export function videoToView(p: readonly [number, number], gate: Rect, videoW: nu
 export function viewToVideo(p: readonly [number, number], gate: Rect, videoW: number, videoH: number): [number, number] {
   return [((p[0] - gate.x) / gate.w) * videoW, ((p[1] - gate.y) / gate.h) * videoH];
 }
+
+/** A frame looked at closer: `zoom` (1: the whole frame, as large as fits) about the fitted frame's centre, then moved by (dx, dy) px. */
+export interface FrameView { zoom: number; dx: number; dy: number; }
+
+export const WHOLE_FRAME: FrameView = { zoom: 1, dx: 0, dy: 0 };
+const MAX_ZOOM = 16;
+
+/** Where the frame lands in a `viewW`×`viewH` view, zoomed and moved. */
+export function viewGate(viewW: number, viewH: number, videoW: number, videoH: number, v: FrameView): Rect {
+  const base = gateRect(viewW, viewH, videoW, videoH);
+  const w = base.w * v.zoom, h = base.h * v.zoom;
+  return { x: base.x + (base.w - w) / 2 + v.dx, y: base.y + (base.h - h) / 2 + v.dy, w, h };
+}
+
+/** The view zoomed by `factor` about the view point `at` (px): what is under it stays under it. Zoomed back out to the whole frame, it is centred again. */
+export function zoomViewAbout(v: FrameView, viewW: number, viewH: number, videoW: number, videoH: number, at: readonly [number, number], factor: number): FrameView {
+  const zoom = Math.min(MAX_ZOOM, Math.max(1, v.zoom * factor));
+  if (zoom <= 1 + 1e-6) return WHOLE_FRAME;
+  const g = viewGate(viewW, viewH, videoW, videoH, v);
+  const k = zoom / v.zoom;
+  const x = at[0] - (at[0] - g.x) * k, y = at[1] - (at[1] - g.y) * k;
+  const base = gateRect(viewW, viewH, videoW, videoH);
+  return { zoom, dx: x - (base.x + (base.w - base.w * zoom) / 2), dy: y - (base.y + (base.h - base.h * zoom) / 2) };
+}

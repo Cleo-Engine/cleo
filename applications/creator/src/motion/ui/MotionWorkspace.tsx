@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Button, DocScope, HomeIcon, SegmentedControl, Select } from '@cleo/app-kit/ui';
+import { Button, DocScope, HomeIcon, LinkIcon, SegmentedControl, Select } from '@cleo/app-kit/ui';
 import { MoveIcon, RotateIcon } from '@cleo/app-kit/gizmo/GizmoModeControls';
 import { toast } from '@cleo/app-kit/feedback/toastStore';
 import { promptDialog } from '@cleo/app-kit/feedback/dialogStore';
@@ -34,10 +34,15 @@ import { PosePanel } from './PosePanel';
 import { LibraryPanel } from './LibraryPanel';
 import { FeelPanel } from './FeelPanel';
 import { ReferencePanel } from './ReferencePanel';
-import { PuppetLayer, pinnedHandles, type DragEnd } from './PuppetLayer';
+import { PuppetLayer, pinnedHandles, type DragEnd, type PuppetScreen } from './PuppetLayer';
+import { TrackOverlay } from './TrackOverlay';
+import { VideoMapPane, type PaneFrame } from './VideoMapPane';
+import { MapConnectors } from './MapConnectors';
+import { MapToolbar } from './MapToolbar';
+import { useMotionLinks } from './useMotionLinks';
 import { DropOutline, HintStrip, HipsPrompt, MotionStart, useViewportDrop } from './ViewportBits';
 import { useReferenceTools } from './useReferenceTools';
-import { MotionHistory } from './motionHistory';
+import { MotionHistory, type HistorySide, type HistoryStep } from './motionHistory';
 import type { MotionRig } from '../motionRig';
 import { dragHips, puppetHandles, resetHandle, togglePin, type PuppetHandle } from '../puppet';
 import { frameTolerance, keyAt, keyBefore, poseAtTime, prepareEdit, stillClip, withPose } from '../playheadEdit';
@@ -93,8 +98,16 @@ export function MotionWorkspace() {
     put(d);
     setHistoryTick(x => x + 1);
   };
-  const undo = () => { const d = history.undo(docRef.current); if (d) { put(d); setHistoryTick(x => x + 1); } };
-  const redo = () => { const d = history.redo(docRef.current); if (d) { put(d); setHistoryTick(x => x + 1); } };
+  // The clip's links ride along with a step that changed them (useMotionLinks); filled once the clip is open.
+  const linkSide = useRef<{ now: () => HistorySide | undefined; apply: (s: HistorySide) => void }>({ now: () => undefined, apply: () => {} });
+  const step = (s: HistoryStep | null) => {
+    if (!s) return;
+    put(s.doc);
+    if (s.side) linkSide.current.apply(s.side);
+    setHistoryTick(x => x + 1);
+  };
+  const undo = () => step(history.undoStep(docRef.current, linkSide.current.now()));
+  const redo = () => step(history.redoStep(docRef.current, linkSide.current.now()));
 
   const [stageSettings, setStageSettings] = useState<MotionStageSettings>(() => load(STAGE_KEY, DEFAULT_MOTION_STAGE, raw => ({ ...DEFAULT_MOTION_STAGE, ...(raw as object) })));
   const stageSettingsRef = useRef(stageSettings);
@@ -108,6 +121,10 @@ export function MotionWorkspace() {
   // The viewport's Move / Rotate switch: the gizmo on the picked joint, and what a handle drag does (pull, or turn).
   const [gizmoMode, setGizmoModeState] = useState<PoseGizmoMode>(() => localStorage.getItem(GIZMO_KEY) === 'rotation' ? 'rotation' : 'position');
   const setGizmoMode = (m: PoseGizmoMode) => { setGizmoModeState(m); localStorage.setItem(GIZMO_KEY, m); };
+  // Map mode: the figure beside its video, to link joints to points on the frame (useMotionLinks).
+  const [mapMode, setMapModeState] = useState(false);
+  const mapModeRef = useRef(mapMode);
+  mapModeRef.current = mapMode;
   const [view, setViewState] = useState<View>('motion');
   const viewRef = useRef(view);
   viewRef.current = view;
@@ -385,9 +402,13 @@ export function MotionWorkspace() {
   }, [rig, doc, asset.name]);
 
   // --- The transport, and the timeline's length ---
-  const tools = useReferenceTools({ instance, camera, doc, docRef, setDoc: edit, rig, stageRef, orbit, transport, clipRef, stageSettings, view });
+  const tools = useReferenceTools({ instance, camera, doc, docRef, setDoc: edit, rig, stageRef, orbit, transport, clipRef, stageSettings, view, mapMode });
   const { reference, referenceRef } = tools;
   leaveLookThrough.current = () => { if (tools.lookThrough) tools.setLookThrough(false); };
+  linkSide.current = {
+    now: () => (referenceRef.current.videoId ? { videoId: referenceRef.current.videoId, tracks: referenceRef.current.tracks } : undefined),
+    apply: side => { if (side.videoId === referenceRef.current.videoId) referenceRef.current.setTracks(side.tracks); },
+  };
   const lastKey = motionDuration(doc);
   const timelineEnd = Math.max(MIN_TIMELINE, lastKey + AHEAD, clipLength(clip), doc.reference ? referenceSpan(doc.reference).end : 0);
   const grid = useMemo<FrameGrid>(() => {
@@ -457,7 +478,7 @@ export function MotionWorkspace() {
       const ref = docRef.current.reference, player = referenceRef.current.player, st = stageSettingsRef.current;
       if (!player || !ref) return;
       const t = transport.time;
-      const vt = v !== 'clip' && st.refMode !== 'off' && showsVideoAt(ref, t) ? videoTimeOf(ref, t) : null;
+      const vt = v !== 'clip' && (st.refMode !== 'off' || mapModeRef.current) && showsVideoAt(ref, t) ? videoTimeOf(ref, t) : null;
       const rate = v === 'motion' && transport.playing ? transport.rate * ref.speed : 0;
       player.show(vt, rate);
       player.sound(vt, rate, !st.refSound);
@@ -624,7 +645,7 @@ export function MotionWorkspace() {
   };
 
   // --- A character's own clips (the Library tab) ---
-  const showSourceClip = (source: string) => { transport.pause(); setView('clip'); setSourceClip(source); stageRef.current?.playSource(source); };
+  const showSourceClip = (source: string) => { transport.pause(); mapModeRef.current = false; setMapModeState(false); setView('clip'); setSourceClip(source); stageRef.current?.playSource(source); };
   const seekSourceClip = (t: number) => { const s = stageRef.current; if (!s) return; s.pause(); s.seek(t); setClipTime(t); };
   const poseFromSourceClip = () => {
     const a = sourceAnimations.find(x => x.name === sourceClip), r = rig;
@@ -659,6 +680,26 @@ export function MotionWorkspace() {
     editFrame('Reset the joint', p => resetHandle(r, p, h, prevPose));
   };
 
+  // --- Map mode: the figure beside its video, linked joint by joint, then fitted to it ---
+  const links = useMotionLinks({
+    rig, handles, handleId, setHandleId, reference, referenceRef, docRef, transport, tolerance, history,
+    onHistory: () => setHistoryTick(x => x + 1), editFrame, edit, framePose, stageRef, stageSettings,
+    setCamera: tools.setCamera, setLookThrough: tools.setLookThrough, viewCamera: tools.viewCamera, mapMode,
+  });
+  const setMapMode = (on: boolean) => {
+    if (on && !docRef.current.reference) { toast.info('Link a video first (the toolbar’s video list): Map mode puts the figure beside it.'); return; }
+    if (on) {
+      if (viewRef.current === 'clip') setView('motion');
+      setMapping(false);
+      tools.setCalibrating('off'); tools.setPlacingPin(null); tools.setPlacingTrack(false);
+    }
+    mapModeRef.current = on;
+    setMapModeState(on);
+  };
+  useEffect(() => { if (!doc.reference && mapModeRef.current) { mapModeRef.current = false; setMapModeState(false); } }, [doc.reference]);
+  const drawLines = useRef<((sc: PuppetScreen) => void) | null>(null);
+  const paneFrame = useRef<PaneFrame | null>(null);
+
   const onExport = async () => {
     const skin = stageRef.current?.skin;
     if (!rig || !skin) return;
@@ -672,6 +713,7 @@ export function MotionWorkspace() {
   const actions = {
     edit, editFrame, scrub, togglePlay, stepFrames, toStart, toEnd, keyFromFrame, setView, applyLibraryPose,
     saveFrameToLibrary, updateLibraryPose, setCharacter, showSourceClip, seekSourceClip, poseFromSourceClip, focusPanel, setMapping, clearMapping,
+    setMapMode, links,
   };
   const live = useRef(actions);
   live.current = actions;
@@ -691,7 +733,10 @@ export function MotionWorkspace() {
     calibrating: tools.calibrating, setCalibrating: tools.setCalibrating, calibration: tools.calibration, setCalibration: tools.setCalibration, solve: tools.solve,
     placingPin: tools.placingPin, setPlacingPin: tools.setPlacingPin, jointPositions: tools.jointPositions, subjectHeight: tools.subjectHeight,
     analysisView: tools.analysisView, addKeysAtCandidates: tools.addKeysAtCandidates,
-    showTracks: tools.showTracks, setShowTracks: tools.setShowTracks, trackRole: tools.trackRole, setTrackRole: tools.setTrackRole,
+    showTracks: tools.showTracks, setShowTracks: tools.setShowTracks, trackPart: tools.trackPart, setTrackPart: tools.setTrackPart,
+    linkLabel: part => live.current.links.linkLabel(part), setTrackPartOf: (id, part) => live.current.links.setTrackPartOf(id, part),
+    removeTrack: id => live.current.links.removeTrack(id), mapMode, setMapMode: on => live.current.setMapMode(on),
+    fitFrame: () => live.current.links.fitFrame(), fitKeys: () => live.current.links.fitKeys(), matchCameraFromLinks: () => live.current.links.matchCameraFromLinks(),
     placingTrack: tools.placingTrack, setPlacingTrack: tools.setPlacingTrack, suggestions: tools.suggestions,
     suggestPoints: tools.suggestPoints, plantFeet: tools.plantFeet,
     keyId, setKeyId, partId, setPartId, setPartsOpen, savedPresets, setSavedPresets,
@@ -702,15 +747,15 @@ export function MotionWorkspace() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }), [doc, rig, handles, handleId, framePose, frameKey, libraryPoses, libraryPick, view, clip, time, playing, transportState, grid, timelineEnd,
        reference, stageSettings, tools.gate, tools.viewSize, tools.lookThrough, tools.calibrating, tools.calibration, tools.solve, tools.placingPin,
-       tools.subjectHeight, tools.analysisView, tools.showTracks, tools.trackRole, tools.placingTrack, tools.suggestions,
-       keyId, partId, savedPresets, character, sourceClip, sourceAnimations, clipTime, mapping]);
+       tools.subjectHeight, tools.analysisView, tools.showTracks, tools.trackPart, tools.placingTrack, tools.suggestions,
+       keyId, partId, savedPresets, character, sourceClip, sourceAnimations, clipTime, mapping, mapMode]);
 
   // --- The viewport ---
   const filesOver = useViewportDrop(viewportRef);
   const firstPose = doc.poses.find(p => p.id === doc.keys[0]?.poseId);
   const untouched = doc.keys.length <= 1 && !Object.keys(firstPose?.bones ?? {}).length && !firstPose?.ik;
   const hint = !rig ? null
-    : mapping ? null
+    : mapping || mapMode ? null
     : view === 'clip' ? `Playing ${character?.clips.find(c => c.source === sourceClip)?.name ?? 'a clip'} · Library ▸ Use this frame keeps a frame of it as a key`
     : transportState.playing ? 'Playing · press a joint to stop here and pose this frame'
     : !stageSettings.skeleton ? 'The handles are hidden: Stage ▸ Skeleton shows them'
@@ -723,10 +768,20 @@ export function MotionWorkspace() {
   const missing = !!character && !!rig && rig.missing.length > 0;
   const puppetOptions = { limits: stageSettings.limits, hipsFeet: stageSettings.hipsFeet === 'body' ? 'body' as const : 'planted' as const,
                           keepLengths: stageSettings.keepLengths, chain: stageSettings.chain };
+  const video = reference.video;
   const overlay = (<>
     {tools.overlays}
+    {tools.showTracks && !mapMode && video && tools.gate && reference.timestamps && view !== 'clip' && (
+      <TrackOverlay gate={tools.gate} videoW={video.width} videoH={video.height} player={reference.player} timestamps={reference.timestamps}
+                    state={reference.tracks} placing={tools.placingTrack} placingLabel={`Click the ${links.linkLabel(tools.trackPart).toLowerCase()} on this frame`}
+                    suggestions={tools.suggestions} allLabels flip={stageSettings.refFlip && stageSettings.refMode === 'over'}
+                    labelOf={links.linkLabel} selected={links.selectedTrack}
+                    onPlace={(f, x, y) => { links.placeTrack(tools.trackPart, f, x, y); tools.setPlacingTrack(false); tools.dropSuggestion(x, y); }}
+                    onSeed={(id, f, x, y) => links.seedTrack(id, f, x, y)} onUnseed={links.unseed} onPick={links.pickTrack} />
+    )}
     <PuppetLayer instance={instance} bus={bus} viewportRef={viewportRef} stage={stageRef} rig={rig} handles={handles}
-                 visible={stageSettings.skeleton && view === 'motion'} details={stageSettings.details}
+                 visible={(stageSettings.skeleton || mapMode) && view === 'motion'} details={stageSettings.details}
+                 rings={mapMode ? links.rings : undefined} onFrame={mapMode ? sc => drawLines.current?.(sc) : undefined}
                  selected={handleId} setSelected={setHandleId}
                  pinned={pinnedHandles(rig, handles, framePose)} playing={transportState.playing}
                  options={puppetOptions} turn={gizmoMode === 'rotation'}
@@ -774,7 +829,7 @@ export function MotionWorkspace() {
         <button className='text-accent-fg underline' onClick={() => setMapping(true)}>Show me the figure</button> (six clicks) to plant hands and feet.
       </div>
     )}
-    <MotionStart show={!!rig && untouched && !missing && view === 'motion'} character={character?.name ?? null} video={reference.name ?? null} />
+    <MotionStart show={!!rig && untouched && !missing && view === 'motion' && !mapMode} character={character?.name ?? null} video={reference.name ?? null} />
     {hipsAsk && <HipsPrompt choice={hipsAsk.choice} onChoose={chooseFeet} onClose={hideHipsPrompt}
                             onAlways={c => setStageSettings({ ...stageSettingsRef.current, hipsFeet: c })} />}
     <HintStrip text={hipsAsk ? null : hint} />
@@ -811,6 +866,12 @@ export function MotionWorkspace() {
             {reference.library.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
             <option value='__import'>Import a video…</option>
           </Select>
+          <Button size='sm' active={mapMode} disabled={!doc.reference} className='px-1.5' aria-label='Map mode'
+                  title={doc.reference ? 'Map the figure to the video (M): the figure and the frame side by side, to link its joints to points on the video, follow them through the clip and fit the figure to them'
+                    : 'Map the figure to a video (M): link a video first'}
+                  onClick={() => setMapMode(!mapMode)}>
+            <span className='block h-3.5 w-3.5'><LinkIcon /></span>
+          </Button>
           <input ref={charInput} className='hidden' type='file' multiple accept={RIGGED_ACCEPT}
                  onChange={e => { const files = Array.from(e.target.files ?? []); e.target.value = ''; if (files.length) void addCharacterFiles(files); }} />
           <input ref={videoInput} className='hidden' type='file' accept={VIDEO_ACCEPT}
@@ -830,6 +891,28 @@ export function MotionWorkspace() {
         layoutVersion={2}
         bottom={[{ id: 'motionTimeline', title: 'Timeline', render: () => <DocScope page='creator/motion' section='timeline'><TimelinePanel /></DocScope> }]}
         viewport={overlay} viewportRef={viewportRef} onFrame={frame}
+        viewportSplit={mapMode && video ? {
+          ratio: stageSettings.mapSplit,
+          onRatio: r => setStageSettings({ ...stageSettingsRef.current, mapSplit: r }),
+          beside: (
+            <DocScope page='creator/motion' section='map'>
+              <VideoMapPane player={reference.player} video={video} timestamps={reference.timestamps} state={reference.tracks}
+                            suggestions={tools.suggestions} proxyWidth={stageSettings.refProxy} labelOf={links.linkLabel}
+                            selectedTrack={links.selectedTrack} placing={links.placing}
+                            onPlace={(f, x, y) => { links.linkHere(f, x, y); tools.dropSuggestion(x, y); }}
+                            onSeed={(id, f, x, y) => links.seedTrack(id, f, x, y)} onUnseed={links.unseed} onPick={links.pickTrack}
+                            frameOut={paneFrame} prompt={links.prompt}
+                            toolbar={<MapToolbar busy={reference.tracking} canTrack={reference.tracks.tracks.length > 0 && !!reference.player}
+                                                 onTrack={() => void reference.trackAll()} onCancelTrack={reference.cancelTracking}
+                                                 onSuggest={() => void tools.suggestPoints()} onMatch={links.matchCameraFromLinks}
+                                                 lookThrough={tools.lookThrough} hasCamera={!!doc.reference?.camera}
+                                                 onLookThrough={on => tools.setLookThrough(on)} onFitFrame={links.fitFrame} onFitKeys={links.fitKeys}
+                                                 canUnlink={!!links.selectedTrack} onUnlink={links.unlinkSelected} />} />
+            </DocScope>
+          ),
+          over: <MapConnectors drawRef={drawLines} lines={links.lines} state={reference.tracks} player={reference.player} timestamps={reference.timestamps}
+                               video={video} leftRef={viewportRef} frame={paneFrame} selected={handleId} />,
+        } : null}
         focusPanelRef={focusPanelRef}
         undo={{ undo, redo, canUndo: history.canUndo, canRedo: history.canRedo, undoLabel: history.undoLabel, redoLabel: history.redoLabel }}
         hotkeys={{
@@ -838,8 +921,8 @@ export function MotionWorkspace() {
           j: () => shuttle(-1), k: () => shuttle(0), l: () => shuttle(1),
           i: () => transport.markIn(), o: () => transport.markOut(),
           p: togglePinSelected,
-          w: () => setGizmoMode('position'), e: () => setGizmoMode('rotation'),
-          escape: () => { if (mapping) setMapping(false); else if (hipsAsk) hideHipsPrompt(); else setHandleId(null); },
+          w: () => setGizmoMode('position'), e: () => setGizmoMode('rotation'), m: () => setMapMode(!mapModeRef.current),
+          escape: () => { if (mapping) setMapping(false); else if (hipsAsk) hideHipsPrompt(); else if (mapModeRef.current && !handleId) setMapMode(false); else setHandleId(null); },
         }}
         generation={{ status: exportJob.status, onCancel: exportJob.cancel }} />
     </MotionCtx.Provider>

@@ -16,11 +16,12 @@
 // Everything is in the video's own pixels (y down) and the stage's world (metres, +Y up). Pure: the tests
 // project known cameras and solve them back.
 
-import { intersectLines, lineThrough, solveLinear } from 'cleo/core/math';
+import { intersectLines, lineThrough } from 'cleo/core/math';
 import {
   add3, cameraFromBasis, cross3, dot3, focalPx, forwardOf, groundHit, normalize, pixelRay, projectPoint, rolledUp, scale3,
   sub3, vfovOfFocalPx, cameraBasis, type CameraBasis, type ReferenceCamera, type Vec2, type Vec3,
 } from './referenceCamera';
+import { levenbergMarquardt } from './lm';
 
 export type Segment = [Vec2, Vec2];
 
@@ -212,40 +213,12 @@ export function solvePnp(points: Vec3[], pins: Vec2[], w: number, h: number, sta
     }
     return out;
   };
-  const cost = (r: number[]) => r.reduce((s, v) => s + v * v, 0);
   const free = lens ? [0, 1, 2, 3, 4, 5, 6] : [0, 1, 2, 3, 4, 5];
   const spread = Math.max(1e-3, ...points.map(p => Math.hypot(p[0] - points[0][0], p[1] - points[0][1], p[2] - points[0][2])));
   const step = [1e-3, 1e-3, 1e-3, spread * 1e-5, spread * 1e-5, spread * 1e-5, 1e-3];
-  let r = residuals(theta), c = cost(r), lambda = 1e-3, it = 0;
-  const maxIt = opts.iterations ?? 200;
-  for (; it < maxIt; it++) {
-    // The Jacobian, by central differences.
-    const J = r.map(() => new Array<number>(free.length).fill(0));
-    free.forEach((k, j) => {
-      const tp = [...theta], tm = [...theta];
-      tp[k] += step[k]; tm[k] -= step[k];
-      const rp = residuals(tp), rm = residuals(tm);
-      for (let i = 0; i < r.length; i++) J[i][j] = (rp[i] - rm[i]) / (2 * step[k]);
-    });
-    const JtJ = free.map((_, a) => free.map((__, b) => J.reduce((s, row) => s + row[a] * row[b], 0)));
-    const Jtr = free.map((_, a) => J.reduce((s, row, i) => s + row[a] * r[i], 0));
-    let improved = false;
-    for (let tries = 0; tries < 10 && !improved; tries++) {
-      const A = JtJ.map((row, a) => row.map((v, b) => (a === b ? v + lambda * Math.max(v, 1e-9) : v)));
-      const delta = solveLinear(A, Jtr.map(v => -v));
-      if (!delta) { lambda *= 10; continue; }
-      const next = [...theta];
-      free.forEach((k, j) => { next[k] += delta[j]; });
-      next[6] = Math.min(170, Math.max(1, next[6]));
-      const rn = residuals(next), cn = cost(rn);
-      if (cn < c) {
-        const gain = c - cn;
-        theta = next; r = rn; c = cn; lambda = Math.max(1e-9, lambda / 3); improved = true;
-        if (gain < 1e-10 * Math.max(1, c)) it = maxIt;
-      } else lambda *= 10;
-    }
-    if (!improved) break;
-  }
+  const solved = levenbergMarquardt(residuals, theta, { free, step, iterations: opts.iterations ?? 200, clamp: t => { t[6] = Math.min(170, Math.max(1, t[6])); } });
+  theta = solved.theta;
+  const r = solved.residuals, c = solved.cost, it = solved.iterations;
   if (r.some(v => Math.abs(v) >= 1e4)) return null;
   const forward = forwardOf(theta[1], theta[0]);
   const camera = cameraFromBasis([theta[3], theta[4], theta[5]], forward, rolledUp(forward, theta[2]), theta[6],

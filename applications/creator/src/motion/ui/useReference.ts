@@ -12,7 +12,7 @@ import {
 import type { AnalysisResult } from '../reference/cv/analysisJob';
 import type { TrackResult } from '../reference/cv/trackJob';
 import type { Extremity } from '../reference/cv/silhouette';
-import { EMPTY_TRACKS, TRACKS_FILE, normaliseTracks, tracksBlob, type TracksState } from '../reference/tracks';
+import { EMPTY_TRACKS, TRACKS_FILE, isStale, mergeTrackResult, normaliseTracks, seedsKey, tracksBlob, type TracksState } from '../reference/tracks';
 import type { VideoAssetDoc } from '../reference/videoDoc';
 
 // The Motion Creator's linked reference clip, opened: the player that shows its frames, its frame
@@ -46,7 +46,12 @@ export interface ReferenceState {
   setTracks: (next: TracksState) => void;
   /** Tracking progress (0..1) while it runs, else null. */
   tracking: number | null;
-  trackAll: () => Promise<void>;
+  /**
+   * Follow the tracks through the clip: those changed since they were last followed (all of them when none
+   * has, or with `all`). One run at a time; a run started while one goes is skipped.
+   */
+  trackAll: (opts?: { all?: boolean }) => Promise<void>;
+  cancelTracking: () => void;
   /** The subject's silhouette's extremities at video time `at` (unit square), the shot spanning `shot`. */
   suggest: (at: number, shot: [number, number]) => Promise<Extremity[]>;
 }
@@ -68,6 +73,9 @@ export function useReference(videoId: string | undefined, proxyWidth: number): R
   const [tracking, setTracking] = useState<number | null>(null);
   const tracksRef = useRef(tracks);
   tracksRef.current = tracks;
+  const trackAbort = useRef<AbortController | null>(null);
+  const timestampsRef = useRef<Float64Array | null>(null);
+  timestampsRef.current = timestamps?.timestamps ?? null;
   const saveTimer = useRef(0);
   const proxy = useRef(proxyWidth);
   proxy.current = proxyWidth;
@@ -87,6 +95,7 @@ export function useReference(videoId: string | undefined, proxyWidth: number): R
   useEffect(() => {
     setPlayer(null); setTimestamps(null); setThumbs(null); setPeaks(null); setError(null); setBusy(null); setAnalysis(null);
     analysisAbort.current?.abort(); setAnalyzing(null); setTracksState(EMPTY_TRACKS); setTracking(null);
+    trackAbort.current?.abort(); trackAbort.current = null;
     if (!videoId) return;
     const abort = new AbortController();
     let opened: ReferencePlayer | null = null;
@@ -177,26 +186,36 @@ export function useReference(videoId: string | undefined, proxyWidth: number): R
       void putCreatorFile(id, { name: TRACKS_FILE, mime: 'application/json', blob: tracksBlob(tracksRef.current) });
     }, 400);
   };
-  const trackAll = async () => {
-    if (!videoId || !player || !tracksRef.current.tracks.length) return;
+  const trackAll = async (opts: { all?: boolean } = {}) => {
+    const state = tracksRef.current;
+    if (!videoId || !player || trackAbort.current) return;
+    const withSeeds = state.tracks.filter(t => t.seeds.length);
+    const stale = withSeeds.filter(t => isStale(state, t));
+    const list = opts.all || !stale.length ? withSeeds : stale;
+    if (!list.length) return;
+    // What was sent, so the result is filed under the seeds it was followed from (they can change meanwhile).
+    const ts = timestampsRef.current;
+    const sent = list.map(t => ({ id: t.id, key: seedsKey(t.seeds), seeds: t.seeds.map(s => ({ ...s, ...(ts && ts[s.frame] !== undefined ? { t: ts[s.frame] } : {}) })) }));
+    const abort = new AbortController();
+    trackAbort.current = abort;
     setTracking(0);
     try {
       const r = await referenceClient().run<TrackResult | null>(videoId, player.blob,
-        { job: 'track', tracks: tracksRef.current.tracks.map(t => ({ id: t.id, seeds: t.seeds })) },
-        { progress: (d, n) => setTracking(n ? Math.min(1, d / n) : 0) });
-      if (!r) return;
-      setTracks({
-        ...tracksRef.current,
-        result: {
-          times: Array.from(r.times),
-          points: Object.fromEntries(r.tracks.map(t => [t.id, Array.from(t.points)])),
-          error: Object.fromEntries(r.tracks.map(t => [t.id, Array.from(t.error)])),
-        },
-      });
+        { job: 'track', tracks: sent.map(({ id, seeds }) => ({ id, seeds })) },
+        { signal: abort.signal, progress: (d, n) => setTracking(n ? Math.min(1, d / n) : 0) });
+      if (!r || abort.signal.aborted) return;
+      const cur = tracksRef.current;
+      const next = {
+        times: Array.from(r.times),
+        points: Object.fromEntries(r.tracks.map(t => [t.id, Array.from(t.points)])),
+        error: Object.fromEntries(r.tracks.map(t => [t.id, Array.from(t.error)])),
+        made: Object.fromEntries(sent.map(t => [t.id, t.key])),
+      };
+      setTracks({ ...cur, result: mergeTrackResult(cur.result, next, new Set(cur.tracks.map(t => t.id))) });
     } catch (e) {
       if (!isAbort(e)) setError(String((e as Error)?.message ?? e));
     } finally {
-      setTracking(null);
+      if (trackAbort.current === abort) { trackAbort.current = null; setTracking(null); }
     }
   };
   const suggest = async (at: number, shot: [number, number]) => {
@@ -211,6 +230,6 @@ export function useReference(videoId: string | undefined, proxyWidth: number): R
     timestamps: timestamps?.timestamps ?? null, vfr: timestamps?.vfr ?? false,
     thumbs: thumbUrls, peaks, busy, error, library,
     analysis, analyzing, analyze, cancelAnalysis: () => analysisAbort.current?.abort(),
-    tracks, setTracks, tracking, trackAll, suggest,
+    tracks, setTracks, tracking, trackAll, cancelTracking: () => trackAbort.current?.abort(), suggest,
   };
 }

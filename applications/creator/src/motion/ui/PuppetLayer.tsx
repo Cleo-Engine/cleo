@@ -89,6 +89,26 @@ interface Props {
   onReset: (handle: PuppetHandle) => void;
   /** Show me the figure: the joint the user is asked for, and where the click goes. */
   mapping: { prompt: string; onPick: (bone: number) => void } | null;
+  /** Map mode: the handles linked to the video, ringed in their link's colour (handle id → colour). */
+  rings?: ReadonlyMap<string, string>;
+  /** Each frame, once the joints are projected: where they are on screen (Map mode's lines to the video). */
+  onFrame?: (screen: PuppetScreen) => void;
+}
+
+/** Where the joints are drawn this frame, viewport px, by bone index (`ok`: in front of the camera). */
+export interface PuppetScreen {
+  x: Float32Array;
+  y: Float32Array;
+  d: Float32Array;
+  ok: Uint8Array;
+  /** The top of the head (the head handle's point), when drawn. */
+  headTop: [number, number, number] | null;
+}
+
+/** A handle's point on screen this frame, or null. */
+export function handleOnScreen(sc: PuppetScreen, h: PuppetHandle): [number, number] | null {
+  if (h.kind === 'head') return sc.headTop ? [sc.headTop[0], sc.headTop[1]] : null;
+  return sc.ok[h.bone] ? [sc.x[h.bone], sc.y[h.bone]] : null;
 }
 
 export function PuppetLayer(props: Props) {
@@ -138,7 +158,7 @@ export function PuppetLayer(props: Props) {
   shapeRef.current = shape;
 
   /** Screen points this frame (viewport px) by bone index, and depth, for picking. */
-  const screen = useRef<{ x: Float32Array; y: Float32Array; d: Float32Array; ok: Uint8Array; headTop: [number, number, number] | null }>({
+  const screen = useRef<PuppetScreen>({
     x: new Float32Array(0), y: new Float32Array(0), d: new Float32Array(0), ok: new Uint8Array(0), headTop: null,
   });
   const drag = useRef<{
@@ -209,6 +229,9 @@ export function PuppetLayer(props: Props) {
         }
         const pin = g.querySelector<SVGElement>('[data-pin]');
         if (pin) pin.style.display = pinned.has(id) ? '' : 'none';
+        const ring = g.querySelector<SVGElement>('[data-ring]');
+        const ringColor = live.current.rings?.get(id);
+        if (ring) { ring.style.display = ringColor ? '' : 'none'; if (ringColor) ring.setAttribute('stroke', ringColor); }
       });
       // The dashed line to a pointer the figure cannot reach.
       const band = svg.querySelector<SVGLineElement>('line[data-band]');
@@ -217,6 +240,7 @@ export function PuppetLayer(props: Props) {
         band.style.display = d?.band ? '' : 'none';
         if (d?.band) { band.setAttribute('x1', String(d.band[0])); band.setAttribute('y1', String(d.band[1])); band.setAttribute('x2', String(d.band[2])); band.setAttribute('y2', String(d.band[3])); }
       }
+      live.current.onFrame?.(sc);
     };
     raf = requestAnimationFrame(frame);
     return () => cancelAnimationFrame(raf);
@@ -383,6 +407,7 @@ export function PuppetLayer(props: Props) {
           const color = SIDE_COLOR[sideOf(h.bone)];
           return (
             <g key={h.id} data-h={h.id} data-bone={h.bone} data-kind={h.kind}>
+              <circle data-ring='1' r={r + 4} fill='none' strokeWidth={2.5} style={{ display: 'none' }} />
               {h.kind === 'root' && !mapping
                 ? <rect data-mark='1' data-color={color} x={-r} y={-r} width={r * 2} height={r * 2} rx={2} strokeWidth={1.5} />
                 : <circle data-mark='1' data-color={color} r={r} strokeWidth={1.5} />}

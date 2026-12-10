@@ -54,9 +54,10 @@ in the [Studio](../studio/interface.md#menu-bar).
 | **Alt** + drag | Motion: turn only the bone above the joint dragged (with **Rotate** on, pull the joint instead) |
 | **Ctrl+Z** / **Ctrl+Shift+Z** or **Ctrl+Y** | World and Motion: undo / redo |
 | **W** / **E** / **R** | FX: move / rotate / scale gizmo. Motion: **W** and **E** switch the viewport between [Move and Rotate](motion.md#move-and-rotate) |
+| **M** | Motion: [Map mode](motion.md#map), the figure and its video side by side |
 | **X** | FX: switch the gizmo between local and world axes |
 | **Delete** or **Backspace** | FX: remove the selected body |
-| **Esc** | FX: clear the selection. Motion: put a dragged pose back while dragging; else clear the picked joint |
+| **Esc** | FX: clear the selection. Motion: put a dragged pose back while dragging; else clear the picked joint; with none picked, end Map mode |
 | **F1** | Open the docs for what the pointer is over |
 | **Shift + F1** | What's This?: click any part of the Creator to open its docs |
 

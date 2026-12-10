@@ -10,6 +10,20 @@ Sections written before that are generated commit lists.
 
 ## Unreleased
 
+- **Motion Creator: Map mode, the figure beside its video.** **M** (or the link button beside the video list) splits
+  the viewport: the figure on the left, the video's frame on the right, whole, opaque and zoomable. Pick a joint on the
+  figure and click where it is on the video: the link is drawn as a dot in the joint's colour, a ring of the same colour
+  on the handle and a line between them, and the next joint not yet placed on the frame is picked for you. A link is
+  corrected by dragging its dot on any frame and is followed again on its own; **Alt-click** takes back what was set on
+  a frame, and every change to the links is a step of **Ctrl+Z**. **Match camera** finds the video's camera from the
+  links on a posed frame, and **Fit this frame** / **Fit every key** pose the figure onto its links through that camera,
+  the figure placed first (where it stands, how far, which way it faces) and every bone keeping its length and natural
+  limits.
+- **Motion Creator tracking links joints, not roles,** and comes up front in the Video tab. Any joint can be linked;
+  tracks made before keep their meaning (a Left foot track is the left ankle's link, a Head track the top of the
+  head's), and **Plant feet** now plants a linked ankle at the foot's height. Tracking again after a correction follows
+  only the links that changed, from the clip's frames kept after the first run. The tracks file keeps rounded points
+  and no per-frame error, so it stays small.
 - **Motion Creator: Reset the camera** (the house beside the Move / Rotate switch) puts the view back in front of the
   figure, framing all of it. It and **Frame** (F) also end Look through, whose switch used to stay on after the view
   had left the video's camera.

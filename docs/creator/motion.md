@@ -267,7 +267,8 @@ The **Video** tab links a video to the motion, to pose over filmed action: a per
 move, a phone clip, a slow-motion take. It is drawn on top of the viewport, see-through, with the figure's
 handles over it, and plays with the motion frame for frame. Go to the frame where the action turns and pull
 the figure onto the actor. The camera orbits freely: line the view up with the filmed subject by eye, or
-match it exactly under [Advanced](#camera).
+match it exactly under [Advanced](#camera). [Map mode](#map) puts the video beside the figure instead, to link
+the figure's joints to it and fit the figure to the actor.
 
 The clip is kept in the library, under **/Video**; it stays in the Creator and is never sent to the Editor.
 A motion keeps only which clip it uses and how its time lines up.
@@ -296,6 +297,41 @@ How the video is drawn in the viewport:
 - **Difference** draws the difference of the two pictures instead: where the character covers the filmed
   body exactly it goes dark, so a pose can be matched by making the silhouette disappear.
 - **Sound** plays the video's sound while the motion plays forwards at up to twice real speed.
+
+### Tracking
+
+**Links** tie the figure's joints to the video: a joint, and where it is on the frame. Make them in
+[Map mode](#map), which puts the figure and the video side by side, then let the tracker follow each one
+through the clip, and fit the figure to them.
+
+The tracker uses no AI. Each point's small window is matched from frame to frame by the Lucas–Kanade
+method, coarse to fine, and every step is checked by tracking back to where it came from. A point that
+does not come back (hidden behind a leg, blurred) is lost there rather than guessed on.
+
+- **Map** turns on [Map mode](#map) (**M**).
+- **Track** follows the links through the clip in the background, from every frame each one was set on. A
+  link moved since it was followed says *changed: track again*, and the next **Track** follows only the
+  links that changed. The clip's frames are kept after the first run, so that is quick. **Stop** ends a run.
+- Each link's row names its joint, which you can change, says how much of the clip it was followed through
+  (and a foot's **contacts**), and **Remove** deletes it.
+- **Fit this frame** and **Fit every key** pose the figure onto its links: see [Fit](#fit). **Place the body
+  first** — on, a fit first moves and turns the whole figure to where its trunk's links put it; off, the figure
+  stays where it stands and only its joints move.
+- **Plant feet** sets the foot's IK goal in every key inside one of its contacts, where the linked ankle's
+  ray through the video's [camera](#camera) comes down to the foot's standing height. A pose another key
+  shares is copied for the key first.
+- **Show the tracks** draws the links over the video on top of the 3D view, each with a short trail of where
+  it was and will be. Pick a joint, **Add point**, and click it on the frame to link it there. **Suggest**
+  offers the subject's furthest points on the frame (head, hands, feet, a tail: the ends of its silhouette,
+  for animals too); click one to link it.
+
+A foot's contacts are where it stays still, planted, and show on the Timeline. A hand's or the head's turns
+are where it reverses: extremes worth a key.
+
+The links belong to the clip and are kept with it, whichever motion uses it, by the joint's humanoid name, so
+another character posed against the same clip finds them on its own joints. Tracks made before links were
+joints keep their meaning: a Left foot track is the left ankle's link, a Head track the top of the head's.
+Linking, moving or removing a link is a step of **Ctrl+Z** like any other edit.
 
 ### Advanced
 
@@ -352,29 +388,6 @@ checked by eye.
 A clip filmed with a moving camera has no still background: the tab warns that the subject's box is then
 unreliable. The key candidates still come from the whole frame's energy.
 
-#### Tracking
-
-Follows points through the clip: a foot, a hand, the head, anything with a little texture. No AI here
-either: each point's small window is matched from frame to frame by the Lucas–Kanade method, coarse to
-fine, and every step is checked by tracking back to where it came from. A point that does not come back
-(hidden behind a leg, blurred) is lost there rather than guessed on.
-
-- **Show the tracks** draws each point on the frame shown, with a short trail of where it was and will be.
-- Pick what the point is (**Left foot**, **Right foot**, **Left hand**, **Right hand**, **Head**,
-  **Other**), **Add point**, and click it on the frame. **Suggest** offers the subject's furthest points on
-  the frame (head, hands, feet, a tail: the ends of its silhouette, for animals too); click one to track it.
-- **Track** follows every point through the whole clip. When a point slips, step to a frame where it is
-  wrong and drag it into place: that frame becomes a seed, and the stretches either side are tracked again
-  from it and blended. Change a track's role in the list; **Remove** deletes it.
-- A foot track's **contacts** are where it stays still: planted. A hand's or the head's turns are where it
-  reverses: extremes worth a key.
-- **Plant feet** sets the foot's IK goal in every key inside one of its contacts: over the point where the
-  tracked foot meets the floor through the reference [camera](#camera), at the foot's standing height. A pose
-  another key shares is copied for the key first. It needs the camera set up, and works best tracking a
-  textured point on the shoe near the sole: a point on the outline's edge can slide onto the floor behind.
-
-The tracks belong to the clip and are kept with it, whichever motion uses it.
-
 #### Camera
 
 The camera the video was filmed with, as the stage's camera.
@@ -414,7 +427,60 @@ Solves the camera from the character itself. Pose the figure as the subject is i
 joint, **Pin**, and click where that joint is in the video; do the same for four joints or more, spread over
 the body. **Match the camera** finds the camera that puts each joint on its pin. **Solve the lens too**
 frees the lens as well (five pins or more). **Show the pins** draws them, each with a line to where the
-camera puts its joint; the error in pixels follows the button.
+camera puts its joint; the error in pixels follows the button. [Map mode](#map)'s **Match camera** does the same
+from the links on the frame at the playhead.
+
+## Map
+
+**Map mode** (**M**, or the link button beside the toolbar's video list) splits the viewport in two: the
+figure on the left, posed at the playhead as always, and the video's frame on the right, whole and opaque. You
+tell the Creator where each of the figure's joints is on the video: pick a joint on the figure, then click
+where it is on the frame. Drag the divider to share the width; **M** or **Esc** (with no joint picked) ends
+it.
+
+- **Pick a joint, click its place.** The joint's link appears on the frame as a dot in the joint's colour,
+  its handle on the figure wears a ring of the same colour, and a line runs from one to the other across the
+  divider. The next joint that has no place on this frame is then picked, in the order the figure is
+  mapped: hips, chest, head, shoulders, elbows, hands, knees, feet, toes. The head's link is the **top** of the
+  head, where its handle sits.
+- **Correct it on any frame.** Step to a frame where a dot has slipped and drag it into place: that frame is
+  set by hand, and the link is followed again from it on its own, a moment later. **Alt-click** a dot to take
+  back what was set on that frame. Clicking a dot picks its joint on the figure.
+- **The frame** zooms about the pointer with the wheel; a right or middle drag moves it about, and the last
+  button shows the whole frame again. It is decoded as sharp as it is shown. It is never mirrored here: what
+  you click is where the camera saw it.
+- Posing goes on as usual on the left: drag a handle, the Move and Rotate switch, pins.
+
+The buttons over the frame:
+
+| Button | Does |
+|---|---|
+| **Track** | Follows the links through the clip (in Map mode a changed link is followed on its own). While it runs it shows its progress; click it to stop. |
+| **Suggest** | Offers the subject's furthest points on the frame; click one to link the picked joint there. |
+| **Match camera** | Finds the video's camera from the links on this frame: pose the figure as the video shows it first, with four links or more spread over the body (six or more also solve the lens). It then looks through it. |
+| **Look through** | The figure seen from the video's camera, as the frame beside it. |
+| **Fit this frame** | Poses the figure at the playhead onto its links; see below. |
+| **Fit every key** | The same in every key inside the video, as one undo step. |
+| **Unlink** | The picked joint's link goes, on every frame. |
+
+### Fit
+
+Fitting poses the figure so each linked joint lands on its point, as the video's camera sees it, the way a
+drag poses it: every bone keeps its length, elbows and knees bend only the way they bend, and the frame is
+keyed if it was not. It needs the camera: **Match camera**, or [Calibrate](#calibrate) or
+[Set from view](#camera) in the Video tab.
+
+- First the whole figure is placed: where it stands, how far from the camera and which way it faces, so its
+  trunk lands on its links (**Video ▸ Tracking ▸ Place the body first**). How far away it stands comes from
+  its size in the picture, so a character built unlike the actor stands a little nearer or further.
+- Then each joint goes onto its point: the chest bends the spine, the head the neck, an arm or a leg with
+  its elbow or knee and its hand or foot both linked is solved at once. A pinned foot linked to the video
+  moves its pin along the floor.
+- What a camera cannot see is depth: how far in front or behind a joint lies stays as the pose had it. Orbit
+  to the side and drag a hand forward if it should reach toward the camera.
+
+**Fit every key** copies a pose other keys share (or one from the library) for each key first, and leaves a
+key with fewer than two points on its frame as it was.
 
 ## Library
 
