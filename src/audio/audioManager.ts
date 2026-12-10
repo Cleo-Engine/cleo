@@ -67,6 +67,12 @@ export class AudioManager {
         // stingers are buffer sources of their own, so a game whose only sound is music went silent half a minute in,
         // its clock (and every beat and event on it) stopped with it.
         Howler.autoSuspend = false;
+        // Howler's first Howl "unlocks" audio, and for old Mobile Safari it then throws its context away and makes a new
+        // one whenever the rate is not 44.1 kHz (howler.js `_unlockAudio`), which is every 48 kHz device (most PCs).
+        // Everything built on the old one (the mixer's buses, every rack, the clock) is then on a closed context, and
+        // the next sample's rack cannot connect to its bus ("cannot connect to an AudioNode belonging to a different
+        // audio context"); the unload also drops every Howl. Cleo keeps the one context for the whole session.
+        (Howler as unknown as { _mobileUnloaded: boolean })._mobileUnloaded = true;
     }
 
     private _clock: AudioClock | null = null;

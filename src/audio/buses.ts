@@ -505,13 +505,23 @@ export class Mixer {
     }
 
     private _ensureGraph(): MixerGraph | null {
-        if (this._graph) return this._graph;
         const ctx = Howler.ctx as AudioContext | undefined;
         const master = Howler.masterGain as GainNode | undefined;
+        // A context Howler has since replaced (Howler.unload makes a new one): the graph on the old one is dead, and a
+        // sample's rack on the new one cannot connect to it. Build it again on the live one and have every sample
+        // reconnect (AudioManager rewires them on a route change).
+        let replaced = false;
+        if (this._graph && ctx && this._graph.context !== ctx) {
+            try { this._graph.dispose(); } catch { /* its context is closed */ }
+            this._graph = null;
+            replaced = true;
+        }
+        if (this._graph) return this._graph;
         if (!ctx || !master) return null;
         this._graph = new MixerGraph(ctx, master);
         this._graph.apply(this._config, this._graphValues());
         this._graph.setMetering(this._metering);
+        if (replaced) for (const fn of this._routeListeners) fn();
         return this._graph;
     }
 

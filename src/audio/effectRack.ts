@@ -56,6 +56,9 @@ export class EffectRack {
     /** The shape the current graph was built for; `null` until the first build. */
     private _shape: string | null = null;
 
+    /** The context the rack's nodes belong to. */
+    public get context(): BaseAudioContext { return this._ctx; }
+
     constructor(ctx: BaseAudioContext) {
         this._ctx = ctx;
         this._input = ctx.createGain();

@@ -576,6 +576,16 @@ export class Sound {
     /** Wire the rack's output to its bus's input — or straight to howler's master when the mixer has no graph. */
     private _connectOutput(): void {
         if (!this._rack) return;
+        // A rack on a context Howler has since replaced cannot reach a bus on the live one: build it again there (its
+        // voices' chains were on the old one too).
+        const ctx = Howler.ctx as AudioContext | undefined;
+        if (ctx && this._rack.context !== ctx) {
+            try { this._rack.dispose(); } catch { /* its context is closed */ }
+            this._rack = null;
+            this._chains = new WeakMap();
+            this._buildRack();
+            return;
+        }
         const master = Howler.masterGain as GainNode | undefined;
         const target = this._mixer?.inputFor(this._settings.bus) ?? master;
         if (!target) return;
