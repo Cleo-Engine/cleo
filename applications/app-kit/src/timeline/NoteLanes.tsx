@@ -2,7 +2,7 @@ import React, { useRef, useState } from 'react';
 import { cn } from '../ui/cn';
 import { startPointerDrag } from './pointerDrag';
 import {
-  dragDelta, laneAt, noteAt, noteRect, notesInBox, tailLength, timeAt, type LaneNote, type NoteLayout,
+  dragDelta, headTrim, laneAt, noteAt, noteRect, notesInBox, tailLength, timeAt, type LaneNote, type NoteLayout,
 } from './noteMath';
 
 export interface NoteLanesProps {
@@ -20,12 +20,21 @@ export interface NoteLanesProps {
   onAdd?: (t: number, lane: number, length: number) => void;
   /** The selected notes dragged and let go: the time shift (s) and the lane shift. */
   onMove?: (ids: readonly string[], dt: number, dLane: number) => void;
-  /** A hold's tail dragged and let go: its new length (s; 0 makes it a tap). */
+  /** A note's end dragged and let go (a hold's tail, or a tap's right side): its new length (s; 0 makes it a tap). */
   onResize?: (id: string, length: number) => void;
+  /** A hold's start edge dragged and let go: its new start and length (s), its end kept. */
+  onTrimStart?: (id: string, t: number, length: number) => void;
   /** What is selected: a click picks one (Shift adds or removes it), a Shift-drag across empty space boxes several. */
   onSelect?: (ids: readonly string[]) => void;
-  /** Right-click on a note, or Delete with notes selected. */
+  /** Right-click on a note (when there is no `onNoteMenu`), or Delete with notes selected. */
   onDelete?: (ids: readonly string[]) => void;
+  /**
+   * A note right-clicked: its menu, for the notes it is about (the selection when it is in it, else itself), which it
+   * selects. Absent: a right-click deletes.
+   */
+  onNoteMenu?: (ids: readonly string[], event: React.MouseEvent) => void;
+  /** Empty lane right-clicked: the time (snapped) and the lane there. */
+  onLaneMenu?: (t: number, lane: number, event: React.MouseEvent) => void;
   /** Each lane's colour (cycled). */
   colors?: readonly string[];
   className?: string;
@@ -46,7 +55,8 @@ export function NoteLanes(props: NoteLanesProps) {
   const [box, setBox] = useState<{ x0: number; y0: number; x1: number; y1: number } | null>(null);
   const [ghost, setGhost] = useState<{ t: number; lane: number; length: number } | null>(null);
   const [moving, setMoving] = useState<{ ids: readonly string[]; dt: number; dLane: number } | null>(null);
-  const [stretch, setStretch] = useState<{ id: string; length: number } | null>(null);
+  const [stretch, setStretch] = useState<{ id: string; t?: number; length: number } | null>(null);
+  const [edge, setEdge] = useState(false);
   const colors = props.colors ?? DEFAULT_COLORS;
   const selected = notes.filter(n => n.selected).map(n => n.id);
 
@@ -59,8 +69,9 @@ export function NoteLanes(props: NoteLanesProps) {
     if (e.button === 1) return;
     const { x, y } = local(e);
     const hit = noteAt(notes, x, y, layout);
+    // A right-click opens a menu from onContextMenu (below); without one for notes, it deletes.
     if (e.button === 2) {
-      if (hit) { e.preventDefault(); props.onDelete?.(selected.includes(hit.id) ? selected : [hit.id]); }
+      if (hit && !props.onNoteMenu) { e.preventDefault(); props.onDelete?.(selected.includes(hit.id) ? selected : [hit.id]); }
       return;
     }
     ref.current?.focus();
@@ -72,6 +83,19 @@ export function NoteLanes(props: NoteLanesProps) {
         startPointerDrag(e, {
           onMove: dx => setStretch({ id: note.id, length: lengthAt(dx) }),
           onEnd: (moved, ev) => { setStretch(null); if (moved) props.onResize?.(note.id, lengthAt(ev.clientX - e.clientX)); },
+        });
+        return;
+      }
+      if (hit.part === 'head' && props.onTrimStart) {
+        const trimAt = (dx: number) => headTrim(note, note.t + dx / pxPerSec, snap);
+        startPointerDrag(e, {
+          onMove: dx => setStretch({ id: note.id, ...trimAt(dx) }),
+          onEnd: (moved, ev) => {
+            setStretch(null);
+            if (!moved) return;
+            const r = trimAt(ev.clientX - e.clientX);
+            if (r.t !== note.t) props.onTrimStart?.(note.id, r.t, r.length);
+          },
         });
         return;
       }
@@ -126,17 +150,30 @@ export function NoteLanes(props: NoteLanesProps) {
     if (e.key === 'Escape' && selected.length) props.onSelect?.([]);
   };
 
+  const onContextMenu = (e: React.MouseEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    const { x, y } = local(e);
+    const hit = noteAt(notes, x, y, layout);
+    if (hit && props.onNoteMenu) {
+      const ids = selected.includes(hit.id) ? selected : [hit.id];
+      if (!selected.includes(hit.id)) props.onSelect?.([hit.id]);
+      props.onNoteMenu(ids, e);
+    } else if (!hit && props.onLaneMenu) props.onLaneMenu(snap(timeAt(x, layout)), laneAt(y, layout, lanes.length), e);
+  };
+
   /** A note as drawn now: moved or stretched by a drag in progress. */
   const shown = (n: LaneNote): LaneNote => {
     if (moving && moving.ids.includes(n.id)) return { ...n, t: n.t + moving.dt, lane: n.lane + moving.dLane };
-    if (stretch && stretch.id === n.id) return { ...n, length: stretch.length };
+    if (stretch && stretch.id === n.id) return { ...n, ...(stretch.t !== undefined ? { t: stretch.t } : {}), length: stretch.length };
     return n;
   };
 
   return (
     <div ref={ref} tabIndex={0} className={cn('relative outline-none', props.className)}
-      style={{ width, height: lanes.length * laneHeight }}
-      onPointerDown={onPointerDown} onKeyDown={onKeyDown} onContextMenu={e => e.preventDefault()}>
+      onPointerDown={onPointerDown} onKeyDown={onKeyDown} onContextMenu={onContextMenu}
+      onPointerMove={e => { if (e.buttons) return; const { x, y } = local(e); const hit = noteAt(notes, x, y, layout); setEdge(!!hit && (hit.part === 'tail' || (hit.part === 'head' && !!props.onTrimStart))); }}
+      onPointerLeave={() => setEdge(false)}
+      style={{ width, height: lanes.length * laneHeight, cursor: edge || stretch ? 'ew-resize' : undefined }}>
       {lanes.map((lane, i) => (
         <div key={lane.id} className='pointer-events-none absolute inset-x-0 border-t border-border/60'
           style={{ top: i * laneHeight, height: laneHeight }} />

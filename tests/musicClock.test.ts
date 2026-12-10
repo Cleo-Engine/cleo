@@ -44,6 +44,20 @@ describe('music time', () => {
         expect(player.musicTimeAt(at - 0.01)).toBeNull();
     });
 
+    it('holds where a pause stopped it, the music time a resume goes on from', () => {
+        const ctx = new FakeAudioContext();
+        const player = new MusicPlayer(piece(), host(ctx));
+        player.play();
+        expect(player.pausedTime).toBeNull();
+        ctx.currentTime = at + 2.5;
+        player.update();
+        player.pause();
+        expect(player.isPlaying).toBe(false);
+        expect(player.pausedTime).toBeCloseTo(2.5, 6);
+        player.resume();
+        expect(player.pausedTime).toBeNull();
+    });
+
     it('jumps to where the new section lies after a move', () => {
         const ctx = new FakeAudioContext();
         const player = new MusicPlayer(piece(), host(ctx));

@@ -20,23 +20,60 @@ the asset is saved.
   track;
 - a lane per **stem** shows its sample's waveform on the music's clock.
 
-Every bar and beat follows the music's [tempo and meter changes](#tempo-and-meter-changes). The toolbar plays it: ▶ from
-the start section, ■ to stop, or click the ruler to play from there. Click a section to move to it as the music's
-[transitions](#transitions) say, just as a game would, or to play from it when it is silent. Click a stinger to lay it
-over the music. **Intensity** previews which stems an intensity brings in. The settings are in Properties; every change
-is an undo step, and **Ctrl+S** saves the music into every Music node that plays it.
+Every bar and beat follows the music's [tempo and meter changes](#tempo-and-meter-changes). The settings are in
+Properties; every change is an undo step, and **Ctrl+S** saves the music into every Music node that plays it.
 
-In the event track lanes: click an empty spot for an event (named as the track's last one), drag along a lane for one
-that lasts, drag events to move them in time and across lanes (to another track), drag a lasting event's end to stretch
-it, Shift-click or Shift-drag to select several, and right-click or press **Delete** to remove them. Events snap to the
-toolbar's **Snap**.
+**Playing it.** The transport plays from the **cursor**, the dimmed line: ▶ plays (and becomes ❚❚ to pause, which holds
+the music where it is), ■ stops and puts the cursor back where the playback began, and the buttons either side move the
+cursor to the start, back or forward a beat, and to the end. A click on the ruler plays from there; its right-click can
+just move the cursor there. The readout shows the time and the bar and beat. Click a section's button to move to it as
+the music's [transitions](#transitions) say, just as a game would, or to play from it when it is silent. Click a
+stinger to lay it over the music. **Intensity** previews which stems an intensity brings in. With **Follow** on, the
+view scrolls to keep the playhead in sight.
+
+**Zooming.** The mouse wheel over the arrangement zooms about the pointer (Shift+wheel scrolls sideways); − and +
+zoom about the middle, and the fit button shows the whole music.
+
+**Events.** In the event track lanes: click an empty spot for an event (named as the track's last one), drag along a lane
+for one that lasts, drag events to move them in time and across lanes (to another track), Shift-click or Shift-drag to
+select several. Drag an event's right edge to make it last (a moment becomes one that lasts), and a lasting event's left
+edge to move its start, its end kept. With **Snap** on, all of it lands on the grid; off, anywhere.
+
+**Menus.** Right-click a part of the arrangement for what can be done to it:
+
+| Right-click | Menu |
+|---|---|
+| A section (in its lane or its toolbar button) | Play from here, Start the music here, Loop, Rename, Duplicate (after the last section), Delete (not the last one) |
+| An event (or the selection it is in) | Play from here, Duplicate (right after them), Make it last a beat or Make a moment, Delete |
+| An empty spot of a track, or its name | Add an event here, Play from here, Add an event track, Delete the track |
+| A stem | Remove stem (its sample stays in the project) |
+| The ruler | Play from here, Move the cursor here |
 
 | Setting | Meaning |
 |---|---|
 | **Intensity** | 0 to 100%: hear the stems that have an intensity range at this intensity, as a game sets `music.intensity`. |
-| **Snap** | How finely events snap: a whole beat down to an eighth of one, or a third or a sixth for triplets. |
+| **Snap** | On: events land on the grid of the division beside it, a whole beat down to an eighth of one, or a third or a sixth for triplets. Off: anywhere. Sections always span whole bars. |
 | **Metronome** | A tick on every beat while the music plays, the first of each bar higher. |
 | **Onsets** | Marks on each stem where a sound in it starts, to line beats and events up with. |
+| **Follow** | Keep the playhead in view while it plays. |
+
+**Keys**, while the tab has focus (click in it; the keyboard icon's tooltip lists them too):
+
+| Key | Does |
+|---|---|
+| **Space** | Play, or pause; again goes on from there (from the cursor, if it was moved meanwhile) |
+| **Home** / **End** | The cursor to the start / the end of the last section |
+| **,** / **.** | The cursor back / forward a beat |
+| **Esc** | Select nothing |
+| **Delete** | Delete the selected events, or the selected section |
+| **Ctrl+D** | Duplicate the selected events, or the selected section |
+| **Ctrl+A** | Select every event |
+| **←** / **→** | Nudge the selected events a grid step (a sixteenth of a beat with Snap off; **Shift**: a bar) |
+| **↑** / **↓** | Move them a track up / down |
+| **N** | Snap on / off |
+| **M** | Metronome on / off |
+| **F** | Follow on / off |
+| **+** / **−** / **0** | Zoom in / out / to fit |
 
 ### Clock
 

@@ -47,7 +47,7 @@ export {
   ChevronLeftIcon, ChevronRightIcon, SidebarIcon, HomeIcon, CloseIcon, CopyIcon, SearchIcon, ImageIcon, HashIcon,
   UpdateIcon, RestartUpdateIcon, FlaskIcon, DesktopIcon, DownloadIcon, PlaceIcon, ExternalLinkIcon, CheckCircleIcon, LockIcon, UnlockIcon,
   SpeakerIcon, MuteIcon, SoloIcon, BusIcon, SendIcon, DuckIcon, SnapshotIcon, MarkerIcon, StingerIcon, WaveformIcon,
-  MeterIcon, MetronomeIcon, CaptionIcon, OnsetIcon, AccountIcon, SignOutIcon, WarningIcon,
+  MeterIcon, MetronomeIcon, CaptionIcon, OnsetIcon, AccountIcon, SignOutIcon, WarningIcon, KeyboardIcon, FollowIcon, FitWidthIcon,
 } from './icons';
 export type { SliderProps } from './Slider';
 export { sliderScale, quantize } from './sliderScale';

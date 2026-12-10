@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
-import { AudioManager, MusicPlayer, parseMusic } from 'cleo'
+import { AudioManager, MusicPlayer, parseMusic, sectionStart } from 'cleo'
 import type { MusicData } from 'cleo'
 import { useCleoEngine } from '../EngineContext'
 import { useDocument } from '../DocumentContext'
@@ -32,16 +32,30 @@ export interface MusicSession {
   rename: (name: string) => void
   selection: MusicSelection
   select: (s: MusicSelection) => void
-  /** Events snap to 1/`snap` of a beat. */
+  /** Events snap to 1/`snap` of a beat, while `snapOn`; off, they go anywhere (sections keep to whole bars). */
   snap: number
   setSnap: (division: number) => void
-  /** The preview: play from a section (or the start), move, stop, a stinger, the intensity. */
+  snapOn: boolean
+  setSnapOn: (on: boolean) => void
+  /**
+   * The preview: play from a section, the cursor or anywhere, pause and resume, move, stop, a stinger, the intensity.
+   * The cursor is where Play starts and a pause holds: the transport's steps and the ruler move it.
+   */
   preview: {
     playing: boolean
+    paused: boolean
     play: (section?: string) => void
     /** Play from music seconds `t` (a click on the ruler). */
     playFrom: (t: number) => void
+    /** Space: pause what plays, go on from a pause (or from the cursor, if it moved), else play from the cursor. */
+    toggle: () => void
+    pause: () => void
+    /** Move the cursor to music seconds `t`: what plays goes on from there, a pause holds there. */
+    seek: (t: number) => void
+    /** The cursor (music seconds). */
+    cursor: () => number
     goTo: (section: string) => void
+    /** Fade out and stop; the cursor goes back to where the playback began. */
     stop: () => void
     stinger: (name: string) => void
     intensity: number
@@ -75,6 +89,7 @@ export function MusicEditorProvider({ children }: { children: React.ReactNode })
   const loadedIdRef = useRef<string | null>(null)
   const [selection, select] = useState<MusicSelection>(null)
   const [snap, setSnap] = useState(4)
+  const [snapOn, setSnapOn] = useState(true)
 
   // Adopt the tab's asset when the tab changes, never on a library change (a save rewrites the library).
   useEffect(() => {
@@ -94,6 +109,12 @@ export function MusicEditorProvider({ children }: { children: React.ReactNode })
   const playerRef = useRef<MusicPlayer | null>(null)
   const clicksRef = useRef<ClickScheduler | null>(null)
   const [playing, setPlaying] = useState(false)
+  const [paused, setPaused] = useState(false)
+  // Where Play starts and a pause holds; where the playback began, which Stop goes back to.
+  const cursorRef = useRef(0)
+  const startedRef = useRef(0)
+  // The pause's own position, so a resume can tell a cursor moved meanwhile (play from there) from one left alone.
+  const pausedAtRef = useRef<number | null>(null)
   const [intensity, setIntensityState] = useState(1)
   const [metronome, setMetronome] = useState(false)
   const metronomeRef = useRef(metronome)
@@ -128,7 +149,10 @@ export function MusicEditorProvider({ children }: { children: React.ReactNode })
     return () => { cancelAnimationFrame(raf); clicksRef.current?.stopAll() }
   }, [playing])
   // A tab switch or close stops it.
-  useEffect(() => () => { playerRef.current?.dispose(); playerRef.current = null; clicksRef.current?.stopAll() }, [editingMusicId])
+  useEffect(() => () => {
+    playerRef.current?.dispose(); playerRef.current = null; clicksRef.current?.stopAll()
+    setPaused(false); cursorRef.current = 0; startedRef.current = 0; pausedAtRef.current = null
+  }, [editingMusicId])
 
   const apply = useCallback((next: MusicAsset) => {
     setAsset(next)
@@ -165,21 +189,70 @@ export function MusicEditorProvider({ children }: { children: React.ReactNode })
     return playerRef.current
   }, [intensity])
 
-  const preview = useMemo<MusicSession['preview']>(() => ({
-    playing, intensity, metronome, setMetronome,
-    play: section => { const p = ensurePlayer(); if (!p) return; p.stop(0.05); p.play(section ?? null); setPlaying(true) },
-    playFrom: t => { const p = ensurePlayer(); if (!p) return; p.playFrom(t); setPlaying(true) },
-    goTo: section => { const p = ensurePlayer(); if (!p) return; if (p.isPlaying) p.goTo(section); else { p.play(section); setPlaying(true) } },
-    stop: () => { playerRef.current?.stop(0.4); clicksRef.current?.stopAll(); setPlaying(false) },
+  const preview = useMemo<MusicSession['preview']>(() => {
+    const playFrom = (t: number) => {
+      const p = ensurePlayer(); if (!p) return
+      const at = Math.max(0, t)
+      p.playFrom(at); cursorRef.current = at; startedRef.current = at; pausedAtRef.current = null
+      setPaused(false); setPlaying(true)
+    }
+    const pause = () => {
+      const p = playerRef.current
+      if (!p?.isPlaying) return
+      p.pause()
+      const at = p.pausedTime ?? p.musicTime ?? cursorRef.current
+      cursorRef.current = at; pausedAtRef.current = at
+      clicksRef.current?.stopAll(); setPlaying(false); setPaused(true)
+    }
+    const resume = () => {
+      const p = playerRef.current
+      if (!p || !p.isPaused) { playFrom(cursorRef.current); return }
+      if (pausedAtRef.current !== null && Math.abs(pausedAtRef.current - cursorRef.current) > 1e-6) { playFrom(cursorRef.current); return }
+      p.resume(); pausedAtRef.current = null; setPaused(false); setPlaying(true)
+    }
+    return {
+      playing, paused, intensity, metronome, setMetronome,
+      play: section => {
+        const p = ensurePlayer(); if (!p) return
+        p.stop(0.05); p.play(section ?? null)
+        // The cursor at that section's start (the music's start section by default).
+        const m = assetRef.current?.music
+        const s = m ? (section ? m.sections.find(x => x.id === section || x.name === section) : m.sections.find(x => x.id === m.start) ?? m.sections[0]) : undefined
+        const at = m && s ? sectionStart(m, s) : 0
+        cursorRef.current = at; startedRef.current = at; pausedAtRef.current = null
+        setPaused(false); setPlaying(true)
+      },
+      playFrom, pause,
+      toggle: () => {
+        const p = playerRef.current
+        if (p?.isPlaying) pause()
+        else resume()
+      },
+      seek: t => {
+        const at = Math.max(0, t)
+        const p = playerRef.current
+        if (p?.isPlaying) { playFrom(at); return }
+        cursorRef.current = at
+      },
+      cursor: () => cursorRef.current,
+      goTo: section => { const p = ensurePlayer(); if (!p) return; if (p.isPlaying) p.goTo(section); else { p.play(section); setPaused(false); setPlaying(true) } },
+      stop: () => {
+        playerRef.current?.stop(0.4); clicksRef.current?.stopAll()
+        cursorRef.current = startedRef.current; pausedAtRef.current = null
+        setPaused(false); setPlaying(false)
+      },
     stinger: name => { const p = ensurePlayer(); p?.stinger(name) },
     setIntensity: v => { setIntensityState(v); if (playerRef.current) playerRef.current.intensity = v },
-    // The music's time as heard: continuous across a loop going round, where the section's own clock starts over.
-    musicTime: () => {
-      const p = playerRef.current
-      return p && p.isPlaying ? p.musicTime : null
-    },
-    section: () => playerRef.current?.section ?? '',
-  }), [playing, intensity, metronome, ensurePlayer])
+      // The music's time as heard: continuous across a loop going round, where the section's own clock starts over.
+      // Paused, where it holds.
+      musicTime: () => {
+        const p = playerRef.current
+        if (p?.isPlaying) return p.musicTime
+        return p?.isPaused ? cursorRef.current : null
+      },
+      section: () => playerRef.current?.section ?? '',
+    }
+  }, [playing, paused, intensity, metronome, ensurePlayer])
 
   const save = useCallback(() => { if (assetRef.current) saveMusicAsset(assetRef.current) }, [saveMusicAsset])
   useEffect(() => {
@@ -190,7 +263,7 @@ export function MusicEditorProvider({ children }: { children: React.ReactNode })
 
   const value = useMemo<MusicSession>(() => ({
     asset, music: asset?.music ?? null, edit, rename, selection, select,
-    snap, setSnap, preview,
-  }), [asset, edit, rename, selection, snap, preview])
+    snap, setSnap, snapOn, setSnapOn, preview,
+  }), [asset, edit, rename, selection, snap, snapOn, preview])
   return <MusicContext.Provider value={value}>{children}</MusicContext.Provider>
 }

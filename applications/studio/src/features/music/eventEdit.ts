@@ -182,3 +182,41 @@ export function setEventTrack(m: MusicData, key: string, trackId: string): { mus
   const r = moveEvents(m, [key], 0, to - from)
   return { music: r.music, key: r.keys[0] ?? key }
 }
+
+/** An event's start moved to `beat`, lasting `length` beats (0: a moment): its end kept by a head drag. Returns its new key. */
+export function setEventStart(m: MusicData, key: string, beat: number, length: number): { music: MusicData; key: string } {
+  return withEvent(m, key, e => {
+    const { length: _old, ...rest } = e
+    const at = beatOf(Math.max(0, beat))
+    return length > 0 ? { ...rest, beat: at, length: beatOf(length) } : { ...rest, beat: at }
+  })
+}
+
+/** Where the events of `keys` lie: their first beat and the beat the last one ends (a hold's end, a moment's beat). */
+export function eventsSpan(m: MusicData, keys: readonly string[]): { from: number; to: number } | null {
+  let from = Infinity, to = -Infinity
+  for (const key of keys) {
+    const hit = eventAt(m, key)
+    if (!hit) continue
+    from = Math.min(from, hit.event.beat)
+    to = Math.max(to, hit.event.beat + (hit.event.length ?? 0))
+  }
+  return from === Infinity ? null : { from, to }
+}
+
+/**
+ * Copies of the events of `keys`, `by` beats later, each on its own track (an existing one of the same beat and name
+ * is replaced). Returns the music and the copies' keys, so the selection can move to them.
+ */
+export function duplicateEvents(m: MusicData, keys: readonly string[], by: number): { music: MusicData; keys: string[] } {
+  let music = m
+  const out: string[] = []
+  for (const key of keys) {
+    const hit = eventAt(m, key)
+    if (!hit) continue
+    const r = addEvent(music, hit.track.id, { ...hit.event, beat: hit.event.beat + by })
+    music = r.music
+    out.push(r.key)
+  }
+  return { music, keys: out }
+}

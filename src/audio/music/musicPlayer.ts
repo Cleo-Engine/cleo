@@ -120,6 +120,13 @@ export class MusicPlayer {
     /** Whether it is playing (or about to). */
     public get isPlaying(): boolean { return this._segments.length > 0 || !!this._pending; }
     public get isPaused(): boolean { return !!this._paused; }
+    /** The music time (seconds from bar 1 beat 1) a paused player holds, where `resume` goes on from; null when not paused. */
+    public get pausedTime(): number | null {
+        const p = this._paused;
+        if (!p) return null;
+        const section = sectionNamed(this._data, p.section);
+        return section ? sectionStart(this._data, section) + p.pos : null;
+    }
 
     /** The segment heard at audio time `t`: the latest one started by then. */
     private _segmentAt(t: number): Segment | null {

@@ -1,24 +1,29 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { musicBarSeconds, musicPartId, sectionStart, sectionLength, tempoMap } from 'cleo'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { isTextEntryEvent, musicBarSeconds, musicPartId, sectionStart, sectionLength, tempoMap } from 'cleo'
 import type { MusicData, TempoMap } from 'cleo'
 import {
-  DocScope, Select, Slider, cn, PlayIcon, StopIcon, StingerIcon, MetronomeIcon, OnsetIcon,
-  JOINED_GROUP_CLASS, JOINED_DIVIDER_CLASS,
+  DocScope, Select, Slider, cn, PlayIcon, StingerIcon, MetronomeIcon, OnsetIcon, SnapIcon, KeyboardIcon, FollowIcon,
+  FitWidthIcon, JOINED_GROUP_CLASS, JOINED_DIVIDER_CLASS, useContextMenu, type MenuEntry,
 } from '@cleo/app-kit/ui'
-import { NoteLanes, RegionLane, TimeRuler } from '@cleo/app-kit/timeline'
+import { NoteLanes, RegionLane, TimeRuler, TransportBar } from '@cleo/app-kit/timeline'
 import { WaveformView } from '@cleo/app-kit/audio'
 import { useCleoEngine } from '../EngineContext'
 import { useSamplePeaks } from '../sound/samplePeaks'
 import { detectOnsets } from '../sound/sliceDetect'
 import { SNAP_DIVISIONS, useMusic } from './MusicEditorContext'
-import { addEvent, addTrack, eventKey, moveEvents, nextEventName, removeEvents, setEventLength, snapBeat } from './eventEdit'
+import {
+  addEvent, addTrack, duplicateEvents, eventAt, eventKey, eventsSpan, moveEvents, nextEventName, removeEvents, removeTrack,
+  setEventLength, setEventStart, snapBeat,
+} from './eventEdit'
+import { barAfterSections, duplicateSection, removeSection, setSectionLoop, setStartSection } from './sectionEdit'
 
 // The music tab's arrangement, in the viewport's place: the music along bars — its sections (drag to move and resize,
-// across empty lane to make one, double-click to rename), its event tracks (a lane each, its events named on it: click
-// for an event, drag for one that lasts, drag events to move them), a lane per stem with its waveform placed on the
-// music's clock (and, on demand, where each sound in it starts) — with the preview's transport, its sections and
-// stingers to play, its metronome, and its intensity. Its settings are in Properties. Every bar and beat follows the
-// music's tempo map.
+// across empty lane to make one, double-click to rename, right-click for their menu), its event tracks (a lane each,
+// its events named on it: click for an event, drag for one that lasts, drag events to move them, either edge to stretch
+// them), a lane per stem with its waveform placed on the music's clock (and, on demand, where each sound in it starts)
+// — with the preview's transport (play, pause, a cursor to play from), its sections and stingers to play, the snap, its
+// metronome, and its intensity. The wheel zooms; the keys are in the keyboard button's tooltip. Its settings are in
+// Properties. Every bar and beat follows the music's tempo map.
 
 const HEADER = 150
 const RULER = 22
@@ -28,6 +33,27 @@ const TRACK_COLORS = ['#e0b24a', '#5bb0d0', '#d06a5b', '#9a7cf0', '#6cc08a', '#d
 const STEM = 46
 const SECTION_COLORS = ['#7c6cf0', '#3fa7a0', '#d0884a', '#c25b8e', '#5b8fd0', '#8fae4a']
 const SNAP_LABEL: Record<number, string> = { 1: '1 beat', 2: '1/2 beat', 3: '1/3 beat', 4: '1/4 beat', 6: '1/6 beat', 8: '1/8 beat' }
+const MIN_PX_PER_BAR = 12, MAX_PX_PER_BAR = 800
+/** With the snap off, the arrow keys nudge by a sixteenth of a beat. */
+const FREE_NUDGE = 1 / 16
+
+/** The keys the music tab binds (while it has focus), for the keyboard button's tooltip and the docs. */
+export const MUSIC_TAB_KEYS: readonly [string, string][] = [
+  ['Space', 'Play / pause'],
+  ['Home / End', 'Cursor to the start / end'],
+  [', / .', 'Cursor back / forward a beat'],
+  ['Esc', 'Select nothing'],
+  ['Delete', 'Delete the selected events or section'],
+  ['Ctrl+D', 'Duplicate the selection'],
+  ['Ctrl+A', 'Select every event'],
+  ['← / →', 'Nudge the selected events a grid step (Shift: a bar)'],
+  ['↑ / ↓', 'Move them a track up / down'],
+  ['N', 'Snap on / off'],
+  ['M', 'Metronome'],
+  ['F', 'Follow the playhead'],
+  ['+ / − / 0', 'Zoom in / out / to fit'],
+  ['Wheel', 'Zoom about the pointer (Shift+wheel: scroll)'],
+]
 
 /** Bars on the music's tempo map: where bar `b` starts, and the bar (fractional) at music seconds `t`. */
 function barClock(map: TempoMap) {
@@ -36,40 +62,93 @@ function barClock(map: TempoMap) {
   return { secondsAtBar, barAtSeconds }
 }
 
+const isField = (el: EventTarget | null) => !!(el as HTMLElement | null)?.closest?.('input, select, textarea, [contenteditable="true"]')
+
 export default function MusicTabView() {
   const { editorMode, soundSamples } = useCleoEngine()
-  const { asset, music, edit, rename, selection, select, preview, snap, setSnap } = useMusic()
+  const { asset, music, edit, rename, selection, select, preview, snap, setSnap, snapOn, setSnapOn } = useMusic()
   const [pxPerBar, setPxPerBar] = useState(48)
   const [showOnsets, setShowOnsets] = useState(false)
+  const [follow, setFollow] = useState(true)
+  const [renameRequest, setRenameRequest] = useState<{ id: string } | null>(null)
+  const rootRef = useRef<HTMLDivElement>(null)
   const scrollRef = useRef<HTMLDivElement>(null)
   const headRef = useRef<HTMLDivElement>(null)
+  const menu = useContextMenu('Music')
   const map = useMemo(() => (music ? tempoMap(music) : null), [music])
+  const barSec = music ? musicBarSeconds(music) : 1
+  const pxPerSec = pxPerBar / barSec
+  // A zoom keeps the time under the pointer where it was: the scroll is set once the new width is laid out.
+  const anchor = useRef<{ t: number; x: number } | null>(null)
+  const zoomRef = useRef({ pxPerSec, setPxPerBar })
+  zoomRef.current = { pxPerSec, setPxPerBar }
 
-  // The playhead follows the preview's clock, without re-rendering the arrangement.
+  // The playhead follows the preview's clock (or holds where a pause or the cursor is), without re-rendering the
+  // arrangement; with Follow on, the arrangement scrolls to keep it in view while it plays.
   useEffect(() => {
     let raf = 0
     const tick = () => {
-      const t = preview.musicTime()
       const el = headRef.current
       if (el && music) {
-        if (t === null) el.style.display = 'none'
-        else { el.style.display = 'block'; el.style.transform = `translateX(${(t / musicBarSeconds(music)) * pxPerBar}px)` }
+        const heard = preview.musicTime()
+        const t = heard ?? preview.cursor()
+        const x = t * (pxPerBar / musicBarSeconds(music))
+        el.style.transform = `translateX(${x}px)`
+        el.style.opacity = heard === null ? '0.45' : '1'
+        const view = scrollRef.current
+        if (follow && preview.playing && view && heard !== null && (x < view.scrollLeft || x > view.scrollLeft + view.clientWidth - 40))
+          view.scrollLeft = Math.max(0, x - 40)
       }
       raf = requestAnimationFrame(tick)
     }
     raf = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(raf)
-  }, [preview, music, pxPerBar])
+  }, [preview, music, pxPerBar, follow])
+
+  // The wheel zooms about the pointer; Shift+wheel scrolls sideways (the browser's own). A native listener: React's
+  // wheel handler is passive and could not stop the page scrolling.
+  useEffect(() => {
+    const el = scrollRef.current
+    if (!el) return
+    const onWheel = (e: WheelEvent) => {
+      if (e.shiftKey || e.deltaY === 0) return
+      e.preventDefault()
+      const { pxPerSec: pps, setPxPerBar: set } = zoomRef.current
+      const r = el.getBoundingClientRect()
+      const x = e.clientX - r.left
+      anchor.current = { t: (x + el.scrollLeft) / pps, x }
+      set(p => Math.min(MAX_PX_PER_BAR, Math.max(MIN_PX_PER_BAR, e.deltaY < 0 ? p * 1.15 : p / 1.15)))
+    }
+    el.addEventListener('wheel', onWheel, { passive: false })
+    return () => el.removeEventListener('wheel', onWheel)
+  }, [editorMode, asset?.id])
+  useLayoutEffect(() => {
+    const el = scrollRef.current, a = anchor.current
+    if (!el || !a) return
+    anchor.current = null
+    el.scrollLeft = Math.max(0, a.t * pxPerSec - a.x)
+  }, [pxPerSec])
 
   if (editorMode !== 'music' || !asset || !music || !map) return null
-  const pxPerSec = pxPerBar / musicBarSeconds(music)
   const { secondsAtBar, barAtSeconds } = barClock(map)
   const lastBar = Math.max(16, ...music.sections.map(s => s.startBar - 1 + s.bars)) + 4
   const end = secondsAtBar(lastBar + 1)
   const width = end * pxPerSec
+  const musicEnd = secondsAtBar(barAfterSections(music))
   const snapBar = (t: number) => secondsAtBar(Math.max(1, Math.round(barAtSeconds(t))))
-  const snapTime = (t: number) => map.secondsAtBeat(snapBeat(map.beatAtSeconds(Math.max(0, t)), snap))
+  // Snap on: events on the grid of 1/`snap` beat. Off: anywhere (kept to a millionth of a beat, as the music keeps them).
+  const beatOfTime = (t: number) => {
+    const b = map.beatAtSeconds(Math.max(0, t))
+    return snapOn ? snapBeat(b, snap) : Math.round(b * 1e6) / 1e6
+  }
+  const snapTime = (t: number) => map.secondsAtBeat(beatOfTime(t))
   const sampleName = (id: string) => soundSamples.find(s => s.id === id)?.name ?? 'missing sample'
+  const barBeat = (t: number) => { const w = map.barAt(map.beatAtSeconds(Math.max(0, t))); return `bar ${w.bar}.${Math.floor(w.beatInBar + 1e-6) + 1}` }
+  /** The time `n` whole beats from where the playhead (or the cursor) is. */
+  const beatsFrom = (n: number) => {
+    const t = preview.musicTime() ?? preview.cursor()
+    return Math.max(0, map.secondsAtBeat(Math.round(map.beatAtSeconds(t)) + n))
+  }
 
   const regions = music.sections.map((s, i) => ({
     id: s.id, label: s.loop ? `${s.name} ↻` : s.name,
@@ -81,10 +160,10 @@ export default function MusicTabView() {
     (m: MusicData) => ({ ...m, sections: m.sections.map(s => (s.id === id ? { ...s, startBar, bars } : s)) }),
     { label: 'Move section', ...(final ? {} : { coalesce: `section:${id}` }) })
 
-  const beatOfTime = (t: number) => snapBeat(map.beatAtSeconds(Math.max(0, t)), snap)
   // The event tracks' events in seconds, a lane per track; selected ones by their keys.
   const tracks = music.eventTracks ?? []
-  const selectedEvents = new Set(selection?.kind === 'event' ? selection.keys : [])
+  const selectedKeys = selection?.kind === 'event' ? selection.keys : []
+  const selectedEvents = new Set(selectedKeys)
   const trackEvents = tracks.flatMap((track, lane) => track.events.map(e => {
     const t = map.secondsAtBeat(e.beat), key = eventKey(track.id, e)
     return { id: key, t, lane, label: e.name, length: e.length ? map.secondsAtBeat(e.beat + e.length) - t : 0, selected: selectedEvents.has(key) }
@@ -95,32 +174,183 @@ export default function MusicTabView() {
     edit(m => { const r = addTrack(m); made = r.id; return r.music }, { label: 'Add event track' })
     return made
   }
-  const rulerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    const r = e.currentTarget.getBoundingClientRect()
-    preview.playFrom(Math.max(0, (e.clientX - r.left) / pxPerSec))
+
+  // ---- What the menus and the keys do --------------------------------------------------------------------------
+  const addEventAt = (t: number, lane: number, length = 0) => {
+    const track = tracks[lane]
+    if (!track) return
+    const beat = beatOfTime(t)
+    const beats = length > 0 ? beatOfTime(t + length) - beat : 0
+    let key = ''
+    edit(m => { const r = addEvent(m, track.id, { beat, name: nextEventName(track), ...(beats > 0 ? { length: beats } : {}) }); key = r.key; return r.music }, { label: 'Add event' })
+    select({ kind: 'event', keys: [key] })
   }
+  const deleteEvents = (keys: readonly string[]) => { if (!keys.length) return; edit(m => removeEvents(m, keys), { label: 'Delete events' }); select(null) }
+  /** Copies of the events, right after them (by their span, or a grid step when they are one moment). */
+  const duplicateEventsOf = (keys: readonly string[]) => {
+    const span = eventsSpan(music, keys)
+    if (!span) return
+    const by = Math.max(span.to - span.from, snapOn ? 1 / snap : 1)
+    let made: string[] = []
+    edit(m => { const r = duplicateEvents(m, keys, by); made = r.keys; return r.music }, { label: 'Duplicate events' })
+    select({ kind: 'event', keys: made })
+  }
+  const nudgeEvents = (keys: readonly string[], beats: number, lanes: number) => {
+    if (!keys.length) return
+    let moved: string[] = []
+    edit(m => { const r = moveEvents(m, keys, beats, lanes); moved = r.keys; return r.music }, { label: 'Move events' })
+    select({ kind: 'event', keys: moved })
+  }
+  const setLength = (keys: readonly string[], beats: number) =>
+    edit(m => keys.reduce((acc, k) => setEventLength(acc, k, beats), m), { label: beats > 0 ? 'Event length' : 'Make moment' })
+  const duplicateSectionOf = (id: string) => {
+    let made = ''
+    edit(m => { const r = duplicateSection(m, id); made = r.id; return r.music }, { label: 'Duplicate section' })
+    if (made) select({ kind: 'section', id: made })
+  }
+  const deleteSection = (id: string) => {
+    const next = removeSection(music, id)
+    if (!next) return
+    edit(() => next, { label: 'Delete section' })
+    select(null)
+  }
+  const zoomBy = (f: number) => {
+    const el = scrollRef.current
+    if (el) anchor.current = { t: (el.scrollLeft + el.clientWidth / 2) / pxPerSec, x: el.clientWidth / 2 }
+    setPxPerBar(p => Math.min(MAX_PX_PER_BAR, Math.max(MIN_PX_PER_BAR, p * f)))
+  }
+  const fit = () => {
+    const el = scrollRef.current
+    if (!el) return
+    const bars = Math.max(1, barAfterSections(music) - 1)
+    setPxPerBar(Math.min(MAX_PX_PER_BAR, Math.max(MIN_PX_PER_BAR, (el.clientWidth - 40) / bars)))
+    el.scrollLeft = 0
+  }
+
+  const sectionMenu = (id: string, e: React.MouseEvent) => {
+    const s = music.sections.find(x => x.id === id)
+    if (!s) return
+    select({ kind: 'section', id })
+    const only = music.sections.length <= 1
+    menu.open(e, [
+      { kind: 'item', label: 'Play from here', icon: <PlayIcon />, onSelect: () => preview.play(id) },
+      { kind: 'item', label: 'Start the music here', checked: music.start === id, title: 'The section a Music node plays first', onSelect: () => edit(m => setStartSection(m, id), { label: 'Start section' }) },
+      { kind: 'item', label: 'Loop', checked: s.loop, title: 'Play it round until a move leaves it', onSelect: () => edit(m => setSectionLoop(m, id, !s.loop), { label: s.loop ? 'Loop off' : 'Loop on' }) },
+      { kind: 'separator' },
+      { kind: 'item', label: 'Rename', shortcut: 'Double-click', onSelect: () => setRenameRequest({ id }) },
+      { kind: 'item', label: 'Duplicate', shortcut: 'Ctrl+D', title: 'A copy after the last section', onSelect: () => duplicateSectionOf(id) },
+      { kind: 'item', label: 'Delete', shortcut: 'Delete', danger: true, disabled: only, title: only ? 'Music needs one section' : undefined, onSelect: () => deleteSection(id) },
+    ])
+  }
+  const eventMenu = (ids: readonly string[], e: React.MouseEvent) => {
+    const first = trackEvents.find(n => ids.includes(n.id))
+    const lasts = ids.some(id => (eventAt(music, id)?.event.length ?? 0) > 0)
+    const several = ids.length > 1 ? ` (${ids.length})` : ''
+    menu.open(e, [
+      { kind: 'item', label: 'Play from here', icon: <PlayIcon />, disabled: !first, onSelect: () => first && preview.playFrom(first.t) },
+      { kind: 'separator' },
+      { kind: 'item', label: `Duplicate${several}`, shortcut: 'Ctrl+D', onSelect: () => duplicateEventsOf(ids) },
+      lasts
+        ? { kind: 'item', label: `Make a moment${several}`, title: 'No length: it fires once, at its beat', onSelect: () => setLength(ids, 0) }
+        : { kind: 'item', label: `Make it last a beat${several}`, title: 'A length its listeners read (drag its end to change it)', onSelect: () => setLength(ids, 1) },
+      { kind: 'item', label: `Delete${several}`, shortcut: 'Delete', danger: true, onSelect: () => deleteEvents(ids) },
+    ])
+  }
+  const laneMenu = (t: number, lane: number, e: React.MouseEvent) => {
+    const track = tracks[lane]
+    menu.open(e, [
+      { kind: 'item', label: 'Add an event here', disabled: !track, onSelect: () => addEventAt(t, lane) },
+      { kind: 'item', label: 'Play from here', icon: <PlayIcon />, onSelect: () => preview.playFrom(t) },
+      { kind: 'separator' },
+      { kind: 'item', label: 'Add an event track', onSelect: () => { newTrack() } },
+      ...(track ? [{ kind: 'item', label: `Delete track "${track.name}"`, danger: true, title: 'The track and its events', onSelect: () => { edit(m => removeTrack(m, track.id), { label: 'Delete event track' }); select(null) } } as MenuEntry] : []),
+    ])
+  }
+  const stemMenu = (id: string, e: React.MouseEvent) => {
+    select({ kind: 'stem', id })
+    menu.open(e, [
+      { kind: 'item', label: 'Remove stem', danger: true, title: 'The stem leaves the music; its sample stays in the project',
+        onSelect: () => { edit(m => ({ ...m, stems: m.stems.filter(s => s.id !== id) }), { label: 'Remove stem' }); select(null) } },
+    ])
+  }
+  const rulerTime = (e: { clientX: number; currentTarget: Element }) => Math.max(0, (e.clientX - e.currentTarget.getBoundingClientRect().left) / pxPerSec)
+  const rulerMenu = (e: React.MouseEvent<HTMLDivElement>) => {
+    const t = rulerTime(e)
+    menu.open(e, [
+      { kind: 'item', label: 'Play from here', icon: <PlayIcon />, onSelect: () => preview.playFrom(t) },
+      { kind: 'item', label: 'Move the cursor here', title: 'Where Play (Space) starts', onSelect: () => preview.seek(t) },
+    ])
+  }
+
+  const onKeyDown = (e: React.KeyboardEvent) => {
+    if (e.defaultPrevented || isTextEntryEvent(e.nativeEvent) || e.altKey || e.metaKey) return
+    const k = e.key
+    const keys = selectedKeys
+    if (e.ctrlKey) {
+      if (k === 'd' || k === 'D') {
+        e.preventDefault()
+        if (keys.length) duplicateEventsOf(keys)
+        else if (selection?.kind === 'section') duplicateSectionOf(selection.id)
+      } else if (k === 'a' || k === 'A') {
+        e.preventDefault()
+        select({ kind: 'event', keys: tracks.flatMap(t => t.events.map(ev => eventKey(t.id, ev))) })
+      }
+      return
+    }
+    const step = e.shiftKey ? music.beatsPerBar : snapOn ? 1 / snap : FREE_NUDGE
+    switch (k) {
+      case ' ': e.preventDefault(); preview.toggle(); break
+      case 'Home': e.preventDefault(); preview.seek(0); break
+      case 'End': e.preventDefault(); preview.seek(musicEnd); break
+      case ',': preview.seek(beatsFrom(-1)); break
+      case '.': preview.seek(beatsFrom(1)); break
+      case 'Escape': select(null); break
+      case 'Delete': case 'Backspace':
+        e.preventDefault()
+        if (keys.length) deleteEvents(keys)
+        else if (selection?.kind === 'section') deleteSection(selection.id)
+        break
+      case 'ArrowLeft': case 'ArrowRight':
+        if (keys.length) { e.preventDefault(); nudgeEvents(keys, k === 'ArrowLeft' ? -step : step, 0) }
+        break
+      case 'ArrowUp': case 'ArrowDown':
+        if (keys.length) { e.preventDefault(); nudgeEvents(keys, 0, k === 'ArrowUp' ? -1 : 1) }
+        break
+      case 'n': case 'N': setSnapOn(!snapOn); break
+      case 'm': case 'M': preview.setMetronome(!preview.metronome); break
+      case 'f': case 'F': setFollow(v => !v); break
+      case '+': case '=': zoomBy(1.5); break
+      case '-': case '_': zoomBy(1 / 1.5); break
+      case '0': fit(); break
+    }
+  }
+
   const toggle = (on: boolean) => cn('px-2 py-1', on ? 'bg-primary/20 text-highlight' : 'text-dim hover:text-fg')
+  const keysTitle = `Keys, while the music tab has focus:\n${MUSIC_TAB_KEYS.map(([key, does]) => `${key}: ${does}`).join('\n')}`
 
   return (
     <DocScope page='studio/music'>
-      <div className='absolute inset-0 flex flex-col bg-surface-sunken text-fg'>
+      {/* Focus comes back here after a click (not into a field), so the keys keep working and Space never presses
+          the button last clicked. */}
+      <div ref={rootRef} tabIndex={-1} className='absolute inset-0 flex flex-col bg-surface-sunken text-fg outline-none'
+        onKeyDown={onKeyDown} onPointerUp={e => { if (!isField(e.target)) rootRef.current?.focus({ preventScroll: true }) }}>
         {/* Toolbar: the transport, the sections and stingers to play, the snap and the tools, the intensity, the zoom. */}
         <div className='flex shrink-0 flex-wrap items-center gap-2 border-b border-border px-2 py-1.5'>
           <input className='w-36 rounded border border-border bg-control px-1.5 py-0.5 text-ui-sm' value={asset.name}
             onChange={e => rename(e.target.value)} title='The music’s name, which its events carry' />
-          <div className={JOINED_GROUP_CLASS}>
-            <button type='button' className='px-2 py-1 text-dim hover:text-fg' title='Play from the music’s start section (or click the ruler to play from there)'
-              onClick={() => preview.play()}><span className='block h-3.5 w-3.5'><PlayIcon /></span></button>
-            <button type='button' className={cn(JOINED_DIVIDER_CLASS, 'px-2 py-1 text-dim hover:text-fg')} title='Stop, fading out'
-              onClick={() => preview.stop()}><span className='block h-3.5 w-3.5'><StopIcon /></span></button>
-          </div>
+          <TransportBar playing={preview.playing} onToggle={preview.toggle} onStop={preview.stop}
+            onToStart={() => preview.seek(0)} onToEnd={() => preview.seek(musicEnd)} onStep={n => preview.seek(beatsFrom(n))}
+            mode='seconds' duration={musicEnd} clock={() => preview.musicTime() ?? preview.cursor()}
+            extra={barBeat} extraTitle='Bar and beat on the music’s tempo map'
+            keys={{ toggle: 'Space', toStart: 'Home', toEnd: 'End', back: ',', forward: '.' }} />
           <span className='text-ui-xs tabular-nums text-dim' title='Tempo and meter at the start (Properties ▸ Clock)'>{music.tempo} bpm · {music.beatsPerBar}/4</span>
           {/* Each section: click to move there by the music's rules (play from it when silent). */}
           <div className='flex flex-wrap gap-1'>
             {music.sections.map((s, i) => (
               <button key={s.id} type='button' className='rounded border px-1.5 py-0.5 text-ui-xs hover:text-fg'
                 style={{ borderColor: SECTION_COLORS[i % SECTION_COLORS.length], color: preview.section() === s.name ? SECTION_COLORS[i % SECTION_COLORS.length] : undefined }}
-                title={`Move to ${s.name}, as the music's rules say (or play from it)`} onClick={() => preview.goTo(s.id)}>{s.name}</button>
+                title={`Move to ${s.name}, as the music's rules say (or play from it)`} onClick={() => preview.goTo(s.id)}
+                onContextMenu={e => sectionMenu(s.id, e)}>{s.name}</button>
             ))}
           </div>
           {music.stingers.length > 0 && (
@@ -133,26 +363,38 @@ export default function MusicTabView() {
               ))}
             </div>
           )}
-          {/* The grid events snap to, and the tools. */}
-          <Select className='w-24' value={String(snap)} title='Events snap to this much of a beat'
+          {/* The snap and the grid it snaps to, and the tools. */}
+          <div className={JOINED_GROUP_CLASS}>
+            <button type='button' className={toggle(snapOn)} onClick={() => setSnapOn(!snapOn)}
+              title={snapOn ? 'Snap (N): events land on the grid beside, sections on whole bars. Click to place events anywhere'
+                : 'Snap is off (N): events go anywhere; sections still span whole bars. Click to snap'}>
+              <span className='block h-3.5 w-3.5'><SnapIcon /></span></button>
+          </div>
+          <Select className={cn('w-24', !snapOn && 'opacity-50')} value={String(snap)} disabled={!snapOn} title='Events snap to this much of a beat'
             onChange={e => setSnap(Number(e.target.value))}>
             {SNAP_DIVISIONS.map(d => <option key={d} value={d}>{SNAP_LABEL[d]}</option>)}
           </Select>
           <div className={JOINED_GROUP_CLASS}>
             <button type='button' className={toggle(preview.metronome)}
-              title='Metronome: a tick on every beat while it plays' onClick={() => preview.setMetronome(!preview.metronome)}>
+              title='Metronome (M): a tick on every beat while it plays' onClick={() => preview.setMetronome(!preview.metronome)}>
               <span className='block h-3.5 w-3.5'><MetronomeIcon /></span></button>
             <button type='button' className={cn(JOINED_DIVIDER_CLASS, toggle(showOnsets))}
               title='Onsets: mark where each sound in the stems starts' onClick={() => setShowOnsets(v => !v)}>
               <span className='block h-3.5 w-3.5'><OnsetIcon /></span></button>
+            <button type='button' className={cn(JOINED_DIVIDER_CLASS, toggle(follow))}
+              title='Follow (F): keep the playhead in view while it plays' onClick={() => setFollow(v => !v)}>
+              <span className='block h-3.5 w-3.5'><FollowIcon /></span></button>
           </div>
+          <span className='block h-4 w-4 text-dim' title={keysTitle}><KeyboardIcon /></span>
           <div className='ml-auto flex items-center gap-2'>
             <div className='w-48'>
               <Slider label='Intensity' min={0} max={1} step={0.01} value={preview.intensity} onChange={preview.setIntensity} readoutClassName='w-[40px]' />
             </div>
             <div className={JOINED_GROUP_CLASS}>
-              <button type='button' className='px-2 py-0.5 text-dim hover:text-fg' title='Zoom out' onClick={() => setPxPerBar(p => Math.max(12, p / 1.5))}>−</button>
-              <button type='button' className={cn(JOINED_DIVIDER_CLASS, 'px-2 py-0.5 text-dim hover:text-fg')} title='Zoom in' onClick={() => setPxPerBar(p => Math.min(800, p * 1.5))}>+</button>
+              <button type='button' className='px-2 py-0.5 text-dim hover:text-fg' title='Zoom out (−, or the wheel)' onClick={() => zoomBy(1 / 1.5)}>−</button>
+              <button type='button' className={cn(JOINED_DIVIDER_CLASS, 'px-2 py-0.5 text-dim hover:text-fg')} title='Zoom in (+, or the wheel)' onClick={() => zoomBy(1.5)}>+</button>
+              <button type='button' className={cn(JOINED_DIVIDER_CLASS, 'px-2 py-1 text-dim hover:text-fg')} title='Zoom to fit the music (0)' onClick={fit}>
+                <span className='block h-3.5 w-3.5'><FitWidthIcon /></span></button>
             </div>
           </div>
         </div>
@@ -161,10 +403,11 @@ export default function MusicTabView() {
           {/* Row headers. */}
           <div className='shrink-0 border-r border-border' style={{ width: HEADER }}>
             <div style={{ height: RULER }} />
-            <div className='flex items-center px-2 text-ui-xs text-dim' style={{ height: LANE }} title='The music’s sections: drag across the lane to add one'>Sections</div>
+            <div className='flex items-center px-2 text-ui-xs text-dim' style={{ height: LANE }} title='The music’s sections: drag across the lane to add one, right-click one for its menu'>Sections</div>
             {tracks.map((track, i) => (
               <div key={track.id} className='flex items-center gap-1 border-t border-border/60 px-2 text-ui-xs' style={{ height: EVENT_LANE }}
-                title={`${track.name}: its events fire on the ${track.channel || 'Music node’s'} channel. Click for an event, drag for one that lasts`}>
+                title={`${track.name}: its events fire on the ${track.channel || 'Music node’s'} channel. Click for an event, drag for one that lasts`}
+                onContextMenu={e => laneMenu(preview.cursor(), i, e)}>
                 <span className='block h-2 w-2 shrink-0 rounded-full' style={{ background: TRACK_COLORS[i % TRACK_COLORS.length] }} />
                 <span className='truncate'>{track.name}</span>
                 <span className='ml-auto truncate text-ui-2xs text-dim'>{track.channel}</span>
@@ -176,7 +419,8 @@ export default function MusicTabView() {
               <button key={stem.id} type='button' style={{ height: STEM }}
                 className={cn('flex w-full flex-col justify-center border-t border-border px-2 text-left',
                   selection?.kind === 'stem' && selection.id === stem.id ? 'bg-primary/15' : 'hover:bg-control-hover')}
-                onClick={() => select({ kind: 'stem', id: stem.id })} title={`${stem.name}: ${sampleName(stem.sampleId)}`}>
+                onClick={() => select({ kind: 'stem', id: stem.id })} onContextMenu={e => stemMenu(stem.id, e)}
+                title={`${stem.name}: ${sampleName(stem.sampleId)}`}>
                 <span className='truncate text-ui-sm'>{stem.name}</span>
                 <span className='truncate text-ui-2xs text-dim'>{sampleName(stem.sampleId)}{stem.intensity ? ` · ${Math.round(stem.intensity[0] * 100)}–${Math.round(stem.intensity[1] * 100)}%` : ''}</span>
               </button>
@@ -186,9 +430,9 @@ export default function MusicTabView() {
           <div ref={scrollRef} className='relative min-w-0 flex-1 overflow-auto'>
             <div className='relative' style={{ width }}>
               {/* The ruler draws itself over its box (absolute): this is its box. A click plays from there. */}
-              <div className='relative' style={{ height: RULER }}>
+              <div className='relative' style={{ height: RULER }} onContextMenu={rulerMenu}>
                 <TimeRuler from={0} to={end} pxPerSec={pxPerSec} height={RULER} grid={{ mode: 'beats', clock: map }}
-                  onPointerDown={rulerDown} />
+                  onPointerDown={e => { if (e.button === 0) preview.playFrom(rulerTime(e)) }} />
               </div>
               <RegionLane regions={regions} pxPerSec={pxPerSec} height={LANE}
                 limits={{ min: 0, minLength: secondsAtBar(2) - secondsAtBar(1), snap: snapBar }}
@@ -205,26 +449,16 @@ export default function MusicTabView() {
                   select({ kind: 'section', id })
                 }}
                 onRename={(id, label) => edit(m => ({ ...m, sections: m.sections.map(s => (s.id === id ? { ...s, name: label.replace(/ ↻$/, '') || s.name } : s)) }), { label: 'Rename section' })}
+                onContextMenu={sectionMenu} renameRequest={renameRequest}
                 regionTitle={r => `${r.label.replace(/ ↻$/, '')}: bars ${Math.round(barAtSeconds(r.start))}–${Math.round(barAtSeconds(r.end)) - 1}`} />
               {tracks.length > 0 && (
                 <NoteLanes lanes={trackLanes} notes={trackEvents} pxPerSec={pxPerSec} laneHeight={EVENT_LANE} width={width} snap={snapTime}
                   colors={TRACK_COLORS}
-                  onAdd={(t, lane, length) => {
-                    const track = tracks[lane]
-                    if (!track) return
-                    const beat = beatOfTime(t)
-                    const beats = length > 0 ? beatOfTime(t + length) - beat : 0
-                    let key = ''
-                    edit(m => { const r = addEvent(m, track.id, { beat, name: nextEventName(track), ...(beats > 0 ? { length: beats } : {}) }); key = r.key; return r.music }, { label: 'Add event' })
-                    select({ kind: 'event', keys: [key] })
-                  }}
+                  onAdd={(t, lane, length) => addEventAt(t, lane, length)}
                   onMove={(ids, dt, dLane) => {
                     const first = trackEvents.find(n => ids.includes(n.id))
                     if (!first) return
-                    const beats = beatOfTime(first.t + dt) - map.beatAtSeconds(first.t)
-                    let moved: string[] = []
-                    edit(m => { const r = moveEvents(m, ids, beats, dLane); moved = r.keys; return r.music }, { label: 'Move events' })
-                    select({ kind: 'event', keys: moved })
+                    nudgeEvents(ids, beatOfTime(first.t + dt) - map.beatAtSeconds(first.t), dLane)
                   }}
                   onResize={(id, length) => {
                     const n = trackEvents.find(x => x.id === id)
@@ -232,21 +466,34 @@ export default function MusicTabView() {
                     const beats = length > 0 ? beatOfTime(n.t + length) - map.beatAtSeconds(n.t) : 0
                     edit(m => setEventLength(m, id, beats), { label: 'Event length' })
                   }}
+                  onTrimStart={(id, t) => {
+                    const hit = eventAt(music, id)
+                    if (!hit) return
+                    const endBeat = hit.event.beat + (hit.event.length ?? 0)
+                    const beat = Math.min(endBeat, beatOfTime(t))
+                    let key = id
+                    edit(m => { const r = setEventStart(m, id, beat, endBeat - beat); key = r.key; return r.music }, { label: 'Event start' })
+                    select({ kind: 'event', keys: [key] })
+                  }}
                   onSelect={ids => select(ids.length ? { kind: 'event', keys: [...ids] } : null)}
-                  onDelete={ids => { edit(m => removeEvents(m, ids), { label: 'Delete events' }); select(null) }} />
+                  onDelete={ids => deleteEvents(ids)}
+                  onNoteMenu={eventMenu} onLaneMenu={laneMenu} />
               )}
               <div className='border-t border-border/60' style={{ height: EVENT_LANE, width }} />
               {music.stems.map(stem => (
                 <StemLane key={stem.id} sampleId={stem.sampleId} offset={-music.offset} pxPerSec={pxPerSec} width={width} onsets={showOnsets}
-                  selected={selection?.kind === 'stem' && selection.id === stem.id} onSelect={() => select({ kind: 'stem', id: stem.id })} />
+                  selected={selection?.kind === 'stem' && selection.id === stem.id} onSelect={() => select({ kind: 'stem', id: stem.id })}
+                  onMenu={e => stemMenu(stem.id, e)} />
               ))}
-              <div ref={headRef} className='pointer-events-none absolute top-0 bottom-0 left-0 w-px bg-highlight' style={{ display: 'none' }} />
+              {/* The playhead: where it plays, or (dimmed) where a pause holds or Play will start. */}
+              <div ref={headRef} className='pointer-events-none absolute top-0 bottom-0 left-0 w-px bg-highlight' />
             </div>
             {music.stems.length === 0 && (
               <div className='pointer-events-none p-4 text-ui-sm text-dim'>Add stems in Properties ▸ Stems: each a sample playing along the whole piece.</div>
             )}
           </div>
         </div>
+        {menu.element}
       </div>
     </DocScope>
   )
@@ -256,12 +503,12 @@ export default function MusicTabView() {
  * One stem's lane: its sample's waveform on the music's clock (shifted by the music's offset into the audio), and with
  * `onsets` a tick where each sound in it starts.
  */
-function StemLane(props: { sampleId: string; offset: number; pxPerSec: number; width: number; selected: boolean; onsets: boolean; onSelect: () => void }) {
+function StemLane(props: { sampleId: string; offset: number; pxPerSec: number; width: number; selected: boolean; onsets: boolean; onSelect: () => void; onMenu: (e: React.MouseEvent) => void }) {
   const peaks = useSamplePeaks(props.sampleId)
   const onsets = useMemo(() => (props.onsets && peaks ? detectOnsets(peaks.rms, peaks.rmsWindow) : []), [props.onsets, peaks])
   return (
     <div className={cn('relative border-t border-border', props.selected && 'bg-primary/10')} style={{ height: STEM, width: props.width }}
-      onPointerDown={props.onSelect}>
+      onPointerDown={props.onSelect} onContextMenu={props.onMenu}>
       <WaveformView pyramid={peaks?.pyramid ?? null} viewStart={0} pxPerSec={props.pxPerSec} offset={props.offset} height={STEM - 2}
         colorToken={props.selected ? '--highlight' : '--accent'} />
       {onsets.map(t => (

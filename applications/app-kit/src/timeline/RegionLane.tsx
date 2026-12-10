@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { cn } from '../ui/cn';
 import { startPointerDrag } from './pointerDrag';
 import { dragRegion, hitRegion, rangeBetween, type RegionDragLimits, type RegionPart, type TimeRange } from './regionMath';
@@ -31,6 +31,8 @@ export interface RegionLaneProps {
   onRename?: (id: string, label: string) => void;
   /** A region right-clicked: open its menu (useContextMenu). */
   onContextMenu?: (id: string, event: React.MouseEvent) => void;
+  /** Start renaming this region inline, as a double-click does (a menu's Rename): a new object each time it is asked. */
+  renameRequest?: { id: string } | null;
   /** A press on empty lane that did not drag: e.g. move the cursor there. */
   onBackgroundClick?: (t: number, event: PointerEvent) => void;
   className?: string;
@@ -46,10 +48,11 @@ export interface RegionLaneProps {
  */
 export function RegionLane({
   regions, pxPerSec, gutter = 0, height = 22, limits, onSelect, onChange, onCreate, onRename, onContextMenu,
-  onBackgroundClick, className, regionTitle,
+  onBackgroundClick, className, regionTitle, renameRequest,
 }: RegionLaneProps) {
   const laneRef = useRef<HTMLDivElement>(null);
   const [renaming, setRenaming] = useState<string | null>(null);
+  useEffect(() => { if (renameRequest && onRename) setRenaming(renameRequest.id); }, [renameRequest]);
   const [draft, setDraft] = useState<TimeRange | null>(null);
 
   const timeAt = (clientX: number): number => {

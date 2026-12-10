@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { dragDelta, laneAt, noteAt, noteRect, notesInBox, tailLength, timeAt, type LaneNote, type NoteLayout } from '../src/timeline/noteMath';
+import { dragDelta, headTrim, laneAt, noteAt, noteRect, notesInBox, tailLength, timeAt, type LaneNote, type NoteLayout } from '../src/timeline/noteMath';
 import { beatClockTicks, barTicks, constantBeatClock, snapToBeatClock } from '../src/timeline/timelineMath';
 
 // The note lanes' arithmetic (NoteLanes.tsx) and the beat clock a ruler counts bars by when the tempo changes.
@@ -24,6 +24,17 @@ describe('note lanes', () => {
     expect(noteAt(notes, 202, 30, layout)).toEqual({ id: 'c', part: 'body' });
     expect(noteAt(notes, 253, 30, layout)).toEqual({ id: 'b', part: 'tail' });
     expect(noteAt(notes, 150, 10, layout)).toBeNull();
+  });
+
+  it('takes a tap by its right side to stretch it, and a hold by its left edge to move its start', () => {
+    expect(noteAt(notes, 104, 10, layout)).toEqual({ id: 'a', part: 'tail' });
+    expect(noteAt(notes, 96, 10, layout)).toEqual({ id: 'a', part: 'body' });
+    expect(noteAt(notes, 196, 30, layout)).toEqual({ id: 'b', part: 'head' });
+    const snap = (t: number) => Math.round(t * 4) / 4;
+    // The end stays; past it, a tap there; never before 0.
+    expect(headTrim(notes[1], 1.6, snap)).toEqual({ t: 1.5, length: 1 });
+    expect(headTrim(notes[1], 3, snap)).toEqual({ t: 2.5, length: 0 });
+    expect(headTrim(notes[1], -1)).toEqual({ t: 0, length: 2.5 });
   });
 
   it('boxes the notes a rectangle meets', () => {

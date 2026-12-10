@@ -283,3 +283,18 @@ export const CaptionIcon = (props: IconProps) => (
 export const OnsetIcon = (props: IconProps) => (
   <Glyph {...props}><path d='M3 12h3M9 7v10M12 4v16M15 9v6M18 11v2M21 12h0' /><path d='M7.5 3v18' strokeDasharray='2 2' strokeOpacity='0.7' /></Glyph>
 );
+
+/** A keyboard: the keys a panel binds (its tooltip lists them). */
+export const KeyboardIcon = (props: IconProps) => (
+  <Glyph {...props}><rect x='2.5' y='6' width='19' height='12' rx='2' /><path d='M6 10h.01M9.5 10h.01M13 10h.01M16.5 10h.01M7 14h10' /></Glyph>
+);
+
+/** A playhead with an arrow running on: the view follows what is playing. */
+export const FollowIcon = (props: IconProps) => (
+  <Glyph {...props}><path d='M8 3v18' /><path d='M6 3h4' /><path d='M12 12h8M17 9l3 3-3 3' /></Glyph>
+);
+
+/** Two arrows out to the edges: fit the whole of it in view. */
+export const FitWidthIcon = (props: IconProps) => (
+  <Glyph {...props}><path d='M3 5v14M21 5v14' /><path d='M7 12h10M10 9l-3 3 3 3M14 9l3 3-3 3' /></Glyph>
+);

@@ -10,6 +10,16 @@ Sections written before that are generated commit lists.
 
 ## Unreleased
 
+- **The music tab, easier to work in:** a transport with **pause** and a cursor (Play starts from it, a pause holds the
+  music there, Stop returns to where the playback began; the readout shows the time and the bar and beat), **Space** to
+  play and pause, and keys for the rest (Home/End, a beat back and forward, Delete, Ctrl+D, Ctrl+A, arrows to nudge
+  events, N snap, M metronome, F follow, + − 0 zoom). The mouse wheel zooms about the pointer, and a fit button shows
+  the whole music. A **Snap** switch lets events go anywhere. An event stretches from its edges: a moment's right
+  edge makes it last, a lasting one's left edge moves its start. Right-click menus on sections (play from it, start
+  the music there, loop, rename, duplicate, delete), events (play, duplicate, make it last or a moment, delete), track
+  lanes, stems and the ruler. **Follow** keeps the playhead in view.
+- **Fixed: music kept playing after Stop**, forever in a looping section, and **saving music never cleared its tab's
+  unsaved mark** while a Music node linked it (dialogue and sprite animations too).
 - **Audio is asked about as it comes in:** importing an audio file (a drop on Assets, **Import**, **+ Add ▸ Sound**)
   opens a window, built like a model's review, that asks what it is for before anything is made: a **sound effect**
   (looping, or each separate sound in it a slice), a **UI sound**, **music** (a stem of new music at its tempo with
