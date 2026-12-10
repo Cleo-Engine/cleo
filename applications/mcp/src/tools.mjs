@@ -292,13 +292,16 @@ export function toolDefinitions(bridge, opts = {}) {
     local('engine_api', {
         title: 'Engine API',
         description: 'Look up the Cleo scripting API (what `import ... from \'cleo\'` gives a script, read from the engine\'s type '
-            + 'declarations) and its docs, in small answers: much cheaper than reading doc files. query: words ("play animation '
-            + 'action") -> matching classes, members and doc sections. symbol: "Animator" (its members) or "Animator.playAction" '
-            + '(signatures and full doc). doc: one docs section ("scripting/node-api.md#transform"), or a file to list its sections.',
+            + 'declarations), its docs and the example projects\' scripts, in small answers: much cheaper than reading files. '
+            + 'query: words ("play animation action") -> classes, members, doc sections, example scripts. symbol: "Animator" '
+            + '(members, inherited ones too, and examples using it) or "Animator.playAction" (signatures, full doc). doc: one '
+            + 'section ("scripting/cookbook.md#health-and-damage"), or a file to list its sections. example: words ("enemy '
+            + 'patrol") -> working scripts and their matching lines, or a path for one whole script.',
         inputSchema: {
             query: z.string().optional(),
             symbol: z.string().optional(),
             doc: z.string().optional(),
+            example: z.string().optional(),
             limit: z.number().int().min(1).max(40).optional().describe('query: most symbols to list (default 12).'),
         },
         annotations: READ,

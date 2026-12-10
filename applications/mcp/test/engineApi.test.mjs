@@ -70,6 +70,28 @@ function fixture() {
         'Cross-fades between states.',
     ].join('\n'));
     write('src/node.ts', 'export class Node {}\n');
+    // Example projects: a base class and a kind of it, a module, and what is not an example script.
+    write('examples/arena/Assets/Characters/Enemies/Base Enemy/Scripts/Enemy.ts', [
+        "import { Node, Animator } from 'cleo'",
+        "import { attribute } from 'cleo/decorators'",
+        '',
+        '// Arena — what every enemy does: chase the player and swing when close.',
+        'export default class EnemyNode extends Node {',
+        '  @attribute speed = 3',
+        '  attack(animator: Animator) { animator.playAction("Swing") }',
+        '}',
+    ].join('\n'));
+    write('examples/arena/Assets/Characters/Enemies/Goblin/Scripts/Goblin.ts', [
+        "import { attribute } from 'cleo/decorators'",
+        "import EnemyNode from '@/Characters/Enemies/Base Enemy/Scripts/Enemy'",
+        '/** Arena — the goblin: a fast, fragile enemy. */',
+        'export default class GoblinNode extends EnemyNode {',
+        '  @attribute speed = 5',
+        '}',
+    ].join('\n'));
+    write('examples/arena/Assets/Core/Scripts/Score.ts', "// Arena — the score, kept between rounds.\nexport function addScore(n: number) { return n }\n");
+    write('examples/arena/.cleo/sdk/cleo/cleo.d.ts', 'export declare class Ignored {}\n');
+    write('examples/arena/tests/enemy.test.ts', 'test("x", () => {})\n');
     // The declarations are newer than the source, as after a build.
     const later = new Date(Date.now() + 5000);
     for (const f of ['dist/cleo.d.ts', 'dist/node.d.ts', 'dist/animator.d.ts', 'dist/math.d.ts', 'dist/tween.d.ts']) fs.utimesSync(path.join(root, f), later, later);
@@ -99,7 +121,7 @@ test('a class lists its members, says what it extends, and a member gives its wh
     const cls = (await api.answer({ symbol: 'Animator' })).text;
     assert.match(cls, /^class Animator extends Node/);
     assert.match(cls, /Skeletal animation playback/);
-    assert.match(cls, /Inherits Node's members too: engine_api \{symbol:"Node"\}/);
+    assert.match(cls, /Inherited from Node \(3\): name, rotateY\(value\), setPosition\(pos\)/);
     assert.match(cls, /Constructor:\n {2}constructor\(model: object\)/);
     assert.match(cls, /Methods:\n {2}playAction\(/);
     assert.match(cls, /get isActionPlaying\(\): boolean — Whether an action is playing\./);
@@ -127,6 +149,58 @@ test('docs come back one section at a time, or as a list of a file\'s sections',
     assert.match(list, /has 3 sections/);
     assert.match(list, /scripting\/animation\.md#blending — Animation › Blending/);
     await assert.rejects(api.answer({ query: 'x', symbol: 'y' }), /exactly one of/);
+});
+
+test('example scripts are found by what they do, read whole by path, and named where the API they use is', async () => {
+    const { root, cacheDir } = fixture();
+    const api = new EngineApi({ engineRoot: root, cacheDir });
+    const found = (await api.answer({ example: 'enemy chase swing' })).text;
+    assert.match(found, /^Example scripts for "enemy chase swing"/);
+    assert.match(found, /arena\/Assets\/Characters\/Enemies\/Base Enemy\/Scripts\/Enemy\.ts \(8 lines\): class EnemyNode extends Node — Arena — what every enemy does/);
+    assert.match(found, /\d+\| .*playAction\("Swing"\)/, 'the matching line, numbered');
+    assert.doesNotMatch(found, /Ignored|enemy\.test/, 'neither the engine copy nor tests are examples');
+
+    const kind = (await api.answer({ example: 'arena/Assets/Characters/Enemies/Goblin/Scripts/Goblin' })).text;
+    assert.match(kind, /^examples\/arena\/Assets\/Characters\/Enemies\/Goblin\/Scripts\/Goblin\.ts \(6 lines\)/);
+    assert.match(kind, /export default class GoblinNode extends EnemyNode/);
+    assert.match((await api.answer({ example: 'arena/Nope.ts' })).text, /No example script "arena\/Nope\.ts"/);
+
+    // A search names examples too; a symbol says which examples use it.
+    assert.match((await api.answer({ query: 'goblin enemy' })).text, /Example scripts .*\n.*Goblin\.ts/);
+    assert.match((await api.answer({ symbol: 'Animator' })).text, /Used in examples .*Enemy\.ts/);
+    assert.match((await api.answer({ symbol: 'Animator.playAction' })).text, /Used in examples .*Enemy\.ts/);
+
+    // An engine copy without examples (the Companion's) says so.
+    fs.rmSync(path.join(root, 'examples'), { recursive: true, force: true });
+    const bare = new EngineApi({ engineRoot: root, cacheDir: path.join(root, '.cache2') });
+    assert.match((await bare.answer({ example: 'enemy' })).text, /no examples\/ folder/);
+});
+
+test('doc sections rank by how rare a word is among the docs, not among the symbols', async () => {
+    const { root, cacheDir } = fixture();
+    const api = new EngineApi({ engineRoot: root, cacheDir });
+    await api.load();
+    // "action" names symbols (rare among 15 entries) and only one doc section: the docs' own weights decide.
+    assert.ok(api.docWeight('cross') > 0);
+    assert.notEqual(api.docWeight('action'), api.weight('action'));
+    const hits = api.rankDocs('cross fades');
+    assert.equal(hits[0].section.id, 'scripting/animation.md#blending');
+});
+
+test('an old cache of another checkout is cleaned up, the current one kept', async () => {
+    const { root, cacheDir } = fixture();
+    fs.mkdirSync(cacheDir, { recursive: true });
+    const old = path.join(cacheDir, 'deadbeef0000.json');
+    const fresh = path.join(cacheDir, 'cafe00000000.json');
+    fs.writeFileSync(old, '{}');
+    fs.writeFileSync(fresh, '{}');
+    const longAgo = new Date(Date.now() - 30 * 24 * 3600 * 1000);
+    fs.utimesSync(old, longAgo, longAgo);
+    const api = new EngineApi({ engineRoot: root, cacheDir });
+    await api.load();
+    assert.ok(fs.existsSync(api.cacheFile));
+    assert.ok(!fs.existsSync(old), 'a month-old cache is gone');
+    assert.ok(fs.existsSync(fresh), 'a recent one stays');
 });
 
 test('the index is cached, and rebuilt when a declaration changes', async () => {

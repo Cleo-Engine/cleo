@@ -6,9 +6,12 @@
 // engine's JSDoc. They are generated from the code, so they cannot drift from it. The docs (docs/**/*.md)
 // come along, split at their headings, so one section can be read instead of a whole file.
 //
+// The example projects' scripts (examples/**/*.ts) come along too: real, working game code an agent can learn
+// a pattern from, found by what it does and what it uses.
+//
 // The index is built once with the TypeScript compiler (a second or two) and cached on disk under the
-// agent host's data folder, keyed by the size and time of every declaration and doc file: a rebuilt engine
-// or an edited doc rebuilds it on the next lookup. Lookups are in-process and take milliseconds.
+// agent host's data folder, keyed by the size and time of every declaration, doc and example file: a rebuilt
+// engine or an edited doc rebuilds it on the next lookup. Lookups are in-process and take milliseconds.
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -16,17 +19,24 @@ import crypto from 'node:crypto';
 import ts from 'typescript';
 
 /** Bumped when the index's shape changes: an old cache is then rebuilt. */
-const FORMAT = 2;
+const FORMAT = 3;
 const SIG_MAX = 300;
-const SEARCH_BUDGET = 3500;
+/** A search answer, all its parts together. */
+const SEARCH_BUDGET = 3900;
 const SYMBOL_BUDGET = 8000;
 const DOC_BUDGET = 6000;
+const EXAMPLE_BUDGET = 5000;
+const EXAMPLE_SOURCE_MAX = 12000;
+/** Cache files of other engine checkouts (or older formats) left untouched this long are deleted. */
+const CACHE_MAX_AGE_MS = 14 * 24 * 3600 * 1000;
 
 /**
  * @typedef {{ id: string, name: string, container: string | null, kind: string, sig: string, doc: string,
  *   src: string, module?: string, base?: string, static?: boolean, access?: string, members?: number }} Entry
  * @typedef {{ id: string, file: string, title: string, text: string }} Section
- * @typedef {{ format: number, fingerprint: string, builtAt: string, entries: Entry[], sections: Section[] }} IndexData
+ * @typedef {{ file: string, className: string, base: string, imports: string[], local: string[], decorators: string[],
+ *   head: string, lines: number, tf: Record<string, number> }} Example
+ * @typedef {{ format: number, fingerprint: string, builtAt: string, entries: Entry[], sections: Section[], examples?: Example[] }} IndexData
  */
 
 // --- files -----------------------------------------------------------------------------------------------
@@ -47,10 +57,18 @@ function walk(dir, keep, skipDirs = new Set(['node_modules', 'media'])) {
     return out.sort();
 }
 
+/** Folders of an example project that hold no scripts of its own: the engine copy, binaries, bakes, tests. */
+const EXAMPLE_SKIP = new Set(['node_modules', 'media', '.cleo', 'Blobs', 'Baked', 'Derived', 'dist', 'tests', '.git']);
+
+/** The example scripts: every .ts under examples/ that is not a declaration or a test. @param {string} engineRoot */
+function exampleFiles(engineRoot) {
+    return walk(path.join(engineRoot, 'examples'), n => n.endsWith('.ts') && !n.endsWith('.d.ts') && !n.endsWith('.test.ts'), EXAMPLE_SKIP);
+}
+
 /** Size and time of every input: the cache is valid while this is unchanged. @param {string} engineRoot */
 function fingerprint(engineRoot) {
     const h = crypto.createHash('sha1').update(`${FORMAT}|${ts.version}|`);
-    for (const f of [...walk(path.join(engineRoot, 'dist'), n => n.endsWith('.d.ts')), ...walk(path.join(engineRoot, 'docs'), n => n.endsWith('.md'))]) {
+    for (const f of [...walk(path.join(engineRoot, 'dist'), n => n.endsWith('.d.ts')), ...walk(path.join(engineRoot, 'docs'), n => n.endsWith('.md')), ...exampleFiles(engineRoot)]) {
         const st = fs.statSync(f);
         h.update(`${path.relative(engineRoot, f)}|${st.size}|${Math.round(st.mtimeMs)}\n`);
     }
@@ -314,11 +332,71 @@ export function indexDocs(engineRoot) {
     return sections;
 }
 
+/**
+ * The example projects' scripts, one record each: the class and what it extends, what it imports from the
+ * engine and from other scripts ('@/...'), its decorators, its head comment, and its words (capped counts) for
+ * ranking. The source itself is read when a lookup wants lines from it.
+ * @param {string} engineRoot @returns {Example[]}
+ */
+export function indexExamples(engineRoot) {
+    const dir = path.join(engineRoot, 'examples');
+    /** @type {Example[]} */
+    const out = [];
+    for (const file of exampleFiles(engineRoot)) {
+        let text;
+        try { text = fs.readFileSync(file, 'utf8'); } catch { continue; }
+        const rel = path.relative(dir, file).replace(/\\/g, '/');
+        const cls = /export\s+default\s+(?:abstract\s+)?class\s+(\w+)(?:\s+extends\s+([\w.]+))?/.exec(text);
+        /** @type {string[]} */
+        const imports = [];
+        /** @type {string[]} */
+        const local = [];
+        for (const m of text.matchAll(/import\s+(?:type\s+)?([\s\S]*?)\s+from\s+['"]([^'"]+)['"]/g)) {
+            const names = [...m[1].matchAll(/\b([A-Za-z_$][\w$]*)\b(?:\s+as\s+[\w$]+)?/g)].map(x => x[1]).filter(n => n !== 'type' && n !== 'as');
+            if (m[2] === 'cleo' || m[2] === 'cleo/decorators') imports.push(...names);
+            else if (m[2].startsWith('@/')) local.push(m[2].slice(2));
+        }
+        const decorators = [...new Set([...text.matchAll(/^\s*@([a-zA-Z]\w*)/gm)].map(m => m[1]))];
+        // The comment block before the first statement: what the file says it does.
+        const headLines = [];
+        let inImport = false;
+        for (const line of text.split(/\r?\n/)) {
+            const t = line.trim();
+            if (!t) continue;
+            if (inImport || t.startsWith('import ')) { inImport = !/\bfrom\s+['"]/.test(t) && !/^import\s+['"]/.test(t); continue; }
+            if (t.startsWith('//') || t.startsWith('/*') || t.startsWith('*')) { headLines.push(t.replace(/^(\/\/+|\/\*+|\*\/|\*)\s?/, '')); continue; }
+            break;
+        }
+        /** @type {Record<string, number>} */
+        const tf = {};
+        for (const t of tokens(text)) if (t.length > 1) tf[t] = Math.min(4, (tf[t] ?? 0) + 1);
+        out.push({
+            file: rel, className: cls?.[1] ?? '', base: cls?.[2] ?? '', imports: [...new Set(imports)], local: [...new Set(local)],
+            decorators, head: cut(oneLine(headLines.join(' ')), 400), lines: text.split(/\n/).length, tf,
+        });
+    }
+    return out;
+}
+
 /** A member in a compact list: `setPosition(pos)`, `name`. @param {Entry} m */
 function shortMember(m) {
     if (m.kind !== 'method' && m.kind !== 'constructor' && m.kind !== 'function') return m.name;
-    const params = /^[^(]*\(([^)]*)\)/.exec(m.sig.replace(/^((static|readonly|protected|abstract)\s+)+/, ''))?.[1] ?? '';
-    const names = params.split(',').map(p => p.trim().replace(/^\.\.\./, '...').split(/[?:\s=]/)[0]).filter(Boolean);
+    const sig = m.sig.replace(/^((static|readonly|protected|abstract)\s+)+/, '');
+    // The parameter list, split at its own commas only (not those inside a type: [number, number], Map<K, V>).
+    const open = sig.indexOf('(');
+    /** @type {string[]} */
+    const params = [];
+    if (open >= 0) {
+        let depth = 0, from = open + 1;
+        for (let i = open + 1; i < sig.length; i++) {
+            const c = sig[i];
+            if (c === '(' || c === '[' || c === '{' || c === '<') depth++;
+            else if (c === ']' || c === '}' || (c === '>' && sig[i - 1] !== '=')) depth--;
+            else if (c === ')') { if (depth === 0) { params.push(sig.slice(from, i)); break; } depth--; }
+            else if (c === ',' && depth === 0) { params.push(sig.slice(from, i)); from = i + 1; }
+        }
+    }
+    const names = params.map(p => p.trim().replace(/^\.\.\./, '...').split(/[?:\s=]/)[0]).filter(Boolean);
     return `${m.kind === 'constructor' ? 'constructor' : m.name}(${names.join(', ')})`;
 }
 
@@ -372,6 +450,14 @@ export class EngineApi {
         this.preparedDocs = [];
         /** @type {Map<string, number>} */
         this.idf = new Map();
+        /** Word weights over the doc sections (prose), apart from the symbols' (identifiers). @type {Map<string, number>} */
+        this.docIdf = new Map();
+        /** @type {{ example: Example, name: Set<string>, uses: Set<string>, head: Set<string> }[]} */
+        this.preparedExamples = [];
+        /** @type {Map<string, number>} */
+        this.exampleIdf = new Map();
+        /** Example sources read so far (rel path -> text). @type {Map<string, string>} */
+        this.exampleText = new Map();
         this.stale = false;
         /** How the last load went, for tests and logs: 'cache' or 'build'. */
         this.lastLoad = '';
@@ -404,17 +490,37 @@ export class EngineApi {
             this.lastLoad = 'cache';
         } else {
             const t0 = Date.now();
-            data = { format: FORMAT, fingerprint: fp, builtAt: new Date().toISOString(), entries: indexDeclarations(this.engineRoot), sections: indexDocs(this.engineRoot) };
+            data = {
+                format: FORMAT, fingerprint: fp, builtAt: new Date().toISOString(),
+                entries: indexDeclarations(this.engineRoot), sections: indexDocs(this.engineRoot), examples: indexExamples(this.engineRoot),
+            };
             this.lastLoad = 'build';
-            this.log(`engine_api: indexed ${data.entries.length} symbols and ${data.sections.length} doc sections in ${Date.now() - t0} ms`);
+            this.log(`engine_api: indexed ${data.entries.length} symbols, ${data.sections.length} doc sections and ${data.examples?.length ?? 0} example scripts in ${Date.now() - t0} ms`);
             try {
                 fs.mkdirSync(this.cacheDir, { recursive: true });
                 fs.writeFileSync(this.cacheFile, JSON.stringify(data));
+                this.pruneCache();
             } catch (err) { this.log(`engine_api: could not cache the index: ${/** @type {any} */ (err)?.message ?? err}`); }
         }
         this.data = data;
+        this.exampleText.clear();
         this.prepare();
         this.stale = this.sourceNewerThanDist();
+    }
+
+    /** Delete other checkouts' cache files nobody has read in CACHE_MAX_AGE_MS (each index is megabytes). */
+    pruneCache() {
+        const keep = path.resolve(this.cacheFile);
+        let names = [];
+        try { names = fs.readdirSync(this.cacheDir); } catch { return; }
+        for (const name of names) {
+            const file = path.join(this.cacheDir, name);
+            if (!name.endsWith('.json') || path.resolve(file) === keep) continue;
+            try {
+                const st = fs.statSync(file);
+                if (Date.now() - Math.max(st.mtimeMs, st.atimeMs) > CACHE_MAX_AGE_MS) fs.unlinkSync(file);
+            } catch { /* in use or gone */ }
+        }
     }
 
     /** Whether the engine source changed after its declarations were written (they then miss recent API). */
@@ -445,16 +551,36 @@ export class EngineApi {
         });
         const n = this.prepared.length || 1;
         this.idf = new Map([...df].map(([t, c]) => [t, Math.log(1 + n / c)]));
+        /** @type {Map<string, number>} */
+        const docDf = new Map();
         this.preparedDocs = data.sections.map(section => {
             /** @type {Map<string, number>} */
             const body = new Map();
             for (const t of tokens(section.text)) body.set(t, Math.min(3, (body.get(t) ?? 0) + 1));
-            return { section, heading: new Set(tokens(section.title)), body };
+            const heading = new Set(tokens(section.title));
+            for (const t of new Set([...heading, ...body.keys()])) docDf.set(t, (docDf.get(t) ?? 0) + 1);
+            return { section, heading, body };
         });
+        const nd = this.preparedDocs.length || 1;
+        this.docIdf = new Map([...docDf].map(([t, c]) => [t, Math.log(1 + nd / c)]));
+        /** @type {Map<string, number>} */
+        const exDf = new Map();
+        this.preparedExamples = (data.examples ?? []).map(example => {
+            const name = new Set([...tokens(example.className), ...tokens(example.base), ...tokens(path.basename(example.file, '.ts'))]);
+            const uses = new Set([...example.imports.flatMap(tokens), ...example.decorators.flatMap(tokens), ...example.local.flatMap(l => tokens(path.basename(l)))]);
+            const head = new Set(tokens(example.head));
+            for (const t of Object.keys(example.tf)) exDf.set(t, (exDf.get(t) ?? 0) + 1);
+            return { example, name, uses, head };
+        });
+        const ne = this.preparedExamples.length || 1;
+        this.exampleIdf = new Map([...exDf].map(([t, c]) => [t, Math.log(1 + ne / c)]));
     }
 
     /** @param {string} t */
     weight(t) { return this.idf.get(t) ?? Math.log(1 + (this.prepared.length || 1)); }
+
+    /** @param {string} t */
+    docWeight(t) { return this.docIdf.get(t) ?? Math.log(1 + (this.preparedDocs.length || 1)); }
 
     /** @param {string} query */
     rankSymbols(query) {
@@ -497,7 +623,7 @@ export class EngineApi {
             let score = 0;
             let matched = 0;
             for (const t of q) {
-                const w = this.weight(t);
+                const w = this.docWeight(t);
                 const s = (d.heading.has(t) ? 4 * w : 0) + (d.body.get(t) ?? 0) * 0.6 * w;
                 if (s > 0) matched++;
                 score += s;
@@ -536,13 +662,14 @@ export class EngineApi {
         return e.module ? `import from '${e.module}'; ${e.src}` : e.src;
     }
 
-    /** @param {{ query?: string, symbol?: string, doc?: string, limit?: number }} args */
+    /** @param {{ query?: string, symbol?: string, doc?: string, example?: string, limit?: number }} args */
     async answer(args) {
-        const given = ['query', 'symbol', 'doc'].filter(k => typeof /** @type {any} */ (args)[k] === 'string' && /** @type {any} */ (args)[k].trim());
-        if (given.length !== 1) throw new Error('Give exactly one of query (words to search), symbol ("Animator" or "Animator.playAction") or doc ("scripting/node-api.md#transforms").');
+        const given = ['query', 'symbol', 'doc', 'example'].filter(k => typeof /** @type {any} */ (args)[k] === 'string' && /** @type {any} */ (args)[k].trim());
+        if (given.length !== 1) throw new Error('Give exactly one of query (words to search), symbol ("Animator" or "Animator.playAction"), doc ("scripting/node-api.md#transforms") or example (words, or an example script\'s path).');
         await this.load();
         if (args.query) return { text: this.search(args.query, args.limit ?? 12) };
         if (args.symbol) return { text: this.symbol(args.symbol) };
+        if (args.example) return { text: this.example(args.example) };
         return { text: this.doc(/** @type {string} */ (args.doc)) };
     }
 
@@ -550,20 +677,139 @@ export class EngineApi {
     search(query, limit = 12) {
         const symbols = this.rankSymbols(query);
         const docs = this.rankDocs(query).slice(0, 4);
-        if (!symbols.length && !docs.length) return `Nothing in the engine API or docs matches "${query}". Try other words, or a class name.${this.note()}`;
+        const examples = this.rankExamples(query).slice(0, 2);
+        if (!symbols.length && !docs.length && !examples.length) return `Nothing in the engine API, docs or examples matches "${query}". Try other words, or a class name.${this.note()}`;
+        /** @type {string[]} */
+        const tail = [];
+        if (docs.length) {
+            tail.push('Docs (engine_api {doc:"<id>"} reads one section):');
+            for (const { section } of docs) tail.push(cut(`${section.id} — ${section.title}: ${oneLine(section.text)}`, 220));
+        }
+        if (examples.length) {
+            tail.push('Example scripts (engine_api {example:"<path>"} reads one; {example:"<words>"} shows the lines):');
+            for (const { p } of examples) tail.push(cut(this.exampleLine(p.example), 240));
+        }
+        // Symbols fill what the docs and examples leave of the budget.
         const lines = [`engine_api "${query}": ${Math.min(limit, symbols.length)} of ${symbols.length} symbols`];
-        let used = lines[0].length;
+        let used = lines[0].length + tail.join('\n').length + 1;
         for (const { p } of symbols.slice(0, limit)) {
             const l = this.line(p.entry);
             if (used + l.length > SEARCH_BUDGET) break;
             lines.push(l);
             used += l.length + 1;
         }
-        if (docs.length) {
-            lines.push('Docs (engine_api {doc:"<id>"} reads one section):');
-            for (const { section } of docs) lines.push(cut(`${section.id} — ${section.title}: ${oneLine(section.text)}`, 240));
+        return [...lines, ...tail].join('\n') + this.note();
+    }
+
+    // --- examples ----------------------------------------------------------------------------------------------
+
+    /** @param {string} t */
+    exampleWeight(t) { return this.exampleIdf.get(t) ?? Math.log(1 + (this.preparedExamples.length || 1)); }
+
+    /** Example scripts by how well they match: their name and class, what they use, their head comment, their words. @param {string} query */
+    rankExamples(query) {
+        const q = [...new Set(tokens(query))];
+        /** @type {{ p: { example: Example, name: Set<string>, uses: Set<string>, head: Set<string> }, score: number }[]} */
+        const hits = [];
+        if (!q.length) return hits;
+        for (const p of this.preparedExamples) {
+            let score = 0;
+            let matched = 0;
+            for (const t of q) {
+                const w = this.exampleWeight(t);
+                const s = (p.name.has(t) ? 4 * w : 0) + (p.uses.has(t) ? 2 * w : 0) + (p.head.has(t) ? 2 * w : 0) + (p.example.tf[t] ?? 0) * 0.5 * w;
+                if (s > 0) matched++;
+                score += s;
+            }
+            if (!score) continue;
+            const coverage = matched / q.length;
+            hits.push({ p, score: score * (0.2 + coverage * coverage) });
         }
-        return lines.join('\n') + this.note();
+        return hits.sort((a, b) => b.score - a.score);
+    }
+
+    /** One line for an example script in a list. @param {Example} e */
+    exampleLine(e) {
+        const what = e.className ? `class ${e.className}${e.base ? ` extends ${e.base}` : ''}` : 'module';
+        const head = e.head ? ` — ${firstSentence(e.head)}` : '';
+        const deps = e.local.length ? `; imports ${e.local.slice(0, 3).map(l => `'@/${l}'`).join(', ')}` : '';
+        return cut(`${e.file} (${e.lines} lines): ${what}${deps}${head}`, 380);
+    }
+
+    /** An example's source, read once and kept. @param {Example} e */
+    exampleSource(e) {
+        let text = this.exampleText.get(e.file);
+        if (text === undefined) {
+            try { text = fs.readFileSync(path.join(this.engineRoot, 'examples', e.file), 'utf8'); } catch { text = ''; }
+            this.exampleText.set(e.file, text);
+        }
+        return text;
+    }
+
+    /**
+     * Example scripts: words find the files that do it and show their matching lines (with two lines either side);
+     * a path ("dungeon/Assets/.../Hollow.ts", with or without "examples/" or ".ts") gives that script's source.
+     * @param {string} arg
+     */
+    example(arg) {
+        const all = /** @type {IndexData} */ (this.data).examples ?? [];
+        if (!all.length) {
+            return fs.existsSync(path.join(this.engineRoot, 'examples'))
+                ? 'The example projects have no scripts here.'
+                : 'This engine copy has no examples/ folder (the Cleo Companion ships only the API and the docs): engine_api {query} and the docs (cookbook: engine_api {doc:"scripting/cookbook.md"}) still answer.';
+        }
+        const wantPath = arg.trim().replace(/\\/g, '/').replace(/^cleo:\/\/examples\//, '').replace(/^examples\//, '').toLowerCase();
+        if (wantPath.includes('/') || wantPath.endsWith('.ts')) {
+            const bare = wantPath.replace(/\.ts$/, '');
+            const e = all.find(x => x.file.toLowerCase() === `${bare}.ts`) ?? all.find(x => x.file.toLowerCase().endsWith(`/${bare.split('/').pop()}.ts`) && x.file.toLowerCase().includes(bare.split('/')[0]));
+            if (e) {
+                const text = this.exampleSource(e);
+                return `examples/${e.file} (${e.lines} lines)\n${cut(text, EXAMPLE_SOURCE_MAX)}${text.length > EXAMPLE_SOURCE_MAX ? '\n… (cut; the whole file is the cleo://examples/ resource)' : ''}`;
+            }
+            if (!/\s/.test(arg.trim())) {
+                const near = this.rankExamples(bare.replace(/[/._-]/g, ' ')).slice(0, 5).map(h => h.p.example.file);
+                return `No example script "${arg}".${near.length ? ` Closest: ${near.join(', ')}.` : ''}`;
+            }
+        }
+        const hits = this.rankExamples(arg).slice(0, 5);
+        if (!hits.length) return `No example script matches "${arg}". Try other words (what it does, or the API it uses).`;
+        const q = new Set(tokens(arg));
+        const out = [`Example scripts for "${arg}" (engine_api {example:"<path>"} gives a whole one):`];
+        let used = out[0].length;
+        for (const { p } of hits) {
+            const head = this.exampleLine(p.example);
+            if (used + head.length > EXAMPLE_BUDGET) break;
+            out.push(head);
+            used += head.length + 1;
+            // The lines that match best, with two either side; at most three such places per file.
+            const lines = this.exampleSource(p.example).split(/\r?\n/);
+            const scored = lines.map((l, i) => ({ i, s: tokens(l).filter(t => q.has(t)).reduce((a, t) => a + this.exampleWeight(t), 0) }))
+                .filter(x => x.s > 0).sort((a, b) => b.s - a.s);
+            /** @type {number[]} */
+            const picked = [];
+            for (const x of scored) {
+                if (picked.length >= 3) break;
+                if (picked.some(i => Math.abs(i - x.i) <= 2)) continue;
+                picked.push(x.i);
+            }
+            for (const i of picked.sort((a, b) => a - b)) {
+                const block = lines.slice(Math.max(0, i - 2), i + 3).map((l, k) => `  ${Math.max(0, i - 2) + k + 1}| ${cut(l.replace(/\s+$/, ''), 150)}`).join('\n');
+                if (used + block.length > EXAMPLE_BUDGET) break;
+                out.push(block);
+                used += block.length + 1;
+            }
+        }
+        return out.join('\n');
+    }
+
+    /** Example scripts that use a symbol: import it (a top-level name), or call it (a member). @param {Entry} e */
+    usedIn(e) {
+        const all = /** @type {IndexData} */ (this.data).examples ?? [];
+        const files = e.container
+            ? all.filter(x => new RegExp(`\\.${e.name}\\b`).test(this.exampleSource(x)))
+            : all.filter(x => x.imports.includes(e.name) || (e.kind === 'class' && x.base === e.name));
+        if (!files.length) return '';
+        return `Used in examples (engine_api {example:"<path>"}): ${files.slice(0, 5).map(x => x.file).join(', ')}${files.length > 5 ? ` and ${files.length - 5} more` : ''}.`;
     }
 
     /** @param {string} id */
@@ -614,9 +860,17 @@ export class EngineApi {
             : [`${e.sig}  [${this.where(e)}]`];
         if (e.doc) out.push(cut(e.doc, e.container ? 3000 : 1500));
         const entries = /** @type {IndexData} */ (this.data).entries;
-        if (e.base) {
-            const base = entries.find(x => !x.container && x.name === e.base?.replace(/<.*$/, ''));
-            out.push(base ? `Inherits ${base.name}'s members too: engine_api {symbol:"${base.name}"}.` : `Extends ${e.base}.`);
+        const used = this.usedIn(e);
+        if (used) out.push(used);
+        // What it inherits, by name, up the chain: a script calling `this.setPosition` on a CharacterNode finds it here.
+        const inherited = [];
+        let baseName = e.container ? null : e.base?.replace(/<.*$/, '');
+        for (let depth = 0; baseName && depth < 4; depth++) {
+            const base = entries.find(x => !x.container && x.name === baseName);
+            if (!base) { inherited.push(`Extends ${baseName}.`); break; }
+            const own = entries.filter(x => x.container === base.id && x.kind !== 'constructor' && !x.static);
+            if (own.length) inherited.push(`Inherited from ${base.name} (${own.length}): ${own.map(shortMember).join(', ')}`);
+            baseName = base.base?.replace(/<.*$/, '');
         }
         if (!e.container && e.members) {
             const members = entries.filter(x => x.container === e.id);
@@ -638,13 +892,15 @@ export class EngineApi {
                 }
             }
             const head = out.join('\n');
-            if (head.length + full.join('\n').length + 1 <= SYMBOL_BUDGET) return `${head}\n${full.join('\n')}${this.note()}`;
+            const tail = inherited.length ? `\n${cut(inherited.join('\n'), 2500)}` : '';
+            if (head.length + full.join('\n').length + tail.length + 1 <= SYMBOL_BUDGET) return `${head}\n${full.join('\n')}${tail}${this.note()}`;
             const compact = [`${members.length} members, by name (engine_api {symbol:"${e.id}.<name>"} gives one's signature and doc):`];
             for (const [title, list] of groups) {
                 if (list.length) compact.push(`${title} (${list.length}): ${list.map(shortMember).join(', ')}`);
             }
-            return cut(`${head}\n${compact.join('\n')}`, SYMBOL_BUDGET) + this.note();
+            return cut(`${head}\n${compact.join('\n')}${tail}`, SYMBOL_BUDGET) + this.note();
         }
+        if (inherited.length) out.push(cut(inherited.join('\n'), 2500));
         return out.join('\n') + this.note();
     }
 
