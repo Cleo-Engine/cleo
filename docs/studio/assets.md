@@ -66,7 +66,7 @@ between them. Search covers the root you are browsing.
 | **Rig** | `.rig` | Model or animation import — one per distinct skeleton | [Rig mode](animation.md): clips, retargeting, IK, sockets, bone masks, poses | models built on that skeleton |
 | **Animator** | `.animator` | **+ Add**, the workspace's **Animator ▾ → + New Animator**, or **Share…** in the Animator | [Character Animation workspace](animation.md#shared-animators), previewed on a character on its skeleton | characters' **Animator** row (their Skeleton section) |
 | **Bone Mask** | `.mask` | The rig editor's **Bone Masks** tab | Rig mode, **Bone Masks** tab | controller layers and action slots |
-| **Pose Asset** | `.pose` | [Cleo Creator ▸ Motion](../creator/motion.md#poses), synced into `/Creator/Poses` | Rig mode, **Poses** section | controller pose states |
+| **Pose Asset** | `.pose` | [Cleo Creator ▸ Motion](../creator/motion.md#saved-poses), synced into `/Creator/Poses` | Rig mode, **Poses** section | controller pose states |
 | **Blend Space** | `.blendspace` | The workspace's **Blend Spaces ▾ → + New Blend Space** | The Character Animation workspace | a state in an animator |
 | **AI Brain** | `.brain` | **+ Add ▸ AI Brain (Machine \| Goals)** | [AI Brain mode](ai-brains.md) | linked from a Controller |
 | **Particle System** | `.vfx` | **+ Add ▸ Particle System**, or **Create asset from this effect** on a Particle System node | [Particle System mode](modes.md) | linked from a Particle System node, which embeds a copy |

@@ -35,6 +35,11 @@ export interface CharacterDoc {
   clips: CharacterClip[];
   /** Legacy: the pose library a character kept before Pose assets. Moved into Pose assets on open. */
   poses: MotionPose[];
+  /**
+   * The humanoid's bones the user showed by hand (Show me the figure), slot -> bone name: what neither the
+   * names nor the skeleton's shape gave away. They win over both (motionRig.ts `buildRig`).
+   */
+  slots?: Record<string, string>;
 }
 
 export function newCharacter(name: string, sourceFiles: string[], animations: { name: string }[]): CharacterDoc {
@@ -53,10 +58,12 @@ export function normaliseCharacter(raw: Partial<CharacterDoc> | null | undefined
   // Poses are motion poses: the motion normaliser cleans them (it also adds a rest pose when there are
   // none, which a character's library does not want).
   const poses = Array.isArray(d.poses) && d.poses.length ? normaliseMotion({ poses: d.poses }).poses : [];
+  const slots = d.slots && typeof d.slots === 'object'
+    ? Object.fromEntries(Object.entries(d.slots).filter(([k, v]) => typeof k === 'string' && typeof v === 'string' && v)) : {};
   return {
     name: typeof d.name === 'string' && d.name.trim() ? d.name : 'Character',
     sourceFiles: Array.isArray(d.sourceFiles) ? d.sourceFiles.filter(f => typeof f === 'string') : [],
-    clips, poses,
+    clips, poses, ...(Object.keys(slots).length ? { slots } : {}),
   };
 }
 

@@ -14,7 +14,7 @@ left end goes back to the home page. A reload keeps the tool that was open; a ne
 | **[World Creator](world.md)** | Landscapes from a node graph of shapes, rivers and erosion, textured by rule-placed surfaces, with the sea and lakes | A 16-bit heightmap (PNG, RAW, optional EXR), RGBA splatmaps and per-surface weight maps, data masks, and a JSON manifest |
 | **FX Creator** | Fire, smoke and explosions from a volumetric fluid simulation, or liquids (splashes, pours) from a particle one | A tileset flipbook (RGBA atlas PNG), a `.tileset` asset, and a JSON sidecar with the particle flipbook settings; for a liquid, its floor decal (an animated colour, normal and ORM atlas) |
 | **Foliage Creator** | Grass clumps, bushes, trees and rocks from parameters, each with an LOD ladder and its materials | One `.glb` per level (textures embedded), impostor atlases for trees, and a JSON sidecar with the LOD distances |
-| **[Motion Creator](motion.md)** | Character animation from a few key poses: eased in-betweens, overlapping action, IK-planted hands and feet | An `.anim.json` clip with its skeleton, and a JSON sidecar |
+| **[Motion Creator](motion.md)** | Character animation posed like an action figure, over a reference video if you have one: any rigged model, a few key poses, eased in-betweens, overlapping action, pinned hands and feet | An `.anim.json` clip with its skeleton, and a JSON sidecar |
 
 Open it from the Editor's menu bar (**Creator**). On the web it has a site of its own,
 `creator.cleoengine.com`, beside the Editor's `studio.cleoengine.com`; the desktop app opens it as a second
@@ -38,7 +38,7 @@ in the [Studio](../studio/interface.md#menu-bar).
 | Menu | Holds |
 |---|---|
 | **File** | **Save as Asset…** on Scratch, or **Rename Asset…** on a saved one; **Close Asset** (back to Scratch); the tool's output: **Generate & export**, **Export flipbook**, **Download .glb** or **Download .anim**. See [Saved assets](#saved-assets). |
-| **Edit** | **Undo** and **Redo**, greyed: the Creator keeps no undo history yet. |
+| **Edit** | **Undo** and **Redo** (**Ctrl+Z**, **Ctrl+Shift+Z**): the World and the Motion Creator keep a history of their edits; elsewhere they are greyed. |
 | **View** | **Frame** (**F**), **Reset Layout** (the tool's default panels), and the graphics backend: **WebGL 2** or **WebGPU**. Switching reloads; every tool keeps its document, so nothing is lost. WebGPU runs erosion and the fluid solver on the GPU. |
 | **Project** | **Open Cleo Studio**: the Studio window that opened this one, or a new one. |
 | **Help** | **Documentation** (F1): these docs in a floating window; **What's This?** (Shift+F1): click any part of the Creator to open its docs; **Keyboard Shortcuts…** (the table below) and **About Cleo Creator…**. They work as in the Editor: see [Help and the docs](../studio/interface.md#help-and-the-docs). |
@@ -49,10 +49,14 @@ in the [Studio](../studio/interface.md#menu-bar).
 |---|---|
 | **F** | Frame the asset, in every tool |
 | **Space** | FX: play or pause the simulation. Motion: play or pause the clip |
+| **,** / **.** or **←** / **→** | Motion: a frame back or on |
+| **P** | Motion: pin the picked hand or foot, or let it go |
+| **Alt** + drag | Motion: turn only the bone above the joint dragged |
+| **Ctrl+Z** / **Ctrl+Shift+Z** or **Ctrl+Y** | World and Motion: undo / redo |
 | **W** / **E** / **R** | FX: move / rotate / scale gizmo |
 | **X** | FX: switch the gizmo between local and world axes |
 | **Delete** or **Backspace** | FX: remove the selected body |
-| **Esc** | FX: clear the selection |
+| **Esc** | FX: clear the selection. Motion: put a dragged pose back while dragging; else clear the picked joint |
 | **F1** | Open the docs for what the pointer is over |
 | **Shift + F1** | What's This?: click any part of the Creator to open its docs |
 
@@ -64,8 +68,8 @@ Every tool is laid out the same way, so what you learn in one carries to the oth
 
 - **Toolbar** — the tool's own controls on the left (kind, seed, the subject), then the
   [asset chip](#saved-assets) and what is running. The tool's output action is **File**'s last item.
-- **Left dock** — what is being built: the World's layers, the FX scene, the Motion's poses. Foliage has
-  none.
+- **Left dock** — what is being built: the World's layers, the FX scene. Foliage and Motion have none
+  (Motion poses the figure in the viewport, its keys on the Timeline).
 - **Viewport** — the live preview. Numbers top-left; the **Stage** menu, the tool's controls and
   **Frame** top-right. **F** frames the asset in every tool.
 - **Right dock** — **Parameters** first, with the preset name, **Reset** and **Presets ▾** at its top,
@@ -105,7 +109,7 @@ writes (`untitled` on Scratch).
 | **FX** | Each finished bake. With **Auto-bake** on, a saved asset re-bakes 1.5 s after an edit. | The flipbook (and six-way and motion maps) as textures, and a particle system drawing it. A liquid's floor decal comes as two decal materials: the settled pool, and its animated atlases; a decal using them stands at the sidecar's `outputs.decal.offset` from the effect's floor centre, `size` across. |
 | **World** | Once edits pause for 2 s, at full resolution (an edit to how the preview looks only re-saves the document). | The data masks as textures. A landscape imports the world, heights and surfaces, with **Import world ▸ From Creator**: each surface maps onto a slot of the landscape's material. It offers **Re-apply** when the world's files change. |
 | **Motion** | Each re-bake (about a second after an edit), and when a library pose it uses changes. | An animation asset on its subject's rig. See [the Motion Creator](motion.md#in-the-editor). |
-| **Pose** | As it is edited in the Motion Creator's Pose tab. | A Pose asset on its subject's rig. |
+| **Pose** | As it is saved or updated from the Motion Creator's Library tab. | A Pose asset on its subject's rig. |
 
 The toolbar's **asset chip** shows the asset being edited; its dot turns green once the last change is
 saved. **File ▸ Rename Asset…** renames it, and **File ▸ Close Asset** goes back to Scratch, which stops

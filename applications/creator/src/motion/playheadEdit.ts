@@ -12,7 +12,7 @@
 //
 // Pure: documents in, documents out.
 
-import { bakeMotion, limbTipFrame, poseFromClip } from './bakeMotion';
+import { bakeMotion, limbTipFrame, poseFromClip, type BakedClip } from './bakeMotion';
 import { LIMBS, motionDuration, newId, presetBlend, type MotionDoc, type MotionKey, type MotionPose } from './motionDoc';
 import type { MotionRig } from './motionRig';
 import { motionClipTime } from './reference/transport';
@@ -54,9 +54,19 @@ export function stillDoc(doc: MotionDoc): MotionDoc {
   };
 }
 
+const stillCache = new WeakMap<MotionDoc, { rig: MotionRig; clip: BakedClip }>();
+/** The still bake of a document (see `stillDoc`), kept while the document and the rig are the same. */
+export function stillClip(rig: MotionRig, doc: MotionDoc): BakedClip {
+  const hit = stillCache.get(doc);
+  if (hit && hit.rig === rig) return hit.clip;
+  const clip = bakeMotion(rig, stillDoc(doc));
+  stillCache.set(doc, { rig, clip });
+  return clip;
+}
+
 /** The figure as the motion holds it at time `t` (a still bake), as a new pose. */
 export function poseAtTime(rig: MotionRig, doc: MotionDoc, t: number, name: string): MotionPose {
-  const still = bakeMotion(rig, stillDoc(doc));
+  const still = stillClip(rig, doc);
   const len = still.samplers[0]?.input.at(-1) ?? 0;
   const clipT = motionClipTime(t, Math.max(len, motionDuration(doc)), doc.loop);
   const pose = poseFromClip(rig, still, Math.min(clipT, len), name);

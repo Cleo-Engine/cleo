@@ -5,9 +5,9 @@ import { promptDialog } from '@cleo/app-kit/feedback/dialogStore';
 import {
   BUILTIN_PRESETS, cloneCurve, evalBlend, presetOf, storeSavedPresets, toKeys, type BlendCurve, type BlendPreset,
 } from '../blendCurve';
-import { motionDuration, newId, presetBlend, type MotionDoc, type MotionKey, type PartBlend } from '../motionDoc';
+import { motionDuration, newId, type MotionDoc, type MotionKey, type PartBlend } from '../motionDoc';
 import { resolvePartBlend } from '../parts';
-import { withAssetPose } from '../poseAsset';
+import { removeKey as dropKey } from '../playheadEdit';
 import { BlendCurveEditor, blendPath } from './BlendCurveEditor';
 import { POSE_DRAG_TYPE, useMotion } from './motionContext';
 import { PartBlendFields } from './PartsPanel';
@@ -17,25 +17,24 @@ import { footContacts, roleOf, trackTurns } from '../reference/tracks';
 import { snapToGrid, timelineTimeOf, videoFrameAt } from '../reference/referenceDoc';
 import { rateLabel } from '../reference/videoDoc';
 
-// The Motion Creator's timeline, docked under the viewport: the motion as a row of POSES on a time ruler,
-// and under it the BLEND into each one -- the curve the Creator follows from the previous pose to the
-// arriving one, drawn across the gap, so the motion's whole shape reads at a glance (a step is a hold, a
-// bump over the top line an overshoot, a wobble a spring).
+// The Motion Creator's timeline, docked under the viewport: the motion's keys -- the frames posed -- on a
+// time ruler, under the reference video when there is one. The playhead is the frame the figure shows and
+// a drag in the viewport poses: on a key it edits that key, between keys it makes one.
 //
 //   transport  to the start, a frame back, play, a frame forward, to the end, loop, speed, the timecode
 //              (and the reference video's own frame number): reference/transport.ts is the clock
 //   video      the reference clip (VideoLane.tsx), when the motion has one: slide it, trim it
-//   keys       a key: a pose at a time. Click to select (the stage holds that pose), drag to retime,
-//              double-click empty track or drop a pose from the Poses list to add one, Delete to remove.
-//   base       the keys' own blends. Click one to edit it on the right: pick a preset, then shape it
-//              (bezier handles, spring swings and damping, or free-form keys); save it as a preset.
-//   parts      one lane per body part (parts.ts): the curve each part follows into each key, moved by its
-//              offset. A key's override draws solid, an inherited blend faded; click one to edit it.
+//   keys       a posed frame. Click one to go to it, drag to retime, Delete to remove; double-click the
+//              track to key the in-between there; drop a library pose on it to put that pose there.
+//   Easing     (an Advanced switch) the BLEND into each key -- the curve followed from the pose before, drawn
+//              across the gap (a step is a hold, a bump over the top line an overshoot, a wobble a spring)
+//              -- and one lane per body part (parts.ts); click one to shape it on the right.
 
 const GUTTER = 14;
 const LABEL_W = 76;
 const RULER_H = 22, TRACK_H = 34, LANE_H = 76, PART_H = 18;
 const ZOOM_KEY = 'cleo_creator_motion_zoom';
+const EASING_KEY = 'cleo_creator_motion_easing';
 // The blend lane's band: the previous pose at the bottom line, the arriving one at the top line, room above
 // and below for overshoot and anticipation.
 const laneY = (v: number) => LANE_H - 22 - v * (LANE_H - 44);
@@ -48,10 +47,12 @@ const editable = (t: EventTarget) => /^(INPUT|TEXTAREA|SELECT)$/.test((t as HTML
 
 export function TimelinePanel() {
   const {
-    doc, setDoc, poseId, setPoseId, libraryPoseId, libraryPoses, view, setView, keyId, setKeyId, partId, setPartId,
+    doc, setDoc, view, setView, keyId, setKeyId, partId, setPartId, applyLibraryPose,
     playing, togglePlay, scrub, stageTime, clip, savedPresets, transport, transportState, stepFrames, toStart, toEnd, grid,
     timelineEnd, reference, setReference, keyFromFrame, analysisView,
   } = useMotion();
+  const [easing, setEasingState] = useState(() => localStorage.getItem(EASING_KEY) === '1');
+  const setEasing = (on: boolean) => { setEasingState(on); try { localStorage.setItem(EASING_KEY, on ? '1' : '0'); } catch { /* quota */ } };
   const scrollRef = useRef<HTMLDivElement>(null);
   const playheadRef = useRef<HTMLDivElement>(null);
   const dotRef = useRef<SVGCircleElement>(null);
@@ -95,8 +96,8 @@ export function TimelinePanel() {
     return xToTime(clientX, el.getBoundingClientRect().left, el.scrollLeft, pxPerSec, GUTTER);
   };
   const width = x(end) + 120;
-  const height = top + TRACK_H + LANE_H + parts.length * PART_H;
-  const sel = keys.find(k => k.id === keyId) ?? keys[Math.min(1, keys.length - 1)];
+  const height = top + TRACK_H + (easing ? LANE_H + parts.length * PART_H : 0);
+  const sel = keys.find(k => k.id === keyId) ?? null;
 
   const fit = () => {
     const w = scrollRef.current?.clientWidth ?? 600;
@@ -129,30 +130,16 @@ export function TimelinePanel() {
   }); // every render: it reads the latest zoom and selection
 
   // --- Editing keys ---
-  const setKeys = (next: MotionKey[], base: MotionDoc = docRef.current) => setDoc({ ...base, keys: next });
-  const patchKey = (id: string, patch: Partial<MotionKey>) => setKeys(docRef.current.keys.map(k => (k.id === id ? { ...k, ...patch } : k)));
-  /** A key picked: its pose held for editing, and the playhead (with the reference's frame) on its time. */
-  const select = (k: MotionKey) => { setKeyId(k.id); setPoseId(k.poseId); setView('pose'); transport.pause(); transport.seek(k.time); };
-  /** A key at `t` with a motion pose, or with a library pose (`asset:<id>`: the motion links it first). */
-  const addKey = (t: number, pose: string) => {
-    let base = docRef.current, id = pose;
-    if (pose.startsWith('asset:')) {
-      const entry = libraryPoses.find(e => e.id === pose.slice(6));
-      if (!entry) return;
-      ({ doc: base, poseId: id } = withAssetPose(base, entry));
-    }
-    const time = snap(t);
-    if (base.keys.some(k => Math.abs(k.time - time) < 0.5 / Math.max(1, fps))) return;
-    const key: MotionKey = { id: newId(), poseId: id, time, ...presetBlend() };
-    setKeys([...base.keys, key], base);
-    setKeyId(key.id);
-    setPoseId(id);
-  };
-  /** The pose a new key takes: the library pose being edited, else the selected motion pose. */
-  const currentPose = libraryPoseId ? `asset:${libraryPoseId}` : poseId;
+  const setKeys = (next: MotionKey[], label: string, key?: string) => setDoc({ ...docRef.current, keys: next }, label, key);
+  const patchKey = (id: string, patch: Partial<MotionKey>, label = 'Key', key = `key:${id}`) =>
+    setKeys(docRef.current.keys.map(k => (k.id === id ? { ...k, ...patch } : k)), label, key);
+  /** A key picked: the playhead (with the reference's frame) on it, so the figure shows -- and poses -- that key. */
+  const select = (k: MotionKey) => { setKeyId(k.id); setView('motion'); transport.pause(); transport.seek(k.time); };
+  /** The playhead to `t` (snapped), paused there. */
+  const goTo = (t: number) => { setView('motion'); transport.pause(); transport.seek(snap(Math.max(0, t))); };
   const removeKey = (id: string) => {
     if (docRef.current.keys.length <= 1) return;
-    setKeys(docRef.current.keys.filter(k => k.id !== id));
+    setDoc(dropKey(docRef.current, id), 'Delete key');
     if (keyId === id) setKeyId(null);
   };
   const dragChip = (e: React.PointerEvent, k: MotionKey, index: number) => {
@@ -166,7 +153,7 @@ export function TimelinePanel() {
       if (!moved && Math.abs(ev.clientX - startX) < 3) return;
       moved = true;
       const time = Math.max(1 / fps, snap(t0 + (ev.clientX - startX) / pxPerSec));
-      patchKey(k.id, { time });
+      patchKey(k.id, { time }, 'Retime key', `retime:${k.id}`);
       transport.seek(time);
     };
     const up = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); };
@@ -211,7 +198,7 @@ export function TimelinePanel() {
     <div className='flex h-full min-h-0 flex-col outline-none' tabIndex={0} onKeyDown={onKeyDown}>
       <div className='flex shrink-0 items-center gap-2 border-b border-border px-2 py-1'>
         <TransportBar
-          playing={view !== 'pose' && playing} onToggle={togglePlay} onToStart={toStart} onToEnd={toEnd} onStep={stepFrames}
+          playing={playing} onToggle={togglePlay} onToStart={toStart} onToEnd={toEnd} onStep={stepFrames}
           loop={transportState.loop} onLoop={v => transport.setLoop(v)}
           rate={transportState.rate} onRate={r => transport.setRate(r)}
           clock={stageTime} duration={end} fps={'fps' in grid ? grid.fps : (reference.video ? reference.video.fps * (ref?.speed ?? 1) : fps)}
@@ -225,13 +212,10 @@ export function TimelinePanel() {
             <span className='block h-3 w-3'><CloseIcon /></span>
           </Button>
         )}
-        <Button size='sm' title='Add a key with the selected pose at the playhead'
-                onClick={() => addKey(view === 'clip' ? duration + 0.5 : stageTime(), currentPose)}>+ Key</Button>
-        {videoLane && (
-          <Button size='sm' disabled={view === 'clip'} title='A key at the playhead with a new pose: the motion as it is at this frame of the video, to pose against it'
-                  onClick={keyFromFrame}>Key from frame</Button>
-        )}
+        <Button size='sm' disabled={view === 'clip'} title='Keep the figure at the playhead as a key, as it is (dragging a joint there does this too)'
+                onClick={keyFromFrame}>Key this frame</Button>
         <div className='flex-1' />
+        <Toggle label='Easing' checked={easing} onChange={setEasing} />
         <span className='text-ui-xs text-dim'>Ctrl+wheel zooms</span>
         <Button size='sm' onClick={() => setPxPerSec(p => clampZoom(p / 1.4))} title='Zoom out'>−</Button>
         <Button size='sm' onClick={() => setPxPerSec(p => clampZoom(p * 1.4))} title='Zoom in'>+</Button>
@@ -246,8 +230,8 @@ export function TimelinePanel() {
               {videoLane && label(`Video · ${rateLabel(reference.video!.fps)} fps`, VIDEO_LANE_H)}
               {analysisLane && label('Motion energy', ANALYSIS_LANE_H)}
               {label('Keys', TRACK_H)}
-              {label('Base', LANE_H, undefined, () => setPartId(null), !selPart)}
-              {parts.map(p => <div key={p.id}>{label(p.name, PART_H, p.color, () => setPartId(p.id), p.id === selPart?.id)}</div>)}
+              {easing && label('Easing', LANE_H, undefined, () => setPartId(null), !selPart)}
+              {easing && parts.map(p => <div key={p.id}>{label(p.name, PART_H, p.color, () => setPartId(p.id), p.id === selPart?.id)}</div>)}
             </div>
             <div ref={scrollRef} className='relative min-w-0 flex-1 overflow-x-auto overflow-y-hidden' onWheel={onWheel}>
               <div className='relative' style={{ width, height }}>
@@ -277,18 +261,25 @@ export function TimelinePanel() {
                   <div className='absolute inset-x-0 border-b border-border/40' style={{ top: RULER_H + VIDEO_LANE_H, height: ANALYSIS_LANE_H }}>
                     <AnalysisLane reference={ref!} times={reference.analysis?.times ?? trackMarks!.times} view={reference.analysis ? analysisView : null}
                                   contacts={trackMarks?.contacts} turns={trackMarks?.turns} x={x} width={width}
-                                  onSeek={t => { transport.pause(); transport.seek(t); if (view === 'pose') setView('motion'); }} />
+                                  onSeek={t => { transport.pause(); transport.seek(t); setView('motion'); }} />
                   </div>
                 )}
                 {/* Keys */}
                 <div className='absolute inset-x-0' style={{ top, height: TRACK_H }}
-                     onDoubleClick={e => addKey(tAt(e.clientX), currentPose)}
+                     onPointerDown={e => { if (e.target === e.currentTarget) goTo(tAt(e.clientX)); }}
+                     onDoubleClick={e => { goTo(tAt(e.clientX)); keyFromFrame(); }}
                      onDragOver={e => { if (e.dataTransfer.types.includes(POSE_DRAG_TYPE)) e.preventDefault(); }}
-                     onDrop={e => { const id = e.dataTransfer.getData(POSE_DRAG_TYPE); if (id) { e.preventDefault(); addKey(tAt(e.clientX), id); } }}
-                     title='Double-click to add a key with the selected pose · drop a pose from the Poses list'>
+                     onDrop={e => {
+                       const id = e.dataTransfer.getData(POSE_DRAG_TYPE);
+                       if (!id.startsWith('asset:')) return;
+                       e.preventDefault();
+                       goTo(tAt(e.clientX));
+                       applyLibraryPose(id.slice(6));
+                     }}
+                     title='Click to go to a frame · double-click to key it as it is · drop a library pose to put it there'>
                   {keys.map((k, i) => (
                     <div key={k.id} onPointerDown={e => dragChip(e, k, i)} onDoubleClick={e => e.stopPropagation()}
-                         title={`${poseName(k.poseId)} at ${k.time.toFixed(2)} s${i ? ' · drag to retime' : ' · the first key starts the motion'}`}
+                         title={`${poseName(k.poseId)} at ${k.time.toFixed(2)} s · click to pose it${i ? ' · drag to retime' : ' · the first key starts the motion'}`}
                          className={`absolute top-1 flex h-[26px] -translate-x-1/2 items-center gap-1 rounded px-1.5 text-ui-xs text-black shadow ${i ? 'cursor-grab' : 'cursor-pointer'} ${k.id === sel?.id ? 'ring-2 ring-fg' : ''}`}
                          style={{ left: x(k.time), background: poseColor(poseIndex(k.poseId)), maxWidth: 140 }}>
                       <span className='truncate'>{poseName(k.poseId)}</span>
@@ -296,7 +287,7 @@ export function TimelinePanel() {
                   ))}
                 </div>
                 {/* Base: the keys' own blends */}
-                <svg className='absolute left-0' style={{ top: top + TRACK_H, height: LANE_H }} width={width} height={LANE_H}>
+                {easing && <svg className='absolute left-0' style={{ top: top + TRACK_H, height: LANE_H }} width={width} height={LANE_H}>
                   <line x1={0} x2={width} y1={laneY(0)} y2={laneY(0)} stroke='currentColor' className='text-border' />
                   <line x1={0} x2={width} y1={laneY(1)} y2={laneY(1)} stroke='currentColor' className='text-border' strokeDasharray='2 3' />
                   {keys.map((k, i) => {
@@ -313,9 +304,9 @@ export function TimelinePanel() {
                     );
                   })}
                   <circle ref={dotRef} r={4} className='fill-current text-warning' style={{ display: 'none' }} />
-                </svg>
+                </svg>}
                 {/* Parts: each part's blends, moved by its offsets; a key's override solid, an inherited one faded */}
-                {parts.length > 0 && (
+                {easing && parts.length > 0 && (
                   <svg className='absolute left-0' style={{ top: top + TRACK_H + LANE_H, height: parts.length * PART_H }} width={width} height={parts.length * PART_H}>
                     {parts.map((p, pi) => {
                       const resolved = keys.map(k => resolvePartBlend(k, p));
@@ -348,7 +339,9 @@ export function TimelinePanel() {
           </div>
         </div>
         <div className='w-[300px] shrink-0 overflow-y-auto border-l border-border p-2'>
-          {sel && <KeyInspector k={sel} index={keys.indexOf(sel)} patchKey={patchKey} removeKey={removeKey} />}
+          {sel && easing && <KeyInspector k={sel} index={keys.indexOf(sel)} patchKey={patchKey} removeKey={removeKey} />}
+          {sel && !easing && <KeyCard k={sel} index={keys.indexOf(sel)} patchKey={patchKey} removeKey={removeKey} />}
+          {!sel && <div className='text-ui-xs text-dim'>Each key is a posed frame. Move the playhead and drag the figure to make one; click a key to pose it again.</div>}
         </div>
       </div>
     </div>
@@ -357,10 +350,10 @@ export function TimelinePanel() {
 
 function KeyInspector({ k, index, patchKey, removeKey }: {
   k: MotionKey; index: number;
-  patchKey: (id: string, patch: Partial<MotionKey>) => void;
+  patchKey: (id: string, patch: Partial<MotionKey>, label?: string, key?: string) => void;
   removeKey: (id: string) => void;
 }) {
-  const { doc, setDoc, setPoseId, view, time, savedPresets, setSavedPresets, partId, setPartId } = useMotion();
+  const { doc, setDoc, view, time, savedPresets, setSavedPresets, partId, setPartId } = useMotion();
   const presets = allPresets(savedPresets);
   const prev = doc.keys[index - 1];
   const setBlend = (blend: BlendCurve) => patchKey(k.id, { blend, presetId: presetOf(blend, presets)?.id });
@@ -380,7 +373,7 @@ function KeyInspector({ k, index, patchKey, removeKey }: {
     storeSavedPresets(next);
     patchKey(k.id, { presetId: undefined });
   };
-  const applyToAll = () => setDoc({ ...doc, keys: doc.keys.map((x, i) => (i === 0 ? x : { ...x, blend: cloneCurve(k.blend), presetId: k.presetId })) });
+  const applyToAll = () => setDoc({ ...doc, keys: doc.keys.map((x, i) => (i === 0 ? x : { ...x, blend: cloneCurve(k.blend), presetId: k.presetId })) }, 'Easing for every key');
   const matched = presetOf(k.blend, presets);
   const span = prev ? k.time - prev.time : 0;
   const marker = prev && view === 'motion' && time >= prev.time && time <= k.time && span > 0 ? (time - prev.time) / span : undefined;
@@ -407,21 +400,21 @@ function KeyInspector({ k, index, patchKey, removeKey }: {
       const rest = { ...(x.parts ?? {}) };
       if (over) rest[part.id] = structuredClone(over); else delete rest[part.id];
       return { ...x, parts: Object.keys(rest).length ? rest : undefined };
-    }) });
+    }) }, 'Part easing for every key');
   };
 
   return (<>
     <Collapsable title='Key' persistKey='cleo_creator_motion_key'>
       <div className='flex items-center gap-1'>
         <span className='w-12 text-ui-sm text-muted'>Pose</span>
-        <Select className='flex-1' value={k.poseId} onChange={e => { patchKey(k.id, { poseId: e.target.value }); setPoseId(e.target.value); }}>
+        <Select className='flex-1' value={k.poseId} onChange={e => patchKey(k.id, { poseId: e.target.value }, 'Key pose')}>
           {doc.poses.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
         </Select>
       </div>
       <div className='flex items-center gap-1 pt-1'>
         <span className='w-12 text-ui-sm text-muted'>Time</span>
         <NumberInput className='w-20' value={Math.round(k.time * 10000) / 10000} step={1 / doc.fps} disabled={index === 0}
-                     onChange={v => patchKey(k.id, { time: Math.max(index === 0 ? 0 : 1 / doc.fps, v) })} />
+                     onChange={v => patchKey(k.id, { time: Math.max(index === 0 ? 0 : 1 / doc.fps, v) }, 'Retime key')} />
         <span className='text-ui-xs text-dim'>s</span>
         <div className='flex-1' />
         <Button size='sm' variant='remove' disabled={doc.keys.length <= 1} onClick={() => removeKey(k.id)} title='Delete the key (Delete)'>Delete</Button>
@@ -468,4 +461,28 @@ function KeyInspector({ k, index, patchKey, removeKey }: {
       </>)}
     </Collapsable>
   </>);
+}
+
+/** The key picked, without Easing showing: its time, and Delete. */
+function KeyCard({ k, index, patchKey, removeKey }: {
+  k: MotionKey; index: number;
+  patchKey: (id: string, patch: Partial<MotionKey>, label?: string, key?: string) => void;
+  removeKey: (id: string) => void;
+}) {
+  const { doc } = useMotion();
+  const name = doc.poses.find(p => p.id === k.poseId)?.name ?? 'Pose';
+  return (
+    <Collapsable title='Key' persistKey='cleo_creator_motion_key'>
+      <div className='pb-1 text-ui-sm text-fg'>{name}</div>
+      <div className='flex items-center gap-1'>
+        <span className='w-12 text-ui-sm text-muted'>Time</span>
+        <NumberInput className='w-20' value={Math.round(k.time * 10000) / 10000} step={1 / doc.fps} disabled={index === 0}
+                     onChange={v => patchKey(k.id, { time: Math.max(index === 0 ? 0 : 1 / doc.fps, v) }, 'Retime key')} />
+        <span className='text-ui-xs text-dim'>s</span>
+        <div className='flex-1' />
+        <Button size='sm' variant='remove' disabled={doc.keys.length <= 1} onClick={() => removeKey(k.id)} title='Delete the key (Delete)'>Delete</Button>
+      </div>
+      <div className='pt-2 text-ui-xs text-dim'>How the motion eases into each key: switch on Easing.</div>
+    </Collapsable>
+  );
 }

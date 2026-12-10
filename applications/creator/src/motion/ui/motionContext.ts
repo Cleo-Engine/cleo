@@ -3,7 +3,8 @@ import type { Animation } from 'cleo/animation/animatedModel';
 import type { BakedClip } from '../bakeMotion';
 import type { BlendPreset } from '../blendCurve';
 import type { CharacterDoc } from '../character';
-import type { MotionDoc, MotionPose } from '../motionDoc';
+import type { MotionDoc, MotionKey, MotionPose } from '../motionDoc';
+import type { PuppetHandle } from '../puppet';
 import type { MotionRig } from '../motionRig';
 import type { PoseLibraryEntry } from '../poseAsset';
 import type { MotionTransport, TransportState } from '../reference/transport';
@@ -20,44 +21,55 @@ import type { Extremity } from '../reference/cv/silhouette';
 // The Motion Creator's shared state, for the panels around the viewport. Dockview unmounts a panel whose
 // tab is hidden, so anything that must outlive one -- the selection, the playhead -- lives here.
 
-export type View = 'pose' | 'motion' | 'clip';
+/** `motion`: the figure at the playhead (what is posed); `clip`: one of the character's own clips previewed. */
+export type View = 'motion' | 'clip';
 
 export interface MotionState {
   doc: MotionDoc;
-  setDoc: (d: MotionDoc) => void;
+  /** An edit, undoable (Edit ▸ Undo): edits under one `key` in quick succession are one step. */
+  setDoc: (d: MotionDoc, label?: string, key?: string) => void;
   rig: MotionRig | null;
-  /** The motion pose selected (keys, the Poses list). */
-  poseId: string;
-  /** Select a motion pose (and stop editing a library pose). */
-  setPoseId: (id: string) => void;
-  /** The library pose being edited while it is not one of the motion's, or null. */
-  libraryPoseId: string | null;
-  setLibraryPoseId: (id: string | null) => void;
+  /** The points the figure is posed by (puppet.ts). */
+  handles: PuppetHandle[];
+  /** The handle selected (clicked in the viewport), by id, or null. */
+  handleId: string | null;
+  setHandleId: (id: string | null) => void;
   /**
-   * The pose the Pose tab and the viewport edit: the selected motion pose, or the library pose. A pose
-   * linked to a library asset edits the asset (every motion that uses it follows).
+   * The figure at the playhead as a pose: the key's there, or the motion's blend there (then editing it
+   * makes a key). Null before the skeleton has loaded.
    */
-  pose: MotionPose;
-  setPose: (p: MotionPose) => void;
-  /** The library's poses for this motion's subject, by name. */
+  framePose: MotionPose | null;
+  /** The key the playhead is on, or null between keys. */
+  frameKey: MotionKey | null;
+  /**
+   * Change the figure at the playhead -- the key there, or a key made there -- as one undoable step.
+   * `key` coalesces a run of edits (a slider being dragged).
+   */
+  editFrame: (label: string, change: (pose: MotionPose) => MotionPose, key?: string) => void;
+  /** The library's poses for this motion's subject. */
   libraryPoses: PoseLibraryEntry[];
-  /** Keep a motion pose in the library: it becomes a Pose asset, and the motion uses it from there. */
-  saveToLibrary: (poseId: string) => void;
-  bone: string | null;
-  setBone: (name: string | null) => void;
+  /** A library pose put on the frame at the playhead (linked: it follows the library until edited). */
+  applyLibraryPose: (id: string) => void;
+  /** The frame at the playhead kept as a new library pose. */
+  saveFrameToLibrary: () => void;
+  /** A library pose set to the figure at the playhead (every motion that uses it follows). */
+  updateLibraryPose: (id: string) => void;
+  /** The library pose last opened from the Assets explorer (shown picked in the Library tab). */
+  libraryPick: string | null;
+  setLibraryPick: (id: string | null) => void;
   view: View;
   setView: (v: View) => void;
   clip: BakedClip | null;
   /** The playhead, seconds (polled; the timeline reads `stageTime` per frame). */
   time: number;
-  /** The playhead right now: the transport's (Pose and Motion views) or the character's own clip's. */
+  /** The playhead right now (the transport's). */
   stageTime: () => number;
   scrub: (t: number) => void;
   playing: boolean;
   togglePlay: () => void;
   /**
-   * The Motion view's clock (reference/transport.ts): its time is the playhead in the Pose and Motion views,
-   * so the reference video and the motion stay on one frame. `transportState` re-renders on its changes.
+   * The motion's clock (reference/transport.ts): its time is the playhead, so the reference video and the
+   * figure stay on one frame. `transportState` re-renders on its changes.
    */
   transport: MotionTransport;
   transportState: TransportState;
@@ -74,7 +86,7 @@ export interface MotionState {
   /** Link a video (a new file, or a library clip by id); null: unlink. */
   linkVideo: (source: File | string | null) => Promise<void>;
   setReference: (r: MotionReference) => void;
-  /** A key at the playhead with a new pose: the motion as it is at that moment, to pose against the frame. */
+  /** A key at the playhead holding the figure as it is there (the in-between kept as a key). */
   keyFromFrame: () => void;
   /** The stage's settings (the reference's display among them). */
   stage: MotionStageSettings;
@@ -138,6 +150,20 @@ export interface MotionState {
   sourceClip: string | null;
   showSourceClip: (source: string) => void;
   sourceAnimations: Animation[];
+  /** The playhead of the clip shown in the `clip` view, seconds. */
+  clipTime: number;
+  seekSourceClip: (t: number) => void;
+  /** A key at the playhead with the character's clip as it is at `clipTime`. */
+  poseFromSourceClip: () => void;
+  /** Bring one of the right dock's tabs to the front, by panel id. */
+  focusPanel: (id: string) => void;
+  /** The humanoid slots the subject still lacks (motionRig.ts `missing`); Show me the figure fills them. */
+  missingSlots: string[];
+  /** The Show me the figure step is running (the viewport asks for the hips, the head, the hands, the feet). */
+  mapping: boolean;
+  setMapping: (on: boolean) => void;
+  /** Forget the bones shown by hand: back to what the names and the skeleton's shape give. */
+  clearMapping: () => void;
 }
 
 export const MotionCtx = createContext<MotionState | null>(null);

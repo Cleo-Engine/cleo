@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildRig } from '../src/motion/motionRig';
+import { slotsFromPicks } from '../src/motion/humanoidDetect';
 import { humanoidSkin, type NamingStyle } from './support/motionRigs';
 
 // Any rigged model: the humanoid is found by its bones' names, and what the names miss by the skeleton's
@@ -63,5 +64,23 @@ describe('finding the humanoid in any rig', () => {
     });
     expect(rig.bySlot.size).toBe(0);
     expect(rig.missing.length).toBeGreaterThan(0);
+  });
+
+  it('reads the limbs from six clicks (Show me the figure), sides worked out from where the hands and feet are', () => {
+    const skin = humanoidSkin('anonymous');
+    const rig = buildRig(skin);
+    const at = (key: string) => rig.byName.get(skin.names.get(key)!)!;
+    // The right hand and the left foot clicked first: the order does not decide the side.
+    const slots = slotsFromPicks(rig.bones, rig.restModel.pos, {
+      hips: at('hips'), head: at('head'), handA: at('handR'), handB: at('handL'), footA: at('footL'), footB: at('footR'),
+    });
+    expect(slots['hand.L']).toBe(skin.names.get('handL'));
+    expect(slots['foreArm.R']).toBe(skin.names.get('foreArmR'));
+    expect(slots['upperArm.L']).toBe(skin.names.get('armL'));
+    expect(slots['leg.R']).toBe(skin.names.get('legR'));
+    expect(slots['upLeg.L']).toBe(skin.names.get('upLegL'));
+    expect(slots.neck).toBe(skin.names.get('neck'));
+    // And the rig built with them is whole.
+    expect(buildRig(skin, slots).missing).toEqual([]);
   });
 });

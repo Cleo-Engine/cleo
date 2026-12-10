@@ -1,175 +1,129 @@
 # Motion Creator
 
-Animate a character from a few key poses. You pose the mannequin, put the poses on a timeline with a
-blend curve into each, and the Creator works out everything in between. It adds overlapping action and a little
-life, and plants hands and feet with IK. Each body part can arrive at a pose its own way: the legs
-straight while the arms spring. The result is an ordinary clip, so the Editor plays and retargets it like
-any imported animation.
+Animate a character the way you would pose an action figure. Pick the character, lay a reference video over
+the view if you have one, move the playhead to a frame and pull the figure's joints until it stands as it
+should. Every bone keeps its length, elbows and knees only bend the way they bend, and the pose stays exactly
+where you leave it: a **key** at that frame. Do the same a few frames on, and the Creator works out
+everything in between, with overlapping action and a little life. The result is an ordinary clip, so the
+Editor plays and retargets it like any imported animation.
 
 The approach is the one David Rosen described for Overgrowth (GDC 2014): a handful of poses per motion,
 with code doing the in-betweening.
 
-The subject is the Editor's **mannequin**, which has Mixamo bone names. Every humanoid in a project that
-retargets from it, such as the Valley's knights, can play what you make here. To animate your own rigged
-model instead, add it as a [character](#characters).
+The figure is the Editor's **mannequin** until you give it a [character](#characters) of your own: any
+rigged model, dropped on the viewport. Every humanoid in a project that retargets from the mannequin, such as
+the Valley's knights, can play what you make on it.
 
 Clip events (a `hit`, a `footstep`) are not made here: they belong to the clip, and the Editor's clip
 player sets them. They survive every change you make to the motion afterwards.
 
-To animate over filmed action, link a video as the motion's [reference](#reference): it plays with the
-motion, frame for frame.
+Every change is one step of **Edit ▸ Undo** (**Ctrl+Z**; **Ctrl+Shift+Z** or **Ctrl+Y** redoes it). A whole
+drag is one step.
 
-## Poses
+## Getting started
 
-The left dock lists the poses, in two groups. Click one to select it and hold it in the viewport; drag one
-onto the Timeline to add a key with it.
+A new motion opens with a card of three steps:
 
-### This motion
+1. **Your character** — drop a rigged `.glb`, `.gltf` (with its `.bin` and textures) or `.fbx` anywhere on the
+   viewport, or choose **Import a rigged model…** in the toolbar's character list. Or keep the mannequin.
+2. **A reference video**, if you have one — drop an `.mp4`, `.mov` or `.webm` on the viewport, or choose
+   **Import a video…** in the toolbar's video list. It is drawn over the viewport, see-through.
+3. **Pose it** — drag a hand, a foot, the head or the hips. Move the playhead and pose again: each pose is a
+   key.
 
-The motion's poses. A pose marked with a chain link (*library* in its caption) is a [library pose](#library) the motion
-uses: editing it edits the library pose, and every motion that uses it follows.
+**Got it** puts the card away for good. Anything dropped that is neither a model nor a video is refused with
+a word on what to drop instead; a model with no skeleton is refused too: it has to be rigged first
+(Mixamo rigs a humanoid for free).
 
-| Button | Does |
-|---|---|
-| **New** | A pose at rest. |
-| **Duplicate** | A copy of the selected pose, to change into the next one. The copy is the motion's own. |
-| **Mirror** | The selected pose with left and right swapped: a left-foot-forward stride becomes the right-foot one. Arms and legs swap, and the spine, neck and head turn the other way. The hips offset and IK goals reflect with it. |
-| **Rename** | Rename the selected pose. A library pose is renamed in the library. |
-| **Delete** | Remove the selected pose from the motion, and the keys that use it. A library pose stays in the library. |
-| **Save to library** | Keep the selected pose in the library, for every motion on this character. The motion then uses it from there. |
-| **Make local** | Stop following the library: the motion keeps its copy of the pose as its own. |
+## Posing
 
-### Library
-
-The library's poses for the motion's subject: the mannequin's, or the character's. They are **Pose assets**
-in the shared library, under `/Poses` in **Assets**, and they reach the Editor as Pose assets. Click one to
-edit it in the Pose tab, even when the motion does not use it; drag it onto the Timeline, or **Use in
-motion**, to use it. **Rename** and **Delete** act on the library: a motion that used a deleted pose keeps
-its copy, as a pose of its own.
-
-Opening a Pose asset from **Assets** switches to its character and edits it.
-
-## Pose
-
-The **Pose** tab edits the selected pose (*Library pose* in its header when it is one).
-
-**Bones** — the humanoid bones grouped by body part. **Every bone** lists the rest of the joints, such as
-fingers and twist bones. Bones the pose changes are marked *posed*.
-
-**Rotation** — the selected bone's turn from rest, in degrees about its own X, Y and Z axes: exact numbers
-for what the viewport does by hand. For the hips, **Move X/Y/Z** shifts the whole body in metres.
-**Reset bone** puts the bone back at rest.
-
-**IK** — use this to plant a hand or a foot: the limb bends to reach its goal and stays there while the
-body moves. **Plant** fixes a goal where the limb is now; the sliders then move the goal, and the arm or leg
-bends to reach it. A goal stays where it is while the body moves over it, so a planted foot does not slide.
-That is the point of using IK for steps and for hands on a ledge. **Release** lets the limb go back to its
-rotations.
-
-A planted goal has three more options:
-- **Hold rotation** — the hand or foot keeps the turn you give it (the **Turn** sliders), however the arm
-  or leg bends: a blade held at one angle, a foot flat on the floor. The rotate rings on a planted hand
-  turn this.
-- **Point the elbow** / **Point the knee** — the middle joint bends toward this point. Use it to open the
-  elbows out to the sides, or to turn a knee over the toes.
-- **Grip with the other hand** — for a two-handed weapon. The hand holds on to the other one where it is
-  now, and rides it on every frame of the clip, between the keys too, so the hands never come apart.
-  Move or turn either hand and the grip moves with it; the **Grip** sliders shift the hold.
-
-### Viewport
-
-The quickest way to pose is in the viewport, on the skeleton drawn over the character:
+The figure's **handles** are drawn over the character, over the reference video too: the hips (a square),
+the chest, the head, the shoulders, the elbows, the hands, the knees, the feet and the toes. The figure's
+left side is blue and its right side red. Hover one to see its name.
 
 | Do | What happens |
 |---|---|
-| **Click a joint** | Selects its bone: the Pose tab shows it, and the rotate rings appear on it. (With the Parts tab showing, it adds the bone to the selected part instead: see [Parts](#parts).) |
-| **Drag a joint** | The bones above it bend so it follows the cursor, in the plane facing the camera. A hand bends the arm, a foot the leg, the head the neck. |
-| **Drag a ring** | Turns the selected bone about that axis; the outer ring turns it about the view. Use it for twists. |
-| **Drag the hips** | Moves the whole body: crouch, lean or step. |
-| **Drag a planted hand or foot** | Moves its IK goal. |
-| **Esc** while dragging | Puts the pose back as it was. |
+| **Drag a handle** | The figure follows, every bone keeping its length. The frame under the playhead is posed: its key, or a new key made there. |
+| **Drag a hand or a foot** | The arm or leg bends to put it there, the elbow or knee folding the way it folds. A limb already bent keeps its bend; a straight one folds as a body does. A foot keeps its angle, so its sole stays level. |
+| **Pull a hand out of reach** | The collarbone and then the spine lean toward it, each only so far. Past that, a dashed line runs from the hand to the pointer: the figure is at its limit. |
+| **Drag an elbow or a knee** | The upper arm or thigh swings about its joint, the forearm or shin riding along. With the hand or foot [pinned](#pins), the limb turns about the line to the pin instead. |
+| **Drag the head** | The neck and the head tilt toward the pointer, each only so far; past that the chest follows. |
+| **Drag the chest** | The spine bends, each bone only so far. Arms ride along; pinned hands stay. |
+| **Drag a shoulder** | The collarbone turns. |
+| **Drag the hips** | The body moves. See [The hips](#the-hips). |
+| **Alt + drag** | Only the bone above the joint turns: the limb pivots there, rigid below, as an action figure's arm turns at the shoulder. A forearm or shin stops at straight. |
+| **Click a handle** | Picks it: the Pose tab shows it, and the rotate rings appear on its bone, for a twist (a palm turned up, a head tilted). |
+| **Double-click a handle** | Puts what it moves back as the key before has it, or at rest. |
+| **P** | Pins the picked hand or foot, or lets it go. |
+| **Esc** while dragging | The pose goes back as it was. |
+| **Drag empty space** | Orbits the view; right-drag pans; the wheel zooms. |
 
-The controls top-right of the viewport, in Pose view, set how a drag works:
-- **Keep lengths** — on, the bones bend and keep their length. Off, the joint goes exactly where you drag
-  it and the bone above it stretches: squash and stretch. The stretch is part of the pose, baked as
-  translation keys, and reaches the Editor with it.
-- **Chain** — how many bones above the dragged joint bend: **auto** is two for a hand, a foot or the head
-  and one elsewhere.
+While the motion plays the handles fade; pressing one stops the playback on that frame and poses it.
 
-### Stage
+### Pins
 
-The **Stage** menu, top-right of the viewport, sets up the preview; none of it reaches the clip.
-- **Show** — what the viewport draws: the three switches below.
-- **Grid** — the floor grid.
-- **Floor** — the ground plane the character stands on.
-- **Skeleton** — the joints and bones. Joints can be picked only while it shows.
-- **Sun** — **Direction** turns the sun around the character, **Elevation** raises it.
+A pinned hand or foot stays where it is while the rest of the body moves: plant a foot and crouch over it,
+put a hand on a ledge and lean. The pin is part of the pose and holds between keys too, so a foot pinned in
+two keys does not slide between them. Pin with **P** or the Pose tab's **Pin**; drag a pinned hand or foot to
+move its pin. A pin on a dead-straight limb also notes which way its knee or elbow folds, so a crouch over it
+bends the knees forward.
 
-A model authored in centimetres is shown at a hundredth, so it stands at a human height; poses and the
-baked clip stay in the model's own units.
+### The hips
 
-## Parts
+Dragging the hips moves the body over the feet: a crouch, a lean, a shift of weight. The feet stay planted
+while you drag (a pinned foot always does), and the hips stop where a leg runs out of reach rather than lift a
+foot off the floor. When you let go, a small bar asks what the feet were meant to do:
 
-The **Parts** tab groups the bones into body parts that each arrive at a pose their own way. A new motion
-starts with **Body**, **Left arm**, **Right arm**, **Left leg** and **Right leg**: every joint goes with its
-nearest humanoid bone, so the fingers follow their hand and the toes their foot. Until a part is given a
-blend of its own it follows the keys' blends exactly, and the clip is the same as with no parts at all.
+- **Stay planted** — the hips moved over the feet. This is how the drag left them.
+- **Move with the body** — the whole figure moved, feet and all.
 
-**Parts** — the list. Click one to select it; the swatch sets its lane colour on the Timeline; **✎**
-renames it and **✕** deletes it (its bones follow the keys' blends again). **+ Part** adds an empty part;
-**Reset to defaults** brings back the five default parts and drops every key's overrides of parts.
+Switching re-poses the same drag; **Ctrl+Z** still takes back the whole drag. **Always** stops the question
+and keeps your answer (**Pose ▸ Advanced ▸ Hips drag** asks again).
 
-**Membership** — the selected part's bones, grouped as in the Pose tab (**Every bone** for the rest).
-Switch a bone on to move it into the part: a bone belongs to one part at most. While this tab shows,
-clicking a joint in the viewport does the same.
+### Show me the figure
 
-**Defaults** — how the part arrives at every key, unless a key overrides it:
-
-| Field | Meaning |
-|---|---|
-| **Curve** | The blend curve the part follows into each key, instead of the key's own: the legs **Linear** while the arms **Spring**. |
-| **Offset** | Seconds the part arrives late (positive) or early (negative) against every key: the arms a beat behind the body. A one-shot clip plays on until a late part has arrived. |
-| **Overlap** | The part's own overlapping action, in seconds per joint, instead of the motion's (**Feel ▸ Overlap**). |
-| **Life** | How much of the motion's **Variation** the part takes: 0 holds it exactly still, 2 doubles it. |
-
-A field shown dim is inherited; **↺** beside one that is set inherits again.
+The figure's bones are found by their names (Mixamo, Unreal, Rigify, 3ds Max Biped, VRM, Character Creator
+and Daz names are all known), and what the names do not give away by the skeleton's shape: the hips are where
+the legs and the spine meet, the feet the lowest ends, the head the highest. When a character's hands, feet
+or hips still cannot be found, a bar over the viewport offers **Show me the figure**: click the hips, the
+head, a hand, the other hand, a foot and the other foot, and the Creator works out the rest. Until then such
+a character is posed joint by joint, without pins or mirroring. **Pose ▸ Advanced ▸ Forget what I showed**
+undoes it.
 
 ## Timeline
 
 The **Timeline** tab, under the viewport beside Assets and the Console, lays the motion out in time. The
-row of chips (**Keys**) is the poses, one per key. Under them, **Base** is the **blend** into each pose: the
-curve the Creator follows from the previous pose to the arriving one. The curve's bottom line is the
-previous pose and its top line the arriving one, so the motion's shape reads at a glance. A flat line with
-a step is a hold, a bump over the top line is an overshoot, and a wobble is a spring. While the motion
-plays, a dot rides the curve.
-
-Below Base is one lane per part, in its colour: the curve that part follows into each key, moved by its
-offset. A key's own override of the part draws solid; a blend the part inherits draws faded. Click a lane
-segment to edit it in the key's **Parts** section; click a lane's name to select the part.
+playhead is the frame the figure shows, and the frame a drag poses.
 
 | Do | How |
 |---|---|
 | **Play** | The [transport](#transport)'s play button, or **Space**. |
-| **Scrub** | Drag on the ruler. |
-| **Select a key** | Click its chip. The stage holds its pose, the Pose tab edits it, and the playhead moves to it, so a reference video shows that key's frame. |
-| **Retime** | Drag a chip. Keys snap to frames (a reference video's own frames, when it has them); the first key stays at 0. |
-| **Add a key** | Double-click the track (the selected pose), drag a pose from the Poses list onto it, or **+ Key** (at the playhead). A library pose dropped on it joins the motion's poses. |
-| **Delete a key** | **Delete**, or **Delete** in the Key section. |
+| **Go to a frame** | Click or drag on the ruler, or click the keys' track. |
+| **Pose a frame** | Go to it and drag the figure. On a key the key changes; between keys a key is made there, holding the figure as the motion had it. |
+| **Go to a key** | Click it. The figure shows its pose, ready to change. |
+| **Retime** | Drag a key. Keys snap to frames (a reference video's own frames, when it has them); the first key stays at 0. |
+| **Key this frame** | Makes a key at the playhead, holding the figure as it is there. Double-click the track does the same where you click. |
+| **Use a library pose** | Drag it from the [Library](#library) onto the track. |
+| **Delete a key** | **Delete**, or **Delete** beside it. The last key cannot go. |
 | **Zoom** | **Ctrl + wheel**, **−** / **+**, or **Fit**. |
 
-The shaded part of the ruler past the last key is the overlap tail: the trailing joints still arriving.
+The timeline always runs a second past the last key (two seconds at least), so there is room to go on, and
+to the end of the reference video when that is later. Between keys the figure shows the plain blend of the
+keys around it; the playing motion adds the overlap and the life on top.
 
-With a [reference](#reference), the **Video** lane under the ruler lays the clip along the motion: a strip of
+With a [reference video](#video), the **Video** lane under the ruler lays the clip along the motion: a strip of
 its frames and, under them, its sound. Footsteps and impacts show as spikes, often the quickest way to time a
-contact. Drag the strip to slide the video along the motion; drag either end to trim it. The timeline runs
-to the end of the video when it is longer than the motion: past the clip's last frame the character holds
-its last pose, or cycles when the motion loops.
+contact. Drag the strip to slide the video along the motion; drag either end to trim it.
 
-Once the clip is [analysed](#analysis), the **Motion energy** lane under it draws how much the subject
-changes from frame to frame: the curve dips where the action holds or turns. A yellow mark at a dip is a
-key-pose candidate (click it to go there), a shaded stretch is held frames, and a red line is a cut. With
-[tracks](#tracking), a tracked foot's contacts show along its bottom in the track's colour, and a dot at the
-top marks where a tracked hand or head turns (click it to go there).
+Once the clip is [analysed](#analysis), the **Motion energy** lane draws how much the subject changes from
+frame to frame: the curve dips where the action holds or turns. A yellow mark at a dip is a key-pose
+candidate (click it to go there), a shaded stretch is held frames, and a red line is a cut. With
+[tracks](#tracking), a tracked foot's contacts show along its bottom, and a dot marks where a tracked hand or
+head turns.
+
+**Easing** — shows how the motion eases into each key: under the keys, the blend from the pose before, drawn
+across the gap (a step is a hold, a bump over the top line an overshoot, a wobble a spring), and one lane
+per [part](#parts). The picked key's **Key**, **Blend** and **Parts** sections then show beside the track.
 
 ### Transport
 
@@ -179,7 +133,7 @@ The row at the top of the Timeline plays the motion. Left to right:
 |---|---|---|
 | **To the start** | The first frame (of the loop range, when one is set). | **Home** |
 | **Back one frame** | One frame back: the reference video's own frame, else one at the bake rate. **Shift** goes ten. | **,** or **←** |
-| **Play / Pause** | Plays the motion, the video with it. | **Space** |
+| **Play / Pause** | Plays the motion, the video with it. Pressing a joint while it plays stops it on that frame. | **Space** |
 | **Forward one frame** | One frame on. **Shift** goes ten. | **.** or **→** |
 | **To the end** | The last frame. | **End** |
 | **Loop** | Playback wraps at the end; off, it stops there. | |
@@ -194,11 +148,11 @@ number follows it.
 
 ### Key
 
-The selected key's **Pose** and its **Time** in seconds.
+The picked key's **Pose** and its **Time** in seconds, and **Delete**. Without Easing, only its time.
 
 ### Blend
 
-How the motion arrives at the selected key from the one before. Click a blend on the Base lane, or select
+How the motion arrives at the picked key from the one before (with **Easing** on). Click a blend on the Easing lane, or pick
 its key. Pick a **Preset**, then shape it:
 
 | Preset | Feels like |
@@ -231,31 +185,66 @@ blend of its own for this key only — its **Curve**, **Offset**, **Overlap** an
 as the part's [defaults](#parts) — and off, the part inherits again. The first key has no blend into it,
 so it overrides only the timing. **Apply to all** gives every key this override of the part.
 
-## Motion
+## Pose
 
-The **Motion** tab holds what shapes the whole clip.
+The **Pose** tab is the figure at the playhead: the key there, or (between keys) the figure as the motion
+has it, which a change turns into a key. When the frame uses a [library pose](#saved-poses) the tab says
+so: changing it here gives the frame its own copy.
 
-**Feel** — how the motion moves between the keys:
-- **Overlap** — each joint further from the hips trails by this many seconds, so the body leads and the
-  head and hands follow. A one-shot clip runs a little past its last key so every joint arrives.
-- **Variation** — a seeded drift on the spine, neck, head and arms, so a held pose looks alive.
-- **Variation rate** — how fast the variation drifts.
-- **Seed** — picks another take of the variation.
+### Joint
 
-**Clip** — its **Frames per second**: a common rate, the NTSC ones included (23.976, 29.97, 59.94), or any
-rate from 10 to 240. **Loop** bakes the clip to loop: set the last key to the first pose. **File ▸ Download
-.anim** writes `<name>.anim.json`, which holds
-the clip and the skeleton it was made on, and a `.motion.json` sidecar that regenerates it, both named
-after the asset (`untitled` on Scratch). **Assets ▸ Import** reads a `.motion.json` back as a new motion,
-to edit it again.
+The handle picked in the viewport:
+- **Pin** — the hand or foot stays where it is while the body moves; **Pinned** lets it go. (**P**)
+- **Reset** — what the handle moves, back as the key before has it, or at rest. (Double-click the handle.)
+- **Copy to other side** — the other side's limb posed the same, mirrored.
 
-## Reference
+### Frame
 
-The **Reference** tab links a video to the motion, to animate over filmed action: a person or an animal
-doing the move, a phone clip, a slow-motion take. The video plays with the motion frame for frame, over the
-3D view or behind the character, and the stage's camera can be set up as the one that filmed it, so the
-character stands in the footage's perspective. Step to the frame where the action turns, make a key there,
-and pose the character to match.
+The whole figure at the playhead:
+- **Mirror pose** — left and right swapped: a left-foot-forward step becomes the right-foot one. Arms and
+  legs swap, the spine, neck and head turn the other way; the hips' travel and the pins reflect with it.
+- **Copy previous key** — the pose of the key before.
+- **Reset to rest** — every joint back at rest, every pin let go.
+- **Save to library…** — keeps the figure as a [library pose](#saved-poses), for every motion on this
+  character.
+
+### Advanced
+
+The numbers behind the handles, and how a drag behaves:
+- **Rotation** — the picked handle's bone as its turn from rest, in degrees about its own X, Y and Z axes.
+  For the hips, **Move X/Y/Z** is the body's travel in metres.
+- **Pinned hands and feet** — each pin's place (**Pin**), **Hold rotation** (the hand or foot keeps the turn
+  you give it, whatever the arm or leg does: a blade at one angle, a foot flat; its **Turn** sliders), **Point
+  the elbow** / **Point the knee** (the joint bends toward a point: elbows out, a knee over the toes), and for
+  a hand **Grip with the other hand** (a two-handed hold: it rides the other hand on every frame, between keys
+  too; **Grip** shifts the hold).
+
+**Natural limits** — on, drags keep elbows and knees bending one way only (straight to about 150°) and turn
+the spine, neck, head and collarbones only so far. Off, a drag goes wherever it is pulled. The rotate rings
+and the sliders are never limited.
+
+**Stretch bones** — on, a dragged joint goes exactly where it is pulled and the bone above it stretches:
+squash and stretch, baked as translation keys and reaching the Editor with the clip.
+
+**Chain** — **The figure's own** pulls each handle as above; a number bends exactly that many bones above
+the dragged joint instead, the way the old drag did.
+
+**Hips drag** — what dragging the hips does with feet that are not pinned: **Ask each time**, **Feet stay
+planted** or **Feet move with it**.
+
+**Finger handles** — handles on the fingers and every other small joint too.
+
+**Show me the figure…** — name the hips, the head, the hands and the feet by clicking them (see
+[Show me the figure](#show-me-the-figure)). **Forget what I showed** goes back to what the names and the shape
+give.
+
+## Video
+
+The **Video** tab links a video to the motion, to pose over filmed action: a person or an animal doing the
+move, a phone clip, a slow-motion take. It is drawn on top of the viewport, see-through, with the figure's
+handles over it, and plays with the motion frame for frame. Go to the frame where the action turns and pull
+the figure onto the actor. The camera orbits freely: line the view up with the filmed subject by eye, or
+match it exactly under [Advanced](#camera).
 
 The clip is kept in the library, under **/Video**; it stays in the Creator and is never sent to the Editor.
 A motion keeps only which clip it uses and how its time lines up.
@@ -263,18 +252,34 @@ A motion keeps only which clip it uses and how its time lines up.
 ### Video
 
 **Load video…** adds a file: an `.mp4`, `.mov`, `.mkv` or `.webm` whose video the browser can decode (H.264,
-HEVC where the graphics card has it, VP8, VP9 or AV1; not ProRes or DNxHD). Its size, frame rate, length and
-codec show under its name. **From the library…** uses a clip already there; **Assets ▸ + Add ▸ Video
-reference…** and **Assets ▸ Import** add one too, and opening a clip in the Assets tab links it to the open
+HEVC where the graphics card has it, VP8, VP9 or AV1; not ProRes or DNxHD). A file dropped on the viewport,
+and the toolbar's video list, do the same. Its size, frame rate, length and codec show under its name.
+**From the library…** uses a clip already there; opening a clip in the Assets tab links it to the open
 motion. **Replace…** links another file and **Unlink** stops using one (the clip stays in the library).
 
 The first time a clip is opened its frames are read (where each one falls in time), and the Timeline's
-thumbnails and sound are made and kept with it.
+thumbnails and sound are made and kept with it. A phone often records at a **variable frame rate**: its frames
+are unevenly spaced. The tab says so, and every frame is then placed at its own time, so stepping and
+snapping still land on real frames.
 
-A phone often records at a **variable frame rate**: its frames are unevenly spaced. The tab says so, and
-every frame is then placed at its own time, so stepping and snapping still land on real frames.
+### Display
 
-### Timing
+How the video is drawn in the viewport:
+- **On top** draws it over the 3D view, see-through, at its **Opacity**; the figure's handles stay over it.
+  **Behind** draws it behind the character, wherever nothing else is (the floor is hidden). **Hidden** hides
+  it.
+- **Opacity** — how much of the video shows over the figure.
+- **Mirror** flips it left to right, for footage of the other side.
+- **Difference** draws the difference of the two pictures instead: where the character covers the filmed
+  body exactly it goes dark, so a pose can be matched by making the silhouette disappear.
+- **Sound** plays the video's sound while the motion plays forwards at up to twice real speed.
+
+### Advanced
+
+Lining the video's time up with the motion's, how its picture is decoded, matching the stage camera to the
+one that filmed it, and reading the clip.
+
+#### Timing
 
 How the video's time lines up with the motion's. The motion's timeline is real time.
 
@@ -290,22 +295,16 @@ How the video's time lines up with the motion's. The motion's timeline is real t
 - **Keys snap to the video's frames** — keys dragged on the Timeline, and the transport's frame steps, land on
   the video's own frames; off, on the bake rate's.
 
-### Display
+#### Picture
 
-How the video is drawn in the viewport:
-- **Off** hides it; **Over** draws it over the 3D view, see-through, at its **Opacity**.
-- **Behind** draws it behind the character, wherever nothing else is: the floor is hidden, the grid and the
-  skeleton stay on top. With [Look through](#camera) the character then stands in the footage.
-- **Difference** draws the difference of the two pictures instead: where the character covers the filmed
-  body exactly it goes dark, so a pose can be matched by making the silhouette disappear.
-- **Mirror** flips it left to right, for footage of the other side.
-- **Film gate** darkens the viewport outside the video's frame.
-- **Sound** plays the video's sound while the motion plays forwards at up to twice real speed.
+How the video's frame is shown and decoded.
+
+- **Film gate** — darkens the viewport outside the video's frame.
 - **Decode at** — the width the video is decoded at for the viewport. A smaller size plays a 4K clip smoothly.
 
 The video is always shown whole, as large as fits the viewport.
 
-### Analysis
+#### Analysis
 
 **Analyze** reads the whole clip in the background, frame by frame at a small size, and keeps what it
 finds with the clip. It uses no AI: every step is ordinary image arithmetic, so what it finds can be
@@ -314,8 +313,8 @@ checked by eye.
 - **Key poses** — the subject's motion energy (how much its pixels change from the frame before) falls
   where the action holds or turns: a contact, an extreme, the top of a jump. Its dips, ranked by how deep
   they are against the curve around them and kept a little apart, are the **key candidates**. **Key
-  sensitivity** offers fewer, surer ones or more. **Add keys at candidates** makes a key at each, with a pose
-  from the motion there, ready to pose against its frame.
+  sensitivity** offers fewer, surer ones or more. **Add keys at candidates** makes a key at each, holding the
+  figure as the motion has it there, ready to pose against its frame.
 - **Held frames** — a frame no different from the one before. When most of the clip holds every other
   frame the tab says **animated on twos** (or threes): the drawings change at half the frame rate.
 - **Cuts** — a jump in the frame's brightness histogram far beyond the clip's usual change: a shot
@@ -330,7 +329,7 @@ checked by eye.
 A clip filmed with a moving camera has no still background: the tab warns that the subject's box is then
 unreliable. The key candidates still come from the whole frame's energy.
 
-### Tracking
+#### Tracking
 
 Follows points through the clip: a foot, a hand, the head, anything with a little texture. No AI here
 either: each point's small window is matched from frame to frame by the Lucas–Kanade method, coarse to
@@ -353,7 +352,7 @@ fine, and every step is checked by tracking back to where it came from. A point 
 
 The tracks belong to the clip and are kept with it, whichever motion uses it.
 
-### Camera
+#### Camera
 
 The camera the video was filmed with, as the stage's camera.
 
@@ -368,7 +367,7 @@ The camera the video was filmed with, as the stage's camera.
 
 The line under the lens reads the camera back: its field of view, tilt, roll and height over the ground.
 
-### Calibrate
+#### Calibrate
 
 Solves the camera from lines drawn on the frame, with no guessing by eye. **Show the lines** draws them over
 the video:
@@ -386,49 +385,123 @@ lens, and draw the blue lines along the floor going away and one red line across
 The camera follows every drag, and is set when the drag ends. The line under the switches says what was
 solved, or what is wrong (lines that never meet, a cross above the horizon).
 
-### Match pose
+#### Match pose
 
-Solves the camera from the character itself. Pose the character as the subject is in the frame, pick a
+Solves the camera from the character itself. Pose the figure as the subject is in the frame, pick a
 joint, **Pin**, and click where that joint is in the video; do the same for four joints or more, spread over
 the body. **Match the camera** finds the camera that puts each joint on its pin. **Solve the lens too**
 frees the lens as well (five pins or more). **Show the pins** draws them, each with a line to where the
 camera puts its joint; the error in pixels follows the button.
 
-### Keys
+## Library
 
-**Key from frame** makes a key at the playhead with a new pose, named after the video's frame: the motion as
-it is at that moment, ready to be posed against the frame. While a key is selected the viewport holds its
-pose over its frame, and the transport's frame steps still move the video, to compare the frames around it.
-
-## Characters
-
-**Assets ▸ + Add ▸ Rigged character…** uploads a rigged model: an `.fbx`, `.glb` or `.gltf`, with its
-`.bin` and textures when it has separate ones. It is stored in the shared library under `/Characters`, and
-the Motion Creator opens on it. The model needs a skeleton; a file without one is refused.
-Every part of the model shows: the skinned meshes with their material maps (an FBX's embedded textures
-included), and the parts that are not skinned, such as eyes, hair, armour or a held prop. Those move with
-the bone they hang from.
-
-The **Character** select in the toolbar picks what the motion animates: the **Mannequin**, or any
-character in the library. The motion remembers its choice, and its poses, bones and baked clip use that
-character's skeleton. Bones are found by their Mixamo-style names, so a humanoid with other names shows
-them under **Every bone**. A motion whose character has left the library plays on the mannequin.
-
-A character's poses are [library poses](#library) for it. (A character saved by an older Creator kept a
-pose list of its own: the first time it opens, each of those poses becomes a library pose.)
+The **Library** tab holds what the motion can borrow.
 
 ### Clips
 
-With a character selected, the left dock lists the clips the uploaded file carries. Click one to play it
-on the stage.
+With a [character](#characters), the clips its file carries. Click one to play it on the figure.
 
 | Control | Does |
 |---|---|
-| **Click** | Preview the clip. **Frame (s)** scrubs it. |
+| **Click** | Play the clip. **Frame (s)** scrubs it. |
+| **Use this frame** | A key at the playhead with the clip as it is at that frame. |
+| **Back to the motion** | Stop playing the clip. |
+| **Hide** / **Show** | Keep the clip out of the Editor, or send it again. |
 | **Rename** | The name the clip has in the Editor. |
-| **● / ◌** | Hide the clip: it stays here but is not sent to the Editor. |
 | **Delete** | Remove the clip from the character. The uploaded file keeps it. |
-| **Pose from frame** | The clip at the current frame becomes a new pose in the motion, ready to edit. |
+
+### Saved poses
+
+Poses kept for this character (the mannequin's, or yours). They are **Pose assets** in the shared library,
+under `/Poses` in **Assets**, and they reach the Editor as Pose assets. A pose marked with a chain link is used
+by this motion.
+
+- **Apply to this frame** — the pose on the frame at the playhead (a key is made there if there is none). The
+  key follows the library pose until it is changed here, which gives it a copy of its own. Dragging a pose
+  onto the Timeline puts it at that time.
+- **Save this frame…** — keeps the figure at the playhead as a new library pose.
+- **Update from this frame** — sets the picked pose to the figure at the playhead: every motion on this
+  character that uses it follows.
+- **Rename** and **Delete** act on the library; a motion that used a deleted pose keeps its copy.
+
+Opening a Pose asset from **Assets** switches to its character and picks it here.
+
+## Feel
+
+The **Feel** tab shapes how the motion moves between its keys.
+
+### Feel
+
+How the joints move between the keys.
+
+- **Overlap** — each joint further from the hips trails by this many seconds, so the body leads and the head
+  and hands follow. A one-shot clip runs a little past its last key so every joint arrives.
+- **Life** — a seeded drift on the spine, neck, head and arms, so a held pose looks alive.
+- **Life rate** — how fast the drift moves.
+
+### Clip
+
+**Loop** bakes the clip to loop. A loop should end on the pose it starts on: when it does not, the tab says
+so, and **Close the loop** gives the last key the first key's pose. **Frames per second** is the rate it is
+baked at: a common rate, the NTSC ones included (23.976, 29.97, 59.94), or any rate from 10 to 240.
+
+**File ▸ Download .anim** writes `<name>.anim.json`, which holds the clip and the skeleton it was made on, and
+a `.motion.json` sidecar that regenerates it, both named after the asset (`untitled` on Scratch).
+**Assets ▸ Import** reads a `.motion.json` back as a new motion, to edit it again.
+
+### Advanced
+
+**Seed** picks another take of the life. **Parts…** opens the [Parts](#parts) tab.
+
+## Parts
+
+The **Parts** tab (open it from **Feel ▸ Advanced ▸ Parts…**, or its tab) groups the bones into body parts that each arrive at a pose their own way. A new motion
+starts with **Body**, **Left arm**, **Right arm**, **Left leg** and **Right leg**: every joint goes with its
+nearest humanoid bone, so the fingers follow their hand and the toes their foot. Until a part is given a
+blend of its own it follows the keys' blends exactly, and the clip is the same as with no parts at all.
+
+**Parts** — the list. Click one to select it; the swatch sets its lane colour on the Timeline (with
+**Easing** on); **Rename** and **Delete** act on it (a deleted part's bones follow the keys' blends again).
+**+ Part** adds an empty part; **Reset to defaults** brings back the five default parts and drops every key's
+overrides of parts.
+
+### Membership
+
+The selected part's bones, grouped by body part (**Every bone** for the rest). Switch a bone on to move it
+into the part: a bone belongs to one part at most.
+
+### Defaults
+
+How the part arrives at every key, unless a key overrides it:
+
+
+| Field | Meaning |
+|---|---|
+| **Curve** | The blend curve the part follows into each key, instead of the key's own: the legs **Linear** while the arms **Spring**. |
+| **Offset** | Seconds the part arrives late (positive) or early (negative) against every key: the arms a beat behind the body. A one-shot clip plays on until a late part has arrived. |
+| **Overlap** | The part's own overlapping action, in seconds per joint, instead of the motion's (**Feel ▸ Overlap**). |
+| **Life** | How much of the motion's **Life** the part takes: 0 holds it exactly still, 2 doubles it. |
+
+A field shown dim is inherited; the reset button beside one that is set inherits again.
+
+## Characters
+
+Any rigged model can be posed: an `.fbx`, `.glb` or `.gltf` (with its `.bin` and textures when it has separate
+ones). Drop it on the viewport, choose **Import a rigged model…** in the toolbar's character list, or use
+**Assets ▸ + Add ▸ Rigged character…**. It is stored in the shared library under `/Characters`, and the motion
+poses it at once. Every part of the model shows: the skinned meshes with their material maps (an FBX's
+embedded textures included), and the parts that are not skinned, such as eyes, hair, armour or a held prop,
+which move with the bone they hang from. A model authored in centimetres is shown at a hundredth, so it stands
+at a human height; poses and the clip stay in the model's own units.
+
+The toolbar's character list picks what the motion animates: the **Mannequin**, or any character in the
+library. The motion remembers its choice, and its poses and baked clip use that character's skeleton. Its
+humanoid bones are found by name or by shape ([Show me the figure](#show-me-the-figure) when neither works); a
+skeleton that is not a humanoid at all (a tail, a crane) is still posed, joint by joint. A motion whose
+character has left the library plays on the mannequin.
+
+A character's poses are [library poses](#saved-poses) for it. (A character saved by an older Creator kept a
+pose list of its own: the first time it opens, each of those poses becomes a library pose.)
 
 ## In the Editor
 
@@ -439,14 +512,14 @@ retargeted from it, lists the clip. Use it from an animator state, an action slo
 other. Its events are set there, in the clip player, and kept when the motion changes.
 
 Library poses reach every project's `/Creator/Poses` folder as Pose assets on their subject's rig, the IK
-goals solved into the bones' rotations. Editing one here re-bakes every motion on this character that uses
-it, and both reach the Editor.
+goals solved into the bones' rotations. Updating one here (**Library ▸ Update from this frame**) re-bakes every
+motion on this character that uses it, and both reach the Editor.
 
 ### Additive clips
 
 A clip played on an animator's **additive** layer (a recoil, a hit flinch, a breath) adds what it does relative to
 its own **first frame**. Make the first key the neutral pose (no bone turned), shape the motion in the keys after
-it, and end on the neutral pose again, so the layer adds nothing at either end. Keep **Variation** at `0`: a drift
+it, and end on the neutral pose again, so the layer adds nothing at either end. Keep **Life** at `0`: a drift
 would be added too. A hit flinch from the front: neutral at `0`, the chest thrown back and the head lagging at
 `0.08` s eased out, a small overshoot forward at `0.25` s, neutral again with a spring by `0.6` s; its left and
 right versions are one **Mirror** apart. The Sandbox's hit reactions are made this way (see

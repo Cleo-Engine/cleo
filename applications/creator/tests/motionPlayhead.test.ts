@@ -124,3 +124,20 @@ describe('undo', () => {
     expect(h.canRedo).toBe(false);
   });
 });
+
+describe('files dropped on the Motion Creator', () => {
+  it('go where they belong, and a set that goes nowhere is explained', async () => {
+    const { classifyImport } = await import('../src/core/creatorImports');
+    const f = (name: string) => new File(['x'], name);
+    expect(classifyImport([f('hero.glb')]).kind).toBe('character');
+    expect(classifyImport([f('hero.gltf'), f('hero.bin'), f('skin.png')]).kind).toBe('character');
+    expect(classifyImport([f('take.mp4')]).kind).toBe('video');
+    expect(classifyImport([f('walk.motion.json')]).kind).toBe('motion');
+    const two = classifyImport([f('a.mp4'), f('b.mp4')]);
+    expect(two.kind).toBeNull();
+    const obj = classifyImport([f('statue.obj')]);
+    expect(obj.kind).toBeNull();
+    expect('reason' in obj && obj.reason).toMatch(/\.glb/);
+    expect(classifyImport([f('notes.txt')]).kind).toBeNull();
+  });
+});

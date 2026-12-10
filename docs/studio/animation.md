@@ -565,7 +565,7 @@ aim pose's variants is an aim offset: edit the aim pose, and every direction fol
 and only it changes. **Make independent** (the broken link) turns a variant into a pose of its own, as it
 looks now.
 
-**Poses from Cleo Creator.** Poses made in [Cleo Creator ▸ Motion](../creator/motion.md#poses) reach
+**Poses from Cleo Creator.** Poses made in [Cleo Creator ▸ Motion](../creator/motion.md#saved-poses) reach
 every project's `/Creator/Poses` folder as pose assets on their skeleton's rig, following every change
 made there. They are read-only in Studio (the next sync would undo an edit): show one with its icon,
 and a variant of one goes into the skeleton's own pose asset. States refer to a pose by id, so a rename

@@ -265,3 +265,48 @@ function isAboveJ(jparent: readonly number[], a: number, b: number): boolean {
   for (let p = jparent[b]; p >= 0; p = jparent[p]) if (p === a) return true;
   return false;
 }
+
+/** What Show me the figure asks for, in order. */
+export const FIGURE_PICKS = ['hips', 'head', 'handA', 'handB', 'footA', 'footB'] as const;
+export type FigurePick = typeof FIGURE_PICKS[number];
+export const FIGURE_PROMPTS: Record<FigurePick, string> = {
+  hips: 'Click the hips (where the legs and the spine meet).',
+  head: 'Click the head.',
+  handA: 'Click a hand (the wrist).',
+  handB: 'Click the other hand.',
+  footA: 'Click a foot (the ankle).',
+  footB: 'Click the other foot.',
+};
+
+/**
+ * The humanoid's slots from the joints the user clicked (Show me the figure): the hips and the head as
+ * clicked, each limb up from its hand or foot -- the joint above it (skipping links of no length) the elbow
+ * or knee, the one above that the shoulder or hip -- and its side from where it sits across the body (left
+ * at +X, as a model facing +Z has it). Slot -> bone name.
+ */
+export function slotsFromPicks(bones: readonly (DetectBone & { name: string })[], pos: readonly vec3[], picks: Record<FigurePick, number>): Record<string, string> {
+  const span = Math.max(1e-6, ...pos.map(p => Math.abs(p[1])));
+  const up = (i: number): number => {
+    let p = bones[i].parent;
+    while (p >= 0 && (!bones[p].joint || vec3.distance(pos[p], pos[i]) < span * 1e-3)) p = bones[p].parent;
+    return p;
+  };
+  const out: Record<string, string> = {};
+  out.hips = bones[picks.hips].name;
+  out.head = bones[picks.head].name;
+  const neck = up(picks.head);
+  if (neck >= 0 && neck !== picks.hips) out.neck = bones[neck].name;
+  const limb = (a: number, b: number, names: [string, string, string]) => {
+    const lateral = Math.abs(pos[a][0] - pos[b][0]) >= Math.abs(pos[a][2] - pos[b][2]) ? 0 : 2;
+    for (const [tip, side] of [[a, pos[a][lateral] >= pos[b][lateral] ? 'L' : 'R'], [b, pos[b][lateral] > pos[a][lateral] ? 'L' : 'R']] as [number, string][]) {
+      const mid = up(tip), root = mid >= 0 ? up(mid) : -1;
+      if (mid < 0 || root < 0) continue;
+      out[`${names[2]}.${side}`] = bones[tip].name;
+      out[`${names[1]}.${side}`] = bones[mid].name;
+      out[`${names[0]}.${side}`] = bones[root].name;
+    }
+  };
+  limb(picks.handA, picks.handB, ['upperArm', 'foreArm', 'hand']);
+  limb(picks.footA, picks.footB, ['upLeg', 'leg', 'foot']);
+  return out;
+}

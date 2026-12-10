@@ -8,13 +8,10 @@ import {
   renameCreatorAsset, type CreatorAssetKind, type CreatorAssetMeta,
 } from '@cleo/app-kit/creatorLibrary';
 import { confirmDialog } from '@cleo/app-kit/feedback/dialogStore';
-import { beginLoad } from '@cleo/app-kit/feedback/loadingStore';
 import { AddMenu, ImportButton, type AddMenuItem } from '@cleo/app-kit/assets/AssetToolbar';
-import { RIGGED_ACCEPT, isModelFile } from '../core/riggedImport';
-import { importCharacter } from '../motion/characterImport';
-import { VIDEO_ACCEPT, importVideo, isVideoFile } from '../motion/reference/videoImport';
-import { motionFromFile } from '../motion/motionDoc';
-import { createCreatorAsset } from '../core/useCreatorAsset';
+import { RIGGED_ACCEPT } from '../core/riggedImport';
+import { VIDEO_ACCEPT } from '../motion/reference/videoImport';
+import { IMPORT_ACCEPT, addCharacterFiles, addVideoFile, importFiles as importAny } from '../core/creatorImports';
 import { toast } from '@cleo/app-kit/feedback/toastStore';
 import { requestOpen } from '../core/creatorOpen';
 import { useCreatorShell, type Tool } from './shell';
@@ -204,72 +201,22 @@ export function AssetsPanel() {
     return a ? ICONS[a.kind] : ICONS.folder;
   }, []);
 
-  // --- + Add ---
+  // --- + Add (core/creatorImports.ts: the same routines as the Motion Creator's drops and menus) ---
   const [importing, setImporting] = useState(false);
-  const addCharacter = async (files: File[]) => {
-    if (!files.some(f => isModelFile(f.name))) { toast.info('Pick a .fbx, .glb or .gltf file (with its .bin and textures, if it has them).'); return; }
-    const load = beginLoad('Adding a character', [{ id: 'read', label: 'Reading the model' }], 'overlay', { showAfterMs: 120 });
-    const step = load.step('read').start(files.find(f => isModelFile(f.name))!.name);
-    try {
-      const { id, name, clips } = await importCharacter(files);
-      step.done(name);
-      toast.success(`${name} is in /Characters${clips ? ` with ${clips} clip${clips === 1 ? '' : 's'}` : ''}. The Motion Creator opens it.`);
-      requestOpen('character', id);
-      if (shell.tool !== 'motion') shell.choose('motion');
-    } catch (e) {
-      step.fail(String((e as Error)?.message ?? e));
-      toast.error(String((e as Error)?.message ?? e), { title: 'Could not add the character' });
-    } finally {
-      load.finish();
-      void refresh();
-    }
-  };
-  /** A video: a reference clip in /Video, linked to the open motion. */
-  const addVideo = async (file: File) => {
-    const load = beginLoad('Adding a reference video', [{ id: 'read', label: 'Reading the video' }], 'overlay', { showAfterMs: 120 });
-    const step = load.step('read').start(file.name);
-    try {
-      const { id, name } = await importVideo(file);
-      step.done(name);
-      toast.success(`${name} is in /Video. The Motion Creator uses it as the open motion’s reference.`);
-      requestOpen('video', id);
-      if (shell.tool !== 'motion') shell.choose('motion');
-    } catch (e) {
-      step.fail(String((e as Error)?.message ?? e));
-      toast.error(String((e as Error)?.message ?? e), { title: 'Could not add the video' });
-    } finally {
-      load.finish();
-      void refresh();
-    }
-  };
-  /** `.motion.json` files (the Motion Creator's sidecars): each a new motion asset, the last one opened. */
-  const addMotions = async (files: File[]) => {
-    let last: string | null = null;
-    for (const file of files) {
-      try {
-        const doc = motionFromFile(JSON.parse(await file.text()));
-        if (!doc) throw new Error('Not a motion: expected a .motion.json the Motion Creator wrote.');
-        last = await createCreatorAsset('motion', file.name.replace(/\.motion\.json$|\.json$/i, '') || doc.name, doc);
-      } catch (e) {
-        toast.error(String((e as Error)?.message ?? e), { title: `Could not import ${file.name}` });
-      }
-    }
-    await refresh();
-    if (!last) return;
-    toast.success('Imported into /Motion. The Motion Creator opens it.');
-    requestOpen('motion', last);
-    if (shell.tool !== 'motion') shell.choose('motion');
-  };
-  const importFiles = async (files: File[]) => {
+  /** Run an import, then show what it made in the Motion Creator. */
+  const run = async (job: () => Promise<unknown>) => {
     setImporting(true);
     try {
-      const motions = files.filter(f => /\.json$/i.test(f.name));
-      const video = files.find(f => isVideoFile(f.name));
-      if (video && files.length === 1) await addVideo(video);
-      else if (motions.length && motions.length === files.length) await addMotions(motions);
-      else await addCharacter(files.filter(f => !/\.json$/i.test(f.name)));
-    } finally { setImporting(false); }
+      const made = await job();
+      if (made && shell.tool !== 'motion') shell.choose('motion');
+    } finally {
+      setImporting(false);
+      void refresh();
+    }
   };
+  const addCharacter = (files: File[]) => run(() => addCharacterFiles(files));
+  const addVideo = (file: File) => run(() => addVideoFile(file));
+  const importFiles = (files: File[]) => run(() => importAny(files));
   const addItems: AddMenuItem[] = [
     { label: 'Rigged character…', title: 'Upload a rigged model (.fbx, .glb, .gltf): the Motion Creator can animate it, and its clips sync to Studio',
       run: () => document.getElementById('creator-character-import')?.click() },
@@ -285,7 +232,7 @@ export function AssetsPanel() {
       previews={previews} icons={icons}
       toolbarStart={<>
         <AddMenu items={addItems} title='Add an asset to the Creator library' />
-        <ImportButton accept={`${RIGGED_ACCEPT},.json,${VIDEO_ACCEPT}`} onFiles={files => void importFiles(files)} busy={importing}
+        <ImportButton accept={IMPORT_ACCEPT} onFiles={files => void importFiles(files)} busy={importing}
           title='Import a rigged model (.fbx, .glb, .gltf, with its .bin and textures) as a Character, a video as a reference, or a .motion.json as a motion' />
         <input id='creator-character-import' className='hidden' type='file' multiple accept={RIGGED_ACCEPT}
                onChange={e => { const files = Array.from(e.target.files ?? []); e.target.value = ''; if (files.length) void addCharacter(files); }} />

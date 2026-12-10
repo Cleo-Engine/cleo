@@ -10,6 +10,17 @@ Sections written before that are generated commit lists.
 
 ## Unreleased
 
+- **The Motion Creator, posed like an action figure:** drop any rigged model (`.glb`, `.gltf`, `.fbx`) or a video
+  on the viewport, then move the playhead to a frame and drag the figure's joints. Every bone keeps its length,
+  elbows and knees bend only the way they bend, a hand pulled out of reach leans the shoulder and the spine (each only
+  so far), and the pose stays where it is let go, as a key at that frame: there is no pose list or Pose/Motion
+  switch any more. The handles are drawn over the reference video, which sits on top of the view, see-through.
+  **Alt**-drag turns a limb at its joint, a double-click resets a joint, **P** pins a hand or foot, and after a hips
+  drag a bar asks whether the feet stay planted or move with the body. Every edit undoes with **Ctrl+Z**. Rigs named
+  in the VRM, Character Creator and Daz styles, or named nothing recognisable, are found by the skeleton's shape (and
+  by six clicks, **Show me the figure**, when even that fails); Unreal's floor `root` no longer takes the hips. The
+  power tools (blend curves and parts, calibration, analysis, tracking, grips, poles, stretch) sit under
+  **Advanced**, and existing motions bake exactly as before.
 - **The music tab, easier to work in:** a transport with **pause** and a cursor (Play starts from it, a pause holds the
   music there, Stop returns to where the playback began; the readout shows the time and the bar and beat), **Space** to
   play and pause, and keys for the rest (Home/End, a beat back and forward, Delete, Ctrl+D, Ctrl+A, arrows to nudge

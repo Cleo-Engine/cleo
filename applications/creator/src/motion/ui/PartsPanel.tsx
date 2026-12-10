@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Button, Collapsable, Select, Slider, Toggle } from '@cleo/app-kit/ui';
+import { Button, CloseIcon, RestartIcon, Collapsable, Select, Slider, Toggle } from '@cleo/app-kit/ui';
 import { confirmDialog, promptDialog } from '@cleo/app-kit/feedback/dialogStore';
 import { ListRow, PanelBody } from '../../app/workspace';
 import { BUILTIN_PRESETS, cloneCurve, presetOf, type BlendCurve, type BlendPreset } from '../blendCurve';
@@ -18,7 +18,7 @@ import { useMotion } from './motionContext';
 export interface PartBlendInherited { label: string; offset: number; overlap: number; variation: number }
 
 /**
- * A part blend's fields -- curve, offset, overlap, life -- each set or inherited (dim, ↺ to go back to
+ * A part blend's fields -- curve, offset, overlap, life -- each set or inherited (dim, the reset button to go back to
  * inheriting). The part's defaults and a key's override edit the same way.
  */
 export function PartBlendFields({ value, inherited, onChange, curve = true, presets, baseCurve }: {
@@ -64,7 +64,7 @@ export function PartBlendFields({ value, inherited, onChange, curve = true, pres
   </>);
 }
 
-/** A slider that shows the inherited value dimmed until it is set, with ↺ back to inheriting. */
+/** A slider that shows the inherited value dimmed until it is set, with a reset button back to inheriting. */
 function InheritSlider({ label, min, max, step, value, fallback, onChange }: {
   label: string; min: number; max: number; step: number; value: number | undefined; fallback: number; onChange: (v: number | undefined) => void;
 }) {
@@ -72,7 +72,7 @@ function InheritSlider({ label, min, max, step, value, fallback, onChange }: {
     <div className='flex items-center gap-1'>
       <Slider className='flex-1' label={label} min={min} max={max} step={step} readout value={value ?? fallback} onChange={onChange}
               labelClassName={value === undefined ? 'text-dim' : undefined} />
-      <Button size='icon' variant='ghost' disabled={value === undefined} title='Inherit again' onClick={() => onChange(undefined)}>↺</Button>
+      <Button size='icon' variant='ghost' disabled={value === undefined} title='Inherit again' onClick={() => onChange(undefined)}><span className='block h-3 w-3'><RestartIcon /></span></Button>
     </div>
   );
 }
@@ -146,9 +146,9 @@ export function PartsPanel() {
                                      onChange={e => patch(p.id, { color: e.target.value })} />}
                      caption={`${p.bones.length} bones${p.defaults ? ' · own blend' : ''}`}
                      actions={<>
-                       <Button size='icon' variant='ghost' title='Rename' onClick={() => void rename(p)}>✎</Button>
+                       <Button size='sm' variant='ghost' title='Rename' onClick={() => void rename(p)}>Rename</Button>
                        <Button size='icon' variant='remove' title='Delete the part: its bones follow the keys’ blends again'
-                               onClick={() => setParts(doc.parts.filter(x => x.id !== p.id))}>✕</Button>
+                               onClick={() => setParts(doc.parts.filter(x => x.id !== p.id))}><span className='block h-3 w-3'><CloseIcon /></span></Button>
                      </>}>
               {p.name}
             </ListRow>

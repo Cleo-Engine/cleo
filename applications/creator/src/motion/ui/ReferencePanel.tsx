@@ -9,16 +9,17 @@ import { ReferenceCameraSections } from './ReferenceCameraSections';
 import { TRACK_ROLES, footContacts, roleOf, type TrackRole } from '../reference/tracks';
 import type { ReferenceMode } from './motionStage';
 
-// The Reference tab: a video the motion is made against. Link a clip (a new file, or one already in the
-// library under /Video), line its time up with the motion's (offset, the rate it was filmed at, in and out),
-// and choose how it is drawn. Its frames then play with the motion, a frame at a time when stepping, and
-// a key can be made at any frame to pose the character against it.
+// The Video tab: a video the motion is made against, drawn over the viewport so the figure can be posed onto
+// it frame by frame. Up front: the clip (a new file, or one already in the library under /Video), how
+// see-through it is, mirrored or not, its sound. Under Advanced: lining its time up with the motion's
+// (offset, the rate it was filmed at, in and out), how it is drawn, matching the stage camera to the one
+// that filmed it, the clip's analysis and point tracking.
 
 const PROXIES = [[480, '480 px'], [720, '720 px'], [1080, '1080 px'], [0, 'Full size']] as const;
 
 export function ReferencePanel() {
   const {
-    doc, setDoc, reference: r, linkVideo, setReference, keyFromFrame, stage, setStage, transport, stageTime, view, rig,
+    doc, setDoc, reference: r, linkVideo, setReference, stage, setStage, transport, stageTime, view,
   } = useMotion();
   const [linking, setLinking] = useState(false);
   const ref = doc.reference;
@@ -42,7 +43,8 @@ export function ReferencePanel() {
       <PanelBody>
         <Collapsable title='Video' persistKey='cleo_creator_motion_ref_video'>
           <div className='pb-2 text-ui-sm text-muted'>
-            Film or find the action, then animate over it: the video plays with the motion, frame for frame.
+            Film or find the action, then pose the figure over it: the video sits on top of the viewport and plays
+            with the motion, frame for frame. You can also drop a video on the viewport.
           </div>
           <div className='flex items-center gap-1'>
             <FileButton accept={VIDEO_ACCEPT} disabled={linking} onFiles={files => { if (files[0]) void link(files[0]); }}
@@ -84,6 +86,22 @@ export function ReferencePanel() {
         <div className='flex items-center gap-1 pt-2'>{libraryPicker}</div>
       </Collapsable>
 
+      <Collapsable title='Display' persistKey='cleo_creator_motion_ref_display'>
+        <SegmentedControl<ReferenceMode> size='sm' value={stage.refMode} onChange={v => setStage({ ...stage, refMode: v })}
+          options={[
+            { value: 'over', label: 'On top', title: 'The video over the 3D view, see-through: pose the figure onto it' },
+            { value: 'behind', label: 'Behind', title: 'The video behind the character, where no geometry is (the floor is hidden)' },
+            { value: 'off', label: 'Hidden', title: 'Hide the video' },
+          ]} />
+        <div className={stage.refMode !== 'over' || stage.refDifference ? 'pointer-events-none opacity-50' : undefined}>
+          <Slider label='Opacity' min={0.05} max={1} step={0.01} readout value={stage.refOpacity} onChange={v => setStage({ ...stage, refOpacity: v })} />
+        </div>
+        <Toggle label='Mirror' checked={stage.refFlip} onChange={v => setStage({ ...stage, refFlip: v })} />
+        <Toggle label='Difference' checked={stage.refDifference} disabled={stage.refMode !== 'over'} onChange={v => setStage({ ...stage, refDifference: v })} />
+        <Toggle label='Sound' checked={stage.refSound} disabled={!video?.hasAudio} onChange={v => setStage({ ...stage, refSound: v })} />
+      </Collapsable>
+
+      <Collapsable title='Advanced' persistKey='cleo_creator_motion_ref_advanced' defaultOpen={false}>
       <Collapsable title='Timing' persistKey='cleo_creator_motion_ref_timing'>
         <Row label='Filmed at' title='The rate the camera filmed at: higher than the file’s for slow motion (a phone’s 240 fps clip plays at 30). The motion runs at real speed.'>
           <NumberInput className='w-20' value={Math.round(filmedAt * 1000) / 1000} step={1} disabled={!video}
@@ -113,25 +131,13 @@ export function ReferencePanel() {
         <Row label='Motion' title='The motion’s bake rate against the video’s real-time rate'>
           <span className='text-ui-xs text-muted tabular-nums'>{rateLabel(doc.fps)} fps</span>
           <Button size='sm' disabled={!video || fpsMatches} title={video ? `Bake the motion at the video’s real-time rate, ${rateLabel(Math.round(realFps * 1000) / 1000)} fps` : undefined}
-                  onClick={() => setDoc({ ...doc, fps: Math.min(240, Math.max(10, Math.round(realFps * 1000) / 1000)) })}>Match video</Button>
+                  onClick={() => setDoc({ ...doc, fps: Math.min(240, Math.max(10, Math.round(realFps * 1000) / 1000)) }, 'Frame rate')}>Match video</Button>
         </Row>
         <Toggle label='Keys snap to the video’s frames' checked={stage.refSnap} onChange={v => setStage({ ...stage, refSnap: v })} />
       </Collapsable>
 
-      <Collapsable title='Display' persistKey='cleo_creator_motion_ref_display'>
-        <SegmentedControl<ReferenceMode> size='sm' value={stage.refMode} onChange={v => setStage({ ...stage, refMode: v })}
-          options={[
-            { value: 'off', label: 'Off', title: 'Hide the video' },
-            { value: 'over', label: 'Over', title: 'The video over the 3D view, see-through' },
-            { value: 'behind', label: 'Behind', title: 'The video behind the character, where no geometry is (the floor is hidden)' },
-          ]} />
-        <div className={stage.refMode !== 'over' || stage.refDifference ? 'pointer-events-none opacity-50' : undefined}>
-          <Slider label='Opacity' min={0.05} max={1} step={0.01} readout value={stage.refOpacity} onChange={v => setStage({ ...stage, refOpacity: v })} />
-        </div>
-        <Toggle label='Difference' checked={stage.refDifference} disabled={stage.refMode !== 'over'} onChange={v => setStage({ ...stage, refDifference: v })} />
-        <Toggle label='Mirror' checked={stage.refFlip} onChange={v => setStage({ ...stage, refFlip: v })} />
+      <Collapsable title='Picture' persistKey='cleo_creator_motion_ref_picture'>
         <Toggle label='Film gate' checked={stage.refGate} onChange={v => setStage({ ...stage, refGate: v })} />
-        <Toggle label='Sound' checked={stage.refSound} disabled={!video?.hasAudio} onChange={v => setStage({ ...stage, refSound: v })} />
         <Row label='Decode at' title='The width the video is decoded at for the viewport: smaller plays a 4K clip smoothly'>
           <Select className='w-28' value={String(stage.refProxy)} onChange={e => setStage({ ...stage, refProxy: Number(e.target.value) })}>
             {PROXIES.map(([w, label]) => <option key={w} value={w}>{label}</option>)}
@@ -145,10 +151,6 @@ export function ReferencePanel() {
 
       <ReferenceCameraSections />
 
-      <Collapsable title='Keys' persistKey='cleo_creator_motion_ref_keys'>
-        <div className='pb-1 text-ui-xs text-dim'>Step to a frame where the action turns (, and . step a frame), then make a key there and pose the character to match.</div>
-        <Button size='sm' disabled={!rig} title='A key at the playhead with a new pose: the motion as it is at this frame' onClick={keyFromFrame}>Key from frame</Button>
-        {view !== 'clip' && <div className='pt-1 text-ui-xs text-dim tabular-nums'>The playhead shows the video at {videoTimeOf(ref, t).toFixed(3)} s{frame !== null ? `, frame ${frame + 1}` : ' (outside the clip)'}.</div>}
       </Collapsable>
     </PanelBody>
   );
