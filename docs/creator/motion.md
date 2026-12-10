@@ -51,14 +51,26 @@ left side is blue and its right side red. Hover one to see its name.
 | **Drag the chest** | The spine bends, each bone only so far. Arms ride along; pinned hands stay. |
 | **Drag a shoulder** | The collarbone turns. |
 | **Drag the hips** | The body moves. See [The hips](#the-hips). |
-| **Alt + drag** | Only the bone above the joint turns: the limb pivots there, rigid below, as an action figure's arm turns at the shoulder. A forearm or shin stops at straight. |
-| **Click a handle** | Picks it: the Pose tab shows it, and the rotate rings appear on its bone, for a twist (a palm turned up, a head tilted). |
+| **Alt + drag** | Only the bone above the joint turns: the limb pivots there, rigid below, as an action figure's arm turns at the shoulder. A forearm or shin stops at straight. With **Rotate** on, Alt + drag pulls instead. |
+| **Click a handle** | Picks it: the Pose tab shows it, and the gizmo of the viewport's switch appears on it (see below). |
 | **Double-click a handle** | Puts what it moves back as the key before has it, or at rest. |
 | **P** | Pins the picked hand or foot, or lets it go. |
 | **Esc** while dragging | The pose goes back as it was. |
 | **Drag empty space** | Orbits the view; right-drag pans; the wheel zooms. |
 
 While the motion plays the handles fade; pressing one stops the playback on that frame and poses it.
+
+### Move and Rotate
+
+The switch top-right of the viewport, between **Stage** and **Frame**, says what the picked handle's gizmo
+is and what a drag on a handle does. **W** and **E** switch it too; the choice is kept.
+
+| Switch | The gizmo on the picked handle | A drag on a handle |
+|---|---|---|
+| **Move** (**W**) | Arrows on the world's axes, and a square for each plane: drag one to pull the joint along that axis or across that plane, the figure following as a handle drag has it. On the hips it moves the body, and the bar about the feet follows. | Pulls the joint, as in the table above. **Alt** turns the bone above it. |
+| **Rotate** (**E**) | Rings on the joint's bone, in its own axes: a twist the handles cannot give (a palm turned up, a head tilted). | Turns the bone above the joint, as **Alt** does in Move: the limb pivots there, rigid below. **Alt** pulls it instead. |
+
+Either way the frame under the playhead is posed (its key, or a new key made there), as one undo step.
 
 ### Pins
 

@@ -16,7 +16,8 @@ import type { MotionStage } from './motionStage';
 //
 //   press a handle and drag     the figure follows (puppet.ts): the frame under the playhead is posed -- its
 //                               key, or a key made there (the workspace's `onBegin`)
-//   Alt while dragging          only the bone above the joint turns
+//   Alt while dragging          only the bone above the joint turns (with the viewport's Rotate on, a drag
+//                               turns it and Alt pulls instead)
 //   click                       selects the handle (the Pose tab, the rotate rings, P to pin)
 //   double-click                resets what the handle moves to the previous key's pose (or rest)
 //   Esc while dragging          the pose goes back as it was
@@ -49,6 +50,15 @@ export interface PuppetOptions {
   chain: number;
 }
 
+/**
+ * The pose with `handle` dragged to `target` (model space) from `start`: the puppet's solve, or the old
+ * free drag when Advanced asks for stretch or a fixed chain. `turn`: only the bone above the joint turns.
+ */
+export function solvePuppet(rig: MotionRig, start: MotionPose, handle: PuppetHandle, target: vec3, o: PuppetOptions, turn: boolean): MotionPose {
+  if (!o.keepLengths || o.chain > 0) return dragJoint(rig, start, handle.bone, target, { chain: o.chain, keepLengths: o.keepLengths });
+  return puppetDrag(rig, start, handle, target, { limits: o.limits, hipsFeet: o.hipsFeet, alt: turn });
+}
+
 interface Props {
   instance: CleoEngine | null;
   bus: { emit(event: string, ...a: any[]): unknown };
@@ -66,6 +76,8 @@ interface Props {
   /** The motion plays: the handles fade, and a press stops it first. */
   playing: boolean;
   options: PuppetOptions;
+  /** The viewport's Rotate mode: a drag turns the bone above the joint, as Alt does in Move (and Alt pulls). */
+  turn: boolean;
   /** A drag starts: the pose of the frame at the playhead, ready to edit (null: nothing to pose). */
   onBegin: () => MotionPose | null;
   /** The pose as dragged, every move (show it now). */
@@ -239,11 +251,8 @@ export function PuppetLayer(props: Props) {
       const rect = el.getBoundingClientRect();
       return Raycaster.screenToRay(e.clientX - rect.left, e.clientY - rect.top, rect.width, rect.height, cam);
     };
-    const solve = (start: MotionPose, h: PuppetHandle, target: vec3, alt: boolean): MotionPose => {
-      const o = live.current.options;
-      if (!o.keepLengths || o.chain > 0) return dragJoint(rig, start, h.bone, target, { chain: o.chain, keepLengths: o.keepLengths });
-      return puppetDrag(rig, start, h, target, { limits: o.limits, hipsFeet: o.hipsFeet, alt });
-    };
+    const solve = (start: MotionPose, h: PuppetHandle, target: vec3, alt: boolean): MotionPose =>
+      solvePuppet(rig, start, h, target, live.current.options, alt !== live.current.turn);
     const finish = (cancel: boolean) => {
       const d = drag.current;
       if (!d) return;

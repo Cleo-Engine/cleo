@@ -10,6 +10,11 @@ Sections written before that are generated commit lists.
 
 ## Unreleased
 
+- **The Motion Creator's Move / Rotate switch:** top-right of the viewport (or **W** and **E**), it says what the picked
+  joint's gizmo is and what a drag on a joint does. **Move** puts arrows on the world's axes on the joint, to pull it
+  along one axis or across one plane with the figure following (on the hips, the body moves and the bar about the feet
+  follows), and a drag pulls the joint as before. **Rotate** puts the rings on the joint's bone, and a drag turns the
+  bone above the joint, as Alt did; Alt then pulls. The choice is kept.
 - **Fixed: a right-drag in the Creator's viewport opened the browser's menu:** a drag in any Creator tool now captures
   the mouse as the Editor's viewport does, whichever button turns or pans the view (the cursor hides once the press
   has moved a few pixels and comes back when the button is let go), and a right-click over the view opens no menu.

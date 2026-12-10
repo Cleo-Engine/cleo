@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { DocScope, Select } from '@cleo/app-kit/ui';
+import { DocScope, SegmentedControl, Select } from '@cleo/app-kit/ui';
+import { MoveIcon, RotateIcon } from '@cleo/app-kit/gizmo/GizmoModeControls';
 import { toast } from '@cleo/app-kit/feedback/toastStore';
 import { promptDialog } from '@cleo/app-kit/feedback/dialogStore';
 import { getCreatorAsset, listCreatorAssets, newCreatorAssetId, type CreatorAssetMeta, type CreatorFile } from '@cleo/app-kit/creatorLibrary';
@@ -28,7 +29,7 @@ import { exportPoseAsset, poseAssetDoc, poseFromAsset, poseLibrary, refreshPoseR
 import { MotionCtx, type MotionState, type View } from './motionContext';
 import { TimelinePanel } from './TimelinePanel';
 import { PartsPanel } from './PartsPanel';
-import { PoseGizmos } from './PoseGizmos';
+import { PoseGizmos, type PoseGizmoMode } from './PoseGizmos';
 import { PosePanel } from './PosePanel';
 import { LibraryPanel } from './LibraryPanel';
 import { FeelPanel } from './FeelPanel';
@@ -59,6 +60,7 @@ import { DEFAULT_MOTION_STAGE, MotionStage, type MotionStageSettings } from './m
 
 const DOC_KEY = 'cleo_creator_motion_doc_v1';
 const STAGE_KEY = 'cleo_creator_motion_stage_v1';
+const GIZMO_KEY = 'cleo_creator_motion_gizmo';
 const REBAKE_MS = 90;
 /** The timeline runs at least this long, and this far past the last key: room to scrub ahead and pose. */
 const MIN_TIMELINE = 2;
@@ -102,6 +104,9 @@ export function MotionWorkspace() {
   /** The subject the loaded rig is of (null: the mannequin): nothing is written on another subject's skeleton. */
   const [rigSubject, setRigSubject] = useState<string | null | undefined>(undefined);
   const [handleId, setHandleId] = useState<string | null>(null);
+  // The viewport's Move / Rotate switch: the gizmo on the picked joint, and what a handle drag does (pull, or turn).
+  const [gizmoMode, setGizmoModeState] = useState<PoseGizmoMode>(() => localStorage.getItem(GIZMO_KEY) === 'rotation' ? 'rotation' : 'position');
+  const setGizmoMode = (m: PoseGizmoMode) => { setGizmoModeState(m); localStorage.setItem(GIZMO_KEY, m); };
   const [view, setViewState] = useState<View>('motion');
   const viewRef = useRef(view);
   viewRef.current = view;
@@ -695,16 +700,21 @@ export function MotionWorkspace() {
     : transportState.playing ? 'Playing · press a joint to stop here and pose this frame'
     : !stageSettings.skeleton ? 'The handles are hidden: Stage ▸ Skeleton shows them'
     : doc.reference && untouched ? 'Scrub to a frame of the video, then drag the figure’s joints onto the actor'
+    : gizmoMode === 'rotation' ? (selected
+      ? `${selected.label}: drag it to turn the bone above · the rings twist it · Alt-drag pulls it · double-click resets it`
+      : 'Rotate: drag a joint to turn the limb at the joint above · Alt-drag pulls it · W moves')
     : selected?.kind === 'tip' ? `${selected.label}: drag it · Alt-drag turns it at the joint above · P pins it · double-click resets it`
     : 'Drag a joint to pose · Alt-drag turns a limb at its joint · double-click resets · drag empty space to orbit';
   const missing = !!character && !!rig && rig.missing.length > 0;
+  const puppetOptions = { limits: stageSettings.limits, hipsFeet: stageSettings.hipsFeet === 'body' ? 'body' as const : 'planted' as const,
+                          keepLengths: stageSettings.keepLengths, chain: stageSettings.chain };
   const overlay = (<>
     {tools.overlays}
     <PuppetLayer instance={instance} bus={bus} viewportRef={viewportRef} stage={stageRef} rig={rig} handles={handles}
                  visible={stageSettings.skeleton && view === 'motion'} details={stageSettings.details}
                  selected={handleId} setSelected={setHandleId}
                  pinned={pinnedHandles(rig, handles, framePose)} playing={transportState.playing}
-                 options={{ limits: stageSettings.limits, hipsFeet: stageSettings.hipsFeet === 'body' ? 'body' : 'planted', keepLengths: stageSettings.keepLengths, chain: stageSettings.chain }}
+                 options={puppetOptions} turn={gizmoMode === 'rotation'}
                  onBegin={() => { const p = beginEdit('Pose'); if (p) dragging.current = true; return p; }}
                  onPreview={previewPose} onCommit={commitEdit} onEnd={onDragEnd} onReset={resetFromViewport}
                  mapping={mapping && nextPick ? { prompt: `${FIGURE_PROMPTS[nextPick]} (${FIGURE_PICKS.indexOf(nextPick) + 1} of ${FIGURE_PICKS.length} · Esc stops)`, onPick: pickJoint } : null} />
@@ -722,12 +732,23 @@ export function MotionWorkspace() {
         sun: { yaw: stageSettings.sunYaw, elevation: stageSettings.sunElevation,
                onChange: (sunYaw, sunElevation) => setStageSettings({ ...stageSettings, sunYaw, sunElevation }) },
       }}
+      controls={
+        <SegmentedControl<PoseGizmoMode>
+          joined size='sm'
+          options={[
+            { value: 'position', label: <MoveIcon />, title: 'Move (W): drag a joint to pull it; arrows on the picked joint' },
+            { value: 'rotation', label: <RotateIcon />, title: 'Rotate (E): drag a joint to turn the bone above it; rings on the picked joint' },
+          ]}
+          value={gizmoMode}
+          onChange={setGizmoMode} />
+      }
       onFrame={frame} />
     <PoseGizmos instance={instance} scene={scene} bus={bus} viewportRef={viewportRef} stage={stageRef} rig={rig}
                 pose={view === 'motion' && !transportState.playing ? framePose : null}
-                bone={selected && stageSettings.skeleton ? selected.bone : null}
-                onBegin={() => { const p = beginEdit('Turn'); if (p) dragging.current = true; return p; }}
-                onPreview={previewPose} onCommit={commitEdit} onEnd={endEdit} />
+                handle={selected && stageSettings.skeleton && !mapping ? selected : null}
+                mode={gizmoMode} options={puppetOptions}
+                onBegin={() => { const p = beginEdit(gizmoMode === 'rotation' ? 'Turn' : 'Pose'); if (p) dragging.current = true; return p; }}
+                onPreview={previewPose} onCommit={commitEdit} onEnd={endEdit} onMoveEnd={onDragEnd} />
     {missing && !mapping && (
       <div data-cleo-overlay className='absolute left-1/2 top-3 z-20 -translate-x-1/2 rounded-md border border-warning/40 bg-surface-raised/95 px-3 py-1.5 text-ui-sm text-fg shadow'>
         Some of {character!.name}’s limbs were not found.{' '}
@@ -798,6 +819,7 @@ export function MotionWorkspace() {
           j: () => shuttle(-1), k: () => shuttle(0), l: () => shuttle(1),
           i: () => transport.markIn(), o: () => transport.markOut(),
           p: togglePinSelected,
+          w: () => setGizmoMode('position'), e: () => setGizmoMode('rotation'),
           escape: () => { if (mapping) setMapping(false); else if (hipsAsk) hideHipsPrompt(); else setHandleId(null); },
         }}
         generation={{ status: exportJob.status, onCancel: exportJob.cancel }} />

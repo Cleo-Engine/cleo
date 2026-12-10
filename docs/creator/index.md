@@ -51,9 +51,9 @@ in the [Studio](../studio/interface.md#menu-bar).
 | **Space** | FX: play or pause the simulation. Motion: play or pause the clip |
 | **,** / **.** or **←** / **→** | Motion: a frame back or on |
 | **P** | Motion: pin the picked hand or foot, or let it go |
-| **Alt** + drag | Motion: turn only the bone above the joint dragged |
+| **Alt** + drag | Motion: turn only the bone above the joint dragged (with **Rotate** on, pull the joint instead) |
 | **Ctrl+Z** / **Ctrl+Shift+Z** or **Ctrl+Y** | World and Motion: undo / redo |
-| **W** / **E** / **R** | FX: move / rotate / scale gizmo |
+| **W** / **E** / **R** | FX: move / rotate / scale gizmo. Motion: **W** and **E** switch the viewport between [Move and Rotate](motion.md#move-and-rotate) |
 | **X** | FX: switch the gizmo between local and world axes |
 | **Delete** or **Backspace** | FX: remove the selected body |
 | **Esc** | FX: clear the selection. Motion: put a dragged pose back while dragging; else clear the picked joint |
