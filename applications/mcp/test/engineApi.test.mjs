@@ -158,6 +158,11 @@ test('example scripts are found by what they do, read whole by path, and named w
     assert.match(found, /^Example scripts for "enemy chase swing"/);
     assert.match(found, /arena\/Assets\/Characters\/Enemies\/Base Enemy\/Scripts\/Enemy\.ts \(8 lines\): class EnemyNode extends Node — Arena — what every enemy does/);
     assert.match(found, /\d+\| .*playAction\("Swing"\)/, 'the matching line, numbered');
+    // Matches a few lines apart share one window: no line is printed twice.
+    const enemyBlock = found.split(/\n(?=\S)/).find(b => b.includes('Enemy.ts')) ?? '';
+    const numbers = [...enemyBlock.matchAll(/^ {2}(\d+)\|/gm)].map(m => Number(m[1]));
+    assert.ok(numbers.length > 0);
+    assert.deepEqual(numbers, [...new Set(numbers)].sort((a, b) => a - b), `each line once, in order: ${numbers}`);
     assert.doesNotMatch(found, /Ignored|enemy\.test/, 'neither the engine copy nor tests are examples');
 
     const kind = (await api.answer({ example: 'arena/Assets/Characters/Enemies/Goblin/Scripts/Goblin' })).text;

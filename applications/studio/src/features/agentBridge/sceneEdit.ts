@@ -698,9 +698,11 @@ export function expandCopies(ops: readonly any[], notes: string[]): any[] {
     if (at.length > 200) throw new Error('create at: at most 200 positions in one op.')
     if (op.position !== undefined) throw new Error('create: give position (one) or at (several), not both.')
     const { at: _at, ...rest } = op
+    // Numbered, so each copy can be named in a later op: after the name given, else the template's or model's.
+    const base = op.name ?? op.template ?? op.model
     at.forEach((position: number[], i: number) => out.push({
       ...rest, position,
-      ...(op.name ? { name: `${op.name} ${i + 1}` } : {}),
+      ...(typeof base === 'string' && base ? { name: `${base} ${i + 1}` } : {}),
       ...(op.as ? { as: `${op.as}${i + 1}` } : {}),
     }))
     if (!op.template && !op.model && at.length >= COPIES_FOR_TEMPLATE)

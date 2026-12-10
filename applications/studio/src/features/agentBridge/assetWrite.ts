@@ -84,7 +84,7 @@ export async function assetRead(p: any, getHost: GetHost): Promise<CommandResult
   if (p.example) {
     return {
       text: `A new ${codec.label}'s data (asset_write {kind:"${kind}", name, data} takes this shape; set:{"path": value} patches it). `
-        + 'Every format: engine_api {doc:"reference/file-formats.md"}.',
+        + 'Every format: engine_api {"doc":"reference/file-formats.md"}.',
       data: codec.example(e),
     }
   }

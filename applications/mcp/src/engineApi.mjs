@@ -797,8 +797,17 @@ export class EngineApi {
                 if (picked.some(i => Math.abs(i - x.i) <= 2)) continue;
                 picked.push(x.i);
             }
+            // Windows that touch or overlap are shown as one, so no line is printed twice.
+            /** @type {[number, number][]} */
+            const spans = [];
             for (const i of picked.sort((a, b) => a - b)) {
-                const block = lines.slice(Math.max(0, i - 2), i + 3).map((l, k) => `  ${Math.max(0, i - 2) + k + 1}| ${cut(l.replace(/\s+$/, ''), 150)}`).join('\n');
+                const from = Math.max(0, i - 2), to = Math.min(lines.length, i + 3);
+                const last = spans[spans.length - 1];
+                if (last && from <= last[1]) last[1] = Math.max(last[1], to);
+                else spans.push([from, to]);
+            }
+            for (const [from, to] of spans) {
+                const block = lines.slice(from, to).map((l, k) => `  ${from + k + 1}| ${cut(l.replace(/\s+$/, ''), 150)}`).join('\n');
                 if (used + block.length > EXAMPLE_BUDGET) break;
                 out.push(block);
                 used += block.length + 1;

@@ -161,6 +161,21 @@ describe('properties', () => {
     expect(() => applyProp(light, '_internal', 1)).toThrow(/internal/)
   })
 
+  it('sets groups through the node, and an empty list from names or numbers', () => {
+    const n = new Node('Hero')
+    applyProp(n, 'groups', ['player', 'heroes'])
+    expect(n.isInGroup('player')).toBe(true)
+    expect(n.groups).toEqual(['player', 'heroes'])
+    expect(() => applyProp(n, 'groups', 'player')).toThrow(/is a list of names/)
+    expect(() => applyProp(n, 'groups', [1])).toThrow(/is a list of names/)
+    const holder = Object.assign(new Node('Holder'), { tags: [] as string[], frames: [] as number[] })
+    applyProp(holder, 'tags', ['a', 'b'])
+    applyProp(holder, 'frames', [1, 2, 3])
+    expect((holder as any).tags).toEqual(['a', 'b'])
+    expect((holder as any).frames).toEqual([1, 2, 3])
+    expect(() => applyProp(holder, 'tags', [{ x: 1 }])).toThrow(/is a list/)
+  })
+
   it('validates without assigning on a dry run', () => {
     const light = new LightNode('Lamp', new PointLight({ intensity: 800 } as any))
     applyProp(light, 'light.intensity', 5, true)

@@ -1,7 +1,7 @@
 import * as cleo from 'cleo'
 import { compileScript } from 'cleo'
 import { BASE_CLASS, buildScriptAsset, getScriptIdOf, type ScriptAsset, applyScriptAsset, unlinkScript } from '../../utils/scripts'
-import { buildScriptGraphCtx, deriveBaseType, moduleIdOfVfsPath } from '../../utils/scriptGraph'
+import { buildScriptGraphCtx, deriveBaseType, moduleIdOfVfsPath, resolveScriptVariables } from '../../utils/scriptGraph'
 import { byName, editScene, notFound, ready, refIn, sleep, until, type CommandResult, type GetHost } from './bridgeHost'
 import { nodePath } from './nodeRefs'
 import { applyTextEdits } from './textEdits'
@@ -114,12 +114,17 @@ export async function scriptWrite(p: any, getHost: GetHost): Promise<CommandResu
         const before = existing.source, source = pl.source
         // saveScriptSource re-derives the asset (and the scripts that extend it) and re-seeds every node using it.
         e.saveScriptSource(existing.id, source)
-        const derived = deriveBaseType(source, vfs ? moduleIdOfVfsPath(vfs) : undefined, graph)
-        pl.asset = buildScriptAsset(existing.name, existing.baseType === 'node' && derived !== 'node' ? derived : existing.baseType, source, existing.id)
+        const ownPath = vfs ? moduleIdOfVfsPath(vfs) : undefined
+        const derived = deriveBaseType(source, ownPath, graph)
+        pl.asset = buildScriptAsset(existing.name, existing.baseType === 'node' && derived !== 'node' ? derived : existing.baseType, source, existing.id,
+          resolveScriptVariables(source, ownPath, graph))
         h.history.pushFirst({ label, undo: () => getHost().engine.saveScriptSource(existing.id, before), redo: () => getHost().engine.saveScriptSource(existing.id, source) })
         if (pl.moveFolder !== undefined) moveTo('script', existing.id, pl.moveFolder)
       } else {
-        const made = buildScriptAsset(pl.name, deriveBaseType(pl.source, modulePath, graph), pl.source)
+        // Its fields include those it inherits from a base-class script (the batch writes the base first), as
+        // Studio's own save derives them: a subclass's scriptFields may set the base's speed.
+        const made = buildScriptAsset(pl.name, deriveBaseType(pl.source, modulePath, graph), pl.source, undefined,
+          resolveScriptVariables(pl.source, modulePath, graph))
         placeNew('script', made.id, pl.folder)
         e.addScriptAsset(made)
         h.history.pushFirst({ label, undo: () => getHost().engine.removeScriptAsset(made.id), redo: () => getHost().engine.addScriptAsset(made) })

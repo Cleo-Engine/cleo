@@ -203,6 +203,9 @@ const LINK_HINTS: Record<string, string> = {
  * nearest property names for a miss. With `dryRun` it only checks, so a batch can be validated before any
  * of it is applied.
  */
+/** Properties a node keeps behind a method instead of a setter: a list of names written as Studio's row writes it. */
+const METHOD_PROPS: Record<string, string> = { groups: 'setGroups' }
+
 export function applyProp(node: Node, path: string, value: unknown, dryRun = false): void {
   // A row of its inspector is written as the inspector writes it: through the row's setter, which keeps the
   // node's invariants (a clamp, a cone wider than another, a vehicle rebuilt).
@@ -234,6 +237,13 @@ export function applyProp(node: Node, path: string, value: unknown, dryRun = fal
   }
   const current = target[key]
   const what = `"${path}" on ${node.nodeType} "${node.name}"`
+  const method = METHOD_PROPS[key]
+  if (method && typeof target[method] === 'function') {
+    if (!Array.isArray(value) || !value.every(x => typeof x === 'string'))
+      throw new Error(`${what} is a list of names; got ${JSON.stringify(value)}.`)
+    if (!dryRun) target[method](value)
+    return
+  }
   if (typeof current === 'function') throw new Error(`"${path}" is a method, not a property.`)
   if (typeof current === 'number' && (typeof value !== 'number' || !Number.isFinite(value))) throw new Error(`"${path}" is a number; got ${JSON.stringify(value)}.`)
   if (typeof current === 'boolean' && typeof value !== 'boolean') throw new Error(`"${path}" is a boolean; got ${JSON.stringify(value)}.`)
@@ -244,7 +254,9 @@ export function applyProp(node: Node, path: string, value: unknown, dryRun = fal
     throw new Error(`${what} is empty (null): it holds an object, not a value props can set. Instead, ${LINK_HINTS[key]}.`)
   if ((current === null || current === undefined) && value !== null && typeof value === 'object' && !isNumericArray(value))
     throw new Error(`${what} is unset; props sets numbers, booleans, strings and number vectors, not objects.`)
-  if (isNumericArray(current)) {
+  // An empty plain list is no vector: it takes a list of numbers or of strings.
+  const emptyList = Array.isArray(current) && current.length === 0
+  if (isNumericArray(current) && !emptyList) {
     // A short or typed vector keeps its length (a position, a colour); a longer plain list (frames) may change.
     const fixed = ArrayBuffer.isView(current) || (current as ArrayLike<number>).length <= 4
     if (!isNumericArray(value) || (fixed && value.length !== current.length))
@@ -255,7 +267,9 @@ export function applyProp(node: Node, path: string, value: unknown, dryRun = fal
   } else if (Array.isArray(current)) {
     // A list of strings (names, tags) takes another list of strings; a list of objects is structure.
     const strings = current.every(x => typeof x === 'string')
-    if (!strings || !Array.isArray(value) || !value.every(x => typeof x === 'string'))
+    const fits = Array.isArray(value) && (value.every(x => typeof x === 'string')
+      || (emptyList && value.every(x => typeof x === 'number' && Number.isFinite(x))))
+    if (!strings || !fits)
       throw new Error(`${what} is a list${strings ? ' of strings' : ' of objects, which props cannot set'}; got ${JSON.stringify(value)}.`)
   } else if (current && typeof current === 'object') {
     const hint = LINK_HINTS[key]

@@ -236,7 +236,7 @@ export function toolDefinitions(bridge, opts = {}) {
         rotation: vec3.optional().describe('Local Euler DEGREES.'),
         scale: vec3.optional(),
         visible: z.boolean().optional(),
-        props: z.record(z.string(), z.any()).optional().describe('By node_get `props` names, e.g. {"light.intensity": 800}; an `inspector` row keeps the inspector clamps. Asset rows take a name or id, node rows a node ref.'),
+        props: z.record(z.string(), z.any()).optional().describe('By node_get `props` names, e.g. {"light.intensity": 800, "groups": ["player"]}; an `inspector` row keeps the inspector clamps. Asset rows take a name or id, node rows a node ref.'),
         scriptFields: z.record(z.string(), z.any()).optional().describe('The attached script\'s public fields: asset fields take a name or id, node fields (Node, LightNode, ...) a node ref, a Color [r, g, b] (0..1).'),
         material: z.union([z.string(), z.strictObject({ name: z.string().optional(), ...materialFields })]).optional()
             .describe('Asset name, or a spec as material_write takes (linear RGB) making one named after the node.'),

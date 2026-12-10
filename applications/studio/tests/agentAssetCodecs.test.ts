@@ -102,6 +102,8 @@ describe('scene_edit copies', () => {
       { op: 'select', node: '$t2' },
     ])
     expect(notes).toEqual([])
+    // Without a name, a template's copies are numbered after it.
+    expect(expandCopies([{ op: 'create', template: 'Crystal', at: [[0, 0, 0], [1, 0, 0]] }], []).map(o => o.name)).toEqual(['Crystal 1', 'Crystal 2'])
     expandCopies([{ op: 'create', type: 'cube', at: [[0, 0, 0], [1, 0, 0], [2, 0, 0]] }], notes)
     expect(notes[0]).toMatch(/make the first a template/)
     expect(() => expandCopies([{ op: 'create', type: 'cube', at: [[0, 0]] }], [])).toThrow(/\[\[x, y, z\]/)
