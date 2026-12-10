@@ -8,32 +8,14 @@
 
 import { beginLoad } from '@cleo/app-kit/feedback/loadingStore';
 import { toast } from '@cleo/app-kit/feedback/toastStore';
-import { RIGGED_ACCEPT, isModelFile } from './riggedImport';
+import { classifyImport, isModelFile, type ImportKind } from './importKinds';
 import { importCharacter } from '../motion/characterImport';
-import { VIDEO_ACCEPT, importVideo, isVideoFile } from '../motion/reference/videoImport';
+import { importVideo } from '../motion/reference/videoImport';
 import { motionFromFile } from '../motion/motionDoc';
 import { createCreatorAsset } from './useCreatorAsset';
 import { requestOpen } from './creatorOpen';
 
-/** Every file the Creator takes in, for a file picker. */
-export const IMPORT_ACCEPT = `${RIGGED_ACCEPT},.json,${VIDEO_ACCEPT}`;
-
-/** What a set of files would be imported as, or null with the reason it would not. */
-export type ImportKind = 'character' | 'video' | 'motion';
-export function classifyImport(files: readonly File[]): { kind: ImportKind } | { kind: null; reason: string } {
-  if (!files.length) return { kind: null, reason: 'No files.' };
-  const videos = files.filter(f => isVideoFile(f.name));
-  if (videos.length) {
-    return videos.length === 1 && files.length === 1 ? { kind: 'video' }
-      : { kind: null, reason: 'Drop one video at a time, on its own.' };
-  }
-  if (files.every(f => /\.json$/i.test(f.name))) return { kind: 'motion' };
-  if (files.some(f => isModelFile(f.name))) return { kind: 'character' };
-  if (files.some(f => /\.(obj|stl|ply|usdz?|blend|dae|3ds|max|ma|mb)$/i.test(f.name))) {
-    return { kind: null, reason: 'That format is not read here: export the rigged model as .glb (or .fbx) and drop that.' };
-  }
-  return { kind: null, reason: 'Drop a rigged model (.glb, .gltf with its .bin and textures, or .fbx) or a video (.mp4, .mov, .webm).' };
-}
+export { IMPORT_ACCEPT, classifyImport, type ImportKind } from './importKinds';
 
 /** A rigged model (with its .bin and textures): a Character in /Characters, opened in the Motion Creator. */
 export async function addCharacterFiles(files: File[]): Promise<string | null> {

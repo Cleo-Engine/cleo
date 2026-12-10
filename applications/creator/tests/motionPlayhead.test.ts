@@ -127,7 +127,7 @@ describe('undo', () => {
 
 describe('files dropped on the Motion Creator', () => {
   it('go where they belong, and a set that goes nowhere is explained', async () => {
-    const { classifyImport } = await import('../src/core/creatorImports');
+    const { classifyImport } = await import('../src/core/importKinds');
     const f = (name: string) => new File(['x'], name);
     expect(classifyImport([f('hero.glb')]).kind).toBe('character');
     expect(classifyImport([f('hero.gltf'), f('hero.bin'), f('skin.png')]).kind).toBe('character');

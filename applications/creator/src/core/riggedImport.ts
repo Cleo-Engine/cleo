@@ -18,6 +18,9 @@ import type { GltfParseResult } from 'cleo/graphics/utils/gltfLoader';
 import { bindEmbeddedImages, decodeDataUriImages, readFbxSource, slotsFromFbx } from 'cleo/graphics/utils/fbxEmbedded';
 import type { AssimpTextureSlots } from 'cleo/graphics/utils/assimpLoader';
 import type { Animation, Skin } from 'cleo/animation/animatedModel';
+import { isModelFile } from './importKinds';
+
+export { RIGGED_ACCEPT, isModelFile } from './importKinds';
 
 export interface RiggedPart {
   name: string;
@@ -41,11 +44,6 @@ export interface RiggedModel {
   /** Every clip the file carries (a Mixamo character's is often a two-key bind-pose stub). */
   animations: Animation[];
 }
-
-/** The files a rigged import reads: one model file and what it references. */
-export const RIGGED_ACCEPT = '.fbx,.glb,.gltf,.bin,.png,.jpg,.jpeg,.tga';
-
-export const isModelFile = (name: string) => /\.(fbx|glb|gltf)$/i.test(name);
 
 /**
  * The file read into glTF descriptors: meshes, skins and clips, with no GPU objects made yet. Enough to
