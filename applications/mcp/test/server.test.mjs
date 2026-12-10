@@ -32,7 +32,7 @@ test('tools/list advertises the catalog with its metadata and descriptions intac
         assert.deepEqual(tools.map(t => t.name).sort(), [
             'asset_files', 'asset_list', 'asset_read', 'asset_write', 'editor_status', 'engine_api', 'execute_js', 'game_ui',
             'history', 'logs_read', 'material_write', 'node_get', 'play_control', 'project', 'scene_edit', 'scene_save', 'scene_tree',
-            'script_write', 'view_capture', 'workspace',
+            'script_write', 'view_capture', 'workspace', 'world_edit',
         ]);
         // Every tool loads with the session: no tool-search turn before a first use.
         for (const t of tools) assert.equal(t._meta?.['anthropic/alwaysLoad'], true, t.name);

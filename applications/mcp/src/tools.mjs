@@ -237,10 +237,9 @@ export function toolDefinitions(bridge, opts = {}) {
         scriptFields: z.record(z.string(), z.any()).optional().describe('The attached script\'s public fields: asset fields take a name or id, node fields (Node, LightNode, ...) a node ref, a Color [r, g, b] (0..1).'),
         material: z.union([z.string(), z.strictObject({ name: z.string().optional(), ...materialFields })]).optional()
             .describe('Asset name, or a spec as material_write takes (linear RGB) making one named after the node.'),
-        shapes: z.union([z.literal('fit'), z.array(z.record(z.string(), z.any()))]).optional().describe('collider/trigger '
-            + 'only: [{type: box|sphere|capsule|cylinder|plane, width/height/depth or radius/height, offset}], or "fit" (boxes the '
-            + 'meshes under it). A collider is the rigid body (what is under it moves with it): props mass (0 = static), '
-            + 'friction, layer, mask. A trigger fires onTriggerEnter/Exit on itself; in 2D: props size/offset.'),
+        shapes: z.union([z.literal('fit'), z.array(z.record(z.string(), z.any()))]).optional().describe('collider/trigger: '
+            + '[{type: box|sphere|capsule|cylinder|plane, width/height/depth or radius/height, offset}], or "fit" (boxes the meshes '
+            + 'under it). Collider props: mass (0 = static), friction, layer, mask. 2D: props size/offset.'),
         assets: z.partialRecord(z.enum(/** @type {[string, ...string[]]} */ (LINK_KINDS)), z.string().nullable()).optional()
             .describe('Link library assets by name (null unlinks): a sprite\'s tileset, an animated sprite\'s spriteAnim, a node\'s sequence, particleSystem, music, dialogue, a controller\'s aiBrain, a collider\'s surface, a player spawn\'s playerTemplate.'),
         layers: z.array(z.record(z.string(), z.any())).optional().describe('tilemap: [{layer: id or name, lit, collision, '
@@ -388,6 +387,28 @@ export function toolDefinitions(bridge, opts = {}) {
         annotations: WRITE,
     }, { timeoutMs: 30_000 });
 
+    relay('world_edit', 'world.edit', {
+        title: 'Paint and bake the world',
+        description: 'Tilemaps, landscapes and bakes, one undo step. tiles (a tilemap node): rows+legend draw it, one string '
+            + 'per row going DOWN from origin [col,row]: {"rows":["####","#..#"],"legend":{"#":3,".":null}}; a legend or cell value '
+            + 'is a tile index, a terrain name of the layer\'s tileset (autotiled) or null (erase); also cells [[c,r,tile]] and '
+            + 'fill [{rect:[c0,r0,c1,r1],tile}]; layer: name (default the first). terrain (a landscape): sculpt [{tool: raise|lower|'
+            + 'smooth|flatten|setHeight|ramp|noise|terrace|erode|hydro, at:[x,z], radius, amount?, target? (flatten/setHeight), '
+            + 'times?}], paint [{layer, at, radius, amount?, target?}], foliage [{at, radius, erase?}] (grows what the materials '
+            + 'there allow). bake: navmesh (a Nav Mesh node, 2D or 3D), probes (light probes at or under node), gi (a GI Volume\'s '
+            + 'capture, saved).',
+        inputSchema: {
+            node: ref,
+            // Shapes in the description; Studio checks every field (worldEdit.ts, tilePlan.ts) and names what is wrong.
+            tiles: z.record(z.string(), z.any()).optional(),
+            terrain: z.record(z.string(), z.any()).optional(),
+            bake: z.enum(['navmesh', 'probes', 'gi']).optional(),
+            label: z.string().optional(),
+            capture,
+        },
+        annotations: WRITE,
+    }, { timeoutMs: a => (a?.bake === 'gi' ? 150_000 : 60_000) + extraMs(a) });
+
     relay('asset_list', 'asset.list', {
         title: 'List assets',
         description: 'The project\'s asset libraries by name: templates (prefabs), models, materials, landscape materials, scripts, '
@@ -460,7 +481,7 @@ export function toolDefinitions(bridge, opts = {}) {
         hold: z.number().min(0).max(60).optional().describe('Seconds held (default 0.1).'),
         move: z.array(z.number()).length(2).optional().describe('Mouse movement [dx, dy] in pixels, spread over hold.'),
         wheel: z.number().optional(),
-        cursor: z.array(z.number()).length(2).optional().describe('Put the mouse cursor at [x, y] in canvas pixels (Y down, 0,0 = top-left) at `at`, before any press, and leave it there. For games that read Input.mouse: click = {"at":1,"cursor":[640,360],"mouse":"left"}.'),
+        cursor: z.array(z.number()).length(2).optional().describe('Put the cursor at [x, y] canvas pixels (Y down) at `at`, before any press: {"at":1,"cursor":[640,360],"mouse":"left"} clicks there.'),
         to: z.array(z.number()).length(2).optional().describe('Glide the cursor from `cursor` (or a finger from `touch`) to [x, y] over hold: a drag, a swipe.'),
         pad: z.string().optional().describe('A gamepad button held: "a", "b", "start", "dpadUp", "leftTrigger"...'),
         stick: z.enum(['left', 'right']).optional().describe('A gamepad stick pushed to axis [x, y] (-1..1, y up) for hold.'),

@@ -31,6 +31,7 @@ import { assetFiles, assetTree } from './assetFiles'
 import { assetRead, assetWrite } from './assetWrite'
 import { scriptWrite } from './scriptWrite'
 import { project } from './project'
+import { worldEdit } from './worldEdit'
 import { playerSpawnStatus } from '../../utils/playerSpawnStatus'
 import { describeLayer } from './tilemapLayers'
 
@@ -244,6 +245,8 @@ const commands: Record<string, Command> = {
   'asset.write': assetWrite,
   // The project's settings by section (input actions, layers, physics, audio, render, UI theme...): project.ts.
   project,
+  // Tiles, landscape sculpting and painting, and the world's bakes: worldEdit.ts.
+  'world.edit': worldEdit,
 
   async 'material.write'(p, getHost, signal) {
     const h = ready(getHost)
