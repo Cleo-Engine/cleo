@@ -97,7 +97,7 @@ export class DecalPasses {
      * - SURFACE: written into the DBuffer before lighting and resolved into the G-buffer, so a decal is
      *   lit exactly like the surface under it. Deferred pipeline only: the forward one has no G-buffer.
      * - EMISSIVE: added to the lit image after the opaque depth snapshot, which is what lets it reach
-     *   forward-shaded receivers (the Default material among them) as well as deferred ones.
+     *   forward-shaded receivers (Blinn-Phong among them) as well as deferred ones.
      * - OVERLAY: editor-only decals — the landscape brush — as unlit chrome in the overlay layer.
      *
      * Each list is ordered by `sortOrder`, then id. Premultiplied "over" does not commute, so the order
@@ -424,7 +424,7 @@ export class DecalPasses {
     /**
      * Emissive decals: additive light on the lit image, after the opaque depth snapshot — Unreal draws
      * decal emissive in its own post-lighting pass the same way. The snapshot holds forward opaques
-     * too, so this is the one decal output that reaches the Default and Cel materials.
+     * too, so this is the one decal output that reaches the Blinn-Phong and Cel materials.
      */
     public emissiveDecalPass(): void {
         const pass = this._passes.beginFullscreenPass(this._targets.scene.renderTarget, 'decals.emissive', false, undefined, false);

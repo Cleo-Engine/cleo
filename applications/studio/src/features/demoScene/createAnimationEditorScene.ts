@@ -52,7 +52,7 @@ export function createAnimationEditorScene(
   const size = Math.max(r * 20, 4);
   const ground = new ModelNode('__editor__ground',
     new Model(Geometry.Cube(size, Math.max(r * 0.02, 0.01), size),
-      Material.Default({ diffuse: [0.32, 0.33, 0.38] }, { castShadow: false })));
+      Material.PBR({ baseColor: [0.32, 0.33, 0.38], roughness: 0.9 }, { castShadow: false })));
   ground.setPosition([center[0], center[1] - r, center[2]]);
   scene.addNode(ground);
 

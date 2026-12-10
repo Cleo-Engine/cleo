@@ -34,7 +34,7 @@ describe('material extras from glTF', () => {
 // keeps its exact bytes.
 
 const shadings = () => [
-    Material.PBR({}), Material.Default({}), Material.Cel({}), Material.Basic({}),
+    Material.PBR({}), Material.BlinnPhong({}), Material.Cel({}), Material.Basic({}),
 ];
 
 describe('material extras', () => {
@@ -223,7 +223,7 @@ describe('the transparency extras', () => {
     });
 
     it('draws back faces first only on a transparent material', () => {
-        const m = Material.Default({});
+        const m = Material.BlinnPhong({});
         setMaterialExtra(m, 'backFacesFirst', true);
         expect(drawsBackFacesFirst(m)).toBe(false);
         m.config.transparent = true;

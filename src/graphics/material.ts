@@ -1,6 +1,6 @@
 import { defaultBlendRule, parseBlendRule, cloneBlendRule, legacyAutoRule } from '../terrain/terrainLayers';
 import type { TerrainBlendRule } from '../terrain/terrainLayers';
-import { finiteOr } from '../core/math';
+import { finiteOr, roughnessFromShininess } from '../core/math';
 import { normaliseWaterLook, type WaterLook } from '../water/waterLook';
 import { applyExtra, extrasJson, foliageOf, parseExtras, setExtraBit, type ExtraId } from './materialExtras';
 
@@ -114,7 +114,8 @@ interface BasicProperties extends HeightConfig {
     displacementMap?: string;
 }
 
-interface DefaultProperties extends HeightConfig, UvConfig {
+/** What `Material.BlinnPhong` takes. */
+interface BlinnPhongProperties extends HeightConfig, UvConfig {
     diffuse?: number[];
     specular?: number[];
     ambient?: number[];
@@ -157,7 +158,7 @@ interface DefaultProperties extends HeightConfig, UvConfig {
  * the specular lobe is thresholded into a hard shape, and the rim is an artistic term no light in the
  * scene contributes to. See chunks/celForward.wgsl.
  *
- * Deliberately narrower than `DefaultProperties`: there is no `reflectivity` and no specular MAP,
+ * Deliberately narrower than `BlinnPhongProperties`: there is no `reflectivity` and no specular MAP,
  * because cel has no environment reflection to author and never packs a texture (which is what leaves
  * texture unit 1 free for the ramp — see `Renderer._textureSlot`).
  */
@@ -171,7 +172,7 @@ interface CelProperties extends HeightConfig, UvConfig {
     /** Width of the Blinn lobe that `specularThreshold` then cuts. */
     shininess?: number;
     opacity?: number;
-    /** See `DefaultProperties.alphaCutoff`; the rule is identical across every shading model. */
+    /** See `BlinnPhongProperties.alphaCutoff`; the rule is identical across every shading model. */
     alphaCutoff?: number;
 
     /** Step count for the quantizer. Ignored entirely when a ramp texture is assigned. */
@@ -204,7 +205,7 @@ interface CelProperties extends HeightConfig, UvConfig {
         emissive?: string;
         normal?: string;
         mask?: string;
-        /** See `DefaultProperties.textures.displacementMap`. Inert here, kept for slot parity. */
+        /** See `BlinnPhongProperties.textures.displacementMap`. Inert here, kept for slot parity. */
         displacementMap?: string;
     }
 }
@@ -331,6 +332,40 @@ interface PBRProperties extends UvConfig {
         /** Legacy/glTF input only: a pre-packed map, fanned out to metallicMap + roughnessMap. Never written back. */
         metallicRoughnessTexture?: string;
     }
+}
+
+/** The roughness of the default material (`Material.Default`) when nothing asks for another: a soft highlight. */
+export const DEFAULT_MATERIAL_ROUGHNESS = 0.5;
+
+/**
+ * What `Material.Default` takes: a PBR description, plus the Blinn-Phong names it took before the default became
+ * PBR, read as their PBR counterparts. See `Material.Default`.
+ */
+export interface DefaultProperties extends PBRProperties, HeightConfig {
+    /** The base colour (`baseColor` wins when both are given). */
+    diffuse?: number[];
+    /** The emissive colour (`emissiveFactor` wins when both are given). */
+    emissive?: number[];
+    /** A Phong exponent, 0..1000, read as roughness by Blender's rule when `roughness` is not given. */
+    shininess?: number;
+    /** No PBR counterpart: ignored. */
+    ambient?: number[];
+    /** The Blinn-Phong highlight colour. No PBR counterpart: ignored. */
+    specular?: number[];
+    /** No PBR counterpart: ignored. */
+    reflectivity?: number;
+    textures?: NonNullable<PBRProperties['textures']> & {
+        /** The base colour map (`baseColorTexture` wins). */
+        base?: string;
+        /** The normal map (`normalMap` wins). */
+        normal?: string;
+        /** The emissive map (`emissiveMap` wins). */
+        emissive?: string;
+        /** A specular map: the specular level (`specularMap` wins). */
+        specular?: string;
+        /** No PBR counterpart: ignored. */
+        reflectivity?: string;
+    };
 }
 
 /**
@@ -753,9 +788,10 @@ export function applyHeight(material: Material, height: string | undefined | nul
 
 enum MaterialType {
     Basic = 'basic',
-    Default = 'blinn_phong',
+    // Serialized as 'blinn_phong', and a material with no type at all still parses as one (Material.parse).
+    BlinnPhong = 'blinn_phong',
     BasicSkinned = 'basicSkinned',
-    DefaultSkinned = 'blinn_phongSkinned',
+    BlinnPhongSkinned = 'blinn_phongSkinned',
     PBR = 'pbr',
     // Forward-only, like Blinn-Phong: `GeometryPass.inGBuffer` excludes both, and the forward overlay draws
     // them. A cel material CANNOT go through the deferred pass — the G-buffer carries no shading-model
@@ -857,9 +893,50 @@ export class Material {
         return material;
     }
 
-    public static Default(properties: DefaultProperties, config?: MaterialConfig): Material {
+    /**
+     * The default material, which is PBR: white, not metallic, roughness {@link DEFAULT_MATERIAL_ROUGHNESS}
+     * unless the properties say otherwise. What Studio's Add-menu primitives start with, and what a model given
+     * no material falls back to.
+     *
+     * Takes every {@link PBRProperties} key, and also the Blinn-Phong names it took when it built Blinn-Phong, so a
+     * script written against that keeps its colour and its maps: `diffuse` is the base colour, `emissive` the
+     * emissive colour, `shininess` (a Phong exponent, 0..1000) becomes roughness by Blender's rule
+     * (`roughnessFromShininess`), and `textures.base` / `normal` / `emissive` / `specular` land in the base colour,
+     * normal, emissive and specular-level slots. A PBR key given beside its alias wins. `ambient`, the `specular`
+     * colour and `reflectivity` have no PBR counterpart and are ignored. For Blinn-Phong itself, use
+     * {@link Material.BlinnPhong}.
+     */
+    public static Default(properties: DefaultProperties = {}, config?: MaterialConfig): Material {
+        const { diffuse, emissive, shininess, ambient: _ambient, specular: _specular, reflectivity: _reflectivity,
+                textures = {}, ...pbr } = properties;
+        const { base, normal, emissive: emissiveMap, specular: specularMap, reflectivity: _reflectivityMap,
+                ...pbrTextures } = textures;
+        return Material.PBR({
+            ...pbr,
+            baseColor: pbr.baseColor ?? diffuse,
+            emissiveFactor: pbr.emissiveFactor ?? emissive,
+            roughness: pbr.roughness ?? (typeof shininess === 'number' && Number.isFinite(shininess)
+                ? roughnessFromShininess(shininess) : DEFAULT_MATERIAL_ROUGHNESS),
+            // Studio's rule for a new material (glTF's): the Metallic and Roughness sliders scale their maps.
+            factorsScaleMaps: pbr.factorsScaleMaps ?? true,
+            textures: {
+                ...pbrTextures,
+                baseColorTexture: pbrTextures.baseColorTexture ?? base,
+                normalMap: pbrTextures.normalMap ?? normal,
+                emissiveMap: pbrTextures.emissiveMap ?? emissiveMap,
+                specularMap: pbrTextures.specularMap ?? specularMap,
+            },
+        }, config);
+    }
+
+    /**
+     * The classic Blinn-Phong shading model: forward-shaded, so it takes no surface decals and no SSAO (see
+     * `GeometryPass.inGBuffer`). Serialized as `'blinn_phong'`. This was `Material.Default` before the default
+     * became PBR.
+     */
+    public static BlinnPhong(properties: BlinnPhongProperties = {}, config?: MaterialConfig): Material {
         const material = new Material(config);
-        material.type = MaterialType.Default;
+        material.type = MaterialType.BlinnPhong;
         material.properties.set('diffuse', properties.diffuse || [1.0, 1.0, 1.0]);
         material.properties.set('specular', properties.specular || [1.0, 1.0, 1.0]);
         material.properties.set('ambient', properties.ambient || properties.diffuse || [1.0, 1.0, 1.0]);
@@ -1347,9 +1424,9 @@ export class Material {
                     displacementMap: texData.displacementMap
                 }
             }, config);
-        } else { // 'blinn_phong' (or legacy 'default')
+        } else { // 'blinn_phong' (or legacy 'default', or no type at all): saved content keeps its look
             const texData = m.textures || {};
-            return Material.Default({
+            return Material.BlinnPhong({
                 ...uvFieldsOf(m),
                 diffuse: m.diffuse,
                 specular: m.specular,
@@ -1700,7 +1777,7 @@ export class TerrainMaterial extends Material {
     public static Create(baseType: TerrainBaseType, properties: any = {}, config?: MaterialConfig): TerrainMaterial {
         const base = baseType === 'basic' ? Material.Basic(properties, config)
             : baseType === 'pbr' ? Material.PBR(properties, config)
-            : Material.Default(properties, config);
+            : Material.BlinnPhong(properties, config);
         const tm = new TerrainMaterial(config);
         tm.type = base.type;
         tm.properties = base.properties;

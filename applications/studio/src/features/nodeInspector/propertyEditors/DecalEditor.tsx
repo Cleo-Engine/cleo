@@ -13,7 +13,7 @@ export default function DecalEditor(props: { node: DecalNode }) {
       <div className='w-full p-2'>
         <DeclaredSections node={props.node} />
         <Hint className='mt-2'>
-          Surface decals do not show on Default (Blinn-Phong) or Cel materials, which are shaded forward — only emissive does.
+          Surface decals do not show on Blinn-Phong or Cel materials, which are shaded forward — only emissive does.
         </Hint>
       </div>
     </Collapsable>

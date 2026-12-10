@@ -125,11 +125,8 @@ export function mapFileOf(args: string): string | undefined {
     return path.split(/[\\/]/).pop();
 }
 
-/** Blender's roughness from a Phong exponent: 1 - sqrt(Ns / 1000), Ns clamped to 0..1000. */
-export function roughnessFromShininess(ns: number): number {
-    const n = Math.min(1000, Math.max(0, ns));
-    return 1 - Math.sqrt(n / 1000);
-}
+/** Blender's roughness from a Phong exponent. Lives in core/math.ts; re-exported for the importers that read it here. */
+export { roughnessFromShininess } from '../../core/math';
 
 /** Whether an illumination model is one of the glass ones (refraction and/or ray-traced transparency). */
 export function isGlassIllum(illum: number | undefined): boolean {

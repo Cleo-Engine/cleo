@@ -60,7 +60,7 @@ describe('the coverage maps', () => {
 
     it('read the base texture flag of each shading model', () => {
         const on = { transparent: true, alphaFromTexture: true };
-        expect(coverageMapsOf(Material.Default({ textures: { base: 't' } }, on))).toBe(COVERAGE_BITS.textureAlpha);
+        expect(coverageMapsOf(Material.BlinnPhong({ textures: { base: 't' } }, on))).toBe(COVERAGE_BITS.textureAlpha);
         expect(coverageMapsOf(Material.Cel({ textures: { base: 't' } }, on))).toBe(COVERAGE_BITS.textureAlpha);
         // Basic always multiplies its texture's alpha: the bit is not its to set.
         expect(coverageMapsOf(Material.Basic({ texture: 't' }, on))).toBe(0);
@@ -69,7 +69,7 @@ describe('the coverage maps', () => {
 
 describe('the opt-in config keys', () => {
     it('are off and absent by default, on every shading model', () => {
-        for (const m of [Material.PBR(), Material.Default({}), Material.Basic({}), Material.Cel()])
+        for (const m of [Material.PBR(), Material.BlinnPhong({}), Material.Basic({}), Material.Cel()])
             for (const key of OPT_IN_CONFIG_KEYS) {
                 expect(m.config[key], `${m.type} ${key}`).toBeUndefined();
                 expect(key in m.serialize().config, `${m.type} ${key}`).toBe(false);
@@ -78,7 +78,7 @@ describe('the opt-in config keys', () => {
 
     it('survive a save and a load when on', () => {
         const on = { transparent: true, alphaFromTexture: true, opacityFromMask: true, depthWrite: true };
-        for (const m of [Material.PBR({}, on), Material.Default({}, on), Material.Basic({}, on), Material.Cel({}, on)]) {
+        for (const m of [Material.PBR({}, on), Material.BlinnPhong({}, on), Material.Basic({}, on), Material.Cel({}, on)]) {
             const back = roundTrip(m);
             for (const key of ['alphaFromTexture', 'opacityFromMask', 'depthWrite'] as const)
                 expect(back.config[key], `${m.type} ${key}`).toBe(true);

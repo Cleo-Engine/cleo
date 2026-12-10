@@ -140,8 +140,8 @@ export class ForwardPass {
 
     /** Forward passes drawn on top of the deferred-lit scene: skybox, transparent models, sprites, editor overlays. */
     public renderForwardOverlay(scene: Scene, shadowLight: LightNode | null): void {
-        // Collect the forward-rendered models: transparent (any material), opaque Default (Blinn-Phong,
-        // rendered forward so their full material — specular/ambient/reflectivity + maps — works),
+        // Collect the forward-rendered models: transparent (any material), opaque Blinn-Phong
+        // (rendered forward so their full material — specular/ambient/reflectivity + maps — works),
         // plus the selected models (for the outline mask) and the two overlay queues.
         const transparentQueue: ModelNode[] = [];
         const opaqueForwardQueue: ModelNode[] = [];
@@ -212,7 +212,7 @@ export class ForwardPass {
         if (!this._host.thumbnailMode && !this._view.preview && !this._sky.cloudSkyActive(scene) && this._passes.beginPass('clouds'))
             this._clouds.renderVolumetricClouds(scene);
 
-        // Opaque Default (Blinn-Phong) models: forward-lit and depth-written, so they occlude correctly
+        // Opaque Blinn-Phong models: forward-lit and depth-written, so they occlude correctly
         // against the deferred opaque geometry (whose depth was blitted into the scene FBO).
         this._passes.scope('forwardOpaque');
         this.forwardDepthWrite = true;

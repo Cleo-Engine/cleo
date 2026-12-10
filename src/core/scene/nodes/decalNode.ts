@@ -242,7 +242,7 @@ const color = (v: unknown, fallback: DecalColor): DecalColor =>
  *
  * - **Surface** attributes — albedo, normal, roughness/metallic/AO — go through a DBuffer before
  *   lighting and are resolved into the G-buffer, so they are LIT like the surface underneath. Deferred
- *   receivers only: the Default (Blinn-Phong) and Cel materials are shaded forward, after lighting.
+ *   receivers only: the Blinn-Phong and Cel materials are shaded forward, after lighting.
  * - **Emissive** is added to the lit image afterwards, on every opaque surface.
  * - An **editor-only** decal (`markEditorOnly`) skips both and is drawn as unlit chrome in the overlay
  *   layer. That is what the landscape brush is.

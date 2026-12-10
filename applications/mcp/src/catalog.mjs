@@ -11,8 +11,11 @@ export const ADD_TYPES = {
     audio: ['spatialSound', 'ambientSound', 'reverbZone', 'footsteps', 'music', 'dialogue'],
     // Studio's "2D" category (its value is still `sprites`).
     sprites: ['sprite', 'animatedSprite', 'tilemap', 'camera2D', 'room2D', 'parallaxLayer', 'characterBody2D', 'body2D', 'lightOccluder2D'],
-    primitives: ['cube', 'sphere', 'capsule', 'cylinder', 'cone', 'torus', 'pyramid', 'quad', 'plane', 'circle', 'triangle'],
-    complex: ['ramp', 'cornerRamp', 'stairs', 'spiralStairs', 'arch', 'tube', 'hollowBox'],
+    primitives: ['cube', 'roundedCube', 'sphere', 'geodesicSphere', 'hemisphere', 'capsule', 'cylinder', 'cone', 'frustum', 'torus',
+        'pyramid', 'triangularPrism', 'hexagonalPrism', 'tetrahedron', 'octahedron', 'dodecahedron', 'icosahedron',
+        'quad', 'circle', 'ring', 'triangle'],
+    complex: ['ramp', 'cornerRamp', 'stairs', 'spiralStairs', 'quarterPipe', 'arch', 'doorway', 'windowWall', 'curvedWall', 'column',
+        'hollowBox', 'tube', 'pipeBend', 'ladder', 'railing', 'spring', 'torusKnot', 'gear', 'star'],
     environment: ['skybox', 'skyAtmosphere', 'lightProbe', 'exposureVolume', 'giVolume', 'volumetricFog', 'occlusionVolume', 'volumetricClouds', 'landscape'],
     effects: ['decal', 'particleSystem', 'forceField'],
     simulation: ['collider', 'trigger', 'waterVolume', 'wind', 'weather', 'vehicle', 'cloth'],

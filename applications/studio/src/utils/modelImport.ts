@@ -1,7 +1,7 @@
-import { Logger, Node, ModelNode, Model, AnimatedModel, Loader, type ImportNote } from 'cleo'
+import { Logger, Node, ModelNode, Model, AnimatedModel, Loader, eulerFromQuatDeg, type ImportNote } from 'cleo'
+import { quat, vec3 } from 'gl-matrix'
 import { parseModelFiles, parseGltfFiles, parseModelAsGltfFiles, ImportCancelled } from '../workers/importClient'
 import { yieldToPaint as nextPaint } from '@cleo/app-kit/feedback/loadingStore'
-import { clamp } from '@cleo/app-kit/utils/math';
 import { clipNameFromFile } from './clipNaming';
 
 /** Reports parse progress (0..1) and the current stage. See importClient for why this exists. */
@@ -29,17 +29,14 @@ type ImportedTransform = {
 
 type ParsedEntry = { name: string; model: Model | AnimatedModel; transform?: ImportedTransform; materialName?: string }
 
-// Quaternion → euler DEGREES, inverting gl-matrix's quat.fromEuler composition (q = qz⊗qy⊗qx).
-// Rotations must be applied via setRotation: Node.serialize saves only the eulers, and setQuaternion
-// leaves _euler stale, so the rotation vanishes on save/load.
+// Quaternion → euler DEGREES for setRotation (Node.serialize saves only the eulers). The engine's
+// eulerFromQuatDeg, not a local copy of the textbook formula: that one reads the two outer angles as
+// atan2(~0, ~0) at a quarter turn about Y (yaw ±90°, the pole of quat.fromEuler's order), so a part
+// turned a quarter turn came out with an arbitrary tilt — a Sketchfab city's buildings leaning by 15°,
+// 90°, anything. eulerFromQuatDeg pins roll to 0 there and folds the rest into pitch.
 function quatToEulerDeg([x, y, z, w]: [number, number, number, number]): [number, number, number] {
-  const rad = 180 / Math.PI
-  const sy = clamp(2 * (w * y - x * z), -1, 1)
-  return [
-    Math.atan2(2 * (w * x + y * z), 1 - 2 * (x * x + y * y)) * rad,
-    Math.asin(sy) * rad,
-    Math.atan2(2 * (w * z + x * y), 1 - 2 * (y * y + z * z)) * rad,
-  ]
+  const e = eulerFromQuatDeg(vec3.create(), quat.fromValues(x, y, z, w))
+  return [e[0], e[1], e[2]]
 }
 
 // Parse a bundle's files into an in-memory subtree: a parent Node holding one ModelNode per sub-mesh.

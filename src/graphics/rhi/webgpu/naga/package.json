@@ -1,0 +1,4 @@
+{
+  "//": "nagaGlsl.js is an ES module (wasm-bindgen --target web). This tells Node so, for tools/wgslTranslate.mjs, which imports it at build time: without it Node warns MODULE_TYPELESS_PACKAGE_JSON and reparses the file. Scoped to this folder; the engine package itself stays untyped. Not emitted with the naga assets (app-kit/vite.preset.ts).",
+  "type": "module"
+}

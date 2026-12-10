@@ -6,6 +6,7 @@ import { AnimatedModel, Skin, Animation, AnimationSampler, AnimationChannel } fr
 import { bakeClipCubicSplines } from "../../animation/samplerBake";
 import { Logger } from "../../core/logger";
 import { mat4, quat, vec3 } from "gl-matrix";
+import { decomposeTRS } from "../../core/math";
 import { collapseFbxPivots } from "./fbxPivots";
 import { MeshoptDecoder } from "meshoptimizer/decoder";
 import { applyImportRules, headerFacts, type ImportNote, type MaterialSource } from "./importMaterialRules";
@@ -400,6 +401,32 @@ export interface GltfParseResult {
      * was inside the model all along is never reported missing. Set by the importer, not this reader.
      */
     embedded?: { name: string; bytes: Uint8Array; mime: string }[];
+}
+
+/**
+ * A mesh mirrored in its own X: every position, normal, tangent and bitangent with X negated, and every triangle
+ * wound the other way round so its front still faces out. Where a mirrored glTF node's mirror goes (see
+ * `getMeshInstances`), since a node's negative scale would draw the mesh inside out. New arrays throughout: the
+ * accessor data can be a view onto a buffer other primitives and instances share.
+ */
+export function mirrorGeometryX(g: GltfGeometryDescriptor): GltfGeometryDescriptor {
+    const flipX = (src: Float32Array): Float32Array => {
+        const out = new Float32Array(src);
+        for (let i = 0; i < out.length; i += 3) out[i] = -out[i];
+        return out;
+    };
+    const indices = new Uint32Array(g.indices);
+    for (let i = 0; i + 2 < indices.length; i += 3) {
+        const b = indices[i + 1];
+        indices[i + 1] = indices[i + 2];
+        indices[i + 2] = b;
+    }
+    return {
+        ...g,
+        positions: flipX(g.positions), normals: flipX(g.normals),
+        tangents: flipX(g.tangents), bitangents: flipX(g.bitangents),
+        indices,
+    };
 }
 
 export class GLTFLoader {
@@ -888,7 +915,7 @@ export class GLTFLoader {
         return undefined;
     }
 
-    private describeGeometry(primitive: GLTFMesh['primitives'][0]): GltfGeometryDescriptor {
+    private describeGeometry(primitive: GLTFMesh['primitives'][0], mirror = false): GltfGeometryDescriptor {
         const empty = new Float32Array(0);
         let positions: Float32Array = empty, normals: Float32Array = empty;
         let uvs: Float32Array = empty, tangents: Float32Array = empty, bitangents: Float32Array = empty;
@@ -964,7 +991,8 @@ export class GLTFLoader {
             }
         }
 
-        return { positions, normals, uvs, tangents, bitangents, indices, ...(lightmapUVs ? { lightmapUVs } : {}) };
+        const g: GltfGeometryDescriptor = { positions, normals, uvs, tangents, bitangents, indices, ...(lightmapUVs ? { lightmapUVs } : {}) };
+        return mirror ? mirrorGeometryX(g) : g;
     }
 
     /**
@@ -1010,7 +1038,7 @@ export class GLTFLoader {
                 for (const primitive of mesh.primitives) {
                     const descriptor: GltfMeshDescriptor = {
                         name: instance.name || mesh.name || (animated ? 'AnimatedMesh' : 'Mesh'),
-                        geometry: this.describeGeometry(primitive),
+                        geometry: this.describeGeometry(primitive, instance.mirror),
                         materialIndex: materialSlot(primitive.material),
                         transform: instance.transform,
                         ...(instance.bone ? { bone: instance.bone } : {}),
@@ -1134,8 +1162,8 @@ export class GLTFLoader {
 
     // One entry per scene-node -> mesh reference with the node's world TRS, so a multi-part file places
     // as authored. Falls back to one identity instance per mesh when no node references any.
-    private getMeshInstances(): { meshIndex: number; name?: string; transform?: ImportTransform; skinIndex?: number; bone?: { node: number; name?: string; offset: number[] } }[] {
-        const instances: { meshIndex: number; name?: string; transform?: ImportTransform; skinIndex?: number; bone?: { node: number; name?: string; offset: number[] } }[] = [];
+    private getMeshInstances(): { meshIndex: number; name?: string; transform?: ImportTransform; mirror?: boolean; skinIndex?: number; bone?: { node: number; name?: string; offset: number[] } }[] {
+        const instances: { meshIndex: number; name?: string; transform?: ImportTransform; mirror?: boolean; skinIndex?: number; bone?: { node: number; name?: string; offset: number[] } }[] = [];
         const nodes = this.gltf.nodes;
         const jointNodes = new Set<number>();
         for (const skin of this.gltf.skins ?? []) for (const j of skin?.joints ?? []) jointNodes.add(j);
@@ -1162,10 +1190,18 @@ export class GLTFLoader {
                 }
                 const world = mat4.multiply(mat4.create(), parentWorld, local);
                 if (node.mesh !== undefined) {
+                    // decomposeTRS, not mat4.getRotation/getScaling: those report every scale positive, so a
+                    // MIRRORED node (negative determinant, a building flipped with a -1 scale in Blender) came
+                    // out as some unrelated rotation of the unmirrored mesh.
                     const t = vec3.create(), r = quat.create(), s = vec3.create();
-                    mat4.getTranslation(t, world);
-                    mat4.getRotation(r, world);
-                    mat4.getScaling(s, world);
+                    decomposeTRS(world, t, r, s);
+                    // A node renders with its winding as authored (the renderer never flips the front face for a
+                    // negative scale), so the mirror goes into the mesh instead: its vertices are flipped in X
+                    // (mirrorGeometryX), the transform keeps a positive scale, and world * F is what the flipped
+                    // vertices need to land where the file put them. Skinned meshes ignore the node transform.
+                    const mirror = node.skin === undefined && s[0] < 0;
+                    if (mirror) s[0] = -s[0];
+                    const placed = mirror ? mat4.scale(mat4.create(), world, [-1, 1, 1]) : world;
                     instances.push({
                         meshIndex: node.mesh,
                         name: typeof node.name === 'string' && node.name ? node.name : undefined,
@@ -1175,9 +1211,10 @@ export class GLTFLoader {
                             rotation: [r[0], r[1], r[2], r[3]],
                             scale: [s[0], s[1], s[2]],
                         } : undefined,
+                        ...(mirror ? { mirror: true } : {}),
                         skinIndex: node.skin,
                         ...(node.skin === undefined && bone ? {
-                            bone: { node: bone.node, name: nodes[bone.node]?.name, offset: Array.from(mat4.multiply(mat4.create(), mat4.invert(mat4.create(), bone.world) ?? mat4.create(), world)) },
+                            bone: { node: bone.node, name: nodes[bone.node]?.name, offset: Array.from(mat4.multiply(mat4.create(), mat4.invert(mat4.create(), bone.world) ?? mat4.create(), placed)) },
                         } : {}),
                     });
                 }
@@ -1201,7 +1238,7 @@ export class GLTFLoader {
             const mesh = this.gltf.meshes[instance.meshIndex];
             if (!mesh) continue;
             for (const primitive of mesh.primitives) {
-                const geometry = await this.createGeometry(primitive);
+                const geometry = await this.createGeometry(primitive, instance.mirror);
                 const material = await this.createMaterial(primitive.material);
 
                 result.push({
@@ -1217,8 +1254,8 @@ export class GLTFLoader {
     }
 
     // Eager-path geometry, delegating to `describeGeometry` so attribute decoding has one implementation.
-    private async createGeometry(primitive: GLTFMesh['primitives'][0]): Promise<Geometry> {
-        const g = this.describeGeometry(primitive);
+    private async createGeometry(primitive: GLTFMesh['primitives'][0], mirror = false): Promise<Geometry> {
+        const g = this.describeGeometry(primitive, mirror);
         return new Geometry(g.positions, g.normals, g.uvs, g.tangents, g.bitangents, g.indices).setLightmapUVs(g.lightmapUVs);
     }
 
@@ -1285,7 +1322,7 @@ export class GLTFLoader {
             if (!mesh) continue;
 
             for (const primitive of mesh.primitives) {
-                const geometry = await this.createGeometry(primitive);
+                const geometry = await this.createGeometry(primitive, instance.mirror);
                 const material = await this.createMaterial(primitive.material);
                 
                 // Extract skinning data if present

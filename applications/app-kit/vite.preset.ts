@@ -84,7 +84,8 @@ export function nagaAssetsPlugin(base = '/'): Plugin {
     // module -- nagaGlsl.js is fetched at runtime by a `/* @vite-ignore */` dynamic import and must not
     // be rewritten or hashed.
     generateBundle() {
-      for (const name of readdirSync(NAGA_DIR))
+      // Not its package.json: that only tells Node (the build's WGSL translator) the folder is ES modules.
+      for (const name of readdirSync(NAGA_DIR).filter(n => n !== 'package.json'))
         this.emitFile({ type: 'asset', fileName: `naga/${name}`, source: readFileSync(path.join(NAGA_DIR, name)) });
     },
   };

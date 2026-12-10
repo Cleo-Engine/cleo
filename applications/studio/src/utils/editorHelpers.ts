@@ -615,14 +615,14 @@ function ensureCameraGizmo(camera: CameraNode) {
   // `getData` drops an absent attribute, so without them the buffer packs to 32 bytes while the WebGPU
   // pipeline reads it at the program's 56-byte stride, scattering the triangles.
   const geometry = new Geometry(CameraGeometry.positions, undefined, CameraGeometry.texCoords, undefined, undefined, CameraGeometry.indices);
-  // Lit (Blinn-Phong), so the body reads as a solid camera rather than a flat silhouette. The source
-  // mesh ships no normals; they are derived from its faces.
+  // Lit (PBR, forward-shaded in the overlay layer), so the body reads as a solid camera rather than a flat
+  // silhouette. The source mesh ships no normals; they are derived from its faces.
   geometry.computeNormals();
   // `overlayDepthWrite`: the overlay layer tests chrome against the scene but writes no depth of its own, so
   // without it the parts drew in index order and the lens, drawn last, showed through the body from behind.
   const model = new Model(
     geometry,
-    Material.Default({ diffuse: [0.2, 0.2, 0.75], specular: [0.35, 0.35, 0.4], shininess: 24 },
+    Material.PBR({ baseColor: [0.2, 0.2, 0.75], roughness: 0.5 },
       { castShadow: false, overlayDepthWrite: true })
   );
   const gizmo = chrome(new ModelNode(CAMERA_GIZMO, model));

@@ -213,12 +213,12 @@ describe('DecalNode.material', () => {
         const warn = vi.spyOn(Logger, 'warn').mockImplementation(() => {});
         const node = new DecalNode('decal', { material: Material.PBR() });
 
-        node.material = Material.Default({});
+        node.material = Material.BlinnPhong({});
         expect(node.material).toBeNull();
         node.material = Material.PBR();
         node.material = Material.Basic({});
         expect(node.material).toBeNull();
-        expect(new DecalNode('ctor', { material: Material.Default({}) }).material).toBeNull();
+        expect(new DecalNode('ctor', { material: Material.BlinnPhong({}) }).material).toBeNull();
 
         expect(warn).toHaveBeenCalledTimes(3);
         expect(String(warn.mock.calls[0][0])).toContain('PBR');
@@ -397,7 +397,7 @@ describe('DecalNode tolerant parse', () => {
     });
 
     it('drops an embedded material that is not PBR, keeping the rest of the decal', () => {
-        for (const material of [Material.Default({}), Material.Basic({}), Material.Cel({})]) {
+        for (const material of [Material.BlinnPhong({}), Material.Basic({}), Material.Cel({})]) {
             const node = parseDecal({ material: material.serialize(), opacity: 0.5 });
             expect(node.material, material.type).toBeNull();
             expect(node.opacity).toBe(0.5);

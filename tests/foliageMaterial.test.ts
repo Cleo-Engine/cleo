@@ -60,7 +60,7 @@ describe('Foliage material', () => {
     it('makes Blinn-Phong and Cel materials foliage too, and round-trips them through extras', () => {
         // The Foliage extra (graphics/materialExtras.ts) is not PBR-only: Blinn-Phong takes its own instanced
         // foliage variant and Cel draws forward (render/foliage.ts forwardFoliagePass).
-        for (const m of [Material.Default({}), Material.Cel({})]) {
+        for (const m of [Material.BlinnPhong({}), Material.Cel({})]) {
             setFoliage(m, true);
             expect(isFoliageMaterial(m), m.type).toBe(true);
             const json = m.serialize();

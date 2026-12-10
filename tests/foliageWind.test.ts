@@ -336,7 +336,7 @@ describe('wind data', () => {
     });
 
     it('material wind survives serialize/parse on every shading model, and is absent when unset', () => {
-        for (const make of [() => Material.Basic({ color: [1, 1, 1] }), () => Material.Default({} as any), () => Material.PBR({})]) {
+        for (const make of [() => Material.Basic({ color: [1, 1, 1] }), () => Material.BlinnPhong({} as any), () => Material.PBR({})]) {
             const m = make() as Material;
             expect(m.serialize().windStrength).toBeUndefined();
             applyWind(m, { windStrength: 0.3, windStiffness: 0.6 });

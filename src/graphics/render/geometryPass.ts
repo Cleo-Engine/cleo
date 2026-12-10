@@ -179,7 +179,7 @@ export class GeometryPass {
         const eye = this._view.camera.position, far = this._view.camera.far;
 
         for (const node of scene.models) {
-            // Default (Blinn-Phong) materials are forward-rendered in the overlay so their full feature
+            // Blinn-Phong materials are forward-rendered in the overlay so their full feature
             // set (specular/ambient/reflectivity + maps) works; they never enter the deferred G-buffer.
             if (!this.inGBuffer(node)) continue;
             if (this._visibility.culled(node)) continue;

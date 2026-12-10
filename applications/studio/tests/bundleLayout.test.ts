@@ -96,6 +96,20 @@ describe('bundle layout round trip', () => {
     expect(Array.from(new Uint8Array(bundle.textures[0].bytes))).toEqual(Array.from(PNG));
   });
 
+  it('imports a format-3 archive (scenes keeping copies as links) from the same assets.bin as format 2', async () => {
+    const expected = JSON.stringify(makeBundle().scenes);
+    const archive = archiveOf(await bundleEntries(makeBundle()));
+    // What bundleEntries writes when a scene keeps its placed copies as links; the layout is format 2's.
+    archive.set(BUNDLE_PATHS.manifest, JSON.stringify({ ...JSON.parse(archive.get(BUNDLE_PATHS.manifest) as string), formatVersion: 3 }));
+
+    const { bundle } = await readBundle(sourceOver(archive));
+
+    expect(bundle.manifest.formatVersion).toBe(3);
+    expect(JSON.stringify(bundle.scenes)).toBe(expected);
+    expect(bundle.textures).toHaveLength(1);
+    expect(Array.from(new Uint8Array(bundle.textures[0].bytes))).toEqual(Array.from(PNG));
+  });
+
   it('still imports a format-1 archive, payloads in the JSON and a file per texture', async () => {
     const legacy = makeBundle();
     (legacy.manifest as any).formatVersion = 1;

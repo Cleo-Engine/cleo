@@ -34,7 +34,7 @@ const triangle = () => new Geometry([0, 0, 0, 1, 0, 0, 0, 1, 0], [0, 0, 1, 0, 0,
 
 describe('Receive decals', () => {
     it('is on by default and not written out', () => {
-        for (const m of [Material.PBR(), Material.Default({}), Material.Basic({}), Material.Cel()]) {
+        for (const m of [Material.PBR(), Material.BlinnPhong({}), Material.Basic({}), Material.Cel()]) {
             expect(m.config.receiveDecals !== false).toBe(true);
             expect('receiveDecals' in m.serialize().config, m.type).toBe(false);
         }
@@ -46,7 +46,7 @@ describe('Receive decals', () => {
     });
 
     it('keeps an off through a save and a load, on every shading model', () => {
-        for (const m of [Material.PBR({}, { receiveDecals: false }), Material.Default({}, { receiveDecals: false }),
+        for (const m of [Material.PBR({}, { receiveDecals: false }), Material.BlinnPhong({}, { receiveDecals: false }),
                          Material.Basic({}, { receiveDecals: false }), Material.Cel({}, { receiveDecals: false })]) {
             expect(m.serialize().config.receiveDecals, m.type).toBe(false);
             expect(roundTrip(m).config.receiveDecals, m.type).toBe(false);

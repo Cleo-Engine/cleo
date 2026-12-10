@@ -22,7 +22,7 @@ const HEIGHT = 'height-tex-id';
 describe('every material type round-trips a height map', () => {
     it.each([
         ['basic', () => Material.Basic({ color: [1, 1, 1], displacementMap: HEIGHT })],
-        ['blinn_phong', () => Material.Default({ textures: { displacementMap: HEIGHT } })],
+        ['blinn_phong', () => Material.BlinnPhong({ textures: { displacementMap: HEIGHT } })],
         ['pbr', () => Material.PBR({ textures: { displacementMap: HEIGHT } })],
         ['cel', () => Material.Cel({ textures: { displacementMap: HEIGHT } })],
     ])('%s', (_type, make) => {
@@ -34,7 +34,7 @@ describe('every material type round-trips a height map', () => {
         // applications/studio/src/utils/nodeSubtree.ts only recognises a `textures` slot map. An id anywhere else is
         // invisible to it, which is why the old top-level shape needed three hand-written special cases.
         for (const m of [Material.Basic({ displacementMap: HEIGHT }),
-                         Material.Default({ textures: { displacementMap: HEIGHT } }),
+                         Material.BlinnPhong({ textures: { displacementMap: HEIGHT } }),
                          Material.PBR({ textures: { displacementMap: HEIGHT } }),
                          Material.Cel({ textures: { displacementMap: HEIGHT } })])
             expect(m.serialize().textures.displacementMap).toBe(HEIGHT);

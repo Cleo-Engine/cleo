@@ -273,7 +273,7 @@ export default function MaterialEditor(props: {node: ModelNode; submesh?: number
       setMat(next === 'basic' ? Material.Basic({}, cfg)
         : next === 'pbr' ? Material.PBR({ factorsScaleMaps: true }, cfg)
         : next === 'cel' ? Material.Cel({}, cfg)
-        : Material.Default({}, cfg));
+        : Material.BlinnPhong({}, cfg));
     }
     setShaderType(next);
     eventEmitter.emit('SCENE_CHANGED');

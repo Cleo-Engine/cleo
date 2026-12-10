@@ -94,6 +94,19 @@ export function nonNegativeOr(v: unknown, fallback: number): number {
 }
 
 // =================================================================================================
+// Shading conversions
+// =================================================================================================
+
+/**
+ * Blender's roughness from a Phong exponent: 1 - sqrt(Ns / 1000), Ns clamped to 0..1000. How an OBJ's `Ns` and a
+ * Blinn-Phong `shininess` become PBR roughness (shininess 32 gives about 0.82).
+ */
+export function roughnessFromShininess(ns: number): number {
+    const n = Math.min(1000, Math.max(0, ns));
+    return 1 - Math.sqrt(n / 1000);
+}
+
+// =================================================================================================
 // Interpolation, easing and damping
 // =================================================================================================
 
