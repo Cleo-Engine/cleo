@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { normalizeBoneName, humanoidSlotOf } from '../src/animation/boneNames';
+import { normalizeBoneName, humanoidSlotOf, mirrorBoneName } from '../src/animation/boneNames';
 
 // Bone-name matching is the difference between a Mixamo clip driving a custom rig and driving nothing at
 // all. It is exact-token, not substring, on purpose: the classic failure is `forearm` being swallowed by an
@@ -150,3 +150,52 @@ describe('humanoidSlotOf — ambiguous single-letter side markers', () => {
     });
 });
 
+
+/**
+ * VRM / VRoid, Character Creator and Daz Genesis rigs: their decoration hid every bone, so a Motion
+ * Creator character or a retarget onto one found no humanoid at all.
+ */
+describe('humanoidSlotOf — VRM, Character Creator and Daz names', () => {
+    it('reads VRM bones, centre and sided', () => {
+        expect(humanoidSlotOf('J_Bip_C_Hips')).toBe('hips');
+        expect(humanoidSlotOf('J_Bip_C_Spine')).toBe('spine');
+        expect(humanoidSlotOf('J_Bip_C_UpperChest')).toBe('chest');
+        expect(humanoidSlotOf('J_Bip_C_Head')).toBe('head');
+        expect(humanoidSlotOf('J_Bip_L_UpperArm')).toBe('upperArm.L');
+        expect(humanoidSlotOf('J_Bip_L_LowerArm')).toBe('foreArm.L');
+        expect(humanoidSlotOf('J_Bip_R_Hand')).toBe('hand.R');
+        expect(humanoidSlotOf('J_Bip_L_UpperLeg')).toBe('upLeg.L');
+        expect(humanoidSlotOf('J_Bip_R_LowerLeg')).toBe('leg.R');
+        expect(humanoidSlotOf('J_Bip_L_Foot')).toBe('foot.L');
+        expect(humanoidSlotOf('J_Bip_L_ToeBase')).toBe('toe.L');
+        expect(humanoidSlotOf('J_Bip_L_Shoulder')).toBe('shoulder.L');
+        // Secondary (hair, skirt) bones stay unrecognized.
+        expect(humanoidSlotOf('J_Sec_Hair1_01')).toBeNull();
+    });
+
+    it('reads Character Creator bones', () => {
+        expect(humanoidSlotOf('CC_Base_Hip')).toBe('hips');
+        expect(humanoidSlotOf('CC_Base_L_Thigh')).toBe('upLeg.L');
+        expect(humanoidSlotOf('CC_Base_L_Calf')).toBe('leg.L');
+        expect(humanoidSlotOf('CC_Base_R_Upperarm')).toBe('upperArm.R');
+        expect(humanoidSlotOf('CC_Base_R_Forearm')).toBe('foreArm.R');
+        expect(humanoidSlotOf('CC_Base_L_Clavicle')).toBe('shoulder.L');
+        expect(humanoidSlotOf('CC_Base_Head')).toBe('head');
+    });
+
+    it('reads Daz Genesis limb bones', () => {
+        expect(humanoidSlotOf('lShldrBend')).toBe('upperArm.L');
+        expect(humanoidSlotOf('rForearmBend')).toBe('foreArm.R');
+        expect(humanoidSlotOf('lThighBend')).toBe('upLeg.L');
+        expect(humanoidSlotOf('lShin')).toBe('leg.L');
+        expect(humanoidSlotOf('rFoot')).toBe('foot.R');
+        expect(humanoidSlotOf('lCollar')).toBe('shoulder.L');
+        // Their twist bones are not limb joints.
+        expect(humanoidSlotOf('lShldrTwist')).toBeNull();
+    });
+
+    it('mirrors VRM and Character Creator names onto their partners', () => {
+        expect(mirrorBoneName('J_Bip_L_UpperArm')).toBe('J_Bip_R_UpperArm');
+        expect(mirrorBoneName('CC_Base_R_Thigh')).toBe('CC_Base_L_Thigh');
+    });
+});

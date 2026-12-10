@@ -155,11 +155,12 @@ export function restPose(name = 'Rest'): MotionPose {
   return { id: newId(), name, bones: {} };
 }
 
+/** A new motion: the figure at rest on the first frame. Posing it at a later frame makes the next key. */
 export const DEFAULT_MOTION: MotionDoc = (() => {
   const rest = restPose('Rest');
   return {
     name: 'motion', seed: 1, poses: [rest],
-    keys: [{ id: newId(), poseId: rest.id, time: 0, ...presetBlend() }, { id: newId(), poseId: rest.id, time: 1, ...presetBlend() }],
+    keys: [{ id: newId(), poseId: rest.id, time: 0, ...presetBlend() }],
     parts: [],
     fps: 30, overlap: 0.02, variation: 0, variationRate: 0.6, loop: false,
   };

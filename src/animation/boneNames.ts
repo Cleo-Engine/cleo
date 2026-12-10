@@ -19,6 +19,9 @@ export function normalizeBoneName(name: string): string {
     // bone name, and stripping it would fold spine_01/02/03 into one.
     if (ns >= 0) s = s.replace(/_\d+$/, '');
     s = s.replace(/^(def[-_]|org[-_]|mch[-_])/i, '');       // Rigify deform / original / mechanism
+    // VRM / VRoid: `J_Bip_L_UpperArm`, `J_Bip_C_Hips` (C is the centre marker, L/R the side, kept).
+    s = s.replace(/^j_(bip|adj|sec)_(c_)?/i, '');
+    s = s.replace(/^cc_base_/i, '');                         // Character Creator: `CC_Base_L_Thigh`
     s = s.replace(/^bip0*1[\s_-]*/i, '');                    // 3ds Max Biped: "Bip01 ", "Bip001_"
     s = s.replace(/^(b[_-]|bone[_-])/i, '');                 // generic "b_" / "bone_"
     s = s.toLowerCase();
@@ -41,8 +44,9 @@ type CenterSlot = 'hips' | 'spine' | 'chest' | 'neck' | 'head';
 // exact-token, not substring, so `forearm` cannot be captured by `arm`.
 const SIDED_SYNONYMS: Record<SidedSlot, string[]> = {
     shoulder: ['shoulder', 'clavicle', 'collar'],
-    upperArm: ['upperarm', 'arm', 'uparm', 'armupper'],
-    foreArm: ['forearm', 'lowerarm', 'elbow', 'armlower'],
+    // `shldrbend` / `forearmbend` / `thighbend`: Daz Genesis (`lShldrBend`), whose twist bones carry no slot.
+    upperArm: ['upperarm', 'arm', 'uparm', 'armupper', 'shldrbend'],
+    foreArm: ['forearm', 'lowerarm', 'elbow', 'armlower', 'forearmbend'],
     hand: ['hand', 'wrist'],
     thumb1: ['thumb1', 'thumb01', 'handthumb1', 'fingerthumb1'],
     thumb2: ['thumb2', 'thumb02', 'handthumb2', 'fingerthumb2'],
@@ -59,7 +63,7 @@ const SIDED_SYNONYMS: Record<SidedSlot, string[]> = {
     pinky1: ['pinky1', 'pinky01', 'little1', 'handpinky1', 'fingerpinky1'],
     pinky2: ['pinky2', 'pinky02', 'little2', 'handpinky2', 'fingerpinky2'],
     pinky3: ['pinky3', 'pinky03', 'little3', 'handpinky3', 'fingerpinky3'],
-    upLeg: ['upleg', 'upperleg', 'thigh', 'legupper'],
+    upLeg: ['upleg', 'upperleg', 'thigh', 'legupper', 'thighbend'],
     leg: ['leg', 'lowerleg', 'shin', 'calf', 'knee', 'leglower'],
     foot: ['foot', 'ankle'],
     toe: ['toe', 'toebase', 'ball'],
