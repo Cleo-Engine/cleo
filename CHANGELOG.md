@@ -10,6 +10,10 @@ Sections written before that are generated commit lists.
 
 ## Unreleased
 
+- **Fixed: the music tab kept its unsaved mark after a save:** any touch that changed nothing (a section or event
+  nudged and let go where it was, a field set to what it held) marked the music unsaved again. Now only a real change
+  does, an undo back to what was saved clears the mark, and unsaved edits are no longer lost when the tab is left (for
+  another tab or a Play) and come back.
 - **The Motion Creator, posed like an action figure:** drop any rigged model (`.glb`, `.gltf`, `.fbx`) or a video
   on the viewport, then move the playhead to a frame and drag the figure's joints. Every bone keeps its length,
   elbows and knees bend only the way they bend, a hand pulled out of reach leans the shoulder and the spine (each only

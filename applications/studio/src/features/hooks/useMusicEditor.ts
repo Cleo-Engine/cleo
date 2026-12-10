@@ -47,17 +47,21 @@ export function useMusicEditor(deps: {
   const saveMusicAsset = (asset: MusicAsset) => {
     updateMusicAsset(asset.id, asset)
     musicAssetsRef.current = musicAssetsRef.current.map(m => (m.id === asset.id ? asset : m))
-    let n = 0
-    // Propagation, not an edit: run so neither this tab (its mark cleared below) nor the scene on screen is marked unsaved
-    // by it. A scene refreshes a linked node's copy again as it loads (utils/sceneResync.ts).
-    deps.withoutDirty(() => {
-      for (const scene of deps.liveScenes()) n += reembedMusic(scene, asset)
-      if (n) deps.onScenesChanged()
-    })
-    const open = tabsRef.current.find(t => t.kind === 'music' && t.musicId === asset.id)
-    if (open) {
+    // Saved: its tab is clean whatever the copying into nodes below does.
+    for (const open of tabsRef.current.filter(t => t.kind === 'music' && t.musicId === asset.id)) {
       clearTabDirty(open.id)
       if (open.title !== asset.name) setTabs(prev => prev.map(t => (t.id === open.id ? { ...t, title: asset.name } : t)))
+    }
+    let n = 0
+    // Propagation, not an edit: run so neither this tab nor the scene on screen is marked unsaved by it. A scene refreshes
+    // a linked node's copy again as it loads (utils/sceneResync.ts), so a node it fails on here still gets the music.
+    try {
+      deps.withoutDirty(() => {
+        for (const scene of deps.liveScenes()) n += reembedMusic(scene, asset)
+        if (n) deps.onScenesChanged()
+      })
+    } catch (e) {
+      Logger.error(`Music "${asset.name}" saved, but copying it into its Music nodes failed: ${e instanceof Error ? e.message : e}`, 'Studio')
     }
     Logger.info(`Music "${asset.name}" saved${n ? `, into ${n} node${n === 1 ? '' : 's'}` : ''}`, 'Studio')
   }

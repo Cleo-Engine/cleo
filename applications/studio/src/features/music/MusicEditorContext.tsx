@@ -12,6 +12,13 @@ import { metronomeTicks } from './previewClicks'
 // Ctrl+S, which re-embeds it into the Music nodes that link it. A preview player plays the working copy as it is,
 // whatever the scene's sound setting, so a section, a move or a stinger can be heard while it is being shaped, with a
 // metronome ticking its beats.
+//
+// The tab's unsaved mark says whether the working copy differs from what was saved: an edit that changes nothing (a drag
+// let go where it began) leaves it alone, and one that brings the music back to the saved state (an undo) clears it.
+// An unsaved working copy outlives the tab being left (another tab, a Play): coming back finds the edits.
+
+/** What a working copy is compared by: its name and its music. */
+const contentOf = (a: MusicAsset): string => JSON.stringify([a.name, a.music])
 
 /** What is selected in the arrangement, for the Properties cards. Event-track events by their keys (eventEdit.ts). */
 export type MusicSelection =
@@ -80,7 +87,7 @@ export function useMusic(): MusicSession {
 
 export function MusicEditorProvider({ children }: { children: React.ReactNode }) {
   const { editingMusicId, musicAssets, saveMusicAsset, activeTab, registerMusicApply } = useCleoEngine()
-  const { markTabDirty } = useDocument()
+  const { markTabDirty, clearTabDirty, dirtyTabs, tabs } = useDocument()
   const { push } = useHistory()
 
   const [asset, setAsset] = useState<MusicAsset | null>(null)
@@ -91,19 +98,30 @@ export function MusicEditorProvider({ children }: { children: React.ReactNode })
   const [snap, setSnap] = useState(4)
   const [snapOn, setSnapOn] = useState(true)
 
-  // Adopt the tab's asset when the tab changes, never on a library change (a save rewrites the library).
+  const tabId = activeTab.kind === 'music' ? activeTab.id : null
+  const dirtyRef = useRef(dirtyTabs)
+  dirtyRef.current = dirtyTabs
+  const tabsRef = useRef(tabs)
+  tabsRef.current = tabs
+  /** Unsaved working copies by music id, so leaving the tab and coming back does not reload the library's copy. */
+  const workingCopiesRef = useRef(new Map<string, MusicAsset>())
+  /** What each piece of music was when it was last read from the library or saved (contentOf), to tell an edit from none. */
+  const savedRef = useRef(new Map<string, string>())
+
+  // Adopt the tab's asset when the tab changes, never on a library change (a save rewrites the library). A tab still
+  // marked unsaved gets its working copy back.
   useEffect(() => {
     if (!editingMusicId) { loadedIdRef.current = null; setAsset(null); return }
     if (loadedIdRef.current === editingMusicId) return
     const found = musicAssets.find(m => m.id === editingMusicId)
     if (!found) return
     loadedIdRef.current = editingMusicId
-    setAsset({ ...structuredClone(found), music: parseMusic(found.music) })
+    const unsaved = tabId && dirtyRef.current[tabId] ? workingCopiesRef.current.get(editingMusicId) : undefined
+    const next = unsaved ?? { ...structuredClone(found), music: parseMusic(found.music) }
+    if (!unsaved) { savedRef.current.set(next.id, contentOf(next)); workingCopiesRef.current.delete(next.id) }
+    setAsset(next)
     select(null)
-  }, [editingMusicId, musicAssets])
-
-  const tabId = activeTab.kind === 'music' ? activeTab.id : null
-  const dirty = useCallback(() => { if (tabId) markTabDirty(tabId, 'music-edit') }, [tabId, markTabDirty])
+  }, [editingMusicId, musicAssets, tabId])
 
   // ---- The preview ------------------------------------------------------------------------------
   const playerRef = useRef<MusicPlayer | null>(null)
@@ -154,16 +172,29 @@ export function MusicEditorProvider({ children }: { children: React.ReactNode })
     setPaused(false); cursorRef.current = 0; startedRef.current = 0; pausedAtRef.current = null
   }, [editingMusicId])
 
+  /**
+   * Make `next` its music's working copy (an edit, an undo, a redo), and mark its tab unsaved, or saved again when it is
+   * what was saved. The tab is found by the music, not by the tab on screen: an undo can reach music whose tab is not.
+   */
   const apply = useCallback((next: MusicAsset) => {
-    setAsset(next)
-    playerRef.current?.setData(next.music)
-    dirty()
-  }, [dirty])
+    if (loadedIdRef.current === next.id) {
+      assetRef.current = next
+      setAsset(next)
+      playerRef.current?.setData(next.music)
+    }
+    workingCopiesRef.current.set(next.id, next)
+    const tab = tabsRef.current.find(t => t.kind === 'music' && t.musicId === next.id)
+    if (!tab) return
+    if (savedRef.current.get(next.id) === contentOf(next)) clearTabDirty(tab.id)
+    else markTabDirty(tab.id, 'music-edit')
+  }, [markTabDirty, clearTabDirty])
 
   const edit = useCallback((change: (m: MusicData) => MusicData, opts: { label?: string; coalesce?: string } = {}) => {
     const before = assetRef.current
     if (!before) return
     const after = { ...before, music: parseMusic(change(structuredClone(before.music))) }
+    // Nothing changed (a drag let go where it began, a field set to what it held): no undo step, no unsaved mark.
+    if (JSON.stringify(after.music) === JSON.stringify(before.music)) return
     apply(after)
     push({
       label: opts.label ?? 'Music',
@@ -177,6 +208,7 @@ export function MusicEditorProvider({ children }: { children: React.ReactNode })
     const before = assetRef.current
     if (!before) return
     const after = { ...before, name: name || 'Music' }
+    if (after.name === before.name) return
     apply(after)
     push({ label: 'Rename', undo: () => apply(before), redo: () => apply(after), coalesceKey: `music:${before.id}:name` })
   }, [apply, push])
@@ -254,7 +286,13 @@ export function MusicEditorProvider({ children }: { children: React.ReactNode })
     }
   }, [playing, paused, intensity, metronome, ensurePlayer])
 
-  const save = useCallback(() => { if (assetRef.current) saveMusicAsset(assetRef.current) }, [saveMusicAsset])
+  const save = useCallback(() => {
+    const a = assetRef.current
+    if (!a) return
+    savedRef.current.set(a.id, contentOf(a))
+    workingCopiesRef.current.delete(a.id)
+    saveMusicAsset(a)
+  }, [saveMusicAsset])
   useEffect(() => {
     if (!tabId) return
     registerMusicApply({ tabId, apply: save })
