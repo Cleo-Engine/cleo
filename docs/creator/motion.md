@@ -62,7 +62,7 @@ While the motion plays the handles fade; pressing one stops the playback on that
 
 ### Move and Rotate
 
-The switch top-right of the viewport, between **Stage** and **Frame**, says what the picked handle's gizmo
+The switch top-right of the viewport, after **Stage**, says what the picked handle's gizmo
 is and what a drag on a handle does. **W** and **E** switch it too; the choice is kept.
 
 | Switch | The gizmo on the picked handle | A drag on a handle |
@@ -71,6 +71,17 @@ is and what a drag on a handle does. **W** and **E** switch it too; the choice i
 | **Rotate** (**E**) | Rings on the joint's bone, in its own axes: a twist the handles cannot give (a palm turned up, a head tilted). | Turns the bone above the joint, as **Alt** does in Move: the limb pivots there, rigid below. **Alt** pulls it instead. |
 
 Either way the frame under the playhead is posed (its key, or a new key made there), as one undo step.
+
+### The view
+
+Drag empty space to orbit, right-drag (or middle-drag) to pan, and the wheel zooms.
+
+- **Reset the camera** (the house, beside the switch) puts the view back where it starts: in front of the
+  figure, a little above it, the whole figure in view.
+- **Frame** (**F**) frames the whole figure again from the side you are looking from.
+
+Either one ends [Look through](#camera): the view no longer looks through the video's camera, though the
+camera itself is kept.
 
 ### Pins
 

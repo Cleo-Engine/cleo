@@ -10,6 +10,9 @@ Sections written before that are generated commit lists.
 
 ## Unreleased
 
+- **Motion Creator: Reset the camera** (the house beside the Move / Rotate switch) puts the view back in front of the
+  figure, framing all of it. It and **Frame** (F) also end Look through, whose switch used to stay on after the view
+  had left the video's camera.
 - **The music tab's Clock card shows the tempo or meter you select:** click a tempo or meter change in the tempo lane
   and the card shows only that one, where it starts and its value (✕ deletes it); with none selected, the opening
   tempo and meter. The lists of every change are gone: changes are added, moved and deleted in the lane, and the

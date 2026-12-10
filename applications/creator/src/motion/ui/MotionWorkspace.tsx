@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { DocScope, SegmentedControl, Select } from '@cleo/app-kit/ui';
+import { Button, DocScope, HomeIcon, SegmentedControl, Select } from '@cleo/app-kit/ui';
 import { MoveIcon, RotateIcon } from '@cleo/app-kit/gizmo/GizmoModeControls';
 import { toast } from '@cleo/app-kit/feedback/toastStore';
 import { promptDialog } from '@cleo/app-kit/feedback/dialogStore';
@@ -43,6 +43,7 @@ import { dragHips, puppetHandles, resetHandle, togglePin, type PuppetHandle } fr
 import { frameTolerance, keyAt, keyBefore, poseAtTime, prepareEdit, stillClip, withPose } from '../playheadEdit';
 import { FIGURE_PICKS, FIGURE_PROMPTS, slotsFromPicks, type FigurePick } from '../humanoidDetect';
 import { DEFAULT_MOTION_STAGE, MotionStage, type MotionStageSettings } from './motionStage';
+import { homeOrbit } from './homeView';
 
 // Motion Creator: a character animated like an action figure. Pick the character (the mannequin, or any
 // rigged model dropped on the viewport), lay a reference video over the view if there is one, then move the
@@ -185,15 +186,28 @@ export function MotionWorkspace() {
   }, [slotsKey]);
   const handles = useMemo(() => (rig ? puppetHandles(rig) : []), [rig]);
 
+  // Looking through the video's camera ends when the view is framed anew (set once the reference tools exist).
+  const leaveLookThrough = useRef<() => void>(() => {});
+  /** F / Frame: the figure framed from the side the view looks from now. */
   const frame = () => {
-    if (!orbit.current) return;
+    const o = orbit.current;
+    if (!o) return;
+    leaveLookThrough.current();
     const b = stageRef.current?.bounds;
-    orbit.current.frame(b ? frameBox(b.size, orbit.current.current().yaw, b.floor) : frameBox([1.26, 1.8, 1.26], orbit.current.current().yaw));
+    o.frame(b ? frameBox(b.size, o.current().yaw, b.floor) : frameBox([1.26, 1.8, 1.26], o.current().yaw));
+  };
+  /** Reset camera: back to the front view the stage opens with, the whole figure in it. */
+  const resetCamera = () => {
+    const o = orbit.current;
+    if (!o) return;
+    leaveLookThrough.current();
+    // Over the hips as the frame shows them: a figure that has walked off is framed where it is.
+    const r = rigRef.current, hips = r && r.hips >= 0 ? stageRef.current?.jointWorld().get(r.bones[r.hips].name) : undefined;
+    o.frame(homeOrbit(stageRef.current?.bounds, hips ? [hips[0], hips[2]] : null));
   };
   useEffect(() => {
     if (!camera) return;
-    // From the front: the mannequin faces +Z.
-    orbit.current = installOrbitCamera(camera, frameBox([1.2, 1.8, 1.2], 200));
+    orbit.current = installOrbitCamera(camera, homeOrbit());
     return () => { orbit.current?.restore(); orbit.current = null; };
   }, [camera]);
   useEffect(() => { if (rig) frame(); }, [rig]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -373,6 +387,7 @@ export function MotionWorkspace() {
   // --- The transport, and the timeline's length ---
   const tools = useReferenceTools({ instance, camera, doc, docRef, setDoc: edit, rig, stageRef, orbit, transport, clipRef, stageSettings, view });
   const { reference, referenceRef } = tools;
+  leaveLookThrough.current = () => { if (tools.lookThrough) tools.setLookThrough(false); };
   const lastKey = motionDuration(doc);
   const timelineEnd = Math.max(MIN_TIMELINE, lastKey + AHEAD, clipLength(clip), doc.reference ? referenceSpan(doc.reference).end : 0);
   const grid = useMemo<FrameGrid>(() => {
@@ -732,7 +747,7 @@ export function MotionWorkspace() {
         sun: { yaw: stageSettings.sunYaw, elevation: stageSettings.sunElevation,
                onChange: (sunYaw, sunElevation) => setStageSettings({ ...stageSettings, sunYaw, sunElevation }) },
       }}
-      controls={
+      controls={<>
         <SegmentedControl<PoseGizmoMode>
           joined size='sm'
           options={[
@@ -741,7 +756,11 @@ export function MotionWorkspace() {
           ]}
           value={gizmoMode}
           onChange={setGizmoMode} />
-      }
+        <Button size='sm' variant='ghost' className='bg-surface-raised/80 px-1.5' title='Reset the camera: the front view, framing the whole figure'
+                aria-label='Reset the camera' onClick={resetCamera}>
+          <span className='block h-3.5 w-3.5'><HomeIcon /></span>
+        </Button>
+      </>}
       onFrame={frame} />
     <PoseGizmos instance={instance} scene={scene} bus={bus} viewportRef={viewportRef} stage={stageRef} rig={rig}
                 pose={view === 'motion' && !transportState.playing ? framePose : null}

@@ -1,5 +1,8 @@
 import { FluidVolumeNode, InputSystem, type CameraNode, type LightNode, type Scene } from 'cleo';
 import type { FxParams } from '../fxParams';
+import type { Orbit } from '../../core/orbit';
+
+export { frameAt, frameBox, type Orbit } from '../../core/orbit';
 
 // The FX Creator's stage: one engine FluidVolumeNode standing on the grid, an orbit camera around it,
 // and the stage sun aimed where the smoke's light comes from -- so the self-shadowing baked into the
@@ -30,12 +33,6 @@ export function aimSun(sun: LightNode, p: Pick<FxParams, 'lightYaw' | 'lightElev
   sun.setRotation([p.lightElevation, p.lightYaw + 180, 0]);
 }
 
-/**
- * Orbit state: a target, a distance and two angles, in the engine's degrees. Optionally a roll about the view
- * axis and a vertical field of view (looking through a filmed camera, Motion's Reference); absent, the
- * camera's own up and field of view are left as they were.
- */
-export interface Orbit { target: [number, number, number]; distance: number; pitch: number; yaw: number; roll?: number; fov?: number }
 
 /** The camera's `up` for a forward and a roll in degrees (the engine's lookAt takes the roll there). */
 function rolledUpOf(f: readonly number[], roll: number): [number, number, number] {
@@ -121,18 +118,4 @@ export function installOrbitCamera(camera: CameraNode, initial: Orbit): { frame(
       if (rolled) camera.camera.up = previousUp as any;
     },
   };
-}
-
-/**
- * An orbit that frames a box of `size` whose floor centre is `floor`, seen from the front and a little
- * above.
- */
-export function frameBox(size: readonly [number, number, number], yaw = 20, floor: readonly [number, number, number] = [0, 0, 0]): Orbit {
-  const extent = Math.max(size[0], size[1], size[2]);
-  return { target: [floor[0], floor[1] + size[1] * 0.5, floor[2]], distance: extent * 1.9, pitch: 12, yaw };
-}
-
-/** An orbit centred on `centre` from `distance` away, keeping the current angles. */
-export function frameAt(current: { pitch: number; yaw: number }, centre: readonly [number, number, number], distance: number): Orbit {
-  return { target: [centre[0], centre[1], centre[2]], distance: Math.max(0.02, distance), pitch: current.pitch, yaw: current.yaw };
 }
