@@ -9,10 +9,36 @@ every footstep in the game.
 ## Sound samples
 
 Import an audio file (`.wav`, `.mp3`, `.ogg`, `.m4a`, `.flac`, `.aac`, `.opus`, `.webm`) by dropping
-it on the Assets panel, or create a sample with **+ Add ▸ Sound**.
+it on the Assets panel, with its **Import** button, or with **+ Add ▸ Sound**. Each file is asked about first
+([Importing audio](#importing-audio)): what it is for decides the sample's bus and what else is made with it.
 
 Opening a sample shows it as a timeline, and its settings in Properties, from its file down to its
 [effect rack](#effects). Every change is an undo step (Ctrl+Z); a slider dragged is one step.
+
+### Importing audio
+
+Before anything is made, a window asks what the file is for, as a model's review does. It plays the file
+(the button beside its length), and starts on what the file most likely is: a name with `music`, `theme` or
+`bgm` reads as music, `vo` or `voice` as a voice line, `ui` or `click` as a UI sound; a file over 30 seconds
+as music; anything else as a sound effect. Several files are asked about one at a time. **Cancel** makes
+nothing; the progress window shows each file "Waiting for you" meanwhile, and its Cancel does the same.
+
+| Field | What it does |
+|---|---|
+| **Use** | **Effect**: a sound effect, a sample on the SFX bus for a [Sound node](#sound-nodes) or a script to play. **UI**: a sample on the UI bus, for menus and buttons. **Music**: a sample on the Music bus, a stem of [music](music.md). **Voice**: a sample on the Voice bus, the voice of a [dialogue](dialogue.md) line. |
+| **Loop** | A sound effect that plays round until stopped: an engine, a fire, a hum. |
+| **Split into slices** | Each separate sound in the file becomes a [slice](#slices), as the Sound tab's **Detect** makes them: a set of footsteps or impacts recorded in one file. |
+| **Music** | The music the sample is a stem of: new music named after the file, music the project has (the stem is added after its own), or the new music of an earlier file of the same import. |
+| **Tempo** | New music's beats per minute; **Beats per bar** its meter. Tap tempo and tempo changes are in its Clock card afterwards. |
+| **Bar 1 on the first sound** | New music's bars start where its first sound is heard, not at the file's first sample (the Clock card's **Fit offset**). |
+| **Dialogue** | The dialogue the line is added to: new dialogue named after the file, dialogue the project has, or the new dialogue of an earlier file. |
+| **Speaker** | Who says the line, in dialogue with more than one speaker. |
+| **Line** | The line's text, its caption while the voice plays. It can be written later in the dialogue's tab. |
+| **The same for the other files** | With several files, the rest go the same way: stems of the same music, the next lines of the same dialogue. |
+
+**Accept & Import** makes the sample, set up for its use, and what goes with it. A sound's bus, loop and
+slices change later in its Sound tab like any other's. A sound picked from a Sound node's own slot comes in
+as that node's sound, without the window.
 
 ### The timeline
 

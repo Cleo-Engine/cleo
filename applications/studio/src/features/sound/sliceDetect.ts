@@ -45,6 +45,22 @@ export function detectOnsets(rms: Float32Array, window: number, opts: SliceDetec
 }
 
 /**
+ * Where a recording's first sound is heard (seconds): its first onset, or, for one with no onset to read (a steady
+ * tone, a track mastered loud throughout), where it first rises within 30 dB of its loudest out of the silence before.
+ * 0 when it starts sounding at once, or is silent.
+ */
+export function firstSoundAt(rms: Float32Array, window: number): number {
+  const [onset] = detectOnsets(rms, window)
+  if (onset !== undefined) return onset
+  let peak = 0
+  for (let i = 0; i < rms.length; i++) if (rms[i] > peak) peak = rms[i]
+  if (!(peak > 1e-4)) return 0
+  const level = Math.max(peak * 10 ** (-30 / 20), 1e-3)
+  for (let i = 0; i < rms.length; i++) if (rms[i] >= level) return Math.round(i * window * 10000) / 10000
+  return 0
+}
+
+/**
  * The slices of a recording whose RMS envelope is `rms`, one value per `window` seconds, in time order and named
  * `prefix 1…n`. Empty for silence, or for a recording with nothing rising out of its floor.
  */

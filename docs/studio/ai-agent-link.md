@@ -12,7 +12,8 @@ An AI agent such as Claude Code or Claude Desktop can work in Studio alongside y
   animations, tilesets, sound surfaces, landscape materials and animators
 - set up the project: input actions and their bindings, collision layers, physics, audio, render settings,
   the UI theme and strings, autoloads, and the publish settings, with the publish checks read back
-- import images, sounds and models from this computer or a link, or from Poly Haven and ambientCG
+- import images, sounds and models from this computer or a link, or from Poly Haven and ambientCG; a sound is
+  imported for a use it names (a sound effect, a UI sound, music, a voice line), as the import window asks you
 - paint a tilemap's tiles, sculpt and paint a landscape and grow its foliage
 - bake a nav mesh, light probes and a GI volume
 - open and create scenes, and open assets in their tabs

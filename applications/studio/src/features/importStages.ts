@@ -41,3 +41,13 @@ export const ANIM_IMPORT_STAGES: Record<AnimImportStage, { label: string; progre
   failed:      { label: 'Failed',              progress: 1,    status: 'failed'  },
   skipped:     { label: 'Skipped',             progress: 1,    status: 'skipped' },
 };
+/** Stages an audio import walks each file through (sound/useAudioImport.ts). `review` waits on a human, as a model's does. */
+export type AudioImportStage = 'reading' | 'review' | 'saving' | 'done' | 'failed' | 'skipped';
+export const AUDIO_IMPORT_STAGES: Record<AudioImportStage, { label: string; progress: number; status: StepStatus }> = {
+  reading: { label: 'Reading audio',      progress: 0.15, status: 'running' },
+  review:  { label: 'Waiting for you',    progress: 0.35, status: 'paused'  },
+  saving:  { label: 'Saving to library',  progress: 0.8,  status: 'running' },
+  done:    { label: 'Imported',           progress: 1,    status: 'done'    },
+  failed:  { label: 'Failed',             progress: 1,    status: 'failed'  },
+  skipped: { label: 'Skipped',            progress: 1,    status: 'skipped' },
+};

@@ -7,6 +7,7 @@ import DockLayout from "./layout/DockLayout";
 import MotionPreference from "./options/MotionPreference";
 import ModelImportModal from "./models/ModelImportModal";
 import ImageImportModal from "./sprites/ImageImportModal";
+import AudioImportModal from "./sound/AudioImportModal";
 import ProgressWindow from "@cleo/app-kit/feedback/ProgressWindow";
 import BackgroundWorkReporter from "./backgroundWork/BackgroundWorkReporter";
 import AnimationImportModal from "./animation/AnimationImportModal";
@@ -128,6 +129,7 @@ function Shell() {
       <ModelImportModal />
       {/* ...and its 2D sibling: what an image becomes (texture, sprite, sheet), how it is cut and sized. */}
       <ImageImportModal />
+      <AudioImportModal />
       {/* Studio's one progress surface — import, publish, export, save, thumbnail refresh, bakes all report
           here. A floating card stack, not a modal, so it can stay up underneath the review modal. */}
       <ProgressWindow />

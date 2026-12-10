@@ -62,6 +62,11 @@ export type UploadDeps = {
    * that model's textures either way.
    */
   importImages?: (files: File[]) => Promise<unknown>
+  /**
+   * Where audio goes, when set: the import window (sound/useAudioImport.ts), which asks what each file is for (a sound
+   * effect, a UI sound, music, a voice line) before anything is made. Unset, each file becomes a plain sound at once.
+   */
+  importAudio?: (files: File[]) => Promise<unknown>
 }
 
 /**
@@ -75,7 +80,10 @@ export async function runUpload(files: File[], deps: UploadDeps): Promise<void> 
   // Audio is routed first and independently of everything else: no import bundle ever claims a sound
   // file, so it can never be double-registered by the model path below.
   const sounds = files.filter(isAudioFile)
-  if (sounds.length) {
+  if (sounds.length && deps.importAudio) {
+    // Asked first, and waited for: a model or an image in the same drop gets its own window after this one closes.
+    await deps.importAudio(sounds)
+  } else if (sounds.length) {
     // One emit per file that lands, rather than one for the batch: the reads resolve independently, and
     // the reconciler is idempotent, so the extra passes cost a comparison each.
     for (const file of sounds) addSound(file, () => deps.emit('SOUNDS_CHANGED'))

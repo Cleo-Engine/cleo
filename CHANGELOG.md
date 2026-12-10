@@ -10,6 +10,15 @@ Sections written before that are generated commit lists.
 
 ## Unreleased
 
+- **Audio is asked about as it comes in:** importing an audio file (a drop on Assets, **Import**, **+ Add ▸ Sound**)
+  opens a window, built like a model's review, that asks what it is for before anything is made: a **sound effect**
+  (looping, or each separate sound in it a slice), a **UI sound**, **music** (a stem of new music at its tempo with
+  bar 1 on its first sound, or of music the project has; several files become one music) or a **voice line** (a line
+  of new or existing dialogue, with its text and speaker). Each sound goes on the bus its use plays on. The window
+  plays the file and starts on what it most likely is; **Cancel** makes nothing. The agent's `asset_import` names the
+  use in its call (`audio: {as: "music"}`).
+- **Fixed: importing a sound could fail** with "cannot connect to an AudioNode belonging to a different audio
+  context" on any machine whose sound runs at 48 kHz: the audio library threw its context away on the first sound.
 - **An AI agent can build a whole game (cleo-mcp 0.8):** the agent tools reach what used to need hand-written
   JavaScript, each change one undo step. **asset_write** makes and changes data assets (pieces of music and their event tracks,
   dialogue, AI brains, particle effects, sequences, sprite animations, tilesets, sound surfaces, landscape materials,

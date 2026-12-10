@@ -280,7 +280,7 @@ export function toolDefinitions(bridge, opts = {}) {
             + 'diagnostics (line:col message), the public fields and its import path. A script with errors is still saved: fix it '
             + 'and call again. The class extends the type of the node it attaches to (Node attaches anywhere), or another script\'s '
             + 'class (import it by its path). `scripts` writes several in one call and undo step (a base class before what extends '
-            + 'it). Updating a script re-seeds every node using it. Then play_control to see it run.',
+            + 'it). Updating a script re-seeds every node using it.',
         inputSchema: {
             name: z.string().min(1).optional().describe('Script asset name.'),
             source: z.string().min(1).optional().describe('The whole source.'),
@@ -301,7 +301,7 @@ export function toolDefinitions(bridge, opts = {}) {
     local('engine_api', {
         title: 'Engine API',
         description: 'Look up the Cleo scripting API (what `import ... from \'cleo\'` gives a script, read from the engine\'s type '
-            + 'declarations), its docs and the example projects\' scripts, in small answers: much cheaper than reading files. '
+            + 'declarations), its docs and the example projects\' scripts, in small answers, cheaper than reading files. '
             + 'query: words ("play animation action") -> classes, members, doc sections, example scripts. symbol: "Animator" '
             + '(members, inherited ones too, and examples using it) or "Animator.playAction" (signatures, full doc). doc: one '
             + 'section ("scripting/cookbook.md#health-and-damage"), or a file to list its sections. example: words ("enemy '
@@ -357,7 +357,7 @@ export function toolDefinitions(bridge, opts = {}) {
             + 'Colours are linear RGB 0..1; opacity below 1 needs transparent: true. textures: slot -> texture asset name (null '
             + 'clears): pbr baseColor, normal, metallicRoughness, metallic, roughness, occlusion, emissive, displacement, mask; '
             + 'cel base, ramp, emissive, normal. props: any other property by name. Answers with every property and its value. '
-            + 'Updating a material re-applies it everywhere it is used. (scene_edit create/update can also make one inline.)',
+            + 'Updating a material re-applies it everywhere it is used.',
         inputSchema: {
             name: z.string().min(1),
             ...materialFields,
@@ -414,12 +414,13 @@ export function toolDefinitions(bridge, opts = {}) {
 
     relay('asset_import', 'asset.import', {
         title: 'Import assets',
-        description: 'Bring content into the project, filed in `folder`: images become textures (pixelArt: crisp filtering), '
-            + 'audio becomes sounds, a model (.glb .gltf .fbx .obj; give its folder as path so its .bin and textures come) becomes '
-            + 'a model with its materials, without the review window (normalize: a size in metres, default 2, or false to keep '
-            + 'its own). From path (a file or folder on this machine), url, or base64 {name, data}. source: {from: "polyhaven" | '
-            + '"ambientcg", kind: model|material|hdri, query} searches; with id it downloads and imports (the licence is in the '
-            + 'answer). Not an undo step: asset_files delete removes an import.',
+        description: 'Bring content into the project, filed in `folder`: images as textures (pixelArt: crisp filtering); '
+            + 'audio as audio.as says (Studio\'s import window asks): effect (loop, slices), ui, music (a stem of new music at tempo, '
+            + 'or of `music` by name; several files: one music), voice (a line of new or named `dialogue`, `text` its caption); '
+            + 'a model (.glb .gltf .fbx .obj; its folder as path brings its .bin and textures) as a model and its materials, no '
+            + 'review window (normalize: metres, default 2; false keeps its size). From path (a file or folder here), url, or '
+            + 'base64 {name, data}. source: {from: "polyhaven" | "ambientcg", kind: model|material|hdri, query} searches; with id '
+            + 'it downloads and imports (its licence in the answer). Not an undo step: asset_files delete removes an import.',
         inputSchema: {
             path: z.string().optional(),
             url: z.string().optional(),
@@ -434,6 +435,10 @@ export function toolDefinitions(bridge, opts = {}) {
             pixelArt: z.boolean().optional(),
             separate: z.boolean().optional().describe('A model file\'s parts as one model each.'),
             merge: z.boolean().optional().describe('A model file\'s meshes as one mesh (one node, one animator).'),
+            audio: z.strictObject({
+                as: z.enum(['effect', 'ui', 'music', 'voice']), loop: z.boolean().optional(), slices: z.boolean().optional(),
+                music: z.string().optional(), tempo: z.number().optional(), dialogue: z.string().optional(), text: z.string().optional(),
+            }).optional(),
         },
         annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
     }, {
@@ -517,19 +522,19 @@ export function toolDefinitions(bridge, opts = {}) {
         hold: z.number().min(0).max(60).optional().describe('Seconds held (default 0.1).'),
         move: z.array(z.number()).length(2).optional().describe('Mouse movement [dx, dy] in pixels, spread over hold.'),
         wheel: z.number().optional(),
-        cursor: z.array(z.number()).length(2).optional().describe('Put the cursor at [x, y] canvas pixels (Y down) at `at`, before any press: {"at":1,"cursor":[640,360],"mouse":"left"} clicks there.'),
-        to: z.array(z.number()).length(2).optional().describe('Glide the cursor from `cursor` (or a finger from `touch`) to [x, y] over hold: a drag, a swipe.'),
+        cursor: z.array(z.number()).length(2).optional().describe('The cursor to [x, y] canvas pixels (Y down) at `at`, before any press: with mouse, a click there.'),
+        to: z.array(z.number()).length(2).optional().describe('From `cursor` (or `touch`) to [x, y] over hold: a drag, a swipe.'),
         pad: z.string().optional().describe('A gamepad button held: "a", "b", "start", "dpadUp", "leftTrigger"...'),
         stick: z.enum(['left', 'right']).optional().describe('A gamepad stick pushed to axis [x, y] (-1..1, y up) for hold.'),
         axis: z.array(z.number()).length(2).optional(),
         player: z.number().int().min(0).max(3).optional().describe('Whose pad (default 0).'),
-        touch: z.array(z.number()).length(2).optional().describe('A finger down at [x, y] canvas pixels for hold (a tap; with to, a swipe).'),
+        touch: z.array(z.number()).length(2).optional().describe('A finger at [x, y] canvas pixels for hold: a tap.'),
     });
 
     relay('play_control', 'play.control', {
         title: 'Play / stop',
         description: 'Run the game in Studio to test it (always in Studio, whatever the Play target; a game in its own '
-            + 'window is only stopped or paused from here). play = the player in control; simulate = physics and scripts with '
+            + 'window is only stopped or paused). play = the player in control; simulate = physics and scripts with '
             + 'the Studio camera free; run = keep a running game going (more input, watch, capture); pause; stop (edits '
             + 'made during play are discarded). play/simulate/run last `runSeconds` (or until the last input ends), return '
             + 'early on the first error, and report new log lines and a cursor. `input` drives the player (play only: keys, actions, mouse, gamepad, touch), '

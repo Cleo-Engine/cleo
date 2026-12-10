@@ -19,6 +19,7 @@ import { externalRootOf } from '../../utils/assetRoots'
 import { serializeAll } from '@cleo/app-kit/assets/fileManagerRoots'
 import { runUpload } from './uploadRouter'
 import { useImageImport } from '../sprites/useImageImport'
+import { useAudioImport } from '../sound/useAudioImport'
 import { badgeStyles, folderIconFor, iconFor, iconForPath, thumbnailOf } from './assetKinds'
 import MissingAssetsPopover from './MissingAssetsPopover'
 import ProbeBakePopover from './ProbeBakePopover'
@@ -75,6 +76,7 @@ function AssetsExplorerHost({ active }: { active: boolean }) {
   } = useCleoEngine()
   // In the 2D view an image is asked about (texture, sprite or sheet) on its way in, as a model is.
   const importImages = useImageImport()
+  const importAudio = useAudioImport()
   const { vfs, libs, pathIndexRef, folderKindsRef, landingFolderRef, explorerPathRef, depsRef, externalRoots, externalRootsRef } = useVfs()
   const features = useProjectFeatures()
   // The tree's root reads "<project> Files" rather than SVAR's "My files".
@@ -170,6 +172,7 @@ function AssetsExplorerHost({ active }: { active: boolean }) {
         importModelFiles,
         emit: (event: string) => eventEmitter.emit(event as any),
         importImages: viewDimension === '2D' ? importImages : undefined,
+        importAudio,
       })
     } catch (err) {
       Logger.error('Import failed: ' + err, 'Studio')
@@ -177,7 +180,7 @@ function AssetsExplorerHost({ active }: { active: boolean }) {
       importingRef.current = false
       setImporting(false)
     }
-  }, [importModelFiles, eventEmitter, viewDimension, importImages])
+  }, [importModelFiles, eventEmitter, viewDimension, importImages, importAudio])
 
   const onPick = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files ? Array.from(e.target.files) : []
@@ -196,7 +199,7 @@ function AssetsExplorerHost({ active }: { active: boolean }) {
     const hint = (kind: 'file' | 'node' | 'source' | null) => {
       el.classList.toggle('is-file-drag', kind === 'file' || kind === 'source')
       el.classList.toggle('is-node-drag', kind === 'node')
-      if (kind === 'file') el.setAttribute('data-drop-hint', 'Drop models, folders or images to import')
+      if (kind === 'file') el.setAttribute('data-drop-hint', 'Drop models, folders, images or sounds to import')
       else if (kind === 'source') el.setAttribute('data-drop-hint', 'Drop to download and import, here or into a folder')
       else if (kind === 'node') el.setAttribute('data-drop-hint', 'Drop to save this node as a template')
       else el.removeAttribute('data-drop-hint')
@@ -486,7 +489,7 @@ function AssetsExplorerHost({ active }: { active: boolean }) {
     { label: 'Animator', icon: <img src={iconFor('animController')} className='w-3.5 h-3.5' alt='' draggable={false} />, run: () => addAnimController(buildControllerAsset('New Animator')), title: 'Create a shareable animator: the graph that decides which clip a character plays' },
     // No Bone Mask / Pose Asset entries: both are subsets of ONE skeleton, so they are created in that
     // rig's editor (Bone Masks / Poses sections), where they get their rig and a bone tree to edit against.
-    { label: 'Sound', icon: <img src={iconFor('soundSample')} className='w-3.5 h-3.5' alt='' draggable={false} />, run: () => document.getElementById('sound-import')?.click(), title: 'Import an audio file as a sound sample' },
+    { label: 'Sound', icon: <img src={iconFor('soundSample')} className='w-3.5 h-3.5' alt='' draggable={false} />, run: () => document.getElementById('sound-import')?.click(), title: 'Import an audio file: a sound effect, a UI sound, music or a voice line, asked as it comes in' },
     { label: 'Animation', icon: <img src={iconFor('animation')} className='w-3.5 h-3.5' alt='' draggable={false} />, run: () => document.getElementById('animation-clip-import')?.click(), title: 'Import animation clips from a .fbx/.glb/.gltf and pick the character they belong to' },
     { label: '3D Scene', icon: <img src={iconFor('scene')} className='w-3.5 h-3.5' alt='' draggable={false} />, run: () => { void createScene(undefined, '3D') }, title: 'Create a new 3D scene asset: a sun to light it, the free-fly view' },
     { label: '2D Scene', icon: <img src={iconFor('scene')} className='w-3.5 h-3.5' alt='' draggable={false} />, run: () => { void createScene(undefined, '2D') }, title: "Create a new 2D scene asset: a Camera 2D at the project's pixels per unit, the 2D view" },

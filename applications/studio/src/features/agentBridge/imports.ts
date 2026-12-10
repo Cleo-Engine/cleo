@@ -1,4 +1,4 @@
-import { AudioManager, TextureManager, uniqueTextureId } from 'cleo'
+import { TextureManager, uniqueTextureId } from 'cleo'
 import { isModelFile } from '../../utils/importGrouping'
 import { AUDIO_EXTS } from '../../utils/vfs'
 import { IMAGE_EXTS } from '../assets/uploadRouter'
@@ -8,12 +8,15 @@ import { ready, sleep, until, type BridgeHost, type CommandResult, type GetHost 
 import { CODECS } from './assetCodecs'
 import { filedNote, folderFor } from './placement'
 import { placeAssetsIn } from '../../utils/vfsPlacements'
+import { AUDIO_USES, BATCH, audioImportOpen, defaultAudioChoice, type AudioImportChoice, type AudioUse } from '../sound/audioImport'
+import { importAudioFiles } from '../sound/importAudio'
+import { extractPeaks } from '../sound/waveform'
 
 // asset_import: content from outside the project. Files the MCP server read for the agent (a path on this machine,
 // a URL, or bytes it was handed: applications/mcp/src/importFiles.mjs) arrive here as base64 and go through Studio's
-// own ingestion, as a drop on the Assets explorer would: images become textures, audio sound samples, a model
-// (with its .bin and textures) the model importer's work, without its review window (the call says what the window
-// would: normalize, target size). An asset source (Poly Haven, ambientCG) is searched, or one of its assets
+// own ingestion, as a drop on the Assets explorer would: images become textures, audio what `audio.as` says (a sound
+// effect, a UI sound, music, a voice line: the audio window's choice, sound/importAudio.ts), a model (with its .bin and
+// textures) the model importer's work, without their windows (the call says what the window would). An asset source (Poly Haven, ambientCG) is searched, or one of its assets
 // downloaded and imported the way its browser does. Everything lands in the folder asked for, never the root.
 // Imports are not undo steps, as in Studio: the answer names what was made, for asset_files to remove.
 
@@ -53,21 +56,50 @@ async function importTextures(h: BridgeHost, getHost: GetHost, files: File[], fo
   return lines
 }
 
-async function importSounds(h: BridgeHost, getHost: GetHost, files: File[], folder: string, signal?: AbortSignal): Promise<string[]> {
-  const ids = files.map(f => f.name)
-  for (const id of ids) {
-    if (getHost().engine.soundSamples.some(s => s.id === id)) throw new Error(`A sound "${id}" exists already: rename the file to import it again.`)
+/** The agent's `audio` field as the audio window's choices: one per file, stems of one music, lines of one dialogue. */
+export function audioChoices(files: readonly { name: string }[], audio: any, h: Pick<BridgeHost, 'engine'>): AudioImportChoice[] {
+  const as = audio?.as as AudioUse | undefined
+  if (!as || !AUDIO_USES.includes(as))
+    throw new Error(`Say what the audio is for: audio {as: ${AUDIO_USES.map(u => `"${u}"`).join(' | ')}} (a sound effect, a UI sound, a stem of music, a dialogue line's voice), as the import window asks in Studio.`)
+  const named = (list: readonly { id: string; name: string }[], name: unknown, kind: string) => {
+    if (name === undefined || name === null || name === '') return ''
+    const hit = list.find(x => x.name === name) ?? list.find(x => x.name.toLowerCase() === String(name).toLowerCase())
+    if (!hit) throw new Error(`No ${kind} named "${name}"${list.length ? ` (the project has ${list.map(x => `"${x.name}"`).slice(0, 12).join(', ')})` : ''}: leave it out to make new ${kind}.`)
+    return hit.id
   }
-  placeAssetsIn(folder, 'soundSample', ids)
-  placeAssetsIn(folder, 'audioSource', ids)
-  // Each file is read and registered asynchronously; a sample the audio stack refuses comes back undefined.
-  const registered = await Promise.all(files.map(f => new Promise<string | undefined>(resolve => {
-    AudioManager.Instance.addSoundFromFile(f, undefined, f.name, id => { h.engine.eventEmitter.emit('SOUNDS_CHANGED'); resolve(id) })
+  const musicId = as === 'music' ? named(h.engine.musicAssets, audio.music, 'music') : ''
+  const dialogueId = as === 'voice' ? named(h.engine.dialogueAssets, audio.dialogue, 'dialogue') : ''
+  const speakers = dialogueId ? h.engine.dialogueAssets.find(d => d.id === dialogueId)!.dialogue.speakers : []
+  const speaker = audio.speaker ? speakers.find(s => s.name.toLowerCase() === String(audio.speaker).toLowerCase())?.id : ''
+  if (audio.speaker && dialogueId && !speaker) throw new Error(`No speaker "${audio.speaker}" in that dialogue: ${speakers.map(s => `"${s.name}"`).join(', ')}.`)
+  return files.map((f, i) => ({
+    ...defaultAudioChoice({ file: f as File, duration: 0 }),
+    use: as,
+    loop: !!audio.loop,
+    slices: !!audio.slices,
+    musicId: i > 0 && musicId === '' ? BATCH : musicId,
+    tempo: typeof audio.tempo === 'number' ? audio.tempo : 120,
+    beatsPerBar: typeof audio.beatsPerBar === 'number' ? audio.beatsPerBar : 4,
+    fitOffset: audio.fitOffset !== false,
+    dialogueId: i > 0 && dialogueId === '' ? BATCH : dialogueId,
+    speaker: speaker ?? '',
+    text: Array.isArray(audio.text) ? String(audio.text[i] ?? '') : i === 0 ? String(audio.text ?? '') : '',
+  }))
+}
+
+async function importSounds(h: BridgeHost, getHost: GetHost, files: File[], folder: string | undefined, audio: any, signal?: AbortSignal): Promise<string[]> {
+  if (audioImportOpen()) throw new Error('An audio import is waiting for its window in Studio: the user finishes or cancels it first.')
+  const choices = audioChoices(files, audio, h)
+  const items = await Promise.all(files.map(async file => ({
+    file, peaks: await extractPeaks(new Uint8Array(await file.arrayBuffer())).catch(() => null),
   })))
-  const failed = files.filter((_, i) => !registered[i]).map(f => f.name)
-  if (failed.length) throw new Error(`The audio stack could not take ${failed.join(', ')} (logs_read {scope:"Audio"} says why).`)
-  await until(() => ids.every(id => getHost().engine.soundSamples.some(s => s.id === id)), 20_000, 'the sounds to be registered', signal)
-  return Promise.all(ids.map(async id => `sound "${getHost().engine.soundSamples.find(s => s.id === id)?.name ?? id}", ${await filedNote('sound', id)}`))
+  const folders = { sound: folderFor('sound', folder), music: folderFor('music', folder), dialogue: folderFor('dialogue', folder) }
+  const done = await importAudioFiles(items, choices, { engine: () => getHost().engine, folders, signal })
+  const failed = done.filter(d => d.error)
+  if (failed.length === done.length) throw new Error(failed.map(f => `${f.file}: ${f.error}`).join('; ') + ' (logs_read {scope:"Audio"} says why).')
+  return Promise.all(done.map(async d => d.error
+    ? `${d.file}: FAILED, ${d.error}`
+    : `${d.file}: sound "${getHost().engine.soundSamples.find(s => s.id === d.sampleId)?.name ?? d.sampleId}" as ${d.made}, ${await filedNote('sound', d.sampleId)}`))
 }
 
 async function importModels(h: BridgeHost, files: File[], p: any): Promise<string[]> {
@@ -131,7 +163,7 @@ export async function assetImport(p: any, getHost: GetHost, signal?: AbortSignal
     const other = all.filter(f => !isImage(f.name) && !isAudio(f.name))
     if (other.length) throw new Error(`Not images, audio or models: ${other.map(f => f.name).join(', ')}.`)
     if (images.length) lines.push(...await importTextures(h, getHost, images, folderFor('texture', p.folder), !!p.pixelArt, signal))
-    if (sounds.length) lines.push(...await importSounds(h, getHost, sounds, folderFor('sound', p.folder), signal))
+    if (sounds.length) lines.push(...await importSounds(h, getHost, sounds, p.folder, p.audio, signal))
   }
   await sleep(0)
   return { text: `Imported:\n  ${lines.join('\n  ')}\nNot an undo step (as in Studio): asset_files delete removes an import.` }
