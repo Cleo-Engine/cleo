@@ -2,8 +2,9 @@
 
 **Music** is adaptive: a song of **stems** that play together on one clock, cut into **sections** that loop or lead
 on, with rules for moving between them on the beat, the bar or a section's end, **stingers** laid over the top, and
-**markers** that fire events. A game moves the music with the play (calm, then combat on the next bar), and its scripts
-follow the music in turn (a light that pulses on each beat, a door that opens on the drop).
+**event tracks** whose events fire on channels of their own. A game moves the music with the play (calm, then combat
+on the next bar), and its scripts follow the music in turn (a light that pulses on each beat, a door that opens on the
+drop, a light show on its own channel).
 
 Each song is a `.music` asset. A [Music node](#the-music-node) plays one: it keeps a copy of the song, refreshed when
 the asset is saved.
@@ -12,19 +13,30 @@ the asset is saved.
 
 **+ Add ▸ Music** in the Assets panel makes a song and opens it. The tab is the song's arrangement along its bars:
 
-- the ruler counts bars and shows the **markers**;
+- the ruler counts bars;
 - the sections lane holds the **sections**: drag one to move it, its edges to resize it (in whole bars), across empty
   lane to make one, double-click its name to rename it; a looping section is marked ↻;
+- a lane per [event track](#event-tracks-and-channels) holds its events, each named on it; **+** under them adds a
+  track;
 - a lane per **stem** shows its sample's waveform on the song's clock.
 
-The toolbar plays it: ▶ from the start section, ■ to stop. Click a section to move to it as the song's
+Every bar and beat follows the song's [tempo and meter changes](#tempo-and-meter-changes). The toolbar plays it: ▶ from
+the start section, ■ to stop, or click the ruler to play from there. Click a section to move to it as the song's
 [transitions](#transitions) say, just as a game would, or to play from it when it is silent. Click a stinger to lay it
 over the music. **Intensity** previews which stems an intensity brings in. The settings are in Properties; every change
 is an undo step, and **Ctrl+S** saves the song into every Music node that plays it.
 
+In the event track lanes: click an empty spot for an event (named as the track's last one), drag along a lane for one
+that lasts, drag events to move them in time and across lanes (to another track), drag a lasting event's end to stretch
+it, Shift-click or Shift-drag to select several, and right-click or press **Delete** to remove them. Events snap to the
+toolbar's **Snap**.
+
 | Setting | Meaning |
 |---|---|
 | **Intensity** | 0 to 100%: hear the stems that have an intensity range at this intensity, as a game sets `music.intensity`. |
+| **Snap** | How finely events snap: a whole beat down to an eighth of one, or a third or a sixth for triplets. |
+| **Metronome** | A tick on every beat while the song plays, the first of each bar higher. |
+| **Onsets** | Marks on each stem where a sound in it starts, to line beats and events up with. |
 
 ### Song
 
@@ -32,10 +44,36 @@ The song's clock: what a bar and a beat are, and where the first one falls.
 
 | Setting | Meaning |
 |---|---|
-| **Tempo** | Beats per minute. Constant through the song. |
-| **Beats per bar** | The meter: 4 for 4/4, 3 for a waltz. |
+| **Tempo** | Beats per minute at the start; [tempo changes](#tempo-and-meter-changes) move it along the song. |
+| **Beats per bar** | The meter at the start: 4 for 4/4, 3 for a waltz. |
 | **Offset** | Seconds into every stem the first beat of bar 1 falls at: the silence or pickup before it. |
 | **Start** | The section a play starts from. |
+| **Tap tempo** | Tap along with the beat: the tempo follows your taps (their median gap; a pause of two seconds starts again). |
+| **Fit offset** | Sets **Offset** to where the first sound of the first stem starts. |
+| **Tempo changes** | From a song beat (counted from 0 at bar 1), another tempo. |
+| **Meter changes** | From a bar, another number of beats per bar. |
+
+### Event tracks
+
+The song's [event tracks](#event-tracks-and-channels): + adds one, the arrows move one up or down (when two events
+fall together, the upper track's fires first), and the cross removes one with its events.
+
+| Setting | Meaning |
+|---|---|
+| **Name** | The track's name: what its lane shows, and what its events carry as `track`. |
+| **Channel** | The event channel its events fire on (`lights`: `@onEvent('lights:*')` hears them all). Empty: the Music node's own (`music`, unless the node names another). |
+
+### Event
+
+The events selected in the event track lanes: one to set exactly, or several to remove together.
+
+| Setting | Meaning |
+|---|---|
+| **Name** | What it fires as: `Flash` on its track's channel, or `fx:Flash` on fx. |
+| **Beat** | The song beat it is on, from 0 at bar 1. |
+| **Track** | The track it is in, and so the channel it fires on. |
+| **Length** | Beats it lasts, passed on with it (as `length`, and `duration` in seconds); 0 for a moment. |
+| **Value** | A value of the game's own passed on with it: a number when it reads as one (`3`, `0.5`), else the text (`red`). |
 
 ### Stems
 
@@ -85,10 +123,38 @@ the preview.
 | **At** | **At once**, the **Next beat** or the **Next bar**. |
 | **Volume** | dB. |
 
-### Markers
+## Tempo and meter changes
 
-Named points of the song, at a bar and beat: each fires an event by its own name as the music passes it
-(`@onMusicEvent('Drop')`).
+A song whose tempo or meter changes along the way keeps every beat where it is heard: from a given beat the tempo is
+another, and from a given bar the meter is. Sections, transitions, beats and event tracks all follow. A song with none
+keeps one tempo and one meter throughout.
+
+## Event tracks and channels
+
+An event track is a lane of the song's own events, sent on one event channel: a light show on `lights`, enemy spawns
+on `enemies`, camera shakes on `camera`. Each event sits at a song beat (fractional: 4.5 is halfway between the fifth
+and sixth beat), has a name, and may last some beats or carry a value of the game's own (a colour, an intensity, which
+enemy). As the music passes an event, it fires by its name on its track's channel, at the Music node, as the player
+hears it. A track with no channel fires on the Music node's own.
+
+```ts
+@onEvent('lights:*') light(info) {                       // everything the song does to the lights
+  if (info.event === 'Strobe') this.strobe(info.duration) // seconds it lasts
+  else this.flash(info.value)
+}
+@onEvent('enemies:Spawn') spawn(info) { this.spawner.spawn(info.value) }
+```
+
+An event follows the music: a looping section fires its events on every pass, and a move to another section brings
+that section's. An event's name can say a channel of its own (`fx:Burst`), as an animation marker's can. Each carries
+`{ event, track, music, section, bar, beat, songBeat, time, value, length, duration, node }`.
+
+A game whose play keeps time with the music (a press on the beat, cues to hit as they come) lays those cues out as
+events too, and times the player's presses against the song's clock: see
+[The music clock](../scripting/audio.md#the-music-clock).
+
+A song from before event tracks had markers, named points at a bar and beat: they read as a **Markers** track on the
+Music node's channel, so `@onEvent('music:Drop')` still hears the marker named Drop.
 
 ## The Music node
 
@@ -102,13 +168,15 @@ header shows the section and bar heard.
 | **Volume** | Its level over every stem and stinger. |
 | **Intensity** | Which stems with an intensity range are heard. |
 | **Pauses with game** | Holds while the game is paused, and goes on from the same place. Off: it plays on under a pause menu. |
+| **Channel** | The event channel it fires on. Empty: `music`. Give two songs that play at once a channel each to keep their events apart. |
 
 ## Events
 
-As the music plays it fires, on the `audio` channel, at the Music node: **Section** (each section as it starts),
-**Transition**, **Bar**, **Beat**, **Marker** (and each marker by its own name), **Stinger**, **Loop**, **MusicStart**
-and **MusicEnd**, each as the audio clock passes it. A script listens with `@onMusicEvent` (see
-[Events](../scripting/events.md)).
+As the music plays it fires, at the Music node, on its channel (`music` unless its **Channel** names another):
+**Section** (each section as it starts), **Transition**, **Bar**, **Beat**, **Stinger**, **Loop**, **MusicStart** and
+**MusicEnd**, and each [event track](#event-tracks-and-channels)'s events on their own channels, each as the player
+hears it: the output delay (a few ms on wired speakers, far more on Bluetooth) after the audio is made. A script listens with `@onEvent('music:Beat')`, or
+`@onEvent('music:*')` for all of them (see [Events](../scripting/events.md#music-dialogue-and-clip-events)).
 
 ## From a script
 
@@ -120,7 +188,10 @@ music.stinger('Victory')
 music.intensity = 0.8                 // the stems for a tense moment
 music.setLayer('Drums', -12, 2)       // dB, over seconds
 music.section ; music.bar ; music.beat
+music.songTime ; music.beatPhase      // seconds from bar 1, and 0..1 through the beat, as heard
 ```
+
+The song's clock as heard, and presses against it, are in [Audio](../scripting/audio.md#the-music-clock).
 
 ## Publishing
 
@@ -130,4 +201,4 @@ music yet.
 ## See also
 
 - [Audio](audio.md) — samples, buses and the mixer the stems play through.
-- [Events](../scripting/events.md) — `@onMusicEvent`.
+- [Events](../scripting/events.md) — listening on a channel, `@onEvent('music:Beat')`.

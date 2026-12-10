@@ -9,7 +9,7 @@
 // A leaf: imports only within src/core/events.
 import type { EventChannel } from './channel';
 import { currentEvent } from './dispatcher';
-import type { EventListenerFn, ListenOptions } from './emitter';
+import { ANY_EVENT, type EventListenerFn, type ListenOptions } from './emitter';
 
 /** Who hears an event sent over the network: the host, every peer, or everyone. */
 export type RemoteEventTarget = 'host' | 'peers' | 'all';
@@ -61,12 +61,16 @@ export interface EventRoute {
 /**
  * Forward `from` (on `source`) to `to`: an event on `dest`, or a function. The forwarded event carries the same
  * arguments, and is dispatched at the same node. A route is an ordinary listener of the source event (`options` as for any listener).
+ * From `'*'` every event of the source is forwarded; to `'*'`, each under its own name.
  */
 export function routeEvent(source: EventChannel, from: string, dest: EventChannel | null, to: string | EventListenerFn, options?: ListenOptions): EventRoute {
     const forward: EventListenerFn = typeof to === 'function'
         ? to
         // At the node the source event was dispatched at, if it was: node listeners on the destination hear it too.
-        : (...args: unknown[]) => { dest!.publish(to, args, currentEvent()?.target ?? null); };
+        : (...args: unknown[]) => {
+            const event = currentEvent();
+            dest!.publish(to === ANY_EVENT ? event!.name : to, args, event?.target ?? null);
+        };
     const remove = source.on(from, forward, options);
     return { from: `${source.name}:${from}`, to: typeof to === 'function' ? to : `${dest!.name}:${to}`, remove };
 }

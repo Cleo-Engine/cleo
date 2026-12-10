@@ -6,9 +6,12 @@ import {
 } from '@cleo/app-kit/ui'
 import { useCleoEngine } from '../EngineContext'
 import { useMusic } from './MusicEditorContext'
+import TempoFields from './TempoFields'
+import { EventCard, EventTracksCard } from './EventCards'
 
-// The music inspector, hosted in Properties: the song's clock, its stems, the selected section, the moves between
-// sections, its stingers and markers. Every edit is an undo step; documented in music.md.
+// The music inspector, hosted in Properties: the song's clock (with its tempo and meter changes), its event tracks and
+// the events selected, its stems, the selected section, the moves between sections and its stingers.
+// Every edit is an undo step; documented in music.md.
 
 const card = 'w-full p-2 flex flex-col gap-1'
 const AT_LABEL: Record<MusicQuantize, string> = { now: 'At once', beat: 'Next beat', bar: 'Next bar', end: 'Section end' }
@@ -49,8 +52,12 @@ export default function MusicProperties() {
                 {music.sections.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
               </Select>
             </Field>
+            <TempoFields />
           </div>
         </Collapsable>
+
+        <EventTracksCard />
+        <EventCard />
 
         <Collapsable title='Stems' persistKey='music.stems' badge={music.stems.length || undefined}
           right={<Add title='Add a stem' onClick={() => {
@@ -187,25 +194,6 @@ export default function MusicProperties() {
           </div>
         </Collapsable>
 
-        <Collapsable title='Markers' persistKey='music.markers' badge={music.markers.length || undefined}
-          right={<Add title='Add a marker' onClick={() => {
-            const id = musicPartId('marker')
-            set(m => ({ ...m, markers: [...m.markers, { id, name: `Marker ${m.markers.length + 1}`, bar: 1, beat: 1 }] }), 'Add marker')
-            select({ kind: 'marker', id })
-          }} />}>
-          <div className={card}>
-            {music.markers.map(mk => (
-              <div key={mk.id} className={cn('flex items-center gap-1', selection?.kind === 'marker' && selection.id === mk.id && 'rounded bg-primary/10')}>
-                <div className='min-w-0 flex-1'><TextInput value={mk.name} onChange={v => set(m => ({ ...m, markers: m.markers.map(x => (x.id === mk.id ? { ...x, name: v } : x)) }), 'Rename marker', `mk-name:${mk.id}`)} /></div>
-                <NumberInput className='w-14' value={mk.bar} min={1} step={1} title='Bar'
-                  onChange={v => set(m => ({ ...m, markers: m.markers.map(x => (x.id === mk.id ? { ...x, bar: Math.max(1, Math.round(v)) } : x)) }), 'Marker bar', `mk-bar:${mk.id}`)} />
-                <NumberInput className='w-12' value={mk.beat} min={1} max={music.beatsPerBar} step={1} title='Beat'
-                  onChange={v => set(m => ({ ...m, markers: m.markers.map(x => (x.id === mk.id ? { ...x, beat: Math.max(1, Math.round(v)) } : x)) }), 'Marker beat', `mk-beat:${mk.id}`)} />
-                <Remove title='Remove this marker' onClick={() => set(m => ({ ...m, markers: m.markers.filter(x => x.id !== mk.id) }), 'Remove marker')} />
-              </div>
-            ))}
-          </div>
-        </Collapsable>
       </div>
     </DocScope>
   )

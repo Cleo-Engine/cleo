@@ -1,4 +1,8 @@
-import { ModelNode, AnimatedModel, AnimatedSpriteNode, SoundNode, ownedSoundsGroup, isEditorOwnedName, type Node, type AnimationStateMachine, type NameKind } from 'cleo'
+import {
+  ModelNode, AnimatedModel, AnimatedSpriteNode, SoundNode, MusicNode, DialogueNode, ownedSoundsGroup, isEditorOwnedName,
+  splitEventName, eventChannelOr, MUSIC_EVENTS, DIALOGUE_EVENTS, ANIMATION_CHANNEL,
+  type Node, type AnimationStateMachine, type NameKind,
+} from 'cleo'
 import { skinnedModelNodeOf } from '../../../utils/models'
 import type { AnimationAsset } from '../../../utils/animationAssets'
 import type { RigAsset } from '../../../utils/rigAssets'
@@ -227,3 +231,48 @@ export const PICK_LABEL: Record<NameKind, string> = {
 
 /** Names only those the project declares can be: picked from the list, never typed. */
 export const PICK_ONLY: ReadonlySet<NameKind> = new Set<NameKind>(['trigger', 'action', 'scene', 'layer', 'surface'])
+
+/** What an animator fires of its own on the animation channel, besides its clips' markers. */
+const ANIMATION_EVENTS = ['StateEnter', 'StateExit', 'ActionFinished', 'ClipFinished', 'TriggerStarted', 'TriggerEnded'] as const
+
+/**
+ * The events a script can listen to (or send), as `channel:Name`, from what the tree under `root` holds: each Music
+ * node's events and its song's event-track events, each Dialogue node's (a line's own event too), the
+ * animators' events and their clips' markers. Grouped by the node they come from. With `listening`, each channel's
+ * `channel:*` too (sending `*` is refused).
+ */
+export function eventChoices(root: Node, listening: boolean): PickChoice[] {
+  const out: PickChoice[] = []
+  const seen = new Set<string>()
+  const channels = new Set<string>()
+  const add = (channel: string, name: string, group: string) => {
+    const [c, n] = splitEventName(name, channel)
+    if (n === '*' || !n) return
+    channels.add(c)
+    const value = `${c}:${n}`
+    if (seen.has(value)) return
+    seen.add(value)
+    out.push({ value, group })
+  }
+  const walk = (n: Node) => {
+    if (isHelper(n)) return
+    if (n instanceof MusicNode) {
+      const ch = n.eventChannel
+      for (const e of MUSIC_EVENTS) add(ch, e, n.name)
+      for (const track of n.music.eventTracks ?? []) {
+        const tch = eventChannelOr(track.channel, ch)
+        for (const e of track.events) add(tch, e.name, `${n.name} · ${track.name}`)
+      }
+    } else if (n instanceof DialogueNode) {
+      for (const e of DIALOGUE_EVENTS) add(n.eventChannel, e, n.name)
+      for (const line of n.dialogue.lines) if (line.event) add(n.eventChannel, line.event, n.name)
+    } else if (n instanceof ModelNode && n.model instanceof AnimatedModel) {
+      for (const clip of n.model.animations) for (const m of clip.events ?? []) add(ANIMATION_CHANNEL, m.name, n.name)
+      if (n.animator) for (const e of ANIMATION_EVENTS) add(ANIMATION_CHANNEL, e, 'Animators')
+    }
+    for (const c of n.children) walk(c)
+  }
+  walk(root)
+  if (listening) for (const c of [...channels].sort()) out.push({ value: `${c}:*`, group: 'Whole channels', label: `${c}:*` })
+  return out
+}

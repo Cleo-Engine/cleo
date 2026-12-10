@@ -1,10 +1,12 @@
 /**
  * A piece of adaptive music (`.music` in Studio): stems on one clock (all aligned to bar 1, played together), sections
- * of bars that loop or lead on, the rules for moving between them on the beat or the bar, markers that fire events, and
- * stingers laid over the top. Pure data and a tolerant parse; musicTime.ts does the arithmetic, musicPlayer.ts plays it.
+ * of bars that loop or lead on, the rules for moving between them on the beat or the bar, event tracks whose events
+ * fire on a channel each as the music passes them, and stingers laid over the top. Pure data and a tolerant parse;
+ * musicTime.ts does the arithmetic, musicPlayer.ts plays it.
  */
 
 import { clamp, finiteOr } from '../../core/math';
+import { tempoMap } from './tempoMap';
 
 /** When a change lands: at once, on the next beat, the next bar, or the end of the section playing. */
 export type MusicQuantize = 'now' | 'beat' | 'bar' | 'end';
@@ -33,12 +35,31 @@ export interface MusicSection {
     next: string | null;
 }
 
-export interface MusicMarker {
+/**
+ * One event of an event track: fired, by its name, as the music passes its beat (every pass of a looping section that
+ * holds it). A name that says a channel (`'fx:Flash'`) fires there instead of on its track's.
+ */
+export interface MusicTrackEvent {
+    /** Song beat (from 0 at bar 1 beat 1; 4.5 is halfway between the fifth and sixth beat). */
+    beat: number;
+    name: string;
+    /** Beats it lasts (a light held, a strobe running): passed on with it; absent: a moment. */
+    length?: number;
+    /** A value of the game's own passed on with it: a colour, an intensity, which enemy. */
+    value?: string | number;
+}
+
+/**
+ * A lane of events of the song, all sent on one event channel: a light show on `lights`, spawns on `enemies`. A game
+ * listens to the channel (`@onEvent('lights:*')`) or to one event (`@onEvent('lights:Flash')`).
+ */
+export interface MusicEventTrack {
     id: string;
     name: string;
-    /** 1-based bar and beat of the song. */
-    bar: number;
-    beat: number;
+    /** The event channel its events fire on; '' (or one that can't name a channel): the Music node's. */
+    channel: string;
+    /** In time order, one per beat and name. */
+    events: MusicTrackEvent[];
 }
 
 /** How a move from one section to another goes. `'*'` stands for any. */
@@ -63,8 +84,23 @@ export interface MusicStinger {
     volume: number;
 }
 
+/**
+ * The tempo changing along the song: from song beat `beat` (counted from 0 at bar 1 beat 1, fractional allowed) it
+ * plays at `bpm`. The song's own `tempo` is the opening one.
+ */
+export interface MusicTempoChange {
+    beat: number;
+    bpm: number;
+}
+
+/** The meter changing along the song: from bar `bar` (1-based, at least 2) a bar has `beatsPerBar` beats. */
+export interface MusicMeterChange {
+    bar: number;
+    beatsPerBar: number;
+}
+
 export interface MusicData {
-    /** Beats per minute. */
+    /** Beats per minute (at the start, when the tempo changes). */
     tempo: number;
     beatsPerBar: number;
     /** Seconds into every stem bar 1 beat 1 is at. */
@@ -73,10 +109,22 @@ export interface MusicData {
     start: string | null;
     stems: MusicStem[];
     sections: MusicSection[];
-    markers: MusicMarker[];
     transitions: MusicTransition[];
     stingers: MusicStinger[];
+    /** Where the tempo changes, in song order; absent: one tempo all song. */
+    tempoChanges?: MusicTempoChange[];
+    /** Where the meter changes, in bar order; absent: one meter all song. */
+    meterChanges?: MusicMeterChange[];
+    /** Event tracks: what the song fires, each track on its channel; absent: none. */
+    eventTracks?: MusicEventTrack[];
 }
+
+/** At most this many event tracks in a song, and events in a track. */
+export const MAX_EVENT_TRACKS = 32;
+export const MAX_TRACK_EVENTS = 10_000;
+
+/** Beats are kept to a millionth: what a grid places lands exactly, and a file never shows 0.30000000000000004. */
+const beatOf = (v: number): number => Math.round(v * 1e6) / 1e6;
 
 let counter = 0;
 /** A short id for a new part of a song. */
@@ -91,7 +139,7 @@ export function defaultMusic(): MusicData {
         tempo: 120, beatsPerBar: 4, offset: 0, start: 'main',
         stems: [],
         sections: [{ id: 'main', name: 'Main', startBar: 1, bars: 8, loop: true, next: null }],
-        markers: [], transitions: [], stingers: [],
+        transitions: [], stingers: [],
     };
 }
 
@@ -128,10 +176,6 @@ export function parseMusic(raw: unknown): MusicData {
     }));
     const sectionIds = new Set(sections.map(s => s.id));
     for (const s of sections) if (s.next && !sectionIds.has(s.next)) s.next = null;
-    const markers: MusicMarker[] = list(r.markers).filter(m => m && typeof m === 'object').map(m => ({
-        id: id(m.id, 'marker'), name: str(m.name, 'Marker') || 'Marker',
-        bar: Math.max(1, Math.round(finiteOr(m.bar, 1))), beat: Math.max(1, Math.round(finiteOr(m.beat, 1))),
-    }));
     const transitions: MusicTransition[] = list(r.transitions).filter(t => t && typeof t === 'object').map(t => ({
         id: id(t.id, 'transition'), from: str(t.from, '*') || '*', to: str(t.to, '*') || '*',
         at: quantize(t.at, 'bar'), fade: clamp(finiteOr(t.fade, 0), 0, 30),
@@ -142,12 +186,81 @@ export function parseMusic(raw: unknown): MusicData {
         volume: clamp(finiteOr(s.volume, 0), -60, 12),
     }));
     const start = typeof r.start === 'string' && sectionIds.has(r.start) ? r.start : (sections[0]?.id ?? null);
+    const tempoChanges = parseTempoChanges(r.tempoChanges);
+    const meterChanges = parseMeterChanges(r.meterChanges);
+    const tempo = clamp(finiteOr(r.tempo, 120), 20, 400);
+    const beatsPerBar = Math.round(clamp(finiteOr(r.beatsPerBar, 4), 1, 16));
+    const eventTracks = list(r.eventTracks).filter(t => t && typeof t === 'object').slice(0, MAX_EVENT_TRACKS).map(t => parseEventTrack(t, id));
+    // Markers (a name at a bar and beat) were what came before event tracks: they become one, on the node's channel.
+    const markers = list(r.markers).filter(m => m && typeof m === 'object');
+    if (markers.length && eventTracks.length < MAX_EVENT_TRACKS) {
+        const map = tempoMap({ tempo, beatsPerBar, tempoChanges, meterChanges });
+        eventTracks.push(parseEventTrack({
+            id: 'markers', name: 'Markers', channel: '',
+            events: markers.map(m => ({
+                name: str(m.name, 'Marker') || 'Marker',
+                beat: map.beatAtBar(Math.max(1, Math.round(finiteOr(m.bar, 1)))) + Math.max(1, Math.round(finiteOr(m.beat, 1))) - 1,
+            })),
+        }, id));
+    }
     return {
-        tempo: clamp(finiteOr(r.tempo, 120), 20, 400),
-        beatsPerBar: Math.round(clamp(finiteOr(r.beatsPerBar, 4), 1, 16)),
+        tempo, beatsPerBar,
         offset: clamp(finiteOr(r.offset, 0), 0, 600),
-        start, stems, sections, markers, transitions, stingers,
+        start, stems, sections, transitions, stingers,
+        // Written only when there are some: a song without them keeps exactly the file it had.
+        ...(tempoChanges.length ? { tempoChanges } : {}),
+        ...(meterChanges.length ? { meterChanges } : {}),
+        ...(eventTracks.length ? { eventTracks } : {}),
     };
+}
+
+/** An event track from anything: its events in time order (then by name), one per beat and name (the last given wins). */
+function parseEventTrack(t: Record<string, any>, id: (v: unknown, prefix: string) => string): MusicEventTrack {
+    const events: MusicTrackEvent[] = [];
+    for (const e of list(t.events)) {
+        if (!e || typeof e !== 'object') continue;
+        const beat = Number(e.beat);
+        if (!Number.isFinite(beat) || beat < 0) continue;
+        const ev: MusicTrackEvent = { beat: beatOf(beat), name: str(e.name).trim() || 'Event' };
+        const length = Number(e.length);
+        if (Number.isFinite(length) && length > 0) ev.length = beatOf(Math.min(length, 100_000));
+        if (typeof e.value === 'number' && Number.isFinite(e.value)) ev.value = e.value;
+        else if (typeof e.value === 'string' && e.value) ev.value = e.value;
+        events.push(ev);
+    }
+    // The last given wins: a stable sort keeps the given order within a (beat, name), so keep each group's last.
+    events.sort((a, b) => a.beat - b.beat || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+    const unique = events.filter((e, i) => i === events.length - 1 || events[i + 1].beat !== e.beat || events[i + 1].name !== e.name);
+    return {
+        id: id(t.id, 'track'), name: str(t.name, 'Events') || 'Events', channel: str(t.channel).trim(),
+        events: unique.slice(0, MAX_TRACK_EVENTS),
+    };
+}
+
+/** Tempo changes after beat 0, in order, one per beat (the last given wins), every tempo clamped. */
+function parseTempoChanges(raw: unknown): MusicTempoChange[] {
+    const out: MusicTempoChange[] = [];
+    for (const c of list(raw)) {
+        if (!c || typeof c !== 'object') continue;
+        const beat = Number(c.beat), bpm = Number(c.bpm);
+        if (!Number.isFinite(beat) || !(beat > 0) || !Number.isFinite(bpm)) continue;
+        out.push({ beat: beatOf(beat), bpm: clamp(bpm, 20, 400) });
+    }
+    out.sort((a, b) => a.beat - b.beat);
+    return out.filter((c, i) => i === out.length - 1 || out[i + 1].beat !== c.beat);
+}
+
+/** Meter changes from bar 2 on, in order, one per bar (the last given wins). */
+function parseMeterChanges(raw: unknown): MusicMeterChange[] {
+    const out: MusicMeterChange[] = [];
+    for (const c of list(raw)) {
+        if (!c || typeof c !== 'object') continue;
+        const bar = Math.round(Number(c.bar)), per = Number(c.beatsPerBar);
+        if (!Number.isFinite(bar) || bar < 2 || !Number.isFinite(per)) continue;
+        out.push({ bar, beatsPerBar: Math.round(clamp(per, 1, 16)) });
+    }
+    out.sort((a, b) => a.bar - b.bar);
+    return out.filter((c, i) => i === out.length - 1 || out[i + 1].bar !== c.bar);
 }
 
 /** Every sample a song plays: its stems and stingers. */

@@ -5,18 +5,24 @@ import { useCleoEngine } from '../EngineContext'
 import { useDocument } from '../DocumentContext'
 import { useHistory } from '../HistoryContext'
 import type { MusicAsset } from '../../utils/musicAssets'
+import { ClickScheduler } from './clickScheduler'
+import { metronomeTicks } from './previewClicks'
 
 // The music tab's working copy: edited here (every change an undo step; drags coalesce), saved back into the library by
 // Ctrl+S, which re-embeds it into the Music nodes that link it. A preview player plays the working copy as it is,
-// whatever the scene's sound setting, so a section, a move or a stinger can be heard while it is being shaped.
+// whatever the scene's sound setting, so a section, a move or a stinger can be heard while it is being shaped, with a
+// metronome ticking its beats.
 
-/** What is selected in the arrangement, for the Properties cards. */
+/** What is selected in the arrangement, for the Properties cards. Event-track events by their keys (eventEdit.ts). */
 export type MusicSelection =
   | { kind: 'section'; id: string }
   | { kind: 'stem'; id: string }
-  | { kind: 'marker'; id: string }
   | { kind: 'stinger'; id: string }
+  | { kind: 'event'; keys: string[] }
   | null
+
+/** The divisions of a beat events snap to: whole beats to eighths of a beat (32nd notes in 4/4), triplets too. */
+export const SNAP_DIVISIONS = [1, 2, 3, 4, 6, 8] as const
 
 export interface MusicSession {
   asset: MusicAsset | null
@@ -26,10 +32,15 @@ export interface MusicSession {
   rename: (name: string) => void
   selection: MusicSelection
   select: (s: MusicSelection) => void
+  /** Events snap to 1/`snap` of a beat. */
+  snap: number
+  setSnap: (division: number) => void
   /** The preview: play from a section (or the start), move, stop, a stinger, the intensity. */
   preview: {
     playing: boolean
     play: (section?: string) => void
+    /** Play from song seconds `t` (a click on the ruler). */
+    playFrom: (t: number) => void
     goTo: (section: string) => void
     stop: () => void
     stinger: (name: string) => void
@@ -39,6 +50,9 @@ export interface MusicSession {
     songTime: () => number | null
     /** The section heard now, '' when silent. */
     section: () => string
+    /** A tick on every beat while it plays, the first of each bar higher. */
+    metronome: boolean
+    setMetronome: (on: boolean) => void
   }
 }
 
@@ -60,6 +74,7 @@ export function MusicEditorProvider({ children }: { children: React.ReactNode })
   assetRef.current = asset
   const loadedIdRef = useRef<string | null>(null)
   const [selection, select] = useState<MusicSelection>(null)
+  const [snap, setSnap] = useState(4)
 
   // Adopt the tab's asset when the tab changes, never on a library change (a save rewrites the library).
   useEffect(() => {
@@ -77,21 +92,43 @@ export function MusicEditorProvider({ children }: { children: React.ReactNode })
 
   // ---- The preview ------------------------------------------------------------------------------
   const playerRef = useRef<MusicPlayer | null>(null)
+  const clicksRef = useRef<ClickScheduler | null>(null)
   const [playing, setPlaying] = useState(false)
   const [intensity, setIntensityState] = useState(1)
+  const [metronome, setMetronome] = useState(false)
+  const metronomeRef = useRef(metronome)
+  metronomeRef.current = metronome
+
   useEffect(() => {
     if (!playing) return
     let raf = 0
     const tick = () => {
-      const p = playerRef.current
-      if (p) { p.update(); if (!p.isPlaying) setPlaying(false) }
+      const p = playerRef.current, a = assetRef.current
+      if (p) {
+        p.update()
+        if (!p.isPlaying) setPlaying(false)
+        // The metronome's ticks a moment ahead, on the preview's own playback.
+        const ctx = AudioManager.Instance.musicHost().ctx()
+        if (ctx && a && metronomeRef.current) {
+          const clicks = clicksRef.current ??= new ClickScheduler({
+            ctx: () => AudioManager.Instance.musicHost().ctx(), output: () => AudioManager.Instance.mixer.inputFor('sfx'),
+          })
+          const now = ctx.currentTime
+          const keep = new Set<string>()
+          for (const t of metronomeTicks(a.music, p.timeline(now, now + 0.3), now, now + 0.3)) {
+            keep.add(t.key)
+            clicks.schedule(t.key, t.at, { accent: t.accent, volume: 0.5 })
+          }
+          clicks.update(now, keep)
+        }
+      }
       raf = requestAnimationFrame(tick)
     }
     raf = requestAnimationFrame(tick)
-    return () => cancelAnimationFrame(raf)
+    return () => { cancelAnimationFrame(raf); clicksRef.current?.stopAll() }
   }, [playing])
   // A tab switch or close stops it.
-  useEffect(() => () => { playerRef.current?.dispose(); playerRef.current = null }, [editingMusicId])
+  useEffect(() => () => { playerRef.current?.dispose(); playerRef.current = null; clicksRef.current?.stopAll() }, [editingMusicId])
 
   const apply = useCallback((next: MusicAsset) => {
     setAsset(next)
@@ -129,22 +166,20 @@ export function MusicEditorProvider({ children }: { children: React.ReactNode })
   }, [intensity])
 
   const preview = useMemo<MusicSession['preview']>(() => ({
-    playing, intensity,
+    playing, intensity, metronome, setMetronome,
     play: section => { const p = ensurePlayer(); if (!p) return; p.stop(0.05); p.play(section ?? null); setPlaying(true) },
+    playFrom: t => { const p = ensurePlayer(); if (!p) return; p.playFrom(t); setPlaying(true) },
     goTo: section => { const p = ensurePlayer(); if (!p) return; if (p.isPlaying) p.goTo(section); else { p.play(section); setPlaying(true) } },
-    stop: () => { playerRef.current?.stop(0.4); setPlaying(false) },
+    stop: () => { playerRef.current?.stop(0.4); clicksRef.current?.stopAll(); setPlaying(false) },
     stinger: name => { const p = ensurePlayer(); p?.stinger(name) },
     setIntensity: v => { setIntensityState(v); if (playerRef.current) playerRef.current.intensity = v },
+    // The song's time as heard: continuous across a loop going round, where the section's own clock starts over.
     songTime: () => {
-      const p = playerRef.current, a = assetRef.current
-      if (!p || !a || !p.isPlaying || !p.section) return null
-      const sec = a.music.sections.find(s => s.name === p.section)
-      if (!sec) return null
-      const bar = 60 / a.music.tempo * a.music.beatsPerBar
-      return (sec.startBar - 1) * bar + p.position
+      const p = playerRef.current
+      return p && p.isPlaying ? p.songTime : null
     },
     section: () => playerRef.current?.section ?? '',
-  }), [playing, intensity, ensurePlayer])
+  }), [playing, intensity, metronome, ensurePlayer])
 
   const save = useCallback(() => { if (assetRef.current) saveMusicAsset(assetRef.current) }, [saveMusicAsset])
   useEffect(() => {
@@ -154,7 +189,8 @@ export function MusicEditorProvider({ children }: { children: React.ReactNode })
   }, [tabId, save, registerMusicApply])
 
   const value = useMemo<MusicSession>(() => ({
-    asset, music: asset?.music ?? null, edit, rename, selection, select, preview,
-  }), [asset, edit, rename, selection, preview])
+    asset, music: asset?.music ?? null, edit, rename, selection, select,
+    snap, setSnap, preview,
+  }), [asset, edit, rename, selection, snap, preview])
   return <MusicContext.Provider value={value}>{children}</MusicContext.Provider>
 }

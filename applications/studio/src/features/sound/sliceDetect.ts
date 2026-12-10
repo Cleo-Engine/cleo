@@ -34,17 +34,37 @@ function quantile(values: Float32Array, q: number): number {
 }
 
 /**
+ * Where each sound in a recording starts (seconds), read off its RMS envelope `rms` (one value per `window` seconds):
+ * the same onsets Detect cuts its slices from, before a slice's start is moved back to where its sound began to rise.
+ * What a beat grid or a song's events line up with. Empty for silence, or for nothing rising out of the floor.
+ */
+export function detectOnsets(rms: Float32Array, window: number, opts: SliceDetectOptions = {}): number[] {
+  const found = findOnsets(rms, window, opts)
+  // The envelope is read through a max filter, which brings every rise `half` windows early: put each back.
+  return found ? found.onsets.map(i => Math.round(Math.min(found.n - 1, i + found.half) * window * 10000) / 10000) : []
+}
+
+/**
  * The slices of a recording whose RMS envelope is `rms`, one value per `window` seconds, in time order and named
  * `prefix 1…n`. Empty for silence, or for a recording with nothing rising out of its floor.
  */
 export function detectSlices(rms: Float32Array, window: number, opts: SliceDetectOptions = {}): SoundSlice[] {
-  const n = rms.length
-  if (n === 0 || !(window > 0)) return []
-  const sensitivity = Math.min(1, Math.max(0, opts.sensitivity ?? 0.35))
-  const minRise = Math.max(0, opts.minRise ?? 9)
+  const found = findOnsets(rms, window, opts)
+  if (!found) return []
+  const { db, onsets, quiet, steps, n } = found
   const minGap = Math.max(window, opts.minGap ?? 0.25)
   const maxLength = Math.max(minGap, opts.maxLength ?? 1.5)
   const prefix = (opts.prefix ?? 'Slice').trim() || 'Slice'
+  return slicesFrom(db, onsets, quiet, steps, n, maxLength, window, prefix)
+}
+
+/** The envelope in dB and the onsets in it (window indices), with what cutting slices from them needs; null for none. */
+function findOnsets(rms: Float32Array, window: number, opts: SliceDetectOptions) {
+  const n = rms.length
+  if (n === 0 || !(window > 0)) return null
+  const sensitivity = Math.min(1, Math.max(0, opts.sensitivity ?? 0.35))
+  const minRise = Math.max(0, opts.minRise ?? 9)
+  const minGap = Math.max(window, opts.minGap ?? 0.25)
   const steps = (seconds: number) => Math.max(1, Math.round(seconds / window))
 
   // In dB, the loudest of each 15 ms around a point: a sound's first few milliseconds swing too wildly to read.
@@ -60,7 +80,7 @@ export function detectSlices(rms: Float32Array, window: number, opts: SliceDetec
 
   const floor = quantile(db, 0.2)
   const peak = db.reduce((a, b) => Math.max(a, b), -Infinity)
-  if (!(peak - floor > 6)) return []
+  if (!(peak - floor > 6)) return null
   const threshold = floor + sensitivity * (peak - floor)
   // Below this the sound is over: a quarter of the way up from the floor (a rough floor wanders above a tenth).
   const quiet = floor + 0.25 * (peak - floor)
@@ -77,8 +97,13 @@ export function detectSlices(rms: Float32Array, window: number, opts: SliceDetec
     for (let j = Math.max(0, i - lookBack); j < i; j++) if (db[j] < low) low = db[j]
     if (db[i] - low >= minRise) onsets.push(i)
   }
-  if (!onsets.length) return []
+  if (!onsets.length) return null
+  return { db, onsets, quiet, steps, n, half }
+}
 
+/** Cut a slice from each onset: from where its sound began to rise to where it died away, or the next one starts. */
+function slicesFrom(db: Float32Array, onsets: number[], quiet: number, steps: (seconds: number) => number, n: number,
+                    maxLength: number, window: number, prefix: string): SoundSlice[] {
   const pre = steps(0.005)
   const holdQuiet = steps(0.04)
   const walkBack = steps(0.05)

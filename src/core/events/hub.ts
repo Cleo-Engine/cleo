@@ -14,9 +14,13 @@
 //   ui         what game UI widgets send: Pressed, ValueChanged, Submitted, … (at the widget, bubbling up).
 // Any other name makes a channel on first use.
 //
+// Listening takes a name or a list of them, and `'channel:*'` for every event of a channel:
+//   Events.on('lights:*', info => …)                       // everything on the lights channel
+//   Events.on(['lights:Flash', 'fx:Flash'], info => …)     // either; one returned function stops both
+//
 // A leaf: imports only within src/core/events (eventBus.ts relies on that; the Logger emits through it).
-import { EventChannel, type ChannelOptions, type DispatchOptions, type NextOptions, type PostOptions } from './channel';
-import type { EventListenerFn, ListenOptions } from './emitter';
+import { EventChannel, notAny, type ChannelOptions, type DispatchOptions, type NextOptions, type PostOptions } from './channel';
+import { ANY_EVENT, type EventListenerFn, type ListenOptions } from './emitter';
 import type { CleoEvent } from './event';
 import { currentEvent } from './dispatcher';
 import { clearTargetListeners, ensureTargetEmitter, scriptListenerCount, targetEmitter } from './eventTarget';
@@ -48,6 +52,29 @@ const BUILT_IN: Record<string, ChannelOptions> = {
 };
 
 const CHANNEL_NAME = /^[A-Za-z_][\w.-]*$/;
+
+/** Whether `name` can name a channel: letters, digits, '_', '-' and '.', starting with a letter or '_'. */
+export function isChannelName(name: string): boolean {
+    return CHANNEL_NAME.test(name);
+}
+
+/** One name or several, as listening takes them: each name once, in order. Throws on an empty list. */
+export function eventNames(names: string | readonly string[], what = 'Listening'): readonly string[] {
+    if (typeof names === 'string') return [names];
+    if (!Array.isArray(names) || names.length === 0) throw new TypeError(`${what} takes an event name or a list of them, not ${Array.isArray(names) ? 'an empty list' : typeof names}`);
+    const out: string[] = [];
+    for (const n of names) {
+        if (typeof n !== 'string' || n === '') throw new TypeError(`${what}: every event name in the list must be a non-empty string`);
+        if (!out.includes(n)) out.push(n);
+    }
+    return out;
+}
+
+/** Subscribe to each of `names` with `subscribe`; the returned function undoes them all. */
+function eachName(names: readonly string[], subscribe: (name: string) => () => void): () => void {
+    const offs = names.map(subscribe);
+    return () => { for (const off of offs) off(); };
+}
 
 const channels = new Map<string, EventChannel>();
 
@@ -156,8 +183,9 @@ const owners = new WeakSet<object>();
  * Listen to `qualified` on behalf of `owner` (a node's `this.listen`): {@link removeChannelListenersOwnedBy}
  * removes it with everything else the owner subscribed.
  */
-export function listenOwned(owner: object, qualified: string, fn: EventListenerFn, options?: ListenOptions): () => void {
+export function listenOwned(owner: object, qualified: string | readonly string[], fn: EventListenerFn, options?: ListenOptions): () => void {
     owners.add(owner);
+    if (typeof qualified !== 'string') return eachName(eventNames(qualified), n => listenOwned(owner, n, fn, options));
     const [channel, name] = resolveEvent(qualified);
     return channel.on(name, fn, { ...options, owner });
 }
@@ -188,6 +216,7 @@ export interface SendOptions extends DispatchOptions {
  */
 export function sendEvent(qualified: string, args: unknown[], target: object | null, options: SendOptions = {}): CleoEvent | Promise<CleoEvent> | null {
     const [channel, name] = resolveEvent(qualified);
+    notAny(channel.name, name);
     const to = options.to ?? 'local';
     if (to !== 'local') {
         // Offline (no transport, or none in session) this machine is everyone, so it is delivered here.
@@ -235,7 +264,8 @@ export function receiveRemoteEvent(channel: string, name: string, args: unknown[
  * Listen at a node: `fn` hears `qualified` when it is dispatched at `target` or bubbles up from beneath it (or,
  * with `capture`, on its way down to a node beneath). Returns the function that stops listening.
  */
-export function addTargetListener(target: object, qualified: string, fn: EventListenerFn, options?: ListenOptions): () => void {
+export function addTargetListener(target: object, qualified: string | readonly string[], fn: EventListenerFn, options?: ListenOptions): () => void {
+    if (typeof qualified !== 'string') return eachName(eventNames(qualified), n => addTargetListener(target, n, fn, options));
     const [channel, name] = splitEventName(qualified);
     getChannel(channel);
     const emitter = ensureTargetEmitter(target, channel);
@@ -243,8 +273,13 @@ export function addTargetListener(target: object, qualified: string, fn: EventLi
     return () => { emitter.removeRecord(record); };
 }
 
-/** Stop `fn` listening at `target`. Returns whether it was. */
-export function removeTargetListener(target: object, qualified: string, fn: EventListenerFn, capture?: boolean): boolean {
+/** Stop `fn` listening at `target` (to each name of a list). Returns whether it was. */
+export function removeTargetListener(target: object, qualified: string | readonly string[], fn: EventListenerFn, capture?: boolean): boolean {
+    if (typeof qualified !== 'string') {
+        let removed = false;
+        for (const n of eventNames(qualified)) removed = removeTargetListener(target, n, fn, capture) || removed;
+        return removed;
+    }
     const [channel, name] = splitEventName(qualified);
     return targetEmitter(target, channel)?.remove(name, fn, capture) ?? false;
 }
@@ -271,7 +306,10 @@ function emitByName(name: string, ...args: unknown[]): boolean;
 function emitByName(name: string): boolean {
     const resolved = resolveEvent(name);
     const channel = resolved[0];
-    if (channel.listeners.count(resolved[1]) === 0) return false;
+    if (channel.listeners.reach(resolved[1]) === 0) {
+        if (resolved[1] === ANY_EVENT) notAny(channel.name, ANY_EVENT);
+        return false;
+    }
     // `arguments`, not a rest parameter: an emit nobody listens to builds no argument array.
     const count = arguments.length - 1;
     let args: unknown[];
@@ -316,18 +354,31 @@ export const Events = {
     send(name: string, args: unknown[] = [], options: SendOptions = {}): CleoEvent | Promise<CleoEvent> | null {
         return sendEvent(name, args, null, options);
     },
-    /** Listen to `name`. Returns the function that stops listening. */
-    on(name: string, fn: EventListenerFn, options?: ListenOptions): () => void {
+    /**
+     * Listen to `name`, to each of a list of names, or with `'channel:*'` to every event of a channel
+     * (`Events.current.name` says which). Returns the function that stops listening.
+     */
+    on(name: string | readonly string[], fn: EventListenerFn, options?: ListenOptions): () => void {
+        if (typeof name !== 'string') return eachName(eventNames(name), n => Events.on(n, fn, options));
         const [channel, plain] = resolveEvent(name);
         return channel.on(plain, fn, options);
     },
-    /** Listen to the next `name` only. Returns the function that stops listening before it fires. */
-    once(name: string, fn: EventListenerFn, options?: ListenOptions): () => void {
+    /**
+     * Listen to the next `name` only (with a list, the next of each). Returns the function that stops listening
+     * before it fires.
+     */
+    once(name: string | readonly string[], fn: EventListenerFn, options?: ListenOptions): () => void {
+        if (typeof name !== 'string') return eachName(eventNames(name), n => Events.once(n, fn, options));
         const [channel, plain] = resolveEvent(name);
         return channel.once(plain, fn, options);
     },
-    /** Stop `fn` listening to `name`. */
-    off(name: string, fn: EventListenerFn): boolean {
+    /** Stop `fn` listening to `name` (or to each of a list). Returns whether it was. */
+    off(name: string | readonly string[], fn: EventListenerFn): boolean {
+        if (typeof name !== 'string') {
+            let removed = false;
+            for (const n of eventNames(name)) removed = Events.off(n, fn) || removed;
+            return removed;
+        }
         const [channel, plain] = resolveEvent(name);
         return channel.off(plain, fn);
     },
@@ -355,11 +406,18 @@ export const Events = {
     channel(name: string, options?: ChannelOptions): EventChannel {
         return getChannel(name, options);
     },
-    /** Forward `from` to `to` (an event, or a function): `Events.route('animation:footstep', 'audio:step')`. */
+    /**
+     * Forward `from` to `to` (an event, or a function): `Events.route('animation:footstep', 'sfx:step')`. A whole
+     * channel forwards too: `Events.route('lights:*', 'stage:*')` sends each event on under its own name.
+     */
     route(from: string, to: string | EventListenerFn, options?: ListenOptions): EventRoute {
         const [source, plainFrom] = resolveEvent(from);
         if (typeof to === 'function') return routeEvent(source, plainFrom, null, to, options);
         const [dest, plainTo] = resolveEvent(to);
+        if (plainTo === ANY_EVENT && plainFrom !== ANY_EVENT)
+            throw new TypeError(`Events.route('${from}', '${to}'): only a whole channel ('channel:*') can be routed to one`);
+        if (plainFrom === ANY_EVENT && dest === source)
+            throw new TypeError(`Events.route('${from}', '${to}'): a whole channel routed onto itself would send each event forever`);
         return routeEvent(source, plainFrom, dest, plainTo, options);
     },
     /** Deliver every channel's deferred events now. The frame does this by itself; for tests and tools. */

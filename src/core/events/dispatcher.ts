@@ -14,9 +14,13 @@
 // still run — unless the channel does not isolate errors (the engine channel, whose listeners are the engine's
 // and editor's own code and have always propagated).
 //
+// Wildcard listeners ('*') of an emitter hear its every event, at the same stage as the event's own listeners: the
+// two lists are walked together, highest priority first, the event's own listener first on a tie. An emitter with
+// no wildcard listener takes exactly the single-list path.
+//
 // A leaf: imports only within src/core/events.
 import { CleoEvent, type DispatchFrame } from './event';
-import type { Emitter, EventListenerFn, ListenerList, ListenerRecord } from './emitter';
+import { ANY_EVENT, type Emitter, type EventListenerFn, type ListenerList, type ListenerRecord } from './emitter';
 
 /** Told about a listener that threw, or whose promise rejected. */
 export type EventErrorReporter = (error: unknown, event: CleoEvent, listener: EventListenerFn) => void;
@@ -144,8 +148,70 @@ function inPhase(record: ListenerRecord, phase: DispatchFrame['phase']): boolean
  * cannot reach it again.
  */
 export function deliver(emitter: Emitter, name: string, frame: DispatchFrame, isolate: boolean): void {
+    if (emitter.wild !== 0) { deliverAcquired(emitter, emitter.acquire(name), frame, isolate); return; }
     const list = emitter.acquire(name);
     if (list !== undefined) deliverList(emitter, list, frame, isolate);
+}
+
+/**
+ * As {@link deliver}, for the list of the frame's name the caller has already acquired (or undefined when the name
+ * has none): the emitter's wildcard listeners hear it too. Every list acquired is released here.
+ */
+export function deliverAcquired(emitter: Emitter, list: ListenerList | undefined, frame: DispatchFrame, isolate: boolean): void {
+    const any = emitter.wild === 0 || frame.name === ANY_EVENT ? undefined : emitter.acquire(ANY_EVENT);
+    if (any === undefined) { if (list !== undefined) deliverList(emitter, list, frame, isolate); return; }
+    if (list === undefined) { deliverList(emitter, any, frame, isolate); return; }
+    deliverMerged(emitter, list, any, frame, isolate);
+}
+
+/** The event's own listeners and the wildcard ones, as one list: by priority, the event's own first on a tie. */
+function deliverMerged(emitter: Emitter, named: ListenerList, any: ListenerList, frame: DispatchFrame, isolate: boolean): void {
+    const a = named.items, an = a.length;   // listeners added during this delivery are not called by it
+    const b = any.items, bn = any.items.length;
+    const skipCapture = frame.phase === 'bubble';
+    const skipBubble = frame.phase === 'capture';
+    let i = 0, j = 0;
+    try {
+        while (i < an || j < bn) {
+            const record = j >= bn || (i < an && a[i].priority >= b[j].priority) ? a[i++] : b[j++];
+            if (record.removed || (record.capture ? skipCapture : skipBubble)) continue;
+            if (!callRecord(emitter, record, frame, isolate)) return;
+        }
+    } finally {
+        emitter.release(named);
+        emitter.release(any);
+    }
+}
+
+/** One listener's call, as {@link deliverList} makes it. False when the event was stopped immediately. */
+function callRecord(emitter: Emitter, record: ListenerRecord, frame: DispatchFrame, isolate: boolean): boolean {
+    const args = frame.args;
+    if (record.where !== null && !record.where(args)) return true;
+    const fn = record.fn;
+    if (record.once) emitter.removeRecord(record);
+    let result: unknown;
+    try { result = call(fn, args); }
+    catch (e) {
+        if (!isolate) throw e;
+        reportListenerError(e, eventOf(frame), fn);
+        return !frame.stoppedNow;
+    }
+    if (result !== undefined) {
+        (frame.results ??= []).push(result);
+        if (isolate && isThenable(result)) {
+            const event = eventOf(frame);
+            (result as Promise<unknown>).then(undefined, (e: unknown) => reportListenerError(e, event, fn));
+        }
+    }
+    return !frame.stoppedNow;
+}
+
+/** Two priority-ordered lists as one: by priority, `a`'s first on a tie. For the async path, which may allocate. */
+function mergeByPriority(a: readonly ListenerRecord[], b: readonly ListenerRecord[]): ListenerRecord[] {
+    const out: ListenerRecord[] = [];
+    let i = 0, j = 0;
+    while (i < a.length || j < b.length) out.push(j >= b.length || (i < a.length && a[i].priority >= b[j].priority) ? a[i++] : b[j++]);
+    return out;
 }
 
 /** As {@link deliver}, for a list the caller has already acquired (it is released here). */
@@ -194,8 +260,9 @@ export function deliverList(emitter: Emitter, list: ListenerList, frame: Dispatc
  */
 export async function deliverAsync(emitter: Emitter, name: string, frame: DispatchFrame, isolate: boolean, parallel: boolean): Promise<void> {
     const list = emitter.acquire(name);
-    if (list === undefined) return;
-    const items = list.items;
+    const any = emitter.wild === 0 || name === ANY_EVENT ? undefined : emitter.acquire(ANY_EVENT);
+    if (list === undefined && any === undefined) return;
+    const items = any === undefined ? list!.items : list === undefined ? any.items : mergeByPriority(list.items, any.items);
     const length = items.length;
     const phase = frame.phase;
     const pending: { fn: EventListenerFn; value: Promise<unknown> }[] = [];
@@ -222,7 +289,8 @@ export async function deliverAsync(emitter: Emitter, name: string, frame: Dispat
             if (frame.stoppedNow) return;
         }
     } finally {
-        emitter.release(list);
+        if (list !== undefined) emitter.release(list);
+        if (any !== undefined) emitter.release(any);
     }
     if (!parallel) return;
     const settled = await Promise.allSettled(pending.map(p => p.value));

@@ -442,7 +442,7 @@ export interface AnimationTransition {
 }
 
 /**
- * What an animation event marker is heard with on the event system (`@onClipEvent`, `@eventListener('animation:…')`):
+ * What an animation event marker is heard with on the event system (`@eventListener('animation:…')`):
  * the marker, the clip it is on, and where the machine was.
  */
 export interface AnimationEventInfo {
@@ -5281,7 +5281,7 @@ export class Animator {
     /**
      * One event: the effects bound to it on this machine's Event Actions first, then the `onAnimationEvent` listeners,
      * then the event system: dispatched at the character's node on the `animation` channel (src/core/events), so
-     * `@onClipEvent` / `@eventListener('animation:…')` on it or an ancestor and `@onEvent('animation:…')` anywhere
+     * `@eventListener('animation:…')` on it or an ancestor and `@onEvent('animation:…')` anywhere
      * hear it. A marker named `'channel:name'` goes to that channel instead.
      * A layer or slot has no bindings of its own; it hands its events to the character's root animator, which runs them.
      */

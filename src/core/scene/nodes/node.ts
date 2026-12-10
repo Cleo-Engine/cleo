@@ -1064,24 +1064,26 @@ export class Node {
 
   /**
    * Listen at this node: `fn` hears `name` when it is dispatched at this node or bubbles up from beneath it
-   * (`capture: true`: on its way down to a node beneath). Kept until removed, through despawns, as a DOM
-   * element keeps its listeners. Returns the function that stops listening.
+   * (`capture: true`: on its way down to a node beneath). A list listens to each name; `'channel:*'` to every
+   * event of the channel. Kept until removed, through despawns, as a DOM element keeps its listeners. Returns
+   * the function that stops listening.
    */
-  public addEventListener(name: string, fn: EventListenerFn, options?: ListenOptions): () => void {
+  public addEventListener(name: string | readonly string[], fn: EventListenerFn, options?: ListenOptions): () => void {
     return addTargetListener(this, name, fn, options);
   }
 
-  /** Stop `fn` listening at this node. Returns whether it was. */
-  public removeEventListener(name: string, fn: EventListenerFn, capture?: boolean): boolean {
+  /** Stop `fn` listening at this node (to each name of a list). Returns whether it was. */
+  public removeEventListener(name: string | readonly string[], fn: EventListenerFn, capture?: boolean): boolean {
     return removeTargetListener(this, name, fn, capture);
   }
 
   /**
    * Listen to `name` on its channel, from anywhere, until this node despawns or is removed: `Events.on`
    * with the cleanup done for you, as `this.after` does for timers. Subscribe in `onSpawn` to listen again
-   * after a respawn. Returns the function that stops listening sooner.
+   * after a respawn. A list listens to each name; `'lights:*'` to every event of the lights channel
+   * (`Events.current.name` says which). Returns the function that stops listening sooner.
    */
-  public listen(name: string, fn: EventListenerFn, options?: ListenOptions): () => void {
+  public listen(name: string | readonly string[], fn: EventListenerFn, options?: ListenOptions): () => void {
     return listenOwned(this, name, fn, options);
   }
 

@@ -324,10 +324,11 @@ sound, a hit frame or a particle burst stays in sync with the animation rather t
 The simplest way to hear one is a decorator on the character's script:
 
 ```ts
-import { onClipEvent } from 'cleo/decorators'
+import { eventListener } from 'cleo/decorators'
 
-@onClipEvent('footstep') step(info) { this.playFootstep() }          // any clip's footstep marker
-@onClipEvent('hit', 'Heavy Attack') heavyHit(info) { this.land(2) }  // only that clip's
+@eventListener('animation:footstep') step(info) { this.playFootstep() }   // any clip's footstep marker
+@eventListener('animation:hit', { where: { clip: 'Heavy Attack' } })      // only that clip's
+heavyHit(info) { this.land(2) }
 ```
 
 The animator dispatches each marker at its model node on the `animation` channel, and the marker
@@ -336,7 +337,7 @@ no other character's. `info` is `{ event, clip, state, layer, node, animator }`.
 
 Like every decorator, it listens only while the node is awake. There is no subscribing in `onStart`
 and no unsubscribing in `onDespawn`, and a pooled character that respawns hears each marker once.
-`@eventListener('animation:hit')` is the same with more options, and `@onEvent('animation:footstep')`
+`@eventListener('animation:*')` hears every marker of the character, and `@onEvent('animation:footstep')`
 hears every character's footsteps: a footstep sound system on its own node, for example. The
 animator also sends `StateEnter`, `StateExit` and `ActionFinished` on that channel, at the frame's
 event flush. [Events](events.md#animation-events) has the table.
@@ -359,7 +360,7 @@ stop()      // unsubscribe
 `onAnimationEvent` is a method on the ANIMATOR, not a node lifecycle hook — there is no
 `onAnimationEvent()` alongside `onStart`/`onUpdate`. It also has no automatic cleanup, unlike
 `this.after` and the decorators: keep the returned function and call it from `onDespawn`, or a node
-that respawns will hold two listeners and do everything twice. Prefer `@onClipEvent`.
+that respawns will hold two listeners and do everything twice. Prefer `@eventListener('animation:…')`.
 
 Marker times are in CLIP seconds, so a state playing at `speed: 1.5` fires the marker at
 `time / 1.5` wall-clock seconds. A marker beyond a state's `exitTime` is never reached at all.

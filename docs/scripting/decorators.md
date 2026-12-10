@@ -103,9 +103,10 @@ while the game is paused. They need no timer of your own: no `heldSeconds` copy 
 @onEvent('PlayerDied') died(info) { … }        // GameEvents.emit('PlayerDied', info) anywhere
 @eventListener('Shot') shot(result) { … }      // a 'Shot' dispatched at this node or beneath it
 @eventDispatch('Shot') fire() { return hit }   // each call sends 'Shot' with what it returned
-@onClipEvent('footstep') step(info) { … }      // a marker on a clip this character's animator plays
-@onMusicEvent('Bar') pulse(info) { … }         // each bar of the music playing (sections, beats, markers too)
-@onDialogueEvent('Line') said(info) { … }      // each line said (a dialogue's start, end and line events too)
+@eventListener('animation:footstep') step(i) { … } // a marker on a clip this character's animator plays
+@onEvent('music:Bar') pulse(info) { … }        // each bar of the music playing (sections, beats, event tracks too)
+@onEvent('dialogue:Line') said(info) { … }     // each line said (a dialogue's start, end and line events too)
+@onEvent('lights:*') light(info) { … }         // every event on the lights channel
 @observable hp = 100                           // setting it sends 'hpChanged' (value, previous)
 @animTrigger('Jump') jump() { … }              // each call fires the animator's Jump trigger
 @animAction('Wave') wave() { … }               // each call plays the Wave one-shot
@@ -116,8 +117,10 @@ while the game is paused. They need no timer of your own: no `heldSeconds` copy 
 `@onEvent` hears an event sent anywhere on its channel. `@eventListener` hears only what is dispatched
 at its node or bubbles up from beneath it, so a character's script hears its own gun and animator and no
 one else's. Both take options: `once`, `priority`, `where` (fields the first argument must have) and a
-channel (`'combat:Hit'`). [Events](events.md) explains channels, how an event travels through the tree,
-and sync, async and deferred delivery.
+channel (`'combat:Hit'`). Both take a whole channel (`'lights:*'`) or a list of names too. The Music
+and Dialogue nodes and the animators fire on their own channels, so the same two hear them.
+[Events](events.md) explains channels, how an event travels through the tree, and sync, async and
+deferred delivery.
 
 `GameEvents` is the game channel in its original one-payload form: `GameEvents.emit(name, payload)`,
 `GameEvents.on(name, fn)` (returns the function that stops listening) and `GameEvents.off(name, fn)`.

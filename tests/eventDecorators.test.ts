@@ -13,7 +13,7 @@ import type { AnimationStateMachine } from '../src/animation/animator';
 import '../src/cleo';
 import { fireAudioEvent } from '../src/audio/audioEvents';
 
-// The event decorators: @eventDispatch, @eventListener, @onEvent's options, @observable and @onClipEvent, through
+// The event decorators: @eventDispatch, @eventListener, @onEvent's options and @observable, and how audio and clip events reach them, through
 // Cleo's own script compile (how Studio and the player run scripts) and, where it differs, a standard compiler.
 
 /** Every scene a test made: disposed after it, which releases its nodes' listeners as a Stop does. */
@@ -21,7 +21,7 @@ const scenes: Scene[] = [];
 function newScene(): Scene { const s = new Scene(); scenes.push(s); return s; }
 afterEach(() => { for (const s of scenes.splice(0)) s.dispose(); resetScriptChannels(); });
 
-const IMPORTS = `import { Node, Events } from 'cleo'\nimport { eventDispatch, eventListener, onEvent, observable, onClipEvent, onMusicEvent } from 'cleo/decorators'\n`;
+const IMPORTS = `import { Node, Events } from 'cleo'\nimport { eventDispatch, eventListener, onEvent, observable } from 'cleo/decorators'\n`;
 
 /** `parent > node` in a started scene, with `source` attached to `node` (and `parentSource`, if given, to the parent). */
 function setup(source: string, parentSource?: string) {
@@ -182,6 +182,60 @@ describe('@onEvent options', () => {
     });
 });
 
+describe('several names and whole channels', () => {
+    it('@onEvent hears each name of a list, and every event of a channel with channel:*', () => {
+        const { node } = setup(`
+            export default class Rig extends Node {
+              log = []
+              @onEvent(['lights:Flash', 'fx:Flash']) flash(v) { this.log.push('flash ' + Events.current.qualifiedName + ' ' + v) }
+              @onEvent('stage:*', { where: { on: true } }) stage(p) { this.log.push('stage ' + Events.current.name) }
+            }`);
+        Events.emit('lights:Flash', 1);
+        Events.emit('fx:Flash', 2);
+        Events.emit('game:Flash', 3);
+        Events.emit('stage:Spot', { on: true });
+        Events.emit('stage:Fog', { on: false });
+        Events.emit('stage:Haze', { on: true });
+        expect(node.log).toEqual(['flash lights:Flash 1', 'flash fx:Flash 2', 'stage Spot', 'stage Haze']);
+        node.despawn({ immediate: true });
+        Events.emit('stage:Spot', { on: true });
+        expect(node.log).toHaveLength(4);
+    });
+
+    it('@eventListener with a list or a whole channel hears only its own subtree', () => {
+        const { node, parent } = setup(`
+            export default class Body extends Node {
+              @eventDispatch('hits:Punch') punch() { return 1 }
+              @eventDispatch('hits:Kick') kick() { return 2 }
+            }`, `
+            export default class Owner extends Node {
+              all = []
+              some = []
+              @eventListener('hits:*') any(v) { this.all.push(Events.current.name + v) }
+              @eventListener(['hits:Kick', 'other:Kick']) kicks(v) { this.some.push(v) }
+            }`);
+        node.punch();
+        node.kick();
+        expect(parent.all).toEqual(['Punch1', 'Kick2']);
+        expect(parent.some).toEqual([2]);
+    });
+
+    it('record one member per name, and a whole channel takes in that channel’s other names', () => {
+        const { node } = setup(`
+            export default class R extends Node {
+              @onEvent(['A', 'combat:Hit', 'combat:*', 'combat:Miss', 'A']) any() {}
+            }`);
+        const events = membersOfNode(node).filter(m => m.kind === 'event').map(m => `${(m as any).channel}:${(m as any).name}`);
+        expect(events).toEqual(['game:A', 'combat:*']);
+    });
+
+    it('refuse sending a whole channel', () => {
+        expect(() => eventDispatch('x:*')).toThrow(/cannot be sent/);
+        const field = { kind: 'field', name: 'hp', static: false, private: false, metadata: {}, addInitializer() {} };
+        expect(() => (observable('x:*') as any)(undefined, field)).toThrow(/cannot be sent/);
+    });
+});
+
 describe('@observable', () => {
     it('sends <field>Changed at the node on a new value, with the old one', () => {
         const { node, parent } = setup(`
@@ -232,32 +286,36 @@ describe('@observable', () => {
     });
 });
 
-describe('@onMusicEvent', () => {
-    it('hears the music events it names, narrowed by section, and only its own music with local', () => {
+describe('music events, on the Music node’s channel', () => {
+    it('@onEvent hears them narrowed by where, and @eventListener only its own music', () => {
         const { node, parent } = setup(`
             export default class Mood extends Node {
               log = []
-              @onMusicEvent('Bar', { section: 'Combat' }) bar(info) { this.log.push('bar ' + info.bar) }
-              @onMusicEvent('Drop') drop(info) { this.log.push('drop in ' + info.section) }
+              @onEvent('music:Bar', { where: { section: 'Combat' } }) bar(info) { this.log.push('bar ' + info.bar) }
+              @onEvent('music:Drop') drop(info) { this.log.push('drop in ' + info.section) }
+              @onEvent('radio:*') radio(info) { this.log.push('radio ' + info.event) }
             }`, `
             export default class Radio extends Node {
               log = []
-              @onMusicEvent('Section', { local: true }) section(info) { this.log.push('local ' + info.section) }
+              @eventListener('music:Section') section(info) { this.log.push('local ' + info.section) }
             }`);
-        const info = (event: string, section: string, bar = 1) => ({ source: 'music', event, music: 'Theme', node: null, section, bar, beat: 1, time: 0 });
-        // Somewhere else in the scene: the radio's local listener does not hear it.
-        fireAudioEvent('Section', null, () => info('Section', 'Calm'));
-        fireAudioEvent('Bar', null, () => info('Bar', 'Calm', 2));
-        fireAudioEvent('Bar', null, () => info('Bar', 'Combat', 3));
-        fireAudioEvent('Drop', null, () => info('Drop', 'Calm'));
+        const info = (event: string, section: string, bar = 1) => ({ source: 'music' as const, event, music: 'Theme', node: null, section, bar, beat: 1, time: 0 });
+        // Somewhere else in the scene: the radio's own listener does not hear it.
+        fireAudioEvent('Section', 'music', null, e => info(e, 'Calm'));
+        fireAudioEvent('Bar', 'music', null, e => info(e, 'Calm', 2));
+        fireAudioEvent('Bar', 'music', null, e => info(e, 'Combat', 3));
+        fireAudioEvent('Drop', 'music', null, e => info(e, 'Calm'));
         // Under the radio: it does.
-        fireAudioEvent('Section', node, () => info('Section', 'Combat'));
-        expect(node.log).toEqual(['bar 3', 'drop in Calm']);
+        fireAudioEvent('Section', 'music', node, e => info(e, 'Combat'));
+        // A song on a channel of its own, and a name that says another channel.
+        fireAudioEvent('Beat', 'radio', null, e => info(e, 'Calm'));
+        fireAudioEvent('radio:Chorus', 'music', null, e => info(e, 'Calm'));
+        expect(node.log).toEqual(['bar 3', 'drop in Calm', 'radio Beat', 'radio Chorus']);
         expect(parent.log).toEqual(['local Combat']);
     });
 });
 
-describe('@onClipEvent and the animator', () => {
+describe('clip events and the animator', () => {
     const SKIN: Skin = { joints: [{ nodeIndex: 0, inverseBindMatrix: mat4.create() }], nodeTransforms: new Map([[0, mat4.create()]]) };
     const clip = (name: string, events?: Animation['events']): Animation => ({
         name, events,
@@ -293,9 +351,9 @@ describe('@onClipEvent and the animator', () => {
         const { root, animator } = character(`
             export default class Hero extends Node {
               log = []
-              @onClipEvent('step') step(info) { this.log.push(info.event + '@' + info.clip + ':' + info.state) }
-              @onClipEvent('hit', 'swing') hit(info) { this.log.push('hit ' + info.layer) }
-              @onClipEvent('hit', 'other') never() { this.log.push('wrong clip') }
+              @eventListener('animation:step') step(info) { this.log.push(info.event + '@' + info.clip + ':' + info.state) }
+              @eventListener('animation:hit', { where: { clip: 'swing' } }) hit(info) { this.log.push('hit ' + info.layer) }
+              @eventListener('animation:hit', { where: { clip: 'other' } }) never() { this.log.push('wrong clip') }
               @eventListener('combat:contact') contact(info) { this.log.push('contact ' + info.clip) }
             }`);
         step(animator, 0.6);
@@ -308,7 +366,7 @@ describe('@onClipEvent and the animator', () => {
         const { root, animator } = character(`
             export default class Hero extends Node {
               n = 0
-              @onClipEvent('step') step() { this.n++ }
+              @eventListener('animation:step') step() { this.n++ }
             }`);
         const legacy: string[] = [];
         animator.onAnimationEvent(name => legacy.push(name));

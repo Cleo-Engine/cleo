@@ -203,6 +203,8 @@ export interface StringArgument {
   argIndex: number;
   /** The engine's name kind the parameter is typed with (`clip` for a ClipName), if any. */
   pick?: string;
+  /** An element of an array given as the argument: `@onEvent(['lights:Flash', '…'])`. */
+  inArray?: boolean;
   /** The literal's content range (inside the quotes) and text so far. */
   start: number;
   end: number;
@@ -367,9 +369,12 @@ function stringArgument(ts: Ts, checker: TS.TypeChecker, file: TS.SourceFile, no
   const closed = text.length >= 2 && text[text.length - 1] === text[0];
   const end = closed ? node.getEnd() - 1 : node.getEnd();
   if (offset < start || offset > end) return undefined;
-  const call = node.parent;
+  // A string in an array given as the argument stands for that argument: `@onEvent(['a', 'b'])`, a `ClipName[]`.
+  const inArray = !!node.parent && ts.isArrayLiteralExpression(node.parent) && !!node.parent.parent && ts.isCallExpression(node.parent.parent);
+  const argNode = inArray ? node.parent : node;
+  const call = argNode.parent;
   if (!call || !ts.isCallExpression(call)) return undefined;
-  const argIndex = call.arguments.indexOf(node as TS.Expression);
+  const argIndex = call.arguments.indexOf(argNode as TS.Expression);
   if (argIndex < 0) return undefined;
   const callee = call.expression;
   let nameNode: TS.Identifier | undefined;
@@ -390,6 +395,7 @@ function stringArgument(ts: Ts, checker: TS.TypeChecker, file: TS.SourceFile, no
     decorator: ts.isDecorator(call.parent),
     argIndex,
     pick: pickOf(ts, checker, checker.getContextualType(node as TS.Expression), node),
+    ...(inArray ? { inArray: true } : {}),
     start,
     end,
     text: file.text.slice(start, end),

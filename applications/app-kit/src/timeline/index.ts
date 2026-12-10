@@ -9,3 +9,6 @@ export type { TransportBarProps } from './TransportBar';
 export { RegionLane } from './RegionLane';
 export type { RegionLaneProps, LaneRegion } from './RegionLane';
 export * from './regionMath';
+export { NoteLanes } from './NoteLanes';
+export type { NoteLanesProps } from './NoteLanes';
+export * from './noteMath';

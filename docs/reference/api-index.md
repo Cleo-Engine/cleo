@@ -116,7 +116,7 @@ one from there fails to load, with an error saying where it went.
 | `child`, `find`, `node` | Fill a field with a node found by name (under this one, or anywhere in the scene) or by a path from this one. |
 | `onAction`, `onHold`, `onTap` | Call a method on an input action: a press (or another change), a hold, a tap. |
 | `onEvent`, `every` | Call a method on an event sent anywhere on its channel, or every so many seconds of game time. |
-| `eventListener`, `onClipEvent` | Call a method on an event dispatched at this node or beneath it; on a clip's event marker. |
+| `eventListener` | Call a method on an event dispatched at this node or beneath it: a clip's event marker (`'animation:hit'`), a Music node's beat (`'music:Beat'`). |
 | `eventDispatch`, `observable` | Send an event with a method's result each time it runs; when a field takes a new value. |
 | `animTrigger`, `animAction`, `animParam` | Command the animators under this node: fire a trigger, play a one-shot, keep a parameter set. |
 | `onEnter`, `onExit` | Call a method when a trigger overlap begins or ends. |
@@ -151,9 +151,9 @@ Types: `ActionKind`, `ActionPhase`, `ActionState`, `CompositePart`, `InputAction
 `stepVirtualControls`, plus their types.
 
 **Runtime:** `Input` (the facade a script uses), `InputSystem`, `DeviceSampler`, `GamepadSampler`,
-`createDeviceSnapshot`, `createResolveState`, `resolveFrame`. Types: `ActionListener`,
+`createDeviceSnapshot`, `createResolveState`, `resolveFrame`, `eventTime`. Types: `ActionListener`,
 `RebindFilter`, `Unsubscribe`, `ActionChange`, `DeviceSnapshot`, `GamepadReading`, `PointerReading`,
-`ResolveResult`, `ResolveState`.
+`ResolveResult`, `ResolveState`, `InputPress` (`Input.presses`), `InputEdge`, `VirtualEdge`.
 
 See [Input (scripting)](../scripting/input.md) and [Input bindings](input-bindings.md).
 
@@ -287,13 +287,19 @@ types under their historical `Animation*` names.
 
 ## Audio
 
-`Audio`, `AudioManager`, `Sound`, `Mixer`, `MixerGraph`, `EffectRack`, `BUS_IDS`, `BUS_ID_PATTERN`, `isBusId`,
+`Audio`, `AudioManager`, `AudioClock` (the clock as heard; type `AudioClockContext`), `Sound`, `Mixer`, `MixerGraph`,
+`EffectRack`, `BUS_IDS`, `BUS_ID_PATTERN`, `isBusId`,
 `EFFECT_KINDS`, `DISTANCE_MODELS`, `DEFAULT_SOUND_SETTINGS`, `DEFAULT_SPATIAL_SETTINGS`, `defaultEffect`,
 `normalizeEffect`, `normalizeEffects`, `clampSettings`, `parseSoundSettings`, `parseSpatialSettings`, `rackShapeOf`,
 `attenuationAt`, `defaultMixerConfig`, `parseMixerConfig`, `defaultBus`, `isBuiltinBus`, `dbToGain`, `gainToDb`,
 `soloMuted`, `mixerRouteOf`, `defaultAudioProjectSettings`, `parseAudioProjectSettings`, `buildImpulse`. Types:
 `BusId`, `SoundEffect`, `EffectKind`, `SoundSettings`, `SpatialSettings`, `DistanceModel`, `FilterKind`, `Oversample`,
 `MixerConfig`, `BusConfig`, `BusSend`, `DuckRule`, `SnapshotConfig`, `AudioProjectSettings`, `MeterReading`.
+
+**Music:** `tempoMap` (a song's beats and bars against its seconds, tempo and meter changes included), `eventTrackTimes`
+(each event track's events in song seconds), `musicTrackCrossings`, `MUSIC_CHANNEL`, `MUSIC_EVENTS`, `eventChannelOr`,
+`MAX_EVENT_TRACKS`, `MAX_TRACK_EVENTS`. Types: `TempoMap`, `TempoSource`, `MusicTempoChange`, `MusicMeterChange`,
+`MusicEventTrack`, `MusicTrackEvent`, `MusicEventInfo`. See [Audio](../scripting/audio.md#the-music-clock).
 
 ## Terrain
 

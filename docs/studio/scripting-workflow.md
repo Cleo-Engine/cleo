@@ -79,7 +79,11 @@ a scene `Game.loadScene('Level 2')`; any other asset is its name as a string.
 **Names in strings.** Inside the quotes of `findNode('…')`, `getNode('…')`, `@child('…')`,
 `@node('…')`, `Input.pressed('…')`, `Game.loadScene('…')` or a parameter typed with a name kind (a
 clip, a sound, a socket), the completion list offers the names that fit: the scene's nodes, the paths
-from the script's node, the project's input actions, scenes and clips.
+from the script's node, the project's input actions, scenes and clips. Inside `@onEvent('…')`,
+`@eventListener('…')`, `Events.on('…')`, `this.listen('…')` and the calls that send an event, it offers the events
+the scene fires, as `channel:Name`: its Music nodes' events and their songs' event tracks, its Dialogue nodes'
+events, its animators' events and clip markers. Where a listener can take one, each channel's `channel:*` is
+offered too. A string inside a list, `@onEvent(['lights:Flash', '…'])`, is offered the same.
 
 **Helpers.** The wand above the editor lists code for what scripts do most (find a node, read an action,
 wait, spawn, cast a ray, play a sound, send an event, save a value), grouped, each with a link to its

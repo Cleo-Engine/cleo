@@ -2,7 +2,7 @@ import { describe, it, expect, afterEach } from 'vitest';
 import { defaultMusic, musicSampleIds, parseMusic, type MusicData } from '../src/audio/music/musicData';
 import { barBeatAt, crossings, sectionNamed, transitionFor, untilBoundary } from '../src/audio/music/musicTime';
 import { MusicPlayer, MUSIC_LEAD, type MusicPlayerHost } from '../src/audio/music/musicPlayer';
-import { AUDIO_CHANNEL } from '../src/audio/audioEvents';
+import { MUSIC_CHANNEL } from '../src/audio/audioEvents';
 import { getChannel } from '../src/core/events/hub';
 import { MusicNode } from '../src/core/scene/nodes/musicNode';
 import { Node } from '../src/core/scene/nodes/node';
@@ -73,10 +73,10 @@ describe('the music clock', () => {
         expect(transitionFor(d, 'combat', 'calm')).toEqual({ at: 'bar', fade: 0 });
     });
 
-    it('lists the beats, bars and markers a stretch passes, in order', () => {
+    it('lists the beats and bars a stretch passes, in order', () => {
         const passed = crossings(d, calm, 1.9, 3.1);
-        expect(passed.map(c => `${c.kind}${c.name ? ':' + c.name : ''}@${c.bar}.${c.beat}`))
-            .toEqual(['Bar@2.1', 'Beat@2.1', 'Beat@2.2', 'Beat@2.3', 'Marker:Drop@2.3']);
+        expect(passed.map(c => `${c.kind}@${c.bar}.${c.beat}`))
+            .toEqual(['Bar@2.1', 'Beat@2.1', 'Beat@2.2', 'Beat@2.3']);
         expect(crossings(d, calm, 0, 0.1, true).map(c => c.kind)).toEqual(['Bar', 'Beat']);
         expect(crossings(d, calm, 0, 0.1).map(c => c.kind)).toEqual([]);
     });
@@ -100,7 +100,7 @@ describe('the music player', () => {
     afterEach(() => { for (const off of offs.splice(0)) off(); });
     const listen = (names: string[]) => {
         const log: string[] = [];
-        for (const name of names) offs.push(getChannel(AUDIO_CHANNEL).on(name, (info: any) => log.push(`${name}:${info.section}@${info.bar}.${info.beat}`)));
+        for (const name of names) offs.push(getChannel(MUSIC_CHANNEL).on(name, (info: any) => log.push(`${name}:${info.section}@${info.bar}.${info.beat}`)));
         return log;
     };
 
@@ -130,15 +130,15 @@ describe('the music player', () => {
         expect(sources(ctx)).toHaveLength(2);
     });
 
-    it('fires the sections, bars, beats and markers as the clock passes them', () => {
+    it('fires the sections, bars, beats and the old markers (now track events) as the clock passes them', () => {
         const ctx = new FakeAudioContext();
         const log = listen(['MusicStart', 'Section', 'Bar', 'Marker', 'Drop', 'Loop']);
         const player = new MusicPlayer(song(), host(ctx), 'Theme');
         player.play();
         for (let t = 0; t <= 8.2; t += 0.05) { ctx.currentTime = t; player.update(); }
         expect(log.slice(0, 3)).toEqual(['MusicStart:Calm@1.1', 'Section:Calm@1.1', 'Bar:Calm@1.1']);
-        expect(log).toContain('Marker:Calm@2.3');
-        expect(log).toContain('Drop:Calm@2.3');
+        expect(log).not.toContain('Marker:Calm@2.3');
+        expect(log.filter(e => e.startsWith('Drop'))).toEqual(['Drop:Calm@2.3']);
         expect(log.filter(e => e.startsWith('Bar:'))).toEqual(['Bar:Calm@1.1', 'Bar:Calm@2.1', 'Bar:Calm@3.1', 'Bar:Calm@4.1', 'Bar:Calm@1.1']);
         expect(log).toContain('Loop:Calm@1.1');
         expect(player.section).toBe('Calm');
@@ -220,5 +220,25 @@ describe('a Music node', () => {
         expect(back).toBeInstanceOf(MusicNode);
         expect([back.musicId, back.musicName, back.playOnStart, back.volume, back.intensity, back.pausesWithGame]).toEqual(['theme', 'Theme', false, 0.5, 0.3, true]);
         expect(back.music.sections.map(s => s.name)).toEqual(['Calm', 'Combat', 'Outro', 'Intro']);
+        expect((json.music as any).channel).toBeUndefined();
+    });
+
+    it('fires on the channel it names, else on music, and keeps it through a save', async () => {
+        const node = new MusicNode('Radio', { music: song(), playOnStart: false, channel: 'radio' });
+        expect(node.eventChannel).toBe('radio');
+        const root = new Node('root');
+        parseNodeJson(root, await node.serialize());
+        expect((root.children[0] as MusicNode).channel).toBe('radio');
+        node.channel = 'two words';
+        expect(node.eventChannel).toBe(MUSIC_CHANNEL);
+        const ctx = new FakeAudioContext();
+        const player = new MusicPlayer(song(), host(ctx), 'Theme');
+        player.channel = 'radio';
+        const heard: string[] = [];
+        const offs = [getChannel('radio').on('Bar', (i: any) => heard.push(`radio ${i.event}`)), getChannel(MUSIC_CHANNEL).on('Bar', () => heard.push('music'))];
+        player.play();
+        for (let t = 0; t <= 0.2; t += 0.05) { ctx.currentTime = t; player.update(); }
+        expect(heard).toEqual(['radio Bar']);
+        for (const off of offs) off();
     });
 });

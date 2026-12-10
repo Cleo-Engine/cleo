@@ -10,6 +10,45 @@ Sections written before that are generated commit lists.
 
 ## Unreleased
 
+- **Listen to a whole channel, or several events at once:** `'lights:*'` hears every event on the lights channel
+  (`Events.current.name` says which), and a list hears each of its names: `@onEvent(['lights:Flash', 'fx:Flash'])`.
+  Both work in `@onEvent`, `@eventListener`, `Events.on` / `once` / `off`, `this.listen`, `this.addEventListener` and
+  `GameEvents.on`. Whole-channel listeners run with the event's own listeners by priority (the event's own first on a
+  tie). `'*'` itself can't be sent, and `Events.route('lights:*', 'stage:*')` forwards a whole channel. A channel
+  with no whole-channel listener costs what it did before.
+- **Event names in the script editor:** inside `@onEvent('…')`, `@eventListener('…')`, `Events.on('…')`,
+  `this.listen('…')` and the calls that send an event, the completion list offers the events the scene fires as
+  `channel:Name` (its Music nodes' events and event tracks, its Dialogue nodes', its animators' events and clip
+  markers), and `channel:*` where a listener can take a whole channel; a string inside a list is offered the same,
+  which also brings typed names (`ClipName[]`) to lists.
+- **Event tracks in songs:** a song (`.music`) holds event tracks, each a lane of events sent on a channel of its
+  choosing: a light show on `lights`, spawns on `enemies`. Each event sits at any beat, has a name and may last some
+  beats or carry a value; it fires as the music is heard passing it, on every pass of a looping section, and a script
+  hears it with `@onEvent('lights:Flash')` or the whole track with `@onEvent('lights:*')`. The Music tab draws a lane
+  per track under the sections (click for an event, drag for one that lasts, drag across lanes to move it to another
+  track), and Properties gains the Event tracks and Event cards. Markers are gone: an older song's markers read as a
+  Markers track on the Music node's channel, so `@onEvent('music:Drop')` still hears them. Player contract 84.
+- **Sound nodes fire on channels of their own:** the Music and Dialogue nodes fire on `music` and `dialogue` (the
+  shared `audio` channel is gone), or on the channel their new **Channel** field names, so two songs playing at once
+  each keep to their own; a dialogue line's event can name one itself (`fx:Reveal`). Scripts hear them with
+  `@onEvent` and `@eventListener` and narrow them with `where`: `@onEvent('music:Bar', { where: { section: 'Combat'
+  } })`.
+- **Removed: `@onClipEvent`** (and the unreleased `@onMusicEvent` and `@onDialogueEvent`). They were `@eventListener`
+  and `@onEvent` with a channel and a filter: write `@eventListener('animation:hit')`, and for one clip
+  `@eventListener('animation:hit', { where: { clip: 'Swing' } })`.
+- **Tempo and meter changes, and music tools:** a song's tempo and meter can change along the way (Properties ▸ Song
+  lists the changes; every beat, bar, section and event follows), **Tap tempo** sets the tempo from taps and **Fit
+  offset** puts bar 1 on the first sound. In the Music tab, **Metronome** ticks every beat on the audio clock,
+  **Onsets** marks where each stem's sounds start, a click on the ruler plays from there, and the ruler follows the
+  tempo map. The playhead no longer jumps back when a loop goes round. Player contract 84.
+- **Presses at their own time, music as heard:** a key, mouse button or on-screen button tapped and let go between two
+  frames is no longer lost (it starts on the next frame and releases on the one after; a rebind capture takes it too),
+  and `Input.presses(action)` lists each press and release of the frame with the moment the device reported it, so a
+  timed parry or a press on the beat is judged by the press, not the frame. Music now keeps time by the audio clock as
+  the player hears it (the new `AudioClock`, from the output timestamp, smooth and never running back): its events fire
+  when heard, a few ms (wired) to 100 ms or more (Bluetooth) later than before, and the Music node reads `songTime`,
+  `songBeat`, `beatPhase`, `timeline()`, `timeOfPress(press)` and `offBeat(press)`. A game whose only sound is music
+  no longer falls silent after 30 seconds (Howler suspended the context under it).
 - **Creator foliage arrives ready:** a Cleo Creator tree, bush or grass reaches Studio as a model wearing its own
   material instance of each Creator material (the parents read-only in /Creator, the instances in Material Instances,
   kept with what was changed on them across re-publishes); projects synced before upgrade on their own. Far levels
@@ -269,7 +308,7 @@ Sections written before that are generated commit lists.
   barks: lines with speakers, captions and the recorded voices that say them. Its tab lists the lines (type them in
   place, drag to reorder, hear one) and lays the selected line's caption over its voice in timed parts (✂ cuts it at
   its sentences). A new **Dialogue** node (Audio ▸ Dialogue) plays one, each voice at its speaker, and fires its lines
-  as events (`@onDialogueEvent`). **Captions** show what is said and, from a sample's new **Caption**, what is heard
+  as events on its channel (`@onEvent('dialogue:Line')`). **Captions** show what is said and, from a sample's new **Caption**, what is heard
   ("[door creaks]", with the side it came from and a count when it repeats). The project sets how they start (Options ▸
   Project ▸ Audio ▸ Captions); the player's own choice is kept in the game's save storage, and a settings menu changes
   it through `Captions`. Player contract 64.
@@ -278,8 +317,8 @@ Sections written before that are generated commit lists.
   fade), stingers laid over on the beat, and markers. Its tab lays the song out along its bars: drag sections to shape
   them, hear it from any section, move between them as a game would, try the stingers and the intensity. A new
   **Music** node (Audio ▸ Music) plays one; scripts move it (`goTo`, `stinger`, `intensity`, `setLayer`), and follow it
-  with `@onMusicEvent`: its sections, bars, beats, markers and stingers fire on the new `audio` event channel as the
-  audio clock passes them. Stems play through their samples' buses, so the mixer and its ducking apply. Player
+  with `@onEvent('music:Beat')`: its sections, bars, beats, markers and stingers fire on its channel as the audio
+  clock passes them. Stems play through their samples' buses, so the mixer and its ducking apply. Player
   contract 63.
 - **Surfaces, footsteps and impacts:** a new **Surface** asset (Assets ▸ + Add ▸ Surface) says what something is
   made of, for sound: the footstep a step on it makes and the knock something hitting it makes, each a sample (or a

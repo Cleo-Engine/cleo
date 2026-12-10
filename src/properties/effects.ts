@@ -95,7 +95,8 @@ declareProperties(MusicNode, 'Music', [
         { key: 'playOnStart', label: 'Play on start', type: Boolean, divider: true },
         { key: 'volume', type: Number, min: 0, max: 1, step: 0.01, display: 'db', divider: true },
         { key: 'intensity', type: Number, min: 0, max: 1, step: 0.01, unit: '%', divider: true },
-        { key: 'pausesWithGame', label: 'Pauses with game', type: Boolean },
+        { key: 'pausesWithGame', label: 'Pauses with game', type: Boolean, divider: true },
+        { key: 'channel', type: String },
     ] },
 ], { docs: 'studio/music', section: 'the-music-node' });
 
@@ -105,7 +106,8 @@ declareProperties(DialogueNode, 'Dialogue', [
         { key: 'playOnStart', label: 'Play on start', type: Boolean, divider: true },
         { key: 'spatial', type: Boolean, divider: true },
         { key: 'captions', type: Boolean, divider: true },
-        { key: 'volume', type: Number, min: 0, max: 1, step: 0.01, display: 'db' },
+        { key: 'volume', type: Number, min: 0, max: 1, step: 0.01, display: 'db', divider: true },
+        { key: 'channel', type: String },
     ] },
 ], { docs: 'studio/dialogue', section: 'the-dialogue-node' });
 

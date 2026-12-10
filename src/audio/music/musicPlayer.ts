@@ -4,19 +4,31 @@
  * gaps), moving between sections on the beat, the bar or the section's end by the song's transition rules, with stingers
  * laid over on the beat. Each stem plays into its sample's own effect rack, so its bus, the ducking and the mixer apply.
  *
- * Events (audioEvents.ts) fire as the audio clock passes them: Section, Transition, Bar, Beat, each marker (as
- * 'Marker' and as its own name), Stinger, Loop, MusicStart, MusicEnd. Driven by `update()` once a frame.
+ * Events (audioEvents.ts) fire as the HEARD clock passes them (audioClock.ts: what is leaving the speakers, not
+ * what the audio thread has rendered), on the player's channel: Section, Transition, Bar, Beat, Stinger, Loop,
+ * MusicStart, MusicEnd; and each event-track event by its name, on its track's channel (or the one its name says).
+ * Driven by `update()` once a frame. Scheduling stays on the rendered clock (`currentTime`), which is what
+ * `start(when)` takes.
+ *
+ * Every segment (a section started at an audio time) has a serial, and every pass of a looping one a number, so a
+ * moment of the song is the same `serial.pass` however it is looked at: a script can key what it shows for a moment
+ * of the song by them, and a pause and resume carries them on.
  */
 
-import { fireAudioEvent, type MusicEventInfo } from '../audioEvents';
+import { eventChannelOr, fireAudioEvent, MUSIC_CHANNEL, type MusicEventInfo } from '../audioEvents';
+import { hasScriptListeners } from '../../core/events/hub';
 import type { MusicData, MusicQuantize, MusicSection, MusicStem } from './musicData';
 import {
-    barSeconds, beatSeconds, crossings, firstSection, sectionLength, sectionNamed, sectionStart, transitionFor, untilBoundary,
+    barSeconds, beatSeconds, crossings, eventTrackTimes, firstSection, sectionLength, sectionNamed, sectionStart, trackCrossings,
+    transitionFor, untilBoundary,
 } from './musicTime';
+import { tempoMap } from './tempoMap';
 
 /** What the player plays through: the context, each sample's decoded buffer and where its audio goes in. */
 export interface MusicPlayerHost {
     ctx(): BaseAudioContext | null;
+    /** The context time being heard now (audioClock.ts); absent: `currentTime`, what is rendered. */
+    heard?(): number;
     /** A sample's decoded buffer: null until it has decoded (the player waits to start). */
     buffer(sampleId: string): AudioBuffer | null;
     /** Where a sample's audio goes in (its effect rack, then its bus). */
@@ -40,9 +52,31 @@ interface Segment {
     sources: { src: AudioBufferSourceNode; gain: GainNode }[];
     /** What follows a non-looping section at its end has been scheduled. */
     followed: boolean;
+    /** Which segment of the song's playback this is (1, 2, ...), and the pass number its first pass carries. */
+    serial: number;
+    passBase: number;
+}
+
+/**
+ * A stretch of playback on the audio clock: from `ctxStart` to `ctxEnd` the song plays on from `songStart` (seconds
+ * from bar 1 beat 1), in `section`, in pass `pass` of segment `serial`. `scheduled`: its audio is already set to
+ * play; otherwise it is what the song's own flow (a loop going round, a section's `next`) will play if nothing
+ * changes it.
+ */
+export interface MusicSpan {
+    ctxStart: number;
+    ctxEnd: number;
+    songStart: number;
+    section: MusicSection;
+    serial: number;
+    pass: number;
+    scheduled: boolean;
 }
 
 const dbToGain = (db: number): number => (db <= -80 ? 0 : Math.pow(10, db / 20));
+
+/** How far ahead {@link MusicPlayer.timeline} predicts, at most: a long chain of short sections stays cheap. */
+const MAX_PREDICTED_SPANS = 256;
 
 export class MusicPlayer {
     private _segments: Segment[] = [];
@@ -52,8 +86,12 @@ export class MusicPlayer {
     private _volume = 1;
     private _events: { at: number; name: string; extra: Partial<MusicEventInfo>; section: MusicSection | null }[] = [];
     private _heard = -1;
-    private _pending: { section: string | null; pos: number; fade: number } | null = null;
-    private _paused: { section: string; pos: number } | null = null;
+    private _pending: { section: string | null; pos: number; fade: number; serial?: number; passBase?: number } | null = null;
+    private _paused: { section: string; pos: number; serial: number; passBase: number } | null = null;
+    /** The last segment serial handed out. */
+    private _serial = 0;
+    /** The event channel it fires on (a valid channel name: the Music node keeps it so). */
+    public channel: string = MUSIC_CHANNEL;
 
     constructor(private _data: MusicData, private readonly _host: MusicPlayerHost,
                 public name = 'Music', public node: object | null = null) {}
@@ -62,7 +100,16 @@ export class MusicPlayer {
     /** Take a new song (an edit): what plays keeps playing until the next change. */
     public setData(data: MusicData): void { this._data = data; for (const stem of data.stems) this._applyStemGain(stem, 0.05); }
 
+    /** What the audio thread has rendered: what scheduling (`start(when)`) works in. */
     private _now(): number { return this._host.ctx()?.currentTime ?? 0; }
+    /** What is being heard: what positions and events follow. */
+    private _heardNow(): number {
+        const ctx = this._host.ctx();
+        if (!ctx) return 0;
+        return this._host.heard ? this._host.heard() : ctx.currentTime;
+    }
+    /** The context time heard now (audioClock.ts), or the rendered time without a clock. */
+    public get heardTime(): number { return this._heardNow(); }
 
     /** Whether every stem has decoded. */
     public get ready(): boolean {
@@ -89,12 +136,110 @@ export class MusicPlayer {
     }
 
     /** The section heard now (its name), '' when silent. */
-    public get section(): string { return this._segmentAt(this._now())?.section.name ?? ''; }
+    public get section(): string { return this._segmentAt(this._heardNow())?.section.name ?? ''; }
     /** Seconds into the section heard now. */
-    public get position(): number { const seg = this._segmentAt(this._now()); return seg ? this._posAt(seg, this._now()) : 0; }
+    public get position(): number { const t = this._heardNow(), seg = this._segmentAt(t); return seg ? this._posAt(seg, t) : 0; }
     /** 1-based bar and beat within the section heard now. */
-    public get bar(): number { return Math.floor(this.position / barSeconds(this._data) + 1e-6) + 1; }
-    public get beat(): number { return Math.floor((this.position % barSeconds(this._data)) / beatSeconds(this._data) + 1e-6) + 1; }
+    public get bar(): number { return this._barBeat().bar; }
+    public get beat(): number { return this._barBeat().beat; }
+
+    private _barBeat(): { bar: number; beat: number } {
+        const d = this._data, map = tempoMap(d);
+        if (map.constant) {
+            const pos = this.position;
+            return {
+                bar: Math.floor(pos / barSeconds(d) + 1e-6) + 1,
+                beat: Math.floor((pos % barSeconds(d)) / beatSeconds(d) + 1e-6) + 1,
+            };
+        }
+        const t = this._heardNow(), seg = this._segmentAt(t);
+        if (!seg) return { bar: 1, beat: 1 };
+        const where = map.barAt(map.beatAtSeconds(sectionStart(d, seg.section) + this._posAt(seg, t)) + 1e-6);
+        return { bar: where.bar - seg.section.startBar + 1, beat: Math.floor(where.beatInBar + 1e-6) + 1 };
+    }
+
+    /**
+     * The song time (seconds from bar 1 beat 1) playing at audio time `t`, or null when nothing plays then. A loop
+     * going round comes back to its section's start; a move to another section jumps to where that one lies.
+     */
+    public songTimeAt(t: number): number | null {
+        const seg = this._segmentAt(t);
+        return seg ? sectionStart(this._data, seg.section) + this._posAt(seg, t) : null;
+    }
+
+    /** The song time heard now, or null when silent. */
+    public get songTime(): number | null { return this.songTimeAt(this._heardNow()); }
+
+    /** The audio time of the beat nearest audio time `t` in the section playing then, or null when silent. */
+    public nearestBeat(t: number): number | null {
+        const seg = this._segmentAt(t);
+        if (!seg) return null;
+        const d = this._data, map = tempoMap(d);
+        const start = sectionStart(d, seg.section), song = start + this._posAt(seg, t);
+        return t + (map.secondsAtBeat(Math.round(map.beatAtSeconds(song))) - song);
+    }
+
+    /**
+     * The song's playback between audio times `from` and `to`, as spans in order: the passes of what is scheduled
+     * (each looping segment's passes, cut where a move ends it), then, past the last scheduled audio, what the song
+     * will play by itself if nothing changes it (a loop going round, a section leading on to its `next`). A move
+     * (`goTo`) can still replace the predicted part: each span says whether it is `scheduled`.
+     */
+    public timeline(from: number, to: number): MusicSpan[] {
+        const out: MusicSpan[] = [];
+        if (!(to > from)) return out;
+        const d = this._data;
+        for (const seg of this._segments) {
+            const length = sectionLength(d, seg.section);
+            if (!(length > 0)) continue;
+            const end = seg.section.loop ? seg.until : Math.min(seg.until, seg.startedAt + (length - seg.startPos));
+            this._spansOf(out, seg.section, seg.startedAt, seg.startPos, end, seg.serial, seg.passBase, from, to, true);
+        }
+        // Past the last scheduled audio: what follows a section that ends by itself.
+        const last = this._segments[this._segments.length - 1];
+        if (last && !last.section.loop && last.until === Infinity && !last.followed) {
+            let at = last.startedAt + (sectionLength(d, last.section) - last.startPos);
+            let section = sectionNamed(d, last.section.next);
+            let serial = this._serial;
+            for (let guard = 0; section && at < to && guard < MAX_PREDICTED_SPANS; guard++) {
+                serial++;
+                const length = sectionLength(d, section);
+                if (!(length > 0)) break;
+                if (section.loop) { this._spansOf(out, section, at, 0, Infinity, serial, 0, from, to, false); break; }
+                this._spansOf(out, section, at, 0, at + length, serial, 0, from, to, false);
+                at += length;
+                section = sectionNamed(d, section.next);
+            }
+        }
+        return out;
+    }
+
+    /** The passes of one segment (real or predicted) that overlap [from, to], pushed onto `out`. */
+    private _spansOf(out: MusicSpan[], section: MusicSection, startedAt: number, startPos: number, end: number,
+                     serial: number, passBase: number, from: number, to: number, scheduled: boolean): void {
+        const length = sectionLength(this._data, section);
+        const lo = Math.max(from, startedAt), hi = Math.min(to, end);
+        if (!(hi > lo)) return;
+        if (!section.loop) {
+            const songStart = sectionStart(this._data, section) + startPos;
+            out.push({ ctxStart: startedAt, ctxEnd: end, songStart, section, serial, pass: passBase, scheduled });
+            return;
+        }
+        // Pass k of the segment spans section positions [k*length, (k+1)*length) counted from its start position.
+        const k0 = Math.floor((startPos + (lo - startedAt)) / length);
+        const k1 = Math.floor((startPos + (hi - startedAt) - 1e-9) / length);
+        for (let k = k0; k <= k1; k++) {
+            const passStart = startedAt + (k * length - startPos);
+            const ctxStart = Math.max(startedAt, passStart);
+            const ctxEnd = Math.min(end, passStart + length);
+            if (!(ctxEnd > ctxStart)) continue;
+            const posStart = k === 0 ? startPos : 0;
+            out.push({
+                ctxStart, ctxEnd, songStart: sectionStart(this._data, section) + posStart,
+                section, serial, pass: passBase + k, scheduled,
+            });
+        }
+    }
 
     // -----------------------------------------------------------------------------------------------
     // Playing
@@ -115,16 +260,20 @@ export class MusicPlayer {
         const section = sectionNamed(this._data, p.section) ?? firstSection(this._data);
         if (!section) return;
         // The clock is heard from now on, whenever the first update comes: nothing at the start is missed.
-        if (this._heard < 0 || this._heard > this._now()) this._heard = this._now();
+        const heard = this._heardNow();
+        if (this._heard < 0 || this._heard > heard) this._heard = heard;
         const at = this._now() + MUSIC_LEAD;
         this._event(at, 'MusicStart', {}, section);
-        this._startAt(section, p.pos, at, p.fade);
+        this._startAt(section, p.pos, at, p.fade, p.serial, p.passBase);
     }
 
-    private _startAt(section: MusicSection, pos: number, at: number, fadeIn: number): Segment {
+    private _startAt(section: MusicSection, pos: number, at: number, fadeIn: number, serial?: number, passBase = 0): Segment {
         const ctx = this._host.ctx()!;
         const d = this._data;
-        const seg: Segment = { section, startedAt: at, startPos: pos, until: Infinity, sources: [], followed: false };
+        const seg: Segment = {
+            section, startedAt: at, startPos: pos, until: Infinity, sources: [], followed: false,
+            serial: serial ?? ++this._serial, passBase,
+        };
         const start = d.offset + sectionStart(d, section), length = sectionLength(d, section);
         for (const stem of d.stems) {
             const buffer = this._host.buffer(stem.sampleId);
@@ -229,26 +378,33 @@ export class MusicPlayer {
         this._fire('MusicEnd', now, last.section, {});
     }
 
-    /** Hold where it is (a game paused): resumes from the same place. */
+    /**
+     * Hold where it is (a game paused): resumes from the same place, as the same segment and pass, so whatever keys
+     * moments of the song by them finds them again.
+     */
     public pause(): void {
         const now = this._now();
         const seg = this._segmentAt(now);
         if (!seg) return;
         const pos = this._posAt(seg, now);
+        const length = sectionLength(this._data, seg.section);
+        const pass = seg.section.loop && length > 0
+            ? seg.passBase + Math.floor((seg.startPos + Math.max(0, now - seg.startedAt)) / length + 1e-9)
+            : seg.passBase;
         for (const s of this._segments) {
             if (s.startedAt > now) { for (const { src } of s.sources) { try { src.stop(); } catch { /* */ } } }
             else this._endSegment(s, now, 0.03);
         }
         this._segments = [];
         this._events = [];
-        this._paused = { section: seg.section.id, pos };
+        this._paused = { section: seg.section.id, pos, serial: seg.serial, passBase: pass };
     }
 
     public resume(): void {
         const p = this._paused;
         if (!p) return;
         this._paused = null;
-        this._pending = { section: p.section, pos: p.pos, fade: 0.03 };
+        this._pending = { section: p.section, pos: p.pos, fade: 0.03, serial: p.serial, passBase: p.passBase };
         this._heard = this._now() + MUSIC_LEAD;
         this._tryStartQuiet();
     }
@@ -261,8 +417,33 @@ export class MusicPlayer {
         const section = sectionNamed(this._data, p.section);
         if (!section) return;
         const at = this._now() + MUSIC_LEAD;
-        this._startAt(section, p.pos, at, p.fade);
+        this._startAt(section, p.pos, at, p.fade, p.serial, p.passBase);
         this._events = this._events.filter(e => !(e.name === 'Section' && Math.abs(e.at - at) < 1e-6));
+    }
+
+    /**
+     * Play from song time `songSeconds` (seconds from bar 1 beat 1), in the section that holds it (the first section,
+     * from its start, when none does), at once: Studio's preview starting where the ruler was clicked. A new
+     * playback: the sections and passes it plays are new segments.
+     */
+    public playFrom(songSeconds: number): void {
+        const d = this._data;
+        const t = Math.max(0, Number.isFinite(songSeconds) ? songSeconds : 0);
+        let section = d.sections.find(s => t >= sectionStart(d, s) - 1e-9 && t < sectionStart(d, s) + sectionLength(d, s));
+        let pos = section ? t - sectionStart(d, section) : 0;
+        if (!section) { section = firstSection(d) ?? undefined; pos = 0; }
+        if (!section) return;
+        const now = this._now();
+        for (const seg of this._segments) {
+            if (seg.startedAt > now) { for (const { src } of seg.sources) { try { src.stop(); } catch { /* */ } } }
+            else this._endSegment(seg, now, 0.02);
+        }
+        this._segments = [];
+        this._events = [];
+        this._paused = null;
+        this._heard = -1;
+        this._pending = { section: section.id, pos, fade: 0.01 };
+        this._tryStart();
     }
 
     /** Lay a stinger (id or name) over the music, on its beat or bar. Returns whether it was scheduled. */
@@ -359,11 +540,12 @@ export class MusicPlayer {
                 else this._event(end, 'MusicEnd', {}, last.section);
             }
         }
-        if (this._heard < 0) this._heard = now;
-        if (now > this._heard) this._fireBetween(this._heard, now);
-        this._heard = now;
-        // Done with what has ended.
-        this._segments = this._segments.filter(s => s.until > now);
+        // Events follow what is HEARD, which trails what is rendered by the output latency.
+        const heard = this._heardNow();
+        if (this._heard < 0) this._heard = heard;
+        if (heard > this._heard) { this._fireBetween(this._heard, heard); this._heard = heard; }
+        // Done with what has ended, once it has been heard to its end.
+        this._segments = this._segments.filter(s => s.until > heard);
     }
 
     private _event(at: number, name: string, extra: Partial<MusicEventInfo>, section: MusicSection | null): void {
@@ -372,13 +554,35 @@ export class MusicPlayer {
     }
 
     private _fire(name: string, at: number, section: MusicSection | null, extra: Partial<MusicEventInfo>, bar = 1, beat = 1): void {
-        fireAudioEvent(name, this.node, () => ({
-            source: 'music', event: name, music: this.name, node: this.node, section: section?.name ?? '', bar, beat, time: at, ...extra,
+        fireAudioEvent(name, this.channel, this.node, event => ({
+            source: 'music', event, music: this.name, node: this.node, section: section?.name ?? '', bar, beat, time: at, ...extra,
         }));
     }
 
-    /** Fire, in time order, everything heard in (a, b]: scheduled events, and the beats, bars and markers passed. */
+    /** An event-track event, by its name, on its track's channel (or the one its name says). */
+    private _fireTrack(track: number, index: number, at: number, section: MusicSection): void {
+        const d = this._data;
+        const t = eventTrackTimes(d)[track];
+        if (!t) return;
+        const ev = t.track.events[index];
+        const map = tempoMap(d);
+        const where = map.barAt(ev.beat);
+        const bar = where.bar - section.startBar + 1, beat = Math.floor(where.beatInBar + 1e-6) + 1;
+        fireAudioEvent(ev.name, eventChannelOr(t.track.channel, this.channel), this.node, event => ({
+            source: 'music', event, music: this.name, node: this.node, section: section.name, bar, beat, time: at,
+            track: t.track.name, songBeat: ev.beat,
+            ...(ev.value !== undefined ? { value: ev.value } : {}),
+            ...(ev.length ? { length: ev.length, duration: map.secondsAtBeat(ev.beat + ev.length) - map.secondsAtBeat(ev.beat) } : {}),
+        }));
+    }
+
+    /** Fire, in time order, everything heard in (a, b]: scheduled events, and the beats, bars and track events passed. */
     private _fireBetween(a: number, b: number): void {
+        // Nobody listens to anything: nothing to build (what was queued for this stretch is let go).
+        if (!hasScriptListeners()) {
+            if (this._events.length) this._events = this._events.filter(e => e.at > b);
+            return;
+        }
         const d = this._data;
         const out: { at: number; order: number; fire: () => void }[] = [];
         for (const e of this._events) {
@@ -402,11 +606,12 @@ export class MusicPlayer {
                 }
                 for (const c of crossings(d, seg.section, x, y, inclusive)) {
                     const at = seg.startedAt + (k * length + c.at - seg.startPos);
-                    const order = c.kind === 'Bar' ? 1 : c.kind === 'Beat' ? 2 : 3;
-                    out.push({ at, order, fire: () => {
-                        this._fire(c.kind, at, seg.section, c.name ? { name: c.name } : {}, c.bar, c.beat);
-                        if (c.kind === 'Marker' && c.name) this._fire(c.name, at, seg.section, { name: c.name }, c.bar, c.beat);
-                    } });
+                    out.push({ at, order: c.kind === 'Bar' ? 1 : 2, fire: () => this._fire(c.kind, at, seg.section, {}, c.bar, c.beat) });
+                }
+                // The event tracks' events, after the bar and beat they fall on.
+                for (const c of trackCrossings(d, seg.section, x, y, inclusive)) {
+                    const at = seg.startedAt + (k * length + c.at - seg.startPos);
+                    out.push({ at, order: 3, fire: () => this._fireTrack(c.track, c.index, at, seg.section) });
                 }
             }
         }

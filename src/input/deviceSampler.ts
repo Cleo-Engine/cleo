@@ -30,7 +30,7 @@ import type { GestureState, PointerSample } from "./gestures";
 import { createVirtualState, layoutVirtualControls, stepVirtualControls } from "./virtualControls";
 import type { VirtualLayout, VirtualState } from "./virtualControls";
 import { createDeviceSnapshot } from "./resolveActions";
-import type { DeviceSnapshot } from "./resolveActions";
+import type { DeviceSnapshot, InputEdge } from "./resolveActions";
 import type { TouchGestureConfig, VirtualControl } from "./actionMap";
 import { DEFAULT_TOUCH_CONFIG } from "./actionMap";
 import { isTextEntryEvent, isTextEntryTarget } from "./textEntry";
@@ -38,6 +38,20 @@ import { createPointerSpikeFilter, pointerSpike } from "./pointerFilter";
 
 /** What the sampler asks its owner before deciding whether to swallow a browser default. */
 export type BoundCodeTest = (code: string) => boolean;
+
+/**
+ * When an input event happened, on the `performance.now()` clock: its own `timeStamp`, which the browser takes when
+ * the OS reports the input, so a press is dated to the moment it was made and not to the frame that reads it. A
+ * missing or implausible one (a synthetic event, an old engine with epoch timestamps) falls back to now.
+ */
+export function eventTime(event: { timeStamp?: number } | null | undefined): number {
+    const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    const t = event?.timeStamp;
+    return typeof t === 'number' && Number.isFinite(t) && t > 0 && Math.abs(t - now) < 10_000 ? t : now;
+}
+
+const NO_CODES: ReadonlySet<string> = new Set<string>();
+const NO_EDGES: readonly InputEdge[] = [];
 
 /**
  * Whether a key event's browser default is cancelled while the game owns the keyboard (`preventDefault` on, and
@@ -95,6 +109,11 @@ export class DeviceSampler {
     private _abort: AbortController | null = null;
 
     private readonly _keys = new Set<string>();
+    /** Codes that went down / came up since the last sample: handed to the snapshot whole, then started afresh. */
+    private _keysPressed = new Set<string>();
+    private _keysReleased = new Set<string>();
+    /** Timestamped edges of keys and mouse buttons since the last sample, in arrival order. */
+    private _edges: InputEdge[] = [];
     private readonly _mouseButtons = new Set<MouseButton>();
     private _pointerLocked = false;
     /** Chromium's pointer-lock glitches: see pointerFilter.ts. */
@@ -211,6 +230,9 @@ export class DeviceSampler {
     /** Drop every held key/button and every in-flight gesture, keeping the listeners bound. */
     public resetState(): void {
         this._keys.clear();
+        this._keysPressed = new Set();
+        this._keysReleased = new Set();
+        this._edges = [];
         this._mouseButtons.clear();
         this._pressed.clear();
         this._released.clear();
@@ -267,8 +289,26 @@ export class DeviceSampler {
         for (const button of this._mouseButtons) this._held.set(button, (this._held.get(button) ?? 0) + dt);
         for (const button of [...this._held.keys()]) if (!this._mouseButtons.has(button)) this._held.delete(button);
 
+        // This frame's key presses, releases and edges go to the snapshot whole and the sampler starts afresh, so a
+        // snapshot kept past its frame still says what happened in it. Nothing happened on most frames: then the
+        // shared empties are handed out and nothing is allocated.
+        const keysPressed = this._keysPressed.size > 0 ? this._keysPressed : NO_CODES;
+        const keysReleased = this._keysReleased.size > 0 ? this._keysReleased : NO_CODES;
+        if (keysPressed !== NO_CODES) this._keysPressed = new Set();
+        if (keysReleased !== NO_CODES) this._keysReleased = new Set();
+        let edges: readonly InputEdge[] = NO_EDGES;
+        if (this._edges.length > 0 || virtual.edges.length > 0) {
+            edges = virtual.edges.length > 0
+                ? [...this._edges, ...virtual.edges].sort((a, b) => a.time - b.time)
+                : this._edges;
+            this._edges = [];
+        }
+
         this._snapshot = {
             keys: this._keys,
+            keysPressed,
+            keysReleased,
+            edges,
             mouseButtons: this._mouseButtons,
             mousePressed: this._pressed,
             mouseReleased: this._released,
@@ -380,13 +420,21 @@ export class DeviceSampler {
         if (isTextEntryEvent(event)) return;
         // A repeat is the OS auto-repeating a held key. The down-set already has it, and letting it
         // through would do nothing — but skipping it keeps the set honest for anything reading size.
-        if (!event.repeat) this._keys.add(event.code);
+        if (!event.repeat && !this._keys.has(event.code)) {
+            this._keys.add(event.code);
+            // Kept apart from the down-set as well: a tap let go before the next frame is still a press there.
+            this._keysPressed.add(event.code);
+            this._edges.push({ source: { device: 'key', code: event.code }, down: true, time: eventTime(event) });
+        }
         this._maybePreventKeyDefault(event);
     };
 
     private _onKeyUp = (event: KeyboardEvent): void => {
         // Released wherever focus is: a key held down outside a field and let go inside one still lets go.
-        this._keys.delete(event.code);
+        if (this._keys.delete(event.code)) {
+            this._keysReleased.add(event.code);
+            this._edges.push({ source: { device: 'key', code: event.code }, down: false, time: eventTime(event) });
+        }
         if (!isTextEntryEvent(event)) this._maybePreventKeyDefault(event);
     };
 
@@ -397,14 +445,30 @@ export class DeviceSampler {
 
     private _onBlur = (): void => {
         // Everything held is now un-releasable, so let it all go. The resolver turns each of these into
-        // a one-frame `canceled`, which is exactly what a script wants on alt-tab.
+        // a one-frame `canceled`, which is exactly what a script wants on alt-tab. Each is a release now, too,
+        // so whatever a press began (a charge, a hold) ends.
+        const time = eventTime(null);
+        for (const code of this._keys) {
+            this._keysReleased.add(code);
+            this._edges.push({ source: { device: 'key', code }, down: false, time });
+        }
+        for (const button of this._mouseButtons) {
+            this._released.add(button);
+            this._edges.push({ source: { device: 'mouse', button }, down: false, time });
+        }
         this._keys.clear();
         this._mouseButtons.clear();
     };
 
     private _onMouseDown = (event: MouseEvent): void => {
         const button = MOUSE_BUTTONS[event.button];
-        if (button) { if (!this._mouseButtons.has(button)) this._pressed.add(button); this._mouseButtons.add(button); }
+        if (button) {
+            if (!this._mouseButtons.has(button)) {
+                this._pressed.add(button);
+                this._edges.push({ source: { device: 'mouse', button }, down: true, time: eventTime(event) });
+            }
+            this._mouseButtons.add(button);
+        }
         this._updatePosition(event);
         if (this.pointerLockOnClick && !this.cursorHeld && event.button === 0) this.requestPointerLock();
         if (this.preventDefault) {
@@ -419,7 +483,10 @@ export class DeviceSampler {
 
     private _onMouseUp = (event: MouseEvent): void => {
         const button = MOUSE_BUTTONS[event.button];
-        if (button) { if (this._mouseButtons.delete(button)) this._released.add(button); }
+        if (button && this._mouseButtons.delete(button)) {
+            this._released.add(button);
+            this._edges.push({ source: { device: 'mouse', button }, down: false, time: eventTime(event) });
+        }
     };
 
     private _onMouseMove = (event: MouseEvent): void => {
@@ -491,7 +558,7 @@ export class DeviceSampler {
     private _pushSample(event: PointerEvent, phase: PointerSample['phase']): void {
         const rect = this._canvas?.getBoundingClientRect();
         const x = event.clientX - (rect?.left ?? 0), y = event.clientY - (rect?.top ?? 0);
-        this._samples.push({ id: event.pointerId, x, y, phase });
+        this._samples.push({ id: event.pointerId, x, y, phase, time: eventTime(event) });
         if (phase === 'down' || phase === 'move') this._setPointer(rect, x, y);
     }
 

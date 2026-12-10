@@ -14,7 +14,7 @@ import { isEditorOwnedName, relativeNodePath, type NameKind, type Node, type Sce
 import type { StringArgument } from '@cleo/app-kit/code/cleoTsAnalysis'
 import type { StringChoice } from '@cleo/app-kit/code/tsCompletions'
 import { getScriptIdOf } from '../../../utils/scripts'
-import { pickChoices, type PickContext } from './pickSources'
+import { eventChoices, pickChoices, type PickContext } from './pickSources'
 import { nodeClassName, pathFrom } from './scriptDrops'
 
 /** Every node of `scenes` that runs `scriptId`, in tree order. */
@@ -70,6 +70,25 @@ const CALL_KINDS: Readonly<Record<string, NameKind>> = {
   instantiate: 'template',
   playAnimationByName: 'clip',
   '@onAction': 'action', '@onTap': 'action', '@onHold': 'action',
+}
+
+/**
+ * Engine calls whose string parameter is an event's name (`channel:Name`): those that listen (which may name a whole
+ * channel, `channel:*`) and those that send.
+ */
+const EVENT_CALLS: Readonly<Record<string, 'listen' | 'send'>> = {
+  '@onEvent': 'listen', '@eventListener': 'listen', 'Events.on': 'listen', 'Events.once': 'listen', 'Events.off': 'listen',
+  'Events.next': 'listen', 'Events.hasListeners': 'listen', 'Events.route': 'listen', 'GameEvents.on': 'listen',
+  'GameEvents.off': 'listen', listen: 'listen', addEventListener: 'listen', removeEventListener: 'listen',
+  '@eventDispatch': 'send', 'Events.emit': 'send', 'Events.publish': 'send', 'Events.post': 'send', 'Events.send': 'send',
+  'Events.emitAsync': 'send', 'GameEvents.emit': 'send', dispatchEvent: 'send', sendEvent: 'send',
+}
+
+/** Whether `arg` is an event name a call listens to or sends, as {@link kindOf} reads its call. */
+export function eventCallOf(arg: StringArgument): 'listen' | 'send' | null {
+  if (!arg.engine || arg.argIndex !== 0) return null
+  const key = arg.decorator ? `@${arg.callee}` : arg.receiver && /^[A-Z]/.test(arg.receiver) ? `${arg.receiver}.${arg.callee}` : arg.callee
+  return EVENT_CALLS[key] ?? null
 }
 
 const MAX_PATHS = 400
@@ -137,6 +156,10 @@ export function stringChoices(arg: StringArgument, anchor: Node | null, ctx: Pic
     if (!anchor) return []
     return nodesOf(anchor).filter(n => n !== anchor).map(n => ({ value: relativeNodePath(anchor, n) ?? n.name, detail: nodeClassName(n) }))
   }
+
+  // An event's name: what the tree's music, dialogue and animators fire.
+  const eventCall = eventCallOf(arg)
+  if (eventCall) return root ? eventChoices(root, eventCall === 'listen').map(c => ({ value: c.value, label: c.label, detail: c.group })) : []
 
   const kind = kindOf(arg)
   const on = anchor ?? root

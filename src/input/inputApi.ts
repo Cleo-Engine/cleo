@@ -17,6 +17,7 @@ import { InputSystem, bindingFamily as bindingFamilyOf } from "./inputSystem";
 import type { ActionListener, Unsubscribe } from "./inputSystem";
 import type { ActionState } from "./actionMap";
 import type { BindingSlot } from "./inputSystem";
+import type { InputPress } from "./resolveActions";
 import type { BindingSource, DeviceKind } from "./inputSources";
 import { sourceLabel } from "./inputSources";
 import { featureFactory } from "../core/features/registry";
@@ -58,6 +59,16 @@ export const Input = {
     /** Seconds the action has been held, or 0. Reset on release. */
     heldSeconds(action: string): number {
         return InputSystem.instance.heldSeconds(action);
+    },
+
+    /**
+     * The action's presses (`down: true`) and releases this frame, each with the `time` the device reported it
+     * (ms on the `performance.now()` clock), in time order. Empty on most frames; several when the player is quick
+     * or two of its keys go down together. Judge timing by these rather than by the frame: a frame is 16 ms or
+     * more, a press's own time is exact. Only keys, mouse buttons, pad buttons and on-screen buttons report them.
+     */
+    presses(action: string): readonly InputPress[] {
+        return InputSystem.instance.presses(action);
     },
 
     /** `idle` | `started` | `performed` | `canceled`. The same value a node's `onAction` receives. */

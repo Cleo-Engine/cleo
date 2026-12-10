@@ -199,3 +199,74 @@ export function barTicks(g: BarGrid, from: number, to: number, pxPerSec: number,
   }
   return out;
 }
+
+/**
+ * Musical time whose tempo or meter may change along the way: song beats (from 0 at bar 1 beat 1) and seconds, both
+ * ways, and the bars. The engine's tempo map (cleo `tempoMap`) is one; `constantBeatClock` makes one of a BarGrid.
+ */
+export interface BeatClock {
+  secondsAtBeat(beat: number): number;
+  beatAtSeconds(t: number): number;
+  /** The song beat bar `bar` (1-based) starts at. */
+  beatAtBar(bar: number): number;
+  /** The bar (1-based) a beat falls in, how far into it (beats, from 0), and that bar's beats. */
+  barAt(beat: number): { bar: number; beatInBar: number; beatsPerBar: number };
+}
+
+/** A BarGrid as a BeatClock (its offset kept: seconds are timeline seconds). */
+export function constantBeatClock(g: BarGrid): BeatClock & { grid: BarGrid } {
+  const spb = beatSeconds(g), per = Math.max(1, g.beatsPerBar), o = g.offset ?? 0;
+  return {
+    grid: g,
+    secondsAtBeat: beat => o + beat * spb,
+    beatAtSeconds: t => (t - o) / spb,
+    beatAtBar: bar => (bar - 1) * per,
+    barAt: beat => {
+      const bars = Math.floor(beat / per + 1e-9);
+      return { bar: bars + 1, beatInBar: Math.max(0, beat - bars * per), beatsPerBar: per };
+    },
+  };
+}
+
+/** `t` on the nearest 1/`division` of a beat of the clock. */
+export function snapToBeatClock(clock: BeatClock, t: number, division = 1): number {
+  const d = Math.max(1, division);
+  return clock.secondsAtBeat(Math.round(clock.beatAtSeconds(t) * d) / d);
+}
+
+/**
+ * The ruler's ticks on a beat clock from `from` to `to` seconds: as barTicks, bar by bar, so bars stay where they
+ * are when the tempo or the meter changes. A constant clock (`constantBeatClock`) gives barTicks' own.
+ */
+export function beatClockTicks(clock: BeatClock, from: number, to: number, pxPerSec: number, minMajorPx = 60, minMinorPx = 8): BarTick[] {
+  const grid = (clock as { grid?: BarGrid }).grid;
+  if (grid) return barTicks(grid, from, to, pxPerSec, minMajorPx, minMinorPx);
+  const barStart = (bar: number) => clock.secondsAtBeat(clock.beatAtBar(bar));
+  const firstBar = Math.max(1, clock.barAt(clock.beatAtSeconds(Math.max(0, from))).bar);
+  // How many bars between labels: the fewest that are at least minMajorPx apart where bars are shortest in view.
+  let shortest = Infinity;
+  for (let bar = firstBar; barStart(bar) <= to && bar < firstBar + 4096; bar++) shortest = Math.min(shortest, barStart(bar + 1) - barStart(bar));
+  if (!Number.isFinite(shortest)) shortest = barStart(firstBar + 1) - barStart(firstBar);
+  let barsPerMajor = 1;
+  while (barsPerMajor * shortest * pxPerSec < minMajorPx && barsPerMajor < 1024) barsPerMajor *= 2;
+  const out: BarTick[] = [];
+  for (let bar = firstBar; ; bar++) {
+    const t = barStart(bar);
+    if (t > to + 1e-6 || out.length > 5000) break;
+    const length = barStart(bar + 1) - t;
+    const major = (bar - 1) % barsPerMajor === 0;
+    if (t >= from - 1e-6) {
+      if (major) out.push({ t, major, label: String(bar) });
+      else if (length * pxPerSec >= minMinorPx) out.push({ t, major });
+    }
+    // The beats between, where they are far enough apart.
+    const per = clock.barAt(clock.beatAtBar(bar)).beatsPerBar;
+    const first = clock.beatAtBar(bar);
+    if (length / per * pxPerSec >= minMinorPx)
+      for (let b = 1; b < per; b++) {
+        const bt = clock.secondsAtBeat(first + b);
+        if (bt >= from - 1e-6 && bt <= to + 1e-6) out.push({ t: bt, major: false });
+      }
+  }
+  return out;
+}

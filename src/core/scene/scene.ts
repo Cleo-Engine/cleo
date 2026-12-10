@@ -712,7 +712,7 @@ export class Scene {
      *
      * @param nameOrId Template name (what you called it in Studio) or its id.
      * @param options  Parent/name/transform overrides for the new root.
-     * @param prepare  @internal A last edit to the copy's JSON before it is parsed (the save system's restore).
+     * @param prepare  The engine's own: a last edit to the copy's JSON before it is parsed (the save system's restore).
      * @returns The new node, or `null` if there is no such template — which is also logged.
      */
     public instantiate(nameOrId: string, options: InstantiateOptions = {}, prepare?: (json: any) => void): Node | null {

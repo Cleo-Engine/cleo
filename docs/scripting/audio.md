@@ -78,7 +78,7 @@ A [Dialogue](../studio/dialogue.md) node plays lines with voices and captions; `
 
 ```ts
 import { DialogueNode, Captions } from 'cleo'
-import { onDialogueEvent } from 'cleo/decorators'
+import { onEvent } from 'cleo/decorators'
 
 const talk = this.findNode('Intro Talk') as DialogueNode
 talk.play() ; talk.playLine('greet') ; talk.skip() ; talk.stop()
@@ -87,9 +87,12 @@ talk.isPlaying ; talk.currentLine ; talk.finished
 Captions.enabled = true ; Captions.sfx = false ; Captions.size = 'large'   // kept between sessions
 Captions.show('The radio crackles', { seconds: 3 })
 
-@onDialogueEvent('Line') said(info) { this.portrait.show(info.speaker) }
-@onDialogueEvent('DialogueEnd', { dialogue: 'Intro' }) done() { this.openGate() }
+@onEvent('dialogue:Line') said(info) { this.portrait.show(info.speaker) }
+@onEvent('dialogue:DialogueEnd', { where: { dialogue: 'Intro' } }) done() { this.openGate() }
 ```
+
+A Dialogue node fires on the `dialogue` channel unless its **Channel** names another. A line's event can name
+one itself: `fx:Reveal` fires `Reveal` on `fx`.
 
 ## Music
 
@@ -97,16 +100,72 @@ A [Music](../studio/music.md) node plays a song: sections on the audio clock, mo
 
 ```ts
 import { MusicNode } from 'cleo'
-import { onMusicEvent } from 'cleo/decorators'
+import { onEvent } from 'cleo/decorators'
 
 const music = this.findNode('Score') as MusicNode
 music.play() ; music.stop(1)                 // from the start section; a 1 s fade out
 music.goTo('Combat')                         // when the song's rule says (`{ at: 'bar', fade: 2 }` overrides it)
 music.stinger('Victory') ; music.intensity = 0.8 ; music.setLayer('Drums', -12, 2)
 music.section ; music.bar ; music.beat ; music.isPlaying
+music.songTime ; music.songBeat ; music.beatPhase   // as heard, smooth from frame to frame
 
-@onMusicEvent('Beat', { section: 'Combat' }) pulse(info) { this.light.intensity = 2 }
+@onEvent('music:Beat', { where: { section: 'Combat' } }) pulse(info) { this.light.intensity = 2 }
 ```
+
+A Music node fires on the `music` channel unless its **Channel** names another: two songs playing at once, each on a
+channel of its own, are told apart that way.
+
+### The music clock
+
+Music keeps time by the audio clock as the player **hears** it: the moment a sound leaves the speakers, which is
+the output delay (a few ms on wired speakers, 100 ms or more on Bluetooth) after the audio is made. Events fire,
+and every read below moves, on that clock.
+
+```ts
+music.songTime        // seconds from bar 1 beat 1 of what is heard (a loop going round comes back to its start)
+music.songBeat        // beats from bar 1 beat 1, with the fraction
+music.beatPhase       // 0..1 through the beat: 0 on the beat. Animate a pulse or a bob by it
+music.heardTime       // the audio-clock time heard now: what a music event's info.time is on
+music.timeline()      // the song's playback for the next 4 s: what is scheduled, then what it will play by itself
+
+// A press against the beat: what the player heard at the moment they pressed, exact whatever the frame rate.
+for (const press of Input.presses('Attack')) {
+  if (!press.down) continue
+  const off = music.offBeat(press)        // s from the nearest beat: negative early, positive late; null if silent
+  if (off !== null && Math.abs(off) < 0.08) this.onBeatAttack()
+}
+music.timeOfPress(press)                  // the audio-clock time it was heard at
+```
+
+`AudioManager.Instance.clock` is the clock itself (`heardNow()`, `ctxAtPerf(ms)`, `perfAtCtx(t)`, `outputDelay`):
+what maps an input event's time onto the audio clock and back. The music clock does not follow `Game.timeScale`: a
+hit-stop or slow motion slows the game, never the song. The tempo map behind every beat is `tempoMap(song)`
+(`secondsAtBeat`, `beatAtSeconds`, `beatAtBar`, `barAt`).
+
+A game played to the music (presses on the beat, cues to hit as they come) is made of these pieces and the song's
+[event tracks](../studio/music.md#event-tracks-and-channels): lay the cues out as events (a track per kind, a lasting
+event for a held one, its value for anything else), hear them as they pass with `@onEvent('cues:*')`, and show the ones
+coming up from the playback ahead, each at the heard time it will sound:
+
+```ts
+import { eventTrackTimes } from 'cleo'
+
+const now = music.heardTime, ahead = 2
+const times = eventTrackTimes(music.music)              // per track: its events' song seconds, in order
+for (const span of music.timeline(now, now + ahead)) {  // the playback ahead, a loop going round included
+  const end = span.songStart + (span.ctxEnd - span.ctxStart)
+  times.forEach(({ track, secs }) => secs.forEach((s, i) => {
+    if (s < span.songStart || s >= end) return
+    const at = span.ctxStart + (s - span.songStart)     // the heard time it sounds at
+    if (at < now || at >= now + ahead) return
+    this.showCue(`${span.serial}.${span.pass}.${track.id}.${i}`, track.events[i], at - now)   // id, event, s until
+  }))
+}
+```
+
+Each press is then `music.timeOfPress(press)` against that time: how early or late the player was, exact whatever the
+frame rate. A delay the engine cannot see (a TV's picture, a wireless pad) is the game's to take off: an offset the
+player sets in its options, kept in their [save](save-game.md).
 
 ## Surfaces
 

@@ -13,7 +13,7 @@ Read [Getting started](getting-started.md) first — it is short and everything 
 | [Getting started](getting-started.md) | What a script is, how it attaches, what you may and may not write |
 | [Decorators](decorators.md) | `@child`, `@find`, `@onAction`, `@save`, `@options`: finding nodes, routing input and marking fields |
 | [Attribute types](attribute-types.md) | `Color`, `Vec3`, `Material`, `Texture`, `Sound`, `LightNode`, `ClipName`, …: what an attribute's type edits and holds |
-| [Events](events.md) | Channels, events at nodes, sync / async / deferred, `@onEvent`, `@eventListener`, `@eventDispatch`, `@observable`, `@onClipEvent` |
+| [Events](events.md) | Channels, events at nodes, sync / async / deferred, `@onEvent`, `@eventListener`, `@eventDispatch`, `@observable`, whole channels (`'lights:*'`), the music, dialogue and animation channels |
 | [Lifecycle](lifecycle.md) | Every hook, when it runs, timers, spawning and despawning |
 | [Node API](node-api.md) | Transforms, hierarchy, finding nodes, variables, visibility |
 | [Motion and physics](motion-and-physics.md) | Bodies, velocity, measured motion, grounding, raycasts, collisions, ragdolls |

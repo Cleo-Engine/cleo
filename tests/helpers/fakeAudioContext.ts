@@ -82,8 +82,27 @@ export class FakeAudioContext {
     sampleRate = 48000;
     readonly destination: FakeNode;
     readonly listener = {};
+    /** Running unless a test says otherwise (`suspend()`/`resume()` set it). */
+    state: 'running' | 'suspended' | 'closed' = 'running';
+    /** Seconds of output delay a test gives the context (audioClock.ts reads them). */
+    outputLatency = 0;
+    baseLatency = 0;
+    /**
+     * What `getOutputTimestamp()` answers; absent: the context time `currentTime - outputLatency - baseLatency`
+     * heard at `performance.now()`. A test may set `outputTimestamp` to any reading, a bad one included.
+     */
+    outputTimestamp: { contextTime: number; performanceTime: number } | null = null;
 
     constructor() { this.destination = new FakeNode('destination', this); }
+
+    getOutputTimestamp(): { contextTime: number; performanceTime: number } {
+        return this.outputTimestamp ?? {
+            contextTime: Math.max(0, this.currentTime - this.outputLatency - this.baseLatency),
+            performanceTime: performance.now(),
+        };
+    }
+    suspend(): Promise<void> { this.state = 'suspended'; return Promise.resolve(); }
+    resume(): Promise<void> { this.state = 'running'; return Promise.resolve(); }
 
     createGain(): FakeNode { return new FakeNode('gain', this, { gain: 1 }); }
     createBiquadFilter(): FakeNode {

@@ -1,22 +1,38 @@
 /**
- * The `audio` event channel: what the sound does that game logic follows. Music fires its sections, bars, beats,
- * markers and stingers here; dialogue its lines. Each is fired AT the node that plays it (so `@eventListener` on it or
- * an ancestor hears it), then broadcast to the channel's own listeners (`@onEvent('audio:Bar')`, `@onMusicEvent`).
+ * What the sound does that game logic follows, as events: a Music node's sections, bars, beats, stingers and its
+ * song's event tracks, a Dialogue node's lines. Each node fires on a channel of its own choosing (`channel`; by
+ * default `music` and `dialogue`): AT the node (so `@eventListener` on it or an ancestor hears it), then to the
+ * channel's own listeners (`@onEvent('music:Bar')`, `@onEvent('music:*')`). A name an author wrote (a dialogue line's
+ * event, an event track's) may say another channel: `'fx:Reveal'`.
  *
  * A leaf: it imports only the event hub, so the music player and the nodes can both use it.
  */
 
-import { getChannel, hasScriptListeners } from '../core/events/hub';
+import { ANY_EVENT } from '../core/events/emitter';
+import { isChannelName, resolveEvent, hasScriptListeners } from '../core/events/hub';
 
-export const AUDIO_CHANNEL = 'audio';
+/** The channel a Music node fires on unless it names another. */
+export const MUSIC_CHANNEL = 'music';
+/** The channel a Dialogue node fires on unless it names another. */
+export const DIALOGUE_CHANNEL = 'dialogue';
 
-/** The music events: also each marker's own name, fired as itself. */
-export type MusicEventName = 'MusicStart' | 'MusicEnd' | 'Section' | 'Transition' | 'Bar' | 'Beat' | 'Marker' | 'Stinger' | 'Loop';
+/** The events a Music node fires of its own (an event track's events are named by the song). */
+export const MUSIC_EVENTS = ['MusicStart', 'MusicEnd', 'Section', 'Transition', 'Bar', 'Beat', 'Stinger', 'Loop'] as const;
+export type MusicEventName = typeof MUSIC_EVENTS[number];
+
+/** The events a Dialogue node fires of its own (a line's own event is named by the dialogue). */
+export const DIALOGUE_EVENTS = ['DialogueStart', 'Line', 'LineEnd', 'DialogueEnd'] as const;
+export type DialogueEventName = typeof DIALOGUE_EVENTS[number];
+
+/** The channel `raw` names when it can name one, else `fallback`: how a node reads the Channel typed into it. */
+export function eventChannelOr(raw: string | null | undefined, fallback: string): string {
+    return typeof raw === 'string' && raw !== '' && isChannelName(raw) ? raw : fallback;
+}
 
 /** What a music event carries. */
 export interface MusicEventInfo {
     source: 'music';
-    /** The event's name ('Bar', 'Section', a marker's name…). */
+    /** The event's name ('Bar', 'Section', an event track's event…). */
     event: string;
     /** The music asset's name. */
     music: string;
@@ -29,14 +45,18 @@ export interface MusicEventInfo {
     beat: number;
     /** Audio-clock seconds it happened at. */
     time: number;
-    /** A transition's sections, a stinger's or marker's name. */
+    /** A transition's sections, a stinger's name. */
     from?: string;
     to?: string;
     name?: string;
+    /** An event track's event: its track (the name), its song beat (from 0 at bar 1), its value. */
+    track?: string;
+    songBeat?: number;
+    value?: string | number;
+    /** An event track's event that lasts: in beats, and in seconds. */
+    length?: number;
+    duration?: number;
 }
-
-/** The dialogue events: also each line's own event name. */
-export type DialogueEventName = 'DialogueStart' | 'DialogueEnd' | 'Line' | 'LineEnd';
 
 /** What a dialogue event carries. */
 export interface DialogueEventInfo {
@@ -55,12 +75,13 @@ export interface DialogueEventInfo {
 }
 
 /**
- * Fire an audio event at `target` (bubbling, then broadcast). Builds nothing when no script listens: the info is
- * made by `info()` only for a listener.
+ * Fire an audio event at `target` (bubbling, then broadcast) on `channel`, or on the channel `name` itself says
+ * (`'fx:Reveal'`). Builds nothing when no script listens: the info is made by `info(plainName)` only for a listener.
+ * A name that is just `'*'` (an author's typo: it can't be sent) fires nothing.
  */
-export function fireAudioEvent(name: string, target: object | null, info: () => MusicEventInfo | DialogueEventInfo): void {
+export function fireAudioEvent(name: string, channel: string, target: object | null, info: (event: string) => MusicEventInfo | DialogueEventInfo): void {
     if (!hasScriptListeners()) return;
-    const channel = getChannel(AUDIO_CHANNEL);
-    if (!channel.hasListeners(name)) return;
-    channel.fire(name, [info()], target);
+    const [ch, plain] = resolveEvent(name, channel);
+    if (plain === ANY_EVENT || !ch.hasListeners(plain)) return;
+    ch.fire(plain, [info(plain)], target);
 }

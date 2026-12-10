@@ -3,7 +3,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { Node } from "./node";
 import { AudioManager } from "../../../audio/audioManager";
 import { captionStore } from "../../../audio/captions";
-import { fireAudioEvent, type DialogueEventInfo } from "../../../audio/audioEvents";
+import { DIALOGUE_CHANNEL, eventChannelOr, fireAudioEvent, type DialogueEventInfo } from "../../../audio/audioEvents";
 import { defaultDialogue, dialogueLine, parseDialogue, type DialogueData, type DialogueLine } from "../../../audio/dialogue/dialogueData";
 import { captionAt, lineDuration } from "../../../audio/dialogue/dialogueTimeline";
 import { clamp01, finiteOr } from "../../math";
@@ -20,6 +20,8 @@ export interface DialogueNodeOptions {
     captions?: boolean;
     /** 0..1 over every line's voice. */
     volume?: number;
+    /** The event channel it fires on; absent, empty or not a channel name: `dialogue`. */
+    channel?: string;
 }
 
 /** A line playing: its voice (a one-shot of its sample), when it began, how long it lasts, its caption. */
@@ -36,8 +38,9 @@ interface Playing {
 /**
  * Dialogue: plays a conversation (a `.dialogue` asset, embedded like a sequence: `dialogueId` records where the copy came
  * from) a line at a time — each line's voice at its speaker, its caption following the voice's timed segments, a gap,
- * then the next — or, in random mode, one bark each play, never the one before. Fires its lines on the `audio` event
- * channel at itself (`@onDialogueEvent`): DialogueStart, Line, each line's own event, LineEnd, DialogueEnd.
+ * then the next — or, in random mode, one bark each play, never the one before. Fires its lines at itself on its event
+ * channel (`dialogue` unless it names another): DialogueStart, Line, each line's own event (`'fx:Reveal'` goes to
+ * the fx channel), LineEnd, DialogueEnd.
  *
  *   talk.play()            // from the first line
  *   talk.playLine('greet') // one line
@@ -51,6 +54,7 @@ export class DialogueNode extends Node {
     public spatial: boolean;
     public captions: boolean;
     private _volume: number;
+    private _channel: string;
 
     private _playing: Playing | null = null;
     /** Seconds left of the gap before the next line, or -1. */
@@ -72,7 +76,14 @@ export class DialogueNode extends Node {
         this.spatial = options.spatial !== false;
         this.captions = options.captions !== false;
         this._volume = clamp01(finiteOr(options.volume, 1));
+        this._channel = typeof options.channel === 'string' ? options.channel : '';
     }
+
+    /** The event channel it fires on, as typed: '' (or a name that can't be a channel) fires on `dialogue`. */
+    public get channel(): string { return this._channel; }
+    public set channel(v: string) { this._channel = typeof v === 'string' ? v.trim() : ''; }
+    /** The channel its events are on now: {@link channel} when it names one, else `dialogue`. */
+    public get eventChannel(): string { return eventChannelOr(this._channel, DIALOGUE_CHANNEL); }
 
     public get dialogue(): DialogueData { return this._dialogue; }
     public set dialogue(d: DialogueData) {
@@ -245,10 +256,10 @@ export class DialogueNode extends Node {
     }
 
     private _fire(name: string, line: DialogueLine | null, index: number): void {
-        fireAudioEvent(name, this, (): DialogueEventInfo => {
+        fireAudioEvent(name, this.eventChannel, this, (event): DialogueEventInfo => {
             const speaker = line ? this._speakerOf(line) : null;
             return {
-                source: 'dialogue', event: name, dialogue: this.dialogueName, node: this,
+                source: 'dialogue', event, dialogue: this.dialogueName, node: this,
                 line: line?.id ?? '', index, speaker: speaker?.name ?? '', text: line?.text ?? '',
             };
         });
@@ -263,6 +274,7 @@ export class DialogueNode extends Node {
             dialogue: {
                 dialogueId: this.dialogueId, dialogueName: this.dialogueName, dialogue: structuredClone(this._dialogue),
                 playOnStart: this.playOnStart, spatial: this.spatial, captions: this.captions, volume: this._volume,
+                ...(this._channel ? { channel: this._channel } : {}),
             },
         };
     }

@@ -279,3 +279,7 @@ export const MetronomeIcon = (props: IconProps) => (
 export const CaptionIcon = (props: IconProps) => (
   <Glyph {...props}><rect x='3' y='5' width='18' height='12' rx='2' /><path d='M7 9.5h10M7 13h6' /><path d='M9 17l-2 3.5L12 17' /></Glyph>
 );
+/** A waveform with a mark where a sound starts: an onset. */
+export const OnsetIcon = (props: IconProps) => (
+  <Glyph {...props}><path d='M3 12h3M9 7v10M12 4v16M15 9v6M18 11v2M21 12h0' /><path d='M7.5 3v18' strokeDasharray='2 2' strokeOpacity='0.7' /></Glyph>
+);

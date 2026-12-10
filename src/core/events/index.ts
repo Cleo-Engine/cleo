@@ -1,6 +1,6 @@
 // The event system: channels on a hub, delivered sync, async or deferred, to listeners on the channel or on a node.
 // See hub.ts for the tour, and docs/scripting/events.md for what scripts see.
-export { Emitter } from './emitter';
+export { Emitter, ANY_EVENT } from './emitter';
 export { ChannelEmitter } from './channelEmitter';
 export type { EventListenerFn, EventWhere, ListenOptions, ListenerRecord, ListenerList } from './emitter';
 export { CleoEvent } from './event';
@@ -17,7 +17,7 @@ export { setEventTransportResolver, routeEvent } from './broker';
 export type { EventTransport, EventTransportResolver, TransportResult, RemoteEventTarget, EventDestination, EventRoute } from './broker';
 export {
     Events, CANCEL_EVENT, DEFAULT_CHANNEL, ANIMATION_CHANNEL, ENGINE_CHANNEL, UI_CHANNEL,
-    getChannel, allChannels, splitEventName, resolveEvent, flushChannels, flushAllChannels, resetScriptChannels, hasScriptListeners,
+    getChannel, allChannels, splitEventName, resolveEvent, isChannelName, eventNames, flushChannels, flushAllChannels, resetScriptChannels, hasScriptListeners,
     removeChannelListenersOwnedBy, listenOwned, sendEvent, fireEvent, discardQueuedFor, receiveRemoteEvent,
     addTargetListener, removeTargetListener, hasTargetListener, releaseTarget, dispatchAt, dispatchDownAt,
 } from './hub';

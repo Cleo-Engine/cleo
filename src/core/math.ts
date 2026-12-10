@@ -78,6 +78,16 @@ export function finiteOrUndefined(v: unknown): number | undefined {
     return typeof v === 'number' && Number.isFinite(v) ? v : undefined;
 }
 
+/** The first index of ascending `sorted` whose value is >= `value` (`sorted.length` when none is). A binary search. */
+export function lowerBound(sorted: ArrayLike<number>, value: number): number {
+    let lo = 0, hi = sorted.length;
+    while (lo < hi) {
+        const mid = (lo + hi) >> 1;
+        if (sorted[mid] < value) lo = mid + 1; else hi = mid;
+    }
+    return lo;
+}
+
 /** `v` when it is a finite number no less than 0, else `fallback`: for tuning that cannot be negative. */
 export function nonNegativeOr(v: unknown, fallback: number): number {
     return typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : fallback;

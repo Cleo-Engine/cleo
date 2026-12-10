@@ -47,7 +47,7 @@ The selected line.
 | **Voice** | The sound sample that says it. None: the caption shows for the line's hold, in silence. |
 | **Slice** | One slice of the sample, for a recording of many lines. |
 | **Caption** | What is said, as captions show it (the whole line, when it has no segments). |
-| **Event** | An event the line fires as it starts: `@onDialogueEvent('Reveal')`. |
+| **Event** | An event the line fires as it starts: `Reveal` on the node's channel (`@onEvent('dialogue:Reveal')`), or `fx:Reveal` on another. |
 | **Hold** | Seconds a line without a voice shows for. |
 
 ## The Dialogue node
@@ -62,10 +62,13 @@ shows the line being said.
 | **Spatial** | Each voice comes from its speaker's node (or this one), heard by distance. Off: heard flat, everywhere (a narrator, a radio call). |
 | **Captions** | Show its lines as captions, when the player has captions on. |
 | **Volume** | Its voices' level. |
+| **Channel** | The event channel it fires on. Empty: `dialogue`. |
 
 From a script: `talk.play()`, `talk.playLine('greet')`, `talk.skip()`, `talk.stop()`, `talk.isPlaying`,
-`talk.currentLine`, `talk.finished`. It fires, on the `audio` channel, **DialogueStart**, **Line** (each line as it
-starts), each line's own event, **LineEnd** and **DialogueEnd**: a script listens with `@onDialogueEvent`.
+`talk.currentLine`, `talk.finished`. It fires, on its channel (`dialogue` unless its **Channel** names another),
+**DialogueStart**, **Line** (each line as it starts), each line's own event, **LineEnd** and **DialogueEnd**: a script
+listens with `@onEvent('dialogue:Line')`, or `@onEvent('dialogue:Line', { where: { speaker: 'Mara' } })` for one
+speaker's.
 
 ## Captions
 
@@ -90,4 +93,4 @@ yet.
 ## See also
 
 - [Audio](audio.md) — samples, slices and the Voice bus dialogue plays on.
-- [Events](../scripting/events.md) — `@onDialogueEvent`.
+- [Events](../scripting/events.md) — listening on a channel, `@onEvent('dialogue:Line')`.
