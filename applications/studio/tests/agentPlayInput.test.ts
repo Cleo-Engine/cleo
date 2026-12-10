@@ -30,7 +30,7 @@ describe('play input', () => {
     expect(resolveAction(map, 'Move.right')).toEqual({ key: 'KeyD' })
     expect(() => resolveAction(map, 'Dash')).toThrow(/No input action "Dash"\. Actions: Jump, Fire, Move, Aim/)
     expect(() => resolveAction(map, 'Move.down')).toThrow(/Its parts: Move\.up, Move\.right/)
-    expect(() => resolveAction(map, 'Aim')).toThrow(/no key or mouse binding/)
+    expect(() => resolveAction(map, 'Aim')).toThrow(/no key, mouse or pad button binding/)
   })
 
   it('plans presses and releases on one clock, releases first when they meet a press', () => {
@@ -69,8 +69,30 @@ describe('play input', () => {
 
   it('refuses an input that asks for nothing, for two things, or names a key wrongly', () => {
     expect(() => planInput([{ at: 0 }], map)).toThrow(/input 1: says nothing/)
-    expect(() => planInput([{ at: 0, key: 'KeyW', action: 'Jump' }], map)).toThrow(/one of key, action or mouse/)
+    expect(() => planInput([{ at: 0, key: 'KeyW', action: 'Jump' }], map)).toThrow(/one of key, action, mouse or pad/)
     expect(() => planInput([{ at: 0, key: 'w' }], map)).toThrow(/not a KeyboardEvent\.code/)
+  })
+
+  it('holds a pad button, pushes a stick and lets go, on the player\'s pad', () => {
+    const steps = planInput([{ at: 0.2, pad: 'a', hold: 0.5 }, { at: 0.3, stick: 'left', axis: [0, 2], hold: 1, player: 1 }], map)
+    expect(steps).toEqual([
+      { t: 0.2, kind: 'pad', player: 0, button: 0, value: 1 },
+      { t: 0.3, kind: 'stick', player: 1, stick: 'left', x: 0, y: 1 },
+      { t: 0.7, kind: 'pad', player: 0, button: 0, value: 0 },
+      { t: 1.3, kind: 'stick', player: 1, stick: 'left', x: 0, y: 0 },
+    ])
+    expect(() => planInput([{ at: 0, pad: 'triangle' }], map)).toThrow(/"triangle" is no gamepad button: a, b, x, y/)
+    expect(() => planInput([{ at: 0, stick: 'left' }], map)).toThrow(/axis \[x, y\]/)
+    // An action bound only to the pad is pressed there.
+    const padOnly: InputMap = { ...map, maps: [{ name: 'Gameplay', enabled: true, actions: [{ name: 'Dash', kind: 'button', bindings: [{ id: 'd', source: { device: 'gamepad', button: 'b', player: 2 } }] }] }] }
+    expect(planInput([{ at: 0, action: 'Dash' }], padOnly)[0]).toEqual({ t: 0, kind: 'pad', player: 2, button: 1, value: 1 })
+  })
+
+  it('touches down, swipes to `to`, and lifts', () => {
+    const steps = planInput([{ at: 1, touch: [100, 200], to: [300, 200], hold: 0.1 }], map)
+    expect(steps[0]).toEqual({ t: 1, kind: 'touchdown', id: 100, x: 100, y: 200 })
+    expect(steps.filter(s => s.kind === 'touchmove').length).toBe(3)
+    expect(steps.at(-1)).toEqual({ t: 1.1, kind: 'touchup', id: 100, x: 300, y: 200 })
   })
 
   it('traces a watched node as a summary and the rows that change', () => {

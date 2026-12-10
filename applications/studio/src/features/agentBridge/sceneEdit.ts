@@ -161,7 +161,7 @@ const NODE_FIELDS = ['name', 'position', 'rotation', 'scale', 'visible', 'props'
 
 /** Which fields each op takes. The tool schema is one flat object, so the check that a field fits its op is here. */
 export const OP_FIELDS: Record<string, ReadonlySet<string>> = {
-  create: new Set(['op', 'type', 'template', 'model', 'parent', 'as', 'script', ...NODE_FIELDS]),
+  create: new Set(['op', 'type', 'template', 'model', 'parent', 'as', 'script', 'at', ...NODE_FIELDS]),
   update: new Set(['op', 'node', ...NODE_FIELDS]),
   delete: new Set(['op', 'node']),
   move: new Set(['op', 'node', 'parent', 'index']),
@@ -680,16 +680,55 @@ const OPS: Record<string, (ctx: EditCtx, op: any) => Promise<string>> = {
 }
 
 /** The scene_edit command. */
+/** Copies past which a non-template create gets the note to make it a template. */
+const COPIES_FOR_TEMPLATE = 3
+
+/**
+ * Ops with every `create {at: [[x,y,z], ...]}` spread into one create per position: each named "<name> N" and
+ * aliased "$<as>N" when the op has them. Three or more copies of something that is not a template earn a note:
+ * repeated things are templates, so a change to one changes every copy.
+ */
+export function expandCopies(ops: readonly any[], notes: string[]): any[] {
+  const out: any[] = []
+  for (const op of ops) {
+    if (!op || op.op !== 'create' || op.at === undefined) { out.push(op); continue }
+    const at = op.at
+    if (!Array.isArray(at) || !at.length || !at.every((v: unknown) => Array.isArray(v) && v.length === 3 && v.every(n => typeof n === 'number' && Number.isFinite(n))))
+      throw new Error('create at: a list of positions, [[x, y, z], ...].')
+    if (at.length > 200) throw new Error('create at: at most 200 positions in one op.')
+    if (op.position !== undefined) throw new Error('create: give position (one) or at (several), not both.')
+    const { at: _at, ...rest } = op
+    at.forEach((position: number[], i: number) => out.push({
+      ...rest, position,
+      ...(op.name ? { name: `${op.name} ${i + 1}` } : {}),
+      ...(op.as ? { as: `${op.as}${i + 1}` } : {}),
+    }))
+    if (!op.template && !op.model && at.length >= COPIES_FOR_TEMPLATE)
+      notes.push(`${at.length} copies of a "${op.type}" were made one by one: make the first a template (makeTemplate) and create {template, at} instead, so a change to it changes every copy.`)
+  }
+  return out
+}
+
 export async function sceneEdit(p: any, getHost: GetHost, signal?: AbortSignal): Promise<CommandResult> {
   const h = ready(getHost)
   const scene = editScene(h)
   const label = p.label || 'Claude edit'
   const atomic = p.atomic !== false
-  const ops: any[] = Array.isArray(p.ops) ? p.ops : []
+  const given: any[] = Array.isArray(p.ops) ? p.ops : []
   // Every op's fields first: a misspelt field costs nothing, and the message names what the op takes.
+  for (let i = 0; i < given.length; i++) {
+    try { checkOpFields(given[i]) } catch (err) {
+      return { text: `Op ${i + 1} (${given[i]?.op}): ${err instanceof Error ? err.message : String(err)}\nNothing was changed.`, isError: true }
+    }
+  }
+  // A create with `at` is one create per position: copies named and aliased by number ($tree1, $tree2...).
+  const notes: string[] = []
+  let ops: any[]
+  try { ops = expandCopies(given, notes) } catch (err) {
+    return { text: `${err instanceof Error ? err.message : String(err)}\nNothing was changed.`, isError: true }
+  }
   for (let i = 0; i < ops.length; i++) {
     try {
-      checkOpFields(ops[i])
       if (ops[i]?.folder !== undefined) folderFor('template', ops[i].folder)
     } catch (err) {
       return { text: `Op ${i + 1} (${ops[i]?.op}): ${err instanceof Error ? err.message : String(err)}\nNothing was changed.`, isError: true }
@@ -730,6 +769,6 @@ export async function sceneEdit(p: any, getHost: GetHost, signal?: AbortSignal):
   if (!failure) head = `${done.length} op${done.length === 1 ? '' : 's'} applied as one undo step ("${label}").`
   else if (atomic) head = `${failure}\nNothing was changed: the whole call was rolled back. Fix that op and send the call again.`
   else head = `${failure}\n${done.length ? `Ops 1-${done.length} were applied (one undo step "${label}"); fix the failed op and send the rest again.` : 'Nothing was changed.'}`
-  const result: CommandResult = { text: [head, ...(failure && atomic ? [] : done)].join('\n'), isError: !!failure }
+  const result: CommandResult = { text: [head, ...(failure && atomic ? [] : done), ...(failure ? [] : notes)].join('\n'), isError: !!failure }
   return !failure || (!atomic && done.length) ? withCapture(result, p.capture, getHost, ctx.aliases, signal) : result
 }

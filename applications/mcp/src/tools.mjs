@@ -223,6 +223,7 @@ export function toolDefinitions(bridge, opts = {}) {
         template: z.string().optional().describe('create: a template (prefab) by name instead.'),
         model: z.string().optional().describe('create: an imported model by name instead.'),
         as: z.string().optional().describe('create: "$alias" for later ops and capture.focus.'),
+        at: z.array(vec3).max(200).optional().describe('create: one copy per position (named "<name> N", aliased "$<as>N"); use a template.'),
         parent: z.string().optional().describe('create/move (default: scene root).'),
         index: z.number().int().optional().describe('move: position among siblings.'),
         script: z.string().optional().describe('create/attachScript: script asset name.'),
@@ -460,7 +461,12 @@ export function toolDefinitions(bridge, opts = {}) {
         move: z.array(z.number()).length(2).optional().describe('Mouse movement [dx, dy] in pixels, spread over hold.'),
         wheel: z.number().optional(),
         cursor: z.array(z.number()).length(2).optional().describe('Put the mouse cursor at [x, y] in canvas pixels (Y down, 0,0 = top-left) at `at`, before any press, and leave it there. For games that read Input.mouse: click = {"at":1,"cursor":[640,360],"mouse":"left"}.'),
-        to: z.array(z.number()).length(2).optional().describe('Glide the cursor from `cursor` to [x, y] over hold; with a mouse button that is a drag. Needs cursor.'),
+        to: z.array(z.number()).length(2).optional().describe('Glide the cursor from `cursor` (or a finger from `touch`) to [x, y] over hold: a drag, a swipe.'),
+        pad: z.string().optional().describe('A gamepad button held: "a", "b", "start", "dpadUp", "leftTrigger"...'),
+        stick: z.enum(['left', 'right']).optional().describe('A gamepad stick pushed to axis [x, y] (-1..1, y up) for hold.'),
+        axis: z.array(z.number()).length(2).optional(),
+        player: z.number().int().min(0).max(3).optional().describe('Whose pad (default 0).'),
+        touch: z.array(z.number()).length(2).optional().describe('A finger down at [x, y] canvas pixels for hold (a tap; with to, a swipe).'),
     });
 
     relay('play_control', 'play.control', {
@@ -469,7 +475,7 @@ export function toolDefinitions(bridge, opts = {}) {
             + 'window is only stopped or paused from here). play = the player in control; simulate = physics and scripts with '
             + 'the Studio camera free; run = keep a running game going (more input, watch, capture); pause; stop (edits '
             + 'made during play are discarded). play/simulate/run last `runSeconds` (or until the last input ends), return '
-            + 'early on the first error, and report new log lines and a cursor. `input` drives the player (play only), '
+            + 'early on the first error, and report new log lines and a cursor. `input` drives the player (play only: keys, actions, mouse, gamepad, touch), '
             + '`watch` samples nodes as numbers, so one call is a test: {"action":"play","input":[{"at":0.2,"key":"KeyW",'
             + '"hold":1.5}],"watch":["/Player"],"stopAfter":true}.',
         inputSchema: {

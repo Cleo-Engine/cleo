@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import * as cleo from 'cleo'
 import { CODECS, LINKS, applySet, droppedFields } from '../src/features/agentBridge/assetCodecs'
 import { DEFAULT_FOLDERS, folderFor } from '../src/features/agentBridge/placement'
+import { expandCopies } from '../src/features/agentBridge/sceneEdit'
 
 // asset_write's data side, pure: each data-backed kind built and changed through the engine's own parser, the
 // `set` path grammar, the check that names a field the parser dropped, and where what the agent makes is filed.
@@ -88,6 +89,23 @@ describe('links', () => {
     expect(LINKS.aiBrain.fits(new cleo.ControllerNode('C'))).toBe(true)
     expect(LINKS.surface.fits(new cleo.ColliderNode('Floor'))).toBe(true)
     expect(LINKS.surface.fits(new cleo.Node('N'))).toBe(false)
+  })
+})
+
+describe('scene_edit copies', () => {
+  it('spread a create over its positions, numbered, and suggest a template for repeated plain nodes', () => {
+    const notes: string[] = []
+    const ops = expandCopies([{ op: 'create', template: 'Tree', name: 'Tree', as: '$t', at: [[0, 0, 0], [5, 0, 0]] }, { op: 'select', node: '$t2' }], notes)
+    expect(ops).toEqual([
+      { op: 'create', template: 'Tree', name: 'Tree 1', as: '$t1', position: [0, 0, 0] },
+      { op: 'create', template: 'Tree', name: 'Tree 2', as: '$t2', position: [5, 0, 0] },
+      { op: 'select', node: '$t2' },
+    ])
+    expect(notes).toEqual([])
+    expandCopies([{ op: 'create', type: 'cube', at: [[0, 0, 0], [1, 0, 0], [2, 0, 0]] }], notes)
+    expect(notes[0]).toMatch(/make the first a template/)
+    expect(() => expandCopies([{ op: 'create', type: 'cube', at: [[0, 0]] }], [])).toThrow(/\[\[x, y, z\]/)
+    expect(() => expandCopies([{ op: 'create', type: 'cube', position: [0, 0, 0], at: [[1, 1, 1]] }], [])).toThrow(/not both/)
   })
 })
 

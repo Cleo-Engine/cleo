@@ -45,7 +45,63 @@ function keyOf(code: string): string {
  * Plays a plan into the page as the sampler sees it: keys on the window, the mouse on the render canvas, except a
  * press on game UI, which goes to the element under the cursor as a player's would (uiPointer.ts).
  */
+/**
+ * The agent's gamepads: standard-mapping pads put in front of `navigator.getGamepads` while a run plays, so the
+ * engine's GamepadSampler reads them as it reads real ones (it polls; there is no event to fake). Restored after.
+ */
+class VirtualPads {
+  private pads: ({ index: number; id: string; connected: boolean; mapping: string; timestamp: number; buttons: { pressed: boolean; touched: boolean; value: number }[]; axes: number[] } | null)[] = [null, null, null, null]
+  private original: (() => (Gamepad | null)[]) | null = null
+
+  private pad(player: number) {
+    this.install()
+    let pad = this.pads[player]
+    if (!pad) {
+      pad = {
+        index: player, id: `Cleo agent pad ${player + 1} (STANDARD GAMEPAD)`, connected: true, mapping: 'standard', timestamp: performance.now(),
+        buttons: Array.from({ length: 17 }, () => ({ pressed: false, touched: false, value: 0 })), axes: [0, 0, 0, 0],
+      }
+      this.pads[player] = pad
+    }
+    return pad
+  }
+
+  private install() {
+    if (this.original) return
+    const nav = navigator as Navigator & { getGamepads: () => (Gamepad | null)[] }
+    this.original = nav.getGamepads.bind(nav)
+    // Real pads stay where they are; the agent's take the slots they would not use.
+    nav.getGamepads = () => {
+      const real = this.original ? Array.from(this.original()) : []
+      return [0, 1, 2, 3].map(i => (this.pads[i] as unknown as Gamepad) ?? real[i] ?? null)
+    }
+  }
+
+  button(player: number, index: number, value: number) {
+    const pad = this.pad(player)
+    pad.buttons[index] = { pressed: value >= 0.5, touched: value > 0, value }
+    pad.timestamp = performance.now()
+  }
+
+  /** `y` up positive, as the tool takes it; a standard pad reports it down positive. */
+  stick(player: number, stick: 'left' | 'right', x: number, y: number) {
+    const pad = this.pad(player)
+    const at = stick === 'left' ? 0 : 2
+    pad.axes[at] = x
+    pad.axes[at + 1] = -y
+    pad.timestamp = performance.now()
+  }
+
+  restore() {
+    if (this.original) (navigator as any).getGamepads = this.original
+    this.original = null
+    this.pads = [null, null, null, null]
+  }
+}
+
 export class InputDriver {
+  private pads = new VirtualPads()
+  private touches = new Set<number>()
   private keys = new Set<string>()
   private buttons = new Set<number>()
   private next = 0
@@ -109,11 +165,33 @@ export class InputDriver {
       case 'wheel':
         this.canvas.dispatchEvent(new WheelEvent('wheel', { ...at, deltaY: s.dy }))
         break
+      case 'pad':
+        this.pads.button(s.player, s.button, s.value)
+        break
+      case 'stick':
+        this.pads.stick(s.player, s.stick, s.x, s.y)
+        break
+      case 'touchdown':
+      case 'touchmove':
+      case 'touchup': {
+        const type = s.kind === 'touchdown' ? 'pointerdown' : s.kind === 'touchmove' ? 'pointermove' : 'pointerup'
+        if (s.kind === 'touchdown') this.touches.add(s.id); else if (s.kind === 'touchup') this.touches.delete(s.id)
+        const init: PointerEventInit = {
+          pointerId: s.id, pointerType: 'touch', isPrimary: this.touches.size <= 1, clientX: rect.left + s.x, clientY: rect.top + s.y,
+          bubbles: true, cancelable: true, buttons: s.kind === 'touchup' ? 0 : 1, button: 0,
+        }
+        // Down and moves land on the canvas; the engine hears a finger lifting anywhere (window).
+        ;(s.kind === 'touchup' ? window : this.canvas).dispatchEvent(new PointerEvent(type, init))
+        break
+      }
     }
   }
 
   /** Let go of everything still held: a run never leaves a key down behind it. */
   releaseAll() {
+    for (const id of this.touches) window.dispatchEvent(new PointerEvent('pointerup', { pointerId: id, pointerType: 'touch', bubbles: true }))
+    this.touches.clear()
+    this.pads.restore()
     for (const code of this.keys) window.dispatchEvent(new KeyboardEvent('keyup', { code, key: keyOf(code), bubbles: true }))
     for (const button of this.buttons) if (!this.ui.holds(button)) window.dispatchEvent(new MouseEvent('mouseup', { button, bubbles: true }))
     this.ui.reset()
