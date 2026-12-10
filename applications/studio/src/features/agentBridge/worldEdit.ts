@@ -35,7 +35,8 @@ function notifier(h: BridgeHost) {
 function editTiles(h: BridgeHost, scene: Scene, node: Node, spec: TilesSpec & { layer?: string }, label: string): string {
   if (!(node instanceof cleo.TilemapNode)) throw new Error(`"${node.name}" is a ${node.nodeType}: tiles are painted on a tilemap.`)
   const map = node.tilemap
-  const layer = spec.layer !== undefined ? findLayer(map, String(spec.layer)) : map.layers[0]
+  // Without a name: the first layer that has a tileset to paint from (a new map's own layer has none yet).
+  const layer = spec.layer !== undefined ? findLayer(map, String(spec.layer)) : map.layers.find((_, i) => map.tilesetOf(i)) ?? map.layers[0]
   if (!layer) throw new Error(`"${node.name}" has no layers: add one first (scene_edit update {layers: [{add: "Ground", tileset: "<tileset>"}]}).`)
   const li = map.layerIndexById(layer.cfg.id)
   const plan = planTiles(spec)

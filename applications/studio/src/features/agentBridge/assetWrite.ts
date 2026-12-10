@@ -179,11 +179,13 @@ export async function assetWrite(p: any, getHost: GetHost, signal?: AbortSignal)
   // The tabs that were open on it come back, showing the new version.
   if (open.length) { try { OPENERS[kind]?.(getHost().engine, asset.id) } catch { /* the asset is saved either way */ } }
 
+  // The library takes the asset in on its next render: its one-line note reads it from there.
+  try { await until(() => codec.list(getHost().engine).find(a => a.id === asset.id) === asset, 1500, 'the library') } catch { /* the note may lag */ }
   const where = await filedNote(kind, asset.id)
   const lines = [
     `${existing ? 'Updated' : 'Created'} ${codec.label} "${asset.name}"${noteOf(getHost().engine, kind, asset.id)}, ${where}${existing && folder ? ` (moved to ${filed})` : ''}. One undo step.`,
   ]
-  if (existing && !codec.importOnly) lines.push('Every node linking it now plays the new version.')
+  if (existing && !codec.importOnly) lines.push('Every node linking it has the new version.')
   if (linked.length) lines.push(`Linked: ${linked.join('; ')}.`)
   if (!existing && !p.folder) lines.push(`No folder given: it went to ${filed}. Pass folder to file it with its feature (e.g. "/Characters/Enemies/Goblin").`)
   return withCapture({ text: lines.join('\n') }, p.capture, getHost, undefined, signal)

@@ -60,7 +60,12 @@ async function importSounds(h: BridgeHost, getHost: GetHost, files: File[], fold
   }
   placeAssetsIn(folder, 'soundSample', ids)
   placeAssetsIn(folder, 'audioSource', ids)
-  for (const f of files) AudioManager.Instance.addSoundFromFile(f, undefined, f.name, () => h.engine.eventEmitter.emit('SOUNDS_CHANGED'))
+  // Each file is read and registered asynchronously; a sample the audio stack refuses comes back undefined.
+  const registered = await Promise.all(files.map(f => new Promise<string | undefined>(resolve => {
+    AudioManager.Instance.addSoundFromFile(f, undefined, f.name, id => { h.engine.eventEmitter.emit('SOUNDS_CHANGED'); resolve(id) })
+  })))
+  const failed = files.filter((_, i) => !registered[i]).map(f => f.name)
+  if (failed.length) throw new Error(`The audio stack could not take ${failed.join(', ')} (logs_read {scope:"Audio"} says why).`)
   await until(() => ids.every(id => getHost().engine.soundSamples.some(s => s.id === id)), 20_000, 'the sounds to be registered', signal)
   return Promise.all(ids.map(async id => `sound "${getHost().engine.soundSamples.find(s => s.id === id)?.name ?? id}", ${await filedNote('sound', id)}`))
 }

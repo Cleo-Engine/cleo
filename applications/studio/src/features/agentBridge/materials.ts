@@ -328,14 +328,16 @@ export function upsertInstance(h: BridgeHost, getHost: GetHost, name: string, pa
   if (!parent) throw notFound('material to make an instance of', parentName, h.engine.materials.filter(m => !isMaterialInstance(m)))
   if (isMaterialInstance(parent)) throw new Error(`"${parent.name}" is an instance itself: make the instance of its parent material.`)
   if (spec.type && spec.type !== materialKind(parent.material)) throw new Error(`An instance keeps its parent's type (${materialKind(parent.material)}).`)
-  const json = JSON.parse(JSON.stringify(parent.material))
+  const existing = findMaterial(h, name)
+  if (existing && !(isMaterialInstance(existing) && existing.instance.parentMaterialId === parent.id))
+    throw new Error(`A material named "${name}" exists already and is not an instance of "${parent.name}": pass another name.`)
+  // From the instance's look as it is (its overrides kept), else the parent's; what then differs from the parent
+  // is what the instance overrides.
+  const json = JSON.parse(JSON.stringify((existing ?? parent).material))
   applySpec(json, spec, h.engine.textures)
   buildChecked(json, spec)
   const overrides: Record<string, unknown> = {}
   for (const [k, v] of Object.entries(json)) if (JSON.stringify(v) !== JSON.stringify(parent.material[k])) overrides[k] = v
-  const existing = findMaterial(h, name)
-  if (existing && !(isMaterialInstance(existing) && existing.instance.parentMaterialId === parent.id))
-    throw new Error(`A material named "${name}" exists already and is not an instance of "${parent.name}": pass another name.`)
   if (existing) {
     const prev = existing
     const next = buildInstanceAsset(parent, { id: prev.id, name: prev.name, overrides, owner: (prev as any).instance.owner })

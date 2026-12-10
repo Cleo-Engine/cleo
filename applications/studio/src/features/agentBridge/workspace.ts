@@ -1,4 +1,5 @@
 import { SCENE_TAB_ID } from '../engineContextTypes'
+import { folderFor, moveTo } from './placement'
 import { byName, ready, until, type CommandResult, type GetHost } from './bridgeHost'
 import { LIBRARIES, OPENERS } from './libraries'
 import { statusData } from './status'
@@ -84,9 +85,11 @@ export async function workspace(p: any, getHost: GetHost, signal?: AbortSignal):
       const id = await e.createScene(p.name?.trim() || undefined, p.dimension === '2D' || p.dimension === '3D' ? p.dimension : undefined)
       await until(() => getHost().engine.sceneList.some(s => s.id === id), 5000, 'the new scene to be listed', signal)
       const made = getHost().engine.sceneList.find(s => s.id === id)!
-      if (p.open === false) return afterChange(getHost, `Created scene "${made.name}" (#${id}); not opened.`)
+      // Filed like everything else the agent makes: in the folder asked for, else /Scenes.
+      const filed = moveTo('scene', id, folderFor('scene', p.folder))
+      if (p.open === false) return afterChange(getHost, `Created scene "${made.name}" (#${id}) in ${filed}; not opened.`)
       await openSceneById(getHost, id, p.unsaved, signal)
-      return afterChange(getHost, `Created and opened scene "${made.name}" (#${id}).`)
+      return afterChange(getHost, `Created and opened scene "${made.name}" (#${id}) in ${filed}.`)
     }
     case 'renameScene': {
       const target = sceneOf(getHost, p.scene)
@@ -103,7 +106,7 @@ export async function workspace(p: any, getHost: GetHost, signal?: AbortSignal):
     }
     case 'duplicateScene': {
       const target = sceneOf(getHost, p.scene)
-      const id = await e.duplicateScene(target.id)
+      const id = await e.duplicateScene(target.id, p.folder !== undefined ? { folder: folderFor('scene', p.folder) } : undefined)
       if (!id) throw new Error(`"${target.name}" could not be duplicated.`)
       await until(() => getHost().engine.sceneList.some(s => s.id === id), 5000, 'the copy to be listed', signal)
       return afterChange(getHost, `Duplicated "${target.name}" as "${getHost().engine.sceneList.find(s => s.id === id)?.name}" (#${id}); not opened.`)

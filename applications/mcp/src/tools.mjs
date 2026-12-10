@@ -578,6 +578,7 @@ export function toolDefinitions(bridge, opts = {}) {
             kind: assetKind.optional().describe('openAsset: what kind of asset.'),
             tab: z.string().optional().describe('switchTab/closeTab: "scene" or a tab title.'),
             dimension: z.enum(['2D', '3D']).optional(),
+            folder: z.string().optional().describe('newScene/duplicateScene: where the scene is filed (default /Scenes).'),
             open: z.boolean().optional(),
             unsaved: z.enum(['save', 'discard']).optional(),
         },

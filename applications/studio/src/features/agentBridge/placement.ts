@@ -16,6 +16,7 @@ const EXPLORER_KIND: Record<string, AssetKind> = { sound: 'soundSample' }
 /** Where an asset of each kind goes when the call names no folder. */
 export const DEFAULT_FOLDERS: Record<string, string> = {
   script: '/Scripts',
+  scene: '/Scenes',
   material: '/Materials',
   template: '/Templates',
   model: '/Models',
