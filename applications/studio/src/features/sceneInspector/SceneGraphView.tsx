@@ -122,7 +122,7 @@ function SceneGraphCard({ data }: NodeProps) {
       {/* Dormant nodes (spawnOnStart off) read as "present but asleep", as in the tree. */}
       <div className={cn('flex items-center min-w-0 flex-1', desc.spawnOnStart === false && 'opacity-50')}
            title={desc.spawnOnStart === false ? 'Dormant until a script spawns it' : undefined}>
-        <NodeTypeGlyph type={desc.type} templateId={desc.templateId} className='shrink-0' />
+        <NodeTypeGlyph type={desc.type} templateId={desc.templateId} nodeId={desc.id} className='shrink-0' />
         { editing
           ? <RenameField initial={desc.name} className='nodrag nopan nowheel'
                          onSubmit={(name) => ui.onSubmitRename(desc.id, name)} onCancel={ui.onCancelRename} />

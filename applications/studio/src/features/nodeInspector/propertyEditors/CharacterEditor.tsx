@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { CharacterNode, CHARACTER_PRESETS, type CharacterPreset } from 'cleo'
 import Collapsable from '@cleo/app-kit/ui/Collapsable'
 import { useCleoEngine } from '../../EngineContext'
-import { DocScope, PresetMenu, SectionTitle, cn, labelClass } from '@cleo/app-kit/ui'
+import { DocScope, PresetMenu, SectionTitle, cn, labelClass, ICON_CATEGORY_TEXT } from '@cleo/app-kit/ui'
 import { CharacterIcon } from '../sectionIcons'
 import DeclaredSections from '../../properties/DeclaredSections'
 
@@ -19,7 +19,7 @@ export default function CharacterEditor(props: { node: CharacterNode }) {
   }
 
   return (
-    <Collapsable title='Character' icon={<CharacterIcon />} persistKey='character'
+    <Collapsable title='Character' icon={<CharacterIcon />} iconClassName={ICON_CATEGORY_TEXT.gameplay} persistKey='character'
       right={<PresetMenu presets={CHARACTER_PRESETS} onApply={applyPreset} title='Movement feels — speeds change what the locomotion clips cover' />}>
       {/* The title is a node-inspector entry; its groups are described with the tuning they set. */}
       <DocScope page='scripting/characters-and-controllers' section='character-tuning'>

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { GIVolumeNode, GiBakeRegistry, Logger, newGiBakeId } from 'cleo'
 import Collapsable from '@cleo/app-kit/ui/Collapsable'
-import { Button, Hint } from '@cleo/app-kit/ui'
+import { Button, Hint, ICON_CATEGORY_TEXT } from '@cleo/app-kit/ui'
 import { startTask } from '@cleo/app-kit/feedback/progressStore'
 import { useCleoEngine } from '../../EngineContext'
 import { GiVolumeIcon } from '../sectionIcons'
@@ -142,7 +142,7 @@ export default function GIVolumeEditor(props: { node: GIVolumeNode }) {
         (status.idle ? '' : ' · relighting')
 
   return (
-    <Collapsable title='GI Volume' icon={<GiVolumeIcon />} persistKey='giVolumeEditor'>
+    <Collapsable title='GI Volume' icon={<GiVolumeIcon />} iconClassName={ICON_CATEGORY_TEXT.environment} persistKey='giVolumeEditor'>
       <div className='w-full p-2 flex flex-col gap-2'>
         <DeclaredSections node={props.node} />
         <Hint>{`Spacing ${spacing.map(s => s.toFixed(2)).join(' x ')} m · ${props.node.probeCount} probes`}</Hint>

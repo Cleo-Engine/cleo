@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { DialogueNode } from 'cleo'
 import Collapsable from '@cleo/app-kit/ui/Collapsable'
-import { ComboSelect, DocScope, PlayIcon, StopIcon, JOINED_GROUP_CLASS, JOINED_DIVIDER_CLASS, cn } from '@cleo/app-kit/ui'
+import { ComboSelect, DocScope, PlayIcon, StopIcon, JOINED_GROUP_CLASS, JOINED_DIVIDER_CLASS, cn, ICON_CATEGORY_TEXT } from '@cleo/app-kit/ui'
 import { useCleoEngine } from '../../EngineContext'
 import { useEventBus } from '../../EventBusContext'
 import { useAssetDrop } from '../../../utils/useAssetDrop'
@@ -44,7 +44,7 @@ export default function DialogueNodeEditor(props: { node: DialogueNode }) {
 
   return (
     <DocScope page='studio/dialogue' section='the-dialogue-node'>
-      <Collapsable title='Dialogue' doc='studio/dialogue#the-dialogue-node' icon={<DialogueIcon />} persistKey='dialogueNodeEditor'
+      <Collapsable title='Dialogue' doc='studio/dialogue#the-dialogue-node' icon={<DialogueIcon />} iconClassName={ICON_CATEGORY_TEXT.audio} persistKey='dialogueNodeEditor'
         right={saying ? <span className='max-w-[12rem] truncate text-ui-xs text-highlight' title='The line being said'>{saying}</span> : undefined}>
         <div className='w-full p-2 flex flex-col gap-2'>
           <div className={cn('flex items-center gap-1 rounded', dragOver && 'ring-1 ring-highlight')} {...dropProps}>

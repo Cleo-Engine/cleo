@@ -1,8 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { DirectionalLight, PointLight, Spotlight, AreaLight, LightNode, SoundNode, GIVolumeNode, TriggerNode, Node, Scene } from 'cleo'
-import {
-  ICON_CATEGORY_TINTS, ICON_KIND_CATEGORY, VIEWPORT_ICON_KINDS, iconTextureId, viewportIconKindOf, viewportIconTint,
-} from '../src/utils/viewportIconKinds'
+import { VIEWPORT_ICON_KINDS, iconTextureId, viewportIconKindOf, viewportIconTint } from '../src/utils/viewportIconKinds'
+import { ICON_CATEGORY_HEX, hexToRgb01, readableLightColor } from '@cleo/app-kit/ui/iconCategories'
 import { VIEWPORT_ICON_GLYPHS, drawGlyph, glyphElements, iconStackLabel, iconStackTextureId, type GlyphContext } from '../src/features/viewportIcons'
 import { pickedByIcon } from '../src/utils/viewportPick'
 import { collisionWireShown, insidePlacedTemplate } from '../src/utils/editorHelpers'
@@ -14,11 +13,8 @@ import { GiVolumeIcon, DecalIcon } from '../src/features/sceneInspector/nodeIcon
 // every click aimed at what they surround.
 
 describe('which icon a node shows', () => {
-  it('gives every kind a glyph, a category and a texture of its own', () => {
-    for (const kind of VIEWPORT_ICON_KINDS) {
-      expect(VIEWPORT_ICON_GLYPHS[kind], kind).toBeTypeOf('function')
-      expect(ICON_CATEGORY_TINTS[ICON_KIND_CATEGORY[kind]], kind).toHaveLength(3)
-    }
+  it('gives every kind a glyph and a texture of its own', () => {
+    for (const kind of VIEWPORT_ICON_KINDS) expect(VIEWPORT_ICON_GLYPHS[kind], kind).toBeTypeOf('function')
     expect(new Set(VIEWPORT_ICON_KINDS.map(iconTextureId)).size).toBe(VIEWPORT_ICON_KINDS.length)
     // No two kinds share a glyph: the complaint was one shape in several colours.
     expect(new Set(VIEWPORT_ICON_KINDS.map(k => VIEWPORT_ICON_GLYPHS[k])).size).toBe(VIEWPORT_ICON_KINDS.length)
@@ -31,12 +27,16 @@ describe('which icon a node shows', () => {
     expect(viewportIconKindOf(new LightNode('panel', new AreaLight()))).toBe('areaLight')
     const red = new LightNode('torch', new PointLight({}))
     red.light.diffuse[0] = 1; red.light.diffuse[1] = 0.2; red.light.diffuse[2] = 0.1
-    expect(viewportIconTint(red, 'pointLight').map(v => +v.toFixed(3))).toEqual([1, 0.2, 0.1])
+    // The light's hue, as its Scene-tree glyph shows it (readableLightColor): full strength, a touch toward white.
+    // (float32 channels, so close rather than equal)
+    viewportIconTint(red).forEach((v, i) => expect(v).toBeCloseTo(readableLightColor([1, 0.2, 0.1])[i], 6))
     expect(viewportIconKindOf(new SoundNode('music', { mode: 'ambient' } as any))).toBe('ambientSound')
     expect(viewportIconKindOf(new SoundNode('step', { mode: 'spatial' } as any))).toBe('sound')
     const gi = new GIVolumeNode('Hamlet GI')
     expect(viewportIconKindOf(gi)).toBe('giVolume')
-    expect(viewportIconTint(gi, 'giVolume')).toEqual([...ICON_CATEGORY_TINTS.gi])
+    // The rest wear their node's category colour, the same as their Scene-tree glyph: a GI volume is environment.
+    expect(viewportIconTint(gi)).toEqual(hexToRgb01(ICON_CATEGORY_HEX.environment))
+    expect(viewportIconTint(new SoundNode('step', { mode: 'spatial' } as any))).toEqual(hexToRgb01(ICON_CATEGORY_HEX.audio))
     expect(viewportIconKindOf(new Node('group'))).toBeNull()
   })
 

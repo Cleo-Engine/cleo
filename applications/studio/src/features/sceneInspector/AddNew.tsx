@@ -1,10 +1,11 @@
 import { useProjectFeatures, featureOfAddItem, experimentalFeatureOfAddItem, experimentalTitle } from '../projectFeatures/featureUi';
 import ExperimentalTag from '../projectFeatures/ExperimentalTag';
 import { useEffect, useMemo, useState } from 'react';
-import { SegmentedControl, useDocEntry, useDocTooltip } from '@cleo/app-kit/ui';
+import { ICON_CATEGORY_TEXT, SegmentedControl, useDocEntry, useDocTooltip } from '@cleo/app-kit/ui';
 import { useCleoEngine } from '../EngineContext';
 import { AddCategory, AddContext, AddItem, NEW_NODE_MIME, addItemDocKey, addItemTo, addItemsIn, addMenuCategories } from './addCatalog';
 import { twoDOf } from '../options/projectSettings';
+import { addItemCategory } from './nodeCategories';
 import { placeAtViewCentre } from '../viewportPlacement';
 import { addChildRefusal, copyLockApplies } from '../../utils/copyEditing';
 
@@ -44,7 +45,8 @@ function AddCell({ item, locked, onAdd }: { item: AddItem, locked: boolean, onAd
       }}
       onClick={() => onAdd(item)}
     >
-      <span className='w-[28px] h-[28px] shrink-0 pointer-events-none flex items-center justify-center'><item.icon /></span>
+      {/* The glyph in its node's category colour (nodeCategories.ts), as the scene tree will show the node. */}
+      <span className={`w-[28px] h-[28px] shrink-0 pointer-events-none flex items-center justify-center ${ICON_CATEGORY_TEXT[addItemCategory(item)]}`}><item.icon /></span>
       <span className={CELL_LABEL}>{item.label}</span>
       {experimental && <ExperimentalTag feature={experimental} variant='icon' className='absolute top-0.5 right-0.5' />}
       {tip.card}

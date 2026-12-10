@@ -79,7 +79,9 @@ between them. Search covers the root you are browsing.
 | **Audio source** | real | Import / drop | *no editor* | backs Sound samples |
 | **Sound sample** | `.sound` | **+ Add**, or derived | [Sound mode](audio.md) | sound nodes |
 
-Extensions in full are in [File formats](../reference/file-formats.md).
+Extensions in full are in [File formats](../reference/file-formats.md). Each kind's icon is coloured by its category,
+the same colour as the nodes that use it: audio pink, the environment blue, models and materials mint (see
+[Icon colours](scene-authoring.md#icon-colours)).
 
 > **Make bone masks and pose assets from the rig editor.** Both are edited inside the rig editor of
 > the skeleton they belong to, and double-clicking one opens that rig on the tab that edits it, with

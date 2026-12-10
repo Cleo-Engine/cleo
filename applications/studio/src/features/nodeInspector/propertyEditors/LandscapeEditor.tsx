@@ -3,7 +3,7 @@ import { LandscapeNode, Logger, Loader, decodeHeightmap, imageFromHeights, encod
 import type { HeightImage } from 'cleo'
 import Collapsable from '@cleo/app-kit/ui/Collapsable'
 import { LandscapeIcon } from '../../sceneInspector/nodeIcons'
-import { Button, DocScope, Field, FileButton, Hint, MenuItem, NumberInput, Popover, Select } from '@cleo/app-kit/ui'
+import { Button, DocScope, Field, FileButton, Hint, MenuItem, NumberInput, Popover, Select, ICON_CATEGORY_TEXT } from '@cleo/app-kit/ui'
 import { useCleoEngine } from '../../EngineContext'
 import { useHistory } from '../../HistoryContext'
 import { rebuildTerrain } from '../../landscape/rebuildTerrain'
@@ -254,7 +254,7 @@ export default function LandscapeEditor(props: { node: LandscapeNode }) {
   // Documented with the rest of terrain: the node holds the structure, Landscape mode the brushes.
   return (
     <DocScope page='studio/terrain' section='the-node-versus-the-brushes'>
-    <Collapsable title='Landscape' icon={<LandscapeIcon />} persistKey='node.landscape' defaultOpen>
+    <Collapsable title='Landscape' icon={<LandscapeIcon />} iconClassName={ICON_CATEGORY_TEXT.environment} persistKey='node.landscape' defaultOpen>
       <div className='p-2 space-y-2'>
         <Field className='my-0' labelClassName='w-auto' label='Size' hint='World size of the terrain, centred on this node'>
           <NumberInput className='w-20' value={size} step={10} min={10}

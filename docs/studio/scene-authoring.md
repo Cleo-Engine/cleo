@@ -17,6 +17,31 @@ A virtualized tree with per-type icons. You can:
 
 Selecting the tree's **root** shows [Scene settings](#scene-settings) instead of a node inspector.
 
+### Icon colours
+
+A node's icon is coloured by what the node is, and an asset's icon by the same rule, so a Sound node and the sound it
+plays are the same pink wherever they appear: the tree, the graph view, the Add palette and menus, the viewport
+icons, the node's card in the inspector, the [Assets](assets.md) panel and the document tabs.
+
+| Colour | Category | Nodes | Assets |
+|---|---|---|---|
+| Pink | Audio | Sound, Reverb Zone, Footsteps, Music, Dialogue | Audio source, Sound, Music, Dialogue, Surface |
+| Blue | Environment | Sky Light, Light Probe, GI, Exposure and Occlusion Volumes, Volumetric Fog, Skybox, Sky Atmosphere, Clouds, Landscape, Wind, Weather, Water, Fluid | Landscape Geometry, Landscape Material |
+| The light's own | Lights | Lights (warm white in the Add palette) | — |
+| Mint | Geometry & materials | Models and shapes | Model, Material, Material Instance, Texture, Image |
+| Coral | Effects | Decal, Particle System, Force Field | Particle System |
+| Steel | Physics | Collider, Trigger, Cloth, Vehicle, Wheel | — |
+| Green | Gameplay & logic | Empty, Character, Controller, Player Spawn, Nav Mesh | Script, AI Brain |
+| Peach | Cameras & cinematics | Camera, Camera Rig, Sequence | Sequence |
+| Gold | Animation | — | Animation, Animator, Blend Space, Rig, Bone Mask, Pose |
+| Lime | 2D | Sprites, Tilemap, Camera 2D, Room, Parallax Layer, the 2D bodies, Light Occluder 2D | Tileset, Sprite Animation |
+| Cyan | UI | Every UI element | — |
+| Violet | Scenes & templates | A placed template | Scene, Template |
+
+A light's icon follows its colour as you change it, from the inspector, a script, a Sequencer key or anywhere else,
+brightened so a dim or deep-coloured light still reads. The Sequencer's audio, animation, script, foliage and camera
+cut tracks wear the same colours.
+
 ### Context menu
 
 Right-click a node in the tree, a card in the graph view, or a node in the viewport (a right-click that does not

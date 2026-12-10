@@ -8,12 +8,14 @@ import { DUPLICATE_OFFSET, shiftUIElements } from '../gameUi/uiArrange'
 const isUIElement = (n: Node) => n instanceof UINode && !(n instanceof UIRootNode)
 const wrapsUI = (nodes: readonly Node[]) => nodes.length > 0 && nodes.every(isUIElement)
 import type { MenuEntry } from '@cleo/app-kit/ui'
+import { ICON_CATEGORY_TEXT } from '@cleo/app-kit/ui'
 import { confirmDialog } from '@cleo/app-kit/feedback/dialogStore'
 import { useCleoEngine } from '../EngineContext'
 import { SCENE_TAB_ID } from '../engineContextTypes'
 import { useHistory } from '../HistoryContext'
 import { useFrameSelected } from '../viewport/useFrameSelected'
 import { addItemTo, addMenuCategories, type AddDimension, type AddItem, type AddMenuScope } from './addCatalog'
+import { addItemCategory } from './nodeCategories'
 import { twoDOf } from '../options/projectSettings'
 import { featureOfAddItem, useProjectFeatures } from '../projectFeatures/featureUi'
 import { usesNodeTransform } from '../../utils/usesNodeTransform'
@@ -76,7 +78,10 @@ function addSubmenu(onPick: (item: AddItem) => void, scope: AddMenuScope, allowe
     kind: 'submenu' as const, label: category.label,
     items: items.map(item => {
       const Icon = item.icon
-      return { kind: 'item' as const, label: item.label, icon: <Icon />, onSelect: () => onPick(item) }
+      // In its node's category colour (nodeCategories.ts), sized here: a coloured span is not the bare svg the menu's
+      // icon column sizes.
+      const icon = <span className={`inline-flex w-[14px] h-[14px] ${ICON_CATEGORY_TEXT[addItemCategory(item)]}`}><Icon /></span>
+      return { kind: 'item' as const, label: item.label, icon, onSelect: () => onPick(item) }
     }),
   }))
 }

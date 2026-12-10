@@ -3,7 +3,7 @@ import { AudioManager, Surfaces, stepLevel, surfaceLibrary, FootstepsNode } from
 import type { SurfaceData } from 'cleo'
 import { vec3 } from 'gl-matrix'
 import Collapsable from '@cleo/app-kit/ui/Collapsable'
-import { DocScope, FunctionPlot, PlayIcon } from '@cleo/app-kit/ui'
+import { DocScope, FunctionPlot, PlayIcon, ICON_CATEGORY_TEXT } from '@cleo/app-kit/ui'
 import { useCleoEngine } from '../../EngineContext'
 import { FootstepsIcon } from '../sectionIcons'
 import DeclaredSections, { useNodeTick } from '../../properties/DeclaredSections'
@@ -53,7 +53,7 @@ export default function FootstepsEditor(props: { node: FootstepsNode }) {
 
   return (
     <DocScope page='studio/surfaces' section='footsteps-node'>
-      <Collapsable title='Footsteps' doc='studio/surfaces#footsteps-node' icon={<FootstepsIcon />} persistKey='footstepsEditor'
+      <Collapsable title='Footsteps' doc='studio/surfaces#footsteps-node' icon={<FootstepsIcon />} iconClassName={ICON_CATEGORY_TEXT.audio} persistKey='footstepsEditor'
         right={isPlayMode && last ? <span className='text-ui-xs text-highlight' title='The surface the last step was on'>{last}</span> : undefined}>
         <div className='w-full p-2 flex flex-col gap-2'>
           <div className='flex items-center gap-2'>

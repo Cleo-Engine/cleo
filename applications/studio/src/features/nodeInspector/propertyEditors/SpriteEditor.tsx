@@ -7,7 +7,7 @@ import TileGrid from '../../tileset/TileGrid';
 import { tileCount } from '../../../utils/tilesets';
 import { useCleoEngine } from '../../EngineContext';
 import { useEventBus } from '../../EventBusContext';
-import { Hint, DocScope } from '@cleo/app-kit/ui';
+import { Hint, DocScope, ICON_CATEGORY_TEXT } from '@cleo/app-kit/ui';
 import { SpriteIcon } from '../sectionIcons';
 import { DeclaredSection } from '../../properties/DeclaredSections';
 
@@ -34,7 +34,7 @@ export default function SpriteEditor(props: {node: SpriteNode}) {
     <DocScope page='studio/tilemap-2d'>
       <TilesetSlot node={props.node} onChange={() => { setTileIndex(props.node.tileIndex); force(x => x + 1) }} />
 
-      <Collapsable title='Sprite' icon={<SpriteIcon />} persistKey='sprite'>
+      <Collapsable title='Sprite' icon={<SpriteIcon />} iconClassName={ICON_CATEGORY_TEXT.twoD} persistKey='sprite'>
         <div className='w-full p-2'>
           {asset ? (
             <>

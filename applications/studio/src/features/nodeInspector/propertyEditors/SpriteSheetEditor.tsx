@@ -8,7 +8,7 @@ import SpriteClipsSection from './SpriteClipsSection';
 import TileGrid from '../../tileset/TileGrid';
 import { tileCount } from '../../../utils/tilesets';
 import { useCleoEngine } from '../../EngineContext';
-import { PropertyTable, PropertyRow, Field, Section, NumberInput, TextInput, Toggle, Select, Hint, Button, DocScope } from '@cleo/app-kit/ui';
+import { PropertyTable, PropertyRow, Field, Section, NumberInput, TextInput, Toggle, Select, Hint, Button, DocScope, ICON_CATEGORY_TEXT } from '@cleo/app-kit/ui';
 import { SpriteIcon } from '../sectionIcons';
 import { token } from '@cleo/app-kit/utils/cssTokens';
 
@@ -85,7 +85,7 @@ export default function SpriteSheetEditor() {
 
       <SpriteClipsSection node={node} />
 
-      <Collapsable title='Animated Sprite' icon={<SpriteIcon />} persistKey='animatedSprite'>
+      <Collapsable title='Animated Sprite' icon={<SpriteIcon />} iconClassName={ICON_CATEGORY_TEXT.twoD} persistKey='animatedSprite'>
         <div className='w-full p-2'>
           <Field label='Frames from'>
             <Select value={frameSource} onChange={(e) => {

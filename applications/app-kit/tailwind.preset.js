@@ -61,6 +61,21 @@ module.exports = {
         node: {
           ui: rgbVar('--node-ui'),
         },
+        // Icon colours by category (ui/iconCategories.ts): `text-cat-audio`, `bg-cat-animation/35`.
+        cat: {
+          audio: rgbVar('--cat-audio'),
+          environment: rgbVar('--cat-environment'),
+          light: rgbVar('--cat-light'),
+          geometry: rgbVar('--cat-geometry'),
+          effects: rgbVar('--cat-effects'),
+          physics: rgbVar('--cat-physics'),
+          gameplay: rgbVar('--cat-gameplay'),
+          cinematics: rgbVar('--cat-cinematics'),
+          animation: rgbVar('--cat-animation'),
+          '2d': rgbVar('--cat-2d'),
+          ui: rgbVar('--cat-ui'),
+          template: rgbVar('--cat-template'),
+        },
         // Sequencer mode's chrome (theme.css): `bg-sequence`, `text-sequence-fg`, `bg-sequence-strong`.
         sequence: {
           DEFAULT: rgbVar('--sequence-tint'),

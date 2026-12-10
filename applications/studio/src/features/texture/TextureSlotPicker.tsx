@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { TextureManager, isDerivedTextureId } from 'cleo'
-import { cn, TextInput, Button } from '@cleo/app-kit/ui'
+import { cn, TextInput, Button, ICON_CATEGORY_TEXT } from '@cleo/app-kit/ui'
 import { placeAnchored } from '@cleo/app-kit/ui/anchoredPosition'
 import { useEventBus } from '../EventBusContext'
 import { ImportIcon } from '../topbarIcons'
@@ -256,7 +256,7 @@ export default function TextureSlotPicker({
                     {thumb
                       ? <img src={thumb} alt='' className={cn('w-full h-full', fit === 'contain' ? 'object-contain' : 'object-cover')}
                           style={pixelated ? { imageRendering: 'pixelated' } : undefined} />
-                      : <span className='inline-flex w-4 h-4 text-dim [&>svg]:w-full [&>svg]:h-full'><SpriteIcon /></span>}
+                      : <span className={cn('inline-flex w-4 h-4 [&>svg]:w-full [&>svg]:h-full', ICON_CATEGORY_TEXT.geometry)}><SpriteIcon /></span>}
                   </span>
                   <span className='truncate flex-1'>{id}</span>
                   {id === value && <span className='text-primary'>✓</span>}

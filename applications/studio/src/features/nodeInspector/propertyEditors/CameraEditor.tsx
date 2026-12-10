@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { CameraNode, resolvePostChain, materialIndexOf, rigOfCamera } from 'cleo';
 import type { PostChainEntry, PostEffectId } from 'cleo';
 import Collapsable from '@cleo/app-kit/ui/Collapsable';
-import { PropertyTable, PropertyRow, Select, Button, Toggle, Hint, cn, valueClass } from '@cleo/app-kit/ui';
+import { PropertyTable, PropertyRow, Select, Button, Toggle, Hint, cn, valueClass, ICON_CATEGORY_TEXT } from '@cleo/app-kit/ui';
 import DeclaredSections, { useNodeTick } from '../../properties/DeclaredSections';
 import { CameraIcon, MaterialIcon } from '../sectionIcons';
 import {
@@ -43,7 +43,7 @@ export default function CameraEditor(props: { node: CameraNode }) {
   const fovDrivenByRig = props.node.camera.type === 'perspective' && !!rig?.fovEnabled;
   return (
     <>
-      <Collapsable title='Camera' icon={<CameraIcon />} persistKey='camera'>
+      <Collapsable title='Camera' icon={<CameraIcon />} iconClassName={ICON_CATEGORY_TEXT.cinematics} persistKey='camera'>
         <div className='w-full p-2'>
           {fovDrivenByRig && <PropertyTable columns={['45%', '55%']}>
             <PropertyRow label='Field of View'>

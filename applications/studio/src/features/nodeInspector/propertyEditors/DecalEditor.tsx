@@ -1,6 +1,6 @@
 import type { DecalNode } from 'cleo';
 import Collapsable from '@cleo/app-kit/ui/Collapsable';
-import { Hint } from '@cleo/app-kit/ui';
+import { Hint, ICON_CATEGORY_TEXT } from '@cleo/app-kit/ui';
 import { DecalIcon } from '../sectionIcons';
 import DeclaredSections from '../../properties/DeclaredSections';
 
@@ -9,7 +9,7 @@ import DeclaredSections from '../../properties/DeclaredSections';
 
 export default function DecalEditor(props: { node: DecalNode }) {
   return (
-    <Collapsable title='Decal' icon={<DecalIcon />} persistKey='decal'>
+    <Collapsable title='Decal' icon={<DecalIcon />} iconClassName={ICON_CATEGORY_TEXT.effects} persistKey='decal'>
       <div className='w-full p-2'>
         <DeclaredSections node={props.node} />
         <Hint className='mt-2'>

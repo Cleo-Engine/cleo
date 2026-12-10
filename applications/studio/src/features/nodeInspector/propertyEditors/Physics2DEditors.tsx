@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { CharacterBody2DNode, Body2DNode, ControllerNode, LOCOMOTION_2D_DEFAULTS, MathUtils, jumpPhysics, CHARACTER_BODY_2D_PRESETS, BODY_2D_PRESETS } from 'cleo'
 import type { Body2DMovement, Shape2DNode } from 'cleo'
 import Collapsable from '@cleo/app-kit/ui/Collapsable'
-import { Button, DocScope, SectionTitle, Hint, PresetMenu } from '@cleo/app-kit/ui'
+import { Button, DocScope, SectionTitle, Hint, PresetMenu, ICON_CATEGORY_TEXT } from '@cleo/app-kit/ui'
 import { useEventBus } from '../../EventBusContext'
 import { usePlayback } from '../../PlaybackContext'
 import { CharacterIcon, PhysicsIcon } from '../sectionIcons'
@@ -33,7 +33,7 @@ export function CharacterBody2DEditor(props: { node: CharacterBody2DNode }) {
   const { gravity, jumpSpeed } = jumpPhysics(n)
   return (
     <DocScope page='studio/tilemap-2d'>
-      <Collapsable title='Character Body 2D' icon={<CharacterIcon />} persistKey='node.characterBody2D' defaultOpen
+      <Collapsable title='Character Body 2D' icon={<CharacterIcon />} iconClassName={ICON_CATEGORY_TEXT.twoD} persistKey='node.characterBody2D' defaultOpen
         right={<PresetMenu presets={CHARACTER_BODY_2D_PRESETS} onApply={p => { n.applyPreset(p); changed() }}
           title='How it moves: platformer, top-down or flyer. Its box, layer and driver stay yours' />}>
         <div className='w-full p-2'>
@@ -152,7 +152,7 @@ export function Body2DEditor(props: { node: Body2DNode }) {
   const sprite = n.shape === 'polygon' ? outlineSpriteFor(n) : null
   return (
     <DocScope page='studio/tilemap-2d'>
-      <Collapsable title='Collider 2D' icon={<PhysicsIcon />} persistKey='node.body2D' defaultOpen
+      <Collapsable title='Collider 2D' icon={<PhysicsIcon />} iconClassName={ICON_CATEGORY_TEXT.twoD} persistKey='node.body2D' defaultOpen
         right={<PresetMenu presets={BODY_2D_PRESETS} onApply={p => { n.applyPreset(p); changed() }}
           title='What it is: a platform, a one-way ledge or a crate. Its layers stay yours' />}>
         <div className='w-full p-2'>

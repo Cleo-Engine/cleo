@@ -7,6 +7,7 @@ import {
   type WaterVolumePreset, type WaterBody, type WaterBodyType, type WaterPoint,
 } from 'cleo'
 import Collapsable from '@cleo/app-kit/ui/Collapsable'
+import { ICON_CATEGORY_TEXT } from '@cleo/app-kit/ui'
 import {
   Button, Hint, NumberInput, PresetMenu, PropertyRow, PropertyTable, Section, SegmentedControl, Select,
   Slider, Toggle, VectorInput, DocScope, ColorInput, cn,
@@ -396,7 +397,7 @@ export default function WaterVolumeEditor(props: { node: WaterVolumeNode }) {
 
   return (
     <DocScope page='studio/water'>
-    <Collapsable title='Water Volume' icon={<WaterVolumeIcon />} persistKey='waterVolumeEditor' badge={TYPE_LABEL[node.waterType]}
+    <Collapsable title='Water Volume' icon={<WaterVolumeIcon />} iconClassName={ICON_CATEGORY_TEXT.environment} persistKey='waterVolumeEditor' badge={TYPE_LABEL[node.waterType]}
       right={<PresetMenu presets={WATER_VOLUME_PRESETS} onApply={applyPreset} title='Liquid presets' />}>
       <div className='w-full p-2 flex flex-col gap-2'>
         <DeclaredSection node={node} title='' />

@@ -3,7 +3,7 @@ import { SpriteNode } from 'cleo'
 import { useCleoEngine } from '../../EngineContext'
 import Collapsable from '@cleo/app-kit/ui/Collapsable'
 import { TilesetAsset, toRuntimeTileset } from '../../../utils/tilesets'
-import { Select, Button, Hint, cn, valueClass } from '@cleo/app-kit/ui'
+import { Select, Button, Hint, cn, valueClass, ICON_CATEGORY_TEXT } from '@cleo/app-kit/ui'
 import { TilesetIcon } from '../sectionIcons'
 import { useAssetDrop } from '../../../utils/useAssetDrop'
 
@@ -51,7 +51,7 @@ export default function TilesetSlot(props: { node: SpriteNode; onChange?: () => 
     id => assign(tilesets.find(t => t.id === id)))
 
   return (
-    <Collapsable title='Tileset' icon={<TilesetIcon />} persistKey='tilesetSlot'>
+    <Collapsable title='Tileset' icon={<TilesetIcon />} iconClassName={ICON_CATEGORY_TEXT.twoD} persistKey='tilesetSlot'>
       <div className='w-full p-2' {...dropProps}>
         <input ref={fileInput} type='file' accept='image/*' className='hidden' onChange={onPickImage} />
         {asset ? (

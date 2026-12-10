@@ -15,7 +15,7 @@ import { applyRetargetOverrides } from '../../../utils/animationResolve'
 import { retargetView } from '../../../utils/retargetView'
 import RetargetMapper from '../../rig/RetargetMapper'
 import Collapsable from '@cleo/app-kit/ui/Collapsable'
-import { Button, Hint, Select, cn, hintClass, valueClass } from '@cleo/app-kit/ui'
+import { Button, Hint, Select, cn, hintClass, valueClass, ICON_CATEGORY_TEXT } from '@cleo/app-kit/ui'
 import { RigIcon } from '../sectionIcons'
 import CharacterRows from './CharacterRows'
 
@@ -126,7 +126,7 @@ export default function RigSlot(props: { node: Node }) {
   const sourceRig = retargetFrom ? rigs.find(r => r.id === retargetFrom) : undefined
 
   return (
-    <Collapsable title='Skeleton' icon={<RigIcon />} persistKey='rigSlot'>
+    <Collapsable title='Skeleton' icon={<RigIcon />} iconClassName={ICON_CATEGORY_TEXT.animation} persistKey='rigSlot'>
     <div className='w-full p-2 flex flex-col gap-2'>
 
       {rig ? (

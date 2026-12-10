@@ -3,7 +3,7 @@ import { useAssetLibrary } from '../../AssetLibraryContext'
 import { useEditorSessions } from '../../EditorSessionsContext'
 import { useDocument } from '../../DocumentContext'
 import Collapsable from '@cleo/app-kit/ui/Collapsable'
-import { Button, valueClass } from '@cleo/app-kit/ui'
+import { Button, valueClass, ICON_CATEGORY_TEXT } from '@cleo/app-kit/ui'
 import { ShapeIcon } from '../sectionIcons'
 import { modelIdOf, ownModelNodeOf } from '../../../utils/models'
 
@@ -30,7 +30,7 @@ export default function ModelSlot(props: { node: Node }) {
   }
 
   return (
-    <Collapsable title='Model' icon={<ShapeIcon />} persistKey='modelSlot'>
+    <Collapsable title='Model' icon={<ShapeIcon />} iconClassName={ICON_CATEGORY_TEXT.geometry} persistKey='modelSlot'>
       <div className='w-full p-2 flex flex-col gap-2'>
         {asset && <div className={valueClass}>{asset.name}</div>}
         <Button variant='subtle' className='w-full py-1.5' onClick={() => void edit()}

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { AudioManager, ReverbZoneNode } from 'cleo'
 import Collapsable from '@cleo/app-kit/ui/Collapsable'
-import { DocScope, FunctionPlot } from '@cleo/app-kit/ui'
+import { DocScope, FunctionPlot, ICON_CATEGORY_TEXT } from '@cleo/app-kit/ui'
 import { useCleoEngine } from '../../EngineContext'
 import { ReverbZoneIcon } from '../sectionIcons'
 import DeclaredSections, { useNodeTick } from '../../properties/DeclaredSections'
@@ -29,7 +29,7 @@ export default function ReverbZoneEditor(props: { node: ReverbZoneNode }) {
 
   return (
     <DocScope page='studio/audio' section='reverb-zones'>
-      <Collapsable title='Reverb Zone' doc='studio/audio#reverb-zones' icon={<ReverbZoneIcon />} persistKey='reverbZoneEditor'
+      <Collapsable title='Reverb Zone' doc='studio/audio#reverb-zones' icon={<ReverbZoneIcon />} iconClassName={ICON_CATEGORY_TEXT.audio} persistKey='reverbZoneEditor'
         right={isPlayMode ? <span className='text-ui-xs tabular-nums text-highlight' title='How far inside the listener is'>{Math.round(weight * 100)}%</span> : undefined}>
         <div className='w-full p-2 flex flex-col gap-2'>
           {/* The tail: how the level falls over the decay, from the pre-delay on. */}

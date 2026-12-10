@@ -5,7 +5,7 @@ import Collapsable from '@cleo/app-kit/ui/Collapsable'
 import { getMaterialIdsOf, unlinkMaterialAt, canLinkMaterial, isProjectableMaterial, seedDecalMaterial, takesMaterialInstances } from '../../../utils/materials'
 import { isMaterialInstance } from '../../../utils/materialInstances'
 import { clearOwnSlot, copyRootFor } from '../../../utils/copyMaterials'
-import { Select, Button, Hint, cn, valueClass, LinkIcon, CopyIcon } from '@cleo/app-kit/ui'
+import { Select, Button, Hint, cn, valueClass, LinkIcon, CopyIcon, ICON_CATEGORY_TEXT } from '@cleo/app-kit/ui'
 import { MaterialIcon } from '../sectionIcons'
 import { useAssetDrop } from '../../../utils/useAssetDrop'
 import { toast } from '@cleo/app-kit/feedback/toastStore'
@@ -25,7 +25,7 @@ export default function MaterialSlot(props: { node: Node }) {
   const linkedIds = getMaterialIdsOf(props.node)
 
   return (
-    <Collapsable title={count > 1 ? `Materials (${count})` : 'Material'} doc='Material' icon={<MaterialIcon />} persistKey='materialSlot'>
+    <Collapsable title={count > 1 ? `Materials (${count})` : 'Material'} doc='Material' icon={<MaterialIcon />} iconClassName={ICON_CATEGORY_TEXT.geometry} persistKey='materialSlot'>
       {Array.from({ length: count }, (_, i) => (
         <Slot
           key={i}

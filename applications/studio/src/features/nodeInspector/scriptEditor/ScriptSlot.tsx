@@ -3,7 +3,7 @@ import { Node } from 'cleo'
 import { useCleoEngine } from '../../EngineContext'
 import { useVfs } from '../../assets/VfsContext'
 import Collapsable from '@cleo/app-kit/ui/Collapsable'
-import { Select, Button, Hint, cn, valueClass } from '@cleo/app-kit/ui'
+import { Select, Button, Hint, cn, valueClass, ICON_CATEGORY_TEXT } from '@cleo/app-kit/ui'
 import { ScriptIcon } from '../sectionIcons'
 import { useAssetDrop } from '../../../utils/useAssetDrop'
 import { getScriptIdOf, isAttachable, BASE_TYPE_LABEL } from '../../../utils/scripts'
@@ -55,7 +55,7 @@ export default function ScriptSlot(props: { node: Node; onChanged: () => void })
     id => { if (attachScriptToNode(props.node, id)) changed() })
 
   return (
-    <Collapsable title='Script' icon={<ScriptIcon />} persistKey='scriptSlot'>
+    <Collapsable title='Script' icon={<ScriptIcon />} iconClassName={ICON_CATEGORY_TEXT.gameplay} persistKey='scriptSlot'>
       <div className='w-full p-2' {...dropProps}>
         {asset ? (
           <div className={`flex items-center gap-2 p-2 bg-control border rounded ${dragOver ? 'border-selected' : 'border-border'}`}>

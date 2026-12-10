@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { MusicNode } from 'cleo'
 import Collapsable from '@cleo/app-kit/ui/Collapsable'
-import { ComboSelect, DocScope, PlayIcon, StopIcon, JOINED_GROUP_CLASS, JOINED_DIVIDER_CLASS, cn } from '@cleo/app-kit/ui'
+import { ComboSelect, DocScope, PlayIcon, StopIcon, JOINED_GROUP_CLASS, JOINED_DIVIDER_CLASS, cn, ICON_CATEGORY_TEXT } from '@cleo/app-kit/ui'
 
 const PencilGlyph = () => (
   <svg viewBox='0 0 24 24' fill='none' stroke='currentColor' strokeWidth='1.8' strokeLinecap='round' strokeLinejoin='round' className='h-3.5 w-3.5'>
@@ -47,7 +47,7 @@ export default function MusicNodeEditor(props: { node: MusicNode }) {
 
   return (
     <DocScope page='studio/music' section='the-music-node'>
-      <Collapsable title='Music' doc='studio/music#the-music-node' icon={<MusicIcon />} persistKey='musicNodeEditor'
+      <Collapsable title='Music' doc='studio/music#the-music-node' icon={<MusicIcon />} iconClassName={ICON_CATEGORY_TEXT.audio} persistKey='musicNodeEditor'
         right={where ? <span className='text-ui-xs tabular-nums text-highlight' title='The section and bar heard now'>{where}</span> : undefined}>
         <div className='w-full p-2 flex flex-col gap-2'>
           <div className={cn('flex items-center gap-1 rounded', dragOver && 'ring-1 ring-highlight')} {...dropProps}>

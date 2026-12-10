@@ -10,6 +10,15 @@ Sections written before that are generated commit lists.
 
 ## Unreleased
 
+- **Icons coloured by category, nodes and assets alike:** a node's icon is coloured by what the node is and an
+  asset's by the same rule, so a Sound node and the sound it plays are the same pink wherever they appear: the scene
+  tree, the graph view, the Add palette and menus, the viewport icons, the node's inspector card and the asset slots,
+  the Assets panel and the document tabs. Audio is pink, the environment (sky, fog, probes, volumes, landscape, wind,
+  weather, water) blue, models and materials mint, effects coral, physics steel, gameplay and scripts green, cameras
+  and sequences peach, animation gold, 2D lime, UI cyan, scenes and templates violet. A light's icon wears the light's
+  own colour and follows it as it changes, from the inspector, a script, a Sequencer key or the agent (its viewport
+  icon used to keep its first colour unless the Light inspector was open). The Sequencer's audio, animation, script,
+  foliage and camera cut tracks and the Creator's Assets panel use the same colours.
 - **The Motion Creator's Move / Rotate switch:** top-right of the viewport (or **W** and **E**), it says what the picked
   joint's gizmo is and what a drag on a joint does. **Move** puts arrows on the world's axes on the joint, to pull it
   along one axis or across one plane with the figure following (on the hips, the body moves and the bar about the feet

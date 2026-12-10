@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { CameraRigNode, ModelNode, type Node } from 'cleo'
 import { useCleoEngine } from '../../EngineContext'
 import Collapsable from '@cleo/app-kit/ui/Collapsable'
-import { Hint, Select } from '@cleo/app-kit/ui'
+import { Hint, Select, ICON_CATEGORY_TEXT } from '@cleo/app-kit/ui'
 import { RigIcon } from '../sectionIcons'
 
 // "Attach to socket": pin any node to a socket on a character's skeleton — the sword in the hand.
@@ -66,7 +66,7 @@ export default function SocketAttachSlot({ node }: { node: Node }) {
   }
 
   return (
-    <Collapsable title='Socket' icon={<RigIcon />} persistKey='socketAttach'
+    <Collapsable title='Socket' icon={<RigIcon />} iconClassName={ICON_CATEGORY_TEXT.animation} persistKey='socketAttach'
       badge={attachment ? attachment.socket : undefined}>
       <div className='w-full p-2 flex flex-col gap-1'>
         <Select

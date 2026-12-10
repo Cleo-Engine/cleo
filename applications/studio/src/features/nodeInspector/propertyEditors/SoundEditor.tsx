@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { SoundNode, SOUND_FALLOFF_PRESETS, applyPreset, attenuationAt } from 'cleo'
 import type { SoundFalloffPreset } from 'cleo'
 import Collapsable from '@cleo/app-kit/ui/Collapsable'
+import { ICON_CATEGORY_TEXT } from '@cleo/app-kit/ui'
 import {
   DocScope, FunctionPlot, JOINED_DIVIDER_CLASS, JOINED_GROUP_CLASS, PlayIcon, PresetMenu, StopIcon, cn,
 } from '@cleo/app-kit/ui'
@@ -37,7 +38,7 @@ export default function SoundEditor(props: { node: SoundNode }) {
 
   return (
     <DocScope page='studio/audio' section='sound-nodes'>
-      <Collapsable title='Sound' doc='studio/audio#sound-nodes' icon={<SoundIcon />} persistKey='soundEditor'>
+      <Collapsable title='Sound' doc='studio/audio#sound-nodes' icon={<SoundIcon />} iconClassName={ICON_CATEGORY_TEXT.audio} persistKey='soundEditor'>
         <div className='w-full p-2 flex flex-col gap-2'>
           <SoundSampleSlot node={node} onChange={() => force(x => x + 1)} />
 

@@ -9,7 +9,7 @@ import {
 } from '@cleo/app-kit/creatorLibrary';
 import { confirmDialog } from '@cleo/app-kit/feedback/dialogStore';
 import { AddMenu, ImportButton, type AddMenuItem } from '@cleo/app-kit/assets/AssetToolbar';
-import { cn, hintClass } from '@cleo/app-kit/ui';
+import { ICON_CATEGORY_HEX, ICON_FOLDER_HEX, cn, hintClass } from '@cleo/app-kit/ui';
 import { RIGGED_ACCEPT } from '../core/riggedImport';
 import { VIDEO_ACCEPT } from '../motion/reference/videoImport';
 import { IMPORT_ACCEPT, addCharacterFiles, addVideoFile, importFiles as importAny } from '../core/creatorImports';
@@ -50,18 +50,23 @@ function placeOf(path: string): { kind: CreatorAssetKind; folder: string } | nul
   return null;
 }
 
-/** A tool's line glyph, as a data URI (the explorer draws icons as images). */
+/**
+ * A tool's line glyph, as a data URI (the explorer draws icons as images), in the colour Studio gives what the tool
+ * makes (app-kit ui/iconCategories.ts): a landscape or a plant the environment's blue, an effect the effects' coral, a
+ * motion, a pose or a reference video the animation gold, a character the models' mint.
+ */
 const glyph = (body: string, color: string) =>
   `data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='${color}' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'>${body}</svg>`)}`;
+const C = ICON_CATEGORY_HEX;
 const ICONS: Record<CreatorAssetKind | 'folder', string> = {
-  foliage: glyph("<path d='M12 21V11'/><path d='M12 11c-4 0-7-3-7-7 4 0 7 3 7 7z'/><path d='M12 14c3 0 6-2 6-6-3 0-6 2-6 6z'/>", '#7fc77a'),
-  fx: glyph("<path d='M12 3c1 4 5 6 5 11a5 5 0 0 1-10 0c0-3 2-4 2-7 1 1 2 2 3 4 0-3-1-5 0-8z'/>", '#f0a24a'),
-  world: glyph("<path d='M3 19l6-9 4 6 3-4 5 7z'/><circle cx='17' cy='6' r='2'/>", '#79a9e8'),
-  motion: glyph("<circle cx='13' cy='4' r='2'/><path d='M9 21l3-7 3 2v5'/><path d='M7 11l4-3 4 3 3-1'/><path d='M12 8v6'/>", '#d58bd8'),
-  character: glyph("<circle cx='12' cy='5' r='2.5'/><path d='M12 8v7'/><path d='M7 11h10'/><path d='M9 21l3-6 3 6'/>", '#e6c26a'),
-  pose: glyph("<circle cx='12' cy='4.5' r='2'/><path d='M12 7v7'/><path d='M12 9l-5-3'/><path d='M12 9l5 2'/><path d='M12 14l-4 7'/><path d='M12 14l3 3 2 4'/>", '#8bc4d8'),
-  video: glyph("<rect x='3' y='5' width='14' height='14' rx='2'/><path d='M17 10l4-2v8l-4-2'/><path d='M8 9v6l4-3z'/>", '#e08b8b'),
-  folder: glyph("<path d='M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z'/>", '#c9b47a'),
+  foliage: glyph("<path d='M12 21V11'/><path d='M12 11c-4 0-7-3-7-7 4 0 7 3 7 7z'/><path d='M12 14c3 0 6-2 6-6-3 0-6 2-6 6z'/>", C.environment),
+  fx: glyph("<path d='M12 3c1 4 5 6 5 11a5 5 0 0 1-10 0c0-3 2-4 2-7 1 1 2 2 3 4 0-3-1-5 0-8z'/>", C.effects),
+  world: glyph("<path d='M3 19l6-9 4 6 3-4 5 7z'/><circle cx='17' cy='6' r='2'/>", C.environment),
+  motion: glyph("<circle cx='13' cy='4' r='2'/><path d='M9 21l3-7 3 2v5'/><path d='M7 11l4-3 4 3 3-1'/><path d='M12 8v6'/>", C.animation),
+  character: glyph("<circle cx='12' cy='5' r='2.5'/><path d='M12 8v7'/><path d='M7 11h10'/><path d='M9 21l3-6 3 6'/>", C.geometry),
+  pose: glyph("<circle cx='12' cy='4.5' r='2'/><path d='M12 7v7'/><path d='M12 9l-5-3'/><path d='M12 9l5 2'/><path d='M12 14l-4 7'/><path d='M12 14l3 3 2 4'/>", C.animation),
+  video: glyph("<rect x='3' y='5' width='14' height='14' rx='2'/><path d='M17 10l4-2v8l-4-2'/><path d='M8 9v6l4-3z'/>", C.animation),
+  folder: glyph("<path d='M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z'/>", ICON_FOLDER_HEX),
 };
 
 export function AssetsPanel() {

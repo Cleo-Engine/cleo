@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { isPlayerTemplate, type PlayerSpawnNode } from 'cleo'
 import Collapsable from '@cleo/app-kit/ui/Collapsable'
-import { Hint, PropertyRow, PropertyTable, Select } from '@cleo/app-kit/ui'
+import { Hint, PropertyRow, PropertyTable, Select, ICON_CATEGORY_TEXT } from '@cleo/app-kit/ui'
 import { useCleoEngine } from '../../EngineContext'
 import { useAssetLibrary } from '../../AssetLibraryContext'
 import { useNodeTick } from '../../properties/DeclaredSections'
@@ -45,7 +45,7 @@ export default function PlayerSpawnEditor(props: { node: PlayerSpawnNode }) {
     : current && !isPlayerTemplate(current.nodeJson) ? `${current.name} (no player controller)` : null
 
   return (
-    <Collapsable title='Player Spawn' doc='studio/node-inspector#player-spawn' icon={<PlayerSpawnIcon />} persistKey='playerSpawn'>
+    <Collapsable title='Player Spawn' doc='studio/node-inspector#player-spawn' icon={<PlayerSpawnIcon />} iconClassName={ICON_CATEGORY_TEXT.gameplay} persistKey='playerSpawn'>
       <div className='w-full p-2 flex flex-col gap-2'>
         <PropertyTable>
           <PropertyRow label='Player' divider={false}>

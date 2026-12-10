@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { MathUtils, type LightOccluder2DNode } from 'cleo'
 import Collapsable from '@cleo/app-kit/ui/Collapsable'
-import { Button, DocScope, Hint } from '@cleo/app-kit/ui'
+import { Button, DocScope, Hint, ICON_CATEGORY_TEXT } from '@cleo/app-kit/ui'
 import { useEventBus } from '../../EventBusContext'
 import DeclaredSections, { useNodeTick } from '../../properties/DeclaredSections'
 import { AlphaIcon } from '../../tileset/TileShapeEditor'
@@ -36,7 +36,7 @@ export default function LightOccluder2DEditor(props: { node: LightOccluder2DNode
   const sprite = n.shape === 'polygon' ? outlineSpriteFor(n) : null
   return (
     <DocScope page='studio/tilemap-2d'>
-      <Collapsable title='Light Occluder 2D' icon={<LightOccluder2DIcon />} persistKey='node.lightOccluder2D' defaultOpen>
+      <Collapsable title='Light Occluder 2D' icon={<LightOccluder2DIcon />} iconClassName={ICON_CATEGORY_TEXT.twoD} persistKey='node.lightOccluder2D' defaultOpen>
         <div className='w-full p-2'>
           <DeclaredSections node={n} />
           {n.shape === 'polygon' && (

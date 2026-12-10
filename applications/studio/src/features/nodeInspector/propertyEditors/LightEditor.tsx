@@ -1,8 +1,8 @@
-import { useEffect } from 'react'
-import { LightNode, SpriteNode, applyPreset, lightPresetsFor, type LightPreset } from 'cleo'
+import { useEffect, useState } from 'react'
+import { LightNode, applyPreset, lightPresetsFor, type LightPreset } from 'cleo'
 import { useEventBus } from '../../EventBusContext';
 import Collapsable from '@cleo/app-kit/ui/Collapsable'
-import { Button, ColorInput, PresetMenu, Hint } from '@cleo/app-kit/ui'
+import { Button, ColorInput, PresetMenu, Hint, readableLightColor, rgb01ToHex } from '@cleo/app-kit/ui'
 import { LightIcon } from '../sectionIcons'
 import { cloudBakeWarning, useCloudBakeStatus } from '../../../utils/cloudBake'
 import { lightBakeWarning, rebakeStale, useProbeBakeStatus } from '../../../utils/probeBake'
@@ -20,18 +20,17 @@ export default function LightEditor(props: {node: LightNode}) {
   const eventEmitter = useEventBus();
   const markLightDirty = () => eventEmitter.emit('SCENE_CHANGED', { kind: 'light', node: props.node });
 
-  // The viewport's light sprite takes the light's colour, whatever changed it.
+  // The card's glyph wears the light's colour, as its Scene-tree row and its viewport badge do (the badge follows the
+  // light per frame itself: editorHelpers ensureNodeIcon).
+  const colorOf = () => rgb01ToHex(readableLightColor(props.node.light.diffuse));
+  const [iconColor, setIconColor] = useState(colorOf);
   useEffect(() => {
-    const tint = () => {
-      const sprite = props.node.getChildByName('__editor__LightSprite')[0] as SpriteNode | undefined;
-      const c = props.node.light.color;
-      if (sprite) sprite.tint = [c[0], c[1], c[2]];
-    };
-    tint();
-    const onChange = (e: { node?: unknown }) => { if (!e?.node || e.node === props.node) tint(); };
+    const read = () => setIconColor(colorOf());
+    read();
+    const onChange = (e: { node?: unknown }) => { if (!e?.node || e.node === props.node) read(); };
     eventEmitter.on('SCENE_CHANGED', onChange);
     return () => { eventEmitter.off('SCENE_CHANGED', onChange); };
-  }, [props.node, eventEmitter]);
+  }, [props.node, eventEmitter]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const light = props.node.light;
   const resetPhysical = () => {
@@ -58,7 +57,7 @@ export default function LightEditor(props: {node: LightNode}) {
   const probeBakeStale = lightBakeWarning(props.node, staleProbes);
 
   return (
-    <Collapsable title='Light' icon={<LightIcon />} persistKey='light'
+    <Collapsable title='Light' icon={<LightIcon />} iconColor={iconColor} persistKey='light'
       right={<PresetMenu presets={presets} onApply={applyLightPreset}
         title={flat ? "Lights for a 2D scene: real lumens, at the 2D frame's light exposure" : 'Real-world lights, brightened as far as this scene needs to show them'} />}>
     <div className='w-full p-2'>

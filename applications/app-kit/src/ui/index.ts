@@ -7,6 +7,9 @@ export { labelClass, valueClass, hintClass, sectionTitleClass, hintAffordance } 
 
 export { ACTIVE_TINT, ACTIVE_TINT_HOVER, TAB_INDICATOR, TAB_BASE, TAB_ACTIVE } from './activeStyles';
 
+export { ICON_CATEGORY_HEX, ICON_FOLDER_HEX, ICON_CATEGORY_TEXT, ICON_CATEGORY_LABEL, hexToRgb01, rgb01ToHex, readableLightColor } from './iconCategories';
+export type { IconCategory } from './iconCategories';
+
 export { Button, buttonVariants, ButtonWithConfirm } from './Button';
 export type { ButtonProps, ButtonWithConfirmProps } from './Button';
 

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { SkyLightNode } from 'cleo'
 import Collapsable from '@cleo/app-kit/ui/Collapsable'
+import { ICON_CATEGORY_TEXT } from '@cleo/app-kit/ui'
 import { useCleoEngine } from '../../EngineContext'
 import { SkyIcon } from '../sectionIcons'
 import DeclaredSections from '../../properties/DeclaredSections'
@@ -28,7 +29,7 @@ export default function SkyLightEditor(props: { node: SkyLightNode }) {
   }, [instance, props.node])
 
   return (
-    <Collapsable title='Sky Light' icon={<SkyIcon />} persistKey='skyLight'>
+    <Collapsable title='Sky Light' icon={<SkyIcon />} iconClassName={ICON_CATEGORY_TEXT.environment} persistKey='skyLight'>
       <div className='w-full p-2'>
         <DeclaredSections node={props.node} />
         <div className='mt-2 text-ui text-muted'>

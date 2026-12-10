@@ -1,5 +1,6 @@
 import { ClothNode } from 'cleo'
 import Collapsable from '@cleo/app-kit/ui/Collapsable'
+import { ICON_CATEGORY_TEXT } from '@cleo/app-kit/ui'
 import { ClothIcon } from '../sectionIcons'
 import DeclaredSections from '../../properties/DeclaredSections'
 
@@ -9,7 +10,7 @@ import DeclaredSections from '../../properties/DeclaredSections'
 
 export default function ClothEditor(props: { node: ClothNode }) {
   return (
-    <Collapsable title='Cloth' icon={<ClothIcon />} persistKey='clothEditor'>
+    <Collapsable title='Cloth' icon={<ClothIcon />} iconClassName={ICON_CATEGORY_TEXT.physics} persistKey='clothEditor'>
       <div className='w-full p-2'>
         <DeclaredSections node={props.node} of={ClothNode} />
       </div>

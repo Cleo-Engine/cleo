@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { VehicleNode, WheelNode, VEHICLE_PRESETS, applyVehiclePreset, type Node, type VehiclePreset } from 'cleo'
 import Collapsable from '@cleo/app-kit/ui/Collapsable'
 import { useCleoEngine } from '../../EngineContext'
-import { Button, CloseIcon, DocScope, PresetMenu, SectionTitle, cn, labelClass } from '@cleo/app-kit/ui'
+import { Button, CloseIcon, DocScope, PresetMenu, SectionTitle, cn, labelClass, ICON_CATEGORY_TEXT } from '@cleo/app-kit/ui'
 import { JOINED_DIVIDER_CLASS, JOINED_GROUP_CLASS } from '@cleo/app-kit/ui/SegmentedControl'
 import { AxleIcon, VehicleIcon, WheelIcon } from '../sectionIcons'
 import { useHistory } from '../../HistoryContext'
@@ -53,7 +53,7 @@ export function VehicleEditor(props: { node: VehicleNode }) {
     }).catch(err => console.error(err))
   }
   return (
-    <Collapsable title='Vehicle' icon={<VehicleIcon />} persistKey='vehicle'
+    <Collapsable title='Vehicle' icon={<VehicleIcon />} iconClassName={ICON_CATEGORY_TEXT.physics} persistKey='vehicle'
       right={<PresetMenu presets={VEHICLE_PRESETS} onApply={applyPreset} title='Vehicle presets: settings, wheel layout and chassis (your meshes are kept)' />}>
       <DocScope page='studio/vehicles' section='vehicle'>
         <div className='w-full p-2'>
@@ -171,7 +171,7 @@ export function WheelEditor(props: { node: WheelNode }) {
   const vehicle = vehicleOf(n)
   useSceneVersion()
   return (
-    <Collapsable title='Wheel' icon={<WheelIcon />} persistKey='wheel'>
+    <Collapsable title='Wheel' icon={<WheelIcon />} iconClassName={ICON_CATEGORY_TEXT.physics} persistKey='wheel'>
       <DocScope page='studio/vehicles' section='wheel'>
         <div className='w-full p-2'>
           {!vehicle && <p className='text-ui-sm text-muted mb-2'>Put it under a Vehicle node.</p>}

@@ -1,6 +1,6 @@
 import type { Node } from 'cleo'
 import Collapsable from '@cleo/app-kit/ui/Collapsable'
-import { DocScope } from '@cleo/app-kit/ui'
+import { DocScope, ICON_CATEGORY_TEXT } from '@cleo/app-kit/ui'
 import { slugify } from '@cleo/app-kit/docs/parseDocs'
 import { useCleoEngine } from '../EngineContext'
 import { DeclaredSection, useNodeTick } from '../properties/DeclaredSections'
@@ -43,7 +43,7 @@ export default function ExposedProperties({ root }: { root: Node }) {
         const path = list[0].path
         const count = list.reduce((n, s) => n + s.keys.length, 0)
         return (
-          <Collapsable key={node.id} title={`${path || root.name} · ${typeLabel(node)}`} icon={<TemplateIcon />} badge={count}
+          <Collapsable key={node.id} title={`${path || root.name} · ${typeLabel(node)}`} icon={<TemplateIcon />} iconClassName={ICON_CATEGORY_TEXT.template} badge={count}
             persistKey={`exposed@${templateId}:${path}`} doc='studio/scene-authoring::Exposed properties'>
             <div className='w-full p-2'>
               {list.map(s => (

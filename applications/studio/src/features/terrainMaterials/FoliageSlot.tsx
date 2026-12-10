@@ -2,7 +2,7 @@ import React, { useCallback, useContext, useEffect, useLayoutEffect, useMemo, us
 import { createPortal } from 'react-dom'
 import { TextureManager, isDerivedTextureId } from 'cleo'
 import type { TerrainFoliageRule } from 'cleo'
-import { Button, TextInput, cn } from '@cleo/app-kit/ui'
+import { Button, TextInput, cn, ICON_CATEGORY_TEXT } from '@cleo/app-kit/ui'
 import { placeAnchored } from '@cleo/app-kit/ui/anchoredPosition'
 import { useCleoEngine } from '../EngineContext'
 import { useEventBus } from '../EventBusContext'
@@ -102,7 +102,7 @@ export function FoliageThumb({ rule, className }: { rule: TerrainFoliageRule; cl
     <span className={cn('rounded bg-surface-raised overflow-hidden grid place-items-center shrink-0', className)}>
       {src
         ? <img src={src} alt='' className={cn('w-full h-full object-contain pointer-events-none', rule.kind === 'billboard' && 'cleo-texture-checker')} />
-        : <span className='inline-flex w-1/2 h-1/2 text-dim [&>svg]:w-full [&>svg]:h-full'>{rule.kind === 'billboard' ? <SpriteIcon /> : <ShapeIcon />}</span>}
+        : <span className={cn('inline-flex w-1/2 h-1/2 [&>svg]:w-full [&>svg]:h-full', ICON_CATEGORY_TEXT.geometry)}>{rule.kind === 'billboard' ? <SpriteIcon /> : <ShapeIcon />}</span>}
     </span>
   )
 }
@@ -243,7 +243,7 @@ export default function FoliageSlot({ rule, onPick, busy = false }: FoliageSlotP
       {current && <span className='text-primary'>✓</span>}
     </button>
   )
-  const fallbackIcon = (icon: React.ReactNode) => <span className='inline-flex w-4 h-4 text-dim [&>svg]:w-full [&>svg]:h-full'>{icon}</span>
+  const fallbackIcon = (icon: React.ReactNode) => <span className={cn('inline-flex w-4 h-4 [&>svg]:w-full [&>svg]:h-full', ICON_CATEGORY_TEXT.geometry)}>{icon}</span>
 
   const dropHandlers = { onDragOver, onDragLeave: () => setDragOver(false), onDrop }
   const toggle = () => { setQuery(''); setOpen(v => !v) }

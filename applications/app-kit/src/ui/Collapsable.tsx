@@ -9,6 +9,13 @@ interface CollapsableProps {
     children: React.ReactNode;
     /** Small glyph shown before the title. */
     icon?: React.ReactNode;
+    /**
+     * The glyph's colour, in place of the muted grey: a node's own card wears its node's category colour
+     * (`ICON_CATEGORY_TEXT`, ui/iconCategories.ts), as its icon does in the scene tree.
+     */
+    iconClassName?: string;
+    /** The glyph's colour as a CSS colour, for one that is not a class (a light's own colour). */
+    iconColor?: string;
     /** Count/label pill shown after the title (e.g. shape or uniform count). */
     badge?: React.ReactNode;
     /** Header-right actions (buttons); clicks here don't toggle the section. */
@@ -34,8 +41,8 @@ interface CollapsableProps {
 
 const storagePrefix = 'cleo.collapsable.';
 
-export default function Collapsable({ title, children, icon, badge, right, defaultOpen = true, persistKey, className, doc,
-                                      open: openProp, onOpenChange }: CollapsableProps) {
+export default function Collapsable({ title, children, icon, iconClassName, iconColor, badge, right, defaultOpen = true, persistKey,
+                                      className, doc, open: openProp, onOpenChange }: CollapsableProps) {
     const contentId = useId();
     const storageKey = persistKey ? storagePrefix + persistKey : null;
     const entry = useDocEntry(title, doc);
@@ -73,7 +80,9 @@ export default function Collapsable({ title, children, icon, badge, right, defau
                 <span className={cn('text-ui-sm text-muted transition-transform duration-200', open ? '' : '-rotate-90')}>▼</span>
                 {/* Sized HERE, not by the glyph: the node-type and UI-type icons (shared with the scene tree) carry no
                     width of their own, and one of them filled the whole card — the "huge" Nav Mesh section. */}
-                {icon && <span className='shrink-0 inline-flex w-[15px] h-[15px] text-muted group-hover:text-fg transition-colors [&>svg]:w-full [&>svg]:h-full'>{icon}</span>}
+                {icon && <span style={iconColor ? { color: iconColor } : undefined}
+                    className={cn('shrink-0 inline-flex w-[15px] h-[15px] transition-colors [&>svg]:w-full [&>svg]:h-full',
+                        iconClassName ?? (iconColor ? undefined : 'text-muted group-hover:text-fg'))}>{icon}</span>}
                 <span ref={tip.ref} {...tip.hoverProps} className={cn(headerClass, 'truncate', entry && docTitleAffordance)}>{title}</span>
                 {tip.card}
                 {badge !== undefined && badge !== null && badge !== false && (

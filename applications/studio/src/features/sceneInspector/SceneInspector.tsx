@@ -18,6 +18,7 @@ import { useTreeFocusGuard } from '../../utils/treeFocusGuard';
 import { Button, TextInput, useContextMenu } from '@cleo/app-kit/ui';
 import { filterSceneTree, nameMatches, type NodeDescription } from './sceneGraphLayout';
 import { Chevron, GameTreeIcon, GraphViewIcon, NodeControls, NodeTypeGlyph, RenameField } from './sceneNodeParts';
+import { LightTintsProvider, useLightTints } from './lightTints';
 import LiveGameTree from './LiveGameTree';
 import { useWindowPlay } from '../playWindow/windowPlay';
 import { liveGame, useLiveGame } from '../playWindow/liveGame';
@@ -125,7 +126,7 @@ function SceneNodeRow({ node, dragHandle }: NodeRendererProps<NodeDescription>) 
              : data.spawnOnStart === false ? 'Dormant until a script spawns it' : '',
              data.fromTemplate ? 'From its template: it keeps its name and place in the copy' : '',
              experimental ? experimentalTitle(experimental) : ''].filter(Boolean).join(String.fromCharCode(10)) || undefined}>
-        <NodeTypeGlyph type={data.type} templateId={data.templateId} />
+        <NodeTypeGlyph type={data.type} templateId={data.templateId} nodeId={data.id} />
         { node.isEditing ? <RenameInput node={node} /> : <span className={`truncate ${offFeature ? 'line-through' : ''} ${data.fromTemplate ? 'italic text-muted' : ''}`}>{data.name}</span> }
       </div>
       <NodeControls data={data} />
@@ -150,6 +151,8 @@ export default function SceneInspector() {
           attachScriptToNode, activeTab, sceneList, openSceneId, selectedNode, instance, viewDimension, projectSettings } = useCleoEngine()
   const [ nodes, setNodes ] = useState<NodeDescription | null>(null);
   const [ filter, setFilter ] = useState('');
+  // A light's row glyph shows the light's colour (lightTints.tsx).
+  const lightTints = useLightTints(editorScene, eventEmitter);
   // Play in window: the panel can show the running game's tree instead (playWindow/liveGame.ts).
   const windowPlaying = useWindowPlay().active;
   const liveView = useLiveGame().viewing && windowPlaying;
@@ -725,6 +728,7 @@ export default function SceneInspector() {
       </div>
       {/* The graph is deliberately NOT inside viewportRef: the tree's react-dnd backend is scoped to that
           element, and it would cancel the graph's native drops (see treeDnd). */}
+      <LightTintsProvider tints={lightTints}>
       { liveView ? <LiveGameTree filter={filter} />
         : view === 'graph'
         ? <div className='flex-1 min-h-0'>
@@ -776,6 +780,7 @@ export default function SceneInspector() {
               </Tree>
             }
           </div> }
+      </LightTintsProvider>
     </div>
   )
 }

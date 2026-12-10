@@ -699,12 +699,20 @@ function ensureNodeIcon(node: Node): SpriteNode | null {
   if (existing && (existing as any).__iconKind === kind) return existing;
   if (existing) node.removeChild(existing);
   // Icons use the synthetic 1x1 tileset, never the tileset library: no asset may appear in the explorer.
-  const icon = chrome(new SpriteNode(name, Sprite.fromTexture(iconTextureId(kind), { tint: viewportIconTint(node, kind) })));
+  const icon = chrome(new SpriteNode(name, Sprite.fromTexture(iconTextureId(kind), { tint: viewportIconTint(node) })));
   icon.setUniformScale(0.5);
   icon.maxScreenSize = ICON_MAX_PX;
   icon.minScreenSize = ICON_MIN_PX;
   icon.editorIcon = true;
   ;(icon as any).__iconKind = kind satisfies ViewportIconKind;
+  if (node instanceof LightNode) {
+    // A light's badge wears the light's colour, whatever changes it (the inspector, a script, a Sequencer key, the
+    // agent): followed per frame, compared first so a steady light writes nothing.
+    icon.onUpdate = () => {
+      const want = viewportIconTint(node), have = icon.tint;
+      if (Math.abs(have[0] - want[0]) + Math.abs(have[1] - want[1]) + Math.abs(have[2] - want[2]) > 1e-4) icon.tint = want;
+    };
+  }
   if (node instanceof DecalNode) {
     // On the box's TOP face rather than at the node: a decal's centre is normally ON the surface it projects onto.
     // Followed per frame because a Size edit in the inspector does not trigger a reconcile.

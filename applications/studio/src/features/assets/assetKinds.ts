@@ -1,4 +1,5 @@
 import { TextureManager, AudioManager, CleoEngine, Logger } from 'cleo'
+import { ICON_CATEGORY_HEX, ICON_FOLDER_HEX, type IconCategory } from '@cleo/app-kit/ui/iconCategories'
 import type { MaterialAsset } from '../../utils/materials'
 import type { TerrainMaterialAsset } from '../../utils/terrainMaterials'
 import type { Template } from '../../utils/templates'
@@ -934,7 +935,7 @@ export function labelOf(kind: AssetKind): string {
 // Icons. Inlined as data URIs: the SVAR default fetches one SVG per card from its CDN.
 // ---------------------------------------------------------------------------------------------------
 
-// Line icons in the stroke style of filemanager.css's chrome glyphs, tinted per kind.
+// Line icons in the stroke style of filemanager.css's chrome glyphs, tinted by their kind's category (ASSET_CATEGORY).
 //
 // Kept as PARTS rather than finished data URIs because the glyph body is reused at two sizes: whole, as
 // the icon, and shrunk into the corner of a folder (see `folderIconFor`).
@@ -951,56 +952,83 @@ function svg({ stroke, body }: Glyph): string {
   return dataUri(`${SVG_HEAD} stroke="${stroke}" ${SVG_STROKE}>${body}</svg>`)
 }
 
+/**
+ * Every asset kind's category (app-kit ui/iconCategories.ts), shared with the node icons: a kind's icon is drawn in
+ * its category's colour, so a Sound node in the scene tree and the sound in the Assets panel are the same pink. A
+ * Record over the union, so a new kind cannot be added without one.
+ */
+export const ASSET_CATEGORY: Record<AssetKind, IconCategory> = {
+  audioSource: 'audio', soundSample: 'audio', music: 'audio', dialogue: 'audio', surface: 'audio',
+  landscapeGeometry: 'environment', terrainMaterial: 'environment',
+  model: 'geometry', material: 'geometry', texture: 'geometry', image: 'geometry',
+  particleSystem: 'effects',
+  script: 'gameplay', aiBrain: 'gameplay',
+  sequence: 'cinematics',
+  animation: 'animation', animationField: 'animation', animController: 'animation', rig: 'animation',
+  boneMask: 'animation', pose: 'animation',
+  tileset: 'twoD', spriteAnim: 'twoD',
+  scene: 'template', template: 'template',
+}
+
+/**
+ * A kind's glyph in its category's colour: the line, and every fill and accent at its own opacity, all one hue (the
+ * shape and the opacities tell kinds apart within a category). A data URI cannot read a CSS variable, so the colour
+ * is the palette's hex (ICON_CATEGORY_HEX), not the --cat-* token.
+ */
+function glyph(category: IconCategory, body: (color: string) => string): Glyph {
+  const c = ICON_CATEGORY_HEX[category]
+  return { stroke: c, body: body(c) }
+}
+
 const GLYPHS: Record<AssetKind | 'folder', Glyph> = {
-  folder: { stroke: '#8f8fff', body: `<path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z" fill="#8f8fff" fill-opacity=".16"/>` },
-  material: { stroke: '#6f9fe8', body: `<circle cx="12" cy="12" r="8.5" fill="#326acc" fill-opacity=".2"/><path d="M7.5 9.5a5 5 0 0 1 4-2.9"/>` },
-  terrainMaterial: { stroke: '#5cbf5c', body: `<path d="M2 19 8.5 8l4 5.6L15 10l7 9z" fill="#2c7a2c" fill-opacity=".2"/>` },
-  template: { stroke: '#b08fef', body: `<rect x="4" y="4" width="16" height="16" rx="2.5" fill="#7a4fd4" fill-opacity=".18"/><path d="M8 10.5h8M8 14.5h5"/>` },
-  model: { stroke: '#4fc3d5', body: `<path d="M12 2.5 20.5 7v10L12 21.5 3.5 17V7z" fill="#1f7f8f" fill-opacity=".18"/><path d="M3.5 7 12 11.5 20.5 7M12 11.5v10"/>` },
-  scene: { stroke: '#f2b84b', body: `<path d="M4 19V5h16v14z" fill="#7f5a10" fill-opacity=".18"/><path d="M7 15l3-3 2 2 3-4 2 2"/>` },
-  script: { stroke: '#e0794b', body: `<rect x="4" y="3" width="16" height="18" rx="2" fill="#8f4a26" fill-opacity=".18"/><path d="M10 9 8 12l2 3M14 9l2 3-2 3"/>` },
+  folder: { stroke: ICON_FOLDER_HEX, body: `<path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z" fill="${ICON_FOLDER_HEX}" fill-opacity=".16"/>` },
+  material: glyph('geometry', c => `<circle cx="12" cy="12" r="8.5" fill="${c}" fill-opacity=".2"/><path d="M7.5 9.5a5 5 0 0 1 4-2.9"/>`),
+  terrainMaterial: glyph('environment', c => `<path d="M2 19 8.5 8l4 5.6L15 10l7 9z" fill="${c}" fill-opacity=".2"/>`),
+  template: glyph('template', c => `<rect x="4" y="4" width="16" height="16" rx="2.5" fill="${c}" fill-opacity=".18"/><path d="M8 10.5h8M8 14.5h5"/>`),
+  model: glyph('geometry', c => `<path d="M12 2.5 20.5 7v10L12 21.5 3.5 17V7z" fill="${c}" fill-opacity=".18"/><path d="M3.5 7 12 11.5 20.5 7M12 11.5v10"/>`),
+  scene: glyph('template', c => `<path d="M4 19V5h16v14z" fill="${c}" fill-opacity=".18"/><path d="M7 15l3-3 2 2 3-4 2 2"/>`),
+  script: glyph('gameplay', c => `<rect x="4" y="3" width="16" height="18" rx="2" fill="${c}" fill-opacity=".18"/><path d="M10 9 8 12l2 3M14 9l2 3-2 3"/>`),
   // A blend space: two axes with sample points scattered across them.
-  animationField: { stroke: '#d47ab8', body: `<rect x="3.5" y="3.5" width="17" height="17" rx="2" fill="#8f3a70" fill-opacity=".18"/><path d="M3.5 16.5h17M8 20.5v-17" stroke-opacity=".5"/><circle cx="8" cy="16.5" r="1.5"/><circle cx="13" cy="10" r="1.5"/><circle cx="18" cy="7" r="1.5"/>` },
+  animationField: glyph('animation', c => `<rect x="3.5" y="3.5" width="17" height="17" rx="2" fill="${c}" fill-opacity=".18"/><path d="M3.5 16.5h17M8 20.5v-17" stroke-opacity=".5"/><circle cx="8" cy="16.5" r="1.5"/><circle cx="13" cy="10" r="1.5"/><circle cx="18" cy="7" r="1.5"/>`),
   // A clip: a keyframe track, with its keys marked on it.
-  animation: { stroke: '#e8c14f', body: `<rect x="3.5" y="6" width="17" height="12" rx="2" fill="#8f7018" fill-opacity=".18"/><path d="M3.5 12h17" stroke-opacity=".5"/><path d="M7 12V8.5M12 12v-2M17 12v-4" stroke-opacity=".7"/><circle cx="7" cy="8.5" r="1.4"/><circle cx="12" cy="10" r="1.4"/><circle cx="17" cy="8.5" r="1.4"/>` },
-  // A skeleton: two bones meeting at a joint, with the joints picked out. Deliberately a different hue
-  // from `animation`'s amber — a rig and the clips that play on it sit side by side in the explorer.
-  rig: { stroke: '#c9b28a', body: `<path d="M7 4.5 12 11l5-6.5" stroke-opacity=".85"/><path d="M12 11v5.5" stroke-opacity=".85"/><circle cx="7" cy="4.5" r="1.8" fill="#8a7350" fill-opacity=".5"/><circle cx="17" cy="4.5" r="1.8" fill="#8a7350" fill-opacity=".5"/><circle cx="12" cy="11" r="2.2" fill="#c9b28a" fill-opacity=".45"/><circle cx="12" cy="18.5" r="1.8" fill="#8a7350" fill-opacity=".5"/>` },
-  // A sliced atlas: the grid, with one cell picked out.
+  animation: glyph('animation', c => `<rect x="3.5" y="6" width="17" height="12" rx="2" fill="${c}" fill-opacity=".18"/><path d="M3.5 12h17" stroke-opacity=".5"/><path d="M7 12V8.5M12 12v-2M17 12v-4" stroke-opacity=".7"/><circle cx="7" cy="8.5" r="1.4"/><circle cx="12" cy="10" r="1.4"/><circle cx="17" cy="8.5" r="1.4"/>`),
+  // A skeleton: two bones meeting at a joint, with the joints picked out.
+  rig: glyph('animation', c => `<path d="M7 4.5 12 11l5-6.5" stroke-opacity=".85"/><path d="M12 11v5.5" stroke-opacity=".85"/><circle cx="7" cy="4.5" r="1.8" fill="${c}" fill-opacity=".5"/><circle cx="17" cy="4.5" r="1.8" fill="${c}" fill-opacity=".5"/><circle cx="12" cy="11" r="2.2" fill="${c}" fill-opacity=".45"/><circle cx="12" cy="18.5" r="1.8" fill="${c}" fill-opacity=".5"/>`),
   // Two linked nodes with a decision branching out of them: a state machine and a goal tree read as the
   // same shape at 24px, which is right — one asset holds either.
-  aiBrain: { stroke: '#c89ae0', body: `<circle cx="6" cy="6.5" r="3" fill="#8a5bb0" fill-opacity=".25"/><circle cx="18" cy="6.5" r="3" fill="#8a5bb0" fill-opacity=".25"/><circle cx="12" cy="18" r="3" fill="#c89ae0" fill-opacity=".45"/><path d="M8.2 8.6 10.6 15.6M15.8 8.6 13.4 15.6M9 6.5h6" stroke-opacity=".75"/>` },
-  // A state machine: three states and the transitions between them, in the animation family's pink.
-  animController: { stroke: '#e08fb8', body: `<rect x="2.5" y="4" width="7" height="5" rx="1.5" fill="#8f3a70" fill-opacity=".25"/><rect x="14.5" y="4" width="7" height="5" rx="1.5" fill="#8f3a70" fill-opacity=".25"/><rect x="8.5" y="15" width="7" height="5" rx="1.5" fill="#e08fb8" fill-opacity=".4"/><path d="M9.5 6.5h5M7 9l3.5 6M17 9l-3.5 6" stroke-opacity=".75"/>` },
-  // A bone over a half-weighted body: the mask's weights, in the rig family's tan.
-  boneMask: { stroke: '#c9b28a', body: `<circle cx="12" cy="12" r="8.5" stroke-opacity=".5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="#c9b28a" fill-opacity=".4" stroke="none"/><path d="M8 8l8 8" stroke-opacity=".9"/><circle cx="8" cy="8" r="1.6"/><circle cx="16" cy="16" r="1.6"/>` },
+  aiBrain: glyph('gameplay', c => `<circle cx="6" cy="6.5" r="3" fill="${c}" fill-opacity=".25"/><circle cx="18" cy="6.5" r="3" fill="${c}" fill-opacity=".25"/><circle cx="12" cy="18" r="3" fill="${c}" fill-opacity=".45"/><path d="M8.2 8.6 10.6 15.6M15.8 8.6 13.4 15.6M9 6.5h6" stroke-opacity=".75"/>`),
+  // A state machine: three states and the transitions between them.
+  animController: glyph('animation', c => `<rect x="2.5" y="4" width="7" height="5" rx="1.5" fill="${c}" fill-opacity=".25"/><rect x="14.5" y="4" width="7" height="5" rx="1.5" fill="${c}" fill-opacity=".25"/><rect x="8.5" y="15" width="7" height="5" rx="1.5" fill="${c}" fill-opacity=".4"/><path d="M9.5 6.5h5M7 9l3.5 6M17 9l-3.5 6" stroke-opacity=".75"/>`),
+  // A bone over a half-weighted body: the mask's weights.
+  boneMask: glyph('animation', c => `<circle cx="12" cy="12" r="8.5" stroke-opacity=".5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="${c}" fill-opacity=".4" stroke="none"/><path d="M8 8l8 8" stroke-opacity=".9"/><circle cx="8" cy="8" r="1.6"/><circle cx="16" cy="16" r="1.6"/>`),
   // A posed figure: a joint chain frozen mid-gesture.
-  pose: { stroke: '#c9b28a', body: `<circle cx="12" cy="4.5" r="2" fill="#8a7350" fill-opacity=".5"/><path d="M12 6.5v7M12 9l-5-2.5M12 9l4.5 3.5M12 13.5l-4 6.5M12 13.5l4 6" stroke-opacity=".85"/>` },
-  // Sparks rising from one point — the scene tree's ParticlesIcon, in a warm ember tint.
-  particleSystem: { stroke: '#f0a35a', body: `<circle cx="12" cy="19.5" r="1.6" fill="#f0a35a" stroke="none"/><circle cx="7" cy="11" r="1.5"/><circle cx="12" cy="7" r="1.9" fill="#a8541c" fill-opacity=".35"/><circle cx="17" cy="10.5" r="1.4"/><circle cx="9.5" cy="4" r="0.9" fill="#f0a35a" stroke="none"/><circle cx="15.5" cy="4.5" r="1" fill="#f0a35a" stroke="none"/><path d="M12 17.5 7.8 12.6M12 17.5V9.2M12 17.5l4.3-5.5" stroke-dasharray="1.6 1.6" stroke-opacity=".75"/>` },
+  pose: glyph('animation', c => `<circle cx="12" cy="4.5" r="2" fill="${c}" fill-opacity=".5"/><path d="M12 6.5v7M12 9l-5-2.5M12 9l4.5 3.5M12 13.5l-4 6.5M12 13.5l4 6" stroke-opacity=".85"/>`),
+  // Sparks rising from one point — the scene tree's ParticlesIcon.
+  particleSystem: glyph('effects', c => `<circle cx="12" cy="19.5" r="1.6" fill="${c}" stroke="none"/><circle cx="7" cy="11" r="1.5"/><circle cx="12" cy="7" r="1.9" fill="${c}" fill-opacity=".35"/><circle cx="17" cy="10.5" r="1.4"/><circle cx="9.5" cy="4" r="0.9" fill="${c}" stroke="none"/><circle cx="15.5" cy="4.5" r="1" fill="${c}" stroke="none"/><path d="M12 17.5 7.8 12.6M12 17.5V9.2M12 17.5l4.3-5.5" stroke-dasharray="1.6 1.6" stroke-opacity=".75"/>`),
   // A sequence: a film strip, the cinematic laid out over time.
-  sequence: { stroke: '#f5a95c', body: `<rect x="3" y="5" width="18" height="14" rx="2" fill="#b4621f" fill-opacity=".2"/><path d="M3 9h18M3 15h18M7.5 5v4M12 5v4M16.5 5v4M7.5 15v4M12 15v4M16.5 15v4"/>` },
-  // A surface: the ground, a footprint on it and the sound it makes.
-  // A piece of music: two notes on a stave, its sections laid along it.
+  sequence: glyph('cinematics', c => `<rect x="3" y="5" width="18" height="14" rx="2" fill="${c}" fill-opacity=".2"/><path d="M3 9h18M3 15h18M7.5 5v4M12 5v4M16.5 5v4M7.5 15v4M12 15v4M16.5 15v4"/>`),
   // A sprite animation: three frames of a strip, the figure in them stepping forward.
-  spriteAnim: { stroke: '#9fd36a', body: `<rect x="2.5" y="5.5" width="6" height="13" rx="1" fill="#4f7a26" fill-opacity=".25"/><rect x="9" y="5.5" width="6" height="13" rx="1" fill="#4f7a26" fill-opacity=".25"/><rect x="15.5" y="5.5" width="6" height="13" rx="1" fill="#4f7a26" fill-opacity=".25"/><path d="M5.5 9v6M12 9l-1 6M12 12l1.5 3M18.5 9l-1.5 6M18.5 12l2 3" stroke-opacity=".85"/>` },
+  spriteAnim: glyph('twoD', c => `<rect x="2.5" y="5.5" width="6" height="13" rx="1" fill="${c}" fill-opacity=".25"/><rect x="9" y="5.5" width="6" height="13" rx="1" fill="${c}" fill-opacity=".25"/><rect x="15.5" y="5.5" width="6" height="13" rx="1" fill="${c}" fill-opacity=".25"/><path d="M5.5 9v6M12 9l-1 6M12 12l1.5 3M18.5 9l-1.5 6M18.5 12l2 3" stroke-opacity=".85"/>`),
   // A landscape's shape: ridges over a grid of ground, the mesh a landscape material is laid on.
-  landscapeGeometry: { stroke: '#8cc76f', body: `<path d="M2 17.5 7.5 9l3.5 4.5L14.5 7 22 17.5z" fill="#4a7a2f" fill-opacity=".25"/><path d="M2 20.5h20M5 17.5l-1 3M9.5 17.5l-.5 3M14.5 17.5l.5 3M19 17.5l1 3" stroke-opacity=".55"/>` },
+  landscapeGeometry: glyph('environment', c => `<path d="M2 17.5 7.5 9l3.5 4.5L14.5 7 22 17.5z" fill="${c}" fill-opacity=".25"/><path d="M2 20.5h20M5 17.5l-1 3M9.5 17.5l-.5 3M14.5 17.5l.5 3M19 17.5l1 3" stroke-opacity=".55"/>`),
   // A dialogue: two speech bubbles, one answering the other.
-  dialogue: { stroke: '#8fd0b0', body: `<path d="M3.5 5.5h10a1.5 1.5 0 0 1 1.5 1.5v5a1.5 1.5 0 0 1-1.5 1.5H8l-3 2.5v-2.5H3.5A1.5 1.5 0 0 1 2 12V7a1.5 1.5 0 0 1 1.5-1.5z" fill="#3f7a5f" fill-opacity=".3"/><path d="M17 9.5h3a1.5 1.5 0 0 1 1.5 1.5v5a1.5 1.5 0 0 1-1.5 1.5h-1v2.5l-3-2.5h-4.5a1.5 1.5 0 0 1-1.5-1.5v-1" stroke-opacity=".8"/><path d="M5.5 9.5h6" stroke-opacity=".7"/>` },
-  music: { stroke: '#e08bc7', body: `<rect x="3" y="15.5" width="18" height="4" rx="1" fill="#8a3f73" fill-opacity=".3"/><path d="M10 13.5V5l8-1.5V12"/><circle cx="8.2" cy="13.6" r="1.9" fill="#e08bc7" fill-opacity=".45"/><circle cx="16.2" cy="12.1" r="1.9" fill="#e08bc7" fill-opacity=".45"/><path d="M9 15.5v4M15 15.5v4" stroke-opacity=".6"/>` },
-  surface: { stroke: '#c8a46a', body: `<rect x="3" y="16" width="18" height="4.5" rx="1" fill="#7a5f33" fill-opacity=".35"/><path d="M8.5 5.5c1.7 0 2.6 1.7 2.6 3.7s-.9 3.3-2.6 3.3-2.6-1.4-2.6-3.3.9-3.7 2.6-3.7z" fill="#c8a46a" fill-opacity=".3"/><path d="M14.5 7.6a3.2 3.2 0 0 1 0 3.8M17.2 6a5.8 5.8 0 0 1 0 7" stroke-opacity=".8"/>` },
-  tileset: { stroke: '#7ec8a9', body: `<rect x="3.5" y="3.5" width="17" height="17" rx="2" fill="#2f7a63" fill-opacity=".2"/><path d="M9 3.5v17M14.5 3.5v17M3.5 9h17M3.5 14.5h17" stroke-opacity=".55"/><rect x="9" y="9" width="5.5" height="5.5" fill="#7ec8a9" fill-opacity=".45" stroke="none"/>` },
+  dialogue: glyph('audio', c => `<path d="M3.5 5.5h10a1.5 1.5 0 0 1 1.5 1.5v5a1.5 1.5 0 0 1-1.5 1.5H8l-3 2.5v-2.5H3.5A1.5 1.5 0 0 1 2 12V7a1.5 1.5 0 0 1 1.5-1.5z" fill="${c}" fill-opacity=".3"/><path d="M17 9.5h3a1.5 1.5 0 0 1 1.5 1.5v5a1.5 1.5 0 0 1-1.5 1.5h-1v2.5l-3-2.5h-4.5a1.5 1.5 0 0 1-1.5-1.5v-1" stroke-opacity=".8"/><path d="M5.5 9.5h6" stroke-opacity=".7"/>`),
+  // A piece of music: two notes on a stave, its sections laid along it.
+  music: glyph('audio', c => `<rect x="3" y="15.5" width="18" height="4" rx="1" fill="${c}" fill-opacity=".3"/><path d="M10 13.5V5l8-1.5V12"/><circle cx="8.2" cy="13.6" r="1.9" fill="${c}" fill-opacity=".45"/><circle cx="16.2" cy="12.1" r="1.9" fill="${c}" fill-opacity=".45"/><path d="M9 15.5v4M15 15.5v4" stroke-opacity=".6"/>`),
+  // A surface: the ground, a footprint on it and the sound it makes.
+  surface: glyph('audio', c => `<rect x="3" y="16" width="18" height="4.5" rx="1" fill="${c}" fill-opacity=".35"/><path d="M8.5 5.5c1.7 0 2.6 1.7 2.6 3.7s-.9 3.3-2.6 3.3-2.6-1.4-2.6-3.3.9-3.7 2.6-3.7z" fill="${c}" fill-opacity=".3"/><path d="M14.5 7.6a3.2 3.2 0 0 1 0 3.8M17.2 6a5.8 5.8 0 0 1 0 7" stroke-opacity=".8"/>`),
+  // A sliced atlas: the grid, with one cell picked out.
+  tileset: glyph('twoD', c => `<rect x="3.5" y="3.5" width="17" height="17" rx="2" fill="${c}" fill-opacity=".2"/><path d="M9 3.5v17M14.5 3.5v17M3.5 9h17M3.5 14.5h17" stroke-opacity=".55"/><rect x="9" y="9" width="5.5" height="5.5" fill="${c}" fill-opacity=".45" stroke="none"/>`),
   // A raw picture: the photo frame, unadorned. Kept as the old texture glyph so an existing project's
   // image cards look like the texture cards they were.
-  image: { stroke: '#9aa4b2', body: `<rect x="3" y="4.5" width="18" height="15" rx="2" fill="#4a4a55" fill-opacity=".3"/><circle cx="8.5" cy="9.5" r="1.6" stroke="#ffd27a"/><path d="M4 17.5l5-5.5 3.5 4 3-2.5 4.5 4"/>` },
+  image: glyph('geometry', c => `<rect x="3" y="4.5" width="18" height="15" rx="2" fill="${c}" fill-opacity=".3"/><circle cx="8.5" cy="9.5" r="1.6" stroke="${c}"/><path d="M4 17.5l5-5.5 3.5 4 3-2.5 4.5 4"/>`),
   // A raw waveform: the file itself, with nothing authored about it. The audio twin of `image`.
-  audioSource: { stroke: '#9aa4b2', body: `<rect x="3" y="4.5" width="18" height="15" rx="2" fill="#4a4a55" fill-opacity=".3"/><path d="M3.5 12h1.5M7 8.5v7M10 6v12M13 9v6M16 7v10M19 10.5v3M20.5 12H21" stroke-opacity=".95"/>` },
+  audioSource: glyph('audio', c => `<rect x="3" y="4.5" width="18" height="15" rx="2" fill="${c}" fill-opacity=".3"/><path d="M3.5 12h1.5M7 8.5v7M10 6v12M13 9v6M16 7v10M19 10.5v3M20.5 12H21" stroke-opacity=".95"/>`),
   // The same waveform with a speaker in front of it — a sample is audio plus how it is played. The audio
-  // twin of `texture`, tinted to match it.
-  soundSample: { stroke: '#7fb2d9', body: `<rect x="3" y="4.5" width="18" height="15" rx="2" fill="#2f5d80" fill-opacity=".35"/><path d="M6 10v4M9 7.5v9M15 8.5v7M18 10.5v3" stroke-opacity=".55"/><path d="M11.5 9.5 13.6 7.8v8.4l-2.1-1.7h-1.2v-5z" fill="#7fb2d9" fill-opacity=".45"/><path d="M16.2 9.6a3.4 3.4 0 0 1 0 4.8" stroke="#ffd27a"/>` },
+  // twin of `texture`.
+  soundSample: glyph('audio', c => `<rect x="3" y="4.5" width="18" height="15" rx="2" fill="${c}" fill-opacity=".35"/><path d="M6 10v4M9 7.5v9M15 8.5v7M18 10.5v3" stroke-opacity=".55"/><path d="M11.5 9.5 13.6 7.8v8.4l-2.1-1.7h-1.2v-5z" fill="${c}" fill-opacity=".45"/><path d="M16.2 9.6a3.4 3.4 0 0 1 0 4.8" stroke="${c}"/>`),
   // The same frame with a sampling grid over it — a texture is an image plus how it is read.
-  texture: { stroke: '#7fb2d9', body: `<rect x="3" y="4.5" width="18" height="15" rx="2" fill="#2f5d80" fill-opacity=".35"/><path d="M9 4.5v15M15 4.5v15M3 9.5h18M3 14.5h18" stroke-opacity=".45"/><circle cx="7" cy="8" r="1.2" stroke="#ffd27a"/><path d="M3.5 17l4-4 3 3.2 2.5-2 4.5 4" stroke-opacity=".9"/>` },
+  texture: glyph('geometry', c => `<rect x="3" y="4.5" width="18" height="15" rx="2" fill="${c}" fill-opacity=".35"/><path d="M9 4.5v15M15 4.5v15M3 9.5h18M3 14.5h18" stroke-opacity=".45"/><circle cx="7" cy="8" r="1.2" stroke="${c}"/><path d="M3.5 17l4-4 3 3.2 2.5-2 4.5 4" stroke-opacity=".9"/>`),
 }
 
 const ICONS = Object.fromEntries(
@@ -1013,10 +1041,8 @@ export function iconFor(kind: AssetKind | 'folder'): string {
 }
 
 // A material instance (utils/materialInstances.ts): a material sphere in front of the faded one it comes from.
-const MATERIAL_INSTANCE_GLYPH: Glyph = {
-  stroke: '#8fb6f0',
-  body: `<circle cx="9" cy="9" r="6.5" stroke-opacity=".45"/><circle cx="14.5" cy="14.5" r="7" fill="#326acc" fill-opacity=".25"/><path d="M10.8 12.6a4 4 0 0 1 3.1-2.4"/>`,
-}
+const MATERIAL_INSTANCE_GLYPH: Glyph = glyph('geometry', c =>
+  `<circle cx="9" cy="9" r="6.5" stroke-opacity=".45"/><circle cx="14.5" cy="14.5" r="7" fill="${c}" fill-opacity=".25"/><path d="M10.8 12.6a4 4 0 0 1 3.1-2.4"/>`)
 const MATERIAL_INSTANCE_ICON = svg(MATERIAL_INSTANCE_GLYPH)
 
 /** Icon URL for an asset at `path`: its kind's, except a material instance (`.mati`), which has its own. */

@@ -38,10 +38,10 @@ describe('an animated model inspector shows only the per-character choices', () 
 describe('a template instance row shows the template', () => {
   it('draws the template glyph in place of its root type, named in the tooltip', () => {
     const parts = read('features', 'sceneInspector', 'sceneNodeParts.tsx')
-    expect(parts).toMatch(/export function NodeTypeGlyph[\s\S]{0,600}if \(templateId\)[\s\S]{0,400}<TemplateIcon \/>/)
+    expect(parts).toMatch(/export function NodeTypeGlyph[\s\S]{0,1200}if \(templateId\)[\s\S]{0,400}<TemplateIcon \/>/)
     expect(parts).toContain('title={`Template instance${name ? `: ${name}` : \'\'} (${nodeTypeLabel(type)} root)`}')
     expect(read('features', 'sceneInspector', 'nodeIcons.tsx')).toContain('export const TemplateIcon = () => (')
-    expect(read('features', 'sceneInspector', 'SceneInspector.tsx')).toContain('<NodeTypeGlyph type={data.type} templateId={data.templateId} />')
-    expect(read('features', 'sceneInspector', 'SceneGraphView.tsx')).toContain("<NodeTypeGlyph type={desc.type} templateId={desc.templateId} className='shrink-0' />")
+    expect(read('features', 'sceneInspector', 'SceneInspector.tsx')).toContain('<NodeTypeGlyph type={data.type} templateId={data.templateId} nodeId={data.id} />')
+    expect(read('features', 'sceneInspector', 'SceneGraphView.tsx')).toContain("<NodeTypeGlyph type={desc.type} templateId={desc.templateId} nodeId={desc.id} className='shrink-0' />")
   })
 })

@@ -9,7 +9,7 @@ import Collapsable from '@cleo/app-kit/ui/Collapsable';
 import TextureInspector from './TextureInspector';
 import CustomMaterialEditor from './CustomMaterialEditor';
 import UvMappingSection from './UvMappingSection';
-import { PropertyTable, PropertyRow, Field, Select, NumberInput, Slider, Toggle, ColorInput, Section, DocScope, MarkedValue } from '@cleo/app-kit/ui';
+import { PropertyTable, PropertyRow, Field, Select, NumberInput, Slider, Toggle, ColorInput, Section, DocScope, MarkedValue, ICON_CATEGORY_TEXT } from '@cleo/app-kit/ui';
 import { CutoutSection, FoliageSections, PbrPropertiesSection, type MaterialFieldValues, type MaterialPatch } from '@cleo/app-kit/materials/MaterialFields';
 import { MaterialIcon, ExtrasIcon, FoliageIcon, SubsurfaceIcon, ClearcoatIcon, AnisotropyIcon, IridescenceIcon, WetnessIcon,
          CoverIcon, RimGlowIcon, DissolveIcon, RefractionIcon, DepthFadeIcon, FresnelOpacityIcon, DistanceFadeIcon,
@@ -523,7 +523,7 @@ export default function MaterialEditor(props: {node: ModelNode; submesh?: number
   // Documented with the material editor, not the node inspector: this is the whole of Material mode's panel.
   return (
     <DocScope page='studio/models-and-materials'>
-    <Collapsable title='Material' doc='studio/models-and-materials#the-material-editor' icon={<MaterialIcon />} persistKey='material'>
+    <Collapsable title='Material' doc='studio/models-and-materials#the-material-editor' icon={<MaterialIcon />} iconClassName={ICON_CATEGORY_TEXT.geometry} persistKey='material'>
       <div className='w-full p-2'>
         <Field label='Shader'>
           {/* The shading model is the parent's: a material instance cannot change it (materialInstances.ts). */}

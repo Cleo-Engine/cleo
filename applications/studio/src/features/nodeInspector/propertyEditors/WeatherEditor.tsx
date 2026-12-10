@@ -3,7 +3,7 @@ import { WeatherNode, WEATHER_PRESETS, type PrecipitationSprite, type WeatherPre
 import Collapsable from '@cleo/app-kit/ui/Collapsable'
 import { useEventBus } from '../../EventBusContext'
 import { useCleoEngine } from '../../EngineContext'
-import { Button, Hint, NumberInput, PresetMenu, PropertyTable, PropertyRow, Select, TexturePicker } from '@cleo/app-kit/ui'
+import { Button, Hint, NumberInput, PresetMenu, PropertyTable, PropertyRow, Select, TexturePicker, ICON_CATEGORY_TEXT } from '@cleo/app-kit/ui'
 import { WeatherIcon } from '../../sceneInspector/nodeIcons'
 import MaterialPicker, { liveMaterial } from '../../terrainMaterials/MaterialPicker'
 import { tilesetGridIsTight, weatherSpriteFromTileset } from '../../../utils/tilesets'
@@ -67,7 +67,7 @@ export default function WeatherEditor(props: { node: WeatherNode }) {
   const makeBounded = () => { set({ size: [40, 20, 40] }) }
 
   return (
-    <Collapsable title='Weather' icon={<WeatherIcon />} persistKey='weather'
+    <Collapsable title='Weather' icon={<WeatherIcon />} iconClassName={ICON_CATEGORY_TEXT.environment} persistKey='weather'
       right={<PresetMenu presets={WEATHER_PRESETS} onApply={applyPreset} title='Weather presets — how wet, the puddles, how much snow, what falls how hard' />}>
       <div className='w-full p-2 flex flex-col gap-2'>
         {status && <Hint>{status}</Hint>}

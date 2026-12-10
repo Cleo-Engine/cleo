@@ -18,7 +18,7 @@ import {
   COLLISION_SHAPE_FRAME, COLLISION_SHAPES_EDITED, remapCollisionShapeSelection, selectedCollisionShape,
   setCollisionShapeSelection, useCollisionShapeSelection, type CollisionChannel,
 } from '../../gizmo/collisionSelection';
-import { Field, Toggle, Button, PresetMenu, PropertyRow, PropertyTable, Section, Hint, SegmentedControl, DocScope, DocHover, useDocEntry, cn, labelClass } from '@cleo/app-kit/ui'
+import { Field, Toggle, Button, PresetMenu, PropertyRow, PropertyTable, Section, Hint, SegmentedControl, DocScope, DocHover, useDocEntry, cn, labelClass, ICON_CATEGORY_TEXT } from '@cleo/app-kit/ui'
 import { PhysicsIcon, ShapeIcon } from '../sectionIcons'
 import DeclaredSections from '../../properties/DeclaredSections'
 
@@ -296,7 +296,7 @@ export function ColliderEditor({ node }: { node: ColliderNode }) {
 
   return (
     <DocScope page='studio/physics'>
-      <Collapsable title='Collider' icon={<PhysicsIcon />} badge={node.shapes.length || undefined} persistKey='node.collider' defaultOpen
+      <Collapsable title='Collider' icon={<PhysicsIcon />} iconClassName={ICON_CATEGORY_TEXT.physics} badge={node.shapes.length || undefined} persistKey='node.collider' defaultOpen
         right={<PresetMenu label='Surface' presets={PHYSICS_SURFACE_PRESETS}
           title='What the body is made of — friction and bounce only'
           onApply={(p) => {
@@ -338,7 +338,7 @@ export function TriggerEditor({ node }: { node: TriggerNode }) {
   // Documented as one node in both dimensions, on the physics page (a 2D trigger's box there too).
   return (
     <DocScope page='studio/physics'>
-      <Collapsable title='Trigger' icon={<ShapeIcon />} badge={!is2D && node.shapes.length || undefined} persistKey='node.trigger' defaultOpen>
+      <Collapsable title='Trigger' icon={<ShapeIcon />} iconClassName={ICON_CATEGORY_TEXT.physics} badge={!is2D && node.shapes.length || undefined} persistKey='node.trigger' defaultOpen>
         <div className='w-full p-2'>
           <DeclaredSections node={node} onChange={() => eventEmitter.emit('PHYSICS_CHANGED')} />
           {!is2D && <div className='mt-2'><ShapeTools {...list} /></div>}

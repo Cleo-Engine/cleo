@@ -1,7 +1,7 @@
 import { SkyAtmosphereNode, SKY_ATMOSPHERE_PRESETS, sceneSunLux, type SkyAtmospherePreset } from 'cleo'
 import Collapsable from '@cleo/app-kit/ui/Collapsable'
 import { useEventBus } from '../../EventBusContext'
-import { Hint, PresetMenu } from '@cleo/app-kit/ui'
+import { Hint, PresetMenu, ICON_CATEGORY_TEXT } from '@cleo/app-kit/ui'
 import { SkyIcon } from '../sectionIcons'
 import { DeclaredSection, useNodeTick } from '../../properties/DeclaredSections'
 
@@ -22,7 +22,7 @@ export default function SkyAtmosphereEditor(props: { node: SkyAtmosphereNode }) 
   const n = props.node
 
   return (
-    <Collapsable title='Sky Atmosphere' icon={<SkyIcon />} persistKey='skyAtmosphere'
+    <Collapsable title='Sky Atmosphere' icon={<SkyIcon />} iconClassName={ICON_CATEGORY_TEXT.environment} persistKey='skyAtmosphere'
       right={<PresetMenu presets={SKY_ATMOSPHERE_PRESETS} onApply={applyPreset} title='Air and fog presets' />}>
       <div className='w-full p-2'>
         <DeclaredSection node={n} title='Sun'>

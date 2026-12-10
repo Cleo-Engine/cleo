@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { CharacterBody2DNode, EMPTY_NAV_GRAPH_2D, NavMeshNode, bakeNavMesh, type NavBakeStats2D } from 'cleo'
 import Collapsable from '@cleo/app-kit/ui/Collapsable'
+import { ICON_CATEGORY_TEXT } from '@cleo/app-kit/ui'
 import { startTask } from '@cleo/app-kit/feedback/progressStore'
 import { useCleoEngine } from '../../EngineContext'
 import {
@@ -128,7 +129,7 @@ function NavMesh2DEditor({ node }: { node: NavMeshNode }) {
 
   return (
     <DocScope page='studio/ai-agents'>
-    <Collapsable title='Nav Mesh' doc='studio/ai-agents#navigation-meshes' icon={<NavMeshIcon />} persistKey='navMesh'>
+    <Collapsable title='Nav Mesh' doc='studio/ai-agents#navigation-meshes' icon={<NavMeshIcon />} iconClassName={ICON_CATEGORY_TEXT.gameplay} persistKey='navMesh'>
       <div className='w-full p-2'>
         <DeclaredSection node={node} title='' keys={['space', 'size']} columns={['32%', '68%']} />
         <PropertyTable columns={['32%', '68%']}>
@@ -281,7 +282,7 @@ function NavMesh3DEditor(props: { node: NavMeshNode }) {
   // Documented on the AI agents page, not with the other node-type editors.
   return (
     <DocScope page='studio/ai-agents'>
-    <Collapsable title='Nav Mesh' doc='studio/ai-agents#navigation-meshes' icon={<NavMeshIcon />} persistKey='navMesh'>
+    <Collapsable title='Nav Mesh' doc='studio/ai-agents#navigation-meshes' icon={<NavMeshIcon />} iconClassName={ICON_CATEGORY_TEXT.gameplay} persistKey='navMesh'>
       <div className='w-full p-2'>
         <DeclaredSection node={props.node} title='' keys={['space', 'size']} columns={['32%', '68%']} />
         <PropertyTable columns={['32%', '68%']}>

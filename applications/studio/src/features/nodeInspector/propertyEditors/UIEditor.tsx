@@ -4,7 +4,7 @@ import { offsetsKeepingRect } from '../../../utils/uiWrap';
 import Collapsable from '@cleo/app-kit/ui/Collapsable';
 import { UI_ICONS, CanvasIcon } from '../../sceneInspector/uiIcons';
 import { TransformIcon, AppearanceIcon, FocusIcon, ScreenStackIcon } from '../sectionIcons';
-import { ACTIVE_TINT, DocScope } from '@cleo/app-kit/ui';
+import { ACTIVE_TINT, DocScope, ICON_CATEGORY_TEXT } from '@cleo/app-kit/ui';
 import { useEventBus } from '../../EventBusContext';
 import { DeclaredSection } from '../../properties/DeclaredSections';
 import { useCleoEngine } from '../../EngineContext';
@@ -330,8 +330,8 @@ export default function UIEditor({ node }: { node: UINode }) {
     return (
         <DocScope page='studio/ui'>
             {isRoot
-                ? <Collapsable title='Canvas' doc='studio/ui#canvases' icon={<TypeIcon />} persistKey='ui-payload'>{body}</Collapsable>
-                : showPayload && <Collapsable title='Element' doc={payloadDoc} icon={<TypeIcon />} persistKey='ui-payload'>{body}</Collapsable>}
+                ? <Collapsable title='Canvas' doc='studio/ui#canvases' icon={<TypeIcon />} iconClassName={ICON_CATEGORY_TEXT.ui} persistKey='ui-payload'>{body}</Collapsable>
+                : showPayload && <Collapsable title='Element' doc={payloadDoc} icon={<TypeIcon />} iconClassName={ICON_CATEGORY_TEXT.ui} persistKey='ui-payload'>{body}</Collapsable>}
 
             {isRoot && node.space !== 'world' && (
                 <Collapsable title='Screen stack' doc='studio/ui#screen-stack' icon={<ScreenStackIcon />} persistKey='ui-screen'>
