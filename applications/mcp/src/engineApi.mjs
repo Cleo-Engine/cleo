@@ -19,8 +19,13 @@ import crypto from 'node:crypto';
 import ts from 'typescript';
 
 /** Bumped when the index's shape changes: an old cache is then rebuilt. */
-const FORMAT = 3;
+const FORMAT = 4;
 const SIG_MAX = 300;
+/**
+ * Between an overload's signatures (and a get/set pair's) in an entry's `sig`. Not " | ", which a signature's own
+ * union types contain: `listen(name: string | readonly string[])` was shown as two broken overloads.
+ */
+const SIG_SEP = '\n';
 /** A search answer, all its parts together. */
 const SEARCH_BUDGET = 3900;
 const SYMBOL_BUDGET = 8000;
@@ -209,7 +214,7 @@ export function indexDeclarations(engineRoot) {
             const prev = byName.get(id);
             if (prev) {
                 // Overloads and get/set pairs: one entry, every signature.
-                if (!prev.sig.includes(sig)) prev.sig = cut(`${prev.sig} | ${sig}`, SIG_MAX * 2);
+                if (!prev.sig.includes(sig)) prev.sig = cut(`${prev.sig}${SIG_SEP}${sig}`, SIG_MAX * 2);
                 if (!prev.doc) prev.doc = jsDocText(m);
                 continue;
             }
@@ -252,7 +257,7 @@ export function indexDeclarations(engineRoot) {
                 entry.members = addMembers(name, decls.filter(d => ts.isClassDeclaration(d) || ts.isInterfaceDeclaration(d))
                     .flatMap(d => [.../** @type {any} */ (d).members]), src);
             } else if (ts.isFunctionDeclaration(decl)) {
-                entry.sig = cut(decls.filter(ts.isFunctionDeclaration).map(d => declText(d).replace(/^function\s+/, 'function ')).join(' | '), SIG_MAX * 2);
+                entry.sig = cut(decls.filter(ts.isFunctionDeclaration).map(d => declText(d).replace(/^function\s+/, 'function ')).join(SIG_SEP), SIG_MAX * 2);
                 add(entry);
             } else if (ts.isEnumDeclaration(decl)) {
                 entry.sig = `enum ${name} { ${decl.members.map(m => m.name.getText()).join(', ')} }`;
@@ -651,7 +656,7 @@ export class EngineApi {
 
     /** One line for a symbol in a list. @param {Entry} e */
     line(e) {
-        const head = e.container ? this.qualified(e, e.sig.split(' | ')[0]) : e.sig;
+        const head = e.container ? this.qualified(e, e.sig.split(SIG_SEP)[0]) : e.sig.split(SIG_SEP)[0];
         const more = e.members ? ` (${e.members} members: engine_api {symbol:"${e.id}"})` : '';
         const doc = e.doc ? ` — ${firstSentence(e.doc)}` : '';
         return cut(`${head}${doc}${more} [${this.where(e)}]`, 420);
@@ -856,7 +861,7 @@ export class EngineApi {
         }
         const e = found[0];
         const out = e.container
-            ? [`${e.access === 'protected' ? 'protected ' : ''}${e.kind} of ${e.container}  [${e.src}]`, ...e.sig.split(' | ').map(s => this.qualified(e, s))]
+            ? [`${e.access === 'protected' ? 'protected ' : ''}${e.kind} of ${e.container}  [${e.src}]`, ...e.sig.split(SIG_SEP).map(s => this.qualified(e, s))]
             : [`${e.sig}  [${this.where(e)}]`];
         if (e.doc) out.push(cut(e.doc, e.container ? 3000 : 1500));
         const entries = /** @type {IndexData} */ (this.data).entries;
