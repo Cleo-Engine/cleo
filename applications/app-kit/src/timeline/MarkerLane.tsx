@@ -1,0 +1,118 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { cn } from '../ui/cn';
+import { startPointerDrag } from './pointerDrag';
+import { timeToX } from './timelineMath';
+
+export interface LaneMarker {
+  id: string;
+  /** Seconds along the timeline. */
+  t: number;
+  label: string;
+  /** Which of the lane's rows it sits in (0 the top). */
+  row?: number;
+  /** CSS colour of its line and chip; absent: the accent. */
+  color?: string;
+  /** Drawn and editable, never dragged (a value that belongs where it is: the start's). */
+  locked?: boolean;
+  /** The text the inline editor starts with (a double-click, or `editRequest`); absent: not editable there. */
+  edit?: string;
+  title?: string;
+}
+
+export interface MarkerLaneProps {
+  markers: readonly LaneMarker[];
+  pxPerSec: number;
+  /** The content's left margin, as the ruler above it uses. */
+  gutter?: number;
+  height?: number;
+  /** Rows the lane is split into, top to bottom (each marker says its row). Default 1. */
+  rows?: number;
+  /** Where a marker dragged to `t` would land (snapped): drawn there while it is dragged. */
+  snap?: (id: string, t: number) => number;
+  /** A marker let go at `t` (as `snap` gave it): one call per drag. */
+  onMove?: (id: string, t: number) => void;
+  /** A click on an empty spot of row `row`, at `t`. */
+  onAdd?: (t: number, row: number) => void;
+  /** The inline editor committed `text` for a marker. */
+  onEdit?: (id: string, text: string) => void;
+  /** A marker right-clicked. */
+  onMarkerMenu?: (id: string, event: React.MouseEvent) => void;
+  /** An empty spot of row `row` right-clicked, at `t`. */
+  onLaneMenu?: (t: number, row: number, event: React.MouseEvent) => void;
+  /** Open this marker's inline editor, as a double-click does (a menu's Edit): a new object each time it is asked. */
+  editRequest?: { id: string } | null;
+  className?: string;
+}
+
+/**
+ * A lane of markers at points of a timeline, in one or more rows: a piece of music's tempo and meter changes, cue points.
+ * Drag a marker to move it (drawn where `snap` puts it, committed on release), double-click one to edit its value
+ * inline, click an empty spot to add one there, right-click either for a menu. Sits inside the scrolled content, under a
+ * TimeRuler with the same `pxPerSec` and `gutter`.
+ */
+export function MarkerLane({
+  markers, pxPerSec, gutter = 0, height = 22, rows = 1, snap, onMove, onAdd, onEdit, onMarkerMenu, onLaneMenu, editRequest,
+  className,
+}: MarkerLaneProps) {
+  const laneRef = useRef<HTMLDivElement>(null);
+  const [drag, setDrag] = useState<{ id: string; t: number } | null>(null);
+  const [editing, setEditing] = useState<string | null>(null);
+  useEffect(() => { if (editRequest && onEdit) setEditing(editRequest.id); }, [editRequest]);
+  const rowHeight = height / Math.max(1, rows);
+
+  const where = (e: { clientX: number; clientY: number }) => {
+    const rect = laneRef.current?.getBoundingClientRect();
+    const t = Math.max(0, (e.clientX - (rect?.left ?? 0) - gutter) / pxPerSec);
+    const row = Math.min(rows - 1, Math.max(0, Math.floor((e.clientY - (rect?.top ?? 0)) / rowHeight)));
+    return { t, row };
+  };
+
+  const onMarkerDown = (m: LaneMarker, e: React.PointerEvent) => {
+    if (e.button !== 0 || editing) return;
+    e.stopPropagation();
+    if (m.locked || !onMove) return;
+    const at = (dx: number) => { const t = Math.max(0, m.t + dx / pxPerSec); return snap ? snap(m.id, t) : t; };
+    startPointerDrag(e, {
+      onMove: dx => setDrag({ id: m.id, t: at(dx) }),
+      onEnd: (moved, ev) => { setDrag(null); if (moved) onMove(m.id, at(ev.clientX - e.clientX)); },
+    });
+  };
+
+  return (
+    <div ref={laneRef} className={cn('relative select-none border-b border-border-subtle', className)} style={{ height }}
+      onPointerDown={e => { if (e.button === 0 && onAdd && !editing) { const w = where(e); onAdd(w.t, w.row); } }}
+      onContextMenu={e => { if (onLaneMenu) { const w = where(e); onLaneMenu(w.t, w.row, e); } }}>
+      {rows > 1 && Array.from({ length: rows - 1 }, (_, i) => (
+        <div key={i} className='pointer-events-none absolute inset-x-0 border-t border-border-subtle/60' style={{ top: (i + 1) * rowHeight }} />
+      ))}
+      {markers.map(m => {
+        const t = drag?.id === m.id ? drag.t : m.t;
+        const color = m.color ?? 'rgb(var(--accent))';
+        const top = (m.row ?? 0) * rowHeight;
+        return (
+          <div key={m.id} title={m.title ?? m.label}
+            className={cn('absolute flex items-center', m.locked ? 'cursor-default' : 'cursor-ew-resize', drag?.id === m.id && 'z-10')}
+            style={{ left: timeToX(t, pxPerSec, gutter), top, height: rowHeight }}
+            onPointerDown={e => onMarkerDown(m, e)}
+            onDoubleClick={e => { if (onEdit && m.edit !== undefined) { e.stopPropagation(); setEditing(m.id); } }}
+            onContextMenu={e => { if (onMarkerMenu) { e.stopPropagation(); onMarkerMenu(m.id, e); } }}>
+            <span className='h-full w-[2px] shrink-0' style={{ background: color }} />
+            {editing === m.id ? (
+              <input autoFocus defaultValue={m.edit} className='ml-0.5 w-14 rounded-sm bg-control px-0.5 text-ui-2xs text-fg outline-none'
+                onPointerDown={e => e.stopPropagation()}
+                onFocus={e => e.currentTarget.select()}
+                onBlur={e => { setEditing(null); const v = e.target.value.trim(); if (v && v !== m.edit) onEdit?.(m.id, v); }}
+                onKeyDown={e => {
+                  if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
+                  else if (e.key === 'Escape') { (e.target as HTMLInputElement).value = m.edit ?? ''; (e.target as HTMLInputElement).blur(); }
+                }} />
+            ) : (
+              <span className='ml-px whitespace-nowrap rounded-r-sm px-1 text-ui-2xs leading-none text-fg'
+                style={{ background: `color-mix(in srgb, ${color} 28%, transparent)` }}>{m.label}</span>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}

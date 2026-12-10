@@ -111,7 +111,7 @@ export type {
 } from "./audio/music/musicData";
 export { tempoMap } from "./audio/music/tempoMap";
 export type { TempoMap, TempoSource } from "./audio/music/tempoMap";
-export { beatSeconds as musicBeatSeconds, barSeconds as musicBarSeconds, sectionStart, sectionLength, sectionNamed, firstSection, barBeatAt, transitionFor, untilBoundary, crossings as musicCrossings, trackCrossings as musicTrackCrossings, eventTrackTimes } from "./audio/music/musicTime";
+export { beatSeconds as musicBeatSeconds, barSeconds as musicBarSeconds, sectionStart, sectionLength, sectionNamed, firstSection, barBeatAt, transitionFor, untilBoundary, crossings as musicCrossings, trackCrossings as musicTrackCrossings, eventTrackTimes, loopRange as musicLoopRange } from "./audio/music/musicTime";
 export { MusicPlayer, MUSIC_LEAD } from "./audio/music/musicPlayer";
 export type { MusicPlayerHost, MusicSpan } from "./audio/music/musicPlayer";
 // The audio clock as heard: context time leaving the speakers, mapped onto performance.now() (input, frames).

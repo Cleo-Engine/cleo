@@ -49,3 +49,30 @@ export function setStartSection(m: MusicData, id: string): MusicData {
 export function setSectionLoop(m: MusicData, id: string, loop: boolean): MusicData {
   return { ...m, sections: m.sections.map(s => (s.id === id ? { ...s, loop } : s)) }
 }
+
+/** Section `id`'s loop bars (1 its first bar, both inclusive), kept inside it, from before to. */
+export function loopBarsOf(s: MusicSection): { from: number; to: number } {
+  const from = Math.min(Math.max(1, s.loopFrom ?? 1), s.bars)
+  return { from, to: Math.min(Math.max(from, s.loopTo ?? s.bars), s.bars) }
+}
+
+/**
+ * Section `id` set to loop bars `from` to `to` (1 its first bar, both inclusive; kept inside it, the two swapped when
+ * given the wrong way round). The whole section leaves no loop bars written.
+ */
+export function setSectionLoopBars(m: MusicData, id: string, from: number, to: number): MusicData {
+  return {
+    ...m,
+    sections: m.sections.map(s => {
+      if (s.id !== id) return s
+      const clampBar = (v: number) => Math.min(Math.max(1, Math.round(v)), s.bars)
+      const a = clampBar(Math.min(from, to)), b = clampBar(Math.max(from, to))
+      const next: MusicSection = { ...s }
+      delete next.loopFrom
+      delete next.loopTo
+      if (a > 1) next.loopFrom = a
+      if (b < s.bars) next.loopTo = b
+      return next
+    }),
+  }
+}

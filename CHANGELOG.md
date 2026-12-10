@@ -10,6 +10,15 @@ Sections written before that are generated commit lists.
 
 ## Unreleased
 
+- **The music tab's tempo lane:** a lane of its own under the ruler for the music's tempo and meter changes, the tempo
+  along its top row and the meter along its bottom one. Click a row to add a change there (a tempo change on the grid,
+  a meter change on the nearest bar), drag one to move it, double-click one to set it (the opening tempo and meter at
+  bar 1 too), right-click for its menu. The timeline app kit gains `MarkerLane` for lanes like it.
+- **A looping section can loop part of its bars:** with **Loop** on, its **Loop bars** (in the Section card, or by
+  dragging the edges of its loop in the music tab's new **Loops** lane) say which bars go round, so the bars before
+  them play once as an intro and only the rest repeats. A move on the section's end lands where the loop goes round,
+  and the beats, bars, `Loop` and track events follow the loop. A `.music` section writes `loopFrom` and `loopTo` when
+  it loops part of its bars. Player contract 85.
 - **Fixed: the music tab kept its unsaved mark after a save:** any touch that changed nothing (a section or event
   nudged and let go where it was, a field set to what it held) marked the music unsaved again. Now only a real change
   does, an undo back to what was saved clears the mark, and unsaved edits are no longer lost when the tab is left (for

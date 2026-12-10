@@ -27,6 +27,62 @@ export function sectionLength(d: MusicData, s: MusicSection): number {
     return map.secondsAtBeat(map.beatAtBar(s.startBar + s.bars)) - map.secondsAtBeat(map.beatAtBar(s.startBar));
 }
 
+/** Section-relative seconds the section's bar `bar` (1 its first) starts at. */
+function sectionBarAt(d: MusicData, s: MusicSection, bar: number): number {
+    const map = tempoMap(d);
+    if (map.constant) return (bar - 1) * barSeconds(d);
+    return map.secondsAtBeat(map.beatAtBar(s.startBar + bar - 1)) - map.secondsAtBeat(map.beatAtBar(s.startBar));
+}
+
+/**
+ * The part of a section that goes round when it loops, in section-relative seconds `[start, end)`: from the start of
+ * its bar `loopFrom` to the end of its bar `loopTo`, the whole section when they are absent.
+ */
+export function loopRange(d: MusicData, s: MusicSection): { start: number; end: number } {
+    const from = Math.min(Math.max(1, s.loopFrom ?? 1), s.bars);
+    const to = Math.min(Math.max(from, s.loopTo ?? s.bars), s.bars);
+    return {
+        start: from > 1 ? sectionBarAt(d, s, from) : 0,
+        end: to < s.bars ? sectionBarAt(d, s, to + 1) : sectionLength(d, s),
+    };
+}
+
+/**
+ * How a looping section plays on from section position `startPos`, in "played" seconds counted from position 0 (the
+ * start position plus the time played since): straight on to `firstEnd` (the loop's end, or the section's when it
+ * starts past the loop), then round `[loopStart, loopStart + loopLength)` for as long as it plays. Pass 0 is the way
+ * in to `firstEnd`; pass k > 0 the k-th time round.
+ */
+export interface LoopPlan {
+    firstEnd: number;
+    loopStart: number;
+    loopLength: number;
+}
+
+export function loopPlan(d: MusicData, s: MusicSection, startPos: number): LoopPlan {
+    const r = loopRange(d, s);
+    return { firstEnd: startPos < r.end - 1e-9 ? r.end : sectionLength(d, s), loopStart: r.start, loopLength: r.end - r.start };
+}
+
+/** The pass `played` seconds fall in (see {@link LoopPlan}). */
+export function loopPass(p: LoopPlan, played: number): number {
+    if (played < p.firstEnd || !(p.loopLength > 0)) return 0;
+    return 1 + Math.floor((played - p.firstEnd) / p.loopLength);
+}
+
+/** Where pass `k` starts, in played seconds (pass 0 from position 0, so a played time and a position agree there). */
+export const passStart = (p: LoopPlan, k: number): number => (k === 0 ? 0 : p.firstEnd + (k - 1) * p.loopLength);
+/** Where pass `k` ends, in played seconds. */
+export const passEnd = (p: LoopPlan, k: number): number => p.firstEnd + k * p.loopLength;
+/** The section position of pass `k`'s start (a pass after the first starts at the loop's start). */
+export const passPosition = (p: LoopPlan, k: number): number => (k === 0 ? 0 : p.loopStart);
+
+/** The section position `played` seconds come to. */
+export function loopPosition(p: LoopPlan, played: number): number {
+    const k = loopPass(p, played);
+    return passPosition(p, k) + (played - passStart(p, k));
+}
+
 /** The section with this id or name. */
 export function sectionNamed(d: MusicData, idOrName: string | null | undefined): MusicSection | null {
     if (!idOrName) return null;
@@ -58,11 +114,13 @@ export function transitionFor(d: MusicData, from: string | null, to: string): Om
 
 /**
  * Seconds from section position `pos` to the next boundary `at` asks for: 0 for `now`, the next beat or bar (a position
- * already ON one waits for the following, unless within `epsilon`), or the end of the section.
+ * already ON one waits for the following, unless within `epsilon`), or the end of the section. A looping section ends
+ * where it goes round: the end of its loop bars.
  */
 export function untilBoundary(d: MusicData, section: MusicSection, pos: number, at: MusicQuantize, epsilon = 1e-4): number {
     if (at === 'now') return 0;
-    const length = sectionLength(d, section);
+    let length = sectionLength(d, section);
+    if (section.loop) { const loopEnd = loopRange(d, section).end; if (pos < loopEnd - 1e-9) length = loopEnd; }
     if (at === 'end') return Math.max(0, length - pos);
     const map = tempoMap(d);
     if (map.constant) {
@@ -94,14 +152,15 @@ export interface MusicCrossing {
 
 /**
  * The beats and bars a stretch of one section's playback passes: those at positions in `(from, to]`, and at `from`
- * itself with `inclusive` (the section's first beat as it starts). In order.
+ * itself with `inclusive` (the section's first beat as it starts), never one at `until` or past it (where the stretch
+ * goes round or on: the section's end by default). In order.
  */
-export function crossings(d: MusicData, section: MusicSection, from: number, to: number, inclusive = false): MusicCrossing[] {
+export function crossings(d: MusicData, section: MusicSection, from: number, to: number, inclusive = false, until?: number): MusicCrossing[] {
     const out: MusicCrossing[] = [];
     if (!(to >= from)) return out;
     const map = tempoMap(d);
-    if (map.constant) return constantCrossings(d, section, from, to, inclusive, out);
-    const start = sectionStart(d, section), length = sectionLength(d, section);
+    if (map.constant) return constantCrossings(d, section, from, to, inclusive, out, until);
+    const start = sectionStart(d, section), length = until ?? sectionLength(d, section);
     const at = (musicBeat: number) => map.secondsAtBeat(musicBeat) - start;
     let i = Math.ceil(map.beatAtSeconds(start + from) - 1e-6);
     if (!inclusive && Math.abs(at(i) - from) < 1e-6) i++;
@@ -116,9 +175,10 @@ export function crossings(d: MusicData, section: MusicSection, from: number, to:
 }
 
 /** {@link crossings} at one tempo and meter: the arithmetic it always was. */
-function constantCrossings(d: MusicData, section: MusicSection, from: number, to: number, inclusive: boolean, out: MusicCrossing[]): MusicCrossing[] {
+function constantCrossings(d: MusicData, section: MusicSection, from: number, to: number, inclusive: boolean, out: MusicCrossing[],
+                           until?: number): MusicCrossing[] {
     const spb = beatSeconds(d), per = Math.max(1, d.beatsPerBar);
-    const length = sectionLength(d, section);
+    const length = until ?? sectionLength(d, section);
     let i = Math.ceil(from / spb - 1e-6);
     if (!inclusive && Math.abs(i * spb - from) < 1e-6) i++;
     for (; i * spb <= to + 1e-9 && i * spb < length - 1e-9; i++) {
@@ -164,13 +224,13 @@ export interface TrackCrossing {
 
 /**
  * The event-track events a stretch of one section's playback passes, by the same rule as {@link crossings}: those at
- * positions in `(from, to]`, and at `from` itself with `inclusive`; never one at the section's end (it is the next
- * pass's start). Each track's in time order, track after track.
+ * positions in `(from, to]`, and at `from` itself with `inclusive`; never one at `until` (the section's end by default:
+ * it is the next pass's start). Each track's in time order, track after track.
  */
-export function trackCrossings(d: MusicData, section: MusicSection, from: number, to: number, inclusive = false): TrackCrossing[] {
+export function trackCrossings(d: MusicData, section: MusicSection, from: number, to: number, inclusive = false, until?: number): TrackCrossing[] {
     const tracks = eventTrackTimes(d);
     if (tracks.length === 0 || !(to >= from)) return NO_CROSSINGS;
-    const start = sectionStart(d, section), end = start + sectionLength(d, section);
+    const start = sectionStart(d, section), end = start + (until ?? sectionLength(d, section));
     const lo = start + from, hi = Math.min(start + to + 1e-9, end - 1e-9);
     let out: TrackCrossing[] | null = null;
     for (let t = 0; t < tracks.length; t++) {

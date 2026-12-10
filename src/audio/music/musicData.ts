@@ -29,8 +29,15 @@ export interface MusicSection {
     /** 1-based. */
     startBar: number;
     bars: number;
-    /** Plays again from its start at its end, until something moves on. */
+    /** Plays again from its start at its end, until something moves on (from `loopFrom` to `loopTo`, when they say). */
     loop: boolean;
+    /**
+     * Looping, the bars that go round, counted from 1 at the section's first bar: from bar `loopFrom` to the end of bar
+     * `loopTo`. The bars before `loopFrom` play once on the way in (an intro); those after `loopTo` are not played while
+     * it loops. Absent: from its first bar, and to its last.
+     */
+    loopFrom?: number;
+    loopTo?: number;
     /** Not looping: the section that follows at its end (an id); null: the music ends there. */
     next: string | null;
 }
@@ -167,13 +174,22 @@ export function parseMusic(raw: unknown): MusicData {
             ...(range ? { intensity: [Math.min(range[0], range[1]), Math.max(range[0], range[1])] as [number, number] } : {}),
         };
     });
-    const sections: MusicSection[] = list(r.sections).filter(s => s && typeof s === 'object').map(s => ({
-        id: id(s.id, 'section'), name: str(s.name, 'Section') || 'Section',
-        startBar: Math.max(1, Math.round(finiteOr(s.startBar, 1))),
-        bars: Math.max(1, Math.round(finiteOr(s.bars, 4))),
-        loop: s.loop !== false,
-        next: typeof s.next === 'string' && s.next ? s.next : null,
-    }));
+    const sections: MusicSection[] = list(r.sections).filter(s => s && typeof s === 'object').map(s => {
+        const bars = Math.max(1, Math.round(finiteOr(s.bars, 4)));
+        // Kept inside the section, from before to; written only when they narrow the loop (a loop to the last bar keeps
+        // reaching it as the section grows).
+        const loopFrom = clamp(Math.round(finiteOr(s.loopFrom, 1)), 1, bars);
+        const loopTo = clamp(Math.round(finiteOr(s.loopTo, bars)), loopFrom, bars);
+        return {
+            id: id(s.id, 'section'), name: str(s.name, 'Section') || 'Section',
+            startBar: Math.max(1, Math.round(finiteOr(s.startBar, 1))),
+            bars,
+            loop: s.loop !== false,
+            ...(loopFrom > 1 ? { loopFrom } : {}),
+            ...(loopTo < bars ? { loopTo } : {}),
+            next: typeof s.next === 'string' && s.next ? s.next : null,
+        };
+    });
     const sectionIds = new Set(sections.map(s => s.id));
     for (const s of sections) if (s.next && !sectionIds.has(s.next)) s.next = null;
     const transitions: MusicTransition[] = list(r.transitions).filter(t => t && typeof t === 'object').map(t => ({

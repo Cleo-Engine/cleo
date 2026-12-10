@@ -1,11 +1,13 @@
 import { describe, it, expect } from 'vitest'
 import { parseMusic, type MusicData } from 'cleo'
 import { duplicateEvents, eventAt, eventKey, eventsSpan, setEventStart } from '../src/features/music/eventEdit'
-import { barAfterSections, duplicateSection, removeSection, setSectionLoop, setStartSection } from '../src/features/music/sectionEdit'
+import {
+  barAfterSections, duplicateSection, loopBarsOf, removeSection, setSectionLoop, setSectionLoopBars, setStartSection,
+} from '../src/features/music/sectionEdit'
 
 // What the music tab's menus and keys do to the music, pure: an event's start dragged (its end kept), events
 // duplicated after themselves, and its sections duplicated, removed (with the moves that name them), made the start,
-// looped or not.
+// looped or not, and looped over part of their bars.
 
 const piece = (): MusicData => parseMusic({
   tempo: 120, beatsPerBar: 4, start: 'intro',
@@ -65,5 +67,19 @@ describe('sections', () => {
     expect(setStartSection(piece(), 'main').start).toBe('main')
     expect(setStartSection(piece(), 'nope').start).toBe('intro')
     expect(setSectionLoop(piece(), 'intro', true).sections[0].loop).toBe(true)
+  })
+
+  it('loops part of its bars, kept inside it, and none written for the whole section', () => {
+    const main = (m: MusicData) => parseMusic(m).sections.find(s => s.id === 'main')!
+    expect(loopBarsOf(main(piece()))).toEqual({ from: 1, to: 4 })
+    const part = main(setSectionLoopBars(piece(), 'main', 2, 3))
+    expect([part.loopFrom, part.loopTo]).toEqual([2, 3])
+    expect(loopBarsOf(main(setSectionLoopBars(piece(), 'main', 9, 0)))).toEqual({ from: 1, to: 4 })
+    expect(loopBarsOf(main(setSectionLoopBars(piece(), 'main', 3, 2)))).toEqual({ from: 2, to: 3 })
+    const whole = main(setSectionLoopBars(setSectionLoopBars(piece(), 'main', 2, 3), 'main', 1, 4))
+    expect('loopFrom' in whole || 'loopTo' in whole).toBe(false)
+    // A copy loops the same bars.
+    const r = duplicateSection(setSectionLoopBars(piece(), 'main', 2, 4), 'main')
+    expect(loopBarsOf(r.music.sections.find(s => s.id === r.id)!)).toEqual({ from: 2, to: 4 })
   })
 })

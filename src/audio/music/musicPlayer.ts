@@ -19,8 +19,8 @@ import { eventChannelOr, fireAudioEvent, MUSIC_CHANNEL, type MusicEventInfo } fr
 import { hasScriptListeners } from '../../core/events/hub';
 import type { MusicData, MusicQuantize, MusicSection, MusicStem } from './musicData';
 import {
-    barSeconds, beatSeconds, crossings, eventTrackTimes, firstSection, sectionLength, sectionNamed, sectionStart, trackCrossings,
-    transitionFor, untilBoundary,
+    barSeconds, beatSeconds, crossings, eventTrackTimes, firstSection, loopPass, loopPlan, loopPosition, loopRange, passEnd, passPosition,
+    passStart, sectionLength, sectionNamed, sectionStart, trackCrossings, transitionFor, untilBoundary, type LoopPlan,
 } from './musicTime';
 import { tempoMap } from './tempoMap';
 
@@ -49,7 +49,8 @@ interface Segment {
     startPos: number;
     /** Audio time it stops at (Infinity: until told). */
     until: number;
-    sources: { src: AudioBufferSourceNode; gain: GainNode }[];
+    /** Each stem's sources; `stopAt`: one that stops by itself then (the rest of a section before its loop takes over). */
+    sources: { src: AudioBufferSourceNode; gain: GainNode; stopAt?: number }[];
     /** What follows a non-looping section at its end has been scheduled. */
     followed: boolean;
     /** Which segment of the music's playback this is (1, 2, ...), and the pass number its first pass carries. */
@@ -135,12 +136,15 @@ export class MusicPlayer {
         return found;
     }
 
-    /** Section position of `seg` at audio time `t` (wrapped for a loop, held at the end otherwise). */
+    /** Section position of `seg` at audio time `t` (going round its loop bars for a loop, held at the end otherwise). */
     private _posAt(seg: Segment, t: number): number {
-        const rel = seg.startPos + Math.max(0, t - seg.startedAt);
-        const length = sectionLength(this._data, seg.section);
-        return seg.section.loop ? rel % length : Math.min(rel, length);
+        const played = seg.startPos + Math.max(0, t - seg.startedAt);
+        if (seg.section.loop) return loopPosition(this._plan(seg.section, seg.startPos), played);
+        return Math.min(played, sectionLength(this._data, seg.section));
     }
+
+    /** How a looping section plays on from `startPos` (musicTime.ts loopPlan). */
+    private _plan(section: MusicSection, startPos: number): LoopPlan { return loopPlan(this._data, section, startPos); }
 
     /** The section heard now (its name), '' when silent. */
     public get section(): string { return this._segmentAt(this._heardNow())?.section.name ?? ''; }
@@ -232,15 +236,16 @@ export class MusicPlayer {
             out.push({ ctxStart: startedAt, ctxEnd: end, musicStart, section, serial, pass: passBase, scheduled });
             return;
         }
-        // Pass k of the segment spans section positions [k*length, (k+1)*length) counted from its start position.
-        const k0 = Math.floor((startPos + (lo - startedAt)) / length);
-        const k1 = Math.floor((startPos + (hi - startedAt) - 1e-9) / length);
+        // Pass k of the segment: played seconds [passStart, passEnd), the way in and then each time round its loop bars.
+        const p = this._plan(section, startPos);
+        if (!(p.loopLength > 0) || !(length > 0)) return;
+        const k0 = loopPass(p, startPos + (lo - startedAt));
+        const k1 = loopPass(p, startPos + (hi - startedAt) - 1e-9);
         for (let k = k0; k <= k1; k++) {
-            const passStart = startedAt + (k * length - startPos);
-            const ctxStart = Math.max(startedAt, passStart);
-            const ctxEnd = Math.min(end, passStart + length);
+            const ctxStart = Math.max(startedAt, startedAt + (passStart(p, k) - startPos));
+            const ctxEnd = Math.min(end, startedAt + (passEnd(p, k) - startPos));
             if (!(ctxEnd > ctxStart)) continue;
-            const posStart = k === 0 ? startPos : 0;
+            const posStart = k === 0 ? startPos : passPosition(p, k);
             out.push({
                 ctxStart, ctxEnd, musicStart: sectionStart(this._data, section) + posStart,
                 section, serial, pass: passBase + k, scheduled,
@@ -282,6 +287,16 @@ export class MusicPlayer {
             serial: serial ?? ++this._serial, passBase,
         };
         const start = d.offset + sectionStart(d, section), length = sectionLength(d, section);
+        // A loop goes round its loop bars with the source's own loop points: a start before them plays the bars ahead once
+        // (Web Audio plays from the offset to loopEnd, then loops). A start past them plays the rest of the section on a
+        // source of its own, then the loop from its start.
+        const range = section.loop ? loopRange(d, section) : null;
+        const tailEnd = range && pos >= range.end - 1e-9 ? at + Math.max(0, length - pos) : null;
+        const loopOn = (src: AudioBufferSourceNode, buffer: AudioBuffer) => {
+            src.loop = true;
+            src.loopStart = start + range!.start;
+            src.loopEnd = Math.min(buffer.duration, start + range!.end);
+        };
         for (const stem of d.stems) {
             const buffer = this._host.buffer(stem.sampleId);
             const out = this._stemGain(stem);
@@ -291,10 +306,18 @@ export class MusicPlayer {
             const gain = ctx.createGain();
             if (fadeIn > 0) { gain.gain.setValueAtTime(0, at); gain.gain.linearRampToValueAtTime(1, at + fadeIn); }
             src.connect(gain).connect(out);
-            if (section.loop) { src.loop = true; src.loopStart = start; src.loopEnd = Math.min(buffer.duration, start + length); }
+            if (range && tailEnd === null) loopOn(src, buffer);
             src.start(at, Math.min(buffer.duration, start + pos));
             if (!section.loop) src.stop(at + Math.max(0, length - pos));
-            seg.sources.push({ src, gain });
+            if (tailEnd === null) { seg.sources.push({ src, gain }); continue; }
+            src.stop(tailEnd);
+            seg.sources.push({ src, gain, stopAt: tailEnd });
+            const round = ctx.createBufferSource();
+            round.buffer = buffer;
+            round.connect(gain);
+            loopOn(round, buffer);
+            round.start(tailEnd, Math.min(buffer.duration, start + range!.start));
+            seg.sources.push({ src: round, gain });
         }
         this._segments.push(seg);
         this._event(at, 'Section', {}, section);
@@ -360,8 +383,8 @@ export class MusicPlayer {
         const now = ctx.currentTime;
         // A later stop() replaces an earlier one (Web Audio): back to the section's own end, or none for a loop.
         const end = seg.section.loop ? now + 1e6 : seg.startedAt + (sectionLength(this._data, seg.section) - seg.startPos);
-        for (const { src, gain } of seg.sources) {
-            try { src.stop(end); } catch { /* */ }
+        for (const { src, gain, stopAt } of seg.sources) {
+            try { src.stop(stopAt ?? end); } catch { /* */ }
             gain.gain.cancelScheduledValues(now);
             gain.gain.setValueAtTime(1, now);
         }
@@ -394,9 +417,8 @@ export class MusicPlayer {
         const seg = this._segmentAt(now);
         if (!seg) return;
         const pos = this._posAt(seg, now);
-        const length = sectionLength(this._data, seg.section);
-        const pass = seg.section.loop && length > 0
-            ? seg.passBase + Math.floor((seg.startPos + Math.max(0, now - seg.startedAt)) / length + 1e-9)
+        const pass = seg.section.loop
+            ? seg.passBase + loopPass(this._plan(seg.section, seg.startPos), seg.startPos + Math.max(0, now - seg.startedAt) + 1e-9)
             : seg.passBase;
         for (const s of this._segments) {
             if (s.startedAt > now) { for (const { src } of s.sources) { try { src.stop(); } catch { /* */ } } }
@@ -599,25 +621,32 @@ export class MusicPlayer {
         for (const seg of this._segments) {
             const from = Math.max(a, seg.startedAt), to = Math.min(b, seg.until);
             if (to <= from && !(seg.startedAt > a && seg.startedAt <= b)) continue;
-            const length = sectionLength(d, seg.section);
+            // Played seconds (from section position 0) this stretch covers, and for a loop, the passes it crosses.
             const ra = seg.startPos + (from - seg.startedAt), rb = seg.startPos + (to - seg.startedAt);
             const starts = seg.startedAt > a && seg.startedAt <= b;
-            const k0 = seg.section.loop ? Math.floor(ra / length) : 0;
-            const k1 = seg.section.loop ? Math.floor(rb / length) : 0;
+            const p = seg.section.loop ? this._plan(seg.section, seg.startPos) : null;
+            if (p && !(p.loopLength > 0)) continue;
+            const k0 = p ? loopPass(p, ra) : 0;
+            const k1 = p ? loopPass(p, rb) : 0;
             for (let k = k0; k <= k1; k++) {
-                const x = Math.max(ra, k * length) - k * length, y = Math.min(rb, (k + 1) * length) - k * length;
+                // Pass k: played seconds from `base` are section positions from `pos0`, up to (not at) `until`.
+                const base = p ? passStart(p, k) : 0, pos0 = p ? passPosition(p, k) : 0;
+                const until = p ? pos0 + (passEnd(p, k) - base) : undefined;
+                const x = pos0 + (Math.max(ra, base) - base);
+                const y = pos0 + ((p ? Math.min(rb, passEnd(p, k)) : rb) - base);
+                const timeOf = (pos: number) => seg.startedAt + (base + (pos - pos0) - seg.startPos);
                 const inclusive = (k === k0 && starts && Math.abs(x - seg.startPos) < 1e-6) || k > k0;
                 if (k > k0) {
-                    const at = seg.startedAt + (k * length - seg.startPos);
+                    const at = timeOf(pos0);
                     out.push({ at, order: 0, fire: () => this._fire('Loop', at, seg.section, {}) });
                 }
-                for (const c of crossings(d, seg.section, x, y, inclusive)) {
-                    const at = seg.startedAt + (k * length + c.at - seg.startPos);
+                for (const c of crossings(d, seg.section, x, y, inclusive, until)) {
+                    const at = timeOf(c.at);
                     out.push({ at, order: c.kind === 'Bar' ? 1 : 2, fire: () => this._fire(c.kind, at, seg.section, {}, c.bar, c.beat) });
                 }
                 // The event tracks' events, after the bar and beat they fall on.
-                for (const c of trackCrossings(d, seg.section, x, y, inclusive)) {
-                    const at = seg.startedAt + (k * length + c.at - seg.startPos);
+                for (const c of trackCrossings(d, seg.section, x, y, inclusive, until)) {
+                    const at = timeOf(c.at);
                     out.push({ at, order: 3, fire: () => this._fireTrack(c.track, c.index, at, seg.section) });
                 }
             }

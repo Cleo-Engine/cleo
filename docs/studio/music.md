@@ -14,14 +14,21 @@ the asset is saved.
 **+ Add ▸ Music** in the Assets panel makes a piece of music and opens it. The tab is the music's arrangement along its bars:
 
 - the ruler counts bars;
+- the tempo lane under it holds the [tempo and meter changes](#tempo-and-meter-changes), the tempo along its top row and
+  the meter along its bottom one: click a row to add a change there (a tempo change on the grid, a meter change on the
+  nearest bar), drag one to move it, double-click one (the opening tempo and meter at bar 1 too) to set its value;
 - the sections lane holds the **sections**: drag one to move it, its edges to resize it (in whole bars), across empty
-  lane to make one, double-click its name to rename it; a looping section is marked ↻;
+  lane to make one, double-click its name to rename it;
+- the loops lane under it shows, for each looping section, the bars that go round (↻): drag its edges to loop only
+  part of the section, an intro before it that plays once on the way in (see [Loop bars](#section));
 - a lane per [event track](#event-tracks-and-channels) holds its events, each named on it; **+** under them adds a
   track;
 - a lane per **stem** shows its sample's waveform on the music's clock.
 
 Every bar and beat follows the music's [tempo and meter changes](#tempo-and-meter-changes). The settings are in
-Properties; every change is an undo step, and **Ctrl+S** saves the music into every Music node that plays it.
+Properties; every change is an undo step, and **Ctrl+S** saves the music into every Music node that plays it. The tab's
+unsaved mark says whether the music differs from what was saved: an undo back to it clears the mark, and unsaved edits
+stay through leaving the tab (another tab, a Play) and coming back.
 
 **Playing it.** The transport plays from the **cursor**, the dimmed line: ▶ plays (and becomes ❚❚ to pause, which holds
 the music where it is), ■ stops and puts the cursor back where the playback began, and the buttons either side move the
@@ -43,11 +50,13 @@ edge to move its start, its end kept. With **Snap** on, all of it lands on the g
 
 | Right-click | Menu |
 |---|---|
-| A section (in its lane or its toolbar button) | Play from here, Start the music here, Loop, Rename, Duplicate (after the last section), Delete (not the last one) |
+| A section (in its lane, its loop or its toolbar button) | Play from here, Start the music here, Loop, Loop all its bars (when it loops part of them), Rename, Duplicate (after the last section), Delete (not the last one) |
 | An event (or the selection it is in) | Play from here, Duplicate (right after them), Make it last a beat or Make a moment, Delete |
 | An empty spot of a track, or its name | Add an event here, Play from here, Add an event track, Delete the track |
 | A stem | Remove stem (its sample stays in the project) |
 | The ruler | Play from here, Move the cursor here |
+| A tempo or meter change | Set the tempo (or the beats a bar), Play from here, Delete (not the opening ones) |
+| An empty spot of the tempo lane | Add a tempo change here, Add a meter change here, Play from here |
 
 | Setting | Meaning |
 |---|---|
@@ -135,7 +144,8 @@ The section selected in the arrangement.
 | **Name** | What a script and a transition call it (`music.goTo('Combat')`). |
 | **Start bar** | Where it starts in the music (its stems' bars). |
 | **Bars** | How long it is. |
-| **Loop** | Plays again from its start at its end, until something moves on. |
+| **Loop** | Plays again at its end, until something moves on: from its start, or from its first loop bar. |
+| **Loop bars** | Looping, the bars that go round, counted from 1 at the section's first bar: from one bar to the end of another (the loops lane's edges drag them too). The bars before them play once, on the way in; those after them are not played while it loops. **All** loops the whole section again. |
 | **Then** | Not looping: the section that follows at its end, seamlessly, or the end of the music. |
 
 ### Transitions
@@ -164,7 +174,7 @@ the preview.
 
 A piece of music whose tempo or meter changes along the way keeps every beat where it is heard: from a given beat the tempo is
 another, and from a given bar the meter is. Sections, transitions, beats and event tracks all follow. A piece of music with none
-keeps one tempo and one meter throughout.
+keeps one tempo and one meter throughout. They are set in the music tab's tempo lane, or in the Clock card's lists.
 
 ## Event tracks and channels
 

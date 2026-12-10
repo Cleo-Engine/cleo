@@ -8,6 +8,7 @@ import { useCleoEngine } from '../EngineContext'
 import { useMusic } from './MusicEditorContext'
 import TempoFields from './TempoFields'
 import { EventCard, EventTracksCard } from './EventCards'
+import { loopBarsOf, setSectionLoopBars } from './sectionEdit'
 
 // The music inspector, hosted in Properties: the music's clock (with its tempo and meter changes), its event tracks and
 // the events selected, its stems, the selected section, the moves between sections and its stingers.
@@ -111,6 +112,28 @@ export default function MusicProperties() {
                 <Field label='Start bar'><NumberInput value={section.startBar} min={1} step={1} onChange={v => set(m => ({ ...m, sections: m.sections.map(s => (s.id === section.id ? { ...s, startBar: Math.max(1, Math.round(v)) } : s)) }), 'Section start', `sec-start:${section.id}`)} /></Field>
                 <Field label='Bars'><NumberInput value={section.bars} min={1} step={1} onChange={v => set(m => ({ ...m, sections: m.sections.map(s => (s.id === section.id ? { ...s, bars: Math.max(1, Math.round(v)) } : s)) }), 'Section length', `sec-bars:${section.id}`)} /></Field>
                 <Field label='Loop'><Toggle checked={section.loop} onChange={on => set(m => ({ ...m, sections: m.sections.map(s => (s.id === section.id ? { ...s, loop: on } : s)) }), 'Section loop')} /></Field>
+                {section.loop && (() => {
+                  const { from, to } = loopBarsOf(section)
+                  const whole = from === 1 && to === section.bars
+                  return (
+                    <Field label='Loop bars'>
+                      <div className='flex w-full items-center gap-1'>
+                        <NumberInput className='w-14' value={from} min={1} max={section.bars} step={1}
+                          title='The first bar that goes round (1: the section’s first). The bars before it play once, on the way in'
+                          onChange={v => set(m => setSectionLoopBars(m, section.id, Math.min(Math.round(v), to), to), 'Loop bars', `sec-loop:${section.id}`)} />
+                        <span className='text-ui-xs text-dim'>to</span>
+                        <NumberInput className='w-14' value={to} min={1} max={section.bars} step={1}
+                          title='The last bar that goes round. The bars after it are not played while it loops'
+                          onChange={v => set(m => setSectionLoopBars(m, section.id, from, Math.max(Math.round(v), from)), 'Loop bars', `sec-loop:${section.id}`)} />
+                        <span className='text-ui-xs text-dim'>of {section.bars}</span>
+                        {!whole && (
+                          <button type='button' className='ml-auto rounded border border-border px-1.5 py-0.5 text-ui-xs text-dim hover:text-fg'
+                            title='Loop the whole section again' onClick={() => set(m => setSectionLoopBars(m, section.id, 1, section.bars), 'Loop the whole section')}>All</button>
+                        )}
+                      </div>
+                    </Field>
+                  )
+                })()}
                 {!section.loop && (
                   <Field label='Then'>
                     <Select className='w-full' value={section.next ?? ''} onChange={e => set(m => ({ ...m, sections: m.sections.map(s => (s.id === section.id ? { ...s, next: e.target.value || null } : s)) }), 'Next section')}>

@@ -1,11 +1,11 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { isTextEntryEvent, musicBarSeconds, musicPartId, sectionStart, sectionLength, tempoMap } from 'cleo'
+import { isTextEntryEvent, musicBarSeconds, musicLoopRange, musicPartId, sectionStart, sectionLength, tempoMap } from 'cleo'
 import type { MusicData, TempoMap } from 'cleo'
 import {
   DocScope, Select, Slider, cn, PlayIcon, StingerIcon, MetronomeIcon, OnsetIcon, SnapIcon, KeyboardIcon, FollowIcon,
   FitWidthIcon, JOINED_GROUP_CLASS, JOINED_DIVIDER_CLASS, useContextMenu, type MenuEntry,
 } from '@cleo/app-kit/ui'
-import { NoteLanes, RegionLane, TimeRuler, TransportBar } from '@cleo/app-kit/timeline'
+import { MarkerLane, NoteLanes, RegionLane, TimeRuler, TransportBar, type LaneMarker } from '@cleo/app-kit/timeline'
 import { WaveformView } from '@cleo/app-kit/audio'
 import { useCleoEngine } from '../EngineContext'
 import { useSamplePeaks } from '../sound/samplePeaks'
@@ -15,7 +15,11 @@ import {
   addEvent, addTrack, duplicateEvents, eventAt, eventKey, eventsSpan, moveEvents, nextEventName, removeEvents, removeTrack,
   setEventLength, setEventStart, snapBeat,
 } from './eventEdit'
-import { barAfterSections, duplicateSection, removeSection, setSectionLoop, setStartSection } from './sectionEdit'
+import { barAfterSections, duplicateSection, loopBarsOf, removeSection, setSectionLoop, setSectionLoopBars, setStartSection } from './sectionEdit'
+import {
+  addMeterChange, addTempoChange, FIRST_TEMPO_BEAT, mapWithoutMeter, mapWithoutTempo, moveMeterChange, moveTempoChange, nearestBar,
+  removeMeterChange, removeTempoChange, setMeterAt, setTempoAt,
+} from './tempoEdit'
 
 // The music tab's arrangement, in the viewport's place: the music along bars — its sections (drag to move and resize,
 // across empty lane to make one, double-click to rename, right-click for their menu), its event tracks (a lane each,
@@ -28,6 +32,11 @@ import { barAfterSections, duplicateSection, removeSection, setSectionLoop, setS
 const HEADER = 150
 const RULER = 22
 const LANE = 26
+const LOOP_LANE = 20
+/** The tempo lane: a row for the tempo, one for the meter. */
+const TEMPO_LANE = 36
+const TEMPO_COLOR = '#e08a4a'
+const METER_COLOR = '#4ab0e0'
 const EVENT_LANE = 22
 const TRACK_COLORS = ['#e0b24a', '#5bb0d0', '#d06a5b', '#9a7cf0', '#6cc08a', '#d08ac0']
 const STEM = 46
@@ -71,6 +80,7 @@ export default function MusicTabView() {
   const [showOnsets, setShowOnsets] = useState(false)
   const [follow, setFollow] = useState(true)
   const [renameRequest, setRenameRequest] = useState<{ id: string } | null>(null)
+  const [markerEdit, setMarkerEdit] = useState<{ id: string } | null>(null)
   const rootRef = useRef<HTMLDivElement>(null)
   const scrollRef = useRef<HTMLDivElement>(null)
   const headRef = useRef<HTMLDivElement>(null)
@@ -151,7 +161,7 @@ export default function MusicTabView() {
   }
 
   const regions = music.sections.map((s, i) => ({
-    id: s.id, label: s.loop ? `${s.name} ↻` : s.name,
+    id: s.id, label: s.name,
     start: sectionStart(music, s), end: sectionStart(music, s) + sectionLength(music, s),
     color: SECTION_COLORS[i % SECTION_COLORS.length],
     selected: selection?.kind === 'section' && selection.id === s.id,
@@ -159,6 +169,30 @@ export default function MusicTabView() {
   const setSection = (id: string, startBar: number, bars: number, final: boolean) => edit(
     (m: MusicData) => ({ ...m, sections: m.sections.map(s => (s.id === id ? { ...s, startBar, bars } : s)) }),
     { label: 'Move section', ...(final ? {} : { coalesce: `section:${id}` }) })
+  // Under each looping section, the bars that go round: drag its edges (or it) to loop part of the section.
+  const loops = music.sections.flatMap((s, i) => {
+    if (!s.loop) return []
+    const at = sectionStart(music, s), range = musicLoopRange(music, s), { from, to } = loopBarsOf(s)
+    return [{
+      id: s.id, label: from === 1 && to === s.bars ? '↻' : `↻ ${from}–${to}`,
+      start: at + range.start, end: at + range.end,
+      color: SECTION_COLORS[i % SECTION_COLORS.length],
+      selected: selection?.kind === 'section' && selection.id === s.id,
+    }]
+  })
+  const loopText = (id: string) => {
+    const s = music.sections.find(x => x.id === id)
+    if (!s?.loop) return ''
+    const { from, to } = loopBarsOf(s)
+    return from === 1 && to === s.bars ? 'loops all its bars' : `loops its bars ${from}–${to}`
+  }
+  const setLoopBars = (id: string, r: { start: number; end: number }, final: boolean) => {
+    const s = music.sections.find(x => x.id === id)
+    if (!s) return
+    const from = Math.round(barAtSeconds(r.start)) - s.startBar + 1
+    const to = Math.max(from, Math.round(barAtSeconds(r.end)) - s.startBar)
+    edit(m => setSectionLoopBars(m, id, from, to), { label: 'Loop bars', ...(final ? {} : { coalesce: `loop:${id}` }) })
+  }
 
   // The event tracks' events in seconds, a lane per track; selected ones by their keys.
   const tracks = music.eventTracks ?? []
@@ -236,6 +270,10 @@ export default function MusicTabView() {
       { kind: 'item', label: 'Play from here', icon: <PlayIcon />, onSelect: () => preview.play(id) },
       { kind: 'item', label: 'Start the music here', checked: music.start === id, title: 'The section a Music node plays first', onSelect: () => edit(m => setStartSection(m, id), { label: 'Start section' }) },
       { kind: 'item', label: 'Loop', checked: s.loop, title: 'Play it round until a move leaves it', onSelect: () => edit(m => setSectionLoop(m, id, !s.loop), { label: s.loop ? 'Loop off' : 'Loop on' }) },
+      ...(s.loop && (loopBarsOf(s).from > 1 || loopBarsOf(s).to < s.bars)
+        ? [{ kind: 'item', label: 'Loop all its bars', title: `It loops bars ${loopBarsOf(s).from}–${loopBarsOf(s).to} of ${s.bars}: go round the whole section again`,
+             onSelect: () => edit(m => setSectionLoopBars(m, id, 1, s.bars), { label: 'Loop the whole section' }) } as MenuEntry]
+        : []),
       { kind: 'separator' },
       { kind: 'item', label: 'Rename', shortcut: 'Double-click', onSelect: () => setRenameRequest({ id }) },
       { kind: 'item', label: 'Duplicate', shortcut: 'Ctrl+D', title: 'A copy after the last section', onSelect: () => duplicateSectionOf(id) },
@@ -273,6 +311,67 @@ export default function MusicTabView() {
         onSelect: () => { edit(m => ({ ...m, stems: m.stems.filter(s => s.id !== id) }), { label: 'Remove stem' }); select(null) } },
     ])
   }
+  // ---- The tempo lane: the tempo along the top row, the meter along the bottom one -------------------------------------
+  // A marker's id says what it is: `tempo:<beat>` (beat 0 the opening tempo) or `meter:<bar>` (bar 1 the opening meter).
+  const tempoMarkers: LaneMarker[] = [
+    { id: 'tempo:0', t: 0, row: 0, label: `${music.tempo} bpm`, edit: String(music.tempo), locked: true, color: TEMPO_COLOR,
+      title: `The opening tempo, ${music.tempo} bpm: double-click to set it` },
+    ...(music.tempoChanges ?? []).map(c => ({
+      id: `tempo:${c.beat}`, t: map.secondsAtBeat(c.beat), row: 0, label: `${c.bpm} bpm`, edit: String(c.bpm), color: TEMPO_COLOR,
+      title: `${c.bpm} bpm from ${barBeat(map.secondsAtBeat(c.beat))}: drag to move it, double-click to set it, right-click for more`,
+    })),
+    { id: 'meter:1', t: 0, row: 1, label: `${music.beatsPerBar}/4`, edit: String(music.beatsPerBar), locked: true, color: METER_COLOR,
+      title: `The opening meter, ${music.beatsPerBar} beats a bar: double-click to set it` },
+    ...(music.meterChanges ?? []).map(c => ({
+      id: `meter:${c.bar}`, t: secondsAtBar(c.bar), row: 1, label: `${c.beatsPerBar}/4`, edit: String(c.beatsPerBar), color: METER_COLOR,
+      title: `${c.beatsPerBar} beats a bar from bar ${c.bar}: drag to move it, double-click to set it, right-click for more`,
+    })),
+  ]
+  const markerOf = (id: string) => { const [kind, at] = id.split(':'); return { kind: kind as 'tempo' | 'meter', at: Number(at) } }
+  /** Where a change dragged to `t` lands: a beat on the grid (a tempo change) or a whole bar (a meter change). */
+  const markerTarget = (id: string, t: number) => {
+    const { kind, at } = markerOf(id)
+    if (kind === 'tempo') {
+      const m = mapWithoutTempo(music, at), b = m.beatAtSeconds(Math.max(0, t))
+      const beat = Math.max(FIRST_TEMPO_BEAT, snapOn ? snapBeat(b, snap) : Math.round(b * 1e6) / 1e6)
+      return { at: beat, t: m.secondsAtBeat(beat) }
+    }
+    const m = mapWithoutMeter(music, at), bar = Math.max(2, nearestBar(m, t))
+    return { at: bar, t: m.secondsAtBeat(m.beatAtBar(bar)) }
+  }
+  const addTempoAt = (t: number) => {
+    const beat = Math.max(FIRST_TEMPO_BEAT, beatOfTime(t))
+    edit(m => addTempoChange(m, beat, map.bpmAt(beat)), { label: 'Add tempo change' })
+  }
+  const addMeterAt = (t: number) => {
+    const bar = Math.max(2, nearestBar(map, t))
+    edit(m => addMeterChange(m, bar, map.barAt(map.beatAtBar(bar)).beatsPerBar), { label: 'Add meter change' })
+  }
+  const setMarkerValue = (id: string, text: string) => {
+    const { kind, at } = markerOf(id), v = Number(text)
+    if (!Number.isFinite(v)) return
+    if (kind === 'tempo') edit(m => setTempoAt(m, at, Math.min(400, Math.max(20, v))), { label: at > 0 ? 'Tempo change' : 'Tempo' })
+    else edit(m => setMeterAt(m, at, Math.min(16, Math.max(1, Math.round(v)))), { label: at > 1 ? 'Meter change' : 'Beats per bar' })
+  }
+  const tempoLaneMenu = (t: number, _row: number, e: React.MouseEvent) => menu.open(e, [
+    { kind: 'item', label: 'Add a tempo change here', title: 'From this beat, another tempo', onSelect: () => addTempoAt(t) },
+    { kind: 'item', label: 'Add a meter change here', title: 'From the nearest bar, another number of beats a bar', onSelect: () => addMeterAt(t) },
+    { kind: 'separator' },
+    { kind: 'item', label: 'Play from here', icon: <PlayIcon />, onSelect: () => preview.playFrom(t) },
+  ])
+  const tempoMarkerMenu = (id: string, e: React.MouseEvent) => {
+    const { kind, at } = markerOf(id), opening = kind === 'tempo' ? at <= 0 : at <= 1
+    menu.open(e, [
+      { kind: 'item', label: kind === 'tempo' ? 'Set the tempo' : 'Set the beats a bar', shortcut: 'Double-click', onSelect: () => setMarkerEdit({ id }) },
+      { kind: 'item', label: 'Play from here', icon: <PlayIcon />, onSelect: () => preview.playFrom(tempoMarkers.find(m => m.id === id)?.t ?? 0) },
+      ...(opening ? [] : [
+        { kind: 'separator' } as MenuEntry,
+        { kind: 'item', label: 'Delete', danger: true, title: kind === 'tempo' ? 'The tempo before it runs on' : 'The meter before it runs on',
+          onSelect: () => edit(m => (kind === 'tempo' ? removeTempoChange(m, at) : removeMeterChange(m, at)), { label: kind === 'tempo' ? 'Delete tempo change' : 'Delete meter change' }) } as MenuEntry,
+      ]),
+    ])
+  }
+
   const rulerTime = (e: { clientX: number; currentTarget: Element }) => Math.max(0, (e.clientX - e.currentTarget.getBoundingClientRect().left) / pxPerSec)
   const rulerMenu = (e: React.MouseEvent<HTMLDivElement>) => {
     const t = rulerTime(e)
@@ -403,7 +502,13 @@ export default function MusicTabView() {
           {/* Row headers. */}
           <div className='shrink-0 border-r border-border' style={{ width: HEADER }}>
             <div style={{ height: RULER }} />
+            <div className='flex flex-col border-b border-border-subtle px-2 text-ui-2xs text-dim' style={{ height: TEMPO_LANE }}>
+              <span className='flex flex-1 items-center' title='Tempo changes: click the row to add one, drag one to move it, double-click to set it'>Tempo</span>
+              <span className='flex flex-1 items-center' title='Meter changes: click the row to add one on the nearest bar, drag one to move it, double-click to set it'>Meter</span>
+            </div>
             <div className='flex items-center px-2 text-ui-xs text-dim' style={{ height: LANE }} title='The music’s sections: drag across the lane to add one, right-click one for its menu'>Sections</div>
+            <div className='flex items-center px-2 text-ui-2xs text-dim' style={{ height: LOOP_LANE }}
+              title='The bars each looping section goes round: drag an edge to loop part of it (the bars before play once, on the way in)'>Loops</div>
             {tracks.map((track, i) => (
               <div key={track.id} className='flex items-center gap-1 border-t border-border/60 px-2 text-ui-xs' style={{ height: EVENT_LANE }}
                 title={`${track.name}: its events fire on the ${track.channel || 'Music node’s'} channel. Click for an event, drag for one that lasts`}
@@ -434,6 +539,15 @@ export default function MusicTabView() {
                 <TimeRuler from={0} to={end} pxPerSec={pxPerSec} height={RULER} grid={{ mode: 'beats', clock: map }}
                   onPointerDown={e => { if (e.button === 0) preview.playFrom(rulerTime(e)) }} />
               </div>
+              <MarkerLane markers={tempoMarkers} pxPerSec={pxPerSec} height={TEMPO_LANE} rows={2}
+                snap={(id, t) => markerTarget(id, t).t}
+                onMove={(id, t) => {
+                  const { kind, at } = markerOf(id), to = markerTarget(id, t).at
+                  if (to === at) return
+                  edit(m => (kind === 'tempo' ? moveTempoChange(m, at, to) : moveMeterChange(m, at, to)), { label: kind === 'tempo' ? 'Move tempo change' : 'Move meter change' })
+                }}
+                onAdd={(t, row) => (row === 0 ? addTempoAt(t) : addMeterAt(t))}
+                onEdit={setMarkerValue} onMarkerMenu={tempoMarkerMenu} onLaneMenu={tempoLaneMenu} editRequest={markerEdit} />
               <RegionLane regions={regions} pxPerSec={pxPerSec} height={LANE}
                 limits={{ min: 0, minLength: secondsAtBar(2) - secondsAtBar(1), snap: snapBar }}
                 onSelect={id => select(id ? { kind: 'section', id } : null)}
@@ -448,9 +562,17 @@ export default function MusicTabView() {
                   edit(m => ({ ...m, sections: [...m.sections, { id, name: `Section ${m.sections.length + 1}`, startBar, bars, loop: true, next: null }] }), { label: 'Add section' })
                   select({ kind: 'section', id })
                 }}
-                onRename={(id, label) => edit(m => ({ ...m, sections: m.sections.map(s => (s.id === id ? { ...s, name: label.replace(/ ↻$/, '') || s.name } : s)) }), { label: 'Rename section' })}
+                onRename={(id, label) => edit(m => ({ ...m, sections: m.sections.map(s => (s.id === id ? { ...s, name: label.trim() || s.name } : s)) }), { label: 'Rename section' })}
                 onContextMenu={sectionMenu} renameRequest={renameRequest}
-                regionTitle={r => `${r.label.replace(/ ↻$/, '')}: bars ${Math.round(barAtSeconds(r.start))}–${Math.round(barAtSeconds(r.end)) - 1}`} />
+                regionTitle={r => `${r.label}: bars ${Math.round(barAtSeconds(r.start))}–${Math.round(barAtSeconds(r.end)) - 1}${loopText(r.id) ? `, ${loopText(r.id)}` : ''}`} />
+              <RegionLane regions={loops} pxPerSec={pxPerSec} height={LOOP_LANE}
+                limits={{ min: 0, minLength: secondsAtBar(2) - secondsAtBar(1), snap: snapBar }}
+                onSelect={id => select(id ? { kind: 'section', id } : null)}
+                onChange={setLoopBars} onContextMenu={sectionMenu}
+                regionTitle={r => {
+                  const s = music.sections.find(x => x.id === r.id)
+                  return s ? `${s.name} ${loopText(s.id)}: drag an edge to loop part of it, the bars before it play once on the way in` : ''
+                }} />
               {tracks.length > 0 && (
                 <NoteLanes lanes={trackLanes} notes={trackEvents} pxPerSec={pxPerSec} laneHeight={EVENT_LANE} width={width} snap={snapTime}
                   colors={TRACK_COLORS}
