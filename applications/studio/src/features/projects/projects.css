@@ -19,10 +19,15 @@
 }
 .cleo-fm.cleo-projects .wx-cards .wx-item .wx-name,
 .cleo-fm.cleo-projects .wx-cards .wx-item .wx-info {
-  font-size: 12px !important;
+  font-size: var(--text-ui) !important;
   line-height: 16px !important;
   white-space: normal !important;
   text-align: center;
+}
+
+/* A project's name has no extension, so the dim tail the skin gives a file's is just its last characters. */
+.cleo-fm.cleo-projects .wx-cards .wx-info .wx-file-name .wx-name > span:last-child {
+  color: inherit !important;
 }
 
 /* There is one flat list of projects, so the folder tree and the breadcrumb navigate nowhere. */

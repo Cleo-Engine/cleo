@@ -1,4 +1,13 @@
-/* Dedicated skin for the asset explorer's SVAR file manager.
+/* The asset explorer's SVAR file manager, drawn as the rest of the apps are.
+
+   What it matches, so a change here has somewhere to look:
+   - type: the UI face and scale (theme.css --font-ui, --text-ui*), regular weight; never SVAR's 14px semibold;
+   - selection: a row or card the scene tree's way (--primary at 40% for a row, its edge for a card), hover a
+     faint wash of the text colour, as the scene tree's rows;
+   - menus: the shared menu (ui/MenuList.tsx MenuPanel): 24px rows, shortcuts small and muted, Delete in red;
+   - dialogs: ui/Modal.tsx and DialogHost (a header and a footer, Cancel and a primary or danger button). The
+     asset explorer asks in Studio's own dialogs (AssetExplorer.tsx); these rules cover the project browser's;
+   - scrollbars and focus rings: the app's own (theme.css), so nothing here.
 
    Scope and precedence:
    - The library stylesheet is @imported HERE (not in the component) so css-loader inlines it into this
@@ -10,8 +19,8 @@
    - Context menus and modals PORTAL to <body> inside their own `.wx-willow-dark-theme` wrapper, outside
      `.cleo-fm`. Tokens and portal chrome are therefore bound to the theme class itself (doubled, to beat
      the library's own definition deterministically); everything explorer-local stays under `.cleo-fm`.
-   - Studio's tokens are space-separated RGB channels (see src/index.css), so `rgb(var(--x))` and
-     `rgb(var(--x) / a)` both work. */
+   - The tokens are space-separated RGB channels (app-kit/src/styles/theme.css), so `rgb(var(--x))` and
+     `rgb(var(--x) / a)` both work. No raw colours: every one is a token. */
 
 @import '@svar-ui/react-filemanager/all.css';
 
@@ -20,8 +29,8 @@
    ================================================================================================== */
 .wx-willow-dark-theme.wx-willow-dark-theme {
   --wx-color-primary: rgb(var(--primary));
-  --wx-color-primary-selected: rgb(var(--selected) / 0.3);
-  --wx-color-primary-font: #fff;
+  --wx-color-primary-selected: rgb(var(--primary) / 0.4);
+  --wx-color-primary-font: rgb(var(--text));
   --wx-color-secondary-hover: rgb(var(--control-hover));
   --wx-color-success: rgb(var(--success));
   --wx-color-warning: rgb(var(--warning));
@@ -32,61 +41,81 @@
   --wx-color-font-alt: rgb(var(--text-muted));
   --wx-color-font-disabled: rgb(var(--text-dim));
 
-  --wx-background: rgb(var(--surface));
+  --wx-background: rgb(var(--surface-raised));
   --wx-background-alt: rgb(var(--surface-sunken));
-  --wx-background-hover: rgb(var(--control-hover));
+  --wx-background-hover: rgb(var(--text) / 0.06);
 
-  --wx-font-family: var(--font-mono);
-  --wx-font-size: 12px;
+  --wx-font-family: var(--font-ui);
+  --wx-font-weight: var(--weight-ui);
+  --wx-font-size: var(--text-ui);
   --wx-line-height: 16px;
-  --wx-font-size-sm: 11px;
+  --wx-font-size-sm: var(--text-ui-sm);
   --wx-line-height-sm: 14px;
-  --wx-font-size-md: 12px;
-  --wx-line-height-md: 18px;
+  --wx-font-size-md: var(--text-ui);
+  --wx-line-height-md: 16px;
+  --wx-header-font-weight: var(--weight-ui);
 
   --wx-icon-color: rgb(var(--text-muted));
   --wx-icon-size: 16px;
-  --wx-border-color: rgb(var(--border));
-  --wx-border: 1px solid rgb(var(--border));
+  --wx-border-color: rgb(var(--border-subtle));
+  --wx-border: 1px solid rgb(var(--border-subtle));
   --wx-border-light: 1px solid rgb(var(--border-subtle));
-  --wx-border-medium: 1px solid rgb(var(--border));
+  --wx-border-medium: 1px solid rgb(var(--border-subtle));
   --wx-border-radius: var(--radius);
   --wx-radius-major: var(--radius);
-  --wx-shadow-light: 0 4px 16px rgb(0 0 0 / 0.4);
-  --wx-shadow-medium: 0 4px 16px rgb(0 0 0 / 0.4);
-  --wx-box-shadow: 0 8px 32px rgb(0 0 0 / 0.5);
-  --wx-box-shadow-strong: 0 8px 32px rgb(0 0 0 / 0.6);
+  /* Tailwind's shadow-lg, which the shared menu and modal wear. */
+  --wx-shadow-light: 0 10px 15px -3px rgb(var(--scrim) / 0.3), 0 4px 6px -4px rgb(var(--scrim) / 0.3);
+  --wx-shadow-medium: var(--wx-shadow-light);
+  --wx-box-shadow: var(--wx-shadow-light);
+  --wx-box-shadow-strong: var(--wx-shadow-light);
   --wx-padding: 6px;
 
+  /* Inputs as ui/inputs.tsx controlClass: the control fill, the border, primary on focus. */
   --wx-input-background: rgb(var(--control));
   --wx-input-border: 1px solid rgb(var(--border));
-  --wx-input-border-focus: 1px solid rgb(var(--highlight));
+  --wx-input-border-focus: 1px solid rgb(var(--primary));
   --wx-input-height: 24px;
-  --wx-input-padding: 2px 6px;
-  --wx-input-border-radius: var(--radius);
+  --wx-input-padding: 4px 8px;
+  --wx-input-border-radius: 0.25rem;
 
   --wx-button-height: 24px;
   --wx-tooltip-background: rgb(var(--surface-sunken));
 
   --wx-fm-background: rgb(var(--surface-raised));
   --wx-fm-box-shadow: none;
-  --wx-fm-select-background: rgb(var(--selected) / 0.3);
+  --wx-fm-select-background: rgb(var(--primary) / 0.4);
   --wx-fm-grid-border: 1px solid rgb(var(--border-subtle));
   --wx-fm-grid-header-color: rgb(var(--surface-sunken));
   --wx-fm-button-font-color: rgb(var(--text-muted));
   --wx-fm-toolbar-height: 30px;
+
+  /* The table (react-grid): a selected row is the scene tree's, with no bar down its left edge. */
+  --wx-table-select-background: rgb(var(--primary) / 0.4);
+  --wx-table-select-color: rgb(var(--text));
+  --wx-table-select-border: none;
+  --wx-table-border: 1px solid rgb(var(--border-subtle));
+  --wx-table-header-background: rgb(var(--surface-sunken));
+
+  /* Dialogs (the project browser's rename): ui/Modal.tsx's card over its scrim. */
+  --wx-modal-backdrop: rgb(var(--scrim) / 0.5);
+  --wx-modal-background: rgb(var(--surface-raised));
+  --wx-modal-border: 1px solid rgb(var(--control));
+  --wx-modal-border-radius: var(--radius);
+  --wx-modal-shadow: var(--wx-shadow-light);
+  --wx-modal-z-index: 60;
 }
 
-/* Focus: the browser default white ring reads as broken next to Studio's chrome. */
-.wx-willow-dark-theme button:focus-visible,
+/* Text fields SVAR draws (a dialog's name): controlClass's focus, the border turning primary. Buttons keep the
+   app's own focus ring (theme.css :focus-visible). */
 .wx-willow-dark-theme input:focus-visible {
-  outline: 1px solid rgb(var(--highlight)) !important;
-  outline-offset: 0;
+  outline: none !important;
+  border-color: rgb(var(--primary)) !important;
 }
 
 /* ==================================================================================================
    2. Icons — monochrome SVG masks (the wxi icon font is never loaded: <WillowDark fonts={false}>).
-      background-color: currentColor makes every icon follow its context's text color.
+      background-color: currentColor makes every icon follow its context's text color. The strokes are
+      Studio's own glyphs' (1.8 on a 24 grid, topbarIcons.tsx).
    ================================================================================================== */
 .wx-willow-dark-theme .wxi-search,   .wx-willow-dark-theme .wxi-eye,
 .wx-willow-dark-theme .wxi-view-grid, .wx-willow-dark-theme .wxi-view-sequential,
@@ -101,7 +130,8 @@
 .wx-willow-dark-theme .wxi-content-copy, .wx-willow-dark-theme .wxi-content-cut,
 .wx-willow-dark-theme .wxi-content-paste, .wx-willow-dark-theme .wxi-edit,
 .wx-willow-dark-theme .wxi-download, .wx-willow-dark-theme .wxi-loading,
-.wx-willow-dark-theme .wxi-spin, .wx-willow-dark-theme .wxi-cleo-duplicate {
+.wx-willow-dark-theme .wxi-spin, .wx-willow-dark-theme .wxi-cleo-duplicate,
+.wx-willow-dark-theme .wxi-plus, .wx-willow-dark-theme .wxi-delete {
   display: inline-block;
   width: 16px;
   height: 16px;
@@ -114,35 +144,41 @@
 }
 .wx-willow-dark-theme [class*='wxi-']::before { content: none !important; }
 
-.wx-willow-dark-theme .wxi-search { --cleo-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='11' cy='11' r='8'/%3E%3Cpath d='M21 21l-4.35-4.35'/%3E%3C/svg%3E"); }
-.wx-willow-dark-theme .wxi-eye { --cleo-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z'/%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3C/svg%3E"); }
-.wx-willow-dark-theme .wxi-view-sequential { --cleo-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M4 6h16M4 12h16M4 18h16'/%3E%3C/svg%3E"); }
-.wx-willow-dark-theme .wxi-view-grid { --cleo-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2'%3E%3Crect x='3' y='3' width='7' height='7' rx='1'/%3E%3Crect x='14' y='3' width='7' height='7' rx='1'/%3E%3Crect x='3' y='14' width='7' height='7' rx='1'/%3E%3Crect x='14' y='14' width='7' height='7' rx='1'/%3E%3C/svg%3E"); }
-.wx-willow-dark-theme .wxi-view-column { --cleo-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2'%3E%3Crect x='3' y='4' width='8' height='16' rx='1'/%3E%3Crect x='13' y='4' width='8' height='16' rx='1'/%3E%3C/svg%3E"); }
+.wx-willow-dark-theme .wxi-search { --cleo-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='11' cy='11' r='8'/%3E%3Cpath d='M21 21l-4.35-4.35'/%3E%3C/svg%3E"); }
+.wx-willow-dark-theme .wxi-eye { --cleo-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z'/%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3C/svg%3E"); }
+.wx-willow-dark-theme .wxi-view-sequential { --cleo-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round'%3E%3Cpath d='M4 6h16M4 12h16M4 18h16'/%3E%3C/svg%3E"); }
+.wx-willow-dark-theme .wxi-view-grid { --cleo-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8'%3E%3Crect x='3' y='3' width='7' height='7' rx='1'/%3E%3Crect x='14' y='3' width='7' height='7' rx='1'/%3E%3Crect x='3' y='14' width='7' height='7' rx='1'/%3E%3Crect x='14' y='14' width='7' height='7' rx='1'/%3E%3C/svg%3E"); }
+.wx-willow-dark-theme .wxi-view-column { --cleo-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8'%3E%3Crect x='3' y='4' width='8' height='16' rx='1'/%3E%3Crect x='13' y='4' width='8' height='16' rx='1'/%3E%3C/svg%3E"); }
 .wx-willow-dark-theme .wxi-angle-down { --cleo-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E"); }
 .wx-willow-dark-theme .wxi-angle-right { --cleo-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 6l6 6-6 6'/%3E%3C/svg%3E"); }
 .wx-willow-dark-theme .wxi-angle-left { --cleo-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M15 6l-6 6 6 6'/%3E%3C/svg%3E"); }
 .wx-willow-dark-theme .wxi-angle-dbl-left { --cleo-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M11 6l-6 6 6 6M18 6l-6 6 6 6'/%3E%3C/svg%3E"); }
 .wx-willow-dark-theme .wxi-angle-dbl-right { --cleo-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 6l6 6-6 6M13 6l6 6-6 6'/%3E%3C/svg%3E"); }
-.wx-willow-dark-theme .wxi-arrow-left { --cleo-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M19 12H5M12 19l-7-7 7-7'/%3E%3C/svg%3E"); }
+.wx-willow-dark-theme .wxi-arrow-left { --cleo-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M19 12H5M12 19l-7-7 7-7'/%3E%3C/svg%3E"); }
 .wx-willow-dark-theme .wxi-dots-v { --cleo-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='black'%3E%3Ccircle cx='12' cy='5' r='2'/%3E%3Ccircle cx='12' cy='12' r='2'/%3E%3Ccircle cx='12' cy='19' r='2'/%3E%3C/svg%3E"); }
-.wx-willow-dark-theme .wxi-close { --cleo-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M18 6L6 18M6 6l12 12'/%3E%3C/svg%3E"); }
+.wx-willow-dark-theme .wxi-close { --cleo-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round'%3E%3Cpath d='M18 6L6 18M6 6l12 12'/%3E%3C/svg%3E"); }
 .wx-willow-dark-theme .wxi-check { --cleo-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6L9 17l-5-5'/%3E%3C/svg%3E"); }
-.wx-willow-dark-theme .wxi-alert { --cleo-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z'/%3E%3Cpath d='M12 9v4M12 17h.01'/%3E%3C/svg%3E"); }
-.wx-willow-dark-theme .wxi-folder { --cleo-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z'/%3E%3C/svg%3E"); }
-.wx-willow-dark-theme .wxi-file { --cleo-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M13 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z'/%3E%3Cpath d='M13 2v7h7'/%3E%3C/svg%3E"); }
-.wx-willow-dark-theme .wxi-refresh { --cleo-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M23 4v6h-6'/%3E%3Cpath d='M20.49 15a9 9 0 1 1-2.12-9.36L23 10'/%3E%3C/svg%3E"); }
-.wx-willow-dark-theme .wxi-subtask { --cleo-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='3' width='18' height='18' rx='2'/%3E%3Cpath d='M9 3v18'/%3E%3C/svg%3E"); }
-.wx-willow-dark-theme .wxi-content-copy { --cleo-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='9' y='9' width='13' height='13' rx='2'/%3E%3Cpath d='M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1'/%3E%3C/svg%3E"); }
+.wx-willow-dark-theme .wxi-alert { --cleo-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z'/%3E%3Cpath d='M12 9v4M12 17h.01'/%3E%3C/svg%3E"); }
+.wx-willow-dark-theme .wxi-folder { --cleo-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z'/%3E%3C/svg%3E"); }
+.wx-willow-dark-theme .wxi-file { --cleo-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M13 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z'/%3E%3Cpath d='M13 2v7h7'/%3E%3C/svg%3E"); }
+.wx-willow-dark-theme .wxi-refresh { --cleo-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M23 4v6h-6'/%3E%3Cpath d='M20.49 15a9 9 0 1 1-2.12-9.36L23 10'/%3E%3C/svg%3E"); }
+.wx-willow-dark-theme .wxi-subtask { --cleo-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='3' width='18' height='18' rx='2'/%3E%3Cpath d='M9 3v18'/%3E%3C/svg%3E"); }
+.wx-willow-dark-theme .wxi-content-copy { --cleo-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='9' y='9' width='13' height='13' rx='2'/%3E%3Cpath d='M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1'/%3E%3C/svg%3E"); }
 /* Studio's Duplicate (a menu item of its own, not SVAR's): the copy glyph with a plus on the front sheet. */
-.wx-willow-dark-theme .wxi-cleo-duplicate { --cleo-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='9' y='9' width='13' height='13' rx='2'/%3E%3Cpath d='M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1'/%3E%3Cpath d='M15.5 12.5v6M12.5 15.5h6'/%3E%3C/svg%3E"); }
-.wx-willow-dark-theme .wxi-content-cut { --cleo-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='6' cy='6' r='3'/%3E%3Ccircle cx='6' cy='18' r='3'/%3E%3Cpath d='M20 4L8.12 15.88M14.47 14.48L20 20M8.12 8.12L12 12'/%3E%3C/svg%3E"); }
-.wx-willow-dark-theme .wxi-content-paste { --cleo-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2'/%3E%3Crect x='8' y='2' width='8' height='4' rx='1'/%3E%3C/svg%3E"); }
-.wx-willow-dark-theme .wxi-edit { --cleo-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5z'/%3E%3C/svg%3E"); }
-.wx-willow-dark-theme .wxi-download { --cleo-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4'/%3E%3Cpath d='M7 10l5 5 5-5M12 15V3'/%3E%3C/svg%3E"); }
+.wx-willow-dark-theme .wxi-cleo-duplicate { --cleo-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='9' y='9' width='13' height='13' rx='2'/%3E%3Cpath d='M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1'/%3E%3Cpath d='M15.5 12.5v6M12.5 15.5h6'/%3E%3C/svg%3E"); }
+.wx-willow-dark-theme .wxi-content-cut { --cleo-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='6' cy='6' r='3'/%3E%3Ccircle cx='6' cy='18' r='3'/%3E%3Cpath d='M20 4L8.12 15.88M14.47 14.48L20 20M8.12 8.12L12 12'/%3E%3C/svg%3E"); }
+.wx-willow-dark-theme .wxi-content-paste { --cleo-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2'/%3E%3Crect x='8' y='2' width='8' height='4' rx='1'/%3E%3C/svg%3E"); }
+.wx-willow-dark-theme .wxi-edit { --cleo-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5z'/%3E%3C/svg%3E"); }
+.wx-willow-dark-theme .wxi-download { --cleo-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4'/%3E%3Cpath d='M7 10l5 5 5-5M12 15V3'/%3E%3C/svg%3E"); }
 .wx-willow-dark-theme .wxi-loading,
-.wx-willow-dark-theme .wxi-spin { --cleo-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M21 12a9 9 0 1 1-6.22-8.56'/%3E%3C/svg%3E"); animation: cleo-fm-spin 1s linear infinite; }
+.wx-willow-dark-theme .wxi-spin { --cleo-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round'%3E%3Cpath d='M21 12a9 9 0 1 1-6.22-8.56'/%3E%3C/svg%3E"); animation: cleo-fm-spin 1s linear infinite; }
+/* Studio's own menu items: Create Variant / Create Instance (a plus), and the trash every Delete in the apps wears
+   (topbarIcons DeleteIcon), the project browser's Delete project and the explorer's Delete alike. */
+.wx-willow-dark-theme .wxi-plus { --cleo-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round'%3E%3Cpath d='M12 5v14M5 12h14'/%3E%3C/svg%3E"); }
+.wx-willow-dark-theme .wxi-delete,
+.wx-willow-dark-theme .wx-menu [data-id=':cleo-delete'] .wxi-close { --cleo-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 7h16'/%3E%3Cpath d='M9 7V4.5h6V7'/%3E%3Cpath d='M6 7l1 12a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-12'/%3E%3Cpath d='M10 11v5M14 11v5'/%3E%3C/svg%3E"); }
 @keyframes cleo-fm-spin { to { transform: rotate(360deg); } }
+
 
 /* ==================================================================================================
    3. Frame — fill the bottom bar
@@ -153,12 +189,16 @@
   height: 100%;
   min-height: 0;
 }
-.cleo-fm .wx-filemanager { background: rgb(var(--surface-raised)) !important; }
+.cleo-fm .wx-filemanager {
+  background: rgb(var(--surface-raised)) !important;
+  font: var(--weight-ui) var(--text-ui) var(--font-ui);
+  color: rgb(var(--text));
+}
 
 /* The library insets the file area on every edge — a 10px `margin-top` on .wx-content-wrapper, 10px of
    padding on .wx-content-item(-fit), and an inline `width: calc(100% - <sidebar>px - 10px)` on
-   .wx-content — then sizes the scroll area against a 48px breadcrumb bar we shrank to 18px, leaving
-   ~30px dead under the last row. The asset panel is a dense dock panel: the file area fills its box. */
+   .wx-content — then sizes the scroll area against a 48px breadcrumb bar we shrank, leaving dead space
+   under the last row. The asset panel is a dense dock panel: the file area fills its box. */
 .cleo-fm .wx-content-wrapper { margin: 0 !important; }
 .cleo-fm .wx-content {
   width: auto !important; /* drop the inline calc; let the flex row size it against the sidebar */
@@ -179,42 +219,49 @@
 
 /* ==================================================================================================
    4. Toolbar — replaced entirely by the host's single-row chrome (Add menu + search + preview toggle +
-   view modes live in AssetsExplorer's own 28px strip, driven through the store's actions). Scoped to the
+   view modes live in AssetExplorer's own 30px strip, driven through the store's actions). Scoped to the
    direct child: the info pane reuses the .wx-toolbar class for its header.
    ================================================================================================== */
 .cleo-fm .wx-filemanager > .wx-toolbar { display: none !important; }
 
 /* ==================================================================================================
-   5. Sidebar — Add New + folder tree
+   5. Sidebar — the folder tree, drawn as the scene tree is (SceneInspector.tsx SceneNodeRow): 22px rows
+   rounded at the panel's radius, full-strength names, a faint wash on hover, the primary fill when selected.
    ================================================================================================== */
 .cleo-fm .wx-sidebar {
   width: 170px !important;
-  padding: 0 !important;
+  padding: 2px 4px 0 !important;
   background: rgb(var(--surface-sunken)) !important;
   border-right: 1px solid rgb(var(--border-subtle)) !important;
 }
 .cleo-fm .wx-sidebar .wx-wrapper { padding: 0 !important; margin: 0 !important; }
 .cleo-fm .wx-sidebar .wx-tree,
 .cleo-fm .wx-sidebar .wx-tree ul { padding: 0 !important; margin: 0 !important; }
-/* The sidebar's built-in "Add New" button duplicates the toolbar's "+ Add" menu — remove it. */
+/* A long name ends in an ellipsis, as the scene tree's do (the full name is its tooltip, AssetExplorer.tsx):
+   SVAR sizes each list to its widest name and scrolls the tree sideways. */
+.cleo-fm .wx-sidebar .wx-tree { overflow-x: hidden !important; }
+.cleo-fm .wx-sidebar .wx-tree ul { width: auto !important; min-width: 0 !important; }
+/* The sidebar's built-in "Add New" button duplicates the toolbar's Add menu — remove it. */
 .cleo-fm .wx-sidebar .wx-wrapper > .wx-button { display: none !important; }
 
 .cleo-fm .wx-sidebar li.wx-folder {
-  height: 24px;
+  height: 22px;
+  margin-top: 1px;
   display: flex;
   align-items: center;
   gap: 4px;
   border-radius: var(--radius);
-  color: rgb(var(--text-muted));
-  font: 12px var(--font-mono);
+  color: rgb(var(--text));
+  font: var(--weight-ui) var(--text-ui) var(--font-ui);
   cursor: pointer;
 }
-.cleo-fm .wx-sidebar li.wx-folder:hover { background: rgb(var(--control-hover)); color: rgb(var(--text)); }
+.cleo-fm .wx-sidebar li.wx-folder:hover { background: rgb(var(--text) / 0.06); }
 .cleo-fm .wx-sidebar li.wx-folder.wx-selected {
-  background: rgb(var(--selected) / 0.3) !important;
+  background: rgb(var(--primary) / 0.4) !important;
   color: rgb(var(--text)) !important;
 }
-.cleo-fm .wx-sidebar .wx-toggle { width: 12px; height: 12px; flex: none; color: rgb(var(--text-dim)); }
+.cleo-fm .wx-sidebar .wx-toggle { width: 12px; height: 12px; flex: none; color: rgb(var(--text-muted)); }
+.cleo-fm .wx-sidebar .wx-toggle:hover { color: rgb(var(--text)); }
 /* A folder with no sub-folders gets a placeholder instead of the toggle. SVAR sizes it (23px) to its own
    24px icon-font chevron; matched here to the 12px toggle less SVAR's -2px margin, or every leaf folder
    sits 13px right of its siblings. */
@@ -229,38 +276,39 @@
 }
 
 /* ==================================================================================================
-   6. Breadcrumbs
+   6. Breadcrumbs — a caption line over the files: the UI's small size, muted, the folder you are in at full
+   strength. Indented to the cards' own edge.
    ================================================================================================== */
 .cleo-fm .wx-breadcrumbs {
   /* SVAR sizes this bar with `flex: 0 0 48px` — in a column flex layout the flex-basis wins over any
      height/padding, which is why zeroing those alone doesn't shrink it. */
-  flex: 0 0 18px !important;
-  height: 18px;
+  flex: 0 0 20px !important;
+  height: 20px;
   min-height: 0;
   border-radius: 0;
-  padding: 0;
+  padding: 0 6px;
   margin: 0;
   gap: 1px;
   align-items: center;
   background: rgb(var(--surface-raised));
-  font: 11px/1 var(--font-mono) !important;
+  font: var(--weight-ui) var(--text-ui-sm)/1 var(--font-ui) !important;
 }
 .cleo-fm .wx-breadcrumbs .wx-item {
-  padding: 0 2px;
-  border-radius: var(--radius);
+  padding: 0 3px;
+  border-radius: 0.25rem;
   color: rgb(var(--text-muted));
   cursor: pointer;
-  font-size: 11px; /* the library sets 16px on the item itself, so inheritance alone can't shrink it */
-  font-weight: 400;
+  font-size: var(--text-ui-sm); /* the library sets 16px on the item itself, so inheritance alone can't shrink it */
+  font-weight: var(--weight-ui);
   line-height: 16px;
 }
-.cleo-fm .wx-breadcrumbs .wx-item:hover { background: rgb(var(--control-hover)); color: rgb(var(--text)); }
+.cleo-fm .wx-breadcrumbs .wx-item:hover { background: rgb(var(--control)); color: rgb(var(--text)); }
 .cleo-fm .wx-breadcrumbs .wx-item:last-child { color: rgb(var(--text)); }
 .cleo-fm .wx-breadcrumbs .wxi-angle-right { width: 10px; height: 10px; color: rgb(var(--text-dim)); }
 .cleo-fm .wx-breadcrumbs .wx-refresh-icon {
   display: flex;
   align-items: center;
-  padding: 0 !important;
+  padding: 0 2px 0 0 !important;
   color: rgb(var(--text-dim));
   cursor: pointer;
 }
@@ -272,8 +320,9 @@
    ================================================================================================== */
 /* Card geometry is budgeted against the bottom bar: at 30vh on a ~900px window the card area under the
    chrome is ~150px tall, and a full card INCLUDING its name row must fit — a name below the fold reads
-   as broken, not as scrollable. Tile design: the thumbnail is the visual, the name floats below it with
-   no box of its own; hover/selection tint the whole tile. 84 total = 56 preview + 26 info + 2 border. */
+   as broken, not as scrollable. Tile design: the thumbnail is the visual, the name sits below it with
+   no box of its own; hover and selection mark the whole tile, as the asset-source browser's cards do (its
+   edge, the primary edge when chosen). 84 total = 56 preview + 26 info + 2 border. */
 .cleo-fm .wx-cards {
   padding: 0 6px 6px !important; /* no top padding — the breadcrumb bar already separates */
   align-content: flex-start;
@@ -296,13 +345,13 @@
 }
 .cleo-fm .wx-cards .wx-item:hover {
   border-color: rgb(var(--border)) !important;
-  background: rgb(var(--control) / 0.4) !important;
+  background: rgb(var(--text) / 0.06) !important;
 }
 .cleo-fm .wx-cards .wx-item.wx-selected {
   outline: none !important;
-  border-color: rgb(var(--selected)) !important;
+  border-color: rgb(var(--primary)) !important;
   box-shadow: none !important;
-  background: rgb(var(--selected) / 0.15) !important;
+  background: rgb(var(--primary) / 0.2) !important;
 }
 
 /* Preview tile: fixed 56px, letterboxed — the library's own 154px rule loses to these. */
@@ -352,7 +401,7 @@
   justify-content: center;
   gap: 2px;
   background: transparent !important;
-  font: 9px/1.3 var(--font-mono) !important;
+  font: var(--weight-ui) var(--text-ui-xs)/1.3 var(--font-ui) !important;
   color: rgb(var(--text)) !important;
 }
 .cleo-fm .wx-cards .wx-info .wx-type { display: none !important; } /* the "Folder" caption is noise */
@@ -369,7 +418,9 @@
 /* SVAR splits every name into two spans to middle-truncate it — head + a pinned tail of the last 4-10
    characters ("VeryLongNam….mat"). We lay both spans out as ONE inline run that ellipsizes at the end
    instead: on an 80px card the pinned tail costs a third of the width, and a name that jumps from its
-   head to its final characters is harder to scan than a plain head. */
+   head to its final characters is harder to scan than a plain head.
+   The name is a caption (the UI's hint size, regular weight): SVAR sets 14px semibold on .wx-name itself,
+   which the row's own font never reached. */
 .cleo-fm .wx-cards .wx-info .wx-name {
   display: block !important;
   /* .wx-file-name is a row flex box, so the label would otherwise shrink-wrap and sit left of centre. */
@@ -379,6 +430,7 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   text-align: center;
+  font: var(--weight-ui) var(--text-ui-xs)/1.3 var(--font-ui) !important;
   color: rgb(var(--text)) !important;
 }
 .cleo-fm .wx-cards .wx-info .wx-name > span { display: inline; }
@@ -406,11 +458,11 @@
   min-height: calc(var(--cleo-card-info) + 1px);   /* down to the card's own bottom edge, so a one-line name leaves no seam */
   justify-content: center;
   padding: 2px 3px 3px;
-  border: 1px solid rgb(var(--selected));
+  border: 1px solid rgb(var(--primary));
   border-top: none;
   border-radius: 0 0 var(--radius) var(--radius);
   background-color: rgb(var(--surface-raised));
-  background-image: linear-gradient(rgb(var(--selected) / 0.15), rgb(var(--selected) / 0.15));
+  background-image: linear-gradient(rgb(var(--primary) / 0.2), rgb(var(--primary) / 0.2));
 }
 /* The spans are listed too: SVAR nowraps the head span itself, which would keep a long name on one line
    and push it out of the card no matter what the wrapper says. */
@@ -442,37 +494,45 @@
 }
 .cleo-fm .wx-cards .wx-item:hover .wx-more,
 .cleo-fm .wx-cards .wx-item.wx-selected .wx-more { opacity: 1; }
-.cleo-fm .wx-cards .wx-more:hover { background: rgb(var(--control-hover)); color: rgb(var(--text)); }
+.cleo-fm .wx-cards .wx-more:hover { background: rgb(var(--control)); color: rgb(var(--text)); }
 .cleo-fm .wx-cards .wx-more .wxi-dots-v { width: 12px; height: 12px; }
 
 /* "Back to parent folder" is redundant next to the breadcrumbs and the sidebar tree — hidden. */
 .cleo-fm .wx-back-item { display: none !important; }
 
 /* ==================================================================================================
-   7b. Info / preview pane (the toolbar eye toggle)
+   7b. Info / preview pane (the toolbar eye toggle) — a details pane as the asset-source browser's: the
+   surface, the name in the UI's semibold, an uppercase section title, muted labels over full-strength values.
    Structure: .wx-content > .wx-info > .wx-wrapper > [.wx-preview (.wx-toolbar + .wx-img-wrapper),
    .wx-info-panel (.wx-title + .wx-list)]. NOTE: it reuses the class names .wx-toolbar and .wx-preview.
    ================================================================================================== */
 .cleo-fm .wx-content > .wx-info,
 .cleo-fm .wx-info-narrow {
-  background: rgb(var(--surface-sunken)) !important;
+  background: rgb(var(--surface)) !important;
   border-left: 1px solid rgb(var(--border-subtle)) !important;
   border-radius: 0 !important;
   box-shadow: none !important;
-  font: 12px var(--font-mono) !important;
+  font: var(--weight-ui) var(--text-ui) var(--font-ui) !important;
   color: rgb(var(--text)) !important;
   justify-content: center !important;
   align-items: center !important;
+}
+/* Every caption in the pane is the UI's text, whatever SVAR sizes it (its empty state is 14px semibold). */
+.cleo-fm .wx-content > .wx-info *,
+.cleo-fm .wx-info-narrow * {
+  font-family: var(--font-ui) !important;
+  font-size: var(--text-ui) !important;
+  font-weight: var(--weight-ui);
 }
 /* The pane's filename header (it reuses the .wx-toolbar class, which the main-toolbar hide rule above
    deliberately does not reach). */
 .cleo-fm .wx-info .wx-toolbar {
   display: flex;
   align-items: center;
-  padding: 4px 8px;
-  font: 600 12px var(--font-mono) !important;
+  padding: 6px 8px;
   color: rgb(var(--text)) !important;
 }
+.cleo-fm .wx-info .wx-toolbar .wx-name { font-weight: var(--weight-ui-strong) !important; }
 
 /* Download is the one built-in operation the explorer doesn't support — remove its last entry point. */
 .cleo-fm .wx-info .wx-icons .wxi-download,
@@ -482,21 +542,35 @@
   width: 100%;
   max-height: 110px;
   object-fit: contain;
-  background: rgb(var(--surface));
+  background: rgb(var(--surface-sunken));
   border-radius: var(--radius);
 }
-.cleo-fm .wx-info .wx-info-panel { background: transparent !important; box-shadow: none !important; }
-.cleo-fm .wx-info .wx-title { font: 600 12px var(--font-mono) !important; color: rgb(var(--text)) !important; }
+/* The glyph a folder or an icon-only file shows instead of a picture: a glyph's size, not the pane's width. */
+.cleo-fm .wx-info .wx-icon-wrapper,
+.cleo-fm .wx-info-narrow .wx-icon-wrapper { height: auto; padding: 8px 0; }
+.cleo-fm .wx-info .wx-icon-wrapper > img,
+.cleo-fm .wx-info-narrow .wx-icon-wrapper > img { width: 40px; height: 40px; }
+.cleo-fm .wx-info .wx-info-panel { background: transparent !important; box-shadow: none !important; padding: 4px 8px 8px !important; }
+.cleo-fm .wx-info .wx-title {
+  /* ui/typography.ts sectionTitleClass: the small size, uppercase, tracked, dim. */
+  font-size: var(--text-ui-sm) !important;
+  text-transform: uppercase;
+  letter-spacing: 0.025em;
+  color: rgb(var(--text-dim)) !important;
+  padding: 4px 0 !important;
+}
 .cleo-fm .wx-info .wx-list .wx-name { color: rgb(var(--text-muted)) !important; }
 .cleo-fm .wx-info .wx-list .wx-value { color: rgb(var(--text)) !important; }
 
 /* Empty-folder placeholder */
-.cleo-fm .wx-not-found-text { color: rgb(var(--text-dim)) !important; font: 12px var(--font-mono) !important; }
+.cleo-fm .wx-not-found-text { color: rgb(var(--text-dim)) !important; font: var(--weight-ui) var(--text-ui) var(--font-ui) !important; }
 
 /* ==================================================================================================
-   8. Table view (react-grid)
+   8. Table view (react-grid) — a list as Studio's lists: the row height the menus use (TABLE_ROW_PX, carried
+   on every row's data, AssetExplorer.tsx), a column header in the small muted caption, the scene tree's
+   hover and selection.
    ================================================================================================== */
-.cleo-fm .wx-grid { background: rgb(var(--surface-raised)) !important; font: 12px var(--font-mono) !important; }
+.cleo-fm .wx-grid { background: rgb(var(--surface-raised)) !important; font: var(--weight-ui) var(--text-ui) var(--font-ui) !important; }
 .cleo-fm .wx-grid .wx-header,
 .cleo-fm .wx-grid .wx-header-wrapper {
   height: 22px !important;
@@ -509,8 +583,8 @@
   padding-bottom: 2px !important;
   background: rgb(var(--surface-sunken)) !important;
   color: rgb(var(--text-muted)) !important;
-  font: 600 11px var(--font-mono) !important;
-  border-bottom: 1px solid rgb(var(--border)) !important;
+  font: var(--weight-ui) var(--text-ui-sm) var(--font-ui) !important;
+  border-bottom: 1px solid rgb(var(--border-subtle)) !important;
 }
 .cleo-fm .wx-grid .wx-row {
   background: transparent !important;
@@ -518,60 +592,163 @@
   border-bottom: 1px solid rgb(var(--border-subtle)) !important;
   cursor: grab;
 }
-.cleo-fm .wx-grid .wx-row:hover { background: rgb(var(--control-hover)) !important; }
-.cleo-fm .wx-grid .wx-row.wx-selected { background: rgb(var(--selected) / 0.3) !important; }
-.cleo-fm .wx-grid .wx-cell { border-color: rgb(var(--border-subtle)) !important; }
-.cleo-fm .wx-name-cell img { width: 18px; height: 18px; object-fit: contain; }
+.cleo-fm .wx-grid .wx-row:hover { background: rgb(var(--text) / 0.06) !important; }
+.cleo-fm .wx-grid .wx-row.wx-selected,
+.cleo-fm .wx-grid .wx-row.wx-selected .wx-cell { background: rgb(var(--primary) / 0.4) !important; box-shadow: none !important; }
+.cleo-fm .wx-grid .wx-cell { border-color: rgb(var(--border-subtle)) !important; font: var(--weight-ui) var(--text-ui) var(--font-ui) !important; }
+/* SVAR pads every cell 8px all round, sized for its 42px row: in a list row the text is centred instead. */
+.cleo-fm .wx-grid .wx-row .wx-cell {
+  display: flex !important;
+  align-items: center;
+  padding: 0 8px !important;
+}
+.cleo-fm .wx-grid .wx-cell:focus { outline: none !important; }
+.cleo-fm .wx-name-cell { gap: 6px; width: 100%; height: 100%; padding: 0 !important; }
+.cleo-fm .wx-name-cell img { width: 16px; height: 16px; object-fit: contain; }
+
+/* "Back to parent folder", the row SVAR puts first in a folder that is not a root. It is SVAR's, outside our
+   data, so it carries no height of its own and the grid lays it out (and scrolls) at its fixed 42px. It is drawn
+   as a list row, muted, over a gap that keeps the 42px the grid counts: taking the row out, or drawing it
+   shorter with nothing under it, puts every row below it off from where the grid thinks it is, and the grid
+   then draws too few rows to fill the view. */
+.cleo-fm .wx-grid .wx-row[data-id=':/wx-filemanager-parent-link'] {
+  height: 24px !important;
+  margin-bottom: 18px;
+  color: rgb(var(--text-muted)) !important;
+  border-bottom-color: rgb(var(--border)) !important;
+}
+.cleo-fm .wx-grid .wx-row[data-id=':/wx-filemanager-parent-link']:hover { color: rgb(var(--text)) !important; }
+.cleo-fm .wx-grid .wx-row[data-id=':/wx-filemanager-parent-link'] .wxi-arrow-left { width: 14px; height: 14px; }
 
 /* ==================================================================================================
    9. Portal layer — context menu + modals (rendered under <body>, outside .cleo-fm)
    ================================================================================================== */
+/* The context menu, as the shared menu (ui/MenuList.tsx MenuPanel): the raised surface edged in the control
+   hover grey, 24px rows with the glyph in a 16px column, the shortcut small and muted on the right, a hover
+   of the control fill, thin separators, Delete in the danger text colour. */
 .wx-willow-dark-theme .wx-menu {
+  z-index: 1000 !important;
   background: rgb(var(--surface-raised)) !important;
-  border: 1px solid rgb(var(--border)) !important;
+  border: 1px solid rgb(var(--control-hover)) !important;
   border-radius: var(--radius) !important;
-  box-shadow: 0 8px 24px rgb(0 0 0 / 0.5) !important;
+  box-shadow: var(--wx-shadow-light) !important;
   padding: 4px !important;
-  min-width: 170px;
-  font: 12px var(--font-mono) !important;
+  min-width: 220px;
+  font: var(--weight-ui) var(--text-ui) var(--font-ui) !important;
+  color: rgb(var(--text));
 }
 .wx-willow-dark-theme .wx-menu .wx-option {
-  min-height: 26px;
+  height: 24px !important;
+  min-height: 0;
+  line-height: 16px !important;
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 0 10px !important;
-  border-radius: calc(var(--radius) - 2px);
+  padding: 0 8px !important;
+  border-radius: 0.25rem !important;
+  background: transparent !important;
+  color: rgb(var(--text)) !important;
+  font: var(--weight-ui) var(--text-ui) var(--font-ui) !important;
+  white-space: nowrap;
+}
+.wx-willow-dark-theme .wx-menu .wx-option:hover,
+.wx-willow-dark-theme .wx-menu .wx-option.wx-focus { background: rgb(var(--control)) !important; }
+.wx-willow-dark-theme .wx-menu .wx-option .wx-value {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: inherit !important;
+}
+.wx-willow-dark-theme .wx-menu .wx-option .wx-icon {
+  width: 14px !important;
+  height: 14px !important;
+  margin: 0 1px !important; /* the glyph centred in the shared menu's 16px icon column */
+  color: inherit !important;
+}
+.wx-willow-dark-theme .wx-menu .wx-option .wx-subtext {
+  margin-left: 0 !important;
+  padding-left: 24px;
+  font-size: var(--text-ui-xs);
+  color: rgb(var(--text-muted)) !important;
+}
+.wx-willow-dark-theme .wx-menu .wx-option.wx-disabled { color: rgb(var(--text-dim)) !important; cursor: default; }
+.wx-willow-dark-theme .wx-menu .wx-option.wx-disabled:hover { background: transparent !important; }
+.wx-willow-dark-theme .wx-menu .wx-option[data-id=':cleo-delete'],
+.wx-willow-dark-theme .wx-menu .wx-option[data-id=':cleo-delete-project'],
+.wx-willow-dark-theme .wx-menu .wx-option[data-id=':delete'] { color: rgb(var(--danger-fg)) !important; }
+.wx-willow-dark-theme .wx-menu .wx-separator {
+  height: 1px;
+  margin: 4px 0;
+  border: none !important;
+  background: rgb(var(--border-subtle));
+}
+
+/* Dialogs, as ui/Modal.tsx with DialogHost's layout: the card over a scrim, the title in a header row over a
+   rule, the field, then Cancel and the primary action in a footer row over a rule, right-aligned. */
+.wx-willow-dark-theme .wx-modal {
+  font: var(--weight-ui) var(--text-ui) var(--font-ui) !important;
+  text-align: left !important;
+}
+.wx-willow-dark-theme .wx-modal .wx-window {
+  width: 440px;
+  max-width: 92vw;
+  min-width: 0 !important;
+  padding: 0 !important;
+  color: rgb(var(--text));
+}
+.wx-willow-dark-theme .wx-modal .wx-header {
+  margin: 0 !important;
+  padding: 12px 16px;
+  border-bottom: 1px solid rgb(var(--control));
+  font: var(--weight-ui-strong) var(--text-ui-lg)/1.25rem var(--font-ui) !important;
   color: rgb(var(--text)) !important;
 }
-.wx-willow-dark-theme .wx-menu .wx-option:hover { background: rgb(var(--selected) / 0.3) !important; }
-.wx-willow-dark-theme .wx-menu .wx-option [class*='wxi-'] { width: 13px; height: 13px; color: rgb(var(--text-muted)); }
-
-.wx-willow-dark-theme .wx-modal {
-  font: 12px var(--font-mono) !important;
+.wx-willow-dark-theme .wx-modal .wx-header + div { padding: 12px 16px; }
+.wx-willow-dark-theme .wx-modal .wx-header + div .wx-list {
+  max-height: 200px;
+  overflow-y: auto;
+  margin: 0;
+  padding: 8px 12px;
+  list-style: none;
+  border: 1px solid rgb(var(--border-subtle));
+  border-radius: 0.25rem;
+  background: rgb(var(--surface-sunken));
+  color: rgb(var(--text-muted));
 }
-.wx-willow-dark-theme .wx-modal .wx-window,
-.wx-willow-dark-theme .wx-window {
-  background: rgb(var(--surface)) !important;
-  border: 1px solid rgb(var(--border)) !important;
-  border-radius: var(--radius) !important;
-  box-shadow: 0 12px 40px rgb(0 0 0 / 0.6) !important;
+.wx-willow-dark-theme .wx-modal .wx-buttons {
+  margin: 0 !important;
+  padding: 12px 16px;
+  gap: 8px;
+  justify-content: flex-end !important;
+  border-top: 1px solid rgb(var(--control));
 }
-.wx-willow-dark-theme .wx-modal .wx-button {
-  height: 24px !important;
+.wx-willow-dark-theme .wx-modal .wx-buttons > .wx-button { margin: 0 !important; padding: 0 !important; flex: none !important; }
+/* The buttons, as ui/Button.tsx size sm: Cancel the default fill, the action the primary one. */
+.wx-willow-dark-theme .wx-modal button.wx-button {
+  width: auto !important;
+  height: auto !important;
+  padding: 6px 12px !important;
   border-radius: var(--radius) !important;
-  font: 600 11px var(--font-mono) !important;
+  font: 500 var(--text-ui)/1rem var(--font-ui) !important;
   box-shadow: none !important;
+  color: rgb(var(--text)) !important;
+  background: rgb(var(--control)) !important;
+  border: 1px solid rgb(var(--text) / 0.1) !important;
 }
-.wx-willow-dark-theme .wx-modal .wx-button.wx-primary {
+.wx-willow-dark-theme .wx-modal button.wx-button:hover { background: rgb(var(--control-hover)) !important; }
+.wx-willow-dark-theme .wx-modal button.wx-button.wx-primary {
+  font-weight: var(--weight-ui-strong) !important;
   background: rgb(var(--primary)) !important;
-  border: 1px solid rgb(var(--primary)) !important;
-  color: #fff !important;
+  border-color: transparent !important;
 }
-.wx-willow-dark-theme .wx-modal .wx-button.wx-primary:hover { background: rgb(var(--primary-hover)) !important; }
+.wx-willow-dark-theme .wx-modal button.wx-button.wx-primary:hover { background: rgb(var(--primary-hover)) !important; }
+/* A dialog that lists what it deletes confirms in red. */
+.wx-willow-dark-theme .wx-modal .wx-window:has(.wx-list) button.wx-button.wx-primary { background: rgb(var(--danger)) !important; }
+.wx-willow-dark-theme .wx-modal .wx-window:has(.wx-list) button.wx-button.wx-primary:hover { background: rgb(var(--danger-hover)) !important; }
 
 /* ==================================================================================================
-   10. Drag affordances (see useDragOutPatch / AssetsExplorer drop handlers)
+   10. Drag affordances (see useDragOutPatch / AssetsExplorer drop handlers) — dockview's own drop look.
    ================================================================================================== */
 .cleo-fm .cleo-drop-target {
   outline: 2px solid rgb(var(--highlight)) !important;
@@ -587,7 +764,7 @@
   top: -1000px;
   left: -1000px;
   padding: 4px 10px;
-  font: 12px var(--font-mono);
+  font: var(--weight-ui) var(--text-ui) var(--font-ui);
   color: rgb(var(--text));
   background: rgb(var(--surface));
   border: 1px solid rgb(var(--highlight));
@@ -606,18 +783,9 @@
   align-items: center;
   justify-content: center;
   pointer-events: none;
-  font: 12px var(--font-mono);
+  font: var(--weight-ui) var(--text-ui) var(--font-ui);
   color: rgb(var(--text));
   background: rgb(var(--selected) / 0.12);
   border: 2px dashed rgb(var(--highlight));
   border-radius: var(--radius);
 }
-
-/* ==================================================================================================
-   11. Scrollbars
-   ================================================================================================== */
-.cleo-fm ::-webkit-scrollbar { width: 8px; height: 8px; }
-.cleo-fm ::-webkit-scrollbar-thumb { background: rgb(var(--control)); border-radius: 4px; }
-.cleo-fm ::-webkit-scrollbar-thumb:hover { background: rgb(var(--control-hover)); }
-.cleo-fm ::-webkit-scrollbar-track { background: transparent; }
-.cleo-fm ::-webkit-scrollbar-corner { background: transparent; }

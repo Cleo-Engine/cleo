@@ -1,4 +1,5 @@
 import { buttonVariants, cn, useDocEntry, useDocTooltip } from '@cleo/app-kit/ui'
+import { TOOLBAR_BUTTON } from '@cleo/app-kit/assets/AssetToolbar'
 import { creatorUrl } from '../creator/creatorUrl'
 
 // The Creator's logo, a copy Studio serves itself (tools/brandIcons.mjs): /creator/brand/ goes through
@@ -16,8 +17,7 @@ export default function CreatorButton() {
     <>
       <button type='button' ref={tip.ref} {...tip.hoverProps} aria-describedby={tip.describedBy}
         title={entry ? undefined : 'Open Cleo Creator; its saved assets appear under /Creator'}
-        className={cn(buttonVariants({ variant: 'default', size: 'sm' }),
-          'shrink-0 gap-1 h-[20px] text-ui-sm leading-none whitespace-nowrap')}
+        className={cn(buttonVariants({ variant: 'default', size: 'sm' }), TOOLBAR_BUTTON)}
         onClick={() => window.open(creatorUrl({
           dev: !!import.meta.env.DEV,
           desktop: typeof (window as any).cleoDesktop === 'object',

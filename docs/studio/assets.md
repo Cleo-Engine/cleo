@@ -90,10 +90,12 @@ Extensions in full are in [File formats](../reference/file-formats.md).
 
 Every kind supports rename, delete and duplicate; the details differ.
 
-**Rename** sets the asset's name and re-applies its extension, so a rename can never reclassify an
-asset.
+**Rename** (right-click, or F2 on the selected asset or folder) asks for the new name, sets it and re-applies the
+asset's extension, so a rename can never reclassify an asset.
 
-**Delete** confirms with a consequence line saying what will actually happen — for example, deleting
+**Delete** (right-click, or the Delete key on the selection) asks first, naming what goes; a folder goes with
+everything in it. An asset something still uses is asked about again with a consequence line saying what will
+actually happen — for example, deleting
 a brain says *"controllers keep the brain they copied, but stop tracking this asset"*. An animation
 controller works the same way: characters keep the machine they copied, and so does a particle
 system: nodes keep playing the effect they copied. A bone mask or a pose does

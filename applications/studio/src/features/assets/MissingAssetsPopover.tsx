@@ -63,7 +63,7 @@ export default function MissingAssetsPopover(
   }
 
   return (
-    <Panel className='absolute right-0 top-[22px] z-30 w-[300px] rounded shadow-lg'>
+    <Panel className='absolute right-0 top-full mt-1 z-30 w-[300px] rounded shadow-lg'>
       <div className='px-3 py-2 border-b border-border flex items-center justify-between gap-2'>
         <SectionTitle title='Explorer audit' doc='studio/assets#missing-assets' />
         <Button variant='remove' size='sm' className='leading-none px-1' title='Close' onClick={onClose}>✕</Button>
@@ -89,12 +89,7 @@ export default function MissingAssetsPopover(
 
           <div className='px-3 py-2 border-t border-border flex items-center justify-between gap-2'>
             <span className={hintClass}>Lands in the folder you're browsing</span>
-            <Button
-              variant='primary'
-              size='sm'
-              className='shrink-0 h-[20px] text-ui-sm font-semibold disabled:opacity-50'
-              onClick={restoreAll}
-              disabled={busy}>
+            <Button variant='primary' size='sm' className='shrink-0' onClick={restoreAll} disabled={busy}>
               Restore all
             </Button>
           </div>
@@ -119,12 +114,7 @@ export default function MissingAssetsPopover(
           </div>
           <div className='px-3 py-2 border-t border-border flex items-center justify-between gap-2'>
             <span className={hintClass}>Frees their names for re-import</span>
-            <Button
-              variant='primary'
-              size='sm'
-              className='shrink-0 h-[20px] text-ui-sm font-semibold disabled:opacity-50'
-              onClick={cleanOrphans}
-              disabled={busy}>
+            <Button variant='primary' size='sm' className='shrink-0' onClick={cleanOrphans} disabled={busy}>
               Clean up
             </Button>
           </div>

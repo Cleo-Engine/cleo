@@ -32,6 +32,15 @@ Sections written before that are generated commit lists.
   nudged and let go where it was, a field set to what it held) marked the music unsaved again. Now only a real change
   does, an undo back to what was saved clears the mark, and unsaved edits are no longer lost when the tab is left (for
   another tab or a Play) and come back.
+- **The Assets panel looks like the rest of Studio:** card names in the UI's caption size and weight (they were
+  14px semibold), the folder tree drawn as the scene tree is (its row height, hover and selection, long names ending
+  in an ellipsis with the full name on hover), the table's rows at a list's height instead of 42px, the details pane
+  as the asset browser's, and the right-click menu as Studio's other menus (compact rows, small muted shortcuts,
+  **Delete** in red with the trash). **Rename** and **Delete** ask in Studio's own dialogs, over the whole window,
+  where they were drawn inside the panel and a short bottom bar cut them off; **F2** renames (Ctrl+R still does) and
+  the **Delete** key deletes. The toolbar's controls are the other panels' height and text size, with the view
+  buttons in one strip, and the panel scrolls and shows focus as the rest of the app does. The project browser and
+  the Creator's **Assets** tab share it; the project browser's rename dialog reads **Rename the project**.
 - **The Motion Creator, posed like an action figure:** drop any rigged model (`.glb`, `.gltf`, `.fbx`) or a video
   on the viewport, then move the playhead to a frame and drag the figure's joints. Every bone keeps its length,
   elbows and knees bend only the way they bend, a hand pulled out of reach leans the shoulder and the spine (each only

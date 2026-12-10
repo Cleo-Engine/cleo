@@ -5,8 +5,18 @@ import { Popover } from '../ui/Popover';
 import { cn } from '../ui/cn';
 
 // The two buttons that open an asset explorer's toolbar, in Studio and in Cleo Creator alike:
-// "+ Add ▾" creates things, the upload button imports files. The explorer sits in a bottom panel, so the
+// "Add" creates things, the upload button imports files. The explorer sits in a bottom panel, so the
 // Add menu opens UPWARD (it flips down only when there is no room above).
+//
+// Every control on the toolbar row shares one height (22 px, in a 30 px row) and the UI's own text size, as the
+// other panels' toolbars do: these classes are that size, for the app's own items too.
+
+/** A labelled button on the toolbar (with `buttonVariants`, size `sm`). */
+export const TOOLBAR_BUTTON = 'shrink-0 gap-1 h-[22px] text-ui leading-none whitespace-nowrap';
+/** An icon button on the toolbar (a ghost `Button`, size `icon`). */
+export const TOOLBAR_ICON = 'shrink-0 w-[24px] h-[22px] p-0';
+/** A text field or select on the toolbar. */
+export const TOOLBAR_FIELD = 'shrink-0 h-[22px] py-0';
 
 export interface AddMenuItem {
   label: string;
@@ -15,20 +25,31 @@ export interface AddMenuItem {
   run: () => void;
 }
 
+export const PlusIcon = () => (
+  <svg className='w-3 h-3' viewBox='0 0 24 24' fill='none' stroke='currentColor' strokeWidth='2.4' strokeLinecap='round'>
+    <path d='M12 5v14M5 12h14' />
+  </svg>
+);
+
+const ChevronIcon = () => (
+  <svg className='w-3 h-3 opacity-80' viewBox='0 0 24 24' fill='none' stroke='currentColor' strokeWidth='2.4' strokeLinecap='round' strokeLinejoin='round'>
+    <path d='m6 9 6 6 6-6' />
+  </svg>
+);
+
 export function AddMenu({ items, title = 'Add a new asset or folder' }: { items: AddMenuItem[]; title?: string }) {
   return (
     <Popover
       side='above'
       title={title}
       rootClassName='shrink-0'
-      triggerClassName={cn(buttonVariants({ variant: 'success', size: 'sm' }),
-        'shrink-0 gap-0 h-[20px] text-ui-sm font-semibold leading-none whitespace-nowrap')}
-      className='min-w-[160px] max-h-[70vh] overflow-y-auto'
-      trigger={<>+ Add <span className='ml-1 text-ui-2xs'>▾</span></>}
+      triggerClassName={cn(buttonVariants({ variant: 'success', size: 'sm' }), TOOLBAR_BUTTON)}
+      className='min-w-[180px] max-h-[70vh] overflow-y-auto'
+      trigger={<><PlusIcon />Add<ChevronIcon /></>}
     >
       {close => items.map(item => (
         <MenuItem key={item.label}
-          className='items-center text-ui-sm whitespace-nowrap'
+          className='items-center whitespace-nowrap'
           icon={item.icon}
           title={item.title}
           onClick={() => { close(); item.run(); }}>
@@ -40,7 +61,7 @@ export function AddMenu({ items, title = 'Add a new asset or folder' }: { items:
 }
 
 export const UploadIcon = ({ className = 'w-3.5 h-3.5' }: { className?: string }) => (
-  <svg className={className} viewBox='0 0 24 24' fill='none' stroke='currentColor' strokeWidth='2' strokeLinecap='round' strokeLinejoin='round'>
+  <svg className={className} viewBox='0 0 24 24' fill='none' stroke='currentColor' strokeWidth='1.8' strokeLinecap='round' strokeLinejoin='round'>
     <path d='M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4' /><path d='M17 8l-5-5-5 5M12 3v12' />
   </svg>
 );
@@ -61,8 +82,7 @@ export function ImportButton({ accept, multiple = true, onFiles, busy, title = '
   return (
     <>
       <button type='button' disabled={busy} title={title}
-        className={cn(buttonVariants({ variant: 'default', size: 'sm' }),
-          'shrink-0 gap-1 h-[20px] text-ui-sm leading-none whitespace-nowrap')}
+        className={cn(buttonVariants({ variant: 'default', size: 'sm' }), TOOLBAR_BUTTON)}
         onClick={() => input.current?.click()}>
         <UploadIcon className='w-3 h-3' />{busy ? 'Importing…' : 'Import'}
       </button>

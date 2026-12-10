@@ -16,7 +16,7 @@ export default function ProbeBakePopover(
   }
 
   return (
-    <Panel className='absolute right-0 top-[22px] z-30 w-[320px] rounded shadow-lg'>
+    <Panel className='absolute right-0 top-full mt-1 z-30 w-[320px] rounded shadow-lg'>
       <div className='px-3 py-2 border-b border-border flex items-center justify-between gap-2'>
         <SectionTitle title='Light probe bakes' doc='studio/node-inspector#light-probe' />
         <Button variant='remove' size='sm' className='leading-none px-1' title='Close' onClick={onClose}>✕</Button>
@@ -31,7 +31,7 @@ export default function ProbeBakePopover(
           <div className='max-h-[260px] overflow-y-auto'>
             {stale.map(s => (
               <button key={s.probe.id} type='button'
-                className='w-full text-left flex flex-col gap-0.5 px-3 py-1.5 border-b border-border-subtle last:border-b-0 hover:bg-hover'
+                className='w-full text-left flex flex-col gap-0.5 px-3 py-1.5 border-b border-border-subtle last:border-b-0 hover:bg-control'
                 title='Select the probe' onClick={() => onSelect(s.probe.id)}>
                 <div className={cn(valueClass, 'truncate')}>{s.probe.name}</div>
                 {s.lights.slice(0, 4).map(l => (

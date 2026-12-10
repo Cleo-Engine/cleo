@@ -9,6 +9,7 @@ import {
 } from '@cleo/app-kit/creatorLibrary';
 import { confirmDialog } from '@cleo/app-kit/feedback/dialogStore';
 import { AddMenu, ImportButton, type AddMenuItem } from '@cleo/app-kit/assets/AssetToolbar';
+import { cn, hintClass } from '@cleo/app-kit/ui';
 import { RIGGED_ACCEPT } from '../core/riggedImport';
 import { VIDEO_ACCEPT } from '../motion/reference/videoImport';
 import { IMPORT_ACCEPT, addCharacterFiles, addVideoFile, importFiles as importAny } from '../core/creatorImports';
@@ -239,7 +240,7 @@ export function AssetsPanel() {
         <input id='creator-video-import' className='hidden' type='file' accept={VIDEO_ACCEPT}
                onChange={e => { const file = e.target.files?.[0]; e.target.value = ''; if (file) void addVideo(file); }} />
       </>}
-      toolbarEnd={<span className='ml-auto min-w-0 truncate text-ui-sm text-dim hidden lg:inline'>
+      toolbarEnd={<span className={cn(hintClass, 'ml-auto min-w-0 truncate hidden lg:inline')}>
         Saved assets of every tool · double-click to open · they appear in Studio under /Creator
       </span>}
     />
