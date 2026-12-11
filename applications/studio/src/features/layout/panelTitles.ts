@@ -17,6 +17,7 @@ export const PANEL_TITLES: Record<string, string> = {
   landscapeTools: 'Landscape Tools', landscapeLayers: 'Landscape Layers',
   rigFootPlacement: 'Foot Placement', rigRagdoll: 'Ragdoll', rigReactions: 'Reactions', rigBoneMasks: 'Bone Masks',
   musicTransitions: 'Transitions',
+  shaderGraph: 'Shader Graph',
   optionsEngine: 'Engine', optionsEditor: 'Studio', optionsProject: 'Project',
   sequencer: 'Sequencer',
 };
@@ -97,6 +98,7 @@ const PANEL_DOC_PAGE: Record<string, string> = {
   // The ragdoll is documented with the rest of physics.
   rigFootPlacement: 'studio/animation', rigRagdoll: 'studio/physics', rigReactions: 'studio/reactions', rigBoneMasks: 'studio/animation',
   musicTransitions: 'studio/music',
+  shaderGraph: 'studio/models-and-materials',
   optionsEngine: 'studio/options', optionsEditor: 'studio/options', optionsProject: 'studio/options',
   sequencer: 'studio/sequencer',
   // Each addon panel narrows this to its own page (AddonPanelSpec.docPage).

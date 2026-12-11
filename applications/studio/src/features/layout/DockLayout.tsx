@@ -98,10 +98,13 @@ const OLD_DOCK_LAYOUT_KEYS = [
 // to the left rail of the Clips, Animator and Blend Space parts with the Animator's Parameters above it, and the bone
 // tree left every part but Skeleton. A store at 32 to 37 is still read; only its Animator, Clips and Blend Space trees
 // are dropped (as 23 did for Options), rebuilding those modes. The Overview (animOverview) is a new mode: no tree yet.
+// 39: Material mode's Shader Graph (shaderGraph), a custom shader's nodes, under the preview in the viewport's column.
+// A store at 32 to 38 is still read; only its Material tree is dropped (as 23 did for Options), rebuilding that mode
+// with the panel.
 // Addon dock tabs (layout/addonPanels.ts) do NOT move it: they are added and closed at runtime, the way the
 // Debugger is (syncAddonPanels), and every one of them is the one `addonPanel` component, so a stored tree
 // holding one still resolves whether or not its addon is on.
-const LAYOUT_VERSION = 38;
+const LAYOUT_VERSION = 39;
 
 /**
  * One saved arrangement per editor mode. There is deliberately no key for play: play is a restriction
@@ -207,6 +210,12 @@ const RIG_FOCUS_TAB: Record<string, string> = {
  */
 const MUSIC_PANELS = ['musicTransitions'] as const;
 
+/**
+ * Material-mode panels: the Shader Graph, a custom material's shader as nodes, kept in step with its code in
+ * Properties. A work surface, so it sits under the preview in the viewport's column. Shown only in material mode.
+ */
+const MATERIAL_PANELS = ['shaderGraph'] as const;
+
 /** The two Add palettes, stacked as tabs above the Scene tree. Ordinary chrome, shown wherever the tree is. */
 const ADD_PANELS = ['sceneAdd', 'uiAdd'] as const;
 
@@ -232,7 +241,7 @@ const SEQUENCER_PANELS = ['sequencer'] as const;
 const CHROME_PANELS = [
   'scene', 'properties', 'scripts', 'logger', 'assets', 'debugger', 'saves', 'mixer',
   ...STATE_MACHINE_PANELS, CLIP_LIBRARY_PANEL, ...ANIM_OVERVIEW_PANELS, ...ANIMATION_FIELD_PANELS, ...CLIP_PANELS, ...PARTICLE_PANELS, ...TILEMAP_PANELS, ...LANDSCAPE_PANELS,
-  ...RIG_PANELS, ...MUSIC_PANELS, ...ADD_PANELS, ...SEQUENCER_PANELS,
+  ...RIG_PANELS, ...MUSIC_PANELS, ...MATERIAL_PANELS, ...ADD_PANELS, ...SEQUENCER_PANELS,
 ] as const;
 
 
@@ -340,6 +349,13 @@ function buildDefaultLayout(api: DockviewApi) {
     id: 'animFieldPlot', component: 'animFieldPlot', title: PANEL_TITLES['animFieldPlot'], renderer: 'always',
     position: { referencePanel: 'viewport', direction: 'left' },
     initialWidth: Math.round(width * 0.32),
+  });
+  // The Shader Graph: under the material preview, in the viewport's own column (above the bottom strip), the way a
+  // node editor sits under the 3D view. Closing it (every other mode) hands its height back to the viewport.
+  api.addPanel({
+    id: 'shaderGraph', component: 'shaderGraph', title: PANEL_TITLES['shaderGraph'],
+    position: { referencePanel: 'viewport', direction: 'below' },
+    initialHeight: Math.round(height * 0.45),
   });
   const assets = api.addPanel({
     id: 'assets', component: 'assets', title: 'Assets', renderer: 'always',
@@ -494,7 +510,8 @@ function loadLayouts(): LayoutStore['layouts'] {
     // See LAYOUT_VERSION: a stored tree cannot gain or lose a panel, so older arrangements are dropped. A store at 32
     // differs in the Tilemap and Landscape trees and where Saves is; one at 33 in the last two; each of them, and one
     // at 34, in the Script tree's width; all of them, and one at 35, in the Music tree's Transitions tab; all of them,
-    // and one at 36, in the Model tree's Parts panel; all of them, and one at 37, in the animation trees.
+    // and one at 36, in the Model tree's Parts panel; all of them, and one at 37, in the animation trees; all of them,
+    // and one at 38, in the Material tree's Shader Graph.
     const version = saved.version as number;
     if (version >= 32 && version < 37) delete saved.layouts.model;
     if (version >= 32 && version < 38) {
@@ -502,6 +519,7 @@ function loadLayouts(): LayoutStore['layouts'] {
       delete saved.layouts.animation;
       delete saved.layouts.animationField;
     }
+    if (version >= 32 && version < 39) delete saved.layouts.material;
     if (version === 32 || version === 33) {
       const { tilemap, landscape: _landscape, script: _script, music: _music, ...rest } = saved.layouts;
       return moveSavesInLayouts<EditorMode>(version === 32 ? rest : { ...rest, tilemap });
@@ -515,6 +533,7 @@ function loadLayouts(): LayoutStore['layouts'] {
       return rest;
     }
     if (version === 36 || version === 37) return saved.layouts;
+    if (version === 38) return saved.layouts;
     if (version !== LAYOUT_VERSION) return {};
     return saved.layouts;
   } catch {
@@ -636,6 +655,7 @@ export function hiddenPanelIds(
   if (mode !== 'particleSystem') for (const id of PARTICLE_PANELS) hidden.add(id);
   if (mode !== 'rig') for (const id of RIG_PANELS) hidden.add(id);
   if (mode !== 'music') for (const id of MUSIC_PANELS) hidden.add(id);
+  if (mode !== 'material') for (const id of MATERIAL_PANELS) hidden.add(id);
   // The Sequencer edits a `.sequence` asset in its own tab, over the open scene: Sequencer mode alone shows it.
   if (mode !== 'sequence') for (const id of SEQUENCER_PANELS) hidden.add(id);
 

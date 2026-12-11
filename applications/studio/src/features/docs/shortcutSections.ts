@@ -16,6 +16,7 @@ const TILE_SELECTION: ShortcutSection = { title: 'Selected tiles', page: 'studio
 const SEQUENCER: ShortcutSection = { title: 'Sequencer timeline', page: 'studio/sequencer', anchor: 'timeline-keys' }
 const MUSIC: ShortcutSection = { title: 'Music tab', page: 'studio/music', anchor: 'keys' }
 const MODEL_PARTS: ShortcutSection = { title: 'Model parts', page: 'studio/models-and-materials', anchor: 'parts-keys' }
+const SHADER_GRAPH: ShortcutSection = { title: 'Shader Graph', page: 'studio/models-and-materials', anchor: 'shader-graph-keys' }
 const INSTANCES: ShortcutSection = { title: 'Instanced Models', page: 'studio/scene-authoring', anchor: 'instanced-model-keys' }
 /** The Character Animation workspace's transport (play, Test, frame) and its graph. */
 const ANIMATION: ShortcutSection = { title: 'Character animation', page: 'studio/animation', anchor: 'keys' }
@@ -36,7 +37,7 @@ export const MODE_SHORTCUTS: Record<EditorMode, { context: string; sections: rea
   sequence: { context: 'Sequencer', sections: [SEQUENCER, SCENE] },
   music: { context: 'Music tab', sections: [MUSIC] },
   options: { context: 'Options', sections: [] },
-  material: { context: 'Material tab', sections: [] },
+  material: { context: 'Material tab', sections: [SHADER_GRAPH] },
   terrainMaterial: { context: 'Landscape material tab', sections: [] },
   // The Character Animation workspace's parts share one transport and its keys.
   stateMachine: { context: 'Animator', sections: [ANIMATION] },
