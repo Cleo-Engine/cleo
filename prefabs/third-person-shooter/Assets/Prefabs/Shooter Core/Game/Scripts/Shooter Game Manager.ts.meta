@@ -1,0 +1,61 @@
+{
+  "cleo": 1,
+  "guid": "cca34d46e7e1fe11a1d5b86b09707924",
+  "kind": "script",
+  "created": 1797011792907,
+  "record": {
+    "id": "cca34d46e7e1fe11a1d5b86b09707924",
+    "name": "Shooter Game Manager",
+    "baseType": "node",
+    "source": {
+      "$file": 1
+    },
+    "kind": "class",
+    "variables": [
+      {
+        "name": "respawnDelay",
+        "type": {
+          "kind": "number"
+        },
+        "access": "public",
+        "default": 3,
+        "hidden": false,
+        "attribute": {
+          "tooltip": "Seconds before a dead player is made again."
+        }
+      },
+      {
+        "name": "playerGroup",
+        "type": {
+          "kind": "string"
+        },
+        "access": "public",
+        "default": "player",
+        "hidden": false,
+        "attribute": {
+          "tooltip": "The group a player is in."
+        }
+      },
+      {
+        "name": "_managerScore",
+        "type": {
+          "kind": "number"
+        },
+        "access": "private",
+        "default": 0,
+        "hidden": true
+      }
+    ],
+    "reflect": 3,
+    "prefab": {
+      "id": "cleo.shooter-core",
+      "name": "Shooter Core",
+      "version": "1.0.2",
+      "key": "cca34d46e7e1fe11a1d5b86b09707924",
+      "path": "/Prefabs/Shooter Core/Game/Scripts/Shooter Game Manager.script",
+      "hash": "644b139f",
+      "installed": "644b139f",
+      "sourceId": "cleo-prefabs"
+    }
+  }
+}

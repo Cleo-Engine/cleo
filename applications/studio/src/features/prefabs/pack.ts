@@ -412,11 +412,13 @@ export function buildPrefabPack(project: PackProject, draft: PrefabDraft, opts: 
   for (const c of credits) if (!c.assets.length) warnings.push(`The credit "${c.title}" covers none of the prefab's assets.`)
 
   const requires: PrefabRequirement[] = [...closure.requires].map(([id, r]) => ({ id, range: `^${r.version}`, name: r.name }))
+  // A kit's template (a target dummy the shooter offers beside its player) is named by its key in the kit.
+  const keyOf = (t: AnyRecord) => (t.prefab && t.prefab.id !== draft.id ? { key: t.prefab.key, from: t.prefab.id } : { key: t.id })
   const entries: PrefabEntry[] = entryRefs.filter(x => x.t).map(({ e, t }) => ({
-    key: t!.id, label: e.label ?? t!.name, placement: e.placement,
+    ...keyOf(t!), label: e.label ?? t!.name, placement: e.placement,
     ...(e.summary ? { summary: e.summary } : {}), ...(e.primary ? { primary: true } : {}),
   }))
-  const companions: PrefabCompanion[] = companionRefs.filter(x => x.t).map(({ c, t }) => ({ key: t!.id, label: c.label ?? t!.name, placement: c.placement, why: c.why }))
+  const companions: PrefabCompanion[] = companionRefs.filter(x => x.t).map(({ c, t }) => ({ ...keyOf(t!), label: c.label ?? t!.name, placement: c.placement, why: c.why }))
 
   const manifest: PrefabManifest = {
     format: PREFAB_FORMAT,

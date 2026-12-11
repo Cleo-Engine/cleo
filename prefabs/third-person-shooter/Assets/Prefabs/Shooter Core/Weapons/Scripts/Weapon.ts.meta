@@ -1,0 +1,253 @@
+{
+  "cleo": 1,
+  "guid": "3ba6e7d7d990dfc93689fea740802786",
+  "kind": "script",
+  "created": 1797011792908,
+  "record": {
+    "id": "3ba6e7d7d990dfc93689fea740802786",
+    "name": "Weapon",
+    "baseType": "node",
+    "source": {
+      "$file": 1
+    },
+    "kind": "class",
+    "variables": [
+      {
+        "name": "damage",
+        "type": {
+          "kind": "number"
+        },
+        "access": "public",
+        "default": 20,
+        "hidden": false,
+        "attribute": {
+          "tooltip": "Hit points a shot takes from a Health it hits (each pellet its share)."
+        }
+      },
+      {
+        "name": "fireRate",
+        "type": {
+          "kind": "number"
+        },
+        "access": "public",
+        "default": 8,
+        "hidden": false,
+        "attribute": {
+          "tooltip": "Shots a second."
+        }
+      },
+      {
+        "name": "automatic",
+        "type": {
+          "kind": "boolean"
+        },
+        "access": "public",
+        "default": true,
+        "hidden": false,
+        "attribute": {
+          "tooltip": "Fire while the trigger is held; off: one shot a press."
+        }
+      },
+      {
+        "name": "pellets",
+        "type": {
+          "kind": "number"
+        },
+        "access": "public",
+        "default": 1,
+        "hidden": false,
+        "attribute": {
+          "tooltip": "Rays a shot fires (a shotgun fires several)."
+        }
+      },
+      {
+        "name": "spread",
+        "type": {
+          "kind": "number"
+        },
+        "access": "public",
+        "default": 1.5,
+        "hidden": false,
+        "attribute": {
+          "tooltip": "How far a shot may stray from the aim, in degrees."
+        }
+      },
+      {
+        "name": "aimSpread",
+        "type": {
+          "kind": "number"
+        },
+        "access": "public",
+        "default": 0.25,
+        "hidden": false,
+        "attribute": {
+          "tooltip": "The same, while aiming."
+        }
+      },
+      {
+        "name": "magazine",
+        "type": {
+          "kind": "number"
+        },
+        "access": "public",
+        "default": 30,
+        "hidden": false,
+        "attribute": {
+          "tooltip": "Rounds a magazine holds."
+        }
+      },
+      {
+        "name": "reserve",
+        "type": {
+          "kind": "number"
+        },
+        "access": "public",
+        "default": 120,
+        "hidden": false,
+        "attribute": {
+          "tooltip": "Rounds carried to reload from."
+        }
+      },
+      {
+        "name": "reloadTime",
+        "type": {
+          "kind": "number"
+        },
+        "access": "public",
+        "default": 1.5,
+        "hidden": false,
+        "attribute": {
+          "tooltip": "Seconds a reload takes."
+        }
+      },
+      {
+        "name": "range",
+        "type": {
+          "kind": "number"
+        },
+        "access": "public",
+        "default": 150,
+        "hidden": false,
+        "attribute": {
+          "tooltip": "The farthest a shot reaches, in metres."
+        }
+      },
+      {
+        "name": "impulse",
+        "type": {
+          "kind": "number"
+        },
+        "access": "public",
+        "default": 3,
+        "hidden": false,
+        "attribute": {
+          "tooltip": "How hard a shot pushes a body it hits."
+        }
+      },
+      {
+        "name": "recoil",
+        "type": {
+          "kind": "number"
+        },
+        "access": "public",
+        "default": 1.2,
+        "hidden": false,
+        "attribute": {
+          "tooltip": "How far the view kicks up a shot, in degrees."
+        }
+      },
+      {
+        "name": "muzzleFlash",
+        "type": {
+          "kind": "name",
+          "name": "template"
+        },
+        "access": "public",
+        "default": "Muzzle Flash",
+        "hidden": false,
+        "attribute": {
+          "tooltip": "Made at the muzzle on each shot."
+        }
+      },
+      {
+        "name": "impact",
+        "type": {
+          "kind": "name",
+          "name": "template"
+        },
+        "access": "public",
+        "default": "Bullet Impact",
+        "hidden": false,
+        "attribute": {
+          "tooltip": "Made where a shot hits."
+        }
+      },
+      {
+        "name": "rounds",
+        "type": {
+          "kind": "number"
+        },
+        "access": "public",
+        "default": 0,
+        "hidden": true
+      },
+      {
+        "name": "carried",
+        "type": {
+          "kind": "number"
+        },
+        "access": "public",
+        "default": 0,
+        "hidden": true
+      },
+      {
+        "name": "_wpnCool",
+        "type": {
+          "kind": "number"
+        },
+        "access": "private",
+        "default": 0,
+        "hidden": true
+      },
+      {
+        "name": "_wpnReload",
+        "type": {
+          "kind": "number"
+        },
+        "access": "private",
+        "default": 0,
+        "hidden": true
+      },
+      {
+        "name": "_wpnWasDown",
+        "type": {
+          "kind": "boolean"
+        },
+        "access": "private",
+        "default": false,
+        "hidden": true
+      },
+      {
+        "name": "_wpnDir",
+        "type": {
+          "kind": "vector",
+          "size": 3
+        },
+        "access": "private",
+        "default": [0, 0, 1],
+        "hidden": true
+      }
+    ],
+    "reflect": 3,
+    "prefab": {
+      "id": "cleo.shooter-core",
+      "name": "Shooter Core",
+      "version": "1.0.2",
+      "key": "3ba6e7d7d990dfc93689fea740802786",
+      "path": "/Prefabs/Shooter Core/Weapons/Scripts/Weapon.script",
+      "hash": "9fd17bfe",
+      "installed": "9fd17bfe",
+      "sourceId": "cleo-prefabs"
+    }
+  }
+}

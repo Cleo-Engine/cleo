@@ -8,7 +8,11 @@ for its author.
 | Folder | Prefab | Builds on |
 |---|---|---|
 | `gameplay-core` | Gameplay Core (a kit) | |
+| `shooter-core` | Shooter Core (a kit) | Gameplay Core |
 | `first-person` | First Person | Gameplay Core |
+| `first-person-shooter` | First Person Shooter | First Person, Shooter Core |
+| `third-person` | Third Person | Gameplay Core |
+| `third-person-shooter` | Third Person Shooter | Third Person, Shooter Core |
 
 Beside the project, each folder holds:
 
@@ -24,6 +28,18 @@ A prefab that uses a kit (First Person uses Gameplay Core) has the kit installed
 it: from the Prefabs tab, or the agent's `asset_import {source:{from:"cleo-prefabs", kind:"prefab", id:"cleo.gameplay-core"}}`
 against a Studio that serves the local catalogue. Installed assets carry the kit's stamp, so packing leaves them out and
 names the kit as a requirement instead. Change a kit in its own folder, never in a prefab that installed it.
+
+## Binary data
+
+Models, textures and sounds are not in git: each folder's `.gitignore` leaves them out, and its `data.lock.json` lists
+them by content hash, in packs on the `prefab-data` release (the same scheme as `examples/`, `tools/examples/data.mjs`).
+
+```
+npm run prefabs:fetch           # download what the folders' locks list (CI does this before packing)
+npm run prefabs:lock            # after editing a prefab in Studio: record its data, list the packs to upload
+npm run prefabs:check           # every locked file is here (or, with -- --remote, on the release)
+npm run prefabs:publish <slug>  # upload a folder's new data packs (the maintainer's step)
+```
 
 ## Packing and publishing
 

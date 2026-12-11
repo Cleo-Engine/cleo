@@ -50,8 +50,8 @@ The one script of its own is **First Person View**, on the Head:
 ## Interacting
 
 The HUD names what is in the middle of the view when it can be used: "E  Open". To make something usable, give it
-a script that extends Gameplay Core's `Interactable` (see [Interacting](gameplay-core.md#interacting)). The **Note**
-template, in the Gameplay Core kit, is one to start from: drag it into the scene and set its text.
+a script that extends Gameplay Core's `Interactable` (see [Interacting](gameplay-core.md#interacting)). The details
+pane offers Gameplay Core's **Note** to drag in: a sign with a line of text, to start from.
 
 ## Making it your own
 

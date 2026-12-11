@@ -1,6 +1,6 @@
 {
   "id": "cleo.first-person",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "name": "First Person",
   "summary": "Walk a level in first person: look, walk, sprint, jump, crouch, and use what the level offers.",
   "category": "player",
@@ -16,6 +16,9 @@
   "docsPage": "prefabs/first-person",
   "entries": [
     { "template": "FP Player", "label": "First Person Player", "summary": "Dropped as a Player Spawn: you start there.", "placement": "spawn", "primary": true }
+  ],
+  "companions": [
+    { "template": "Note", "placement": "copy", "why": "Something to read: look at it and press Interact. Make your own from its Interactable script." }
   ],
   "controls": [
     { "action": "Move", "does": "Walk" },

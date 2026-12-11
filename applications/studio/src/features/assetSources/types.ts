@@ -205,6 +205,8 @@ export interface SourcePrefabEntry {
   readonly primary?: boolean;
   /** A companion's reason to be there ('Respawns the player…'); absent for an entry. */
   readonly why?: string;
+  /** The kit it is from (a prefab id among `requires`), when it is not the prefab's own. */
+  readonly from?: string;
 }
 
 /** What the detail pane shows of a prefab. */

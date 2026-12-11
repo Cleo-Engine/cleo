@@ -1,0 +1,40 @@
+{
+  "id": "5ce479c1acf38f51353f27e2390a3095",
+  "name": "Spark Material",
+  "material": {
+    "type": "pbr",
+    "baseColor": [1, 0.85, 0.5],
+    "metallic": 0,
+    "roughness": 1,
+    "reflectance": 0.5,
+    "factorsScaleMaps": true,
+    "opacity": 1,
+    "alphaCutoff": 0,
+    "emissiveFactor": [1, 0.6, 0.2],
+    "emissiveIntensity": 0.05,
+    "displacementScale": 0.05,
+    "depthSpace": "world",
+    "invertHeight": false,
+    "clipSilhouette": false,
+    "textures": {},
+    "config": {
+      "side": "front",
+      "wireframe": false,
+      "transparent": false,
+      "castShadow": true,
+      "probeable": true
+    }
+  },
+  "textureIds": [],
+  "thumbnail": "",
+  "prefab": {
+    "id": "cleo.shooter-core",
+    "name": "Shooter Core",
+    "version": "1.0.0",
+    "key": "5ce479c1acf38f51353f27e2390a3095",
+    "path": "/Prefabs/Shooter Core/Effects/Spark Material.mat",
+    "hash": "02ca2099",
+    "installed": "02ca2099",
+    "sourceId": "cleo-prefabs"
+  }
+}

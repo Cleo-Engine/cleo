@@ -1,0 +1,91 @@
+{
+  "cleo": 1,
+  "guid": "a7a05cc7f9524b431d4cb87152421bf3",
+  "kind": "script",
+  "created": 1797011789182,
+  "record": {
+    "id": "a7a05cc7f9524b431d4cb87152421bf3",
+    "name": "Health",
+    "baseType": "node",
+    "source": {
+      "$file": 1
+    },
+    "kind": "class",
+    "variables": [
+      {
+        "name": "max",
+        "type": {
+          "kind": "number"
+        },
+        "access": "public",
+        "default": 100,
+        "hidden": false,
+        "attribute": {
+          "tooltip": "The most it can have."
+        }
+      },
+      {
+        "name": "hp",
+        "type": {
+          "kind": "number"
+        },
+        "access": "public",
+        "default": 100,
+        "hidden": false,
+        "attribute": {
+          "tooltip": "What it has."
+        }
+      },
+      {
+        "name": "invulnerable",
+        "type": {
+          "kind": "number"
+        },
+        "access": "public",
+        "default": 0,
+        "hidden": false,
+        "attribute": {
+          "tooltip": "Seconds it ignores damage after a hit."
+        }
+      },
+      {
+        "name": "dead",
+        "type": {
+          "kind": "boolean"
+        },
+        "access": "private",
+        "default": false,
+        "hidden": true
+      },
+      {
+        "name": "safeUntil",
+        "type": {
+          "kind": "number"
+        },
+        "access": "private",
+        "default": 0,
+        "hidden": true
+      },
+      {
+        "name": "clock",
+        "type": {
+          "kind": "number"
+        },
+        "access": "private",
+        "default": 0,
+        "hidden": true
+      }
+    ],
+    "reflect": 3,
+    "prefab": {
+      "id": "cleo.gameplay-core",
+      "name": "Gameplay Core",
+      "version": "1.0.0",
+      "key": "a7a05cc7f9524b431d4cb87152421bf3",
+      "path": "/Prefabs/Gameplay Core/Health/Scripts/Health.script",
+      "hash": "b4efccb5",
+      "installed": "b4efccb5",
+      "sourceId": "cleo-prefabs"
+    }
+  }
+}

@@ -72,7 +72,8 @@ export function usePrefabIngest(): (source: AssetSource, payload: SourceDragPayl
 
     // Already in the project at this version (or newer): placed again from the library.
     const have = installedPrefabs(libraries()).get(payload.itemId)
-    const haveTemplate = entryKey ? installedTemplate(installedPrefabs(libraries()), payload.itemId, entryKey) : undefined
+    const entryFrom = details.entries.find(e => e.key === entryKey)?.from ?? payload.itemId
+    const haveTemplate = entryKey ? installedTemplate(installedPrefabs(libraries()), entryFrom, entryKey) : undefined
     if (have && compareVersions(have.version, details.version) >= 0 && (!entryKey || haveTemplate)) {
       const entry = details.entries.find(e => e.key === entryKey)
       return {
@@ -117,7 +118,11 @@ export function usePrefabIngest(): (source: AssetSource, payload: SourceDragPayl
       const main = packs[packs.length - 1]
       const key = entryKey ?? primaryEntry(main.manifest)?.key
       const placeable = key ? placeableOf(main.manifest, key) : undefined
-      const templateId = key ? plannedIdOf(plan, main.manifest.id, key) : undefined
+      // A kit's template comes from this install, or from the kit as it already was in the project.
+      const templateId = key && placeable
+        ? plannedIdOf(plan, placeable.from ?? main.manifest.id, key)
+          ?? (placeable.from ? installedTemplate(installedPrefabs(libraries()), placeable.from, key) : undefined)
+        : undefined
       // The library takes the new records on its next render: placing waits for the template to be there.
       if (templateId) await untilTemplate(templateId)
       return {

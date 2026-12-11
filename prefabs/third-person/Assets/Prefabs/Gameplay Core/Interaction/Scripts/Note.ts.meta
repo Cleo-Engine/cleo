@@ -1,0 +1,87 @@
+{
+  "cleo": 1,
+  "guid": "ed01d6f73e816e18fd7b649a57efd95a",
+  "kind": "script",
+  "created": 1797010634469,
+  "record": {
+    "id": "ed01d6f73e816e18fd7b649a57efd95a",
+    "name": "Note",
+    "baseType": "node",
+    "source": {
+      "$file": 1
+    },
+    "kind": "class",
+    "variables": [
+      {
+        "name": "prompt",
+        "type": {
+          "kind": "string"
+        },
+        "access": "public",
+        "default": "Read",
+        "hidden": false,
+        "attribute": {}
+      },
+      {
+        "name": "range",
+        "type": {
+          "kind": "number"
+        },
+        "access": "public",
+        "default": 2.5,
+        "hidden": false,
+        "attribute": {
+          "tooltip": "How close the player must be, in metres."
+        }
+      },
+      {
+        "name": "enabled",
+        "type": {
+          "kind": "boolean"
+        },
+        "access": "public",
+        "default": true,
+        "hidden": false,
+        "attribute": {
+          "tooltip": "Off: it shows no prompt and cannot be used."
+        }
+      },
+      {
+        "name": "text",
+        "type": {
+          "kind": "string"
+        },
+        "access": "public",
+        "default": "Something is written here.",
+        "hidden": false,
+        "attribute": {
+          "multiline": true,
+          "tooltip": "What it says."
+        }
+      },
+      {
+        "name": "seconds",
+        "type": {
+          "kind": "number"
+        },
+        "access": "public",
+        "default": 5,
+        "hidden": false,
+        "attribute": {
+          "tooltip": "How long the text stays on screen, in seconds."
+        }
+      }
+    ],
+    "reflect": 3,
+    "prefab": {
+      "id": "cleo.gameplay-core",
+      "name": "Gameplay Core",
+      "version": "1.0.0",
+      "key": "ed01d6f73e816e18fd7b649a57efd95a",
+      "path": "/Prefabs/Gameplay Core/Interaction/Scripts/Note.script",
+      "hash": "267db451",
+      "installed": "267db451",
+      "sourceId": "cleo-prefabs"
+    }
+  }
+}

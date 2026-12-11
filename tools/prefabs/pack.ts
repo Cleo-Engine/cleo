@@ -84,8 +84,8 @@ async function packOne(slug: string, dir: string, out: string) {
     ...(draft.order !== undefined ? { order: draft.order } : {}),
     requires: (manifest.requires ?? []).map(r => ({ id: r.id, name: r.name ?? r.id, range: r.range })),
     entries: [
-      ...manifest.entries.map(e => ({ key: e.key, label: e.label, placement: e.placement, ...(e.summary ? { summary: e.summary } : {}), ...(e.primary ? { primary: true } : {}) })),
-      ...(manifest.companions ?? []).map(c => ({ key: c.key, label: c.label, placement: c.placement, why: c.why })),
+      ...manifest.entries.map(e => ({ key: e.key, label: e.label, placement: e.placement, ...(e.summary ? { summary: e.summary } : {}), ...(e.primary ? { primary: true } : {}), ...(e.from ? { from: e.from } : {}) })),
+      ...(manifest.companions ?? []).map(c => ({ key: c.key, label: c.label, placement: c.placement, why: c.why, ...(c.from ? { from: c.from } : {}) })),
     ],
     controls: (manifest.controls ?? []).map(c => ({ action: c.action, keys: keysOf(map, c.action), does: c.does })),
     scripts,
@@ -97,6 +97,18 @@ async function packOne(slug: string, dir: string, out: string) {
   return row
 }
 
+/** Whether `file` is one a pack of `slug` wrote: its pack or its thumbnail (not another slug's that starts the same). */
+function isPackFileOf(slug: string, file: string): boolean {
+  const esc = slug.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  return new RegExp(`^${esc}-\\d+\\.\\d+\\.\\d+(?:-[\\w.]+)?-[0-9a-f]{8}\\.cleoprefab$`).test(file)
+    || new RegExp(`^${esc}-[0-9a-f]{8}\\.png$`).test(file)
+}
+
+/** The rows of the index a previous pack left in `out`, or none. */
+function readIndexRows(out: string): any[] {
+  try { return JSON.parse(fs.readFileSync(path.join(out, 'index.json'), 'utf8')).prefabs ?? [] } catch { return [] }
+}
+
 async function main(args: string[]) {
   const flag = (name: string) => { const i = args.indexOf(name); return i < 0 ? undefined : args[i + 1] }
   const out = path.resolve(flag('--out') ?? DEFAULT_OUT)
@@ -105,17 +117,24 @@ async function main(args: string[]) {
   const chosen = named.length ? all.filter(p => named.includes(p.slug)) : all
   for (const n of named) if (!all.some(p => p.slug === n)) throw new Error(`${n}: no prefabs/${n}/prefab.json`)
 
-  fs.rmSync(out, { recursive: true, force: true })
+  // Named prefabs are packed again in place: the others' files and index rows stay as the last pack left them.
+  const partial = named.length > 0
+  const slugs = chosen.map(p => p.slug)
+  const ownFile = (f: string) => slugs.some(slug => isPackFileOf(slug, f))
+  const kept: any[] = partial ? readIndexRows(out).filter(r => !slugs.includes(r.slug)) : []
+  if (!partial) fs.rmSync(out, { recursive: true, force: true })
   fs.mkdirSync(out, { recursive: true })
-  const rows = []
+  if (partial) for (const f of fs.readdirSync(out).filter(ownFile)) fs.rmSync(path.join(out, f))
+  const rows = [...kept]
   for (const p of chosen) rows.push(await packOne(p.slug, p.dir, out))
   rows.sort((a, b) => (a.order ?? 1e9) - (b.order ?? 1e9) || a.name.localeCompare(b.name))
   fs.writeFileSync(path.join(out, 'index.json'), JSON.stringify({ version: 1, prefabs: rows }, null, 2) + '\n')
 
-  fs.rmSync(PUBLIC, { recursive: true, force: true })
+  if (!partial) fs.rmSync(PUBLIC, { recursive: true, force: true })
   fs.mkdirSync(PUBLIC, { recursive: true })
+  if (partial) for (const f of fs.readdirSync(PUBLIC).filter(ownFile)) fs.rmSync(path.join(PUBLIC, f))
   for (const f of fs.readdirSync(out)) fs.copyFileSync(path.join(out, f), path.join(PUBLIC, f))
-  console.log(`prefabs: ${rows.length} packed into ${path.relative(ROOT, out)} (and applications/studio/public/prefabs)`)
+  console.log(`prefabs: ${chosen.length} packed into ${path.relative(ROOT, out)} (and applications/studio/public/prefabs)${partial ? `, ${kept.length} kept as they were` : ''}`)
 }
 
 main(process.argv.slice(2)).catch(e => { console.error(e?.message ?? e); process.exitCode = 1 })

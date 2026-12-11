@@ -11,7 +11,7 @@ on [Gameplay Core](gameplay-core.md). Everything is in `/Prefabs/Shooter Core`.
 | **Rifle**, **Pistol** | The two weapon templates. The Pistol is a variant of the Rifle. |
 | **Muzzle Flash**, **Bullet Impact** | What a shot leaves behind, made at the muzzle and where it hits. |
 | **Target Dummy** | Something to shoot: it takes hits, falls over and stands up again. |
-| **Shooter HUD** | A crosshair, the ammunition and the player's health. |
+| **Shooter HUD** | A crosshair, the ammunition, the player's health and how many targets it has knocked down. |
 | **Shooter Game Manager** | Respawns the player when it dies and counts what it knocks down. |
 
 ## Weapons
@@ -46,7 +46,7 @@ overrides `shoot`.
 |---|---|---|---|
 | **Fire** | Left mouse | Right trigger | Shoot |
 | **Aim** | Right mouse | Left trigger | Aim down the sights, or over the shoulder |
-| **Reload** | R | X | Reload the weapon in hand |
+| **Reload** | R | Right bumper | Reload the weapon in hand |
 | **Switch Weapon** | Q | Y | The next weapon |
 
 Fire is in every project's input map. Aim, Reload and Switch Weapon are added by the install.

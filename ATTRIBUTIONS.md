@@ -21,7 +21,7 @@ Contents:
 3. [Desktop app, Companion, host and MCP server](#3-desktop-app-companion-host-and-mcp-server)
 4. [Every package, by licence](#4-every-package-by-licence)
 5. [Build, test and CI tools](#5-build-test-and-ci-tools): used to build and test; not shipped.
-6. [Example projects](#6-example-projects)
+6. [Example projects and prefabs](#6-example-projects-and-prefabs)
 7. [Services](#7-services)
 8. [Techniques and research](#8-techniques-and-research)
 9. [References](#references)
@@ -299,7 +299,7 @@ Used to build, test and release Cleo; none of them ships, except the CSS Tailwin
 
 ---
 
-## 6. Example projects
+## 6. Example projects and prefabs
 
 ### Valley: Poly Haven models
 
@@ -327,6 +327,21 @@ Downloaded through Studio's Poly Haven source, each with its provenance saved be
 
 "Dirty car" by 3D Error 404, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), from
 Sketchfab. Scaled to 0.83 of its size and mirrored to left-hand drive for the Sandbox.
+
+### Prefabs: Shooter Core's guns and target
+
+The Rifle, the Pistol and the Target Dummy's board in the Shooter Core prefab (`prefabs/shooter-core`) are models
+from Kenney's [Blaster Kit](https://kenney.nl/assets/blaster-kit) (`blaster-d`, `blaster-a`, `target-large`),
+[CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) (no attribution required; credited here gladly). Each
+prefab also credits them in its `prefab.json`, and a project that installs the prefab lists them in its credits.
+
+### Prefabs: Third Person's mannequin and animations
+
+The mannequin and its animations in the Third Person prefab (`prefabs/third-person`), which Third Person Shooter
+uses too, are from Quaternius's [Universal Animation Library](https://quaternius.com/packs/universalanimationlibrary.html)
+(Standard edition), [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) (no attribution required; credited
+here gladly). Eighteen of its clips are kept: idle, walk, jog, sprint, the jump, crouching, interact, a hit, a death and
+the pistol set.
 
 ---
 

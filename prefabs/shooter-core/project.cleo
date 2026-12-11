@@ -1,0 +1,10 @@
+{
+  "cleo": 1,
+  "format": 1,
+  "uid": "7ac4ae2b58648909ef7b902f150666a6",
+  "name": "Shooter Core",
+  "mainScene": "d25c2d6337561379dc5781eead902d6b",
+  "prefs": {
+    "dimension": "3D"
+  }
+}

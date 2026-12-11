@@ -102,6 +102,20 @@ describe('prefab pack', () => {
     // The own assets now share /Game/Player, which becomes the prefab's folder.
     expect(bundle.vfs.entries.map(e => e.path)).toContain('/Prefabs/Test Player/Player.tpl')
   })
+
+  it('offers a kit\'s template beside its own by the key it has in the kit', () => {
+    const p = project()
+    const flash = p.libraries.templates.find(t => t.id === ID.flash) as any
+    flash.prefab = { id: 'cleo.core', name: 'Core', version: '1.2.0', key: 'k-flash', path: '/Prefabs/Core/Muzzle Flash.tpl', hash: 'h', installed: 'h' }
+    const { manifest, errors } = buildPrefabPack(p, draft({ companions: [{ template: 'Muzzle Flash', placement: 'copy', why: 'Flashes.' }] }))
+    expect(errors).toEqual([])
+    expect(manifest.companions).toEqual([{ key: 'k-flash', from: 'cleo.core', label: 'Muzzle Flash', placement: 'copy', why: 'Flashes.' }])
+    expect(manifest.contents.some(c => c.key === 'k-flash')).toBe(false)
+    expect(validatePrefabManifest(manifest)).toEqual([])
+    // A template from a prefab it does not build on is refused.
+    const stray = { ...manifest, companions: [{ ...manifest.companions![0], from: 'cleo.other' }] }
+    expect(validatePrefabManifest(stray).some(e => /does not build on/.test(e))).toBe(true)
+  })
 })
 
 const emptyTarget = (over: Partial<InstallTarget> = {}): InstallTarget => ({
@@ -155,6 +169,20 @@ describe('prefab install plan', () => {
     expect(plan.packs[0]).toMatchObject({ status: 'update', previous: '1.0.0' })
     expect(plan.assets.map(a => `${a.op}:${a.kind}:${a.record.id}`)).toEqual([`update:script:${ID.interactor}`])
     expect(plan.kept).toEqual([{ kind: 'template', id: ID.flash, name: 'Muzzle Flash', prefab: 'Test Player' }])
+  })
+
+  it('takes a new version over an edit that already is what it has', () => {
+    const target = targetAfter(planPrefabInstall([packed()], emptyTarget()))
+    // The fix is made in the project first, and then the same fix ships as 1.1.0.
+    const fix = (src: string) => src.replace('onUpdate()', 'onUpdate(): void')
+    const mine = target.libraries.scripts!.find(x => x.id === ID.interactor)!
+    mine.source = fix(mine.source)
+    const p = project()
+    const s = p.libraries.scripts.find(x => x.id === ID.interactor)!
+    s.source = fix(s.source)
+    const plan = planPrefabInstall([buildPrefabPack(p, draft({ version: '1.1.0' }))], target)
+    expect(plan.kept).toEqual([])
+    expect(plan.assets.map(a => `${a.op}:${a.kind}:${a.record.id}`)).toEqual([`update:script:${ID.interactor}`])
   })
 
   it('moves the whole prefab when its folder holds someone else\'s file, and its imports follow', () => {

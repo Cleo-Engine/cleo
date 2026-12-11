@@ -272,8 +272,10 @@ export function planPrefabInstall(packs: readonly PackToInstall[], target: Insta
       const where = stamps.get(stampKeyOf(m.id, kind, c.key))
       if (where) {
         const ex = records.get(assetKeyOf(where.kind, where.id))!
+        // An edit that is what the new version has (the fix made in the project first) is no edit to keep.
+        const now = contentHash(kind, ex)
         const op: Op = newer || ex.prefab!.hash === c.hash ? 'same'
-          : contentHash(kind, ex) !== ex.prefab!.installed ? 'kept' : 'update'
+          : now !== ex.prefab!.installed && now !== c.hash ? 'kept' : 'update'
         ops.set(`${kind}:${c.key}`, { op, id: where.id })
         if (op === 'kept') out.kept.push({ kind, id: where.id, name: ex.name ?? where.id, prefab: m.name })
         continue

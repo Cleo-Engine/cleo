@@ -45,8 +45,10 @@ export const PREFAB_PLACEMENTS: readonly PrefabPlacement[] = ['spawn', 'copy', '
 
 /** A template the prefab offers to drop into a scene. */
 export interface PrefabEntry {
-  /** The template's `contents` key. */
+  /** The template's `contents` key (its key in the kit it is from, with `from`). */
   readonly key: string
+  /** The prefab this template is in, when it is a kit's (one of `requires`) rather than this prefab's own. */
+  readonly from?: string
   /** What the browser calls it ('First Person Player'). */
   readonly label: string
   readonly summary?: string
@@ -61,6 +63,8 @@ export interface PrefabEntry {
  */
 export interface PrefabCompanion {
   readonly key: string
+  /** The prefab this template is in, when it is a kit's (one of `requires`) rather than this prefab's own. */
+  readonly from?: string
   readonly label: string
   readonly placement: PrefabPlacement
   /** Why it is there, one sentence ('Respawns the player when it dies; drag it into the scene once.'). */
@@ -293,7 +297,9 @@ export function validatePrefabManifest(raw: unknown): string[] {
 
   function checkPlaceable(e: any, what: string): void {
     if (!e || !str(e.key) || !str(e.label)) { errors.push(`An ${what} is incomplete.`); return }
-    if (!keys.has(`template:${e.key}`)) errors.push(`The ${what} "${e.label}" names no template the prefab carries.`)
+    if (e.from !== undefined) {
+      if (!(m!.requires ?? []).some(r => r.id === e.from)) errors.push(`The ${what} "${e.label}" is from "${String(e.from)}", which the prefab does not build on.`)
+    } else if (!keys.has(`template:${e.key}`)) errors.push(`The ${what} "${e.label}" names no template the prefab carries.`)
     if (!PREFAB_PLACEMENTS.includes(e.placement)) errors.push(`The ${what} "${e.label}" has no placement.`)
   }
 }

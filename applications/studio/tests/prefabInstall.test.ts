@@ -6,6 +6,7 @@ import { readPrefabPack, sha256Hex, writePrefabPack } from '../src/features/pref
 import { installedPrefabs, installedTemplate } from '../src/features/prefabs/installed'
 import { PACK_KINDS } from '../src/features/prefabs/libraries'
 import { ID, draft, project } from './support/prefabFixture'
+import { createVariant, variantFromContent } from '../src/utils/templateVariants'
 
 // The prefab file and the live install: a pack written and read back is the same prefab, and applying a plan adds
 // every record through the library actions, bytes first, in order, and wires the input map and features.
@@ -87,5 +88,20 @@ describe('prefab live install', () => {
     const installed = installedPrefabs({ templates, scripts })
     expect(installed.get('test.player')?.version).toBe('1.0.0')
     expect(installedTemplate(installed, 'test.player', ID.player)).toBe(ID.player)
+  })
+
+  it('makes a variant of an installed template the project\'s own, not the prefab\'s', () => {
+    const { manifest, bundle } = buildPrefabPack(project(), draft())
+    const plan = planPrefabInstall([{ manifest, bundle }], { libraries: {}, vfs: { version: 1, folders: [], entries: [] }, inputMap: null })
+    const player = plan.assets.find(a => a.kind === 'template' && a.record.id === ID.player)!.record as any
+    expect(player.prefab?.id).toBe('test.player')
+    const made = [createVariant(player, 'Shooter', 'v1'), variantFromContent(player, player, 'v2', 'Brawler')]
+    for (const v of made) {
+      expect((v as any).prefab).toBeUndefined()
+      expect(v.variant?.baseTemplateId).toBe(ID.player)
+    }
+    // So a prefab made from the project packs it, and an install of the prefab's update does not count it as its own.
+    const installed = installedPrefabs({ templates: [player, ...made] })
+    expect([...installed.get('test.player')!.assets.values()]).toEqual([ID.player])
   })
 })

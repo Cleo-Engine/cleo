@@ -1,0 +1,39 @@
+{
+  "id": "b7865c2f05ee64971c5ccd421c29ffe5",
+  "name": "Ground Material · Block 2",
+  "material": {
+    "type": "pbr",
+    "baseColor": [0.45, 0.47, 0.5],
+    "metallic": 0,
+    "roughness": 0.9,
+    "reflectance": 0.5,
+    "factorsScaleMaps": true,
+    "opacity": 1,
+    "alphaCutoff": 0,
+    "emissiveFactor": [0, 0, 0],
+    "emissiveIntensity": 1,
+    "displacementScale": 0.05,
+    "depthSpace": "world",
+    "invertHeight": false,
+    "clipSilhouette": false,
+    "textures": {},
+    "config": {
+      "side": "front",
+      "wireframe": false,
+      "transparent": false,
+      "castShadow": true,
+      "probeable": true
+    }
+  },
+  "textureIds": [],
+  "thumbnail": "",
+  "instance": {
+    "parentMaterialId": "37c652b043510ab25fc5efd2e73a71c6",
+    "overrides": {},
+    "owner": {
+      "kind": "node",
+      "id": "ab7474ed-583d-4bc7-b9ef-a23191a76751",
+      "name": "Block"
+    }
+  }
+}

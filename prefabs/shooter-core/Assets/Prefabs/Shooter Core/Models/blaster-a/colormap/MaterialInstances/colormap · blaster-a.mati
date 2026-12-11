@@ -1,0 +1,43 @@
+{
+  "id": "ce07d2e53deda3f61707e81e06d3154b",
+  "name": "colormap · blaster-a",
+  "material": {
+    "type": "pbr",
+    "baseColor": [1, 1, 1],
+    "metallic": 0,
+    "roughness": 1,
+    "reflectance": 0.5,
+    "factorsScaleMaps": true,
+    "opacity": 1,
+    "alphaCutoff": 0,
+    "emissiveFactor": [0, 0, 0],
+    "emissiveIntensity": 1,
+    "displacementScale": 0.05,
+    "depthSpace": "world",
+    "invertHeight": false,
+    "clipSilhouette": false,
+    "textures": {
+      "baseColorTexture": "colormap.png (2)"
+    },
+    "config": {
+      "side": "double",
+      "wireframe": false,
+      "transparent": false,
+      "castShadow": true,
+      "probeable": true
+    }
+  },
+  "textureIds": [
+    "colormap.png (2)"
+  ],
+  "thumbnail": "",
+  "instance": {
+    "parentMaterialId": "5815d72d4e0c4559d4f4473d9be854c0",
+    "overrides": {},
+    "owner": {
+      "kind": "model",
+      "id": "c5e42c0e79c81f572bc4bb1812160c4f",
+      "name": "blaster-a"
+    }
+  }
+}

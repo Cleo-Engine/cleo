@@ -229,7 +229,7 @@ export default function AssetSourceBrowser({ source, active = true, experimental
           {listedSorts.filter(s => s.id !== defaultSort.id).map(s => <option key={s.id} value={s.id}>{s.label}</option>)}
         </Select>
         <span className='ml-auto flex items-center gap-2 shrink-0'>
-          <span className='text-ui-xs text-dim'>{loading ? 'Loading…' : countLabel(items.length, total, more)}</span>
+          <span className='text-ui-xs text-dim'>{loading ? 'Loading…' : countLabel(items.length, total, more, kind === 'prefab' ? 'prefab' : 'asset')}</span>
           {source.account && <SourceAccountButton source={source} />}
           {experimental && <ExperimentalTag variant='icon' />}
         </span>
@@ -303,7 +303,7 @@ function SourceCard({ item, selected, inProject, olderInProject, onSelect, onDra
         selected ? 'border-primary' : 'border-border-subtle hover:border-border')}>
       {/* Square whatever the image: some previews come back taller than wide, and would stretch the card. */}
       <div className='relative aspect-square overflow-hidden bg-surface-sunken flex items-center justify-center'>
-        {failed ? <span className='w-6 h-6 text-dim'><ImageIcon /></span> : (
+        {failed || !item.thumbnailUrl ? <span className='w-6 h-6 text-dim'><ImageIcon /></span> : (
           <img ref={imgRef} src={item.thumbnailUrl} alt='' loading='lazy' decoding='async' draggable={false}
             className='absolute inset-0 w-full h-full object-cover' onError={() => setFailed(true)} />
         )}
@@ -369,8 +369,14 @@ function SourceDetails({ source, item, inProject, onVariant, onClose, onTag, onA
     // The bottom strip is short: the preview sits beside the name and the actions, not above them.
     <div className='w-[320px] shrink-0 border-l border-border-subtle overflow-y-auto bg-surface'>
       <div className='flex items-start gap-2 p-2'>
-        <img src={details?.previewUrl ?? item.thumbnailUrl} alt='' draggable={false}
-          className='w-[88px] h-[88px] shrink-0 object-cover rounded bg-surface-sunken' />
+        {details?.previewUrl || item.thumbnailUrl ? (
+          <img src={details?.previewUrl ?? item.thumbnailUrl} alt='' draggable={false}
+            className='w-[88px] h-[88px] shrink-0 object-cover rounded bg-surface-sunken' />
+        ) : (
+          <span className='w-[88px] h-[88px] shrink-0 rounded bg-surface-sunken flex items-center justify-center'>
+            <span className='w-6 h-6 text-dim'><ImageIcon /></span>
+          </span>
+        )}
         <div className='flex-1 min-w-0 flex flex-col gap-1.5'>
           <div className='text-ui font-semibold text-fg truncate' title={item.name}>{item.name}</div>
           {details && details.authors.length > 0 && (
