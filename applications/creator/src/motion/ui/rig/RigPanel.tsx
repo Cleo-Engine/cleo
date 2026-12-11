@@ -1,8 +1,8 @@
-import { Button, Collapsable, NameInput, SegmentedControl, Select, Toggle } from '@cleo/app-kit/ui';
+import { Button, Collapsable, NameInput, PauseIcon, PlayIcon, SegmentedControl, Select, Slider, Toggle } from '@cleo/app-kit/ui';
 import { PanelBody } from '../../../app/workspace';
 import { markersComplete } from '../../rig/fitTemplate';
 import { descendants } from '../../rig/skeletonEdit';
-import { MARKERS, MAX_BONES, UPRIGHTS, type FingerCount, type RigBone, type RigUnits, type Upright } from '../../rig/rigDoc';
+import { MARKERS, MAX_BONES, UPRIGHTS, type FingerCount, type RigBone, type RigUnits, type Upright, type WeightQuality } from '../../rig/rigDoc';
 import { MARKER_LABEL } from './RigLayer';
 import { useRig, type RigUiState } from './rigContext';
 
@@ -74,6 +74,16 @@ export function RigPanel() {
       <Collapsable title='Skeleton' persistKey='cleo_creator_rig_skeleton'>
         <SkeletonSection r={r} />
       </Collapsable>
+      {rig.bones.length > 0 && (
+        <Collapsable title='Weights' persistKey='cleo_creator_rig_weights'>
+          <WeightsSection r={r} />
+        </Collapsable>
+      )}
+      {rig.bones.length > 0 && (
+        <Collapsable title='Test motion' persistKey='cleo_creator_rig_test'>
+          <TestSection r={r} />
+        </Collapsable>
+      )}
     </PanelBody>
   );
 }
@@ -181,6 +191,73 @@ function BoneEditor({ r }: { r: RigUiState }) {
         <Button size='sm' variant='ghost' onClick={r.startOver} title='Remove every bone and start the skeleton again'>Start over</Button>
       </div>
       <div className='text-ui-xs text-dim'>{bones.length} of {MAX_BONES} bones.</div>
+    </div>
+  );
+}
+
+function WeightsSection({ r }: { r: RigUiState }) {
+  const rig = r.rig!;
+  const bake = r.bake;
+  const status = r.making ? null
+    : r.bound && rig.stale ? 'The skeleton changed since the weights were made: they still bind it, but make them again for the new bones.'
+    : r.bound ? 'Bound by its own weights, made through the body.'
+    : rig.weights ? 'The weights were made on the model as it stood before: make them again.'
+    : 'For now each part follows the bones nearest it. Make the weights for a clean bend.';
+  return (
+    <div className='flex flex-col gap-1'>
+      {status && <div className='text-ui-xs text-dim'>{status}</div>}
+      <div className='flex items-center gap-2'>
+        <span className='w-20 text-ui-sm text-muted'>Quality</span>
+        <SegmentedControl<WeightQuality> size='sm' value={rig.quality} onChange={q => r.editRig(x => ({ ...x, quality: q }), 'Weight quality')}
+          options={[{ value: 'draft', label: 'Draft', title: 'Coarse and quick' },
+                    { value: 'normal', label: 'Normal', title: 'A cell about a centimetre across, for a figure of human height' },
+                    { value: 'fine', label: 'Fine', title: 'Finer cells: thin parts close together (fingers, a skirt over the legs) kept apart, more slowly' }]} />
+      </div>
+      <div className='flex items-center gap-2 pt-1'>
+        {r.making
+          ? <><span className='flex-1 truncate text-ui-xs text-muted'>{r.busy}</span><Button size='sm' onClick={r.cancelWeights}>Cancel</Button></>
+          : <Button size='sm' onClick={r.makeWeights} title='Measure each bone’s reach through the body and weight every vertex by it'>
+              {r.bound ? 'Make them again' : 'Make the weights'}
+            </Button>}
+      </div>
+      {bake && bake.parts.length > 1 && (
+        <div className='flex flex-col gap-1 pt-1'>
+          <div className='text-ui-xs text-dim'>A part can follow one bone wholly (eyes, a helmet, a held prop):</div>
+          {bake.parts.map(p => (
+            <div key={p.key} className='flex items-center gap-2'>
+              <span className='w-28 truncate text-ui-sm text-muted' title={p.name}>{p.name}</span>
+              <Select className='flex-1' value={rig.rigid[p.key] ?? ''}
+                      onChange={e => r.editRig(x => {
+                        const rigid = { ...x.rigid };
+                        if (e.target.value) rigid[p.key] = e.target.value; else delete rigid[p.key];
+                        return { ...x, rigid };
+                      }, 'Bind a part')}>
+                <option value=''>Its weights</option>
+                {rig.bones.map(b => <option key={b.id} value={b.id}>{shortName(b.name)}</option>)}
+              </Select>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function TestSection({ r }: { r: RigUiState }) {
+  const t = r.testing;
+  return (
+    <div className='flex flex-col gap-1'>
+      <div className='flex items-center gap-2'>
+        <Button size='sm' className='px-1.5' aria-label={t?.playing ? 'Pause the test motion' : 'Play the test motion'}
+                title='Put the figure through its range: arms up, reach, kick, bend and twist, fists'
+                onClick={() => r.setTesting(t?.playing ? { playing: false, time: t.time } : { playing: true, time: t?.time ?? 0 })}>
+          <span className='block h-3.5 w-3.5'>{t?.playing ? <PauseIcon /> : <PlayIcon />}</span>
+        </Button>
+        <Slider className='flex-1' min={0} max={Math.max(0.01, r.testLength)} step={0.01} value={t?.time ?? 0}
+                onChange={v => r.setTesting({ playing: false, time: v })} />
+        <Button size='sm' variant='ghost' disabled={!t} onClick={() => r.setTesting(null)} title='Back to the rest pose'>Rest</Button>
+      </div>
+      <div className='text-ui-xs text-dim'>Hold it at a moment that bends badly and the weights can be fixed there.</div>
     </div>
   );
 }

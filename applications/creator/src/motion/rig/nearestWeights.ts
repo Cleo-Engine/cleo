@@ -17,12 +17,20 @@ export function segmentDistance2(px: number, py: number, pz: number, a: Vec3, b:
   return dx * dx + dy * dy + dz * dz;
 }
 
+/** Squared distance from a point to the nearest of a joint's segments. */
+export function segmentsDistance2(px: number, py: number, pz: number, segs: readonly { a: Vec3; b: Vec3 }[]): number {
+  let best = Infinity;
+  for (const s of segs) { const d = segmentDistance2(px, py, pz, s.a, s.b); if (d < best) best = d; }
+  return best;
+}
+
 /**
- * Weights from the nearest bone segments: up to four, `(nearest / d)^power` each, those under 2% dropped.
- * Bones without a segment (ends) take none; with no segment at all, everything goes to joint 0.
+ * Weights from the nearest bones (each joint's distance: to the nearest of its segments): up to four,
+ * `(nearest / d)^power` each, those under 2% dropped. Ends (no segments) take none; with no segment at all,
+ * everything goes to joint 0.
  */
-export function nearestWeights(parts: readonly { positions: Float32Array }[], segments: readonly ({ a: Vec3; b: Vec3 } | null)[], power = 8): JointStreams[] {
-  const live = segments.map((s, i) => (s ? i : -1)).filter(i => i >= 0);
+export function nearestWeights(parts: readonly { positions: Float32Array }[], segments: readonly (readonly { a: Vec3; b: Vec3 }[])[], power = 8): JointStreams[] {
+  const live = segments.map((s, i) => (s.length ? i : -1)).filter(i => i >= 0);
   return parts.map(part => {
     const n = part.positions.length / 3;
     const indices = new Float32Array(n * 4), weights = new Float32Array(n * 4);
@@ -32,8 +40,7 @@ export function nearestWeights(parts: readonly { positions: Float32Array }[], se
       best.fill(Infinity); who.fill(-1);
       const px = part.positions[v * 3], py = part.positions[v * 3 + 1], pz = part.positions[v * 3 + 2];
       for (const j of live) {
-        const s = segments[j]!;
-        const d = segmentDistance2(px, py, pz, s.a, s.b);
+        const d = segmentsDistance2(px, py, pz, segments[j]);
         if (d >= best[3]) continue;
         let k = 3;
         while (k > 0 && best[k - 1] > d) { best[k] = best[k - 1]; who[k] = who[k - 1]; k--; }

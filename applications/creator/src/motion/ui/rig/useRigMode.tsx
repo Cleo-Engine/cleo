@@ -10,6 +10,13 @@ import { meshQuery, type MeshQuery } from '../../rig/meshQuery';
 import { nearestWeights, type JointStreams } from '../../rig/nearestWeights';
 import { MARKERS, RIG_WEIGHTS_FILE, type CharacterRig, type FingerCount, type MarkerId, type RigTemplate, type Vec3 } from '../../rig/rigDoc';
 import { RigHistory } from '../../rig/rigHistory';
+import type { ExportFile } from '../../../core/generator';
+import type { AutoWeightsInput } from '../../rig/autoWeights';
+import { computeWeights } from '../../rig/weightsClient';
+import { applyPatch, cloneWeights, decodeWeights, encodeWeights, readPairs, slotStreams, type SlotWeights } from '../../rig/weightsFile';
+import { rangeOfMotionClip } from '../../rig/rangeOfMotion';
+import { bakePose } from '../../bakeMotion';
+import { restPose } from '../../motionDoc';
 import { addBone, deleteBone, mirrorChain, moveJoint, renameBone, reparent } from '../../rig/skeletonEdit';
 import { buildRigSkin, type RigSkin } from '../../rig/skinFromRig';
 import type { MotionStage } from '../motionStage';
@@ -58,11 +65,17 @@ export interface RigMode {
   undo: { undo: () => void; redo: () => void; canUndo: boolean; canRedo: boolean; undoLabel?: string; redoLabel?: string };
   hotkeys: Record<string, () => void>;
   hint: string | null;
+  /** The character's private files with the weights file as it is now (in place of any older one). */
+  privateFiles: (base: ExportFile[]) => ExportFile[];
+  /** Bumped when the weights change without the rig document changing (a brush stroke): worth publishing. */
+  weightsVersion: number;
 }
 
 interface Source { files: File[]; parse: RiggedParse; materials: Material[] }
 
 const CENTRE_KEY = 'cleo_creator_rig_centre';
+/** How sharply a bone's pull falls off with distance (rig/autoWeights.ts). */
+const STIFFNESS = 4;
 
 export function useRigMode(p: RigModeParams): RigMode {
   const rig = p.character?.rig ?? null;
@@ -94,11 +107,19 @@ export function useRigMode(p: RigModeParams): RigMode {
   // --- The model, read once per upload, and baked for every way of standing it up ---
   const [source, setSource] = useState<Source | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  /** The weights made for it (by slot, per weld id), as last made, painted or read from its file. */
+  const [weights, setWeightsState] = useState<SlotWeights | null>(null);
+  const weightsRef = useRef(weights);
+  const [weightsVersion, setWeightsVersion] = useState(0);
+  const setWeights = (w: SlotWeights | null) => { weightsRef.current = w; setWeightsState(w); setWeightsVersion(v => v + 1); };
   useEffect(() => {
     setSource(null);
     if (!available || !p.charFiles) return;
     let alive = true;
     const files = p.charFiles.filter(f => f.name !== RIG_WEIGHTS_FILE);
+    const stored = p.charFiles.find(f => f.name === RIG_WEIGHTS_FILE);
+    setWeights(null);
+    if (stored) void stored.arrayBuffer().then(buf => { if (alive) setWeights(decodeWeights(new Uint8Array(buf))); });
     setBusy('Reading the model');
     parseRiggedDescriptors(files)
       .then(parse => {
@@ -125,10 +146,23 @@ export function useRigMode(p: RigModeParams): RigMode {
   const bonesKey = rig ? JSON.stringify(rig.bones) : '';
   const rigSkin = useMemo<RigSkin | null>(() => (rig?.bones.length ? buildRigSkin(rig.bones, p.character?.name ?? 'Rig') : null),
     [bonesKey]); // eslint-disable-line react-hooks/exhaustive-deps
-  const joints = useMemo<JointStreams[] | null>(() => (rigSkin && bake ? nearestWeights(bake.parts, rigSkin.segments) : null), [rigSkin, bake]);
+  /** The weights bind this bake (made on these vertices), and the rig says it is bound. */
+  const bound = !!(rig?.state === 'bound' && rig.weights && bake && weights && rig.weights.bakeKey === bake.key && weights.count === bake.weldCount);
+  const slotTableKey = rig?.weights ? rig.weights.bones.join(',') : '';
+  const joints = useMemo<JointStreams[] | null>(() => {
+    if (!rigSkin || !bake) return null;
+    if (bound && rig?.weights) return slotStreams(bake.parts, weights!, rig.weights.bones.map(id => rigSkin.jointOf.get(id) ?? -1));
+    return nearestWeights(bake.parts, rigSkin.segments);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rigSkin, bake, bound, weights, slotTableKey]);
 
   // --- What the stage shows ---
   const shownBake = useRef<string | null>(null);
+  /** The skeleton as the Motion Creator reads it, once the stage shows it skinned. */
+  const [motionRig, setMotionRig] = useState<MotionRig | null>(null);
+  /** The test motion: playing, or held at a time; null: the figure at rest (and its skeleton drawn). */
+  const [testing, setTesting] = useState<{ playing: boolean; time: number } | null>(null);
+  useEffect(() => { setTesting(null); }, [p.subject, active]);
   useEffect(() => {
     const s = p.stageRef.current;
     if (!s || !bake || !source || !rig) return;
@@ -138,6 +172,7 @@ export function useRigMode(p: RigModeParams): RigMode {
     });
     const reframe = shownBake.current !== `${p.subject}|${bake.key}`;
     shownBake.current = `${p.subject}|${bake.key}`;
+    setMotionRig(r);
     p.onLoaded(r, p.subject, reframe);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [bake, source, rigSkin, joints, active]);
@@ -165,11 +200,64 @@ export function useRigMode(p: RigModeParams): RigMode {
   };
   const step = (dir: 'undo' | 'redo') => {
     const current = characterRef.current?.rig;
-    if (!current) return;
+    if (!current || jobRef.current) return;
     const s = dir === 'undo' ? history.undoStep(current) : history.redoStep(current);
+    if (s?.weights) {
+      const w = weightsRef.current ? cloneWeights(weightsRef.current) : null;
+      if (w) { for (const { patch, side } of s.weights) if (patch.welds.length === w.count || patch.welds.every(id => id < w.count)) applyPatch(w, patch, side); setWeights(w); }
+    }
     if (s?.rig) putRig(s.rig);
     setTick(x => x + 1);
   };
+
+  // --- The weights: made in a worker (rig/autoWeights.ts), one undo step with the rig's new state ---
+  const jobRef = useRef<AbortController | null>(null);
+  const makeWeights = async () => {
+    const r = characterRef.current?.rig;
+    if (!r || !bake || !rigSkin || jobRef.current) return;
+    const index = new Map(r.bones.map((b, i) => [b.id, i]));
+    const input: AutoWeightsInput = {
+      parts: bake.parts.map(x => ({ positions: x.positions, indices: x.indices, weld: x.weld })),
+      weldCount: bake.weldCount, min: bake.min, max: bake.max, height: bake.height,
+      joints: r.bones.map((b, i) => ({ segments: rigSkin.segments[i], head: b.head, parent: b.parent === null ? -1 : index.get(b.parent) ?? -1 })),
+      quality: r.quality, rigid: bake.parts.map(x => (r.rigid[x.key] ? index.get(r.rigid[x.key]) ?? -1 : -1)),
+      sided: r.template === 'humanoid', centreX: (bake.min[0] + bake.max[0]) / 2, stiffness: STIFFNESS,
+    };
+    const job = new AbortController();
+    jobRef.current = job;
+    setBusy('Making the weights');
+    try {
+      const made = await computeWeights(input, { signal: job.signal, progress: (f, label) => setBusy(`${label} · ${Math.round(f * 100)}%`) });
+      const prev = characterRef.current?.rig;
+      if (!prev || job.signal.aborted) return;
+      const all = Uint32Array.from({ length: made.count }, (_, i) => i);
+      const before = weightsRef.current && weightsRef.current.count === made.count ? readPairs(weightsRef.current, all) : new Float32Array(made.count * 8).fill(0);
+      history.recordWeights('Make the weights', [{ welds: all, before, after: readPairs(made, all) }], prev);
+      setWeights(made);
+      const { stale: _, ...rest } = prev;
+      putRig({ ...rest, state: 'bound', weights: { bakeKey: bake.key, bones: prev.bones.map(b => b.id) } });
+      setTick(x => x + 1);
+    } catch (e) {
+      if ((e as Error)?.name !== 'AbortError') toast.error(String((e as Error)?.message ?? e), { title: 'Could not make the weights' });
+    } finally {
+      if (jobRef.current === job) jobRef.current = null;
+      setBusy(null);
+    }
+  };
+  const cancelWeights = () => { jobRef.current?.abort(); jobRef.current = null; setBusy(null); };
+  useEffect(() => () => jobRef.current?.abort(), [p.subject]);
+
+  // --- The test motion: the figure goes through its range, or holds a moment of it ---
+  const romClip = useMemo(() => (motionRig ? rangeOfMotionClip(motionRig) : null), [motionRig]);
+  useEffect(() => {
+    const s = p.stageRef.current, mr = motionRig;
+    if (!s || !mr || !active) return;
+    if (testing && romClip) {
+      s.show(romClip, true, testing.playing ? undefined : testing.time);
+      if (testing.playing) s.play();
+    } else s.show(bakePose(mr, restPose()), false, 0);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [testing, romClip, motionRig, active]);
 
   // --- The skeleton tools ---
   const [selected, setSelected] = useState<string | null>(null);
@@ -180,7 +268,7 @@ export function useRigMode(p: RigModeParams): RigMode {
   /** A marker asked for again from the Rig tab, ahead of the order. */
   const [replacing, setReplacing] = useState<MarkerId | null>(null);
   const humanoid = rig?.template === 'humanoid';
-  const tool: RigTool = !active || !rig || !bake ? 'off'
+  const tool: RigTool = !active || !rig || !bake || testing ? 'off'
     : humanoid && (!rig.bones.length || markerTool) ? 'markers'
     : rig.bones.length ? 'bones' : 'off';
   const nextMarker = rig ? MARKERS.find(m => !rig.markers[m]) ?? null : null;
@@ -239,6 +327,8 @@ export function useRigMode(p: RigModeParams): RigMode {
 
   const value: RigUiState = {
     available, active, setActive, rig, bake, busy, editRig, name: p.character?.name ?? 'The character',
+    bound, making: !!jobRef.current, makeWeights: () => void makeWeights(), cancelWeights,
+    testing, setTesting, testLength: romClip?.samplers[0]?.input.at(-1) ?? 0,
     selected, setSelected, centre, setCentre, tool, placing, setReplacing, markerTool, setMarkerTool,
     fit, chooseTemplate, startOver,
     setFingers: (n: FingerCount) => editRig(r => ({ ...r, fingers: n }), 'Fingers'),
@@ -261,14 +351,21 @@ export function useRigMode(p: RigModeParams): RigMode {
 
   const hint = !active || !rig ? null
     : busy ? `${busy}…`
+    : testing ? 'Test motion: the figure bends as its weights make it · Rig ▸ Test motion ▸ Rest shows the skeleton again'
     : rig.state === 'pending' && !rig.template ? 'Rig ▸ Model: stand the model up, facing you; then Rig ▸ Skeleton makes its bones'
     : tool === 'markers' ? (placing ? 'Click on the model to place the marker · drag a placed marker to move it · orbit to see it from the side'
       : 'Every marker is placed: Rig ▸ Skeleton ▸ Make the skeleton')
     : tool === 'bones' ? 'Drag a joint to move it · Shift-drag moves what hangs from it · Ctrl-drag grows a bone · Delete removes the picked one'
     : null;
 
+  const privateFiles = (base: ExportFile[]): ExportFile[] => {
+    const kept = base.filter(f => f.name !== RIG_WEIGHTS_FILE);
+    const w = weightsRef.current;
+    return w && characterRef.current?.rig?.weights ? [...kept, { name: RIG_WEIGHTS_FILE, mime: 'application/octet-stream', bytes: encodeWeights(w) }] : kept;
+  };
+
   return {
-    available, active, activeRef, setActive, value, overlay, hint,
+    available, active, activeRef, setActive, value, overlay, hint, privateFiles, weightsVersion,
     undo: { undo: () => step('undo'), redo: () => step('redo'), canUndo: history.canUndo, canRedo: history.canRedo,
             undoLabel: history.undoLabel, redoLabel: history.redoLabel },
     hotkeys: {

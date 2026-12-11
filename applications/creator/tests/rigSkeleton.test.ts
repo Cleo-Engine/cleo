@@ -88,11 +88,11 @@ describe('the skeleton as a skin', () => {
       const y = vec3.transformQuat(vec3.create(), [0, 1, 0], rest[i]);
       const d = vec3.normalize(vec3.create(), vec3.sub(vec3.create(), bones[lead[i]].head, b.head));
       expect(vec3.dot(y, d)).toBeCloseTo(1, 4);
-      expect(segments[i]).not.toBeNull();
+      expect(segments[i].length).toBeGreaterThan(0);
     });
     // An end (no children) has no segment and keeps its parent's axes.
     const end = at('HeadTop_End');
-    expect(segments[end]).toBeNull();
+    expect(segments[end]).toEqual([]);
     expect(quat.equals(rest[end], rest[at('Head')])).toBe(true);
   });
 });
@@ -236,7 +236,7 @@ describe('the rig’s undo', () => {
 
   it('keeps weight patches as steps of their own, before for undo and after for redo', () => {
     const h = new RigHistory();
-    const patch = { part: 0, verts: Uint32Array.of(3), before: new Float32Array(8), after: Float32Array.of(1, 0, 0, 0, 1, 0, 0, 0) };
+    const patch = { welds: Uint32Array.of(3), before: new Float32Array(8), after: Float32Array.of(1, 0, 0, 0, 1, 0, 0, 0) };
     h.recordWeights('Paint', [patch]);
     const r = newRig();
     expect(h.undoStep(r)?.weights).toEqual([{ patch, side: 'before' }]);

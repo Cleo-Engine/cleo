@@ -51,9 +51,11 @@ export function deleteBone(rig: CharacterRig, id: string): CharacterRig {
   const children = rig.bones.filter(b => b.parent === id);
   if (bone.parent === null && children.length > 1) return rig;
   const bones = rig.bones.filter(b => b.id !== id).map(b => (b.parent === id ? { ...b, parent: bone.parent } : b));
-  // Rigid parts bound to it go with its parent.
-  const rigid = Object.fromEntries(Object.entries(rig.rigid).map(([k, v]) => [k, v === id ? bone.parent ?? children[0]?.id ?? v : v]));
-  return withBones({ ...rig, rigid }, bones);
+  // What it moved goes with its parent: rigid parts bound to it, and its weights (the slots naming it).
+  const heir = bone.parent ?? children[0]?.id ?? id;
+  const rigid = Object.fromEntries(Object.entries(rig.rigid).map(([k, v]) => [k, v === id ? heir : v]));
+  const weights = rig.weights ? { ...rig.weights, bones: rig.weights.bones.map(b => (b === id ? heir : b)) } : undefined;
+  return withBones({ ...rig, rigid, ...(weights ? { weights } : {}) }, bones);
 }
 
 export function renameBone(rig: CharacterRig, id: string, name: string): CharacterRig {

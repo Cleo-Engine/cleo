@@ -47,6 +47,17 @@ export interface RigUiState {
   reparent: (id: string, parent: string) => void;
   /** The chain from a bone down copied onto the other side. */
   mirror: (id: string) => void;
+  /** The weights made here bind the model (else the quick, nearest-bone ones do). */
+  bound: boolean;
+  /** The weights are being made. */
+  making: boolean;
+  makeWeights: () => void;
+  cancelWeights: () => void;
+  /** The test motion: playing, or held at a time (null: the figure at rest). */
+  testing: { playing: boolean; time: number } | null;
+  setTesting: (t: { playing: boolean; time: number } | null) => void;
+  /** The test motion's length, seconds. */
+  testLength: number;
 }
 
 export const RigCtx = createContext<RigUiState | null>(null);

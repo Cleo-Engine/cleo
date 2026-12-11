@@ -312,13 +312,13 @@ export function MotionWorkspace() {
     if (character.rig) {
       // Rigged here: the document on every edit (how it stands, its bones), Studio's files once it is bound.
       const bound = character.rig.state === 'bound' && !!rig && !!s?.skin && ready;
-      charAsset.publish({ from: character, files: bound ? exportCharacter(character, rig!, s!.skin as any, []) : [], privateFiles: charBytes.current });
+      charAsset.publish({ from: character, files: bound ? exportCharacter(character, rig!, s!.skin as any, []) : [], privateFiles: rigMode.privateFiles(charBytes.current) });
       return;
     }
     if (!rig || !s?.skin || !ready) return;
     charAsset.publish({ from: character, files: exportCharacter(character, rig, s.skin as any, sourceAnimations), privateFiles: charBytes.current });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [character, rig, ready]);
+  }, [character, rig, ready, rigMode.weightsVersion]);
 
   // --- Show me the figure: the user names the joints the rig's names and shape did not give ---
   const [mapping, setMappingState] = useState(false);

@@ -19,7 +19,12 @@ Sections written before that are generated commit lists.
   five clicks (chin, groin, and the left wrist, elbow and knee, mirrored), with Mixamo's bone names and none, three
   or five fingers, so every humanoid clip plays on it; or a **Custom** skeleton grown bone by bone. Joints are
   dragged (Shift: with what hangs from them), grown (Ctrl-drag), deleted, renamed, re-parented and mirrored, and go
-  to the middle of the limb when let go. The figure can be posed as soon as it has bones.
+  to the middle of the limb when let go. The figure can be posed as soon as it has bones. **Weights** are made
+  automatically in the background (Draft, Normal or Fine): the model is made solid and each bone's reach measured
+  through it, so no bone claims what it could only reach through the air (a thigh the other thigh, an arm the
+  ribs), then the nearest bones share each vertex, smoothed over the mesh. A part can follow one bone wholly. The
+  weights are saved with the character and undo as one step; a deleted bone's weights pass to its parent. **Test
+  motion** puts the figure through its range (arms, reach, kicks, spine, head, fists) to see how it bends.
 - **Engine: skin weights can change after a model is made.** `AnimatedModel.setJointWeights(indices, weights,
   firstVertex)` rewrites the weights of a range of vertices in place, normalised as on load (`packBoneStreams`), and
   `Mesh.updateBoneData` re-uploads just those vertices' bone streams. `Loader.assembleGltfMaterials` makes a parsed

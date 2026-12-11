@@ -16,12 +16,18 @@ import { mat3, mat4, quat, vec3 } from 'gl-matrix';
 import type { Skin } from 'cleo/animation/animatedModel';
 import type { RigBone, Vec3 } from './rigDoc';
 
+/** A joint's segments: head to each child's head. */
+export type BoneSegments = { a: Vec3; b: Vec3 }[];
+
 export interface RigSkin {
   skin: Skin;
   /** Joint index by bone id. */
   jointOf: Map<string, number>;
-  /** Each joint's bone segment, head to the head of the child it leads to; null for a bone with no children. */
-  segments: ({ a: Vec3; b: Vec3 } | null)[];
+  /**
+   * Each joint's segments, from its head to the head of each child: the body it moves. A joint with several
+   * children owns the space between them (the hips the pelvis, the hand its palm); an end owns none.
+   */
+  segments: BoneSegments[];
   /** Each joint's rotation at rest, model space. */
   rest: quat[];
 }
@@ -102,7 +108,8 @@ export function buildRigSkin(bones: RigBone[], name = 'Rig'): RigSkin {
     globals.push(g);
     joints.push({ nodeIndex: i, inverseBindMatrix: mat4.invert(mat4.create(), g) ?? mat4.create(), ...(p >= 0 ? { parentIndex: p } : {}) });
   });
-  const segments = bones.map((b, i) => (lead[i] >= 0 ? { a: [...b.head] as Vec3, b: [...bones[lead[i]].head] as Vec3 } : null));
+  const segments: BoneSegments[] = bones.map(() => []);
+  bones.forEach((b, i) => { const p = parentOf[i]; if (p >= 0) segments[p].push({ a: [...bones[p].head] as Vec3, b: [...b.head] as Vec3 }); });
   return {
     skin: { name, joints, skeleton: 0, nodeParents, nodeTransforms, nodeNames },
     jointOf: new Map(bones.map((b, i) => [b.id, i])), segments, rest,

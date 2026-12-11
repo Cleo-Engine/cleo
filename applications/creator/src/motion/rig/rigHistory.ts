@@ -7,12 +7,11 @@
 import type { CharacterRig } from './rigDoc';
 
 /**
- * The vertices of one part a weight step changed, and their four (bone slot, weight) pairs before and after:
- * 8 numbers per vertex, slots then weights.
+ * The weld ids (bake.ts) a weight step changed, and their four (bone slot, weight) pairs before and after:
+ * 8 numbers per weld, slots then weights.
  */
 export interface WeightPatch {
-  part: number;
-  verts: Uint32Array;
+  welds: Uint32Array;
   before: Float32Array;
   after: Float32Array;
 }
@@ -40,7 +39,7 @@ const MAX_STEPS = 300;
 export const HISTORY_BUDGET = 96 * 1024 * 1024;
 
 const rigBytes = (r?: CharacterRig) => (r ? 200 + r.bones.length * 120 : 0);
-const patchBytes = (ps?: WeightPatch[]) => (ps ?? []).reduce((n, p) => n + p.verts.byteLength + p.before.byteLength + p.after.byteLength, 0);
+const patchBytes = (ps?: WeightPatch[]) => (ps ?? []).reduce((n, p) => n + p.welds.byteLength + p.before.byteLength + p.after.byteLength, 0);
 
 export class RigHistory {
   private past: Entry[] = [];

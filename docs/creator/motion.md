@@ -655,6 +655,29 @@ As soon as there is a skeleton, the character can be posed: switch Rig mode off 
 character. Until its weights are made (next), each part of the mesh simply follows the bones nearest it, which
 creases badly where limbs are close.
 
+### Weights
+
+The weights say how much each bone moves each part of the mesh. **Make the weights** works them out: the model is
+made solid, and each bone's reach is measured through it, so a bone only claims what it can reach along the body.
+A thigh never takes the other thigh, an arm hanging by the side never takes the ribs, however close they are
+through the air. Among the bones that can reach a vertex, the nearest gets the most, and the result is smoothed over
+the mesh so joints bend in a curve rather than a crease. It runs in the background; **Cancel** stops it, and the
+whole of it is one step of **Ctrl+Z**.
+
+| Field | Meaning |
+|---|---|
+| **Quality** | **Draft**, **Normal** or **Fine**: how finely the model is measured. Fine keeps thin parts that nearly touch (fingers held together, a skirt over the legs) apart, and gives the fingers a finer measure of their own, more slowly. |
+| **Make the weights** / **Make them again** | Works the weights out for the skeleton as it is. Moving or adding bones afterwards leaves the weights binding the mesh, and says they are worth making again. |
+| Parts | A model of several parts lists them: each can follow its weights or one bone wholly (eyes, a helmet, a held sword). Takes effect when the weights are next made. |
+
+The weights are saved with the character. Deleting a bone hands its weights to its parent.
+
+### Test motion
+
+**Play** puts the figure through its range: arms up and bent, a reach forward, a kick with each leg, a bend and a
+twist of the spine, a turn of the head, fists. Drag the slider to hold it at any moment; **Rest** stands it at
+rest again. A figure that is not a humanoid bends each of its joints one way and then the other.
+
 ## In the Editor
 
 **File ▸ Save as Asset…** keeps the motion in the shared library. Every change then reaches each project's
