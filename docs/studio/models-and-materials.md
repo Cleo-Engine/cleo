@@ -185,28 +185,89 @@ Three rules keep the posture right when the bone counts differ:
    bones) is dropped; a character bone outside any driven chain (twist, props, face) holds its rest pose.
    The colours show both, so nothing goes missing silently.
 
-## Splitting a model into parts
+## Parts
 
-Open a model (double-click it in Assets) to split pieces of it off into models of their own, from its
-**Parts** section.
+The panel in the Scene panel's place while a model is open lists the model's parts: pick them, hide the ones in
+the way, and save any of them as models of their own. A part is a mesh of the model, or one material sub-mesh
+of a mesh drawn with several materials (a merged import).
 
-**Parts** — every mesh in the model and, under a merged mesh, each of its material **sub-meshes**.
-Each row has two actions: **Save as model** copies the piece into a new model next to this one, and
-**Extract** also removes it from this model — save the model afterwards to keep that.
+The panel lists every mesh of the model, the meshes under another one indented below it, and under a mesh
+drawn with several materials one row per sub-mesh, with its material's picture and name. Each row shows its
+triangles and an eye that hides it. Selecting a row selects that part in the view, and the other way round;
+pointing at a row outlines its part in the view. The buttons above the list show every part again and
+isolate the selection; the ones below it act on the selection.
 
-- **Save as model** names the new model `<model> – <part>` and files it beside the original in the
-  asset folder. The original is untouched.
-- **Extract** does the same and removes the piece from the open model. **Save** the model afterwards to
-  keep it; placed copies update as with any model edit. The last mesh can't be extracted.
+**Picking parts in the view:**
 
-The new model keeps the piece's orientation and size inside the original, is centred on its own bounds,
-and links the same materials. A piece of a skinned character keeps the rig and its animations.
+- **Pointing** at the model outlines the part under the pointer thinly, with a faint fill: what a click
+  would select.
+- **Click** selects the finest part under the pointer: the sub-mesh of a mesh drawn with several materials,
+  else the mesh. **Ctrl+click** adds it to the selection or takes it out, **Shift+click** adds it, and a
+  click on empty space selects nothing (the model itself).
+- **Double-click** a sub-mesh to select its whole mesh.
+- **Ctrl+drag** draws a box: every part shown whose middle falls inside it is added to the selection, as box
+  select does in a scene. A Ctrl+click without a drag still adds or removes the one part.
+- **Right-click** a part for its menu: new model from the selection, extract, select the same material,
+  select the whole mesh, hide, isolate, show all, frame and delete.
+- In the Parts panel, **Shift+click** selects every row between the last one clicked and this one
+  (**Ctrl+Shift+click** adds them), and the arrow keys walk the rows.
+
+A hidden part is not drawn, casts no shadow and cannot be clicked, so a click reaches what is behind it:
+hide the head to pick the eyes inside it. Hiding is for Studio alone: it is not saved, and the game shows
+the whole model.
+
+**What Properties shows:** the model's own settings, then what is selected. With nothing selected that is
+the model itself; a selected mesh is inspected as any node is, its materials and transform included, and
+the gizmo moves it inside the model. A sub-mesh cannot move apart from its mesh, so with a sub-mesh
+selected the gizmo is off and Properties shows its card:
+
+**Sub-mesh** — the selected sub-mesh, the mesh it belongs to and its triangles, with buttons to select the
+whole mesh, frame it and hide it, and its **Material** below, linked and edited as in any material slot.
+
+### New model from parts
+
+The window that saves the selected parts as a new model. Open it from the Parts panel's buttons or the part
+menu: New model from selection keeps this model as it is, Extract starts with Remove from this model on.
+
+- **Name** — the new model's name: the model's name and the parts' names, until you change it.
+- **Remove from this model** — also takes the parts out of the open model (Extract). One **Ctrl+Z** puts
+  them back; **Save** the model to keep the change. The last part cannot be taken out.
+- **One model per part** — saves each part as a model of its own, named after it, instead of one model of
+  them all (more than one part selected).
+- **Open it** — opens the new model in a tab of its own.
+
+The new model is filed beside the model it came from. Its parts keep their orientation, size and layout
+inside the original, the whole centred on its bounds, and link the same materials. Sub-meshes of one mesh
+stay one mesh with their materials; a selected mesh takes the meshes under it along. A piece of a skinned
+character keeps the rig, its animations and its cloth.
+
+**Delete** takes the selected parts out of the model without saving them anywhere: one undo step, like
+Extract.
+
+Picking on a skinned character reads its mesh as it is drawn at rest, which is how the model tab shows it.
+
+### Parts keys
+
+| Key | What it does |
+|---|---|
+| **Click** | Select the part under the pointer (its sub-mesh, or the mesh) |
+| **Ctrl+click** | Add the part to the selection, or take it out |
+| **Shift+click** | Add the part (in the Parts panel: every row up to it) |
+| **Double-click** | Select the whole mesh of a sub-mesh |
+| **Ctrl+drag** | Box select: add every part whose middle is inside the box |
+| **H** | Hide the selection, or show it when all of it is hidden |
+| **Alt+H** | Show every part of the model again |
+| **Shift+H** | Isolate: draw the selection alone; again to end it |
+| **F** | Frame the selection |
+| **Ctrl+A** | Select every part |
+| **Esc** | Select nothing (the model itself) |
+| **Delete** | Take the selection out of the model |
 
 ## The model inspector
 
 Open a model asset (double-click it in Assets) and Properties shows the **Model inspector** above the
-usual node inspector: the model's name, its [Parts](#splitting-a-model-into-parts), the blend spaces
-on its skeleton, and its cloth and its LOD levels.
+usual node inspector: the model's name, the blend spaces on its skeleton, and its cloth and its LOD
+levels. What is selected in the model comes below it, and its parts are in the [Parts](#parts) panel.
 
 **Blend spaces** — on a skinned model, the blend spaces of the skeleton it is built on, shared by every
 character on that skeleton: click one to open it, or **+ New Blend Space** to make one from this

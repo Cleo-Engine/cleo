@@ -31,6 +31,7 @@ export { PROCESS_MODES } from "./core/scene/nodes/node";
 export { isEditorOnlyNode, markEditorOnly, isEditorOwnedNode, markEditorOwned, isEditorOwnedName, EDITOR_NODE_MARKERS } from "./core/scene/editorNodes";
 export type { NodeType } from "./core/scene/nodes/nodeType";
 export { ModelNode, disposeModelSubtree } from "./core/scene/nodes/modelNode";
+export type { ModelGeometryHit } from "./core/scene/nodes/modelNode";
 // Device entry points. Exported so an embedder — or a test that has to construct a Model, which
 // allocates GPU buffers in its constructor — can stand up a context without reaching into src/.
 export { setGLContext } from "./graphics/rhi/webgl2/glContext";
@@ -318,7 +319,7 @@ export type { TextureConfig, WrapMode } from "./graphics/texture";
 // Merging an importer's per-material sub-meshes into one mesh with one submesh per material.
 export { mergeModels, mergeBlocker } from "./graphics/modelMerge";
 export type { MergePart } from "./graphics/modelMerge";
-export { extractSubmesh, withoutSubmesh, compactRanges, drawRanges } from "./graphics/modelSplit";
+export { extractSubmesh, withoutSubmesh, extractSubmeshes, withoutSubmeshes, compactRanges, drawRanges, rangeBounds } from "./graphics/modelSplit";
 export type { CompactedRanges } from "./graphics/modelSplit";
 // The action-mapping input system. `inputSources` is the device vocabulary a binding names, `actionMap`
 // the serializable model plus its tolerant readers, and the rest the pure math the resolver runs on —
@@ -401,8 +402,9 @@ export {
 export type {
     RagdollProfile, RagdollPart, RagdollJoint, RagdollShape, RagdollJointType, RagdollLayout, RagdollLayoutPart,
 } from "./physics/ragdollProfile";
-export { Model, serializeGeometry, parseGeometry } from "./graphics/model";
+export { Model, serializeGeometry, parseGeometry, submeshOfTriangle } from "./graphics/model";
 export type { Submesh } from "./graphics/model";
+export type { SelectedPart } from "./graphics/render/editorOverlays";
 export { AnimatedModel } from "./animation/animatedModel";
 export type { Skin, SkinSocket, Joint, Animation, AnimationSampler, AnimationChannel } from "./animation/animatedModel";
 export { socketNames, socketJoint, socketModelMatrix, socketOffsetMatrix, IMPLICIT_SOCKETS } from "./animation/sockets";

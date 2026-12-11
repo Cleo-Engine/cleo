@@ -232,6 +232,10 @@ export class Node {
   // separate from _visible: that setter emits SCENE_CHANGED and, on ModelNode, writes castShadow.
   protected _lodVisible: boolean = true;
 
+  // Studio's own hide (a model tab's Hide / Isolate on a part): see editorHidden. Like _lodVisible it never
+  // touches _visible, and it is never serialized.
+  protected _editorHidden = false;
+
   // Draw distance (metres, 0 = never): past it the renderer hides this node's whole subtree, and animated
   // models in it stop posing. Authored (inspector + serialized). `_drawCulled` is this node's own verdict;
   // `_drawCullDepth` counts how many of this node and its ancestors are currently culled, so nested draw
@@ -2868,7 +2872,21 @@ export class Node {
    * Whether this node renders. Reflects both the authored flag and renderer-driven LOD/distance
    * culling, so it can read `false` on a node you never hid — see {@link setLodVisible}.
    */
-  public get visible(): boolean { return this._visible && this._lodVisible && this._drawCullDepth === 0; }
+  public get visible(): boolean { return this.branchVisible && !this._editorHidden; }
+  /**
+   * {@link visible} without this node's own {@link editorHidden}: whether its BRANCH is drawn. A walk that
+   * stops at a hidden branch reads this, so the children of a node the editor hid on its own are still
+   * reached (each answers for itself).
+   */
+  public get branchVisible(): boolean { return this._visible && this._lodVisible && this._drawCullDepth === 0; }
+  /**
+   * Hidden by the editor alone: a model tab's Hide or Isolate on one of the model's parts. This node is not
+   * drawn or picked while it is set, but its children are untouched (each is a part of its own), no event is
+   * sent, and it is never saved: the authored {@link visible} is not changed. Studio's counterpart of
+   * TilemapLayer.editorHidden.
+   */
+  public get editorHidden(): boolean { return this._editorHidden; }
+  public set editorHidden(value: boolean) { this._editorHidden = value; }
   /** The AUTHORED visibility alone, without the renderer's LOD and draw-distance culls. */
   public get authoredVisible(): boolean { return this._visible; }
   /** Sets authored visibility, recursively for every descendant. */

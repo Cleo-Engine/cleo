@@ -25,7 +25,7 @@ export type EditorSessionsContextValue = Pick<EngineValue,
   | 'pendingRigPick' | 'resolveRigPick'
   | 'linkAnimationToRig' | 'unlinkAnimationFromRig' | 'ensureRigForModel' | 'editSharedClip' | 'setModelRig'
   // Model
-  | 'enterModelEditor' | 'adoptModelAsset' | 'resolveModelAssetId' | 'modelSession' | 'modelEditTargetId' | 'setActiveModelName' | 'saveModelPart'
+  | 'enterModelEditor' | 'adoptModelAsset' | 'resolveModelAssetId' | 'modelSession' | 'modelEditTargetId' | 'setActiveModelName' | 'saveModelParts' | 'deleteModelParts'
   | 'addModelLodFromAsset' | 'generateModelLods' | 'removeModelLod' | 'setModelLodDistance' | 'setModelCullDistance'
   | 'setActiveModelLevel' | 'importModelFiles' | 'pendingModelImport' | 'resolveModelImport'
   // Script

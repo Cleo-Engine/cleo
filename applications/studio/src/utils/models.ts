@@ -1,4 +1,4 @@
-import { Node, ModelNode, AnimatedModel, Logger, TextureManager, mergeBlocker, mergeModels, isEditorOwnedName, extractSubmesh, withoutSubmesh, decomposeTRS } from 'cleo'
+import { Node, ModelNode, AnimatedModel, Logger, TextureManager, mergeBlocker, mergeModels, isEditorOwnedName, extractSubmeshes, withoutSubmeshes, decomposeTRS } from 'cleo'
 import { mat4, quat, vec3 } from 'gl-matrix'
 import { cryptoRandomId } from './ids'
 import { parseByType, stripDebug, collectTextureIds, copyIds } from './nodeSubtree'
@@ -944,7 +944,7 @@ export function instantiateModelAsset(asset: ModelAsset, parent: Node, materials
 // Parts of a model, saved on their own (the model tab's Parts section)
 // =====================================================================================================
 
-/** One piece of a model the Parts section can pick: a mesh node, or one material range of a merged one. */
+/** One piece of a model the Parts panel can pick: a mesh node, or one material range of a merged one. */
 export interface ModelPart {
   nodeId: string
   /** A material sub-mesh of a merged mesh node; absent = the whole node. */
@@ -952,17 +952,18 @@ export interface ModelPart {
 }
 
 /**
- * A mesh node's serialized form with ONE of its material sub-meshes kept (`'only'`) or removed
- * (`'without'`). The geometry is compacted to what the kept ranges use (engine `extractSubmesh` /
- * `withoutSubmesh`), and the per-sub-mesh material links follow, so the result is a node like any other.
- * `'only'` drops the node's children: they hang off the whole mesh, not off one material of it.
+ * A mesh node's serialized form with some of its material sub-meshes kept (`'only'`) or removed
+ * (`'without'`). The geometry is compacted to what the kept ranges use (engine `extractSubmeshes` /
+ * `withoutSubmeshes`), and the per-sub-mesh material links follow, so the result is a node like any other.
+ * `'only'` drops the node's children: they hang off the whole mesh, not off some materials of it.
  */
-export async function submeshNodeJson(node: ModelNode, submesh: number, mode: 'only' | 'without'): Promise<any> {
+export async function submeshNodeJson(node: ModelNode, submeshes: number | readonly number[], mode: 'only' | 'without'): Promise<any> {
+  const picked = typeof submeshes === 'number' ? [submeshes] : [...new Set(submeshes)].sort((a, b) => a - b)
   const json = await node.serialize()
-  const model = mode === 'only' ? extractSubmesh(node.model, submesh) : withoutSubmesh(node.model, submesh)
+  const model = mode === 'only' ? extractSubmeshes(node.model, picked) : withoutSubmeshes(node.model, picked)
   json.model = model.serialize()
   const ids = getMaterialIdsOf(node)
-  const kept = mode === 'only' ? [ids[submesh]] : ids.filter((_, i) => i !== submesh)
+  const kept = mode === 'only' ? picked.map(i => ids[i]) : ids.filter((_, i) => !picked.includes(i))
   const vars = { ...(json.variables ?? {}) }
   const access = vars[MATERIAL_ID_VAR]?.access
   delete vars[MATERIAL_IDS_VAR]
@@ -974,46 +975,58 @@ export async function submeshNodeJson(node: ModelNode, submesh: number, mode: 'o
   return json
 }
 
-/**
- * A new model asset made of one part of `source` — a mesh node of the open model, or one material
- * sub-mesh of it. The part keeps the orientation and size it has IN the model (its transform relative to
- * `frame`, the model root's parent, so the root's own rotation/scale are baked in) and is re-centred on
- * its own bounds, so it drops where the user points. A skinned part keeps the source's rig and clips
- * (`rigId`/`animationIds` carried from `source`); LOD levels and cull distance are the source's and stay.
- */
-export async function buildPartAsset(source: ModelAsset, part: Node, frame: Node | null, submesh: number | undefined,
-                                     name: string): Promise<ModelAsset> {
-  const json = submesh === undefined ? await part.serialize() : await submeshNodeJson(part as ModelNode, submesh, 'only')
-  // Its links back to the source are not the new asset's.
-  if (json.variables) delete json.variables[MODEL_ID_VAR]
-  const holder = new Node(name)
-  parseByType(holder, json)
-  const child = holder.children[holder.children.length - 1]
-  if (!child) throw new Error('the part produced no node')
+/** One node of a part save: the whole node (with what is under it), or only those material sub-meshes of it. */
+export interface PartEntry { node: Node; submeshes: readonly number[] | null }
 
-  // Where the part sits inside the model, as one transform: everything from the model's frame down.
-  const rel = mat4.create()
-  if (frame) {
-    const inv = mat4.invert(mat4.create(), frame.worldTransform)
-    if (inv) mat4.multiply(rel, inv, part.worldTransform)
-    else mat4.copy(rel, part.worldTransform)
-  } else mat4.copy(rel, part.worldTransform)
-  const t = vec3.create(), r = quat.create(), sc = vec3.create()
-  decomposeTRS(rel, t, r, sc)
-  child.setPosition([t[0], t[1], t[2]])
-  child.setQuaternion(r)
-  child.setScale([sc[0], sc[1], sc[2]])
-  recenterOnBounds(holder, child, [1, 1, 1])
+/**
+ * A new model asset made of parts of `source`: mesh nodes of the open model (each with what is under it), or some
+ * material sub-meshes of one (`submeshes`). Each part keeps the orientation, size and place it has IN the model (its
+ * transform relative to `frame`, the model root's parent, so the root's own rotation/scale are baked in), and the
+ * whole is re-centred on its bounds, so it drops where the user points; several parts keep their layout. A skinned
+ * part keeps the source's rig and clips (carried from `source`). LOD levels and cull distance are the source's own
+ * and are not carried.
+ */
+export async function buildPartsAsset(source: ModelAsset, entries: readonly PartEntry[], frame: Node | null,
+                                      name: string): Promise<ModelAsset> {
+  if (!entries.length) throw new Error('no part to save')
+  const holder = new Node(name)
+  const children: Node[] = []
+  const frameInverse = frame ? mat4.invert(mat4.create(), frame.worldTransform) : null
+  for (const { node, submeshes } of entries) {
+    const json = !submeshes ? await node.serialize() : await submeshNodeJson(node as ModelNode, submeshes, 'only')
+    // Its links back to the source are not the new asset's.
+    if (json.variables) delete json.variables[MODEL_ID_VAR]
+    parseByType(holder, json)
+    const child = holder.children[holder.children.length - 1]
+    if (!child || children.includes(child)) throw new Error('the part produced no node')
+    children.push(child)
+
+    // Where the part sits inside the model, as one transform: everything from the model's frame down.
+    const rel = frameInverse ? mat4.multiply(mat4.create(), frameInverse, node.worldTransform) : mat4.clone(node.worldTransform)
+    const t = vec3.create(), r = quat.create(), sc = vec3.create()
+    decomposeTRS(rel, t, r, sc)
+    child.setPosition([t[0], t[1], t[2]])
+    child.setQuaternion(r)
+    child.setScale([sc[0], sc[1], sc[2]])
+  }
+  if (children.length === 1) recenterOnBounds(holder, children[0], [1, 1, 1])
+  else recenterGroupOnBounds(holder, children, [1, 1, 1])
 
   const materialIds = new Set<string>()
   const collect = (n: Node) => { for (const id of getMaterialIdsOf(n)) if (id) materialIds.add(id); n.children.forEach(collect) }
-  collect(child)
+  children.forEach(collect)
   const asset = flattenModelAsset(await buildModelAsset(holder, [...materialIds], '', undefined, undefined, undefined, source))
   asset.name = name
   delete (asset as any).lods
   delete (asset as any).cullDistance
   delete (asset as any).lodSource
   return asset
+}
+
+/** {@link buildPartsAsset} for one part: a mesh node, or one material sub-mesh of it. */
+export async function buildPartAsset(source: ModelAsset, part: Node, frame: Node | null, submesh: number | undefined,
+                                     name: string): Promise<ModelAsset> {
+  return buildPartsAsset(source, [{ node: part, submeshes: submesh === undefined ? null : [submesh] }], frame, name)
 }
 
 /** `base`, or `base 2`, `base 3`… — the first name no model in `taken` has. */

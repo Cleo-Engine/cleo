@@ -10,7 +10,7 @@ import { Geometry } from '../src/core/geometry';
 import { Material } from '../src/graphics/material';
 import { Sprite } from '../src/graphics/sprite';
 import { markEditorOnly } from '../src/core/scene/editorNodes';
-import { selectionDrawables, selectionDrawableSets } from '../src/graphics/render/editorOverlays';
+import { partDrawableSets, selectionDrawables, selectionDrawableSets } from '../src/graphics/render/editorOverlays';
 import { Scene } from '../src/core/scene/scene';
 
 // What the selection outline draws for the selected node: its whole subtree, so picking a template instance whose
@@ -98,5 +98,51 @@ describe('selectionDrawables', () => {
         const gone = model('gone');
         gone.visible = false;
         expect(selectionDrawables(gone).models).toEqual([]);
+    });
+});
+
+describe('partDrawableSets', () => {
+    it('draws a sub-mesh part in its ranges alone, and a whole part with its subtree', () => {
+        const scene = new Scene();
+        const body = model('Body'), strap = model('Strap'), other = model('Other');
+        body.addChild(strap);
+        scene.root.addChild(body);
+        scene.root.addChild(other);
+        const glass = { nodeId: body.id, submeshes: [2] };
+        const { primary, others } = partDrawableSets(scene, [glass, { nodeId: body.id, submeshes: [0] }, { nodeId: other.id }], glass);
+        expect(primary.models).toEqual([body]);
+        expect(primary.ranges?.get(body)).toEqual([2]);
+        // Another sub-mesh of the same model is on the others' side, with its own range.
+        expect(others.models).toEqual([body, other]);
+        expect(others.ranges?.get(body)).toEqual([0]);
+        expect(others.ranges?.has(other)).toBe(false);
+    });
+
+    it('merges sub-meshes of one model, and a whole part covers its sub-meshes', () => {
+        const scene = new Scene();
+        const body = model('Body');
+        scene.root.addChild(body);
+        const a = { nodeId: body.id, submeshes: [1] }, b = { nodeId: body.id, submeshes: [3, 0] };
+        const merged = partDrawableSets(scene, [a, b], null);
+        expect(merged.others.models).toEqual([body]);
+        expect(merged.others.ranges?.get(body)).toEqual([0, 1, 3]);
+        const covered = partDrawableSets(scene, [a, { nodeId: body.id }], null);
+        expect(covered.others.models).toEqual([body]);
+        expect(covered.others.ranges?.has(body)).toBe(false);
+        // What the primary draws whole is not drawn again among the others.
+        const whole = partDrawableSets(scene, [a, { nodeId: body.id }], { nodeId: body.id });
+        expect(whole.primary.models).toEqual([body]);
+        expect(whole.others.models).toEqual([]);
+    });
+
+    it('leaves out a part the editor hid, but still walks its children', () => {
+        const scene = new Scene();
+        const body = model('Body'), strap = model('Strap');
+        body.addChild(strap);
+        scene.root.addChild(body);
+        body.editorHidden = true;
+        expect(selectionDrawables(body).models).toEqual([strap]);
+        expect(partDrawableSets(scene, [{ nodeId: body.id, submeshes: [0] }], null).others.models).toEqual([]);
+        expect(partDrawableSets(scene, [], null)).toEqual({ primary: { models: [], sprites: [] }, others: { models: [], sprites: [] } });
     });
 });

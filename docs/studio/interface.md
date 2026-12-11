@@ -316,7 +316,7 @@ disturb your layout.
 | Panel | What it is |
 |---|---|
 | **Viewport** | The 3D or 2D view, plus every overlay and full-panel editor. |
-| **Scene** | The node hierarchy. Becomes **Skeleton** while you edit an animator, a clip or a rig. |
+| **Scene** | The node hierarchy. Becomes **Skeleton** while you edit an animator, a clip or a rig, and **Parts** while you edit a model. |
 | **Scene Elements** | The Add catalog for scene nodes: a category rail beside one list, with search, Recent and Favourites. Scene, landscape and tilemap modes, and in a template. |
 | **UI Elements** | The Add catalog for UI nodes, laid out as Scene Elements. UI mode, and in a template. |
 | **Properties** | The selected node's inspector. When an asset tab is open it edits that asset instead, and its tab is retitled to match: *Material*, *Landscape Material*, *Tileset*, *Sprite Animation*, *Brain*, *Particle System*, *Texture*, *Sound* or *Skeleton*. |
@@ -333,6 +333,7 @@ disturb your layout.
 | **Transitions** | The rules for moving between a piece of music's sections, the tab beside Music (music tab only). See [Transitions](music.md#transitions). |
 | **Surface** | Properties while a surface is open: its name and colour, and the footstep and impact sounds it makes. |
 | **Skeleton** | The bone tree in place of the Scene tree while you edit an animator, a clip or a rig; in a rig tab, Properties too, where the rig's clips, retargeting, sockets and poses live. |
+| **Parts** | The model's meshes and material sub-meshes in place of the Scene tree while you edit a model: pick, hide and save them as models of their own. See [Parts](models-and-materials.md#parts). |
 | **Behaviors** | Script slot, and the node's values for the script's attributes. |
 | **Logger** | The console. |
 | **Assets** | The asset explorer. |

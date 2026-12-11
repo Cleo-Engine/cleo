@@ -168,8 +168,8 @@ export function frameAll(camera: CameraNode, root: Node): boolean {
   return true
 }
 
-/** Frame the box `b` in `camera` without turning it: the body of Frame Selected and Frame All. */
-function frameBoundsKeepingView(camera: CameraNode, b: SubtreeBounds): void {
+/** Frame the box `b` in `camera` without turning it: the body of Frame Selected and Frame All (and a model tab's parts). */
+export function frameBoundsKeepingView(camera: CameraNode, b: SubtreeBounds): void {
   const center = b.center
   if (camera.camera.type === 'orthographic') {
     frameOrtho(camera, center, b.size.map(s => s / 2))

@@ -248,6 +248,8 @@ export class ModelDraw {
         }
         const submeshes = model.submeshes;
         for (let i = 0; i < submeshes.length; i++) {
+            // A part Studio hid in a model tab (ModelNode.hiddenSubmeshes).
+            if (node.isSubmeshHidden(i)) continue;
             // `materials` is parallel to `submeshes` by construction, but indexing it unguarded turns any
             // future disagreement into a mid-frame TypeError rather than a wrong colour. Slot 0 always exists.
             const mat = model.materials[i] ?? model.materials[0];

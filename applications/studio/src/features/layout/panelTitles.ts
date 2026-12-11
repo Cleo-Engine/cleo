@@ -20,10 +20,11 @@ export const PANEL_TITLES: Record<string, string> = {
 };
 
 /** Every title `panelTitle` can return beyond PANEL_TITLES, for the coverage test. */
-export const MODE_PANEL_TITLES = ['Skeleton', 'Material', 'Landscape Material', 'Tileset', 'Brain', 'Particle System', 'Texture', 'Sound', 'Surface', 'Music', 'Dialogue', 'Sprite Animation'] as const;
+export const MODE_PANEL_TITLES = ['Skeleton', 'Parts', 'Material', 'Landscape Material', 'Tileset', 'Brain', 'Particle System', 'Texture', 'Sound', 'Surface', 'Music', 'Dialogue', 'Sprite Animation'] as const;
 
 export function panelTitle(id: string, mode: EditorMode): string {
   if (id === 'scene' && (mode === 'stateMachine' || mode === 'rig' || mode === 'animation')) return 'Skeleton';
+  if (id === 'scene' && mode === 'model') return 'Parts';
   if (id === 'properties') {
     if (mode === 'material') return 'Material';
     if (mode === 'terrainMaterial') return 'Landscape Material';
@@ -101,7 +102,10 @@ const PANEL_DOC_PAGE: Record<string, string> = {
 /** The docs page a panel's content is described on, in a mode. */
 export function panelDocPage(id: string, mode: EditorMode): string {
   if (id === 'viewport') return MODE_DOC_PAGE[mode];
-  if (id === 'scene') return panelTitle(id, mode) === 'Skeleton' ? 'studio/animation' : 'studio/scene-authoring';
+  if (id === 'scene') {
+    const title = panelTitle(id, mode);
+    return title === 'Skeleton' ? 'studio/animation' : title === 'Parts' ? 'studio/models-and-materials' : 'studio/scene-authoring';
+  }
   // Scene-like modes show the node inspector; PropertyEditor declares that page itself, so a model tab's
   // mesh controls (models-and-materials) and its node inspector each resolve where they are documented.
   if (id === 'properties') return MODE_DOC_PAGE[mode];

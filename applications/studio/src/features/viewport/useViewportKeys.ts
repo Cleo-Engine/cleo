@@ -32,6 +32,9 @@ import { matchesKey } from '../keymap/studioKeymap'
 // In UI mode (`ui`) the arrows nudge the selected UI elements one reference pixel (Shift: ten), and H / Alt+H hide and
 // show them in the editor only, keeping the visibility the game shows.
 //
+// In a model tab (`parts`) the keys act on the selected PARTS of the model (models/useModelParts): Delete takes them out
+// of it, Esc deselects them, H / Alt+H / Shift+H hide, show and isolate them, and Ctrl+A selects every part.
+//
 // All but the digits and the arrows are Options ▸ Studio ▸ Keyboard's (keymap/studioKeymap.ts): these are their defaults.
 //
 // Ctrl+A (select all) and the Ctrl+D / C / X / V / G edits are the node actions' own (useSceneNodeActions), which the
@@ -82,6 +85,15 @@ interface Options {
     endNudge: () => void
     hide: () => boolean
     showHidden: () => boolean
+  }
+  /** A model tab's parts (models/useModelParts keys). Each returns whether it handled the key. */
+  parts?: {
+    remove: () => boolean
+    deselect: () => boolean
+    hide: () => boolean
+    showHidden: () => boolean
+    isolate: () => boolean
+    selectAll: () => boolean
   }
 }
 
@@ -279,6 +291,22 @@ export function useViewportKeys(opts: Options): void {
         return
       }
       if (nudge) endNudge()
+
+      // A model tab's parts: before the node keys, which would act on the model's nodes.
+      const parts = live.current.parts
+      if (parts) {
+        if (matchesKey(e, 'selectAll')) { if (parts.selectAll()) e.preventDefault(); return }
+        if (matchesKey(e, 'delete') || (IS_MAC && e.key === 'Backspace' && plain)) {
+          window.setTimeout(() => { if (!e.defaultPrevented) parts.remove() }, 0)
+          return
+        }
+        // Not prevented: the cloth brush's Esc (stop painting) hears it too.
+        if (matchesKey(e, 'deselect')) { if (!dragging) parts.deselect(); return }
+        if (matchesKey(e, 'hide')) { e.preventDefault(); parts.hide(); return }
+        if (matchesKey(e, 'showHidden')) { e.preventDefault(); parts.showHidden(); return }
+        if (matchesKey(e, 'isolate')) { e.preventDefault(); parts.isolate(); return }
+        if (matchesKey(e, 'drop')) return
+      }
 
       if (matchesKey(e, 'delete') || (IS_MAC && e.key === 'Backspace' && plain)) {
         // After every other listener: a water point's Delete, for one, deletes the point and prevents the default.

@@ -85,6 +85,8 @@ interface VfsView {
   folders(): readonly string[]
   /** Where something new lands: the folder being browsed when it is the game's own, else the game's root. */
   landing(): string
+  /** The folder an indexed asset is filed in, if it is indexed. */
+  folderOf?(kind: AssetKind, id: string): string | undefined
 }
 
 let view: VfsView | null = null
@@ -97,6 +99,11 @@ export function registerVfsView(next: VfsView | null): void {
 /** Where something new lands now ('/' before the explorer has loaded). */
 export function landingFolder(): string {
   return view?.landing() ?? '/'
+}
+
+/** The folder asset `id` of `kind` is filed in, when the explorer has indexed it (a new part lands beside its model). */
+export function folderOfAsset(kind: AssetKind, id: string): string | undefined {
+  return view?.folderOf?.(kind, id)
 }
 
 /** Names of the folders directly inside `parent`. */

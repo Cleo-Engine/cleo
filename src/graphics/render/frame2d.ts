@@ -14,7 +14,7 @@ import type { LightingPasses } from './lighting';
 import type { ShadowPasses } from './shadows';
 import type { DecalSubsystem } from './featureSubsystems';
 import type { Sprite2DPasses } from './sprites2d';
-import { selectionDrawableSets, type EditorOverlays } from './editorOverlays';
+import type { EditorOverlays } from './editorOverlays';
 import type { FullscreenPasses } from './fullscreenPasses';
 import type { ViewProjection } from './viewProjection';
 import { PixelUpscaleProgram } from './programs';
@@ -157,7 +157,7 @@ export class Frame2DPasses {
 
         // The selection silhouette: the selected sprites (a 2D scene's models are not drawn, so neither is
         // their outline).
-        const selection = selectionDrawableSets(scene, this._host.selectedNodeIds, this._host.selectedNodeId);
+        const selection = this._overlays.selectionToDraw(scene);
         this._passes.scope('outlineMask');
         this._overlays.renderSelectionMask({ models: [], sprites: selection.primary.sprites },
                                            { models: [], sprites: selection.others.sprites });

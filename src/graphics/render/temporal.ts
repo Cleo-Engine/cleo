@@ -643,8 +643,15 @@ export class TemporalPasses {
             }
 
             // Velocity is per surface, not per material: a merged model is one draw over its whole
-            // index buffer, with no material bound at all.
-            this._passes.recordDraw(pass, node.model.mesh, 0, 0);
+            // index buffer, with no material bound at all -- unless Studio hid some of its parts
+            // (ModelNode.hiddenSubmeshes), whose ranges are then left out.
+            if (node.hiddenSubmeshes && node.model.hasSubmeshes) {
+                const ranges = node.model.submeshes;
+                for (let i = 0; i < ranges.length; i++)
+                    if (!node.isSubmeshHidden(i)) this._passes.recordDraw(pass, node.model.mesh, ranges[i].start, ranges[i].count);
+            } else {
+                this._passes.recordDraw(pass, node.model.mesh, 0, 0);
+            }
         }
 
         this._passes.endFullscreenPass(pass);

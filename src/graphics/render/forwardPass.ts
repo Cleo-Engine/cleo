@@ -39,7 +39,6 @@ import { MAX_SCENE_SNAPSHOTS, planTransparentSteps, type PlanFaces, type PlanIte
 import type { FluidVolumeNode } from '../../core/scene/nodes/fluidVolumeNode';
 import type { FrameFroxels } from './volumetricFog';
 import type { UnderwaterFog } from './water';
-import { selectionDrawableSets } from './editorOverlays';
 
 /** The skinned twin of each forward program that has one. */
 const FORWARD_SKINNED: Readonly<Record<string, string>> = {
@@ -304,10 +303,11 @@ export class ForwardPass {
         // post chain, which is the whole point: nothing between those two moments can see it.
         this._sys.overlays.renderEditorOverlay(scene, helperNodes, gizmoNodes);
 
-        // Selection silhouette mask (consumed by the post-process outline pass): each selected node's whole subtree.
-        const selection = selectionDrawableSets(scene, this._host.selectedNodeIds, this._host.selectedNodeId);
+        // Selection silhouette mask (consumed by the post-process outline pass): each selected node's whole subtree,
+        // or the parts Studio selected, and the part under its pointer.
+        const selection = this._sys.overlays.selectionToDraw(scene);
         this._passes.scope('outlineMask');
-        this._sys.overlays.renderSelectionMask(selection.primary, selection.others);
+        this._sys.overlays.renderSelectionMask(selection.primary, selection.others, selection.hover);
     }
 
     /** Whether a transparent node carries a material that reads the scene colour: Refraction, or a custom one. */
@@ -441,9 +441,10 @@ export class ForwardPass {
         // `EditorOverlays._renderGrid` was only ever reached from the deferred path.
         this._sys.overlays.renderEditorOverlay(scene, helperNodes, gizmoNodes);
 
-        // Selection silhouette mask (consumed by the post-process outline pass): each selected node's whole subtree.
-        const selection = selectionDrawableSets(scene, this._host.selectedNodeIds, this._host.selectedNodeId);
-        this._sys.overlays.renderSelectionMask(selection.primary, selection.others);
+        // Selection silhouette mask (consumed by the post-process outline pass): each selected node's whole subtree,
+        // or the parts Studio selected, and the part under its pointer.
+        const selection = this._sys.overlays.selectionToDraw(scene);
+        this._sys.overlays.renderSelectionMask(selection.primary, selection.others, selection.hover);
     }
 
     /**

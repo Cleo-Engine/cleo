@@ -6,7 +6,7 @@ import { idbGet, idbSet } from '@cleo/app-kit/utils/idb'
 import { scheduleProjectWrite } from '../../utils/projectLifecycle'
 import {
   EMPTY_VFS, LibSnapshot, VfsEntry, VfsIndex, vfsKey,
-  AssetKind, indexByPath, reconcileVfs, repairVfs, baseOf, stemOf, materialInstanceHome,
+  AssetKind, indexByPath, reconcileVfs, repairVfs, baseOf, stemOf, materialInstanceHome, dirOf,
 } from '../../utils/vfs'
 import { pinKey, useCreatorPins } from '../creator/creatorPins'
 import { AssetDeps, sizeOfAsset } from './assetKinds'
@@ -493,6 +493,10 @@ export function VfsProvider({ children }: { children: React.ReactNode }) {
         const wanted = browsedFolderRef.current?.() ?? landingFolderRef.current
         const folders = vfsRef.current.folders
         return landingFolderFor(wanted === '/' || folders.includes(wanted) ? wanted : '/', externalRootsRef.current)
+      },
+      folderOf: (kind, id) => {
+        const entry = vfsRef.current.entries.find(e => e.kind === kind && e.assetId === id)
+        return entry ? dirOf(entry.path) : undefined
       },
     })
     return () => registerVfsView(null)

@@ -22,7 +22,7 @@ const R: i32 = 10;
 
 @group(0) @binding(0) var u_screenTexture_texture: texture_2d<f32>;   // composited scene, linear HDR
 @group(0) @binding(1) var u_screenTexture_sampler: sampler;
-@group(0) @binding(2) var u_maskTexture_texture: texture_2d<f32>;     // silhouette; white = selected
+@group(0) @binding(2) var u_maskTexture_texture: texture_2d<f32>;     // silhouette; red = selected, green = hovered
 @group(0) @binding(3) var u_maskTexture_sampler: sampler;
 // Bindings 4/5 are the colour LUT, declared by chunks/grade.wgsl.
 
@@ -39,6 +39,9 @@ struct OutlinePostUniforms {
     u_purkinjeStrength: f32,
     u_nitsPerUnit: f32,
     u_localExposure: vec4<f32>,
+    // The hovered part, the mask's green (EditorOverlays.renderSelectionMask): x its border's width in pixels,
+    // y that border's opacity, z the opacity of the faint fill over the part itself, w 1 while a part is hovered.
+    u_hover: vec4<f32>,
 };
 @group(1) @binding(0) var<uniform> u_outline: OutlinePostUniforms;
 
@@ -56,37 +59,61 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     // flow, where WGSL forbids `textureSample` and rejects the module — which invalidated `outlinePost`
     // and left the selection outline undrawn. `_outlineMaskFBO` is `mipMap: false`, so level 0 is the
     // only level, and a silhouette read at exact texel offsets never wanted a mip anyway.
-    let center = textureSampleLevel(u_maskTexture_texture, u_maskTexture_sampler, in.uv, 0.0).r;
-    if (center > 0.5) { return vec4<f32>(scene, 1.0); }   // inside the object: leave untouched
+    let center = textureSampleLevel(u_maskTexture_texture, u_maskTexture_sampler, in.uv, 0.0).rg;
+    let hovering = u_outline.u_hover.w > 0.5;
+    let inSelection = center.r > 0.5;
+    let inHover = center.g > 0.5;
+    // Inside a selected object: left untouched, unless a hovered part's border may fall here.
+    if (inSelection && !hovering) { return vec4<f32>(scene, 1.0); }
 
     // The mask holds 1.0 where the PRIMARY selection is and 0.6 where another selected node is
     // (EditorOverlays.renderSelectionMask): the nearest silhouette decides which shade the border takes, the
     // primary winning a tie, so two touching selections each keep their own colour along their own edge.
+    // The hovered part's nearest edge is found in the same walk, from its own channel.
     var best = 1e9;
     var bestValue = 0.0;
+    var bestHover = 1e9;
     for (var y = -R; y <= R; y++) {
         for (var x = -R; x <= R; x++) {
             let d2 = f32(x * x + y * y);
             if (d2 > f32(R * R) || d2 == 0.0) { continue; }
             let uv = in.uv + vec2<f32>(f32(x), f32(y)) * u_outline.u_texelSize;
-            let m = textureSampleLevel(u_maskTexture_texture, u_maskTexture_sampler, uv, 0.0).r;
-            if (m > 0.5 && (d2 < best || (d2 == best && m > bestValue))) {
+            let m = textureSampleLevel(u_maskTexture_texture, u_maskTexture_sampler, uv, 0.0).rg;
+            if (m.r > 0.5 && (d2 < best || (d2 == best && m.r > bestValue))) {
                 best = d2;
-                bestValue = m;
+                bestValue = m.r;
             }
+            if (m.g > 0.5 && d2 < bestHover) { bestHover = d2; }
         }
     }
 
-    let dist = sqrt(best);                          // pixels to the nearest silhouette edge
-    let w = u_outline.u_outlineWidth;
-    let glow = w * 1.25;                            // soft halo beyond the solid core
+    var out = scene;
+    if (!inSelection) {
+        let dist = sqrt(best);                      // pixels to the nearest silhouette edge
+        let w = u_outline.u_outlineWidth;
+        let glow = w * 1.25;                        // soft halo beyond the solid core
 
-    // Solid, anti-aliased core out to `w`, then a faint falloff out to `w + glow`.
-    let core = 1.0 - smoothstep(w - 1.0, w, dist);
-    let halo = (1.0 - smoothstep(w, w + glow, dist)) * 0.4;
-    let a = max(core, halo);
+        // Solid, anti-aliased core out to `w`, then a faint falloff out to `w + glow`.
+        let core = 1.0 - smoothstep(w - 1.0, w, dist);
+        let halo = (1.0 - smoothstep(w, w + glow, dist)) * 0.4;
+        let a = max(core, halo);
 
-    // The other selected nodes' border: the same hue, darker, so the node the inspector shows stands out.
-    let color = select(u_outline.u_outlineColor * 0.6, u_outline.u_outlineColor, bestValue > 0.8);
-    return vec4<f32>(mix(scene, color, a), 1.0);
+        // The other selected nodes' border: the same hue, darker, so the node the inspector shows stands out.
+        let color = select(u_outline.u_outlineColor * 0.6, u_outline.u_outlineColor, bestValue > 0.8);
+        out = mix(out, color, a);
+    }
+
+    // The hovered part: what a click would select. A faint fill over the part, and a thin border just outside
+    // it -- over a selected object too, so a part beside the selection shows where it ends -- in a lighter shade.
+    if (hovering) {
+        let hoverColor = mix(u_outline.u_outlineColor, vec3<f32>(1.0), 0.4);
+        if (inHover) {
+            out = mix(out, hoverColor, u_outline.u_hover.z);
+        } else {
+            let hw = u_outline.u_hover.x;
+            let edge = (1.0 - smoothstep(hw - 1.0, hw, sqrt(bestHover))) * u_outline.u_hover.y;
+            out = mix(out, hoverColor, edge);
+        }
+    }
+    return vec4<f32>(out, 1.0);
 }

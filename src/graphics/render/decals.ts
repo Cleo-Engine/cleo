@@ -304,6 +304,7 @@ export class DecalPasses {
             else {
                 const materials = model.materials, submeshes = model.submeshes;
                 for (let i = 0; i < submeshes.length; i++) {
+                    if (node.isSubmeshHidden(i)) continue;   // a part Studio hid
                     const m = materials[i] ?? materials[0];
                     if (m.config.receiveDecals === false && !m.config.transparent)
                         this._passes.recordDraw(pass, model.mesh, submeshes[i].start, submeshes[i].count, -1, row);

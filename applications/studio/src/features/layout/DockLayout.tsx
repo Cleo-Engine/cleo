@@ -90,10 +90,13 @@ const OLD_DOCK_LAYOUT_KEYS = [
 // 36: the music tab's Transitions moved out of the Music card list into a tab of its own beside Music. Nothing else
 // changed, so a store at 32 to 35 is still read; only its Music tree is dropped (as 23 did for Options), rebuilding that
 // one mode with the new tab.
+// 37: a model tab keeps the Scene panel, as its Parts tree (the model's meshes and material sub-meshes). Nothing else
+// changed, so a store at 32 to 36 is still read; only its Model tree is dropped (as 23 did for Options), rebuilding that
+// one mode with the panel.
 // Addon dock tabs (layout/addonPanels.ts) do NOT move it: they are added and closed at runtime, the way the
 // Debugger is (syncAddonPanels), and every one of them is the one `addonPanel` component, so a stored tree
 // holding one still resolves whether or not its addon is on.
-const LAYOUT_VERSION = 36;
+const LAYOUT_VERSION = 37;
 
 /**
  * One saved arrangement per editor mode. There is deliberately no key for play: play is a restriction
@@ -441,8 +444,10 @@ function loadLayouts(): LayoutStore['layouts'] {
     if (!saved?.layouts) return {};
     // See LAYOUT_VERSION: a stored tree cannot gain or lose a panel, so older arrangements are dropped. A store at 32
     // differs in the Tilemap and Landscape trees and where Saves is; one at 33 in the last two; each of them, and one
-    // at 34, in the Script tree's width; all of them, and one at 35, in the Music tree's Transitions tab.
+    // at 34, in the Script tree's width; all of them, and one at 35, in the Music tree's Transitions tab; all of them,
+    // and one at 36, in the Model tree's Parts panel.
     const version = saved.version as number;
+    if (version >= 32 && version < LAYOUT_VERSION) delete saved.layouts.model;
     if (version === 32 || version === 33) {
       const { tilemap, landscape: _landscape, script: _script, music: _music, ...rest } = saved.layouts;
       return moveSavesInLayouts<EditorMode>(version === 32 ? rest : { ...rest, tilemap });
@@ -455,6 +460,7 @@ function loadLayouts(): LayoutStore['layouts'] {
       const { music: _music, ...rest } = saved.layouts;
       return rest;
     }
+    if (version === 36) return saved.layouts;
     if (version !== LAYOUT_VERSION) return {};
     return saved.layouts;
   } catch {
@@ -576,10 +582,10 @@ export function hiddenPanelIds(
     case 'tilemap':
       hide('uiAdd', 'scripts');
       break;
-    // A model tab edits one thing, so there is no tree to browse: the model node stays selected (the
-    // SELECT_NODE coercion in EngineContext) and Properties hosts both its inspector and its transform.
+    // A model tab browses its model's parts: the Scene panel becomes the Parts tree (see panelTitle), and
+    // Properties hosts the model's own controls above the selected part.
     case 'model':
-      hide(...ADD_PANELS, 'scene', 'scripts');
+      hide(...ADD_PANELS, 'scripts');
       break;
     // A rig is authored the way a skeleton is: the Scene panel becomes its bone tree (see panelTitle) and
     // Properties hosts the rig's own inspector. Unlike `animation` it keeps Properties, which is where its

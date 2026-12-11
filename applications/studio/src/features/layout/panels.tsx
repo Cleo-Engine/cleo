@@ -26,6 +26,8 @@ import SkeletonTree from '../animation/SkeletonTree';
 import { ClipsPanel as AnimClips, VariablesPanel as AnimVariables, StateMachinePanel as AnimStateMachine } from '../animation/StateMachineEditor';
 import TerrainMaterialInspector from '../terrainMaterials/TerrainMaterialInspector';
 import ModelInspector from '../models/ModelInspector';
+import ModelPartsTree from '../models/ModelPartsTree';
+import ModelSelectionInspector from '../models/ModelSelectionInspector';
 import PropertyEditor from '../nodeInspector/propertyEditors/PropertyEditor';
 import MaterialTabEditor from '../materials/MaterialTabEditor';
 import ScriptEditor from '../nodeInspector/scriptEditor/ScriptEditor';
@@ -147,6 +149,8 @@ function ScenePanel(_: IDockviewPanelProps) {
   // In Sequencer mode the tree is a keying root too: its visibility eye keys the node's visibility.
   if (editorMode === 'sequence')
     return <SidePanel scroll={false}><div {...{ [KEYING_ROOT_ATTR]: '' }} className='flex h-full min-h-0 flex-col'><SceneInspector /></div></SidePanel>;
+  // A model tab lists its model's parts: meshes and material sub-meshes (DockLayout retitles the tab Parts).
+  if (editorMode === 'model') return <SidePanel scroll={false}><ModelPartsTree /></SidePanel>;
   return <SidePanel scroll={false}>{skeleton ? <SkeletonTree /> : <SceneInspector />}</SidePanel>;
 }
 
@@ -207,13 +211,14 @@ function PropertiesPanel(_: IDockviewPanelProps) {
   if (editorMode === 'particleSystem') return <SidePanel><ParticleStackPanel /></SidePanel>;
   // Sequencer mode: the node inspector over the open scene, every change a key (see SequenceProperties).
   if (editorMode === 'sequence') return <SidePanel><SequenceProperties node={node} /></SidePanel>;
-  // Mesh mode keeps the normal node inspector below the mesh-level controls (LOD levels + cull).
+  // Model mode keeps the model's own controls (name, LOD levels, cull) above what is selected in it: the model or a
+  // mesh of it, in the node inspector, or a sub-mesh's card (models/ModelSelectionInspector).
   if (editorMode === 'model') return (
     <SidePanel>
       <ModelInspector />
       {/* A LOD level other than 0 is an editor-owned PREVIEW of another asset (only level 0 is saved), so
           it is shown read-only: an edit to it would mark the tab unsaved and then be thrown away. */}
-      {node && <PropertyEditor node={node} readOnly={readOnly || node.isEditorOwned} />}
+      {node && <ModelSelectionInspector node={node} readOnly={readOnly || node.isEditorOwned} />}
     </SidePanel>
   );
 

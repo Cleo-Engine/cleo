@@ -90,7 +90,7 @@ import { GeometryPass } from './render/geometryPass';
 import { ForwardPass } from './render/forwardPass';
 import { Frame2DPasses } from './render/frame2d';
 import type { Camera2DNode } from '../core/scene/nodes/camera2DNode';
-import { EditorOverlays, gridHoverOf, gridShapeOf } from './render/editorOverlays';
+import { EditorOverlays, gridHoverOf, gridShapeOf, type SelectedPart } from './render/editorOverlays';
 import { DebugViews } from './render/debugViews';
 import { Capture } from './render/capture';
 import { MovieCapture } from './render/movieCapture';
@@ -359,6 +359,10 @@ export class Renderer {
     private _selectedNodeId: string | null = null;
     /** Every node Studio has selected, the primary (`_selectedNodeId`) among them: all are outlined and kept from culling. */
     private _selectedNodeIds: ReadonlySet<string> = new Set();
+    /** The selection as parts (setSelectedParts), or null when it is plain nodes. */
+    private _selectedParts: { parts: readonly SelectedPart[]; primary: SelectedPart | null } | null = null;
+    /** The part under Studio's pointer (setHoveredPart). */
+    private _hoveredPart: SelectedPart | null = null;
 
     // Per-pass kill switches for the profiler's A/B bisection, for when GPU timer queries are
     // unavailable. Editor tooling only; a published build never flips these.
@@ -576,6 +580,8 @@ export class Renderer {
             get thumbnailMode() { return renderer._thumbnailMode; },
             get selectedNodeId() { return renderer._selectedNodeId; },
             get selectedNodeIds() { return renderer._selectedNodeIds; },
+            get selectedParts() { return renderer._selectedParts; },
+            get hoveredPart() { return renderer._hoveredPart; },
             get gi() { return renderer._gi; },
         }, this._view, this._targets, this._passes, this._pipelines, this._bindGroups, this._materials, this._projection, this._post, this._decals, this._sprites, this._fullscreen, this._modelDraw, this._subsystems);
         this._frame2D = new Frame2DPasses({
@@ -2398,7 +2404,37 @@ export class Renderer {
         if (main) ids.add(main);
         this._selectedNodeId = main;
         this._selectedNodeIds = ids;
+        this._selectedParts = null;
     }
+
+    /**
+     * Parts of models Studio has selected (a model tab's Parts): each outlined as {@link setSelectedNodes} would
+     * outline its node, except that a part listing `submeshes` is outlined in those sub-meshes (index ranges)
+     * of that model alone. `primary` is outlined brighter, and may be one sub-mesh of a model whose others are
+     * selected too. The parts' nodes are the selected nodes, so they stay exempt from culling.
+     */
+    public setSelectedParts(parts: readonly SelectedPart[], primary?: SelectedPart | null): void {
+        const main = primary === undefined ? (parts.length ? parts[parts.length - 1] : null) : primary;
+        const same = (a: SelectedPart, b: SelectedPart) => a.nodeId === b.nodeId && (a.submeshes ?? []).join(',') === (b.submeshes ?? []).join(',');
+        const list = main && !parts.some(p => same(p, main)) ? [...parts, main] : [...parts];
+        this._selectedNodeId = main?.nodeId ?? null;
+        this._selectedNodeIds = new Set(list.map(p => p.nodeId));
+        this._selectedParts = list.length ? { parts: list, primary: main } : null;
+    }
+
+    /** The selected parts (see {@link setSelectedParts}), or null when the selection is plain nodes. */
+    public get selectedParts(): { parts: readonly SelectedPart[]; primary: SelectedPart | null } | null { return this._selectedParts; }
+
+    /**
+     * The part under Studio's pointer, outlined thin with a faint fill (the part a click would select), or null.
+     * Kept apart from the selection: setting one never changes the other.
+     */
+    public setHoveredPart(part: SelectedPart | null): void {
+        this._hoveredPart = part;
+    }
+
+    /** The hovered part (see {@link setHoveredPart}). */
+    public get hoveredPart(): SelectedPart | null { return this._hoveredPart; }
 
     /** The selected nodes (see {@link setSelectedNodes}). */
     public get selectedNodeIds(): ReadonlySet<string> { return this._selectedNodeIds; }

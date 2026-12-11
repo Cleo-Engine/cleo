@@ -5,7 +5,7 @@ import { setDevice } from '../src/graphics/rhi/deviceHandle';
 import { Geometry } from '../src/core/geometry';
 import { Model } from '../src/graphics/model';
 import { Material } from '../src/graphics/material';
-import { compactRanges, extractSubmesh, withoutSubmesh } from '../src/graphics/modelSplit';
+import { compactRanges, extractSubmesh, extractSubmeshes, rangeBounds, remapSkinnedCloth, withoutSubmesh, withoutSubmeshes } from '../src/graphics/modelSplit';
 
 // Cutting one material range out of a merged mesh — the reverse of modelMerge. A range keeps only the
 // vertices its triangles use, renumbered, with every attribute (joint weights included) carried along.
@@ -104,5 +104,81 @@ describe('extractSubmesh / withoutSubmesh', () => {
         expect(() => extractSubmesh(model, 2)).toThrow(RangeError);
         const single = extractSubmesh(model, 0);
         expect(() => withoutSubmesh(single, 0)).toThrow(RangeError);
+    });
+});
+
+/** Three quads in a row, merged: range i = quad i, each with its own material. */
+function threeQuads() {
+    const positions: number[] = [], uvs: number[] = [];
+    for (const x0 of [0, 2, 4]) {
+        positions.push(x0, 0, 0, x0 + 1, 0, 0, x0 + 1, 1, 0, x0, 1, 0);
+        uvs.push(0, 0, 1, 0, 1, 1, 0, 1);
+    }
+    const normals = new Array(36).fill(0).map((_, i) => (i % 3 === 2 ? 1 : 0));
+    const indices = [0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7, 8, 9, 10, 8, 10, 11];
+    const g = new Geometry(positions, normals, uvs, undefined, undefined, indices, true);
+    const mats = [Material.PBR({ baseColor: [1, 0, 0] }), Material.PBR({ baseColor: [0, 1, 0] }), Material.PBR({ baseColor: [0, 0, 1] })];
+    return { model: new Model(g, mats, [{ start: 0, count: 6 }, { start: 6, count: 6 }, { start: 12, count: 6 }]), mats };
+}
+
+describe('extractSubmeshes / withoutSubmeshes', () => {
+    it('keeps several sub-meshes in their order, each with its material', () => {
+        const { model, mats } = threeQuads();
+        const part = extractSubmeshes(model, [2, 0]);
+        expect(part.materials).toEqual([mats[0], mats[2]]);
+        expect(part.submeshes).toEqual([{ start: 0, count: 6 }, { start: 6, count: 6 }]);
+        expect(part.geometry.vertexCount).toBe(8);
+    });
+
+    it('removes several sub-meshes and keeps the one left as a whole-buffer model', () => {
+        const { model, mats } = threeQuads();
+        const rest = withoutSubmeshes(model, [0, 2, 2]);
+        expect(rest.materials).toEqual([mats[1]]);
+        expect(rest.submeshes).toEqual([]);
+        expect(rest.geometry.vertexCount).toBe(4);
+    });
+
+    it('refuses an empty list, every sub-mesh, and an index that does not exist', () => {
+        const { model } = threeQuads();
+        expect(() => extractSubmeshes(model, [])).toThrow(RangeError);
+        expect(() => withoutSubmeshes(model, [0, 1, 2])).toThrow(RangeError);
+        expect(() => extractSubmeshes(model, [3])).toThrow(RangeError);
+        expect(() => withoutSubmeshes(model, [-1])).toThrow(RangeError);
+    });
+
+    it('maps each kept vertex to its new number, and the dropped ones to -1', () => {
+        const c = compactRanges(threeQuads().model.geometry, [{ start: 12, count: 6 }]);
+        expect(Array.from(c.vertexMap.slice(8))).toEqual([0, 1, 2, 3]);
+        expect(Array.from(c.vertexMap.slice(0, 8)).every(v => v === -1)).toBe(true);
+    });
+});
+
+describe('remapSkinnedCloth', () => {
+    it('keeps the cloth vertices still there, renumbered, with their weights and backstops', () => {
+        const map = new Int32Array([-1, -1, 0, 1]);
+        const cloth = { vertices: [0, 2, 3], weights: [0.1, 0.5, 1], backstops: [0, 0.2, 0.3], maxDistance: 0.25, stiffness: 0.8 };
+        const out = remapSkinnedCloth(cloth, map)!;
+        expect(out.vertices).toEqual([0, 1]);
+        expect(out.weights).toEqual([0.5, 1]);
+        expect(out.backstops).toEqual([0.2, 0.3]);
+        expect(out.stiffness).toBe(0.8);
+        expect(cloth.vertices).toEqual([0, 2, 3]);
+    });
+
+    it('is null when no cloth vertex is left, or there was no cloth', () => {
+        expect(remapSkinnedCloth({ vertices: [0], weights: [1], maxDistance: 1 }, new Int32Array([-1, 0]))).toBeNull();
+        expect(remapSkinnedCloth(null, new Int32Array(2))).toBeNull();
+    });
+});
+
+describe('rangeBounds', () => {
+    it('bounds only the vertices the ranges use', () => {
+        const g = threeQuads().model.geometry;
+        expect(rangeBounds(g, [{ start: 6, count: 6 }])).toEqual({ min: [2, 0, 0], max: [3, 1, 0] });
+        expect(rangeBounds(g, [{ start: 0, count: 6 }, { start: 12, count: 6 }])).toEqual({ min: [0, 0, 0], max: [5, 1, 0] });
+    });
+
+    it('is null for ranges with no triangle', () => {
+        expect(rangeBounds(threeQuads().model.geometry, [{ start: 0, count: 0 }])).toBeNull();
     });
 });

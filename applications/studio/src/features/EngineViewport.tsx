@@ -27,6 +27,8 @@ import { GizmoModeControls } from "@cleo/app-kit/gizmo/GizmoModeControls";
 import LandscapeBrush from "./landscape/LandscapeBrush";
 import ClothBrush from "./models/ClothBrush";
 import ClothWeightOverlay from "./models/ClothWeightOverlay";
+import ModelPartsViewport, { type ModelPartViewportHandlers } from "./models/ModelPartsViewport";
+import { usePartGizmoOff } from "./models/partStore";
 import LandscapeToolbar from "./landscape/LandscapeToolbar";
 import TilemapBrush from "./tilemap/TilemapBrush";
 import TilemapToolbar from "./tilemap/TilemapToolbar";
@@ -177,6 +179,18 @@ export default function EngineViewport() {
     const closePlant = useCallback(() => setPlantTarget(null), []);
     const openNodeMenuRef = useRef<(event: MouseEvent, ids: string[]) => void>(() => {});
     openNodeMenuRef.current = (event, ids) => viewportMenu.open(event, nodeActions.nodeEntries(ids));
+    // A model tab picks PARTS of its model (models/ModelPartsViewport): it takes the click, the right-click and the keys.
+    const modelPartsRef = useRef<ModelPartViewportHandlers | null>(null);
+    const modelPartKeys = useMemo(() => ({
+        remove: () => modelPartsRef.current?.keys.remove() ?? false,
+        deselect: () => modelPartsRef.current?.keys.deselect() ?? false,
+        hide: () => modelPartsRef.current?.keys.hide() ?? false,
+        showHidden: () => modelPartsRef.current?.keys.showHidden() ?? false,
+        isolate: () => modelPartsRef.current?.keys.isolate() ?? false,
+        selectAll: () => modelPartsRef.current?.keys.selectAll() ?? false,
+    }), []);
+    // A sub-mesh cannot move apart from its mesh: no gizmo while one is selected.
+    const partGizmoOff = usePartGizmoOff(editorMode === 'model' ? activeTabId : null);
     // Read by the pointer handlers below, which are not rebuilt when the selection changes.
     const selectedIdRef = useRef(selectedNode);
     selectedIdRef.current = selectedNode;
@@ -329,6 +343,8 @@ export default function EngineViewport() {
             if (inOverlay(event.target)) return;
             if (wasDraggingRef.current) { wasDraggingRef.current = false; setIsDragging(false); return; }
             if (isPlayMode && !isSimulating) return;
+            // A model tab: the part under the pointer and its menu (models/ModelPartsViewport).
+            if (editorMode === 'model') { modelPartsRef.current?.contextMenu(event); return; }
             // Landscape mode: a right-click on a plant opens its rule's quick popup (FoliageRulePopover).
             if (editorMode === 'landscape') { openPlantAt(event); return; }
             if (editorMode !== 'scene' && editorMode !== 'template') return;
@@ -384,7 +400,7 @@ export default function EngineViewport() {
             // Ctrl/Cmd + left: box select (a click without a drag toggles the node, in handleClick). The Studio camera
             // stands down at once, so the press never turns the view.
             if (event.button === 0 && (event.ctrlKey || event.metaKey) && !event.defaultPrevented
-                && (editorMode === 'scene' || editorMode === 'template') && (!isPlayMode || isSimulating)) {
+                && (editorMode === 'scene' || editorMode === 'template' || editorMode === 'model') && (!isPlayMode || isSimulating)) {
                 marqueeRef.current = { x: event.clientX, y: event.clientY, active: false };
                 InputSystem.instance.disableMap('EditorCamera');
             }
@@ -449,6 +465,9 @@ export default function EngineViewport() {
                         if (camera && rect) {
                             const viewProj = Vec.mat4.multiply(Vec.mat4.create(), camera.projectionMatrix, camera.viewMatrix);
                             inspectedScene.root.updateTransforms(null);
+                            const screenBox = { x0: box.x - rect.left, y0: box.y - rect.top, x1: event.clientX - rect.left, y1: event.clientY - rect.top };
+                            // A model tab boxes its parts: sub-meshes and meshes (models/ModelPartsViewport).
+                            if (editorMode === 'model') { modelPartsRef.current?.boxSelect(viewProj, rect.width, rect.height, screenBox); setDragStartPos(null); return; }
                             const hits = boxSelectIds(viewProj, rect.width, rect.height, {
                                 x0: box.x - rect.left, y0: box.y - rect.top, x1: event.clientX - rect.left, y1: event.clientY - rect.top,
                             }, boxCandidates());
@@ -490,6 +509,8 @@ export default function EngineViewport() {
             if (action === 'deselect') { eventEmitter.emit('SELECT_NODE', null); return; }
 
             try {
+                // A model tab selects the part under the pointer (models/ModelPartsViewport).
+                if (editorMode === 'model') { modelPartsRef.current?.click(event); return; }
                 const picked = pickAt(event);
                 if (picked === undefined) return;
                 // Ctrl/Cmd-click toggles a node in or out of the selection and Shift-click adds it, as in the Scene
@@ -695,12 +716,13 @@ export default function EngineViewport() {
     }, [editorMode, eventEmitter, editorScene, selectedNode, editingTemplate]);
     useViewportKeys({
         instance, scene: editorScene, emitter: eventEmitter, viewportRef, selectedNode, quietly,
-        enabled: (editorMode === 'scene' || editorMode === 'template' || editorMode === 'ui') && !isPlayMode,
+        enabled: (editorMode === 'scene' || editorMode === 'template' || editorMode === 'ui' || editorMode === 'model') && !isPlayMode,
         scopeKey: viewportScope,
         actions: nodeActions,
         pixelZoom: pixelZoomOfView,
         nudgeSnap: snap2DFor,
         ui: uiKeys,
+        parts: editorMode === 'model' ? modelPartKeys : undefined,
     });
     // Tab between Scene and Tilemap / Landscape mode, and the painting mode painting the selected map.
     useEditModes(viewportRef);
@@ -721,7 +743,7 @@ export default function EngineViewport() {
     const groupTransform = useGroupTransform({
         selectedNode,
         scene: editorScene, emitter: eventEmitter,
-        enabled: (editorMode === 'scene' || editorMode === 'template') && !isPlayMode,
+        enabled: (editorMode === 'scene' || editorMode === 'template' || editorMode === 'model') && !isPlayMode,
         duplicateFor: nodeActions.duplicateFor, movable: nodeActions.movable,
     });
 
@@ -1160,7 +1182,7 @@ export default function EngineViewport() {
                 )}
             </div>}
             {showGizmo && <TransformGizmo
-                selectedNodeId={editingShape ? null : (pivotProxyId ?? selectedNode)}
+                selectedNodeId={editingShape || partGizmoOff ? null : (pivotProxyId ?? selectedNode)}
                 onTransformChange={handleTransformChange}
                 viewportRef={viewportRef}
                 duplicates
@@ -1216,6 +1238,7 @@ export default function EngineViewport() {
             {editorMode === 'model' && <>
                 <ClothBrush viewportRef={viewportRef} />
                 <ClothWeightOverlay />
+                <ModelPartsViewport viewportRef={viewportRef} handlers={modelPartsRef} />
             </>}
             {editorMode === 'landscape' && <>
                 <LandscapeBrush viewportRef={viewportRef} />

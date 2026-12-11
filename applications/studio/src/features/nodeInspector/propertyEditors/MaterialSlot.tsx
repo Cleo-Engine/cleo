@@ -17,16 +17,18 @@ import InlineInstanceEditor from '../../materials/InlineInstanceEditor'
 // has exactly one slot, and it only takes PBR materials: every link path below goes through
 // `canLinkMaterial`, so a Basic/Default/Cel/custom material is refused out loud rather than accepted and
 // then projected as plain white.
-export default function MaterialSlot(props: { node: Node }) {
+export default function MaterialSlot(props: { node: Node; submeshes?: readonly number[] }) {
   const [, force] = useState(0) // node mutations don't trigger React; bump to re-read the links
 
   const model = (props.node as any).model
   const count: number = Math.max(1, model?.materials?.length ?? 1)
   const linkedIds = getMaterialIdsOf(props.node)
+  // Only some sub-meshes' slots: a model tab's selected sub-meshes (models/ModelSelectionInspector).
+  const shown = props.submeshes ? props.submeshes.filter(i => i >= 0 && i < count) : Array.from({ length: count }, (_, i) => i)
 
   return (
-    <Collapsable title={count > 1 ? `Materials (${count})` : 'Material'} doc='Material' icon={<MaterialIcon />} iconClassName={ICON_CATEGORY_TEXT.geometry} persistKey='materialSlot'>
-      {Array.from({ length: count }, (_, i) => (
+    <Collapsable title={shown.length > 1 ? `Materials (${shown.length})` : 'Material'} doc='Material' icon={<MaterialIcon />} iconClassName={ICON_CATEGORY_TEXT.geometry} persistKey='materialSlot'>
+      {shown.map(i => (
         <Slot
           key={i}
           node={props.node}

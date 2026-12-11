@@ -10,7 +10,8 @@ import type { RenderPassEncoder } from '../rhi/device';
 import { device } from '../rhi/deviceHandle';
 import type { Buffer as RhiBuffer, RenderTarget } from '../rhi/resources';
 import { OVERLAY_BLEND, OVERLAY_COMPOSITE_BLEND, BufferUsage } from '../rhi/types';
-import type { DepthStencilState } from '../rhi/types';
+import type { BlendState, DepthStencilState } from '../rhi/types';
+import { drawRanges } from '../modelSplit';
 import { ModelDraw } from './modelDraw';
 import type { MaterialDrawState } from './modelDraw';
 import { DEPTH_ALWAYS, DEPTH_TEST, DEPTH_WRITE, PipelineMemo } from './pipelineCache';
@@ -47,6 +48,13 @@ export interface EditorOverlaysHost {
     readonly selectedNodeId: string | null;
     /** Every selected node, the primary among them (Renderer.setSelectedNodes). */
     readonly selectedNodeIds: ReadonlySet<string>;
+    /**
+     * The selection as parts (Renderer.setSelectedParts): some of a model's sub-meshes rather than its whole
+     * subtree. Null when the selection is plain nodes.
+     */
+    readonly selectedParts: { parts: readonly SelectedPart[]; primary: SelectedPart | null } | null;
+    /** The part under Studio's pointer (Renderer.setHoveredPart), outlined thinner; null for none. */
+    readonly hoveredPart: SelectedPart | null;
     /** The GI Volumes, which draw their own probes (they hold the atlases the spheres are lit from). */
     readonly gi: GiSubsystem;
 }
@@ -67,15 +75,19 @@ export function selectionDrawables(root: Node | null | undefined): { models: Mod
     const models: ModelNode[] = [];
     const sprites: SpriteNode[] = [];
     const walk = (node: Node) => {
-        if (!node.visible) return;
+        // A branch that is not drawn is left out whole; a node the editor hid on its own (Node.editorHidden,
+        // a model tab's hidden part) is left out alone, its children answering for themselves.
+        if (!node.branchVisible) return;
         if (isEditorOnlyNode(node)) {
-            if (node instanceof SpriteNode && node.editorIcon) sprites.push(node);
+            if (node instanceof SpriteNode && node.editorIcon && node.visible) sprites.push(node);
             return;
         }
-        if (node instanceof ModelNode) {
-            if (!node.shadowOnly && !node.isTerrainChunk) models.push(node);
-        } else if (node instanceof SpriteNode) {
-            if (!node.shadowOnly) sprites.push(node);
+        if (node.visible) {
+            if (node instanceof ModelNode) {
+                if (!node.shadowOnly && !node.isTerrainChunk) models.push(node);
+            } else if (node instanceof SpriteNode) {
+                if (!node.shadowOnly) sprites.push(node);
+            }
         }
         for (const child of node.children) walk(child);
     };
@@ -83,8 +95,58 @@ export function selectionDrawables(root: Node | null | undefined): { models: Mod
     return { models, sprites };
 }
 
-/** What the selection outline draws, split by how it is outlined: see {@link selectionDrawableSets}. */
-export interface SelectionDrawables { models: ModelNode[]; sprites: SpriteNode[] }
+/**
+ * What the selection outline draws, split by how it is outlined: see {@link selectionDrawableSets}. `ranges`
+ * narrows a model to some of its sub-meshes (by index); a model not in it is drawn whole.
+ */
+export interface SelectionDrawables { models: ModelNode[]; sprites: SpriteNode[]; ranges?: Map<ModelNode, readonly number[]> }
+
+/**
+ * A selected PART of a model (Renderer.setSelectedParts): node `nodeId` with everything under it, or, given
+ * `submeshes`, only those sub-meshes (index ranges) of that model node.
+ */
+export interface SelectedPart { nodeId: string; submeshes?: readonly number[] }
+
+/** {@link selectionDrawables} for parts: a whole part draws its subtree; a sub-mesh part just its ranges. */
+function partDrawables(scene: Scene, part: SelectedPart, into: SelectionDrawables, seen: Set<object>): void {
+    const node = scene.getNodeById(part.nodeId);
+    if (!node) return;
+    if (part.submeshes && node instanceof ModelNode) {
+        if (!node.visible || seen.has(node)) return;
+        const ranges = into.ranges ?? (into.ranges = new Map());
+        const had = ranges.get(node);
+        if (!had) into.models.push(node);
+        const merged = new Set([...(had ?? []), ...part.submeshes]);
+        ranges.set(node, [...merged].sort((a, b) => a - b));
+        return;
+    }
+    const { models, sprites } = selectionDrawables(node);
+    for (const m of models) if (!seen.has(m)) {
+        seen.add(m);
+        // A whole part covers any sub-mesh of it listed before.
+        if (into.ranges?.delete(m)) continue;
+        into.models.push(m);
+    }
+    for (const sp of sprites) if (!seen.has(sp)) { seen.add(sp); into.sprites.push(sp); }
+}
+
+/**
+ * The outline of a part selection: the primary part's drawables and the other parts'. A sub-mesh of a model
+ * can be on one side while another sub-mesh of the same model is on the other.
+ */
+export function partDrawableSets(scene: Scene, parts: readonly SelectedPart[], primary: SelectedPart | null)
+    : { primary: SelectionDrawables; others: SelectionDrawables } {
+    const samePart = (a: SelectedPart, b: SelectedPart | null) =>
+        !!b && a.nodeId === b.nodeId && (a.submeshes ?? null)?.join(',') === (b.submeshes ?? null)?.join(',');
+    const primarySet: SelectionDrawables = { models: [], sprites: [] };
+    const others: SelectionDrawables = { models: [], sprites: [] };
+    const seenPrimary = new Set<object>();
+    if (primary) partDrawables(scene, primary, primarySet, seenPrimary);
+    // What the primary draws whole is not drawn again among the others.
+    const seenOthers = new Set<object>(seenPrimary);
+    for (const part of parts) if (!samePart(part, primary)) partDrawables(scene, part, others, seenOthers);
+    return { primary: primarySet, others };
+}
 
 /**
  * {@link selectionDrawables} for several selected nodes: the primary's (the node the inspector and gizmo act on,
@@ -106,9 +168,18 @@ export function selectionDrawableSets(scene: Scene, ids: Iterable<string>, prima
     return { primary, others };
 }
 
-/** The mask value of the primary selection and of the rest: outlinePost.wgsl tells them apart by it. */
-const MASK_PRIMARY = [1.0, 1.0, 1.0];
-const MASK_OTHER = [0.6, 0.6, 0.6];
+/**
+ * The mask values outlinePost.wgsl reads: the primary selection and the rest in red (1 and 0.6), the hovered part
+ * in green. Drawn with {@link MASK_MAX_BLEND}, so a hovered part over a selected one keeps both.
+ */
+const MASK_PRIMARY = [1.0, 0.0, 0.0];
+const MASK_OTHER = [0.6, 0.0, 0.0];
+const MASK_HOVER = [0.0, 1.0, 0.0];
+/** Per channel the larger of what is there and what is drawn: the selection's red and the hover's green add up. */
+const MASK_MAX_BLEND: BlendState = {
+    color: { srcFactor: 'one', dstFactor: 'one', operation: 'max' },
+    alpha: { srcFactor: 'one', dstFactor: 'one', operation: 'max' },
+};
 
 /** A grid's cells as Renderer.setGridSpacing takes them: their kind, and a hexagon's layout (cellMath's GridSpec). */
 export interface GridShapeSpec {
@@ -332,10 +403,16 @@ export class EditorOverlays {
      * outlined. Draws exactly the models and sprites given: the callers pass {@link selectionDrawableSets} of
      * the selection, so a template instance whose root is a plain node is outlined as one shape. The others go
      * first, so the primary's white wins where two silhouettes overlap. Sets `_post.outlineActive`.
+     * `hover` is the part under Studio's pointer, written to the mask's green channel for its own thinner
+     * border; a model listed with `ranges` is drawn in those sub-meshes alone. A sub-mesh Studio hid
+     * (ModelNode.hiddenSubmeshes) is never drawn.
      */
-    public renderSelectionMask(primary: SelectionDrawables, others: SelectionDrawables = { models: [], sprites: [] }): void {
+    public renderSelectionMask(primary: SelectionDrawables, others: SelectionDrawables = { models: [], sprites: [] },
+                               hover: SelectionDrawables = { models: [], sprites: [] }): void {
+        const hovering = hover.models.length > 0 || hover.sprites.length > 0;
+        this._post.outlineHoverActive = hovering;
         this._post.outlineActive = primary.models.length > 0 || primary.sprites.length > 0
-            || others.models.length > 0 || others.sprites.length > 0;
+            || others.models.length > 0 || others.sprites.length > 0 || hovering;
 
         // Opened and cleared even with nothing selected, or a silhouette from the previous selection
         // survives. `clearValue`, not the standing clear colour: the mask wants transparent black.
@@ -353,20 +430,40 @@ export class EditorOverlays {
             // One pipeline per SOURCE material, never one for the pass: the buffer was interleaved for
             // whichever program the mesh was built for (Basic 20 bytes per vertex, PBR 56). `builtFor`
             // is `material.type` for SKINNED meshes too, not the `animated ? null` used elsewhere here.
-            const drawWith = (mesh: Mesh, builtFor: string | null, model: mat4) => {
+            // Max-blended rather than written over: the selection lives in red and the hover in green, and a
+            // pixel can hold both.
+            const pipelineFor = (builtFor: string | null) => {
                 const pipeline = this._pipelines.get('outline', OutlineProgram, {
-                    depthStencil: depthAlways, vertex: 'model', builtFor,
+                    depthStencil: depthAlways, vertex: 'model', builtFor, blend: MASK_MAX_BLEND,
                 });
                 pass.setPipeline(pipeline);
+            };
+            const drawWith = (mesh: Mesh, builtFor: string | null, model: mat4) => {
+                pipelineFor(builtFor);
                 this._shaderManager.setUniform('u_model', model);
                 this._passes.recordDraw(pass, mesh, 0, 0);
+            };
+            // A model: whole, or the sub-meshes `only` lists, never one Studio hid.
+            const drawModel = (node: ModelNode, only: readonly number[] | undefined) => {
+                const model = node.model;
+                if (!only && !node.hiddenSubmeshes) { drawWith(model.mesh, model.material.type, node.worldTransform); return; }
+                const ranges = drawRanges(model);
+                pipelineFor(model.material.type);
+                this._shaderManager.setUniform('u_model', node.worldTransform);
+                for (const i of only ?? ranges.map((_, k) => k)) {
+                    const r = ranges[i];
+                    if (!r || node.isSubmeshHidden(i)) continue;
+                    // One range drawn whole is the draw with no range at all.
+                    if (ranges.length === 1) this._passes.recordDraw(pass, model.mesh, 0, 0);
+                    else this._passes.recordDraw(pass, model.mesh, r.start, r.count);
+                }
             };
 
             const drawSet = (set: SelectionDrawables, mask: number[]) => {
                 this._shaderManager.setUniform('u_outlineColor', mask);
                 for (const node of set.models) {
                     if (!node.initialized || !node.model) continue;
-                    drawWith(node.model.mesh, node.model.material.type, node.worldTransform);
+                    drawModel(node, set.ranges?.get(node));
                 }
 
                 // Sprites (preserving billboard constraints) through the quad the batched sprite pass draws: a
@@ -380,10 +477,25 @@ export class EditorOverlays {
                     else drawWith(this._sprites.spriteQuad, 'sprite', this._sprites.spriteBillboardMatrix(node));
                 }
             };
+            drawSet(hover, MASK_HOVER);
             drawSet(others, MASK_OTHER);
             drawSet(primary, MASK_PRIMARY);
         }
         this._passes.endFullscreenPass(pass);
+    }
+
+    /**
+     * What this frame's selection mask draws, from the renderer's selection: its parts when Studio selected
+     * parts (Renderer.setSelectedParts), else each selected node's subtree; and the hovered part.
+     */
+    public selectionToDraw(scene: Scene): { primary: SelectionDrawables; others: SelectionDrawables; hover: SelectionDrawables } {
+        const parts = this._host.selectedParts;
+        const { primary, others } = parts
+            ? partDrawableSets(scene, parts.parts, parts.primary)
+            : selectionDrawableSets(scene, this._host.selectedNodeIds, this._host.selectedNodeId);
+        const hovered = this._host.hoveredPart;
+        const hover = hovered ? partDrawableSets(scene, [hovered], hovered).primary : { models: [], sprites: [] };
+        return { primary, others, hover };
     }
 
     /**

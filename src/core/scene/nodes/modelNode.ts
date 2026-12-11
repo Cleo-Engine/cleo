@@ -1,6 +1,7 @@
 import { AnimatedModel, type Skin } from "../../../animation/animatedModel";
 import { AnimationMapping, AnimationStateMachine, Animator } from "../../../animation/animator";
-import { Model } from "../../../graphics/model";
+import { Model, submeshOfTriangle, type Submesh } from "../../../graphics/model";
+import { drawRanges, rangeBounds } from "../../../graphics/modelSplit";
 import { ShaderManager } from "../../../graphics/systems/shaderManager";
 import { geometryAttributesFor } from '../../../graphics/rhi/vertexLayouts';
 import type { RagdollOptions } from "../../../physics/ragdoll";
@@ -21,6 +22,18 @@ import type { NodeType } from "./nodeType";
  * anything asking how big a model actually is must divide it back out.
  */
 export const SKINNED_BOUNDS_MARGIN = 1.75;
+
+/** A hit on a model's own geometry (ModelNode.raycastGeometry). */
+export interface ModelGeometryHit {
+    /** World units along the ray. */
+    distance: number;
+    /** World-space point. */
+    point: vec3;
+    /** The triangle hit: its index-buffer offset / 3. */
+    triangle: number;
+    /** The sub-mesh (index range) the triangle lies in; 0 for a model drawn in one range. */
+    submesh: number;
+}
 
 /** Per skin: where its mesh's raw vertices are DRAWN at rest, or null when that is where they sit. */
 const bindToModel = new WeakMap<Skin, mat4 | null>();
@@ -304,6 +317,102 @@ export class ModelNode extends Node {
         // Geometry with no triangles → fall back to AABB picking.
         return bvh.triangleCount > 0 ? bvh : null;
     }
+
+    // ---- Studio's hidden sub-meshes (a model tab's Hide / Isolate on a part) ----
+
+    private _hiddenSubmeshes: Set<number> | null = null;
+    private _hiddenSubmeshesVersion = 0;
+
+    /**
+     * The sub-meshes (index ranges of a multi-material model) the editor has hidden: they are not drawn, cast
+     * no shadow and are not picked. Null when none is. Studio-only, like {@link Node.editorHidden}: no event,
+     * never saved. A model drawn in one range is hidden whole with `editorHidden` instead.
+     */
+    public get hiddenSubmeshes(): ReadonlySet<number> | null { return this._hiddenSubmeshes; }
+    /** Goes up on every change of {@link hiddenSubmeshes}, so a cache keyed on what is drawn (shadows) notices. */
+    public get hiddenSubmeshesVersion(): number { return this._hiddenSubmeshesVersion; }
+    /** Hide exactly `indices` (an empty or null list shows them all). */
+    public setHiddenSubmeshes(indices: Iterable<number> | null): void {
+        const next = indices ? new Set([...indices].filter(i => Number.isInteger(i) && i >= 0)) : null;
+        const same = (next?.size ?? 0) === (this._hiddenSubmeshes?.size ?? 0)
+            && (!next || [...next].every(i => this._hiddenSubmeshes!.has(i)));
+        if (same) return;
+        this._hiddenSubmeshes = next && next.size ? next : null;
+        this._hiddenSubmeshesVersion++;
+    }
+    /** Whether sub-mesh `i` is hidden by the editor. */
+    public isSubmeshHidden(i: number): boolean {
+        return this._hiddenSubmeshes !== null && this._hiddenSubmeshes.has(i);
+    }
+    /**
+     * A test that keeps the triangles a pick may hit -- those outside every hidden sub-mesh -- or undefined
+     * when none is hidden (every triangle counts). Raycaster.raycast and {@link raycastGeometry} pass it to
+     * BVH.raycast, so a click goes through a hidden part to what is behind it.
+     */
+    public triangleFilter(): ((triangle: number) => boolean) | undefined {
+        const hidden = this._hiddenSubmeshes;
+        if (!hidden || !this._model.submeshes.length) return undefined;
+        const ranges = this._model.submeshes;
+        return (triangle: number) => !hidden.has(submeshOfTriangle(ranges, triangle));
+    }
+
+    /**
+     * The transform the GPU carries this model's raw vertices by: the world matrix, and for a skinned model the
+     * skin's matrix as the animator holds it (the first joint's; at rest every joint holds the same one).
+     * Exact for a static model and for a skinned one at rest or unposed -- the pose a model tab shows -- and
+     * a rigid approximation of a posed one.
+     */
+    public drawnTransform(out: mat4 = mat4.create()): mat4 {
+        const bone = this._model instanceof AnimatedModel ? this._animator?.getFinalBoneMatrices()[0] : undefined;
+        return bone ? mat4.multiply(out, this.worldTransform, bone) : mat4.copy(out, this.worldTransform);
+    }
+
+    /**
+     * The nearest triangle of this model's OWN geometry under a world-space ray, skinned models included (see
+     * {@link drawnTransform}), with the sub-mesh it lies in. Hidden sub-meshes are passed through unless
+     * `includeHidden`; a node the editor hid, or one not drawn, is never hit. `distance` is world units.
+     */
+    public raycastGeometry(ray: { origin: vec3; direction: vec3 }, options: { includeHidden?: boolean } = {}): ModelGeometryHit | null {
+        if (!this.visible || this._model.geometry.indices.length === 0) return null;
+        const transform = this.drawnTransform(ModelNode._raycastScratch);
+        const inv = mat4.invert(mat4.create(), transform);
+        if (!inv) return null;
+        // As Raycaster.raycastBVH: the origin as a point, the direction as a vector with its scale kept and never
+        // renormalized, so the hit's `t` is already a world distance.
+        const origin = vec3.transformMat4(vec3.create(), ray.origin, inv);
+        const linear = mat4.clone(inv);
+        linear[12] = 0; linear[13] = 0; linear[14] = 0;
+        const direction = vec3.transformMat4(vec3.create(), ray.direction, linear);
+        const hit = this._model.geometry.bvh.raycast(origin, direction, options.includeHidden ? undefined : this.triangleFilter());
+        if (!hit) return null;
+        const point = vec3.scaleAndAdd(vec3.create(), ray.origin, ray.direction, hit.t);
+        return { distance: hit.t, point, triangle: hit.triangle, submesh: submeshOfTriangle(this._model.submeshes, hit.triangle) };
+    }
+
+    /**
+     * The world-space box of sub-meshes `indices` (every range when absent) as drawn (see
+     * {@link drawnTransform}): the corners of their own-space box carried to the world. Null when they hold
+     * no triangle.
+     */
+    public getSubmeshBounds(indices?: readonly number[]): { min: vec3; max: vec3 } | null {
+        const all = drawRanges(this._model);
+        const ranges = indices ? indices.map(i => all[i]).filter((r): r is Submesh => !!r) : all;
+        const local = rangeBounds(this._model.geometry, ranges);
+        if (!local) return null;
+        const transform = this.drawnTransform(ModelNode._raycastScratch);
+        const min = vec3.fromValues(Infinity, Infinity, Infinity);
+        const max = vec3.fromValues(-Infinity, -Infinity, -Infinity);
+        const corner = vec3.create();
+        for (let i = 0; i < 8; i++) {
+            vec3.set(corner, (i & 1) ? local.max[0] : local.min[0], (i & 2) ? local.max[1] : local.min[1], (i & 4) ? local.max[2] : local.min[2]);
+            vec3.transformMat4(corner, corner, transform);
+            vec3.min(min, min, corner);
+            vec3.max(max, max, corner);
+        }
+        return { min, max };
+    }
+
+    private static readonly _raycastScratch: mat4 = mat4.create();
 
     /** What `_worldSphere` was last computed from: the transform version and the object-space bounds. */
     private _sphereVersion = -1;

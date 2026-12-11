@@ -54,7 +54,7 @@ import { getScreenMaterialIds, applyScreenMaterials } from "../utils/screenMater
 import { TerrainMaterialAsset, buildTerrainMaterialAsset, parseTerrainMaterialAsset, applyTerrainMaterialToLayer, collectTerrainMaterialTextureIds, syncSlotMaterialInTerrain, withSyncedSlotMaterial, syncLandscapeMaterialLayers } from "../utils/terrainMaterials";
 import { buildFoliageRuleFromModelAsset } from "../utils/foliageRules";
 import { runtimeReactionSets, reactionsUsePose } from '../utils/reactionSets';
-import { ModelAsset, ModelLodDef, MODEL_ID_VAR, buildModelAsset, instantiateModelAsset, separateSubModels, mergeSubModels, groupSubModels, recenterIfOffOrigin, rescaleLodDistances, nodeJsonHasSkinnedModel, lodLevelJson, nodeJsonHasModel, modelIdOf, refreshModelClips, assetWithClipAdded, assetWithClipRenamed, assetWithClipRemoved, assetWithClipRootMotion, assetWithBoneNames, assetWithIkRig, assetWithSockets, assetWithRagdollProfile, assetWithReactionSets, flattenModelAsset, skinnedModelJsonOf, skinnedModelJsonsOf, assetWithoutEmbeddedClips, modelAssetHasLodBehavior, modelInstanceShape, applyModelTransformDelta, readModelBaseTrs, modelNodeOf, LOD_CULL_MARGIN, DEFAULT_IMPOSTOR_DISTANCE, buildPartAsset, submeshNodeJson, uniqueModelName, lodLevelMaterialLinks, withLevelLinks, type ModelPart } from "../utils/models";
+import { ModelAsset, ModelLodDef, MODEL_ID_VAR, buildModelAsset, instantiateModelAsset, separateSubModels, mergeSubModels, groupSubModels, recenterIfOffOrigin, rescaleLodDistances, nodeJsonHasSkinnedModel, lodLevelJson, nodeJsonHasModel, modelIdOf, refreshModelClips, assetWithClipAdded, assetWithClipRenamed, assetWithClipRemoved, assetWithClipRootMotion, assetWithBoneNames, assetWithIkRig, assetWithSockets, assetWithRagdollProfile, assetWithReactionSets, flattenModelAsset, skinnedModelJsonOf, skinnedModelJsonsOf, assetWithoutEmbeddedClips, modelAssetHasLodBehavior, modelInstanceShape, applyModelTransformDelta, readModelBaseTrs, modelNodeOf, LOD_CULL_MARGIN, DEFAULT_IMPOSTOR_DISTANCE, buildPartsAsset, uniqueModelName, lodLevelMaterialLinks, withLevelLinks, type ModelPart } from "../utils/models";
 import { downscaleTextures, levelTextureIds, maskTextureIds } from "../utils/lodTextures";
 import { detachForeignChildren, reattachForeignChildren } from "../utils/foreignChildren";
 import { ScriptAsset, ScriptBaseType, BASE_CLASS, SCRIPT_ID_VAR, buildScriptAsset, applyScriptAsset, unlinkScript, getScriptIdOf, defaultScriptClass, defaultScriptModule, seedScriptFields, scriptKindOf, scriptKindOfAsset, SCRIPT_REFLECT_VERSION } from "../utils/scripts";
@@ -89,7 +89,11 @@ import type { ImageAsset } from "../utils/images";
 import type { AudioSourceAsset } from "../utils/audioSources";
 import type { SoundSampleAsset } from "../utils/soundSamples";
 import { toTextureConfig, carryTextureAssetFields } from "../utils/textureAssets";
-import { childFolderNames, landingFolder, normalizeFolder, placeAssetsIn, relocateAssets, uniqueChildFolder } from "../utils/vfsPlacements";
+import { childFolderNames, folderOfAsset, landingFolder, normalizeFolder, placeAssetsIn, relocateAssets, uniqueChildFolder } from "../utils/vfsPlacements";
+import { removeModelParts } from "../utils/modelParts";
+import { buildPartIndex } from "./models/partIndex";
+import { defaultPartName, extractRefusal, hoverToShow, nodeSelectionFor, partLabel, perPartPlan, pruneParts, rendererParts, reselectAfterRebuild, resolveExternalSelect, savePlan } from "./models/partSelection";
+import { adoptParts, getPartState, isApplyingParts, prunePartStates, setPartHover, subscribePartState } from "./models/partStore";
 import { importLayout, SHARED_FOLDER, TEXTURES_FOLDER, type ImportLayout } from "../utils/importLayout";
 import { baseOf, joinPath } from "../utils/vfs";
 import { folderSegment } from "./assetSources/ingestFolders";
@@ -200,7 +204,7 @@ import {
 import type {
   PendingModelImportView, ModelImportDecision, ModelImportOptions, ModelImportResult, PendingAnimationImportView, PendingRigPickView,
   AnimationImportDecision, EditorMode, GizmoMode, GizmoSpace, TemplateMode,
-  SavingState, TabKind, ModelEditSession, EditorTab, TerrainBrushState,
+  SavingState, TabKind, ModelEditSession, EditorTab, TerrainBrushState, PartRecorder, SaveModelPartsOptions,
 } from './engineContextTypes';
 import { currentOrNoop } from './loading/bootLoad';
 import { hostForScriptOpen, shownSceneKey, shownTabOf } from './scriptHost';
@@ -737,11 +741,15 @@ const EngineContext = createContext<{
   modelEditTargetId: string | null;
   setActiveModelName: (name: string) => void;
   /**
-   * Save one part of the open model (a mesh node, or one material sub-mesh of a merged one) as a new model
-   * asset. `'extract'` also removes it from the open model; Save then writes the source as usual. Returns
-   * the new asset's id, or null.
+   * Save parts of the open model (mesh nodes, or material sub-meshes of a merged one) as new model assets: one
+   * model of them all (named `name`, else after the parts), or one per part (`perPart`). Each lands beside the
+   * model it came from. `extract` also takes them out of the open model, as one undo step when `record` runs it
+   * in the tab's history; Save then writes the source as usual. `open` opens the (first) new model. Returns the
+   * new asset ids, or null when nothing was saved.
    */
-  saveModelPart: (part: ModelPart, mode: 'copy' | 'extract') => Promise<string | null>;
+  saveModelParts: (parts: ModelPart[], opts?: SaveModelPartsOptions) => Promise<string[] | null>;
+  /** Take parts out of the open model (the model tab's Delete), as one undo step when `record` runs it. */
+  deleteModelParts: (parts: ModelPart[], record?: PartRecorder) => Promise<boolean>;
   /** Add an existing mesh asset as the next LOD level (levels are references, not copies). */
   addModelLodFromAsset: (modelId: string) => void;
   /** Decimate the open model into LOD levels; see generateModelLods. */
@@ -1101,7 +1109,8 @@ const EngineContext = createContext<{
     modelSession: null,
     modelEditTargetId: null,
     setActiveModelName: () => {},
-    saveModelPart: async () => null,
+    saveModelParts: async () => null,
+    deleteModelParts: async () => false,
     addModelLodFromAsset: () => {},
     generateModelLods: async () => {},
     removeModelLod: () => {},
@@ -5491,61 +5500,102 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     }
   };
 
-  // Save one part of the open model as its own model asset — and, for 'extract', take it out of this one.
-  const saveModelPart = async (part: ModelPart, mode: 'copy' | 'extract'): Promise<string | null> => {
+  /**
+   * The open model tab, with what part edits read: its scene, its session, the asset it edits and its own
+   * level (LOD0, the only one authored here: the others are previews of other assets). Null when the active
+   * tab is not a model tab.
+   */
+  const activeModelParts = () => {
     const tab = tabs.find(t => t.id === activeTabId);
     if (!tab || tab.kind !== 'model') return null;
     const runtime = tabRuntimeRef.current.get(tab.id);
     const session = modelSessions[tab.id];
     const source = modelsRef.current.find(m => m.id === tab.modelId);
-    if (!runtime || !session || !source) return null;
-    const scene = runtime.scene;
-    const node = scene.getNodeById(part.nodeId);
-    // Only the model's OWN parts: levels 1+ are previews of other assets.
-    const levelRoot = scene.getNodeById(session.levelIds[0]);
-    const inLevel = (n: Node | null | undefined): boolean => { for (let a = n; a; a = a.parent) if (a === levelRoot) return true; return false; };
-    if (!node || !levelRoot || !inLevel(node)) { Logger.warn('That part is not in this model', 'Studio'); return null; }
+    const levelRoot = runtime && session ? runtime.scene.getNodeById(session.levelIds[0]) : null;
+    if (!runtime || !session || !source || !levelRoot) return null;
+    return { tab, scene: runtime.scene, session, source, levelRoot, index: buildPartIndex(levelRoot, materialsRef.current) };
+  };
 
-    const subName = part.submesh !== undefined
-      ? (materialsRef.current.find(m => m.id === getMaterialIdsOf(node)[part.submesh!])?.name ?? `Sub-mesh ${part.submesh + 1}`)
-      : node.name || 'Part';
-    const name = uniqueModelName(`${tab.title || source.name} – ${subName}`, modelsRef.current.map(m => m.name));
-    let asset: ModelAsset;
+  // Save parts of the open model as model assets of their own -- and, with `extract`, take them out of this one.
+  const saveModelParts = async (parts: ModelPart[], opts: SaveModelPartsOptions = {}): Promise<string[] | null> => {
+    const open = activeModelParts();
+    if (!open) return null;
+    const { tab, scene, source, levelRoot, index } = open;
+    const sel = pruneParts(index, { parts, primary: parts[parts.length - 1] ?? null });
+    const plan = savePlan(index, sel);
+    if (!plan.length) { Logger.warn('Those parts are not in this model', 'Studio'); return null; }
+    if (opts.extract) {
+      const refusal = extractRefusal(index, plan);
+      if (refusal) { toast.warning(refusal, { title: 'Nothing extracted' }); return null; }
+    }
+
+    const groups = opts.perPart ? perPartPlan(index, sel) : [plan];
+    const modelName = tab.title || source.name;
+    const built: ModelAsset[] = [];
     try {
-      asset = await buildPartAsset(source, node, levelRoot.parent, part.submesh, name);
+      for (const group of groups) {
+        const base = !opts.perPart && opts.name?.trim() ? opts.name.trim() : defaultPartName(modelName, index, group);
+        const name = uniqueModelName(base, [...modelsRef.current.map(m => m.name), ...built.map(a => a.name)]);
+        const entries = group.flatMap(e => {
+          const node = scene.getNodeById(e.nodeId);
+          return node ? [{ node, submeshes: e.submeshes }] : [];
+        });
+        built.push(await buildPartsAsset(source, entries, levelRoot.parent, name));
+      }
     } catch (e) {
-      Logger.error(`Could not save the part: ${e}`, 'Studio');
+      Logger.error(`Could not save the parts: ${e}`, 'Studio');
       return null;
     }
-    addModel(asset);
+    // Beside the model they came from: recorded before the add, which the explorer files on its next reconcile.
+    const folder = folderOfAsset('model', source.id);
+    if (folder) placeAssetsIn(folder, 'model', built.map(a => a.id));
+    for (const asset of built) addModel(asset);
     // Eager mirror, as adoptModelAsset does: the ref only catches up on the next render.
-    modelsRef.current = [...modelsRef.current, asset];
-    captureAssetThumbnail('model', asset.id);
-
-    if (mode === 'extract') {
-      const parent = node.parent;
-      if (part.submesh === undefined) {
-        parent?.removeChild(node);
-        disposeModelSubtree(node);
-      } else if (parent) {
-        // Rebuilt from JSON, in place: keeps the node's id, transform, variables and children.
-        const json = await submeshNodeJson(node as ModelNode, part.submesh, 'without');
-        const index = parent.children.indexOf(node);
-        parent.removeChild(node);
-        disposeModelSubtree(node);
-        parseByType(parent, json);
-        const rebuilt = parent.children[parent.children.length - 1];
-        if (rebuilt && index >= 0 && index < parent.children.length - 1) parent.addChild(rebuilt, index);
+    modelsRef.current = [...modelsRef.current, ...built];
+    // Each card's picture, from the SAVED asset, one at a time; the card updates whenever its render lands.
+    const engine = instanceRef.current;
+    if (engine) void (async () => {
+      for (const asset of built) {
+        const thumbnail = await renderModelAssetThumbnail(engine, asset).catch(() => '');
+        if (thumbnail) setModels(p => p.map(x => x.id === asset.id ? { ...x, thumbnail } : x));
       }
-      markTabDirty(tab.id, 'model-extract-part');
+    })();
+
+    const names = built.map(a => `"${a.name}"`).join(', ');
+    if (opts.extract) {
+      const label = built.length === 1 ? `Extract ${built[0].name}` : `Extract ${built.length} models`;
+      const run = async () => { await removeModelParts(scene, plan); };
+      await (opts.record ? opts.record(label, run) : run());
+      markTabDirty(tab.id, 'model-extract-parts');
       eventEmitter.current.emit('SCENE_CHANGED');
       eventEmitter.current.emit('TEXTURES_CHANGED');
-      Logger.info(`Extracted "${subName}" into the new model "${asset.name}" — save this model to keep the change`, 'Studio');
+      Logger.info(`Extracted into the new model${built.length > 1 ? 's' : ''} ${names}: save this model to keep the change`, 'Studio');
     } else {
-      Logger.info(`Saved "${subName}" as the new model "${asset.name}"`, 'Studio');
+      Logger.info(`Saved as the new model${built.length > 1 ? 's' : ''} ${names}`, 'Studio');
     }
-    return asset.id;
+    if (opts.open && built[0]) enterModelEditor(built[0].id);
+    return built.map(a => a.id);
   };
+
+  // Take parts out of the open model: the model tab's Delete.
+  const deleteModelParts = async (parts: ModelPart[], record?: PartRecorder): Promise<boolean> => {
+    const open = activeModelParts();
+    if (!open) return false;
+    const { tab, scene, index } = open;
+    const plan = savePlan(index, pruneParts(index, { parts, primary: null }));
+    const refusal = extractRefusal(index, plan);
+    if (refusal) { toast.warning(refusal.replace('Select a part first', 'Nothing to delete'), { title: 'Nothing deleted' }); return false; }
+    const count = plan.reduce((n, e) => n + (e.submeshes?.length ?? 1), 0);
+    const label = count === 1 ? `Delete ${partLabel(index, { nodeId: plan[0].nodeId, submesh: plan[0].submeshes?.[0] })}` : `Delete ${count} parts`;
+    const run = async () => { await removeModelParts(scene, plan); };
+    await (record ? record(label, run) : run());
+    markTabDirty(tab.id, 'model-delete-parts');
+    eventEmitter.current.emit('SCENE_CHANGED');
+    return true;
+  };
+
+  // A closed tab's parts are forgotten with it.
+  useEffect(() => { prunePartStates(tabs.map(t => t.id)); }, [tabs]);
 
   // Rename the active mesh tab (the title becomes the asset name on save).
   const setActiveModelName = (name: string) => {
@@ -5802,6 +5852,8 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     // selection snaps straight back to the level we just left.
     modelSessionsRef.current = { ...modelSessionsRef.current, [tab.id]: { ...session, activeLevel: level } };
     applyActiveModelLevel(runtime.scene, session.levelIds, level);
+    // Parts are LOD0's: another level shown has none to pick, hover or keep selected.
+    setPartHover(tab.id, null);
     eventEmitter.current.emit('SELECT_NODE', session.levelIds[level]);
   };
 
@@ -8038,17 +8090,61 @@ export function EngineProvider(props: { children: React.ReactNode }) {
       const kind = activeTabKindRef.current;
       const primary = selectedNodeRef.current;
       if (kind === 'material' || kind === 'terrainMaterial') renderer.setSelectedNode(null);
-      else if (kind === 'model') renderer.setSelectedNode(primary);
+      else if (kind === 'model') {
+        // A model tab outlines its selected PARTS (a sub-mesh alone, not its whole mesh). With none selected the model
+        // itself is (the gizmo moves it), and nothing is outlined: an outline round everything would read as every
+        // part being selected, and hide the outline of the part under the pointer.
+        const parts = getPartState(activeTabIdRef.current).sel;
+        if (parts.parts.length) {
+          const outline = rendererParts(parts);
+          renderer.setSelectedParts(outline.parts, outline.primary);
+        } else renderer.setSelectedNode(null);
+      }
       else renderer.setSelectedNodes(actionTargets(primary), primary);
+      pushPartHover();
+    };
+
+    /** The model tab's LOD0 parts, for reading a selection or a hover against; empty while another level shows. */
+    const openModelPartIndex = () => {
+      const tabId = activeTabIdRef.current;
+      const session = modelSessionsRef.current[tabId];
+      const scene = tabRuntimeRef.current.get(tabId)?.scene;
+      if (!session || !scene || session.activeLevel !== 0) return [];
+      return buildPartIndex(scene.getNodeById(session.levelIds[0]), materialsRef.current);
+    };
+
+    // The part under the pointer in a model tab (the viewport's or the Parts panel's), outlined thin.
+    const pushPartHover = () => {
+      const renderer = instanceRef.current?.renderer;
+      if (!renderer) return;
+      const state = activeTabKindRef.current === 'model' ? getPartState(activeTabIdRef.current) : null;
+      renderer.setHoveredPart(state?.hover ? hoverToShow(openModelPartIndex(), state.hover, state.sel) : null);
     };
 
     eventEmitter.current.on('SELECT_NODE', (node: string | null) => {
-      // A model tab edits ONE thing and has no tree to browse, so the selection is pinned to the active LOD
-      // level's root: the Transform panel always edits the model's transform, never a sub-mesh's.
+      // A model tab edits ONE model, so what is selected there is its PARTS (models/partSelection.ts): a mesh of it,
+      // moved by the gizmo and inspected as a node, or a sub-mesh of a mesh, whose mesh is the selected node. A
+      // selection made through the parts (commitParts) arrives as it is. One made anywhere else (an undo's restore,
+      // the menu bar's Select All, the agent) is read back: the model's own meshes among it become whole-mesh parts,
+      // and anything else -- the model's root, a LOD level previewed, Studio's own nodes -- is the model itself,
+      // its active level's root.
       if (activeTabKindRef.current === 'model') {
-        const session = modelSessionsRef.current[activeTabIdRef.current];
+        const tabId = activeTabIdRef.current;
+        const session = modelSessionsRef.current[tabId];
         const pinned = session ? session.levelIds[session.activeLevel] : undefined;
-        if (pinned) node = pinned;
+        if (pinned && !isApplyingParts()) {
+          const index = openModelPartIndex();
+          // The level's root is the model itself even when it is a mesh: selecting it from outside selects no part.
+          const ids = (node ? (panelSelection().includes(node) ? panelSelection() : [node]) : []).filter(id => id !== pinned);
+          let parts = resolveExternalSelect(index, ids, node === pinned ? null : node);
+          // An undo re-selects its node through null: a sub-mesh selected then comes back as it was.
+          const back = reselectAfterRebuild(getPartState(tabId).stash, node, Date.now());
+          if (back) parts = pruneParts(index, back);
+          adoptParts(tabId, parts);
+          const nodes = nodeSelectionFor(parts, pinned);
+          node = nodes.primary;
+          setPanelSelection(nodes.ids, 'studio');
+        }
       }
       setSelectedNode(node);
       // Written here as well as during render. The helper reconciler reads this ref from an rAF that
@@ -8065,6 +8161,8 @@ export function EngineProvider(props: { children: React.ReactNode }) {
 
     // Every change of the selection set re-outlines it (a Ctrl-click that keeps the same primary emits no SELECT_NODE).
     const unsubscribeSelection = subscribePanelSelection(() => pushSelectionOutline());
+    // So does every change of a model tab's parts: two sub-meshes of one mesh are the same selected node.
+    const unsubscribeParts = subscribePartState(() => { if (activeTabKindRef.current === 'model') pushSelectionOutline(); else pushPartHover(); });
 
     eventEmitter.current.on('GIZMO_DRAG_START', () => {
       setIsGizmoDragging(true);
@@ -8088,6 +8186,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     return () => {
       eventEmitter.current.removeAllListeners();
       unsubscribeSelection();
+      unsubscribeParts();
     }
   }, [eventEmitter]);
 
@@ -8716,7 +8815,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     enterStateMachineEditor, commitAnimationStateMachine, registerAnimationApply, registerTilesetApply,
     importAnimationFiles, importSkeletonNames, commitIkRig, currentIkRig, renameAnimationClip, removeAnimationClip, resolveAnimationImport, resolveRigPick,
     enterModelEditor, adoptModelAsset, resolveModelAssetId, linkAnimationToRig, unlinkAnimationFromRig, ensureRigForModel, editSharedClip, setModelRig,
-    setActiveModelName, saveModelPart, addModelLodFromAsset, generateModelLods, removeModelLod,
+    setActiveModelName, saveModelParts, deleteModelParts, addModelLodFromAsset, generateModelLods, removeModelLod,
     setModelLodDistance, setModelCullDistance, setActiveModelLevel, importModelFiles, resolveModelImport,
     enterScriptEditor, setScriptTabSource, getScriptTabSource, saveScriptSource, syncScriptPaths, createScriptModule,
     revertTemplateOverride, commitTemplate, assetLibs: currentLibs, setCopyEditableChildren,
@@ -9065,7 +9164,8 @@ export function EngineProvider(props: { children: React.ReactNode }) {
         ? modelSessions[activeTab.id].levelIds[modelSessions[activeTab.id].activeLevel] ?? null
         : null,
       setActiveModelName,
-      saveModelPart,
+      saveModelParts,
+      deleteModelParts,
       addModelLodFromAsset,
       generateModelLods,
       removeModelLod,

@@ -29,7 +29,7 @@ Landscape and Tilemap share one slot, chosen by the scene's authored dimension â
 | Mode | Entered by | For |
 |---|---|---|
 | **Template** | Opening a `.tpl` | Authoring a prefab in its own throwaway scene, in its Scene or UI mode. |
-| **Model** | Opening a `.model` | LOD levels, cull distance, and a preview. |
+| **Model** | Opening a `.model` | Its parts (pick, hide, save them as models), LOD levels, cull distance, and a preview. |
 | **Material** | Opening a `.mat` | Editing a material on a preview sphere. |
 | **Terrain Material** | Opening a `.tmat` | Base surface, blend settings and foliage rules. |
 | **Animation** | The Animation Editor button on a skinned model | Clips, state graph, blend spaces, IK, events. |
@@ -54,7 +54,7 @@ Landscape and Tilemap share one slot, chosen by the scene's authored dimension â
 | `options` | Live render | **Only** the Engine, Editor and Project panels |
 | `material` | Preview sphere | Properties, titled *Material*. No tree, no Add palettes |
 | `terrainMaterial` | Preview sphere | Properties, titled *Landscape Material* |
-| `model` | Model preview | Model inspector plus the node property editor |
+| `model` | Model preview with part picking | Parts in the Scene panel's place; Model inspector plus the selected part |
 | `animation` | Character + skeleton | Scene panel becomes **Skeleton**, plus **Clips**, **Variables**, **State Machine**. *Properties hidden* |
 | `animationField` | Character preview | **Field Settings** on the right, **Blend Space** plot at the bottom |
 | `rig` | Character + skeleton | Scene panel becomes **Skeleton**; Properties, titled *Skeleton*, with **Ragdoll** and **Bone Masks** tabs beside it |

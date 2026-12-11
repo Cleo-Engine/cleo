@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useRef } from 'react';
 import { CameraNode, isTextEntryEvent } from 'cleo';
 import { useCleoEngine } from '../EngineContext';
-import { frameAll, frameKeepingView } from './frameNode';
+import { frameAll, frameBoundsKeepingView, frameKeepingView } from './frameNode';
+import { getPartState } from '../models/partStore';
+import { partsBounds } from '../models/partPick';
 import { actionTargets } from '../sceneInspector/panelSelection';
 import { matchesKey } from '../keymap/studioKeymap';
 
@@ -14,7 +16,7 @@ import { matchesKey } from '../keymap/studioKeymap';
  * `listen` installs the F key; mount it once (the menu bar does).
  */
 export function useFrameSelected(listen = false): { canFrame: boolean; frameSelected: () => void; canFrameAll: boolean; frameEverything: () => void } {
-  const { instance, inspectedScene, selectedNode, isPlayMode, isSimulating } = useCleoEngine();
+  const { instance, inspectedScene, selectedNode, isPlayMode, isSimulating, activeTab } = useCleoEngine();
   const canFrame = !!selectedNode && (!isPlayMode || isSimulating);
   const canFrameAll = !isPlayMode || isSimulating;
 
@@ -33,12 +35,19 @@ export function useFrameSelected(listen = false): { canFrame: boolean; frameSele
     const scene = instance?.scene;
     const camera = scene?.activeCamera;
     if (!scene || !(camera instanceof CameraNode) || !camera.isEditorOwned) return;
+    // A model tab's selected parts: a sub-mesh is framed alone, not its whole mesh.
+    const parts = activeTab.kind === 'model' ? getPartState(activeTab.id).sel : null;
+    if (parts?.parts.length && inspectedScene) {
+      scene.root.updateTransforms(null);
+      const b = partsBounds(inspectedScene, parts);
+      if (b) { frameBoundsKeepingView(camera, b); return; }
+    }
     const nodes = actionTargets(selectedNode).map(id => inspectedScene?.getNodeById(id)).filter((n): n is NonNullable<typeof n> => !!n);
     if (!nodes.length) return;
     // World matrices and bounds catch up with an edit only in the next frame's update.
     scene.root.updateTransforms(null);
     frameKeepingView(camera, nodes);
-  }, [instance, inspectedScene, selectedNode, isPlayMode, isSimulating]);
+  }, [instance, inspectedScene, selectedNode, isPlayMode, isSimulating, activeTab]);
 
   // The F key: not while typing (a field, a dropdown, the code editor), with a modifier, or while a mouse
   // button is held (the camera flies then).

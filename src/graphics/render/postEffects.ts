@@ -162,6 +162,13 @@ export class PostEffects {
     public outlineActive: boolean = false;
     public outlineColor: [number, number, number] = [1.0, 0.55, 0.1];
     public outlineWidth: number = 5.0;
+    /** Whether the mask holds a hovered part this frame (its green channel; EditorOverlays.renderSelectionMask). */
+    public outlineHoverActive: boolean = false;
+    /**
+     * How the hovered part is shown: a thinner border (pixels), how strongly it is drawn, and a faint fill of the
+     * part itself, all in the outline's colour -- the part a click would select, before it is.
+     */
+    public hoverOutline = { width: 2.0, opacity: 0.85, fill: 0.14 };
 
     /**
      * The built-in lens-dirt overlay, decoded once on first use.
@@ -466,6 +473,8 @@ export class PostEffects {
         this._shaderManager.setUniform('u_texelSize', [1 / this._host.renderWidth, 1 / this._host.renderHeight]);
         this._shaderManager.setUniform('u_outlineColor', this.outlineColor);
         this._shaderManager.setUniform('u_outlineWidth', this.outlineWidth);
+        const hover = this.hoverOutline;
+        this._shaderManager.setUniform('u_hover', [hover.width, hover.opacity, hover.fill, this.outlineHoverActive ? 1 : 0]);
         this._passes.drawFullscreenAndEnd(pass);
     }
 

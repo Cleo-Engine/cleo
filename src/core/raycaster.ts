@@ -174,7 +174,9 @@ export class Raycaster {
         rotOnly[12] = 0; rotOnly[13] = 0; rotOnly[14] = 0;
         const localDir = vec3.transformMat4(vec3.create(), ray.direction, rotOnly);
 
-        const hit = bvh.raycast(localOrigin, localDir);
+        // A model whose editor-hidden sub-meshes must not be hit (ModelNode.triangleFilter): the ray passes them.
+        const filter = (node as { triangleFilter?: () => ((triangle: number) => boolean) | undefined }).triangleFilter?.();
+        const hit = bvh.raycast(localOrigin, localDir, filter);
         if (!hit) return null;
 
         return { t: hit.t, triangle: hit.triangle };

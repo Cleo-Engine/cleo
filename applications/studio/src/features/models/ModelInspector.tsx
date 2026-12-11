@@ -4,7 +4,6 @@ import { TextureManager } from 'cleo'
 import { useCleoEngine } from '../EngineContext'
 import Collapsable from '@cleo/app-kit/ui/Collapsable'
 import { Button, Field, NumberInput, Select, Slider, TextInput, cn, labelClass, hintClass } from '@cleo/app-kit/ui'
-import ModelPartsSection from './ModelPartsSection'
 import ClothPaintSection from './ClothPaintSection'
 import GenerateLodsModal, { defaultSpecs, type GenerateLodsSpec } from './GenerateLodsModal'
 import { lodImpostorOf, modelAssetTextureIds, modelAssetDiameter } from '../../utils/models'
@@ -97,8 +96,6 @@ export default function ModelInspector() {
       </div>
 
       {asset?.provenance && <div className='p-2 border-b border-border'><ProvenanceSection provenance={asset.provenance} className='mb-0' /></div>}
-
-      <ModelPartsSection />
 
       {/* Blend spaces belong to a skinned model, which is exactly what this tab has open — so this is the
           natural place to create one. Static models have no clips to blend. */}

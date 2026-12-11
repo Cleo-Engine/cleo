@@ -1013,6 +1013,7 @@ export class ShadowPasses {
                 const submeshes = model.hasSubmeshes ? model.submeshes : null;
                 const n = submeshes ? submeshes.length : 1;
                 for (let i = 0; i < n; i++) {
+                    if (submeshes && node.isSubmeshHidden(i)) continue;   // a part Studio hid (ModelNode.hiddenSubmeshes)
                     const caster = materials[i] ?? materials[0];
                     if (!caster.config.castShadow || caster.config.wireframe) continue;
                     if (skipTint && this._castsTint(caster)) continue;
@@ -1035,6 +1036,7 @@ export class ShadowPasses {
             } else {
                 const submeshes = model.submeshes;
                 for (let i = 0; i < submeshes.length; i++) {
+                    if (node.isSubmeshHidden(i)) continue;   // a part Studio hid (ModelNode.hiddenSubmeshes)
                     const caster = materials[i] ?? materials[0];   // see ModelDraw.drawSubmeshes: never index past the array
                     if (!caster.config.castShadow || caster.config.wireframe) continue;
                     if (skipTint && this._castsTint(caster)) continue;
@@ -1089,9 +1091,13 @@ export class ShadowPasses {
             if (node.effectiveFade < 0.5) continue;
             // A merged model can have a non-casting submesh among casting ones, so the test is "any
             // submesh casts" and the draw restricts itself to those ranges.
+            // A sub-mesh Studio hid casts nothing either (ModelNode.hiddenSubmeshes).
             let casts = false;
-            for (const m of node.model.materials)
-                if (m.config.castShadow && !m.config.wireframe) { casts = true; break; }
+            const casterMaterials = node.model.materials;
+            for (let i = 0; i < casterMaterials.length; i++) {
+                const m = casterMaterials[i];
+                if (m.config.castShadow && !m.config.wireframe && !node.isSubmeshHidden(i)) { casts = true; break; }
+            }
             if (!casts) continue;
             records[count++] = this._casterRecordOf(node, s, -1);
         }
@@ -1278,6 +1284,12 @@ export class ShadowPasses {
             if (!m.config.castShadow || m.config.wireframe) wholeBuffer = false;
         }
         if (!model.hasSubmeshes) wholeBuffer = true;
+        // A part Studio hid (ModelNode.hiddenSubmeshes) is left out of the ranges drawn, and which ones are
+        // hidden is part of what a cached shadow was drawn with.
+        else if (node.hiddenSubmeshes) {
+            wholeBuffer = false;
+            key = mixNumber(key, node.hiddenSubmeshesVersion);
+        }
 
         // Unlit casters use the Basic vertex layout, which puts texCoord at location 1 where every
         // lit family puts it at 2 — so the cutout variant is chosen by family as well as by skin.
@@ -1970,6 +1982,7 @@ export class ShadowPasses {
                 const submeshes = model.hasSubmeshes ? model.submeshes : null;
                 const n = submeshes ? submeshes.length : 1;
                 for (let i = 0; i < n; i++) {
+                    if (submeshes && node.isSubmeshHidden(i)) continue;   // a part Studio hid
                     const m = materials[i] ?? materials[0];
                     if (!m.config.castShadow || m.config.wireframe) continue;
                     const t = this._tintInputsCached(m);

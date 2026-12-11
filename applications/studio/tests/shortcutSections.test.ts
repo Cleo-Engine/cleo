@@ -37,6 +37,9 @@ describe('Help ▸ Keyboard Shortcuts follows what is open', () => {
     expect(labels(shortcutsFor('tilemap').sections[0])).toContain('X / Y / Z')
     expect(labels(shortcutsFor('landscape').sections[0])).toContain('Q / W / E')
     expect(labels(shortcutsFor('scene').sections[0])).toContain('W / E / R')
+    // A model tab's parts first: picking, hiding and isolating them.
+    expect(shortcutsFor('model').sections.map(s => s.title)).toEqual(['Model parts', 'Scene and viewport', 'Everywhere'])
+    expect(labels(shortcutsFor('model').sections[0])).toEqual(expect.arrayContaining(['Double-click', 'Shift+H', 'Delete']))
     // A tab with no keys of its own still lists the ones that work everywhere.
     expect(shortcutsFor('material').sections).toEqual([EVERYWHERE])
     expect(labels(EVERYWHERE)).toContain('Ctrl/Cmd + S')

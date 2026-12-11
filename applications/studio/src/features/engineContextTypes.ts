@@ -464,6 +464,23 @@ export type ModelEditSession = {
   /** Any level contains a skinned model — LOD/cull authoring is disabled (static-only v1). */
   skinned: boolean;
 };
+
+/** Runs a model-tab edit as ONE undo step of the tab's history (HistoryContext.transaction). */
+export type PartRecorder = (label: string, run: () => Promise<void>) => Promise<void>;
+
+/** How the model tab saves parts as new models (saveModelParts). */
+export type SaveModelPartsOptions = {
+  /** The new model's name (one model of every part); absent: named after the parts. */
+  name?: string;
+  /** One model per part, each named after its part. */
+  perPart?: boolean;
+  /** Also take the parts out of the open model. */
+  extract?: boolean;
+  /** Open the (first) new model in a tab of its own. */
+  open?: boolean;
+  /** Records the extract as one undo step. */
+  record?: PartRecorder;
+};
 export interface EditorTab {
   id: string;
   kind: TabKind;

@@ -15,6 +15,7 @@ const TILEMAP: ShortcutSection = { title: 'Tilemap mode', page: 'studio/tilemap-
 const TILE_SELECTION: ShortcutSection = { title: 'Selected tiles', page: 'studio/tilemap-2d', anchor: 'selecting-tiles' }
 const SEQUENCER: ShortcutSection = { title: 'Sequencer timeline', page: 'studio/sequencer', anchor: 'timeline-keys' }
 const MUSIC: ShortcutSection = { title: 'Music tab', page: 'studio/music', anchor: 'keys' }
+const MODEL_PARTS: ShortcutSection = { title: 'Model parts', page: 'studio/models-and-materials', anchor: 'parts-keys' }
 
 /**
  * What each mode adds, in front of {@link EVERYWHERE}, and what the dialog says is open. Exhaustive, so a new mode has
@@ -36,7 +37,8 @@ export const MODE_SHORTCUTS: Record<EditorMode, { context: string; sections: rea
   stateMachine: { context: 'Animator', sections: [] },
   animation: { context: 'Clip player', sections: [] },
   animationField: { context: 'Blend space', sections: [] },
-  model: { context: 'Model tab', sections: [] },
+  // A model tab picks its parts, and moves and frames them with the viewport's gizmo and camera.
+  model: { context: 'Model tab', sections: [MODEL_PARTS, SCENE] },
   script: { context: 'Script tab', sections: [] },
   tileset: { context: 'Tileset tab', sections: [] },
   texture: { context: 'Texture tab', sections: [] },
