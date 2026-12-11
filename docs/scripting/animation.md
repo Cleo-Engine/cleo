@@ -619,6 +619,36 @@ offset.
 Followers are moved in the scene's late pass — after every animator has posed, before camera rigs —
 so a held item never trails the hand by a frame.
 
+## Morphs
+
+A model's [morphs](../studio/models-and-materials.md#morphs) are weighted by **name**. What is drawn is,
+from the bottom up: the model's default, the morph curves its clips play, a value the script (or the
+inspector) holds, and this frame's value.
+
+```ts
+get morphNames(): readonly string[]                   // ModelNode
+setMorph(name: string, weight: number | null): void   // hold until cleared; null lets go
+getMorph(name: string): number                        // what is drawn
+clearMorph(name?: string): void                       // let go of one, or of all
+get morphs(): Map<string, number>                     // set = this frame only (what a Sequencer track writes)
+```
+
+```ts
+const face = this.findNode('Head') as ModelNode
+face.setMorph('mouthSmileLeft', 0.8)      // held over the animation
+face.morphs.set('jawOpen', level)         // this frame: call every frame to drive it
+face.setMorph('mouthSmileLeft', null)     // back to the animation
+```
+
+A character's head, teeth and lashes are often separate models: `setMorphs(root, name, weight)` holds
+a value on every model under a node, and returns how many have the morph. Reading the curves a clip
+plays, without the rest:
+
+```ts
+getCurveValue(name: string): number | undefined      // Animator, the last pose's value
+get curveValues(): ReadonlyMap<string, number>
+```
+
 ## Bone matrices
 
 ```ts

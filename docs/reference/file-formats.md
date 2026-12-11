@@ -139,6 +139,10 @@ The link ids ride alongside for Studio, and are ignored at runtime.
 | Any node | `socketAttachment` | `{ target: 'parent' \| <node id>, socket }`. Omitted when not attached. |
 | A model's `skin` | `sockets` | `[{ name, bone, offset?: { t?, r?, s? } }]` — `bone` is a bone **name**; the offset is in the bone's frame. Omitted when empty. |
 | A clip | `events` | `[{ time, name }]`, in clip seconds. |
+| A clip | `curves` | `[{ name, input, output, interpolation }]`: morph weights by morph name, times in clip seconds. Omitted when none. |
+| A model | `morphs` | `{ names, offsets, vertices, deltas, normalDeltas? }`: per morph, the vertices it moves and their position (and normal) deltas, in the bind pose. Omitted without morphs. |
+| A model | `morphDefaults` | `{ name: weight }`, the weights its morphs rest at. Omitted when all are 0. |
+| A model node | `morphOverrides` | `{ name: weight }`, this placement's held values. Omitted when none. |
 | `stateMachine` | `layers` | `[{ name, states, transitions, weight?, weightParam?, blend?, maskId?, mask? }]`. `mask` maps bone name to weight; absent means whole body. |
 | `stateMachine` | `slots` | `[{ name, afterLayer?, blend?, maskId?, mask? }]`. |
 | `stateMachine` | `controllerId`, `clipOverrides` | The controller it was resolved from, and this character's clip swaps (name → name). |
