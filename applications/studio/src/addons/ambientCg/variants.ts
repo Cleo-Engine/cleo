@@ -1,4 +1,4 @@
-import type { SourceAssetKind, SourceVariant } from '../api'
+import type { ArtAssetKind, SourceVariant } from '../api'
 import type { AcgDownload } from './api'
 
 // An ambientCG asset's downloads as the detail pane's variants. Each is one ZIP, named by ambientCG's attributes:
@@ -8,7 +8,7 @@ import type { AcgDownload } from './api'
 //   a model     'SQ-1K-JPG'  detail (low, standard, high), then its textures' resolution and format
 
 /** The variant a download of each kind starts on, until the project picks another. */
-export const DEFAULT_VARIANT: Record<SourceAssetKind, string> = { material: '2K-JPG', hdri: '2K', model: 'SQ-1K-JPG' }
+export const DEFAULT_VARIANT: Record<ArtAssetKind, string> = { material: '2K-JPG', hdri: '2K', model: 'SQ-1K-JPG' }
 
 /** The widest HDRI offered, in K. */
 export const MAX_HDRI_K = 8
@@ -24,7 +24,7 @@ interface Parsed {
 }
 
 /** A variant id of `kind`, read; null when it is not one. */
-export function parseVariant(kind: SourceAssetKind, id: string): Parsed | null {
+export function parseVariant(kind: ArtAssetKind, id: string): Parsed | null {
   if (typeof id !== 'string') return null
   let m: RegExpExecArray | null
   if (kind === 'material' && (m = /^(\d+)K-(JPG|PNG)$/.exec(id))) return { id, k: Number(m[1]), format: m[2] }
@@ -33,10 +33,10 @@ export function parseVariant(kind: SourceAssetKind, id: string): Parsed | null {
   return null
 }
 
-const offered = (kind: SourceAssetKind, p: Parsed) => p.k > 0 && (kind !== 'hdri' || p.k <= MAX_HDRI_K)
+const offered = (kind: ArtAssetKind, p: Parsed) => p.k > 0 && (kind !== 'hdri' || p.k <= MAX_HDRI_K)
 
 /** The ZIP downloads of `kind` that Studio offers, by variant id. */
-export function downloadsOf(kind: SourceAssetKind, downloads: readonly AcgDownload[] | undefined): Map<string, AcgDownload> {
+export function downloadsOf(kind: ArtAssetKind, downloads: readonly AcgDownload[] | undefined): Map<string, AcgDownload> {
   const out = new Map<string, AcgDownload>()
   for (const d of downloads ?? []) {
     if (!d || d.extension !== 'zip' || typeof d.url !== 'string' || !d.url.startsWith('https://')) continue
@@ -55,7 +55,7 @@ function labelOf(p: Parsed): string {
 }
 
 /** The detail pane's variants, smallest detail and resolution first, JPG before PNG. */
-export function variantsFor(kind: SourceAssetKind, downloads: readonly AcgDownload[] | undefined): SourceVariant[] {
+export function variantsFor(kind: ArtAssetKind, downloads: readonly AcgDownload[] | undefined): SourceVariant[] {
   const found = downloadsOf(kind, downloads)
   return [...found.keys()]
     .map(id => parseVariant(kind, id)!)
@@ -67,7 +67,7 @@ export function variantsFor(kind: SourceAssetKind, downloads: readonly AcgDownlo
  * Of the variants `ids`, `wanted` when it is one, else the nearest: the same detail and format at the closest
  * resolution (the smaller on a tie), then another format, then another detail. Undefined when there are none.
  */
-export function pickVariant(kind: SourceAssetKind, ids: readonly string[], wanted: string): string | undefined {
+export function pickVariant(kind: ArtAssetKind, ids: readonly string[], wanted: string): string | undefined {
   if (ids.includes(wanted)) return wanted
   const want = parseVariant(kind, wanted) ?? parseVariant(kind, DEFAULT_VARIANT[kind])!
   let best: { id: string; score: number; k: number } | undefined

@@ -6,6 +6,7 @@ import { resolveMaterialRefs, applyMaterialAsset, applyMaterialAssets, serialize
 import { skinnedModelJsonOf as skinnedJson, flattenModelAsset, nodeJsonTrs, modelTransformDelta, carryModelAssetFields } from './modelClips'
 import type { AnimationAsset } from './animationAssets'
 import type { AssetProvenance } from '../features/assetSources/types'
+import type { PrefabStamp } from '../features/prefabs/manifest'
 import { applyModelAnimations, modelAnimationIds } from './animationResolve'
 import { deepClone } from '@cleo/app-kit/utils/deepClone'
 
@@ -309,6 +310,8 @@ export type ModelAsset = {
    * this one again instead of downloading it twice.
    */
   provenance?: AssetProvenance
+  /** Present when a prefab installed it (features/prefabs): which prefab, which of its assets, and its hashes. */
+  prefab?: PrefabStamp
 }
 
 /**

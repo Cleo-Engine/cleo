@@ -1,5 +1,5 @@
 import type {
-  AssetAuthor, AssetLicense, SourceAssetKind, SourceCategory, SourceFact, SourceItem, SourceOption, SourceSort,
+  AssetAuthor, AssetLicense, ArtAssetKind, SourceCategory, SourceFact, SourceItem, SourceOption, SourceSort,
 } from '../api'
 import { AMBIENTCG_SITE, type AcgAsset, type AcgCategory, type AcgSort, type AcgType } from './api'
 
@@ -23,7 +23,7 @@ export const CC0: AssetLicense = {
 
 export const AUTHORS: readonly AssetAuthor[] = [{ name: AMBIENTCG_NAME }]
 
-export const ACG_TYPE: Record<SourceAssetKind, AcgType> = { material: 'material', hdri: 'hdri', model: '3d-model' }
+export const ACG_TYPE: Record<ArtAssetKind, AcgType> = { material: 'material', hdri: 'hdri', model: '3d-model' }
 
 /** The orders ambientCG sorts by, its own first. It has no relevance order: a search keeps its popular one. */
 export const SORTS: readonly SourceOption<SourceSort>[] = [
@@ -73,7 +73,7 @@ const dayOf = (date?: string): number | undefined => {
   return Number.isFinite(at) ? at : undefined
 }
 
-export function toItem(asset: AcgAsset, kind: SourceAssetKind): SourceItem {
+export function toItem(asset: AcgAsset, kind: ArtAssetKind): SourceItem {
   const category = categoryOf(asset.id)
   return {
     sourceId: AMBIENTCG_ID,
@@ -89,7 +89,7 @@ export function toItem(asset: AcgAsset, kind: SourceAssetKind): SourceItem {
 }
 
 /** The categories of `kind`, most populated first. */
-export function categoriesFrom(list: readonly AcgCategory[], kind: SourceAssetKind): SourceCategory[] {
+export function categoriesFrom(list: readonly AcgCategory[], kind: ArtAssetKind): SourceCategory[] {
   return list
     .filter(c => c && c.type === ACG_TYPE[kind] && typeof c.id === 'string' && c.numberOfAssets > 0)
     .sort((a, b) => b.numberOfAssets - a.numberOfAssets || a.title.localeCompare(b.title))
@@ -122,7 +122,7 @@ export function repeatSizeMetres(asset: Pick<AcgAsset, 'dimensions'>): [number, 
 }
 
 /** The detail pane's facts about an asset. */
-export function factsFor(asset: AcgAsset, kind: SourceAssetKind): SourceFact[] {
+export function factsFor(asset: AcgAsset, kind: ArtAssetKind): SourceFact[] {
   const facts: SourceFact[] = []
   const d = asset.dimensions ?? {}
   const [w, h, depth] = [Number(d.width) || 0, Number(d.height) || 0, Number(d.depth) || 0]

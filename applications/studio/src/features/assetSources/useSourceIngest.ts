@@ -22,6 +22,7 @@ import { materialFromMaps, type MaterialMapIds } from './materialFromMaps'
 import { withSourceCredentials } from './sourceAccounts'
 import type { SourceDragPayload } from './dragPayload'
 import type { AssetProvenance, MaterialMapSlot, SourceAssetKind } from './types'
+import { usePrefabIngest, type PrefabIngestResult } from '../prefabs/usePrefabIngest'
 
 // Getting a source asset into the project: what a drop on the viewport or the Assets explorer, and the browser's
 // Add button, all run. It reuses what the project already holds of it (matched by provenance), and otherwise
@@ -38,13 +39,14 @@ export type IngestResult =
   | { kind: 'model'; models: ModelAsset[]; materials: MaterialAsset[]; reused: boolean }
   | { kind: 'material'; material: MaterialAsset; reused: boolean }
   | { kind: 'hdri'; name: string; faces: CubemapFaces; faceTextureIds: string[]; reused: boolean }
+  | PrefabIngestResult
 
 export interface IngestOptions {
   /** The explorer folder it lands in. Default `/<Source>/<Kind>/<Name>`. */
   folder?: string
 }
 
-const KIND_NOUN: Record<SourceAssetKind, string> = { model: 'model', material: 'material', hdri: 'sky' }
+const KIND_NOUN: Record<SourceAssetKind, string> = { model: 'model', material: 'material', hdri: 'sky', prefab: 'prefab' }
 
 const isAbort = (e: unknown) => (e as Error)?.name === 'AbortError'
 
@@ -69,9 +71,11 @@ export function useSourceIngest(): (payload: SourceDragPayload, options?: Ingest
   libsRef.current = { models, materials, textures }
   const callsRef = useRef({ instance, eventEmitter, importModelFiles, addMaterial, updateMaterial, updateModel })
   callsRef.current = { instance, eventEmitter, importModelFiles, addMaterial, updateMaterial, updateModel }
+  // A prefab is not imported as art is: it installs (features/prefabs), with the kits it builds on.
+  const ingestPrefab = usePrefabIngest()
 
   return useCallback(async (payload: SourceDragPayload, options: IngestOptions = {}) => {
-    const key = `${payload.sourceId}:${payload.kind}:${payload.itemId}:${payload.variant}`
+    const key = `${payload.sourceId}:${payload.kind}:${payload.itemId}:${payload.variant}:${payload.entry ?? ''}`
     const running = inFlight.get(key)
     if (running) return running
     const run = ingest(payload, options)
@@ -85,6 +89,7 @@ export function useSourceIngest(): (payload: SourceDragPayload, options?: Ingest
       toast.warning(`"${payload.name}" comes from an asset source that is not on in this project (Project ▸ Addons).`)
       return null
     }
+    if (payload.kind === 'prefab') return ingestPrefab(source, payload)
     const reuse = await reused(payload)
     if (reuse) return reuse
 
@@ -161,6 +166,7 @@ export function useSourceIngest(): (payload: SourceDragPayload, options?: Ingest
         return { kind: 'material', material, reused: false }
       }
 
+      if (download.kind !== 'hdri') throw new Error(`${source.name} sent a ${download.kind} where a sky was asked for`)
       const sky = await addSourceSky(download.file, download.exposureEv, details.name, provenance, folder,
         (fraction, stage) => task.setStep(1, { status: 'running', progress: fraction, detail: stage || 'Working' }))
       task.setStep(1, { status: 'done', detail: 'Sky built' })

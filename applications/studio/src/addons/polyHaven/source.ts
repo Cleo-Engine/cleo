@@ -1,6 +1,6 @@
 import {
   downloadedFile, fetchWithProgress, inParallel,
-  type AddonContext, type AssetSource, type MaterialMapSlot, type SourceAssetKind, type SourceDownload,
+  type AddonContext, type AssetSource, type MaterialMapSlot, type ArtAssetKind, type SourceDownload,
   type SourceItemDetails, type SourcePage, type SourceQuery,
 } from '../api'
 import { PolyHavenApi, POLY_HAVEN_SITE, type PhAsset } from './api'
@@ -17,12 +17,12 @@ import { parsePolyHavenSettings, type PolyHavenSettings } from './settings'
 /** Files downloaded at once: enough to fill a connection, few enough not to starve Studio's own requests. */
 const PARALLEL_DOWNLOADS = 4
 
-export function createPolyHavenSource(context: Pick<AddonContext, 'settings' | 'saveSettings'>, api = new PolyHavenApi()): AssetSource {
+export function createPolyHavenSource(context: Pick<AddonContext, 'settings' | 'saveSettings'>, api = new PolyHavenApi()): AssetSource<ArtAssetKind> {
   const settings = (): PolyHavenSettings => parsePolyHavenSettings(context.settings)
 
   // The last query Poly Haven's own search ranked, so typing more of the same words reuses it.
   let ranked: { key: string; slugs: Promise<string[]> } | null = null
-  const rankFor = (kind: SourceAssetKind, text: string, signal?: AbortSignal): Promise<string[]> => {
+  const rankFor = (kind: ArtAssetKind, text: string, signal?: AbortSignal): Promise<string[]> => {
     const key = `${kind}:${text.trim().toLowerCase()}`
     if (ranked?.key !== key) ranked = { key, slugs: api.search(text, PH_TYPE[kind]).catch(() => []) }
     const slugs = ranked.slugs
@@ -30,7 +30,7 @@ export function createPolyHavenSource(context: Pick<AddonContext, 'settings' | '
       signal.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')), { once: true }))]) : slugs
   }
 
-  const assetOf = async (kind: SourceAssetKind, id: string, signal?: AbortSignal): Promise<PhAsset> => {
+  const assetOf = async (kind: ArtAssetKind, id: string, signal?: AbortSignal): Promise<PhAsset> => {
     const all = await api.assets(PH_TYPE[kind], signal)
     return all[id] ?? await api.info(id, signal)
   }
@@ -47,7 +47,7 @@ export function createPolyHavenSource(context: Pick<AddonContext, 'settings' | '
       return categoriesFrom(await api.categories(PH_TYPE[kind], signal))
     },
 
-    async search(query: SourceQuery, signal?: AbortSignal): Promise<SourcePage> {
+    async search(query: SourceQuery<ArtAssetKind>, signal?: AbortSignal): Promise<SourcePage> {
       const raw = await api.assets(PH_TYPE[query.kind], signal)
       const text = query.text?.trim() ?? ''
       const matches = filterItems(toItems(raw, query.kind), { text, category: query.category })

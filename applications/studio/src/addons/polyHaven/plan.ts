@@ -1,4 +1,4 @@
-import type { MaterialMapSlot, SourceAssetKind, SourceVariant } from '../api'
+import type { MaterialMapSlot, ArtAssetKind, SourceVariant } from '../api'
 import type { PhFile, PhFiles } from './api'
 
 // Which of an asset's files a download fetches, for a resolution: pure, over /files/<id> (api.ts).
@@ -66,7 +66,7 @@ function byResolution(files: PhFiles, key: string): Record<string, Record<string
 }
 
 /** The resolutions `kind`'s download can be made at, smallest first. */
-export function resolutionsOf(kind: SourceAssetKind, files: PhFiles): string[] {
+export function resolutionsOf(kind: ArtAssetKind, files: PhFiles): string[] {
   let keys: string[]
   if (kind === 'model') keys = Object.keys(byResolution(files, 'gltf') ?? {}).filter(r => isFile(byResolution(files, 'gltf')?.[r]?.gltf))
   else if (kind === 'hdri') keys = Object.keys(byResolution(files, 'hdri') ?? {}).filter(r => isFile(byResolution(files, 'hdri')?.[r]?.hdr) && rank(r) <= rank(HDRI_MAX))
@@ -89,7 +89,7 @@ function pickFormat(formats: Record<string, PhFile> | undefined): PhFile | undef
 }
 
 /** What a download of `slug` at `variant` (a resolution) fetches. Null when the asset has nothing to fetch. */
-export function planDownload(kind: SourceAssetKind, slug: string, files: PhFiles, variant: string): DownloadPlan | null {
+export function planDownload(kind: ArtAssetKind, slug: string, files: PhFiles, variant: string): DownloadPlan | null {
   const res = pickResolution(resolutionsOf(kind, files), variant)
   if (!res) return null
   const out: PlannedFile[] = []
@@ -134,7 +134,7 @@ export function planDownload(kind: SourceAssetKind, slug: string, files: PhFiles
 }
 
 /** The resolutions to offer, each with what its download weighs. */
-export function variantsFor(kind: SourceAssetKind, slug: string, files: PhFiles): SourceVariant[] {
+export function variantsFor(kind: ArtAssetKind, slug: string, files: PhFiles): SourceVariant[] {
   return resolutionsOf(kind, files).flatMap(res => {
     const plan = planDownload(kind, slug, files, res)
     return plan && plan.variant === res ? [{ id: res, label: res.toUpperCase(), bytes: plan.totalBytes }] : []

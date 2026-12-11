@@ -5,7 +5,9 @@ import type { SourceAssetKind } from './types'
 // browser's Add button): `/<Source>/<Models|Materials|HDRIs>/<Name>`, the way Unreal's Fab and Megascans keep
 // theirs under one folder per source. A drop on the explorer lands in the folder dropped on instead.
 
-export const KIND_FOLDER: Record<SourceAssetKind, string> = { model: 'Models', material: 'Materials', hdri: 'HDRIs' }
+// A prefab installs under /Prefabs/<its folder> wherever it is dropped (features/prefabs): its scripts import each other
+// by those paths. Listed for completeness; never used as a download folder.
+export const KIND_FOLDER: Record<SourceAssetKind, string> = { model: 'Models', material: 'Materials', hdri: 'HDRIs', prefab: 'Prefabs' }
 
 /** A name as one explorer folder segment. */
 export function folderSegment(name: string): string {

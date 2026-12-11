@@ -69,7 +69,7 @@ export function createSketchfabSource(
   context: Pick<AddonContext, 'settings' | 'saveSettings'>,
   api = new SketchfabApi(),
   deps: SketchfabSourceDeps = {},
-): AssetSource {
+): AssetSource<'model'> {
   const settings = (): SketchfabSettings => parseSketchfabSettings(context.settings)
 
   // What searches said of each model, by uid: its archives' sizes for the detail pane's variants.

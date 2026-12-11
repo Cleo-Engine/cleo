@@ -22,7 +22,7 @@ export { assetSourcePanel } from './panel'
 // --- the asset-source contract -------------------------------------------------------------------------------------
 export type {
   AssetAuthor, AssetLicense, AssetProvenance, AssetSource, DownloadProgress, ItemLicense, MaterialMapSlot,
-  SourceAccount, SourceAssetKind, SourceCategory, SourceCredentials, SourceDownload, SourceFact, SourceFilter,
+  SourceAccount, SourceAssetKind, ArtAssetKind, SourceCategory, SourceCredentials, SourceDownload, SourceFact, SourceFilter,
   SourceItem, SourceItemDetails, SourceOption, SourcePage, SourceQuery, SourceRequest, SourceSort, SourceUser,
   SourceVariant,
 } from '../../features/assetSources/types'

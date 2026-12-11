@@ -1,4 +1,4 @@
-import type { SourceAssetKind } from '../api'
+import type { ArtAssetKind } from '../api'
 import { RESOLUTIONS } from './plan'
 
 // The Poly Haven addon's own settings in the project (Project Settings ▸ addons.settings['poly-haven']): which
@@ -6,7 +6,7 @@ import { RESOLUTIONS } from './plan'
 // stored is read through parsePolyHavenSettings, which keeps only values it understands.
 
 export interface PolyHavenSettings {
-  resolution: Record<SourceAssetKind, string>
+  resolution: Record<ArtAssetKind, string>
 }
 
 export const DEFAULT_POLY_HAVEN_SETTINGS: PolyHavenSettings = {

@@ -1,4 +1,4 @@
-import type { AssetAuthor, AssetLicense, SourceAssetKind, SourceCategory, SourceFact, SourceItem, SourceSort } from '../api'
+import type { AssetAuthor, AssetLicense, ArtAssetKind, SourceCategory, SourceFact, SourceItem, SourceSort } from '../api'
 import { POLY_HAVEN_SITE, type PhAsset, type PhType } from './api'
 
 // Poly Haven's catalogue as the asset-source browser shows it: items, the search filter, sorting, categories and
@@ -16,7 +16,7 @@ export const CC0: AssetLicense = {
   commercialUse: true,
 }
 
-export const PH_TYPE: Record<SourceAssetKind, PhType> = { model: 'models', material: 'textures', hdri: 'hdris' }
+export const PH_TYPE: Record<ArtAssetKind, PhType> = { model: 'models', material: 'textures', hdri: 'hdris' }
 
 /** An asset's page on polyhaven.com. */
 export function pageUrl(slug: string): string {
@@ -39,7 +39,7 @@ export function authorsOf(asset: Pick<PhAsset, 'authors'>): AssetAuthor[] {
 }
 
 /** The catalogue as browser items, in the order Poly Haven listed them. */
-export function toItems(raw: Record<string, PhAsset>, kind: SourceAssetKind): SourceItem[] {
+export function toItems(raw: Record<string, PhAsset>, kind: ArtAssetKind): SourceItem[] {
   return Object.entries(raw).map(([slug, a]) => ({
     sourceId: POLY_HAVEN_ID,
     id: slug,
@@ -106,7 +106,7 @@ const metres = (mm: number) => {
 }
 
 /** The detail pane's facts about an asset. */
-export function factsFor(asset: PhAsset, kind: SourceAssetKind): SourceFact[] {
+export function factsFor(asset: PhAsset, kind: ArtAssetKind): SourceFact[] {
   const facts: SourceFact[] = []
   const dims = (asset.dimensions ?? []).filter(n => typeof n === 'number' && n > 0)
   if (kind === 'model' && dims.length >= 3) facts.push({ label: 'Size', value: `${dims.slice(0, 3).map(metres).join(' × ')} m` })

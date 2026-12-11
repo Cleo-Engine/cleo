@@ -27,6 +27,8 @@ export interface SourceDragPayload {
   readonly variant: string
   /** Its name, for messages before the source has been asked. */
   readonly name: string
+  /** A prefab's: which of its templates to place (SourcePrefabEntry.key), when not its primary one. */
+  readonly entry?: string
 }
 
 /** Put `payload` on a drag. */
@@ -51,7 +53,11 @@ export function parseSourcePayload(json: string): SourceDragPayload | null {
   const str = (v: unknown) => typeof v === 'string' && v.length > 0 && v.length <= 256
   if (!str(p.sourceId) || !str(p.itemId) || !str(p.variant) || typeof p.name !== 'string') return null
   if (!(SOURCE_ASSET_KINDS as readonly unknown[]).includes(p.kind)) return null
-  return { sourceId: p.sourceId as string, kind: p.kind as SourceAssetKind, itemId: p.itemId as string, variant: p.variant as string, name: (p.name as string).slice(0, 256) }
+  if (p.entry !== undefined && (p.kind !== 'prefab' || !str(p.entry))) return null
+  return {
+    sourceId: p.sourceId as string, kind: p.kind as SourceAssetKind, itemId: p.itemId as string, variant: p.variant as string,
+    name: (p.name as string).slice(0, 256), ...(p.entry !== undefined ? { entry: p.entry as string } : {}),
+  }
 }
 
 /** Whether a drag's types say it carries a source asset. */

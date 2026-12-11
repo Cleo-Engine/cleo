@@ -349,11 +349,13 @@ export function VfsProvider({ children }: { children: React.ReactNode }) {
   // The names of the asset sources the project's assets came from: the running addons' and those the downloads
   // recorded (provenance), so the roots stay apart while a source's addon is off.
   const registeredSources = useAssetSources()
+  // Not a prefab source's: a prefab installs as the game's own files, under /Prefabs (features/prefabs), which stay
+  // editable and movable like any of the game's folders.
   const sourceNames = useMemo(() => {
-    const names = new Set(registeredSources.map(s => s.name))
+    const names = new Set(registeredSources.filter(s => s.kinds.some(k => k !== 'prefab')).map(s => s.name))
     for (const list of [models, materials, textures] as const)
-      for (const asset of list as readonly { provenance?: { sourceName: string } }[])
-        if (asset.provenance?.sourceName) names.add(asset.provenance.sourceName)
+      for (const asset of list as readonly { provenance?: { sourceName: string; kind: string } }[])
+        if (asset.provenance?.sourceName && asset.provenance.kind !== 'prefab') names.add(asset.provenance.sourceName)
     return [...names].sort()
   }, [registeredSources, models, materials, textures])
   const sourceNamesRef = useRef(sourceNames)

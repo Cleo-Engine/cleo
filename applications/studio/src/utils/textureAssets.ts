@@ -1,6 +1,7 @@
 import type { TextureConfig, PackSpec } from 'cleo'
 import type { ImageAsset } from './images'
 import type { AssetProvenance } from '../features/assetSources/types'
+import type { PrefabStamp } from '../features/prefabs/manifest'
 
 // A Texture asset: a byte SOURCE plus every decision about how the GPU samples it. The other half of the
 // image/texture split — see images.ts for the bytes.
@@ -102,11 +103,16 @@ export type TextureAsset = {
    * map, or one cube face of an HDRI sky (`part`). Not `source`, which is the image this texture samples.
    */
   provenance?: AssetProvenance
+  /** Present when a prefab installed it (features/prefabs): which prefab, which of its assets, and its hashes. */
+  prefab?: PrefabStamp
 }
 
-/** A texture record rebuilt by a save keeps the provenance of the one it replaces. */
+/** A texture record rebuilt by a save keeps the provenance (and prefab stamp) of the one it replaces. */
 export function carryTextureAssetFields(next: TextureAsset, prev: TextureAsset | undefined | null): TextureAsset {
-  return prev?.provenance && next.provenance === undefined ? { ...next, provenance: prev.provenance } : next
+  let out = next
+  if (prev?.provenance && out.provenance === undefined) out = { ...out, provenance: prev.provenance }
+  if (prev?.prefab && out.prefab === undefined) out = { ...out, prefab: prev.prefab }
+  return out
 }
 
 /** Today's behaviour, exactly: what every hardcoded `{ wrapping: 'repeat' }` call site was asking for. */

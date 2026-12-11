@@ -334,7 +334,7 @@ export function modelTransformDelta(
  *  - `impostor`     — the atlas a model arrived with (Cleo Creator's trees; see ModelAsset).
  *  - `provenance`   — the asset source it was downloaded from, and its license (see ModelAsset).
  */
-export const MODEL_ASSET_PRESERVED_KEYS = ['rigId', 'nativeRigId', 'lodSource', 'impostor', 'provenance'] as const
+export const MODEL_ASSET_PRESERVED_KEYS = ['rigId', 'nativeRigId', 'lodSource', 'impostor', 'provenance', 'prefab'] as const
 
 /**
  * Copy the preserved fields from `prev` onto `next`, for a record being rebuilt from a live subtree.
