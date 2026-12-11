@@ -367,14 +367,18 @@ export class Geometry {
      * This is not optional for skinning. Welding a skinned mesh and keeping its old joint arrays gives
      * every vertex some OTHER vertex's bones: in the bind pose every bone matrix is ~identity, so the
      * model looks perfect at rest and explodes the moment a clip moves a bone.
+     *
+     * `sourceOf[i]` is the old vertex new vertex `i` was copied from: what data too irregular to pass as a
+     * fixed-width attribute (a mesh's sparse morphs) is renumbered with.
      */
     public weldSmoothWith<T extends ArrayLike<number>>(
         creaseDeg: number, attributes: readonly { data: T; components: number }[],
-    ): { geometry: Geometry; attributes: Float32Array[] } {
+    ): { geometry: Geometry; attributes: Float32Array[]; sourceOf: Uint32Array } {
         const P = this._positions, U = this._uvs, I = this._indices;
         const triCount = Math.floor(I.length / 3);
         if (triCount === 0 || P.length < 9)
-            return { geometry: this, attributes: attributes.map(a => Float32Array.from(a.data as ArrayLike<number>)) };
+            return { geometry: this, attributes: attributes.map(a => Float32Array.from(a.data as ArrayLike<number>)),
+                     sourceOf: Uint32Array.from({ length: this.vertexCount }, (_, i) => i) };
         // The lightmap uvs ride along as one more carried attribute: in the key, so a lightmap seam stays split.
         const lightmap = this.hasLightmapUVs;
         const carriedIn: readonly { data: ArrayLike<number>; components: number }[] =
@@ -438,6 +442,7 @@ export class Geometry {
         const remap = new Map<string, number>();
         const positions: number[] = [], normals: number[] = [], uvs: number[] = [];
         const carried: number[][] = carriedIn.map(() => []);
+        const sourceOf: number[] = [];
         const indices = new Uint32Array(triCount * 3);
         for (let corner = 0; corner < triCount * 3; corner++) {
             const vertex = I[corner];
@@ -455,6 +460,7 @@ export class Geometry {
             if (index === undefined) {
                 index = positions.length / 3;
                 remap.set(key, index);
+                sourceOf.push(vertex);
                 positions.push(P[v], P[v + 1], P[v + 2]);
                 normals.push(cn[o3], cn[o3 + 1], cn[o3 + 2]);
                 if (hasUvs) uvs.push(u, w);
@@ -472,7 +478,7 @@ export class Geometry {
         const geometry = new Geometry(new Float32Array(positions), new Float32Array(normals),
                                       new Float32Array(uvs), EMPTY_F32, EMPTY_F32, indices);
         if (lightmap) geometry.setLightmapUVs(new Float32Array(carried.pop()!));
-        return { geometry, attributes: carried.map(values => new Float32Array(values)) };
+        return { geometry, attributes: carried.map(values => new Float32Array(values)), sourceOf: Uint32Array.from(sourceOf) };
     }
     /**
      * World units spanned by ONE UV UNIT on this mesh — `sqrt(surfaceArea / uvArea)`.
