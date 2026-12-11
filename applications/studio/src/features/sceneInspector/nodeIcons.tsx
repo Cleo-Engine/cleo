@@ -36,6 +36,14 @@ export const PlayerSpawnIcon = () => (
 export const ModelIcon = () => (
   <S><path d="M12 3 20.5 7.5 12 12 3.5 7.5 12 3Z" fill="currentColor" fillOpacity="0.35" /><path d="M3.5 7.5v9L12 21v-9" /><path d="M20.5 7.5v9L12 21" /></S>
 );
+/** Instanced Model: the Model's shaded box, three times over -- one model, many copies. */
+export const InstancedModelIcon = () => (
+  <S>
+    <path d="M7 3 11.5 5.4 7 7.8 2.5 5.4Z" fill="currentColor" fillOpacity="0.35" /><path d="M2.5 5.4v4.8L7 12.6V7.8M11.5 5.4v4.8L7 12.6" />
+    <path d="M17 3 21.5 5.4 17 7.8 12.5 5.4Z" fill="currentColor" fillOpacity="0.35" /><path d="M12.5 5.4v4.8L17 12.6V7.8M21.5 5.4v4.8L17 12.6" />
+    <path d="M12 11.4 16.5 13.8 12 16.2 7.5 13.8Z" fill="currentColor" fillOpacity="0.35" /><path d="M7.5 13.8v4.8L12 21v-4.8M16.5 13.8v4.8L12 21" />
+  </S>
+);
 
 // --- Audio -----------------------------------------------------------------------------------------
 

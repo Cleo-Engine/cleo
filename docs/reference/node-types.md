@@ -8,7 +8,7 @@ existing saves — which is why some names look dated.
 
 ```ts
 type NodeType =
-  | 'node' | 'model' | 'light' | 'lightProbe' | 'skybox' | 'camera' | 'sprite' | 'animatedSprite'
+  | 'node' | 'model' | 'instancedModel' | 'light' | 'lightProbe' | 'skybox' | 'camera' | 'sprite' | 'animatedSprite'
   | 'landscape' | 'tilemap' | 'volumetricClouds' | 'skyAtmosphere' | 'skyLight' | 'wind' | 'weather' | 'lodGroup'
   | 'cameraRig' | 'sound' | 'character' | 'controller' | 'navMesh' | 'decal'
   | 'particleSystem' | 'forceField' | 'waterVolume' | 'occlusionVolume' | 'exposureVolume' | 'volumetricFog'
@@ -163,6 +163,43 @@ updateLod(camPos: vec3): void
 
 > LOD switching uses an internal `_lodVisible` flag, **not** the `visible` property. A script that
 > sets `visible` on a LOD child fights the LOD system.
+
+---
+
+### InstancedModelNode — `'instancedModel'`
+
+Many copies of one model, placed by hand and drawn GPU-instanced through the foliage renderer, with the model's LOD
+levels and impostor. The node holds the model flattened (`prototype`, made by Studio from a Model asset, so a game
+needs no model library) and a list of instances: each a position, a rotation and an even scale in the node's own
+space, about the model's pivot (where a placed copy of it would stand). Moving the node moves them all. Part of the
+**Foliage & instancing** feature, which a landscape's foliage draws through too.
+
+```ts
+modelId: string                          // the Model asset it was made from (Studio's link)
+get prototype: InstancedModelPrototype | null
+setPrototype(p: InstancedModelPrototype | null): void   // the instances stay where they are
+castShadows: boolean = true
+cullDistance: number = 0                 // metres; 0 = never culled. drawDistance is the same value
+collision: FoliageCollision | null       // one box, cylinder or sphere for every instance
+colliderRadius: number = 40              // past 256 instances, only those this near the camera collide
+
+get instanceCount: number
+getInstance(i: number): { position: vec3; rotation: quat; scale: number } | null
+setInstance(i: number, position: ArrayLike<number>, rotation?: ArrayLike<number>, scale?: number): void
+addInstance(position: ArrayLike<number>, rotation?: ArrayLike<number>, scale?: number): number
+removeInstance(i: number): void          // the ones after it move down one
+clearInstances(): void
+getRecords(): Float32Array               // stride 8: x, y, z, qx, qy, qz, qw, scale
+setRecords(records: ArrayLike<number>): void
+instancesNear(worldPoint: ArrayLike<number>, radius: number): number[]
+instanceFrame(i: number, out: mat4): boolean        // where it stands in the world (its pivot)
+instanceWorldMatrix(i: number, out: mat4): boolean  // what its prototype is drawn with
+instanceOfBody(body: PhysicsBody): number           // the instance a raycast's or overlap's body stands for, or -1
+```
+
+A ray from `Raycaster.raycast` (and a script's mouse pick) hits an instance, not the node's bounds, and its hit
+carries `instance`. Instances are meant to stand still: moving the node re-places every instance that frame, and a
+moving Instanced Model smears under TAA and motion blur.
 
 ---
 

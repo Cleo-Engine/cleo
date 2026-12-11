@@ -278,6 +278,29 @@ describe('edgesOfAsset', () => {
         'animationField:locomotion@fieldId',
       ])
     })
+
+    // An Instanced Model keeps its Model asset link as a payload key (not `__modelId`), and its prototype names
+    // its sub-mesh textures in `textures` maps and its far impostor bare on the billboard.
+    it('reads an Instanced Model: the model it draws and the textures of the prototype it embeds', () => {
+      const asset = {
+        id: 't', name: 't',
+        nodeJson: {
+          type: 'instancedModel',
+          instancedModel: {
+            modelId: 'crate',
+            prototype: {
+              kind: 'mesh', name: 'Crate', modelId: 'crate',
+              models: [{ geometry: { positions: new Float32Array(9) }, material: { textures: { baseTexture: 'wood' } } }],
+              billboard: { textureId: 'crate_impostor', distance: 80, textures: { normal: 'crate_impostor_n' } },
+            },
+            instances: 'AAAAAA==',
+          },
+        },
+      }
+      expect(targets(edgesOfAsset('template', asset))).toEqual([
+        'model:crate', 'texture:crate_impostor', 'texture:crate_impostor_n', 'texture:wood',
+      ])
+    })
   })
 
   describe('particleSystem', () => {

@@ -21,6 +21,8 @@ import type { SsrPasses } from './ssr';
 import { ShaderManager } from '../systems/shaderManager';
 import type { FullscreenPasses } from './fullscreenPasses';
 import type { FoliageSubsystem } from './featureSubsystems';
+import { collectFoliageLayers } from './foliageLayers';
+import type { FoliageLayer } from '../../terrain/foliage';
 
 /** What DebugViews reads from the renderer that owns it: its own state, not another subsystem's. */
 export interface DebugViewsHost {
@@ -119,33 +121,30 @@ export class DebugViews {
             this._passes.recordDraw(pass, node.model.mesh, 0, 0);
         }
 
-        // Terrain foliage, which never was in `scene.models`: the batches `FoliagePasses._prepareFoliage` packed for
+        // Foliage (a landscape's, an Instanced Model's), which never was in `scene.models`: the batches `FoliagePasses._prepareFoliage` packed for
         // this frame's colour pass, every level and the impostor, counted the same way.
         this._shaderManager.bind('overdrawInstanced');
         this._shaderManager.setUniform('u_increment', 1 / DebugViews.OVERDRAW_MAX);
         mat4.multiply(this._overdrawViewProj, this._projection.rasterProjection(this._view.camera.projectionMatrix),
                       this._view.camera.viewMatrix);
         this._shaderManager.setUniform('u_lightSpace', this._overdrawViewProj);
-        for (const landscape of scene.landscapes) {
-            if (!landscape.visible) continue;
-            for (const layer of landscape.terrain.foliage) {
-                const billboardBucket = layer.levels.length;
-                for (let slot = 0; slot <= billboardBucket; slot++) {
-                    const chunks = this._foliage.colourChunks(layer, slot);
-                    if (!chunks || !layer.buckets[slot]?.length) continue;
-                    const models = slot === billboardBucket
-                        ? (layer.billboardModel ? [layer.billboardModel] : [])
-                        : layer.levels[slot].models;
-                    for (const model of models) {
-                        const pipeline = this._pipelines.get('overdrawInstanced', OverdrawInstancedProgram, {
-                            blend: DebugViews._OVERDRAW_BLEND, depthStencil: depthAlways,
-                            cullMode: 'none', vertex: 'model+instance', builtFor: 'blinn_phongGeometry',
-                        });
-                        pass.setPipeline(pipeline);
-                        for (const batch of chunks) {
-                            if (batch.count === 0 || !batch.buffer) continue;
-                            this._foliage.recordFoliageDraw(pass, model.mesh, batch.buffer, batch.count, batch);
-                        }
+        for (const layer of collectFoliageLayers(scene, this._foliageLayers)) {
+            const billboardBucket = layer.levels.length;
+            for (let slot = 0; slot <= billboardBucket; slot++) {
+                const chunks = this._foliage.colourChunks(layer, slot);
+                if (!chunks || !layer.buckets[slot]?.length) continue;
+                const models = slot === billboardBucket
+                    ? (layer.billboardModel ? [layer.billboardModel] : [])
+                    : layer.levels[slot].models;
+                for (const model of models) {
+                    const pipeline = this._pipelines.get('overdrawInstanced', OverdrawInstancedProgram, {
+                        blend: DebugViews._OVERDRAW_BLEND, depthStencil: depthAlways,
+                        cullMode: 'none', vertex: 'model+instance', builtFor: 'blinn_phongGeometry',
+                    });
+                    pass.setPipeline(pipeline);
+                    for (const batch of chunks) {
+                        if (batch.count === 0 || !batch.buffer) continue;
+                        this._foliage.recordFoliageDraw(pass, model.mesh, batch.buffer, batch.count, batch);
                     }
                 }
             }
@@ -155,6 +154,7 @@ export class DebugViews {
     }
 
     private readonly _overdrawViewProj = mat4.create();
+    private readonly _foliageLayers: FoliageLayer[] = [];
 
     /**
      * Blit one cascade layer's depth to the screen (the 'shadow' debug channel). The array is a

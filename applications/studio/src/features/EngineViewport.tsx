@@ -104,6 +104,11 @@ import { subtreeBounds } from "./viewport/frameNode";
 import { PaneFrames, PaneLayoutSelect } from "./viewportPanes/ViewportPanes";
 import { PANE_MODES, panesAllowed } from "./viewportPanes/paneState";
 import { GIZMO_HIDDEN_MODES, viewportClickAction } from "./viewport/viewportClick";
+import InstanceTool from "./instancedModels/InstanceTool";
+import { useInstanceGizmo } from "./instancedModels/useInstanceGizmo";
+import { clickInstance, selectedInstancesOf, useInstanceTool } from "./instancedModels/instanceStore";
+import { isInstancedModel } from "./instancedModels/instancedModelOps";
+import { PLACE_INSTANCED_MODEL, placeInstancedModelAsset } from "./instancedModels/placeInstanced";
 
 /** The 2D world's boxes box select takes by their middle, as it takes a model or a sprite (a 3D trigger goes by its icon). */
 const BOX_2D_TYPES = new Set(['body2D', 'lightOccluder2D', 'characterBody2D', 'trigger', 'room2D', 'camera2D']);
@@ -194,6 +199,10 @@ export default function EngineViewport() {
     // Read by the pointer handlers below, which are not rebuilt when the selection changes.
     const selectedIdRef = useRef(selectedNode);
     selectedIdRef.current = selectedNode;
+    // The instance the last pick hit, when it hit an Instanced Model: a click on one of the selected node's instances
+    // selects the instance (instancedModels/instanceStore.ts).
+    const pickedInstanceRef = useRef<{ nodeId: string; index: number } | null>(null);
+    const instanceTool = useInstanceTool();
     const isGizmoDraggingRef = useRef(false);
     const justFinishedGizmoDragRef = useRef(false);
     // The floating control is a VIEW toggle: it swaps the camera rig and nothing else. The scene's
@@ -303,6 +312,7 @@ export default function EngineViewport() {
             // A sprite is hit only where its image is drawn (utils/spriteAlphaPick.ts): its empty corners click through.
             const hit = Raycaster.raycast(ray, allNodes)
                 .find(h => !(h.node instanceof SpriteNode) || spriteDrawnAt(h.node, ray.origin, ray.direction, camera));
+            pickedInstanceRef.current = hit && hit.instance !== undefined ? { nodeId: hit.node.id, index: hit.instance } : null;
             if (hit) return asPicked(hit.node);
             // Nothing ordinary was hit. Terrain and tilemaps are deliberately skipped by Raycaster.raycast (a
             // terrain has its own analytic picker; a tilemap's box spans everything it has ever painted), so they
@@ -349,8 +359,15 @@ export default function EngineViewport() {
             if (editorMode === 'landscape') { openPlantAt(event); return; }
             if (editorMode !== 'scene' && editorMode !== 'template') return;
             try {
+                pickedInstanceRef.current = null;
                 const picked = pickAt(event);
                 if (!picked) return;
+                // An instance of the selected Instanced Model: it is selected (if it was not) and the node's menu opens,
+                // which then offers what can be done to the selected instances.
+                // Read back through the ref's type: pickAt has just set it (the narrowing above cannot see that).
+                const inst = pickedInstanceRef.current as { nodeId: string; index: number } | null;
+                if (inst && inst.nodeId === picked.id && picked.id === selectedIdRef.current && isInstancedModel(picked)
+                    && !selectedInstancesOf(picked.id).includes(inst.index)) clickInstance(picked.id, inst.index, 'only');
                 // Inside the selection the menu acts on all of it (the clicked node first); outside, the node is
                 // selected alone first, as a click would.
                 const current = actionTargets(selectedIdRef.current);
@@ -383,7 +400,8 @@ export default function EngineViewport() {
                 if (icon) {
                     const iconShown = node.children.some(c => c instanceof SpriteNode && c.editorIcon && c.visible);
                     if (!iconShown) continue;
-                } else if (!((node instanceof ModelNode && !node.shadowOnly) || node instanceof SpriteNode || BOX_2D_TYPES.has(node.nodeType))) continue;
+                } else if (!((node instanceof ModelNode && !node.shadowOnly) || node instanceof SpriteNode || BOX_2D_TYPES.has(node.nodeType)
+                    || isInstancedModel(node))) continue;
                 const unit = editorMode === 'scene' ? pickTarget(node) : node;
                 if (unit === root || units.has(unit)) continue;
                 units.add(unit);
@@ -511,11 +529,20 @@ export default function EngineViewport() {
             try {
                 // A model tab selects the part under the pointer (models/ModelPartsViewport).
                 if (editorMode === 'model') { modelPartsRef.current?.click(event); return; }
+                pickedInstanceRef.current = null;
                 const picked = pickAt(event);
                 if (picked === undefined) return;
                 // Ctrl/Cmd-click toggles a node in or out of the selection and Shift-click adds it, as in the Scene
                 // panel; with either held, empty space leaves the selection alone.
                 const toggle = event.ctrlKey || event.metaKey;
+                // A click on an instance of the Instanced Model already selected picks the INSTANCE, which the gizmo
+                // then moves (Shift adds, Ctrl toggles); the first click on its instances selects the node.
+                const inst = pickedInstanceRef.current as { nodeId: string; index: number } | null;
+                if (picked && inst && inst.nodeId === picked.id && picked.id === selectedIdRef.current && isInstancedModel(picked)
+                    && (editorMode === 'scene' || editorMode === 'template')) {
+                    clickInstance(picked.id, inst.index, toggle ? 'toggle' : event.shiftKey ? 'add' : 'only');
+                    return;
+                }
                 if ((toggle || event.shiftKey) && (editorMode === 'scene' || editorMode === 'template')) {
                     if (!picked) return;
                     const next = clickedSelection(actionTargets(selectedIdRef.current), picked.id, toggle ? 'toggle' : 'add');
@@ -739,6 +766,15 @@ export default function EngineViewport() {
         wanted: prefs.gizmoPivot === 'center' && (editorMode === 'scene' || editorMode === 'template') && !isPlayMode,
     });
 
+    // The selected instances of an Instanced Model: the gizmo hangs on them (instancedModels/useInstanceGizmo.ts).
+    const instanceGizmo = useInstanceGizmo({
+        scene: editorScene, selectedNode, emitter: eventEmitter, quietly, history,
+        enabled: (editorMode === 'scene' || editorMode === 'template') && !isPlayMode,
+    });
+    // An Instanced Model's placing tool is on (instancedModels/InstanceTool.tsx): the view's clicks are its own.
+    const instanceToolNode = instanceTool.tool !== 'none' && !isPlayMode && (editorMode === 'scene' || editorMode === 'template')
+        && isInstancedModel(selectedNodeObject) ? selectedNodeObject.id : null;
+
     // Several nodes selected: the gizmo drags them all (and Ctrl+move drags copies of them), as one undo step.
     const groupTransform = useGroupTransform({
         selectedNode,
@@ -749,6 +785,7 @@ export default function EngineViewport() {
 
     const handleTransformChange = (nodeId: string, patch: TransformPatch) => {
         if (!editorScene) return;
+        if (instanceGizmo.applyPatch(nodeId, patch)) return;
         if (groupTransform.applyPatch(nodeId, patch, writeTransformPatch)) return;
 
         const node = editorScene.getNodeById(nodeId);
@@ -892,6 +929,26 @@ export default function EngineViewport() {
         const onPlace = (payload: SourceDragPayload) => placeRequestRef.current(payload);
         eventEmitter.on(PLACE_SOURCE_ASSET, onPlace);
         return () => { eventEmitter.off(PLACE_SOURCE_ASSET, onPlace); };
+    }, [eventEmitter]);
+
+    // A model's "Place as Instanced Model" (Assets panel): as an Alt-drop at the middle of the view would.
+    const placeInstancedRef = useRef<(modelId: string) => void>(() => {});
+    placeInstancedRef.current = (modelId: string) => {
+        if (!editorScene || isPlayMode || (editorMode !== 'scene' && editorMode !== 'template')) {
+            Logger.warn('Instanced Models are placed in a scene or template tab, outside Play', 'Studio');
+            return;
+        }
+        const asset = models.find(m => m.id === modelId);
+        if (!asset) return;
+        const rect = viewportRef.current ? viewRectOf(instance, viewportRef.current) : null;
+        const hit = rect ? dropHitAt(rect.left + rect.width / 2, rect.top + rect.height / 2) : null;
+        placeInstancedModelAsset({ scene: editorScene, emitter: eventEmitter, history, models, materials },
+            asset, currentDropParent(), hit?.point ?? null, selectedNode ? editorScene.getNodeById(selectedNode) : null);
+    };
+    useEffect(() => {
+        const onPlace = (modelId: string) => placeInstancedRef.current(modelId);
+        eventEmitter.on(PLACE_INSTANCED_MODEL, onPlace);
+        return () => { eventEmitter.off(PLACE_INSTANCED_MODEL, onPlace); };
     }, [eventEmitter]);
 
     // Sprites of `assets` (tile 0 of each), side by side from `point` along X, selected together.
@@ -1092,6 +1149,14 @@ export default function EngineViewport() {
             e.preventDefault();
             const asset = models.find(m => m.id === modelId);
             if (!asset) return;
+            // Alt-dropped: an instance of it (instancedModels/placeInstanced.ts) -- added to the selected Instanced Model of
+            // that model, or a new Instanced Model standing where it was dropped.
+            if (e.altKey && (editorMode === 'scene' || editorMode === 'template')) {
+                const hit = dropHitAt(e.clientX, e.clientY);
+                placeInstancedModelAsset({ scene: editorScene, emitter: eventEmitter, history, models, materials },
+                    asset, dropParent, hit?.point ?? null, selectedNodeObject);
+                return;
+            }
             try {
                 const newId = placeModelAsset({ editorScene, editorMode, eventEmitter, materials, models, animations, adoptRigController },
                     asset, dropParent, point);
@@ -1182,7 +1247,7 @@ export default function EngineViewport() {
                 )}
             </div>}
             {showGizmo && <TransformGizmo
-                selectedNodeId={editingShape || partGizmoOff ? null : (pivotProxyId ?? selectedNode)}
+                selectedNodeId={editingShape || partGizmoOff || instanceToolNode ? null : (instanceGizmo.proxyId ?? pivotProxyId ?? selectedNode)}
                 onTransformChange={handleTransformChange}
                 viewportRef={viewportRef}
                 duplicates
@@ -1231,6 +1296,7 @@ export default function EngineViewport() {
                 selectedNodeId={selectedNode}
                 viewportRef={viewportRef}
             />}
+            {instanceToolNode && <InstanceTool viewportRef={viewportRef} nodeId={instanceToolNode} />}
             {editorMode === 'tilemap' && <>
                 <TilemapBrush viewportRef={viewportRef} />
                 <TilemapToolbar />

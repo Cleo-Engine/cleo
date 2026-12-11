@@ -246,6 +246,8 @@ export function inflateSceneGeometry(node: any, game: ChunkLookup): void {
     for (const f of (terrain.foliage ?? [])) inflateFoliageSource(f, game);
     for (const rule of serializedTerrainFoliageRules(terrain)) inflateFoliageSource(rule, game);
   }
+  // An Instanced Model's flattened model, interned by pack as a foliage source.
+  inflateFoliageSource(node.instancedModel?.prototype, game);
 
   for (const child of (node.children ?? [])) inflateSceneGeometry(child, game);
 }
@@ -372,6 +374,7 @@ export function collectSceneRefs(node: any, manifest: PackManifest, options: { d
         addRef(refs.chunks, terrain.layerStack?.masksChunk);
       }
     }
+    collectFoliageSource(n.instancedModel?.prototype, manifest, refs.chunks);
     if (data) {
       for (const layer of (n.tilemap?.layers ?? [])) {
         for (const chunk of (layer?.chunks ?? [])) {

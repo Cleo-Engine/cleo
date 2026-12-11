@@ -72,6 +72,7 @@ import {
   ColliderNode,
   TriggerNode,
   VehicleNode,
+  InstancedModelNode,
   LIGHT_UNIT,
   newLightOptions,
   lightPresetsFor,
@@ -96,7 +97,7 @@ import {
   DirectionalLightIcon, PointLightIcon, SpotlightIcon, AreaLightIcon, LightProbeIcon, ExposureVolumeIcon, ReverbZoneIcon, FootstepsIcon, MusicIcon, DialogueIcon, GiVolumeIcon, VolumetricFogIcon,
   SpriteIcon, AnimatedSpriteIcon, TilemapIcon, NavMeshIcon,
   SkyboxIcon, SkyAtmosphereIcon, SkyLightIcon, CloudsIcon, LandscapeIcon, WindIcon, WeatherIcon,
-  SoundIcon, AmbientSoundIcon, DecalIcon, ParticlesIcon, ForceFieldIcon, WaterVolumeIcon, OcclusionVolumeIcon, ClothIcon, VehicleIcon,
+  InstancedModelIcon, SoundIcon, AmbientSoundIcon, DecalIcon, ParticlesIcon, ForceFieldIcon, WaterVolumeIcon, OcclusionVolumeIcon, ClothIcon, VehicleIcon,
   SequenceIcon, Camera2DIcon, Room2DIcon, ParallaxLayerIcon, CharacterBody2DIcon, Collider2DIcon, LightOccluder2DIcon, ColliderIcon,
 } from './nodeIcons'
 import { createLandscapeNode } from '../../utils/landscapeSlots'
@@ -481,6 +482,13 @@ export const ADD_ITEMS: AddItem[] = [
   {
     id: 'triangle', label: 'Triangle', icon: TriangleIcon, category: 'primitives', dimension: '3D',
     create: async () => shapeNode('triangle', Geometry.Triangle(), true),
+  },
+
+  // Many copies of one model, placed by hand and drawn instanced (features/instancedModels): made empty, its card
+  // picks the model and places the copies.
+  {
+    id: 'instancedModel', label: 'Instanced Model', icon: InstancedModelIcon, category: 'complex', dimension: '3D',
+    create: async () => new InstancedModelNode('Instanced Model'),
   },
 
   // Complex geometries: parametric level-blockout pieces and a few decorative shapes, authored at unit size

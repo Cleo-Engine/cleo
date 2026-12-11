@@ -481,9 +481,37 @@ function assemble(data: any): { manifest: PackManifest; writer: PackWriter; fini
     for (const l of (src.lods ?? [])) for (const m of (l?.models ?? [])) internModelJson(m);
   };
 
+  /**
+   * A copy of a foliage source with containers of its own down to each model object, which is all
+   * internModelJson writes into. The geometry arrays are only read, so they stay shared rather than copied.
+   */
+  const ownFoliageSource = (src: any): any => {
+    const own = (m: any) => (m && typeof m === 'object' ? { ...m } : m);
+    return {
+      ...src,
+      ...(Array.isArray(src.models) ? { models: src.models.map(own) } : {}),
+      ...(Array.isArray(src.lods)
+        ? { lods: src.lods.map((l: any) => (l && typeof l === 'object' && Array.isArray(l.models) ? { ...l, models: l.models.map(own) } : l)) }
+        : {}),
+      ...(src.model && typeof src.model === 'object' ? { model: own(src.model) } : {}),
+    };
+  };
+
   const visit = (node: any): void => {
     if (node && typeof node === 'object') {
       internModelJson(node.model);
+
+      // An Instanced Model embeds the model it draws, flattened into the shape of a mesh foliage rule (core
+      // InstancedModelNode `prototype`), so it is interned as one: a prop placed by hand and the same mesh
+      // planted as foliage share their chunks. The node serializes its LIVE prototype by reference (it treats
+      // it as immutable), and when the project worker is unavailable this tree is the caller's own build
+      // rather than a structured-clone copy: interning in place would strip the geometry out of the model the
+      // open scene is drawing. So the prototype is swapped for a copy first, and only the copy is interned.
+      const instanced = node.instancedModel;
+      if (instanced && typeof instanced === 'object' && instanced.prototype && typeof instanced.prototype === 'object') {
+        node.instancedModel = { ...instanced, prototype: ownFoliageSource(instanced.prototype) };
+        internFoliageSource(node.instancedModel.prototype);
+      }
 
       const terrain = node.terrain;
       if (terrain) {

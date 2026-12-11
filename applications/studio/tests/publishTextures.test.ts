@@ -114,6 +114,27 @@ describe('published texture references', () => {
     })).toEqual(['bark', 'bark_lod2', 'oak_impostor']);
   });
 
+  it('finds an Instanced Model’s sub-mesh, LOD and impostor textures on the prototype it embeds', () => {
+    // The impostor's atlas is bare on the billboard, out of the generic walk's reach: missed, the published
+    // props would draw their far impostor sampling nothing.
+    expect(ids({
+      children: [{
+        type: 'instancedModel',
+        instancedModel: {
+          modelId: 'crate',
+          prototype: {
+            kind: 'mesh', name: 'Crate',
+            models: [{ material: { textures: { baseTexture: 'crate_albedo' } } }],
+            lods: [{ models: [{ material: { textures: { baseTexture: 'crate_lod1' } } }], distance: 30 }],
+            billboard: { textureId: 'crate_impostor', distance: 80, textures: { normal: 'crate_impostor_n' } },
+          },
+          instances: '',
+        },
+        children: [],
+      }],
+    })).toEqual(['crate_albedo', 'crate_impostor', 'crate_impostor_n', 'crate_lod1']);
+  });
+
   it('finds textures on a scattered foliage layer, not just on the rule', () => {
     expect(ids({
       children: [{

@@ -559,6 +559,11 @@ export class GiSystem {
         for (const key of keys) sig.addString(key);
         // The ground within reach, by its heights on a 2 m grid (to the millimetre): a sculpt anywhere the
         // rays could land makes the bake stale, and nothing else about the landscape does.
+        // Hand-placed props (Instanced Models), by where each one stands: moving one is a change the capture saw.
+        for (const node of scene.instancedModels ?? []) {
+            if (!node.authoredVisible) continue;
+            sig.addString(node.id).addNumbers(node.worldTransform).addNumber(node.placementChecksum());
+        }
         for (const land of scene.landscapes) {
             if (!land.authoredVisible) continue;
             sig.addNumbers(land.worldTransform);
@@ -1172,12 +1177,13 @@ export class GiSystem {
     }
 
     /**
-     * The landscape's plants into the face just drawn (trees and bushes; grass only when the volume asks):
+     * The landscape's plants and the Instanced Models' props into the face just drawn (trees and bushes; grass only
+     * when the volume asks):
      * packed into this face's own buffers before its pass opens, depth-tested against what is already there.
      */
     private _drawFoliage(scene: Scene, v: VolumeGpu, slot: number, face: number, S: number): void {
         const foliage = this._sys.foliage;
-        if (!foliage || scene.landscapes.size === 0) return;
+        if (!foliage || (scene.landscapes.size === 0 && (scene.instancedModels?.size ?? 0) === 0)) return;
         const index = slot * 6 + face;
         if (!foliage.prepareCapture(scene, index, this._camera.position, this._frustum, v.node.maxRayDistance, v.node.includeGrass)) return;
         const pass = this._passes.beginFullscreenPass(this._capture!.renderTarget, 'giCapture', false, undefined, false);

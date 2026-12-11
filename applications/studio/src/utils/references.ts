@@ -39,6 +39,13 @@ export function collectReferencedTextureIds(
   for (const m of materials) collectTextureIds(m.material, set)
   for (const m of models) collectTextureIds(m.nodeJson, set)
   for (const t of templates) collectTextureIds(t.nodeJson, set)
+  // A template's Instanced Models name their impostor atlas bare, where the generic walk above cannot see it.
+  const walkInstanced = (n: any): void => {
+    if (!n || typeof n !== 'object') return
+    collectInstancedModelTextureIds(n, set)
+    for (const child of n.children ?? []) walkInstanced(child)
+  }
+  for (const t of templates) walkInstanced(t.nodeJson)
   for (const t of terrainMaterials)
     for (const id of collectTerrainMaterialTextureIds(t.material)) set.add(id)
   // A tileset asset's atlas and its lighting maps (`textureIds` mirrors both, but may be stale on an old record).
@@ -111,6 +118,11 @@ export function collectSceneTextureIds(
     // A placed model's far impostor names its atlas and normals bare, on its LOD group.
     for (const group of scene.lodGroups ?? [])
       if (group.impostor) { set.add(group.impostor.textureId); set.add(group.impostor.normalId) }
+    // An Instanced Model wears no material asset: what it draws is the model it embeds, flattened into the
+    // shape of a foliage rule, whose sub-mesh materials and far impostor name their textures. Read off that
+    // JSON rather than the node's foliage layer, which would be built just to be asked.
+    for (const im of scene.instancedModels ?? [])
+      if (im.prototype) collectFoliageRuleTextureIds([im.prototype], set)
     // UI images hold a bare texture id — no material, no tileset — so nothing above sees them either.
     for (const un of scene.uiNodes) {
       const id = (un as any).textureId
@@ -174,6 +186,9 @@ export function collectPublishedTextureIds(node: any, set: Set<string>): void {
     // A placed model's far impostor (a LOD group's `impostor`): its atlas and normals, bare ids.
     if (n?.type === 'lodGroup' && n.impostor)
       for (const id of [n.impostor.textureId, n.impostor.normalId]) if (typeof id === 'string' && id) set.add(id)
+    // An Instanced Model's far impostor: its atlas sits bare on its prototype's billboard, which the generic
+    // walk cannot see (the normals ride in the billboard's `textures` map, which it can).
+    collectInstancedModelTextureIds(n, set)
     // A weather volume's falling rain or snow draws its sprite sheet from a bare texture id too.
     const weatherSprite = n?.weather?.precipitationSprite?.textureId
     if (typeof weatherSprite === 'string' && weatherSprite && !isBuiltinTextureId(weatherSprite)) set.add(weatherSprite)
@@ -197,6 +212,15 @@ export function collectPublishedTextureIds(node: any, set: Set<string>): void {
     for (const child of n?.children ?? []) walkTerrain(child)
   }
   walkTerrain(node)
+}
+
+/**
+ * The textures one SERIALIZED Instanced Model names through the model it embeds (core InstancedModelNode
+ * `prototype`, the shape of a mesh foliage rule): its sub-mesh materials and its far impostor. Not recursive.
+ */
+function collectInstancedModelTextureIds(n: any, set: Set<string>): void {
+  const proto = n?.instancedModel?.prototype
+  if (proto && typeof proto === 'object') collectFoliageRuleTextureIds([proto], set)
 }
 
 /** Material asset ids referenced by any placed node (__materialId), a camera's screen-space pass
@@ -297,7 +321,7 @@ export function collectPlayerSpawnTemplateIds(scene: Scene | null | undefined): 
   return set
 }
 
-/** Model asset ids referenced by any placed instance (__modelId). */
+/** Model asset ids referenced by any placed instance (__modelId) or drawn by an Instanced Model. */
 export function collectReferencedModelIds(scene: Scene | null | undefined): Set<string> {
   const set = new Set<string>()
   if (scene) {
@@ -307,6 +331,10 @@ export function collectReferencedModelIds(scene: Scene | null | undefined): Set<
       const id = node.getVariable(MODEL_ID_VAR) ?? node.getVariable(LEGACY_MODEL_ID_VAR)
       if (id) set.add(id)
     }
+    // An Instanced Model keeps its link to the Model asset it draws on itself (`modelId`), not in the
+    // `__modelId` variable a placed copy of the model carries, so the walk above never sees it. A model only
+    // ever drawn through one is still used: deleting it would cut the node off from edits to it.
+    for (const im of scene.instancedModels ?? []) if (im.modelId) set.add(im.modelId)
   }
   return set
 }

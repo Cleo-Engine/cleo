@@ -17,6 +17,7 @@ export const FEATURE_LOADERS: Readonly<Record<string, () => Promise<{ default: F
     physics2d: () => import("./physics2d/index"),
     particles: () => import("./particles/index"),
     weather: () => import("./weather/index"),
+    instancing: () => import("./instancing/index"),
     landscape: () => import("./landscape/index"),
     gameUi: () => import("./gameUi/index"),
     ai: () => import("./ai/index"),

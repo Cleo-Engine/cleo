@@ -906,6 +906,27 @@ or from a brain. See [AI agents](ai-agents.md#the-controller-inspector).
 **Nav Mesh** — bake bounds, bake settings and the Bake button. See
 [AI agents](ai-agents.md#navigation-meshes).
 
+#### Instanced Model
+
+Many copies of one model, placed by hand and drawn together (see
+[Instanced Models](scene-authoring.md#instanced-models)).
+
+| Field | |
+|---|---|
+| **Model** | The model every instance draws: picked from the list, or dropped from the Assets panel. The pencil opens it in the model editor. A model edited later reaches every instance. Skinned models cannot be instanced. |
+| **Place**, **Paint**, **Erase** | The placing tools in the viewport: click to put one instance down, drag to scatter them, drag to take them away. |
+| **Radius** | The Paint and Erase brush, in metres. |
+| **Density** | How many instances Paint asks for in each square metre. |
+| **Spacing** | No two painted instances closer than this, in metres. |
+| **Size** | The size range new instances take, times the model's own. |
+| **Random turn** | New instances turned at random about their up. |
+| **Align to surface** | New instances stand up along the surface they are put on, not the world's up. |
+| **Clear** | Remove every instance (a second click confirms). |
+| **Break out** | The selected instances become placed copies of the model, each a node of its own. |
+| **Cast shadows** | Whether the instances cast shadows. On by default. |
+| **Cull distance** | Instances further than this from the camera are not drawn, in metres; 0 draws them at any distance. The node's Draw distance is this. |
+| **Collision** | The one shape every instance stands in: none, or a box, cylinder or sphere shaped with **Edit…**. |
+
 #### Player Spawn
 
 Where the player starts. A Player Spawn is an Empty that names a template: when the scene starts (Play, or the

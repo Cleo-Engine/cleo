@@ -199,6 +199,13 @@ chunks beside its probe bake:
   binary16 values a texel (E/pi, linear, absolute). The light applies only while the scene's still matches what it
   was baked with. A bake without lighting is written as version 1. Player contract 82.
 
+An Instanced Model (`instancedModel`) carries its model flattened under `instancedModel.prototype`: `models` (one
+mesh per material of its first level), `lods` (`{ models, distance }`), `billboard` (its impostor), `pivot` and
+`sourceHash`. Its meshes are interned like a model's, so two Instanced Models of one model share them, and a placed
+copy of the same model too. Its `instancedModel.instances` are base64 float32, eight floats an instance (position,
+rotation quaternion, scale, in the node's space), moved into the `payloads` chunk like foliage instances. It belongs
+to the `instancing` feature, whose chunk a game loads before Landscape's. Player contract 86.
+
 ### Player contract
 
 A **second, orthogonal** version number: `PLAYER_CONTRACT`. It governs whether the player

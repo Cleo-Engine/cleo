@@ -112,6 +112,8 @@ import { createDevice } from './rhi/createDevice';
 // failure and chunk-load failure the same observable event.
 import { setDevice, device } from './rhi/deviceHandle';
 import { jitterMatrix } from './utils/taaJitter';
+import { collectFoliageLayers } from './render/foliageLayers';
+import type { FoliageLayer } from '../terrain/foliage';
 import { isCamera2D } from "../core/scene/nodes/nodeType";
 
 /** What {@link Renderer.prepareShaders} waited for. */
@@ -405,6 +407,8 @@ export class Renderer {
     private _deferred: boolean;
 
     private _terrainLayerTextureSize: number = DEFAULT_TERRAIN_LAYER_TEXTURE_SIZE;
+    /** Scratch for the foliage layers `_ensurePackedTextures` syncs (render/foliageLayers.ts). */
+    private readonly _foliageLayerScratch: FoliageLayer[] = [];
 
     constructor(config: RendererConfig) {
         this._config = config;
@@ -1603,27 +1607,26 @@ export class Renderer {
             node.terrain.syncPackedLayers(this._view.frameIndex, this._terrainLayerTextureSize,
                 snow?.snowMaterial ? { material: snow.snowMaterial, metresPerRepeat: snow.snowTiling } : null);
         }
-        // Foliage prototypes are not scene models, so they were never synced: a foliage tree never got
-        // its ORM pack, nor its cutout's edge-padded colour. Every level of every mesh layer, so a LOD
-        // switch never meets an unbaked material.
-        for (const node of scene.landscapes)
-            for (const layer of node.terrain.foliage) {
-                if (layer.kind !== 'mesh') continue;
-                for (const level of layer.levels)
-                    for (const model of level.models)
-                        for (const mat of model.materials) { packer.sync(mat, this._view.frameIndex); this._ensurePanoramaCubes(mat); }
-            }
+        // Foliage prototypes (a landscape's plants, an Instanced Model's props) are not scene models, so they were
+        // never synced: a foliage tree never got its ORM pack, nor its cutout's edge-padded colour. Every level of
+        // every mesh layer, so a LOD switch never meets an unbaked material.
+        const foliageLayers = collectFoliageLayers(scene, this._foliageLayerScratch);
+        for (const layer of foliageLayers) {
+            if (layer.kind !== 'mesh') continue;
+            for (const level of layer.levels)
+                for (const model of level.models)
+                    for (const mat of model.materials) { packer.sync(mat, this._view.frameIndex); this._ensurePanoramaCubes(mat); }
+        }
         // Billboard cards and baked impostors are bound by texture, not material, so their edge padding
         // is requested here, where no pass is open. Their alpha IS the cutout (0.5 in the shader), and
         // the background a capture leaves under it is black: unpadded, every mip averages that black
         // into the card's edge — the dark rim that made distant impostors look cut out with scissors.
-        for (const node of scene.landscapes)
-            for (const layer of node.terrain.foliage) {
-                const card = layer.kind === 'billboard' ? layer.textureId : layer.billboardModel ? layer.billboardTextureId : null;
-                // Not an octahedral atlas: the baker already dilated every frame inside its own tile, and
-                // padding the whole sheet would bleed each view into its neighbours.
-                if (card && card !== 'Null' && !layer.billboardOctahedral) packer.ensureDilated(card, 0.5, this._view.frameIndex);
-            }
+        for (const layer of foliageLayers) {
+            const card = layer.kind === 'billboard' ? layer.textureId : layer.billboardModel ? layer.billboardTextureId : null;
+            // Not an octahedral atlas: the baker already dilated every frame inside its own tile, and
+            // padding the whole sheet would bleed each view into its neighbours.
+            if (card && card !== 'Null' && !layer.billboardOctahedral) packer.ensureDilated(card, 0.5, this._view.frameIndex);
+        }
         // Decals sample the same packed ORM map a mesh wearing their material would.
         for (const decal of scene.decals) if (decal.material) packer.sync(decal.material, this._view.frameIndex);
         packer.sweep(this._view.frameIndex);

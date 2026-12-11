@@ -9,6 +9,7 @@ export * from "./modules/sequencer/api";
 export * from "./modules/ai/api";
 export * from "./modules/gameUi/api";
 export * from "./modules/landscape/api";
+export * from "./modules/instancing/api";
 export * from "./modules/weather/api";
 export * from "./modules/particles/api";
 export * from "./modules/physics2d/api";

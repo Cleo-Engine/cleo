@@ -32,7 +32,9 @@ const FEATURE_ROOTS: Record<string, string[]> = {
   physics2d: ['src/physics2d/world2d.ts', 'src/core/scene/nodes/characterBody2DNode.ts'],
   particles: ['src/graphics/particles/particleRenderer.ts', 'src/graphics/render/particlePasses.ts', 'src/particles/particleRuntime.ts'],
   weather: ['src/core/scene/nodes/weatherNode.ts', 'src/core/scene/precipitationRig.ts'],
-  landscape: ['src/core/scene/nodes/landscapeNode.ts', 'src/terrain/terrain.ts', 'src/terrain/foliage.ts', 'src/graphics/render/foliage.ts'],
+  landscape: ['src/core/scene/nodes/landscapeNode.ts', 'src/terrain/terrain.ts'],
+  // The foliage renderer, which a landscape's plants draw through too (Landscape depends on it).
+  instancing: ['src/core/scene/nodes/instancedModelNode.ts', 'src/terrain/foliage.ts', 'src/graphics/render/foliage.ts'],
   gameUi: ['src/core/scene/nodes/ui/uiNode.ts', 'src/core/scene/nodes/ui/uiWidgets.ts', 'src/core/uiLayout.ts'],
   ai: ['src/core/scene/nodes/navMeshNode.ts', 'src/ai/navMesh.ts', 'src/ai/perception.ts', 'src/ai/goals.ts'],
   vehicles: ['src/core/scene/nodes/vehicleNode.ts', 'src/core/scene/nodes/wheelNode.ts', 'src/physics/vehicle.ts'],

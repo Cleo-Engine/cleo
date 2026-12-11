@@ -16,6 +16,7 @@ const TILE_SELECTION: ShortcutSection = { title: 'Selected tiles', page: 'studio
 const SEQUENCER: ShortcutSection = { title: 'Sequencer timeline', page: 'studio/sequencer', anchor: 'timeline-keys' }
 const MUSIC: ShortcutSection = { title: 'Music tab', page: 'studio/music', anchor: 'keys' }
 const MODEL_PARTS: ShortcutSection = { title: 'Model parts', page: 'studio/models-and-materials', anchor: 'parts-keys' }
+const INSTANCES: ShortcutSection = { title: 'Instanced Models', page: 'studio/scene-authoring', anchor: 'instanced-model-keys' }
 
 /**
  * What each mode adds, in front of {@link EVERYWHERE}, and what the dialog says is open. Exhaustive, so a new mode has
@@ -23,8 +24,9 @@ const MODEL_PARTS: ShortcutSection = { title: 'Model parts', page: 'studio/model
  * once they are).
  */
 export const MODE_SHORTCUTS: Record<EditorMode, { context: string; sections: readonly ShortcutSection[] }> = {
-  scene: { context: 'Scene', sections: [SCENE] },
-  template: { context: 'Template', sections: [SCENE] },
+  // An Instanced Model's tools and its selected instances, in either.
+  scene: { context: 'Scene', sections: [SCENE, INSTANCES] },
+  template: { context: 'Template', sections: [SCENE, INSTANCES] },
   ui: { context: 'UI mode', sections: [SCENE] },
   landscape: { context: 'Landscape mode', sections: [LANDSCAPE, SCENE] },
   tilemap: { context: 'Tilemap mode', sections: [TILEMAP, TILE_SELECTION, SCENE] },

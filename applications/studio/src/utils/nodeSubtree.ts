@@ -37,6 +37,10 @@ export function collectTextureIds(obj: any, set: Set<string>): void {
   // typed array, millions of materialised string keys. See utils/binaryPayload.
   if (isBinaryPayload(obj)) return
   if (Array.isArray(obj)) { obj.forEach(o => collectTextureIds(o, set)); return }
+  // A foliage-style impostor (an Instanced Model's prototype, a foliage rule): its view atlas is a bare id beside the
+  // `textures` map that holds its normals.
+  if (obj.billboard && typeof obj.billboard === 'object' && typeof obj.billboard.textureId === 'string' && obj.billboard.textureId)
+    set.add(obj.billboard.textureId)
   for (const key of Object.keys(obj)) {
     const val = obj[key]
     if (isBinaryPayload(val)) continue

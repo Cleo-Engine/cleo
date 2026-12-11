@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   buildSceneRefs, collectSceneMaterialIds, collectSceneFoliageModelIds, collectReferencedMaterialIds,
-  SCENE_REFS_VERSION,
+  collectReferencedModelIds, collectSceneTextureIds, SCENE_REFS_VERSION,
 } from '../src/utils/references'
 import { edgesOfScene, sceneRefsComplete } from '../src/utils/assetEdges'
 
@@ -82,6 +82,38 @@ describe('collectSceneFoliageModelIds', () => {
 
   it('is empty for a scene with no landscape', () => {
     expect([...collectSceneFoliageModelIds(scene())]).toEqual([])
+  })
+})
+
+// An Instanced Model links its Model asset on itself (`modelId`), not through `__modelId`, and wears no material
+// asset: what it draws is the rule-shaped prototype it embeds.
+describe('Instanced Models', () => {
+  const instanced = (over: any = {}) => ({
+    modelId: 'crate',
+    prototype: {
+      kind: 'mesh', name: 'Crate',
+      models: [{ material: { textures: { baseTexture: 'crate_albedo' } } }],
+      lods: [{ models: [{ material: { textures: { baseTexture: 'crate_lod1' } } }], distance: 30 }],
+      billboard: { textureId: 'crate_impostor', distance: 80, textures: { normal: 'crate_impostor_n' } },
+    },
+    ...over,
+  })
+
+  it('count the Model asset they draw as used', () => {
+    const s = scene({ nodes: [node({ vars: { __modelId: 'placed' } })], instancedModels: new Set([instanced(), instanced({ modelId: '' })]) })
+    expect([...collectReferencedModelIds(s)].sort()).toEqual(['crate', 'placed'])
+  })
+
+  it('name their sub-mesh, LOD and impostor textures', () => {
+    const s = scene({ instancedModels: [instanced(), instanced({ prototype: null })] })
+    expect([...collectSceneTextureIds(s)].sort()).toEqual(['crate_albedo', 'crate_impostor', 'crate_impostor_n', 'crate_lod1'])
+  })
+
+  it('are in the scene reference list, and so in its edges', () => {
+    const refs = buildSceneRefs(scene({ instancedModels: [instanced()] }))
+    expect(refs.modelIds).toEqual(['crate'])
+    expect(refs.textureIds).toContain('crate_impostor')
+    expect(ids(edgesOfScene(refs as any))).toContain('model:crate')
   })
 })
 

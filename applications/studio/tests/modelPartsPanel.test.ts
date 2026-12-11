@@ -50,7 +50,8 @@ describe('the viewport in a model tab', () => {
   })
 
   it('shows no gizmo while a sub-mesh is selected', () => {
-    expect(VIEW).toContain('selectedNodeId={editingShape || partGizmoOff ? null : (pivotProxyId ?? selectedNode)}')
+    // (and none while an Instanced Model's placing tool is on; on selected instances it hangs on their proxy)
+    expect(VIEW).toContain('selectedNodeId={editingShape || partGizmoOff || instanceToolNode ? null : (instanceGizmo.proxyId ?? pivotProxyId ?? selectedNode)}')
   })
 
   it('reads a selection made elsewhere back into parts, letting its own through', () => {

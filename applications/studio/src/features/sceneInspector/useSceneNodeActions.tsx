@@ -36,7 +36,10 @@ import {
 import type { Template } from '../../utils/templates'
 import { actionTargets, selectSet } from './panelSelection'
 import { DeleteIcon, FrameIcon } from '../topbarIcons'
-import { ColliderIcon, HiddenIcon, TemplateIcon, VisibleIcon } from './nodeIcons'
+import { ColliderIcon, HiddenIcon, InstancedModelIcon, TemplateIcon, VisibleIcon } from './nodeIcons'
+import { isInstancedModel, mergePlan } from '../instancedModels/instancedModelOps'
+import { breakOutInstances, instancedActionHost, mergeIntoInstancedModel } from '../instancedModels/instancedActions'
+import { selectedInstancesOf } from '../instancedModels/instanceStore'
 import { addConvexHull, groupUnderColliderWithHull, hullPlan } from '../../utils/colliderOps'
 import { chordLabel, matchesKey, useKeyBindings, type KeyActionId } from '../keymap/studioKeymap'
 import { copiedTransformFrom, copyTransform, pasteTransform } from '../../utils/transformClipboard'
@@ -186,6 +189,25 @@ export function useSceneNodeActions(host: SceneActionHost = {}) {
     reselect(collider.id)
     window.setTimeout(() => host.startRename?.(collider.id), 50)
   }, [editable, ctx, eventEmitter, history, reselect, host])
+
+  /** Placed copies of one model into one Instanced Model in their place (instancedModels/instancedActions.ts). */
+  const mergeInstanced = useCallback((nodes: Node[]) => {
+    if (!editable || !ctx) return
+    const plan = mergePlan(nodes, engine.models)
+    if (!plan) return
+    if (plan.kind === 'refused') { Logger.warn(plan.reason, 'Studio'); return }
+    const made = mergeIntoInstancedModel(instancedActionHost(() => scene, eventEmitter, history,
+      { models: engine.models, materials: engine.materials, animations: engine.animations }), plan)
+    if (made) reselect(made.id)
+  }, [editable, ctx, engine.models, engine.materials, engine.animations, scene, eventEmitter, history, reselect])
+
+  /** The selected instances of an Instanced Model, out into placed copies of its model. */
+  const breakOutSelected = useCallback((node: Node) => {
+    if (!editable || !isInstancedModel(node)) return
+    const copies = breakOutInstances(instancedActionHost(() => scene, eventEmitter, history,
+      { models: engine.models, materials: engine.materials, animations: engine.animations }), node, [...selectedInstancesOf(node.id)])
+    if (copies.length) reselect(copies[copies.length - 1].id, copies.map(c => c.id))
+  }, [editable, scene, eventEmitter, history, engine.models, engine.materials, engine.animations, reselect])
 
   const changedNode = useCallback((node: Node) => {
     eventEmitter.emit('SCENE_CHANGED', { kind: 'variable', node, prop: LOCK_VAR })
@@ -544,6 +566,22 @@ export function useSceneNodeActions(host: SceneActionHost = {}) {
         }))
     }
 
+    // Placed copies of one model: into one Instanced Model drawing them all (instancedModels/instancedModelOps.ts).
+    const merge = mergePlan(nodes, engine.models)
+    if (merge) {
+      hierarchy.push(item(one ? 'Convert to Instanced Model' : 'Merge into Instanced Model', <InstancedModelIcon />,
+        () => mergeInstanced(nodes), off(merge.kind === 'refused' ? merge.reason : null), {
+          title: merge.kind === 'merge' ? `One Instanced Model of "${merge.asset.name}" in ${one ? 'its' : 'their'} place, an instance where each stood` : undefined,
+        }))
+    }
+    // The selected instances of an Instanced Model: placed copies again, each a node of its own.
+    const pickedInstances = one && isInstancedModel(node) ? selectedInstancesOf(node.id) : []
+    if (pickedInstances.length) {
+      hierarchy.push(item(pickedInstances.length === 1 ? 'Break out instance' : `Break out ${pickedInstances.length} instances`,
+        <InstancedModelIcon />, () => breakOutSelected(node), off(null),
+        { title: 'Placed copies of the model where the selected instances stand, each a node of its own' }))
+    }
+
     const view: MenuEntry[] = [
       item('Frame in viewport', <FrameIcon />, () => frameSelected(), isPlayMode ? 'Not while the game runs' : null, { shortcut: chordLabel('frame') }),
       item(visible ? 'Hide' : 'Show', visible ? <HiddenIcon /> : <VisibleIcon />, () => setVisible(nodes, !visible), isRoot ? 'The root is always shown' : null,
@@ -664,7 +702,8 @@ export function useSceneNodeActions(host: SceneActionHost = {}) {
   }, [nodesOf, ctx, editable, lockedWhy, templates, host, selectMany, addHull, toggleIsolate, lockNodes, copyTransformOf, addAllowed, viewDimension,
     pasteTransformOnto, arrange, sameAs, scene, keyBindings, swap, group, toTopLevel, addChild, duplicate, copy, cut, paste, remove,
     frameSelected, isPlayMode, setVisible, enterTemplateEditor, createVariantFromInstance, revertTemplateOverride, unpack,
-    saveAsTemplate, enterScriptEditor, detachScriptFromNode, createScriptForNode, copyPath, editorMode, editingTemplate, activeTab, dirtyTabs, eject])
+    saveAsTemplate, enterScriptEditor, detachScriptFromNode, createScriptForNode, copyPath, editorMode, editingTemplate, activeTab, dirtyTabs, eject,
+    engine.models, mergeInstanced, breakOutSelected])
 
   /** The rows of a right-click on the panel's empty space. */
   const paneEntries = useCallback((): MenuEntry[] => {

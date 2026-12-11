@@ -14,7 +14,7 @@ export const ADD_TYPES = {
     primitives: ['cube', 'roundedCube', 'sphere', 'geodesicSphere', 'hemisphere', 'capsule', 'cylinder', 'cone', 'frustum', 'torus',
         'pyramid', 'triangularPrism', 'hexagonalPrism', 'tetrahedron', 'octahedron', 'dodecahedron', 'icosahedron',
         'quad', 'circle', 'ring', 'triangle'],
-    complex: ['ramp', 'cornerRamp', 'stairs', 'spiralStairs', 'quarterPipe', 'arch', 'doorway', 'windowWall', 'curvedWall', 'column',
+    complex: ['instancedModel', 'ramp', 'cornerRamp', 'stairs', 'spiralStairs', 'quarterPipe', 'arch', 'doorway', 'windowWall', 'curvedWall', 'column',
         'hollowBox', 'tube', 'pipeBend', 'ladder', 'railing', 'spring', 'torusKnot', 'gear', 'star'],
     environment: ['skybox', 'skyAtmosphere', 'lightProbe', 'exposureVolume', 'giVolume', 'volumetricFog', 'occlusionVolume', 'volumetricClouds', 'landscape'],
     effects: ['decal', 'particleSystem', 'forceField'],
@@ -61,7 +61,7 @@ export const WRITABLE_KINDS = [
 
 /** What a node links by kind: scene_edit `assets` and asset_write `assignTo` (Studio: assetCodecs.ts LINKS). */
 export const LINK_KINDS = [
-    'tileset', 'sequence', 'particleSystem', 'spriteAnim', 'music', 'dialogue', 'aiBrain', 'surface', 'playerTemplate',
+    'tileset', 'sequence', 'particleSystem', 'spriteAnim', 'music', 'dialogue', 'aiBrain', 'surface', 'model', 'playerTemplate',
 ];
 
 /**

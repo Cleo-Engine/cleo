@@ -36,6 +36,7 @@ import { ModelDraw } from './modelDraw';
 import type { RenderSubsystems } from './subsystems';
 import { FOLIAGE_LOD_OFF } from './featureSubsystems';
 import { GBUFFER_TARGETS } from './gBufferLayout';
+import { collectFoliageLayers } from './foliageLayers';
 
 /** A foliage layer's cells bucketed on the ground plane, for the shadow pass's range query. */
 export interface FoliageCellGrid {
@@ -67,7 +68,7 @@ export interface FoliagePassesHost {
 }
 
 /**
- * Landscape foliage in the frame: per-layer GPU upload, the cell scan with distance hysteresis,
+ * Foliage in the frame — the landscapes' plants and the Instanced Models' props (render/foliageLayers.ts): per-layer GPU upload, the cell scan with distance hysteresis,
  * frustum and occlusion tests and LOD bands (or the GPU culler on WebGPU), wind, weather and
  * interaction uniforms, octahedral impostors, the shadow casters per cascade, and the colour pass with
  * its depth prepass. Split out of Renderer.
@@ -89,6 +90,15 @@ export class FoliagePasses {
 
     /** See RenderSettings.foliageShadowDistance. */
     public foliageShadowDistance = 0;
+
+    /**
+     * The layers one loop of these passes walks (collectFoliageLayers), in a scratch list of that loop's own
+     * (`slot`): one loop can call into another, and a shared list would be refilled under the first.
+     */
+    private _layers(scene: Scene, slot: number, authored = false): FoliageLayer[] {
+        return collectFoliageLayers(scene, this._layerLists[slot] ??= [], authored);
+    }
+    private readonly _layerLists: FoliageLayer[][] = [];
 
     /** See RenderSettings.foliagePrepass. */
     public foliagePrepass = false;
@@ -153,25 +163,22 @@ export class FoliagePasses {
         for (const buf of collectOrphanedFoliageBuffers()) buf.destroy();
         for (const mesh of collectOrphanedFoliageMeshes()) mesh.dispose();
 
-        for (const landscape of scene.landscapes) {
-            if (!landscape.visible) continue;
-            for (const layer of landscape.terrain.foliage) {
-                if (layer.count === 0) continue;
+        for (const layer of this._layers(scene, 0)) {
+            if (layer.count === 0) continue;
 
-                if (!layer.initialized) FoliagePasses._initLayer(layer);
+            if (!layer.initialized) FoliagePasses._initLayer(layer);
 
-                // Keep the layer's grid at the current global cell size (re-buckets only on change).
-                if (layer.cellSize !== this.foliageCellSize) layer.setCellSize(this.foliageCellSize);
+            // Keep the layer's grid at the current global cell size (re-buckets only on change).
+            if (layer.cellSize !== this.foliageCellSize) layer.setCellSize(this.foliageCellSize);
 
-                // The prototype meshes a prototype swap retired. Freed here rather than at the swap
-                // because this pass owns the GL context and the edit does not.
-                for (const mesh of layer.collectRetiredMeshes()) mesh.dispose();
+            // The prototype meshes a prototype swap retired. Freed here rather than at the swap
+            // because this pass owns the GL context and the edit does not.
+            for (const mesh of layer.collectRetiredMeshes()) mesh.dispose();
 
-                // Instance matrices are NOT uploaded here. They go up per DRAW BUCKET, merged across
-                // the cells that survive culling — see `_prepareFoliage`. A per-cell buffer would be
-                // a second copy of the same matrices, and the buffers of the ~90% of cells outside the
-                // cull distance would sit in VRAM for a frame that never draws them.
-            }
+            // Instance matrices are NOT uploaded here. They go up per DRAW BUCKET, merged across
+            // the cells that survive culling — see `_prepareFoliage`. A per-cell buffer would be
+            // a second copy of the same matrices, and the buffers of the ~90% of cells outside the
+            // cull distance would sit in VRAM for a frame that never draws them.
         }
 
         this._prepareFoliage(scene);
@@ -353,119 +360,117 @@ export class FoliagePasses {
             && this._foliageGpuFrame !== this._view.frameIndex;
         if (gpu) this._foliageGpuFrame = this._view.frameIndex;
 
-        for (const landscape of scene.landscapes) {
-            if (!landscape.visible) continue;
-            for (const layer of landscape.terrain.foliage) {
-                layer.buckets.length = 0;
-                if (layer.count === 0 || !layer.initialized) continue;
+        for (const layer of this._layers(scene, 1)) {
+            layer.buckets.length = 0;
+            if (layer.count === 0 || !layer.initialized) continue;
 
-                // How far this layer draws: its own cull, or past its last LOD/impostor band (see
-                // foliageEffectiveCull — "unset" used to mean the scene's 65 m, which hid every LOD level
-                // and the impostor of anything taller than a bush).
-                const cullDistance = foliageEffectiveCull(layer, this.foliageCullDistance);
-                const maxD2 = cullDistance > 0 ? cullDistance * cullDistance : Infinity;
+            // How far this layer draws: its own cull, or past its last LOD/impostor band (see
+            // foliageEffectiveCull — "unset" used to mean the scene's 65 m, which hid every LOD level
+            // and the impostor of anything taller than a bush).
+            const cullDistance = foliageEffectiveCull(layer, this.foliageCullDistance);
+            const maxD2 = cullDistance > 0 ? cullDistance * cullDistance : Infinity;
 
-                // Visible cells bucketed by detail level so shader/material binds stay one-per-level.
-                // Bucket index levels.length is the billboard-impostor bucket.
-                const billboardBucket = layer.levels.length;
-                const buckets = layer.buckets;
-                // Where each bucket fades in and out, per instance (chunks/instancedVertex.wgsl). A cell
-                // straddling a band edge goes into BOTH neighbouring buckets; the dissolve does the rest.
-                const bands = foliageLodBands(layer, cullDistance);
-                this._foliageBands.set(layer, bands);
-                const place = (cell: FoliageCell) => {
-                    cell.lod = Math.max(0, this._placeCell(buckets, bands, billboardBucket, camPos, cell));
-                };
+            // Visible cells bucketed by detail level so shader/material binds stay one-per-level.
+            // Bucket index levels.length is the billboard-impostor bucket.
+            const billboardBucket = layer.levels.length;
+            const buckets = layer.buckets;
+            // Where each bucket fades in and out, per instance (chunks/instancedVertex.wgsl). A cell
+            // straddling a band edge goes into BOTH neighbouring buckets; the dissolve does the rest.
+            const bands = foliageLodBands(layer, cullDistance);
+            this._foliageBands.set(layer, bands);
+            const place = (cell: FoliageCell) => {
+                cell.lod = Math.max(0, this._placeCell(buckets, bands, billboardBucket, camPos, cell));
+            };
 
-                // Newly in-range cells, nearest first. Off-screen ones are admitted for free (nothing is
-                // drawn, so nothing pops); only on-screen arrivals spend the budget — which is what keeps
-                // turning around from revealing trees that trickle in a few cells per frame.
-                const pending: { cell: FoliageCell; d2: number; onScreen: boolean }[] = [];
-                // Why each cell in range is not drawn, for the split viewport's culling view.
-                const why = this._cullReasonsOf(layer);
-                // Was ANY cell of this layer already up? If not, this is the layer's first sight — a
-                // scene load, the camera reaching a new landscape, or a rebuild after a brush stroke —
-                // and everything is admitted at once rather than faded in over a second.
-                let anyWasVisible = false;
-                frameStats.foliageCellsScanned += layer.cells.length;
-                for (const cell of layer.cells) {
-                    // Read BEFORE any cull branch: a cell that is up but frustum-culled this frame still
-                    // proves the layer is up.
-                    const wasVisible = cell.visible;
-                    anyWasVisible ||= wasVisible;
-                    const d2 = this._sys.visibility.aabbDistSq(camPos, cell.min, cell.max);
-                    // Distance cull with a hysteresis band, so a cell on the boundary cannot flip every
-                    // frame. Instances themselves dissolve out before the cull (the last band's ramp), so
-                    // the step here is never seen.
-                    const limit2 = foliageCullLimitSq(maxD2, wasVisible, this._foliageCullHysteresis);
-                    if (d2 > limit2) {
-                        frameStats.culledInstances += cell.count;
-                        cell.visible = false;
-                        continue;
-                    }
-                    // Off screen also when an occluder hides it: an occluded cell is ADMITTED like an
-                    // off-screen one (so it appears at once when revealed) and simply not drawn.
-                    const inFrustum = !this._sys.visibility.frustumCulling || this._sys.visibility.frustum.intersectsAABB(cell.min, cell.max);
-                    let onScreen = inFrustum;
-                    if (onScreen && this._sys.visibility.cellOccluded(cell.min, cell.max)) {
-                        onScreen = false;
-                        frameStats.occludedCells++;
-                    }
-                    if (!onScreen) why[cell.index] = inFrustum ? CULL_OCCLUDED : CULL_OUTSIDE;
-                    // `visible` means ADMITTED: in range, whether or not it is on screen this frame.
-                    if (!wasVisible && this._foliageAdmitPerFrame > 0) {
-                        pending.push({ cell, d2, onScreen });
-                        if (onScreen) frameStats.culledInstances += cell.count;
-                        continue;
-                    }
-                    cell.visible = true;
-                    if (!onScreen) { frameStats.culledInstances += cell.count; continue; }
-                    place(cell);
-                }
-
-                // Admit the waiting cells and draw the admitted on-screen ones THIS frame (they used to
-                // wait one more, which is a frame of missing trees on every arrival).
-                if (pending.length) {
-                    pending.sort((a, b) => a.d2 - b.d2);
-                    let onScreenPending = 0;
-                    for (const p of pending) if (p.onScreen) onScreenPending++;
-                    let budget = foliageAdmitCount(onScreenPending, this._foliageAdmitPerFrame, !anyWasVisible);
-                    for (const p of pending) {
-                        if (!p.onScreen) { p.cell.visible = true; continue; }
-                        if (budget <= 0) continue;
-                        budget--;
-                        p.cell.visible = true;
-                        place(p.cell);
-                        frameStats.culledInstances -= p.cell.count;
-                    }
-                }
-
-                // The two nearest detail levels nearest first (see sortFoliageFrontToBack): that is where
-                // trees overlap on screen and overdraw costs. The order is taken from an eye that only
-                // moves every few metres, so a walking camera does not repack the batches every frame.
-                if (!layer.sortEye || vec3.distance(layer.sortEye, camPos) > FOLIAGE_SORT_REFRESH)
-                    layer.sortEye = [camPos[0], camPos[1], camPos[2]];
-                for (let slot = 0; slot < Math.min(2, billboardBucket); slot++)
-                    if (buckets[slot]) sortFoliageFrontToBack(buckets[slot], layer.sortEye);
-
-                if (gpu) {
-                    this._cullFoliageOnGpu(layer, bands);
+            // Newly in-range cells, nearest first. Off-screen ones are admitted for free (nothing is
+            // drawn, so nothing pops); only on-screen arrivals spend the budget — which is what keeps
+            // turning around from revealing trees that trickle in a few cells per frame.
+            const pending: { cell: FoliageCell; d2: number; onScreen: boolean }[] = [];
+            // Why each cell in range is not drawn, for the split viewport's culling view.
+            const why = this._cullReasonsOf(layer);
+            // Was ANY cell of this layer already up? If not, this is the layer's first sight — a
+            // scene load, the camera reaching a new landscape, or a rebuild after a brush stroke —
+            // and everything is admitted at once rather than faded in over a second.
+            let anyWasVisible = false;
+            frameStats.foliageCellsScanned += layer.cells.length;
+            for (const cell of layer.cells) {
+                // Read BEFORE any cull branch: a cell that is up but frustum-culled this frame still
+                // proves the layer is up.
+                const wasVisible = cell.visible;
+                anyWasVisible ||= wasVisible;
+                const d2 = this._sys.visibility.aabbDistSq(camPos, cell.min, cell.max);
+                // Distance cull with a hysteresis band, so a cell on the boundary cannot flip every
+                // frame. Instances themselves dissolve out before the cull (the last band's ramp), so
+                // the step here is never seen.
+                const limit2 = foliageCullLimitSq(maxD2, wasVisible, this._foliageCullHysteresis);
+                if (d2 > limit2) {
+                    frameStats.culledInstances += cell.count;
+                    cell.visible = false;
                     continue;
                 }
-                layer.gpuCulled = false;
-
-                // Merge and upload while no pass is open. A bucket left null by the loop above still has
-                // to be visited, or its batch keeps last frame's cells and draws them again.
-                for (let slot = 0; slot <= billboardBucket; slot++) {
-                    const models = slot === billboardBucket
-                        ? (layer.billboardModel ? [layer.billboardModel] : [])
-                        : layer.levels[slot].models;
-                    // Density scaling rides on the BUCKET, not on raw distance: `cell.lod` is already
-                    // hysteresis-damped and already decides membership, so the fraction is constant
-                    // within a bucket and the batch's own staleness check covers a change for free.
-                    const keep = this._foliageKeep(layer, slot);
-                    this._packFoliageBucket(layer, layer.batches, slot, buckets[slot] ??= [], models, keep);
+                // Off screen also when an occluder hides it: an occluded cell is ADMITTED like an
+                // off-screen one (so it appears at once when revealed) and simply not drawn.
+                const inFrustum = !this._sys.visibility.frustumCulling || this._sys.visibility.frustum.intersectsAABB(cell.min, cell.max);
+                let onScreen = inFrustum;
+                if (onScreen && this._sys.visibility.cellOccluded(cell.min, cell.max)) {
+                    onScreen = false;
+                    frameStats.occludedCells++;
                 }
+                if (!onScreen) why[cell.index] = inFrustum ? CULL_OCCLUDED : CULL_OUTSIDE;
+                // `visible` means ADMITTED: in range, whether or not it is on screen this frame.
+                if (!wasVisible && this._foliageAdmitPerFrame > 0) {
+                    pending.push({ cell, d2, onScreen });
+                    if (onScreen) frameStats.culledInstances += cell.count;
+                    continue;
+                }
+                cell.visible = true;
+                if (!onScreen) { frameStats.culledInstances += cell.count; continue; }
+                place(cell);
+            }
+
+            // Admit the waiting cells and draw the admitted on-screen ones THIS frame (they used to
+            // wait one more, which is a frame of missing trees on every arrival).
+            if (pending.length) {
+                pending.sort((a, b) => a.d2 - b.d2);
+                let onScreenPending = 0;
+                for (const p of pending) if (p.onScreen) onScreenPending++;
+                // A placed layer (an Instanced Model's props) shows every cell at once, as models do.
+                let budget = foliageAdmitCount(onScreenPending, this._foliageAdmitPerFrame, !anyWasVisible || layer.placed);
+                for (const p of pending) {
+                    if (!p.onScreen) { p.cell.visible = true; continue; }
+                    if (budget <= 0) continue;
+                    budget--;
+                    p.cell.visible = true;
+                    place(p.cell);
+                    frameStats.culledInstances -= p.cell.count;
+                }
+            }
+
+            // The two nearest detail levels nearest first (see sortFoliageFrontToBack): that is where
+            // trees overlap on screen and overdraw costs. The order is taken from an eye that only
+            // moves every few metres, so a walking camera does not repack the batches every frame.
+            if (!layer.sortEye || vec3.distance(layer.sortEye, camPos) > FOLIAGE_SORT_REFRESH)
+                layer.sortEye = [camPos[0], camPos[1], camPos[2]];
+            for (let slot = 0; slot < Math.min(2, billboardBucket); slot++)
+                if (buckets[slot]) sortFoliageFrontToBack(buckets[slot], layer.sortEye);
+
+            if (gpu) {
+                this._cullFoliageOnGpu(layer, bands);
+                continue;
+            }
+            layer.gpuCulled = false;
+
+            // Merge and upload while no pass is open. A bucket left null by the loop above still has
+            // to be visited, or its batch keeps last frame's cells and draws them again.
+            for (let slot = 0; slot <= billboardBucket; slot++) {
+                const models = slot === billboardBucket
+                    ? (layer.billboardModel ? [layer.billboardModel] : [])
+                    : layer.levels[slot].models;
+                // Density scaling rides on the BUCKET, not on raw distance: `cell.lod` is already
+                // hysteresis-damped and already decides membership, so the fraction is constant
+                // within a bucket and the batch's own staleness check covers a change for free.
+                const keep = this._foliageKeep(layer, slot);
+                this._packFoliageBucket(layer, layer.batches, slot, buckets[slot] ??= [], models, keep);
             }
         }
     }
@@ -546,29 +551,26 @@ export class FoliagePasses {
         // Drawing the editing view's own batches: nothing to cull or pack.
         if (this._mirrorsEditing()) return;
         const visibility = this._sys.visibility;
-        for (const landscape of scene.landscapes) {
-            if (!landscape.visible) continue;
-            for (const layer of landscape.terrain.foliage) {
-                let buckets = this._previewBuckets.get(layer);
-                if (!buckets) { buckets = []; this._previewBuckets.set(layer, buckets); }
-                buckets.length = 0;
-                const bands = this._foliageBands.get(layer);
-                if (layer.count === 0 || !layer.initialized || !bands) continue;
-                const billboardBucket = layer.levels.length;
-                for (const cell of layer.cells) {
-                    if (!cell.visible) continue;
-                    if (visibility.frustumCulling && !visibility.frustum.intersectsAABB(cell.min, cell.max)) continue;
-                    // The editing view's detail eye: a preview frame leaves `lodEye` as that view set it.
-                    this._placeCell(buckets, bands, billboardBucket, this._view.lodEye, cell);
-                }
-                let lists = this._previewBatches.get(layer);
-                if (!lists) { lists = []; this._previewBatches.set(layer, lists); }
-                for (let slot = 0; slot <= billboardBucket; slot++) {
-                    const models = slot === billboardBucket
-                        ? (layer.billboardModel ? [layer.billboardModel] : [])
-                        : layer.levels[slot].models;
-                    this._packFoliageBucket(layer, lists, slot, buckets[slot] ??= [], models, this._foliageKeep(layer, slot));
-                }
+        for (const layer of this._layers(scene, 2)) {
+            let buckets = this._previewBuckets.get(layer);
+            if (!buckets) { buckets = []; this._previewBuckets.set(layer, buckets); }
+            buckets.length = 0;
+            const bands = this._foliageBands.get(layer);
+            if (layer.count === 0 || !layer.initialized || !bands) continue;
+            const billboardBucket = layer.levels.length;
+            for (const cell of layer.cells) {
+                if (!cell.visible) continue;
+                if (visibility.frustumCulling && !visibility.frustum.intersectsAABB(cell.min, cell.max)) continue;
+                // The editing view's detail eye: a preview frame leaves `lodEye` as that view set it.
+                this._placeCell(buckets, bands, billboardBucket, this._view.lodEye, cell);
+            }
+            let lists = this._previewBatches.get(layer);
+            if (!lists) { lists = []; this._previewBatches.set(layer, lists); }
+            for (let slot = 0; slot <= billboardBucket; slot++) {
+                const models = slot === billboardBucket
+                    ? (layer.billboardModel ? [layer.billboardModel] : [])
+                    : layer.levels[slot].models;
+                this._packFoliageBucket(layer, lists, slot, buckets[slot] ??= [], models, this._foliageKeep(layer, slot));
             }
         }
     }
@@ -642,57 +644,54 @@ export class FoliagePasses {
         const d = this._sys.shadows.shadowLightUnit;
         let hash = HASH_SEED;
 
-        for (const landscape of scene.landscapes) {
-            if (!landscape.visible) continue;
-            for (const layer of landscape.terrain.foliage) {
-                if (!this._foliageCastsShadows(layer)) continue;
+        for (const layer of this._layers(scene, 3)) {
+            if (!this._foliageCastsShadows(layer)) continue;
 
-                // Each cell's shadow volume must reach this cascade's sphere and, past cascade 0, its
-                // receiver shell — the cells a model caster would keep — and sit in its light frustum.
-                const candidates = this._foliageShadowCandidates(layer);
-                const visible = this._foliageScratchCells;
-                visible.length = 0;
-                for (let i = 0; i < candidates.count; i++) {
-                    const cell = candidates.cells[i];
-                    const o = i * 5, b = candidates.bounds;
-                    const cx = b[o], cy = b[o + 1], cz = b[o + 2], r = b[o + 3], reach = b[o + 4];
-                    if (!shadowTouchesSphere(cx, cy, cz, r, d, reach, sphere)) continue;
-                    if (inner > 0 && shadowFarthestFrom(cx, cy, cz, r, d, reach, eye) < inner) continue;
-                    if (!this._sys.shadows.shadowFrustum.intersectsAABB(cell.min, cell.max)) continue;
-                    visible.push(cell);
-                }
-                // Nearest the sun first, so a tree in front fills the depth before the needles behind it
-                // reach the early depth test. Order only: the same cells, the same shadow.
-                if (visible.length > 1)
-                    visible.sort((a, b) =>
-                        (a.min[0] + a.max[0]) * d[0] + (a.min[1] + a.max[1]) * d[1] + (a.min[2] + a.max[2]) * d[2]
-                        - ((b.min[0] + b.max[0]) * d[0] + (b.min[1] + b.max[1]) * d[1] + (b.min[2] + b.max[2]) * d[2]));
-                // The cheapest real level is what casts, so it decides the chunk size too — or, in an outer
-                // cascade, the impostor's one quad.
-                const impostor = this._impostorCasts(layer, cascade);
-                if (impostor) this._impostorModels[0] = layer.billboardModel!;
-                const models = impostor ? this._impostorModels
-                    : layer.kind === 'billboard' ? layer.levels[0].models
-                    : layer.levels[layer.levels.length - 1].models;
-                // The SAME fraction the cheapest colour level keeps. Thinning the two differently would
-                // leave shadows with no tree above them, or trees with no shadow beneath them, and the
-                // prefix rule makes the two sets identical rather than merely the same size.
-                const keep = this._foliageKeep(layer, layer.levels.length - 1);
-                this._packFoliageBucket(layer, layer.shadowBatches, cascade, visible, models, keep);
+            // Each cell's shadow volume must reach this cascade's sphere and, past cascade 0, its
+            // receiver shell — the cells a model caster would keep — and sit in its light frustum.
+            const candidates = this._foliageShadowCandidates(layer);
+            const visible = this._foliageScratchCells;
+            visible.length = 0;
+            for (let i = 0; i < candidates.count; i++) {
+                const cell = candidates.cells[i];
+                const o = i * 5, b = candidates.bounds;
+                const cx = b[o], cy = b[o + 1], cz = b[o + 2], r = b[o + 3], reach = b[o + 4];
+                if (!shadowTouchesSphere(cx, cy, cz, r, d, reach, sphere)) continue;
+                if (inner > 0 && shadowFarthestFrom(cx, cy, cz, r, d, reach, eye) < inner) continue;
+                if (!this._sys.shadows.shadowFrustum.intersectsAABB(cell.min, cell.max)) continue;
+                visible.push(cell);
+            }
+            // Nearest the sun first, so a tree in front fills the depth before the needles behind it
+            // reach the early depth test. Order only: the same cells, the same shadow.
+            if (visible.length > 1)
+                visible.sort((a, b) =>
+                    (a.min[0] + a.max[0]) * d[0] + (a.min[1] + a.max[1]) * d[1] + (a.min[2] + a.max[2]) * d[2]
+                    - ((b.min[0] + b.max[0]) * d[0] + (b.min[1] + b.max[1]) * d[1] + (b.min[2] + b.max[2]) * d[2]));
+            // The cheapest real level is what casts, so it decides the chunk size too — or, in an outer
+            // cascade, the impostor's one quad.
+            const impostor = this._impostorCasts(layer, cascade);
+            if (impostor) this._impostorModels[0] = layer.billboardModel!;
+            const models = impostor ? this._impostorModels
+                : layer.kind === 'billboard' ? layer.levels[0].models
+                : layer.levels[layer.levels.length - 1].models;
+            // The SAME fraction the cheapest colour level keeps. Thinning the two differently would
+            // leave shadows with no tree above them, or trees with no shadow beneath them, and the
+            // prefix rule makes the two sets identical rather than merely the same size.
+            const keep = this._foliageKeep(layer, layer.levels.length - 1);
+            this._packFoliageBucket(layer, layer.shadowBatches, cascade, visible, models, keep);
 
-                // What this layer puts in the cascade: which cells, at which version and thinning, drawn
-                // from which meshes — and, where the cascade sways it, the wind's clock.
-                hash = mixNumber(mixNumber(mixNumber(hash, this._sys.modelDraw.objectId(layer)), layer.version), keep);
-                hash = mixNumber(hash, visible.length);
-                for (const cell of visible) hash = mixNumber(hash, cell.index);
-                for (const model of models)
-                    hash = mixNumber(mixNumber(hash, this._sys.modelDraw.objectId(model.mesh)), model.mesh.activeIndexCount);
-                if (cascade === 0) {
-                    const w = this._foliageWind(scene, layer);
-                    // The droop is per plant now, from the weather volumes: their hash moves the bend.
-                    if (w) hash = mixNumber(mixNumber(mixNumber(hash, this._view.windTime), w.droop),
-                                            w.droop > 0 ? this.weatherHash : 0);
-                }
+            // What this layer puts in the cascade: which cells, at which version and thinning, drawn
+            // from which meshes — and, where the cascade sways it, the wind's clock.
+            hash = mixNumber(mixNumber(mixNumber(hash, this._sys.modelDraw.objectId(layer)), layer.version), keep);
+            hash = mixNumber(hash, visible.length);
+            for (const cell of visible) hash = mixNumber(hash, cell.index);
+            for (const model of models)
+                hash = mixNumber(mixNumber(hash, this._sys.modelDraw.objectId(model.mesh)), model.mesh.activeIndexCount);
+            if (cascade === 0) {
+                const w = this._foliageWind(scene, layer);
+                // The droop is per plant now, from the weather volumes: their hash moves the bend.
+                if (w) hash = mixNumber(mixNumber(mixNumber(hash, this._view.windTime), w.droop),
+                                        w.droop > 0 ? this.weatherHash : 0);
             }
         }
         this._impostorModels[0] = undefined!;
@@ -777,7 +776,8 @@ export class FoliagePasses {
         const cullDistance = foliageEffectiveCull(layer, this.foliageCullDistance);
         const maxD2 = cullDistance > 0 ? cullDistance * cullDistance : Infinity;
         // The shadow distance, with its own hysteresis band (appear inside it, vanish 10% past it).
-        const shadowD = this.foliageShadowDistance;
+        // Placed props cast as models do, as far as the cascades reach.
+        const shadowD = layer.placed ? 0 : this.foliageShadowDistance;
         const shadowIn2 = shadowD > 0 ? shadowD * shadowD : Infinity;
         const shadowOut2 = shadowD > 0 ? (shadowD * 1.1) * (shadowD * 1.1) : Infinity;
 
@@ -928,74 +928,71 @@ export class FoliagePasses {
     public foliageShadowPass(scene: Scene, lightSpace: mat4, cascade: number,
                                pass: RenderPassEncoder): void {
         this._drawLodImpostorShadows(lightSpace, pass);
-        for (const landscape of scene.landscapes) {
-            if (!landscape.visible) continue;
-            for (const layer of landscape.terrain.foliage) {
-                if (!this._foliageCastsShadows(layer)) continue;
-                // Packed by `prepareFoliageShadow` before this pass opened, in chunks small enough to
-                // keep one submission bounded.
-                const chunks = layer.shadowBatches[cascade];
-                if (!chunks || chunks.length === 0) continue;
-                if (this._impostorCasts(layer, cascade)) {
-                    this._drawImpostorShadows(layer, chunks, lightSpace, pass);
-                    continue;
+        for (const layer of this._layers(scene, 4)) {
+            if (!this._foliageCastsShadows(layer)) continue;
+            // Packed by `prepareFoliageShadow` before this pass opened, in chunks small enough to
+            // keep one submission bounded.
+            const chunks = layer.shadowBatches[cascade];
+            if (!chunks || chunks.length === 0) continue;
+            if (this._impostorCasts(layer, cascade)) {
+                this._drawImpostorShadows(layer, chunks, lightSpace, pass);
+                continue;
+            }
+
+            const billboard = layer.kind === 'billboard';
+            // Only the nearest cascade sways: farther cascades' texels are larger than the motion, and
+            // keeping them static bounds the shadow cost of wind to the near field.
+            const wind = cascade === 0 ? this._foliageWind(scene, layer) : null;
+            // Billboards route every level through the cutout shader (they have only one level);
+            // mesh layers cast from their CHEAPEST real level.
+            const models = billboard ? layer.levels[0].models : layer.levels[layer.levels.length - 1].models;
+
+            for (const model of models) {
+                // Per-MODEL, never per-layer: a tree's solid bark and its cut-out leaves arrive as
+                // two sub-models of the same prototype and need different programs.
+                //
+                // A billboard's shape IS its texture's alpha and it has no material to consult, so
+                // 0.5 stays the threshold there — it is the impostor's own convention. Mesh foliage
+                // goes through the SAME resolver every other caster uses, so a leaf material's mask
+                // and its real threshold apply instead.
+                const cut = billboard
+                    ? (() => {
+                        const tex = layer.textureId ? TextureManager.Instance.getTexture(layer.textureId) : null;
+                        return tex ? { texture: tex, cutoff: 0.5, useRed: false } : null;
+                    })()
+                    : this._sys.shadows.shadowCutoutOf(model.material);
+                const cutout = !!cut;
+                // A cut-out caster culls nothing — its shape is in the texture and its card is
+                // two-sided; a solid prop keeps the FRONT-face culling the rest of the shadow pass
+                // uses to push acne out of view (and a two-sided one gets the slope bias, shadowCasterDepth).
+                const casterCull = cutout || model.material.config.side === 'double' ? 'none' : 'front';
+                // A foliage material moves its shadow (wind, interaction, droop); a billboard's card sways
+                // with its rule's wind; anything else on the layer casts still.
+                const moves = !!wind && (billboard ? !wind.foliage : wind.foliage && isFoliageMaterial(model.material));
+                const program = (cutout ? 'shadowMapInstancedCutout' : 'shadowMapInstanced')
+                    + (!moves ? '' : billboard ? 'Wind' : 'Foliage');
+                const pipeline = this._pipelines.get(
+                    program,
+                    cutout ? ShadowMapInstancedCutoutProgram : ShadowMapInstancedProgram, {
+                    cullMode: casterCull,
+                    depthStencil: shadowCasterDepth(casterCull),
+                    targets: 0,
+                    vertex: 'model+instance',
+                    builtFor: 'blinn_phongGeometry',
+                });
+                pass.setPipeline(pipeline);
+                this._shaderManager.setUniform('u_lightSpace', this._projection.clipProjection(lightSpace));
+                if (moves) this._setWindUniforms(scene, wind!, model.material);
+                if (cutout) {
+                    this._shaderManager.setUniform('u_cutoff', cut!.cutoff);
+                    this._shaderManager.setUniform('u_useRed', cut!.useRed);
+                    pass.setBindGroup(0, this._bindGroups.textureGroup(pipeline, 0, [cut!.texture]));
                 }
 
-                const billboard = layer.kind === 'billboard';
-                // Only the nearest cascade sways: farther cascades' texels are larger than the motion, and
-                // keeping them static bounds the shadow cost of wind to the near field.
-                const wind = cascade === 0 ? this._foliageWind(scene, layer) : null;
-                // Billboards route every level through the cutout shader (they have only one level);
-                // mesh layers cast from their CHEAPEST real level.
-                const models = billboard ? layer.levels[0].models : layer.levels[layer.levels.length - 1].models;
-
-                for (const model of models) {
-                    // Per-MODEL, never per-layer: a tree's solid bark and its cut-out leaves arrive as
-                    // two sub-models of the same prototype and need different programs.
-                    //
-                    // A billboard's shape IS its texture's alpha and it has no material to consult, so
-                    // 0.5 stays the threshold there — it is the impostor's own convention. Mesh foliage
-                    // goes through the SAME resolver every other caster uses, so a leaf material's mask
-                    // and its real threshold apply instead.
-                    const cut = billboard
-                        ? (() => {
-                            const tex = layer.textureId ? TextureManager.Instance.getTexture(layer.textureId) : null;
-                            return tex ? { texture: tex, cutoff: 0.5, useRed: false } : null;
-                        })()
-                        : this._sys.shadows.shadowCutoutOf(model.material);
-                    const cutout = !!cut;
-                    // A cut-out caster culls nothing — its shape is in the texture and its card is
-                    // two-sided; a solid prop keeps the FRONT-face culling the rest of the shadow pass
-                    // uses to push acne out of view (and a two-sided one gets the slope bias, shadowCasterDepth).
-                    const casterCull = cutout || model.material.config.side === 'double' ? 'none' : 'front';
-                    // A foliage material moves its shadow (wind, interaction, droop); a billboard's card sways
-                    // with its rule's wind; anything else on the layer casts still.
-                    const moves = !!wind && (billboard ? !wind.foliage : wind.foliage && isFoliageMaterial(model.material));
-                    const program = (cutout ? 'shadowMapInstancedCutout' : 'shadowMapInstanced')
-                        + (!moves ? '' : billboard ? 'Wind' : 'Foliage');
-                    const pipeline = this._pipelines.get(
-                        program,
-                        cutout ? ShadowMapInstancedCutoutProgram : ShadowMapInstancedProgram, {
-                        cullMode: casterCull,
-                        depthStencil: shadowCasterDepth(casterCull),
-                        targets: 0,
-                        vertex: 'model+instance',
-                        builtFor: 'blinn_phongGeometry',
-                    });
-                    pass.setPipeline(pipeline);
-                    this._shaderManager.setUniform('u_lightSpace', this._projection.clipProjection(lightSpace));
-                    if (moves) this._setWindUniforms(scene, wind!, model.material);
-                    if (cutout) {
-                        this._shaderManager.setUniform('u_cutoff', cut!.cutoff);
-                        this._shaderManager.setUniform('u_useRed', cut!.useRed);
-                        pass.setBindGroup(0, this._bindGroups.textureGroup(pipeline, 0, [cut!.texture]));
-                    }
-
-                    for (const batch of chunks) {
-                        if (batch.count === 0 || !batch.buffer) continue;
-                        this.recordFoliageDraw(pass, model.mesh, batch.buffer, batch.count, batch);
-                        frameStats.foliageShadowDraws++;
-                    }
+                for (const batch of chunks) {
+                    if (batch.count === 0 || !batch.buffer) continue;
+                    this.recordFoliageDraw(pass, model.mesh, batch.buffer, batch.count, batch);
+                    frameStats.foliageShadowDraws++;
                 }
             }
         }
@@ -1197,33 +1194,30 @@ export class FoliagePasses {
                           reach: number, grass: boolean): boolean {
         let any = false;
         const reach2 = reach * reach;
-        for (const landscape of scene.landscapes) {
-            if (!landscape.authoredVisible) continue;
-            for (const layer of landscape.terrain.foliage) {
-                let lists = this._captureBatches.get(layer);
-                if (!lists) { lists = []; this._captureBatches.set(layer, lists); }
-                const chunks = lists[index];
-                if (chunks) for (const c of chunks) c.count = 0;
-                if (layer.count === 0 || layer.levels.length === 0) continue;
-                if (!grass && (layer.kind === 'billboard' || this._grassLike(layer))) continue;
-                // A capture can run before the frame first draws the layer (a bake loading with the scene).
-                if (!layer.initialized) FoliagePasses._initLayer(layer);
-                const near = this._foliageCellsNear(layer, eye, reach);
-                const cells = this._captureCells;
-                cells.length = 0;
-                for (let k = 0; k < near.count; k++) {
-                    const cell = near.cells[k];
-                    if (this._sys.visibility.aabbDistSq(eye as vec3, cell.min, cell.max) > reach2) continue;
-                    if (!frustum.intersectsAABB(cell.min, cell.max)) continue;
-                    cells.push(cell);
-                }
-                if (cells.length === 0) continue;
-                // A fresh version each time: the batch's own change test compares cell lists, and this
-                // slot's list is another probe's every batch.
-                if (chunks) for (const c of chunks) c.version = -1;
-                this._packFoliageBucket(layer, lists, index, cells, FoliagePasses._captureModels(layer), 1);
-                any = true;
+        for (const layer of this._layers(scene, 5, true)) {
+            let lists = this._captureBatches.get(layer);
+            if (!lists) { lists = []; this._captureBatches.set(layer, lists); }
+            const chunks = lists[index];
+            if (chunks) for (const c of chunks) c.count = 0;
+            if (layer.count === 0 || layer.levels.length === 0) continue;
+            if (!grass && (layer.kind === 'billboard' || (!layer.placed && this._grassLike(layer)))) continue;
+            // A capture can run before the frame first draws the layer (a bake loading with the scene).
+            if (!layer.initialized) FoliagePasses._initLayer(layer);
+            const near = this._foliageCellsNear(layer, eye, reach);
+            const cells = this._captureCells;
+            cells.length = 0;
+            for (let k = 0; k < near.count; k++) {
+                const cell = near.cells[k];
+                if (this._sys.visibility.aabbDistSq(eye as vec3, cell.min, cell.max) > reach2) continue;
+                if (!frustum.intersectsAABB(cell.min, cell.max)) continue;
+                cells.push(cell);
             }
+            if (cells.length === 0) continue;
+            // A fresh version each time: the batch's own change test compares cell lists, and this
+            // slot's list is another probe's every batch.
+            if (chunks) for (const c of chunks) c.version = -1;
+            this._packFoliageBucket(layer, lists, index, cells, FoliagePasses._captureModels(layer), 1);
+            any = true;
         }
         return any;
     }
@@ -1236,43 +1230,40 @@ export class FoliagePasses {
     public drawCapture(scene: Scene, pass: RenderPassEncoder, index: number): number {
         let draws = 0;
         const cam = this._view.camera;
-        for (const landscape of scene.landscapes) {
-            if (!landscape.authoredVisible) continue;
-            for (const layer of landscape.terrain.foliage) {
-                const chunks = this._captureBatches.get(layer)?.[index];
-                if (!chunks || !chunks.some(c => c.count > 0 && !!c.buffer)) continue;
-                const billboard = layer.kind === 'billboard';
-                for (const model of FoliagePasses._captureModels(layer)) {
-                    const pbr = model.material.type === 'pbr';
-                    const parallax = !billboard && pbr && usesParallax(model.materials);
-                    const lean = !parallax && FoliagePasses._meshUvOnly(model.materials);
-                    const shaderType = foliageProgramFor({ billboard, sway: false, foliage: false, parallax,
-                                                           afterPrepass: false, lean, pbr });
-                    const reflection = billboard ? GeometryFoliageBillboardProgram : GEOMETRY_PROGRAMS[shaderType];
-                    this._shaderManager.bind(shaderType);
-                    this._shaderManager.setUniform('u_view', cam.viewMatrix);
-                    this._shaderManager.setUniform('u_projection', this._projection.rasterProjection(cam.projectionMatrix));
-                    this._setCaptureLodUniforms(layer);
-                    const pipeline = this._pipelines.get(shaderType, reflection, {
-                        cullMode: billboard ? 'none' : ModelDraw.cullFor(model.material.config.side),
-                        depthStencil: DEPTH_WRITE,
-                        targets: GBUFFER_TARGETS,
-                        vertex: 'model+instance',
-                        builtFor: 'blinn_phongGeometry',
-                    });
-                    pass.setPipeline(pipeline);
-                    if (billboard) {
-                        const tex = layer.textureId ? TextureManager.Instance.getTexture(layer.textureId) : null;
-                        pass.setBindGroup(0, this._bindGroups.textureGroup(pipeline, 0, [tex ?? this._bindGroups.fallbackTexture]));
-                    } else {
-                        this._materials.applyProperties(model.material);
-                        pass.setBindGroup(0, this._bindGroups.materialGroup(pipeline, model.material));
-                    }
-                    for (const batch of chunks) {
-                        if (batch.count === 0 || !batch.buffer) continue;
-                        this.recordFoliageDraw(pass, model.mesh, batch.buffer, batch.count, batch);
-                        draws++;
-                    }
+        for (const layer of this._layers(scene, 6, true)) {
+            const chunks = this._captureBatches.get(layer)?.[index];
+            if (!chunks || !chunks.some(c => c.count > 0 && !!c.buffer)) continue;
+            const billboard = layer.kind === 'billboard';
+            for (const model of FoliagePasses._captureModels(layer)) {
+                const pbr = model.material.type === 'pbr';
+                const parallax = !billboard && pbr && usesParallax(model.materials);
+                const lean = !parallax && FoliagePasses._meshUvOnly(model.materials);
+                const shaderType = foliageProgramFor({ billboard, sway: false, foliage: false, parallax,
+                                                       afterPrepass: false, lean, pbr });
+                const reflection = billboard ? GeometryFoliageBillboardProgram : GEOMETRY_PROGRAMS[shaderType];
+                this._shaderManager.bind(shaderType);
+                this._shaderManager.setUniform('u_view', cam.viewMatrix);
+                this._shaderManager.setUniform('u_projection', this._projection.rasterProjection(cam.projectionMatrix));
+                this._setCaptureLodUniforms(layer);
+                const pipeline = this._pipelines.get(shaderType, reflection, {
+                    cullMode: billboard ? 'none' : ModelDraw.cullFor(model.material.config.side),
+                    depthStencil: DEPTH_WRITE,
+                    targets: GBUFFER_TARGETS,
+                    vertex: 'model+instance',
+                    builtFor: 'blinn_phongGeometry',
+                });
+                pass.setPipeline(pipeline);
+                if (billboard) {
+                    const tex = layer.textureId ? TextureManager.Instance.getTexture(layer.textureId) : null;
+                    pass.setBindGroup(0, this._bindGroups.textureGroup(pipeline, 0, [tex ?? this._bindGroups.fallbackTexture]));
+                } else {
+                    this._materials.applyProperties(model.material);
+                    pass.setBindGroup(0, this._bindGroups.materialGroup(pipeline, model.material));
+                }
+                for (const batch of chunks) {
+                    if (batch.count === 0 || !batch.buffer) continue;
+                    this.recordFoliageDraw(pass, model.mesh, batch.buffer, batch.count, batch);
+                    draws++;
                 }
             }
         }
@@ -1330,13 +1321,10 @@ export class FoliagePasses {
 
     /** Whether any visible landscape has a foliage layer with a model `forwardFoliagePass` draws. */
     public hasForwardFoliage(scene: Scene): boolean {
-        for (const landscape of scene.landscapes) {
-            if (!landscape.visible) continue;
-            for (const layer of landscape.terrain.foliage) {
-                if (layer.kind === 'billboard' || this._bucketsOf(layer).length === 0) continue;
-                for (const level of layer.levels) for (const model of level.models)
-                    if (FoliagePasses.drawsForward(model)) return true;
-            }
+        for (const layer of this._layers(scene, 7)) {
+            if (layer.kind === 'billboard' || this._bucketsOf(layer).length === 0) continue;
+            for (const level of layer.levels) for (const model of level.models)
+                if (FoliagePasses.drawsForward(model)) return true;
         }
         return false;
     }
@@ -1348,49 +1336,46 @@ export class FoliagePasses {
      * interaction, variation, weather). The far billboard or impostor of such a layer stays deferred.
      */
     public forwardFoliagePass(scene: Scene, pass: RenderPassEncoder): void {
-        for (const landscape of scene.landscapes) {
-            if (!landscape.visible) continue;
-            for (const layer of landscape.terrain.foliage) {
-                if (layer.kind === 'billboard') continue;
-                const layerBuckets = this._bucketsOf(layer);
-                if (layerBuckets.length === 0) continue;
-                let wind: ReturnType<FoliagePasses['_foliageWind']> | undefined;
-                for (let slot = 0; slot < layer.levels.length; slot++) {
-                    const cells = layerBuckets[slot];
-                    if (!cells || cells.length === 0) continue;
-                    let chunks: ReturnType<FoliagePasses['colourChunks']> | undefined;
-                    for (const model of layer.levels[slot].models) {
-                        if (!FoliagePasses.drawsForward(model)) continue;
-                        chunks ??= this.colourChunks(layer, slot);
-                        if (!chunks || chunks.length === 0) break;
-                        if (wind === undefined) wind = this._foliageWind(scene, layer);
-                        const foliage = !!wind && wind.foliage && isFoliageMaterial(model.material);
-                        const shaderType = foliage ? 'celInstancedFoliage' : 'celInstanced';
-                        this._shaderManager.bind(shaderType);
-                        this._shaderManager.setUniform('u_view', this._view.camera.viewMatrix);
-                        this._shaderManager.setUniform('u_projection', this._projection.rasterProjection(this._view.camera.projectionMatrix));
-                        if (foliage) this._setWindUniforms(scene, wind!, model.material);
-                        this._setLodFadeUniforms(layer, slot);
-                        const pipeline = this._pipelines.get(shaderType, FORWARD_PROGRAMS[shaderType], {
-                            cullMode: ModelDraw.cullFor(model.material.config.side),
-                            depthStencil: DEPTH_WRITE,
-                            targets: 1,
-                            vertex: 'model+instance',
-                            builtFor: 'blinn_phongGeometry',
-                        });
-                        pass.setPipeline(pipeline);
-                        this._materials.applyProperties(model.material);
-                        if (foliage) this._setFoliageWeather(wind!);
-                        // A plant is lit by the scene's fill and sky light, not by the light probe at its centre.
-                        this._shaderManager.setUniform('u_probeShare', 0);
-                        pass.setBindGroup(0, this._bindGroups.materialGroup(pipeline, model.material));
-                        if (this._bindGroups.declaresFrameLighting(pipeline))
-                            pass.setBindGroup(3, this._bindGroups.frameLightingGroup(pipeline));
-                        for (const batch of chunks) {
-                            if (batch.count === 0 || !batch.buffer) continue;
-                            this.recordFoliageDraw(pass, model.mesh, batch.buffer, batch.count, batch);
-                            frameStats.foliageDraws++;
-                        }
+        for (const layer of this._layers(scene, 8)) {
+            if (layer.kind === 'billboard') continue;
+            const layerBuckets = this._bucketsOf(layer);
+            if (layerBuckets.length === 0) continue;
+            let wind: ReturnType<FoliagePasses['_foliageWind']> | undefined;
+            for (let slot = 0; slot < layer.levels.length; slot++) {
+                const cells = layerBuckets[slot];
+                if (!cells || cells.length === 0) continue;
+                let chunks: ReturnType<FoliagePasses['colourChunks']> | undefined;
+                for (const model of layer.levels[slot].models) {
+                    if (!FoliagePasses.drawsForward(model)) continue;
+                    chunks ??= this.colourChunks(layer, slot);
+                    if (!chunks || chunks.length === 0) break;
+                    if (wind === undefined) wind = this._foliageWind(scene, layer);
+                    const foliage = !!wind && wind.foliage && isFoliageMaterial(model.material);
+                    const shaderType = foliage ? 'celInstancedFoliage' : 'celInstanced';
+                    this._shaderManager.bind(shaderType);
+                    this._shaderManager.setUniform('u_view', this._view.camera.viewMatrix);
+                    this._shaderManager.setUniform('u_projection', this._projection.rasterProjection(this._view.camera.projectionMatrix));
+                    if (foliage) this._setWindUniforms(scene, wind!, model.material);
+                    this._setLodFadeUniforms(layer, slot);
+                    const pipeline = this._pipelines.get(shaderType, FORWARD_PROGRAMS[shaderType], {
+                        cullMode: ModelDraw.cullFor(model.material.config.side),
+                        depthStencil: DEPTH_WRITE,
+                        targets: 1,
+                        vertex: 'model+instance',
+                        builtFor: 'blinn_phongGeometry',
+                    });
+                    pass.setPipeline(pipeline);
+                    this._materials.applyProperties(model.material);
+                    if (foliage) this._setFoliageWeather(wind!);
+                    // A plant is lit by the scene's fill and sky light, not by the light probe at its centre.
+                    this._shaderManager.setUniform('u_probeShare', 0);
+                    pass.setBindGroup(0, this._bindGroups.materialGroup(pipeline, model.material));
+                    if (this._bindGroups.declaresFrameLighting(pipeline))
+                        pass.setBindGroup(3, this._bindGroups.frameLightingGroup(pipeline));
+                    for (const batch of chunks) {
+                        if (batch.count === 0 || !batch.buffer) continue;
+                        this.recordFoliageDraw(pass, model.mesh, batch.buffer, batch.count, batch);
+                        frameStats.foliageDraws++;
                     }
                 }
             }
@@ -1399,142 +1384,139 @@ export class FoliagePasses {
 
     public foliagePass(scene: Scene, pass: RenderPassEncoder): void {
         this._drawLodImpostors(pass);
-        for (const landscape of scene.landscapes) {
-            if (!landscape.visible) continue;
-            for (const layer of landscape.terrain.foliage) {
-                const layerBuckets = this._bucketsOf(layer);
-                if (layerBuckets.length === 0) continue;
+        for (const layer of this._layers(scene, 9)) {
+            const layerBuckets = this._bucketsOf(layer);
+            if (layerBuckets.length === 0) continue;
 
-                // Bucket index levels.length is the billboard-impostor bucket. Everything here was
-                // culled, merged and uploaded by `_prepareFoliage`, before this pass opened — see the
-                // note there for why that separation is load-bearing rather than tidiness.
-                const billboardBucket = layer.levels.length;
-                const wind = this._foliageWind(scene, layer);
-                // Which buckets take the depth prepass: the two nearest real levels of a MESH layer, where
-                // leaves overlap on screen. Billboards gain nothing — their colour pass is already one fetch.
-                // Nor a layer the camera hole is cutting into: the colour pass after a prepass has no
-                // discard, so the depth the prepass wrote would show through as a solid silhouette.
-                const prepassSlots = this.foliagePrepass && layer.kind !== 'billboard' && !this._materials.cameraHoleOn(this._materials.holeOptInLayer(layer.collisionLayer))
-                    ? Math.min(2, billboardBucket) : 0;
-                const prepassed = (model: Model, slot: number) => slot < prepassSlots && model.material.type === 'pbr'
-                    && !usesParallax(model.materials) && FoliagePasses._meshUvOnly(model.materials);
+            // Bucket index levels.length is the billboard-impostor bucket. Everything here was
+            // culled, merged and uploaded by `_prepareFoliage`, before this pass opened — see the
+            // note there for why that separation is load-bearing rather than tidiness.
+            const billboardBucket = layer.levels.length;
+            const wind = this._foliageWind(scene, layer);
+            // Which buckets take the depth prepass: the two nearest real levels of a MESH layer, where
+            // leaves overlap on screen. Billboards gain nothing — their colour pass is already one fetch.
+            // Nor a layer the camera hole is cutting into: the colour pass after a prepass has no
+            // discard, so the depth the prepass wrote would show through as a solid silhouette.
+            const prepassSlots = this.foliagePrepass && layer.kind !== 'billboard' && !this._materials.cameraHoleOn(this._materials.holeOptInLayer(layer.collisionLayer))
+                ? Math.min(2, billboardBucket) : 0;
+            const prepassed = (model: Model, slot: number) => slot < prepassSlots && model.material.type === 'pbr'
+                && !usesParallax(model.materials) && FoliagePasses._meshUvOnly(model.materials);
 
-                // The prepass itself, every eligible model of those buckets before any is shaded, so one
-                // sub-model's leaves already occlude another's when the colour pass runs. A model whose
-                // depth did NOT go down (a draw the RHI path refused) must not be shaded 'equal' after it.
-                const depthWritten = this._prepassScratch;
-                depthWritten.clear();
-                for (let slot = 0; slot < prepassSlots; slot++) {
-                    const cells = layerBuckets[slot];
-                    const chunks = this.colourChunks(layer, slot);
-                    if (!cells?.length || !chunks?.length) continue;
-                    for (const model of layer.levels[slot].models) {
-                        if (!prepassed(model, slot)) continue;
-                        const sway = !!wind?.foliage && isFoliageMaterial(model.material);
-                        const shaderType = sway ? 'pbrGeometryInstancedPrepassFoliage' : 'pbrGeometryInstancedPrepass';
-                        this._shaderManager.bind(shaderType);
-                        this._shaderManager.setUniform('u_view', this._view.camera.viewMatrix);
-                        this._shaderManager.setUniform('u_projection', this._projection.rasterProjection(this._view.camera.projectionMatrix));
-                        if (sway) this._setWindUniforms(scene, wind!, model.material);
-                        this._setLodFadeUniforms(layer, slot);
-                        const pipeline = this._pipelines.get(shaderType, GEOMETRY_PROGRAMS[shaderType], {
-                            cullMode: ModelDraw.cullFor(model.material.config.side),
-                            depthStencil: DEPTH_WRITE,
-                            targets: GBUFFER_TARGETS, colorWrite: false,
-                            vertex: 'model+instance', builtFor: 'blinn_phongGeometry',
-                        });
-                        pass.setPipeline(pipeline);
+            // The prepass itself, every eligible model of those buckets before any is shaded, so one
+            // sub-model's leaves already occlude another's when the colour pass runs. A model whose
+            // depth did NOT go down (a draw the RHI path refused) must not be shaded 'equal' after it.
+            const depthWritten = this._prepassScratch;
+            depthWritten.clear();
+            for (let slot = 0; slot < prepassSlots; slot++) {
+                const cells = layerBuckets[slot];
+                const chunks = this.colourChunks(layer, slot);
+                if (!cells?.length || !chunks?.length) continue;
+                for (const model of layer.levels[slot].models) {
+                    if (!prepassed(model, slot)) continue;
+                    const sway = !!wind?.foliage && isFoliageMaterial(model.material);
+                    const shaderType = sway ? 'pbrGeometryInstancedPrepassFoliage' : 'pbrGeometryInstancedPrepass';
+                    this._shaderManager.bind(shaderType);
+                    this._shaderManager.setUniform('u_view', this._view.camera.viewMatrix);
+                    this._shaderManager.setUniform('u_projection', this._projection.rasterProjection(this._view.camera.projectionMatrix));
+                    if (sway) this._setWindUniforms(scene, wind!, model.material);
+                    this._setLodFadeUniforms(layer, slot);
+                    const pipeline = this._pipelines.get(shaderType, GEOMETRY_PROGRAMS[shaderType], {
+                        cullMode: ModelDraw.cullFor(model.material.config.side),
+                        depthStencil: DEPTH_WRITE,
+                        targets: GBUFFER_TARGETS, colorWrite: false,
+                        vertex: 'model+instance', builtFor: 'blinn_phongGeometry',
+                    });
+                    pass.setPipeline(pipeline);
+                    this._materials.applyProperties(model.material);
+                    if (sway) this._setFoliageWeather(wind!);
+                    pass.setBindGroup(0, this._bindGroups.materialGroup(pipeline, model.material));
+                    for (const batch of chunks) {
+                        if (batch.count === 0 || !batch.buffer) continue;
+                        this.recordFoliageDraw(pass, model.mesh, batch.buffer, batch.count, batch);
+                        frameStats.foliageDraws++;
+                    }
+                    depthWritten.add(slot * 4096 + layer.levels[slot].models.indexOf(model));
+                }
+            }
+
+            const drawBucket = (models: Model[], billboard: boolean, slot: number) => {
+                const cells = layerBuckets[slot];
+                if (!cells || cells.length === 0) return;
+                const chunks = this.colourChunks(layer, slot);
+                if (!chunks || chunks.length === 0) return;
+                frameStats.foliageCells += cells.length;
+
+                // Real levels only: the impostor never sways. A billboard layer's cards sway with their rule's
+                // wind while a level starts inside the fade (past it the displacement is exactly zero).
+                const real = !!wind && slot < billboardBucket;
+                const windy = real && layer.levels[slot].distance < wind!.fadeEnd;
+                for (const model of models) {
+                    // A Cel plant is drawn in the forward pass instead (forwardFoliagePass): toon shading
+                    // cannot go through the Cook-Torrance deferred lighting.
+                    if (!billboard && FoliagePasses.drawsForward(model)) continue;
+                    const parallax = !billboard && model.material.type === 'pbr' && usesParallax(model.materials);
+                    // FOLIAGE materials take the foliage variants at every real level: variation and weather
+                    // are part of how they look, not only motion, so they must not pop off with distance.
+                    // A marching (POM) foliage prop stays still and plain rather than drop its relief.
+                    const foliage = real && !billboard && wind!.foliage && isFoliageMaterial(model.material)
+                        && (model.material.type === 'pbr' || model.material.type === 'blinn_phong') && !parallax;
+                    const sway = billboard ? windy && !wind!.foliage : foliage;
+                    // A mesh-uv PBR prop takes the LEAN program: no projection charts, no parallax frame,
+                    // no specular AA — the derivative work every foliage fragment paid for nothing.
+                    const lean = !parallax && FoliagePasses._meshUvOnly(model.materials);
+                    // After a prepass: no discard (the depth it wrote, tested 'equal', does the cutting),
+                    // which is what lets this one keep early-Z and shade each pixel once.
+                    const afterPrepass = !billboard && prepassed(model, slot)
+                        && depthWritten.has(slot * 4096 + models.indexOf(model));
+                    const shaderType = foliageProgramFor({ billboard, sway, foliage, parallax, afterPrepass, lean,
+                                                           pbr: model.material.type === 'pbr' });
+                    const reflection = billboard ? GeometryFoliageBillboardProgram
+                                                 : GEOMETRY_PROGRAMS[shaderType];
+                    this._shaderManager.bind(shaderType);
+                    this._shaderManager.setUniform('u_view', this._view.camera.viewMatrix);
+                    this._shaderManager.setUniform('u_projection', this._projection.rasterProjection(this._view.camera.projectionMatrix));
+                    if (sway) this._setWindUniforms(scene, wind!, model.material);
+                    this._setLodFadeUniforms(layer, slot);
+                    const pipeline = this._pipelines.get(shaderType, reflection, {
+                        // Billboard cross quads are two-sided; a mesh prop keeps its material side.
+                        cullMode: billboard ? 'none' : ModelDraw.cullFor(model.material.config.side),
+                        depthStencil: afterPrepass
+                            ? { format: 'depth24plus', depthWriteEnabled: false, depthCompare: 'equal' }
+                            : { format: 'depth24plus', depthWriteEnabled: true, depthCompare: 'less-equal' },
+                        targets: GBUFFER_TARGETS,
+                        vertex: 'model+instance',
+                        builtFor: 'blinn_phongGeometry',
+                    });
+                    pass.setPipeline(pipeline);
+                    if (billboard) {
+                        const texId = layer.kind === 'billboard' ? layer.textureId : layer.billboardTextureId;
+                        // The edge-padded copy once `_ensurePackedTextures` has baked it.
+                        const padded = texId ? TexturePacker.Instance.dilatedId(texId, 0.5) : null;
+                        const tex = (padded ? TextureManager.Instance.getTexture(padded) : null)
+                            ?? (texId ? TextureManager.Instance.getTexture(texId) : null);
+                        pass.setBindGroup(0, this._bindGroups.textureGroup(pipeline, 0,
+                                                                   [tex ?? this._bindGroups.fallbackTexture]));
+                    } else {
                         this._materials.applyProperties(model.material);
-                        if (sway) this._setFoliageWeather(wind!);
+                        if (foliage) this._setFoliageWeather(wind!);
                         pass.setBindGroup(0, this._bindGroups.materialGroup(pipeline, model.material));
-                        for (const batch of chunks) {
-                            if (batch.count === 0 || !batch.buffer) continue;
-                            this.recordFoliageDraw(pass, model.mesh, batch.buffer, batch.count, batch);
-                            frameStats.foliageDraws++;
-                        }
-                        depthWritten.add(slot * 4096 + layer.levels[slot].models.indexOf(model));
+                    }
+
+                    // Every chunk shares the binds above; only the instance buffer differs.
+                    for (const batch of chunks) {
+                        if (batch.count === 0 || !batch.buffer) continue;
+                        this.recordFoliageDraw(pass, model.mesh, batch.buffer, batch.count, batch);
+                        frameStats.foliageDraws++;
                     }
                 }
+            };
 
-                const drawBucket = (models: Model[], billboard: boolean, slot: number) => {
-                    const cells = layerBuckets[slot];
-                    if (!cells || cells.length === 0) return;
-                    const chunks = this.colourChunks(layer, slot);
-                    if (!chunks || chunks.length === 0) return;
-                    frameStats.foliageCells += cells.length;
-
-                    // Real levels only: the impostor never sways. A billboard layer's cards sway with their rule's
-                    // wind while a level starts inside the fade (past it the displacement is exactly zero).
-                    const real = !!wind && slot < billboardBucket;
-                    const windy = real && layer.levels[slot].distance < wind!.fadeEnd;
-                    for (const model of models) {
-                        // A Cel plant is drawn in the forward pass instead (forwardFoliagePass): toon shading
-                        // cannot go through the Cook-Torrance deferred lighting.
-                        if (!billboard && FoliagePasses.drawsForward(model)) continue;
-                        const parallax = !billboard && model.material.type === 'pbr' && usesParallax(model.materials);
-                        // FOLIAGE materials take the foliage variants at every real level: variation and weather
-                        // are part of how they look, not only motion, so they must not pop off with distance.
-                        // A marching (POM) foliage prop stays still and plain rather than drop its relief.
-                        const foliage = real && !billboard && wind!.foliage && isFoliageMaterial(model.material)
-                            && (model.material.type === 'pbr' || model.material.type === 'blinn_phong') && !parallax;
-                        const sway = billboard ? windy && !wind!.foliage : foliage;
-                        // A mesh-uv PBR prop takes the LEAN program: no projection charts, no parallax frame,
-                        // no specular AA — the derivative work every foliage fragment paid for nothing.
-                        const lean = !parallax && FoliagePasses._meshUvOnly(model.materials);
-                        // After a prepass: no discard (the depth it wrote, tested 'equal', does the cutting),
-                        // which is what lets this one keep early-Z and shade each pixel once.
-                        const afterPrepass = !billboard && prepassed(model, slot)
-                            && depthWritten.has(slot * 4096 + models.indexOf(model));
-                        const shaderType = foliageProgramFor({ billboard, sway, foliage, parallax, afterPrepass, lean,
-                                                               pbr: model.material.type === 'pbr' });
-                        const reflection = billboard ? GeometryFoliageBillboardProgram
-                                                     : GEOMETRY_PROGRAMS[shaderType];
-                        this._shaderManager.bind(shaderType);
-                        this._shaderManager.setUniform('u_view', this._view.camera.viewMatrix);
-                        this._shaderManager.setUniform('u_projection', this._projection.rasterProjection(this._view.camera.projectionMatrix));
-                        if (sway) this._setWindUniforms(scene, wind!, model.material);
-                        this._setLodFadeUniforms(layer, slot);
-                        const pipeline = this._pipelines.get(shaderType, reflection, {
-                            // Billboard cross quads are two-sided; a mesh prop keeps its material side.
-                            cullMode: billboard ? 'none' : ModelDraw.cullFor(model.material.config.side),
-                            depthStencil: afterPrepass
-                                ? { format: 'depth24plus', depthWriteEnabled: false, depthCompare: 'equal' }
-                                : { format: 'depth24plus', depthWriteEnabled: true, depthCompare: 'less-equal' },
-                            targets: GBUFFER_TARGETS,
-                            vertex: 'model+instance',
-                            builtFor: 'blinn_phongGeometry',
-                        });
-                        pass.setPipeline(pipeline);
-                        if (billboard) {
-                            const texId = layer.kind === 'billboard' ? layer.textureId : layer.billboardTextureId;
-                            // The edge-padded copy once `_ensurePackedTextures` has baked it.
-                            const padded = texId ? TexturePacker.Instance.dilatedId(texId, 0.5) : null;
-                            const tex = (padded ? TextureManager.Instance.getTexture(padded) : null)
-                                ?? (texId ? TextureManager.Instance.getTexture(texId) : null);
-                            pass.setBindGroup(0, this._bindGroups.textureGroup(pipeline, 0,
-                                                                       [tex ?? this._bindGroups.fallbackTexture]));
-                        } else {
-                            this._materials.applyProperties(model.material);
-                            if (foliage) this._setFoliageWeather(wind!);
-                            pass.setBindGroup(0, this._bindGroups.materialGroup(pipeline, model.material));
-                        }
-
-                        // Every chunk shares the binds above; only the instance buffer differs.
-                        for (const batch of chunks) {
-                            if (batch.count === 0 || !batch.buffer) continue;
-                            this.recordFoliageDraw(pass, model.mesh, batch.buffer, batch.count, batch);
-                            frameStats.foliageDraws++;
-                        }
-                    }
-                };
-
-                for (let i = 0; i < layer.levels.length; i++)
-                    drawBucket(layer.levels[i].models, layer.kind === 'billboard', i);
-                if (layer.billboardModel && layer.billboardOctahedral)
-                    this._drawOctahedralImpostors(layer, billboardBucket, pass);
-                else if (layer.billboardModel)
-                    drawBucket([layer.billboardModel], true, billboardBucket);
-            }
+            for (let i = 0; i < layer.levels.length; i++)
+                drawBucket(layer.levels[i].models, layer.kind === 'billboard', i);
+            if (layer.billboardModel && layer.billboardOctahedral)
+                this._drawOctahedralImpostors(layer, billboardBucket, pass);
+            else if (layer.billboardModel)
+                drawBucket([layer.billboardModel], true, billboardBucket);
         }
     }
 

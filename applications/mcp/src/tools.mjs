@@ -244,7 +244,7 @@ export function toolDefinitions(bridge, opts = {}) {
             + '[{type: box|sphere|capsule|cylinder|plane, width/height/depth or radius/height, offset}], or "fit" (boxes the meshes '
             + 'under it). Collider props: mass (0 = static), friction, layer, mask. 2D: props size/offset.'),
         assets: z.partialRecord(z.enum(/** @type {[string, ...string[]]} */ (LINK_KINDS)), z.string().nullable()).optional()
-            .describe('Link library assets by name (null unlinks): a sprite\'s tileset, an animated sprite\'s spriteAnim, a node\'s sequence, particleSystem, music, dialogue, a controller\'s aiBrain, a collider\'s surface, a player spawn\'s playerTemplate.'),
+            .describe('Link library assets by name (null unlinks): a sprite\'s tileset, an animated sprite\'s spriteAnim, a node\'s sequence, particleSystem, music, dialogue, a controller\'s aiBrain, a collider\'s surface, an instancedModel\'s model, a player spawn\'s playerTemplate.'),
         layers: z.array(z.record(z.string(), z.any())).optional().describe('tilemap: [{layer: id or name, lit, collision, '
             + 'visible, opacity, ySorted, locked, order, zOffset, parallax, tileset, name}], {add: name, ...}, {layer, remove: true}.'),
         replace: z.boolean().optional().describe('makeTemplate: swap the node for an instance of the new template (default true).'),

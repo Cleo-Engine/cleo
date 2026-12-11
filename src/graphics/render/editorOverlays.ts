@@ -35,6 +35,8 @@ import type { Camera } from '../../core/camera';
 import type { LightNode } from '../../core/scene/nodes/lightNode';
 import type { AreaLight, PointLight, Spotlight } from '../lighting';
 import type { RenderSubsystems } from './subsystems';
+import { collectFoliageLayers } from './foliageLayers';
+import type { FoliageLayer } from '../../terrain/foliage';
 import {
     CULL_OCCLUDED, CULL_OUTSIDE, FRUSTUM_EDGES, GHOST_MESH_TRIANGLE_LIMIT, GHOST_OCCLUDED_COLOR, GHOST_OPACITY,
     GHOST_OUTSIDE_COLOR, boxMatrix, coneMatrix, edgeIndices, frustumCorners, segmentMatrix, sphereMatrix,
@@ -210,6 +212,8 @@ export function gridHoverOf(point: readonly number[] | null, radiusCells: number
 
 export class EditorOverlays {
     private readonly _shaderManager = ShaderManager.Instance;
+    /** Scratch for the foliage layers the culling view's ghosts walk (render/foliageLayers.ts). */
+    private readonly _foliageLayers: FoliageLayer[] = [];
 
     constructor(private readonly _host: EditorOverlaysHost,
                 private readonly _view: FrameView,
@@ -728,18 +732,15 @@ export class EditorOverlays {
             }
         }
         if (shown.foliage) {
-            for (const landscape of scene.landscapes) {
-                if (!landscape.visible) continue;
-                for (const layer of landscape.terrain.foliage) {
-                    const why = this._sys.foliage.cellCullReasons(layer);
-                    if (!why) continue;
-                    for (const cell of layer.cells) {
-                        const verdict = why[cell.index] as CullVerdict;
-                        if (!verdict || !cell.visible) continue;
-                        if (own && !frustum.intersectsAABB(cell.min, cell.max)) continue;
-                        boxMatrix(m, 0, cell.min, cell.max);
-                        this._ghost(box, verdict, m);
-                    }
+            for (const layer of collectFoliageLayers(scene, this._foliageLayers)) {
+                const why = this._sys.foliage.cellCullReasons(layer);
+                if (!why) continue;
+                for (const cell of layer.cells) {
+                    const verdict = why[cell.index] as CullVerdict;
+                    if (!verdict || !cell.visible) continue;
+                    if (own && !frustum.intersectsAABB(cell.min, cell.max)) continue;
+                    boxMatrix(m, 0, cell.min, cell.max);
+                    this._ghost(box, verdict, m);
                 }
             }
         }

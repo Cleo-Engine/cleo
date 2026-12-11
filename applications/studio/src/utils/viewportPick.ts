@@ -10,9 +10,11 @@ import { viewportIconKindOf } from './viewportIconKinds'
 
 /**
  * Whether the viewport picks `node` only through its icon: every node type that has one (utils/viewportIconKinds),
- * but a 2D scene's trigger, whose box frame is its handle.
+ * but a 2D scene's trigger, whose box frame is its handle, and an Instanced Model, whose instances are picked as they
+ * are drawn (its badge is a handle on the whole set as well).
  */
 export function pickedByIcon(node: Node): boolean {
   if (!viewportIconKindOf(node)) return false
+  if (node.nodeType === 'instancedModel') return false
   return !(node instanceof TriggerNode && node.is2D)
 }

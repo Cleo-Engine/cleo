@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { DirectionalLight, PointLight, Spotlight, AreaLight, LightNode, SoundNode, GIVolumeNode, TriggerNode, Node, Scene } from 'cleo'
+import { DirectionalLight, PointLight, Spotlight, AreaLight, LightNode, SoundNode, GIVolumeNode, TriggerNode, Node, Scene, InstancedModelNode } from 'cleo'
 import { VIEWPORT_ICON_KINDS, iconTextureId, viewportIconKindOf, viewportIconTint } from '../src/utils/viewportIconKinds'
 import { ICON_CATEGORY_HEX, hexToRgb01, readableLightColor } from '@cleo/app-kit/ui/iconCategories'
 import { VIEWPORT_ICON_GLYPHS, drawGlyph, glyphElements, iconStackLabel, iconStackTextureId, type GlyphContext } from '../src/features/viewportIcons'
@@ -51,6 +51,14 @@ describe('which icon a node shows', () => {
     flat.addNode(trigger)
     expect(trigger.is2D).toBe(true)
     expect(pickedByIcon(trigger)).toBe(false)
+  })
+
+  it('badges an Instanced Model at its origin, in the models’ colour, and still picks its instances as drawn', () => {
+    const rocks = new InstancedModelNode('Rocks')
+    expect(viewportIconKindOf(rocks)).toBe('instancedModel')
+    expect(viewportIconTint(rocks)).toEqual(hexToRgb01(ICON_CATEGORY_HEX.geometry))
+    // Not icon-only: a ray finds the instance it meets (InstancedModelNode.raycastNode), the badge the whole set.
+    expect(pickedByIcon(rocks)).toBe(false)
   })
 })
 

@@ -11,6 +11,7 @@ import { CameraRigNode } from "./nodes/cameraRigNode";
 import { SoundNode } from "./nodes/soundNode";
 import { AudioManager } from "../../audio/audioManager";
 import type { LandscapeNode } from "./nodes/landscapeNode";
+import type { InstancedModelNode } from "./nodes/instancedModelNode";
 import type { TilemapNode } from "./nodes/tilemapNode";
 import { LightNode } from "./nodes/lightNode";
 import { LightProbeNode } from "./nodes/lightProbeNode";
@@ -283,6 +284,7 @@ export class Scene {
     private _modelsExceptTerrain: Set<ModelNode>;
     private _sprites: Set<SpriteNode>;
     private _landscapes: Set<LandscapeNode>;
+    private _instancedModels: Set<InstancedModelNode> = new Set();
     private _tilemaps: Set<TilemapNode> = new Set();
     private _lodGroups: Set<LodGroupNode> = new Set();
     private _drawDistanceNodes: Set<Node> = new Set();
@@ -588,6 +590,7 @@ export class Scene {
 
         for (const landscape of this.landscapes) landscape.terrain.dispose();
         for (const tilemap of this.tilemaps) tilemap.tilemap.dispose();
+        for (const node of this.instancedModels) { node.disposeColliders(); node.disposeLayer(); }
 
         // The VBO/IBO/VAO behind every model are driver objects the GC cannot reach. Safe on a play
         // scene: it re-parsed its own geometry, and Model.dispose touches only the mesh, never the
@@ -702,7 +705,15 @@ export class Scene {
      */
     private _removeForGood(node: Node): void {
         this.removeNode(node);
-        if (!CleoEngine.authoringMode) disposeModelSubtree(node);
+        if (!CleoEngine.authoringMode) {
+            disposeModelSubtree(node);
+            // An Instanced Model's prototype meshes and instance buffers (its colliders go with the next physics step).
+            const free = (n: Node): void => {
+                if (n.nodeType === 'instancedModel') (n as InstancedModelNode).disposeLayer();
+                for (const child of n.children) free(child);
+            };
+            free(node);
+        }
     }
 
     /**
@@ -1478,6 +1489,7 @@ export class Scene {
         this._modelsExceptTerrain = new Set();
         this._sprites = new Set();
         this._landscapes = new Set();
+        this._instancedModels = new Set();
         this._tilemaps = new Set();
         this._lodGroups = new Set();
         this._drawDistanceNodes = new Set();
@@ -1532,6 +1544,8 @@ export class Scene {
             if (kinds === 0 && node.nodeType === 'body2D') { this._colliders2D.add(node as Body2DNode); continue; }
             // Not `continue`d: a trigger can ride a socket (a hitbox in a hand) like any other node.
             if (kinds === 0 && node.nodeType === 'trigger' && this.dimension === '2D') this._areas2D.add(node as TriggerNode);
+            // Nor an Instanced Model, which can ride one too.
+            if (kinds === 0 && node.nodeType === 'instancedModel') this._instancedModels.add(node as InstancedModelNode);
             if (kinds === 0 && !node.socketAttachment && !(node.drawDistance > 0)) continue;
             if (kinds & K.LIGHT)
                 this._lights.add(node as LightNode);
@@ -1836,6 +1850,13 @@ export class Scene {
         if (this._dirty)
             this._breadthFirstTraversal();
         return this._musics;
+    }
+
+    /** Every Instanced Model ({@link InstancedModelNode}) in the scene: hand-placed props drawn as foliage. */
+    public get instancedModels(): Set<InstancedModelNode> {
+        if (this._dirty)
+            this._breadthFirstTraversal();
+        return this._instancedModels;
     }
 
     /** Every {@link SequenceNode} in the scene. */

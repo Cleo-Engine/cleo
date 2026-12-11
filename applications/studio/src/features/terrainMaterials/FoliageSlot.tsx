@@ -76,7 +76,7 @@ function sessionThumbOf(engine: Parameters<typeof renderModelAssetThumbnail>[0],
 }
 
 /** A model asset's picture: its own thumbnail, or one rendered for this session. */
-function useModelThumb(asset: ModelAsset | undefined): string | undefined {
+export function useModelThumb(asset: ModelAsset | undefined): string | undefined {
   const { instance } = useCleoEngine()
   const [src, setSrc] = useState<string | undefined>(asset?.thumbnail || undefined)
   useEffect(() => {

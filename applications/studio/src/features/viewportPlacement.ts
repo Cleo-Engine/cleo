@@ -41,6 +41,11 @@ export function setViewCentreSource(source: () => ArrayLike<number> | null): () 
   return () => { if (viewCentre === source) viewCentre = null }
 }
 
+/** The middle of the view, as {@link placeAtViewCentre} reads it (null while no viewport is mounted). */
+export function viewCentrePoint(): ArrayLike<number> | null {
+  return viewCentre?.() ?? null
+}
+
 /**
  * Put `node`, just added under the document's root (`parent`) by an Add with nothing selected, at the middle of the
  * view: a new node goes where you are looking. A child of a selected node keeps its parent's origin instead, and a

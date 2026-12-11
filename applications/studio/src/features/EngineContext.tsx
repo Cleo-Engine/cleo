@@ -1,4 +1,5 @@
 import { createContext, useContext, useState, useRef, useEffect, useMemo } from "react";
+import { refreshInstancedPrototypes } from './instancedModels/instancedModelOps';
 import { EventBusContext } from "./EventBusContext";
 import { EngineHostProvider, type EngineHost } from "@cleo/app-kit/engine/EngineHost";
 import { stepViewCamera2D, stepViewCamera3D, type ViewCameraPrefs } from "@cleo/app-kit/engine/viewCamera";
@@ -3488,6 +3489,8 @@ export function EngineProvider(props: { children: React.ReactNode }) {
           // And what the rig authors on the skin (foot IK, sockets, ragdoll, reactions): a template made before a
           // rig edit is saved with it, as a placed copy gets it when its scene opens.
           applyModelRigData(templateRoot, modelsRef.current);
+          // Its Instanced Models' prototypes, re-flattened when their model changed since (as a scene's on open).
+          refreshInstancedPrototypes(templateRoot, { models: modelsRef.current, materials: materialsRef.current });
         });
       }
       name = t.name;
@@ -5129,7 +5132,21 @@ export function EngineProvider(props: { children: React.ReactNode }) {
    * Reads the REFS, not the state: every caller reaches here from an async save that has already
    * awaited, so the captured `terrainMaterials`/`models` closures can be a render behind.
    */
+  /**
+   * Re-flatten every live Instanced Model whose model, LOD levels' models or materials changed since its prototype was
+   * made (instancedModels/instancedModelOps.ts; hash-gated, so an unrelated save costs a hash per model). `saved`: a
+   * model asset that has just been written and may not be in the library ref yet. Not a scene edit: a scene that is
+   * not saved re-flattens on its next open the same way.
+   */
+  const refreshLiveInstancedModels = (saved?: ModelAsset, exceptTabId?: string) => {
+    const models = saved ? [...modelsRef.current.filter(m => m.id !== saved.id), saved] : modelsRef.current;
+    const libs = { models, materials: materialsRef.current };
+    for (const scene of liveScenes(exceptTabId)) refreshInstancedPrototypes(scene.root, libs);
+  };
+
   const syncFoliageRulesForModel = (modelAsset: ModelAsset, exceptTabId?: string) => {
+    // Instanced Models draw a model flattened as a foliage rule does: the same edit reaches them.
+    refreshLiveInstancedModels(modelAsset, exceptTabId);
     const affected = terrainMaterialsRef.current.filter(tmAsset => {
       return allTerrainFoliageRules(tmAsset.material).some((r: any) => r?.modelId === modelAsset.id);
     });
@@ -5223,6 +5240,8 @@ export function EngineProvider(props: { children: React.ReactNode }) {
   // scene nodes, and a prototype is reachable from none. Re-derive through the model path for every
   // model asset that links this material, which is also what picks up the newly-resolved material.
   const syncFoliageRulesForMaterial = (materialId: string, exceptTabId?: string) => {
+    // An Instanced Model's prototype bakes its materials inline too (hash-gated: one that links none is untouched).
+    refreshLiveInstancedModels(undefined, exceptTabId);
     const linksMaterial = (json: any): boolean => {
       if (!json || typeof json !== 'object') return false;
       if (serializedVar(json, MATERIAL_ID_VAR) === materialId) return true;

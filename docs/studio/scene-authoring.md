@@ -50,7 +50,9 @@ first; inside it, the menu acts on the whole selection. Right-click empty space 
 top level, paste, or open and close every row. A row that cannot be used says why in its tooltip.
 
 The menu opens short: **Rename**, **Duplicate**, **Copy**, **Paste** and **Delete**; **Swap with parent** and
-**Group under new node** (and, on models, **Add convex hull** or **Group under collider and add convex hull**);
+**Group under new node** (and, on models, **Add convex hull** or **Group under collider and add convex hull**; on
+placed copies of a model, **Merge into Instanced Model**; on an Instanced Model with instances selected, **Break out
+instances**);
 **Frame in viewport** and **Hide** or **Show**. The last row, **More options**, shows the rest in its place (the
 number beside it says how many), and the menu stays open. In a template's tab, **Eject from template** follows
 Delete.
@@ -63,6 +65,8 @@ Every move keeps where each node stands in the world, and each action is one und
 | **Group under new node** | A new empty node where the first selected node stood, with the selected nodes moved under it. Its name is ready to type. **Ctrl+G**. |
 | **Add convex hull** | On models under a Collider: one convex hull covering just those models, in that Collider, at Very High definition. See [Shapes](physics.md#shapes). |
 | **Group under collider and add convex hull** | On models under no Collider: a new static Collider where the first of them stood, with them moved under it and a convex hull of them in it. Its name is ready to type. |
+| **Merge into Instanced Model**, **Convert to Instanced Model** | On placed copies of one model: one [Instanced Model](#instanced-models) of it in their place, an instance where each copy stood. Each copy must be the model alone (no children, script or template of its own), scaled evenly, under one parent. |
+| **Break out instances** | On an Instanced Model with instances selected: placed copies of its model where they stand, each a node of its own (for a script, children, its own material), and the instances gone. |
 | **Move to top level** | The nodes go under the root, after its last child. |
 | **Add child** | A node from the [Add catalog](#the-add-catalog), under this one. |
 | **Rename** | Rename the node in place. **F2**. |
@@ -245,6 +249,7 @@ space; put it under a Collider to make it solid.
 
 | Entry | What you get |
 |---|---|
+| **Instanced Model** | Many copies of one model, placed by hand and drawn together in a few draws. Pick the model in its card, then place copies with its tools. See [Instanced Models](#instanced-models). |
 | **Ramp** | A wedge rising 1 m over 1 m. |
 | **Corner Ramp** | A wedge rising towards one corner, for the corner of two ramps. |
 | **Stairs** | A flight of 8 steps, 1 m wide, deep and tall. |
@@ -561,7 +566,73 @@ outlined by its own wireframe; a landscape chunk, a skinned model or a very dens
 
 **Dropping into the viewport:** a dropped template, model or node is placed at the first thing it
 hits — terrain, then the tilemap plane, then geometry, then the ground plane, and failing all of
-that, ten units in front of the camera.
+that, ten units in front of the camera. A model dropped with **Alt** held goes down as an
+[instance](#instanced-models) instead.
+
+## Instanced Models
+
+An Instanced Model is many copies of one model, placed by hand: rocks along a path, crates in a warehouse,
+fence posts, pillars, a forest of props. Each copy is an *instance*: where it stands, how it is turned and its
+size. The model is drawn for all of them at once (the way a landscape's plants are), with its LOD levels and
+impostor, so a few thousand cost a few draws, and the model is held once. Moving the node moves them all.
+
+An instance is not a node: it has no script, children or events of its own. A prop that needs one is a placed
+copy of the model; **Break out** turns instances into copies, and **Merge into Instanced Model** copies into
+instances.
+
+**Making one:**
+
+- **Add** an **Instanced Model** (Complex Geometries) and pick its model in its card, or drop a model from the
+  Assets panel on the card.
+- Drop a model from the Assets panel into the viewport with **Alt** held: a new Instanced Model of it stands
+  there with one instance. With an Instanced Model of that model selected, the drop adds an instance to it
+  instead. A model's right-click menu in the Assets panel has **Place as Instanced Model**, which does the same
+  at the middle of the view.
+- Select placed copies of one model and right-click: **Merge into Instanced Model** (**Convert to Instanced
+  Model** for one) puts one Instanced Model in their place, an instance where each copy stood.
+
+**Placing instances:** the card's tools, one at a time (click it again, or **Esc**, to put it down):
+
+- **Place**: click a surface (a mesh or a landscape) to put one instance there. A box shows where it will stand.
+- **Paint**: drag over surfaces to scatter instances round the pointer: **Density** a square metre, none closer
+  than **Spacing**. Hold **Shift** to erase.
+- **Erase**: drag to take away the instances whose pivot is inside the brush.
+
+New instances take a size between the two **Size** values (times the model's own), a **Random turn** about their
+up, and with **Align to surface** their up along the surface's. Each click or drag is one undo step.
+
+**Its badge:** an Instanced Model shows an icon at its own origin, like a light's: a handle on the whole set (an
+empty one has nothing else to click), hidden with the other Studio icons. Its instances are picked where they are
+drawn as well.
+
+**Moving instances:** with the Instanced Model selected, click one of its instances to select it (**Shift**+click
+adds one, **Ctrl**+click adds or takes one away); a box marks each one selected. The transform gizmo then moves,
+turns and scales them (evenly: an instance has one size), and **Ctrl** as a move begins drags copies. **Esc** goes
+back to the whole node. With no instance selected, a box round all of them shows the node is.
+
+#### Instanced Model keys
+
+| Key | Does |
+|---|---|
+| **Click** | Place: put an instance on the surface. With the node selected and no tool on, select the instance clicked. |
+| **Shift+click**, **Ctrl+click** | Add an instance to the selection; add or take one away. |
+| **Shift** (while painting) | Erase instead of paint. |
+| **[**, **]** | Make the Paint or Erase brush smaller or larger. |
+| **Ctrl+wheel** | Size the brush. |
+| **Del** | Delete the selected instances. |
+| **Ctrl+D** | Duplicate the selected instances in place; the copies are selected. |
+| **Esc** | Put the tool down, or let go of the selected instances. |
+
+**What draws differently:** an Instanced Model draws through the foliage renderer, so its model's transparent
+materials draw opaque, unlit (Basic) ones lit, custom materials as plain lit surfaces, and material extras are left
+out; its card says which of these apply. It casts shadows from its coarsest LOD level. It is meant for props that
+stand still: a moving Instanced Model re-places every instance each frame it moves, and smears under TAA and
+motion blur.
+
+**Collision:** one shape for every instance (a box, cylinder or sphere, shaped with **Edit…** as a foliage plant's
+is). Every instance collides when there are 256 or fewer; past that, those within 40 m of the camera. A ray or
+overlap that hits one reports the Instanced Model; `instanceOfBody` names the instance. The navigation mesh bakes
+round them.
 
 ## Templates
 

@@ -1,4 +1,4 @@
-import { vec3 } from 'gl-matrix';
+import { quat, vec3 } from 'gl-matrix';
 import { FoliageCollision } from '../graphics/material';
 import { Shape } from '../physics/shape';
 import { PhysicsBody } from '../physics/physicsBody';
@@ -7,6 +7,7 @@ import { quatFromEuler } from '../physics/pal/math';
 import type { PhysicsSystem } from '../physics/physicsSystem';
 import { FoliageLayer, foliageDensityScale } from './foliage';
 import { foliageColliderPose } from './foliageColliderPose';
+import type { Node } from '../core/scene/nodes/node';
 
 // Re-exported: the pose lives in a module of its own so the navmesh baker can carve trunks without
 // pulling physics in with it.
@@ -31,12 +32,14 @@ const REFRESH_TRAVEL = 0.25;
 /** Upper bound on how long a stale active set may persist even if nothing appears to have changed. */
 const REFRESH_INTERVAL_MS = 250;
 
-interface Wanted { sig: string; x: number; y: number; z: number; yaw: number; scale: number; d2: number }
+interface Wanted { sig: string; x: number; y: number; z: number; yaw: number; scale: number; d2: number; layer: FoliageLayer; index: number }
 
 /** The pool bucket each body was built for. */
 const signatures = new WeakMap<PhysicsBody, string>();
 /** Scratch for a body's yaw rotation. */
 const yawRotation = [0, 0, 0, 1];
+/** Scratch for an instance's own rotation (a layer placed whole, FoliageLayer.setPlacements). */
+const instanceRotation = quat.create();
 
 /**
  * Static physics proxies for the collidable foliage instances near the camera, materialised only inside
@@ -48,7 +51,15 @@ const yawRotation = [0, 0, 0, 1];
 const layerState = (layer: FoliageLayer) => `${layer.version}:${foliageDensityScale(layer)}`;
 
 export class FoliageColliderField {
+    /**
+     * `owner`: the node the bodies belong to (an Instanced Model), what a raycast or overlap reports as their node;
+     * a landscape's plants have none. {@link instanceOf} names the instance a body stands for.
+     */
+    constructor(private readonly _owner: Node | null = null) {}
+
     private _physics: PhysicsSystem | null = null;
+    /** Body -> the instance it currently stands for (`layer key#index`). */
+    private readonly _bodyKeys = new WeakMap<PhysicsBody, string>();
     /** Instance key -> the body currently representing it in the world. */
     private _active = new Map<string, PhysicsBody>();
     /** Shape signature -> bodies evicted from the world, ready to be re-placed. */
@@ -63,6 +74,16 @@ export class FoliageColliderField {
 
     /** Bodies currently in the world. Read by Studio/HUD; also the pool's occupancy. */
     public get activeCount(): number { return this._active.size; }
+
+    /**
+     * The instance `body` stands for, as its index in its layer, or -1 when it is not one of this field's bodies in
+     * the world. Good until the layer next rebuilds (FoliageLayer.version).
+     */
+    public instanceOf(body: PhysicsBody): number {
+        const key = this._bodyKeys.get(body);
+        if (key === undefined || this._active.get(key) !== body) return -1;
+        return Number(key.slice(key.lastIndexOf('#') + 1));
+    }
 
     public update(
         physics: PhysicsSystem,
@@ -94,7 +115,7 @@ export class FoliageColliderField {
                 const dx = ix - camPos[0], dy = iy - camPos[1], dz = iz - camPos[2];
                 wanted.set(`${layer.key}#${index}`, {
                     sig: signatureOf(col, scale), x: ix, y: iy, z: iz, yaw, scale,
-                    d2: dx * dx + dy * dy + dz * dz,
+                    d2: dx * dx + dy * dy + dz * dz, layer, index,
                 });
             }, foliageDensityScale(layer));
         }
@@ -121,11 +142,19 @@ export class FoliageColliderField {
         // 4. Materialise what entered it, reusing a pooled body of the same signature when one exists.
         for (const [key, w] of keep) {
             if (this._active.has(key)) continue;
-            const body = this._free.get(w.sig)?.pop() ?? buildBody(w.sig, layerCollisionFor(layers, key), w.scale);
+            const body = this._free.get(w.sig)?.pop() ?? buildBody(w.sig, layerCollisionFor(layers, key), w.scale, this._owner);
             if (!body) continue;
             body.position.set(w.x, w.y, w.z);
-            quatFromEuler(0, w.yaw, 0, yawRotation);
-            body.quaternion.set(yawRotation[0], yawRotation[1], yawRotation[2], yawRotation[3]);
+            if (w.layer.explicitRotations) {
+                // A placed prop stands at any angle, and its collider with it.
+                const q = w.layer.instanceRotation(w.index, instanceRotation);
+                body.quaternion.set(q[0], q[1], q[2], q[3]);
+            } else {
+                // Terrain plants turn about Y alone, whatever their orientation tilts them by.
+                quatFromEuler(0, w.yaw, 0, yawRotation);
+                body.quaternion.set(yawRotation[0], yawRotation[1], yawRotation[2], yawRotation[3]);
+            }
+            this._bodyKeys.set(body, key);
             physics.addBody(body);
             this._active.set(key, body);
         }
@@ -193,8 +222,8 @@ function layerCollisionFor(layers: FoliageLayer[], key: string): FoliageCollisio
  * The static body for one instance's collider (exported for tests), on its rule's collision layer (Default when
  * it names none). A camera rig that sees through that layer sees through these trunks and cuts their meshes.
  */
-export function buildFoliageColliderBody(col: FoliageCollision, scale: number): PhysicsBody {
-    const body = new PhysicsBody({ name: 'foliage', type: 'static', group: col.layer ?? LAYER.DEFAULT });
+export function buildFoliageColliderBody(col: FoliageCollision, scale: number, owner: Node | null = null): PhysicsBody {
+    const body = new PhysicsBody({ name: 'foliage', type: 'static', group: col.layer ?? LAYER.DEFAULT, owner });
     const pose = foliageColliderPose(col, scale);
     const offset: [number, number, number] = [0, pose.offsetY, 0];
     if (pose.shape === 'sphere') body.addCollider({ shape: Shape.Sphere(pose.size[0] / 2).desc, offset });
@@ -205,9 +234,9 @@ export function buildFoliageColliderBody(col: FoliageCollision, scale: number): 
     return body;
 }
 
-function buildBody(sig: string, col: FoliageCollision | null, scale: number): PhysicsBody | null {
+function buildBody(sig: string, col: FoliageCollision | null, scale: number, owner: Node | null): PhysicsBody | null {
     if (!col) return null;
-    const body = buildFoliageColliderBody(col, scale);
+    const body = buildFoliageColliderBody(col, scale, owner);
     signatures.set(body, sig);
     return body;
 }

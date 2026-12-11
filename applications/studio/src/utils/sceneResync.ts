@@ -1,4 +1,5 @@
-import { Scene, Node, CameraNode, AnimatedSpriteNode, isInlineTilesetId, rewriteLiveNodeRefs } from 'cleo'
+import { Scene, Node, CameraNode, AnimatedSpriteNode, isInlineTilesetId, rewriteLiveNodeRefs } from 'cleo'
+import { refreshInstancedPrototypes } from '../features/instancedModels/instancedModelOps'
 import { parseMusic } from 'cleo'
 import { linkMusicToNode } from './musicAssets'
 import { linkDialogueToNode } from './dialogueAssets'
@@ -326,6 +327,12 @@ export function resyncScene(
     applyRagdollProfile(live, assetRagdollProfile(asset))
     applyReactionSets(live, assetReactionSets(asset))
   }
+
+  // --- Instanced Models ---
+  // Each carries its model flattened (its prototype) and a hash of what that was flattened from: a model, a LOD level's
+  // model or a material changed while the scene was closed shows as a different hash, and the prototype is re-made.
+  // The instances stay where they are.
+  if (refreshInstancedPrototypes(scene.root, { models: libs.models, materials: libs.materials }, undefined, hashOf) > 0) changed = true
 
   // --- Animation controllers, bone masks and poses ---
   // Nodes hold RESOLVED copies of their machines, so an edit to a controller (or a mask or pose one

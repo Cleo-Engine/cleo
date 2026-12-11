@@ -13,6 +13,7 @@ export const FEATURE_ADD_ITEMS: Readonly<Record<string, readonly string[]>> = {
   skyAtmosphere: ['skyAtmosphere'],
   decals: ['decal'],
   landscape: ['landscape'],
+  instancing: ['instancedModel'],
   water: ['waterVolume'],
   particles: ['particleSystem', 'forceField'],
   weather: ['weather'],

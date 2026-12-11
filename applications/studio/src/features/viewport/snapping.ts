@@ -1,4 +1,4 @@
-import { vec3 } from 'gl-matrix'
+import { mat3, vec3 } from 'gl-matrix'
 import { ModelNode, Raycaster, isEditorOnlyNode, type Node, type Scene } from 'cleo'
 
 // What a dragged node snaps to: the first surface along a ray (surface snap: the Move gizmo's centre, and End's drop),
@@ -37,6 +37,48 @@ export function surfaceAlong(scene: Scene, origin: ArrayLike<number>, direction:
     if (d < bestDistance) { bestDistance = d; best = vec3.clone(point) }
   }
   return best
+}
+
+/**
+ * {@link surfaceAlong} with the surface's normal there (world space, facing back along the ray): a mesh's triangle's,
+ * a landscape's ground's. What the Instanced Model tools stand an instance up on.
+ */
+export function surfaceHitAlong(scene: Scene, origin: ArrayLike<number>, direction: ArrayLike<number>,
+                                excluded: ReadonlySet<Node>): { point: vec3; normal: vec3 } | null {
+  const ray = { origin: vec3.fromValues(origin[0], origin[1], origin[2]), direction: vec3.fromValues(direction[0], direction[1], direction[2]) }
+  let best: { point: vec3; normal: vec3 } | null = null
+  let bestDistance = Infinity
+  const hit = Raycaster.raycast(ray, targetMeshes(scene, excluded))[0]
+  if (hit) {
+    bestDistance = hit.distance
+    best = { point: vec3.clone(hit.point), normal: triangleNormal(hit.node as ModelNode, hit.triangle) ?? vec3.fromValues(0, 1, 0) }
+  }
+  for (const landscape of scene.landscapes as Iterable<any>) {
+    if (!landscape.visible || isUnder(landscape, excluded)) continue
+    const terrain = landscape.terrain
+    const point = terrain?.raycast(ray.origin, ray.direction)
+    if (!point) continue
+    const d = vec3.distance(ray.origin, point)
+    if (d >= bestDistance) continue
+    bestDistance = d
+    const n = terrain.normalAt(point[0] - terrain.origin[0], point[2] - terrain.origin[2])
+    best = { point: vec3.clone(point), normal: vec3.normalize(vec3.create(), vec3.fromValues(n[0], n[1], n[2])) }
+  }
+  if (best && vec3.dot(best.normal, ray.direction) > 0) vec3.negate(best.normal, best.normal)
+  return best
+}
+
+/** The world normal of triangle `triangle` of a mesh, or null without one. */
+function triangleNormal(node: ModelNode, triangle: number | undefined): vec3 | null {
+  if (triangle === undefined || !(node instanceof ModelNode)) return null
+  const g = node.model.geometry, p = g.positions, ix = g.indices, t = triangle * 3
+  if (!ix || t + 2 >= ix.length) return null
+  const at = (k: number) => vec3.fromValues(p[ix[t + k] * 3], p[ix[t + k] * 3 + 1], p[ix[t + k] * 3 + 2])
+  const a = at(0), b = at(1), c = at(2)
+  const n = vec3.cross(vec3.create(), vec3.sub(vec3.create(), b, a), vec3.sub(vec3.create(), c, a))
+  const normalMatrix = mat3.normalFromMat4(mat3.create(), node.worldTransform)
+  if (normalMatrix) vec3.transformMat3(n, n, normalMatrix)
+  return vec3.length(n) > 1e-12 ? vec3.normalize(n, n) : null
 }
 
 /** Screen pixels from a world point, through `viewProj`, in a view `width` x `height`; null behind the camera. */

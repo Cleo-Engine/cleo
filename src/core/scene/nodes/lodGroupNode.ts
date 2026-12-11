@@ -38,7 +38,7 @@ export class LodGroupNode extends Node {
     /** The far stand-in drawn past its distance instead of any level; null for none. */
     public impostor: LodImpostor | null = null;
     /**
-     * Whether this engine draws LOD impostors: the Landscape feature's foliage passes do (render/foliage.ts sets
+     * Whether this engine draws LOD impostors: the Foliage & instancing feature's foliage passes do (render/foliage.ts sets
      * it). A game built without that feature keeps a group's last mesh level instead of hiding it for nothing.
      */
     public static impostorsDrawn = false;

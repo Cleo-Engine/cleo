@@ -10,6 +10,22 @@ Sections written before that are generated commit lists.
 
 ## Unreleased
 
+- **Instanced Models: many copies of one model, placed by hand.** A new node (Add ▸ Complex Geometries ▸ Instanced
+  Model) draws every copy of its model at once through the foliage renderer, with the model's LOD levels and impostor:
+  thousands of rocks, crates or posts in a few draws, the model held once and each copy 32 bytes in the scene. Its card
+  picks the model (or take a model dropped on it) and places copies with **Place** (click a surface), **Paint** (drag to
+  scatter at a density, kept apart by a spacing) and **Erase**; new copies take a size range, a random turn and,
+  optionally, the surface's up. With the node selected, a click picks one instance and the transform gizmo moves,
+  turns and scales it (**Shift**/**Ctrl** for several, **Del**, **Ctrl+D**, **Ctrl** as a move begins drags copies).
+  **Alt** as a model is dropped into the view, or a model's **Place as Instanced Model**, puts it down as an instance;
+  **Merge into Instanced Model** turns placed copies of a model into one, and **Break out** turns instances back into
+  copies. One collider shape stands in for every instance, rays report the instance they hit, the navigation mesh
+  bakes round them, an edit to the model reaches every instance, and it works in templates. Scripts get
+  `InstancedModelNode` (add, move, remove and read instances).
+- **Foliage & instancing is a feature of its own** (Project ▸ Features): the foliage renderer, which Instanced Models,
+  a landscape's plants and the impostors of placed models with LODs draw through. Landscape now needs it; the 2D and
+  2.5D presets leave it out. Player contract 86.
+
 - **Motion Creator: Map mode, the figure beside its video.** **M** (or the link button beside the video list) splits
   the viewport: the figure on the left, the video's frame on the right, whole, opaque and zoomable. Pick a joint on the
   figure and click where it is on the video: the link is drawn as a dot in the joint's colour, a ring of the same colour

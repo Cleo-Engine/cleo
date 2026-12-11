@@ -35,6 +35,7 @@ import { hoveredScriptStore } from '../sceneInspector/hoveredScriptStore'
 import { Button, cn, hintClass } from '@cleo/app-kit/ui'
 import { AddMenu, ImportButton, TOOLBAR_ICON, type AddMenuItem } from '@cleo/app-kit/assets/AssetToolbar'
 import CreatorButton from './CreatorButton'
+import { PLACE_INSTANCED_MODEL } from '../instancedModels/placeInstanced'
 import { useProjectName } from '../projects/useProjectName'
 
 /** What the toolbar's Import button takes: models, textures and sounds. */
@@ -399,6 +400,8 @@ function AssetsExplorerHost({ active }: { active: boolean }) {
 
   // The template a "Create Variant" click applies to: the item the menu was opened on.
   const menuTemplateRef = useRef<string | null>(null)
+  // The model a "Place as Instanced Model" click places (features/instancedModels/placeInstanced.ts).
+  const menuModelRef = useRef<string | null>(null)
   // The material a "Create Instance" or "Open Parent Material" click applies to (materialInstances.ts).
   const menuMaterialRef = useRef<{ id: string; parentId: string | null } | null>(null)
   // What a "Duplicate" click copies: the item the menu was opened on, or the whole selection.
@@ -417,6 +420,7 @@ function AssetsExplorerHost({ active }: { active: boolean }) {
     if (mode !== 'file' && mode !== 'folder' && mode !== 'multiselect') return options
     const entry = mode === 'file' && item ? pathIndexRef.current.get(item.id) : undefined
     menuTemplateRef.current = entry?.kind === 'template' ? entry.assetId : null
+    menuModelRef.current = entry?.kind === 'model' ? entry.assetId : null
     const material = entry?.kind === 'material' ? depsRef.current.materials.find(m => m.id === entry.assetId) : undefined
     menuMaterialRef.current = material ? { id: material.id, parentId: isMaterialInstance(material) ? material.instance.parentMaterialId : null } : null
     // Something downloaded whose images are gone offers to download them again.
@@ -429,6 +433,8 @@ function AssetsExplorerHost({ active }: { active: boolean }) {
     const duplicable = menuDuplicateRef.current.some(p => p !== '/' && !externalRootsRef.current.includes(p))
     const extra: IFileMenuOption[] = []
     if (menuTemplateRef.current) extra.push({ id: 'cleo-create-variant', icon: 'wxi-plus', text: 'Create Variant' })
+    // A model can go down as an instance: into the selected Instanced Model of it, or a new one (Alt-drop does the same).
+    if (menuModelRef.current) extra.push({ id: 'cleo-place-instanced', icon: 'wxi-plus', text: 'Place as Instanced Model' })
     // A material offers an instance of itself (in the MaterialInstances folder beside it); an instance, the material
     // it comes from.
     if (menuMaterialRef.current && !menuMaterialRef.current.parentId) extra.push({ id: 'cleo-create-instance', icon: 'wxi-plus', text: 'Create Instance' })
@@ -453,6 +459,7 @@ function AssetsExplorerHost({ active }: { active: boolean }) {
   const menuActions = useMemo(() => ({
     'cleo-new-folder': () => { newFolder() },
     'cleo-create-variant': () => { if (menuTemplateRef.current) depsRef.current.createTemplateVariant(menuTemplateRef.current) },
+    'cleo-place-instanced': () => { if (menuModelRef.current) eventEmitter.emit(PLACE_INSTANCED_MODEL, menuModelRef.current) },
     'cleo-create-instance': () => {
       const target = menuMaterialRef.current
       const made = target && !target.parentId ? createMaterialInstance(target.id) : null
@@ -461,7 +468,7 @@ function AssetsExplorerHost({ active }: { active: boolean }) {
     'cleo-open-parent': () => { const parentId = menuMaterialRef.current?.parentId; if (parentId) enterMaterialEditor(parentId) },
     'cleo-download-missing': () => { const groups = menuRepairRef.current; if (groups.length) void repairSource(groups) },
     'cleo-duplicate': () => { if (menuDuplicateRef.current.length) duplicate(menuDuplicateRef.current) },
-  }), [newFolder, depsRef, repairSource, createMaterialInstance, enterMaterialEditor, duplicate])
+  }), [newFolder, depsRef, repairSource, createMaterialInstance, enterMaterialEditor, duplicate, eventEmitter])
 
   // The explorer's entire chrome is ONE 28px row; every saved pixel goes to the card area below, which at
   // a 30vh bottom bar has only ~130px for a full card row.

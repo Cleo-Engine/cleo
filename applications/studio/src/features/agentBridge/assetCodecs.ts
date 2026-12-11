@@ -14,6 +14,7 @@ import { DEFAULT_TEXTURE_SETTINGS, fromTextureConfig, toTextureConfig, type Text
 import type { SoundSampleAsset } from '../../utils/soundSamples'
 import { atlasTileSize } from '../tileset/atlasGrid'
 import { byName, notFound, type BridgeHost } from './bridgeHost'
+import { setInstancedModelAsset } from '../instancedModels/instancedModelOps'
 import { nearestNames } from './inspect'
 
 // The data-backed asset kinds an agent writes with asset_write, each as Studio's own code makes, saves and links
@@ -407,6 +408,25 @@ export const LINKS: Record<string, AssetLink> = {
     fits: n => 'surface' in (n as any) && (n instanceof cleo.ColliderNode || n instanceof cleo.Body2DNode),
     list: e => e.surfaces,
     apply: (_e, node, asset) => { (node as any).surface = asset?.id ?? null; return `surface=${asset?.name ?? 'default'}` },
+  },
+  model: {
+    takes: 'an Instanced Model',
+    fits: n => n.nodeType === 'instancedModel',
+    // Generated LOD levels are a model's own, never a model to draw.
+    list: e => e.models.filter(m => !m.lodSource),
+    check: (e, asset) => {
+      const model = e.models.find(m => m.id === asset.id)
+      const skinned = JSON.stringify(model?.nodeJson ?? {}).includes('"jointIndices"')
+      return skinned ? `Model "${asset.name}" is skinned: an Instanced Model draws static models.` : null
+    },
+    apply: (e, node, asset) => {
+      const model = asset ? e.models.find(m => m.id === asset.id) : null
+      if (model) {
+        setInstancedModelAsset(node as cleo.InstancedModelNode, model, { models: e.models, materials: e.materials })
+        e.eventEmitter.emit('TEXTURES_CHANGED')
+      }
+      return `model=${model?.name ?? 'unchanged'}`
+    },
   },
   playerTemplate: {
     takes: 'a Player Spawn',

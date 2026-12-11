@@ -36,14 +36,16 @@ for (const f of FEATURES) {
 
 /**
  * What a node uses that its type alone does not say: a trigger in a 2D scene is a 2D area (the 2D physics
- * steps it), an AI-driven controller thinks with the AI feature, and a model with cloth parts simulates them
- * with the Cloth feature.
+ * steps it), an AI-driven controller thinks with the AI feature, a model with cloth parts simulates them
+ * with the Cloth feature, and a LOD group with a far impostor draws it through the foliage renderer, which
+ * belongs to Foliage & instancing (its `impostor` sits on the node itself, core LodGroupNode).
  */
 function nodeUses(node: any, dimension: '2D' | '3D' | undefined): [string, string][] {
   const out: [string, string][] = []
   if (node.type === 'trigger' && dimension === '2D') out.push(['physics2d', 'Trigger node in a 2D scene'])
   if (node.type === 'controller' && node.controlSource === 'ai') out.push(['ai', 'AI-driven controller'])
   if (node.model?.skinnedCloth) out.push(['cloth', 'cloth parts on its model'])
+  if (node.type === 'lodGroup' && node.impostor) out.push(['instancing', 'impostor on its LOD group'])
   return out
 }
 

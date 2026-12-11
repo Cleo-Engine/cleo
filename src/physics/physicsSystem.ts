@@ -12,6 +12,7 @@ import { TriggerOverlapPass, TriggerOverlap, pairKey } from "./triggerOverlaps";
 import { Ragdoll, RagdollOptions } from "./ragdoll";
 import { ReactionController, type ReactionHit } from "./reactive/reactionController";
 import type { Vehicle } from "./vehicle";
+import type { InstancedModelNode } from "../core/scene/nodes/instancedModelNode";
 import { skipCameraHit, CameraProbeBody, CameraProbeLayers, skipRayHit, RayHitBody, RayFilter } from "./cameraRayFilter";
 import { DEFAULT_LAYER_NAMES, layerByName, normalizeLayerNames } from "./collisionLayers";
 import { physicsStats, resetPhysicsStats, PhysicsStats } from "./physicsStats";
@@ -188,6 +189,9 @@ export class PhysicsSystem {
   private _ragdolls: Ragdoll[] = [];
   /** Every model's reactions (physics/reactive/), made on first ask. */
   private readonly _reactions = new Map<ModelNode, ReactionController>();
+  /** The Instanced Models whose colliders the last step kept, and the scratch this step fills (see step()). */
+  private _instancedLive = new Set<InstancedModelNode>();
+  private _instancedSeen = new Set<InstancedModelNode>();
   /** Unpaused seconds of simulated time; the clock GROUND_GRACE is measured against. */
   private _time = 0;
   /** Per body: the most ground-like contact seen recently, its surface normal, and when. See _record. */
@@ -664,6 +668,20 @@ export class PhysicsSystem {
         const cam = this._scene.activeCamera;
         landscape.terrain.updateFoliageColliders(this, cam ? (cam.worldPosition as vec3) : null);
       }
+      // Instanced Models: their one collider shape, as static bodies round the camera (every instance when few).
+      const seenInstanced = this._instancedSeen;
+      // `?? []`: a stand-in scene (a test's) may list none.
+      for (const node of this._scene.instancedModels ?? []) {
+        if (node.markForRemoval) { node.disposeColliders(this); continue; }
+        const cam = this._scene.activeCamera;
+        node.updateColliders(this, cam ? (cam.worldPosition as vec3) : null);
+        seenInstanced.add(node);
+      }
+      // One gone from the scene since the last step (removed, despawned) leaves no bodies behind.
+      for (const node of this._instancedLive) if (!seenInstanced.has(node)) node.disposeColliders(this);
+      this._instancedSeen = this._instancedLive;
+      this._instancedSeen.clear();
+      this._instancedLive = seenInstanced;
       physicsStats.terrainMs = performance.now() - terrainStart;
 
       // Tilemaps: same contract as terrain, driven from here for the same two reasons.

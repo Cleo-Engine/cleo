@@ -101,6 +101,20 @@ describe('what a game uses of the features', () => {
     expect(featureUsage({ scenes: { a: { name: 'A', scene, dimension: '3D' } } }).has('physics2d')).toBe(false)
   })
 
+  // A LOD group's far impostor draws through the foliage renderer, which Foliage & instancing owns; its
+  // `impostor` sits on the node's own payload (core LodGroupNode).
+  it('sees Instanced Models, and the impostor of a LOD group, as Foliage & instancing', () => {
+    const scene = node('node', 'root', { children: [
+      node('instancedModel', 'Crates', { instancedModel: { instances: '' } }),
+      node('lodGroup', 'Pine', { distances: [0], impostor: { distance: 60, textureId: 'pine_imp', normalId: 'pine_imp_n', info: {} } }),
+      node('lodGroup', 'Rock', { distances: [0, 20] }),
+    ] })
+    expect(featureUsage({ scenes: { a: { name: 'A', scene } } }).get('instancing')).toEqual([
+      { where: 'A ▸ Crates', what: 'Instanced Model node' },
+      { where: 'A ▸ Pine', what: 'impostor on its LOD group' },
+    ])
+  })
+
   it('sees the 2D physics world a script reaches through its scene, import or not', () => {
     const usage = featureUsage({ scenes: {}, modules: { '/Probe': 'export function ground(s) { return s.physics2D.raycast(0, 0, 0, -1, 9) }' } })
     expect(usage.get('physics2d')).toEqual([{ where: 'script /Probe', what: 'uses scene.physics2D' }])

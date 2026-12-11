@@ -66,7 +66,10 @@ fallback) keep their state.
 
 ## World
 
-- **Landscape** — sculpted terrain with painted layers, foliage and impostors.
+- **Foliage & instancing** — [Instanced Models](scene-authoring.md#instanced-models) and the foliage renderer they and
+  a landscape's plants draw through: GPU-instanced props and plants with LODs, impostors and GPU culling. The far
+  impostors of placed models with LODs draw through it too.
+- **Landscape** — sculpted terrain with painted layers and its foliage. Needs Foliage & instancing.
 - **Water volumes** — rivers, lakes, pools and the sea: baked flow, live waves, floating bodies and spray. *Experimental.*
 
 ## Effects

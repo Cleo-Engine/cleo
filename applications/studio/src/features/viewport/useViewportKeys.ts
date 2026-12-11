@@ -8,6 +8,7 @@ import { view2DContext } from './view2D'
 import { useHistory } from '../HistoryContext'
 import { actionTargets, selectSet } from '../sceneInspector/panelSelection'
 import { COLLISION_SHAPE_DELETE, selectedCollisionShape } from '../gizmo/collisionSelection'
+import { getInstanceTool } from '../instancedModels/instanceStore'
 import { localTrsOf, pushTransformStep, setWorldPose, worldPoseOf, type LocalTrs } from '../../utils/multiTransform'
 import { nudge2D, type Snap2D } from './snap2D'
 import { planDrop } from './dropToGround'
@@ -314,7 +315,9 @@ export function useViewportKeys(opts: Options): void {
         return
       }
       if (matchesKey(e, 'deselect')) {
-        if (dragging || selectedCollisionShape()) return
+        // An Instanced Model's tool or selected instances have Esc first (they put the tool down, let the instances go).
+        const instances = getInstanceTool()
+        if (dragging || selectedCollisionShape() || instances.tool !== 'none' || instances.selection.indices.length) return
         if (actionTargets(live.current.selectedNode).length) selectSet(live.current.emitter, [], null)
         return
       }

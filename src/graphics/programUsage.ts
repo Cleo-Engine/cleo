@@ -181,6 +181,19 @@ function addParticles(payload: any, use: ProgramUsage): void {
     });
 }
 
+/** What a foliage layer draws through: a landscape's plants and an Instanced Model's props alike. */
+const FOLIAGE_PROGRAMS = ['foliageBillboardInstanced', 'foliageImpostorInstanced', 'blinn_phongGeometryInstanced',
+    'pbrGeometryInstanced', 'pbrGeometryInstancedLean', 'shadowMapInstanced', 'shadowMapInstancedCutout',
+    'shadowMapImpostorInstanced',
+    // Foliage materials on its foliage layers (Material.Foliage): with or without wind,
+    // they draw through the foliage variants (variation, weather, interaction).
+    'pbrGeometryInstancedFoliage', 'pbrGeometryInstancedLeanFoliage',
+    'shadowMapInstancedFoliage', 'shadowMapInstancedCutoutFoliage',
+    // Blinn-Phong and Cel foliage (the Foliage extra on those shading models); Cel draws
+    // forward. A landscape's prototypes' materials are not in the scene JSON, so these come with any
+    // foliage owner.
+    'blinn_phongGeometryInstancedFoliage', 'celInstanced', 'celInstancedFoliage'];
+
 /**
  * Accumulate what one serialized subtree uses — a scene root or a template node. `shadows`: whether any
  * light in the game casts them (a scene's lights decide for its models; pass true when unsure).
@@ -202,17 +215,12 @@ export function usageFromSceneJson(node: any, use: ProgramUsage, shadows = true)
             break;
         }
         case 'landscape':
-            for (const n of ['terrain', 'terrainGeometry', 'foliageBillboardInstanced', 'foliageImpostorInstanced', 'blinn_phongGeometryInstanced',
-                             'pbrGeometryInstanced', 'pbrGeometryInstancedLean', 'shadowMapInstanced', 'shadowMapInstancedCutout',
-                             'shadowMapImpostorInstanced',
-                             // Foliage materials on its foliage layers (Material.Foliage): with or without wind,
-                             // they draw through the foliage variants (variation, weather, interaction).
-                             'pbrGeometryInstancedFoliage', 'pbrGeometryInstancedLeanFoliage',
-                             'shadowMapInstancedFoliage', 'shadowMapInstancedCutoutFoliage',
-                             // Blinn-Phong and Cel foliage (the Foliage extra on those shading models); Cel draws
-                             // forward. The prototypes' materials are not in the scene JSON, so these come with any
-                             // landscape.
-                             'blinn_phongGeometryInstancedFoliage', 'celInstanced', 'celInstancedFoliage']) add(n);
+            add('terrain'); add('terrainGeometry');
+            for (const n of FOLIAGE_PROGRAMS) add(n);
+            break;
+        // Its props draw through the same foliage passes as a landscape's plants (render/foliage.ts).
+        case 'instancedModel':
+            for (const n of FOLIAGE_PROGRAMS) add(n);
             break;
         // The far cards' wind: built only for a game that has a Wind node, or a Force Field that moves the
         // air (local wind sways the cards on its own).

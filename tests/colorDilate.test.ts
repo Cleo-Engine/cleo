@@ -109,7 +109,8 @@ describe('wiring', () => {
         const renderer = rendererSource();
         const at = renderer.indexOf('private _ensurePackedTextures');
         const body = renderer.slice(at, renderer.indexOf('\n    }\n', at));
-        expect(body).toContain('node.terrain.foliage');
+        // Every foliage layer: a landscape's plants and an Instanced Model's props (render/foliageLayers.ts).
+        expect(body).toContain('collectFoliageLayers(scene');
         expect(body).toContain('packer.sync(mat, this._view.frameIndex)');
     });
 

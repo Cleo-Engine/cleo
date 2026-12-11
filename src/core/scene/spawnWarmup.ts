@@ -37,7 +37,7 @@ const WARM_SCALE = 0.001;
  */
 const DRAWN_TYPES = new Set([
     'node', 'model', 'lodGroup', 'light', 'decal', 'particleSystem', 'sprite', 'animatedSprite', 'cloth',
-    'volumetricFog', 'fluidVolume', 'tilemap', 'parallaxLayer',
+    'volumetricFog', 'fluidVolume', 'tilemap', 'parallaxLayer', 'instancedModel',
 ]);
 
 /** What a node carries that would run or persist: scripts and their fields, save data, legacy physics. */
@@ -55,6 +55,8 @@ export function warmCopyJson(json: any): any | null {
     const inert = (n: any): any | null => {
         if (!n || typeof n !== 'object' || isUINodeType(n.type)) return null;
         for (const key of INERT_STRIPPED) delete n[key];
+        // An Instanced Model's collider shape: drawn, never collided with.
+        if (n.type === 'instancedModel' && n.instancedModel?.collision) n.instancedModel = { ...n.instancedModel, collision: undefined };
         // A dormant node (spawnOnStart false) is still a node something wakes: it is drawn as if woken.
         n.spawnOnStart = true;
         const children = Array.isArray(n.children) ? n.children.map(inert).filter((c: any) => c) : [];
