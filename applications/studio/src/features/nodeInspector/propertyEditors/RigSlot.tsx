@@ -147,8 +147,8 @@ export default function RigSlot(props: { node: Node }) {
           </div>
           <Button
             variant='ghost' size='icon' className='text-highlight'
-            title='Edit this skeleton — its clips, retargeting and IK'
-            onClick={() => enterRigEditor(rig.id)}
+            title='Open this character’s animation: its clips, animators, blend spaces and skeleton'
+            onClick={() => enterRigEditor(rig.id, undefined, 'overview')}
           >✎</Button>
           <Button variant='remove' size='icon'
             title='Unlink this skeleton — the character stops playing its clips'

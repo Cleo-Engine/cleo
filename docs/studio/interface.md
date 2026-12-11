@@ -316,10 +316,10 @@ disturb your layout.
 | Panel | What it is |
 |---|---|
 | **Viewport** | The 3D or 2D view, plus every overlay and full-panel editor. |
-| **Scene** | The node hierarchy. Becomes **Skeleton** while you edit an animator, a clip or a rig, and **Parts** while you edit a model. |
+| **Scene** | The node hierarchy. Becomes **Skeleton** in a character's Skeleton part, and **Parts** while you edit a model. |
 | **Scene Elements** | The Add catalog for scene nodes: a category rail beside one list, with search, Recent and Favourites. Scene, landscape and tilemap modes, and in a template. |
 | **UI Elements** | The Add catalog for UI nodes, laid out as Scene Elements. UI mode, and in a template. |
-| **Properties** | The selected node's inspector. When an asset tab is open it edits that asset instead, and its tab is retitled to match: *Material*, *Landscape Material*, *Tileset*, *Sprite Animation*, *Brain*, *Particle System*, *Texture*, *Sound* or *Skeleton*. |
+| **Properties** | The selected node's inspector. When an asset tab is open it edits that asset instead, and its tab is retitled to match: *Material*, *Landscape Material*, *Tileset*, *Sprite Animation*, *Brain*, *Particle System*, *Texture*, *Sound* or *Skeleton*. In a character's Animator, Clips and Blend Space parts it is that part's own: the selected state or transition, the clip on screen, the blend space and its selected sample. |
 | **Material** | Properties while a material tab is open: the material editor, on a preview sphere. |
 | **Landscape Material** | Properties while a landscape material tab is open: its ground, slots and blend rules. |
 | **Tileset** | Properties while a tileset tab is open: the atlas, tile selection, auto-tiling and variants. |
@@ -332,7 +332,7 @@ disturb your layout.
 | **Music** | Properties while a piece of music is open: its clock (the tempo or meter selected in the tempo lane), event tracks, stems, the selected section and stingers. |
 | **Transitions** | The rules for moving between a piece of music's sections, the tab beside Music (music tab only). See [Transitions](music.md#transitions). |
 | **Surface** | Properties while a surface is open: its name and colour, and the footstep and impact sounds it makes. |
-| **Skeleton** | The bone tree in place of the Scene tree while you edit an animator, a clip or a rig; in a rig tab, Properties too, where the rig's clips, retargeting, sockets and poses live. |
+| **Skeleton** | The bone tree in place of the Scene tree in a character's Skeleton part; Properties there too, where the skeleton's preview character, sockets, poses and retargeting live. |
 | **Parts** | The model's meshes and material sub-meshes in place of the Scene tree while you edit a model: pick, hide and save them as models of their own. See [Parts](models-and-materials.md#parts). |
 | **Behaviors** | Script slot, and the node's values for the script's attributes. |
 | **Logger** | The console. |
@@ -344,13 +344,12 @@ disturb your layout.
 | **Poly Haven** | Poly Haven's free models, materials and HDRI skies, to drag onto the viewport or the Assets explorer. Shown while the project has the Poly Haven addon on. See [Poly Haven](poly-haven.md). |
 | **Sketchfab** | Sketchfab's downloadable models, each under its own license, to drag onto the viewport or the Assets explorer. Shown while the project has the Sketchfab addon on. See [Sketchfab](sketchfab.md). |
 | **Sequencer** | The timeline of the sequence asset the tab edits: tracks, sections and keys, a scrubbable preview over the open scene. Sequencer mode only. See [Sequencer](sequencer.md). |
-| **Clips** | The animator's clips (animator mode). |
-| **Parameters** | The animator's parameters, events and action slots (animator mode). |
-| **Animator** | The selected state or transition of the animator's graph (animator mode). |
-| **Blend Space Settings** | A blend space's axes, smoothing and samples (blend-space mode). |
-| **Blend Space** | The blend-space plot and its transport. |
-| **Clip** | The open animation's clips, preview character and root motion (clip player). |
-| **Timeline** | The clip's transport, scrubber and Events track. It drives the preview, so it keeps running while another tab of its group is shown. |
+| **Overview** | A character's animation at a glance: its clips, animators and blend spaces, its setup checklist and the next thing to do (the Character Animation workspace's Overview). See [Animation](animation.md#the-overview). |
+| **Clips** | Every clip the skeleton owns, to play, drag onto a graph or a plot, or open in the clip player (the Clips, Animator and Blend Space parts). |
+| **Parameters** | The animator's parameters, action slots and event actions; while it is tested, the controls that drive it (Animator part). |
+| **Graph** | The animator's state graph, beside the character it runs on (Animator part). |
+| **Blend Space** | The blend-space plot, its transport and its axis sliders, beside the character (Blend Space part). |
+| **Timeline** | The clip's transport, scrubber, Events track and foot-lock rows. It drives the preview, so it keeps running while another tab of its group is shown. |
 | **Particle Preview** | Play, pause and restart for the particle effect being edited. |
 | **Tilemap Tools** | The brush's tools, how it turns what it places, and the tile palette (tilemap mode). See [Tilemap mode](tilemap-2d.md#tilemap-mode). |
 | **Tilemap Layers** | The tilemap's layer stack and the painted layer's settings (tilemap mode). See [Layers](tilemap-2d.md#layers). |

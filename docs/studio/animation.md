@@ -1,20 +1,26 @@
 # Animation
 
 Everything about how a character moves lives in one place: its **Character Animation workspace**,
-one tab per skeleton. It has four parts, switched from the bar under the tab strip:
+one tab per skeleton. It has five parts, switched from the bar under the tab strip:
 
 | Part | For |
 |---|---|
-| **Skeleton** | The bones: humanoid mapping, [sockets](#sockets), [bone masks](#bone-masks), [poses](#poses), [foot placement](#foot-placement), ragdoll and retargeting ([the bone mapper](models-and-materials.md#the-bone-mapper)). |
-| **Clips** | The [clip player](#the-clip-player): one `.anim`'s clips played on a character, with their [events](#events-on-the-clip) and root motion. |
-| **Animator** | The graph that decides which clip plays: states, transitions, parameters, layers and action slots. |
+| **Overview** | What the character has and what it still needs: its clips, animators and blend spaces, a setup checklist, and the next thing to do. See [The Overview](#the-overview). |
+| **Clips** | The [clip player](#the-clip-player): every clip on the skeleton, played on the character, with their [events](#events-on-the-clip) and root motion. |
+| **Animator** | The graph that decides which clip plays (states, transitions, parameters, layers and action slots), beside the character it runs on. |
 | **Blend Spaces** | Clips mixed by speed, direction or any other parameter — see [Blend spaces](#blend-spaces). |
+| **Skeleton** | The bones: humanoid mapping, [sockets](#sockets), [bone masks](#bone-masks), [poses](#poses), [foot placement](#foot-placement), ragdoll and retargeting ([the bone mapper](models-and-materials.md#the-bone-mapper)). |
 
-Opening any of these — double-clicking a `.rig`, `.anim`, `.animator` or `.blendspace`, or the ✎ on a
-character's **Animator** row (its inspector's Skeleton section) — opens that skeleton's workspace on the right
-part. The workspace is **one document**: its tab shows ● while anything in it is unsaved, and
-**Save** (the button on the bar, or Ctrl+S) saves every unsaved part at once. Closing the tab closes
-every part, with one prompt.
+Every part is laid out the same way: **what is in it** on the left (the clips, the parameters, the
+bones), **the work surface beside the character** in the middle (the graph, the plot, the timeline),
+and **Properties** — whatever is selected — on the right. The character plays in every part.
+
+Opening any of these — double-clicking a `.rig`, `.anim`, `.animator` or `.blendspace`, the ✎ on a
+character's Skeleton card or **Animator** row (its inspector's Skeleton section) — opens that skeleton's
+workspace on the right part. A `.rig` opens on the Overview. The workspace is **one document**: its tab
+shows ● while anything in it is unsaved, and **Save** (the button on the bar, or Ctrl+S) saves every
+unsaved part at once — there is no other Save. Clip events and root motion are written as they are made.
+Closing the tab closes every part, with one prompt.
 
 One idea holds it together: **a character has a skeleton, the skeleton owns the clips, and an
 animator drives them.** Clips are linked to the *skeleton*, never to a single model, so every
@@ -27,6 +33,60 @@ wires clips to characters and plays them: animators, blend spaces, foot placemen
 
 The runtime API is in [Animation (scripting)](../scripting/animation.md).
 
+## Keys
+
+The transport over the character answers the same keys in every part of the workspace — not while typing in a
+field, and not while the graph has the keyboard (it takes Space to pan):
+
+| Key | Does |
+|---|---|
+| **Space** | Play or pause. |
+| **T** | Test the animator on and off (Animator). |
+| **F** | Frame the character. |
+| **Delete** | Delete what is selected in the graph. |
+| **Ctrl+S** | Save everything unsaved in the workspace. |
+
+## The Overview
+
+The workspace's first part, and where a `.rig` opens: the character playing (its idle, or its first clip) beside
+one list of what it has and what it still needs.
+
+- **The next step**, at the top: with no clips, **Import clips…**; with clips but no animator, **Set up
+  movement…** (the [New animator](#starting-an-animator) dialog); with an animator, open it to Test it.
+- **Clips** — how many the skeleton owns, the first of them (click one to play it in the Clips part),
+  **Import…** and **Browse**.
+- **Animators** — the [shared animators](#shared-animators) on the skeleton; click one to open it. **New…**
+  starts one.
+- **Blend spaces** — click one to open it; **New** starts one.
+- **Setup** — what the skeleton has: [foot placement](#foot-placement), [sockets](#sockets), its ragdoll,
+  its [reactions](reactions.md), [bone masks](#bone-masks) and [poses](#poses), and retargeting once there is
+  any. Each row's button opens the Skeleton part on the tab that edits it.
+
+With more than one character on the skeleton, **shown on** picks which one plays here.
+
+## Starting an animator
+
+**New animator** makes a working animator from the skeleton's clips in one step. Open it from **Animator ▾ →
++ New animator…** on the workspace bar, from the Overview, or with **Set up animation…** on a character with no
+animator (its inspector's Skeleton section), which also puts the new animator on that character.
+
+1. **Start from** one of three:
+   - **Movement** — Idle; walk, run and sprint in a [blend space](#blend-spaces) on Speed; jump, fall and land
+     in the air.
+   - **Movement + one-shots** — the same, plus an **Actions** layer over it: one state per one-shot (an attack,
+     a dodge, a hit), each entered by its own trigger, back to rest as its clip ends; and a death on the **Died**
+     trigger (**Revive** brings it back). See [One-shots as an Actions layer](#one-shots-as-an-actions-layer).
+   - **Empty** — a blank graph, to drag clips onto.
+2. **Check the clips.** Each slot is filled with the clip whose name matches best (`Idle`, `WalkF`, `Jog`…).
+   Change any; the ▶ beside a slot plays it on the character. **Import clips…** brings in more.
+3. **Name it**, and **Create**. It is a shared animator on the skeleton, so every character built on it can use
+   it, and it opens in the Animator part, running.
+
+Its parameters are **Linked** to what the character really does — `Speed` follows its
+`planarSpeed`, `Grounded` its `isGrounded`, `AirTime` and `RiseSpeed` its air time and vertical speed — so it
+animates with no script. The Speed transitions carry a [tolerance](#the-tolerance-is-not-optional). The one-shots'
+triggers are fired by name from a script (`setTrigger('Attack')`). Every part of it can be changed afterwards.
+
 ## The Skeleton part
 
 The workspace's **Skeleton** part edits what every character built on the skeleton shares. Pick a
@@ -36,39 +96,39 @@ up in the **Foot Placement** tab beside Properties, with the tree still up. Prop
 - **Preview character** — which character built on the skeleton the preview shows. Every one of them
   plays the skeleton's clips, so the choice only changes what you look at. With no character on the
   skeleton yet, only its bones are drawn; link one from a model's Rig slot.
-- **Clips** — the animations linked to the skeleton, so every character on it plays them.
-  **+ Link Animation…** picks one from the library; dragging one in from Assets does the same.
-- **Blend Spaces** — the [blend spaces](#blend-spaces) authored on the skeleton; click one to open it.
-  **+ New Blend Space** needs a character on the skeleton to author it against.
 - Its [sockets](#on-the-skeleton) and its [poses](#poses).
-
-Its ragdoll and its bone masks each have a tab of their own beside Properties: **Ragdoll** (see
-[Physics](physics.md#the-ragdoll-panel-rig-editor)) and **Bone Masks** (see [Bone masks](#bone-masks)).
-Double-clicking a `.mask` in Assets opens the skeleton on its Bone Masks tab, with that mask expanded.
 - **Retargeting** — corrections for clips authored on another skeleton. Pick the source under *Clips
   from…*, then **Map bones…** opens the [bone mapper](models-and-materials.md#the-bone-mapper). Fix a
   bone once and every clip from that skeleton retargets onto this one the same way, permanently.
   Corrections are kept per source skeleton; **Reset** discards that source's.
 
+Its clips and blend spaces are the Overview's, and the Clips and Blend Spaces parts'. Its ragdoll, its reactions
+and its bone masks each have a tab of their own beside Properties: **Ragdoll** (see
+[Physics](physics.md#the-ragdoll-panel-rig-editor)), **Reactions** (see [Reactions](reactions.md)) and **Bone
+Masks** (see [Bone masks](#bone-masks)). Double-clicking a `.mask` in Assets opens the skeleton on its Bone Masks
+tab, with that mask expanded. The bones are drawn over the character here, and in the Animator while a pose is
+edited; elsewhere the **Skeletons** debug overlay shows them.
+
 ## The clip player
 
-The workspace's **Clips** part plays one `.anim` at a time — pick it from **Clips ▾** on the
-workspace bar, or double-click it in Assets. Clips are not edited here: they are authored in [Cleo
-Creator ▸ Motion](../creator/motion.md). Here a clip is played on a character, given its
-[events](#events-on-the-clip) and its [root motion](#root-motion). Each change is written to the
-`.anim` as it is made — there is nothing to save — and **Ctrl+Z** undoes it.
+The workspace's **Clips** part plays the skeleton's clips on the character, one at a time: pick one in the
+**Clips** list on the left (or double-click a clip anywhere in the workspace, or a `.anim` in Assets). Clips are not
+edited here: they are authored in [Cleo Creator ▸ Motion](../creator/motion.md). Here a clip is played on a
+character, given its [events](#events-on-the-clip) and its [root motion](#root-motion). Each change is written to
+the `.anim` as it is made — there is nothing to save — and **Ctrl+Z** undoes it.
 
-The **Clip** panel holds:
+**Timeline**, in the bottom strip, plays and scrubs the clip on the character. Under the scrubber are the
+clip's **Events** track and its [foot-lock rows](#foot-lock-windows).
 
-- **Clips** — the clips in this `.anim`; pick one to play it. A clip made with an older version of
+**Properties**, on the right, holds:
+
+- The clip's name, length, events, and the `.anim` that holds it. A clip made with an older version of
   Studio may still carry an edit stack (mirror, trim, pose offset, in place, retime). It keeps playing
   exactly as before, the panel says how many edits are applied, and **Remove** plays the clip as it was
   imported.
-- **Preview character** — with more than one character on the skeleton, which one plays the clip.
+- **Shown on** — with more than one character on the skeleton, which one plays the clip.
 - **Root motion** — below.
-
-**Timeline**, in the bottom strip, plays and scrubs the clip on the preview character. Under the scrubber are the
-clip's **Events** track and its [foot-lock rows](#foot-lock-windows).
+- **Used by** — the animators and blend spaces on the skeleton that play the clip, each a click from it.
 
 A clip synced from Cleo Creator (in `/Creator`) belongs to the Creator, which re-makes it on every sync:
 only its events and foot-lock windows can be changed here, and those survive the next sync.
@@ -89,27 +149,44 @@ its travel removed already, so the choice stays locked until those edits are rem
 
 ## The Clips panel
 
-The Animator part's **Clips** panel lists the clips its machine can name — the clips the character's
-skeleton owns.
+The **Clips** panel, on the left of the Clips, Animator and Blend Space parts, lists every clip the skeleton
+owns — the clips of every `.anim` linked to it — with its length and how many events it carries. Type to search
+it. What a clip does there follows the part:
 
-- **Import Animation…** — glTF, GLB or FBX, through the retargeting flow described in
+| Part | Click | Drag |
+|---|---|---|
+| Clips | Shows it in the clip player, playing. | — |
+| Animator | Plays it on the character (the transport leaves Test). | Onto the graph: a state playing it, named after it. |
+| Blend Spaces | — | Onto the plot: a sample playing it, where it was dropped. |
+
+Double-click a clip, in any part, to open it in the Clips part. Right-click for the rest: **Open in Clips**, and
+**Unlink** its `.anim` (every character on the skeleton stops playing its clips; the asset stays).
+
+- **Import…** — glTF, GLB or FBX, through the retargeting flow described in
   [Models and materials](models-and-materials.md#animation-import-and-retargeting).
-- **+ Link Animation…** — plays the clips of a `.anim` already in the library; dragging one in from
-  Assets does the same.
-- **From linked animations** — clips from a linked `.anim`. Renaming one renames it in that asset,
-  and every model using it follows. To remove one, unlink its animation.
-- **This model’s own clips** — clips stored on the character itself rather than in a linked asset.
-  Rename them here, or delete one with ✕.
+- **Link…** — plays the clips of a `.anim` already in the library; dropping one on the list from Assets does
+  the same.
+- In the Animator, a character's **own clips** (stored on the model rather than in a linked asset) follow the
+  linked ones, marked; rename or delete one from its right-click menu.
 
 Clips belong to the model's **rig**, so every character built on that skeleton inherits them.
 
 ## The Parameters panel
 
-The Animator part's **Parameters** panel holds two lists: the machine's parameters and its action
-slots. Events are not the animator's — they belong [on the clip](#events-on-the-clip).
+The Animator part's **Parameters** panel, above the Clips list, holds the machine's parameters, its action slots
+and its event actions. Events are not the animator's — they belong [on the clip](#events-on-the-clip).
 
-**Parameters** — **Number**, **Toggle**, **Trigger** or **Linked**. The first three are set from a
-script; a **Linked** parameter follows a value by itself:
+**Parameters** — **Number**, **Toggle**, **Trigger** or **Linked**, added from **+ Add**, in two groups:
+
+- **Linked** — the parameters that follow a value by themselves, first.
+- **Set by scripts** — the Numbers, Toggles and Triggers a script sets (a Trigger may also fire on each hit).
+
+Each row says what it reads, or the value it starts at;
+click a row to rename it, change its kind, pick what it follows, or delete it. While the animator is being
+[tested](#testing), each row drives it instead: type a number, flip a toggle, **Fire** a trigger, and ↺ lets
+it go back to following its link (or to its default).
+
+The first three kinds are set from a script; a **Linked** parameter follows a value by itself:
 
 | Binding | Reads |
 |---|---|
@@ -121,7 +198,7 @@ is in [Animation built-ins](../reference/animation-builtins.md). Under **Built-i
 character's [reaction values](#reaction-parameters): whether its body is down, whether it can get up, where the
 last hit came from.
 
-A **Trigger** fires when a script calls `setTrigger` — or, set to **Each hit** beside it, every time the
+A **Trigger** fires when a script calls `setTrigger` — or, set to **Each hit**, every time the
 character takes a hit (its reactions' hit count rises), or to **Each knock**, every time it is staggered or knocked
 off its feet. A raise nothing takes that frame is dropped, so a flinch never plays a second late.
 
@@ -135,17 +212,30 @@ See [Action slots](#action-slots).
 
 ## The Animator
 
-Two views, switched with the **Animations | Graph** control:
+The Animator part shows the **Graph** beside the character it runs on, the Parameters and Clips on the left
+and Properties (what the graph has selected) on the right. At the left of the graph's toolbar, which animator
+this is: **Shared** and its name (with **Detach**, on a character that follows it), or the character's own (with
+**Share…**). See [Shared animators](#shared-animators).
 
-- **Animations** — the character in the viewport, with a transport to play and scrub a clip, and the
-  clip's [Events](#events-on-the-clip) track under it.
-- **Graph** — the state graph, below.
+### Testing
+
+The transport over the character has two ways to play:
+
+- **Test** (the graph-and-play button, or T) runs the animator on the character as the game will — the working
+  copy, unsaved edits included — and is on when the Animator opens. The graph lights the state each layer is in,
+  the transport names it, and the Parameters panel drives the inputs. Studio has no physics, so a Linked parameter
+  reads nothing (a speed reads 0) until you set it by hand there.
+- **Clip** (the film button) plays one clip by itself, scrubbed, with its [Events](#events-on-the-clip) track.
+
+**Restart** starts the test over from the entry state; **Stop** shows the bind pose.
 
 ### The graph
 
 A node canvas. Drag states around, drag handle to handle to make a transition, right-click for a
-menu, Delete to remove. Edges are labelled with a summary of their conditions. One state is the
-**entry** — select a state and press **▶ Make this the entry state**, or use the right-click menu.
+menu, Delete to remove. **Drag a clip from the Clips panel** onto the canvas for a state playing it, or
+right-click the empty canvas to add a state or a fork there (double-clicking it adds a state too). Edges are
+labelled with a summary of their conditions. One state is the **entry** — select a state and press **▶ Make
+this the entry state**, or use the right-click menu.
 
 **A state entered by a trigger** shows it as a tag with a lightning bolt under its name: when a script fires that
 trigger by name — `setTrigger('Roll')` — the layer goes to the state from whatever it is doing, with
@@ -160,8 +250,8 @@ Each frame the first of these that holds wins: an Any State transition, then a s
 fork's ways out.
 
 The toolbar carries a layer dropdown — **Base**, or one of the machine's layers — that picks which
-[layer](#layers-and-bone-masks) the canvas shows, with **+ Layer** beside it. The highlighted state is that
-layer's current one.
+[layer](#layers-and-bone-masks) the canvas shows, with **+ Layer** beside it. While testing, the highlighted
+state is that layer's current one.
 
 ### Undo
 
@@ -178,7 +268,7 @@ layer or slot added, changed or removed, a node moved, a reroute point added, dr
 - **A clip renamed or deleted from the Clips panel clears the animator's history.** That change is written to the
   model, or the clip's `.anim`, at once, and the steps before it would put back states naming the old clip.
 
-Undo changes the working copy, not the saved animator: an undone edit still needs **Save** (Ctrl+S).
+Undo changes the working copy, not the saved animator: an undone edit still needs the workspace's **Save** (Ctrl+S).
 
 ### Reading the lines
 
@@ -320,10 +410,10 @@ A sync group is not a [state group](#state-groups). State groups share transitio
 
 ### The inspector
 
-The Animator part's **Animator** panel edits what the graph has selected. With a layer picked it starts
+The Animator part's **Properties** panel edits what the graph has selected. With a layer picked it starts
 with that [layer's settings](#layers-and-bone-masks).
 
-**Save** commits the animator: onto the character it was opened from, or — when it is a
+The workspace's **Save** (Ctrl+S) commits the animator: onto the character it was opened from, or — when it is a
 [shared animator](#shared-animators) — into the `.animator` asset.
 
 #### Selected
@@ -331,7 +421,21 @@ with that [layer's settings](#layers-and-bone-masks).
 Whatever is selected in the graph: a state — what it plays, and how — or a transition, one each way
 between two states, with its conditions.
 
-**A selected state:**
+**A selected state** shows first what every state has: its name, whether it is the entry, what it **Plays** and
+the clip (or blend space, or pose), **Loop** and **Speed**. The rest is in groups under them, each closed with a
+one-line summary of what it holds, and open by itself, marked with a dot, when it holds anything but its
+defaults:
+
+| Group | Holds |
+|---|---|
+| **Enter on trigger** | The triggers that start the state directly. |
+| **Playback** | Play count, speed from a parameter, × param, start at, frames (stop motion), extract root travel. |
+| **Feet** | Foot-placement weight (fixed, or from a parameter), lock, windows, hold. |
+| **Hit reactions** | React, hands, force ×, shove ×. |
+| **Group & sync** | Group, sync, Steady. |
+| **Links** | The lines to and from the state; click one for its transition. |
+
+Every field:
 
 | Field | Meaning |
 |---|---|
@@ -347,15 +451,16 @@ between two states, with its conditions.
 | **Force ×**, **Shove ×** | Reaction effects: hits land, and shoves carry it, this many times as hard. |
 | **Loop** | |
 | **Play count** | |
-| **Speed** or **speed parameter** | Playback rate. |
+| **Speed** | Playback rate: 1 as authored. |
+| **Speed from** | A parameter the rate is read from, live, in place of the fixed **Speed** (run faster the faster it moves). |
 | **× param** | A parameter the rate is multiplied by, live — one number speeds up every state that names it (a boss's second phase). A missing parameter multiplies by 1. |
 | **Start at** | Clip seconds to start from: one segment of a longer clip. A transition that waits for the clip end at that segment's end hands over to the next. |
 | **Frames** | Stop motion: the state's clip shows this many held poses a second (`fps`); empty plays smooth. The beat is in game time, whatever the state's speed — a faster run takes bigger steps between poses, not more of them — and it carries on from state to state, so a character keeps one rhythm. A blend space holds all its clips on the same frame. Only the poses step: the clip's events, exit time and [root motion](#root-motion), cross-fades, blend weights, layers and foot placement stay smooth, so the character still travels smoothly. Not on a pose state. |
 | **Extract root travel** | On a layer: the clip's ground travel is collected for a script's `consumeRootMotion()` instead of moving anything, and the root is held over the start spot. A roll that covers exactly the ground the dive does. |
-| **Foot-placement weight**, optionally from a parameter | How strongly foot placement applies in this state. On a layer it applies as far as the layer shows: a roll at 0 eases foot placement out and back in with the layer. |
-| **lock** | Foot locking in this state, when the skeleton has it on (default on). Off, the state plants no foot, and a foot locked when it was entered fades back to the animation: a standing Idle whose small weight shifts should not be pinned. |
-| **windows** | Plant the feet by the clips' [foot-lock windows](#foot-lock-windows), at any height: a foot inside one keeps its ground correction however far above the other foot the clip holds it. Off by default, when foot placement reads a raised foot as swinging and lets it go. For a stair climb, whose upper foot stands a riser above the lower one: released, it floats over its tread. |
-| **Hold** (the planted-feet icon beside **lock**) | Base layer only. While this state plays, the Character it animates stops steering: no speed, no turning; gravity is kept. Only the clip's [root motion](#root-motion) moves it. For a clip that must not travel with the speed it came in with or with the stick, a hard landing say. Its way out should wait on the input (**MoveInput**), not on speed, which is 0 meanwhile. |
+| **Placement** | How strongly foot placement (its weight, **Fixed** or **From** a parameter) applies in this state. On a layer it applies as far as the layer shows: a roll at 0 eases foot placement out and back in with the layer. |
+| **Lock planted feet** | Foot locking in this state, when the skeleton has it on (default on). Off, the state plants no foot, and a foot locked when it was entered fades back to the animation: a standing Idle whose small weight shifts should not be pinned. |
+| **Plant by the clips’ lock windows** | Plant the feet by the clips' [foot-lock windows](#foot-lock-windows), at any height: a foot inside one keeps its ground correction however far above the other foot the clip holds it. Off by default, when foot placement reads a raised foot as swinging and lets it go. For a stair climb, whose upper foot stands a riser above the lower one: released, it floats over its tread. |
+| **Hold the character still** | Base layer only. While this state plays, the Character it animates stops steering: no speed, no turning; gravity is kept. Only the clip's [root motion](#root-motion) moves it. For a clip that must not travel with the speed it came in with or with the stick, a hard landing say. Its way out should wait on the input (**MoveInput**), not on speed, which is 0 meanwhile. |
 | **Group** | The [group](#state-groups) it is in, when the layer has any. The group's own transitions leave from this state too, after its own. |
 | **Sync** | Its [sync group](#sync-groups): a name it shares with the states it should hand over to in step. Pick one the animator already has, or type a new one. Not the same as **Group**. |
 | **Steady** | On an override layer: how much the state's pose keeps its own turn in model space at the top of the layer's mask (the spine of an upper-body mask), whatever the hips beneath it do. `0` (the default) rides the hips and sways with the walk; `1` holds still. See [Steady holds](#steady-holds). |
@@ -383,7 +488,8 @@ between two states, with its conditions.
 
 **A selected line that stands for several transitions** (a group's ports) lists them; pick one to edit it.
 
-**A selected transition:**
+**A selected transition**, one card each way: what makes it go (**Goes when**, its conditions) first, then **Wait
+for clip end** and **Blend**; **Stay at least** and **Can restart itself** are under **More**.
 
 | Field | Meaning |
 |---|---|
@@ -393,10 +499,14 @@ between two states, with its conditions.
 | **Can restart itself** | From Any State only: fire even while already in the target state, restarting it — a second hit replays the flinch. |
 | **Conditions** | A tree of AND/OR groups over parameters. |
 
-#### Preview
+#### Test
 
-It simulates the machine *as you are editing it* — no save needed — and lets you drive parameters by
-hand, which is far quicker than pressing Play to find out whether a transition can fire.
+[Testing](#testing) runs the machine *as you are editing it* — no save needed — beside the graph, with the
+parameters driven by hand in the Parameters panel, which is far quicker than pressing Play to find out whether a
+transition can fire.
+
+- **Blend read-out** — under the parameters while a test runs: which samples of each blend space weigh what, and
+  the values that move the probe.
 
 ### The tolerance is not optional
 
@@ -422,9 +532,10 @@ Blueprint is. One zombie animator can drive every zombie.
 
 Make one:
 
-- **Animator ▾ → + New Animator** on the workspace bar, for that skeleton.
+- **Animator ▾ → + New animator…** on the workspace bar, or **New…** in the Overview: empty, or from a
+  [starting point](#starting-an-animator).
 - **Assets → + Add → Animator** creates an empty one.
-- **Share…**, at the top of the Animator's panels, turns the one you are editing into a shared one.
+- **Share…**, at the left of the graph's toolbar, turns the one you are editing into a shared one.
 
 Double-click it to open it in its skeleton's workspace. It is previewed on a character built on that
 skeleton.
@@ -549,7 +660,7 @@ and of the Animator part (with the character's layers on):
    is one undo step.
 
 In the Animator part, **Show: Layered** keeps the character's machine running with every layer while
-you edit (turn on **Preview › simulate**): a weapon hold edited under its aim, its Steady and its hand
+you edit (press **Test** on the transport): a weapon hold edited under its aim, its Steady and its hand
 IK, as the game shows it. **Pose alone** pins the pose by itself, as the Skeleton part always does.
 For a pose a blend space holds, the crosshair beside it puts the blend space's probe on that sample.
 
@@ -738,10 +849,11 @@ The bindings belong to the animator (and its shared controller), so a rifle and 
 ## Blend spaces
 
 A **blend space** (`.blendspace`) blends several clips by where a probe sits on a plot. Create one
-from **Blend Spaces ▾ → + New Blend Space** on the workspace bar.
+from **Blend Spaces ▾ → + New blend space** on the workspace bar, or **New** in the Overview.
 
-**Blend Space** (bottom) is the plot itself, with a draggable probe and a live preview. **Blend Space
-Settings** (right) has three sections:
+**Blend Space**, beside the character, is the plot itself, with a draggable probe; the character plays the mix at
+the probe as soon as the blend space opens, and the transport and the axis sliders are under the plot. **Drag a
+clip from the Clips panel onto the plot** to add a sample there. **Properties** (right) has three sections:
 
 - **Field** — the blend space's name, **1D** or **2D**, and each axis's name and range. Switching to
   1D keeps the samples' Y positions, so switching back restores the layout.
@@ -751,8 +863,9 @@ Settings** (right) has three sections:
   **wrap** (the axis is a circle); plus **Weights**, how fast a clip fades in or out of the mix. It
   applies at runtime only: the preview always tracks the probe exactly, so placing samples stays
   direct.
-- **Samples** — each sample's clip, coordinates, **rate** and **phase**, with its live weight at the
-  probe. Double-click the plot to drop a clip; **+ Sample** adds one here. A sample can hold a **pose**
+- **Samples** — one line each: its clip, where it sits and its live weight at the probe (⚠ when something
+  needs a look). Select one (here, or its point on the plot) for its clip, coordinates, **rate** and **phase**.
+  Drag a clip onto the plot, or double-click it, to add one; **+ Sample** adds one here. A sample can hold a **pose**
   instead (the list's **Poses**, variants under their base): a pose is held, with no rate or phase, and a
   clip in the same blend space alone sets its cycle. The same pose at many points is one pose (a carry
   held at every walking speed, a sprint pose at the sprint's). A blend space of a pose's
@@ -900,7 +1013,7 @@ rig's follow target instead.
 
 - The **Animation blend** debug overlay shows the live blend read-out, and works during Play.
 - The **Skeletons** overlay draws joints and bones.
-- The Animator panel's **Preview** simulates without entering Play.
+- The Animator's **Test** runs the machine without entering Play.
 - Warnings flag oscillating transition pairs and unreachable ones.
 - With a layer picked, the graph highlights that layer's current state.
 

@@ -89,7 +89,7 @@ describe('the state machine mode kept its behaviour under its new name', () => {
   it('nothing still gates on the old spelling', () => {
     for (const [file, needle] of [
       [read('features', 'animation', 'StateGraph.tsx'), "editorMode !== 'stateMachine'"],
-      [read('features', 'EngineViewport.tsx'), "editorMode === 'stateMachine' && !graphView"],
+      [read('features', 'EngineViewport.tsx'), "editorMode === 'stateMachine' && <>"],
       [read('features', 'MenuBar.tsx'), "activeTab.kind === 'stateMachine'"],
       [read('features', 'TabBar.tsx'), "kind === 'stateMachine'"],
     ] as const) expect(file).toContain(needle)
@@ -103,13 +103,15 @@ describe('the state machine mode kept its behaviour under its new name', () => {
     expect(block).not.toContain('stateMachine')
   })
 
-  it('the skeleton tree and bone overlay serve all three skeleton modes', () => {
-    expect(PANELS()).toContain("editorMode === 'stateMachine' || editorMode === 'rig' || editorMode === 'animation'")
+  it('the bone overlay is the Skeleton part\'s and the Animator\'s; elsewhere the Skeletons overlay decides', () => {
     expect(read('features', 'DebugSkeletonOverlay.tsx')).toContain('!MODE_SKELETON_OWNER[editorMode]')
     const types = read('features', 'engineContextTypes.ts')
     const table = types.slice(types.indexOf('MODE_SKELETON_OWNER'), types.indexOf('};', types.indexOf('MODE_SKELETON_OWNER')))
-    for (const mode of ['stateMachine', 'animation', 'animationField', 'rig'])
-      expect(table).toContain(`${mode}: true`)
+    for (const mode of ['stateMachine', 'rig']) expect(table).toContain(`${mode}: true`)
+    // The Clips and Blend Space parts and the Overview show the character, not its bones.
+    for (const mode of ['animation', 'animationField', 'animOverview']) expect(table).toContain(`${mode}: false`)
+    // The Animator draws them only while a pose is edited.
+    expect(read('features', 'EngineViewport.tsx')).toContain('<AnimationSkeletonTool viewportRef={viewportRef} visible={!!poseEdit.editing} />')
   })
 })
 
@@ -217,12 +219,14 @@ describe('events are authored on the clip, in one place', () => {
   })
 })
 
-describe('the Animate wizard is gone', () => {
-  it('nothing builds or opens it', () => {
+describe('an animator starts from a template, not the old wizard', () => {
+  it('the wizard stays gone; the New animator dialog builds from the templates', () => {
     expect(existsSync(join(SRC, 'features', 'characterAnimation', 'AnimateCharacterWizard.tsx'))).toBe(false)
-    expect(existsSync(join(SRC, 'utils', 'animatorTemplates.ts'))).toBe(false)
-    expect(read('features', 'nodeInspector', 'propertyEditors', 'CharacterRows.tsx')).not.toContain('Wizard')
     expect(read('features', 'EngineContext.tsx')).not.toContain('animateCharacter')
-    expect(read('features', 'EditorSessionsContext.tsx')).not.toContain('animateCharacter')
+    expect(read('features', 'characterAnimation', 'NewAnimatorDialog.tsx')).toContain('buildFromTemplate(')
+    // A character with no animator is offered one; the workspace bar and the Overview open the same dialog.
+    expect(read('features', 'nodeInspector', 'propertyEditors', 'CharacterRows.tsx')).toContain('openNewAnimatorDialog(')
+    expect(read('features', 'characterAnimation', 'WorkspaceBar.tsx')).toContain('openNewAnimatorDialog(')
+    expect(read('features', 'characterAnimation', 'OverviewPanel.tsx')).toContain('openNewAnimatorDialog(')
   })
 })

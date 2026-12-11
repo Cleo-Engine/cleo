@@ -11,6 +11,7 @@ import AudioImportModal from "./sound/AudioImportModal";
 import ProgressWindow from "@cleo/app-kit/feedback/ProgressWindow";
 import BackgroundWorkReporter from "./backgroundWork/BackgroundWorkReporter";
 import AnimationImportModal from "./animation/AnimationImportModal";
+import NewAnimatorDialog from './characterAnimation/NewAnimatorDialog';
 import RigPickerModal from "./animation/RigPickerModal";
 import UnsavedSceneModal from "./dialogs/UnsavedSceneModal";
 import SourceSignInModal from "./assetSources/SourceSignInModal";
@@ -138,6 +139,8 @@ function Shell() {
       {/* Global animation-import review modal (compatibility vs the skeleton). */}
       <RigPickerModal />
       <AnimationImportModal />
+      {/* A new animator from a starting point: the workspace's "+ New animator…", its Overview, a character's Set up. */}
+      <NewAnimatorDialog />
       {/* Save/Discard/Cancel prompt when unsaved edits would be lost (scene switch, or closing a tab). */}
       <UnsavedSceneModal />
       {/* An asset source's sign-in, asked for by a download that needs the user's account (Sketchfab). */}

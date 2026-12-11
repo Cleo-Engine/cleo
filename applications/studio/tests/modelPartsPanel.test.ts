@@ -24,8 +24,8 @@ describe('the Parts panel', () => {
   it('is no longer hidden in model mode, and only the stored Model tree is rebuilt', () => {
     expect(DOCK).toMatch(/case 'model':\s+hide\(\.\.\.ADD_PANELS, 'scripts'\);/)
     expect(Number(/const LAYOUT_VERSION = (\d+)/.exec(DOCK)?.[1])).toBeGreaterThanOrEqual(37)
-    expect(DOCK).toContain('if (version >= 32 && version < LAYOUT_VERSION) delete saved.layouts.model;')
-    expect(DOCK).toContain('if (version === 36) return saved.layouts;')
+    expect(DOCK).toContain('if (version >= 32 && version < 37) delete saved.layouts.model;')
+    expect(DOCK).toContain('if (version === 36 || version === 37) return saved.layouts;')
   })
 
   it('replaces the Parts card of the model inspector', () => {

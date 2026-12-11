@@ -123,6 +123,12 @@ function sanitize(raw: any, sceneTabId: string): TabState | null {
       tabs.push(rest);
       continue;
     }
+    // A rig tab's view is the workspace's Overview or its Skeleton part; anything else opens it on the Skeleton.
+    if (t.rigView !== undefined && (t.kind !== 'rig' || (t.rigView !== 'overview' && t.rigView !== 'skeleton'))) {
+      const { rigView: _dropped, ...rest } = t;
+      tabs.push(rest);
+      continue;
+    }
     tabs.push(t);
   }
   if (!sceneTab) tabs.unshift({ id: sceneTabId, kind: 'scene', title: 'Scene' });

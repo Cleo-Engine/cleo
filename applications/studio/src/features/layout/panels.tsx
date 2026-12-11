@@ -5,6 +5,7 @@ import EngineViewport from '../EngineViewport';
 import UIEditorLayer from '../gameUi/UIEditorLayer';
 import VirtualControlsLayer from '../gameUi/VirtualControlsLayer';
 import StateGraph from '../animation/StateGraph';
+import OverviewPanel from '../characterAnimation/OverviewPanel';
 import AiBrainTabView from '../ai/AiBrainTabView';
 import AiBrainInspector from '../ai/AiBrainInspector';
 import RigInspector from '../rig/RigInspector';
@@ -23,7 +24,8 @@ import LoadingScreen from '../../components/LoadingScreen';
 import SceneInspector from '../sceneInspector/SceneInspector';
 import AddNew from '../sceneInspector/AddNew';
 import SkeletonTree from '../animation/SkeletonTree';
-import { ClipsPanel as AnimClips, VariablesPanel as AnimVariables, StateMachinePanel as AnimStateMachine } from '../animation/StateMachineEditor';
+import { VariablesPanel as AnimVariables, StateMachinePanel as AnimStateMachine } from '../animation/StateMachineEditor';
+import ClipLibrary from '../animation/ClipLibrary';
 import TerrainMaterialInspector from '../terrainMaterials/TerrainMaterialInspector';
 import ModelInspector from '../models/ModelInspector';
 import ModelPartsTree from '../models/ModelPartsTree';
@@ -105,8 +107,6 @@ function ViewportPanel(_: IDockviewPanelProps) {
           the same predicate as the viewport chrome — a UI node carrying a z-index would otherwise paint
           over the full-panel editors below, which cover the canvas completely. */}
       {MODE_RENDERS_VIEWPORT[editorMode] && <UIEditorLayer />}
-      {/* Animation-mode node graph overlays the viewport when Graph view is active */}
-      <StateGraph />
       {/* AI Brain mode: the brain's graph (or its fuzzy model) fills the main area, like the script
           and tileset editors. Which graph is the asset's own kind, not a mode. */}
       <AiBrainTabView />
@@ -334,7 +334,8 @@ function AssetsPanel(props: IDockviewPanelProps) {
 
 // The animation editor's three panels. They share one StateMachineProvider session wrapping the whole
 // dock (Editor.tsx), so each can be dragged anywhere. Each fills and scrolls itself, so no SidePanel.
-function AnimClipsPanel(_: IDockviewPanelProps) { return <AnimClips />; }
+/** Every clip the skeleton owns: the left rail of the Clips, Animator and Blend Space parts. */
+function AnimClipsPanel(_: IDockviewPanelProps) { return <ClipLibrary />; }
 // The Animation Field editor's settings sidebar, inside the same dock-wide provider (Editor.tsx).
 function AnimFieldPanel(_: IDockviewPanelProps) { return <AnimationFieldPanel />; }
 // That editor's work surface, docked in the bottom strip beside Logger and Assets rather than floating
@@ -377,6 +378,13 @@ function AnimFieldPlotPanel(_: IDockviewPanelProps) {
   );
 }
 function AnimVariablesPanel(_: IDockviewPanelProps) { return <AnimVariables />; }
+/**
+ * The Animator's graph, a dock panel of its own beside the viewport, so the character plays while the graph is edited
+ * (the transport's Test runs the graph on it). MachineGraph fills its parent, which must be `relative`.
+ */
+/** The Character Animation workspace's Overview: what the character has, what it needs, and the way into each part. */
+function AnimOverviewPanel(_: IDockviewPanelProps) { return <SidePanel><OverviewPanel /></SidePanel>; }
+function AnimGraphPanel(_: IDockviewPanelProps) { return <div className='relative h-full w-full overflow-hidden'><StateGraph /></div>; }
 function AnimStateMachinePanel(_: IDockviewPanelProps) { return <AnimStateMachine />; }
 // Tilemap mode's two panels, Landscape's arrangement: the tools (the palette filling what is left of the height, and the
 // panel scrolling once that is too little) and the layer stack. Shown only in tilemap mode — see hiddenPanelIds.
@@ -479,6 +487,8 @@ const panelComponents = {
   animClips: AnimClipsPanel,
   animVariables: AnimVariablesPanel,
   animStateMachine: AnimStateMachinePanel,
+  animGraph: AnimGraphPanel,
+  animOverview: AnimOverviewPanel,
   animField: AnimFieldPanel,
   animFieldPlot: AnimFieldPlotPanel,
   clipInspector: ClipInspectorPanel,

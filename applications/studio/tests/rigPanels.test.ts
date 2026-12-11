@@ -80,7 +80,10 @@ describe('the rig mode has Foot Placement, Ragdoll, Reactions and Bone Masks tab
 
   it('a double-clicked mask or pose lands on the tab that edits it, expanded', () => {
     const dock = DOCK()
-    expect(dock).toContain("e?.kind === 'boneMask' ? 'rigBoneMasks' : e?.kind === 'pose' ? 'properties' : e?.kind === 'ragdoll' ? 'rigRagdoll' : e?.kind === 'reactions' ? 'rigReactions' : null")
+    expect(dock).toMatch(/const RIG_FOCUS_TAB: Record<string, string> = \{[\s\S]*boneMask: 'rigBoneMasks'[\s\S]*pose: 'properties'[\s\S]*ragdoll: 'rigRagdoll'[\s\S]*reactions: 'rigReactions'[\s\S]*footPlacement: 'rigFootPlacement'/)
+    expect(dock).toContain("const tab = RIG_FOCUS_TAB[e?.kind ?? ''] ?? null;")
+    // It opens the Skeleton part (the rig tab's other view is the Overview), so the tab is there to bring up.
+    expect(read('features', 'assets', 'assetKinds.ts')).toContain("deps.enterRigEditor(asset.rigId, undefined, 'skeleton')")
     expect(dock).toContain("eventEmitter.on('FOCUS_RIG_ASSET', onFocus)")
     // From another mode the request waits for the rig layout.
     expect(dock).toContain("if (editorMode === 'rig' && rigTab) api.getPanel(rigTab)?.api.setActive()")

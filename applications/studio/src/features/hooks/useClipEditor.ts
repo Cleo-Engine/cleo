@@ -6,11 +6,11 @@ import { AnimationAsset } from '../../utils/animationAssets';
 import { ModelAsset, instantiateModelAsset } from '../../utils/models';
 import { RigAsset } from '../../utils/rigAssets';
 import { firstSkinnedModelNode } from '../../utils/animationFields';
-import { combineBounds } from '../../utils/modelThumbnails';
 import { createAssetEditScene } from '../demoScene/createAssetEditScene';
-import { createAnimationEditorScene } from '../demoScene/createAnimationEditorScene';
+import { createAnimationEditorScene, createCharacterPreviewScene } from '../demoScene/createAnimationEditorScene';
 import { buildSkeletonProxy } from '../demoScene/skeletonProxy';
 import { rememberPreviewHome } from '../clip/previewHome';
+import { requestClipSelection } from '../clip/clipSelection';
 import type { EditorTab } from '../engineContextTypes';
 
 type TabRuntime = { scene: Scene; rootId: string; previewModelId?: string; skinnedId?: string };
@@ -105,8 +105,7 @@ export function useClipEditor(deps: {
 
     if (skinned) {
       // The whole character, not its first skinned mesh: a body split into parts framed on one part alone.
-      const bounds = combineBounds(holder);
-      createAnimationEditorScene(scene, bounds.center, bounds.radius, { silently: withoutDirty, environment: false });
+      createCharacterPreviewScene(scene, holder, { silently: withoutDirty, environment: false });
     } else {
       // No character: stand a proxy up over the rig's own skin (or the one this asset embedded before
       // rigs existed), so the bone overlay, the joint tree and the transport have a skinned node to read.
@@ -139,18 +138,29 @@ export function useClipEditor(deps: {
 
   /**
    * Open (or focus) a clip asset's edit tab. `rigId`: the skeleton whose workspace opens it, kept on the tab so the
-   * preview and the workspace grouping both stay with that skeleton (a restored tab reads it back).
+   * preview and the workspace grouping both stay with that skeleton (a restored tab reads it back). `clipName`: the
+   * clip of the asset to land on (its first otherwise).
+   *
+   * A skeleton's workspace has ONE Clips tab: a clip of another `.anim` picked in its Clips list shows in that tab,
+   * re-pointed in place, rather than opening a tab per asset (a skeleton easily owns a hundred). See repointClipTab.
    */
-  const enterClipEditor = (animationId?: string, adoptTabId?: string, rigId?: string | null) => {
+  const enterClipEditor = (animationId?: string, adoptTabId?: string, rigId?: string | null, clipName?: string) => {
     if (!instanceRef.current || !animationId) return;
     const asset = animationsRef.current.find(a => a.id === animationId);
     if (!asset) { Logger.error('Animation not found', 'Studio'); return; }
+    if (clipName) requestClipSelection(animationId, clipName);
 
     // Focus-existing is an OPEN-time concern only: on hydration it would find the restored placeholder
     // and no-op, leaving the tab with no runtime.
     if (!adoptTabId) {
       const existing = tabs.find(t => t.kind === 'animation' && t.animationId === animationId);
-      if (existing) { setActiveTab(existing.id); return; }
+      if (existing) {
+        if (clipName) eventEmitter.current.emit('CLIP_SELECT', { animationId, clipName });
+        setActiveTab(existing.id);
+        return;
+      }
+      const workspaceTab = rigId ? tabs.find(t => t.kind === 'animation' && t.workspaceRigId === rigId) : undefined;
+      if (workspaceTab) { repointClipTab(workspaceTab, asset, rigId!); return; }
     }
 
     const tabId = adoptTabId ?? cryptoRandomId();
@@ -158,6 +168,25 @@ export function useClipEditor(deps: {
     tabRuntimeRef.current.set(tabId, buildPreview(asset, undefined, workspaceRigId));
     commitTab({ id: tabId, kind: 'animation', title: asset.name, animationId: asset.id, ...(workspaceRigId ? { workspaceRigId } : {}) }, adoptTabId);
     eventEmitter.current.emit('TEXTURES_CHANGED');
+  };
+
+  /**
+   * Show `asset` in the workspace's Clips tab, in place: its title and `.anim` change, its preview character stays
+   * when it can play the new asset (every clip its skeleton links is already on it, so nothing is rebuilt and the
+   * camera stays put), and is rebuilt otherwise. Undo is the tab's, and a clip edit's step names its own asset, so the
+   * history carries on across the switch.
+   */
+  const repointClipTab = (tab: EditorTab, asset: AnimationAsset, rigId: string) => {
+    const runtime = tabRuntimeRef.current.get(tab.id);
+    const keeps = !!runtime?.previewModelId && modelsForClip(asset, rigId).some(m => m.id === runtime.previewModelId)
+      && !!rigsRef.current.find(r => r.id === rigId)?.animationIds?.includes(asset.id);
+    const next: EditorTab = { ...tab, title: asset.name, animationId: asset.id, workspaceRigId: rigId };
+    if (!keeps && runtime) tabRuntimeRef.current.set(tab.id, buildPreview(asset, runtime.previewModelId, rigId));
+    commitTab(next, tab.id);
+    setActiveTab(tab.id);
+    // The id is unchanged, so the activate effect does not fire: point the engine at a rebuilt scene by hand.
+    if (!keeps && tab.id === activeTabId) applyActiveTab(next);
+    if (!keeps) { eventEmitter.current.emit('TEXTURES_CHANGED'); eventEmitter.current.emit('SCENE_CHANGED'); }
   };
 
   /**

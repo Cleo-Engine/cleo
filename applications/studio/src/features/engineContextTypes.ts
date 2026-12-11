@@ -121,7 +121,7 @@ export type { ShapeDescription } from '@cleo/app-kit/gizmo/shapeDescription';
 export const EDITOR_CLEAR_COLOR: [number, number, number, number] = [0.68, 0.80, 0.90, 1.0];
 export const LEGACY_CLEAR_COLOR = [0.65, 0.65, 0.71];
 
-export type EditorMode = 'scene' | 'landscape' | 'tilemap' | 'ui' | 'template' | 'options' | 'material' | 'terrainMaterial' | 'stateMachine' | 'animation' | 'animationField' | 'model' | 'script' | 'tileset' | 'texture' | 'soundSample' | 'aiBrain' | 'rig' | 'particleSystem' | 'sequence' | 'surface' | 'music' | 'dialogue' | 'spriteAnim';
+export type EditorMode = 'scene' | 'landscape' | 'tilemap' | 'ui' | 'template' | 'options' | 'material' | 'terrainMaterial' | 'stateMachine' | 'animation' | 'animationField' | 'model' | 'script' | 'tileset' | 'texture' | 'soundSample' | 'aiBrain' | 'rig' | 'animOverview' | 'particleSystem' | 'sequence' | 'surface' | 'music' | 'dialogue' | 'spriteAnim';
 
 /**
  * Whether a mode paints the 3D viewport, or replaces it with a full-panel editor of its own; the
@@ -139,7 +139,7 @@ export const MODE_RENDERS_VIEWPORT: Record<EditorMode, boolean> = {
   options: true,
   material: true,        // preview sphere
   terrainMaterial: true, // preview sphere
-  stateMachine: true,    // except in Graph view — see `hideForGraph`
+  stateMachine: true,    // the character, beside the graph's own dock panel (animGraph)
   animation: true,       // the clip player plays the clip on a character of its rig
   animationField: true,  // the blend-space plot is translucent over the 3D preview
   model: true,
@@ -147,6 +147,7 @@ export const MODE_RENDERS_VIEWPORT: Record<EditorMode, boolean> = {
   tileset: false,        // TilesetTabView fills the panel
   aiBrain: false,        // the brain's graph canvas fills the panel, like the script and tileset editors
   rig: true,             // a skeleton has no mesh, so the viewport shows a model built on it
+  animOverview: true,    // the rig tab's Overview: the same preview character, playing
   texture: false,        // TextureTabView fills the panel
   soundSample: false,    // SoundTabView fills the panel
   particleSystem: true,  // the effect plays in a staging scene over a ground plane
@@ -178,6 +179,7 @@ export const MODE_SHOWS_SCENE_HELPERS: Record<EditorMode, boolean> = {
   animation: false,
   animationField: false,
   rig: false,
+  animOverview: false,
   script: false,
   tileset: false,
   aiBrain: false,
@@ -209,9 +211,10 @@ export const MODE_SKELETON_OWNER: Record<EditorMode, boolean> = {
   material: false,
   terrainMaterial: false,
   stateMachine: true,
-  animation: true,
-  animationField: true,
+  animation: false,     // the Clips part shows the character; the Skeletons overlay decides its bones
+  animationField: false, // likewise the blend space
   rig: true,
+  animOverview: false,  // the Overview shows the character, not its bones: the Skeletons overlay decides
   model: false,
   script: false,
   tileset: false,
@@ -271,13 +274,28 @@ export const TAB_EDITOR_MODE: Record<Exclude<TabKind, 'scene'>, EditorMode> = {
 export type TemplateMode = 'scene' | 'ui';
 
 /**
+ * The views a rig tab switches between: the Character Animation workspace's Overview (what the character has, what
+ * it still needs, the way into each part: the `'animOverview'` mode) and its Skeleton part (the bones, sockets,
+ * foot placement, ragdoll: the `'rig'` mode). One tab and one preview character for both. Absent means Skeleton,
+ * which is what every rig tab was before the Overview.
+ */
+export type RigView = 'overview' | 'skeleton';
+
+/**
  * The mode Studio is in for `tab`: the scene tab's sub-mode (`mainMode`), a template tab's own mode (its UI mode is
  * the scene tab's `'ui'`, its Scene mode `'template'`), or the one mode every other tab kind has.
  */
-export function editorModeOf(tab: Pick<EditorTab, 'kind' | 'templateMode'>, mainMode: EditorMode): EditorMode {
+export function editorModeOf(tab: Pick<EditorTab, 'kind' | 'templateMode' | 'rigView'>, mainMode: EditorMode): EditorMode {
   if (tab.kind === 'scene') return mainMode;
   if (tab.kind === 'template' && tab.templateMode === 'ui') return 'ui';
+  if (tab.kind === 'rig' && tab.rigView === 'overview') return 'animOverview';
   return TAB_EDITOR_MODE[tab.kind];
+}
+
+/** What a mode asked of a rig tab sets it to: the Overview, the Skeleton part, or null for any other mode. */
+export function rigViewFor(mode: EditorMode): RigView | null {
+  if (mode === 'animOverview') return 'overview';
+  return mode === 'rig' ? 'skeleton' : null;
 }
 
 /** What a mode asked of a template tab sets it to: UI, or Scene (asked as `'scene'` or `'template'`); null for any other. */
@@ -488,6 +506,8 @@ export interface EditorTab {
   templateId?: string | null; // template tabs: source template id, null = unsaved new template
   /** Template tabs: Scene or UI mode (`editorModeOf`), chosen when it opens and kept with the tab. */
   templateMode?: TemplateMode;
+  /** Rig tabs: the workspace's Overview or its Skeleton part (`editorModeOf`); absent is the Skeleton part. */
+  rigView?: RigView;
   materialId?: string | null; // material tabs: source material asset id, null = unsaved new material
   terrainMaterialId?: string | null; // terrain-material tabs: source terrain-material asset id
   stateMachineSourceId?: string | null; // state-machine tabs: id of the original skinned node in the main scene

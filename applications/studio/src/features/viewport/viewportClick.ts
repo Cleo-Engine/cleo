@@ -10,14 +10,14 @@ import type { EditorMode } from '../engineContextTypes'
  * Move/Rotate/Scale buttons, no W/E/R/X, no Gizmo commands in the palette. UI mode drags DOM boxes with its own
  * grips (UIEditorTools), so the 3D toolbar there had nothing to act on.
  */
-export const GIZMO_HIDDEN_MODES: readonly EditorMode[] = ['landscape', 'tilemap', 'ui', 'options', 'material', 'terrainMaterial', 'particleSystem']
+export const GIZMO_HIDDEN_MODES: readonly EditorMode[] = ['landscape', 'tilemap', 'ui', 'options', 'material', 'terrainMaterial', 'particleSystem', 'animOverview', 'animation', 'animationField']
 
 /**
  * Modes where a click on the canvas does not pick a node: landscape and tilemap paint, options previews, material
  * mode keeps its preview sphere selected, animation and rig modes pick joints, and the particle tab's Properties is
  * the effect stack.
  */
-const NO_PICK_MODES: readonly EditorMode[] = ['landscape', 'tilemap', 'options', 'material', 'terrainMaterial', 'stateMachine', 'animation', 'rig', 'animationField', 'particleSystem']
+const NO_PICK_MODES: readonly EditorMode[] = ['landscape', 'tilemap', 'options', 'material', 'terrainMaterial', 'stateMachine', 'animation', 'rig', 'animOverview', 'animationField', 'particleSystem']
 
 /**
  * What a click (not the end of a drag) that reached the canvas does in `mode`:

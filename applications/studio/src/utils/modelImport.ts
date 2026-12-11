@@ -55,6 +55,15 @@ function quatToEulerDeg([x, y, z, w]: [number, number, number, number]): [number
 //              path has no channel for bones. The trade is that its materials become PBR, not Blinn-Phong.
 //              Also the second try for a .glb the reader refused (e.g. Draco-compressed).
 //   anything   the assjson path, and the route for .obj, which cannot be rigged.
+/**
+ * A file that parsed to nothing to draw: no mesh at all. An animation-only file (a Mixamo download without its skin,
+ * an exported clip) reads so, and the model import hands it on to the animation import (`importAnimationFiles`),
+ * which matches its clips to a skeleton and asks first, instead of failing it.
+ */
+export class NoMeshError extends Error {
+  constructor(name: string) { super(`No models parsed from "${name}"`); this.name = 'NoMeshError' }
+}
+
 export async function parseBundleToRoot(
   files: File[],
   name: string,
@@ -137,7 +146,7 @@ export async function parseBundleToRoot(
     parsed = assembled.map(a => ({ name: a.name, model: new Model(a.geometry, a.material),
                                    materialName: (a as { materialName?: string }).materialName }))
   }
-  if (!parsed.length) throw new Error(`No models parsed from "${name}"`)
+  if (!parsed.length) throw new NoMeshError(name)
 
   // A character FBX carries its own clip, and exporters name it after themselves rather than after the
   // motion: every Mixamo download, character included, calls it `mixamo.com`. Left alone that clip is

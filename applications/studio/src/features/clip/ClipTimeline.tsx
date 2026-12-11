@@ -4,10 +4,15 @@ import { useClip } from './ClipContext'
 import { getAnimationTarget } from '../animation/skeleton'
 import { applyPreviewClips } from './clipPreview'
 import { rememberPreviewHome, returnPreviewHome } from './previewHome'
+import { takeClipPlay } from './clipSelection'
 import ClipEventsTrack, { TRACK_GUTTER, TRACK_TAIL } from '../animation/ClipEventsTrack'
 import ClipFootLocksTrack from '../animation/ClipFootLocksTrack'
 import type { AnimationAsset } from '../../utils/animationAssets'
-import { Button, NumberInput, Select, Toggle, cn } from '@cleo/app-kit/ui'
+import { Button, cn } from '@cleo/app-kit/ui'
+import { TransportBar } from '@cleo/app-kit/timeline'
+import { useTransportKeys } from '../animation/transportKeys'
+import { reframePreview } from '../demoScene/createAnimationEditorScene'
+import { FrameCharacterIcon } from '../animation/groupIcons'
 import { clamp } from '@cleo/app-kit/utils/math'
 
 // The Clip Player's transport, in the bottom strip beside Logger and Assets: the clip, play / pause / stop,
@@ -27,7 +32,7 @@ function poseParts(asset: AnimationAsset | null): unknown[] {
 const sameParts = (a: unknown[], b: unknown[]) => a.length === b.length && a.every((x, i) => x === b[i])
 
 export default function ClipTimeline() {
-  const { editorScene, skeletonTargetId, eventEmitter, models, activeTab, clipPreviewModelId } = useCleoEngine()
+  const { editorScene, skeletonTargetId, eventEmitter, models, activeTab, clipPreviewModelId, editorMode } = useCleoEngine()
   // The preview character's skeleton, for its retarget corrections when it is not the clip's own (modelsForClip).
   const previewRigId = models.find(m => m.id === clipPreviewModelId(activeTab.id))?.rigId
   const { asset, clipName, selectClip } = useClip()
@@ -71,8 +76,15 @@ export default function ClipTimeline() {
     const bound = applyPreviewClips(target, asset, clipName, { time: timeRef.current, loop, targetRigId: previewRigId })
     setDuration(target.animator.duration)
     if (bound && bound !== clipName) selectClip(bound)
-    setPlaying(false)
     lastRef.current = performance.now()
+    // Picked in the Clips list: it plays from its start, once the session names the clip bound (a re-pointed tab
+    // binds once on its new asset before the clip's name catches up). Otherwise it waits, posed where the playhead was.
+    if ((!bound || bound === clipName) && takeClipPlay()) {
+      target.animator.seek(0)
+      target.animator.play()
+      setTime(0)
+      setPlaying(true)
+    } else setPlaying(false)
   })
 
   // Leave the character in bind pose, and where it stood, on the way out, as every other animation surface does.
@@ -123,6 +135,10 @@ export default function ClipTimeline() {
     return () => cancelAnimationFrame(raf)
   }, [editorScene, skeletonTargetId])
 
+  // Space and F, as over every part's character (transportKeys.ts). The actions are set once the handlers exist.
+  const keysRef = useRef<{ toggle?: () => void; frame?: () => void }>({})
+  useTransportKeys({ toggle: () => keysRef.current.toggle?.(), frame: () => keysRef.current.frame?.() }, editorMode === 'animation')
+
   if (!asset) return <div className='p-3 text-ui text-muted'>No animation open.</div>
   if (!target) {
     return (
@@ -136,16 +152,6 @@ export default function ClipTimeline() {
 
   const animator = target.animator
   const clips = asset.clips.map(c => c.name)
-
-  const bind = (name: string) => {
-    returnPreviewHome(target.node)
-    animator.playAnimationByName(name, loop, false)
-    animator.pause()
-    animator.seek(0)
-    setDuration(animator.duration)
-    setPlaying(false)
-    setTime(0)
-  }
 
   const onPlay = () => {
     if (clipName && animator.currentAnimation?.name !== clipName) animator.playAnimationByName(clipName, loop, false)
@@ -188,44 +194,40 @@ export default function ClipTimeline() {
     window.addEventListener('pointerup', up)
   }
 
-  const fmt = (s: number) => `${s.toFixed(2)}s`
   const pct = (t: number) => `${duration > 0 ? clamp(t / duration, 0, 1) * 100 : 0}%`
+  const onToggle = () => (playing ? onPause() : onPlay())
+  const frame = () => { reframePreview(editorScene, target.node) }
+  keysRef.current = { toggle: clipName ? onToggle : undefined, frame }
 
   return (
     <div className='flex flex-col gap-2 p-3 h-full overflow-auto'>
-      <div className='flex items-center gap-2 text-ui text-fg flex-wrap'>
-        <Select
-          className='max-w-[200px]'
-          value={clipName ?? ''}
-          onChange={e => { selectClip(e.target.value); bind(e.target.value) }}
-          title='Clip'>
-          {clips.length === 0 && <option value=''>No clips</option>}
-          {clips.map(c => <option key={c} value={c}>{c}</option>)}
-        </Select>
-
-        <Button title='Play' onClick={onPlay} disabled={playing || !clipName}>▶</Button>
-        <Button title='Pause' onClick={onPause} disabled={!playing}>❚❚</Button>
-        <Button title='Stop (bind pose)' onClick={onStop}>■</Button>
-
-        <Toggle label='loop' className='ml-1' checked={loop} onChange={c => { setLoop(c); animator.loop = c }} />
-        <label className='flex items-center gap-1' title='Playback speed — preview only, it does not change the clip'>
-          speed
-          <NumberInput
-            className='w-[52px] px-1 py-0'
-            step='0.1' min='0' value={speed}
-            onChange={n => { const v = Math.max(0, n); setSpeed(v); animator.speed = v }} />
-        </label>
+      {/* The clip by name (another is picked in the Clips list on the left), and the transport every part shares. */}
+      <div className='flex flex-wrap items-center gap-2 text-ui text-fg'>
+        <span className='min-w-0 max-w-[260px] truncate font-semibold' title={asset.name !== clipName ? `${clipName} in ${asset.name}` : clipName ?? ''}>
+          {clipName ?? 'No clip'}
+        </span>
+        {clips.length > 1 && <span className='text-ui-xs text-dim'>one of {clips.length} in {asset.name}</span>}
+        <TransportBar className='ml-auto' playing={playing} onToggle={onToggle}
+          onToStart={() => onScrub(0)} onToEnd={() => onScrub(duration)}
+          onStep={n => onScrub(clamp(time + n / 30, 0, duration))}
+          onStop={onStop} loop={loop} onLoop={on => { setLoop(on); animator.loop = on }}
+          rate={speed} onRate={r => { setSpeed(r); animator.speed = r }}
+          time={time} duration={duration} mode='seconds' keys={{ toggle: 'Space' }}>
+          <Button size='icon' variant='ghost' title='Frame the character (F)' onClick={frame}>
+            <span className='block h-3.5 w-3.5'><FrameCharacterIcon /></span>
+          </Button>
+        </TransportBar>
       </div>
 
       <div className='flex items-center gap-2 text-ui-sm text-muted'>
-        <span className={cn(TRACK_GUTTER, 'shrink-0 tabular-nums text-right')}>{fmt(time)}</span>
+        <span className={cn(TRACK_GUTTER, 'shrink-0')} />
         <div ref={trackRef} className='relative flex-1 h-4 cursor-pointer select-none' onPointerDown={onTrackDown}>
           <div className='absolute inset-x-0 top-1/2 -translate-y-1/2 h-1 rounded bg-control-hover' />
           <div className='absolute left-0 top-1/2 -translate-y-1/2 h-1 rounded bg-primary' style={{ width: pct(time) }} />
           <div className='absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-2 h-2 rounded-full bg-fg pointer-events-none'
             style={{ left: pct(time) }} />
         </div>
-        <span className={cn(TRACK_TAIL, 'shrink-0 tabular-nums')}>{fmt(duration)}</span>
+        <span className={cn(TRACK_TAIL, 'shrink-0')} />
       </div>
 
       {/* The clip's events: they fire wherever it plays. Written to the .anim, so nothing to save. */}

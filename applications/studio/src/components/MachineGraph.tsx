@@ -200,6 +200,14 @@ export interface MachineGraphProps {
   onSelectionChange?(ids: string[]): void
   /** Rows the right-click menu adds for a node, after the canvas's own. */
   menuItems?(id: string): GraphMenuItem[]
+  /** The right-click menu on the empty canvas, at graph coordinates (x, y): absent, no menu. */
+  paneMenuItems?(x: number, y: number): GraphMenuItem[]
+  /**
+   * Drag-and-drop onto the canvas: the drag types it takes (`text/cleo-…`), and what to do with a drop at graph
+   * coordinates (x, y). A clip dropped on the Animator's graph becomes a state playing it.
+   */
+  dropTypes?: readonly string[]
+  onDropData?(data: DataTransfer, x: number, y: number): void
   onAddNode(x: number, y: number): void
   onSetEntry(id: string): void
   onRemoveNode(id: string): void
@@ -462,6 +470,8 @@ export function GraphTidyButton({ onTidy, className, title }: {
 }
 
 const nodeTypes = { state: GraphNode, group: GroupNode, fork: ForkNode, reroute: RerouteNode }
+/** How many nodes a graph has before it gets a minimap. */
+const MINIMAP_FROM = 12
 const edgeTypes = { transition: RoutedEdge }
 
 function Flow(props: MachineGraphProps) {
@@ -469,7 +479,7 @@ function Flow(props: MachineGraphProps) {
     nodes: model, links, activeId = null, selectedNode = null, selectedLink = null, selectedLinkKey = null,
     onMoveNode, onMoveNodes, onConnect, onDelete, onSelectNode, onSelectLink, onAddNode, onSetEntry, onRemoveNode,
     onNodeDoubleClick, onSelectionChange, menuItems, toolbar, hint, allowEntry = true, nodeNoun = 'state', viewKey,
-    onAddLinkPoint, onMoveLinkPoints, onToggleLinkPoint, onRemoveLinkPoints,
+    onAddLinkPoint, onMoveLinkPoints, onToggleLinkPoint, onRemoveLinkPoints, paneMenuItems, dropTypes, onDropData,
   } = props
   // A link's line id (its edge's), and the link a line id names: reroute points are reported by link.
   const lineIdOf = (l: GraphLinkModel) => l.key ?? `${l.a}|${l.b}`
@@ -478,6 +488,9 @@ function Flow(props: MachineGraphProps) {
   const [nodes, setNodes, onNodesChange] = useNodesState<RFNode>([])
   const [edges, setEdges, onEdgesChange] = useEdgesState<RFEdge>([])
   const [menu, setMenu] = useState<{ id: string; x: number; y: number } | null>(null)
+  // The empty canvas's own menu: where it opened on screen, and that point on the graph.
+  const [paneMenu, setPaneMenu] = useState<{ x: number; y: number; gx: number; gy: number } | null>(null)
+  const [dropping, setDropping] = useState(false)
   // xyflow takes these as JS colour strings, so they are read off the design tokens (lazily: on mount).
   const colors = useMemo(() => ({
     grid: token('--control'),
@@ -683,9 +696,34 @@ function Flow(props: MachineGraphProps) {
 
   const entry = model.find(n => n.id === menu?.id)
 
+  const takesDrag = (e: React.DragEvent) => !!onDropData && !!dropTypes?.some(t => e.dataTransfer.types.includes(t))
+  const handlePaneContextMenu = (e: React.MouseEvent | MouseEvent) => {
+    if (!paneMenuItems) return
+    e.preventDefault()
+    const p = screenToFlowPosition({ x: e.clientX, y: e.clientY })
+    setMenu(null)
+    setPaneMenu({ x: e.clientX, y: e.clientY, gx: Math.round(p.x - NODE_W / 2), gy: Math.round(p.y - 20) })
+  }
+  const paneEntries: MenuEntry[] | undefined = paneMenu && paneMenuItems
+    ? paneMenuItems(paneMenu.gx, paneMenu.gy).map(item => ({
+      kind: 'item' as const, label: item.label, icon: item.icon, title: item.title, danger: item.danger,
+      disabled: item.disabled, onSelect: item.onClick,
+    }))
+    : undefined
+
   return (
-    <div className='absolute inset-0 z-10 bg-bg cleo-graph' data-edge-focus={hovering ? '' : undefined}
-      onDoubleClick={handlePaneDoubleClick}>
+    <div className={cn('absolute inset-0 z-10 bg-bg cleo-graph', dropping && 'ring-2 ring-inset ring-accent/60')}
+      data-edge-focus={hovering ? '' : undefined}
+      onDoubleClick={handlePaneDoubleClick}
+      onDragOver={e => { if (!takesDrag(e)) return; e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; setDropping(true) }}
+      onDragLeave={e => { if (!(e.currentTarget as Element).contains(e.relatedTarget as globalThis.Node | null)) setDropping(false) }}
+      onDrop={e => {
+        setDropping(false)
+        if (!takesDrag(e)) return
+        e.preventDefault()
+        const p = screenToFlowPosition({ x: e.clientX, y: e.clientY })
+        onDropData?.(e.dataTransfer, Math.round(p.x - NODE_W / 2), Math.round(p.y - 20))
+      }}>
       <ReactFlow
         nodes={nodes}
         edges={drawnEdges}
@@ -716,15 +754,19 @@ function Flow(props: MachineGraphProps) {
         onEdgeDoubleClick={handleEdgeDoubleClick}
         zoomOnDoubleClick={false}
         onNodeContextMenu={handleNodeContextMenu}
-        onPaneClick={() => { onSelectNode(null); setMenu(null) }}
+        onPaneClick={() => { onSelectNode(null); setMenu(null); setPaneMenu(null) }}
+        onPaneContextMenu={paneMenuItems ? handlePaneContextMenu : undefined}
         deleteKeyCode={['Delete', 'Backspace']}
         fitView
         proOptions={{ hideAttribution: true }}
         className='!bg-bg'>
         <Background color={colors.grid} gap={18} />
         <Controls className='!bg-surface-raised !border-border' showInteractive={false} />
-        <MiniMap pannable zoomable className='!bg-surface-sunken' maskColor={colors.minimapMask}
-          nodeColor={n => (isReroute(n.id) ? 'transparent' : colors.minimapNode)} />
+        {/* A small graph is all on screen: its minimap would only cover part of it. */}
+        {model.length > MINIMAP_FROM && (
+          <MiniMap pannable zoomable className='!bg-surface-sunken' maskColor={colors.minimapMask}
+            nodeColor={n => (isReroute(n.id) ? 'transparent' : colors.minimapNode)} />
+        )}
       </ReactFlow>
 
       {/* Bounded by the canvas: what does not fit gives way (the hint truncates, a caller's scroller scrolls). */}
@@ -736,6 +778,7 @@ function Flow(props: MachineGraphProps) {
         </span>
       </div>
 
+      <ContextMenu at={paneMenu ? { x: paneMenu.x, y: paneMenu.y } : null} onClose={() => setPaneMenu(null)} items={paneEntries} />
       <ContextMenu at={menu && entry ? { x: menu.x, y: menu.y } : null} onClose={() => setMenu(null)}
         label={menu && entry ? entry.label ?? menu.id : undefined}
         items={menu && entry ? nodeMenuEntries({

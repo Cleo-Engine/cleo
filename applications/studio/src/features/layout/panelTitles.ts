@@ -7,9 +7,11 @@ import type { EditorMode } from '../engineContextTypes';
 export const PANEL_TITLES: Record<string, string> = {
   viewport: 'Viewport', scene: 'Scene', sceneAdd: 'Scene Elements', uiAdd: 'UI Elements', properties: 'Properties',
   scripts: 'Behaviors', logger: 'Logger', assets: 'Assets', debugger: 'Debugger', saves: 'Saves', mixer: 'Mixer',
-  animClips: 'Clips', animVariables: 'Parameters', animStateMachine: 'Animator',
-  animField: 'Blend Space Settings', animFieldPlot: 'Blend Space',
-  clipInspector: 'Clip', clipTimeline: 'Timeline',
+  // The Character Animation workspace: each part's left rail (Overview, Parameters, Clips), its work surface beside the
+  // character (Graph, Blend Space), and its right rail, which is Properties there as everywhere: what is selected.
+  animOverview: 'Overview', animClips: 'Clips', animVariables: 'Parameters', animStateMachine: 'Properties', animGraph: 'Graph',
+  animField: 'Properties', animFieldPlot: 'Blend Space',
+  clipInspector: 'Properties', clipTimeline: 'Timeline',
   particleTransport: 'Particle Preview',
   tilemapTools: 'Tilemap Tools', tilemapLayers: 'Tilemap Layers',
   landscapeTools: 'Landscape Tools', landscapeLayers: 'Landscape Layers',
@@ -69,6 +71,7 @@ export const MODE_DOC_PAGE: Record<EditorMode, string> = {
   soundSample: 'studio/audio',
   aiBrain: 'studio/ai-brains',
   rig: 'studio/animation',
+  animOverview: 'studio/animation',
   particleSystem: 'studio/particles',
   sequence: 'studio/sequencer',
   surface: 'studio/surfaces',
@@ -84,7 +87,8 @@ const PANEL_DOC_PAGE: Record<string, string> = {
   debugger: 'studio/debugging',
   saves: 'studio/saves',
   mixer: 'studio/audio',
-  animClips: 'studio/animation', animVariables: 'studio/animation', animStateMachine: 'studio/animation',
+  animOverview: 'studio/animation', animClips: 'studio/animation', animVariables: 'studio/animation',
+  animStateMachine: 'studio/animation', animGraph: 'studio/animation',
   animField: 'studio/animation', animFieldPlot: 'studio/animation',
   clipInspector: 'studio/animation', clipTimeline: 'studio/animation',
   particleTransport: 'studio/particles',

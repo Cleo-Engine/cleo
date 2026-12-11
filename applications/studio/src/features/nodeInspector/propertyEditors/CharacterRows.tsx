@@ -10,6 +10,7 @@ import { Button, Hint, NumberInput, PropertyRow, PropertyTable, SectionTitle, Se
 import { useAssetDrop } from '../../../utils/useAssetDrop'
 import { modelIdOf } from '../../../utils/models'
 import { instantiateController, machineClipNames } from '../../../utils/animationControllers'
+import { openNewAnimatorDialog } from '../../characterAnimation/newAnimatorStore'
 
 // What a CHARACTER decides for itself, under its Skeleton: everything else about its animation and its ragdoll
 // is the skeleton's (the rig's clips, animators, blend spaces, ragdoll profile), authored in the Skeleton part.
@@ -106,6 +107,22 @@ function AnimatorRows({ modelNode }: { modelNode: ModelNode }) {
               : 'Edit this character’s own animator: its states, layers, transitions and parameters'}>✎</Button>
         </div>
       </PropertyRow>
+      {/* A character with nothing to run: one step to a working animator, its clips matched by name. */}
+      {!controller && (!sm || sm.states.length === 0) && rigId && (
+        <PropertyRow label='' doc={false}>
+          <Button variant='primary' size='sm' className='w-full'
+            title='Make an animator for this character from a starting point (idle, walk, run, jump…), its clips matched by name, and run it'
+            onClick={() => openNewAnimatorDialog({
+              rigId, forName: modelNode.name,
+              onCreated: (asset, fields) => {
+                write(instantiateController(asset, { ...libs, animationFields: [...animationFields, ...fields] }))
+                enterStateMachineEditor(modelNode.id)
+              },
+            })}>
+            Set up animation…
+          </Button>
+        </PropertyRow>
+      )}
       {controller && controllerClips.length > 0 && (
         <PropertyRow label='Clip overrides' doc='studio/animation#using-one-on-a-character::Clip overrides (this character only)'>
           <Button variant='ghost' size='sm' className='w-full justify-start' onClick={() => setShowOverrides(v => !v)}
@@ -161,7 +178,7 @@ function RagdollRows({ node, rigId }: { node: ModelNode; rigId?: string }) {
   const hint = SOURCE_HINT[source]
 
   const edit = rigId && (
-    <Button variant='ghost' size='icon' className='text-highlight' onClick={() => { enterRigEditor(rigId); eventEmitter.emit('FOCUS_RIG_ASSET', { kind: 'ragdoll' }) }}
+    <Button variant='ghost' size='icon' className='text-highlight' onClick={() => { enterRigEditor(rigId, undefined, 'skeleton'); eventEmitter.emit('FOCUS_RIG_ASSET', { kind: 'ragdoll' }) }}
       title='Edit the ragdoll in the skeleton: its bodies, joints and a test drop (the Ragdoll tab)'>✎</Button>
   )
 
@@ -218,7 +235,7 @@ function ReactionRows({ node, rigId, config, onChange }: {
     onChange(next)
   }
   const edit = rigId && (
-    <Button variant='ghost' size='icon' className='text-highlight' onClick={() => { enterRigEditor(rigId); eventEmitter.emit('FOCUS_RIG_ASSET', { kind: 'reactions' }) }}
+    <Button variant='ghost' size='icon' className='text-highlight' onClick={() => { enterRigEditor(rigId, undefined, 'skeleton'); eventEmitter.emit('FOCUS_RIG_ASSET', { kind: 'reactions' }) }}
       title='Edit the reaction sets in the skeleton: muscles, behaviours, poses and a test bench (the Reactions tab)'>✎</Button>
   )
   return (

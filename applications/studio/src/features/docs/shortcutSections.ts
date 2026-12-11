@@ -17,6 +17,8 @@ const SEQUENCER: ShortcutSection = { title: 'Sequencer timeline', page: 'studio/
 const MUSIC: ShortcutSection = { title: 'Music tab', page: 'studio/music', anchor: 'keys' }
 const MODEL_PARTS: ShortcutSection = { title: 'Model parts', page: 'studio/models-and-materials', anchor: 'parts-keys' }
 const INSTANCES: ShortcutSection = { title: 'Instanced Models', page: 'studio/scene-authoring', anchor: 'instanced-model-keys' }
+/** The Character Animation workspace's transport (play, Test, frame) and its graph. */
+const ANIMATION: ShortcutSection = { title: 'Character animation', page: 'studio/animation', anchor: 'keys' }
 
 /**
  * What each mode adds, in front of {@link EVERYWHERE}, and what the dialog says is open. Exhaustive, so a new mode has
@@ -36,9 +38,10 @@ export const MODE_SHORTCUTS: Record<EditorMode, { context: string; sections: rea
   options: { context: 'Options', sections: [] },
   material: { context: 'Material tab', sections: [] },
   terrainMaterial: { context: 'Landscape material tab', sections: [] },
-  stateMachine: { context: 'Animator', sections: [] },
-  animation: { context: 'Clip player', sections: [] },
-  animationField: { context: 'Blend space', sections: [] },
+  // The Character Animation workspace's parts share one transport and its keys.
+  stateMachine: { context: 'Animator', sections: [ANIMATION] },
+  animation: { context: 'Clips', sections: [ANIMATION] },
+  animationField: { context: 'Blend space', sections: [ANIMATION] },
   // A model tab picks its parts, and moves and frames them with the viewport's gizmo and camera.
   model: { context: 'Model tab', sections: [MODEL_PARTS, SCENE] },
   script: { context: 'Script tab', sections: [] },
@@ -46,7 +49,8 @@ export const MODE_SHORTCUTS: Record<EditorMode, { context: string; sections: rea
   texture: { context: 'Texture tab', sections: [] },
   soundSample: { context: 'Sound tab', sections: [] },
   aiBrain: { context: 'AI brain tab', sections: [] },
-  rig: { context: 'Rig tab', sections: [] },
+  rig: { context: 'Skeleton', sections: [ANIMATION] },
+  animOverview: { context: 'Character animation', sections: [ANIMATION] },
   particleSystem: { context: 'Particle system tab', sections: [] },
   surface: { context: 'Surface tab', sections: [] },
   dialogue: { context: 'Dialogue tab', sections: [] },
