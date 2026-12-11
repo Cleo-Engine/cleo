@@ -162,7 +162,10 @@ export function clipFingerprint(clip: StoredClip): string {
   const channels = clip.channels
     .map(c => `${c.samplerIndex}:${c.targetNodeIndex}:${c.targetPath}`)
     .sort()   // channel ORDER is not meaningful; two files can emit the same set in a different order
-  return `${channels.join(';')}#${samplers.join(';')}`
+  // Morph curves are content too: without them every clip of curves alone (a face's) reads as the same empty clip
+  // and an import collapses them into one. Only appended when present, so a clip without curves keeps its print.
+  const curves = (clip.curves ?? []).map(c => `${c.name}|${c.interpolation}|${c.input.map(q).join(',')}|${c.output.map(q).join(',')}`).sort()
+  return `${channels.join(';')}#${samplers.join(';')}${curves.length ? `#${curves.join(';')}` : ''}`
 }
 
 /** The fingerprint of a whole asset — its clips as a set, so clip order does not split a match. */

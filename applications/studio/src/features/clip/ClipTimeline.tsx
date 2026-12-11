@@ -27,7 +27,7 @@ import { clamp } from '@cleo/app-kit/utils/math'
  * replaces the asset object, and re-binding the preview for it would stop playback for a change that moves no bone.
  */
 function poseParts(asset: AnimationAsset | null): unknown[] {
-  return asset ? asset.clips.flatMap(c => [c.name, c.samplers, c.channels, c.edits, c.rootMotion, c.footLocks]) : []
+  return asset ? asset.clips.flatMap(c => [c.name, c.samplers, c.channels, c.edits, c.rootMotion, c.footLocks, c.curves]) : []
 }
 const sameParts = (a: unknown[], b: unknown[]) => a.length === b.length && a.every((x, i) => x === b[i])
 

@@ -66,6 +66,11 @@ describe('clip fingerprints — what makes two clips "the same walk"', () => {
 
   it('separates clips whose keyframes differ', () => {
     expect(clipFingerprint(clipOf('a', 0))).not.toBe(clipFingerprint(clipOf('a', 0.5)));
+    // Clips of morph curves alone differ by their curves, and a clip without curves keeps its old print.
+    const faceA = { name: 'Blink', samplers: [], channels: [], curves: [{ name: 'blink', input: [0, 1], output: [0, 1], interpolation: 'LINEAR' as const }] }
+    const faceB = { ...faceA, curves: [{ ...faceA.curves[0], name: 'smile' }] }
+    expect(clipFingerprint(faceA as any)).not.toBe(clipFingerprint(faceB as any));
+    expect(clipFingerprint({ ...clipOf('a', 0), curves: [] } as any)).toBe(clipFingerprint(clipOf('a', 0)));
   });
 
   it('ignores channel ORDER, which two exporters can disagree on', () => {
