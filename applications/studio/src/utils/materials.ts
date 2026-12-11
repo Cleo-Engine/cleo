@@ -46,13 +46,18 @@ export type MaterialAsset = {
   instance?: MaterialInstanceLink
   /** On a parent: the keys (materialInstances.ts) its instances cannot change. */
   lockedKeys?: string[]
+  /**
+   * A custom material's Shader Graph arrangement: node positions by node key, and inputs placed but not yet wired
+   * (features/shaderGraph). Editor-only: the graph itself is the shader code, never stored.
+   */
+  shaderGraph?: { positions: Record<string, { x: number; y: number }>; pinned: string[] }
 }
 
 /**
  * Fields of a material asset that {@link buildMaterialAsset} cannot derive from a live Material, so a save that
  * rebuilds the record must carry them over from the one it replaces (EngineContext's updateMaterial does).
  */
-export const MATERIAL_ASSET_PRESERVED_KEYS = ['provenance', 'lockedKeys', 'prefab'] as const
+export const MATERIAL_ASSET_PRESERVED_KEYS = ['provenance', 'lockedKeys', 'prefab', 'shaderGraph'] as const
 
 /** `next` with each preserved field `prev` has and `next` does not (see carryModelAssetFields). */
 export function carryMaterialAssetFields(next: MaterialAsset, prev: MaterialAsset | undefined | null): MaterialAsset {

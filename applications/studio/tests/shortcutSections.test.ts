@@ -40,8 +40,11 @@ describe('Help ▸ Keyboard Shortcuts follows what is open', () => {
     // A model tab's parts first: picking, hiding and isolating them.
     expect(shortcutsFor('model').sections.map(s => s.title)).toEqual(['Model parts', 'Scene and viewport', 'Everywhere'])
     expect(labels(shortcutsFor('model').sections[0])).toEqual(expect.arrayContaining(['Double-click', 'Shift+H', 'Delete']))
+    // A material tab's Shader Graph keys first.
+    expect(shortcutsFor('material').sections.map(s => s.title)).toEqual(['Shader Graph', 'Everywhere'])
+    expect(labels(shortcutsFor('material').sections[0])).toEqual(expect.arrayContaining(['Shift+A', 'Ctrl+Enter', 'F']))
     // A tab with no keys of its own still lists the ones that work everywhere.
-    expect(shortcutsFor('material').sections).toEqual([EVERYWHERE])
+    expect(shortcutsFor('terrainMaterial').sections).toEqual([EVERYWHERE])
     expect(labels(EVERYWHERE)).toContain('Ctrl/Cmd + S')
   })
 

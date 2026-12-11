@@ -840,6 +840,73 @@ post chain. Screen materials run for the **active camera only**.
 Set uniforms from script through the material's properties — see
 [Rendering (scripting)](../scripting/rendering.md#custom-materials).
 
+## Shader Graph
+
+The **Shader Graph** panel, under the preview in a material tab, draws a custom material's shader as nodes, the way
+Blender draws a shader tree. It is a second way to write the same shader, not a separate kind of material: the
+graph is read from the code in the inspector, and every change you make in the graph is written back into that
+code. Type in the code and the graph redraws; wire a node and the code changes. A material that uses a built-in
+shading model shows a **Make custom shader** button, which turns it into a deferred custom material.
+
+The graph draws the body of the shader's entry point: `surface(inout Surface s)` in Deferred mode, `fragment()` in
+Forward and Screen modes.
+
+| Code | In the graph |
+|---|---|
+| **A local** | `vec3 tint = …;` is the node that makes its value, named after it. A plain number (`float k = 0.5;`) is a **Value** node. |
+| **A call or an operator** | A node with an input per argument. `+`, `-`, `*`, `/`, `pow`, `sin` and the rest are one **Math** node whose operation you can change; `dot`, `normalize` and the vector functions are **Vector Math**. A function the graph has no node for is a node named after it. |
+| **A number in an argument** | The input's own field, edited in place. |
+| **A uniform** | A **Parameter** node (`u_<name>`), one per uniform, with its value on the node. |
+| **A built-in** | An **Input** node: UV, Position, Normal, Time, Camera Position and, in Screen mode, Screen Color, Depth and the sun. |
+| **The result** | The **Surface Output** (Deferred: albedo, normal, metallic, roughness, emission, ambient occlusion) or the **Color Output** (Forward and Screen). A Surface field the code never sets shows the value it starts at. |
+| **Anything else** | An `if`, a loop, `+=`, an array: a **Code** node holding the text as written, wired to the values it reads and writes. Edit it in the code. |
+
+Nothing in the code is lost to the graph: comments and formatting stay where they are, and an edit in the graph
+rewrites only the text it changes.
+
+**Adding a node** — Shift+A or a right-click on the canvas opens the Add menu, with a search box. A new node is a
+new local in the code, unused until you wire it. A **Normal Map** or **Fresnel** node also writes its helper
+function (`sg_normalMap`, `sg_fresnel`) above the entry point, once. An **Image Texture** samples the first texture
+parameter, and makes one when there is none.
+
+**Wiring** — Drag from an output to an input. Wiring a value into a second place gives it a name of its own in the
+code (an inline expression becomes a local), and a local computed below the code that now reads it is moved up.
+A connection the graph can't write without changing what other code computes is refused, with the reason. An
+input of a fixed size (a Surface field, a texture's UV) converts what you wire into it: a float becomes
+`vec3(x)`, a `vec4` its `.xyz`.
+
+**Deleting** — A deleted node's readers fall back to a default value; values wired into it are kept as locals.
+Something a Code node reads can't be deleted from the graph: change the code first.
+
+**Renaming** — Double-click a local's or a parameter's name. Everything that reads it is renamed too.
+
+**Make parameter** — Right-click a node to turn one of its numbers into a new uniform. Compiling is explicit, so a
+parameter is how to tweak a value live: its field on the Parameter node changes the preview without recompiling,
+and material instances can override it.
+
+**Compiling** — A graph edit, like typing, changes the code without compiling it: **unapplied edits** shows until
+you press Compile (the bolt) or Ctrl+Enter. A compile error marks the nodes on the lines it names.
+
+**While the code doesn't parse** — The graph keeps the last version that did, dimmed and read-only, with the line
+of the problem, until the code parses again.
+
+Clicking a node selects its code; moving the caret in the code lights the node it is in. A material instance's
+graph is its parent's shader and can't be rewired, but its parameters' values are the instance's own. Node
+positions are saved with the material; the graph itself is the code, and nothing else is stored.
+
+### Shader Graph keys
+
+With the pointer over the graph:
+
+| Key | What it does |
+|---|---|
+| **Shift+A** | Open the Add menu at the pointer |
+| **Right-click** | On the canvas: the Add menu. On a node: show it in the code, make one of its numbers a parameter, delete it |
+| **Delete** | Delete the selected nodes, or the selected wire |
+| **F** | Frame the whole graph |
+| **Ctrl+Enter** | Compile the unapplied edits |
+| **Double-click a name** | Rename the local or parameter |
+
 ## Material instances
 
 A material instance is a material that takes everything from another material, its **parent**, except the

@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState } from 'react'
-import { ModelNode, CustomMaterial, customSeedTemplate, tryCompileCustom, vulkanUnsupportedReason, customWgslHash } from 'cleo'
+import { useEffect, useState } from 'react'
+import { ModelNode, CustomMaterial, customSeedTemplate } from 'cleo'
 import type { CustomBaseType, CustomRenderMode } from 'cleo'
 import { useEventBus } from '../../EventBusContext'
 import { useDocument } from '../../DocumentContext'
 import { seedCustomMaterial } from '../../../utils/customMaterials'
 import { ensureWgslTranslator } from '@cleo/app-kit/engine/wgslTranslator'
+import { useShaderSession } from '../../shaderGraph/shaderSession'
 import GlslCodeEditor from '../scriptEditor/GlslCodeEditor'
 import CustomUniformsEditor from './CustomUniformsEditor'
 import { Select, Field, Hint, Button, useRowMarks } from '@cleo/app-kit/ui'
@@ -30,6 +31,10 @@ const keyToBase = (k: string): CustomBaseType => (k === 'scratch' ? null : k as 
  * (`refreshType`) only advances on a successful compile, so a broken edit keeps the last good program.
  * Compiling is explicit (Compile button / Ctrl+Enter): GL compile and link are synchronous main-thread
  * calls, so compiling while typing stalls all of Studio.
+ *
+ * The typed source, the compile state and the verdicts live in the material's shader session
+ * (shaderGraph/shaderSession.ts), which the Shader Graph panel shares: typing here redraws the graph, and a
+ * graph edit shows up here as an edit to the code.
  */
 export default function CustomMaterialEditor(props: { node: ModelNode; submesh?: number }) {
   const eventEmitter = useEventBus()
@@ -37,76 +42,31 @@ export default function CustomMaterialEditor(props: { node: ModelNode; submesh?:
   const instanceOwnsShader = useRowMarks()?.disabled(['fragmentSource']) ?? false
   const { saveActiveTab } = useDocument()
   const mat = ((props.submesh ? props.node.model.materials[props.submesh] : undefined) ?? props.node.model.material) as CustomMaterial
-  const [source, setSource] = useState(mat.fragmentSource)
-  const [error, setError] = useState<string | null>(null)
-  // WebGPU verdict from the last compile, kept separate from `error`: a material that fails to translate
-  // still compiles and renders, it just will not run on a WebGPU backend.
-  const [wgslWarning, setWgslWarning] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   const [, force] = useState(0)
-  const timer = useRef<number | null>(null)
-  // The source the live program and the error banner reflect; set on a FAILED compile too. Anything typed
-  // since is unapplied, which drives the Compile button's enabled state.
-  const [compiledSource, setCompiledSource] = useState(mat.fragmentSource)
+  if (!mat.fragmentSource) seedCustomMaterial(mat, mat.baseType, mat.renderMode)
+  const { session, state } = useShaderSession(mat, { changed: () => eventEmitter.emit('SCENE_CHANGED') })
+  const source = state?.source ?? mat.fragmentSource
+  const error = state?.error ?? null
+  // WebGPU verdict from the last compile, kept separate from `error`: a material that fails to translate
+  // still compiles and renders, it just will not run on a WebGPU backend.
+  const wgslWarning = state?.wgslWarning ?? null
 
-  const recompile = (src = mat.fragmentSource) => {
-    const res = tryCompileCustom(mat.renderMode, src, mat.uniforms)
-    setError(res.ok ? null : (res.error ?? 'Compile error'))
-
-    if (!res.ok) {
-      // A shader that does not compile at all has no WebGPU verdict worth reporting.
-      setWgslWarning(null)
-      return { ok: false, wgsl: null as string | null }
-    }
-
-    if (res.wgsl) { setWgslWarning(null); return { ok: true, wgsl: res.wgsl } }
-    // No WGSL and no error means no translator is installed.
-    setWgslWarning(res.wgslError
-      ? 'Compiles and runs on WebGL2, but will not run on WebGPU:\n' + res.wgslError
-      : vulkanUnsupportedReason(mat.renderMode))
-    return { ok: true, wgsl: null }
-  }
-
-  /** Store `src`, compile it, and on success advance the shader key so the preview picks it up. */
-  const compileNow = (src: string) => {
-    // Cancel the pending store; it would otherwise rewrite the same text and re-dirty the tab.
-    if (timer.current) { window.clearTimeout(timer.current); timer.current = null }
-    mat.fragmentSource = src
-    const res = recompile(src)
-    if (res.ok) {
-      mat.refreshType()
-      // Must be stamped AFTER refreshType: `compiledWgslType` records the hash this WGSL came from.
-      mat.compiledWgsl = res.wgsl
-      mat.compiledWgslType = res.wgsl ? mat.type : null
-      // What a published game (no translator) checks before trusting the stored WGSL.
-      mat.compiledWgslHash = res.wgsl ? customWgslHash(mat.renderMode, src, mat.uniforms) : null
-    }
-    setCompiledSource(src)
-    eventEmitter.emit('SCENE_CHANGED')
-  }
+  /** Store the source, compile it, and on success advance the shader key so the preview picks it up. */
+  const compileNow = () => session?.compile()
 
   useEffect(() => {
-    if (!mat.fragmentSource) seedCustomMaterial(mat, mat.baseType, mat.renderMode)
-    setSource(mat.fragmentSource)
-    setCompiledSource(mat.fragmentSource)
     // naga is a ~1.3 MB dynamic import, pulled in on opening a custom material rather than at editor boot.
-    ensureWgslTranslator().then(() => recompile(mat.fragmentSource))
-  }, [props.node])
-
-  useEffect(() => () => { if (timer.current) window.clearTimeout(timer.current) }, [])
+    ensureWgslTranslator().then(() => session?.checkOnce())
+  }, [session])
 
   // Typing only stores the text, it never compiles. The debounce is to keep SCENE_CHANGED churn down.
-  const onSourceChange = (src: string) => {
-    setSource(src)
-    if (timer.current) window.clearTimeout(timer.current)
-    timer.current = window.setTimeout(() => {
-      mat.fragmentSource = src
-      eventEmitter.emit('SCENE_CHANGED')
-    }, 300)
-  }
+  const onSourceChange = (src: string) => session?.typed(src)
 
-  /** Typed-but-not-yet-compiled edits exist: the preview and the error banner are both out of date. */
-  const isStale = source !== compiledSource
+  const uniformKey = mat.uniforms.map(u => `${u.name}:${u.type}`).join(',')
+
+  /** Typed-but-not-yet-compiled edits exist (here or from the graph): the preview and the error banner are out of date. */
+  const isStale = state?.stale ?? false
 
   // --- Save -------------------------------------------------------------------------------------
   // Never gated on a clean compile: saving mid-edit always stores the source as typed.
@@ -125,8 +85,7 @@ export default function CustomMaterialEditor(props: { node: ModelNode; submesh?:
   const save = async () => {
     setSaving(true)
     // saveActiveTab reads the material off the tab's own scene, so flush the pending store first.
-    if (timer.current) { window.clearTimeout(timer.current); timer.current = null }
-    mat.fragmentSource = source
+    session?.flush()
     try { await saveActiveTab() } finally { setSaving(false) }
   }
 
@@ -148,9 +107,9 @@ export default function CustomMaterialEditor(props: { node: ModelNode; submesh?:
       if (!ok) { force(n => n + 1); return }
     }
     seedCustomMaterial(mat, base, mat.renderMode)
-    setSource(mat.fragmentSource)
+    session?.resetFromMaterial()
     // A discrete action, not typing: compile the new scaffold immediately.
-    compileNow(mat.fragmentSource)
+    compileNow()
     force(n => n + 1)
   }
 
@@ -176,22 +135,24 @@ export default function CustomMaterialEditor(props: { node: ModelNode; submesh?:
     }
     seedCustomMaterial(mat, mat.baseType, mode)
     syncPreviewCamera()
-    setSource(mat.fragmentSource)
-    compileNow(mat.fragmentSource)
+    session?.resetFromMaterial()
+    compileNow()
     force(n => n + 1)
   }
 
   const onUniformsChange = (structural: boolean) => {
+    // The graph's parameter nodes follow the uniform list.
+    if (structural) session?.uniformsChanged()
     // Compile the LATEST editor text, not mat.fragmentSource, which can lag it by one debounce.
-    if (structural) compileNow(source)
-    else eventEmitter.emit('SCENE_CHANGED')
+    if (structural) compileNow()
+    else { session?.valuesChanged(); eventEmitter.emit('SCENE_CHANGED') }
   }
 
   // A material instance takes its shader from its parent (materialInstances.ts): only the uniform VALUES are its own.
   if (instanceOwnsShader) return (
     <div className='w-full p-2'>
       <Hint className='mb-2'>The shader is the parent material&#39;s: change its source there. The uniform values below are this instance&#39;s own.</Hint>
-      <CustomUniformsEditor material={mat} onChange={onUniformsChange} />
+      <CustomUniformsEditor key={uniformKey} material={mat} onChange={onUniformsChange} />
     </div>
   )
 
@@ -225,7 +186,9 @@ export default function CustomMaterialEditor(props: { node: ModelNode; submesh?:
         onChange={onSourceChange}
         error={error}
         warning={wgslWarning}
-        onSubmit={() => { if (isStale) compileNow(source) }}
+        onSubmit={() => { if (isStale) compileNow() }}
+        onCaret={offset => session?.setCaret(offset)}
+        reveal={state?.reveal ?? null}
         headerRight={
           <>
             {isStale && <span className='text-ui-xs text-warning' title='The preview still shows the last compiled shader'>unapplied edits</span>}
@@ -233,7 +196,7 @@ export default function CustomMaterialEditor(props: { node: ModelNode; submesh?:
               size='sm'
               variant={isStale ? 'primary' : 'default'}
               disabled={!isStale}
-              onClick={() => compileNow(source)}
+              onClick={() => compileNow()}
               title={isStale ? 'Compile and apply (Ctrl+Enter)' : 'No changes to compile'}
             >
               Compile
@@ -251,7 +214,8 @@ export default function CustomMaterialEditor(props: { node: ModelNode; submesh?:
         }
       />
 
-      <CustomUniformsEditor material={mat} onChange={onUniformsChange} />
+      {/* Keyed by the uniform list: a parameter the Shader Graph adds, renames or deletes shows here at once. */}
+      <CustomUniformsEditor key={uniformKey} material={mat} onChange={onUniformsChange} />
     </div>
   )
 }

@@ -5,6 +5,7 @@ import EngineViewport from '../EngineViewport';
 import UIEditorLayer from '../gameUi/UIEditorLayer';
 import VirtualControlsLayer from '../gameUi/VirtualControlsLayer';
 import StateGraph from '../animation/StateGraph';
+import ShaderGraphPanel from '../shaderGraph/ShaderGraphPanel';
 import OverviewPanel from '../characterAnimation/OverviewPanel';
 import AiBrainTabView from '../ai/AiBrainTabView';
 import AiBrainInspector from '../ai/AiBrainInspector';
@@ -385,6 +386,8 @@ function AnimVariablesPanel(_: IDockviewPanelProps) { return <AnimVariables />; 
 /** The Character Animation workspace's Overview: what the character has, what it needs, and the way into each part. */
 function AnimOverviewPanel(_: IDockviewPanelProps) { return <SidePanel><OverviewPanel /></SidePanel>; }
 function AnimGraphPanel(_: IDockviewPanelProps) { return <div className='relative h-full w-full overflow-hidden'><StateGraph /></div>; }
+// Material mode's node view of a custom shader, beside the code in Properties (shaderGraph/).
+function ShaderGraphDockPanel(_: IDockviewPanelProps) { return <ShaderGraphPanel />; }
 function AnimStateMachinePanel(_: IDockviewPanelProps) { return <AnimStateMachine />; }
 // Tilemap mode's two panels, Landscape's arrangement: the tools (the palette filling what is left of the height, and the
 // panel scrolling once that is too little) and the layer stack. Shown only in tilemap mode — see hiddenPanelIds.
@@ -504,6 +507,7 @@ const panelComponents = {
   rigReactions: RigReactionsPanel,
   rigBoneMasks: RigBoneMasksPanel,
   musicTransitions: MusicTransitionsPanel,
+  shaderGraph: ShaderGraphDockPanel,
   optionsEngine: EngineOptionsDockPanel,
   optionsEditor: EditorOptionsDockPanel,
   optionsProject: ProjectOptionsDockPanel,

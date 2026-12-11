@@ -47,6 +47,7 @@ import { cryptoRandomId } from "../utils/ids";
 import { Template, buildTemplateFromNode, instantiateTemplate, TEMPLATE_ID_VAR, templateInstanceRootOf, isWithinTemplateInstance } from "../utils/templates";
 import { cascadeFrom, cloneJson, createVariant, flattenVariant, materializeVariant, rebaseVariant, revertInDiff, saveVariant, variantFromContent, type TemplateDiff } from "../utils/templateVariants";
 import { writeOverrides, OVERRIDES_VAR } from "../utils/templateOverrides";
+import { shaderGraphLayoutOf } from "./shaderGraph/layoutRegistry";
 import { MaterialAsset, buildMaterialAsset, materialAssetName, carryMaterialAssetFields, applyMaterialAsset, getMaterialIdOf, getMaterialIdsOf, getNodeMaterial, unlinkToFallback, unlinkMaterialAt, materialSlotsReferencing, resolveMaterialRefs, serializedVar, canLinkMaterial, takesMaterialInstances, MATERIAL_ID_VAR, MATERIAL_IDS_VAR } from "../utils/materials";
 import { captureCopyMaterials, replayCopyMaterials, markOwnSlot, clearOwnSlot, copyRootFor, relinkLodLevels } from "../utils/copyMaterials";
 import { migrateLibraries, migrateSceneMaterialLinks, relinkCreatorCopies } from "../utils/materialMigration";
@@ -6638,13 +6639,17 @@ export function EngineProvider(props: { children: React.ReactNode }) {
         runtime.parentMaterialAtOpen = plainJson(parent.material);
       } else if (tab.materialId) {
         // The locks are written explicitly (an empty list clears them: carryMaterialAssetFields only fills gaps).
+        // So is the Shader Graph's arrangement, when the graph has been open (otherwise the stored one carries over).
+        const graphLayout = shaderGraphLayoutOf(sphere.model.material);
         const asset: MaterialAsset = { ...buildMaterialAsset(sphere.model.material, tab.title, thumbnail, tab.materialId),
-          lockedKeys: [...(runtime.lockedKeys ?? [])] };
+          lockedKeys: [...(runtime.lockedKeys ?? [])], ...(graphLayout ? { shaderGraph: graphLayout } : {}) };
         updateMaterial(tab.materialId, asset);
         propagateMaterialAsset(asset, tab.id);
       } else {
+        const graphLayout = shaderGraphLayoutOf(sphere.model.material);
         const asset: MaterialAsset = { ...buildMaterialAsset(sphere.model.material, tab.title, thumbnail),
-          ...(runtime.lockedKeys?.length ? { lockedKeys: [...runtime.lockedKeys] } : {}) };
+          ...(runtime.lockedKeys?.length ? { lockedKeys: [...runtime.lockedKeys] } : {}),
+          ...(graphLayout ? { shaderGraph: graphLayout } : {}) };
         addMaterial(asset); // asset carries a fresh id
         setTabs(prev => prev.map(x => x.id === tab.id ? { ...x, materialId: asset.id } : x));
       }
