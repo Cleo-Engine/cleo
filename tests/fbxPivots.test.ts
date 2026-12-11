@@ -195,6 +195,15 @@ describe('collapseFbxPivots — the world-transform invariant', () => {
       expectSameTransform(worldAt(after, after.animations[0], 4, t), expected[i], `key ${t}`));
   });
 
+  it('keeps a clip\'s named curves (morph weights) when it folds the pivots', () => {
+    const times = [0, 1];
+    const clip = trsClip(pivotChain(), 3, times, [qy(10), qy(20)]);
+    const curves = [{ name: 'jawOpen', input: [0, 1], output: [0, 1], interpolation: 'LINEAR' as const }];
+    const after = collapseFbxPivots(pivotChain(), [{ ...clip, curves }]);
+    expect(after.removed.size).toBeGreaterThan(0);
+    expect(after.animations[0].curves).toEqual(curves);
+  });
+
   it('holds midway BETWEEN keyframes too', () => {
     // The composed track is resampled, so interpolation has to survive the rewrite as well.
     const times = [0, 1];

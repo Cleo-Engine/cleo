@@ -9,6 +9,7 @@ import { clamp, dampTime, dampWrapped, decomposeTRS, DEG2RAD, planarSignedAngle,
 import { skeletonTopology, SkeletonTopology, isAncestorJoint, subtreeOrder } from './skeletonTopology';
 import { findKey, findKeyLinear, isSorted } from './keyframes';
 import { bakeCubicSpline } from './samplerBake';
+import { animationEndTime, curveAsSampler, curveNameOf, curveNodeOf, isCurveNode, CURVE_NODE_BASE } from './curveNodes';
 import { solveTwoBone, kneePole, ikTuning, validateIkRig, swingReleaseWeight, stepFootLock, footLockWeight, FOOT_LOCK_MAX_TWIST, IkFootChain, IkRig, IkRigValidation } from './ik';
 import { Node } from '../core/scene/nodes/node';
 import { ModelNode } from '../core/scene/nodes/modelNode';
@@ -1027,12 +1028,37 @@ function arenaMat(): mat4 {
 
 /** `bone_${n}`, without building the string per bone per frame. */
 const BONE_KEYS: string[] = [];
+// Curve nodes and the stand-in skeleton's joint sit far above any real node: an array indexed by them would
+// go sparse, so their keys live in a map.
+const FAR_BONE_KEYS = new Map<number, string>();
 function boneKey(nodeIndex: number): string {
-    return BONE_KEYS[nodeIndex] ??= `bone_${nodeIndex}`;
+    if (nodeIndex < 65536) return BONE_KEYS[nodeIndex] ??= `bone_${nodeIndex}`;
+    let key = FAR_BONE_KEYS.get(nodeIndex);
+    if (key === undefined) { key = `bone_${nodeIndex}`; FAR_BONE_KEYS.set(nodeIndex, key); }
+    return key;
+}
+
+/** The curve nodes a bone map holds (Animation.curves played as bones), found once per map. */
+const CURVE_NODES = new WeakMap<Map<string, Bone>, number[]>();
+function curveNodesOf(bones: Map<string, Bone>): number[] {
+    let list = CURVE_NODES.get(bones);
+    if (!list) {
+        list = [];
+        for (const b of bones.values()) if (b.id >= CURVE_NODE_BASE) list.push(b.id);
+        CURVE_NODES.set(bones, list);
+    }
+    return list;
 }
 
 /** Read-only identity, for a node with neither a pose source nor a rest transform. */
 const IDENTITY: mat4 = mat4.create();
+
+/** A curve value as a local transform (translation x), from the pose arena. */
+function curveLocal(value: number): mat4 {
+    const m = mat4.identity(arenaMat());
+    m[12] = value;
+    return m;
+}
 
 /**
  * A layer following the base's sync group (AnimationState.syncGroup) further than this from the base's phase (a
@@ -1860,6 +1886,17 @@ export class Animator {
             }
         }
 
+        // Named curves (morph weights) as 1-D bones: the value in x, rest 0. See curveNodes.ts.
+        if (animation.curves) for (const curve of animation.curves) {
+            if (!curve.input.length) continue;
+            const node = curveNodeOf(curve.name);
+            const key = boneKey(node);
+            if (bones.has(key)) continue;
+            const bone = new Bone(key, node);
+            bone.addPositionChannel(curveAsSampler(curve));
+            bones.set(key, bone);
+        }
+
         // A pose clip's additive reference is its base pose (or rest), not its first frame, which is the pose itself.
         const refs = POSE_REFERENCES.get(animation);
         if (refs) for (const bone of bones.values()) { const ref = refs.get(bone.id); if (ref) bone.seedStart(ref.t, ref.r); }
@@ -1889,7 +1926,8 @@ export class Animator {
         if (this._skin) {
 
             // If no joints have animation data, this animation is likely invalid or targets the wrong nodes
-            if (animatedCount === 0) {
+            // A clip of curves alone (a face's morphs) and a stand-in skeleton's clips move no joint by design.
+            if (animatedCount === 0 && animation.channels.length > 0 && !this._skin.morphOnly) {
                 Logger.warn(`Animation "${animation.name}" has no channels targeting the skin joints. This animation may not work correctly.`, 'Animation');
                 Logger.print('warn', ['Animation channels target nodes:', animation.channels.map(c => c.targetNodeIndex)], 'Animation');
                 Logger.print('warn', ['Skin joint nodes:', this._skin.joints.map(j => j.nodeIndex)], 'Animation');
@@ -2040,10 +2078,7 @@ export class Animator {
         const cached = this._fieldBoneCache.get(clipName);
         if (cached && cached.animation === animation) return cached;
 
-        let duration = 0;
-        for (const sampler of animation.samplers) {
-            if (sampler.input.length > 0) duration = Math.max(duration, sampler.input[sampler.input.length - 1]);
-        }
+        const duration = animationEndTime(animation);
         const entry = { bones: this._buildBoneMapFor(animation), duration, animation };
         this._fieldBoneCache.set(clipName, entry);
         return entry;
@@ -2275,6 +2310,7 @@ export class Animator {
     // sampled T/R/S directly — decomposing the matrix it was just composed into was pure overhead.
     private _fieldLocal(entries: FieldEntry[] | null, key: string, dominantClip?: string | null): mat4 | null {
         if (!entries || entries.length === 0) return null;
+        if (this._curveKey === key) return this._fieldCurve(entries, key);
         let count = 0;
         let reference: quat | null = null;
         for (const e of entries) {
@@ -2325,6 +2361,22 @@ export class Animator {
         if (quat.length(MIX_R) < 1e-8) quat.copy(MIX_R, reference);
         quat.normalize(MIX_R, MIX_R);
         return mat4.fromRotationTranslationScale(arenaMat(), MIX_R, MIX_T, MIX_S);
+    }
+
+    /**
+     * A curve across a blend space: the weighted mean over EVERY contributing clip, a clip without the curve
+     * counting as 0 (a bone falls back to its bind pose instead, but a morph's rest is 0).
+     */
+    private _fieldCurve(entries: FieldEntry[], key: string): mat4 | null {
+        let sum = 0, total = 0, any = false;
+        for (const e of entries) {
+            if (!(e.weight > 0)) continue;
+            total += e.weight;
+            const bone = e.bones.get(key);
+            if (bone) { sum += bone.translation[0] * e.weight; any = true; }
+        }
+        if (!any || total <= 0) return null;
+        return curveLocal(sum / total);
     }
 
     /** Local transform of a bone in the CURRENT pose source (field when one is active, else the clip). */
@@ -3120,6 +3172,14 @@ export class Animator {
             for (const joint of skin.joints) add(joint.nodeIndex);
             for (const chain of this._topology().parentChain) for (const nodeIndex of chain) add(nodeIndex);
         }
+        // The curves in play freeze with the bones (a missing key reads as 0 in the fade, see _sourceCurve).
+        const curves = new Set<number>();
+        this._curveNodesInPlay(curves);
+        for (const node of curves) {
+            const local = this._sourceLocal(node);
+            if (local) frozen.set(boneKey(node), mat4.clone(local));
+        }
+        this._frozenCurves = [...curves];
         this._frozenPrevious = frozen;
         this._previousAnimation = null;
         this._previousBones = new Map();
@@ -3233,6 +3293,7 @@ export class Animator {
      */
     private _sourceLocal(nodeIndex: number): mat4 | null {
         const key = boneKey(nodeIndex);
+        if (nodeIndex >= CURVE_NODE_BASE) return this._sourceCurve(key);
         const current = this._currentLocal(key);
         if (!current) return null;
         const previous = this._isBlending ? this._previousLocal(key) : null;
@@ -3242,6 +3303,63 @@ export class Animator {
             ? Math.min(this._currentBlendTime / this._activeBlendTime, 1.0)
             : 1.0;
         return this._blendTransforms(previous, current, blendFactor);
+    }
+
+    /**
+     * A curve's value as a local (translation x), cross-faded with the outgoing source — where the side that
+     * lacks the curve counts as 0, so a morph fades in and out with its clip rather than popping.
+     */
+    private _sourceCurve(key: string): mat4 | null {
+        this._curveKey = key;
+        try {
+            const current = this._currentLocal(key);
+            if (!this._isBlending) return current;
+            const previous = this._previousLocal(key);
+            if (!current && !previous) return null;
+            const f = this._activeBlendTime > 0 ? Math.min(this._currentBlendTime / this._activeBlendTime, 1.0) : 1.0;
+            const p = previous ? previous[12] : 0, c = current ? current[12] : 0;
+            return curveLocal(p + (c - p) * f);
+        } finally {
+            this._curveKey = null;
+        }
+    }
+    /** The curve key being resolved right now, so the field mix treats it as a curve. */
+    private _curveKey: string | null = null;
+
+    /** This frame's curve values by name (Animation.curves): what the playing clips, fades and layers make them. */
+    private readonly _curveValues = new Map<string, number>();
+    private readonly _curveScratch = new Set<number>();
+
+    /** The curve values of the last pose, by curve name — only the curves something playing drives. */
+    public get curveValues(): ReadonlyMap<string, number> { return this._curveValues; }
+
+    /** One curve's value in the last pose, or undefined when nothing playing drives it. */
+    public getCurveValue(name: string): number | undefined { return this._curveValues.get(name); }
+
+    /** The curve nodes this animator's sources (and its layers') hold right now. */
+    private _curveNodesInPlay(out: Set<number>): void {
+        for (const n of curveNodesOf(this._bones)) out.add(n);
+        if (this._fieldEntries) for (const e of this._fieldEntries) for (const n of curveNodesOf(e.bones)) out.add(n);
+        if (this._isBlending) {
+            for (const n of curveNodesOf(this._previousBones)) out.add(n);
+            if (this._previousFieldEntries) for (const e of this._previousFieldEntries) for (const n of curveNodesOf(e.bones)) out.add(n);
+            if (this._frozenPrevious) for (const n of this._frozenCurves) out.add(n);
+        }
+        for (const o of this._overlays) if (o.presence > 0) o.animator._curveNodesInPlay(out);
+    }
+    /** The curve nodes a frozen outgoing pose holds (see _freezeOutgoingPose). */
+    private _frozenCurves: number[] = [];
+
+    private _recomputeCurves(): void {
+        const values = this._curveValues;
+        values.clear();
+        const nodes = this._curveScratch;
+        nodes.clear();
+        this._curveNodesInPlay(nodes);
+        for (const node of nodes) {
+            const name = curveNameOf(node);
+            if (name !== undefined) values.set(name, this._resolveLocal(node)[12]);
+        }
     }
 
     // Reused by _recomputePose every frame, so posing a skeleton allocates nothing: it used to build two
@@ -3291,6 +3409,9 @@ export class Animator {
         for (const chain of topo.parentChain)
             for (const nodeIndex of chain)
                 if (!localTransforms.has(nodeIndex)) localTransforms.set(nodeIndex, this._resolveLocal(nodeIndex));
+
+        // The named curves (morph weights) ride the same sources, fades and layers as the bones.
+        this._recomputeCurves();
 
         // Accumulate global transforms down the hierarchy. A flat loop, because `topo.order` guarantees a
         // parent is finished before any child asks for it.
@@ -4340,14 +4461,7 @@ export class Animator {
         if (this._fieldEntries) return this._fieldDuration(this._fieldEntries);
         if (!this._currentAnimation) return 0;
 
-        let maxTime = 0;
-        for (const sampler of this._currentAnimation.samplers) {
-            if (sampler.input.length > 0) {
-                const lastTime = sampler.input[sampler.input.length - 1];
-                maxTime = Math.max(maxTime, lastTime);
-            }
-        }
-        return maxTime;
+        return animationEndTime(this._currentAnimation);
     }
     
     /**
@@ -5502,7 +5616,8 @@ export class Animator {
             const o = this._overlays[k];
             if (o.presence <= 0 || (body && o.bodyOverlay)) continue;
             const mask = this._overlayMask(o);
-            const maskWeight = mask ? (mask.get(nodeIndex) ?? 0) : 1;
+            // A bone mask is about bones: a layer's curves (morph weights) always come through.
+            const maskWeight = mask && nodeIndex < CURVE_NODE_BASE ? (mask.get(nodeIndex) ?? 0) : 1;
             if (maskWeight <= 0) continue;
             const w = this._overlayWeight(o) * maskWeight * o.presence;
             if (w <= 0) continue;
@@ -5884,9 +5999,7 @@ export class Animator {
     private _clipLengthOf(name: string): number {
         const clip = name ? this._animatedModel?.animations.find(a => a.name === name) : undefined;
         if (!clip) return 0;
-        let end = 0;
-        for (const s of clip.samplers) if (s.input.length) end = Math.max(end, s.input[s.input.length - 1]);
-        return end;
+        return animationEndTime(clip);
     }
 
     // A state's playback rate right now, as _applyStateSpeed would set it.

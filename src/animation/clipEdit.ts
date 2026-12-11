@@ -5,6 +5,7 @@ import { skeletonTopology, SkeletonTopology } from './skeletonTopology';
 import { humanoidRigOf, localBindRotation, localRestTranslation } from './animationRetarget';
 import { Logger } from '../core/logger';
 import { bakeClipCubicSplines } from './samplerBake';
+import { animationEndTime, timeScaleCurves, trimCurve } from './curveNodes';
 import { keyIndexAt, sampleQuat, sampleVec3 } from './samplerSample';
 import { mirrorQuat, quatAngle, reflectVec3 } from '../core/math';
 
@@ -115,9 +116,8 @@ const AXIS_INDEX: Record<MirrorAxis, number> = { x: 0, y: 1, z: 2 };
 
 /** The clip's length: the largest time any sampler reaches. Mirrors `Animator._getAnimationDuration`. */
 export function clipDuration(clip: Animation): number {
-    let max = 0;
-    for (const s of clip.samplers) if (s.input.length) max = Math.max(max, s.input[s.input.length - 1]);
-    return max;
+    // The named curves (morph weights) count too: a clip of a face alone has no sampler.
+    return animationEndTime(clip);
 }
 
 // ---------------------------------------------------------------------------
@@ -835,7 +835,8 @@ export function trimClip(clip: Animation, start: number, end: number, rebase = t
         channels.push({ samplerIndex: samplers.length, targetNodeIndex: ch.targetNodeIndex, targetPath: ch.targetPath });
         samplers.push({ input, output, interpolation: src.interpolation });
     }
-    return withChannels(clip, samplers, channels);
+    const trimmed = withChannels(clip, samplers, channels);
+    return clip.curves ? { ...trimmed, curves: clip.curves.map(c => trimCurve(c, a, b, shift)) } : trimmed;
 }
 
 /**
@@ -847,7 +848,7 @@ export function trimClip(clip: Animation, start: number, end: number, rebase = t
 export function timeScaleClip(clip: Animation, scale: number): Animation {
     if (!(scale > EPS) || Math.abs(scale - 1) < EPS) return clip;
     const samplers = clip.samplers.map(s => ({ input: s.input.map(t => t * scale), output: s.output.slice(), interpolation: s.interpolation }));
-    return { ...clip, samplers, channels: clip.channels.map(c => ({ ...c })) };
+    return { ...clip, samplers, channels: clip.channels.map(c => ({ ...c })), ...(clip.curves ? { curves: timeScaleCurves(clip.curves, scale) } : {}) };
 }
 
 // ---------------------------------------------------------------------------
