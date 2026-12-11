@@ -304,6 +304,63 @@ export class Loader {
     ): { name: string, model: Model | AnimatedModel, transform?: ImportTransform, bone?: { node: number; name?: string; offset: number[] };
          /** The source's name for the mesh's material, when it has one. */
          materialName?: string }[] {
+        const materials = Loader.assembleGltfMaterials(parsed, files, report, recovered);
+
+        return parsed.meshes.map(mesh => {
+            const g = mesh.geometry;
+            // Adopts the typed arrays directly — they may have been transferred from a worker.
+            //
+            // `g.bitangents`, NOT `[]`. `Geometry`'s constructor recomputes the whole frame whenever
+            // EITHER array is missing, so passing an empty one here threw away the glTF's authored
+            // `TANGENT` — and the handedness `gltfLoader` decodes out of its `w` — on every mesh that
+            // came through this path, which is the exact failure that decode exists to prevent. The
+            // worker's transferable list already carries them.
+            const raw = new Geometry(g.positions, g.normals, g.uvs, g.tangents, g.bitangents, g.indices).setLightmapUVs(g.lightmapUVs);
+            // WELD, because this route unwelds. Assimp's glTF2 exporter runs `MakeVerboseFormat`, so
+            // every triangle arrives owning its own three vertices — measured on a scanned branch, 1963
+            // authored positions became 11823 vertices under an identity index buffer. Nothing shared
+            // means nothing interpolates ACROSS an edge, so the shading normal jumps at every triangle
+            // boundary (55.8 degrees median between corners at one position, while each sat 9.4 degrees
+            // from its own face) and `_calculateTangents` degenerates to per-face. Both the lighting and
+            // the parallax chart come out faceted, and no amount of per-pixel interpolation can fix data
+            // that is not smooth. `weldSmooth` is a no-op on an already-shared mesh.
+            //
+            // A skinned mesh's joint indices and weights go THROUGH the weld: it renumbers the vertices,
+            // and arrays left in the old order hand every vertex another vertex's bones — invisible in
+            // the bind pose, an explosion of the mesh as soon as a clip moves a bone.
+            const skinned = !!(mesh.jointIndices && mesh.jointWeights);
+            let geometry = raw;
+            let jointIndices = mesh.jointIndices, jointWeights = mesh.jointWeights;
+            if (weldCreaseDeg > 0) {
+                const welded = raw.weldSmoothWith(weldCreaseDeg, skinned
+                    ? [{ data: mesh.jointIndices!, components: 4 }, { data: mesh.jointWeights!, components: 4 }]
+                    : []);
+                geometry = welded.geometry;
+                if (skinned) [jointIndices, jointWeights] = welded.attributes;
+            }
+            const material = materials[mesh.materialIndex] ?? Material.PBR({});
+
+            const model = skinned
+                ? new AnimatedModel(
+                    geometry, material,
+                    mesh.skinIndex !== undefined ? parsed.skins[mesh.skinIndex] : undefined,
+                    jointIndices, jointWeights, parsed.animations)
+                : new Model(geometry, material);
+
+            const materialName = parsed.materials[mesh.materialIndex]?.name;
+            return { name: mesh.name, model, transform: mesh.transform, ...(mesh.bone ? { bone: mesh.bone } : {}),
+                     ...(materialName ? { materialName } : {}) };
+        });
+    }
+
+    /**
+     * The engine materials of a parsed glTF, one per `parsed.materials` entry, their images registered as
+     * textures (the glTF's own and, by `recovered`, the slots assimp's exporter dropped). The half of
+     * {@link assembleGltfModels} that makes materials, for callers that build their own geometry from the
+     * same parse. Main thread only: it creates textures.
+     */
+    public static assembleGltfMaterials(parsed: GltfParseResult, files: File[], report?: TextureLoadReport,
+                                        recovered?: AssimpTextureSlots[]): Material[] {
         const cfg = { wrapping: 'repeat' as const };
 
         // Which material/slot first referenced each image, so an unresolved one can name its origin.
@@ -370,52 +427,7 @@ export class Loader {
             return materialFromDescriptor(d, textures);
         });
         if (report && parsed.notes?.length) report.materials = [...(report.materials ?? []), ...parsed.notes];
-
-        return parsed.meshes.map(mesh => {
-            const g = mesh.geometry;
-            // Adopts the typed arrays directly — they may have been transferred from a worker.
-            //
-            // `g.bitangents`, NOT `[]`. `Geometry`'s constructor recomputes the whole frame whenever
-            // EITHER array is missing, so passing an empty one here threw away the glTF's authored
-            // `TANGENT` — and the handedness `gltfLoader` decodes out of its `w` — on every mesh that
-            // came through this path, which is the exact failure that decode exists to prevent. The
-            // worker's transferable list already carries them.
-            const raw = new Geometry(g.positions, g.normals, g.uvs, g.tangents, g.bitangents, g.indices).setLightmapUVs(g.lightmapUVs);
-            // WELD, because this route unwelds. Assimp's glTF2 exporter runs `MakeVerboseFormat`, so
-            // every triangle arrives owning its own three vertices — measured on a scanned branch, 1963
-            // authored positions became 11823 vertices under an identity index buffer. Nothing shared
-            // means nothing interpolates ACROSS an edge, so the shading normal jumps at every triangle
-            // boundary (55.8 degrees median between corners at one position, while each sat 9.4 degrees
-            // from its own face) and `_calculateTangents` degenerates to per-face. Both the lighting and
-            // the parallax chart come out faceted, and no amount of per-pixel interpolation can fix data
-            // that is not smooth. `weldSmooth` is a no-op on an already-shared mesh.
-            //
-            // A skinned mesh's joint indices and weights go THROUGH the weld: it renumbers the vertices,
-            // and arrays left in the old order hand every vertex another vertex's bones — invisible in
-            // the bind pose, an explosion of the mesh as soon as a clip moves a bone.
-            const skinned = !!(mesh.jointIndices && mesh.jointWeights);
-            let geometry = raw;
-            let jointIndices = mesh.jointIndices, jointWeights = mesh.jointWeights;
-            if (weldCreaseDeg > 0) {
-                const welded = raw.weldSmoothWith(weldCreaseDeg, skinned
-                    ? [{ data: mesh.jointIndices!, components: 4 }, { data: mesh.jointWeights!, components: 4 }]
-                    : []);
-                geometry = welded.geometry;
-                if (skinned) [jointIndices, jointWeights] = welded.attributes;
-            }
-            const material = materials[mesh.materialIndex] ?? Material.PBR({});
-
-            const model = skinned
-                ? new AnimatedModel(
-                    geometry, material,
-                    mesh.skinIndex !== undefined ? parsed.skins[mesh.skinIndex] : undefined,
-                    jointIndices, jointWeights, parsed.animations)
-                : new Model(geometry, material);
-
-            const materialName = parsed.materials[mesh.materialIndex]?.name;
-            return { name: mesh.name, model, transform: mesh.transform, ...(mesh.bone ? { bone: mesh.bone } : {}),
-                     ...(materialName ? { materialName } : {}) };
-        });
+        return materials;
     }
 
     /**

@@ -108,7 +108,7 @@ export class Mesh {
     public createAnimated(
         vertices: VertexData,
         vertex_count: number,
-        boneIndices: VertexData,
+        boneIndices: VertexData | Int32Array,
         boneWeights: VertexData,
         indices: IndexData | null = null
     ): Mesh {
@@ -142,6 +142,24 @@ export class Mesh {
         this._isAnimated = true;
 
         return this;
+    }
+
+    /**
+     * Re-upload the bone streams of whole vertices from `firstVertex` on, in place: `boneIndices` and
+     * `boneWeights` hold 4 values per vertex, already packed the way `createAnimated` takes them
+     * (`packBoneStreams`). For skin weights edited live — a weight brush — where rebuilding the model per
+     * stroke would cost a full re-upload of every attribute.
+     */
+    public updateBoneData(firstVertex: number, boneIndices: Int32Array, boneWeights: Float32Array): void {
+        if (!this._isAnimated || !this._boneIndicesBuffer || !this._boneWeightsBuffer)
+            throw new Error('Mesh.updateBoneData: not a skinned mesh');
+        const count = boneIndices.length / 4;
+        if (boneWeights.length !== boneIndices.length || !Number.isInteger(count) || !Number.isInteger(firstVertex)
+            || firstVertex < 0 || firstVertex + count > this._vertexCount)
+            throw new RangeError(`Mesh.updateBoneData: ${count} vertices from ${firstVertex} do not fit ${this._vertexCount}`);
+        if (!count) return;
+        device.writeBuffer(this._boneIndicesBuffer, firstVertex * 16, boneIndices);
+        device.writeBuffer(this._boneWeightsBuffer, firstVertex * 16, boneWeights);
     }
 
     /**

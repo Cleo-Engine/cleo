@@ -110,6 +110,29 @@ interface FromFileOptions {
 }
 
 /**
+ * The GPU bone streams of vertices `first .. first + count - 1`: joint indices floored to integers and the
+ * weights normalised to sum to 1, 4 per vertex. A vertex whose data is missing (the arrays too short) or
+ * whose weights sum to 0 takes joint 0 at full weight, which is identity at rest.
+ */
+export function packBoneStreams(jointIndices: ArrayLike<number> | null, jointWeights: ArrayLike<number> | null,
+                                first: number, count: number): { indices: Int32Array; weights: Float32Array } {
+    const indices = new Int32Array(count * 4);
+    const weights = new Float32Array(count * 4);
+    for (let i = 0; i < count; i++) {
+        const src = (first + i) * 4, dst = i * 4;
+        if (jointIndices && src + 3 < jointIndices.length)
+            for (let k = 0; k < 4; k++) indices[dst + k] = Math.floor(jointIndices[src + k]);
+        if (jointWeights && src + 3 < jointWeights.length) {
+            const a = jointWeights[src], b = jointWeights[src + 1], c = jointWeights[src + 2], d = jointWeights[src + 3];
+            const sum = a + b + c + d;
+            if (sum > 0) { weights[dst] = a / sum; weights[dst + 1] = b / sum; weights[dst + 2] = c / sum; weights[dst + 3] = d / sum; }
+            else weights[dst] = 1;
+        } else weights[dst] = 1;
+    }
+    return { indices, weights };
+}
+
+/**
  * A model with skeletal animation: joints, inverse bind matrices and animation clips, read by an
  * {@link Animator} to pose the mesh.
  */
@@ -594,51 +617,7 @@ export class AnimatedModel {
                 Logger.warn(`Skinned mesh has joint data for ${(this._jointIndices?.length ?? 0) / 4} vertices but ${vertexCount} vertices: `
                     + `its skinning will be wrong when animated. Re-import the model.`, 'Animation');
 
-            // Create bone indices array (4 per vertex)
-            const boneIndices: number[] = [];
-            const boneWeights: number[] = [];
-
-            for (let i = 0; i < vertexCount; i++) {
-                const baseIndex = i * 4;
-                
-                // Bone indices (4 ints per vertex)
-                if (this._jointIndices && baseIndex + 3 < this._jointIndices.length) {
-                    boneIndices.push(Math.floor(this._jointIndices[baseIndex]));
-                    boneIndices.push(Math.floor(this._jointIndices[baseIndex + 1]));
-                    boneIndices.push(Math.floor(this._jointIndices[baseIndex + 2]));
-                    boneIndices.push(Math.floor(this._jointIndices[baseIndex + 3]));
-                } else {
-                    // Default: use first bone with full weight (assume identity matrix at index 0)
-                    boneIndices.push(0, 0, 0, 0);
-                }
-                
-                // Bone weights (4 floats per vertex)
-                let weights = [0.0, 0.0, 0.0, 0.0];
-                if (this._jointWeights && baseIndex + 3 < this._jointWeights.length) {
-                    weights[0] = this._jointWeights[baseIndex];
-                    weights[1] = this._jointWeights[baseIndex + 1];
-                    weights[2] = this._jointWeights[baseIndex + 2];
-                    weights[3] = this._jointWeights[baseIndex + 3];
-                    
-                    // Normalize weights to ensure they sum to 1.0
-                    const weightSum = weights[0] + weights[1] + weights[2] + weights[3];
-                    if (weightSum > 0.0) {
-                        weights[0] /= weightSum;
-                        weights[1] /= weightSum;
-                        weights[2] /= weightSum;
-                        weights[3] /= weightSum;
-                    } else {
-                        // If all weights are 0, set full weight on first bone
-                        weights[0] = 1.0;
-                    }
-                } else {
-                    // Default: full weight on first bone (assume identity matrix at index 0)
-                    weights[0] = 1.0;
-                }
-                
-                boneWeights.push(weights[0], weights[1], weights[2], weights[3]);
-            }
-            
+            const { indices: boneIndices, weights: boneWeights } = packBoneStreams(this._jointIndices, this._jointWeights, 0, vertexCount);
             this._mesh.createAnimated(vertices, vertexCount, boneIndices, boneWeights, this._geometry.indices);
             this._isAnimated = true;
         } else {
@@ -647,6 +626,24 @@ export class AnimatedModel {
             this._mesh.create(vertices, vertexCount, this._geometry.indices);
             this._isAnimated = false;
         }
+    }
+
+    /**
+     * Replace the skin weights of whole vertices from `firstVertex` on, CPU arrays and GPU streams alike:
+     * `jointIndices`/`jointWeights` hold 4 values per vertex for `jointIndices.length / 4` vertices, raw like
+     * the constructor's (normalised on upload, as there). The model's own arrays are written too, since CPU
+     * readers (skinned cloth, merge and split, serialize) read them. For weights edited live.
+     */
+    public setJointWeights(jointIndices: ArrayLike<number>, jointWeights: ArrayLike<number>, firstVertex = 0): void {
+        if (!this._jointIndices || !this._jointWeights) throw new Error('AnimatedModel.setJointWeights: the model has no joint data');
+        const count = jointIndices.length / 4;
+        if (jointWeights.length !== jointIndices.length || !Number.isInteger(count) || firstVertex < 0
+            || (firstVertex + count) * 4 > this._jointIndices.length)
+            throw new RangeError(`AnimatedModel.setJointWeights: ${count} vertices from ${firstVertex} do not fit`);
+        this._jointIndices.set(jointIndices, firstVertex * 4);
+        this._jointWeights.set(jointWeights, firstVertex * 4);
+        const packed = packBoneStreams(this._jointIndices, this._jointWeights, firstVertex, count);
+        this._mesh.updateBoneData(firstVertex, packed.indices, packed.weights);
     }
 
     /** Record which skinned shader this model wants. */

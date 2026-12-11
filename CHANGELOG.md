@@ -10,6 +10,11 @@ Sections written before that are generated commit lists.
 
 ## Unreleased
 
+- **Engine: skin weights can change after a model is made.** `AnimatedModel.setJointWeights(indices, weights,
+  firstVertex)` rewrites the weights of a range of vertices in place, normalised as on load (`packBoneStreams`), and
+  `Mesh.updateBoneData` re-uploads just those vertices' bone streams. `Loader.assembleGltfMaterials` makes a parsed
+  glTF's materials on their own, and `GLTFLoader.parseDescriptorsFromFiles(files, animated, { keepMaterialJson })` also
+  returns each material as the file wrote it, for writers that re-emit a model's materials as authored.
 - **Instanced Models: many copies of one model, placed by hand.** A new node (Add ▸ Complex Geometries ▸ Instanced
   Model) draws every copy of its model at once through the foliage renderer, with the model's LOD levels and impostor:
   thousands of rocks, crates or posts in a few draws, the model held once and each copy 32 bytes in the scene. Its card

@@ -401,6 +401,17 @@ export interface GltfParseResult {
      * was inside the model all along is never reported missing. Set by the importer, not this reader.
      */
     embedded?: { name: string; bytes: Uint8Array; mime: string }[];
+    /**
+     * Only with `keepMaterialJson`: the file's own glTF material behind each `materials` slot, deep-copied
+     * (null for the default material a primitive without one gets). For a writer that re-emits the file's
+     * materials as authored rather than through the descriptor, which keeps only what the engine reads.
+     */
+    materialJson?: (Record<string, unknown> | null)[];
+    /**
+     * Only with `keepMaterialJson`: for each glTF texture index those material JSONs reference (core slots
+     * and extensions alike), its index into `images`. Sparse.
+     */
+    textureImages?: (number | undefined)[];
 }
 
 /**
@@ -999,12 +1010,13 @@ export class GLTFLoader {
      * Parse uploaded glTF files into plain data. Pure — no DOM, no WebGL — so it is safe in a worker;
      * pair with `Loader.assembleGltfModels`. `animated` adds skins, clips and joint bindings.
      */
-    public async parseDescriptorsFromFiles(files: File[], animated: boolean): Promise<GltfParseResult> {
+    public async parseDescriptorsFromFiles(files: File[], animated: boolean,
+                                           opts?: { keepMaterialJson?: boolean }): Promise<GltfParseResult> {
         await this.readFromFiles(files);
-        return this.buildDescriptors(animated);
+        return this.buildDescriptors(animated, opts?.keepMaterialJson === true);
     }
 
-    private buildDescriptors(animated: boolean): GltfParseResult {
+    private buildDescriptors(animated: boolean, keepMaterialJson = false): GltfParseResult {
         this.imageSources = [];
         this.imageNames = [];
         this.imageRefs = [];
@@ -1064,8 +1076,36 @@ export class GLTFLoader {
             }
         }
 
+        const kept = keepMaterialJson ? this.materialJsonOf(materialIndexByGltfIndex, materials.length) : null;
         return { meshes, materials, images: this.imageSources, imageNames: this.imageNames,
-                 skins: skins.map(s => s ?? undefined), animations };
+                 skins: skins.map(s => s ?? undefined), animations, ...(kept ?? {}) };
+    }
+
+    // The raw material JSON per descriptor slot, and the image behind every texture those JSONs name (a
+    // `*Texture: { index }` anywhere inside, extensions included). Images reached only this way join
+    // `imageSources` like any other, so a writer finds their bytes there.
+    private materialJsonOf(slots: Map<number, number>, count: number):
+            { materialJson: (Record<string, unknown> | null)[]; textureImages: (number | undefined)[] } {
+        const materialJson: (Record<string, unknown> | null)[] = new Array(count).fill(null);
+        const textureImages: (number | undefined)[] = [];
+        const visit = (value: unknown): void => {
+            if (Array.isArray(value)) { value.forEach(visit); return; }
+            if (!value || typeof value !== 'object') return;
+            for (const [key, inner] of Object.entries(value as Record<string, unknown>)) {
+                const index = (inner as { index?: unknown } | null)?.index;
+                if (key.endsWith('Texture') && typeof index === 'number' && !(index in textureImages))
+                    textureImages[index] = this.imageIndexFor(index);
+                visit(inner);
+            }
+        };
+        for (const [gltfIndex, slot] of slots) {
+            const source = gltfIndex >= 0 ? this.gltf.materials?.[gltfIndex] : undefined;
+            if (!source) continue;
+            const copy = JSON.parse(JSON.stringify(source)) as Record<string, unknown>;
+            materialJson[slot] = copy;
+            visit(copy);
+        }
+        return { materialJson, textureImages };
     }
 
     // Fold assimp's FBX pivots away across every skin and clip at once — the node graph is one shared
