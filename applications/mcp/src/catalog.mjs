@@ -56,7 +56,7 @@ export const ASSET_KINDS = [
  */
 export const WRITABLE_KINDS = [
     'music', 'dialogue', 'aiBrain', 'particleSystem', 'sequence', 'spriteAnim', 'surface', 'tileset', 'terrainMaterial',
-    'animController', 'texture', 'sound',
+    'animController', 'animationField', 'texture', 'sound',
 ];
 
 /** What a node links by kind: scene_edit `assets` and asset_write `assignTo` (Studio: assetCodecs.ts LINKS). */

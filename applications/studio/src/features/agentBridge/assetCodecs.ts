@@ -10,6 +10,7 @@ import { buildSurfaceAsset, type SurfaceAsset } from '../../utils/surfaces'
 import { buildTilesetAsset, normalizeTilesetAsset, resliceTileset, toRuntimeTileset, type TilesetAsset } from '../../utils/tilesets'
 import { buildTerrainMaterialAsset, parseTerrainMaterialAsset, type TerrainMaterialAsset } from '../../utils/terrainMaterials'
 import { buildControllerAsset, controllerMachineOf, type AnimControllerAsset } from '../../utils/animationControllers'
+import { buildAnimationFieldAsset, type AnimationFieldAsset } from '../../utils/animationFields'
 import { DEFAULT_TEXTURE_SETTINGS, fromTextureConfig, toTextureConfig, type TextureAsset, type TextureSettings } from '../../utils/textureAssets'
 import type { SoundSampleAsset } from '../../utils/soundSamples'
 import { atlasTileSize } from '../tileset/atlasGrid'
@@ -99,29 +100,75 @@ function spriteAnimWith(e: Engine, a: SpriteAnimAsset, raw: unknown): SpriteAnim
   return read
 }
 
+/** A rig by id or name, or the error naming the rigs there are. */
+function rigRef(e: Engine, ref: unknown): string {
+  const rig = e.rigs.find(r => r.id === ref) ?? byName(e.rigs, String(ref))
+  if (!rig) throw notFound('rig', String(ref), e.rigs)
+  return rig.id
+}
+
+/** Every layer's states, the base first, as the machine has them. */
+const machineLayers = (m: cleo.AnimationStateMachine): { name: string; states: cleo.AnimationState[]; transitions: cleo.AnimationTransition[] }[] =>
+  [{ name: 'base layer', states: m.states ?? [], transitions: m.transitions ?? [] },
+    ...(m.layers ?? []).map(l => ({ name: `layer "${l.name}"`, states: l.states ?? [], transitions: l.transitions ?? [] }))]
+
+/**
+ * An animator as the agent reads it: a state that plays a blend space names it (`fieldId: "Locomotion"`), not its
+ * id, and carries no embedded copy (Studio embeds one when the animator is applied to a character).
+ */
+function controllerData(e: Engine, a: AnimControllerAsset) {
+  const machine = clone(a.machine)
+  for (const layer of machineLayers(machine)) for (const st of layer.states) {
+    const field = st.fieldId ? e.animationFields.find(f => f.id === st.fieldId) : undefined
+    if (!field) continue
+    st.fieldId = field.name
+    delete st.field
+  }
+  return { rig: a.rigId ? e.rigs.find(r => r.id === a.rigId)?.name ?? a.rigId : null, machine }
+}
+
 function controllerWith(e: Engine, a: AnimControllerAsset, raw: unknown): AnimControllerAsset {
   const d = obj(raw)
-  const machine = obj(d.machine ?? a.machine) as cleo.AnimationStateMachine
-  for (const key of ['parameters', 'states', 'transitions'] as const)
+  const machine = clone(obj(d.machine ?? a.machine)) as cleo.AnimationStateMachine
+  for (const key of ['parameters', 'states', 'transitions', 'layers'] as const)
     if (machine[key] !== undefined && !Array.isArray(machine[key])) throw new Error(`machine.${key} is a list.`)
-  const states = (machine.states ?? []) as cleo.AnimationState[]
-  const names = new Set<string>()
-  for (const s of states) {
-    if (!s || typeof s.name !== 'string' || !s.name) throw new Error('Every state has a name (and a clipName: the clip it plays).')
-    if (names.has(s.name)) throw new Error(`Two states are named "${s.name}".`)
-    names.add(s.name)
-  }
-  for (const t of (machine.transitions ?? []) as cleo.AnimationTransition[]) {
-    if (t.from !== '*' && !names.has(t.from)) throw new Error(`A transition leaves "${t.from}", which is no state: ${[...names].join(', ') || 'none'}.`)
-    if (!names.has(t.to)) throw new Error(`A transition goes to "${t.to}", which is no state: ${[...names].join(', ') || 'none'}.`)
-  }
   let rigId = a.rigId
-  if (d.rig !== undefined) {
-    if (d.rig === null) rigId = undefined
-    else {
-      const rig = e.rigs.find(r => r.id === d.rig) ?? byName(e.rigs, String(d.rig))
-      if (!rig) throw notFound('rig', String(d.rig), e.rigs)
-      rigId = rig.id
+  if (d.rig !== undefined) rigId = d.rig === null ? undefined : rigRef(e, d.rig)
+  const params = new Set((machine.parameters ?? []).map(p => p?.name))
+  const paramList = () => [...params].join(', ') || 'none'
+  for (const layer of machineLayers(machine)) {
+    const names = new Set<string>()
+    for (const st of layer.states) {
+      if (!st || typeof st.name !== 'string' || !st.name) throw new Error('Every state has a name (and a clipName: the clip it plays, or fieldId: the blend space).')
+      if (names.has(st.name)) throw new Error(`Two states are named "${st.name}" on the ${layer.name}.`)
+      names.add(st.name)
+      if (st.fieldId === undefined || st.fieldId === null) continue
+      // A blend space by its name (or id): the state keeps the id, and its copy is embedded when the animator is applied.
+      if (st.field) throw new Error(`State "${st.name}": \`field\` is the copy Studio embeds; name the blend space in fieldId and leave field out.`)
+      const field = e.animationFields.find(f => f.id === st.fieldId) ?? byName(e.animationFields, String(st.fieldId))
+      if (!field) throw notFound('blend space', String(st.fieldId), e.animationFields)
+      if (rigId && field.rigId && field.rigId !== rigId) {
+        const rigName = (id: string) => e.rigs.find(r => r.id === id)?.name ?? id
+        throw new Error(`State "${st.name}": blend space "${field.name}" blends rig "${rigName(field.rigId)}"'s clips, and this animator is for rig "${rigName(rigId)}".`)
+      }
+      for (const axis of field.mode === '2d' ? ['x', 'y'] as const : ['x'] as const) {
+        const param = st.fieldInputs?.[axis]
+        if (!param) throw new Error(`State "${st.name}" plays blend space "${field.name}": name the parameter that moves it along ${axis === 'x' ? `X (${field.xAxis.name})` : `Y (${field.yAxis.name})`}: fieldInputs {${axis}: "<parameter>"}. Parameters: ${paramList()}.`)
+        if (!params.has(param)) throw new Error(`State "${st.name}": fieldInputs.${axis} names "${param}", which is no parameter: ${paramList()}.`)
+      }
+      st.fieldId = field.id
+    }
+    for (const t of layer.transitions) {
+      if (t.from !== '*' && !names.has(t.from)) throw new Error(`A transition on the ${layer.name} leaves "${t.from}", which is no state: ${[...names].join(', ') || 'none'}.`)
+      if (!names.has(t.to)) throw new Error(`A transition on the ${layer.name} goes to "${t.to}", which is no state: ${[...names].join(', ') || 'none'}.`)
+      if (t.conditions === undefined) t.conditions = []
+      if (!Array.isArray(t.conditions)) throw new Error(`The transition ${t.from} -> ${t.to}: conditions is a list.`)
+      // Every condition names a parameter and one of the engine's operators: a misspelt one would never fire.
+      cleo.forEachCondition(t.condition, t.conditions, c => {
+        if (!c || typeof c.param !== 'string') throw new Error(`The transition ${t.from} -> ${t.to}: a condition is {param, op, value}, not ${JSON.stringify(c)}.`)
+        if (!params.has(c.param)) throw new Error(`The transition ${t.from} -> ${t.to}: condition on "${c.param}", which is no parameter: ${paramList()}.`)
+        if (!(cleo.CONDITION_OPS as readonly string[]).includes(c.op)) throw new Error(`The transition ${t.from} -> ${t.to}: op "${String(c.op)}" is none of ${cleo.CONDITION_OPS.join(', ')}.`)
+      })
     }
   }
   const full = { ...{ parameters: [], states: [], transitions: [], events: [] }, ...machine } as cleo.AnimationStateMachine
@@ -129,6 +176,99 @@ function controllerWith(e: Engine, a: AnimControllerAsset, raw: unknown): AnimCo
   if (rigId) out.rigId = rigId
   else delete out.rigId
   return out
+}
+
+// --- blend spaces --------------------------------------------------------------------------------------------
+
+/** The clip names a rig's animations hold: what a blend space's samples, like an animator's states, play. */
+function rigClipNames(e: Engine, rigId: string): Set<string> {
+  const ids = new Set(e.rigs.find(r => r.id === rigId)?.animationIds ?? [])
+  const names = new Set<string>()
+  for (const anim of e.animations) if (ids.has(anim.id) || anim.rigId === rigId) for (const c of anim.clips ?? []) if (c?.name) names.add(c.name)
+  return names
+}
+
+const finite = (v: unknown, what: string): number => {
+  if (typeof v !== 'number' || !Number.isFinite(v)) throw new Error(`${what} is a number.`)
+  return v
+}
+
+/** One axis, with only the fields an axis has (anything else is reported as not a field). */
+function fieldAxis(raw: unknown, fallback: cleo.AnimationFieldAxis, which: string): cleo.AnimationFieldAxis {
+  const d = { ...fallback, ...obj(raw) } as Record<string, unknown>
+  const name = typeof d.name === 'string' && d.name.trim() ? d.name.trim() : fallback.name
+  const min = finite(d.min, `${which}.min`), max = finite(d.max, `${which}.max`)
+  if (!(max > min)) throw new Error(`${which}: max (${max}) must be above min (${min}).`)
+  const out: cleo.AnimationFieldAxis = { name, min, max }
+  if (d.smoothing !== undefined && d.smoothing !== null) out.smoothing = Math.max(0, finite(d.smoothing, `${which}.smoothing`))
+  if (d.deadzone !== undefined && d.deadzone !== null) out.deadzone = Math.max(0, finite(d.deadzone, `${which}.deadzone`))
+  if (d.wrap !== undefined && d.wrap !== null) out.wrap = !!d.wrap
+  return out
+}
+
+/**
+ * A blend space from data: the rig whose clips it blends (by name), 1D or 2D, its axes and its samples, each
+ * checked: a sample plays one of the rig's clips (or holds a pose of a Pose asset) at a point inside the axes.
+ */
+function fieldWith(e: Engine, a: AnimationFieldAsset, raw: unknown): AnimationFieldAsset {
+  const d = obj(raw)
+  const rigId = d.rig !== undefined && d.rig !== null ? rigRef(e, d.rig) : a.rigId
+  if (!rigId) throw new Error('A blend space blends one rig\'s clips: give rig, the rig\'s name (asset_list {kind:"rig"}).')
+  const mode = d.mode ?? a.mode
+  if (mode !== '1d' && mode !== '2d') throw new Error('mode is "1d" (one axis, xAxis) or "2d" (xAxis and yAxis).')
+  const xAxis = fieldAxis(d.xAxis, a.xAxis, 'xAxis')
+  const yAxis = fieldAxis(d.yAxis, a.yAxis, 'yAxis')
+  const rawSamples = d.samples ?? a.samples
+  if (!Array.isArray(rawSamples)) throw new Error('samples is a list: [{clipName, x, y?, rateScale?, phaseOffset?}].')
+  const clips = rigClipNames(e, rigId)
+  const keys = new Set<string>()
+  const samples = rawSamples.map((raw, i): cleo.AnimationFieldSample => {
+    const s = obj(raw)
+    const at = `samples.${i}`
+    const x = finite(s.x, `${at}.x`)
+    const out: cleo.AnimationFieldSample = { clipName: '', x }
+    if (mode === '2d' || s.y !== undefined) out.y = finite(s.y ?? 0, `${at}.y`)
+    if (s.poseRef !== undefined && s.poseRef !== null) {
+      const ref = obj(s.poseRef)
+      const asset = e.poseAssets.find(p => p.id === ref.assetId)
+      if (!asset || !asset.poses.some(p => p.id === ref.poseId)) throw new Error(`${at}.poseRef names no pose: {assetId, poseId} of a Pose asset (asset_list {kind:"pose"}).`)
+      out.poseRef = { assetId: String(ref.assetId), poseId: String(ref.poseId) }
+      out.clipName = typeof s.clipName === 'string' && s.clipName ? s.clipName : cleo.poseSampleKey(String(ref.poseId))
+    } else {
+      if (typeof s.clipName !== 'string' || !s.clipName) throw new Error(`${at} plays a clip: clipName, one of the rig's.`)
+      if (!clips.has(s.clipName)) {
+        const near = nearestNames(s.clipName, clips, 4)
+        throw new Error(`${at}: the rig has no clip "${s.clipName}"${near.length ? ` (did you mean ${near.join(', ')}?)` : ''}. Its clips: ${[...clips].slice(0, 24).join(', ') || 'none'}.`)
+      }
+      out.clipName = s.clipName
+      if (s.rateScale !== undefined && s.rateScale !== null) {
+        const r = finite(s.rateScale, `${at}.rateScale`)
+        if (!(r > 0)) throw new Error(`${at}.rateScale is above 0 (1 plays the clip as it is).`)
+        out.rateScale = r
+      }
+      if (s.phaseOffset !== undefined && s.phaseOffset !== null) out.phaseOffset = ((finite(s.phaseOffset, `${at}.phaseOffset`) % 1) + 1) % 1
+    }
+    const key = `${out.clipName}@${out.x},${out.y ?? 0}`
+    if (keys.has(key)) throw new Error(`${at} repeats another sample: the same clip at the same point.`)
+    keys.add(key)
+    return out
+  })
+  const out: AnimationFieldAsset = { ...a, rigId, mode, xAxis, yAxis, samples }
+  if (d.weightSmoothing === null) delete out.weightSmoothing
+  else if (d.weightSmoothing !== undefined) out.weightSmoothing = Math.max(0, finite(d.weightSmoothing, 'weightSmoothing'))
+  return out
+}
+
+/** A blend space as the agent reads and writes it: its rig by name. */
+function fieldData(e: Engine, a: AnimationFieldAsset) {
+  return {
+    rig: e.rigs.find(r => r.id === a.rigId)?.name ?? a.rigId,
+    mode: a.mode,
+    xAxis: clone(a.xAxis),
+    yAxis: clone(a.yAxis),
+    samples: clone(a.samples).map(({ pose: _embedded, ...s }) => s),
+    ...(a.weightSmoothing !== undefined ? { weightSmoothing: a.weightSmoothing } : {}),
+  }
 }
 
 /** Texture sampling settings: only the fields a texture has, normalized as Studio reads a stored config. */
@@ -286,13 +426,18 @@ export const CODECS: Record<string, AssetCodec> = {
   animController: {
     label: 'animator',
     list: e => e.animControllers,
-    data: (e, a: AnimControllerAsset) => ({ rig: a.rigId ? e.rigs.find(r => r.id === a.rigId)?.name ?? a.rigId : null, machine: clone(a.machine) }),
+    data: (e, a: AnimControllerAsset) => controllerData(e, a),
+    // `speed` reads the body's measured speed; a state plays a clip, or a blend space by name (fieldId, its axes
+    // moved by parameters: fieldInputs).
     example: () => ({ rig: '<rig name>', machine: {
-      parameters: [{ name: 'speed', type: 'float', defaultValue: 0 }],
-      states: [{ name: 'Idle', clipName: 'Idle', loop: true, speed: 1 }, { name: 'Run', clipName: 'Run', loop: true, speed: 1 }],
+      parameters: [{ name: 'speed', type: 'variable', default: 0, variable: { nodeRef: 'bodied', varName: 'planarSpeed', varType: 'number', source: 'builtin' } }],
+      states: [
+        { name: 'Idle', clipName: 'Idle', loop: true, speed: 1 },
+        { name: 'Move', clipName: '', fieldId: '<blend space name>', fieldInputs: { x: 'speed' }, loop: true, speed: 1 },
+      ],
       transitions: [
-        { from: 'Idle', to: 'Run', conditions: [{ parameter: 'speed', mode: 'greater', threshold: 0.1 }] },
-        { from: 'Run', to: 'Idle', conditions: [{ parameter: 'speed', mode: 'less', threshold: 0.1 }] },
+        { from: 'Idle', to: 'Move', conditions: [{ param: 'speed', op: 'gt', value: 0.15 }], blendTime: 0.2 },
+        { from: 'Move', to: 'Idle', conditions: [{ param: 'speed', op: 'lt', value: 0.1 }], blendTime: 0.25 },
       ],
       events: [],
     } }),
@@ -304,6 +449,24 @@ export const CODECS: Record<string, AssetCodec> = {
     save: (e, a) => e.updateAnimController(a.id, a),
     remove: (e, id) => e.removeAnimController(id),
   } satisfies AssetCodec<AnimControllerAsset>,
+  animationField: {
+    label: 'blend space',
+    list: e => e.animationFields,
+    data: (e, a: AnimationFieldAsset) => fieldData(e, a),
+    example: () => ({
+      rig: '<rig name>', mode: '1d',
+      xAxis: { name: 'Speed', min: 0, max: 8 },
+      yAxis: { name: 'Direction', min: -180, max: 180, wrap: true },
+      samples: [{ clipName: 'Walk', x: 1.5 }, { clipName: 'Jog', x: 4 }, { clipName: 'Sprint', x: 7 }],
+    }),
+    build: (e, name, data) => fieldWith(e, buildAnimationFieldAsset(name, ''), data),
+    with: (e, a: AnimationFieldAsset, data) => fieldWith(e, a, data),
+    rename: (a, name) => ({ ...a, name }),
+    add: (e, a) => e.addAnimationField(a),
+    // As the Blend Space tab saves: every character playing it takes the new copy (useAnimationFieldEditor).
+    save: (e, a) => e.saveAnimationField(a),
+    remove: (e, id) => e.removeAnimationField(id),
+  } satisfies AssetCodec<AnimationFieldAsset>,
   texture: {
     label: 'texture',
     importOnly: true,

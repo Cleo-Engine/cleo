@@ -9,7 +9,7 @@ An AI agent such as Claude Code or Claude Desktop can work in Studio alongside y
 - write scripts, several at once, and attach them to nodes
 - make materials (PBR, cel, foliage or unlit, with textures from the project) and material instances
 - write data assets: pieces of music and their event tracks, dialogue, AI brains, particle effects, sequences, sprite
-  animations, tilesets, sound surfaces, landscape materials and animators
+  animations, tilesets, sound surfaces, landscape materials, animators and blend spaces
 - set up the project: input actions and their bindings, collision layers, physics, audio, render settings,
   the UI theme and strings, autoloads, and the publish settings, with the publish checks read back
 - import images, sounds and models from this computer or a link, or from Poly Haven and ambientCG; a sound is

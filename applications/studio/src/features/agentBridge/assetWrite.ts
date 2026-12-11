@@ -14,7 +14,7 @@ import { filedNote, folderFor, moveTo, pathOf, placeNew } from './placement'
 
 // asset_read and asset_write: any of the project's assets as data. asset_write makes or changes the data-backed
 // kinds (assetCodecs.ts: pieces of music, dialogue, AI brains, particle effects, sequences, sprite animations, tilesets,
-// sound surfaces, landscape materials, animators; a texture's or a sound's settings), checked by the engine's own
+// sound surfaces, landscape materials, animators, blend spaces; a texture's or a sound's settings), checked by the engine's own
 // parsers, filed in a folder, saved the way the asset's tab saves it (so every node linking it updates) and
 // linked to nodes, all as ONE undo step. asset_read answers with what asset_write takes.
 

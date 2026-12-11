@@ -318,10 +318,9 @@ export function toolDefinitions(bridge, opts = {}) {
 
     relay('asset_read', 'asset.read', {
         title: 'Read asset',
-        description: 'An asset\'s content: a script\'s source, fields, import path and users; a material\'s properties; a piece of music, '
-            + 'dialogue, AI brain, particle effect, sequence, sprite animation, tileset, surface, landscape material or animator as '
-            + 'the JSON asset_write takes; other kinds as JSON. No name: that kind\'s assets. example:true: a new one\'s data, '
-            + 'the shape to write.',
+        description: 'An asset\'s content: a script\'s source, fields, import path and users; a material\'s properties; an asset of '
+            + 'a kind asset_write makes as the JSON it takes; other kinds as JSON. No name: that kind\'s assets. example:true: a '
+            + 'new one\'s data, the shape to write.',
         inputSchema: {
             kind: assetKind,
             name: z.string().optional(),
@@ -332,11 +331,11 @@ export function toolDefinitions(bridge, opts = {}) {
 
     relay('asset_write', 'asset.write', {
         title: 'Write asset',
-        description: 'Create or change a data asset by kind and name, checked by the engine\'s own parser, filed in `folder`, saved '
+        description: 'Make or change a data asset by kind and name, checked by the engine\'s parser, filed in `folder`, saved '
             + 'into every node linking it, and linked to nodes (`assignTo`): one undo step. data replaces the content; set patches '
             + 'paths ({"tempo":140, "sections.0.bars":16, "eventTracks.-":{...}}; null deletes). A field the format lacks is an '
-            + 'error naming the nearest. asset_read {kind, example:true} shows the shape. Textures and sounds come from '
-            + 'asset_import; here their settings (texture: {"magFilter":"nearest"}).',
+            + 'error naming the nearest. asset_read {kind, example:true} shows the shape. Textures, sounds: settings only '
+            + '(asset_import brings them). An animator state plays a blend space by name: {fieldId, fieldInputs:{x:"speed"}}.',
         inputSchema: {
             kind: z.enum(/** @type {[string, ...string[]]} */ (WRITABLE_KINDS)),
             name: z.string().min(1),
