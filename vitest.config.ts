@@ -20,6 +20,7 @@ import { EXAMPLE_WORKER_EXEC_ARGV, exampleDirs, exampleProjects } from './tools/
 const PHYSICS_SUITES = [
     'characterGround', 'physicsOverlap', 'physicsTriggerOverlap', 'terrainCollider', 'foliageColliderPose', 'waterVolumeNode',
     'characterLightBodies', 'characterSlopeHold', 'characterCrouch', 'vehicleNodes', 'vehiclePresets', 'colliderSuspend',
+    'jointNodes', 'vehicleJointed',
 ];
 /** The backends besides cannon that the engine suites run on. */
 const OTHER_BACKENDS = ['rapier', 'jolt'];

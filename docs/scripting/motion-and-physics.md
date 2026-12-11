@@ -577,6 +577,59 @@ const rover = new Vehicle({
 Angles in a description are radians, and its frames are the chassis body's (measured from its node origin).
 The defaults are Jolt's. `scene.physics.removeVehicle(car)` takes it off.
 
+Physical wheels (bodies of their own on joints, see [Vehicles](../studio/vehicles.md#physical-wheels)) are the
+Vehicle node's `wheelMode = 'physical'`, each Wheel's `mass` their weight; from code, `new Vehicle(desc, { masses:
+[20, 20, 20, 20] })`. `vehicle.wheelBodies` and `vehicle.wheelJoints` are their bodies and joints while it runs.
+
+## Joints
+
+A [Joint node](../studio/joints.md) under a Collider holds its body to another Collider's (`connectedId`) or to
+the world. What a script reads and drives:
+
+```ts
+import { JointNode } from 'cleo'
+import { onEvent } from 'cleo/decorators'
+
+export default class Drawbridge extends JointNode {
+  open() { this.setMotorTarget(80) }            // degrees (a hinge's position motor) or deg/s (Speed)
+  onUpdate() {
+    if (this.angle > 75) this.enabled = false     // let it go
+  }
+  @onEvent('joint:Break')                         // or this joint's own Channel
+  snapped(e: { node: JointNode; force: number }) { console.log(`${e.node.name} broke at ${e.force} N`) }
+}
+```
+
+`angle` (degrees about its main axis), `displacement` (metres along X, a Distance joint's length), `speed`, `force`
+(N) and `torque` (N·m) holding it, `broken`, `positionOf(axis)` (0–2 metres, 3–5 degrees), `connected` (the node
+it holds to), `setMotorTarget`, `setSteer` (a Wheel joint), `enabled`, `rebuild()` (after editing it) and
+`reconnect()` (mend it, measured again from where its bodies are).
+
+Joints made in code are `PhysicsJoint`s, between engine bodies or a body and the world:
+
+```ts
+import { PhysicsJoint } from 'cleo'
+
+// A hinge about the world's Y through the door's edge: frames in each body's own frame (X the hinge's axis).
+const toY = [0, 0, Math.SQRT1_2, Math.SQRT1_2] as const
+const hinge = new PhysicsJoint({
+  kind: 'sixDof',
+  frameA: { position: [0, 0, -0.5], rotation: toY },
+  frameB: { position: [0, 1, 0], rotation: toY },       // B null: world space
+  axes: [{ mode: 'locked' }, { mode: 'locked' }, { mode: 'locked' },
+         { mode: 'limited', min: -1.5, max: 1.5, motor: { mode: 'position', target: 1, frequency: 2, damping: 1, maxForce: 500 } },
+         { mode: 'locked' }, { mode: 'locked' }],
+  breakForce: 5000,
+})
+this.scene.physics.attachJoint(hinge, doorBody, null)
+hinge.onBreak = () => console.log('off its hinges')
+hinge.setMotor(3, { mode: 'velocity', target: 2, maxForce: 300 })   // axis 3: the twist
+```
+
+A `distance` joint keeps two anchors `min`..`max` apart (a rope, a rod; a `spring` makes the bounds soft). It is
+built on every backend, in the physics worker too; `scene.physics.detachJoint(hinge)` takes it off. See
+[Physics backends](../reference/physics-backends.md#general-joints) for what each backend does.
+
 ## Character body setup, measured
 
 The shipped third-person character documents this in detail

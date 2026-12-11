@@ -12,6 +12,7 @@ import { TriggerOverlapPass, TriggerOverlap, pairKey } from "./triggerOverlaps";
 import { Ragdoll, RagdollOptions } from "./ragdoll";
 import { ReactionController, type ReactionHit } from "./reactive/reactionController";
 import type { Vehicle } from "./vehicle";
+import type { PhysicsJoint } from "./joint";
 import type { InstancedModelNode } from "../core/scene/nodes/instancedModelNode";
 import { skipCameraHit, CameraProbeBody, CameraProbeLayers, skipRayHit, RayHitBody, RayFilter } from "./cameraRayFilter";
 import { DEFAULT_LAYER_NAMES, layerByName, normalizeLayerNames } from "./collisionLayers";
@@ -278,6 +279,8 @@ export class PhysicsSystem {
   private _frozen = new Map<PhysicsBody, FrozenState>();
   /** Vehicles carried by bodies of this world (see addVehicle). */
   private readonly _vehicles = new Set<Vehicle>();
+  /** General joints (physics/joint.ts) built in this world while their bodies are in it. */
+  private readonly _joints = new Set<PhysicsJoint>();
   /** When a frozen body was last woken by something else (a hit, an impulse): it gets a grace period. */
   private _wokenAt = new WeakMap<PhysicsBody, number>();
   /** Per `canSleep` body: seconds it has been continuously at rest. */
@@ -524,11 +527,13 @@ export class PhysicsSystem {
       if (inline) this._updateActivation(deltaTime);
       // This frame's driver input, into vehicles built where their chassis is now.
       if (inline) this._syncVehicles();
+      if (inline) this._syncJoints();
       // Reacting bodies' muscles and strings for this step (with the worker: in endFrame, before the post).
       if (inline) this._reactionsBeforeStep(deltaTime);
       const result = this._executor.step(deltaTime, timeScale);
       // What the step (inline, or the worker's just applied) left them at.
       this._readVehicles();
+      this._readJoints();
       physicsStats.executor = this._executor.kind;
       // What the step reported: inline, as it ran; with the worker, as its result was applied just now.
       this._drainEvents();
@@ -1214,10 +1219,6 @@ export class PhysicsSystem {
   }
 
   /**
-   * Join two engine bodies (both in the world): see pal/types.ts JointDesc for the kinds. Returns the
-   * joint, for {@link removeJoint}; a world clear removes every joint.
-   */
-  /**
    * A ragdoll planned with the running backend's own ragdoll tools (pal/ragdollPlan.ts), or null where it has none
    * (`capabilities.ragdollPlanning`).
    */
@@ -1226,6 +1227,11 @@ export class PhysicsSystem {
     return world?.capabilities.ragdollPlanning && world.planRagdoll ? world.planRagdoll(input) : null;
   }
 
+  /**
+   * Join two engine bodies (both in the world): see pal/types.ts JointDesc for the kinds. Returns the
+   * joint, for {@link removeJoint}; a world clear removes every joint. What a ragdoll is built of; a general joint
+   * that follows its bodies through the world, reads back and can break is a PhysicsJoint ({@link attachJoint}).
+   */
   public addJoint(a: PhysicsBody, b: PhysicsBody, joint: JointSpec): JointHandle | null {
     if (!this._world || a.world !== this._world || b.world !== this._world) return null;
     return this._world.createJoint({ ...joint, a: a.handle, b: b.handle } as JointDesc);
@@ -1294,15 +1300,20 @@ export class PhysicsSystem {
   private _recordTouching(contacts: ContactSource): void {
     const touching = this._touching;
     touching.clear();
-    if (contacts.contactCount === 0) return;
+    if (contacts.contactCount === 0 && this._joints.size === 0) return;
     const touch = (x: PhysicsBody, y: PhysicsBody) => {
       const list = touching.get(x);
       if (!list) touching.set(x, [y]); else if (!list.includes(y)) list.push(y);
     };
-    contacts.forEachContact((a, b) => {
+    if (contacts.contactCount > 0) contacts.forEachContact((a, b) => {
       const bi = this._bodyOf(a), bj = this._bodyOf(b);
       if (bi && bj && bi.isDynamic && bj.isDynamic && !bi.isTrigger && !bj.isTrigger) { touch(bi, bj); touch(bj, bi); }
     });
+    // Jointed bodies rest together, like bodies in contact: one put to sleep would stop answering the other.
+    for (const j of this._joints) {
+      const a = j.bodyA, b = j.bodyB;
+      if (j.active && a && b && a.isDynamic && b.isDynamic) { touch(a, b); touch(b, a); }
+    }
   }
 
   /**
@@ -1311,7 +1322,7 @@ export class PhysicsSystem {
    * comes back, idle while it is out. A world clear removes every vehicle.
    */
   public addVehicle(chassis: PhysicsBody, vehicle: Vehicle): Vehicle {
-    vehicle._attach(chassis);
+    vehicle._attach(chassis, this);
     this._vehicles.add(vehicle);
     return vehicle;
   }
@@ -1323,6 +1334,41 @@ export class PhysicsSystem {
 
   /** The vehicles in this world. */
   public get vehicles(): ReadonlySet<Vehicle> { return this._vehicles; }
+
+  /**
+   * Join `a` to `b` (null: the static world) with a general joint (physics/joint.ts), built from the next step on, on
+   * every backend. It follows its bodies through the world: rebuilt with the same frames if either leaves and comes
+   * back, idle while one is out. A world clear removes every joint (the node that made it attaches it again).
+   */
+  public attachJoint(joint: PhysicsJoint, a: PhysicsBody, b: PhysicsBody | null): PhysicsJoint {
+    joint._attach(a, b);
+    this._joints.add(joint);
+    return joint;
+  }
+
+  public detachJoint(joint: PhysicsJoint): void {
+    if (!this._joints.delete(joint)) return;
+    joint._detach();
+  }
+
+  /** The general joints in this world. */
+  public get joints(): ReadonlySet<PhysicsJoint> { return this._joints; }
+
+  private _syncJoints(): void {
+    for (const j of this._joints) {
+      // A body left the world: the node that joined them attaches it again if it comes back.
+      const a = j.bodyA, b = j.bodyB;
+      if (!a || !this._inWorld.has(a) || (b && !this._inWorld.has(b))) { this.detachJoint(j); continue; }
+      try { j._sync(); } catch (e) { logScriptError('Physics', e, 'Runtime'); }
+    }
+  }
+
+  private _readJoints(): void {
+    for (const j of this._joints) {
+      if (!j._read()) continue;
+      try { j.onBreak?.(j); } catch (e) { logScriptError('Physics', e, 'Script'); }
+    }
+  }
 
   private _syncVehicles(): void {
     for (const v of this._vehicles) {
@@ -1936,6 +1982,8 @@ export class PhysicsSystem {
     this._applyRagdollIterations();
     for (const vehicle of this._vehicles) vehicle._detach();
     this._vehicles.clear();
+    for (const joint of this._joints) joint._detach();
+    this._joints.clear();
 
     // The engine bodies keep their last state and forget their handles: a body added again later is made
     // afresh. Then every joint and every body goes (see the cannon backend's clear for the traps that used
@@ -1992,6 +2040,7 @@ export class PhysicsSystem {
       this._activatedThisFrame = false;
       // The input this frame's scripts set, diffed out with the step.
       this._syncVehicles();
+      this._syncJoints();
       this._reactionsBeforeStep(deltaTime);
       this._executor.endFrame(deltaTime, nextTimeScale);
     } catch (e) {

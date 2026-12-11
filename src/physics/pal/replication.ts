@@ -44,6 +44,8 @@ export interface ReplicaReport {
     time: number;
     /** The vehicles' states after it (WorldReplica.reportVehicles), when there are any. */
     vehicles?: Float64Array;
+    /** The measured general joints' loads and flags after it (WorldReplica.reportJoints), when there are any. */
+    joints?: Float64Array;
 }
 
 /**
@@ -96,6 +98,8 @@ export interface WorldReplica {
     report(take: (bytes: number) => ArrayBuffer): { bodies: Float64Array; bodyCount: number };
     /** The vehicles' states after a step, for the mirror's apply (vehicle/vehicleCopy.ts); undefined with none. */
     reportVehicles?(): Float64Array | undefined;
+    /** The measured general joints' loads and flags after a step (joint/jointCopy.ts); undefined with none. */
+    reportJoints?(): Float64Array | undefined;
     /** Forget every body and joint: the main thread starts over. */
     clear(): void;
 }

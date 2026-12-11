@@ -102,9 +102,9 @@ describe('the game in game.bin', () => {
     // particle flipbook baked from several views (render.views); 79 a billboard's aspect; 80 a compressed game.bin
     // (layout version 2) and the imported-material switches; 81 baked occlusion maps; 82 baked lighting maps; 83 light probes captured
     // with occlusion, their own shadows and the GI Volumes; 84 a piece of music's tempo and meter changes, its event tracks and the sound nodes' own channels;
-    // 85 a music section's loop bars; 86 Instanced Models and the Foliage & instancing feature chunk. The game's identity
-    // itself bumped nothing.
-    expect(PLAYER_CONTRACT).toBe(86);
+    // 85 a music section's loop bars; 86 Instanced Models and the Foliage & instancing feature chunk; 87 Joint nodes
+    // (the Joints feature chunk) and physical vehicle wheels. The game's identity itself bumped nothing.
+    expect(PLAYER_CONTRACT).toBe(87);
   });
 
   it('is absent from a pack built without it (Play in window), and changes the content hash', () => {

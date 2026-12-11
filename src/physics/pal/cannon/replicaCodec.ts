@@ -5,6 +5,7 @@ import {
 import { matchConeTwist, matchedTwistOf } from './matchedConeTwist';
 import type { VehicleChanges } from '../vehicle/vehicleCopy';
 import type { DriveChanges } from '../drive/driveCopy';
+import type { JointRecordV2 } from '../joint/jointDesc';
 
 // How the cannon world is copied into the physics worker (see pal/replication.ts): the messages, and bodies,
 // shapes and constraints as plain data and back. Both halves live here so they cannot drift: the main
@@ -90,7 +91,12 @@ export type ConstraintDef =
      * xA xB yA yB zA zB, 3 numbers each. A lock built again from the bodies' current poses would measure
      * them again, from poses that moved since (a ragdoll is lifted out of the ground after its joints).
      */
-    | { t: 'lock'; a: number; b: number; maxForce: number; collide: boolean; frame: number[] };
+    | { t: 'lock'; a: number; b: number; maxForce: number; collide: boolean; frame: number[] }
+    /**
+     * A general joint (cannonJoints.ts CleoJoint): its record in cannon's space (frames from each centre of mass),
+     * B's slot or -1 for the world, and its handle on the main thread (what its runtime rows name it by).
+     */
+    | { t: 'cleo'; a: number; b: number; joint: number; record: JointRecordV2; collide: boolean };
 
 /** Membership changes, applied in order: constraint removals, body removals, body adds, configs, constraint adds. */
 export type Op =
@@ -110,6 +116,8 @@ export interface CannonChanges {
     vehicles?: VehicleChanges;
     /** Every joint drive and body pin, while there are any (after the constraints). */
     drives?: DriveChanges;
+    /** What changed on general joints since they were sent (joint/jointCopy.ts), after the constraints. */
+    joints?: Float64Array;
 }
 
 // cannon's Shape.types.
@@ -345,7 +353,7 @@ export function encodeConstraint(c: Constraint, slotOf: (b: Body) => number | un
     return null;
 }
 
-export function decodeConstraint(def: ConstraintDef, bodyOf: (slot: number) => Body): Constraint {
+export function decodeConstraint(def: Exclude<ConstraintDef, { t: 'cleo' }>, bodyOf: (slot: number) => Body): Constraint {
     const a = bodyOf(def.a), b = bodyOf(def.b);
     const v = (x: number[]) => new Vec3(x[0], x[1], x[2]);
     switch (def.t) {

@@ -10,11 +10,14 @@ import {
     WHEEL_DEFAULTS, type VehicleCast, type VehicleDesc, type VehicleDrive, type WheelDesc, type VehicleDifferentialDesc, type VehicleAntiRollBarDesc,
 } from "../../../physics/pal/vehicle/vehicleDesc";
 import type { PhysicsBody } from "../../../physics/physicsBody";
-import type { JointHandle } from "../../../physics/pal/types";
+import { PhysicsJoint } from "../../../physics/joint";
 import { clearIntent, createIntent, type ControlIntent } from "../../control/intent";
 import type { ControllerNode } from "./controllerNode";
 
 const CASTS: readonly VehicleCast[] = ['ray', 'sphere', 'cylinder'];
+/** What a vehicle's wheels are: found the ground with (virtual), or bodies of their own on joints (physical). */
+export type VehicleWheelMode = 'virtual' | 'physical';
+const WHEEL_MODES: readonly VehicleWheelMode[] = ['virtual', 'physical'];
 const DRIVES: readonly VehicleDrive[] = ['none', 'engine', 'motors'];
 /** A chassis with no box to measure: where addWheel puts wheels (half width, half height, half length). */
 const DEFAULT_CHASSIS: [number, number, number] = [0.9, 0.3, 2];
@@ -41,6 +44,12 @@ export class VehicleNode extends Node {
      * wheel (its `motorTorque` and `motorTopSpeed`), or nothing: it rolls, steers and brakes, pushed or towed.
      */
     public drivetrain: VehicleDrive = 'none';
+    /**
+     * What its wheels are. `virtual` (the default): each finds the ground below it and pushes the chassis there,
+     * steady at any speed. `physical`: each a body of its own on a joint to the chassis (an axle it spins on, a
+     * sprung slide, a steering turn), meeting the ground and what lies on it as bodies do: kerbs, debris, a ramp's lip.
+     */
+    public wheelMode: VehicleWheelMode = 'virtual';
 
     // ---- engine and gearbox (serialized) ----
 
@@ -124,8 +133,11 @@ export class VehicleNode extends Node {
     private _driven: boolean = false;
     private _wheels: WheelNode[] = [];
     private _chassis: PhysicsBody | null = null;
-    /** The hitch's joint and the two bodies it was made between (it is made again if either changes). */
-    private _hitch: { joint: JointHandle; own: number; tower: number } | null = null;
+    /**
+     * The hitch: a ball joint (physics/joint.ts) and the two bodies it joins. It follows them through the world (built
+     * again with the same anchors after a clear); it is made anew only when either body is another.
+     */
+    private _hitch: { joint: PhysicsJoint; own: PhysicsBody; tower: PhysicsBody } | null = null;
     /** The vehicle's up, forward and axle (up × forward), in the chassis's frame. */
     private readonly _vUp = vec3.fromValues(0, 1, 0);
     private readonly _vForward = vec3.fromValues(0, 0, 1);
@@ -251,15 +263,20 @@ export class VehicleNode extends Node {
     }
 
     /**
-     * The hitch's ball joint, made once both chassis have bodies, at where the hitch point is now: measured from
-     * each body's node origin in its own frame, so the joint holds the two as they stand when it is made.
+     * The hitch's ball joint (a general joint, physics/joint.ts: the three sliding axes held, the three turning ones
+     * free), made once both chassis have bodies in the world, at where the hitch point is then: measured from each
+     * body's node origin in its own frame, so the joint holds the two as they stood. The physics system keeps it
+     * built while both bodies are in the world; this node joins them again when one comes back.
      */
     private _syncHitch(body: PhysicsBody): void {
         const physics = this._scene?.physics;
         const collider = this.collider, towerNode = this.towedBy, tower = towerNode?.ownBody ?? null;
         if (!physics || !collider || !tower || !tower.world || tower === body) { this._unhitch(); return; }
         const h = this._hitch;
-        if (h && h.own === body.handle && h.tower === tower.handle && body.world?.hasBody(body.handle) && tower.world.hasBody(tower.handle)) return;
+        if (h && h.own === body && h.tower === tower) {
+            if (!physics.joints.has(h.joint)) physics.attachJoint(h.joint, body, tower);
+            return;
+        }
         this._unhitch();
         const point = vec3.transformMat4(vec3.create(), this.hitchPoint, this.worldTransform);
         const anchor = (node: Node): [number, number, number] => {
@@ -267,12 +284,17 @@ export class VehicleNode extends Node {
             const a = vec3.transformQuat(vec3.create(), [point[0] - p[0], point[1] - p[1], point[2] - p[2]], inv);
             return [a[0], a[1], a[2]];
         };
-        const joint = physics.addJoint(body, tower, { kind: 'ball', anchorA: anchor(collider), anchorB: anchor(towerNode!), collideConnected: false });
-        if (joint !== null) this._hitch = { joint, own: body.handle, tower: tower.handle };
+        const held = { mode: 'locked' as const }, free = { mode: 'free' as const };
+        const joint = new PhysicsJoint({
+            kind: 'sixDof', frameA: { position: anchor(collider), rotation: [0, 0, 0, 1] }, frameB: { position: anchor(towerNode!), rotation: [0, 0, 0, 1] },
+            axes: [held, held, held, free, free, free], collideConnected: false,
+        });
+        physics.attachJoint(joint, body, tower);
+        this._hitch = { joint, own: body, tower };
     }
 
     private _unhitch(): void {
-        if (this._hitch) this._scene?.physics?.removeJoint(this._hitch.joint);
+        if (this._hitch) this._scene?.physics?.detachJoint(this._hitch.joint);
         this._hitch = null;
     }
 
@@ -284,7 +306,8 @@ export class VehicleNode extends Node {
         if (!this._vehicle) {
             const desc = this.describe();
             if (!desc) return;
-            this._vehicle = new Vehicle(desc);
+            const wheels = this._wheels;
+            this._vehicle = new Vehicle(desc, this.wheelMode === 'physical' ? { masses: wheels.map(w => w.mass), owners: wheels } : null);
         }
         const v = this._vehicle;
         if (this._chassis !== body || !physics.vehicles.has(v)) {
@@ -372,6 +395,8 @@ export class VehicleNode extends Node {
                 motorTorque: w.motorTorque,
                 // m/s at the rim, as a wheel speed.
                 motorMaxSpeed: w.motorTopSpeed / w.radius,
+                // A physical wheel's own: a disc of its mass (what its spin's drag and the engine turn).
+                ...(this.wheelMode === 'physical' ? { inertia: w.mass * w.radius * w.radius / 2 } : {}),
             });
             along.push(vec3.dot(centre, this._vForward));
             across.push(vec3.dot(centre, right));
@@ -424,7 +449,7 @@ export class VehicleNode extends Node {
 
     protected _serializePayload(): any {
         return {
-            drivetrain: this.drivetrain,
+            drivetrain: this.drivetrain, wheelMode: this.wheelMode,
             maxTorque: this.maxTorque, minRpm: this.minRpm, maxRpm: this.maxRpm,
             gearRatios: [...this.gearRatios], reverseRatio: this.reverseRatio, finalDrive: this.finalDrive,
             shiftUpRpm: this.shiftUpRpm, shiftDownRpm: this.shiftDownRpm, shiftTime: this.shiftTime, clutchStrength: this.clutchStrength,
@@ -462,6 +487,7 @@ export class VehicleNode extends Node {
         // `drive` until 2026-11-19 (the name went to the character's drive(), as on a Character).
         const drivetrain = json.drivetrain ?? json.drive;
         if (DRIVES.includes(drivetrain)) node.drivetrain = drivetrain;
+        if (WHEEL_MODES.includes(json.wheelMode)) node.wheelMode = json.wheelMode;
         node.lean = bool(json.lean, node.lean);
         node.maxLean = Math.min(85, positive(json.maxLean, node.maxLean));
         node.leanSpring = nonNegative(json.leanSpring, node.leanSpring);

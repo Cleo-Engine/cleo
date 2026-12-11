@@ -38,6 +38,7 @@ import {
   TriggerNode,
   WheelNode,
   VehicleNode,
+  JointNode,
   PlayerSpawnNode,
   TilemapNode,
   LightOccluder2DNode,
@@ -113,6 +114,10 @@ const TRIGGER_PREFIX = '__debug__trigger_';
 const WHEEL_PREFIX = '__debug__wheel_';
 /** A hitched Vehicle's hitch point: where the ball joint holds it to what tows it. */
 const HITCH_PREFIX = '__debug__hitch_';
+/** A Joint's axes and limits, and (`:link`) a line to what it is connected to. */
+const JOINT_PREFIX = '__debug__joint_';
+/** The joints' colour: amber, beside the colliders' red. */
+const JOINT_COLOR: [number, number, number] = [1, 0.72, 0.1];
 const SHAPE_PREFIX = '__debug__shape_';
 /** An owner's shapes merged into one wireframe (see buildMergedShapeWire). */
 const MERGED_SHAPES = '__debug__shapes';
@@ -1726,6 +1731,106 @@ function ensureHitchDebug(scene: Scene, vehicle: VehicleNode) {
   node.onUpdate = place;
 }
 
+/**
+ * A Joint's overlay, in its own frame: its main axis (X, long) and its second (Y), and what its type limits — a
+ * hinge's arc of angles from Y about X, a slider's range along X, a cone-twist's cone about X, a distance joint's
+ * line to its other end, a wheel's suspension travel along Y. Rebuilt when its settings change; placed every frame.
+ * A second line (`:link`) runs to the Collider it is connected to.
+ */
+function ensureJointDebug(scene: Scene, joint: JointNode) {
+  const name = `${JOINT_PREFIX}${joint.id}`;
+  const cache = sigMapFor(scene);
+  const sig = [joint.jointType, joint.limited, joint.minAngle, joint.maxAngle, joint.minPosition, joint.maxPosition, joint.swingLimit,
+    joint.twistLimit, joint.otherEnd.join(','), joint.suspensionTravel].join('|');
+  let existing = scene.getNodesByName(name)[0] as ModelNode | undefined;
+  if (existing && cache.get(name) !== sig) { scene.removeNode(existing); existing.dispose(); existing = undefined; }
+  if (!existing) {
+    const positions: [number, number, number][] = [];
+    const indices: number[] = [];
+    const line = (a: [number, number, number], b: [number, number, number]) => { indices.push(positions.length, positions.length + 1); positions.push(a, b); };
+    const deg = Math.PI / 180;
+    // The axes: X with an arrowhead, Y shorter.
+    line([0, 0, 0], [0.45, 0, 0]); line([0.45, 0, 0], [0.38, 0.04, 0]); line([0.45, 0, 0], [0.38, -0.04, 0]);
+    line([0, 0, 0], [0, 0.2, 0]);
+    const arc = (from: number, to: number, r: number) => {
+      const n = Math.max(4, Math.ceil(Math.abs(to - from) / (10 * deg)));
+      for (let i = 0; i < n; i++) {
+        const a = from + (to - from) * i / n, b = from + (to - from) * (i + 1) / n;
+        line([0, Math.cos(a) * r, Math.sin(a) * r], [0, Math.cos(b) * r, Math.sin(b) * r]);
+      }
+    };
+    switch (joint.jointType) {
+      case 'hinge':
+        if (joint.limited) {
+          arc(joint.minAngle * deg, joint.maxAngle * deg, 0.3);
+          for (const t of [joint.minAngle, joint.maxAngle]) line([0, 0, 0], [0, Math.cos(t * deg) * 0.3, Math.sin(t * deg) * 0.3]);
+        } else arc(0, 2 * Math.PI, 0.25);
+        break;
+      case 'slider':
+        if (joint.limited) {
+          line([joint.minPosition, 0, 0], [joint.maxPosition, 0, 0]);
+          for (const x of [joint.minPosition, joint.maxPosition]) { line([x, -0.06, 0], [x, 0.06, 0]); line([x, 0, -0.06], [x, 0, 0.06]); }
+        }
+        break;
+      case 'coneTwist': {
+        const s = Math.min(89, joint.swingLimit) * deg, len = 0.4, r = Math.tan(s) * len;
+        for (let i = 0; i < 16; i++) {
+          const a = (i / 16) * 2 * Math.PI, b = ((i + 1) / 16) * 2 * Math.PI;
+          line([len, Math.cos(a) * r, Math.sin(a) * r], [len, Math.cos(b) * r, Math.sin(b) * r]);
+        }
+        for (const a of [0, Math.PI / 2, Math.PI, 1.5 * Math.PI]) line([0, 0, 0], [len, Math.cos(a) * r, Math.sin(a) * r]);
+        arc(-joint.twistLimit * deg, joint.twistLimit * deg, 0.15);
+        break;
+      }
+      case 'distance': {
+        const e = joint.otherEnd;
+        line([0, 0, 0], [e[0], e[1], e[2]]);
+        line([e[0] - 0.06, e[1], e[2]], [e[0] + 0.06, e[1], e[2]]); line([e[0], e[1] - 0.06, e[2]], [e[0], e[1] + 0.06, e[2]]);
+        break;
+      }
+      case 'wheel': {
+        const t = joint.suspensionTravel;
+        line([0, -t, 0], [0, t, 0]);
+        for (const y of [-t, t]) line([0, y, -0.06], [0, y, 0.06]);
+        break;
+      }
+      case 'ball': arc(0, 2 * Math.PI, 0.2); break;
+      default: break;
+    }
+    existing = wireModel(name, { positions, indices }, JOINT_COLOR);
+    scene.addNode(existing);
+    cache.set(name, sig);
+  }
+  const node = existing;
+  const place = () => {
+    node.setPosition(joint.worldPosition);
+    node.setQuaternion(joint.worldQuaternion);
+  };
+  place();
+  node.onUpdate = place;
+
+  // The line to what it holds to: the connected Collider's origin.
+  const linkName = `${name}:link`;
+  let link = scene.getNodesByName(linkName)[0] as ModelNode | undefined;
+  const target = joint.connected?.collider ?? null;
+  if (!target) { if (link) { scene.removeNode(link); link.dispose(); } return; }
+  if (!link) {
+    link = wireModel(linkName, { positions: [[0, 0, 0], [0, 0, 1]], indices: [0, 1] }, JOINT_COLOR);
+    scene.addNode(link);
+  }
+  const line = link;
+  const aim = () => {
+    const from = joint.worldPosition, to = target.worldPosition;
+    const d = Vec.vec3.sub(Vec.vec3.create(), to as Vec.vec3, from as Vec.vec3);
+    const length = Vec.vec3.length(d);
+    line.setPosition(from);
+    if (length > 1e-6) line.setQuaternion(Vec.quat.rotationTo(Vec.quat.create(), [0, 0, 1], Vec.vec3.scale(d, d, 1 / length)));
+    line.setScale([1, 1, Math.max(1e-4, length)]);
+  };
+  aim();
+  line.onUpdate = aim;
+}
+
 function ensureDecalBox(scene: Scene, decal: DecalNode, frame: DecalOverlayFrame) {
   const name = `${DECALBOX_PREFIX}${decal.id}`;
   let existing = scene.getNodesByName(name)[0] as ModelNode | undefined;
@@ -1963,6 +2068,7 @@ export function reconcileEditorHelpers(
     for (const node of nodes) {
       if (node instanceof WheelNode && !node.markForRemoval) ensureWheelDebug(scene, node);
       else if (node instanceof VehicleNode && node.hitchTarget && !node.markForRemoval) ensureHitchDebug(scene, node);
+      else if (node instanceof JointNode && !node.markForRemoval) ensureJointDebug(scene, node);
     }
   }
   // 4a. Foliage colliders (orange) on the scattered instances near the camera.
@@ -2058,6 +2164,11 @@ export function reconcileEditorHelpers(
     } else if (node.name.startsWith(HITCH_PREFIX)) {
       const owner = scene.getNodeById(node.name.slice(HITCH_PREFIX.length));
       if (!show('colliders') || !(owner instanceof VehicleNode) || !owner.hitchTarget || owner.markForRemoval) drop();
+    } else if (node.name.startsWith(JOINT_PREFIX)) {
+      const id = node.name.slice(JOINT_PREFIX.length).replace(/:link$/, '');
+      const owner = scene.getNodeById(id);
+      const link = node.name.endsWith(':link');
+      if (!show('colliders') || !(owner instanceof JointNode) || owner.markForRemoval || (link && !owner.connected?.collider)) drop();
     } else if (node.name.startsWith(WHEEL_PREFIX)) {
       const owner = scene.getNodeById(node.name.slice(WHEEL_PREFIX.length));
       if (!show('colliders') || !(owner instanceof WheelNode) || owner.markForRemoval) drop();

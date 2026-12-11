@@ -38,6 +38,7 @@ const FEATURE_ROOTS: Record<string, string[]> = {
   gameUi: ['src/core/scene/nodes/ui/uiNode.ts', 'src/core/scene/nodes/ui/uiWidgets.ts', 'src/core/uiLayout.ts'],
   ai: ['src/core/scene/nodes/navMeshNode.ts', 'src/ai/navMesh.ts', 'src/ai/perception.ts', 'src/ai/goals.ts'],
   vehicles: ['src/core/scene/nodes/vehicleNode.ts', 'src/core/scene/nodes/wheelNode.ts', 'src/physics/vehicle.ts'],
+  joints: ['src/core/scene/nodes/jointNode.ts'],
 };
 
 describe.skipIf(!built)('the published player build', () => {

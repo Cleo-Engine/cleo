@@ -4,13 +4,17 @@ import type { DriveRecord } from './driveSolver';
 // Where a joint's drive acts, from what the joint was made of: a backend builds a DriveRecord from its own
 // joint record with these, so every backend's drive pivots and hinge axes are the same numbers.
 
-/** A drive record for joint `desc` (a JointDesc), or null for a joint that is never driven (fixed). */
+/**
+ * A drive record for joint `desc` (a JointDesc), or null for a joint that is never driven: a fixed joint, and the
+ * general joints (JointDescV2), whose axes take motors of their own (PhysicsWorld.setJointMotor).
+ */
 export function driveRecordOf(desc: JointDesc, subtree?: readonly BodyHandle[], chain?: readonly BodyHandle[]): DriveRecord | null {
     switch (desc.kind) {
         case 'fixed': return null;
         case 'hinge': return driveRecord(desc.a, desc.b, 'hinge', desc.anchorB, desc.axisB, subtree, chain);
         case 'ball':
         case 'coneTwist': return driveRecord(desc.a, desc.b, 'swing', desc.anchorB, null, subtree, chain);
+        default: return null;
     }
 }
 

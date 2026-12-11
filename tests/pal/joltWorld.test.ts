@@ -53,6 +53,37 @@ describe('the Jolt backend', () => {
         expect(Math.abs(joltHeap().free - before)).toBeLessThan(4096);
     });
 
+    it('gives back what its general joints took, motors, steering and all', () => {
+        const w = createPhysicsWorld('jolt', [0, -9.81, 0]);
+        const locked = { mode: 'locked' } as const, free = { mode: 'free' } as const;
+        const round = () => {
+            const bodies = fill(w, 60);
+            let last = 0 as ReturnType<PhysicsWorld['createJoint']>;
+            for (let i = 0; i < bodies.length; i++) {
+                const a = bodies[i];
+                const six = w.createJoint({
+                    kind: 'sixDof', a, b: i % 2 ? bodies[i - 1] : null,
+                    frameA: { position: [0, 0, 0], rotation: [0, 0, 0, 1] }, frameB: { position: [i % 10, 1, 0], rotation: [0, 0, 0, 1] },
+                    axes: [{ mode: 'limited', min: -0.2, max: 0.2, spring: { frequency: 2, damping: 0.5 } }, locked, locked, free, { mode: 'locked', offset: 0 }, locked],
+                    swing: 'pyramid', breakForce: 1e6,
+                });
+                w.setJointMotor(six, 3, { mode: 'velocity', target: 2, maxForce: 10 });
+                w.setJointMotor(six, 0, { mode: 'position', target: 0.1, frequency: 3, damping: 1, mass: 2, maxForce: 100 });
+                w.setJointOffset(six, 4, 0.2);
+                last = six;
+                w.createJoint({ kind: 'distance', a, b: null, anchorA: [0, 0, 0], anchorB: [0, 5, 0], min: 0, max: 6, spring: { frequency: 1, damping: 0.2 } });
+            }
+            const state = new Array(15).fill(0);
+            for (let i = 0; i < 20; i++) { w.step(1 / 60); w.readJoint(last, state); }
+            for (const b of bodies) w.destroyBody(b);
+            return joltHeap().free;
+        };
+        round();
+        const settled = round();
+        for (let i = 0; i < 3; i++) expect(Math.abs(round() - settled)).toBeLessThan(256);
+        w.dispose();
+    });
+
     it('frees a world dropped without dispose once it is collected', async () => {
         // Needs node's --expose-gc (vitest.config.ts passes it).
         const gc = (globalThis as { gc?: () => void }).gc;

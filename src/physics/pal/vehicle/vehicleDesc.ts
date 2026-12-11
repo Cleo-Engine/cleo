@@ -1,9 +1,11 @@
-import type { BodyHandle, V3 } from '../types';
+import type { BodyHandle, JointHandle, V3 } from '../types';
 
 // A vehicle as the physics layer builds it: one chassis body carried by virtual wheels. A wheel is not a
 // body. Each substep it finds the ground (a ray or a cast shape down its suspension), and its spring,
 // damper and tyre push the chassis at the contact. This is how Jolt, PhysX, Chaos, Unity and Bullet all do
-// it: jointed wheel bodies tunnel, bounce on mesh edges and go soft in an iterative solver.
+// it: jointed wheel bodies tunnel, bounce on mesh edges and go soft in an iterative solver. A vehicle may
+// still have PHYSICAL wheels (VehicleDesc.wheelBodies: bodies on joints, jointedVehicle.ts), from the same
+// description: the same engine, gearbox, brakes and steering drive them.
 //
 // Plain data in SI units (metres, kilograms, seconds, radians, newton-metres, RPM), modelled on Jolt's
 // VehicleConstraintSettings: the most complete of the three backends'. Every backend builds the vehicle
@@ -151,6 +153,14 @@ export interface VehicleDesc {
     lean?: VehicleLeanDesc;
     /** Default `'cylinder'`, where the backend can (capabilities.vehicleCasts); a ray otherwise. */
     cast?: VehicleCast;
+    /**
+     * PHYSICAL wheels: each wheel a body of this world (its centre at the wheel's centre, fully extended), joined to the
+     * chassis by a joint of this world (a six-axis joint: X its axle, free; Y its suspension, limited and sprung; its
+     * steering the held swing about Y): see jointedVehicle.ts. In the wheels' order, both or neither. Absent: virtual
+     * wheels, the backend's own vehicle.
+     */
+    wheelBodies?: readonly BodyHandle[];
+    wheelJoints?: readonly JointHandle[];
 }
 
 /** What a driver asks of it, each frame. */
@@ -266,6 +276,8 @@ function wheelIndex(i: number, count: number): number {
 export interface VehicleRecord {
     readonly chassis: BodyHandle;
     readonly vehicle: NormalizedVehicle;
+    /** Physical wheels: their bodies and joints (see VehicleDesc.wheelBodies). */
+    readonly wheels?: { readonly bodies: readonly BodyHandle[]; readonly joints: readonly JointHandle[] };
 }
 
 /** Engine RPM at a motor's top speed: the model's limiter, where the motors' own speed limits land. */

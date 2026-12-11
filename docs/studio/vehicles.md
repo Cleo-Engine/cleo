@@ -3,11 +3,12 @@
 A vehicle is one rigid body carried by its wheels. The body is a [Collider](physics.md#collider) with mass:
 the **chassis**. A **Vehicle** node stands in it, and **Wheel** nodes under the Vehicle are its wheels.
 
-The wheels are not bodies of their own. Each physics step every wheel finds the ground below it, and its
-spring, damper and tyre push the chassis at the point where it touches. Jolt, PhysX, Unreal's Chaos, Unity
-and Bullet all build vehicles this way. Wheels made as separate bodies joined to the chassis tunnel through
-thin ground, bounce on mesh edges and sag as the solver softens the joints. Virtual wheels stay steady at
-any speed.
+By default the wheels are not bodies of their own (**Wheels: Virtual**). Each physics step every wheel finds the
+ground below it, and its spring, damper and tyre push the chassis at the point where it touches. Jolt, PhysX,
+Unreal's Chaos, Unity and Bullet all build vehicles this way, and virtual wheels stay steady at any speed. With
+**Wheels: Physical** each wheel is a body of its own on a [Wheel joint](joints.md) to the chassis instead: it spins
+on its axle, slides up and down its sprung suspension and turns as it steers, and meets the ground, kerbs, debris
+and the lip of a ramp as bodies do. See [Physical wheels](#physical-wheels).
 
 You build a vehicle step by step, and you decide what it is: how many wheels, what powers them, and what it
 looks like.
@@ -81,6 +82,11 @@ back, then each further axle behind the last. The front axle steers. A new wheel
 
 The motors all follow the one throttle: each pushes with its own torque up to its own top speed, but they cannot
 be driven separately (no tank steering).
+
+| Setting | Meaning |
+|---|---|
+| **Power** | What powers it: None, Engine or Motors (above). |
+| **Wheels** | **Virtual** (the default): each wheel finds the ground and pushes the chassis there. **Physical**: each wheel a body of its own on a joint to the chassis ([Physical wheels](#physical-wheels)). The engine, gearbox, brakes and steering drive both the same way. |
 
 ### Driving
 
@@ -174,6 +180,7 @@ The tyre's size and how well it grips.
 |---|---|
 | **Radius** / **Width** | The tyre's size, in metres. |
 | **Grip** | Scales the tyre's friction. `1` is a road tyre on tarmac; below `1` is worn, or on a slippery surface. The ground's own friction counts too. |
+| **Mass** | With physical wheels: the wheel's own mass, in kg. A car's is about 20, a truck's 60. |
 
 ### Suspension
 
@@ -209,6 +216,27 @@ With **Colliders** on in the [debug overlays](scene-authoring.md#debug-overlays)
 its tyre as a circle, and its suspension as a line up to where it is attached. The tick on the line marks
 where the wheel bottoms out.
 
+## Physical wheels
+
+With **Wheels: Physical** on the Vehicle, each Wheel becomes a body of its own when the scene runs: a ball of the
+wheel's radius and **Mass**, held to the chassis by a six-axis joint (see [Joints](joints.md)). The joint holds it on
+its axle and lets it spin; lets it slide along the chassis's up within the suspension's **Travel**, on a spring of its
+**Frequency** and **Damping** sized for the weight that corner of the chassis carries (as a virtual wheel's is); and
+turns it about the up as it steers. Its grip is the contact's friction: the tyre's grip, whatever the ground's own.
+
+The engine, the gearbox and the differentials turn the driven wheels with a torque on their axles; each brake holds
+its wheel's axle at rest with at most its torque, and holds a car that has stopped on a slope where it stands. The
+anti-roll bars, a bike's lean and the pitch and roll limit act on the chassis as they do with virtual wheels. The
+Wheel nodes spin, steer and ride their suspension with their bodies, carrying their meshes.
+
+What physical wheels do that virtual ones cannot: roll over what lies on the ground (a log, a kerb, another body),
+drop into a hole the size of a wheel, catch on a ramp's edge, and be hit and pushed by what hits them. What they cost:
+they are bodies and joints the solver works through, so they are less steady than virtual wheels at the extremes —
+a bike leans deeper at speed, and a car on cannon may creep a little on a steep slope. Keep **Wheels: Virtual** for a
+car that only drives on roads; choose physical for one that drives over what its world throws at it.
+
+A raycast or overlap that hits a physical wheel reports its Wheel node; the wheel's `.collider` is the chassis.
+
 ## Physics backends
 
 Every backend builds the vehicle from the same description, using its own native vehicle:
@@ -223,3 +251,7 @@ One tuning drives about the same on all three. Ride height matches to within a c
 distance to about 15%, and top speed after a few seconds to about 25%. The lean controller is the same on
 all three. Only Jolt casts a sphere or a cylinder and models the clutch. See
 [Physics backends](../reference/physics-backends.md#vehicles).
+
+Physical wheels are the same on every backend: bodies and joints of the physics layer, driven by one shared
+drivetrain. Rapier turns a body at most a quarter turn a step, so a physical wheel spinning faster than that has its
+step cut into shorter ones (up to four): a 35 cm wheel then turns freely to about 200 km/h.

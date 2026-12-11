@@ -18,7 +18,7 @@ export const ADD_TYPES = {
         'hollowBox', 'tube', 'pipeBend', 'ladder', 'railing', 'spring', 'torusKnot', 'gear', 'star'],
     environment: ['skybox', 'skyAtmosphere', 'lightProbe', 'exposureVolume', 'giVolume', 'volumetricFog', 'occlusionVolume', 'volumetricClouds', 'landscape'],
     effects: ['decal', 'particleSystem', 'forceField'],
-    simulation: ['collider', 'trigger', 'waterVolume', 'wind', 'weather', 'vehicle', 'cloth'],
+    simulation: ['collider', 'trigger', 'waterVolume', 'wind', 'weather', 'vehicle', 'joint', 'cloth'],
     ui: ['uiCanvas', 'uiWorldRoot', 'uiStackColumn', 'uiStackRow', 'uiSpacer', 'uiGrid', 'uiScroll', 'uiList', 'uiPanel', 'uiText', 'uiImage', 'uiButton', 'uiProgressBar', 'uiSlider', 'uiToggle', 'uiTextInput', 'uiKeyCapture',
         'uiMenu', 'uiDialog', 'uiLabelSlider', 'uiLabelToggle', 'uiLabelBar'],
 };

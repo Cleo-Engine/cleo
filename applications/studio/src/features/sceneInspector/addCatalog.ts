@@ -77,6 +77,7 @@ import {
   newLightOptions,
   lightPresetsFor,
   applyPreset,
+  JointNode,
 } from 'cleo'
 import type EventEmitter from '@cleo/app-kit/utils/eventEmitter'
 import {
@@ -97,7 +98,7 @@ import {
   DirectionalLightIcon, PointLightIcon, SpotlightIcon, AreaLightIcon, LightProbeIcon, ExposureVolumeIcon, ReverbZoneIcon, FootstepsIcon, MusicIcon, DialogueIcon, GiVolumeIcon, VolumetricFogIcon,
   SpriteIcon, AnimatedSpriteIcon, TilemapIcon, NavMeshIcon,
   SkyboxIcon, SkyAtmosphereIcon, SkyLightIcon, CloudsIcon, LandscapeIcon, WindIcon, WeatherIcon,
-  InstancedModelIcon, SoundIcon, AmbientSoundIcon, DecalIcon, ParticlesIcon, ForceFieldIcon, WaterVolumeIcon, OcclusionVolumeIcon, ClothIcon, VehicleIcon,
+  InstancedModelIcon, SoundIcon, AmbientSoundIcon, DecalIcon, ParticlesIcon, ForceFieldIcon, WaterVolumeIcon, OcclusionVolumeIcon, ClothIcon, VehicleIcon, JointIcon,
   SequenceIcon, Camera2DIcon, Room2DIcon, ParallaxLayerIcon, CharacterBody2DIcon, Collider2DIcon, LightOccluder2DIcon, ColliderIcon,
 } from './nodeIcons'
 import { createLandscapeNode } from '../../utils/landscapeSlots'
@@ -816,6 +817,12 @@ export const ADD_ITEMS: AddItem[] = [
     },
   },
   {
+    // A joint, put under the selected node's Collider (the body it moves): a Hinge to the world, its axis the node's
+    // +X, until its Type and Connected to say otherwise (docs/studio/joints.md).
+    id: 'joint', label: 'Joint', icon: JointIcon, category: 'simulation', dimension: '3D',
+    create: async () => new JointNode('joint'),
+  },
+  {
     // A banner held along its top edge. Under a character it becomes a cape (Ride On: Chest).
     id: 'cloth', label: 'Cloth', icon: ClothIcon, category: 'simulation', dimension: '3D',
     create: async () => new ClothNode('cloth'),
@@ -1076,7 +1083,9 @@ export function resolveUIParent(parent: Node, ctx: AddContext, created: Node): N
 /** Create the item, parent it under `parent` and select it. Returns the new node. */
 export async function addItemTo(item: AddItem, parent: Node, ctx: AddContext): Promise<Node> {
   const node = await item.create(ctx);
-  resolveUIParent(parent, ctx, node).addChild(node); // Node.addChild emits SCENE_CHANGED itself
+  // A Joint moves the body of the Collider it is under: added to a node inside one, it goes under that Collider.
+  const target = node instanceof JointNode ? (parent.collider ?? parent) : resolveUIParent(parent, ctx, node);
+  target.addChild(node); // Node.addChild emits SCENE_CHANGED itself
   // A Character (a Vehicle) comes in its Collider: the Character (the Vehicle) is what you go on to set up.
   const setUp = node.character ?? node.children.find(c => c.nodeType === 'vehicle') ?? node;
   ctx.eventEmitter.emit('SELECT_NODE', setUp.id);

@@ -1,6 +1,6 @@
 import {
   LightNode, DirectionalLight, PointLight, Spotlight, AreaLight, CameraNode, Camera, Sprite, SpriteNode, AnimatedSpriteNode,
-  ParallaxLayerNode, TilemapNode, Tilemap, ControllerNode, VehicleNode, WheelNode, UIRootNode,
+  ParallaxLayerNode, TilemapNode, Tilemap, ControllerNode, VehicleNode, WheelNode, UIRootNode, JointNode, JOINT_TYPES,
 } from 'cleo'
 
 // Nodes of each class that declares its inspector properties (src/properties), for the tests that read, write
@@ -33,6 +33,11 @@ const SAMPLES = new Map<Function, () => any[]>([
     return wheel
   })],
   [UIRootNode, () => [new UIRootNode('probe', 'screen'), new UIRootNode('probe', 'world')]],
+  // Its sections follow its type: one of each, limited, sprung and driven (a 6-DOF with every kind of axis).
+  [JointNode, () => JOINT_TYPES.flatMap(jointType => (['speed', 'position'] as const).map(motorMode => Object.assign(new JointNode('probe'), {
+    jointType, motorMode, limited: true, springFrequency: 2,
+    axisModes: ['limited', 'free', 'locked', 'limited', 'free', 'locked'], axisMin: [-0.5, 0, 0, -30, 0, 0], axisMax: [0.5, 0, 0, 30, 0, 0],
+  })))],
 ])
 
 export function declaredSamples(Class: any): any[] {

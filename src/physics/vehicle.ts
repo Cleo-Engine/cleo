@@ -1,8 +1,14 @@
 import { clamp as clampRange } from '../core/math';
 import type { PhysicsWorld } from './pal/world';
-import type { PhysicsBody } from './physicsBody';
-import type { BodyHandle } from './pal/types';
-import { normalizeVehicle, type NormalizedVehicle, type VehicleDesc, type VehicleHandle, type VehicleInput } from './pal/vehicle/vehicleDesc';
+import { PhysicsBody } from './physicsBody';
+import { PhysicsJoint } from './joint';
+import type { PhysicsSystem } from './physicsSystem';
+import type { Node } from '../core/scene/nodes/node';
+import type { BodyHandle, JointAxis, JointHandle } from './pal/types';
+import { normalizeVehicle, wheelRight, type NormalizedVehicle, type VehicleDesc, type VehicleHandle, type VehicleInput } from './pal/vehicle/vehicleDesc';
+import { wheelRestCentre, wheelSprungMass } from './pal/vehicle/jointedVehicle';
+import { basisQuat } from './pal/jointFrames';
+import { rotate } from './pal/shapeBounds';
 import {
     VH_GEAR, VH_RPM, VH_SPEED, W_ANGLE, W_CONTACT, W_LAT_SLIP, W_LENGTH, W_LONG_SLIP, W_NORMAL, W_OMEGA, W_POINT, W_STEER,
     restingState, vehicleStateSize, wheelOffset,
@@ -10,6 +16,18 @@ import {
 
 /** Below this speed (m/s) a throttle the other way reverses instead of braking. */
 const REVERSE_SPEED = 1;
+
+/**
+ * A vehicle's wheels as bodies of their own (VehicleDesc.wheelBodies): each wheel's mass (kg), and the node each
+ * belongs to (what a ray that hits it reports).
+ */
+export interface PhysicalWheels {
+    masses: readonly number[];
+    owners?: readonly (Node | null)[];
+}
+
+/** How far up a tyre's friction is from the tyre curves' grip: what its contact with the ground grips with. */
+const peakOf = (points: readonly (readonly [number, number])[]): number => points.reduce((m, p) => Math.max(m, p[1]), 0);
 
 /** One wheel as a script reads it, after the last step. */
 export interface VehicleWheelState {
@@ -60,13 +78,18 @@ export class Vehicle {
     public autoReverse = true;
 
     private _chassis: PhysicsBody | null = null;
+    private _system: PhysicsSystem | null = null;
     private _world: PhysicsWorld | null = null;
-    private _built: { handle: VehicleHandle; chassis: BodyHandle } | null = null;
+    private _built: { handle: VehicleHandle; chassis: BodyHandle; wheels: BodyHandle[] } | null = null;
+    /** Physical wheels: their bodies and joints while it is in a world. */
+    private _wheelBodies: PhysicsBody[] = [];
+    private _wheelJoints: PhysicsJoint[] = [];
     private readonly _state: number[];
     private readonly _input: VehicleInput = { forward: 0, right: 0, brake: 0, handBrake: 0 };
     private readonly _wheels: VehicleWheelState[];
 
-    constructor(desc: Omit<VehicleDesc, 'chassis'>) {
+    /** `physical`: its wheels are bodies on joints (jointedVehicle.ts); without it, virtual wheels. */
+    constructor(desc: Omit<VehicleDesc, 'chassis'>, public readonly physical: PhysicalWheels | null = null) {
         this.vehicle = normalizeVehicle(desc);
         this._state = new Array<number>(vehicleStateSize(this.vehicle.wheels.length)).fill(0);
         restingState(this.vehicle.wheels.map(w => w.suspensionMaxLength), this._state);
@@ -100,12 +123,17 @@ export class Vehicle {
     /** The raw state rows (pal/vehicle/vehicleState.ts). */
     public get state(): readonly number[] { return this._state; }
 
+    /** Physical wheels: each wheel's body and joint, in the wheels' order, while it is in a world (empty otherwise). */
+    public get wheelBodies(): readonly PhysicsBody[] { return this._wheelBodies; }
+    public get wheelJoints(): readonly PhysicsJoint[] { return this._wheelJoints; }
+
     // ---- for PhysicsSystem ----
 
-    /** Carry `chassis` (a dynamic body). */
-    public _attach(chassis: PhysicsBody): void {
+    /** Carry `chassis` (a dynamic body), in `system`'s world (what physical wheels are added to). */
+    public _attach(chassis: PhysicsBody, system: PhysicsSystem | null = null): void {
         if (this._chassis !== chassis) this._unbuild();
         this._chassis = chassis;
+        this._system = system;
     }
 
     public _detach(): void {
@@ -121,10 +149,19 @@ export class Vehicle {
         const body = this._chassis;
         const world = body?.world ?? null;
         if (!body || !world || !(body.mass > 0)) { this._unbuild(); return; }
-        if (!this._built || this._world !== world || this._built.chassis !== body.handle || !world.hasBody(this._built.chassis)) {
+        if (!this._built || this._world !== world || this._built.chassis !== body.handle || !world.hasBody(this._built.chassis)
+            || this._built.wheels.some(h => !world.hasBody(h))) {
             this._unbuild();
             try {
-                this._built = { handle: world.createVehicle({ ...this.vehicle, lean: this.vehicle.lean ?? undefined, chassis: body.handle }), chassis: body.handle };
+                const wheels = this.physical ? this._buildWheels(body, world) : null;
+                if (this.physical && !wheels) return;
+                this._built = {
+                    handle: world.createVehicle({
+                        ...this.vehicle, lean: this.vehicle.lean ?? undefined, chassis: body.handle,
+                        ...(wheels ? { wheelBodies: wheels.bodies, wheelJoints: wheels.joints } : {}),
+                    }),
+                    chassis: body.handle, wheels: wheels ? wheels.bodies : [],
+                };
                 this._world = world;
             } catch {
                 this._built = null;
@@ -174,11 +211,79 @@ export class Vehicle {
         out.handBrake = clamp(this.handBrake, 0, 1);
     }
 
+    /**
+     * Physical wheels in `world`: a body per wheel at its centre (fully extended, turned as the chassis is), on a joint
+     * that holds it on its axle (X: the chassis's up × forward), lets it slide up its suspension (Y: from full extension
+     * up its travel, sprung for the mass that point of the chassis carries) and turns it about its up as it steers.
+     * Null when they cannot be built (no system to add them to, a joint not made).
+     */
+    private _buildWheels(chassis: PhysicsBody, world: PhysicsWorld): { bodies: BodyHandle[]; joints: JointHandle[] } | null {
+        const system = this._system, physical = this.physical;
+        if (!system || !physical) return null;
+        const v = this.vehicle, n = v.wheels.length;
+        const up = v.up, left = wheelRight(v).map(x => -x);
+        // The joints' frame: X the axle, Y the up, Z forward (in the chassis, and in the wheel, made turned as it).
+        const frame = basisQuat(left, up, [left[1] * up[2] - left[2] * up[1], left[2] * up[0] - left[0] * up[2], left[0] * up[1] - left[1] * up[0]]);
+        const mp = world.getMassProperties(chassis.handle, { mass: 0, centerOfMass: [0, 0, 0], inertia: [0, 0, 0] });
+        const cp = chassis.position.toArray(), cq = chassis.quaternion.toArray();
+        const cv = chassis.velocity.toArray(), cw = chassis.angularVelocity.toArray();
+        const com = [0, 0, 0, 0, 0, 0, 1];
+        world.getColliderFrame(chassis.handle, com);
+        // A wheel's body is a sphere of its radius. A cylinder across the axle (the tyre's shape) pulled the car to one
+        // side at speed on Rapier and Jolt (its contacts with the ground are not even across its width), and rolls on
+        // cannon as the polyhedron it is made of; a sphere rolls true on all three, and leans with a bike.
+        for (let i = 0; i < n; i++) {
+            const w = v.wheels[i], centre = wheelRestCentre(w);
+            const at = rotate(cq, centre[0], centre[1], centre[2], [0, 0, 0]);
+            const p = [cp[0] + at[0], cp[1] + at[1], cp[2] + at[2]];
+            const owner = physical.owners?.[i] ?? null;
+            const wheel = new PhysicsBody({
+                name: owner?.name ?? `wheel ${i + 1}`, owner, mass: Math.max(0.1, physical.masses[i] ?? 20),
+                position: p, quaternion: cq, linearDamping: 0, angularDamping: 0,
+                friction: peakOf(w.longitudinalFriction), restitution: 0, frictionCombine: 'max',
+                group: chassis.collisionFilterGroup, mask: chassis.collisionFilterMask, motionQuality: 'linearCast',
+            });
+            wheel.addCollider({ shape: { kind: 'sphere', radius: w.radius } });
+            system.addBody(wheel);
+            // Moving as that point of the chassis does.
+            const rx = p[0] - com[0], ry = p[1] - com[1], rz = p[2] - com[2];
+            wheel.velocity.set(cv[0] + cw[1] * rz - cw[2] * ry, cv[1] + cw[2] * rx - cw[0] * rz, cv[2] + cw[0] * ry - cw[1] * rx);
+            this._wheelBodies.push(wheel);
+            const travel = Math.max(0, w.suspensionMaxLength - w.suspensionMinLength);
+            const sprung = wheelSprungMass(v, i, mp.mass, mp.inertia, mp.centerOfMass);
+            const suspension: JointAxis = {
+                mode: 'limited', min: 0, max: Math.max(travel, 1e-4),
+                motor: {
+                    mode: 'position', target: 0, frequency: w.suspensionFrequency, damping: w.suspensionDamping, mass: sprung,
+                    maxForce: Number.isFinite(w.maxSuspensionForce) ? w.maxSuspensionForce : 1e9,
+                },
+            };
+            const joint = new PhysicsJoint({
+                kind: 'sixDof', frameA: { position: [0, 0, 0], rotation: [frame[0], frame[1], frame[2], frame[3]] },
+                frameB: { position: centre, rotation: [frame[0], frame[1], frame[2], frame[3]] },
+                axes: [{ mode: 'locked' }, suspension, { mode: 'locked' }, { mode: 'free' }, { mode: 'locked', offset: 0 }, { mode: 'locked' }],
+                swing: 'pyramid', collideConnected: false,
+            });
+            system.attachJoint(joint, wheel, chassis);
+            joint._sync();
+            this._wheelJoints.push(joint);
+        }
+        const joints = this._wheelJoints.map(j => j.handle);
+        if (joints.some(j => j === null)) return null;
+        return { bodies: this._wheelBodies.map(b => b.handle), joints: joints as JointHandle[] };
+    }
+
     private _unbuild(): void {
         if (this._built && this._world) {
             try { this._world.destroyVehicle(this._built.handle); } catch { /* went with its world */ }
         }
         this._built = null;
         this._world = null;
+        // Physical wheels go with it (made again where the chassis is when it is built again).
+        const system = this._system;
+        for (const j of this._wheelJoints) system ? system.detachJoint(j) : j._detach();
+        for (const b of this._wheelBodies) system?.removeBody(b);
+        this._wheelJoints = [];
+        this._wheelBodies = [];
     }
 }

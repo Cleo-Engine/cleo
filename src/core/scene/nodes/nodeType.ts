@@ -12,7 +12,7 @@ export type NodeType = 'node' | 'model' | 'instancedModel' | 'light' | 'lightPro
   | 'reverbZone' | 'footsteps' | 'music' | 'dialogue'
   | 'sequence'
   | 'camera2D' | 'room2D' | 'parallaxLayer' | 'lightOccluder2D' | 'characterBody2D' | 'body2D' | 'area2D'
-  | 'collider' | 'trigger' | 'vehicle' | 'wheel' | 'playerSpawn'
+  | 'collider' | 'trigger' | 'vehicle' | 'wheel' | 'joint' | 'playerSpawn'
   | 'uiRoot' | 'uiPanel' | 'uiText' | 'uiImage' | 'uiButton' | 'uiStack' | 'uiSpacer' | 'uiGrid' | 'uiScroll' | 'uiList'
   | 'uiProgressBar' | 'uiSlider' | 'uiToggle' | 'uiTextInput' | 'uiKeyCapture';
 
@@ -30,6 +30,7 @@ export function isUINodeType(type: string): boolean { return UI_NODE_TYPES.has(t
 import type { CharacterBody2DNode } from './characterBody2DNode';
 import type { Camera2DNode } from './camera2DNode';
 import type { VehicleNode } from './vehicleNode';
+import type { JointNode } from './jointNode';
 
 /** A 2D character body (feature `physics2d`). */
 export function isCharacterBody2D(node: unknown): node is CharacterBody2DNode {
@@ -44,4 +45,9 @@ export function isCamera2D(node: unknown): node is Camera2DNode {
 /** A vehicle (feature `vehicles`): a controller may control one. */
 export function isVehicle(node: unknown): node is VehicleNode {
   return (node as { nodeType?: unknown } | null | undefined)?.nodeType === 'vehicle';
+}
+
+/** A joint (feature `joints`). */
+export function isJoint(node: unknown): node is JointNode {
+  return (node as { nodeType?: unknown } | null | undefined)?.nodeType === 'joint';
 }

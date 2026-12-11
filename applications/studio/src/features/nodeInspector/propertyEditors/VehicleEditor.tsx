@@ -67,6 +67,7 @@ export function VehicleEditor(props: { node: VehicleNode }) {
             {n.drivetrain === 'none' && <p className='text-ui-sm text-muted mb-2'>Nothing drives it: it rolls, steers and brakes.</p>}
             {n.drivetrain === 'motors' && <p className='text-ui-sm text-muted mb-2'>Each wheel's motor (torque, top speed) is set on the wheel. A wheel with no torque only rolls.</p>}
             {n.drivetrain === 'engine' && n.wheels.every(w => !w.driven) && <p className='text-ui-sm text-warning mb-2'>Mark the wheels the engine turns as Driven, on each wheel.</p>}
+            {n.wheelMode === 'physical' && <p className='text-ui-sm text-muted mb-2'>Each wheel is a body of its own on a joint to the chassis, rolling over what lies on the ground: set its Mass on the wheel.</p>}
           </DeclaredSection>
           <DeclaredSection node={n} title='Driving' />
           <DeclaredSection node={n} title='Engine' />

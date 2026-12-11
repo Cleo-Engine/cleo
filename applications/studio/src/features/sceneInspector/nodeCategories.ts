@@ -29,7 +29,7 @@ export const NODE_CATEGORY: Record<NodeType, IconCategory> = {
   // Effects
   decal: 'effects', particleSystem: 'effects', forceField: 'effects',
   // Physics
-  collider: 'physics', trigger: 'physics', cloth: 'physics', vehicle: 'physics', wheel: 'physics',
+  collider: 'physics', trigger: 'physics', cloth: 'physics', vehicle: 'physics', wheel: 'physics', joint: 'physics',
   // 2D
   sprite: 'twoD', animatedSprite: 'twoD', tilemap: 'twoD', camera2D: 'twoD', room2D: 'twoD', parallaxLayer: 'twoD',
   characterBody2D: 'twoD', body2D: 'twoD', lightOccluder2D: 'twoD', area2D: 'twoD',

@@ -1,6 +1,6 @@
 import {
-  ModelNode, AnimatedModel, AnimatedSpriteNode, SoundNode, MusicNode, DialogueNode, ownedSoundsGroup, isEditorOwnedName,
-  splitEventName, eventChannelOr, MUSIC_EVENTS, DIALOGUE_EVENTS, ANIMATION_CHANNEL,
+  ModelNode, AnimatedModel, AnimatedSpriteNode, SoundNode, MusicNode, DialogueNode, JointNode, ownedSoundsGroup, isEditorOwnedName,
+  splitEventName, eventChannelOr, MUSIC_EVENTS, DIALOGUE_EVENTS, JOINT_EVENTS, ANIMATION_CHANNEL,
   type Node, type AnimationStateMachine, type NameKind,
 } from 'cleo'
 import { skinnedModelNodeOf } from '../../../utils/models'
@@ -263,6 +263,8 @@ export function eventChoices(root: Node, listening: boolean): PickChoice[] {
         const tch = eventChannelOr(track.channel, ch)
         for (const e of track.events) add(tch, e.name, `${n.name} · ${track.name}`)
       }
+    } else if (n instanceof JointNode) {
+      for (const e of JOINT_EVENTS) add(n.eventChannel, e, n.name)
     } else if (n instanceof DialogueNode) {
       for (const e of DIALOGUE_EVENTS) add(n.eventChannel, e, n.name)
       for (const line of n.dialogue.lines) if (line.event) add(n.eventChannel, line.event, n.name)

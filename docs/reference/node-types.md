@@ -14,7 +14,7 @@ type NodeType =
   | 'particleSystem' | 'forceField' | 'waterVolume' | 'occlusionVolume' | 'exposureVolume' | 'volumetricFog'
   | 'fluidVolume' | 'cloth' | 'giVolume' | 'reverbZone' | 'footsteps' | 'music' | 'dialogue' | 'sequence'
   | 'camera2D' | 'room2D' | 'parallaxLayer' | 'lightOccluder2D' | 'characterBody2D' | 'body2D' | 'area2D'
-  | 'collider' | 'trigger' | 'vehicle' | 'wheel' | 'playerSpawn'
+  | 'collider' | 'trigger' | 'vehicle' | 'wheel' | 'joint' | 'playerSpawn'
   | 'uiRoot' | 'uiPanel' | 'uiText' | 'uiImage' | 'uiButton' | 'uiStack' | 'uiSpacer'
   | 'uiProgressBar' | 'uiSlider' | 'uiToggle' | 'uiTextInput';
 ```
@@ -84,6 +84,7 @@ Feature `vehicles`. See [Vehicles](../studio/vehicles.md).
 
 ```ts
 drivetrain: 'none' | 'engine' | 'motors'           // 'drive' before 2026-11-19, still read
+wheelMode: 'virtual' | 'physical'                   // physical: each wheel a body on a joint
 parked: boolean                                      // brakes on, nothing drives it
 maxTorque: number ; minRpm: number ; maxRpm: number ; clutchStrength: number
 gearRatios: number[] ; reverseRatio: number ; finalDrive: number
@@ -116,6 +117,33 @@ suspensionFrequency: number ; suspensionDamping: number
 steerAngle: number               // degrees; 0 does not steer
 driven: boolean ; brakeTorque: number ; handBrakeTorque: number   // driven: the Engine drive
 motorTorque: number ; motorTopSpeed: number                         // the Motors drive; top speed in m/s at the rim
+mass: number                     // kg, with physical wheels
+```
+
+### JointNode — `'joint'`
+
+A joint holding the body of the Collider it is under (A) to another Collider's (`connectedId`) or to the world. Where
+it is when the scene starts is the joint; its +X the main axis, +Y the second. Feature `joints`. See
+[Joints](../studio/joints.md).
+
+```ts
+jointType: 'fixed' | 'hinge' | 'slider' | 'ball' | 'coneTwist' | 'distance' | 'wheel' | 'sixDof'
+connectedId: string | null       // the node whose Collider is B; null: the world
+collideConnected: boolean ; enabled: boolean ; channel: string     // channel: '' = 'joint'
+limited: boolean ; minAngle: number ; maxAngle: number             // hinge, degrees
+minPosition: number ; maxPosition: number                          // slider, metres
+swingLimit: number ; twistLimit: number                            // cone-twist, degrees
+minLength: number ; maxLength: number ; otherEnd: [x, y, z]        // distance (otherEnd in its own frame)
+axisModes: ('locked' | 'free' | 'limited')[] ; axisMin: number[] ; axisMax: number[]   // 6-DOF
+springFrequency: number ; springDamping: number                    // soft sliding limits
+suspensionTravel: number ; suspensionFrequency: number ; suspensionDamping: number ; sprungMass: number ; steerAngle: number   // wheel
+motorMode: 'off' | 'speed' | 'position' ; motorTarget: number ; motorMaxForce: number
+motorFrequency: number ; motorDamping: number ; motorAxis: number ; friction: number
+breakForce: number ; breakTorque: number                           // N, N·m; 0 never
+get angle: number ; get displacement: number ; get speed: number ; get force: number ; get torque: number
+get broken: boolean ; get joint: PhysicsJoint | null ; get connected: Node | null
+positionOf(axis): number ; setMotorTarget(v): void ; setSteer(degrees): void
+rebuild(): void ; reconnect(): void
 ```
 
 Full API: [Node API](../scripting/node-api.md), [Lifecycle](../scripting/lifecycle.md),

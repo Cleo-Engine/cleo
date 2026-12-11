@@ -58,6 +58,11 @@ export function isChannelName(name: string): boolean {
     return CHANNEL_NAME.test(name);
 }
 
+/** The channel `raw` names when it can name one, else `fallback`: how a node reads the Channel typed into it. */
+export function eventChannelOr(raw: string | null | undefined, fallback: string): string {
+    return typeof raw === 'string' && raw !== '' && isChannelName(raw) ? raw : fallback;
+}
+
 /** One name or several, as listening takes them: each name once, in order. Throws on an empty list. */
 export function eventNames(names: string | readonly string[], what = 'Listening'): readonly string[] {
     if (typeof names === 'string') return [names];

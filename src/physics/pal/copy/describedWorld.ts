@@ -2,6 +2,7 @@ import type { ReplicaFloater } from '../replication';
 import type { BodyDesc, BodyHandle, JointHandle, Out, PhysicsEventKind } from '../types';
 import type { PhysicsWorld } from '../world';
 import type { CopiedVehicles } from '../vehicle/vehicleCopy';
+import type { ReplicaJoints } from '../joint/jointCopy';
 
 // A world copied into the physics worker BY DESCRIPTION (describedMirror.ts, describedReplica.ts): each body
 // as the description it was made from, each joint as the record it was built from, so the worker's copy is
@@ -12,10 +13,11 @@ import type { CopiedVehicles } from '../vehicle/vehicleCopy';
 /** What a joint was built from, its bodies named by handle (a backend's own record, with frames kept). */
 export interface DescribedJointRecord {
     a: BodyHandle;
-    b: BodyHandle;
+    /** Null: a general joint to the static world. */
+    b: BodyHandle | null;
 }
 
-export interface DescribedWorld<J extends DescribedJointRecord = DescribedJointRecord> extends PhysicsWorld, CopiedVehicles {
+export interface DescribedWorld<J extends DescribedJointRecord = DescribedJointRecord> extends PhysicsWorld, CopiedVehicles, ReplicaJoints {
     /** What a body is made of now, as a description a copy can build it from (at its current pose). */
     descOf(h: BodyHandle): BodyDesc;
     /** Bumped by every change to what the body is made of (colliders, layers, response, reporting). */

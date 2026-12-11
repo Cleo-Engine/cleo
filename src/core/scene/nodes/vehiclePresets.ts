@@ -30,6 +30,8 @@ export interface WheelSlot {
     suspensionTravel: number; suspensionLength: number; suspensionFrequency: number; suspensionDamping: number;
     steerAngle: number; driven: boolean; brakeTorque: number; handBrakeTorque: number;
     motorTorque: number; motorTopSpeed: number;
+    /** kg: the wheel's own mass, when the vehicle's wheels are physical. */
+    mass: number;
 }
 
 export interface VehiclePreset extends Preset<VehicleSettings> {
@@ -51,7 +53,7 @@ const WHEEL: Omit<WheelSlot, 'name' | 'position'> = {
     radius: 0.35, width: 0.25, grip: 1,
     suspensionTravel: 0.3, suspensionLength: 0.5, suspensionFrequency: 1.5, suspensionDamping: 0.5,
     steerAngle: 0, driven: false, brakeTorque: 1500, handBrakeTorque: 0,
-    motorTorque: 0, motorTopSpeed: 27.8,
+    motorTorque: 0, motorTopSpeed: 27.8, mass: 20,
 };
 
 type SlotSpec = Partial<WheelSlot> & { name: string; position: [number, number, number] };
@@ -102,21 +104,21 @@ const LAYOUTS: Record<string, { chassis: VehiclePreset['chassis']; wheels: Wheel
     },
     sportsCar: {
         chassis: { mass: 1300, size: [1.9, 0.5, 4.4] },
-        wheels: slots({ radius: 0.34, width: 0.3, grip: 1.15, suspensionTravel: 0.2, suspensionLength: 0.4, suspensionFrequency: 2.2, suspensionDamping: 0.6, brakeTorque: 3000 }, [
+        wheels: slots({ radius: 0.34, width: 0.3, grip: 1.15, suspensionTravel: 0.2, suspensionLength: 0.4, suspensionFrequency: 2.2, suspensionDamping: 0.6, brakeTorque: 3000, mass: 18 }, [
             ...axle('front', 0.85, -0.4, 1.4, { steerAngle: 28 }),
             ...axle('rear', 0.85, -0.4, -1.35, { driven: true, handBrakeTorque: 4000 }),
         ]),
     },
     kart: {
         chassis: { mass: 150, size: [1.0, 0.2, 1.5] },
-        wheels: slots({ radius: 0.14, width: 0.15, suspensionTravel: 0.03, suspensionLength: 0.08, suspensionFrequency: 4, suspensionDamping: 0.7, brakeTorque: 300 }, [
+        wheels: slots({ radius: 0.14, width: 0.15, suspensionTravel: 0.03, suspensionLength: 0.08, suspensionFrequency: 4, suspensionDamping: 0.7, brakeTorque: 300, mass: 6 }, [
             ...axle('front', 0.5, -0.15, 0.55, { steerAngle: 25 }),
             ...axle('rear', 0.5, -0.15, -0.55, { motorTorque: 60, motorTopSpeed: 16.7, handBrakeTorque: 500 }),
         ]),
     },
     truck: {
         chassis: { mass: 8000, size: [2.4, 1.2, 8] },
-        wheels: slots({ radius: 0.5, width: 0.4, suspensionTravel: 0.25, suspensionLength: 0.55, suspensionFrequency: 1.2, brakeTorque: 8000 }, [
+        wheels: slots({ radius: 0.5, width: 0.4, suspensionTravel: 0.25, suspensionLength: 0.55, suspensionFrequency: 1.2, brakeTorque: 8000, mass: 60 }, [
             ...axle('front', 1.0, -0.8, 3.0, { steerAngle: 35 }),
             ...axle('rear 1', 1.0, -0.8, -1.6, { driven: true, handBrakeTorque: 12000 }),
             ...axle('rear 2', 1.0, -0.8, -2.9, { driven: true, handBrakeTorque: 12000 }),
@@ -124,14 +126,14 @@ const LAYOUTS: Record<string, { chassis: VehiclePreset['chassis']; wheels: Wheel
     },
     bus: {
         chassis: { mass: 12000, size: [2.5, 1.6, 11] },
-        wheels: slots({ radius: 0.5, width: 0.35, suspensionTravel: 0.2, suspensionLength: 0.5, suspensionFrequency: 1.1, brakeTorque: 10000 }, [
+        wheels: slots({ radius: 0.5, width: 0.35, suspensionTravel: 0.2, suspensionLength: 0.5, suspensionFrequency: 1.1, brakeTorque: 10000, mass: 80 }, [
             ...axle('front', 1.05, -1.0, 3.6, { steerAngle: 35 }),
             ...axle('rear', 1.05, -1.0, -2.6, { driven: true, handBrakeTorque: 15000 }),
         ]),
     },
     offRoad: {
         chassis: { mass: 900, size: [1.7, 0.5, 3.2] },
-        wheels: slots({ radius: 0.42, width: 0.32, grip: 0.9, suspensionTravel: 0.45, suspensionLength: 0.75, suspensionFrequency: 1.2, suspensionDamping: 0.45, driven: true }, [
+        wheels: slots({ radius: 0.42, width: 0.32, grip: 0.9, suspensionTravel: 0.45, suspensionLength: 0.75, suspensionFrequency: 1.2, suspensionDamping: 0.45, driven: true, mass: 30 }, [
             ...axle('front', 0.8, -0.55, 1.15, { steerAngle: 32 }),
             ...axle('rear', 0.8, -0.55, -1.15, { handBrakeTorque: 3000 }),
         ]),
@@ -140,14 +142,14 @@ const LAYOUTS: Record<string, { chassis: VehiclePreset['chassis']; wheels: Wheel
         // The body rides low between the wheels (their springs are attached above its middle), as a motorcycle's
         // does: a high one pulls wheelies under throttle.
         chassis: { mass: 220, size: [0.35, 0.6, 1.8] },
-        wheels: slots({ radius: 0.32, width: 0.15, suspensionFrequency: 1.8, suspensionDamping: 0.6 }, [
+        wheels: slots({ radius: 0.32, width: 0.15, suspensionFrequency: 1.8, suspensionDamping: 0.6, mass: 12 }, [
             { name: 'front', position: [0, -0.3, 0.7], steerAngle: 30 },
             { name: 'rear', position: [0, -0.3, -0.7], driven: true, brakeTorque: 800 },
         ]),
     },
     trailer: {
         chassis: { mass: 600, size: [1.6, 0.6, 2.4] },
-        wheels: slots({ suspensionTravel: 0.25, suspensionLength: 0.45, suspensionFrequency: 1.6, brakeTorque: 800, handBrakeTorque: 1500 }, [
+        wheels: slots({ suspensionTravel: 0.25, suspensionLength: 0.45, suspensionFrequency: 1.6, brakeTorque: 800, handBrakeTorque: 1500, mass: 30 }, [
             ...axle('axle', 0.75, -0.5, -0.2),
         ]),
     },

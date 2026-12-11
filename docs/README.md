@@ -31,7 +31,8 @@ After that the two halves are independent, and you can read either first:
 | [Models and materials](studio/models-and-materials.md) | Importing meshes, retargeting animation, LODs, the material editor, textures |
 | [Physics](studio/physics.md) | Rigid bodies, triggers, colliders, convex hulls, ragdolls |
 | [Reactions](studio/reactions.md) | Reactive ragdolls: how characters take hits, stagger, fall, protect themselves and get up; the test bench |
-| [Vehicles](studio/vehicles.md) | Cars on virtual wheels: engine, gearbox, suspension, tyres, on every backend |
+| [Vehicles](studio/vehicles.md) | Cars on virtual or physical wheels: engine, gearbox, suspension, tyres, on every backend |
+| [Joints](studio/joints.md) | Hinges, sliders, ropes, springs and wheels joining bodies to each other or to the world |
 | [Animation](studio/animation.md) | Clips, state machines and controllers, layers and bone masks, poses, action slots, blend spaces, foot IK, sockets, events, root motion |
 | [AI brains](studio/ai-brains.md) | The `.brain` asset and the Behaviour / Goals / Fuzzy canvases |
 | [AI agents](studio/ai-agents.md) | The Controller node, perception, steering, navmesh baking |

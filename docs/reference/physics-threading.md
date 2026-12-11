@@ -99,7 +99,7 @@ which: *replies · shared memory* or *messages*.
 
 At a steady frame rate each step is exactly the frame's delta, and the engine's tests hold the worker to
 the inline step bit for bit on two mixed scenes (`tests/physicsWorkerParity.test.ts`,
-`tests/physicsGoldenB.test.ts`, which adds ragdolls, offset centres of mass, continuous triggers and
+`examples/dungeon/tests/physicsGoldenB.test.ts`, which adds ragdolls, offset centres of mass, continuous triggers and
 pooled foliage).
 `tests/physicsWorkerSmoothness.test.ts` covers how bodies are drawn on uneven frames, through late steps,
 and under scripts that move them.
@@ -124,6 +124,16 @@ switched kinematic back with the dynamic ones, since the engine moves it there b
 ragdoll's bodies carry their `inertia`, `selfFilter` and `motionQuality` in their descriptions, and its joints
 their `priority`, `positionIterations` and twist range in their records: the worker's copy is built with the
 same.
+
+## General joints
+
+A general joint (a [Joint node](../studio/joints.md)'s, a physical wheel's, a hitch's) is copied as the record it
+was made from, with the bodies. What changes on it afterwards — a motor, a held offset (a wheel's steering), on or
+off, broken — goes with the next step as one row per joint it changed on (`pal/joint/jointCopy.ts` `JointMirror`,
+by a version each joint counts its changes with), applied after the joint adds. Each step sends back, for the joints
+that are measured (a break threshold, or `report`), their force, torque and flags: the main thread's `readJoint`
+answers from them, and a joint that broke in the worker is broken on the main thread too. A physical-wheel vehicle
+runs in the worker's world, where it steps; its wheels' bodies and joints copy as any others.
 
 ## Measurements
 

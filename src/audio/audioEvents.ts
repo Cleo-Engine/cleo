@@ -9,7 +9,7 @@
  */
 
 import { ANY_EVENT } from '../core/events/emitter';
-import { isChannelName, resolveEvent, hasScriptListeners } from '../core/events/hub';
+import { resolveEvent, hasScriptListeners } from '../core/events/hub';
 
 /** The channel a Music node fires on unless it names another. */
 export const MUSIC_CHANNEL = 'music';
@@ -24,10 +24,7 @@ export type MusicEventName = typeof MUSIC_EVENTS[number];
 export const DIALOGUE_EVENTS = ['DialogueStart', 'Line', 'LineEnd', 'DialogueEnd'] as const;
 export type DialogueEventName = typeof DIALOGUE_EVENTS[number];
 
-/** The channel `raw` names when it can name one, else `fallback`: how a node reads the Channel typed into it. */
-export function eventChannelOr(raw: string | null | undefined, fallback: string): string {
-    return typeof raw === 'string' && raw !== '' && isChannelName(raw) ? raw : fallback;
-}
+export { eventChannelOr } from '../core/events/hub';
 
 /** What a music event carries. */
 export interface MusicEventInfo {

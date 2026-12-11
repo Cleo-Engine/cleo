@@ -10,7 +10,7 @@
 /** Fields at the top level of a serialized node (and properties of a live one) holding another node's id. */
 export const NODE_REF_KEYS: readonly string[] = [
     'followId', 'lookAtId', 'cameraNodeId', 'uiTargetId', 'focusTargetId',
-    'controlledId', 'possessedId', 'aimSourceId', 'navMeshId', 'hitchTarget',
+    'controlledId', 'possessedId', 'aimSourceId', 'navMeshId', 'hitchTarget', 'connectedId',
 ];
 
 /** What a socket attachment and an animator variable binding say instead of an id: relationships, never rewritten. */

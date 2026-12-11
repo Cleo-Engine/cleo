@@ -4,9 +4,11 @@ import type { LandedBody, MirrorDiff, ReplicaReport, WorldMirror } from '../repl
 import type { CannonWorld } from './cannonWorld';
 import { VehicleMirror } from '../vehicle/vehicleCopy';
 import { DriveMirror } from '../drive/driveCopy';
+import { JointMirror } from '../joint/jointCopy';
+import { CleoJoint } from './cannonJoints';
 import {
     BODY_ROW, STATE_STRIDE, WRITE_ANGVEL, WRITE_FORCE, WRITE_POSE, WRITE_SLEEP, WRITE_TORQUE, WRITE_VEL,
-    encodeConfig, encodeConstraint, isCharacterBody, readState, shapeBuffers, type CannonChanges, type Op,
+    encodeConfig, encodeConstraint, isCharacterBody, readState, shapeBuffers, type CannonChanges, type ConstraintDef, type Op,
 } from './replicaCodec';
 
 // The main thread's end of the cannon world's copy in the physics worker (see pal/replication.ts).
@@ -49,10 +51,12 @@ export class CannonMirror implements WorldMirror {
 
     private readonly _vehicles: VehicleMirror;
     private readonly _drives: DriveMirror;
+    private readonly _jointInputs: JointMirror;
 
     constructor(private readonly _world: CannonWorld) {
         this._vehicles = new VehicleMirror(_world, h => this.slotOf(h));
         this._drives = new DriveMirror(_world, h => this.slotOf(h));
+        this._jointInputs = new JointMirror(_world);
     }
 
     public handleOf(slot: number): BodyHandle | undefined {
@@ -135,7 +139,8 @@ export class CannonMirror implements WorldMirror {
         for (const [c, id] of this._constraintIds) if (!live.has(c)) { constraintRemoves.push({ op: 'removeConstraint', id }); this._constraintIds.delete(c); }
         for (const c of world.constraints) {
             if (this._constraintIds.has(c)) continue;
-            const def = encodeConstraint(c, b => this._slotOf.get(b));
+            // A general joint (before the original kinds: it is none of them) goes as its record, in its place in the order.
+            const def = c instanceof CleoJoint ? this._encodeJoint(c) : encodeConstraint(c, b => this._slotOf.get(b));
             if (!def) continue;
             const id = this._nextConstraint++;
             this._constraintIds.set(c, id);
@@ -143,10 +148,10 @@ export class CannonMirror implements WorldMirror {
         }
 
         const ops = [...constraintRemoves, ...removes, ...adds, ...configs, ...constraintAdds];
-        const drives = this._drives.diff();
+        const drives = this._drives.diff(), joints = this._jointInputs.diff();
         const changes: CannonChanges = {
             ops, writes: Float64Array.from(writes), writeCount: writes.length / (STATE_STRIDE + 2), vehicles: this._vehicles.diff(),
-            ...(drives ? { drives } : {}),
+            ...(drives ? { drives } : {}), ...(joints ? { joints } : {}),
         };
         const transfer: ArrayBuffer[] = [changes.writes.buffer as ArrayBuffer];
         for (const op of ops) if (op.op === 'addBody' || op.op === 'config') {
@@ -154,6 +159,14 @@ export class CannonMirror implements WorldMirror {
             if (op.op === 'addBody') transfer.push(op.state.buffer as ArrayBuffer);
         }
         return { changes, transfer, ops: ops.length, writes: changes.writeCount, released };
+    }
+
+    /** A general joint as the worker's copy builds it: B's slot, or -1 for the world's anchor. */
+    private _encodeJoint(c: CleoJoint): ConstraintDef | null {
+        const a = this._slotOf.get(c.bodyA);
+        const b = c.bodyB === this._world.anchor ? -1 : this._slotOf.get(c.bodyB);
+        if (a === undefined || b === undefined) return null;
+        return { t: 'cleo', a, b, joint: c.handle, record: c.record, collide: c.collideConnected };
     }
 
     /** The numbers a body's configuration is compared by (see CFG_BASE). */
@@ -232,6 +245,7 @@ export class CannonMirror implements WorldMirror {
             else this._world.raise(kind, a.id as BodyHandle, c.id as BodyHandle);
         }
         this._vehicles.apply(report.vehicles);
+        this._jointInputs.apply(report.joints);
         this._world.time = report.time;
         // The bodies were written behind the world's back: what caches their state must read it again.
         this._world.touch();
@@ -240,6 +254,7 @@ export class CannonMirror implements WorldMirror {
     public clear(): void {
         this._vehicles.clear();
         this._drives.clear();
+        this._jointInputs.clear();
         this._slotOf.clear();
         this._slots.length = 0;
         this._freeSlots.length = 0;

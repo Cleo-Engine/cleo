@@ -320,6 +320,7 @@ cloth they act on. A 2D scene's are in [2D](#2d).
 | **Weather** | A `40 × 20 × 40` box of rain or snow on the landscape and the plants inside it, and falling through it if you ask (**Falling**). Size it with the face handles; the presets set the weather. |
 | **Cloth** | A cloth that hangs, swings and blows in the wind, experimental: a 0.9 × 1.2 m banner held along its top edge. Under a character, set **Ride On** to make it a cape. |
 | **Vehicle** | A 1200 kg box [chassis](vehicles.md) (a Collider, no mesh) holding an empty Vehicle. Add its wheels and choose its drive from the Vehicle's Properties; the meshes are yours. |
+| **Joint** | A [joint](joints.md): a Hinge holding the selected Collider to the world, where the node is, its axis the node's X. Choose its Type, and **Connected to** another Collider to join the two. |
 
 ### UI — Layout
 

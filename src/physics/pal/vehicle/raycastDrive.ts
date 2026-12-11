@@ -4,6 +4,7 @@ import type { Out, V3 } from '../types';
 import type { NormalizedVehicle, NormalizedWheel, VehicleInput } from './vehicleDesc';
 import { wheelRight } from './vehicleDesc';
 import { LeanController, leanSteerLimit, pitchRollLimitImpulse, wheelBaseOf, type LeanWheel } from './leanController';
+import { Gearbox } from './gearbox';
 import {
     VH_GEAR, VH_RPM, VH_SPEED, VH_WHEELS, W_ANGLE, W_CONTACT, W_LAT_SLIP, W_LENGTH, W_LONG_SLIP, W_NORMAL, W_OMEGA,
     W_POINT, W_STEER, wheelOffset,
@@ -141,13 +142,7 @@ export class RaycastDrive {
     private _lastRpm = 0;
     private readonly _right: V3;
     private _speed = 0;
-    // Gearbox.
-    private _gear = 0;
-    private _target = 0;
-    private _switchLeft = 0;
-    private _releaseLeft = 0;
-    private _latencyLeft = 0;
-    private _clutch = 1;
+    private readonly _gearbox: Gearbox;
     // Engine.
     private _rpm: number;
     private _freeRpm: number;
@@ -192,6 +187,7 @@ export class RaycastDrive {
         this._spinning = new Array<boolean>(n).fill(false);
         this._right = wheelRight(vehicle);
         this._rpm = this._freeRpm = vehicle.engine.minRpm;
+        this._gearbox = new Gearbox(vehicle);
         const total = vehicle.differentials.reduce((s, d) => s + d.engineTorqueRatio, 0);
         for (const d of vehicle.differentials) {
             const share = total > 0 ? d.engineTorqueRatio / total : 0;
@@ -201,7 +197,7 @@ export class RaycastDrive {
         }
     }
 
-    public get gear(): number { return this._gear; }
+    public get gear(): number { return this._gearbox.gear; }
     public get rpm(): number { return this._rpm; }
 
     /** Work out this substep's steering, engine forces, brakes and anti-roll from the input and the last readings. */
@@ -217,8 +213,8 @@ export class RaycastDrive {
             this.steering[i] = this._steer[i];
         }
 
-        this._shift(dt, forward);
-        const gearRatio = this._ratio(this._gear);
+        this._gearbox.update(dt, forward, this._rpm, this._canShiftUp);
+        const gearRatio = this._gearbox.ratio(this._gearbox.gear);
 
         // The engine runs at the speed the driven wheels turn it through the gearbox, the clutch slipping
         // below idle; with the clutch out it revs toward what the throttle asks.
@@ -231,14 +227,14 @@ export class RaycastDrive {
         const wanted = e.minRpm + Math.abs(forward) * (e.maxRpm - e.minRpm);
         this._freeRpm += (wanted - this._freeRpm) * Math.min(1, dt / Math.max(1e-3, e.inertia * 0.6));
         const coupled = clamp(coupledRpm, e.minRpm, e.maxRpm);
-        this._rpm = gearRatio === 0 ? this._freeRpm : this._freeRpm + (coupled - this._freeRpm) * this._clutch;
+        this._rpm = gearRatio === 0 ? this._freeRpm : this._freeRpm + (coupled - this._freeRpm) * this._gearbox.clutch;
 
         // Torque at the flywheel: the curve's, nothing past the limiter.
         const torque = coupledRpm >= e.maxRpm && gearRatio !== 0
             ? 0
             : Math.abs(forward) * e.maxTorque * evaluatePolyline(e.torqueCurve, this._rpm / e.maxRpm);
         // Coasting in gear, the engine's own drag brakes the driven wheels.
-        const engineDrag = forward === 0 && gearRatio !== 0 ? e.angularDamping * e.inertia * (this._rpm / RPM_PER_RAD_S) * this._clutch : 0;
+        const engineDrag = forward === 0 && gearRatio !== 0 ? e.angularDamping * e.inertia * (this._rpm / RPM_PER_RAD_S) * this._gearbox.clutch : 0;
 
         this._driveTorque.fill(0);
         for (let i = 0; i < wheels.length; i++) {
@@ -248,7 +244,7 @@ export class RaycastDrive {
         }
         for (const d of this._drives) {
             const r = Math.abs(gearRatio) * d.ratio;
-            this._driveTorque[d.wheel] += torque * this._clutch * Math.sign(gearRatio) * r * d.share;
+            this._driveTorque[d.wheel] += torque * this._gearbox.clutch * Math.sign(gearRatio) * r * d.share;
             this._brakeTorque[d.wheel] += engineDrag * r * d.share;
         }
 
@@ -330,7 +326,7 @@ export class RaycastDrive {
         const q = chassis.rotation, f = this._f, r = this._r, vel = this._v;
         rotate(q, v.forward[0], v.forward[1], v.forward[2], f);
         this._speed = chassis.linear[0] * f[0] + chassis.linear[1] * f[1] + chassis.linear[2] * f[2];
-        const gearRatio = this._ratio(this._gear);
+        const gearRatio = this._gearbox.ratio(this._gearbox.gear);
         for (let i = 0; i < wheels.length; i++) {
             const w = wheels[i], reading = readings[i];
             if (reading.contact) {
@@ -350,7 +346,7 @@ export class RaycastDrive {
                     // Spinning: the engine's torque less what the tyre pushes back, on the wheel and the
                     // engine turning with it, up to the limiter; caught again once it rolls at ground speed.
                     const ratio = Math.abs(gearRatio) * this._driveRatio(i);
-                    const inertia = w.inertia + v.engine.inertia * ratio * ratio * this._driveShare(i) * this._clutch;
+                    const inertia = w.inertia + v.engine.inertia * ratio * ratio * this._driveShare(i) * this._gearbox.clutch;
                     const sliding = w.longitudinalFriction[w.longitudinalFriction.length - 1][1] * load;
                     const t = this._driveTorque[i], sign = Math.sign(t);
                     let omega = Math.max(this._omega[i] * sign, long / w.radius * sign);
@@ -390,7 +386,7 @@ export class RaycastDrive {
     public write(readings: readonly RaycastWheelReading[], out: Out): void {
         out[VH_SPEED] = this._speed;
         out[VH_RPM] = this._rpm;
-        out[VH_GEAR] = this._gear;
+        out[VH_GEAR] = this._gearbox.gear;
         out[VH_WHEELS] = readings.length;
         for (let i = 0; i < readings.length; i++) {
             const o = wheelOffset(i), reading = readings[i], c = reading.contact;
@@ -452,58 +448,7 @@ export class RaycastDrive {
         return best;
     }
 
-    private _ratio(gear: number): number {
-        const t = this.vehicle.transmission;
-        if (gear > 0) return t.gearRatios[gear - 1];
-        if (gear < 0) return t.reverseGearRatios[-gear - 1];
-        return 0;
-    }
-
     private _isDriven(i: number): boolean { return this._drives.some(d => d.wheel === i); }
     private _driveRatio(i: number): number { return this._drives.find(d => d.wheel === i)?.ratio ?? 1; }
     private _driveShare(i: number): number { return this._drives.find(d => d.wheel === i)?.share ?? 0; }
-
-    /**
-     * Jolt's automatic gearbox: into first or reverse with the throttle's sign, up past the shift-up RPM and
-     * down below the shift-down one. A change cuts the clutch for its switch time, lets it bite over the
-     * release time, and holds the next change off for the latency.
-     */
-    private _shift(dt: number, forward: number): void {
-        const t = this.vehicle.transmission;
-        if (this._switchLeft > 0) {
-            this._switchLeft -= dt;
-            this._clutch = 0;
-            if (this._switchLeft <= 0) {
-                this._gear = this._target;
-                this._releaseLeft = t.clutchReleaseTime;
-            }
-        } else if (this._releaseLeft > 0) {
-            this._releaseLeft = Math.max(0, this._releaseLeft - dt);
-            this._clutch = t.clutchReleaseTime > 0 ? 1 - this._releaseLeft / t.clutchReleaseTime : 1;
-        } else {
-            this._clutch = 1;
-        }
-        this._latencyLeft -= dt;
-        if (this._switchLeft > 0) return;
-        if (forward > 0 && this._target <= 0) this._switchTo(1);
-        else if (forward < 0 && this._target >= 0) this._switchTo(-1);
-        else if (this._target > 0 && this._latencyLeft <= 0 && this._releaseLeft <= 0) {
-            if (this._rpm > t.shiftUpRpm && this._target < t.gearRatios.length && this._canShiftUp) this._switchTo(this._target + 1);
-            else if (this._rpm < t.shiftDownRpm && this._target > 1) this._switchTo(this._target - 1);
-        }
-    }
-
-    private _switchTo(gear: number): void {
-        const t = this.vehicle.transmission;
-        this._target = gear;
-        this._latencyLeft = t.switchTime + t.clutchReleaseTime + t.switchLatency;
-        // Out of neutral, or with no switch time, the gear goes straight in.
-        if (this._gear === 0 || t.switchTime <= 0) {
-            this._gear = gear;
-            this._releaseLeft = t.clutchReleaseTime;
-            return;
-        }
-        this._switchLeft = t.switchTime;
-        this._clutch = 0;
-    }
 }

@@ -4,6 +4,7 @@ import { rotate } from '../shapeBounds';
 import type { DescribedJointRecord, DescribedWorld } from './describedWorld';
 import { VehicleMirror } from '../vehicle/vehicleCopy';
 import { DriveMirror } from '../drive/driveCopy';
+import { JointMirror } from '../joint/jointCopy';
 import {
     BODY_ROW, STATE_STRIDE, WRITE_ANGVEL, WRITE_FORCE, WRITE_POSE, WRITE_SLEEP, WRITE_TORQUE, WRITE_VEL,
     type CopyOp, type DescribedChanges, type SlottedJointRecord,
@@ -43,10 +44,12 @@ export class DescribedMirror<J extends DescribedJointRecord> implements WorldMir
 
     private readonly _vehicles: VehicleMirror;
     private readonly _drives: DriveMirror;
+    private readonly _jointInputs: JointMirror;
 
     constructor(private readonly _world: DescribedWorld<J>) {
         this._vehicles = new VehicleMirror(_world, h => this._slotOf.get(h));
         this._drives = new DriveMirror(_world, h => this._slotOf.get(h));
+        this._jointInputs = new JointMirror(_world);
     }
 
     public handleOf(slot: number): BodyHandle | undefined { return this._slots[slot]?.handle; }
@@ -125,7 +128,7 @@ export class DescribedMirror<J extends DescribedJointRecord> implements WorldMir
         for (const [id, { record }] of world.jointRecords()) {
             live.add(id);
             if (this._joints.has(id)) continue;
-            const a = this._slotOf.get(record.a), b = this._slotOf.get(record.b);
+            const a = this._slotOf.get(record.a), b = record.b === null ? null : this._slotOf.get(record.b);
             if (a === undefined || b === undefined) continue;
             this._joints.add(id);
             jointAdds.push({ op: 'addJoint', id, record: { ...record, a, b } as SlottedJointRecord<J> });
@@ -133,10 +136,10 @@ export class DescribedMirror<J extends DescribedJointRecord> implements WorldMir
         for (const id of [...this._joints]) if (!live.has(id)) { jointRemoves.push({ op: 'removeJoint', id }); this._joints.delete(id); }
 
         const ops = [...jointRemoves, ...removes, ...adds, ...configs, ...jointAdds];
-        const drives = this._drives.diff();
+        const drives = this._drives.diff(), joints = this._jointInputs.diff();
         const changes: DescribedChanges<J> = {
             ops, writes: Float64Array.from(writes), writeCount: writes.length / (STATE_STRIDE + 2), vehicles: this._vehicles.diff(),
-            ...(drives ? { drives } : {}),
+            ...(drives ? { drives } : {}), ...(joints ? { joints } : {}),
         };
         const transfer: ArrayBuffer[] = [changes.writes.buffer as ArrayBuffer];
         for (const op of ops) if (op.op === 'addBody') transfer.push(op.state.buffer as ArrayBuffer);
@@ -215,6 +218,7 @@ export class DescribedMirror<J extends DescribedJointRecord> implements WorldMir
             if (a !== undefined && c !== undefined && w.hasBody(a) && w.hasBody(c)) w.raise(events[i] as PhysicsEventKind, a, c);
         }
         this._vehicles.apply(report.vehicles);
+        this._jointInputs.apply(report.joints);
         w.time = report.time;
         w.touch();
     }
@@ -234,6 +238,7 @@ export class DescribedMirror<J extends DescribedJointRecord> implements WorldMir
         this._joints.clear();
         this._vehicles.clear();
         this._drives.clear();
+        this._jointInputs.clear();
     }
 }
 

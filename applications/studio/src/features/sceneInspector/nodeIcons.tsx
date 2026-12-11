@@ -246,6 +246,10 @@ export const VehicleIcon = () => (
 export const WheelIcon = () => (
   <S><circle cx="12" cy="12" r="8.5" /><circle cx="12" cy="12" r="2.5" /><path d="M12 3.5v6M12 14.5v6M3.5 12h6M14.5 12h6" /></S>
 );
+/** Joint: two arms meeting at a pin, each ending in its body. */
+export const JointIcon = () => (
+  <S><circle cx="12" cy="12" r="2.4" /><path d="M10.3 10.3 6 6M13.7 13.7 18 18" /><circle cx="4.8" cy="4.8" r="1.8" fill="currentColor" stroke="none" /><circle cx="19.2" cy="19.2" r="1.8" fill="currentColor" stroke="none" /></S>
+);
 /** Force field: a vortex spiralling out of the point it pulls toward (not Wind's streamlines, which it resembled). */
 export const ForceFieldIcon = () => (
   <S><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none" /><path d="M13.6 12a1.6 1.6 0 0 0-1.6-1.6 3.2 3.2 0 0 0-3.2 3.2 4.8 4.8 0 0 0 4.8 4.8 6.4 6.4 0 0 0 6.4-6.4 8 8 0 0 0-8-8" /><path d="M14.2 2.5 12 4.4l2 2.2" /></S>

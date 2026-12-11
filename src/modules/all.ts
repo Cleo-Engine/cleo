@@ -19,8 +19,9 @@ import decals from "./decals/index";
 import cloth from "./cloth/index";
 import water from "./water/index";
 import vehicles from "./vehicles/index";
+import joints from "./joints/index";
 
 /** The feature modules, in a stable order (installFeatures puts dependencies first). */
-export const ALL_FEATURE_MODULES = [sequencer, water, cloth, decals, fluids, volumetricClouds, gi, volumetricFog, world2d, physics2d, particles, weather, instancing, landscape, gameUi, ai, vehicles];
+export const ALL_FEATURE_MODULES = [sequencer, water, cloth, decals, fluids, volumetricClouds, gi, volumetricFog, world2d, physics2d, particles, weather, instancing, landscape, gameUi, ai, vehicles, joints];
 
 installFeatures(ALL_FEATURE_MODULES);

@@ -84,6 +84,7 @@ const engine = (n: VehicleNode) => n.drivetrain === 'engine';
 declareProperties(VehicleNode, 'Vehicle', [
     { title: 'Drive', props: vehicle([
         { key: 'drivetrain', label: 'Power', type: Choice(['none', 'engine', 'motors'], ['None', 'Engine', 'Motors']) },
+        { key: 'wheelMode', label: 'Wheels', type: Choice(['virtual', 'physical'], ['Virtual', 'Physical']) },
     ]) },
     { title: 'Driving', props: vehicle([
         { key: 'playerInput', label: 'Player input', type: Boolean },
@@ -113,7 +114,7 @@ declareProperties(VehicleNode, 'Vehicle', [
     { title: 'Handling', props: vehicle([
         { key: 'antiRoll', label: 'Anti-roll', type: Number, min: 0, max: 20000, step: 100, readout: whole },
         { key: 'maxPitchRoll', label: 'Max pitch / roll', type: Number, min: 5, max: 180, step: 1, readout: whole },
-        { key: 'cast', label: 'Wheel cast', type: Choice(['ray', 'sphere', 'cylinder'], ['Ray', 'Sphere', 'Cylinder']) },
+        { key: 'cast', label: 'Wheel cast', type: Choice(['ray', 'sphere', 'cylinder'], ['Ray', 'Sphere', 'Cylinder']), when: n => n.wheelMode === 'virtual' },
     ]) },
     { title: 'Lean', props: vehicle([
         { key: 'lean', label: 'Lean into turns', type: Boolean },
@@ -132,6 +133,7 @@ declareProperties(WheelNode, 'Wheel', [
         { key: 'radius', type: Number, min: 0.05, max: 2, step: 0.01 },
         { key: 'width', type: Number, min: 0.02, max: 1, step: 0.01 },
         { key: 'grip', type: Number, min: 0.1, max: 2, step: 0.01 },
+        { key: 'mass', type: Number, min: 1, max: 500, step: 1, readout: whole, when: n => vehicleOf(n)?.wheelMode === 'physical' },
     ]) },
     { title: 'Suspension', props: wheel([
         { key: 'suspensionTravel', label: 'Travel', type: Number, min: 0, max: 1, step: 0.01 },

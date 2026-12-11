@@ -1,10 +1,15 @@
 import type JoltNS from 'jolt-physics';
 import type { PhysicsCapabilities } from '../capabilities';
-import { PhysicsEventKind } from '../types';
+import { PhysicsEventKind, isJointV2 } from '../types';
 import type {
-    BodyDesc, BodyHandle, BodyPin, BodyType, ColliderDesc, ColliderPart, JointDesc, JointDrive, JointHandle, MassProperties, Out,
+    BodyDesc, BodyHandle, BodyPin, BodyType, ColliderDesc, ColliderPart, JointDesc, JointDrive, JointHandle, JointMotor, JointSpring, MassProperties, Out,
     RayHit, RayOptions, ShapeDesc, StepProfile, V3,
 } from '../types';
+import { heldRotation, mulQ, normalizeJoint, type JointRecordV2 } from '../joint/jointDesc';
+import { JOINT_BROKEN, JointState, checkBreak, writeLoads } from '../joint/jointState';
+import { measureJoint } from '../joint/jointMeasure';
+import { jointAxisMasses, sizeJointSprings } from '../joint/jointMass';
+import type { ReplicaJoints } from '../joint/jointCopy';
 import { DriveSolver, MAX_OMEGA_H, quadratic, type DriveEntry, type NativeDriveState } from '../drive/driveSolver';
 import { driveRecord } from '../drive/driveRecords';
 import type { DescribedWorld } from '../copy/describedWorld';
@@ -18,6 +23,7 @@ import { jolt, type Jolt } from './load';
 import { JoltVehicle } from './joltVehicle';
 import { copyState, landState, type VehicleEntry } from '../vehicle/vehicleCopy';
 import { normalizeVehicle, type NormalizedVehicle, type VehicleDesc, type VehicleHandle, type VehicleInput, type VehicleRecord } from '../vehicle/vehicleDesc';
+import { JointedVehicle, type JointedWheels } from '../vehicle/jointedVehicle';
 
 // The Jolt backend (jolt-physics, JoltPhysics.js; see docs/reference/physics-backends.md for what its spike
 // found). Every layer convention holds as on cannon:
@@ -52,6 +58,9 @@ export const JOLT_CAPABILITIES: PhysicsCapabilities = {
     fractionalAxisFactors: false,
     jointMaxForce: false,
     coneLimit: 'native',
+    jointKinds: ['fixed', 'ball', 'hinge', 'coneTwist', 'sixDof', 'distance'],
+    // Its constraints' own lambdas.
+    jointForces: 'native',
     manualSleep: true,
     profilePhases: [],
     threadable: true,
@@ -77,7 +86,7 @@ function dampingRate(d: number): number {
  * A joint as built, from which a copy (the physics worker's) builds the same joint whatever the bodies' poses
  * are then: anchors from each body's node origin, and the frames measured from the poses it was made in.
  */
-export type JoltJointRecord = {
+export type JoltJointRecord = ({
     a: BodyHandle; b: BodyHandle; collideConnected: boolean; iterations?: number;
     /** Position steps for its island, and its solve order (JointDesc.positionIterations, priority). */
     positionIterations?: number; priority?: number;
@@ -93,7 +102,12 @@ export type JoltJointRecord = {
         /** A's twist range relative to B (JointDesc twistMin/twistMax), when not ±twist. */
         twistMin?: number; twistMax?: number;
     }
-);
+))
+    /** A general joint (JointDescV2): B null for one to the world (Jolt's own fixed body). */
+    | { kind: 'v2'; a: BodyHandle; b: BodyHandle | null; collideConnected: boolean; iterations?: number; positionIterations?: number; priority?: number; v2: JointRecordV2 };
+
+/** A held axis's window either side of where it is held (Jolt reads a range of nothing as fixed for good). */
+const HELD_WINDOW = 1e-4;
 
 /**
  * Jolt measures a swing-twist's twist as body 2 (B, the parent) turned relative to body 1 (A): the inverse of the
@@ -170,7 +184,7 @@ function freeNative(native: Native): void {
     releaseGroups(native);
 }
 
-export class JoltWorld implements DescribedWorld<JoltJointRecord> {
+export class JoltWorld implements DescribedWorld<JoltJointRecord>, ReplicaJoints {
     public readonly backend = 'jolt' as const;
     public readonly capabilities = JOLT_CAPABILITIES;
     public onPreSubstep: ((dt: number) => void) | null = null;
@@ -197,11 +211,11 @@ export class JoltWorld implements DescribedWorld<JoltJointRecord> {
     private readonly _order: BodyHandle[] = [];
     private _bodyList: BodyHandle[] | null = null;
     /** `spinning`: its motors drive position and velocity (the drive's target turns), not position alone. */
-    private readonly _joints = new Map<number, { constraint: JoltNS.TwoBodyConstraint; record: JoltJointRecord; spinning?: boolean }>();
+    private readonly _joints = new Map<number, { constraint: JoltNS.TwoBodyConstraint; record: JoltJointRecord; spinning?: boolean; state?: JointState }>();
     public readonly drives = new DriveSolver();
     /** Each native drive's inertia along its motor axes when its springs were last set: [twist or hinge, swing]. */
     private readonly _gains = new Map<number, number[]>();
-    private readonly _vehicles = new Map<number, VehicleEntry<JoltVehicle>>();
+    private readonly _vehicles = new Map<number, VehicleEntry<JoltVehicle | JointedVehicle>>();
     private _nextVehicle = 1;
     /** Body pairs ("lo,hi" handles) a joint keeps from colliding. */
     private readonly _noCollide = new Map<string, number>();
@@ -327,7 +341,7 @@ export class JoltWorld implements DescribedWorld<JoltJointRecord> {
         if (!e || e.enabled === enabled) return;
         e.enabled = enabled;
         // A joint on a body out of the world must not pull on it.
-        for (const j of this._joints.values()) if (j.record.a === h || j.record.b === h) j.constraint.SetEnabled(enabled && this._bothEnabled(j.record));
+        for (const j of this._joints.values()) if (j.record.a === h || j.record.b === h) j.constraint.SetEnabled(enabled && this._jointOn(j));
         if (enabled) {
             this._bi.AddBody(e.body.GetID(), e.type === 'static' ? this._J.EActivation_DontActivate : this._J.EActivation_Activate);
             this._order.push(h);
@@ -531,6 +545,16 @@ export class JoltWorld implements DescribedWorld<JoltJointRecord> {
     // ---- joints ----
 
     public createJoint(desc: JointDesc): JointHandle {
+        if (isJointV2(desc)) {
+            this._entry(desc.a);
+            if (desc.b !== null) this._entry(desc.b);
+            const iterations = desc.iterations && desc.iterations > 0 ? Math.round(desc.iterations) : undefined;
+            const v2 = normalizeJoint(desc);
+            sizeJointSprings(v2, jointAxisMasses(this, v2, desc.a, desc.b));
+            return this.createJointFromRecord({
+                kind: 'v2', a: desc.a, b: desc.b, collideConnected: !!desc.collideConnected, ...(iterations ? { iterations } : {}), v2,
+            });
+        }
         const ea = this._entry(desc.a), eb = this._entry(desc.b);
         const v = (x: V3) => [x[0], x[1], x[2]];
         const collideConnected = !!desc.collideConnected;
@@ -578,6 +602,7 @@ export class JoltWorld implements DescribedWorld<JoltJointRecord> {
 
     /** Build a joint from its record (createJoint's, or a copy's with its own body handles). */
     public createJointFromRecord(record: JoltJointRecord): JointHandle {
+        if (record.kind === 'v2') return this._createV2(record);
         const J = this._J;
         const ea = this._entry(record.a), eb = this._entry(record.b);
         // Jolt measures a joint's points from each body's centre of mass.
@@ -666,17 +691,238 @@ export class JoltWorld implements DescribedWorld<JoltJointRecord> {
         this._system.RemoveConstraint(entry.constraint);
         this._joints.delete(j);
         this._gains.delete(j);
-        if (!entry.record.collideConnected) {
+        if (!entry.record.collideConnected && entry.record.b !== null) {
             const key = pairKey(entry.record.a, entry.record.b), n = (this._noCollide.get(key) ?? 1) - 1;
             if (n > 0) this._noCollide.set(key, n); else this._noCollide.delete(key);
         }
     }
 
+    // ---- general joints ----
+
+    /**
+     * A general joint as Jolt's own constraint: a six-axis joint (SixDOFConstraint) or a distance joint, with body 1
+     * B (Jolt's fixed body for the world) and body 2 A, so Jolt's relative pose — body 2 in body 1 — is the layer's A
+     * relative to B. A held axis with an offset is a narrow window around it (setJointOffset moves it).
+     */
+    private _createV2(record: Extract<JoltJointRecord, { kind: 'v2' }>): JointHandle {
+        const J = this._J, r = record.v2;
+        const ea = this._entry(record.a), eb = record.b === null ? null : this._entry(record.b);
+        const ca = this._shapeCom(ea), cb = eb ? this._shapeCom(eb) : [0, 0, 0];
+        const state = new JointState(r, record.a, record.b, record.collideConnected);
+        const temps: unknown[] = [];
+        const t = <T>(o: T): T => { temps.push(o); return o; };
+        const point = (p: V3, c: number[]) => t(new J.RVec3(p[0] - c[0], p[1] - c[1], p[2] - c[2]));
+        const axis = (q: ArrayLike<number>, x: number, y: number, z: number) => { const v = rotate(q, x, y, z, [0, 0, 0]); return t(new J.Vec3(v[0], v[1], v[2])); };
+        let settings: JoltNS.TwoBodyConstraintSettings;
+        if (r.kind === 'distance') {
+            const s = new J.DistanceConstraintSettings();
+            s.mSpace = J.EConstraintSpace_LocalToBodyCOM;
+            s.mPoint1 = point(r.frameB.position, cb);
+            s.mPoint2 = point(r.frameA.position, ca);
+            s.mMinDistance = r.min;
+            s.mMaxDistance = r.max;
+            if (r.spring) s.mLimitsSpringSettings = t(this._springOf(r.spring));
+            settings = s;
+        } else {
+            const s = new J.SixDOFConstraintSettings();
+            s.mSpace = J.EConstraintSpace_LocalToBodyCOM;
+            s.mPosition1 = point(r.frameB.position, cb);
+            s.mAxisX1 = axis(r.frameB.rotation, 1, 0, 0); s.mAxisY1 = axis(r.frameB.rotation, 0, 1, 0);
+            s.mPosition2 = point(r.frameA.position, ca);
+            s.mAxisX2 = axis(r.frameA.rotation, 1, 0, 0); s.mAxisY2 = axis(r.frameA.rotation, 0, 1, 0);
+            s.mSwingType = r.swing === 'pyramid' ? J.ESwingType_Pyramid : J.ESwingType_Cone;
+            for (let i = 0; i < 6; i++) {
+                const x = r.axes[i], e = J.SixDOFConstraintSettings_EAxis_TranslationX + i;
+                if (x.mode === 'free') s.MakeFreeAxis(e);
+                else if (x.mode === 'limited') s.SetLimitedAxis(e, x.min, x.max);
+                else if (x.offset === null) s.MakeFixedAxis(e);
+                else s.SetLimitedAxis(e, x.offset - HELD_WINDOW, x.offset + HELD_WINDOW);
+                if (i < 3 && x.spring) s.set_mLimitsSpringSettings(i, t(this._springOf(x.spring)));
+                if (x.mode !== 'locked' && x.friction > 0) s.set_mMaxFriction(i, x.friction);
+            }
+            settings = s;
+        }
+        if (record.iterations) settings.mNumVelocityStepsOverride = record.iterations;
+        const body1 = eb ? eb.body : J.JoltInterface.prototype.sGetFixedToWorldBody();
+        const constraint = J.castObject(settings.Create(body1, ea.body), J.TwoBodyConstraint);
+        J.destroy(settings);
+        for (const o of temps) J.destroy(o);
+        this._system.AddConstraint(constraint);
+        const entry = { constraint, record, state };
+        if (r.kind === 'sixDof') for (let i = 0; i < 6; i++) if (r.axes[i].mode !== 'locked') this._applyMotorV2(entry, i);
+        constraint.SetEnabled(this._jointOn(entry));
+        if (!record.collideConnected && record.b !== null) {
+            const key = pairKey(record.a, record.b);
+            this._noCollide.set(key, (this._noCollide.get(key) ?? 0) + 1);
+        }
+        const id = this._nextJoint++;
+        this._joints.set(id, entry);
+        return id as JointHandle;
+    }
+
+    /** A spring as Jolt takes it: mass-normalised (frequency), or sized for a mass (stiffness). A new object: the caller frees it. */
+    private _springOf(s: JointSpring): JoltNS.SpringSettings {
+        const spring = new this._J.SpringSettings();
+        this._setSpring(spring, s);
+        return spring;
+    }
+
+    private _setSpring(spring: JoltNS.SpringSettings, s: JointSpring): void {
+        const J = this._J;
+        if (s.mass !== undefined) {
+            const omega = 2 * Math.PI * s.frequency;
+            spring.mMode = J.ESpringMode_StiffnessAndDamping;
+            spring.mStiffness = s.mass * omega * omega;
+            spring.mDamping = 2 * s.damping * s.mass * omega;
+        } else {
+            spring.mMode = J.ESpringMode_FrequencyAndDamping;
+            spring.mFrequency = s.frequency;
+            spring.mDamping = s.damping;
+        }
+    }
+
+    /** Whether a joint pulls now: both bodies in the world, and a general joint on and unbroken. */
+    private _jointOn(j: { record: JoltJointRecord; state?: JointState }): boolean {
+        if (j.state && !j.state.active) return false;
+        const r = j.record;
+        return (this._entries.get(r.a)?.enabled ?? false) && (r.b === null || (this._entries.get(r.b)?.enabled ?? false));
+    }
+
+    private _v2(j: JointHandle): { constraint: JoltNS.TwoBodyConstraint; record: JoltJointRecord; state?: JointState } | undefined {
+        const entry = this._joints.get(j);
+        return entry?.state ? entry : undefined;
+    }
+
+    /** Axis `i`'s motor as the joint's state has it now: its state, its spring and limit, its target. */
+    private _applyMotorV2(entry: { constraint: JoltNS.TwoBodyConstraint; state?: JointState }, i: number): void {
+        const J = this._J, s = entry.state!;
+        const c = J.castObject(entry.constraint, J.SixDOFConstraint);
+        const e = J.SixDOFConstraintSettings_EAxis_TranslationX + i;
+        const m = s.motors[i];
+        const settings = c.GetMotorSettings(e);
+        const limit = m.mode === 'off' ? 0 : m.maxForce;
+        if (i < 3) { settings.mMinForceLimit = -limit; settings.mMaxForceLimit = limit; }
+        else { settings.mMinTorqueLimit = -limit; settings.mMaxTorqueLimit = limit; }
+        if (m.mode === 'position') {
+            this._setSpring(this._spring, { frequency: m.frequency, damping: m.damping, ...(m.mass !== undefined ? { mass: m.mass } : {}) });
+            settings.set_mSpringSettings(this._spring);
+        }
+        c.SetMotorState(e, m.mode === 'velocity' ? J.EMotorState_Velocity : m.mode === 'position' ? J.EMotorState_Position : J.EMotorState_Off);
+        this._targetsV2(c, s);
+    }
+
+    /** The motors' targets: speeds and positions per axis, as Jolt takes them (a vector for the sliding, one for the turning). */
+    private _targetsV2(c: JoltNS.SixDOFConstraint, s: JointState): void {
+        const m = s.motors;
+        const vel = (i: number) => (m[i].mode === 'velocity' ? (m[i] as { target: number }).target : 0);
+        const pos = (i: number) => (m[i].mode === 'position' ? (m[i] as { target: number }).target : 0);
+        c.SetTargetVelocityCS(this._v3(vel(0), vel(1), vel(2)));
+        c.SetTargetAngularVelocityCS(this._v3(vel(3), vel(4), vel(5)));
+        c.SetTargetPositionCS(this._v3(pos(0), pos(1), pos(2)));
+        const q = heldRotation([null, null, null, pos(3), pos(4), pos(5)], [0, 0, 0, 1]);
+        c.SetTargetOrientationCS(this._q4(q));
+    }
+
+    /** Wake a general joint's dynamic bodies (a motor or a held offset changed: Jolt solves only active bodies). */
+    private _wakeV2(record: JoltJointRecord): void {
+        for (const h of [record.a, record.b]) {
+            const e = h === null ? undefined : this._entries.get(h);
+            if (e?.enabled && e.type === 'dynamic' && !e.body.IsActive()) this._bi.ActivateBody(e.body.GetID());
+        }
+    }
+
+    public setJointEnabled(j: JointHandle, enabled: boolean): void {
+        const entry = this._v2(j);
+        if (!entry || !entry.state!.setEnabled(enabled)) return;
+        entry.constraint.SetEnabled(this._jointOn(entry));
+        this._wakeV2(entry.record);
+    }
+
+    public setJointMotor(j: JointHandle, axis: number, motor: JointMotor): void {
+        const entry = this._v2(j);
+        if (!entry || !entry.state!.setMotor(axis, motor)) return;
+        this._applyMotorV2(entry, axis);
+        this._wakeV2(entry.record);
+    }
+
+    public setJointOffset(j: JointHandle, axis: number, value: number): void {
+        const entry = this._v2(j);
+        if (!entry || !entry.state!.setOffset(axis, value)) return;
+        const J = this._J, c = J.castObject(entry.constraint, J.SixDOFConstraint), s = entry.state!;
+        const turning = axis >= 3, base = turning ? 3 : 0;
+        const min = turning ? c.GetRotationLimitsMin() : c.GetTranslationLimitsMin();
+        const lo = [min.GetX(), min.GetY(), min.GetZ()];
+        const max = turning ? c.GetRotationLimitsMax() : c.GetTranslationLimitsMax();
+        const hi = [max.GetX(), max.GetY(), max.GetZ()];
+        for (let k = 0; k < 3; k++) {
+            const o = s.offsets[base + k];
+            if (o === null) continue;
+            lo[k] = o - HELD_WINDOW; hi[k] = o + HELD_WINDOW;
+        }
+        const vmin = new J.Vec3(lo[0], lo[1], lo[2]), vmax = new J.Vec3(hi[0], hi[1], hi[2]);
+        if (turning) c.SetRotationLimits(vmin, vmax); else c.SetTranslationLimits(vmin, vmax);
+        J.destroy(vmin); J.destroy(vmax);
+        this._wakeV2(entry.record);
+    }
+
+    public readJoint(j: JointHandle, out: Out): void {
+        const entry = this._v2(j);
+        if (!entry) throw new Error(`physics: no general joint ${j} in this world`);
+        const s = entry.state!;
+        measureJoint(this, s.record, s.a, s.b, s.offsets, out);
+        writeLoads(s, out);
+    }
+
+    public *jointStates(): IterableIterator<[number, JointState]> {
+        for (const [id, j] of this._joints) if (j.state) yield [id, j.state];
+    }
+
+    public landJoint(j: JointHandle, flags: number, force: number, torque: number): void {
+        const entry = this._v2(j);
+        if (!entry) return;
+        const s = entry.state!;
+        s.force = force;
+        s.torque = torque;
+        s.landed = true;
+        if (flags & JOINT_BROKEN && !s.broken) { s.broken = true; s.version++; entry.constraint.SetEnabled(false); }
+    }
+
+    public breakJoint(j: JointHandle): void {
+        const entry = this._v2(j);
+        if (!entry || entry.state!.broken) return;
+        entry.state!.broken = true;
+        entry.constraint.SetEnabled(false);
+    }
+
+    /** After a substep: each measured joint's loads (its lambdas, motors aside), and the ones they break. */
+    private _afterStepJoints(dt: number): void {
+        if (!(dt > 0)) return;
+        const J = this._J;
+        for (const entry of this._joints.values()) {
+            const s = entry.state;
+            if (!s) continue;
+            s.landed = false;
+            if (!s.record.report || !s.active) { s.force = s.torque = 0; continue; }
+            if (s.record.kind === 'distance') {
+                s.force = Math.abs(J.castObject(entry.constraint, J.DistanceConstraint).GetTotalLambdaPosition()) / dt;
+                s.torque = 0;
+            } else {
+                const c = J.castObject(entry.constraint, J.SixDOFConstraint);
+                const p = c.GetTotalLambdaPosition();
+                s.force = Math.hypot(p.GetX(), p.GetY(), p.GetZ()) / dt;
+                const r = c.GetTotalLambdaRotation();
+                s.torque = Math.hypot(r.GetX(), r.GetY(), r.GetZ()) / dt;
+            }
+            if (checkBreak(s)) entry.constraint.SetEnabled(false);
+        }
+    }
+
+
     // ---- drives ----
 
     public setJointDrive(j: JointHandle, drive: JointDrive | null, subtree?: readonly BodyHandle[], chain?: readonly BodyHandle[]): void {
         const entry = this._joints.get(j), r = entry?.record;
-        const record = !drive || !r || r.kind === 'fixed' ? null
+        const record = !drive || !r || r.kind === 'fixed' || r.kind === 'v2' ? null
             : driveRecord(r.a, r.b, r.kind === 'hinge' ? 'hinge' : 'swing', r.anchorB, r.kind === 'hinge' ? rotate(r.frameB, 1, 0, 0, [0, 0, 0]) : null, subtree, chain);
         this.drives.setDrive(j, record, record ? drive : null, this);
     }
@@ -834,13 +1080,19 @@ export class JoltWorld implements DescribedWorld<JoltJointRecord> {
     // ---- vehicles ----
 
     public createVehicle(desc: VehicleDesc): VehicleHandle {
-        return this.createVehicleFromRecord(desc.chassis, normalizeVehicle(desc));
+        const wheels = desc.wheelBodies && desc.wheelJoints ? { bodies: [...desc.wheelBodies], joints: [...desc.wheelJoints] } : undefined;
+        return this.createVehicleFromRecord(desc.chassis, normalizeVehicle(desc), wheels);
     }
 
     /** Build a vehicle from its normalised description (createVehicle's, or a copy's on its own chassis). */
-    public createVehicleFromRecord(chassis: BodyHandle, vehicle: NormalizedVehicle): VehicleHandle {
+    public createVehicleFromRecord(chassis: BodyHandle, vehicle: NormalizedVehicle, wheels?: JointedWheels): VehicleHandle {
         const e = this._entry(chassis);
         if (e.type !== 'dynamic') throw new Error("physics: a vehicle's chassis must be a dynamic body");
+        if (wheels) {
+            const id = this._nextVehicle++;
+            this._vehicles.set(id, { input: { forward: 0, right: 0, brake: 0, handBrake: 0 }, landed: null, vehicle: new JointedVehicle(this, chassis, vehicle, wheels), chassis });
+            return id as VehicleHandle;
+        }
         const inertia = this.getMassProperties(chassis, { mass: 0, centerOfMass: [0, 0, 0], inertia: [0, 0, 0] }).inertia;
         const made = new JoltVehicle(this._J, this._system, e.body, vehicle, this._layer(e.group, e.mask), JOLT_CAPABILITIES.vehicleCasts, inertia);
         const id = this._nextVehicle++;
@@ -851,7 +1103,7 @@ export class JoltWorld implements DescribedWorld<JoltJointRecord> {
     public destroyVehicle(v: VehicleHandle): void {
         const entry = this._vehicles.get(v);
         if (!entry) return;
-        entry.vehicle.dispose();
+        if (!(entry.vehicle instanceof JointedVehicle)) entry.vehicle.dispose();
         this._vehicles.delete(v);
     }
 
@@ -872,17 +1124,19 @@ export class JoltWorld implements DescribedWorld<JoltJointRecord> {
 
     /** The vehicles, with what they were built from (for the worker's copy). */
     public *vehicleRecords(): IterableIterator<[number, VehicleRecord]> {
-        for (const [id, v] of this._vehicles) yield [id, { chassis: v.chassis, vehicle: v.vehicle.vehicle }];
+        for (const [id, v] of this._vehicles) {
+            yield [id, { chassis: v.chassis, vehicle: v.vehicle.vehicle, ...(v.vehicle instanceof JointedVehicle ? { wheels: v.vehicle.wheels } : {}) }];
+        }
     }
 
-    private _vehicle(v: VehicleHandle): VehicleEntry<JoltVehicle> {
+    private _vehicle(v: VehicleHandle): VehicleEntry<JoltVehicle | JointedVehicle> {
         const entry = this._vehicles.get(v);
         if (!entry) throw new Error(`physics: no vehicle ${v} in this world`);
         return entry;
     }
 
     private _dropVehicles(): void {
-        for (const { vehicle } of this._vehicles.values()) vehicle.dispose();
+        for (const { vehicle } of this._vehicles.values()) if (!(vehicle instanceof JointedVehicle)) vehicle.dispose();
         this._vehicles.clear();
     }
 
@@ -899,6 +1153,8 @@ export class JoltWorld implements DescribedWorld<JoltJointRecord> {
             if (this._entries.get(e.chassis)?.enabled) e.vehicle.preStep(dt);
         }
         if (dt > 0) this._native.jolt!.Step(dt, 1);
+        if (this._joints.size) this._afterStepJoints(dt);
+        for (const e of this._vehicles.values()) if (e.vehicle instanceof JointedVehicle) e.vehicle.postStep(dt);
         this._time += dt;
         this._version++;
     }
@@ -1223,7 +1479,7 @@ export class JoltWorld implements DescribedWorld<JoltJointRecord> {
     }
 
     private _bothEnabled(record: JoltJointRecord): boolean {
-        return (this._entries.get(record.a)?.enabled ?? false) && (this._entries.get(record.b)?.enabled ?? false);
+        return (this._entries.get(record.a)?.enabled ?? false) && (record.b === null || (this._entries.get(record.b)?.enabled ?? false));
     }
 
     private _layer(group: number, mask: number): number {
@@ -1463,8 +1719,8 @@ export class JoltWorld implements DescribedWorld<JoltJointRecord> {
         const a = this._byPtr.get(b1), b = this._byPtr.get(b2);
         if (!a || !b) return;
         const s = J.wrapPointer(settings, J.ContactSettings);
-        // cannon's surfaces: friction combines with the smaller, restitution with the larger.
-        s.mCombinedFriction = Math.min(a.friction, b.friction);
+        // cannon's surfaces: friction combines with the smaller (the larger with a tyre's), restitution with the larger.
+        s.mCombinedFriction = a.desc.frictionCombine === 'max' || b.desc.frictionCombine === 'max' ? Math.max(a.friction, b.friction) : Math.min(a.friction, b.friction);
         s.mCombinedRestitution = Math.max(a.restitution, b.restitution);
         // A body without collision response touches and reports, but pushes nothing.
         if (!a.response || !b.response) s.mIsSensor = true;

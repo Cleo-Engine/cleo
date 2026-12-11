@@ -3,11 +3,17 @@ import {
     Quaternion, Ray, RaycastResult, Vec3, World,
 } from 'cannon-es';
 import type { PhysicsCapabilities } from '../capabilities';
-import { PhysicsEventKind } from '../types';
+import { PhysicsEventKind, isJointV2 } from '../types';
 import type {
-    BodyDesc, BodyHandle, BodyPin, ColliderDesc, ColliderPart, JointDesc, JointDrive, JointHandle, MassProperties, Out, RayHit,
+    BodyDesc, BodyHandle, BodyPin, ColliderDesc, ColliderPart, JointDesc, JointDescV2, JointDrive, JointHandle, JointMotor, MassProperties, Out, RayHit,
     RayOptions, StepProfile, V3,
 } from '../types';
+import { normalizeJoint, type JointRecordV2 } from '../joint/jointDesc';
+import { JOINT_BROKEN, JointState, checkBreak, writeLoads } from '../joint/jointState';
+import { measureJoint } from '../joint/jointMeasure';
+import { jointAxisMasses, sizeJointSprings } from '../joint/jointMass';
+import type { ReplicaJoints } from '../joint/jointCopy';
+import { CleoJoint, makeWorldAnchor } from './cannonJoints';
 import { DriveSolver, type DriveEntry, type NativeDriveState } from '../drive/driveSolver';
 import { driveRecordOf } from '../drive/driveRecords';
 import type { PhysicsWorld } from '../world';
@@ -22,6 +28,7 @@ import { matchConeTwist, matchedTwistAxes } from './matchedConeTwist';
 import { CannonMotors } from './cannonMotors';
 import { copyState, landState, type VehicleEntry } from '../vehicle/vehicleCopy';
 import { normalizeVehicle, type NormalizedVehicle, type VehicleDesc, type VehicleHandle, type VehicleInput, type VehicleRecord } from '../vehicle/vehicleDesc';
+import { JointedVehicle, type JointedWheels } from '../vehicle/jointedVehicle';
 
 /** Grip and bounce of a body that brings no surface of its own: cannon's own defaults. */
 export const DEFAULT_FRICTION = 0.3;
@@ -34,6 +41,9 @@ export const CANNON_CAPABILITIES: PhysicsCapabilities = {
     fractionalAxisFactors: true,
     jointMaxForce: true,
     coneLimit: 'native',
+    jointKinds: ['fixed', 'ball', 'hinge', 'coneTwist', 'sixDof', 'distance'],
+    // Its rows' own impulses (cannonJoints.ts).
+    jointForces: 'native',
     manualSleep: true,
     profilePhases: ['broadphase', 'narrowphase', 'solve', 'integrate'],
     islandIterations: false,
@@ -58,7 +68,7 @@ export const CANNON_CAPABILITIES: PhysicsCapabilities = {
  * `materialFor`, `touch`, `raise` — are cannon-only ways in, for the copy of the world in the physics worker
  * (mirror.ts, replica.ts); nothing outside pal/cannon/ may use them.
  */
-export class CannonWorld implements PhysicsWorld {
+export class CannonWorld implements PhysicsWorld, ReplicaJoints {
     public readonly backend = 'cannon' as const;
     public readonly capabilities = CANNON_CAPABILITIES;
     /** The cannon World itself. */
@@ -76,10 +86,15 @@ export class CannonWorld implements PhysicsWorld {
     private readonly _joints = new Map<number, Constraint>();
     /** What each joint was made from: where its drive acts (drive/driveRecords.ts). */
     private readonly _jointDescs = new Map<number, JointDesc>();
+    /** The general joints (cannonJoints.ts), also in `_joints`. */
+    private readonly _v2 = new Map<number, CleoJoint>();
+    /** What a joint to the world (b null) is joined to: a static body in no world. */
+    public readonly anchor = makeWorldAnchor();
+    private readonly _loads = [0, 0];
     private _nextJoint = 1;
     public readonly drives = new DriveSolver();
     private readonly _motors: CannonMotors;
-    private readonly _vehicles = new Map<number, VehicleEntry<CannonVehicle>>();
+    private readonly _vehicles = new Map<number, VehicleEntry<CannonVehicle | JointedVehicle>>();
     private _nextVehicle = 1;
     private readonly _profile: StepProfile = { broadphaseMs: 0, narrowphaseMs: 0, solveMs: 0, integrateMs: 0 };
     private readonly _hit: RayHit = { body: 0 as BodyHandle, point: [0, 0, 0], normal: [0, 0, 0], distance: 0 };
@@ -98,6 +113,7 @@ export class CannonWorld implements PhysicsWorld {
         world.addEventListener('preStep', () => {
             this.onPreSubstep?.(world.dt);
             for (const e of this._vehicles.values()) {
+                if (e.vehicle instanceof JointedVehicle) continue;
                 e.landed = null;
                 if (e.vehicle.chassis.world === world) e.vehicle.update(world.dt);
             }
@@ -149,13 +165,15 @@ export class CannonWorld implements PhysicsWorld {
         if (desc.reportContacts) this._reportContacts(body);
         this._addColliders(body, desc.colliders);
         if ((desc.centerOfMass ?? 'colliders') === 'colliders') body.recenterMass();
-        body.material = this.materialFor(desc.friction ?? DEFAULT_FRICTION, desc.restitution ?? DEFAULT_RESTITUTION);
+        body.material = this.materialFor(desc.friction ?? DEFAULT_FRICTION, desc.restitution ?? DEFAULT_RESTITUTION, desc.frictionCombine === 'max');
         this.raw.addBody(body);
         return body.id as BodyHandle;
     }
 
     public destroyBody(h: BodyHandle): void {
         for (const [id, v] of [...this._vehicles]) if (v.chassis === h) this._vehicles.delete(id);
+        // A general joint goes with either of its bodies (the original joints stay, as they always have).
+        for (const [id, j] of [...this._v2]) if (j.state.a === h || j.state.b === h) this.destroyJoint(id as JointHandle);
         if (this.drives.size) this.drives.removeBody(h);
         if (this._disabled.delete(h)) return;
         const body = this.raw.getBodyById(h);
@@ -324,6 +342,7 @@ export class CannonWorld implements PhysicsWorld {
     // ---- joints ----
 
     public createJoint(desc: JointDesc): JointHandle {
+        if (isJointV2(desc)) return this._createJointV2(desc);
         const a = this._body(desc.a), b = this._body(desc.b);
         const maxForce = desc.maxForce ?? 1e6;
         // Anchors are from the node origin; cannon's pivots are from the centre of mass.
@@ -366,7 +385,83 @@ export class CannonWorld implements PhysicsWorld {
         this.raw.removeConstraint(joint);
         this._joints.delete(j);
         this._jointDescs.delete(j);
+        this._v2.delete(j);
         this.drives.setDrive(j, null, null);
+    }
+
+    // ---- general joints ----
+
+    /** A general joint: its frames moved from each body's node origin to its centre of mass, cannon's position. */
+    private _createJointV2(desc: JointDescV2): JointHandle {
+        const record = normalizeJoint(desc);
+        sizeJointSprings(record, jointAxisMasses(this, record, desc.a, desc.b));
+        const a = this._body(desc.a), b = desc.b === null ? null : this._body(desc.b);
+        const state = new JointState(record, desc.a, desc.b, !!desc.collideConnected);
+        return this.addJointV2(a, b, comRecord(record, a, b), state);
+    }
+
+    /**
+     * Add a general joint built from a record in cannon's space (frames from each body's centre of mass): the main
+     * thread's, or the physics worker's copy of one. `b` null: to the world. `state` keeps its runtime state (and
+     * the record it is measured by: in the bodies' own frames, as getTransform places them).
+     */
+    public addJointV2(a: Body, b: Body | null, cannonRecord: JointRecordV2, state: JointState): JointHandle {
+        const joint = new CleoJoint(a, b ?? this.anchor, cannonRecord, state);
+        this.raw.addConstraint(joint);
+        const id = this._nextJoint++;
+        joint.handle = id;
+        this._joints.set(id, joint);
+        this._v2.set(id, joint);
+        return id as JointHandle;
+    }
+
+    public setJointEnabled(j: JointHandle, enabled: boolean): void { this._v2.get(j)?.state.setEnabled(enabled); }
+
+    public setJointMotor(j: JointHandle, axis: number, motor: JointMotor): void { this._v2.get(j)?.state.setMotor(axis, motor); }
+
+    public setJointOffset(j: JointHandle, axis: number, value: number): void { this._v2.get(j)?.state.setOffset(axis, value); }
+
+    public readJoint(j: JointHandle, out: Out): void {
+        const joint = this._v2.get(j);
+        if (!joint) throw new Error(`physics: no general joint ${j} in this world`);
+        const s = joint.state;
+        measureJoint(this, s.record, s.a, s.b, s.offsets, out);
+        writeLoads(s, out);
+    }
+
+    public *jointStates(): IterableIterator<[number, JointState]> {
+        for (const [id, j] of this._v2) yield [id, j.state];
+    }
+
+    /** Break a joint as the original did (the physics worker's copy of one that broke on the main thread). */
+    public breakJoint(j: JointHandle): void {
+        const s = this._v2.get(j)?.state;
+        if (s) s.broken = true;
+    }
+
+    /** The general joint behind a handle (for the physics worker's copy, mirror.ts). */
+    public jointOf(j: JointHandle): CleoJoint | undefined { return this._v2.get(j); }
+
+    public landJoint(j: JointHandle, flags: number, force: number, torque: number): void {
+        const s = this._v2.get(j)?.state;
+        if (!s) return;
+        s.force = force;
+        s.torque = torque;
+        s.landed = true;
+        if (flags & JOINT_BROKEN && !s.broken) { s.broken = true; s.version++; }
+    }
+
+    /** After a substep: each measured joint's loads, and the ones they break. */
+    private _afterStepJoints(dt: number): void {
+        for (const j of this._v2.values()) {
+            const s = j.state;
+            s.landed = false;
+            if (!s.record.report || !s.active) { s.force = s.torque = 0; continue; }
+            j.loads(dt, this._loads);
+            s.force = this._loads[0];
+            s.torque = this._loads[1];
+            checkBreak(s);
+        }
     }
 
     // ---- drives ----
@@ -394,15 +489,17 @@ export class CannonWorld implements PhysicsWorld {
     // ---- vehicles ----
 
     public createVehicle(desc: VehicleDesc): VehicleHandle {
-        return this.createVehicleFromRecord(desc.chassis, normalizeVehicle(desc));
+        const wheels = desc.wheelBodies && desc.wheelJoints ? { bodies: [...desc.wheelBodies], joints: [...desc.wheelJoints] } : undefined;
+        return this.createVehicleFromRecord(desc.chassis, normalizeVehicle(desc), wheels);
     }
 
     /** Build a vehicle from its normalised description (createVehicle's, or a copy's on its own chassis). */
-    public createVehicleFromRecord(chassis: BodyHandle, vehicle: NormalizedVehicle): VehicleHandle {
+    public createVehicleFromRecord(chassis: BodyHandle, vehicle: NormalizedVehicle, wheels?: JointedWheels): VehicleHandle {
         const body = this._body(chassis);
         if (body.type !== Body.DYNAMIC) throw new Error("physics: a vehicle's chassis must be a dynamic body");
         const id = this._nextVehicle++;
-        this._vehicles.set(id, { input: { forward: 0, right: 0, brake: 0, handBrake: 0 }, landed: null, vehicle: new CannonVehicle(body, vehicle, (from, to, c, out) => this._wheelRay(from, to, c, out)), chassis });
+        const made = wheels ? new JointedVehicle(this, chassis, vehicle, wheels) : new CannonVehicle(body, vehicle, (from, to, c, out) => this._wheelRay(from, to, c, out));
+        this._vehicles.set(id, { input: { forward: 0, right: 0, brake: 0, handBrake: 0 }, landed: null, vehicle: made, chassis });
         return id as VehicleHandle;
     }
 
@@ -429,15 +526,16 @@ export class CannonWorld implements PhysicsWorld {
      */
     public *vehicleRecords(): IterableIterator<[number, VehicleRecord]> {
         for (const [id, v] of this._vehicles) {
-            const body = v.vehicle.chassis, vehicle = v.vehicle.vehicle;
+            const body = this.bodyOf(v.chassis), vehicle = v.vehicle.vehicle;
+            const jointed = v.vehicle instanceof JointedVehicle ? { wheels: v.vehicle.wheels } : {};
             const c = body instanceof CannonBody ? body.centerOfMassOffset : null;
-            if (!c || (c.x === 0 && c.y === 0 && c.z === 0)) { yield [id, { chassis: v.chassis, vehicle }]; continue; }
+            if (!c || (c.x === 0 && c.y === 0 && c.z === 0)) { yield [id, { chassis: v.chassis, vehicle, ...jointed }]; continue; }
             const wheels = vehicle.wheels.map(w => ({ ...w, position: [w.position[0] - c.x, w.position[1] - c.y, w.position[2] - c.z] as V3 }));
-            yield [id, { chassis: v.chassis, vehicle: { ...vehicle, wheels } }];
+            yield [id, { chassis: v.chassis, vehicle: { ...vehicle, wheels }, ...jointed }];
         }
     }
 
-    private _vehicle(v: VehicleHandle): VehicleEntry<CannonVehicle> {
+    private _vehicle(v: VehicleHandle): VehicleEntry<CannonVehicle | JointedVehicle> {
         const entry = this._vehicles.get(v);
         if (!entry) throw new Error(`physics: no vehicle ${v} in this world`);
         return entry;
@@ -464,7 +562,11 @@ export class CannonWorld implements PhysicsWorld {
         world.doProfiling = this.profile;
         // Before cannon's step, not in its preStep hook: that runs after the solver, which would never see them.
         if (this.drives.size) this.drives.apply(this, dt, this._nativeDrive);
+        // Physical wheels' torques and brakes, the same (before the solve).
+        for (const e of this._vehicles.values()) if (e.vehicle instanceof JointedVehicle) { e.landed = null; e.vehicle.preStep(dt); }
         world.step(dt);
+        if (this._v2.size) this._afterStepJoints(dt);
+        for (const e of this._vehicles.values()) if (e.vehicle instanceof JointedVehicle) e.vehicle.postStep(dt);
         if (this.profile) {
             const prof = (world as unknown as { profile: Record<string, number> }).profile;
             this._profile.broadphaseMs += prof.broadphase;
@@ -594,6 +696,7 @@ export class CannonWorld implements PhysicsWorld {
         for (const constraint of [...this.raw.constraints]) this.raw.removeConstraint(constraint);
         this._joints.clear();
         this._jointDescs.clear();
+        this._v2.clear();
         this.drives.clear();
         this._motors.clear();
         this._vehicles.clear();
@@ -616,8 +719,8 @@ export class CannonWorld implements PhysicsWorld {
     public bodyOf(h: BodyHandle): Body | undefined { return this.raw.getBodyById(h) ?? this._disabled.get(h); }
 
     /** The cannon Material for a surface (see MaterialTable). */
-    public materialFor(friction: number, restitution: number): Material {
-        return this.materials.materialFor(friction, restitution);
+    public materialFor(friction: number, restitution: number, max = false): Material {
+        return this.materials.materialFor(friction, restitution, max);
     }
 
     /** Something wrote the cannon bodies directly (the worker's step landing): caches of their state must re-read. */
@@ -684,4 +787,17 @@ export class CannonWorld implements PhysicsWorld {
     private static readonly _groundResult = new RaycastResult();
     private static readonly _groundBox = new AABB();
     private static readonly _groundCandidates: Body[] = [];
+}
+
+/** A record's frames moved from each body's node origin to its centre of mass (a joint to the world keeps B's). */
+function comRecord(record: JointRecordV2, a: Body, b: Body | null): JointRecordV2 {
+    const shift = (body: Body | null, p: V3): V3 => {
+        const com = body instanceof CannonBody ? body.centerOfMassOffset : null;
+        return com ? [p[0] - com.x, p[1] - com.y, p[2] - com.z] : p;
+    };
+    return {
+        ...record,
+        frameA: { position: shift(a, record.frameA.position), rotation: record.frameA.rotation },
+        frameB: { position: shift(b, record.frameB.position), rotation: record.frameB.rotation },
+    };
 }

@@ -229,6 +229,12 @@ export const FEATURES: readonly FeatureDef[] = [
         nodeTypes: ['vehicle', 'wheel'],
         apiNames: ['VehicleNode', 'WheelNode', 'Vehicle'],
     },
+    {
+        id: 'joints', label: 'Joints', group: 'simulation',
+        description: 'Hinges, sliders, springs, ropes and wheels joining bodies to each other or to the world.',
+        nodeTypes: ['joint'],
+        apiNames: ['JointNode'],
+    },
 
     // --- Gameplay --------------------------------------------------------------------------------------------
     {

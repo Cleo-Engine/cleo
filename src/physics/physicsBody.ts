@@ -32,6 +32,8 @@ export interface PhysicsBodyOptions {
     /** Surface: grip and bounce. Default 0.3 and 0. */
     friction?: number;
     restitution?: number;
+    /** Its friction combines with another's as the larger (`'max'`: a tyre's), not the smaller. */
+    frictionCombine?: 'min' | 'max';
     /** Collision layers it is in and collides with, as bit masks. Default 1 and -1. */
     group?: number;
     mask?: number;
@@ -163,6 +165,7 @@ export class PhysicsBody {
             angularFactor: v3(options.angularFactor),
             friction: options.friction,
             restitution: options.restitution,
+            ...(options.frictionCombine === 'max' ? { frictionCombine: 'max' as const } : {}),
             group: options.group,
             mask: options.mask,
             sensor: options.sensor,

@@ -3,6 +3,7 @@ import type { ReplicaFloater, WorldReplica } from '../replication';
 import type { DescribedJointRecord, DescribedWorld } from './describedWorld';
 import { VehicleReplica } from '../vehicle/vehicleCopy';
 import { DriveReplica } from '../drive/driveCopy';
+import { JointReplica } from '../joint/jointCopy';
 import {
     BODY_ROW, STATE_STRIDE, WRITE_ANGVEL, WRITE_FORCE, WRITE_POSE, WRITE_SLEEP, WRITE_TORQUE, WRITE_VEL, type DescribedChanges,
 } from './copyMessages';
@@ -14,9 +15,12 @@ import {
 export class DescribedReplica<J extends DescribedJointRecord> implements WorldReplica {
     /** `world`: an empty world of the backend copied (pal/createWorld.ts makes it). */
     constructor(public readonly world: DescribedWorld<J>) {
-        this._vehicles = new VehicleReplica(world, slot => this._bySlot[slot]);
+        this._vehicles = new VehicleReplica(world, slot => this._bySlot[slot], id => this._joints.get(id));
         this._drives = new DriveReplica(world, slot => this._bySlot[slot], id => this._joints.get(id));
+        this._jointInputs = new JointReplica(world, () => this._joints.entries(), id => this._joints.get(id));
     }
+
+    private readonly _jointInputs: JointReplica;
 
     private readonly _vehicles: VehicleReplica;
     private readonly _drives: DriveReplica;
@@ -28,7 +32,7 @@ export class DescribedReplica<J extends DescribedJointRecord> implements WorldRe
     private readonly _seven = new Float64Array(7);
 
     public receive(changes: unknown): void {
-        const { ops, writes, writeCount, vehicles, drives } = changes as DescribedChanges<J>;
+        const { ops, writes, writeCount, vehicles, drives, joints } = changes as DescribedChanges<J>;
         const world = this.world;
         for (const op of ops) {
             switch (op.op) {
@@ -64,7 +68,7 @@ export class DescribedReplica<J extends DescribedJointRecord> implements WorldRe
                 }
                 case 'addJoint': {
                     const r = op.record;
-                    this._joints.set(op.id, world.createJointFromRecord({ ...r, a: this._handle(r.a), b: this._handle(r.b) } as unknown as J));
+                    this._joints.set(op.id, world.createJointFromRecord({ ...r, a: this._handle(r.a), b: r.b === null ? null : this._handle(r.b) } as unknown as J));
                     break;
                 }
             }
@@ -74,11 +78,14 @@ export class DescribedReplica<J extends DescribedJointRecord> implements WorldRe
             const h = this._bySlot[writes[at]];
             if (h !== undefined) this._write(h, writes, at + 2, writes[at + 1]);
         }
+        this._jointInputs.receive(joints);
         this._vehicles.receive(vehicles);
         this._drives.receive(drives);
     }
 
     public reportVehicles(): Float64Array | undefined { return this._vehicles.report(); }
+
+    public reportJoints(): Float64Array | undefined { return this._jointInputs.report(); }
 
     public slotOf(h: BodyHandle): number | undefined { return this._slotOf.get(h); }
 
