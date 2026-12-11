@@ -15,7 +15,7 @@ import { entriesFromBlobs, entriesFromFiles, loadWorld, type LoadedWorld } from 
 import { CREATOR_WORLD_VAR, DEFAULT_ORIENTATION, parseCreatorWorldLink, reapplyMapping, worldChanged, type CreatorWorldLink } from '../../landscape/worldImport'
 import { setTerrainHeights } from '../../../utils/terrainAccess'
 import { clamp } from '@cleo/app-kit/utils/math';
-import { creatorChannel, getCreatorFiles, listCreatorAssets, type CreatorAssetMeta } from '@cleo/app-kit/creatorLibrary'
+import { creatorChannel, getCreatorFiles, isAssetMessage, listCreatorAssets, type CreatorAssetMeta } from '@cleo/app-kit/creatorLibrary'
 import LandscapeGeometrySection from '../../landscape/LandscapeGeometrySection'
 
 /** A Creator world's `exportHash` (its sidecar's `output.exportHash`): it changes only when the exported files do. */
@@ -32,7 +32,7 @@ function useCreatorWorlds(): CreatorAssetMeta[] {
       .then(all => setWorlds(all.filter(a => a.kind === 'world' && !a.deleted && a.fileNames.length)))
       .catch(() => setWorlds([]))
     load()
-    return creatorChannel().subscribe(load)
+    return creatorChannel().subscribe(msg => { if (isAssetMessage(msg)) load() })
   }, [])
   return worlds
 }

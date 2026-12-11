@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useCleoEngine } from '../EngineContext'
 import InputMapPanel from '../input/InputMapPanel'
-import { Button, Field, NumberInput, Section, Select, TextInput, Toggle, cn } from '@cleo/app-kit/ui'
+import { Button, Field, Hint, NumberInput, Section, Select, TextInput, Toggle, cn } from '@cleo/app-kit/ui'
 import { loadProjects, openable, renameProject, setStartupProject, startupProjectId } from '../../utils/projects'
 import { AlertIcon } from '../topbarIcons'
 import { activeProjectId } from '../../utils/projectScope'
@@ -17,6 +17,7 @@ import { useAssetLibrary } from '../AssetLibraryContext'
 import PublishedGameOptions from './PublishedGameOptions'
 import AudioOptions from './AudioOptions'
 import CreditsOptions from './CreditsOptions'
+import { useCreatorProjectLink } from '../creator/useCreatorLink'
 
 // Options ▸ Project: what belongs to THIS game and travels with it — its name, its saves, its published game (the
 // scene it starts in and the scenes it carries, what it runs on, how it presents itself), online play, the input map
@@ -117,6 +118,7 @@ function GeneralOptions() {
           </Select>
         </Field>
         <OpenAtStartupField projectId={projectId} />
+        <CreatorLinkField />
       </Section>
 
       <Section title='Saves'>
@@ -228,6 +230,27 @@ function NetSyncOptions() {
  * Replace) makes this one the startup project in its place. The setting belongs to this install, not to the project
  * (utils/projects.ts `setStartupProject`), so a bundle or a cloned folder does not carry it.
  */
+/**
+ * Whether this project receives what is saved in Cleo Creator (the same switch as the Creator's Settings ▸ Studio
+ * projects). Off, the Creator assets it has stay as they are.
+ */
+function CreatorLinkField() {
+  const { linked, setLinked } = useCreatorProjectLink()
+  return (
+    <>
+      <Field label='Cleo Creator' labelClassName={OPTION_LABEL}>
+        <Toggle checked={!!linked} disabled={linked === null} label='Receives Cleo Creator assets' doc={false}
+          onChange={on => { void setLinked(on) }} />
+      </Field>
+      <Hint className='ml-[158px]'>
+        {linked === false
+          ? 'Not linked: what is saved in Cleo Creator does not arrive here, and the Creator assets this project has stay as they are.'
+          : 'What is saved in Cleo Creator arrives in /Creator and follows every change made there.'}
+      </Hint>
+    </>
+  )
+}
+
 function OpenAtStartupField({ projectId }: { projectId: string }) {
   const [startup, setStartup] = useState<{ id: string | null; name: string | null }>({ id: null, name: null })
   const refresh = useCallback(async () => {

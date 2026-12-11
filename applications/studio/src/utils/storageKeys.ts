@@ -7,6 +7,9 @@
 
 import { scoped } from './projectScope';
 
+/** The project registry (utils/projects.ts): unscoped, it is what defines the scopes. */
+export const PROJECT_REGISTRY_KEY = 'cleo_projects';
+
 /** Raw, unscoped kv key names. Only storage-level code (migration, project deletion) should read these. */
 export const KEYS = {
   projectMeta: 'cleo_project_meta',

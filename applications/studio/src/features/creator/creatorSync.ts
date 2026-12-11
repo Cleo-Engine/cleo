@@ -1,7 +1,12 @@
 // The Creator sync: mirrors the shared Creator library (app-kit creatorLibrary) into the open project.
 //
 // On start it applies every asset the project is behind on; after that it follows the library's channel,
-// so an edit in the Creator window reaches this project's /Creator folder within a second or two. What
+// so an edit in the Creator window reaches this project's /Creator folder within a second or two.
+//
+// Only what the project RECEIVES: it must be linked to the Creator (its Settings, or Options ▸ Project ▸ General),
+// and on the asset's list when the asset has one (app-kit creatorLibrary/links.ts). An asset it no longer receives
+// is frozen -- neither updated nor removed, still read-only (creatorPins.ts) -- and its record stays, so linking
+// the project again brings it up to date (deletes included) through the same plan a start makes. What
 // each Creator asset becomes:
 //
 //   foliage  a model with its LOD levels embedded, a material per mesh part (the Creator's, read-only in /Creator)
@@ -37,10 +42,11 @@
 
 import { Logger, Material, ModelNode, TextureManager, type Node } from 'cleo'
 import {
-  creatorChannel, getCreatorAsset, getCreatorFiles, listCreatorAssets, type CreatorAssetMeta, type CreatorFile,
+  creatorChannel, getCreatorAsset, getCreatorFiles, getCreatorLinks, isAssetMessage, isProjectLinked, listCreatorAssets, receives,
+  type CreatorAssetMeta, type CreatorFile, type CreatorLinkSettings, type CreatorMessage,
 } from '@cleo/app-kit/creatorLibrary'
 import { idbGet, idbSet } from '@cleo/app-kit/utils/idb'
-import { scoped } from '../../utils/projectScope'
+import { activeProjectId, scoped } from '../../utils/projectScope'
 import { parseBundleToRoot } from '../../utils/modelImport'
 import { awaitSubtreeTexturesReady, impostorTextureId } from '../../utils/modelThumbnails'
 import { octahedralNormalTextureId } from '../../utils/octahedralImpostorBake'
@@ -68,8 +74,7 @@ import { entriesFromBlobs, loadWorld } from '../landscape/worldSources'
 import type { LandscapeGeometryAsset } from '../../utils/landscapeGeometry'
 import type { TerrainMaterialAsset } from '../../utils/terrainMaterials'
 import { trackProjectWrite } from '../../utils/projectLifecycle'
-
-const LINKS_KEY = 'cleo_creator_links'
+import { CREATOR_LINKS_KEY as LINKS_KEY, ensureCreatorLinks, scheduleProjectDirectory } from './creatorProjects'
 
 /** The part of an FX sidecar's `outputs.decal` the sync reads: the files of each map. */
 interface DecalSidecar {
@@ -131,6 +136,12 @@ export interface CreatorSyncHost {
 /** A file of the asset as a File, which the importers take. */
 const asFile = (f: CreatorFile) => new File([f.blob], f.name, { type: f.mime })
 
+/**
+ * The queue's entry for "read the link settings again and catch up". Queued like an asset, so it runs in the order
+ * the messages came: an edit announced after an unlink is judged by the settings after it.
+ */
+const RELINK = '\u0000links'
+
 /** A PNG's width, from its header (the impostor atlas size a re-bake would use). */
 async function pngWidth(blob: Blob): Promise<number> {
   const head = new DataView(await blob.slice(16, 20).arrayBuffer())
@@ -150,23 +161,49 @@ export class CreatorSync {
   private disposed = false
   /** Texture id -> readable name, for the explorer. */
   private names = new Map<string, string>()
+  /** Which projects receive what (links.ts); null until read: nothing is applied before. */
+  private settings: CreatorLinkSettings | null = null
+  /** The project this sync writes into (one sync per open project). */
+  private projectId = ''
 
   constructor(private host: CreatorSyncHost) {}
 
   async start(): Promise<void> {
+    this.projectId = activeProjectId()
     try {
       this.links = (await idbGet<CreatorLinks>(scoped(LINKS_KEY))) ?? {}
     } catch { this.links = {} }
     this.publishPins()
-    this.unsubscribe = creatorChannel().subscribe(msg => this.enqueue(msg.id, msg.revision))
+    this.unsubscribe = creatorChannel().subscribe(msg => this.onMessage(msg))
     // A sync that dies here (no IndexedDB, a corrupt record) must not take Studio with it.
     try {
-      const plan = planCreatorSync(await listCreatorAssets(), this.links)
-      for (const a of plan.upsert) this.enqueue(a.id, a.revision)
-      for (const id of plan.retire) this.enqueue(id, Number.MAX_SAFE_INTEGER)
+      await ensureCreatorLinks()
+      scheduleProjectDirectory()
     } catch (e) {
       Logger.warn(`Cleo Creator library unavailable: ${e}`, 'Creator')
     }
+    // Anything announced before the settings are read is skipped, and caught up by this plan.
+    this.enqueue(RELINK, 0)
+  }
+
+  private onMessage(msg: CreatorMessage): void {
+    if (isAssetMessage(msg)) this.enqueue(msg.id, msg.revision)
+    // Linked, unlinked, an asset's list changed: catch up on whatever this project receives now.
+    else if (msg?.type === 'links') this.enqueue(RELINK, 0)
+  }
+
+  /** Read the link settings, then queue every asset this project receives and is behind on. */
+  private async replan(): Promise<void> {
+    this.settings = await getCreatorLinks()
+    this.publishPins()
+    const plan = planCreatorSync(await listCreatorAssets(), this.links)
+    for (const a of plan.upsert) if (this.receiving(a.id)) this.enqueue(a.id, a.revision)
+    for (const id of plan.retire) if (this.receiving(id)) this.enqueue(id, Number.MAX_SAFE_INTEGER)
+  }
+
+  /** Whether this project receives the asset: linked, and on the asset's list if it has one. */
+  private receiving(id: string): boolean {
+    return receives(this.settings, this.projectId, id)
   }
 
   dispose(): void {
@@ -189,6 +226,11 @@ export class CreatorSync {
       while (!this.disposed && this.queue.size) {
         const [id] = this.queue.keys()
         this.queue.delete(id)
+        if (id === RELINK) {
+          try { await this.replan() }
+          catch (e) { Logger.warn(`Cleo Creator library unavailable: ${e}`, 'Creator') }
+          continue
+        }
         try { await this.apply(id) }
         catch (e) { Logger.error(`Could not sync Creator asset ${id}: ${e}`, 'Creator') }
       }
@@ -197,8 +239,9 @@ export class CreatorSync {
     }
   }
 
-  /** Bring one Creator asset up to date in this project. */
+  /** Bring one Creator asset up to date in this project. One it does not receive stays as it is (frozen). */
   private async apply(id: string): Promise<void> {
+    if (!this.receiving(id)) return
     const meta = await getCreatorAsset(id)
     const link = this.links[id]
     if (!meta || meta.deleted) { if (link && !link.removed) await this.retire(id, link); return }
@@ -222,6 +265,9 @@ export class CreatorSync {
     next = { ...next, syncVersion: syncVersionOf(meta.kind) }
     this.links = { ...this.links, [id]: next }
     await this.saveLinks()
+    // The Creator's Settings show how many assets each project holds. (`link` is the record from before: the
+    // upserts write the new one into this.links themselves.)
+    if (!link || link.removed) scheduleProjectDirectory()
     Logger.info(`Synced "${meta.name}" from Cleo Creator (revision ${meta.revision})`, 'Creator')
   }
 
@@ -707,6 +753,7 @@ export class CreatorSync {
     this.publishPins()
     this.host.texturesChanged()
     await this.saveLinks()
+    scheduleProjectDirectory()
   }
 
   // --- helpers ------------------------------------------------------------------------------------
@@ -734,11 +781,18 @@ export class CreatorSync {
     catch (e) { Logger.warn(`Could not store the Creator links: ${e}`, 'Creator') }
   }
 
-  /** Tell the explorer where every synced asset lives, and what its textures are called. */
+  /** Tell the explorer where every synced asset lives, what its textures are called, and which are frozen. */
   private publishPins(): void {
     const folders = new Map<string, string>()
-    for (const link of Object.values(this.links)) {
-      const put = (kind: AssetKind, id: string | undefined) => { if (id) folders.set(pinKey(kind, id), link.folder) }
+    const frozen = new Set<string>()
+    const known = this.settings !== null
+    for (const [cid, link] of Object.entries(this.links)) {
+      const still = !known || link.removed || this.receiving(cid)
+      const put = (kind: AssetKind, id: string | undefined) => {
+        if (!id) return
+        folders.set(pinKey(kind, id), link.folder)
+        if (!still) frozen.add(pinKey(kind, id))
+      }
       put('model', link.modelId)
       put('particleSystem', link.particleSystemId)
       put('animation', link.animationId)
@@ -749,7 +803,7 @@ export class CreatorSync {
       for (const m of link.materialIds) put('material', m)
       for (const t of link.textureIds) { put('texture', t); put('image', t) }
     }
-    setCreatorPins({ folders, names: new Map(this.names) })
+    setCreatorPins({ folders, names: new Map(this.names), frozen, linked: known ? isProjectLinked(this.settings, this.projectId) : null })
     this.host.nameTextures(this.names)
   }
 }

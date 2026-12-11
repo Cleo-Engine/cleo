@@ -35,6 +35,8 @@ import { hoveredScriptStore } from '../sceneInspector/hoveredScriptStore'
 import { Button, cn, hintClass } from '@cleo/app-kit/ui'
 import { AddMenu, ImportButton, TOOLBAR_ICON, type AddMenuItem } from '@cleo/app-kit/assets/AssetToolbar'
 import CreatorButton from './CreatorButton'
+import { useCreatorProjectLink } from '../creator/useCreatorLink'
+import { CREATOR_ROOT } from '../creator/creatorPins'
 import { PLACE_INSTANCED_MODEL } from '../instancedModels/placeInstanced'
 import { useProjectName } from '../projects/useProjectName'
 
@@ -91,6 +93,10 @@ function AssetsExplorerHost({ active }: { active: boolean }) {
   const features = useProjectFeatures()
   // The tree's root reads "<project> Files" rather than SVAR's "My files".
   const projectName = useProjectName()
+  // Whether this project receives Cleo Creator's assets: switched from the Creator root's menu too.
+  const creatorLink = useCreatorProjectLink()
+  const creatorLinkRef = useRef(creatorLink)
+  creatorLinkRef.current = creatorLink
 
   const wrapperRef = useRef<HTMLDivElement>(null)
   const vfsRef = useRef(vfs)
@@ -414,6 +420,13 @@ function AssetsExplorerHost({ active }: { active: boolean }) {
     // Right-clicking empty space offers folder creation. The id is custom, so SVAR's performAction ignores
     // it — the capture-phase click listener below runs it.
     if (mode === 'body') return closed ? options : [{ id: 'cleo-new-folder', icon: 'wxi-folder', text: 'New folder' }, ...options]
+    // The Creator root links the project to Cleo Creator, or unlinks it (its assets then stay as they are).
+    if (mode === 'folder' && item?.id === CREATOR_ROOT && creatorLinkRef.current.linked !== null) {
+      const linked = creatorLinkRef.current.linked
+      return [linked
+        ? { id: 'cleo-creator-unlink', icon: 'wxi-cleo-unlink', text: 'Stop Receiving Creator Assets…' }
+        : { id: 'cleo-creator-link', icon: 'wxi-cleo-link', text: 'Receive Creator Assets' }, ...options]
+    }
     // A template offers a variant of itself: a new template that inherits it and records only its changes.
     // Only an item's own menu sets the target: SVAR also asks for the 'add' menu while this one is open,
     // and clearing the ref then made the click a no-op.
@@ -458,6 +471,8 @@ function AssetsExplorerHost({ active }: { active: boolean }) {
   // through the shared view's document-level catch (AssetExplorer `menuActions`).
   const menuActions = useMemo(() => ({
     'cleo-new-folder': () => { newFolder() },
+    'cleo-creator-link': () => { void creatorLinkRef.current.setLinked(true) },
+    'cleo-creator-unlink': () => { void creatorLinkRef.current.setLinked(false) },
     'cleo-create-variant': () => { if (menuTemplateRef.current) depsRef.current.createTemplateVariant(menuTemplateRef.current) },
     'cleo-place-instanced': () => { if (menuModelRef.current) eventEmitter.emit(PLACE_INSTANCED_MODEL, menuModelRef.current) },
     'cleo-create-instance': () => {
