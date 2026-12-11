@@ -35,6 +35,8 @@ export interface CreatorLink {
   animationIds?: string[]
   /** A Pose asset's pose asset, or (older revisions) a Character's pose library. */
   poseAssetId?: string
+  /** A character rigged in the Creator: the rig its skeleton made (retired when a later skeleton makes another). */
+  rigId?: string
   /** A world's Landscape Geometry and the landscape material it is painted with. */
   landscapeGeometryId?: string
   terrainMaterialId?: string

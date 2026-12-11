@@ -28,7 +28,9 @@ Sections written before that are generated commit lists.
   **weight brush** (**V**) shows the picked bone's weights as heat and paints them (Add, Remove, Smooth; radius,
   strength, mirrored, front faces only), on the figure as posed, so a bend is fixed where it shows; each stroke is
   one undo step. The rigged character is written as a skinned **.glb** (Download .glb, and with the character's
-  files): its skeleton, weights and the model's own materials and textures, read back by any glTF reader.
+  files): its skeleton, weights and the model's own materials and textures, read back by any glTF reader. Studio
+  imports it with the character, as a model on the same rig as its clips and poses, wearing its own instance of each
+  of its materials; a skeleton edited in the Creator moves it to the new rig and retires the old one.
 - **Engine: skin weights can change after a model is made.** `AnimatedModel.setJointWeights(indices, weights,
   firstVertex)` rewrites the weights of a range of vertices in place, normalised as on load (`packBoneStreams`), and
   `Mesh.updateBoneData` re-uploads just those vertices' bone streams. `Loader.assembleGltfMaterials` makes a parsed

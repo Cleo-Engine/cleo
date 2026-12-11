@@ -728,5 +728,9 @@ right versions are one **Mirror** apart. The Sandbox's hit reactions are made th
 
 A character reaches every project's `/Creator/Characters/<name>` folder by itself, with no save step. Its
 visible clips become one animation asset each, on the rig of its skeleton. Hiding or deleting a clip
-removes its asset, unless something in the project uses it. The model itself is not imported: add it to a
-project with the Editor's **+ Add**, and it plays the clips.
+removes its asset, unless something in the project uses it. The model of a character rigged elsewhere is not
+imported: add it to a project with the Editor's **+ Add**, and it plays the clips. A character [rigged
+here](#rig) brings its model with it, once its weights are made: the skinned model, on the same rig as its clips and
+poses, wearing its own instance of each of its materials (edit the instance; the next sync keeps your changes). It
+follows every change to the rig. A skeleton edited here makes a new rig in the project, and the old one goes when
+nothing uses it.

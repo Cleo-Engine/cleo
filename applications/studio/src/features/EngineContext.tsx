@@ -6467,7 +6467,8 @@ export function EngineProvider(props: { children: React.ReactNode }) {
       },
       removeTerrainMaterial: id => { terrainMaterialsRef.current = terrainMaterialsRef.current.filter(t => t.id !== id); removeTerrainMaterial(id); },
       commitModel: asset => {
-        const exists = modelsRef.current.some(m => m.id === asset.id);
+        const previous = modelsRef.current.find(m => m.id === asset.id);
+        const exists = !!previous;
         modelsRef.current = exists ? modelsRef.current.map(m => (m.id === asset.id ? asset : m)) : [...modelsRef.current, asset];
         if (exists) updateModel(asset.id, asset); else addModel(asset);
         withoutDirty(() => {
@@ -6493,6 +6494,9 @@ export function EngineProvider(props: { children: React.ReactNode }) {
           if (relinked) Logger.info(`${relinked} material slot${relinked === 1 ? '' : 's'} of "${asset.name}" copies now wear the model's instance.`, 'Creator');
           syncModelInstances(asset.id, asset);
           syncFoliageRulesForModel(asset);
+          // A model that comes on another rig (a character rigged in the Creator, its skeleton edited) resolves its
+          // clips anew, as setModelRig does.
+          if (asset.rigId && previous?.rigId !== asset.rigId) { invalidateAnimationCache(); applyAnimationLinks(asset); }
         });
         if (engine) renderModelAssetThumbnail(engine, asset)
           .then(thumbnail => { if (thumbnail) setModels(p => p.map(x => (x.id === asset.id ? { ...x, thumbnail } : x))); })
@@ -6524,6 +6528,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
       },
       removeAnimation: id => { animationsRef.current = animationsRef.current.filter(a => a.id !== id); removeAnimation(id); },
       ensureRig: (skin, name) => ensureRig(skin, name),
+      removeRig: id => removeRig(id),
       putPoseAsset: asset => {
         const exists = poseAssetsRef.current.some(p => p.id === asset.id);
         poseAssetsRef.current = exists ? poseAssetsRef.current.map(p => (p.id === asset.id ? asset : p)) : [...poseAssetsRef.current, asset];

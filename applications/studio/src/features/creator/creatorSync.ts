@@ -16,7 +16,9 @@
 //            as textures. Import world still reads the splat and weight maps from the library.
 //   character  a rigged model uploaded to the Creator: one `.anim` per clip it keeps (renamed there), on
 //            its skeleton's rig. The model itself is not imported -- Studio imports models with + Add --
-//            but any model on the same skeleton plays the clips.
+//            but any model on the same skeleton plays the clips. A character RIGGED in the Creator (its model
+//            came in static) also brings its model: the skinned .glb the Creator wrote, on that same rig, wearing
+//            its own instance of each of its materials as a foliage model does.
 //   motion   an `.anim` asset: the baked clip in the source skeleton's space, on the rig that skeleton
 //            already is in the project (the mannequin's) or a new one, linked to it -- so every character
 //            built on or retargeted from that rig can play it.
@@ -102,6 +104,8 @@ export interface CreatorSyncHost {
   ensureRig(skin: StoredSkin, name: string): RigAsset | null
   /** List the animation on the rig, so models on (or retargeted from) it play it. */
   linkAnimationToRig(rigId: string, animationId: string): void
+  /** Remove a rig (one a character's earlier skeleton made, that nothing uses any more). */
+  removeRig?(id: string): void
   /** Add or replace a pose asset. */
   putPoseAsset(asset: PoseAsset): void
   removePoseAsset(id: string): void
@@ -246,43 +250,8 @@ export class CreatorSync {
 
     // One material per mesh part, by the part's name ("Bark", "Leaves", "Blades"...): the first level that
     // has the part defines it, every level links it, so all of them share one set of textures.
-    const materials = new Map<string, MaterialAsset>()
-    for (const root of roots) {
-      for (const node of modelNodesOf(root)) {
-        const part = node.name || 'Part'
-        let asset = materials.get(part)
-        if (!asset) {
-          const mat = (node.model as any)?.material
-          if (!mat) continue
-          withMapFallbacks(mat, sidecarMaterialOf(output.materials, part))
-          asset = buildMaterialAsset(mat, `${meta.name} ${part}`, this.host.materials().find(m => m.id === creatorIds.material(meta.id, part))?.thumbnail ?? '',
-                                     creatorIds.material(meta.id, part))
-          materials.set(part, asset)
-          for (const [slot, texId] of Object.entries(asset.material?.textures ?? {}))
-            if (typeof texId === 'string' && texId) this.names.set(texId, `${meta.name} ${part} ${SLOT_LABEL[slot] ?? slot}`)
-        }
-      }
-    }
-    for (const m of materials.values()) this.host.putMaterial(m)
-
-    // The model wears its own instance of each part's material, not the Creator's material itself: the parent is
-    // replaced by every re-sync, the instance keeps what the user changed on it (rematerialized over the new parent).
-    const owner: MaterialInstanceOwner = { kind: 'model', id: modelId, name: meta.name }
-    const instanceFolder = `${MATERIAL_INSTANCES_FOLDER}/${folderSafe(meta.name)}`
-    const worn = new Map<string, MaterialAsset>()
-    for (const [part, parent] of materials) {
-      let inst = this.host.ensureMaterialInstance(parent, {
-        id: creatorIds.instance(meta.id, part), owner, name: `${parent.name} Instance`, folder: instanceFolder,
-      })
-      if (inst && isMaterialInstance(inst)) inst = rematerialize(inst, parent)
-      worn.set(part, inst ?? parent)
-    }
-    for (const root of roots)
-      for (const node of modelNodesOf(root)) {
-        const asset = worn.get(node.name || 'Part')
-        if (asset) applyMaterialAsset(node, asset)
-      }
-    const instanceIds = [...worn.values()].filter(m => isMaterialInstance(m)).map(m => m.id)
+    const { materials, worn, instanceIds } = this.wearCreatorMaterials(meta, roots, modelId, node => node.name || 'Part',
+      (mat, part) => withMapFallbacks(mat, sidecarMaterialOf(output.materials, part)))
 
     const lods: ModelLodDef[] = []
     for (let i = 1; i < roots.length; i++) lods.push({ distance: levels[i].distance, nodeJson: await roots[i].serialize(), generated: true })
@@ -321,6 +290,55 @@ export class CreatorSync {
 
     // Materials the previous revision had and this one does not (a tree that lost its leaves), with the model's
     // instance of each -- after the commit, so the placed copies rebuilt from the new model no longer hold them.
+    this.retireDroppedMaterials(prev, materials, modelId)
+    this.host.texturesChanged()
+    return link
+  }
+
+  /**
+   * One Creator material per part of the roots' models (the part as `partOf` names it; the first node met defines
+   * it), each prepared (`prepare`) and put; the model's own instance of each (the parent is replaced by every re-sync,
+   * the instance keeps what the user changed on it, rematerialized over the new parent), worn by the nodes.
+   */
+  private wearCreatorMaterials(meta: CreatorAssetMeta, roots: Node[], modelId: string, partOf: (node: ModelNode) => string,
+                               prepare?: (mat: Material, part: string) => void, label: (part: string) => string = p => p) {
+    const materials = new Map<string, MaterialAsset>()
+    for (const root of roots) {
+      for (const node of modelNodesOf(root)) {
+        const part = partOf(node)
+        if (materials.has(part)) continue
+        const mat = (node.model as any)?.material
+        if (!mat) continue
+        prepare?.(mat, part)
+        const asset = buildMaterialAsset(mat, `${meta.name} ${label(part)}`, this.host.materials().find(m => m.id === creatorIds.material(meta.id, part))?.thumbnail ?? '',
+                                         creatorIds.material(meta.id, part))
+        materials.set(part, asset)
+        for (const [slot, texId] of Object.entries(asset.material?.textures ?? {}))
+          if (typeof texId === 'string' && texId) this.names.set(texId, `${meta.name} ${label(part)} ${SLOT_LABEL[slot] ?? slot}`)
+      }
+    }
+    for (const m of materials.values()) this.host.putMaterial(m)
+    const owner: MaterialInstanceOwner = { kind: 'model', id: modelId, name: meta.name }
+    const instanceFolder = `${MATERIAL_INSTANCES_FOLDER}/${folderSafe(meta.name)}`
+    const worn = new Map<string, MaterialAsset>()
+    for (const [part, parent] of materials) {
+      let inst = this.host.ensureMaterialInstance(parent, {
+        id: creatorIds.instance(meta.id, part), owner, name: `${parent.name} Instance`, folder: instanceFolder,
+      })
+      if (inst && isMaterialInstance(inst)) inst = rematerialize(inst, parent)
+      worn.set(part, inst ?? parent)
+    }
+    for (const root of roots)
+      for (const node of modelNodesOf(root)) {
+        const asset = worn.get(partOf(node))
+        if (asset) applyMaterialAsset(node, asset)
+      }
+    const instanceIds = [...worn.values()].filter(m => isMaterialInstance(m)).map(m => m.id)
+    return { materials, worn, instanceIds }
+  }
+
+  /** The materials (and the model's instances of them) a previous revision had and this one dropped, unless used. */
+  private retireDroppedMaterials(prev: CreatorLink | undefined, materials: Map<string, MaterialAsset>, modelId: string): void {
     const model = new Set([`model:${modelId}`])
     for (const id of prev?.materialIds ?? []) {
       if ([...materials.values()].some(m => m.id === id)) continue
@@ -328,8 +346,6 @@ export class CreatorSync {
       if (this.host.materials().some(m => m.id === inst) && !this.host.isUsed('material', inst, model)) this.host.removeMaterial(inst)
       if (!this.host.isUsed('material', id, new Set([...model, `material:${inst}`]))) this.host.removeMaterial(id)
     }
-    this.host.texturesChanged()
-    return link
   }
 
   // --- fx -----------------------------------------------------------------------------------------
@@ -568,13 +584,53 @@ export class CreatorSync {
       else this.host.removePoseAsset(prev.poseAssetId)
     }
 
+    // A character rigged in the Creator brings its model too: the skinned .glb it wrote, on the clips' rig.
+    const modelOut = (meta.sidecar?.output as { model?: string } | undefined)?.model
+    const modelFile = modelOut ? files.find(f => f.name === modelOut) : undefined
+    const model = modelFile && rig ? await this.upsertCharacterModel(meta, modelFile, rig.id, prev) : null
+
     const link: CreatorLink = {
       kind: 'character', name: meta.name, revision: meta.revision, folder: creatorFolder('character', meta.name),
-      animationIds, ...(poseAssetId ? { poseAssetId } : {}), materialIds: [], textureIds: [],
+      animationIds, ...(poseAssetId ? { poseAssetId } : {}),
+      ...(model ? { modelId: model.modelId, instanceIds: model.instanceIds } : {}),
+      ...(rig ? { rigId: rig.id } : {}),
+      materialIds: model?.materialIds ?? [], textureIds: model?.textureIds ?? [],
     }
     this.links = { ...this.links, [meta.id]: link }
     this.publishPins()
+    if (model) {
+      this.host.commitModel(model.asset)
+      this.retireDroppedMaterials(prev, model.materials, model.modelId)
+      this.host.texturesChanged()
+    }
+    // A skeleton edited in the Creator is another rig: the one the previous revision made goes when nothing uses it.
+    if (prev?.rigId && rig && prev.rigId !== rig.id && this.host.removeRig && !this.host.isUsed('rig', prev.rigId)) this.host.removeRig(prev.rigId)
     return link
+  }
+
+  /**
+   * The model of a character rigged in the Creator: its .glb through the importer the Import button uses, a material
+   * per material it names (each worn through the model's own instance), on `rigId`. The asset to commit, and its ids.
+   */
+  private async upsertCharacterModel(meta: CreatorAssetMeta, file: CreatorFile, rigId: string, prev: CreatorLink | undefined) {
+    const modelId = creatorIds.model(meta.id)
+    const tm = TextureManager.Instance
+    const before = new Set(tm.textures.keys())
+    const { root, materialNames } = await parseBundleToRoot([asFile(file)], meta.name)
+    await awaitSubtreeTexturesReady(root)
+    // Material ids carry a `mat_` part: a character's clips are `cr_<cid>_<clip>` too.
+    const { materials, worn, instanceIds } = this.wearCreatorMaterials(meta, [root], modelId,
+      node => `mat_${materialNames?.get(node) ?? node.name ?? 'Part'}`, undefined, part => part.replace(/^mat_/, ''))
+    const existing = this.host.models().find(m => m.id === modelId) ?? null
+    const asset = flattenModelAsset(await buildModelAsset(root, [...worn.values()].map(m => m.id), existing?.thumbnail ?? '', modelId, [], undefined, existing))
+    asset.name = meta.name
+    asset.rigId = rigId
+    const textureIds = new Set<string>([...materials.values()].flatMap(m => materialAssetTextureIds(m)))
+    const stillUsed = this.host.referencedTextures(new Set([modelId, ...[...materials.values()].map(m => m.id), ...instanceIds]))
+    const strays = [...tm.textures.keys()].filter(id => !before.has(id) && !textureIds.has(id) && !stillUsed.has(id))
+    const old = (prev?.textureIds ?? []).filter(id => !textureIds.has(id) && !stillUsed.has(id))
+    await this.dropTextures([...strays, ...old])
+    return { asset, modelId, materials, instanceIds, materialIds: [...materials.values()].map(m => m.id), textureIds: [...textureIds] }
   }
 
   // --- pose ---------------------------------------------------------------------------------------

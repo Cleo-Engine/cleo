@@ -227,7 +227,8 @@ as a [Landscape Geometry](terrain.md#landscape-geometry) and the landscape mater
 and mask textures. Drag any of them into a scene. They follow every change made in the Creator, live.
 
 Motion assets, Characters and Poses arrive the same way: as animations on their skeleton's rig in
-`/Creator/Motion` and `/Creator/Characters`, and as pose assets in `/Creator/Poses`.
+`/Creator/Motion` and `/Creator/Characters`, and as pose assets in `/Creator/Poses`. A character rigged in the
+Creator (its model came in without a skeleton) brings its model too, on that rig, ready to place and animate.
 
 **Creator** is a [root](#roots) of its own, and read-only: renaming, moving or deleting inside it is
 refused with a note, because the next sync would undo it. You can move a Creator asset out into the
