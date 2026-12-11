@@ -2,8 +2,9 @@ import { Geometry } from "../../core/geometry";
 import { Material, type FoliageSurfaceConfig, type InteractionConfig, type WindConfig } from "../material";
 import { extrasOfGltfExtensions, type ExtraId, type ExtraValue } from "../materialExtras";
 import { TextureManager } from "../systems/textureManager";
-import { AnimatedModel, Skin, Animation, AnimationSampler, AnimationChannel } from "../../animation/animatedModel";
+import { AnimatedModel, Skin, Animation, AnimationSampler, AnimationChannel, AnimationCurve } from "../../animation/animatedModel";
 import { bakeClipCubicSplines } from "../../animation/samplerBake";
+import { mirrorMorphTargetsX, morphTargetsFromDense, uniqueMorphNames, type MorphTargets } from "../../animation/morphTargets";
 import { Logger } from "../../core/logger";
 import { mat4, quat, vec3 } from "gl-matrix";
 import { decomposeTRS } from "../../core/math";
@@ -62,6 +63,15 @@ interface GLTFAccessor {
     max?: number[];
     min?: number[];
     normalized?: boolean;
+    /**
+     * Only some elements stored: `values` replace the listed `indices` of the base (the bufferView's data, or
+     * zeros when there is none). How exporters write morph targets, which move a few vertices of many.
+     */
+    sparse?: {
+        count: number;
+        indices: { bufferView: number; byteOffset?: number; componentType: number };
+        values: { bufferView: number; byteOffset?: number };
+    };
 }
 
 interface GLTFMaterial {
@@ -194,7 +204,13 @@ interface GLTFMesh {
         indices?: number;
         material?: number;
         mode?: number;
+        /** Morph targets: per morph, accessors of the deltas it adds. */
+        targets?: { POSITION?: number; NORMAL?: number; TANGENT?: number }[];
     }[];
+    /** The morphs' default weights (a node's own `weights` override them). */
+    weights?: number[];
+    /** `targetNames`: the morphs' names, the convention Blender and most exporters write. */
+    extras?: { targetNames?: unknown[] };
 }
 
 interface GLTFSkin {
@@ -354,6 +370,18 @@ export interface GltfMaterialDescriptor {
     };
 }
 
+/** One node that draws a mesh, as getMeshInstances walks the scene. */
+interface MeshInstance {
+    meshIndex: number;
+    name?: string;
+    transform?: ImportTransform;
+    mirror?: boolean;
+    skinIndex?: number;
+    bone?: { node: number; name?: string; offset: number[] };
+    /** The node's own morph weights, which override the mesh's. */
+    weights?: number[];
+}
+
 export interface GltfGeometryDescriptor {
     positions: Float32Array;
     normals: Float32Array;
@@ -381,6 +409,8 @@ export interface GltfMeshDescriptor {
     jointIndices?: Float32Array;
     jointWeights?: Float32Array;
     skinIndex?: number;
+    /** The primitive's morphs and their default weights by name; animated mode only. */
+    morph?: { targets: MorphTargets; defaults: Record<string, number> };
 }
 
 /** Everything a glTF yields that needs no GL context. See `GLTFLoader.parseDescriptorsFromFiles`. */
@@ -712,32 +742,52 @@ export class GLTFLoader {
 
     private getAccessorData(accessorIndex: number): Float32Array | Uint16Array | Uint32Array {
         const accessor = this.gltf.accessors![accessorIndex];
-        const bufferView = this.gltf.bufferViews![accessor.bufferView!];
+        const typeSize = TYPE_SIZE[accessor.type as keyof typeof TYPE_SIZE];
+        // No bufferView: the base is all zeros (the spec's rule, and the usual shape of a sparse morph target).
+        const out = accessor.bufferView !== undefined
+            ? this.readView(accessor.bufferView, accessor.byteOffset || 0, accessor.componentType, typeSize, accessor.count)
+            : this.typedOf(accessor.componentType, new ArrayBuffer(accessor.count * typeSize * this.getComponentSize(accessor.componentType)));
+        const sparse = accessor.sparse;
+        if (sparse && sparse.count > 0) {
+            const at = this.readView(sparse.indices.bufferView, sparse.indices.byteOffset || 0, sparse.indices.componentType, 1, sparse.count);
+            const values = this.readView(sparse.values.bufferView, sparse.values.byteOffset || 0, accessor.componentType, typeSize, sparse.count);
+            for (let i = 0; i < sparse.count; i++) {
+                const e = at[i];
+                if (e >= accessor.count) continue;
+                for (let c = 0; c < typeSize; c++) out[e * typeSize + c] = values[i * typeSize + c];
+            }
+        }
+        return out;
+    }
+
+    /** `count` elements of `typeSize` components from a bufferView, as a fresh tightly packed typed array. */
+    private readView(viewIndex: number, offset: number, componentType: number, typeSize: number, count: number): Float32Array | Uint16Array | Uint32Array {
+        const bufferView = this.gltf.bufferViews![viewIndex];
         const buffer = this.buffers[bufferView.buffer];
 
-        const byteOffset = (bufferView.byteOffset || 0) + (accessor.byteOffset || 0);
-        const componentSize = this.getComponentSize(accessor.componentType);
-        const typeSize = TYPE_SIZE[accessor.type as keyof typeof TYPE_SIZE];
+        const byteOffset = (bufferView.byteOffset || 0) + offset;
+        const componentSize = this.getComponentSize(componentType);
         const elementSize = componentSize * typeSize;
-        const elementCount = accessor.count;
         const stride = bufferView.byteStride || elementSize;
 
         let arrayBuffer: ArrayBuffer;
         if (stride === elementSize) {
-            arrayBuffer = buffer.slice(byteOffset, byteOffset + elementCount * elementSize);
+            arrayBuffer = buffer.slice(byteOffset, byteOffset + count * elementSize);
         } else {
             // Interleaved view: gather each element out of its stride into a tightly packed copy.
             const src = new Uint8Array(buffer);
-            const packed = new Uint8Array(elementCount * elementSize);
-            for (let i = 0; i < elementCount; i++) {
+            const packed = new Uint8Array(count * elementSize);
+            for (let i = 0; i < count; i++) {
                 const from = byteOffset + i * stride;
                 packed.set(src.subarray(from, from + elementSize), i * elementSize);
             }
             arrayBuffer = packed.buffer;
         }
+        return this.typedOf(componentType, arrayBuffer);
+    }
 
-        // Return appropriate typed array based on component type
-        switch (accessor.componentType) {
+    private typedOf(componentType: number, arrayBuffer: ArrayBuffer): Float32Array | Uint16Array | Uint32Array {
+        switch (componentType) {
             case COMPONENT_TYPE.FLOAT:
                 return new Float32Array(arrayBuffer);
             case COMPONENT_TYPE.UNSIGNED_SHORT:
@@ -751,8 +801,41 @@ export class GLTFLoader {
             case COMPONENT_TYPE.SHORT:
                 return new Int16Array(arrayBuffer) as any;
             default:
-                throw new Error(`Unsupported component type: ${accessor.componentType}`);
+                throw new Error(`Unsupported component type: ${componentType}`);
         }
+    }
+
+    /**
+     * The morph names of mesh `meshIndex`, one per morph target: `extras.targetNames` where the file has them,
+     * else `<mesh>.<k>` (so a mesh's primitives agree with each other, and with its `weights` curves).
+     */
+    private morphNamesOf(meshIndex: number): string[] {
+        const mesh = this.gltf.meshes?.[meshIndex];
+        if (!mesh) return [];
+        let count = 0;
+        for (const p of mesh.primitives) count = Math.max(count, p.targets?.length ?? 0);
+        const authored = Array.isArray(mesh.extras?.targetNames) ? mesh.extras!.targetNames! : [];
+        const base = mesh.name || `Mesh${meshIndex}`;
+        return uniqueMorphNames(Array.from({ length: count }, (_, k) => {
+            const n = authored[k];
+            return typeof n === 'string' && n ? n : `${base}.${k}`;
+        }));
+    }
+
+    /** A primitive's morphs (deltas read, sparse or not) and their default weights by name. */
+    private describeMorphs(primitive: GLTFMesh['primitives'][number], meshIndex: number, nodeWeights: number[] | undefined,
+                           mirror: boolean | undefined, vertexCount: number): GltfMeshDescriptor['morph'] {
+        const targets = primitive.targets;
+        if (!targets?.length || vertexCount === 0) return undefined;
+        const names = this.morphNamesOf(meshIndex).slice(0, targets.length);
+        const positions = targets.map(t => (t.POSITION !== undefined ? this.getFloatAccessor(t.POSITION) : null));
+        const normals = targets.map(t => (t.NORMAL !== undefined ? this.getFloatAccessor(t.NORMAL) : null));
+        let morphs = morphTargetsFromDense(names, positions, normals.some(n => !!n) ? normals : null, vertexCount);
+        if (mirror) morphs = mirrorMorphTargetsX(morphs);
+        const weights = nodeWeights ?? this.gltf.meshes?.[meshIndex]?.weights ?? [];
+        const defaults: Record<string, number> = {};
+        weights.forEach((w, k) => { if (k < morphs.names.length && typeof w === 'number' && Number.isFinite(w) && w !== 0) defaults[morphs.names[k]] = w; });
+        return { targets: morphs, defaults };
     }
 
     private getComponentSize(componentType: number): number {
@@ -1070,6 +1153,11 @@ export class GLTFLoader {
                         // first skin when the node does not say.
                         descriptor.skinIndex = instance.skinIndex !== undefined ? instance.skinIndex : 0;
                     }
+                    if (animated) {
+                        const morph = this.describeMorphs(primitive, instance.meshIndex, instance.weights, instance.mirror,
+                            descriptor.geometry.positions.length / 3);
+                        if (morph) descriptor.morph = morph;
+                    }
 
                     meshes.push(descriptor);
                 }
@@ -1142,6 +1230,10 @@ export class GLTFLoader {
             add(m.geometry.tangents); add(m.geometry.bitangents); add(m.geometry.indices);
             add(m.geometry.lightmapUVs);
             add(m.jointIndices); add(m.jointWeights);
+            if (m.morph) {
+                add(m.morph.targets.offsets); add(m.morph.targets.vertices);
+                add(m.morph.targets.deltas); add(m.morph.targets.normalDeltas ?? undefined);
+            }
         }
         for (const img of result.images) if (img.kind === 'bytes') add(img.bytes);
         for (const img of result.embedded ?? []) add(img.bytes);
@@ -1202,8 +1294,8 @@ export class GLTFLoader {
 
     // One entry per scene-node -> mesh reference with the node's world TRS, so a multi-part file places
     // as authored. Falls back to one identity instance per mesh when no node references any.
-    private getMeshInstances(): { meshIndex: number; name?: string; transform?: ImportTransform; mirror?: boolean; skinIndex?: number; bone?: { node: number; name?: string; offset: number[] } }[] {
-        const instances: { meshIndex: number; name?: string; transform?: ImportTransform; mirror?: boolean; skinIndex?: number; bone?: { node: number; name?: string; offset: number[] } }[] = [];
+    private getMeshInstances(): MeshInstance[] {
+        const instances: MeshInstance[] = [];
         const nodes = this.gltf.nodes;
         const jointNodes = new Set<number>();
         for (const skin of this.gltf.skins ?? []) for (const j of skin?.joints ?? []) jointNodes.add(j);
@@ -1252,6 +1344,7 @@ export class GLTFLoader {
                             scale: [s[0], s[1], s[2]],
                         } : undefined,
                         ...(mirror ? { mirror: true } : {}),
+                        ...(Array.isArray(node.weights) ? { weights: node.weights } : {}),
                         skinIndex: node.skin,
                         ...(node.skin === undefined && bone ? {
                             bone: { node: bone.node, name: nodes[bone.node]?.name, offset: Array.from(mat4.multiply(mat4.create(), mat4.invert(mat4.create(), bone.world) ?? mat4.create(), placed)) },
@@ -1412,6 +1505,8 @@ export class GLTFLoader {
                     jointWeights,
                     animations
                 );
+                const morph = this.describeMorphs(primitive, instance.meshIndex, instance.weights, instance.mirror, geometry.vertexCount);
+                if (morph) { animatedModel.morphTargets = morph.targets; animatedModel.morphDefaults = morph.defaults; }
                 
                 result.push({
                     name: instance.name || mesh.name || 'AnimatedMesh',
@@ -1550,10 +1645,52 @@ export class GLTFLoader {
         }
         
         // CUBICSPLINE keys carry tangents; resolve them now so every consumer reads one value per key.
-        return bakeClipCubicSplines({
+        const baked = bakeClipCubicSplines({
             name: gltfAnim.name || 'Animation',
             samplers,
             channels
         });
+        return this.weightsToCurves(baked);
+    }
+
+    /**
+     * A clip's `weights` channels as named curves (Animation.curves): one per morph, named like the morphs of the
+     * mesh the channel's node draws, so the clip plays on any mesh whose morphs share the names. The channels and
+     * the samplers only they used are removed. A morph animated twice (two nodes drawing one mesh) keeps the first.
+     */
+    private weightsToCurves(clip: Animation): Animation {
+        if (!clip.channels.some(c => c.targetPath === 'weights')) return clip;
+        const curves: AnimationCurve[] = [];
+        const named = new Set<string>();
+        for (const ch of clip.channels) {
+            if (ch.targetPath !== 'weights') continue;
+            const meshIndex = this.gltf.nodes?.[ch.targetNodeIndex]?.mesh;
+            const sampler = clip.samplers[ch.samplerIndex];
+            if (typeof meshIndex !== 'number' || !sampler || !sampler.input.length) continue;
+            const names = this.morphNamesOf(meshIndex);
+            const keys = sampler.input.length;
+            const stride = Math.round(sampler.output.length / keys);
+            if (!names.length || stride < 1) continue;
+            for (let k = 0; k < Math.min(stride, names.length); k++) {
+                if (named.has(names[k])) continue;
+                named.add(names[k]);
+                curves.push({
+                    name: names[k],
+                    input: sampler.input.slice(),
+                    output: Array.from({ length: keys }, (_, i) => sampler.output[i * stride + k] ?? 0),
+                    interpolation: sampler.interpolation === 'STEP' ? 'STEP' : 'LINEAR',
+                });
+            }
+        }
+        // Keep only the samplers the remaining channels use, renumbered.
+        const kept = clip.channels.filter(c => c.targetPath !== 'weights');
+        const remap = new Map<number, number>();
+        const samplers: AnimationSampler[] = [];
+        const channels = kept.map(c => {
+            let index = remap.get(c.samplerIndex);
+            if (index === undefined) { index = samplers.length; remap.set(c.samplerIndex, index); samplers.push(clip.samplers[c.samplerIndex]); }
+            return { ...c, samplerIndex: index };
+        });
+        return { ...clip, samplers, channels, ...(curves.length ? { curves } : {}) };
     }
 }
