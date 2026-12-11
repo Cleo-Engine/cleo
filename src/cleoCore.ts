@@ -409,7 +409,6 @@ export type { SelectedPart } from "./graphics/render/editorOverlays";
 export { AnimatedModel, morphOnlySkin, morphOnlyJoints, parseMorphDefaults, MORPH_ONLY_NODE } from "./animation/animatedModel";
 export type { Skin, SkinSocket, Joint, Animation, AnimationSampler, AnimationChannel, AnimationCurve } from "./animation/animatedModel";
 export * from "./animation/morphTargets";
-export { weldWithMorphs, completeMorphNormals, type WeldedMesh } from "./animation/morphImport";
 export { socketNames, socketJoint, socketModelMatrix, socketOffsetMatrix, IMPLICIT_SOCKETS } from "./animation/sockets";
 export { resolveSocketOwner } from "./core/scene/socketFollow";
 export { remapAnimationToSkin, buildBoneMapping, applyManualMapping, mappingReport, retargetAnimation, retargetSegments, describeRetarget, humanoidRigOf } from "./animation/animationRetarget";
