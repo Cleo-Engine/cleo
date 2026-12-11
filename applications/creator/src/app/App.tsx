@@ -2,12 +2,14 @@ import { useEffect, useMemo, useState, useSyncExternalStore, type ComponentType 
 import Topbar from '@cleo/app-kit/ui/Topbar';
 import LoadingScreen from '@cleo/app-kit/feedback/LoadingScreen';
 import { beginLoad } from '@cleo/app-kit/feedback/loadingStore';
-import { AboutDialog, AppMenuBar, BookIcon, LogoButton, ShortcutsDialog, WhatsThisIcon, type MenuSpec } from '@cleo/app-kit/ui';
+import { AboutDialog, AppMenuBar, BookIcon, LogoButton, SettingsIcon, ShortcutsDialog, WhatsThisIcon, type MenuSpec } from '@cleo/app-kit/ui';
 import { openDocumentation } from '@cleo/app-kit/docs/viewer/DocsViewerHost';
 import { startWhatsThis } from '@cleo/app-kit/docs/whatsThis';
-import { webgpuAvailableInBrowser, type BackendKind } from 'cleo';
-import { readBackendPreference, writeBackendPreference } from '@cleo/app-kit/renderer/backendPreference';
 import { CreatorEngineProvider, useCreatorEngine } from './CreatorEngine';
+import { useBackendChoice } from './backendChoice';
+import { openEditor } from './openEditor';
+import { SettingsHost } from './settings/SettingsDialog';
+import { openAssetProjects, openSettings } from './settings/settingsStore';
 import { bootLoad, booting, finishIfSettled, LOGO, LOGO_PIXELS } from './bootLoad';
 
 import { APPS, CreatorShellContext, appLabel, type AppId, type Tool } from './shell';
@@ -73,33 +75,6 @@ function useToolComponent(tool: Tool): { Component: ComponentType | null; error:
   return { Component: tool === 'home' ? null : loaded.get(tool) ?? null, error };
 }
 
-// The graphics API is fixed when the engine builds its device, so switching stores the preference and
-// reloads. Every workspace keeps its document in localStorage, so nothing is lost across the reload.
-function useBackendChoice() {
-  const { instance, error, hasCompute } = useCreatorEngine();
-  const preference = readBackendPreference();
-  const renderer = instance?.renderer as { backend?: BackendKind; backendFallbackReason?: string | null } | undefined;
-  const fallback = renderer?.backendFallbackReason ?? null;
-  const gpuReason = webgpuAvailableInBrowser() ? null : 'This browser does not expose navigator.gpu.';
-  const choose = (b: BackendKind) => {
-    if (b === preference) return;
-    writeBackendPreference(b);
-    location.reload();
-  };
-  // What is running: the backend, compute, and a WebGPU request that fell back.
-  const status = error ? 'Engine failed'
-    : instance ? `${renderer?.backend ?? ''}${hasCompute ? ' · compute' : ''}${fallback && preference === 'webgpu' ? ' (WebGPU fell back)' : ''}`
-    : 'Starting engine…';
-  return { preference, gpuReason, fallback, choose, status };
-}
-
-/** The Studio that opened this window, or a new one: both share this origin's Creator library. */
-function openEditor() {
-  const opener = window.opener as Window | null;
-  if (opener && !opener.closed) { opener.focus(); return; }
-  window.open(`${location.origin}/`, 'cleo-studio');
-}
-
 const glyph = (d: string) => (
   <svg viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' strokeWidth='1.8' strokeLinecap='round'
        strokeLinejoin='round'><path d={d} /></svg>
@@ -129,9 +104,15 @@ function CreatorMenus({ tool }: { tool: Tool }) {
               onSelect: () => void asset?.saveAs() },
         { kind: 'item', label: 'Close Asset', icon: glyph('M6 6l12 12M18 6 6 18'), disabled: !asset?.active,
           title: 'Back to Scratch: stop editing this asset (it stays in the library, in Assets)', onSelect: () => void asset?.open(null) },
+        { kind: 'item', label: 'Studio Projects for This Asset…', icon: glyph('M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z M9 13h6'),
+          disabled: !asset?.active, title: 'Choose which Studio projects this asset goes to: every linked project, or only some',
+          onSelect: () => { if (asset?.active) openAssetProjects(asset.active.id); } },
         { kind: 'separator' },
         { kind: 'item', label: action?.label ?? 'Export', icon: glyph('M12 14V4 M8 7.5l4-4 4 4 M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3'),
           disabled: !action || action.disabled, title: action?.title, onSelect: () => action?.onClick() },
+        { kind: 'separator' },
+        { kind: 'item', label: 'Settings…', icon: <span className='inline-block w-3.5 h-3.5'><SettingsIcon /></span>, shortcut: 'Ctrl+,',
+          title: 'Which Studio projects receive what you save here, and the graphics API', onSelect: () => openSettings() },
       ],
     },
     {
@@ -161,7 +142,9 @@ function CreatorMenus({ tool }: { tool: Tool }) {
     {
       id: 'project', label: 'Project', items: [
         { kind: 'item', label: 'Open Cleo Studio', icon: glyph('M14 4h6v6 M20 4l-9 9 M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5'),
-          title: 'Switch to the Cleo Studio. Assets saved here appear there under /Creator, in every project.', onSelect: openEditor },
+          title: 'Switch to the Cleo Studio. Assets saved here appear there under /Creator, in each linked project.', onSelect: openEditor },
+        { kind: 'item', label: 'Linked Studio Projects…', icon: glyph('M10 13.5a4.5 4.5 0 0 0 6.4.4l3-3a4.5 4.5 0 0 0-6.4-6.4l-1.7 1.7 M14 10.5a4.5 4.5 0 0 0-6.4-.4l-3 3a4.5 4.5 0 0 0 6.4 6.4l1.7-1.7'),
+          title: 'Choose which Studio projects receive what you save here (Settings ▸ Studio projects)', onSelect: () => openSettings('projects') },
       ],
     },
     {
@@ -197,6 +180,16 @@ function Shell() {
   const { Component, error: toolError } = useToolComponent(tool);
   const choose = (t: Tool) => { setTool(t); sessionStorage.setItem(TOOL_KEY, t); };
   const shell = useMemo(() => ({ tool, choose }), [tool]);  // eslint-disable-line react-hooks/exhaustive-deps
+  // Ctrl+, opens Settings from any mode, Home included (the convention: VS Code, most desktop apps).
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== ',' || !(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey) return;
+      e.preventDefault();
+      openSettings();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
 
   return (
     <CreatorShellContext.Provider value={shell}>
@@ -210,7 +203,12 @@ function Shell() {
         {tool !== 'home' && (
           <span className='px-2 text-ui text-fg' title={APPS.find(a => a.id === tool)?.description}>{appLabel(tool)}</span>
         )}
-        <div className='w-[120px]' />
+        <div className='w-[120px] h-full flex items-center justify-end pr-1.5'>
+          <button type='button' onClick={() => openSettings()} title='Settings (Ctrl+,): the Studio projects that receive what you save, and the graphics API'
+            aria-label='Settings' className='flex items-center justify-center w-[24px] h-[22px] rounded text-fg hover:bg-control-hover'>
+            <span className='w-3.5 h-3.5'><SettingsIcon /></span>
+          </button>
+        </div>
       </Topbar>
       <div className='relative flex-1 min-h-0'>
         {error && <div className='p-4 text-danger-fg'>The engine could not start: {error}</div>}
@@ -218,6 +216,7 @@ function Shell() {
         {tool === 'home' ? <Home /> : instance && Component && <Component key={tool} />}
         <LoadingScreen variant='overlay' subtitle='Creator' logo={LOGO} logoPixels={LOGO_PIXELS} clearGlass />
       </div>
+      <SettingsHost />
     </div>
     </CreatorShellContext.Provider>
   );

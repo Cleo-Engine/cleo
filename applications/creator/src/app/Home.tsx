@@ -1,8 +1,13 @@
 import type { ReactNode } from 'react';
 import { LauncherCard, LauncherGlyph, LauncherGrid, LauncherPage } from '@cleo/app-kit/launcher/Launcher';
+import { cn } from '@cleo/app-kit/ui';
 import { APPS, useCreatorShell, type AppId } from './shell';
+import { destinationLine } from './settings/projectList';
+import { openSettings } from './settings/settingsStore';
+import { useLinkedProjects } from './settings/studioLinks';
 
-// The Creator's start page: one card per app, laid out like Studio's project launcher.
+// The Creator's start page: one card per app, laid out like Studio's project launcher, and under them where what is
+// saved goes -- the linked Studio projects, or none yet (nothing is linked until chosen: Settings ▸ Studio projects).
 
 const svg = (children: ReactNode) => (
   <svg className='w-12 h-12' viewBox='0 0 48 48' fill='none' stroke='currentColor' strokeWidth='2'
@@ -30,7 +35,21 @@ export function Home() {
               onClick={() => choose(app.id)} />
           ))}
         </LauncherGrid>
+        <Destination />
       </div>
     </LauncherPage>
+  );
+}
+
+function Destination() {
+  const { linked, known } = useLinkedProjects();
+  if (!known) return null;
+  return (
+    <p className={cn('mt-3 text-ui-sm text-center', linked.length ? 'text-muted' : 'text-warning')}>
+      {destinationLine(linked.length)}{' '}
+      <button type='button' className='underline text-fg' onClick={() => openSettings('projects')}>
+        {linked.length ? 'Change…' : 'Link projects…'}
+      </button>
+    </p>
   );
 }

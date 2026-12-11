@@ -1,5 +1,5 @@
 // Saved Creator assets: a mode's document with a name, kept in the shared Creator library
-// (app-kit creatorLibrary) that Studio mirrors into every project's /Creator folder.
+// (app-kit creatorLibrary) that Studio mirrors into each linked project's /Creator folder (Settings ▸ Studio projects).
 //
 // A mode works on "Scratch" (its working document, kept in localStorage as before) until **Save as asset**
 // names it. From then on every change re-publishes the asset's files, debounced, and Studio follows
@@ -9,7 +9,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  creatorChannel, getCreatorAsset, getCreatorFiles, hashChunks, listCreatorAssets, newCreatorAssetId,
+  creatorChannel, getCreatorAsset, getCreatorFiles, hashChunks, isAssetMessage, listCreatorAssets, newCreatorAssetId,
   putCreatorAsset, renameCreatorAsset, type CreatorAssetKind, type CreatorAssetMeta, type CreatorFile,
 } from '@cleo/app-kit/creatorLibrary';
 import { promptDialog } from '@cleo/app-kit/feedback/dialogStore';
@@ -17,6 +17,7 @@ import { toast } from '@cleo/app-kit/feedback/toastStore';
 import { cn } from '@cleo/app-kit/ui';
 import type { ExportFile } from './generator';
 import { subscribeOpen, takeOpen } from './creatorOpen';
+import { linkedCount, whereSavedAssetsGo } from '../app/settings/studioLinks';
 
 const PUBLISH_DEBOUNCE_MS = 800;
 const activeKey = (kind: CreatorAssetKind) => `cleo_creator_active_${kind}`;
@@ -138,6 +139,7 @@ export function useCreatorAsset<D>(kind: CreatorAssetKind, doc: D, setDoc: (d: D
       if (activeId && !all.some(a => a.id === activeId)) choose(null);
     });
     return creatorChannel().subscribe(msg => {
+      if (!isAssetMessage(msg)) return;
       void refresh().then(all => {
         // The asset being edited was deleted (in the Assets explorer, or another window): back to Scratch.
         if (msg.type === 'delete' && msg.id === activeRef.current && !all.some(a => a.id === msg.id)) choose(null);
@@ -205,9 +207,9 @@ export function useCreatorAsset<D>(kind: CreatorAssetKind, doc: D, setDoc: (d: D
     return subscribeOpen(take);
   }, [kind]);
 
-  const askName = (title: string, defaultValue: string) => promptDialog({
+  const askName = async (title: string, defaultValue: string) => promptDialog({
     title, defaultValue, confirmLabel: 'Save',
-    message: 'Saved assets appear in the Cleo Studio under /Creator in every project, and follow every change you make here.',
+    message: await whereSavedAssetsGo(),
     validate: v => v.trim() ? null : 'Give the asset a name.',
   });
 
@@ -218,7 +220,7 @@ export function useCreatorAsset<D>(kind: CreatorAssetKind, doc: D, setDoc: (d: D
     const id = await createCreatorAsset(kind, name.trim(), docRef.current);
     await refresh();
     choose(id);
-    toast.success(`${name.trim()} is saved and syncs to Studio.`);
+    toast.success(`${name.trim()} is saved${await linkedCount() === 0 ? ': no Studio project is linked yet (Settings ▸ Studio projects)' : ' and syncs to Studio'}.`);
   };
 
   const open = async (id: string | null) => {

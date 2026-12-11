@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { IApi, IParsedEntity } from '@svar-ui/react-filemanager';
+import { getMenuOptions } from '@svar-ui/react-filemanager';
+import type { IApi, IFileMenuOption, IParsedEntity, TContextMenuType } from '@svar-ui/react-filemanager';
 import { AssetExplorer } from '@cleo/app-kit/assets/AssetExplorer';
 import { useSyncTreeToStore, type FmEntity } from '@cleo/app-kit/assets/fileManagerSync';
 import { ancestorsOf, baseOf, dirOf, isUnder, stemOf } from '@cleo/app-kit/assets/paths';
 import {
-  CREATOR_KINDS, creatorChannel, deleteCreatorAsset, duplicateCreatorAsset, listCreatorAssets, moveCreatorAsset,
+  CREATOR_KINDS, creatorChannel, deleteCreatorAsset, duplicateCreatorAsset, isAssetMessage, listCreatorAssets, moveCreatorAsset,
   renameCreatorAsset, type CreatorAssetKind, type CreatorAssetMeta,
 } from '@cleo/app-kit/creatorLibrary';
 import { confirmDialog } from '@cleo/app-kit/feedback/dialogStore';
@@ -16,6 +17,7 @@ import { IMPORT_ACCEPT, addCharacterFiles, addVideoFile, importFiles as importAn
 import { toast } from '@cleo/app-kit/feedback/toastStore';
 import { requestOpen } from '../core/creatorOpen';
 import { useCreatorShell, type Tool } from './shell';
+import { openAssetProjects } from './settings/settingsStore';
 
 // The Creator's Assets tab: Studio's asset explorer (app-kit AssetExplorer), browsing the shared
 // Creator library -- every saved asset, under a root per kind (/Foliage, /FX, /World, /Motion, /Characters
@@ -25,7 +27,8 @@ import { useCreatorShell, type Tool } from './shell';
 // uploads a rigged model as a Character (motion/characterImport.ts), the way Studio's + Add imports
 // one, or a video as a reference clip; **Import** takes a rigged model the same way, a video, or a
 // `.motion.json` (the Motion Creator's sidecar) as a new motion. Opening an asset switches to its tool and loads it; rename, duplicate, move and delete act
-// on the library itself, so Studio's /Creator mirror follows. Kept live from the library's channel, so
+// on the library itself, so Studio's /Creator mirror follows; **Studio Projects…** on an asset's menu chooses the
+// linked projects it goes to (settings/AssetProjectsDialog.tsx). Kept live from the library's channel, so
 // a save in this or another window shows up at once.
 
 const ROOT: Record<CreatorAssetKind, string> = {
@@ -85,7 +88,7 @@ export function AssetsPanel() {
   }, []);
   useEffect(() => {
     void refresh();
-    return creatorChannel().subscribe(() => { void refresh(); });
+    return creatorChannel().subscribe(msg => { if (isAssetMessage(msg)) void refresh(); });
   }, [refresh]);
 
   // Paths for the library: /<Root>/<folder>/<name>.<kind>, a ' (2)' on a name another asset already has.
@@ -154,7 +157,7 @@ export function AssetsPanel() {
         if (doomed.length) {
           const ok = await confirmDialog({
             title: doomed.length === 1 ? `Delete ${doomed[0].name}?` : `Delete ${doomed.length} assets?`, tone: 'danger', confirmLabel: 'Delete',
-            message: 'They are removed from the Creator library. Editor projects that use one keep their copy, marked as removed.',
+            message: 'They are removed from the Creator library. A linked Studio project that uses one keeps its copy, marked as removed; an unlinked one keeps what it has.',
           });
           if (!ok) return;
           for (const a of doomed) await deleteCreatorAsset(a.id);
@@ -199,6 +202,22 @@ export function AssetsPanel() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // An asset's own menu chooses the Studio projects it goes to (a reference video stays in the Creator: none).
+  // Only a file's menu sets the target: SVAR also asks for other menus while this one is open, and clearing the
+  // ref then would make the click a no-op (as Studio's explorer found).
+  const menuAssetRef = useRef<string | null>(null);
+  const menuOptions = useCallback((mode: TContextMenuType, item?: { id: string }): IFileMenuOption[] => {
+    const options = getMenuOptions(mode) as IFileMenuOption[];
+    if (mode !== 'file' || !item) return options;
+    const asset = byPathRef.current.get(item.id);
+    if (!asset || asset.kind === 'video') return options;
+    menuAssetRef.current = asset.id;
+    return [{ id: 'creator-studio-projects', icon: 'wxi-cleo-link', text: 'Studio Projects…' } as IFileMenuOption, ...options];
+  }, []);
+  const menuActions = useMemo(() => ({
+    'creator-studio-projects': () => { if (menuAssetRef.current) openAssetProjects(menuAssetRef.current); },
+  }), []);
+
   const previews = useCallback((file: Partial<IParsedEntity>) =>
     file?.id && file.type !== 'folder' ? byPathRef.current.get(file.id)?.thumbnail ?? null : null, []);
   const icons = useCallback((file: Partial<IParsedEntity>) => {
@@ -235,7 +254,7 @@ export function AssetsPanel() {
     <AssetExplorer
       data={data} apiRef={apiRef} init={init} modeKey={MODE_KEY} idPrefix='creator-asset'
       rootLabel='Creator Files'
-      previews={previews} icons={icons}
+      previews={previews} icons={icons} menuOptions={menuOptions} menuActions={menuActions}
       toolbarStart={<>
         <AddMenu items={addItems} title='Add an asset to the Creator library' />
         <ImportButton accept={IMPORT_ACCEPT} onFiles={files => void importFiles(files)} busy={importing}
@@ -246,7 +265,7 @@ export function AssetsPanel() {
                onChange={e => { const file = e.target.files?.[0]; e.target.value = ''; if (file) void addVideo(file); }} />
       </>}
       toolbarEnd={<span className={cn(hintClass, 'ml-auto min-w-0 truncate hidden lg:inline')}>
-        Saved assets of every tool · double-click to open · they appear in Studio under /Creator
+        Saved assets of every tool · double-click to open · they appear under /Creator in the linked Studio projects
       </span>}
     />
   );

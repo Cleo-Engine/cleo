@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  creatorChannel, getCreatorFiles, listCreatorAssets, putCreatorFile, type CreatorAssetMeta,
+  creatorChannel, getCreatorFiles, isAssetMessage, listCreatorAssets, putCreatorFile, type CreatorAssetMeta,
 } from '@cleo/app-kit/creatorLibrary';
 import { ReferencePlayer } from '../reference/referencePlayer';
 import { referenceClient, isAbort } from '../reference/referenceClient';
@@ -87,7 +87,7 @@ export function useReference(videoId: string | undefined, proxyWidth: number): R
       if (alive) setLibrary(all.filter(a => a.kind === 'video' && !a.deleted).sort((a, b) => a.name.localeCompare(b.name)));
     });
     read();
-    const off = creatorChannel().subscribe(read);
+    const off = creatorChannel().subscribe(msg => { if (isAssetMessage(msg)) read(); });
     return () => { alive = false; off(); };
   }, []);
 
