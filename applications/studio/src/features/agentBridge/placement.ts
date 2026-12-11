@@ -32,6 +32,7 @@ export const DEFAULT_FOLDERS: Record<string, string> = {
   tileset: '/Sprites/Tilesets',
   terrainMaterial: '/Landscape',
   animController: '/Animation',
+  animationField: '/Animation',
   animation: '/Animation',
 }
 
