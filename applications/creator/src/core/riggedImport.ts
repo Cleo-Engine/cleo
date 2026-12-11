@@ -4,6 +4,8 @@
 // this is the Creator's main-thread copy of the two routes, built from the same engine pieces:
 //
 //   .glb / .gltf   read directly (GLTFLoader descriptors, then Loader.assembleGltfModels)
+//   .obj           converted to glTF2 by assimp too (with its .mtl and textures): never rigged, so always a model to
+//                  rig here; the maps assimp's glTF export drops (a bump map) are read back from assimp's own scene.
 //   .fbx           converted to glTF2 by assimp first. A binary FBX's embedded images are taken out of the
 //                  copy assimp gets -- it copies its input into WASM a byte at a time, so a 120 MB Mixamo
 //                  character with its textures inside takes minutes, without them seconds -- and bound back
@@ -16,7 +18,7 @@
 import { GLTFLoader, Loader, convertToGltf2FromFiles, type AnimatedModel, type Model } from 'cleo';
 import type { GltfParseResult } from 'cleo/graphics/utils/gltfLoader';
 import { bindEmbeddedImages, decodeDataUriImages, readFbxSource, slotsFromFbx } from 'cleo/graphics/utils/fbxEmbedded';
-import type { AssimpTextureSlots } from 'cleo/graphics/utils/assimpLoader';
+import { readAssimpMaterials, type AssimpTextureSlots } from 'cleo/graphics/utils/assimpLoader';
 import type { Animation, Skin } from 'cleo/animation/animatedModel';
 import { isModelFile } from './importKinds';
 
@@ -51,7 +53,7 @@ export interface RiggedModel {
  */
 export async function parseRiggedDescriptors(files: File[]): Promise<RiggedParse> {
   const main = files.find(f => isModelFile(f.name));
-  if (!main) throw new Error('Pick a .fbx, .glb or .gltf file (with its .bin and textures, if it has them).');
+  if (!main) throw new Error('Pick a .fbx, .glb, .gltf or .obj file (with its .bin, .mtl and textures, if it has them).');
   // The materials as the file wrote them ride along: a model rigged here is written back out with them.
   const opts = { keepMaterialJson: true };
   if (/\.(glb|gltf)$/i.test(main.name)) {
@@ -63,6 +65,18 @@ export async function parseRiggedDescriptors(files: File[]): Promise<RiggedParse
       // A .glb the reader refuses (Draco-compressed, say) goes the way an .fbx does, as Studio's import does.
       if (!/\.glb$/i.test(main.name)) throw e;
     }
+  }
+  if (/\.obj$/i.test(main.name)) {
+    const converted = await convertToGltf2FromFiles(files);
+    const parsed = await new GLTFLoader().parseDescriptorsFromFiles([...converted, ...files], true, opts);
+    // assimp's own reading of the materials, by name, onto the parse's material slots.
+    const { slots, materials } = await readAssimpMaterials(files);
+    const recovered = (parsed.materialJson ?? []).map(json => {
+      const i = materials.findIndex(m => m.name === (json as { name?: string } | null)?.name);
+      return i >= 0 ? slots[i] ?? {} : {};
+    });
+    decodeDataUriImages(parsed);
+    return { parsed, recovered };
   }
   // Studio's import worker does the same (applications/studio/src/workers/importJobs.ts).
   const fbx = await readFbxSource(files);

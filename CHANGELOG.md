@@ -15,7 +15,7 @@ Sections written before that are generated commit lists.
   history of its own. Its **Model** step stands it the way a character stands: turned to face you, stood up if it
   lay down, in metres (centimetres and millimetres found from its size, or said) and on the floor. Copied vertices
   (an `.fbx` arrives with three per triangle) are merged and missing normals made. **Assets ▸ + Add ▸ Character…**
-  (was Rigged character…) takes either kind. Its **Skeleton** step makes the bones: a **Humanoid**, fitted from
+  (was Rigged character…) takes either kind, and now `.obj` models (with their `.mtl`) too. Its **Skeleton** step makes the bones: a **Humanoid**, fitted from
   five clicks (chin, groin, and the left wrist, elbow and knee, mirrored), with Mixamo's bone names and none, three
   or five fingers, so every humanoid clip plays on it; or a **Custom** skeleton grown bone by bone. Joints are
   dragged (Shift: with what hangs from them), grown (Ctrl-drag), deleted, renamed, re-parented and mirrored, and go

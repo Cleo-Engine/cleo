@@ -2,9 +2,9 @@
 // importers (core/creatorImports.ts), which load the engine, so the viewport's drop check and its tests stay light.
 
 /** The files a model import reads: one model file (rigged, or static to rig here) and what it references. */
-export const RIGGED_ACCEPT = '.fbx,.glb,.gltf,.bin,.png,.jpg,.jpeg,.tga';
+export const RIGGED_ACCEPT = '.fbx,.glb,.gltf,.obj,.mtl,.bin,.png,.jpg,.jpeg,.tga';
 
-export const isModelFile = (name: string) => /\.(fbx|glb|gltf)$/i.test(name);
+export const isModelFile = (name: string) => /\.(fbx|glb|gltf|obj)$/i.test(name);
 
 /** File extensions the video picker offers (what browsers can usually decode once demuxed). */
 export const VIDEO_ACCEPT = '.mp4,.m4v,.mov,.webm,.mkv,video/*';
@@ -25,8 +25,8 @@ export function classifyImport(files: readonly File[]): { kind: ImportKind } | {
   }
   if (files.every(f => /\.json$/i.test(f.name))) return { kind: 'motion' };
   if (files.some(f => isModelFile(f.name))) return { kind: 'character' };
-  if (files.some(f => /\.(obj|stl|ply|usdz?|blend|dae|3ds|max|ma|mb)$/i.test(f.name))) {
+  if (files.some(f => /\.(stl|ply|usdz?|blend|dae|3ds|max|ma|mb)$/i.test(f.name))) {
     return { kind: null, reason: 'That format is not read here: export the model as .glb (or .fbx) and drop that.' };
   }
-  return { kind: null, reason: 'Drop a model (.glb, .gltf with its .bin and textures, or .fbx; rigged, or not yet) or a video (.mp4, .mov, .webm).' };
+  return { kind: null, reason: 'Drop a model (.glb, .gltf with its .bin and textures, .fbx, or .obj with its .mtl; rigged, or not yet) or a video (.mp4, .mov, .webm).' };
 }

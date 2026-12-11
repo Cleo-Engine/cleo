@@ -135,9 +135,11 @@ describe('files dropped on the Motion Creator', () => {
     expect(classifyImport([f('walk.motion.json')]).kind).toBe('motion');
     const two = classifyImport([f('a.mp4'), f('b.mp4')]);
     expect(two.kind).toBeNull();
-    const obj = classifyImport([f('statue.obj')]);
-    expect(obj.kind).toBeNull();
-    expect('reason' in obj && obj.reason).toMatch(/\.glb/);
+    // An .obj (with its .mtl) is a model to rig; a format the Creator does not read is refused, saying what to drop.
+    expect(classifyImport([f('statue.obj'), f('statue.mtl')]).kind).toBe('character');
+    const stl = classifyImport([f('statue.stl')]);
+    expect(stl.kind).toBeNull();
+    expect('reason' in stl && stl.reason).toMatch(/\.glb/);
     expect(classifyImport([f('notes.txt')]).kind).toBeNull();
   });
 });

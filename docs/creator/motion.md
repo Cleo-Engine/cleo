@@ -24,8 +24,8 @@ drag is one step.
 
 A new motion opens with a card of three steps:
 
-1. **Your character** — drop a `.glb`, `.gltf` (with its `.bin` and textures) or `.fbx` anywhere on the
-   viewport, or choose **Import a model…** in the toolbar's character list. Or keep the mannequin. A model with
+1. **Your character** — drop a `.glb`, `.gltf` (with its `.bin` and textures), `.fbx` or `.obj` (with its `.mtl`)
+   anywhere on the viewport, or choose **Import a model…** in the toolbar's character list. Or keep the mannequin. A model with
    no skeleton opens in [Rig mode](#rig) to be given one.
 2. **A reference video**, if you have one — drop an `.mp4`, `.mov` or `.webm` on the viewport, or choose
    **Import a video…** in the toolbar's video list. It is drawn over the viewport, see-through.
@@ -576,7 +576,7 @@ A field shown dim is inherited; the reset button beside one that is set inherits
 ## Characters
 
 Any model can be posed: an `.fbx`, `.glb` or `.gltf` (with its `.bin` and textures when it has separate
-ones). Drop it on the viewport, choose **Import a model…** in the toolbar's character list, or use
+ones), or an `.obj` with its `.mtl` and textures, which is always static and so always rigged here. Drop it on the viewport, choose **Import a model…** in the toolbar's character list, or use
 **Assets ▸ + Add ▸ Character…**. It is stored in the shared library under `/Characters`. A rigged model is posed
 at once; a static one (no mesh bound to a skeleton) opens in [Rig mode](#rig), which gives it one. Every part of the model shows: the skinned meshes with their material maps (an FBX's
 embedded textures included), and the parts that are not skinned, such as eyes, hair, armour or a held prop,
