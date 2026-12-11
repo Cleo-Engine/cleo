@@ -5,6 +5,7 @@
 
 #include "./basicVarying.wgsl"
 #include "./objectData.wgsl"
+#include "./morphInput.wgsl"
 
 const MAX_BONES: i32 = 100;
 const MAX_BONE_INFLUENCE: i32 = 4;
@@ -24,8 +25,10 @@ fn vs_main(
     @location(1) texCoord: vec2<f32>,
     @location(2) boneIds: vec4<i32>,    // Joint indices (up to 4 bones per vertex)
     @location(3) weights: vec4<f32>,    // Joint weights (up to 4 weights per vertex)
+    @location(4) morphPosition: vec3<f32>,  // this frame's morph deltas (chunks/morphInput.wgsl)
     @builtin(instance_index) objectIndex: u32,
 ) -> VertexOutput {
+    let mPosition = position + morphPosition;
     let params = objectParams(objectIndex);
     let palette = u32(params.z);
     var totalPosition = vec4<f32>(0.0);
@@ -34,12 +37,12 @@ fn vs_main(
         let id = boneIds[i];
         if (id == -1) { continue; }
         if (id >= MAX_BONES) { continue; }
-        totalPosition += (objectBone(palette, id) * vec4<f32>(position, 1.0)) * weights[i];
+        totalPosition += (objectBone(palette, id) * vec4<f32>(mPosition, 1.0)) * weights[i];
     }
 
     // If no bone influences were applied, use the original position.
     if (all(totalPosition == vec4<f32>(0.0))) {
-        totalPosition = vec4<f32>(position, 1.0);
+        totalPosition = vec4<f32>(mPosition, 1.0);
     }
 
     var out: VertexOutput;

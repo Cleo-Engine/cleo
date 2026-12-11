@@ -38,8 +38,11 @@ fn vs_main(
     @location(4) bitangent: vec3<f32>,
     @location(5) boneIds: vec4<i32>,
     @location(6) weights: vec4<f32>,
+    @location(7) morphPosition: vec3<f32>,      // this frame's morph deltas (render/morphs.ts)
+    @location(8) prevMorphPosition: vec3<f32>,  // last frame's: a talking mouth moves, so it streaks
 ) -> VertexOutput {
-    let local = vec4<f32>(position, 1.0);
+    let local = vec4<f32>(position + morphPosition, 1.0);
+    let prevLocal = vec4<f32>(position + prevMorphPosition, 1.0);
     var skinned = vec4<f32>(0.0);
     var prevSkinned = vec4<f32>(0.0);
 
@@ -48,13 +51,13 @@ fn vs_main(
         if (id == -1) { continue; }
         if (id >= MAX_BONES) { continue; }
         skinned += (u_ov.u_boneMatrices[id] * local) * weights[i];
-        prevSkinned += (u_ov.u_prevBoneMatrices[id] * local) * weights[i];
+        prevSkinned += (u_ov.u_prevBoneMatrices[id] * prevLocal) * weights[i];
     }
 
     // No influences: the bind pose, for both frames. Same fallback as shadowMapSkinned.wgsl.
     if (all(skinned == vec4<f32>(0.0))) {
         skinned = local;
-        prevSkinned = local;
+        prevSkinned = prevLocal;
     }
 
     let world = u_ov.u_model * skinned;
