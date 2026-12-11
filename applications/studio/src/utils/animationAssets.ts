@@ -56,6 +56,8 @@ export type StoredClip = {
    * empty list never locks that foot; a foot with no entry is left to the animator. See footLockWindows.ts.
    */
   footLocks?: Record<string, [number, number][]>
+  /** Named float curves: morph weights by morph name (engine Animation.curves). */
+  curves?: { name: string; input: number[]; output: number[]; interpolation: 'LINEAR' | 'STEP' }[]
 }
 
 /**

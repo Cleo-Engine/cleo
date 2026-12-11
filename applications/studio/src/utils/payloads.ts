@@ -280,6 +280,14 @@ export async function packPayloads<R>(roots: unknown[], sink: PayloadSink<R>): P
     if (isNumberArray(model.jointIndices)) replace(model, 'jointIndices', indices(model.jointIndices))
     if (isNumberArray(model.jointWeights)) replace(model, 'jointWeights', floats(model.jointWeights))
     packSkin(model.skin)
+    // Morphs (animation/morphTargets.ts): vertex lists and their offsets are indices, deltas floats.
+    const morphs = model.morphs
+    if (morphs && typeof morphs === 'object' && !isMarker(morphs)) {
+      if (isNumberArray(morphs.offsets)) replace(morphs, 'offsets', indices(morphs.offsets))
+      if (isNumberArray(morphs.vertices)) replace(morphs, 'vertices', indices(morphs.vertices))
+      if (isNumberArray(morphs.deltas)) replace(morphs, 'deltas', floats(morphs.deltas))
+      if (isNumberArray(morphs.normalDeltas)) replace(morphs, 'normalDeltas', floats(morphs.normalDeltas))
+    }
   }
 
   /**
@@ -301,6 +309,12 @@ export async function packPayloads<R>(roots: unknown[], sink: PayloadSink<R>): P
       if (!sampler || typeof sampler !== 'object') continue
       if (isNumberArray(sampler.input)) replace(sampler, 'input', floats(sampler.input))
       if (isNumberArray(sampler.output)) replace(sampler, 'output', floats(sampler.output))
+    }
+    // Named curves (morph weights): keys like a sampler's.
+    for (const curve of (clip?.curves ?? [])) {
+      if (!curve || typeof curve !== 'object') continue
+      if (isNumberArray(curve.input)) replace(curve, 'input', floats(curve.input))
+      if (isNumberArray(curve.output)) replace(curve, 'output', floats(curve.output))
     }
   }
 

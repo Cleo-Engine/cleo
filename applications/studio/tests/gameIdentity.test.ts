@@ -104,7 +104,7 @@ describe('the game in game.bin', () => {
     // with occlusion, their own shadows and the GI Volumes; 84 a piece of music's tempo and meter changes, its event tracks and the sound nodes' own channels;
     // 85 a music section's loop bars; 86 Instanced Models and the Foliage & instancing feature chunk; 87 Joint nodes
     // (the Joints feature chunk) and physical vehicle wheels. The game's identity itself bumped nothing.
-    expect(PLAYER_CONTRACT).toBe(87);
+    expect(PLAYER_CONTRACT).toBe(88);
   });
 
   it('is absent from a pack built without it (Play in window), and changes the content hash', () => {
