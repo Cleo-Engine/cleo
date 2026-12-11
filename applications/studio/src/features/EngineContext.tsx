@@ -25,7 +25,7 @@ import { setUITheme, setUIStrings, setUIHostLocale, resetScriptModules, addScrip
 import type { SaveDocument, AnimationStateMachine } from "cleo";
 import { playSaveStore, type PlaySavesConfig } from "./saves/playSaves";
 import { dimensionLookPatch, overlayDimensionOf } from "../utils/sceneDimension";
-import { bringAutoloads, clearAutoloads, CleoEngine, Scene, InputSystem, DEFAULT_INPUT_MAP, parseInputMap, cloneInputMap, Model, Geometry, Material, CustomMaterial, TerrainMaterial, FOLIAGE_STARTER, Terrain, allTerrainFoliageRules, Node, ModelNode, CameraNode, AnimatedModel, TextureManager, AudioManager, Logger, Loader, buildBoneMapping, mappingReport, retargetAnimation, describeRetarget, setGameHost, registerTemplates, registerAssetTable, disposeModelSubtree, foliageRuleKey, assetGraph, assetKey, markEditorOwned, isEditorOwnedName, LandscapeNode, UIRootNode, isUINodeType } from "cleo";
+import { bringAutoloads, clearAutoloads, CleoEngine, Scene, InputSystem, DEFAULT_INPUT_MAP, parseInputMap, cloneInputMap, Model, Geometry, Material, TerrainMaterial, FOLIAGE_STARTER, Terrain, allTerrainFoliageRules, Node, ModelNode, CameraNode, AnimatedModel, TextureManager, AudioManager, Logger, Loader, buildBoneMapping, mappingReport, retargetAnimation, describeRetarget, setGameHost, registerTemplates, registerAssetTable, disposeModelSubtree, foliageRuleKey, assetGraph, assetKey, markEditorOwned, isEditorOwnedName, LandscapeNode, UIRootNode, isUINodeType } from "cleo";
 import type { SceneChange, TerrainFoliageRule, InputMap, LoadProgressListener, RenderSettings, AudioProjectSettings } from "cleo";
 import { defaultAudioProjectSettings, surfaceLibrary, RENDER_2D_DEFAULTS, RENDER_3D_DEFAULTS } from "cleo";
 import { useAudioSettings } from "./hooks/useAudioSettings";
@@ -48,6 +48,7 @@ import { Template, buildTemplateFromNode, instantiateTemplate, TEMPLATE_ID_VAR, 
 import { cascadeFrom, cloneJson, createVariant, flattenVariant, materializeVariant, rebaseVariant, revertInDiff, saveVariant, variantFromContent, type TemplateDiff } from "../utils/templateVariants";
 import { writeOverrides, OVERRIDES_VAR } from "../utils/templateOverrides";
 import { shaderGraphLayoutOf } from "./shaderGraph/layoutRegistry";
+import { attachScreenMaterialPreview, type ScreenPreview } from "./demoScene/screenMaterialPreview";
 import { MaterialAsset, buildMaterialAsset, materialAssetName, carryMaterialAssetFields, applyMaterialAsset, getMaterialIdOf, getMaterialIdsOf, getNodeMaterial, unlinkToFallback, unlinkMaterialAt, materialSlotsReferencing, resolveMaterialRefs, serializedVar, canLinkMaterial, takesMaterialInstances, MATERIAL_ID_VAR, MATERIAL_IDS_VAR } from "../utils/materials";
 import { captureCopyMaterials, replayCopyMaterials, markOwnSlot, clearOwnSlot, copyRootFor, relinkLodLevels } from "../utils/copyMaterials";
 import { migrateLibraries, migrateSceneMaterialLinks, relinkCreatorCopies } from "../utils/materialMigration";
@@ -1324,7 +1325,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
   // be the main scene OR a template tab's scene) so authored state machines are written back correctly.
   // `ownLighting`: a template tab whose content brings its own sun (an Environment), lit by it instead of the
   // preview rig — it meters exposure like a scene (tabMetersExposure).
-  const tabRuntimeRef = useRef<Map<string, { scene: Scene; rootId: string; sourceScene?: Scene; sourceNodeId?: string; sourceTabId?: string; tm?: TerrainMaterial; helperTerrain?: Terrain; baseAtOpen?: Template; parentMaterialAtOpen?: any; lockedKeys?: string[]; editNode?: ModelNode; previewSphere?: ModelNode; previewModelId?: string; skinnedId?: string; ownLighting?: boolean; dimension?: '2D' | '3D'; framed2D?: boolean }>>(new Map());
+  const tabRuntimeRef = useRef<Map<string, { scene: Scene; rootId: string; sourceScene?: Scene; sourceNodeId?: string; sourceTabId?: string; tm?: TerrainMaterial; helperTerrain?: Terrain; baseAtOpen?: Template; parentMaterialAtOpen?: any; lockedKeys?: string[]; editNode?: ModelNode; previewSphere?: ModelNode; previewModelId?: string; skinnedId?: string; ownLighting?: boolean; dimension?: '2D' | '3D'; framed2D?: boolean; screenPreview?: ScreenPreview }>>(new Map());
   const activeTabIdRef = useRef<string>(SCENE_TAB_ID);
   const activeTabKindRef = useRef<TabKind>('scene');
   /**
@@ -4883,16 +4884,18 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     // On the shape last chosen for material previews. The node is the same either way — the tab saves
     // and selects by its id — only its geometry and the framing change.
     applyMaterialPreviewShape(scene, sphere, loadPreviewShape('material'));
-    // Screen-mode custom materials are camera post passes, not mesh surfaces: run the SAME instance on the
-    // preview camera so it previews live. The sphere still carries it for the inspector; the renderer skips
-    // drawing models with a screen material.
-    if (material instanceof CustomMaterial && material.renderMode === 'screen' && scene.activeCamera)
-      scene.activeCamera.screenMaterials = [material];
+    const tabId = adoptTabId ?? cryptoRandomId();
+    // Screen-mode custom materials are camera post passes, not mesh surfaces: the preview camera runs the SAME
+    // instance over a stand-in of the subject (the renderer never draws a mesh wearing one), with the post chain on
+    // for as long as the subject wears one. The sphere still carries it for the inspector.
+    const screenPreview = attachScreenMaterialPreview(scene, sphere, screen => {
+      if (activeTabIdRef.current === tabId && !isPlayModeRef.current)
+        instanceRef.current?.renderer?.setPostProcessingAllowed(TAB_RUNS_POST_PROCESSING.material || screen);
+    });
     scene.start();
 
-    const tabId = adoptTabId ?? cryptoRandomId();
     tabRuntimeRef.current.set(tabId, {
-      scene, rootId: sphere.id,
+      scene, rootId: sphere.id, screenPreview,
       parentMaterialAtOpen: parentAtOpen ? plainJson(parentAtOpen) : undefined,
       lockedKeys: [...(asset?.lockedKeys ?? [])],
     });
@@ -7096,7 +7099,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     // tab switch neither fights the saved value nor marks the scene dirty.
     instance.renderer.setExposureMeteringAllowed(tabMetersExposure(tab.kind, runtime?.ownLighting));
     // ...and the project's post chain with it: a preview tab shows the asset, not the scene's look.
-    instance.renderer.setPostProcessingAllowed(TAB_RUNS_POST_PROCESSING[tab.kind]);
+    instance.renderer.setPostProcessingAllowed(TAB_RUNS_POST_PROCESSING[tab.kind] || !!runtime?.screenPreview?.isScreen());
     requestAnimationFrame(() => requestAnimationFrame(() => { dirtyArmedRef.current = true; }));
     // The Main tab restores its own remembered dimension; a template opens in the one it is authored in
     // (templateDimension.ts) and every other asset tab in 3D. (Terrain-)material tabs are skipped: their preview
@@ -8117,7 +8120,8 @@ export function EngineProvider(props: { children: React.ReactNode }) {
           instanceRef.current.renderer.setExposureMeteringAllowed(tabMetersExposure(activeTabKindRef.current,
             tabRuntimeRef.current.get(activeTabIdRef.current)?.ownLighting));
           instanceRef.current.renderer.setPostProcessingAllowed(
-            TAB_RUNS_POST_PROCESSING[activeTabKindRef.current]);
+            TAB_RUNS_POST_PROCESSING[activeTabKindRef.current]
+            || !!tabRuntimeRef.current.get(activeTabIdRef.current)?.screenPreview?.isScreen());
         }
         InputSystem.instance.preventDefault = false;
         InputSystem.instance.pointerLockOnClick = false;

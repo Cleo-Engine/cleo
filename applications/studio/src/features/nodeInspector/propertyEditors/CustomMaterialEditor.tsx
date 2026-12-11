@@ -113,15 +113,6 @@ export default function CustomMaterialEditor(props: { node: ModelNode; submesh?:
     force(n => n + 1)
   }
 
-  // Keeps the material-tab preview camera's pass list in step with the mode: a screen material previews as
-  // a fullscreen camera pass, any other mode as the sphere's surface. Editor preview camera only.
-  const syncPreviewCamera = () => {
-    const cam = props.node.scene?.activeCamera
-    if (!cam || !cam.name.startsWith('__editor__')) return
-    if (mat.renderMode === 'screen') cam.screenMaterials = [mat]
-    else if (cam.screenMaterials.includes(mat)) cam.screenMaterials = cam.screenMaterials.filter(m => m !== mat)
-  }
-
   const changeMode = async (mode: CustomRenderMode) => {
     if (mode === mat.renderMode) return
     if (wouldDiscard()) {
@@ -134,7 +125,7 @@ export default function CustomMaterialEditor(props: { node: ModelNode; submesh?:
       if (!ok) { force(n => n + 1); return }
     }
     seedCustomMaterial(mat, mat.baseType, mode)
-    syncPreviewCamera()
+    // The material tab's preview follows the mode by itself (demoScene/screenMaterialPreview.ts).
     session?.resetFromMaterial()
     compileNow()
     force(n => n + 1)

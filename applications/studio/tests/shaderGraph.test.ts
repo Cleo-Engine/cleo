@@ -1,6 +1,5 @@
-import { describe, it, expect, beforeAll } from 'vitest'
+import { describe, it, expect } from 'vitest'
 import type { CustomUniform } from 'cleo'
-import { ensureGlslParser } from '../src/features/shaderGraph/glslParse'
 import { extractGraph } from '../src/features/shaderGraph/extract'
 import { applyGraphOp, type EditContext, type GraphOp } from '../src/features/shaderGraph/edit'
 import { addEntries } from '../src/features/shaderGraph/nodeCatalog'
@@ -10,7 +9,6 @@ import type { ShaderGraph } from '../src/features/shaderGraph/types'
 // both directions on small shaders: what each construct becomes, and the exact text each graph edit writes, which
 // is also the proof that every byte an edit doesn't own (comments, formatting) survives it.
 
-beforeAll(() => ensureGlslParser())
 
 const U = (name: string, type: CustomUniform['type'], value: any = null): CustomUniform => ({ name, type, value })
 const UNIFORMS = [U('albedo', 'sampler2D'), U('tint', 'vec3', [1, 1, 1]), U('rough', 'float', 0.5)]
@@ -102,6 +100,25 @@ describe('code → graph', () => {
 }`)
     expect(node(g, 'var:c').kind).toBe('combine')
     expect(node(g, 'out/albedo').inputs[1].literal?.value).toEqual([0.5])
+  })
+
+  it('keeps a declared texture read apart from the call it swizzles', () => {
+    const g = graphOf(`void surface(inout Surface s) {
+    vec3 c = texture(u_albedo, fragTexCoord).rgb;
+    s.albedo = c * texture(u_albedo, fragTexCoord).rgb;
+}`)
+    const keys = g.nodes.map(n => n.key)
+    expect(new Set(keys).size).toBe(keys.length)
+    expect(node(g, 'var:c').kind).toBe('swizzle')
+    expect(node(g, 'var:c/value').title).toBe('Image Texture')
+    // Inline, `.rgb` is the texture's Color socket.
+    expect(node(g, 'out/albedo').inputs[1].link).toEqual({ node: 'out/albedo/b', output: 'rgb' })
+    // No edge starts and ends at the same node, and every edge names sockets its nodes have.
+    for (const e of g.edges) {
+      expect(e.from.node).not.toBe(e.to.node)
+      expect(node(g, e.from.node).outputs.some(o => o.id === e.from.output)).toBe(true)
+      expect(node(g, e.to.node).inputs.some(i => i.id === e.to.input)).toBe(true)
+    }
   })
 
   it('reports a syntax error with its line', () => {

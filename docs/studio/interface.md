@@ -321,7 +321,7 @@ disturb your layout.
 | **UI Elements** | The Add catalog for UI nodes, laid out as Scene Elements. UI mode, and in a template. |
 | **Properties** | The selected node's inspector. When an asset tab is open it edits that asset instead, and its tab is retitled to match: *Material*, *Landscape Material*, *Tileset*, *Sprite Animation*, *Brain*, *Particle System*, *Texture*, *Sound* or *Skeleton*. In a character's Animator, Clips and Blend Space parts it is that part's own: the selected state or transition, the clip on screen, the blend space and its selected sample. |
 | **Material** | Properties while a material tab is open: the material editor, on a preview sphere. |
-| **Shader Graph** | A custom material's shader as nodes, under the preview while a material tab is open. It edits the same code as the inspector's source editor, kept in step both ways. See [Shader Graph](models-and-materials.md#shader-graph). |
+| **Shader Graph** | A custom material's shader as nodes, between the preview and Material while a material tab is open. It edits the same code as the inspector's source editor, kept in step both ways. See [Shader Graph](models-and-materials.md#shader-graph). |
 | **Landscape Material** | Properties while a landscape material tab is open: its ground, slots and blend rules. |
 | **Tileset** | Properties while a tileset tab is open: the atlas, tile selection, auto-tiling and variants. |
 | **Sprite Animation** | Properties while a sprite animation is open: the selected clip and frames, or the selected state and transition, and the parameters that drive its preview. |

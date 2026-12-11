@@ -331,9 +331,11 @@ class Builder {
       return { ref: this.readName(`${this.surfaceVar}.${sel}`) }
 
     // A catalog call's named output (`texture(…).rgb` = the texture's Color) is that node's socket, not a Swizzle.
+    // Not for a declaration's whole value (`vec3 c = texture(…).rgb;`): the call would take the key `c` names, and
+    // the local is the swizzled value, so there it stays a Swizzle over the call.
     let inner = base
     while (inner?.type === 'group') inner = inner.expression
-    if (inner?.type === 'function_call' && inner.identifier?.type === 'identifier') {
+    if (!ctx.atRoot && inner?.type === 'function_call' && inner.identifier?.type === 'identifier') {
       const cd = callDef(inner.identifier.identifier, callArgs(inner).length)
       const named = cd?.outputs.find(o => o.suffix === `.${sel}`)
       if (named) {
