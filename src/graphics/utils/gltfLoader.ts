@@ -807,7 +807,7 @@ export class GLTFLoader {
 
     /**
      * The morph names of mesh `meshIndex`, one per morph target: `extras.targetNames` where the file has them,
-     * else `<mesh>.<k>` (so a mesh's primitives agree with each other, and with its `weights` curves).
+     * else `<mesh>_<k>` (so a mesh's primitives agree with each other, and with its `weights` curves).
      */
     private morphNamesOf(meshIndex: number): string[] {
         const mesh = this.gltf.meshes?.[meshIndex];
@@ -818,7 +818,7 @@ export class GLTFLoader {
         const base = mesh.name || `Mesh${meshIndex}`;
         return uniqueMorphNames(Array.from({ length: count }, (_, k) => {
             const n = authored[k];
-            return typeof n === 'string' && n ? n : `${base}.${k}`;
+            return typeof n === 'string' && n ? n : `${base}_${k}`;
         }));
     }
 

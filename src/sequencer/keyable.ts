@@ -180,6 +180,19 @@ export function keyableProperties(node: object): KeyableProperty[] {
         materials.forEach((m, i) => materialProperties(m, i === 0 ? 'model.material.properties.' : `model.materials.${i}.properties.`, out, seenPaths));
     }
 
+    // A model's morphs: the weight of each, by name (`morphs.jawOpen`). A name with a dot cannot be a path segment.
+    if (Array.isArray(n.morphNames) && n.morphs instanceof Map) {
+        for (const name of n.morphNames as string[]) {
+            if (typeof name !== 'string' || !name || name.includes('.')) continue;
+            const path = `morphs.${name}`;
+            if (seenPaths.has(path)) continue;
+            const value = (n.morphs as Map<string, number>).get(name);
+            if (typeof value !== 'number') continue;
+            seenPaths.add(path);
+            out.push({ path, valueType: 'number', value, label: `Morphs › ${name}` });
+        }
+    }
+
     // Custom variables: the value of each, by name.
     if (n.variables instanceof Map) {
         for (const [name, variable] of n.variables as Map<string, { value: unknown }>) {

@@ -4,7 +4,7 @@ import type { MorphTargets } from '../src/animation/morphTargets';
 
 /**
  * glTF morph targets (primitive `targets`): read dense or SPARSE (the usual export: a few moved vertices of many,
- * no base bufferView), quantized or not, named from `extras.targetNames` (else `<mesh>.<k>`), default weights
+ * no base bufferView), quantized or not, named from `extras.targetNames` (else `<mesh>_<k>`), default weights
  * from the node (else the mesh), mirrored with a mirrored node, and `weights` animation channels turned into
  * named curves on the clip. Built as .glb files in memory, like tests/gltfGlb.test.ts.
  */
@@ -135,11 +135,11 @@ describe('glTF morph targets: geometry', () => {
         expect(meshes[2].morph!.defaults).toEqual({});
     });
 
-    it('names unnamed targets <mesh>.<k>, de-quantizes, and mirrors a mirrored node', async () => {
+    it('names unnamed targets <mesh>_<k>, de-quantizes, and mirrors a mirrored node', async () => {
         const { meshes } = await parse();
-        expect(meshes[2].morph!.targets.names).toEqual(['Plain.0']);
-        expect(entries(meshes[2].morph!.targets, 'Plain.0')).toEqual([[0, [1, 0, 0]]]);
-        expect(entries(meshes[3].morph!.targets, 'Plain.0')).toEqual([[0, [-1, 0, 0]]]);
+        expect(meshes[2].morph!.targets.names).toEqual(['Plain_0']);
+        expect(entries(meshes[2].morph!.targets, 'Plain_0')).toEqual([[0, [1, 0, 0]]]);
+        expect(entries(meshes[3].morph!.targets, 'Plain_0')).toEqual([[0, [-1, 0, 0]]]);
     });
 
     it('gives meshes with morphs and no skin one shared stand-in skeleton per file', async () => {
@@ -169,10 +169,10 @@ describe('glTF morph targets: weights channels become named curves', () => {
         expect(talk.samplers).toHaveLength(1);
         expect(talk.channels[0].samplerIndex).toBe(0);
         const curve = (n: string) => talk.curves!.find(c => c.name === n)!;
-        expect(talk.curves!.map(c => c.name)).toEqual(['jawOpen', 'smile', 'Plain.0']);
+        expect(talk.curves!.map(c => c.name)).toEqual(['jawOpen', 'smile', 'Plain_0']);
         expect(curve('jawOpen')).toMatchObject({ input: [0, 1], output: [0, 1], interpolation: 'LINEAR' });
         expect(curve('smile').output).toEqual([0, 0.5]);
-        expect(curve('Plain.0')).toMatchObject({ output: [expect.closeTo(0.2, 6), expect.closeTo(0.8, 6)], interpolation: 'STEP' });
+        expect(curve('Plain_0')).toMatchObject({ output: [expect.closeTo(0.2, 6), expect.closeTo(0.8, 6)], interpolation: 'STEP' });
     });
 
     it('bakes a cubic weights channel to linear keys first', async () => {

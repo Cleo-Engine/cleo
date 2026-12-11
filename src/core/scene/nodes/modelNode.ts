@@ -1,4 +1,6 @@
 import { AnimatedModel, type Skin } from "../../../animation/animatedModel";
+import { MorphState, MorphWeights } from "../../../animation/morphState";
+import { morphBoundsGrowth } from "../../../animation/morphTargets";
 import { AnimationMapping, AnimationStateMachine, Animator } from "../../../animation/animator";
 import { Model, submeshOfTriangle, type Submesh } from "../../../graphics/model";
 import { drawRanges, rangeBounds } from "../../../graphics/modelSplit";
@@ -140,11 +142,14 @@ export class ModelNode extends Node {
                 animationMappings = this._animator.getAnimationMappings();
                 stateMachine = this._animator.getStateMachine();
             }
+        const morphs = this._morphState?.overrides.size ? Object.fromEntries(this._morphState.overrides) : null;
         return {
                     model: model,
                     animationMappings: animationMappings,
                     stateMachine: stateMachine,
                     ragdoll: this._ragdollConfig,
+                    // This placement's own morph values (setMorph, the inspector), only when it has any.
+                    ...(morphs ? { morphOverrides: morphs } : {}),
         };
     }
 
@@ -163,11 +168,89 @@ export class ModelNode extends Node {
         }
 
         if (json.ragdoll) node.ragdollConfig = json.ragdoll;
+        if (json.morphOverrides && typeof json.morphOverrides === 'object')
+            for (const [name, w] of Object.entries(json.morphOverrides)) if (typeof w === 'number') node.setMorph(name, w);
 
         Node.finishParse(node, parent, json);
     }
 
     public get model(): Model | AnimatedModel { return this._model; }
+
+    // ---- Morphs ------------------------------------------------------------------------------------------------
+    // Weights by NAME (see animation/morphState.ts for what wins over what). Drawn by the renderer's morph pass,
+    // which calls resolveMorphs() once a frame.
+
+    private _morphState: MorphState | null = null;
+    private _morphWeights: MorphWeights | null = null;
+    /** How far (model space) the resolved morphs can move a vertex: the bounds grow by it. */
+    private _morphGrowth = 0;
+
+    /** This model's morph state, or null when its mesh has no morphs. */
+    public get morphState(): MorphState | null {
+        const morphs = this._model instanceof AnimatedModel ? this._model.morphTargets : null;
+        if (!morphs && !this._morphState) return null;
+        (this._morphState ??= new MorphState()).sync(morphs);
+        return morphs ? this._morphState : null;
+    }
+
+    /** The names of this model's morphs (empty when it has none). */
+    public get morphNames(): readonly string[] { return this.morphState?.names ?? []; }
+
+    /**
+     * Hold morph `name` at `weight` (usually 0..1) until cleared — over the asset's default and whatever the
+     * animation does. `null` (or a non-finite number) clears it. A name the mesh lacks is kept and does nothing.
+     *
+     *   face.setMorph('smile', 0.8)
+     *   face.setMorph('smile', null)   // back to the animation
+     */
+    public setMorph(name: string, weight: number | null): void {
+        if (weight === null || !Number.isFinite(weight)) { this._morphState?.overrides.delete(name); return; }
+        (this._morphState ??= new MorphState()).overrides.set(name, weight);
+    }
+
+    /** Morph `name`'s weight as it will be drawn: this frame's write, else the held value, else the last resolved one. */
+    public getMorph(name: string): number {
+        const s = this.morphState;
+        if (!s) return 0;
+        return s.frame.get(name) ?? s.overrides.get(name) ?? s.weightOf(name);
+    }
+
+    /** Let go of one held morph, or of every one. */
+    public clearMorph(name?: string): void {
+        if (name === undefined) this._morphState?.overrides.clear();
+        else this._morphState?.overrides.delete(name);
+    }
+
+    /** The held values by name (what {@link setMorph} set). */
+    public get morphOverrides(): ReadonlyMap<string, number> { return this._morphState?.overrides ?? EMPTY_MORPHS; }
+
+    /**
+     * The morph weights as a Map by name: `get` is the weight drawn now, `set` writes THIS FRAME's value (what a
+     * Sequencer track keying `morphs.jawOpen` does). Use {@link setMorph} for a value that stays.
+     */
+    public get morphs(): MorphWeights {
+        return this._morphWeights ??= new MorphWeights(() => this.morphState);
+    }
+
+    /**
+     * Resolve this frame's morph weights (defaults, the Animator's curves, held values, this frame's writes).
+     * True when any changed. The renderer's morph pass calls it once a frame; calling it again is harmless.
+     */
+    public resolveMorphs(): boolean {
+        const s = this.morphState;
+        if (!s) return false;
+        const model = this._model as AnimatedModel;
+        const changed = s.resolve(model.morphDefaults, this._animator ? this._animator.curveValues : null);
+        if (changed) {
+            const g = morphBoundsGrowth(model.morphMaxLengths, s.weights);
+            // Grow at once, shrink only once well inside: a talking face must not re-dirty its bounds every frame.
+            if (g > this._morphGrowth || g < this._morphGrowth * 0.5) {
+                this._morphGrowth = g > this._morphGrowth ? g * 1.25 : g;
+                this.markDirty('bounds');
+            }
+        }
+        return changed;
+    }
     // Reports uninitialized when the material type changed since the mesh was built, so the renderer
     // rebuilds the VAO for the new material's attribute layout.
     public get initialized(): boolean {
@@ -281,9 +364,11 @@ export class ModelNode extends Node {
         // Skinned meshes deform on the GPU, so inflate the bind-pose box about its centre by the same
         // factor getBoundingSphere uses, or a limb reaches outside it.
         if (this._model instanceof AnimatedModel) {
+            // Morphs move vertices too: by at most their growth, scaled like the mesh.
+            const grow = this._morphGrowth > 0 ? this._morphGrowth * maxAxisScale(transform) : 0;
             for (let a = 0; a < 3; a++) {
                 const centre = (min[a] + max[a]) * 0.5;
-                const half = (max[a] - min[a]) * 0.5 * 1.75;
+                const half = (max[a] - min[a]) * 0.5 * 1.75 + grow;
                 min[a] = centre - half;
                 max[a] = centre + half;
             }
@@ -416,8 +501,8 @@ export class ModelNode extends Node {
 
     /** What `_worldSphere` was last computed from: the transform version and the object-space bounds. */
     private _sphereVersion = -1;
-    private readonly _sphereSource: { local: object | null; radius: number; center: vec3; skinned: boolean } =
-        { local: null, radius: NaN, center: vec3.create(), skinned: false };
+    private readonly _sphereSource: { local: object | null; radius: number; center: vec3; skinned: boolean; growth: number } =
+        { local: null, radius: NaN, center: vec3.create(), skinned: false, growth: 0 };
 
     /** The factor the culling sphere's radius is inflated by; see {@link SKINNED_BOUNDS_MARGIN}. */
     public get boundsMargin(): number { return this._model instanceof AnimatedModel ? SKINNED_BOUNDS_MARGIN : 1; }
@@ -432,13 +517,14 @@ export class ModelNode extends Node {
         const lc = local.center, seen = this._sphereSource;
         if (this._sphereVersion === this.transformVersion && seen.local === local && seen.radius === local.radius
             && seen.center[0] === lc[0] && seen.center[1] === lc[1] && seen.center[2] === lc[2]
-            && seen.skinned === (this._model instanceof AnimatedModel)) {
+            && seen.skinned === (this._model instanceof AnimatedModel) && seen.growth === this._morphGrowth) {
             this._worldSphereDirty = false;
             return this._worldSphere;
         }
         this._sphereVersion = this.transformVersion;
         seen.local = local; seen.radius = local.radius; vec3.copy(seen.center, lc);
         seen.skinned = this._model instanceof AnimatedModel;
+        seen.growth = this._morphGrowth;
 
         const m = this._boundsTransform();
         vec3.transformMat4(this._worldSphere.center, local.center, m);
@@ -449,7 +535,7 @@ export class ModelNode extends Node {
         const sy = m[4] * m[4] + m[5] * m[5] + m[6] * m[6];
         const sz = m[8] * m[8] + m[9] * m[9] + m[10] * m[10];
         let radius = local.radius * Math.sqrt(Math.max(sx, sy, sz));
-        if (this._model instanceof AnimatedModel) radius *= SKINNED_BOUNDS_MARGIN;
+        if (this._model instanceof AnimatedModel) radius = radius * SKINNED_BOUNDS_MARGIN + this._morphGrowth * Math.sqrt(Math.max(sx, sy, sz));
 
         this._worldSphere.radius = radius;
         this._worldSphereDirty = false;
@@ -496,4 +582,28 @@ export function disposeModelSubtree(root: Node | null | undefined): void {
     if (!root) return;
     if (root instanceof ModelNode) root.dispose();
     for (const child of root.children) disposeModelSubtree(child);
+}
+
+const EMPTY_MORPHS: ReadonlyMap<string, number> = new Map();
+
+/** The largest axis scale of a matrix, from its basis columns. */
+function maxAxisScale(m: mat4): number {
+    return Math.sqrt(Math.max(m[0] * m[0] + m[1] * m[1] + m[2] * m[2], m[4] * m[4] + m[5] * m[5] + m[6] * m[6], m[8] * m[8] + m[9] * m[9] + m[10] * m[10]));
+}
+
+/**
+ * Hold morph `name` at `weight` on every model at or under `root` (a placed character: its head, teeth and
+ * lashes are often separate models sharing the morph names). `null` lets go. Returns how many models have it.
+ */
+export function setMorphs(root: Node, name: string, weight: number | null): number {
+    let count = 0;
+    const visit = (n: Node) => {
+        if (n instanceof ModelNode) {
+            n.setMorph(name, weight);
+            if (n.morphState?.has(name)) count++;
+        }
+        for (const c of n.children) visit(c);
+    };
+    visit(root);
+    return count;
 }

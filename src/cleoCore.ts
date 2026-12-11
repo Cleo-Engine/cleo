@@ -30,7 +30,8 @@ export type { MotionBlurMode, SocketAttachment, ProcessMode } from "./core/scene
 export { PROCESS_MODES } from "./core/scene/nodes/node";
 export { isEditorOnlyNode, markEditorOnly, isEditorOwnedNode, markEditorOwned, isEditorOwnedName, EDITOR_NODE_MARKERS } from "./core/scene/editorNodes";
 export type { NodeType } from "./core/scene/nodes/nodeType";
-export { ModelNode, disposeModelSubtree } from "./core/scene/nodes/modelNode";
+export { ModelNode, disposeModelSubtree, setMorphs } from "./core/scene/nodes/modelNode";
+export { MorphState, MorphWeights } from "./animation/morphState";
 export type { ModelGeometryHit } from "./core/scene/nodes/modelNode";
 // Device entry points. Exported so an embedder — or a test that has to construct a Model, which
 // allocates GPU buffers in its constructor — can stand up a context without reaching into src/.

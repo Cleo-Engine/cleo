@@ -43,7 +43,7 @@ describe('morph targets: building', () => {
     });
 
     it('makes repeated names unique', () => {
-        expect(uniqueMorphNames(['a', 'a', '', 'a'])).toEqual(['a', 'a.1', 'Morph', 'a.2']);
+        expect(uniqueMorphNames(['a', 'a', '', 'a'])).toEqual(['a', 'a_1', 'Morph', 'a_2']);
     });
 });
 

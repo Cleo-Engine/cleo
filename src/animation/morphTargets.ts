@@ -41,13 +41,16 @@ export function morphIndexOf(m: MorphTargets | null | undefined, name: string): 
     return m ? m.names.indexOf(name) : -1;
 }
 
-/** `names` made unique: a repeat gets `.1`, `.2`, … (files do repeat them across primitives). */
+/**
+ * `names` made unique: a repeat gets `_1`, `_2`, … (files do repeat them). Never a dot: a morph's name is also a
+ * property path segment (`morphs.jawOpen`).
+ */
 export function uniqueMorphNames(names: readonly string[]): string[] {
     const seen = new Set<string>();
     return names.map(raw => {
         const base = raw || 'Morph';
         let name = base;
-        for (let n = 1; seen.has(name); n++) name = `${base}.${n}`;
+        for (let n = 1; seen.has(name); n++) name = `${base}_${n}`;
         seen.add(name);
         return name;
     });
