@@ -259,8 +259,12 @@ export function MotionWorkspace() {
   const setCharacter = (c: CharacterDoc) => setCharacterState(normaliseCharacter(c));
   // Rig mode: a character whose model came in static gets its skeleton and weights (rig/, ./rig/).
   const rigMode = useRigMode({
-    character, setCharacter: c => setCharacter(c), charFiles, subject, stageRef, focusPanel,
+    character, setCharacter: c => setCharacter(c), charFiles, subject, stageRef, focusPanel, instance, bus, viewportRef,
     onActivate: () => { setMapMode(false); setMapping(false); },
+    frontView: () => {
+      const o = orbit.current, b = stageRef.current?.bounds;
+      if (o && b) o.frame({ ...frameBox(b.size, 180, b.floor), pitch: 3 });
+    },
     onLoaded: (r, forSubject, reframe) => {
       setSourceAnimations([]);
       setRigSubject(forSubject);
@@ -812,6 +816,7 @@ export function MotionWorkspace() {
                     onPlace={(f, x, y) => { links.placeTrack(tools.trackPart, f, x, y); tools.setPlacingTrack(false); tools.dropSuggestion(x, y); }}
                     onSeed={(id, f, x, y) => links.seedTrack(id, f, x, y)} onUnseed={links.unseed} onPick={links.pickTrack} />
     )}
+    {rigMode.overlay}
     <PuppetLayer instance={instance} bus={bus} viewportRef={viewportRef} stage={stageRef} rig={rig} handles={handles}
                  visible={(stageSettings.skeleton || mapMode) && view === 'motion' && !rigging} details={stageSettings.details}
                  rings={mapMode ? links.rings : undefined} onFrame={mapMode ? sc => drawLines.current?.(sc) : undefined}

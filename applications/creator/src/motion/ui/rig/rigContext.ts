@@ -1,6 +1,7 @@
 import { createContext, useContext } from 'react';
-import type { CharacterRig } from '../../rig/rigDoc';
+import type { CharacterRig, FingerCount, MarkerId, RigTemplate } from '../../rig/rigDoc';
 import type { RigBake } from '../../rig/bake';
+import type { RigTool } from './RigLayer';
 
 // Rig mode's shared state, for the Rig tab and the viewport layers (useRigMode.tsx owns it). Kept apart from
 // the motion's context: rigging is its own job, with its own undo history.
@@ -20,6 +21,32 @@ export interface RigUiState {
   editRig: (change: (r: CharacterRig) => CharacterRig, label: string, key?: string) => void;
   /** The character's name, for messages. */
   name: string;
+  /** The bone picked in the viewport or the tree, by id. */
+  selected: string | null;
+  setSelected: (id: string | null) => void;
+  /** Joints let go go to the middle of the limb along the view. */
+  centre: boolean;
+  setCentre: (on: boolean) => void;
+  /** What the viewport edits: the markers, the bones, or nothing yet. */
+  tool: RigTool;
+  /** The marker the next click on the model places. */
+  placing: MarkerId | null;
+  /** Ask for one marker again (null: back to the order). */
+  setReplacing: (id: MarkerId | null) => void;
+  /** The markers are being edited again over a fitted skeleton (to fit it anew). */
+  markerTool: boolean;
+  setMarkerTool: (on: boolean) => void;
+  /** The humanoid template fitted to the markers. */
+  fit: () => void;
+  chooseTemplate: (t: RigTemplate) => void;
+  startOver: () => void;
+  setFingers: (n: FingerCount) => void;
+  setMirror: (on: boolean) => void;
+  removeSelected: () => void;
+  rename: (id: string, name: string) => void;
+  reparent: (id: string, parent: string) => void;
+  /** The chain from a bone down copied onto the other side. */
+  mirror: (id: string) => void;
 }
 
 export const RigCtx = createContext<RigUiState | null>(null);

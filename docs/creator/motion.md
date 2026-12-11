@@ -617,6 +617,44 @@ weights, Studio's copy) sees it that way.
 The line under them gives its height and how many vertices it has. Vertices that were exact copies (an `.fbx`
 arrives with three per triangle) are merged, and a model without normals is given smooth ones.
 
+### Skeleton
+
+Pick what kind of skeleton the model needs:
+
+- **Humanoid** — two arms, two legs and a head, fitted from a few clicks. Its bones have Mixamo's names
+  (`mixamorig:Hips`, `mixamorig:LeftForeArm`…), so every humanoid clip, retarget, ragdoll and foot IK in Studio
+  knows them, and the mannequin's motions play on it.
+- **Custom** — anything else (a tail, a creature, a lamp): it starts from one bone in the middle of the model, and
+  you grow the rest.
+
+A humanoid is fitted to **markers**. The view turns to face the model, and you click each point on it in turn:
+the **Chin**, the **Groin**, then the left **wrist**, **elbow** and **knee**. The model's left is on your right.
+Each marker goes inside the limb under the pointer, not on its skin. With **Mirror** on, each left marker is
+copied onto the right side, and the chin and groin are kept on the model's middle line; switch it off to place
+the right side too. Click a marker's name in the list to place it again, or drag a placed marker in the view.
+**Fingers** chooses the hands: **None** (one bone each), **3** (thumb, index and middle) or **5**. **Make the
+skeleton** fits the template: the trunk between the groin and the chin, the legs and arms through their markers,
+the hands and toes out to where the mesh ends, each joint in the middle of its limb.
+
+Then every joint can be moved:
+
+| Action | Result |
+|---|---|
+| **Drag** a joint | Moves it. Shift-drag moves everything that hangs from it too. |
+| **Ctrl-drag** from a joint | Grows a new bone from it, to where you let go. |
+| **Delete** | Removes the picked bone: what hangs from it hangs from its parent. The root goes only when one bone hangs from it. |
+| **Mirror** | Copies the picked bone and everything below it onto the other side of the body, with Left/Right (or .L/.R) names swapped; a copy already there is moved instead. |
+| **Name**, **Parent** | Rename the picked bone, or hang it from another (never from one of its own). |
+| **Centre in the limb** | A joint you let go goes to the middle of the limb, front to back along the view. |
+| **Edit the markers** | Back to the markers, to move them and **Fit again**. |
+| **Start over** | Removes every bone. |
+
+The list shows the bones as a tree; click one to pick it, as in the view. A skeleton holds up to 100 bones.
+
+As soon as there is a skeleton, the character can be posed: switch Rig mode off (**B**) and drag it like any
+character. Until its weights are made (next), each part of the mesh simply follows the bones nearest it, which
+creases badly where limbs are close.
+
 ## In the Editor
 
 **File ▸ Save as Asset…** keeps the motion in the shared library. Every change then reaches each project's

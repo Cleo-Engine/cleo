@@ -15,7 +15,11 @@ Sections written before that are generated commit lists.
   history of its own. Its **Model** step stands it the way a character stands: turned to face you, stood up if it
   lay down, in metres (centimetres and millimetres found from its size, or said) and on the floor. Copied vertices
   (an `.fbx` arrives with three per triangle) are merged and missing normals made. **Assets ▸ + Add ▸ Character…**
-  (was Rigged character…) takes either kind.
+  (was Rigged character…) takes either kind. Its **Skeleton** step makes the bones: a **Humanoid**, fitted from
+  five clicks (chin, groin, and the left wrist, elbow and knee, mirrored), with Mixamo's bone names and none, three
+  or five fingers, so every humanoid clip plays on it; or a **Custom** skeleton grown bone by bone. Joints are
+  dragged (Shift: with what hangs from them), grown (Ctrl-drag), deleted, renamed, re-parented and mirrored, and go
+  to the middle of the limb when let go. The figure can be posed as soon as it has bones.
 - **Engine: skin weights can change after a model is made.** `AnimatedModel.setJointWeights(indices, weights,
   firstVertex)` rewrites the weights of a range of vertices in place, normalised as on load (`packBoneStreams`), and
   `Mesh.updateBoneData` re-uploads just those vertices' bone streams. `Loader.assembleGltfMaterials` makes a parsed

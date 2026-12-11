@@ -56,6 +56,7 @@ in the [Studio](../studio/interface.md#menu-bar).
 | **W** / **E** / **R** | FX: move / rotate / scale gizmo. Motion: **W** and **E** switch the viewport between [Move and Rotate](motion.md#move-and-rotate) |
 | **M** | Motion: [Map mode](motion.md#map), the figure and its video side by side |
 | **B** | Motion: [Rig mode](motion.md#rig), for a character whose model came in without a skeleton |
+| **Delete** in Rig mode | Motion: remove the picked bone; **Shift**-drag a joint moves what hangs from it, **Ctrl**-drag grows a bone |
 | **X** | FX: switch the gizmo between local and world axes |
 | **Delete** or **Backspace** | FX: remove the selected body |
 | **Esc** | FX: clear the selection. Motion: put a dragged pose back while dragging; else clear the picked joint; with none picked, end Map mode |
