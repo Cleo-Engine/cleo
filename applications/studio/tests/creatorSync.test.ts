@@ -76,6 +76,20 @@ describe('reconcileVfs pinned folders', () => {
     expect(back.next.entries.find(e => e.assetId === 'mine')!.path).toBe('/Props/Rock.model');
   });
 
+  it('moves a synced texture indexed in the landing folder into its pin once the sync relocates it there, and never away from the pin', () => {
+    const images = [{ id: 'tex1', name: 'Pine Bark.png' } as any];
+    // Indexed before the pin was published: in the landing folder.
+    const early = reconcileVfs({ version: 1, folders: [], entries: [] }, libs({ images }), { landingFolder: '/' });
+    expect(early.next.entries[0].path).toBe('/Source/Pine Bark.png');
+    // The sync relocates it to the folder it pins it in: it moves, though it is outside /Creator.
+    const relocate = (kind: string, id: string) => (id === 'tex1' ? '/Creator/Foliage/Pine' : undefined);
+    const sorted = reconcileVfs(early.next, libs({ images }), { pinnedFolder, relocate });
+    expect(sorted.next.entries[0].path).toBe('/Creator/Foliage/Pine/Source/Pine Bark.png');
+    // A relocation elsewhere does not pull a pinned asset out of its folder.
+    const away = reconcileVfs(sorted.next, libs({ images }), { pinnedFolder, relocate: () => '/Props' });
+    expect(away.changed).toBe(false);
+  });
+
   it('leaves a synced asset the user moved into the game\'s folders where they put it', () => {
     const models = [{ id: 'cr_a', name: 'Pine' } as any];
     const images = [{ id: 'tex1', name: 'Pine Bark.png' } as any];

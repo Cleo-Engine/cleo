@@ -602,8 +602,11 @@ export function reconcileVfs(prev: VfsIndex, libs: LibSnapshot, opts: ReconcileO
       return
     }
     // Asked to move once (a model import sorting what it registered early): to its folder, under its current name.
-    if (relocation !== undefined && !pin) {
-      const folder = isRawByteKind(kind) ? joinPath(relocation, SOURCE_FOLDER) : relocation
+    // A pinned asset only into its pin's folder (the Creator sync sorting a texture its .glb registered, and the
+    // explorer indexed in the landing folder before the pin was published), never away from it.
+    const relocateTo = relocation === undefined ? undefined : isRawByteKind(kind) ? joinPath(relocation, SOURCE_FOLDER) : relocation
+    if (relocateTo !== undefined && (!pin || pin === relocateTo)) {
+      const folder = relocateTo
       if (dirOf(existing.path) !== folder) {
         taken.delete(existing.path)
         const stem = isRawByteKind(kind) ? stemOf(name) : name

@@ -74,6 +74,7 @@ import { entriesFromBlobs, loadWorld } from '../landscape/worldSources'
 import type { LandscapeGeometryAsset } from '../../utils/landscapeGeometry'
 import type { TerrainMaterialAsset } from '../../utils/terrainMaterials'
 import { trackProjectWrite } from '../../utils/projectLifecycle'
+import { placeAssetsIn, relocateAssets } from '../../utils/vfsPlacements'
 import { CREATOR_LINKS_KEY as LINKS_KEY, ensureCreatorLinks, scheduleProjectDirectory } from './creatorProjects'
 
 /** The part of an FX sidecar's `outputs.decal` the sync reads: the files of each map. */
@@ -148,6 +149,34 @@ async function pngWidth(blob: Blob): Promise<number> {
   return head.byteLength === 4 ? head.getUint32(0) : 0
 }
 
+/** The host's writes that make an asset the explorer indexes, and the kind it is indexed as. */
+const PLACED_WRITES: Partial<Record<keyof CreatorSyncHost, AssetKind>> = {
+  putMaterial: 'material', commitModel: 'model', commitParticleSystem: 'particleSystem', putAnimation: 'animation',
+  putPoseAsset: 'pose', putTerrainMaterial: 'terrainMaterial', commitLandscapeGeometry: 'landscapeGeometry',
+}
+
+/**
+ * The host, with every write that makes an asset first telling the explorer where that asset goes (vfsPlacements
+ * placeAssetsIn): the asset's /Creator folder, while one is being applied (`folder()`). An upsert writes, then awaits
+ * (a texture's bytes, a model's build) before it publishes the pins; the explorer indexes what is new on the next
+ * render, and without a placement filed it in the landing folder, where a pinned entry outside /Creator then stays
+ * (as one the user moved out would).
+ */
+function placingHost(host: CreatorSyncHost, folder: () => string | null): CreatorSyncHost {
+  return new Proxy(host, {
+    get(target, key, receiver) {
+      const value = Reflect.get(target, key, receiver)
+      const kind = PLACED_WRITES[key as keyof CreatorSyncHost]
+      if (!kind || typeof value !== 'function') return value
+      return (asset: { id?: string } | undefined, ...rest: unknown[]) => {
+        const at = folder()
+        if (at && asset?.id) placeAssetsIn(at, kind, [asset.id])
+        return (value as (...a: unknown[]) => unknown).call(target, asset, ...rest)
+      }
+    },
+  })
+}
+
 const SLOT_LABEL: Record<string, string> = {
   baseColorTexture: 'Base Color', normalMap: 'Normal', metallicRoughnessTexture: 'ARM', occlusionMap: 'ARM',
   roughnessMap: 'Roughness', metallicMap: 'Metallic', emissiveMap: 'Emissive',
@@ -165,8 +194,13 @@ export class CreatorSync {
   private settings: CreatorLinkSettings | null = null
   /** The project this sync writes into (one sync per open project). */
   private projectId = ''
+  /** The /Creator folder of the asset being applied: where what it makes is filed from its first index. */
+  private applyingFolder: string | null = null
+  private host: CreatorSyncHost
 
-  constructor(private host: CreatorSyncHost) {}
+  constructor(host: CreatorSyncHost) {
+    this.host = placingHost(host, () => this.applyingFolder)
+  }
 
   async start(): Promise<void> {
     this.projectId = activeProjectId()
@@ -249,17 +283,22 @@ export class CreatorSync {
     if (isLinkCurrent(link, meta)) return
     const files = await getCreatorFiles(id)
     let next: CreatorLink | null
-    switch (meta.kind) {
-      case 'foliage': next = await this.upsertFoliage(meta, files, link); break
-      case 'fx': next = await this.upsertFx(meta, files, link); break
-      case 'motion': next = await this.upsertMotion(meta, files); break
-      case 'character': next = await this.upsertCharacter(meta, files, link); break
-      case 'pose': next = await this.upsertPose(meta, files); break
-      case 'world': next = await this.upsertWorld(meta, files, link); break
-      // A Motion Creator reference video stays in the Creator (it has no files to import, so it never gets here).
-      case 'video': return
-      // A kind from a newer Creator: skipped, rather than built as something it is not.
-      default: Logger.warn(`Cleo Creator asset "${meta.name}" is of a kind this Studio does not know (${meta.kind})`, 'Creator'); return
+    this.applyingFolder = creatorFolder(meta.kind, meta.name)
+    try {
+      switch (meta.kind) {
+        case 'foliage': next = await this.upsertFoliage(meta, files, link); break
+        case 'fx': next = await this.upsertFx(meta, files, link); break
+        case 'motion': next = await this.upsertMotion(meta, files); break
+        case 'character': next = await this.upsertCharacter(meta, files, link); break
+        case 'pose': next = await this.upsertPose(meta, files); break
+        case 'world': next = await this.upsertWorld(meta, files, link); break
+        // A Motion Creator reference video stays in the Creator (it has no files to import, so it never gets here).
+        case 'video': return
+        // A kind from a newer Creator: skipped, rather than built as something it is not.
+        default: Logger.warn(`Cleo Creator asset "${meta.name}" is of a kind this Studio does not know (${meta.kind})`, 'Creator'); return
+      }
+    } finally {
+      this.applyingFolder = null
     }
     if (!next) return
     next = { ...next, syncVersion: syncVersionOf(meta.kind) }
@@ -290,6 +329,7 @@ export class CreatorSync {
     const roots: Node[] = []
     for (const level of levels) {
       const { root } = await parseBundleToRoot([asFile(level.file!)], meta.name)
+      this.fileParsedTextures(before)
       await awaitSubtreeTexturesReady(root)
       roots.push(root)
     }
@@ -663,6 +703,7 @@ export class CreatorSync {
     const tm = TextureManager.Instance
     const before = new Set(tm.textures.keys())
     const { root, materialNames } = await parseBundleToRoot([asFile(file)], meta.name)
+    this.fileParsedTextures(before)
     await awaitSubtreeTexturesReady(root)
     // Material ids carry a `mat_` part: a character's clips are `cr_<cid>_<clip>` too.
     const { materials, worn, instanceIds } = this.wearCreatorMaterials(meta, [root], modelId,
@@ -765,8 +806,19 @@ export class CreatorSync {
     await deleteTextures([id])
     const tm = TextureManager.Instance
     tm.removeTexture(id)
+    if (this.applyingFolder) placeAssetsIn(this.applyingFolder, 'texture', [id])
     tm.addTextureFromFile(asFile(file), config as any, id)
     this.names.set(id, name)
+  }
+
+  /**
+   * The textures a .glb parse just registered (every id not in `before`), filed in the asset's folder: placed if the
+   * explorer has not indexed them yet, moved there once if it already has (a render while the parse awaited).
+   */
+  private fileParsedTextures(before: ReadonlySet<string>): void {
+    if (!this.applyingFolder) return
+    const fresh = [...TextureManager.Instance.textures.keys()].filter(id => !before.has(id))
+    if (fresh.length) relocateAssets(this.applyingFolder, 'texture', fresh)
   }
 
   private async dropTextures(ids: string[]): Promise<void> {

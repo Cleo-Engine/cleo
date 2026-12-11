@@ -3,8 +3,10 @@ import {
   deleteCreatorAsset, getCreatorLinks, getStudioDirectory, memoryBackend, putCreatorAsset, resetCreatorChannel, setCreatorBackend,
   updateCreatorLinks, type CreatorAssetMeta,
 } from '@cleo/app-kit/creatorLibrary'
+import { TextureManager } from 'cleo'
 import { setActiveProjectId } from '../src/utils/projectScope'
 import { getCreatorPins } from '../src/features/creator/creatorPins'
+import { placementFor, relocationFor } from '../src/utils/vfsPlacements'
 
 // Which projects receive Cleo Creator's assets (app-kit creatorLibrary/links.ts), seen from the sync of one open
 // project: nothing arrives unlinked; an asset the project stops receiving is frozen (neither updated nor removed,
@@ -138,6 +140,48 @@ describe('the Creator sync receives only what its project is linked to', () => {
     await updateCreatorLinks({ only: { asset: 'pose_a', projects: ['p1', 'p2'] } })
     await settle()
     expect(o.built).toEqual(['pose_a@1', 'pose_a@2'])
+  })
+})
+
+describe('what a sync makes is filed in its /Creator folder from its first index', () => {
+  beforeEach(() => {
+    kv.clear()
+    setCreatorBackend(memoryBackend())
+    resetCreatorChannel()
+  })
+  afterEach(() => { resetCreatorChannel(); setCreatorBackend(null) })
+
+  it('places each asset a host write makes, before the write', async () => {
+    await updateCreatorLinks({ link: [{ project: 'p1', on: true }] })
+    await putCreatorAsset({ ...pose('Grip', 'h1'), files: [{ name: 'Grip.pose.json', mime: 'application/json',
+      blob: new Blob([JSON.stringify({ poses: [{ id: 'x', name: 'Grip', bones: [] }] })]) }] })
+    setActiveProjectId('p1')
+    const seen: (string | undefined)[] = []
+    const host = {
+      // At the moment of the write, the explorer would already file it in the asset's folder.
+      putPoseAsset: (a: { id: string }) => { seen.push(placementFor('pose', a.id)) },
+      texturesChanged: () => {}, nameTextures: () => {}, forgetTextures: () => {},
+    }
+    const sync = new CreatorSync(host as any) as any
+    await sync.start()
+    await settle()
+    expect(sync.links.pose_a?.poseAssetId).toBeTruthy()
+    expect(seen).toEqual(['/Creator/Poses/Grip'])
+    sync.dispose()
+  })
+
+  it('files the textures a .glb parse registered: placed, and moved once if already indexed', () => {
+    const sync = new CreatorSync({} as any) as any
+    const tm = TextureManager.Instance
+    const before = new Set(tm.textures.keys())
+    tm.textures.set('glb_tex_1', {} as any)
+    try {
+      sync.applyingFolder = '/Creator/Foliage/Pine'
+      sync.fileParsedTextures(before)
+      expect(placementFor('texture', 'glb_tex_1')).toBe('/Creator/Foliage/Pine')
+      expect(relocationFor('texture', 'glb_tex_1')).toBe('/Creator/Foliage/Pine')
+      expect(relocationFor('image', 'glb_tex_1')).toBe('/Creator/Foliage/Pine')
+    } finally { tm.textures.delete('glb_tex_1') }
   })
 })
 

@@ -10,6 +10,12 @@ Sections written before that are generated commit lists.
 
 ## Unreleased
 
+- **Fix: Cleo Creator assets filed in their own folder.** A synced asset's materials and the textures its .glb brought
+  were filed in the project's root folder instead of `/Creator/<Kind>/<Name>` (only the model and impostor landed
+  there), because the explorer indexed them before the sync published where they belong. Everything a sync makes is
+  now placed in its folder from the first index, and a texture indexed early is moved there once. Parts filed at the
+  root by earlier syncs stay where they are.
+
 - **Cleo Creator: Settings, and which Studio projects receive its assets.** The Creator has a **Settings** window
   (**File ▸ Settings…**, **Ctrl+,**, or the gear at the right of the menu bar), over any tool or the home page. Its
   **Studio projects** section lists Studio's projects (picture, folder or browser, last edited, Creator assets held)
