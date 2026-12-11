@@ -23,6 +23,11 @@ export interface CleoPrefabsDeps {
   readonly base?: string
   readonly fetch?: (input: string, init?: RequestInit) => Promise<Response>
   readonly cache?: { get(sha256: string): Promise<ArrayBuffer | null>; put(sha256: string, bytes: ArrayBuffer): Promise<void> }
+  /**
+   * Read the catalogue afresh each time it is listed rather than once a session: a dev server's local catalogue,
+   * which tools/ensurePrefabs.mjs packs while Studio runs.
+   */
+  readonly live?: boolean
 }
 
 export function createCleoPrefabsSource(deps: CleoPrefabsDeps = {}): AssetSource<'prefab'> {
@@ -30,8 +35,9 @@ export function createCleoPrefabsSource(deps: CleoPrefabsDeps = {}): AssetSource
   const doFetch = deps.fetch ?? ((input: string, init?: RequestInit) => fetch(input, init))
   const cache = deps.cache ?? { get: cachedPack, put: cachePack }
   let index: Promise<PrefabRow[]> | null = null
-  const rows = (): Promise<PrefabRow[]> => {
-    // Read once per session; a failed read is tried again next time.
+  const rows = (fresh = false): Promise<PrefabRow[]> => {
+    // Read once per session (a live catalogue each time it is listed); a failed read is tried again next time.
+    if (fresh && deps.live) index = null
     index ??= (async () => {
       const res = await fetchCatalogFile(`${base}index.json`, { cache: 'no-cache' }, doFetch)
       if (!res) return []
@@ -56,11 +62,11 @@ export function createCleoPrefabsSource(deps: CleoPrefabsDeps = {}): AssetSource
     sorts: () => SORTS,
 
     async categories() {
-      return categoriesOf(await rows())
+      return categoriesOf(await rows(true))
     },
 
     async search(query: SourceQuery<'prefab'>): Promise<SourcePage> {
-      const all = await rows()
+      const all = await rows(true)
       const sorted = sortRows(filterRows(all, query.text ?? '', query.category), query.sort)
       const offset = Math.max(0, query.offset ?? 0)
       const limit = Math.max(1, query.limit ?? sorted.length)

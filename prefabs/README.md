@@ -41,14 +41,32 @@ npm run prefabs:check           # every locked file is here (or, with -- --remot
 npm run prefabs:publish <slug>  # upload a folder's new data packs (the maintainer's step)
 ```
 
+## On the dev server
+
+A dev Studio (`npm run studio:dev`, `npm run desktop:dev`, `npm run dev:all`) lists this checkout's prefabs, the way
+its Examples tab lists the example folders: nothing is downloaded, and nothing has to be uploaded first.
+
+- As the dev server starts, it brings the local catalogue (`applications/studio/public/prefabs/`, gitignored) up to
+  these folders in the background (`tools/ensurePrefabs.mjs`). Only a prefab whose folder, docs page or packing tools
+  changed is packed again; each pack's stamp is kept beside the catalogue (`.stamps.json`, `tools/prefabs/local.mjs`).
+  Packing runs Studio's own packer and takes minutes, so the server does not wait for it: the Prefabs tab lists a new
+  pack on its next search (a dev Studio reads the catalogue afresh each time it lists it).
+- After editing a prefab in desktop Studio while the dev server runs, `npm run prefabs:local` packs what changed.
+- A folder whose data has not been fetched is left out, with a hint: `npm run prefabs:fetch`.
+- `CLEO_LOCAL_PREFABS=0` starts the dev server without the check; `CLEO_PREFABS_REQUIRED=1` makes a failed pack an
+  error of `prefabs:local`.
+
+Installing from the tab works as it will for users: the kits a prefab builds on come along, and a dropped player
+becomes a Player Spawn. Try a prefab in a scratch project rather than in the prefab's own folder.
+
 ## Packing and publishing
 
 ```
-npm run prefabs:pack            # every prefab, into build/prefabs-release/ and applications/studio/public/prefabs/
-npm run prefabs:pack first-person
+npm run prefabs:local           # what changed, into the local catalogue alone (what the dev server runs)
+npm run prefabs:pack            # every prefab, into build/prefabs-release/ and the local catalogue
+npm run prefabs:pack first-person   # one again, in place; the others kept
 npm run prefabs:release -- --publish   # CI's job (release.yml): the rolling `prefabs` release
 ```
 
-The dev server serves `public/prefabs/`, so the Prefabs tab of a Studio run with `npm run studio:dev` shows what was
-last packed. A pack is named by its content: a prefab that did not change keeps its file. Bump a prefab's `version`
-when it changes in a way projects that have it should be offered.
+A pack is named by its content: a prefab that did not change keeps its file. Bump a prefab's `version` when it changes
+in a way projects that have it should be offered (an install skips a version the project already has).

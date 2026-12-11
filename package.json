@@ -68,6 +68,7 @@
     "prefabs:check": "node tools/examples/data.mjs check --prefabs",
     "prefabs:publish": "node tools/examples/data.mjs publish --prefabs",
     "prefabs:pack": "vite-node --config applications/studio/vitest.config.ts tools/prefabs/pack.ts",
+    "prefabs:local": "node tools/ensurePrefabs.mjs",
     "prefabs:release": "node tools/prefabs/release.mjs"
   },
   "author": "Ariel Riveros",
