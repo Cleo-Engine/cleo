@@ -342,6 +342,7 @@ disturb your layout.
 | **Mixer** | The project's buses as channel strips: inserts, sends, output, mute, solo, fader and a live meter each, Master on the right. See [Audio](audio.md#mixer). |
 | **ambientCG** | ambientCG's free CC0 materials, HDRI skies and models, to drag onto the viewport or the Assets explorer. In the desktop app only. Shown while the project has the ambientCG addon on. See [ambientCG](ambientcg.md). |
 | **Poly Haven** | Poly Haven's free models, materials and HDRI skies, to drag onto the viewport or the Assets explorer. Shown while the project has the Poly Haven addon on. See [Poly Haven](poly-haven.md). |
+| **Prefabs** | Cleo's ready-made gameplay: a first-person or third-person player, a shooter, the kits they build on. Drag one onto the viewport to install it and place it. Shown while the project has the Cleo Prefabs addon on. See [Prefabs](prefabs.md). |
 | **Sketchfab** | Sketchfab's downloadable models, each under its own license, to drag onto the viewport or the Assets explorer. Shown while the project has the Sketchfab addon on. See [Sketchfab](sketchfab.md). |
 | **Sequencer** | The timeline of the sequence asset the tab edits: tracks, sections and keys, a scrubbable preview over the open scene. Sequencer mode only. See [Sequencer](sequencer.md). |
 | **Overview** | A character's animation at a glance: its clips, animators and blend spaces, its setup checklist and the next thing to do (the Character Animation workspace's Overview). See [Animation](animation.md#the-overview). |

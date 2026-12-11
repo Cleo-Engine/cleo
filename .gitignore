@@ -25,6 +25,9 @@ graphify-out
 # The example gallery: built from examples/<slug>/ by tools/examples/gallery.mjs (npm run examples:bundle), never
 # committed. Dev only: a built editor downloads its examples from the `examples` release (tools/examples/release.mjs).
 applications/studio/public/examples/
+# Cleo's prefab catalogue: packed from prefabs/<slug>/ by tools/prefabs/pack.ts (npm run prefabs:pack), never committed.
+# A built editor reads it from the `prefabs` release (tools/prefabs/release.mjs).
+applications/studio/public/prefabs/
 
 # wrangler's local state (tools/ci/examples-worker: `npx wrangler dev`).
 .wrangler/

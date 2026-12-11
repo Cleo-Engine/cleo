@@ -1,6 +1,6 @@
 import {
   downloadedFile, fetchWithProgress, unzipArchive,
-  type AddonContext, type AssetSource, type MaterialMapSlot, type SourceDownload, type SourceItemDetails,
+  type AddonContext, type ArtAssetKind, type AssetSource, type MaterialMapSlot, type SourceDownload, type SourceItemDetails,
   type SourcePage, type SourceQuery,
 } from '../api'
 import { AmbientCgApi, AMBIENTCG_SITE, type AcgAsset } from './api'
@@ -42,7 +42,7 @@ export function createAmbientCgSource(
   context: Pick<AddonContext, 'settings' | 'saveSettings' | 'fetch'>,
   api = new AmbientCgApi((url, init) => context.fetch(url, init)),
   deps: AmbientCgSourceDeps = {},
-): AssetSource {
+): AssetSource<ArtAssetKind> {
   const settings = (): AmbientCgSettings => parseAmbientCgSettings(context.settings)
   const unzip = deps.unzip ?? unzipArchive
 
@@ -70,7 +70,7 @@ export function createAmbientCgSource(
       return categoriesFrom(await api.categories(signal), kind)
     },
 
-    async search(query: SourceQuery, signal?: AbortSignal): Promise<SourcePage> {
+    async search(query: SourceQuery<ArtAssetKind>, signal?: AbortSignal): Promise<SourcePage> {
       const offset = Math.max(0, Math.floor(query.offset ?? 0))
       const limit = Math.min(500, Math.max(1, Math.floor(query.limit ?? PAGE_SIZE)))
       const page = await api.assets({

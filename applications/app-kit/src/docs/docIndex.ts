@@ -9,6 +9,11 @@ import { parseDocs, pageIdFromPath, resolveDocLink, type DocIndex } from './pars
 // an edited page show up in the open tooltips without a reload.
 
 let files: Record<string, string> = {};
+/**
+ * Pages that are not in the app's bundle, added while it runs: the docs page a prefab carries (Studio's
+ * features/prefabs), by layer so one owner can take its pages away again. A bundled page of the same id wins.
+ */
+const runtime = new Map<string, Record<string, string>>();
 let sources: Record<string, string> | null = null;
 let index: DocIndex | null = null;
 let order: string[] | null = null;
@@ -22,7 +27,11 @@ function byPageId(raw: Record<string, string>): Record<string, string> {
 }
 
 function getSources(): Record<string, string> {
-  return (sources ??= byPageId(files));
+  if (sources) return sources;
+  const bundled = byPageId(files);
+  const merged: Record<string, string> = {};
+  for (const pages of runtime.values()) Object.assign(merged, pages);
+  return (sources = Object.assign(merged, bundled));
 }
 
 export function getDocIndex(): DocIndex {
@@ -72,6 +81,25 @@ export function subscribeDocs(listener: () => void): () => void {
  */
 export function registerDocSources(raw: Record<string, string>): void {
   files = raw;
+  changed();
+}
+
+/**
+ * Add pages the app does not bundle, keyed by page id (`prefabs/user/u.1234`), under `layer`, replacing what that layer
+ * held. The viewer opens them, search finds them and their entries feed tooltips, like any page; a bundled page of
+ * the same id wins.
+ */
+export function registerRuntimeDocPages(layer: string, pages: Record<string, string>): void {
+  runtime.set(layer, { ...pages });
+  changed();
+}
+
+/** Take a layer's pages away. */
+export function unregisterRuntimeDocPages(layer: string): void {
+  if (runtime.delete(layer)) changed();
+}
+
+function changed(): void {
   sources = null;
   index = null;
   order = null;

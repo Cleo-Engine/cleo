@@ -1,0 +1,64 @@
+{
+  "id": "4eacd0ccdc88381d96bc6b190fedea28",
+  "name": "M_Main",
+  "material": {
+    "type": "pbr",
+    "baseColor": [0.7990983128547668, 0.40197819471359253, 0.042311523109674454],
+    "metallic": 0,
+    "roughness": 0.5,
+    "reflectance": 0.5,
+    "factorsScaleMaps": true,
+    "opacity": 1,
+    "alphaCutoff": 0,
+    "emissiveFactor": [0, 0, 0],
+    "emissiveIntensity": 1,
+    "displacementScale": 0.05,
+    "depthSpace": "world",
+    "invertHeight": false,
+    "clipSilhouette": false,
+    "textures": {},
+    "config": {
+      "side": "double",
+      "wireframe": false,
+      "transparent": false,
+      "castShadow": true,
+      "probeable": true
+    }
+  },
+  "textureIds": [],
+  "thumbnail": "",
+  "provenance": {
+    "sourceId": "cleo-prefabs",
+    "sourceName": "Third Person",
+    "kind": "prefab",
+    "assetId": "cleo.third-person/quaternius-ual",
+    "name": "Universal Animation Library (Standard)",
+    "variant": "1.0.0",
+    "pageUrl": "https://quaternius.com/packs/universalanimationlibrary.html",
+    "license": {
+      "id": "CC0-1.0",
+      "name": "CC0 1.0 Universal",
+      "url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "attributionRequired": false,
+      "commercialUse": true
+    },
+    "authors": [
+      {
+        "name": "Quaternius",
+        "url": "https://quaternius.com"
+      }
+    ],
+    "downloadedAt": 1797011788582,
+    "part": "quaternius-ual"
+  },
+  "prefab": {
+    "id": "cleo.third-person",
+    "name": "Third Person",
+    "version": "1.0.0",
+    "key": "4eacd0ccdc88381d96bc6b190fedea28",
+    "path": "/Prefabs/Third Person/Mannequin/M_Main/M_Main.mat",
+    "hash": "bac27333",
+    "installed": "bac27333",
+    "sourceId": "cleo-prefabs"
+  }
+}

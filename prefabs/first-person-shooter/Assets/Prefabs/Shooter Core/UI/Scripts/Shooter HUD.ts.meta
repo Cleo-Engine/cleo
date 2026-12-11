@@ -1,0 +1,92 @@
+{
+  "cleo": 1,
+  "guid": "96f9edd0c027d61e17deeeba7d7b533b",
+  "kind": "script",
+  "created": 1797004396896,
+  "record": {
+    "id": "96f9edd0c027d61e17deeeba7d7b533b",
+    "name": "Shooter HUD",
+    "baseType": "node",
+    "source": {
+      "$file": 1
+    },
+    "kind": "class",
+    "variables": [
+      {
+        "name": "ammo",
+        "type": {
+          "kind": "node",
+          "className": "UITextNode"
+        },
+        "access": "public",
+        "default": null,
+        "hidden": false,
+        "attribute": {
+          "tooltip": "Shows the rounds: loaded / carried."
+        }
+      },
+      {
+        "name": "healthBar",
+        "type": {
+          "kind": "node",
+          "className": "UIProgressBarNode"
+        },
+        "access": "public",
+        "default": null,
+        "hidden": false,
+        "attribute": {
+          "tooltip": "Shows the player's health."
+        }
+      },
+      {
+        "name": "health",
+        "type": {
+          "kind": "node",
+          "className": "Node"
+        },
+        "access": "public",
+        "default": null,
+        "hidden": false,
+        "attribute": {
+          "tooltip": "The player's Health, whose changes the bar shows."
+        }
+      },
+      {
+        "name": "score",
+        "type": {
+          "kind": "node",
+          "className": "UITextNode"
+        },
+        "access": "public",
+        "default": null,
+        "hidden": false,
+        "attribute": {
+          "tooltip": "Shows the count of what was knocked down."
+        }
+      },
+      {
+        "name": "scoreLabel",
+        "type": {
+          "kind": "string"
+        },
+        "access": "public",
+        "default": "Down",
+        "hidden": false,
+        "attribute": {
+          "tooltip": "What the score line says before the count."
+        }
+      }
+    ],
+    "reflect": 3,
+    "prefab": {
+      "id": "cleo.shooter-core",
+      "name": "Shooter Core",
+      "version": "1.0.0",
+      "key": "96f9edd0c027d61e17deeeba7d7b533b",
+      "path": "/Prefabs/Shooter Core/UI/Scripts/Shooter HUD.script",
+      "hash": "a95ae5cf",
+      "installed": "a95ae5cf",
+      "sourceId": "cleo-prefabs"
+    }
+  }
+}

@@ -1,0 +1,69 @@
+{
+  "cleo": 1,
+  "guid": "colormap.png (2)",
+  "kind": "image",
+  "created": 1797004396896,
+  "record": {
+    "id": "colormap.png (2)",
+    "name": "colormap.png (2)",
+    "mime": "image/png",
+    "width": 0,
+    "height": 0,
+    "byteSize": 0,
+    "origin": "import",
+    "created": 1797003366072,
+    "provenance": {
+      "sourceId": "cleo-prefabs",
+      "sourceName": "Shooter Core",
+      "kind": "prefab",
+      "assetId": "cleo.shooter-core/kenney-blaster-kit",
+      "name": "Blaster Kit",
+      "variant": "1.0.0",
+      "pageUrl": "https://kenney.nl/assets/blaster-kit",
+      "license": {
+        "id": "CC0-1.0",
+        "name": "CC0 1.0 Universal",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "attributionRequired": false,
+        "commercialUse": true
+      },
+      "authors": [
+        {
+          "name": "Kenney",
+          "url": "https://kenney.nl"
+        }
+      ],
+      "downloadedAt": 1797004396580,
+      "part": "kenney-blaster-kit"
+    },
+    "prefab": {
+      "id": "cleo.shooter-core",
+      "name": "Shooter Core",
+      "version": "1.0.0",
+      "key": "colormap.png (2)",
+      "path": "/Prefabs/Shooter Core/Models/blaster-a/colormap/Textures/Source/colormap.png (2)",
+      "hash": "50181e67",
+      "installed": "50181e67",
+      "sourceId": "cleo-prefabs"
+    }
+  },
+  "importer": {
+    "mime": "image/png",
+    "config": {
+      "flipY": false,
+      "usage": "color",
+      "wrapping": "repeat",
+      "wrapU": "repeat",
+      "wrapV": "repeat",
+      "wrapW": "repeat",
+      "mipMap": true,
+      "mipMapFilter": "linear",
+      "minFilter": "linear",
+      "magFilter": "linear",
+      "anisotropy": 1,
+      "precision": "low",
+      "format": "rgba8unorm",
+      "target": "texture2D"
+    }
+  }
+}

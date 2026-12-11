@@ -22,9 +22,9 @@ export { assetSourcePanel } from './panel'
 // --- the asset-source contract -------------------------------------------------------------------------------------
 export type {
   AssetAuthor, AssetLicense, AssetProvenance, AssetSource, DownloadProgress, ItemLicense, MaterialMapSlot,
-  SourceAccount, SourceAssetKind, SourceCategory, SourceCredentials, SourceDownload, SourceFact, SourceFilter,
-  SourceItem, SourceItemDetails, SourceOption, SourcePage, SourceQuery, SourceRequest, SourceSort, SourceUser,
-  SourceVariant,
+  SourceAccount, SourceAssetKind, ArtAssetKind, SourceCategory, SourceCredentials, SourceDownload, SourceFact, SourceFilter,
+  SourceItem, SourceItemDetails, SourceOption, SourcePage, SourcePrefabDetails, SourcePrefabEntry, SourceQuery,
+  SourceRequest, SourceSort, SourceUser, SourceVariant,
 } from '../../features/assetSources/types'
 export { SOURCE_ASSET_KINDS, SignInRequiredError, isSignInRequired } from '../../features/assetSources/types'
 
@@ -35,3 +35,13 @@ export { ArchiveError, safeArchivePath, sharedTopFolder, unzipArchive } from '..
 export type { UnzipOptions } from '../../features/assetSources/archive'
 export { browserCodec, cappedSize, capModelTextures, imageSize } from '../../features/assetSources/textureCap'
 export type { ImageCodec } from '../../features/assetSources/textureCap'
+
+// --- prefabs -------------------------------------------------------------------------------------------------------
+// A prefab source (kind 'prefab') hands Studio a `.cleoprefab` file; Studio reads, installs and places it
+// (features/prefabs). What a source needs to serve one: where Cleo's own catalogues are, the pack's checksum, and the
+// cache of packs this computer already has.
+export { PREFAB_CATEGORIES } from '../../features/prefabs/manifest'
+export type { PrefabCategory } from '../../features/prefabs/manifest'
+export { fetchCatalogFile, firstPartyCatalogBase, resolveCatalogBase } from '../../features/prefabs/catalogBase'
+export { sha256Hex } from '../../features/prefabs/packFile'
+export { cachePack, cachedPack } from '../../features/prefabs/packCache'

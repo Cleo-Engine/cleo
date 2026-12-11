@@ -56,6 +56,7 @@ After that the two halves are independent, and you can read either first:
 | [Asset sources](studio/asset-sources.md) | Online asset libraries in a dock tab: drag a model, material or sky onto the scene to download, import and place it |
 | [ambientCG](studio/ambientcg.md) | The ambientCG addon: free CC0 materials, HDRI skies and models, in the desktop app |
 | [Poly Haven](studio/poly-haven.md) | The Poly Haven addon: free CC0 models, materials and HDRI skies |
+| [Prefabs](studio/prefabs.md) | The Cleo Prefabs addon: ready-made players, shooters and kits to drag into a scene and play |
 | [Sketchfab](studio/sketchfab.md) | The Sketchfab addon: downloadable models, each under its own license, with your API token |
 | [Writing an addon](studio/writing-addons.md) | For developers: an addon's folder, the addon API and the asset-source contract |
 
@@ -99,6 +100,19 @@ After that the two halves are independent, and you can read either first:
 | [Reactive ragdolls](reference/reactive-ragdolls.md) | How reactions work, the systems they are modelled on (Euphoria, PuppetMaster) and where the code is |
 | [Hosting an online game](reference/netsync-hosting.md) | Dedicated hosts, the allocator and gateway, where to run them, every host setting |
 | [Glossary](reference/glossary.md) | Terms used throughout |
+
+## Prefabs
+
+Ready-made gameplay from Studio's [Prefabs](studio/prefabs.md) tab, each page packed with its prefab as its docs.
+
+| Prefab | What it gives you |
+|---|---|
+| [First Person](prefabs/first-person.md) | A first-person player that walks, sprints, jumps, crouches and uses things |
+| [First Person Shooter](prefabs/first-person-shooter.md) | First Person with a rifle and a pistol, aiming, recoil and a HUD |
+| [Third Person](prefabs/third-person.md) | An animated mannequin with an orbiting camera |
+| [Third Person Shooter](prefabs/third-person-shooter.md) | Third Person with a pistol and an over-the-shoulder aim |
+| [Gameplay Core](prefabs/gameplay-core.md) | The kit the players share: interactables, the interactor, health |
+| [Shooter Core](prefabs/shooter-core.md) | The kit the shooters share: weapons, targets, the HUD and a game manager |
 
 ## Worked examples
 

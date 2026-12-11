@@ -110,19 +110,23 @@ function editorRoot() {
 // which send no CORS headers, and so cannot be read by a page on another origin -- are no obstacle. (The web
 // Studio goes through the examples Worker instead.)
 
-const EXAMPLES_RELEASE = `https://github.com/${desktopUpdater.REPO.owner}/${desktopUpdater.REPO.repo}/releases/download/examples/`;
+// Cleo's prefabs (the Prefabs tab, src/addons/cleoPrefabs) come the same way, from the rolling `prefabs` release
+// (tools/prefabs/release.mjs), under `prefabs/`.
+
+const RELEASES = `https://github.com/${desktopUpdater.REPO.owner}/${desktopUpdater.REPO.repo}/releases/download/`;
 const EXAMPLE_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
 const EXAMPLE_TYPES = { '.json': 'application/json', '.zip': 'application/zip', '.png': 'image/png' };
+const PREFAB_TYPES = { '.json': 'application/json', '.cleoprefab': 'application/zip', '.png': 'image/png' };
 
 /** `examples/<name>`, from the release: a 404 for a name the release does not hold, a 502 when it cannot be reached. */
-async function exampleFromRelease(name) {
-  const type = EXAMPLE_TYPES[path.extname(name).toLowerCase()];
+async function exampleFromRelease(name, release = 'examples', types = EXAMPLE_TYPES) {
+  const type = types[path.extname(name).toLowerCase()];
   if (!EXAMPLE_NAME.test(name) || !type) return new Response('Not found', { status: 404 });
   let res;
   try {
-    res = await net.fetch(EXAMPLES_RELEASE + name, { redirect: 'follow' });
+    res = await net.fetch(`${RELEASES}${release}/${name}`, { redirect: 'follow' });
   } catch (e) {
-    return new Response(`The examples could not be reached: ${e?.message ?? e}`, { status: 502 });
+    return new Response(`The ${release} could not be reached: ${e?.message ?? e}`, { status: 502 });
   }
   if (!res.ok) return new Response('Not found', { status: res.status === 404 ? 404 : 502 });
   const headers = new Headers({ 'Content-Type': type, 'Cache-Control': name === 'index.json' ? 'no-cache' : 'max-age=31536000, immutable' });
@@ -138,6 +142,8 @@ function registerAppProtocol() {
     if (!pathname || pathname === '/') pathname = '/index.html';
     // The gallery's examples, from the release (an unpackaged run serves whatever the local build has).
     else if (app.isPackaged && pathname.startsWith('/examples/')) return isolated(await exampleFromRelease(pathname.slice('/examples/'.length)));
+    // The Prefabs tab's catalogue and packs, from theirs.
+    else if (app.isPackaged && pathname.startsWith('/prefabs/')) return isolated(await exampleFromRelease(pathname.slice('/prefabs/'.length), 'prefabs', PREFAB_TYPES));
     // The Creator's page, however it is linked.
     else if (pathname === '/creator' || pathname === '/creator/') pathname = '/creator/index.html';
     // Resolve within root and block path traversal outside it.

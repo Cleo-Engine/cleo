@@ -54,6 +54,7 @@ Terms used throughout the documentation and in Studio's own labels.
 | **Perception** | An agent's senses: a vision cone with a range, a reaction delay and a memory span. |
 | **Player contract** | The version number guarding whether a published player understands a packed game. |
 | **Player Spawn** | A node marking where the player starts: when the scene starts it makes a copy of a template whose Controller a player drives. See [Node types](node-types.md#playerspawnnode--playerspawn). |
+| **Prefab** | Ready-made gameplay from the Prefabs tab: templates packed with the scripts, art and input actions they need, installed in `/Prefabs` and placed with a drop. See [Prefabs](../studio/prefabs.md). |
 | **POM** | Parallax occlusion mapping: faking depth by marching a height map in the fragment shader. Off by default. |
 | **Pose asset** | A `.pose` asset: named static poses of one skeleton, as per-bone changes from rest. A pose can ride on a clip or be held by a state. |
 | **Possession** | Older name for *control*. |
@@ -71,7 +72,7 @@ Terms used throughout the documentation and in Studio's own labels.
 | **Steering** | The library of movement urges — seek, flee, arrive, wander, separate, align, cohere, avoid. |
 | **Submesh** | One material's slice of a model's index range. |
 | **TAA** | Temporal antialiasing: resolving jitter across frames. |
-| **Template** | A prefab. A saved node subtree, instanced into scenes and spawned at runtime. |
+| **Template** | A saved node subtree, instanced into scenes and spawned at runtime (what other engines call a prefab). |
 | **Landscape material** | A material authored as a landscape surface (`.tmat`), carrying its slots, their blend rules and its foliage rules. "Terrain material" in older text. |
 | **Slot** | One surface of a landscape material beyond its own: a Material plus a blend rule (elevation, slope, noise, height blend, opacity). For animation, see *action slot*. |
 | **Tileset** | A sliced atlas plus per-tile metadata: solidity, animation, variant sets, auto-tile terrain sets. |

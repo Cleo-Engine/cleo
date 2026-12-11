@@ -1,0 +1,128 @@
+{
+  "cleo": 1,
+  "guid": "48bdaac3b018b1ece98ca74f136ed4e9",
+  "kind": "script",
+  "created": 1797010634469,
+  "record": {
+    "id": "48bdaac3b018b1ece98ca74f136ed4e9",
+    "name": "Interactor",
+    "baseType": "node",
+    "source": {
+      "$file": 1
+    },
+    "kind": "class",
+    "variables": [
+      {
+        "name": "mode",
+        "type": {
+          "kind": "choice",
+          "values": [
+            "aim",
+            "nearest"
+          ]
+        },
+        "access": "public",
+        "default": "aim",
+        "hidden": false,
+        "attribute": {
+          "tooltip": "aim: what the middle of the view is on. nearest: the closest interactable in front of the character."
+        }
+      },
+      {
+        "name": "range",
+        "type": {
+          "kind": "number"
+        },
+        "access": "public",
+        "default": 3,
+        "hidden": false,
+        "attribute": {
+          "tooltip": "The farthest it looks, in metres. An interactable's own Range may be shorter."
+        }
+      },
+      {
+        "name": "action",
+        "type": {
+          "kind": "name",
+          "name": "action"
+        },
+        "access": "public",
+        "default": "Interact",
+        "hidden": false,
+        "attribute": {
+          "tooltip": "The input action that uses what it finds."
+        }
+      },
+      {
+        "name": "key",
+        "type": {
+          "kind": "string"
+        },
+        "access": "public",
+        "default": "E",
+        "hidden": false,
+        "attribute": {
+          "tooltip": "What the prompt says before what the action does: the key."
+        }
+      },
+      {
+        "name": "prompt",
+        "type": {
+          "kind": "node",
+          "className": "UITextNode"
+        },
+        "access": "public",
+        "default": null,
+        "hidden": false,
+        "attribute": {
+          "tooltip": "The HUD line naming what Interact would do."
+        }
+      },
+      {
+        "name": "message",
+        "type": {
+          "kind": "node",
+          "className": "UITextNode"
+        },
+        "access": "public",
+        "default": null,
+        "hidden": false,
+        "attribute": {
+          "tooltip": "The HUD line an interactable's message shows on (a note's text)."
+        }
+      },
+      {
+        "name": "target",
+        "type": {
+          "kind": "node",
+          "className": "InteractableNode",
+          "script": true
+        },
+        "access": "private",
+        "default": null,
+        "hidden": true
+      },
+      {
+        "name": "dir",
+        "type": {
+          "kind": "vector",
+          "size": 3
+        },
+        "access": "private",
+        "default": [0, 0, 1],
+        "hidden": true
+      }
+    ],
+    "reflect": 3,
+    "prefab": {
+      "id": "cleo.gameplay-core",
+      "name": "Gameplay Core",
+      "version": "1.0.0",
+      "key": "48bdaac3b018b1ece98ca74f136ed4e9",
+      "path": "/Prefabs/Gameplay Core/Interaction/Scripts/Interactor.script",
+      "hash": "6a3297c3",
+      "installed": "6a3297c3",
+      "sourceId": "cleo-prefabs"
+    }
+  }
+}

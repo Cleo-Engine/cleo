@@ -2,6 +2,7 @@ import { Node, typeFromAnnotation, defaultOf, isTextType, upgradePropertyType, s
 import type { NodeVariableAccess, PropertyType } from 'cleo'
 import { cryptoRandomId } from './ids'
 import { stubsBody, stubTypes } from './scriptStubs'
+import type { PrefabStamp } from '../features/prefabs/manifest'
 
 // A reusable Script asset. Two kinds:
 //
@@ -201,6 +202,8 @@ export type ScriptAsset = {
    * rules — before @attribute decided what shows — is re-derived when the project opens.
    */
   reflect?: number
+  /** Present when a prefab installed it (features/prefabs): which prefab, which of its assets, and its hashes. */
+  prefab?: PrefabStamp
 }
 
 /** The kind of an asset, defaulting the field older assets do not carry. */

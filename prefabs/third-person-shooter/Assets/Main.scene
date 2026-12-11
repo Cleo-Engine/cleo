@@ -1,0 +1,479 @@
+{
+  "cleoScene": 2,
+  "dimension": "3D",
+  "refs": {
+    "version": 11,
+    "materialIds": [
+      "f6c2a5214c60cab4e5caae019bb942b7",
+      "aae583d87fb1930622f830b89a9704e2",
+      "225573b9f5ef0b00762a51c8307394ae"
+    ],
+    "modelIds": [
+      "34589c2634723545d71b0cb0d14de83e"
+    ],
+    "templateIds": [
+      "06fac0cec5affceb041072a53b4d4f08",
+      "2f6e35b0e9f9a3b4e9ace6635c8c4fe3"
+    ],
+    "playerSpawnTemplateIds": [
+      "a88144e56910a1dcedc0e75090bae8dd"
+    ],
+    "terrainMaterialIds": [],
+    "tilesetIds": [],
+    "aiBrainIds": [],
+    "particleSystemIds": [],
+    "sequenceIds": [],
+    "surfaceIds": [],
+    "musicIds": [],
+    "dialogueIds": [],
+    "spriteAnimIds": [],
+    "landscapeGeometryIds": [],
+    "scriptIds": [
+      "65202e360f19fe65555789126ee1817f",
+      "cca34d46e7e1fe11a1d5b86b09707924",
+      "a7a05cc7f9524b431d4cb87152421bf3"
+    ],
+    "animationFieldIds": [],
+    "animControllerIds": [],
+    "boneMaskIds": [],
+    "poseAssetIds": [],
+    "textureIds": [
+      "colormap.png (3)",
+      "__editor__icon_directionalLight"
+    ],
+    "foliageModelIds": [],
+    "soundSampleIds": [],
+    "audioSourceIds": [],
+    "animationIds": []
+  },
+  "scene": {
+    "id": "bbd0a04d-7021-4627-b4f5-0b25857c6b19",
+    "name": "root",
+    "type": "node",
+    "position": [0, 0, 0],
+    "rotation": [0, 0, 0],
+    "scale": [1, 1, 1],
+    "children": [
+      {
+        "id": "fdffb533-0198-4ad8-8427-ebfdf342bae1",
+        "name": "light",
+        "type": "light",
+        "position": [0, 1, 0],
+        "rotation": [100, 25, 0],
+        "scale": [1, 1, 1],
+        "children": [],
+        "variables": {},
+        "spawnOnStart": true,
+        "lightType": "directional",
+        "light": {
+          "unit": "photometric",
+          "color": [1, 1, 1],
+          "intensity": 100000,
+          "angularRadius": 0.00465
+        },
+        "castShadows": true,
+        "bake": true
+      },
+      {
+        "id": "73dffb49-cb71-4a56-a581-2e562b9bf701",
+        "name": "Player Spawn",
+        "type": "playerSpawn",
+        "position": [0, 0, 0],
+        "rotation": [0, 0, 0],
+        "scale": [1, 1, 1],
+        "children": [],
+        "variables": {},
+        "spawnOnStart": true,
+        "playerSpawn": {
+          "templateId": "a88144e56910a1dcedc0e75090bae8dd"
+        }
+      },
+      {
+        "id": "2ded77ba-dc6e-4852-a9c4-9fd04c1efe50",
+        "name": "Floor",
+        "type": "collider",
+        "position": [0, -0.25, 0],
+        "rotation": [0, 0, 0],
+        "scale": [1, 1, 1],
+        "children": [
+          {
+            "id": "0f7937f7-599e-4e15-9372-1dd155d09e41",
+            "name": "Ground",
+            "type": "model",
+            "position": [0, 0, 0],
+            "rotation": [0, 0, 0],
+            "scale": [40, 0.5, 40],
+            "children": [],
+            "variables": {
+              "__materialId": {
+                "type": "string",
+                "value": "f6c2a5214c60cab4e5caae019bb942b7",
+                "access": "public"
+              }
+            },
+            "spawnOnStart": true,
+            "model": {
+              "geometry": {
+                "$geo": {
+                  "positions": {
+                    "n": [-0.5, -0.5, 0.5, 0.5, -0.5, 0.5, 0.5, 0.5, 0.5, -0.5, 0.5, 0.5, 0.5, -0.5, 0.5, 0.5, -0.5, -0.5, 0.5, 0.5, -0.5, 0.5, 0.5, 0.5, 0.5, -0.5, -0.5, -0.5, -0.5, -0.5, -0.5, 0.5, -0.5, 0.5, 0.5, -0.5, -0.5, -0.5, -0.5, -0.5, -0.5, 0.5, -0.5, 0.5, 0.5, -0.5, 0.5, -0.5, -0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, -0.5, -0.5, 0.5, -0.5, -0.5, -0.5, -0.5, 0.5, -0.5, -0.5, 0.5, -0.5, 0.5, -0.5, -0.5, 0.5]
+                  },
+                  "normals": {
+                    "n": [0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, -1, 0, 0, -1, 0, 0, -1, 0, 0, -1, -1, 0, 0, -1, 0, 0, -1, 0, 0, -1, 0, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, -1, 0, 0, -1, 0, 0, -1, 0, 0, -1, 0]
+                  },
+                  "tangents": {
+                    "n": [1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, -1, 0, 0, -1, 0, 0, -1, 0, 0, -1, -1, 0, 0, -1, 0, 0, -1, 0, 0, -1, 0, 0, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0]
+                  },
+                  "bitangents": {
+                    "n": [0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 0, -1, 0, 0, -1, 0, 0, -1, 0, 0, -1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1]
+                  },
+                  "texCoords": {
+                    "n": [0, 0, 1, 0, 1, 1, 0, 1, 0, 0, 1, 0, 1, 1, 0, 1, 0, 0, 1, 0, 1, 1, 0, 1, 0, 0, 1, 0, 1, 1, 0, 1, 0, 0, 1, 0, 1, 1, 0, 1, 0, 0, 1, 0, 1, 1, 0, 1]
+                  },
+                  "indices": {
+                    "n": [0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7, 8, 9, 10, 8, 10, 11, 12, 13, 14, 12, 14, 15, 16, 17, 18, 16, 18, 19, 20, 21, 22, 20, 22, 23],
+                    "bits": 16
+                  },
+                  "typed": true
+                }
+              },
+              "material": {
+                "type": "pbr",
+                "baseColor": [0.45, 0.47, 0.5],
+                "metallic": 0,
+                "roughness": 0.9,
+                "reflectance": 0.5,
+                "factorsScaleMaps": true,
+                "opacity": 1,
+                "alphaCutoff": 0,
+                "emissiveFactor": [0, 0, 0],
+                "emissiveIntensity": 1,
+                "displacementScale": 0.05,
+                "depthSpace": "world",
+                "invertHeight": false,
+                "clipSilhouette": false,
+                "textures": {},
+                "config": {
+                  "side": "front",
+                  "wireframe": false,
+                  "transparent": false,
+                  "castShadow": true,
+                  "probeable": true
+                }
+              }
+            },
+            "animationMappings": null,
+            "stateMachine": null,
+            "ragdoll": null
+          }
+        ],
+        "variables": {},
+        "spawnOnStart": true,
+        "collider": {
+          "mass": 0,
+          "linearDamping": 0.25,
+          "angularDamping": 0.25,
+          "linearConstraints": [1, 1, 1],
+          "angularConstraints": [1, 1, 1],
+          "friction": 0.3,
+          "restitution": 0,
+          "simulatePhysics": true,
+          "groundProbeDistance": 0,
+          "motionSmoothing": 0,
+          "simulationMode": "project",
+          "simulationRange": 0,
+          "canSleep": false,
+          "layer": 1,
+          "mask": -1,
+          "shapes": [
+            {
+              "type": "box",
+              "width": 40,
+              "height": 0.5,
+              "depth": 40,
+              "offset": [0, 0, 0],
+              "rotation": [0, 0, 0]
+            }
+          ]
+        }
+      },
+      {
+        "id": "9c0dcfbb90fc4248ff24887507de8616",
+        "name": "Target Dummy",
+        "type": "node",
+        "instance": {
+          "template": "06fac0cec5affceb041072a53b4d4f08",
+          "patch": {
+            "version": 2,
+            "nodes": {
+              "": {
+                "unset": [
+                  [
+                    "scriptVars"
+                  ]
+                ]
+              },
+              "Health": {
+                "unset": [
+                  [
+                    "scriptVars"
+                  ]
+                ]
+              }
+            },
+            "added": [],
+            "removed": [],
+            "scripts": {}
+          }
+        },
+        "position": [-0.6000000238418579, 0, 7],
+        "rotation": [0, 0, 0],
+        "scale": [1, 1, 1],
+        "spawnOnStart": true,
+        "variables": {
+          "__templateId": {
+            "type": "string",
+            "value": "06fac0cec5affceb041072a53b4d4f08",
+            "access": "public"
+          }
+        }
+      },
+      {
+        "id": "e1404e84683624207b7a98cbda9133dd",
+        "name": "Target Dummy 2",
+        "type": "node",
+        "instance": {
+          "template": "06fac0cec5affceb041072a53b4d4f08",
+          "patch": {
+            "version": 2,
+            "nodes": {
+              "": {
+                "unset": [
+                  [
+                    "scriptVars"
+                  ]
+                ]
+              },
+              "Health": {
+                "unset": [
+                  [
+                    "scriptVars"
+                  ]
+                ]
+              }
+            },
+            "added": [],
+            "removed": [],
+            "scripts": {}
+          }
+        },
+        "position": [-3, 0, 10],
+        "rotation": [0, 0, 0],
+        "scale": [1, 1, 1],
+        "spawnOnStart": true,
+        "variables": {
+          "__templateId": {
+            "type": "string",
+            "value": "06fac0cec5affceb041072a53b4d4f08",
+            "access": "public"
+          }
+        }
+      },
+      {
+        "id": "f96a2d0172240688be424c2159f5482c",
+        "name": "Shooter Game Manager",
+        "type": "node",
+        "instance": {
+          "template": "2f6e35b0e9f9a3b4e9ace6635c8c4fe3",
+          "patch": {
+            "version": 2,
+            "nodes": {},
+            "added": [],
+            "removed": [],
+            "scripts": {}
+          }
+        },
+        "position": [0, 0, 0],
+        "rotation": [0, 0, 0],
+        "scale": [1, 1, 1],
+        "spawnOnStart": true,
+        "variables": {
+          "__templateId": {
+            "type": "string",
+            "value": "2f6e35b0e9f9a3b4e9ace6635c8c4fe3",
+            "access": "public"
+          }
+        }
+      }
+    ],
+    "variables": {},
+    "spawnOnStart": true,
+    "ambientLight": [7864.31982421875, 7864.31982421875, 7864.31982421875]
+  },
+  "textures": {},
+  "config": {
+    "graphics": {
+      "clearColor": [0.68, 0.8, 0.9, 1]
+    },
+    "render": {
+      "quality": "custom",
+      "renderScale": 1,
+      "ssaoSamples": 24,
+      "ssaoResolutionScale": 0.5,
+      "shadowMapResolution": 2048,
+      "shadowsEnabled": true,
+      "shadowCascades": 3,
+      "shadowDistance": 100,
+      "shadowSplitLambda": 0.5,
+      "shadowDepthBias": 0.005,
+      "shadowNormalBias": 1.5,
+      "shadowBiasVersion": 2,
+      "shadowFilterRadius": 1,
+      "shadowFilterMode": 0,
+      "shadowStrength": 1,
+      "shadowCascadeBlend": 0.1,
+      "shadowStabilize": true,
+      "shadowStagger": true,
+      "shadowCasterPad": 50,
+      "shadowFarDistance": 0,
+      "spotShadowsEnabled": true,
+      "spotShadowResolution": 1024,
+      "spotShadowDistance": 100,
+      "spotShadowBias": 0,
+      "pointShadowsEnabled": true,
+      "pointShadowResolution": 512,
+      "pointShadowDistance": 50,
+      "pointShadowBias": 0,
+      "translucentShadowsEnabled": true,
+      "translucentShadowResolution": 1024,
+      "translucentShadowCaustics": true,
+      "bloomEnabled": true,
+      "clearColor": [0.68, 0.8, 0.9, 1],
+      "exposure": 2,
+      "bloomThreshold": 2,
+      "bloomKnee": 0.5,
+      "bloomIntensity": 0.35,
+      "bloomMode": "physical",
+      "bloomMix": 0.04,
+      "purkinjeStrength": 1,
+      "bloomMaskEnabled": false,
+      "chromaticAberrationStrength": 0,
+      "dofEnabled": false,
+      "dofFocusDistance": 10,
+      "dofFocusRange": 0,
+      "dofAperture": 2.8,
+      "dofMaxBlur": 24,
+      "dofNearCutoff": 0,
+      "lensFlareIntensity": 0,
+      "lensFlareThreshold": 1,
+      "lensFlareGhosts": 4,
+      "lensFlareHaloWidth": 0.45,
+      "lensDirtTexture": null,
+      "lensDirtIntensity": 0,
+      "vignetteStrength": 0,
+      "vignetteRoundness": 0,
+      "vignetteSmoothness": 0.4,
+      "filmGrainIntensity": 0,
+      "filmGrainSize": 2,
+      "filmGrainColored": false,
+      "saturation": 1,
+      "toneMapper": "agx",
+      "pipeline2D": "flat",
+      "ambient2D": [1, 1, 1],
+      "colorGradingLut": null,
+      "colorGradingIntensity": 1,
+      "ssaoEnabled": true,
+      "specularOcclusionEnabled": true,
+      "specularAaEnabled": true,
+      "horizonOcclusionEnabled": true,
+      "autoExposureEnabled": true,
+      "preExposure": true,
+      "exposureCompensation": 1,
+      "exposureCompensationCurve": [],
+      "exposureMinEV": 2,
+      "exposureMaxEV": 17,
+      "exposureSpeedUp": 3,
+      "exposureSpeedDown": 1,
+      "ssaoRadius": 0.5,
+      "ssaoPower": 1.5,
+      "ssaoBias": 0.025,
+      "ssaoThickness": 0.25,
+      "ssilEnabled": true,
+      "ssilIntensity": 1,
+      "ssrEnabled": true,
+      "giEnabled": true,
+      "giResolutionScale": 0.5,
+      "giRaysPerFrame": 131072,
+      "giFillDrawsPerFrame": 64,
+      "giMultiBounce": true,
+      "localExposureEnabled": false,
+      "localExposureStrength": 0.6,
+      "localExposureShadows": 1.5,
+      "localExposureHighlights": 1.5,
+      "volumetricFogEnabled": true,
+      "volumetricFogTileSize": 16,
+      "volumetricFogSlices": 64,
+      "volumetricFogDistance": 128,
+      "volumetricFogTemporal": true,
+      "volumetricFogLocalLights": true,
+      "volumetricFogLocalShadows": true,
+      "weatherShelterEnabled": true,
+      "weatherShelterResolution": 1024,
+      "precipitationDensity": 1,
+      "ssrResolutionScale": 0.5,
+      "ssrSteps": 32,
+      "ssrMaxRoughness": 0.6,
+      "ssrMaxDistance": 50,
+      "ssrThickness": 0.3,
+      "motionBlurEnabled": true,
+      "motionBlurIntensity": 1,
+      "motionBlurSamples": 12,
+      "motionBlurJitter": 0.5,
+      "motionBlurMaxLength": 20,
+      "taaEnabled": true,
+      "taaFeedback": 0.97,
+      "taaMotionFeedback": 0.88,
+      "taaClipStrength": 1,
+      "taaHistoryFilter": "catmullRom",
+      "taaSharpness": 0.25,
+      "fxaaEnabled": false,
+      "fxaaQuality": "medium",
+      "fxaaSubpixel": 0.75,
+      "fxaaEdgeThreshold": 0.125,
+      "frustumCulling": true,
+      "occlusionCulling": "all",
+      "foliageShadowDistance": 0,
+      "foliagePrepass": false,
+      "foliageGpuCulling": true,
+      "effectsFollowTimeScale": false,
+      "occlusionQueries": true,
+      "lightOcclusionCulling": true,
+      "foliageCullDistance": 65,
+      "particleLodDistanceScale": 1,
+      "foliageDensityFalloff": 0.75,
+      "foliageCellSize": 13,
+      "terrainLodEnabled": true,
+      "terrainLodDistance1": 120,
+      "terrainLodDistance2": 300,
+      "terrainLodStep1": 2,
+      "terrainLodStep2": 4,
+      "terrainLayerTextureSize": 1024
+    }
+  },
+  "assetHashes": {
+    "material:2a2c3ebe63262c7818df0b27f084a0ab": "2a843e07",
+    "material:362c249f76405804cd4caa5f5b278afd": "11044ad3",
+    "material:ce07d2e53deda3f61707e81e06d3154b": "116cfa51",
+    "material:9ab5c196d3633fa285a4041b7a7a5c17": "6a1a6d50",
+    "material:225573b9f5ef0b00762a51c8307394ae": "6ef53267",
+    "material:aae583d87fb1930622f830b89a9704e2": "ffd28feb",
+    "material:f6c2a5214c60cab4e5caae019bb942b7": "f26f4a36",
+    "model:34589c2634723545d71b0cb0d14de83e": "fab9642a",
+    "template:06fac0cec5affceb041072a53b4d4f08": "eb25e468",
+    "template:2f6e35b0e9f9a3b4e9ace6635c8c4fe3": "f265ccd7",
+    "script:a7a05cc7f9524b431d4cb87152421bf3": "8dfce785",
+    "script:cca34d46e7e1fe11a1d5b86b09707924": "7b192080",
+    "script:65202e360f19fe65555789126ee1817f": "8bba0d5b"
+  },
+  "assetHashVersion": 7
+}

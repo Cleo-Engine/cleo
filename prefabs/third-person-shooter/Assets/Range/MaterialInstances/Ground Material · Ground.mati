@@ -1,0 +1,39 @@
+{
+  "id": "f6c2a5214c60cab4e5caae019bb942b7",
+  "name": "Ground Material · Ground",
+  "material": {
+    "type": "pbr",
+    "baseColor": [0.45, 0.47, 0.5],
+    "metallic": 0,
+    "roughness": 0.9,
+    "reflectance": 0.5,
+    "factorsScaleMaps": true,
+    "opacity": 1,
+    "alphaCutoff": 0,
+    "emissiveFactor": [0, 0, 0],
+    "emissiveIntensity": 1,
+    "displacementScale": 0.05,
+    "depthSpace": "world",
+    "invertHeight": false,
+    "clipSilhouette": false,
+    "textures": {},
+    "config": {
+      "side": "front",
+      "wireframe": false,
+      "transparent": false,
+      "castShadow": true,
+      "probeable": true
+    }
+  },
+  "textureIds": [],
+  "thumbnail": "",
+  "instance": {
+    "parentMaterialId": "ddb9c6fa9fd2c0a16ba48b2b407112f3",
+    "overrides": {},
+    "owner": {
+      "kind": "node",
+      "id": "0f7937f7-599e-4e15-9372-1dd155d09e41",
+      "name": "Ground"
+    }
+  }
+}

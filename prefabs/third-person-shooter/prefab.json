@@ -1,0 +1,35 @@
+{
+  "id": "cleo.third-person-shooter",
+  "version": "1.0.0",
+  "name": "Third Person Shooter",
+  "summary": "Third Person with a gun: aim over the shoulder, shoot where the crosshair is, reload, and a HUD.",
+  "category": "player",
+  "tags": ["third person", "shooter", "tps", "player", "weapon", "gun", "animated"],
+  "author": { "name": "Cleo", "url": "https://cleoengine.com" },
+  "license": {
+    "id": "CC0-1.0", "name": "CC0 1.0 Universal", "url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "attributionRequired": false, "commercialUse": true
+  },
+  "folder": "Third Person Shooter",
+  "minStudio": "1.2.3",
+  "order": 4,
+  "docsPage": "prefabs/third-person-shooter",
+  "entries": [
+    { "template": "TPS Player", "label": "Third Person Shooter Player", "summary": "Dropped as a Player Spawn: you start there, armed.", "placement": "spawn", "primary": true }
+  ],
+  "companions": [
+    { "template": "Target Dummy", "placement": "copy", "why": "Something to shoot: drag a few into the level. Shot down, one stands up again." },
+    { "template": "Shooter Game Manager", "placement": "copy", "why": "Drag it in once: it respawns the player when it dies and counts what it knocks down." }
+  ],
+  "controls": [
+    { "action": "Move", "does": "Jog, relative to the camera" },
+    { "action": "Look", "does": "Orbit the camera" },
+    { "action": "Sprint", "does": "Sprint while held" },
+    { "action": "Jump", "does": "Jump" },
+    { "action": "Crouch", "does": "Crouch while held" },
+    { "action": "Interact", "does": "Use what the HUD names" },
+    { "action": "Aim", "does": "Over the shoulder, facing where you aim" },
+    { "action": "Fire", "does": "Shoot" },
+    { "action": "Reload", "does": "Reload" }
+  ]
+}

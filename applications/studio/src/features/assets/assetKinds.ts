@@ -494,6 +494,15 @@ function readsImage(texture: TextureAsset, imageId: string): boolean {
 }
 
 /**
+ * A deep copy of an asset to duplicate: without the stamp of the prefab it came from, as the copy is the project's own
+ * (an update of the prefab is no business of it).
+ */
+function copyOf<T extends object>(a: T): T {
+  const { prefab: _stamp, ...rest } = deepClone(a) as T & { prefab?: unknown }
+  return rest as T
+}
+
+/**
  * Deep-clone an asset under a new id and name. Returns the new asset id, or null if it couldn't be cloned.
  * A mesh's `materialIds` are intentionally NOT cloned — the copy shares the originals' material assets.
  */
@@ -503,13 +512,13 @@ export function duplicateAsset(kind: AssetKind, id: string, stem: string, deps: 
     case 'material': {
       const a = deps.materials.find(m => m.id === id)
       if (!a) return null
-      deps.addMaterial({ ...deepClone(a), id: newId, name: stem })
+      deps.addMaterial({ ...copyOf(a), id: newId, name: stem })
       return newId
     }
     case 'terrainMaterial': {
       const a = deps.terrainMaterials.find(m => m.id === id)
       if (!a) return null
-      deps.addTerrainMaterial({ ...deepClone(a), id: newId, name: stem })
+      deps.addTerrainMaterial({ ...copyOf(a), id: newId, name: stem })
       return newId
     }
     case 'template': {
@@ -521,36 +530,36 @@ export function duplicateAsset(kind: AssetKind, id: string, stem: string, deps: 
         // a verbatim copy would share ids with the original, and the published script table keys on them.
         const diff = deepClone(a.variant.diff)
         diff.nodes[''] = { ...(diff.nodes[''] ?? {}), merge: { ...(diff.nodes['']?.merge ?? {}), name: stem } }
-        deps.addTemplate({ ...a, id: newId, name: stem, ...materializeVariant(base, newId, diff), variant: { baseTemplateId: base.id, diff } })
+        deps.addTemplate({ ...copyOf(a), id: newId, name: stem, ...materializeVariant(base, newId, diff), variant: { baseTemplateId: base.id, diff } })
         return newId
       }
-      deps.addTemplate({ ...deepClone(a), id: newId, name: stem })
+      deps.addTemplate({ ...copyOf(a), id: newId, name: stem })
       return newId
     }
     case 'model': {
       const a = deps.models.find(m => m.id === id)
       if (!a) return null
-      deps.addModel({ ...deepClone(a), id: newId, name: stem, materialIds: [...(a.materialIds ?? [])] })
+      deps.addModel({ ...copyOf(a), id: newId, name: stem, materialIds: [...(a.materialIds ?? [])] })
       return newId
     }
     case 'script': {
       const a = deps.scripts.find(s => s.id === id)
       if (!a) return null
-      deps.addScriptAsset({ ...deepClone(a), id: newId, name: stem })
+      deps.addScriptAsset({ ...copyOf(a), id: newId, name: stem })
       return newId
     }
     case 'animationField': {
       const a = deps.animationFields.find(f => f.id === id)
       if (!a) return null
       // modelId is deliberately carried over: a duplicated field blends the same character's clips.
-      deps.addAnimationField({ ...deepClone(a), id: newId, name: stem })
+      deps.addAnimationField({ ...copyOf(a), id: newId, name: stem })
       return newId
     }
     case 'animation': {
       const a = deps.animations.find(x => x.id === id)
       if (!a) return null
       // The copy keeps the same source skin and clips, so it retargets exactly like the original.
-      deps.addAnimation({ ...deepClone(a), id: newId, name: stem })
+      deps.addAnimation({ ...copyOf(a), id: newId, name: stem })
       return newId
     }
     case 'rig': {
@@ -558,21 +567,21 @@ export function duplicateAsset(kind: AssetKind, id: string, stem: string, deps: 
       if (!a) return null
       // A real copy of the skeleton. Nothing is re-pointed at it: the original's models and animations keep
       // naming the original, which is what makes this a safe way to fork a rig before editing it.
-      deps.addRig({ ...deepClone(a), id: newId, name: stem })
+      deps.addRig({ ...copyOf(a), id: newId, name: stem })
       return newId
     }
     case 'tileset': {
       const a = deps.tilesets.find(t => t.id === id)
       if (!a) return null
       // textureId carries over: a duplicated tileset re-slices the same atlas.
-      deps.addTileset({ ...deepClone(a), id: newId, name: stem })
+      deps.addTileset({ ...copyOf(a), id: newId, name: stem })
       return newId
     }
     case 'aiBrain': {
       const a = deps.aiBrains.find(b => b.id === id)
       if (!a) return null
       // The copy keeps the original's kind, so it opens on the same canvas.
-      deps.addAiBrain({ ...deepClone(a), id: newId, name: stem })
+      deps.addAiBrain({ ...copyOf(a), id: newId, name: stem })
       return newId
     }
     // The three animation-authoring records: plain JSON, so a deep clone is a complete copy. rigId carries
@@ -580,51 +589,51 @@ export function duplicateAsset(kind: AssetKind, id: string, stem: string, deps: 
     case 'animController': {
       const a = deps.animControllers.find(c => c.id === id)
       if (!a) return null
-      deps.addAnimController({ ...deepClone(a), id: newId, name: stem })
+      deps.addAnimController({ ...copyOf(a), id: newId, name: stem })
       return newId
     }
     case 'boneMask': {
       const a = deps.boneMasks.find(m => m.id === id)
       if (!a) return null
-      deps.addBoneMask({ ...deepClone(a), id: newId, name: stem })
+      deps.addBoneMask({ ...copyOf(a), id: newId, name: stem })
       return newId
     }
     case 'pose': {
       const a = deps.poseAssets.find(p => p.id === id)
       if (!a) return null
-      deps.addPoseAsset({ ...deepClone(a), id: newId, name: stem })
+      deps.addPoseAsset({ ...copyOf(a), id: newId, name: stem })
       return newId
     }
     case 'surface': {
       const a = deps.surfaces.find(s => s.id === id)
       if (!a) return null
-      deps.addSurface({ ...deepClone(a), id: newId, name: stem })
+      deps.addSurface({ ...copyOf(a), id: newId, name: stem })
       return newId
     }
     case 'music': {
       const a = deps.musicAssets.find(m => m.id === id)
       if (!a) return null
-      deps.addMusicAsset({ ...deepClone(a), id: newId, name: stem })
+      deps.addMusicAsset({ ...copyOf(a), id: newId, name: stem })
       return newId
     }
     case 'dialogue': {
       const a = deps.dialogueAssets.find(d => d.id === id)
       if (!a) return null
-      deps.addDialogueAsset({ ...deepClone(a), id: newId, name: stem })
+      deps.addDialogueAsset({ ...copyOf(a), id: newId, name: stem })
       return newId
     }
     // A copy is the project's own: a Creator world's copy no longer follows the Creator.
     case 'landscapeGeometry': {
       const a = deps.landscapeGeometries.find(g => g.id === id)
       if (!a) return null
-      const { provenance: _from, ...rest } = deepClone(a)
+      const { provenance: _from, ...rest } = copyOf(a)
       deps.addLandscapeGeometry({ ...rest, id: newId, name: stem, revision: 1 })
       return newId
     }
     case 'spriteAnim': {
       const a = deps.spriteAnimAssets.find(x => x.id === id)
       if (!a) return null
-      const copy = deepClone(a)
+      const copy = copyOf(a)
       deps.addSpriteAnimAsset({ ...copy, id: newId, name: stem, set: { ...copy.set, id: newId, name: stem } })
       return newId
     }
@@ -632,7 +641,7 @@ export function duplicateAsset(kind: AssetKind, id: string, stem: string, deps: 
       const a = deps.sequences.find(q => q.id === id)
       if (!a) return null
       // Slot bindings (`nodeId`) carry over: the copy animates the same nodes until it is edited.
-      deps.addSequence({ ...deepClone(a), id: newId, name: stem, sequence: { ...deepClone(a.sequence), name: stem } })
+      deps.addSequence({ ...copyOf(a), id: newId, name: stem, sequence: { ...deepClone(a.sequence), name: stem } })
       return newId
     }
     case 'particleSystem': {
@@ -640,7 +649,7 @@ export function duplicateAsset(kind: AssetKind, id: string, stem: string, deps: 
       if (!a) return null
       // Emitter ids carry over unchanged: they only have to be unique WITHIN a system, and the copy is
       // its own system. Texture and model references carry over too — the copy draws the same sprites.
-      deps.addParticleSystem({ ...deepClone(a), id: newId, name: stem })
+      deps.addParticleSystem({ ...copyOf(a), id: newId, name: stem })
       return newId
     }
     case 'scene': {
@@ -657,7 +666,7 @@ export function duplicateAsset(kind: AssetKind, id: string, stem: string, deps: 
 
       // NO BYTES ARE COPIED. The duplicate shares the original's image and differs only in its settings —
       // which is the whole point of splitting them: one rock.png tiling on a wall and clamped on a decal.
-      deps.addTextureAsset({ ...deepClone(a), id: texId, name: stem, textureIds: [texId, ...a.textureIds.slice(1)] })
+      deps.addTextureAsset({ ...copyOf(a), id: texId, name: stem, textureIds: [texId, ...a.textureIds.slice(1)] })
 
       // Register the copy so it is assignable immediately, reusing the source texture's own retained
       // bytes rather than re-encoding the decoded image through a canvas.
@@ -678,7 +687,7 @@ export function duplicateAsset(kind: AssetKind, id: string, stem: string, deps: 
         mime: bytes.mime,
         config: undefined,
       }])
-      deps.addImage({ ...deepClone(a), id: newId, name: stem, created: Date.now() })
+      deps.addImage({ ...copyOf(a), id: newId, name: stem, created: Date.now() })
       return newId
     }
     case 'soundSample': {
@@ -690,7 +699,7 @@ export function duplicateAsset(kind: AssetKind, id: string, stem: string, deps: 
 
       // NO BYTES ARE COPIED. The duplicate shares the original's audio and differs only in its settings —
       // which is the whole point of the split: one impact.wav dry on a footstep and drenched in a cave.
-      deps.addSoundSample({ ...deepClone(a), id: soundId, name: stem, soundIds: [soundId] })
+      deps.addSoundSample({ ...copyOf(a), id: soundId, name: stem, soundIds: [soundId] })
 
       // Register the copy so it is playable immediately, reusing the original's retained bytes.
       const bytes = am.getSource(id)
@@ -709,7 +718,7 @@ export function duplicateAsset(kind: AssetKind, id: string, stem: string, deps: 
         blob: new Blob([bytes.bytes as unknown as BlobPart], { type: bytes.mime }),
         mime: bytes.mime,
       }])
-      deps.addAudioSource({ ...deepClone(a), id: newId, name: stem, created: Date.now() })
+      deps.addAudioSource({ ...copyOf(a), id: newId, name: stem, created: Date.now() })
       return newId
     }
   }

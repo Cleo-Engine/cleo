@@ -124,6 +124,21 @@ describe('extractEmbeddedClips — the one-shot migration', () => {
     expect(r.animations[0].name).toBe('Run');
   });
 
+  it('strips the clips out of every skinned sub-mesh, which the loader gave the same list', () => {
+    // A character with two materials imports as two skinned sub-meshes, each with the whole clip set: leaving the
+    // second one's made a 45 KB model 33 MB.
+    const clips = [clipOf('Run', 2), clipOf('Walk', 1)]
+    const sub = (n: string, list: StoredClip[]) => ({ id: n, name: n, type: 'model', children: [], model: { skin: { joints: [], nodeNames: [[0, 'Hips']] }, animations: list } })
+    const model = { id: 'm', name: 'm', nodeJson: { id: 'm-root', name: 'm', type: 'node', children: [sub('body', clips), sub('joints', clips), sub('extra', [clipOf('Wave', 1)])] } }
+    const r = extractEmbeddedClips([model], [], skinnedModelJsonOf, assetWithoutEmbeddedClips);
+    const [body, joints, extra] = r.models[0].nodeJson.children.map((c: any) => c.model.animations);
+    expect(body).toBeNull();
+    expect(joints).toBeNull();
+    // A sub-mesh with a clip the first did not have keeps its own: it was not lifted.
+    expect(extra?.map((c: StoredClip) => c.name)).toEqual(['Wave']);
+    expect(r.animations.map(a => a.name).sort()).toEqual(['Run', 'Walk']);
+  });
+
   it('strips the clips out of the model and leaves a reference behind', () => {
     const r = extractEmbeddedClips([modelWith('a', [clipOf('Run', 2)])], [], skinnedModelJsonOf, assetWithoutEmbeddedClips);
     expect(skinnedModelJsonOf(r.models[0].nodeJson).animations).toBeNull();

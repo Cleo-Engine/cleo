@@ -2712,7 +2712,9 @@ export function EngineProvider(props: { children: React.ReactNode }) {
       // Only ever UPGRADE from 'node' (attaches anywhere): an explicit base type the user chose stays.
       const derived = deriveBaseType(src, path, ctx);
       const baseType = asset.baseType === 'node' && derived !== 'node' ? derived : asset.baseType;
-      const next = buildScriptAsset(asset.name, baseType, src, asset.id, resolveScriptVariables(src, path, ctx));
+      const built = buildScriptAsset(asset.name, baseType, src, asset.id, resolveScriptVariables(src, path, ctx));
+      // A prefab's stamp says which prefab installed it (features/prefabs): a save keeps it.
+      const next = asset.prefab ? { ...built, prefab: asset.prefab } : built;
       library = library.map(a => a.id === asset.id ? next : a);
       return next;
     };
@@ -4542,9 +4544,12 @@ export function EngineProvider(props: { children: React.ReactNode }) {
    * unsaved edits (refreshVariantTab). `editingTabId` is the tab the edit came from, whose own scene is already
    * current. Nothing asks first: a template edit reaches everywhere it is used. Returns the variants that followed.
    */
-  const commitTemplate = (updated: Template, editingTabId?: string): Template[] => {
+  const commitTemplate = (saved: Template, editingTabId?: string): Template[] => {
     // What each template was, so its copies keep what they change from it (syncTemplateInstances).
     const previous = new Map(templatesRef.current.map(t => [t.id, t] as const));
+    // A template rebuilt from its tab keeps the stamp of the prefab that installed it (features/prefabs).
+    const was = previous.get(saved.id);
+    const updated = was?.prefab && saved.prefab === undefined ? { ...saved, prefab: was.prefab } : saved;
     const next = templatesRef.current.map(x => x.id === updated.id ? updated : x);
     const cascaded = cascadeFrom(next, updated.id, msg => Logger.warn(msg, 'Studio'));
     const byId = new Map<string, Template>([[updated.id, updated], ...cascaded.map(c => [c.id, c] as const)]);

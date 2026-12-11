@@ -1,0 +1,145 @@
+{
+  "cleo": 1,
+  "guid": "0f5af92137f4ccf1f82400b9d74b096f",
+  "kind": "script",
+  "created": 1797003940620,
+  "record": {
+    "id": "0f5af92137f4ccf1f82400b9d74b096f",
+    "name": "First Person View",
+    "baseType": "cameraRig",
+    "source": {
+      "$file": 1
+    },
+    "kind": "class",
+    "variables": [
+      {
+        "name": "eyeHeight",
+        "type": {
+          "kind": "number"
+        },
+        "access": "public",
+        "default": 1.65,
+        "hidden": false,
+        "attribute": {
+          "tooltip": "How high the eyes are, standing, in metres."
+        }
+      },
+      {
+        "name": "crouchEyeHeight",
+        "type": {
+          "kind": "number"
+        },
+        "access": "public",
+        "default": 1.05,
+        "hidden": false,
+        "attribute": {
+          "tooltip": "How high, crouched."
+        }
+      },
+      {
+        "name": "crouchEase",
+        "type": {
+          "kind": "number"
+        },
+        "access": "public",
+        "default": 0.15,
+        "hidden": false,
+        "attribute": {
+          "tooltip": "Seconds the eye takes to move between the two."
+        }
+      },
+      {
+        "name": "bob",
+        "type": {
+          "kind": "number"
+        },
+        "access": "public",
+        "default": 0.03,
+        "hidden": false,
+        "attribute": {
+          "tooltip": "How far the view bobs as the player walks, in metres. 0: none."
+        }
+      },
+      {
+        "name": "bobRate",
+        "type": {
+          "kind": "number"
+        },
+        "access": "public",
+        "default": 0.75,
+        "hidden": false,
+        "attribute": {
+          "tooltip": "Bobs a metre walked."
+        }
+      },
+      {
+        "name": "landingDip",
+        "type": {
+          "kind": "number"
+        },
+        "access": "public",
+        "default": 0.08,
+        "hidden": false,
+        "attribute": {
+          "tooltip": "How far the view dips on landing from a fall, in metres."
+        }
+      },
+      {
+        "name": "_eyeNow",
+        "type": {
+          "kind": "number"
+        },
+        "access": "private",
+        "default": 1.65,
+        "hidden": true
+      },
+      {
+        "name": "_bobPhase",
+        "type": {
+          "kind": "number"
+        },
+        "access": "private",
+        "default": 0,
+        "hidden": true
+      },
+      {
+        "name": "_bobWeight",
+        "type": {
+          "kind": "number"
+        },
+        "access": "private",
+        "default": 0,
+        "hidden": true
+      },
+      {
+        "name": "_dipNow",
+        "type": {
+          "kind": "number"
+        },
+        "access": "private",
+        "default": 0,
+        "hidden": true
+      },
+      {
+        "name": "_fallTime",
+        "type": {
+          "kind": "number"
+        },
+        "access": "private",
+        "default": 0,
+        "hidden": true
+      }
+    ],
+    "reflect": 3,
+    "prefab": {
+      "id": "cleo.first-person",
+      "name": "First Person",
+      "version": "1.0.0",
+      "key": "0f5af92137f4ccf1f82400b9d74b096f",
+      "path": "/Prefabs/First Person/Scripts/First Person View.script",
+      "hash": "3c2f6c6d",
+      "installed": "3c2f6c6d",
+      "sourceId": "cleo-prefabs"
+    }
+  }
+}

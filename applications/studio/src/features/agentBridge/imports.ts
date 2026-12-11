@@ -142,7 +142,11 @@ async function fromSource(h: BridgeHost, p: any, signal?: AbortSignal): Promise<
   if (!res) throw new Error('The download was cancelled or failed (logs_read says why).')
   const licence = `${details.license?.name ?? 'see its page'} by ${details.authors.map(a => a.name).join(', ') || source.name} (${details.pageUrl})`
   const what = res.kind === 'model' ? `model${res.models.length > 1 ? 's' : ''} ${res.models.map(m => `"${m.name}"`).join(', ')}`
-    : res.kind === 'material' ? `material "${res.material.name}"` : `sky "${res.name}" (six face textures)`
+    : res.kind === 'material' ? `material "${res.material.name}"`
+    : res.kind === 'prefab' ? `prefab "${res.name}" under /Prefabs${res.place ? ` (its ${res.place.placement === 'spawn' ? 'player template, for a Player Spawn' : 'template'}: "${res.place.label}")` : ''}`
+    : `sky "${res.name}" (six face textures)`
+  if (res.kind === 'prefab')
+    return { text: `${res.reused ? 'Already in the project' : 'Installed'} from ${source.name}: ${what}. Licence: ${details.license?.name ?? 'see its docs'}. Place it with scene_edit (a Player Spawn naming a player template, or a copy).` }
   return { text: `${res.reused ? 'Already in the project' : 'Imported'} from ${source.name}: ${what}. Licence: ${licence}. Credited in the published game's CREDITS.txt.` }
 }
 

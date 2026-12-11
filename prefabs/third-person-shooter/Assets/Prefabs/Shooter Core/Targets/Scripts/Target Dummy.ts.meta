@@ -1,0 +1,79 @@
+{
+  "cleo": 1,
+  "guid": "65202e360f19fe65555789126ee1817f",
+  "kind": "script",
+  "created": 1797011792908,
+  "record": {
+    "id": "65202e360f19fe65555789126ee1817f",
+    "name": "Target Dummy",
+    "baseType": "node",
+    "source": {
+      "$file": 1
+    },
+    "kind": "class",
+    "variables": [
+      {
+        "name": "standUpAfter",
+        "type": {
+          "kind": "number"
+        },
+        "access": "public",
+        "default": 4,
+        "hidden": false,
+        "attribute": {
+          "tooltip": "Seconds it lies down before it stands up again. 0: it stays down."
+        }
+      },
+      {
+        "name": "fallAngle",
+        "type": {
+          "kind": "number"
+        },
+        "access": "public",
+        "default": 80,
+        "hidden": false,
+        "attribute": {
+          "tooltip": "How far it falls back, in degrees."
+        }
+      },
+      {
+        "name": "_dummyTilt",
+        "type": {
+          "kind": "number"
+        },
+        "access": "private",
+        "default": 0,
+        "hidden": true
+      },
+      {
+        "name": "_dummyWant",
+        "type": {
+          "kind": "number"
+        },
+        "access": "private",
+        "default": 0,
+        "hidden": true
+      },
+      {
+        "name": "_dummyFlinch",
+        "type": {
+          "kind": "number"
+        },
+        "access": "private",
+        "default": 0,
+        "hidden": true
+      }
+    ],
+    "reflect": 3,
+    "prefab": {
+      "id": "cleo.shooter-core",
+      "name": "Shooter Core",
+      "version": "1.0.2",
+      "key": "65202e360f19fe65555789126ee1817f",
+      "path": "/Prefabs/Shooter Core/Targets/Scripts/Target Dummy.script",
+      "hash": "dbc2b1a1",
+      "installed": "dbc2b1a1",
+      "sourceId": "cleo-prefabs"
+    }
+  }
+}

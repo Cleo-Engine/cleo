@@ -1,0 +1,39 @@
+{
+  "id": "362c249f76405804cd4caa5f5b278afd",
+  "name": "M_Joints · Mannequin",
+  "material": {
+    "type": "pbr",
+    "baseColor": [0.40197500586509705, 0.132868230342865, 0.7083759903907776],
+    "metallic": 0,
+    "roughness": 0.5,
+    "reflectance": 0.5,
+    "factorsScaleMaps": true,
+    "opacity": 1,
+    "alphaCutoff": 0,
+    "emissiveFactor": [0, 0, 0],
+    "emissiveIntensity": 1,
+    "displacementScale": 0.05,
+    "depthSpace": "world",
+    "invertHeight": false,
+    "clipSilhouette": false,
+    "textures": {},
+    "config": {
+      "side": "double",
+      "wireframe": false,
+      "transparent": false,
+      "castShadow": true,
+      "probeable": true
+    }
+  },
+  "textureIds": [],
+  "thumbnail": "",
+  "instance": {
+    "parentMaterialId": "42d74293c716e35545dc034bf48de1c1",
+    "overrides": {},
+    "owner": {
+      "kind": "model",
+      "id": "8b324cf7998b382fec0375e3b31f1ce1",
+      "name": "Mannequin"
+    }
+  }
+}

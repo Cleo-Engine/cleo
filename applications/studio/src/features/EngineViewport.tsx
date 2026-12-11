@@ -51,6 +51,8 @@ import { placeAt, placeNewAt, placeModelAsset, materialDropTarget, applyDroppedM
 import type { MaterialAsset } from "../utils/materials";
 import { SOURCE_ASSET_MIME, decodeSourceDrag } from "./assetSources/dragPayload";
 import { useSourceIngest, type IngestResult } from "./assetSources/useSourceIngest";
+import { placePrefab } from "./prefabs/placePrefab";
+import { committedVfs } from "./assets/VfsContext";
 import { PLACE_SOURCE_ASSET, type SourceDragPayload } from "./assetSources/dragPayload";
 import { toast } from "@cleo/app-kit/feedback/toastStore";
 import { NEW_NODE_MIME, addItemTo, findAddItem } from "./sceneInspector/addCatalog";
@@ -130,13 +132,15 @@ export default function EngineViewport() {
             templateRootId, modelEditTargetId, templates, models, materials, animations, scripts,
             animationFieldTargetId, adoptRigController, inspectedScene, sequences, linkSequenceToNode,
             mainScene, openSceneId, activeTabId, linkMaterialToNode, withoutDirty, projectSettings, tilesets, addTileset,
-            terrainMaterials, landscapeGeometries } = useCleoEngine();
+            terrainMaterials, landscapeGeometries, setProjectSettings } = useCleoEngine();
     // Images dropped on the 2D view are asked about (texture, sprite, sheet) on their way in, as in Assets.
     const importImages = useImageImport();
     // An asset-source card dropped here is downloaded and imported first (features/assetSources), then placed.
     const ensureSourceAsset = useSourceIngest();
     // What a drop reads after its download: the state as it is then, not as it was when the drop began.
     const liveRef = useRef({ editorScene, editorMode, activeTabId, isPlayMode: false, models, materials, animations });
+    const projectSettingsRef = useRef(projectSettings);
+    projectSettingsRef.current = projectSettings;
     const { selectedNode, isGizmoDragging, gizmoMode, setGizmoMode, gizmoSpace, setGizmoSpace } = useSelection();
     const { isPlayMode, isSimulating } = usePlayback();
     // Which pose the Animator's Poses section is editing, if any: its bones show while one is.
@@ -849,9 +853,24 @@ export default function EngineViewport() {
         const live = liveRef.current;
         const scene = live.editorScene;
         const parentThere = drop.parent === scene.root || !!scene.getNodeById(drop.parent.id);
-        const where = result.kind === 'model' ? 'the model library' : result.kind === 'material' ? 'the material library' : 'the Assets explorer';
+        const where = result.kind === 'model' ? 'the model library' : result.kind === 'material' ? 'the material library'
+            : result.kind === 'prefab' ? 'the Assets explorer, under /Prefabs' : 'the Assets explorer';
         if (live.isPlayMode || live.activeTabId !== drop.tabId || !parentThere) {
             toast.info(`It is in ${where}: Studio moved on while it downloaded, so it was not placed.`);
+            return;
+        }
+        if (result.kind === 'prefab') {
+            // A player becomes a Player Spawn where it was dropped; anything else a copy (features/prefabs/placePrefab.ts).
+            void placePrefab(result, {
+                scene, editorMode: live.editorMode, parent: drop.parent, point: drop.point,
+                templates: committedVfs()?.depsRef.current.templates ?? [], materials: live.materials, scripts,
+                emit: (event, payload) => eventEmitter.emit(event as any, payload),
+                addAutoload: id => {
+                    if ((projectSettingsRef.current.autoloads ?? []).includes(id)) return false;
+                    setProjectSettings(prev => ({ ...prev, autoloads: [...(prev.autoloads ?? []), id] }));
+                    return true;
+                },
+            });
             return;
         }
         if (result.kind === 'model') {

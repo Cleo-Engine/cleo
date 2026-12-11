@@ -1,0 +1,200 @@
+{
+  "cleo": 1,
+  "guid": "ecf8eddb730d59e7b0017973b047b4b9",
+  "kind": "script",
+  "created": 1797003378559,
+  "record": {
+    "id": "ecf8eddb730d59e7b0017973b047b4b9",
+    "name": "Weapon Holder",
+    "baseType": "node",
+    "source": {
+      "$file": 1
+    },
+    "kind": "class",
+    "variables": [
+      {
+        "name": "fireAction",
+        "type": {
+          "kind": "name",
+          "name": "action"
+        },
+        "access": "public",
+        "default": "Fire",
+        "hidden": false,
+        "attribute": {}
+      },
+      {
+        "name": "aimAction",
+        "type": {
+          "kind": "name",
+          "name": "action"
+        },
+        "access": "public",
+        "default": "Aim",
+        "hidden": false,
+        "attribute": {}
+      },
+      {
+        "name": "reloadAction",
+        "type": {
+          "kind": "name",
+          "name": "action"
+        },
+        "access": "public",
+        "default": "Reload",
+        "hidden": false,
+        "attribute": {}
+      },
+      {
+        "name": "switchAction",
+        "type": {
+          "kind": "name",
+          "name": "action"
+        },
+        "access": "public",
+        "default": "Switch Weapon",
+        "hidden": false,
+        "attribute": {}
+      },
+      {
+        "name": "aimFov",
+        "type": {
+          "kind": "number"
+        },
+        "access": "public",
+        "default": 55,
+        "hidden": false,
+        "attribute": {
+          "tooltip": "The field of view while aiming, in degrees."
+        }
+      },
+      {
+        "name": "aimTime",
+        "type": {
+          "kind": "number"
+        },
+        "access": "public",
+        "default": 0.12,
+        "hidden": false,
+        "attribute": {
+          "tooltip": "Seconds the aim takes to come up."
+        }
+      },
+      {
+        "name": "moveToAim",
+        "type": {
+          "kind": "boolean"
+        },
+        "access": "public",
+        "default": true,
+        "hidden": false,
+        "attribute": {
+          "tooltip": "First person: the weapons move between the hip and the middle of the view."
+        }
+      },
+      {
+        "name": "hip",
+        "type": {
+          "kind": "vector",
+          "size": 3
+        },
+        "access": "public",
+        "default": [0.22, -0.2, 0.42],
+        "hidden": false,
+        "attribute": {
+          "tooltip": "Where the weapon sits at the hip, in metres from the eye (right, up, forward)."
+        }
+      },
+      {
+        "name": "aimed",
+        "type": {
+          "kind": "vector",
+          "size": 3
+        },
+        "access": "public",
+        "default": [0, -0.12, 0.32],
+        "hidden": false,
+        "attribute": {
+          "tooltip": "Where it sits while aiming."
+        }
+      },
+      {
+        "name": "recoilReturn",
+        "type": {
+          "kind": "number"
+        },
+        "access": "public",
+        "default": 8,
+        "hidden": false,
+        "attribute": {
+          "tooltip": "How fast a kick of the view settles, a second."
+        }
+      },
+      {
+        "name": "aiming",
+        "type": {
+          "kind": "boolean"
+        },
+        "access": "public",
+        "default": false,
+        "hidden": true
+      },
+      {
+        "name": "_holdIndex",
+        "type": {
+          "kind": "number"
+        },
+        "access": "private",
+        "default": 0,
+        "hidden": true
+      },
+      {
+        "name": "_holdAim",
+        "type": {
+          "kind": "number"
+        },
+        "access": "private",
+        "default": 0,
+        "hidden": true
+      },
+      {
+        "name": "_holdBaseFov",
+        "type": {
+          "kind": "number"
+        },
+        "access": "private",
+        "default": 0,
+        "hidden": true
+      },
+      {
+        "name": "_holdKick",
+        "type": {
+          "kind": "number"
+        },
+        "access": "private",
+        "default": 0,
+        "hidden": true
+      },
+      {
+        "name": "_holdDir",
+        "type": {
+          "kind": "vector",
+          "size": 3
+        },
+        "access": "private",
+        "default": [0, 0, 1],
+        "hidden": true
+      },
+      {
+        "name": "_holdAnnounced",
+        "type": {
+          "kind": "boolean"
+        },
+        "access": "private",
+        "default": false,
+        "hidden": true
+      }
+    ],
+    "reflect": 3
+  }
+}

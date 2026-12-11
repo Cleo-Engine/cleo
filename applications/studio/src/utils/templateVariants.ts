@@ -410,7 +410,16 @@ export function materializeVariant(base: VariantSource, variantId: string, saved
 export function createVariant<T extends VariantSource>(base: T, name: string, id: string): T {
   const diff = emptyDiff()
   diff.nodes[''] = { merge: { name } }
-  return { ...base, id, name, ...materializeVariant(base, id, diff), variant: { baseTemplateId: base.id, diff } }
+  return { ...ownOf(base), id, name, ...materializeVariant(base, id, diff), variant: { baseTemplateId: base.id, diff } }
+}
+
+/**
+ * The base's record fields a new variant starts from: all but the stamp of the prefab the base came from. The variant
+ * is the project's own template, which a prefab's update never touches (and which a prefab made from it packs).
+ */
+function ownOf<T extends VariantSource>(base: T): T {
+  const { prefab: _stamp, ...rest } = base as T & { prefab?: unknown }
+  return rest as T
 }
 
 /** The variants based directly on `id`. */
@@ -513,7 +522,7 @@ export function hasOwnChanges(diff: TemplateDiff, path: string): boolean {
  */
 export function variantFromContent<T extends VariantSource>(base: T, content: VariantSource, id: string, name: string): T {
   const diff = diffTemplate(base, { ...content, nodeJson: { ...content.nodeJson, name } })
-  return { ...base, id, name, ...materializeVariant(base, id, diff), variant: { baseTemplateId: base.id, diff } }
+  return { ...ownOf(base), id, name, ...materializeVariant(base, id, diff), variant: { baseTemplateId: base.id, diff } }
 }
 /** `id` and every template that descends from it through variants — what a variant must not be rebased onto. */
 export function lineageOf<T extends VariantSource>(templates: T[], id: string): Set<string> {

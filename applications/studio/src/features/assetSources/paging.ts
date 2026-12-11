@@ -8,9 +8,12 @@ export function hasMore(shown: number, page: Pick<SourcePage, 'total' | 'more'>)
   return page.total !== undefined ? shown < page.total : !!page.more
 }
 
-/** The count the toolbar shows: '1,234 assets', or '96+ assets' while a source that knows no total has more. */
-export function countLabel(shown: number, total: number | undefined, more: boolean): string {
+/**
+ * The count the toolbar shows: '1,234 assets', or '96+ assets' while a source that knows no total has more. `noun` names
+ * what is counted ('prefab').
+ */
+export function countLabel(shown: number, total: number | undefined, more: boolean, noun = 'asset'): string {
   const n = total ?? shown
   const plus = total === undefined && more ? '+' : ''
-  return `${n.toLocaleString('en-US')}${plus} ${n === 1 && !plus ? 'asset' : 'assets'}`
+  return `${n.toLocaleString('en-US')}${plus} ${n === 1 && !plus ? noun : `${noun}s`}`
 }

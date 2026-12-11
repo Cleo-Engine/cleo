@@ -1,4 +1,4 @@
-import type { SourceAssetKind } from '../api'
+import type { ArtAssetKind } from '../api'
 import { DEFAULT_VARIANT, parseVariant } from './variants'
 
 // The ambientCG addon's own settings in the project (Project Settings ▸ addons.settings.ambientcg): which variant a
@@ -6,7 +6,7 @@ import { DEFAULT_VARIANT, parseVariant } from './variants'
 // through parseAmbientCgSettings, which keeps only values it understands.
 
 export interface AmbientCgSettings {
-  variant: Record<SourceAssetKind, string>
+  variant: Record<ArtAssetKind, string>
 }
 
 export const DEFAULT_AMBIENTCG_SETTINGS: AmbientCgSettings = { variant: { ...DEFAULT_VARIANT } }
@@ -14,7 +14,7 @@ export const DEFAULT_AMBIENTCG_SETTINGS: AmbientCgSettings = { variant: { ...DEF
 export function parseAmbientCgSettings(raw: unknown): AmbientCgSettings {
   const r = (raw && typeof raw === 'object' ? raw : {}) as { variant?: Record<string, unknown> }
   const stored = r.variant && typeof r.variant === 'object' ? r.variant : {}
-  const pick = (kind: SourceAssetKind): string => {
+  const pick = (kind: ArtAssetKind): string => {
     const v = stored[kind]
     return typeof v === 'string' && parseVariant(kind, v) ? v : DEFAULT_VARIANT[kind]
   }

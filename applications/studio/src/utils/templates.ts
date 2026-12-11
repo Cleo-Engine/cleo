@@ -5,6 +5,7 @@ import { resolveMaterialRefs, MaterialAsset } from './materials'
 import { deepClone } from '@cleo/app-kit/utils/deepClone'
 import { getScriptIdOf, collectScriptVars, scriptKindOfAsset, type ScriptAsset } from './scripts'
 import type { TemplateDiff } from './templateVariants'
+import type { PrefabStamp } from '../features/prefabs/manifest'
 
 // A reusable node template: a serialized node subtree plus every asset/script it depends on.
 export type Template = {
@@ -28,6 +29,8 @@ export type Template = {
    * fields above stay the MATERIALIZED result, so nothing that instantiates or publishes reads this.
    */
   variant?: { baseTemplateId: string; diff: TemplateDiff }
+  /** Present when a prefab installed it (features/prefabs): which prefab, which of its assets, and its hashes. */
+  prefab?: PrefabStamp
 }
 
 export type EngineMaps = {

@@ -1,5 +1,6 @@
 # The examples Worker (worker.mjs): web Studio's gallery downloads the `examples` release through it, and
-# Studio finds the Cleo Companion's installers on the `companion` release through its /companion/.
+# Studio finds the Cleo Companion's installers on the `companion` release through its /companion/, and the Prefabs tab
+# reads the `prefabs` release through its /prefabs/.
 # Deployed by release.yml's `worker` job (cloudflare/wrangler-action), or by hand: `npx wrangler deploy` here.
 # Its URL, with a trailing slash, is the repository variable CLEO_EXAMPLES_URL that web Studio is built with.
 #
@@ -13,4 +14,5 @@ compatibility_date = "2026-11-01"
 [vars]
 REPO = "arielriveros/cleo"
 TAG = "examples"
+PREFABS_TAG = "prefabs"
 COMPANION_TAG = "companion"

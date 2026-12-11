@@ -1,0 +1,10 @@
+{
+  "cleo": 1,
+  "format": 1,
+  "uid": "a3dd5d8d0be6ba554839097b1083df1f",
+  "name": "Gameplay Core",
+  "mainScene": "7051798f5ccb469dae3a7617f455b9ad",
+  "prefs": {
+    "dimension": "3D"
+  }
+}

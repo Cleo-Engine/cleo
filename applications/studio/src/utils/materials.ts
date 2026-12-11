@@ -2,6 +2,7 @@ import { Node, Material, TextureManager, Logger } from 'cleo'
 import { cryptoRandomId } from './ids'
 import { lodLevelMaterial } from './lodTextures'
 import type { AssetProvenance } from '../features/assetSources/types'
+import type { PrefabStamp } from '../features/prefabs/manifest'
 import type { MaterialInstanceLink } from './materialInstances'
 
 // Node variable linking a node's mesh material to a shared material asset.
@@ -35,6 +36,8 @@ export type MaterialAsset = {
   thumbnail: string      // base64 PNG data URL (empty until first save)
   /** Where it was downloaded from, when an asset source brought it (features/assetSources); see ModelAsset. */
   provenance?: AssetProvenance
+  /** Present when a prefab installed it (features/prefabs): which prefab, which of its assets, and its hashes. */
+  prefab?: PrefabStamp
   /**
    * Set on a material INSTANCE (materialInstances.ts): the parent it takes everything else from and what it
    * overrides. `material` is then the materialized result. Never carried over by `carryMaterialAssetFields`, or a
@@ -49,7 +52,7 @@ export type MaterialAsset = {
  * Fields of a material asset that {@link buildMaterialAsset} cannot derive from a live Material, so a save that
  * rebuilds the record must carry them over from the one it replaces (EngineContext's updateMaterial does).
  */
-export const MATERIAL_ASSET_PRESERVED_KEYS = ['provenance', 'lockedKeys'] as const
+export const MATERIAL_ASSET_PRESERVED_KEYS = ['provenance', 'lockedKeys', 'prefab'] as const
 
 /** `next` with each preserved field `prev` has and `next` does not (see carryModelAssetFields). */
 export function carryMaterialAssetFields(next: MaterialAsset, prev: MaterialAsset | undefined | null): MaterialAsset {

@@ -7,10 +7,16 @@
 // first; Sketchfab the second, whose downloads need the user's own account and whose assets each carry their own
 // license; ambientCG the third, whose servers only the desktop app can reach (AddonNetwork).
 
-/** What a source offers: models (imported through the model import wizard), PBR materials and HDRI skies. */
-export type SourceAssetKind = 'model' | 'material' | 'hdri';
+/**
+ * What a source offers: models (imported through the model import wizard), PBR materials, HDRI skies, and prefabs
+ * (ready-made gameplay: templates packed with their scripts and art, installed by features/prefabs).
+ */
+export type SourceAssetKind = 'model' | 'material' | 'hdri' | 'prefab';
 
-export const SOURCE_ASSET_KINDS: readonly SourceAssetKind[] = ['model', 'material', 'hdri'];
+export const SOURCE_ASSET_KINDS: readonly SourceAssetKind[] = ['model', 'material', 'hdri', 'prefab'];
+
+/** The kinds that are art: what Poly Haven, Sketchfab and ambientCG offer, each imported as one asset. */
+export type ArtAssetKind = Exclude<SourceAssetKind, 'prefab'>;
 
 /** The license an asset is published under. */
 export interface AssetLicense {
@@ -112,8 +118,8 @@ export interface SourceFilter {
   readonly options: readonly SourceOption[];
 }
 
-export interface SourceQuery {
-  readonly kind: SourceAssetKind;
+export interface SourceQuery<K extends SourceAssetKind = SourceAssetKind> {
+  readonly kind: K;
   /** Words every result must match (name, tags, categories). Empty or absent lists everything. */
   readonly text?: string;
   /** A SourceCategory id. */
@@ -145,6 +151,8 @@ export interface SourceItem {
   readonly license?: ItemLicense;
   /** Who made it, as the card's tooltip names them. */
   readonly author?: string;
+  /** A prefab's version, so its card can say an update is out for the one the project has. */
+  readonly version?: string;
 }
 
 export interface SourcePage {
@@ -181,10 +189,48 @@ export interface SourceItemDetails extends SourceItem {
   /** Largest last is not required: listed in the order the picker shows them. */
   readonly variants: readonly SourceVariant[];
   readonly defaultVariant: string;
+  /** A prefab's (kind 'prefab'): what it places, what it builds on, its controls, scripts, credits and docs. */
+  readonly prefab?: SourcePrefabDetails;
 }
 
-export interface SourceRequest {
-  readonly kind: SourceAssetKind;
+/** One template a prefab offers to drop: an entry, or a companion its docs say when to drag in. */
+export interface SourcePrefabEntry {
+  /** The template's key in the prefab (features/prefabs/manifest.ts PrefabContent.key). */
+  readonly key: string;
+  readonly label: string;
+  readonly summary?: string;
+  /** What a drop of it does: a Player Spawn naming it, a copy of it, or a game autoload. */
+  readonly placement: 'spawn' | 'copy' | 'autoload';
+  /** The one a drop of the prefab's card places. */
+  readonly primary?: boolean;
+  /** A companion's reason to be there ('Respawns the player…'); absent for an entry. */
+  readonly why?: string;
+  /** The kit it is from (a prefab id among `requires`), when it is not the prefab's own. */
+  readonly from?: string;
+}
+
+/** What the detail pane shows of a prefab. */
+export interface SourcePrefabDetails {
+  readonly version: string;
+  readonly entries: readonly SourcePrefabEntry[];
+  /** The kits it builds on, installed with it. */
+  readonly requires: readonly { readonly id: string; readonly name: string; readonly range: string }[];
+  /** The controls its docs list: the action, its keys, what it does. */
+  readonly controls: readonly { readonly action: string; readonly keys: string; readonly does: string }[];
+  /** Its scripts: code that runs in the game, listed before it is installed. */
+  readonly scripts: readonly { readonly name: string; readonly path: string; readonly lines?: number }[];
+  /** The art it carries that others made. */
+  readonly credits: readonly { readonly title: string; readonly authors: readonly AssetAuthor[]; readonly license: AssetLicense; readonly url: string }[];
+  /** Its page in Studio's docs (a page id: 'prefabs/first-person'), for Cleo's own prefabs. */
+  readonly docsPage?: string;
+  /** Its docs page's markdown, for a prefab whose page Studio does not carry. */
+  readonly readme?: string;
+  /** Whether Cleo made it: only a source Cleo ships may say so. */
+  readonly official: boolean;
+}
+
+export interface SourceRequest<K extends SourceAssetKind = SourceAssetKind> {
+  readonly kind: K;
   readonly itemId: string;
   readonly variant: string;
 }
@@ -214,6 +260,8 @@ export type SourceDownload = (
   }
   | { readonly kind: 'material'; readonly maps: Partial<Record<MaterialMapSlot, File>>; readonly sizeMetres?: readonly [number, number] }
   | { readonly kind: 'hdri'; readonly file: File; readonly exposureEv?: number }
+  /** A prefab: its `.cleoprefab` file (features/prefabs/packFile.ts), installed with the kits it builds on. */
+  | { readonly kind: 'prefab'; readonly bytes: ArrayBuffer }
 ) & {
   readonly name: string;
   /** The variant actually downloaded, when the one asked for was not there (the nearest resolution). */
@@ -261,8 +309,11 @@ export class SignInRequiredError extends Error {
 export const isSignInRequired = (e: unknown): e is SignInRequiredError =>
   e instanceof SignInRequiredError || (e as Error)?.name === 'SignInRequiredError';
 
-/** An online asset library. */
-export interface AssetSource {
+/**
+ * An online asset library. `K` is the kinds it offers: a source of art only (Poly Haven) is an `AssetSource<ArtAssetKind>`,
+ * and is never asked for a kind it does not list.
+ */
+export interface AssetSource<K extends SourceAssetKind = SourceAssetKind> {
   /** Unique among sources ('poly-haven'). */
   readonly id: string;
   readonly name: string;
@@ -274,25 +325,25 @@ export interface AssetSource {
    */
   readonly credit: string;
   /** What it offers, in the order the browser's kind switch shows them. */
-  readonly kinds: readonly SourceAssetKind[];
+  readonly kinds: readonly K[];
   /** Cards the browser asks for at once (a source that pages its own catalogue picks a multiple of its page). */
   readonly pageSize?: number;
   /** The orders it offers for `kind`, the first being the one with no search text. Absent: the browser's own list. */
-  sorts?(kind: SourceAssetKind): readonly SourceOption<SourceSort>[];
+  sorts?(kind: K): readonly SourceOption<SourceSort>[];
   /** The narrowings it offers for `kind`, beyond text and category. */
-  filters?(kind: SourceAssetKind): readonly SourceFilter[];
+  filters?(kind: K): readonly SourceFilter[];
   /** Present when downloading needs the user's own account (browsing does not). */
   readonly account?: SourceAccount;
-  categories(kind: SourceAssetKind, signal?: AbortSignal): Promise<readonly SourceCategory[]>;
-  search(query: SourceQuery, signal?: AbortSignal): Promise<SourcePage>;
-  details(kind: SourceAssetKind, itemId: string, signal?: AbortSignal): Promise<SourceItemDetails>;
+  categories(kind: K, signal?: AbortSignal): Promise<readonly SourceCategory[]>;
+  search(query: SourceQuery<K>, signal?: AbortSignal): Promise<SourcePage>;
+  details(kind: K, itemId: string, signal?: AbortSignal): Promise<SourceItemDetails>;
   /** The variant a download of `kind` starts on (the project's last choice), when the source keeps one. */
-  preferredVariant?(kind: SourceAssetKind): string | undefined;
+  preferredVariant?(kind: K): string | undefined;
   /** Keep `variant` as the one a download of `kind` starts on. */
-  rememberVariant?(kind: SourceAssetKind, variant: string): void;
+  rememberVariant?(kind: K, variant: string): void;
   /**
    * Download one asset. Rejects with an AbortError when `signal` aborts, and, for a source with an `account`, with a
    * SignInRequiredError when `credentials` are missing or refused.
    */
-  download(request: SourceRequest, onProgress: DownloadProgress, signal: AbortSignal, credentials?: SourceCredentials): Promise<SourceDownload>;
+  download(request: SourceRequest<K>, onProgress: DownloadProgress, signal: AbortSignal, credentials?: SourceCredentials): Promise<SourceDownload>;
 }
