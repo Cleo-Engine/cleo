@@ -37,6 +37,14 @@ Sections written before that are generated commit lists.
   agent's edit or a panel's "something changed" included, so a saved asset could show as unsaved again at once. A
   change to that scene now marks the scene's own tab. With dirty logging on and verbose (`cleoDirtyDebug`), each mark
   names where it came from.
+- **Scene Elements and UI Elements, redesigned:** one list of every element under a heading per category, with a
+  rail of the categories down the left (each in its colour; a click scrolls the list there, and the rail lights the
+  category you are in) in place of the grid of category buttons over large tiles. Each element is a row with its
+  whole name. A search field finds elements in every category at once, by name or by category ("lights"); Enter adds
+  the best match, the arrow keys move through the matches, Esc clears, and Ctrl+F in the palette goes to the field.
+  **Recent** lists the last eight elements you added (from a palette, an Add menu, a drop or the command palette) and
+  ranks them first in a search; **Favourites** holds the ones you pin with a right-click. Both palettes remember where
+  their list was, in each view.
 - **Help ▸ Keyboard Shortcuts shows the keys of what is open:** the keys of the open tab or mode come first, then the
   ones that work everywhere (save, undo, the command palette, help, the debugger). A scene gives the gizmo, selection
   and camera keys; the Sequencer adds its timeline's, Landscape its brushes', Tilemap its painting and tile-selection

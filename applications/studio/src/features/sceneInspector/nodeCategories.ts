@@ -62,6 +62,9 @@ export const ADD_ITEM_CATEGORY: Readonly<Record<string, IconCategory>> = {
   trigger: 'physics',
 }
 
+/** The colour an Add palette group's own icon (the palette's rail) takes: what most of the group adds. */
+export const addGroupColour = (category: AddCategory): IconCategory => ADD_GROUP_CATEGORY[category]
+
 /** The colour an Add palette item's icon takes: the category of the node it adds. */
 export const addItemCategory = (item: Pick<AddItem, 'id' | 'category'>): IconCategory =>
   ADD_ITEM_CATEGORY[item.id] ?? ADD_GROUP_CATEGORY[item.category]

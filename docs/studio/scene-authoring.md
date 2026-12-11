@@ -111,8 +111,18 @@ Drag the empty canvas to pan, scroll to zoom, and use the corner buttons to zoom
 ## The Add catalog
 
 Two palettes: **Scene Elements** in scene mode (and while painting a landscape or a tilemap), **UI
-Elements** in UI mode, and both while you edit a template. Both are icon grids with a category
-selector, and your category choice is remembered.
+Elements** in UI mode, and both while you edit a template. Each is one list of every element it offers, under a
+heading per category, with a rail of the categories down its left: a category's button scrolls the list to it, and
+the rail lights the category the list is in. An element's icon has the colour of the node it adds, as the scene tree
+will show it. Hover an element for what it is (F1 opens its row below).
+
+- **Search** — the field over the list finds elements in every category at once: by their name, or by their
+  category's name ("lights" lists every light). The best match comes first and is what **Enter** adds; the arrow keys
+  move through the matches, **Esc** clears the search, and **Ctrl+F** anywhere in the palette goes to the field.
+- **Recent** — the last eight elements you added, from a palette, an Add menu, a drop or the command palette (not
+  what the agent adds), listed first and ranked first in a search. Right-click one to take it out.
+- **Favourites** — the elements you pin: right-click an element, then **Add to Favourites** (and **Remove from
+  Favourites** to unpin it). They are listed after Recent, on every project.
 
 Every entry can be **clicked** — which parents it under the current selection — or **dragged** into
 the tree or the viewport. A dragged entry lands at the point under the cursor unless it is marked
@@ -123,7 +133,7 @@ where you are looking; a child of a selected node starts on its parent instead.
 The palette follows the view. In the [2D view](tilemap-2d.md#the-2d-view) it offers the [2D](#2d) category first
 and nothing that only a 3D scene uses (meshes, skies, 3D colliders, the sun), and what it makes is made for 2D: a
 sprite lies flat in the plane, a Camera 2D takes the project's pixels per unit. In the 3D view the 2D-only nodes
-are left out. Each view remembers its own category.
+are left out. Each view remembers where its list was.
 
 ### Gameplay
 

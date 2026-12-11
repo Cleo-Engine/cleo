@@ -6,6 +6,7 @@ import { useCleoEngine } from '../EngineContext'
 import { CleoEngine, Logger, Node, isEditorOwnedName, isUINodeType } from 'cleo';
 import type { SceneChange } from 'cleo';
 import { NEW_NODE_MIME, addItemTo, findAddItem } from './addCatalog';
+import { noteAdded } from './addPrefs';
 import { twoDOf } from '../options/projectSettings';
 import { TEMPLATE_ID_VAR } from '../../utils/templates';
 import { LOCK_VAR, isLockedSelf } from '../../utils/nodeLock';
@@ -630,7 +631,8 @@ export default function SceneInspector() {
       return;
     }
     addItemTo(item, parent, { editorScene, eventEmitter, treeRoot: treeRoot(), copiesLock: copyLockApplies(editorMode, editingTemplate),
-                              dimension: viewDimension, twoD: twoDOf(projectSettings) }).catch(err => console.error(err));
+                              dimension: viewDimension, twoD: twoDOf(projectSettings) })
+      .then(() => noteAdded(item.id)).catch(err => console.error(err));
   };
 
   // Edit ▸ Delete in the menu bar: the same as the Delete key below, through the tree, so it is undoable

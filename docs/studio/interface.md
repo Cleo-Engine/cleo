@@ -317,8 +317,8 @@ disturb your layout.
 |---|---|
 | **Viewport** | The 3D or 2D view, plus every overlay and full-panel editor. |
 | **Scene** | The node hierarchy. Becomes **Skeleton** while you edit an animator, a clip or a rig. |
-| **Scene Elements** | The Add catalog for scene nodes. Scene, landscape and tilemap modes, and in a template. |
-| **UI Elements** | The Add catalog for UI nodes. UI mode, and in a template. |
+| **Scene Elements** | The Add catalog for scene nodes: a category rail beside one list, with search, Recent and Favourites. Scene, landscape and tilemap modes, and in a template. |
+| **UI Elements** | The Add catalog for UI nodes, laid out as Scene Elements. UI mode, and in a template. |
 | **Properties** | The selected node's inspector. When an asset tab is open it edits that asset instead, and its tab is retitled to match: *Material*, *Landscape Material*, *Tileset*, *Sprite Animation*, *Brain*, *Particle System*, *Texture*, *Sound* or *Skeleton*. |
 | **Material** | Properties while a material tab is open: the material editor, on a preview sphere. |
 | **Landscape Material** | Properties while a landscape material tab is open: its ground, slots and blend rules. |

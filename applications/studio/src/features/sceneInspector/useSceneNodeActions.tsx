@@ -15,6 +15,7 @@ import { SCENE_TAB_ID } from '../engineContextTypes'
 import { useHistory } from '../HistoryContext'
 import { useFrameSelected } from '../viewport/useFrameSelected'
 import { addItemTo, addMenuCategories, type AddDimension, type AddItem, type AddMenuScope } from './addCatalog'
+import { noteAdded } from './addPrefs'
 import { addItemCategory } from './nodeCategories'
 import { twoDOf } from '../options/projectSettings'
 import { featureOfAddItem, useProjectFeatures } from '../projectFeatures/featureUi'
@@ -326,7 +327,8 @@ export function useSceneNodeActions(host: SceneActionHost = {}) {
   const addChild = useCallback((parent: Node, item: AddItem) => {
     if (!editable || !scene) return
     addItemTo(item, parent, { editorScene: scene, eventEmitter, treeRoot, copiesLock: copyLockApplies(editorMode, editingTemplate),
-                              dimension: viewDimension, twoD: twoDOf(projectSettings) }).catch(err => console.error(err))
+                              dimension: viewDimension, twoD: twoDOf(projectSettings) })
+      .then(() => noteAdded(item.id)).catch(err => console.error(err))
   }, [editable, scene, eventEmitter, treeRoot, editorMode, editingTemplate, viewDimension, projectSettings])
 
   /**

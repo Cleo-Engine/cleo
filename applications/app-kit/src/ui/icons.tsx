@@ -190,6 +190,16 @@ export const SearchIcon = (props: IconProps) => (
   <Glyph {...props}><circle cx='10.5' cy='10.5' r='6' /><path d='M15 15l5 5' /></Glyph>
 );
 
+/** A clock face: recent (what was used lately). */
+export const ClockIcon = (props: IconProps) => (
+  <Glyph {...props}><circle cx='12' cy='12' r='8.5' /><path d='M12 7.5V12l3 2' /></Glyph>
+);
+
+/** A five-pointed star: a favourite (pass `fill='currentColor'` for a pinned one). */
+export const FavouriteIcon = (props: IconProps) => (
+  <Glyph {...props}><path d='M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z' /></Glyph>
+);
+
 /** A framed landscape: a picture (the docs viewer shows its caption in its place). */
 export const ImageIcon = (props: IconProps) => (
   <Glyph {...props}><rect x='3.5' y='4.5' width='17' height='15' rx='1.5' /><circle cx='9' cy='9.5' r='1.6' /><path d='M4 17.5l5-5 4 4 2.5-2.5 4.5 4.5' /></Glyph>

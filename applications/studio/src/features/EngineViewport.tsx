@@ -51,6 +51,7 @@ import { useSourceIngest, type IngestResult } from "./assetSources/useSourceInge
 import { PLACE_SOURCE_ASSET, type SourceDragPayload } from "./assetSources/dragPayload";
 import { toast } from "@cleo/app-kit/feedback/toastStore";
 import { NEW_NODE_MIME, addItemTo, findAddItem } from "./sceneInspector/addCatalog";
+import { noteAdded } from "./sceneInspector/addPrefs";
 import { captureViewport, releaseViewport, capturePointer2D, releasePointer2D } from "@cleo/app-kit/utils/pointerCapture";
 import { GizmoMode, GizmoSpace, MODE_RENDERS_VIEWPORT, EditorMode } from "./EngineContext";
 import { useSelection } from "./SelectionContext";
@@ -1035,6 +1036,7 @@ export default function EngineViewport() {
             addItemTo(item, dropParent, { editorScene, eventEmitter, treeRoot: dropParent, copiesLock: copyLockApplies(editorMode, editingTemplate),
                                           dimension: viewDimension, twoD: twoDOf(projectSettings) })
                 .then(node => {
+                    noteAdded(item.id);
                     // A screen element dropped in UI mode lands at the cursor, in the UI it went into.
                     if (editorMode === 'ui' && node instanceof UINode) {
                         const at = clientToUI(dropX, dropY);

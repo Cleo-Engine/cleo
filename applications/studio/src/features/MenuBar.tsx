@@ -37,6 +37,7 @@ import { chordLabel, matchesKey, useKeyBindings } from "./keymap/studioKeymap";
 import CommandPalette, { commandsFromMenu, type PaletteCommand } from "./commandPalette/CommandPalette";
 import { modeToolCommands } from "./commandPalette/modeToolCommands";
 import { ADD_CATEGORIES, ADD_ITEMS, addItemCategory, addItemTo, offeredIn } from "./sceneInspector/addCatalog";
+import { noteAdded } from "./sceneInspector/addPrefs";
 import { placeAtViewCentre } from "./viewportPlacement";
 import { useSelection } from "./SelectionContext";
 import { editorPrefsStore, useEditorPrefs } from "./options/editorPrefs";
@@ -704,7 +705,7 @@ export default function MenuBar() {
           run: () => {
             void addItemTo(item, parent, { editorScene, eventEmitter, treeRoot: root, copiesLock: copyLockApplies(editorMode, editingTemplate),
                                            dimension: viewDimension, twoD: twoDOf(projectSettings) })
-              .then(node => { if (parent === root) placeAtViewCentre(node, parent, item); })
+              .then(node => { noteAdded(item.id); if (parent === root) placeAtViewCentre(node, parent, item); })
               .catch(err => console.error(err));
           },
         });

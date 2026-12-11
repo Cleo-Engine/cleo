@@ -105,7 +105,7 @@ import { defaultDecalMaterial } from '../../utils/materials'
 import { DEFAULT_TWO_D_SETTINGS, type ProjectTwoDSettings } from '../options/projectSettings'
 
 // The catalog of addable node types, as data rather than closures inside AddNew: the same item is created
-// from the Add grid's click, a drop on the scene tree and a drop into the viewport, and the last two
+// from the Add palette's click, a drop on the scene tree and a drop into the viewport, and the last two
 // receive only the item's `id` through a DataTransfer.
 export const NEW_NODE_MIME = 'text/cleo-new-node';
 
@@ -134,7 +134,7 @@ export const ADD_CATEGORIES: { value: AddCategory, label: string, doc: string }[
   { value: 'uiPresets', label: 'Presets', doc: 'studio/scene-authoring#ui--presets' },
 ];
 
-/** The UI-only categories, hidden outside `ui` mode. */
+/** The UI categories: the UI Elements palette's half (AddNew's `ui` scope). */
 export const UI_CATEGORIES: readonly AddCategory[] = ['uiLayout', 'uiCore', 'uiWidgets', 'uiPresets'];
 
 export interface AddContext {
@@ -1020,7 +1020,7 @@ export function labelledBarPreset(): UIProgressBarNode {
 
 /**
  * The docs entry an Add button's hover card shows: its label's row in its category's table under "The Add catalog"
- * (docs/studio/scene-authoring.md), e.g. `studio/scene-authoring#lights::Point`. tests/addCatalogDocs.test.ts checks
+ * (docs/studio/scene-authoring.md), e.g. `studio/scene-authoring#lights::Point`. tests/docTooltips.test.ts checks
  * every item's resolves.
  */
 export function addItemDocKey(item: AddItem): string {
@@ -1043,7 +1043,7 @@ function isUnder(node: Node, top: Node): boolean {
  * Where a UI element should actually be parented.
  * Only a {@link UIRootNode} subtree is resolved by the layout pass, so a UI item dropped outside one is
  * retargeted to the first screen Canvas of the document being edited, creating one if there is none. Applied inside
- * `addItemTo` so the Add-grid click and both drop paths inherit it.
+ * `addItemTo` so the palette's click, the Add menus and both drop paths inherit it.
  * Not a world-space Canvas (a health bar over a character), not one nested in other UI, not one inside a locked
  * placed copy, and in a template tab only the template's own.
  * A root itself is exempt: nesting a Canvas under another Canvas is meaningful.

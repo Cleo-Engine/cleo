@@ -150,13 +150,13 @@ function ScenePanel(_: IDockviewPanelProps) {
   return <SidePanel scroll={false}>{skeleton ? <SkeletonTree /> : <SceneInspector />}</SidePanel>;
 }
 
-// The two Add palettes: the same `AddNew` grid over the same catalog and drop handlers, with `scope`
-// picking which half of the categories each shows.
+// The two Add palettes: the same `AddNew` over the same catalog and drop handlers, with `scope` picking which half
+// of the categories each shows. Each scrolls its own list, so its category rail and search field stay put.
 function SceneAddPanel(_: IDockviewPanelProps) {
-  return <SidePanel><AddNew scope='scene' /></SidePanel>;
+  return <SidePanel scroll={false}><AddNew scope='scene' /></SidePanel>;
 }
 function UIAddPanel(_: IDockviewPanelProps) {
-  return <SidePanel><AddNew scope='ui' /></SidePanel>;
+  return <SidePanel scroll={false}><AddNew scope='ui' /></SidePanel>;
 }
 
 // Material editor mode: the panel focuses on the preview sphere's material only (name + controls).

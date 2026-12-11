@@ -9,6 +9,7 @@ import { EDITOR_SRC, loadDocIndex, resolveSite, scanSource } from './support/doc
 import { PANE_CULLING_KEYS, paneCullingDoc } from '../src/features/viewportPanes/paneState';
 import { BUILT_IN_ADDONS } from '../src/features/addons/registry';
 import { ADD_ITEMS, addItemDocKey } from '../src/features/sceneInspector/addCatalog';
+import { PALETTE_DOCS } from '../src/features/sceneInspector/addPaletteModel';
 import { sectionRows } from '@cleo/app-kit/docs/parseDocs';
 
 /**
@@ -214,6 +215,11 @@ describe('the real docs describe every editor title', () => {
       .filter(({ entry }) => !entry || !entry.body.trim())
       .map(({ item }) => `${item.id}: ${addItemDocKey(item)}`);
     expect(misses).toEqual([]);
+  });
+
+  it('the Add palettes\' Recent and Favourites, and their search, have docs entries', () => {
+    for (const { doc } of Object.values(PALETTE_DOCS)) expect(resolveDocKey(index, [], doc)?.body.trim(), doc).toBeTruthy();
+    expect(resolveDocKey(index, [], 'studio/scene-authoring#the-add-catalog::Search')?.body.trim()).toBeTruthy();
   });
 
   it('Help ▸ Keyboard Shortcuts lists the shortcuts tables of Studio and the Creator', () => {
