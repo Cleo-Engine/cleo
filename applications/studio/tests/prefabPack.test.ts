@@ -211,7 +211,7 @@ describe('prefab install plan', () => {
     const mine = withAction(cloneInputMap(DEFAULT_INPUT_MAP as InputMap), 'Gameplay', ['Crouch', 'axis', 'KeyX'])
     const { next, added, conflicts, warnings } = mergeInputActions(mine, [{ map: 'Gameplay', actions: [
       { name: 'Crouch', kind: 'button', bindings: [] },
-      { name: 'Reload', kind: 'button', bindings: [{ id: 'r', source: { device: 'keyboard', code: 'KeyX' } as any }] },
+      { name: 'Reload', kind: 'button', bindings: [{ id: 'r', source: { device: 'key', code: 'KeyX' } as any }] },
     ] }, { map: 'Menus', actions: [{ name: 'Open', kind: 'button', bindings: [] }] }])
     expect(added).toEqual(['Gameplay/Reload', 'Menus/Open'])
     expect(conflicts).toEqual(['Gameplay/Crouch'])

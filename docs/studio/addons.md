@@ -33,6 +33,9 @@ Addons that add to Studio itself: its panels, its tools and where its assets com
   **ambientCG** dock tab. Drag one onto the viewport or the Assets explorer and it is downloaded, imported and placed.
   It works in the desktop app only. Off until a project turns it on. See [ambientCG](ambientcg.md) and
   [Asset sources](asset-sources.md).
+- **Cleo Prefabs** — Cleo's ready-made gameplay in a **Prefabs** dock tab: a first-person or third-person player, a
+  shooter, and the kits they build on. Drag one onto the viewport and it is installed in `/Prefabs` and placed, a
+  player as a Player Spawn. On for every new project. See [Prefabs](prefabs.md).
 - **Poly Haven** *(experimental)* — Poly Haven's free CC0 models, materials and HDRI skies in a **Poly Haven** dock tab.
   Drag one onto the viewport or the Assets explorer and it is downloaded, imported and placed. Off until a project
   turns it on. See [Poly Haven](poly-haven.md) and [Asset sources](asset-sources.md).
@@ -55,8 +58,8 @@ Addons that let an AI agent work on the project.
   up for other agents.
 
 A project made before addons existed has both AI addons on, and so does a project whose Claude Code was on before the
-MCP server became an addon of its own. A new project chooses in the new-project dialog; the AI addons start on there
-and ambientCG, Poly Haven and Sketchfab start off.
+MCP server became an addon of its own. A new project chooses in the new-project dialog; the AI addons and Cleo Prefabs start on
+there, and ambientCG, Poly Haven and Sketchfab start off.
 
 ## Addon dock tabs
 

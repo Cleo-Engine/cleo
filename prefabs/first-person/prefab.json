@@ -1,0 +1,28 @@
+{
+  "id": "cleo.first-person",
+  "version": "1.0.0",
+  "name": "First Person",
+  "summary": "Walk a level in first person: look, walk, sprint, jump, crouch, and use what the level offers.",
+  "category": "player",
+  "tags": ["first person", "player", "explore", "fps"],
+  "author": { "name": "Cleo", "url": "https://cleoengine.com" },
+  "license": {
+    "id": "CC0-1.0", "name": "CC0 1.0 Universal", "url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "attributionRequired": false, "commercialUse": true
+  },
+  "folder": "First Person",
+  "minStudio": "1.2.3",
+  "order": 1,
+  "docsPage": "prefabs/first-person",
+  "entries": [
+    { "template": "FP Player", "label": "First Person Player", "summary": "Dropped as a Player Spawn: you start there.", "placement": "spawn", "primary": true }
+  ],
+  "controls": [
+    { "action": "Move", "does": "Walk" },
+    { "action": "Look", "does": "Look around" },
+    { "action": "Sprint", "does": "Run while held" },
+    { "action": "Jump", "does": "Jump" },
+    { "action": "Crouch", "does": "Crouch while held" },
+    { "action": "Interact", "does": "Use what the HUD names" }
+  ]
+}

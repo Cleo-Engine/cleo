@@ -62,7 +62,9 @@
     "examples:bundle": "node tools/examples/gallery.mjs",
     "examples:release": "node tools/examples/release.mjs",
     "examples:sync": "node tools/exampleKit/syncScripts.mjs",
-    "examples:typecheck": "node tools/examples/typecheck.mjs"
+    "examples:typecheck": "node tools/examples/typecheck.mjs",
+    "prefabs:pack": "vite-node --config applications/studio/vitest.config.ts tools/prefabs/pack.ts",
+    "prefabs:release": "node tools/prefabs/release.mjs"
   },
   "author": "Ariel Riveros",
   "license": "MIT",

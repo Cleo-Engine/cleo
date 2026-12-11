@@ -65,7 +65,7 @@ export function project(): PackProject {
 export function withAction(map: InputMap, mapName: string, ...actions: [name: string, kind: string, code: string][]): InputMap {
   const home = map.maps.find(m => m.name === mapName)!
   for (const [name, kind, code] of actions)
-    home.actions.push({ name, kind: kind as any, bindings: [{ id: `b-${name}`, source: { device: 'keyboard', code } as any }] })
+    home.actions.push({ name, kind: kind as any, bindings: [{ id: `b-${name}`, source: { device: 'key', code } as any }] })
   return map
 }
 

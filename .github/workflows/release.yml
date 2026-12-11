@@ -4,6 +4,7 @@
 #                             │                └► installers [ubuntu, windows] ─► publish-latest
 #                             ├► build-creator ─► deploy-creator  (Firebase site FIREBASE_CREATOR_SITE: creator.cleoengine.com)
 #                             ├► examples                         (the rolling `examples` release)
+#                             ├► prefabs                          (the rolling `prefabs` release)
 #                             ├► companion [ubuntu, windows] ─► companion-publish   (the rolling `companion` release)
 #                             └► worker                           (the Cloudflare Worker web Studio reads through)
 #
@@ -82,6 +83,7 @@ jobs:
       creator: ${{ steps.affected.outputs.creator }}
       examples: ${{ steps.affected.outputs.examples }}
       example_slugs: ${{ steps.affected.outputs.example_slugs }}
+      prefabs: ${{ steps.affected.outputs.prefabs }}
       companion: ${{ steps.affected.outputs.companion }}
       worker: ${{ steps.affected.outputs.worker }}
     steps:
@@ -578,6 +580,32 @@ jobs:
         run: |
           if [ "$SLUGS" = all ]; then set -- --all; else set -- $SLUGS; fi
           npm run examples:release -- --publish "$@"
+
+  # Cleo's prefabs, which Studio's Prefabs tab installs, one .cleoprefab each, on the rolling `prefabs` release (never
+  # the latest). Every prefab is packed again; a pack is named by its content, so an unchanged one is not uploaded.
+  prefabs:
+    name: Publish prefabs
+    needs: [gate, release]
+    if: needs.gate.outputs.prefabs == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: v${{ needs.release.outputs.version }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      # The packer runs Studio's own modules (through vite-node), whose imports resolve out of the workspace install.
+      - name: Install
+        run: npm ci && npm run apps:install
+
+      - name: Pack and publish
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: npm run prefabs:release -- --publish
 
   # The Cleo Companion's installers (applications/companion: the tray app that runs the agent host for the web and
   # desktop Studios), one per platform, built at the tag. Each platform's runner stages the agent host for itself

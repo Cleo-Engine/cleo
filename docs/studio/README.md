@@ -63,6 +63,7 @@ If you are new, read [Core concepts](../concepts.md) first, then
 | [Asset sources](asset-sources.md) | Online asset libraries in a dock tab: drag a model, material or sky onto the scene to download, import and place it |
 | [ambientCG](ambientcg.md) | The ambientCG addon: free CC0 materials, HDRI skies and models, in the desktop app |
 | [Poly Haven](poly-haven.md) | The Poly Haven addon: free CC0 models, materials and HDRI skies |
+| [Prefabs](prefabs.md) | The Cleo Prefabs addon: ready-made players, shooters and kits to drag into a scene and play |
 | [Sketchfab](sketchfab.md) | The Sketchfab addon: downloadable models, each under its own license, with your API token |
 | [Writing an addon](writing-addons.md) | For developers: an addon's folder, the addon API and the asset-source contract |
 

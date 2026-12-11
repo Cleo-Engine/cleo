@@ -62,6 +62,11 @@ export interface PrefabDraft {
   readonly features?: readonly string[]
   /** Input actions to carry beyond the ones its controllers and scripts are seen reading. */
   readonly actions?: readonly string[]
+  /**
+   * Assets to carry whether or not its templates use them: folders (every asset filed under one) or asset ids. A kit
+   * names its folder, so a base class or a Health script no template of its own runs still goes with it.
+   */
+  readonly include?: readonly string[]
 }
 
 export interface ClosureAsset { readonly kind: PackKind; readonly id: string }
@@ -123,10 +128,10 @@ const stringsOf = (value: unknown): string[] =>
     : Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string' && !!v) : []
 
 /**
- * What a prefab starting at `seeds` (template ids) carries, in `project`. `packId` is the prefab's own id: assets
- * stamped with it (a prefab re-packed from a project it was installed into) count as its own.
+ * What a prefab starting at `seeds` (template ids, or any assets) carries, in `project`. `packId` is the prefab's own id:
+ * assets stamped with it (a prefab re-packed from a project it was installed into) count as its own.
  */
-export function prefabClosure(project: PackProject, seeds: readonly string[], packId: string): PrefabClosure {
+export function prefabClosure(project: PackProject, seeds: readonly (string | ClosureAsset)[], packId: string): PrefabClosure {
   const libs = project.libraries
   const records = new Map<string, AnyRecord>()
   for (const kind of PACK_KINDS) for (const rec of recordsOf(libs, kind)) records.set(assetKeyOf(kind, rec.id), rec)
@@ -151,7 +156,7 @@ export function prefabClosure(project: PackProject, seeds: readonly string[], pa
   const missingModules = new Set<string>()
   const seen = new Set<string>()
 
-  const queue: ClosureAsset[] = seeds.map(id => ({ kind: 'template' as const, id }))
+  const queue: ClosureAsset[] = seeds.map(s => (typeof s === 'string' ? { kind: 'template' as const, id: s } : s))
   while (queue.length) {
     const { kind, id } = queue.shift()!
     const key = assetKeyOf(kind, id)
@@ -272,7 +277,13 @@ export function buildPrefabPack(project: PackProject, draft: PrefabDraft, opts: 
   const companionRefs = (draft.companions ?? []).map(c => ({ c, t: templateOf(c.template) }))
   for (const { e, t } of entryRefs) if (!t) errors.push(`The entry "${e.label ?? e.template}" names no template of the project.`)
   for (const { c, t } of companionRefs) if (!t) errors.push(`The companion "${c.label ?? c.template}" names no template of the project.`)
-  const seeds = [...entryRefs, ...companionRefs].map(x => x.t?.id).filter((id): id is string => !!id)
+  const included: ClosureAsset[] = []
+  for (const sel of draft.include ?? []) {
+    const found = project.vfs.entries.filter(e => e.kind !== 'scene' && (e.assetId === sel || isUnder(e.path, sel)))
+    if (!found.length) warnings.push(`"${sel}" names no asset to include.`)
+    for (const e of found) included.push({ kind: e.kind as PackKind, id: e.assetId })
+  }
+  const seeds = [...[...entryRefs, ...companionRefs].map(x => x.t?.id).filter((id): id is string => !!id), ...included]
 
   const closure = prefabClosure(project, seeds, draft.id)
   for (const m of closure.missing) warnings.push(`A ${m.kind} it uses (${m.id}) is not in the project.`)

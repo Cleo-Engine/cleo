@@ -1,0 +1,10 @@
+{
+  "cleo": 1,
+  "format": 1,
+  "uid": "113aa9aebf2cc7573e534fcadb18d6b7",
+  "name": "First Person",
+  "mainScene": "3b1f17f3842068f1f81105027e573edd",
+  "prefs": {
+    "dimension": "3D"
+  }
+}

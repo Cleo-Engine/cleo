@@ -8,18 +8,23 @@
 //   GET /index.json                    the gallery's catalogue (never cached for long: it changes in place)
 //   GET /<slug>-<sha8>.zip             an example (named by its content, so cached for good)
 //   GET /<slug>-<sha8>.png             its thumbnail
+//   GET /prefabs/index.json            the Prefabs tab's catalogue (the `prefabs` release: tools/prefabs/release.mjs)
+//   GET /prefabs/<slug>-<v>-<sha8>.cleoprefab   a prefab (named by its content, so cached for good)
+//   GET /prefabs/<slug>-<sha8>.png     its picture
 //   GET /companion/index.json          the companion's installers (features/agentBridge/companion.ts)
 //   GET /companion/download/<os>       a redirect to this platform's current installer, `windows` or `linux`: a
 //                                      download is a navigation, which needs no CORS, so ~100 MB never streams
 //                                      through here
 //
 // Only names of those shapes, and only GET/HEAD/OPTIONS: it serves two releases of one repository, not as an open
-// proxy. REPO, TAG and COMPANION_TAG come from wrangler.toml. Desktop Studio does not come through here for the
+// proxy. REPO, TAG, PREFABS_TAG and COMPANION_TAG come from wrangler.toml. Desktop Studio does not come through here for the
 // examples: its main process fetches the release directly (app-kit/desktop/main.js).
 
 const NAME = /^[A-Za-z0-9][A-Za-z0-9._-]*$/
 
 const TYPES = { '.json': 'application/json', '.zip': 'application/zip', '.png': 'image/png' }
+/** What the prefabs release holds. */
+const PREFAB_TYPES = { '.json': 'application/json', '.cleoprefab': 'application/zip', '.png': 'image/png' }
 
 /** The companion's platforms, by the `os` its index names. */
 const COMPANION_OS = new Set(['windows', 'linux'])
@@ -83,6 +88,12 @@ export default {
     let name
     try { name = decodeURIComponent(new URL(request.url).pathname.slice(1)) } catch { return reply(404, 'Not found') }
     if (name.startsWith('companion/')) return companion(request, env, name.slice('companion/'.length))
+    if (name.startsWith('prefabs/')) {
+      const file = name.slice('prefabs/'.length)
+      if (!NAME.test(file) || file.includes('..') || !PREFAB_TYPES[ext(file)]) return reply(404, 'Not found')
+      return passThrough(request, release(env, env.PREFABS_TAG || 'prefabs', file), PREFAB_TYPES[ext(file)],
+        file === 'index.json' ? 'no-cache' : 'public, max-age=31536000, immutable')
+    }
     if (!NAME.test(name) || name.includes('..') || !TYPES[ext(name)]) return reply(404, 'Not found')
 
     // index.json is replaced in place by every publish; everything else is named by its content.

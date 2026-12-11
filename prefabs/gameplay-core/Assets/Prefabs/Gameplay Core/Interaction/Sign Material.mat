@@ -1,0 +1,30 @@
+{
+  "id": "49f973ef38ebbeab071427667e590941",
+  "name": "Sign Material",
+  "material": {
+    "type": "pbr",
+    "baseColor": [0.85, 0.79, 0.62],
+    "metallic": 0,
+    "roughness": 0.8,
+    "reflectance": 0.5,
+    "factorsScaleMaps": true,
+    "opacity": 1,
+    "alphaCutoff": 0,
+    "emissiveFactor": [0, 0, 0],
+    "emissiveIntensity": 1,
+    "displacementScale": 0.05,
+    "depthSpace": "world",
+    "invertHeight": false,
+    "clipSilhouette": false,
+    "textures": {},
+    "config": {
+      "side": "front",
+      "wireframe": false,
+      "transparent": false,
+      "castShadow": true,
+      "probeable": true
+    }
+  },
+  "textureIds": [],
+  "thumbnail": ""
+}

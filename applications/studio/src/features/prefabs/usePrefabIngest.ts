@@ -31,6 +31,9 @@ export interface PrefabIngestResult {
   readonly place: { readonly templateId: string; readonly label: string; readonly placement: PrefabPlacement } | null
 }
 
+/** The source of Cleo's own prefabs (src/addons/cleoPrefabs): the one source whose prefabs install without asking. */
+export const OFFICIAL_SOURCE_ID = 'cleo-prefabs'
+
 /** The page id a prefab's own docs page is registered under, when Studio does not carry one for it. */
 export const userDocsPage = (prefabId: string) => `prefabs/user/${prefabId}`
 
@@ -78,7 +81,8 @@ export function usePrefabIngest(): (source: AssetSource, payload: SourceDragPayl
       }
     }
 
-    if (!details.official) {
+    // Only Cleo's own source may vouch for a prefab: any other's, whatever it says, is asked about.
+    if (!(details.official && source.id === OFFICIAL_SOURCE_ID)) {
       const ok = await confirmDialog({
         title: `Install ${payload.name}?`,
         message: `${source.name} did not get it from Cleo. Its scripts are code, and they run when the game does. Read them before you install it if you do not know who made it.`,
