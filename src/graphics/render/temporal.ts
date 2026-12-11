@@ -219,6 +219,9 @@ export class TemporalPasses {
         const prev = this._prevXform.get(node);
         if (prev === undefined || prev.frame !== this._view.frameIndex - 1) return false;
         if (!mat4.exactEquals(prev.world, node.worldTransform)) return true;
+        // A morph result written this frame (its last frame's buffer differs) moves vertices too: a talking face.
+        const mesh = node.model.mesh;
+        if (mesh.morphBuffer && mesh.prevMorphBuffer !== mesh.morphBuffer) return true;
         const animator = node.animator;
         return !!animator && (animator.isPlaying || animator.isBlending);
     }

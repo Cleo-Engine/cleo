@@ -60,11 +60,13 @@ describe('MorphState', () => {
         expect(s.resolve({ smile: 0.2 }, new Map([['smile', 0.3], ['jawOpen', 0.4]]))).toBe(true);
         expect(s.weightOf('smile')).toBeCloseTo(0.5, 6);
         expect(s.weightOf('jawOpen')).toBeCloseTo(0.4, 6);
-        s.frame.set('smile', 1);
-        s.resolve({}, null);
+        s.writeFrame('smile', 1, 5);
+        s.resolve({}, null, 5);
         expect(s.weightOf('smile')).toBe(1);
-        s.resolve({}, null);
-        expect(s.weightOf('smile')).toBe(0.5);                          // the frame write is gone, the held value stays
+        s.resolve({}, null, 6);                                         // the tick after: still live (written before its update)
+        expect(s.weightOf('smile')).toBe(1);
+        s.resolve({}, null, 7);
+        expect(s.weightOf('smile')).toBe(0.5);                          // gone; the held value stays
         expect(s.weightOf('nothing')).toBe(0);
     });
 
@@ -98,12 +100,14 @@ describe('ModelNode morphs', () => {
         expect(node.morphNames).toEqual(['jawOpen', 'smile']);
     });
 
-    it('morphs.set is this frame only; get reads what is drawn', () => {
+    it('morphs.set holds for this tick only; get reads what is drawn', () => {
         const node = face();
         node.morphs.set('smile', 0.6);
         expect(node.morphs.get('smile')).toBe(0.6);
         node.resolveMorphs();
+        node.resolveMorphs();                                           // a second render of the same tick agrees
         expect(node.morphState!.weightOf('smile')).toBeCloseTo(0.6, 6);
+        node.update(1 / 60, 0); node.update(1 / 60, 0);                // two ticks without a write
         node.resolveMorphs();
         expect(node.morphs.get('smile')).toBeCloseTo(0.2, 6);
         expect(node.morphs.has('smile')).toBe(true);
@@ -152,6 +156,7 @@ describe('morphs on a Sequencer track', () => {
         accessor.set(0.4);
         node.resolveMorphs();
         expect(node.morphState!.weightOf('jawOpen')).toBeCloseTo(0.4, 6);
+        node.update(1 / 60, 0); node.update(1 / 60, 0);                // the sequence stopped writing
         node.resolveMorphs();
         expect(node.morphState!.weightOf('jawOpen')).toBe(0);
     });

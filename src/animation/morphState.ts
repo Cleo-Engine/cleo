@@ -5,8 +5,9 @@
  *  1. the asset's defaults (AnimatedModel.morphDefaults: its own look),
  *  2. the animation curves its Animator plays (clips, fades, layers; see curveNodes.ts),
  *  3. sticky overrides (a script's `setMorph`, the inspector's per-placement value), held until cleared,
- *  4. this frame's writes (`modelNode.morphs.set`, which is what a Sequencer property track uses), dropped once
- *     resolved, so a sequence that stops hands the morph straight back to what was below it.
+ *  4. this frame's writes (`modelNode.morphs.set`, which is what a Sequencer property track uses): each holds for
+ *     the tick it was written in (stamped with the model's update tick), so a sequence that stops hands the morph
+ *     straight back to what was below it, and two renders of one tick (a split viewport) agree.
  *
  * A name the mesh has no morph for is kept (a clip or a script may name morphs another mesh of the same
  * character has) but has no effect here. Pure data: no GPU.
@@ -19,8 +20,8 @@ export class MorphState {
     private _weights = new Float32Array(0);
     /** Sticky per-name overrides (script, inspector). */
     readonly overrides = new Map<string, number>();
-    /** This frame's writes, cleared by {@link resolve}. */
-    readonly frame = new Map<string, number>();
+    /** This frame's writes and the tick each was made in; see {@link resolve}. */
+    readonly frame = new Map<string, { weight: number; tick: number }>();
     /** Bumped every time {@link resolve} changes a weight. */
     version = 0;
     private _resolvedOnce = false;
@@ -58,11 +59,25 @@ export class MorphState {
         return false;
     }
 
+    /** Write `name` for the tick `tick` (and until the model's next update after it). */
+    writeFrame(name: string, weight: number, tick: number): void {
+        this.frame.set(name, { weight, tick });
+    }
+
+    /** This frame's write of `name`, if one is still live at `tick`. */
+    frameWeight(name: string, tick: number): number | undefined {
+        const f = this.frame.get(name);
+        return f && f.tick >= tick - 1 ? f.weight : undefined;
+    }
+
     /**
-     * Resolve this frame's weights from `defaults` and `curves` (what the Animator's curves are now; null when
-     * none play) under the overrides and this frame's writes, then drop the writes. True when any weight changed.
+     * Resolve this tick's weights from `defaults` and `curves` (what the Animator's curves are now; null when none
+     * play) under the overrides and this frame's writes. `tick` is the model's update count: a write made during
+     * tick `t` (before or after the model's own update) is live until the update after it, then dropped. True when
+     * any weight changed.
      */
-    resolve(defaults: Readonly<Record<string, number>>, curves: ReadonlyMap<string, number> | null): boolean {
+    resolve(defaults: Readonly<Record<string, number>>, curves: ReadonlyMap<string, number> | null, tick = 0): boolean {
+        for (const [name, f] of this.frame) if (f.tick < tick - 1) this.frame.delete(name);
         const names = this.names;
         let changed = !this._resolvedOnce;
         for (let k = 0; k < names.length; k++) {
@@ -73,12 +88,11 @@ export class MorphState {
             const o = this.overrides.get(name);
             if (o !== undefined) w = o;
             const f = this.frame.get(name);
-            if (f !== undefined) w = f;
+            if (f !== undefined) w = f.weight;
             // Compared as stored (float32): a float64 0.2 never equals its float32 and would read as a change.
             w = Number.isFinite(w) ? Math.fround(w) : 0;
             if (this._weights[k] !== w) { this._weights[k] = w; changed = true; }
         }
-        this.frame.clear();
         this._resolvedOnce = true;
         if (changed) this.version++;
         return changed;
@@ -91,15 +105,15 @@ export class MorphState {
  * FRAME's value (a per-frame driver; use `setMorph` for a value that stays).
  */
 export class MorphWeights extends Map<string, number> {
-    constructor(private readonly _state: () => MorphState | null) { super(); }
+    constructor(private readonly _state: () => MorphState | null, private readonly _tick: () => number = () => 0) { super(); }
     override get(name: string): number | undefined {
         const s = this._state();
-        return s && s.has(name) ? s.frame.get(name) ?? s.weightOf(name) : undefined;
+        return s && s.has(name) ? s.frameWeight(name, this._tick()) ?? s.weightOf(name) : undefined;
     }
     override has(name: string): boolean { return !!this._state()?.has(name); }
     override set(name: string, weight: number): this {
         const s = this._state();
-        if (s && typeof weight === 'number' && Number.isFinite(weight)) s.frame.set(name, weight);
+        if (s && typeof weight === 'number' && Number.isFinite(weight)) s.writeFrame(name, weight, this._tick());
         return this;
     }
     override get size(): number { return this._state()?.names.length ?? 0; }

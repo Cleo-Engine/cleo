@@ -184,6 +184,8 @@ export class ModelNode extends Node {
     private _morphWeights: MorphWeights | null = null;
     /** How far (model space) the resolved morphs can move a vertex: the bounds grow by it. */
     private _morphGrowth = 0;
+    /** This model's update count: what a frame write to its morphs is stamped with (see MorphState.resolve). */
+    private _morphTick = 0;
 
     /** This model's morph state, or null when its mesh has no morphs. */
     public get morphState(): MorphState | null {
@@ -212,7 +214,7 @@ export class ModelNode extends Node {
     public getMorph(name: string): number {
         const s = this.morphState;
         if (!s) return 0;
-        return s.frame.get(name) ?? s.overrides.get(name) ?? s.weightOf(name);
+        return s.frameWeight(name, this._morphTick) ?? s.overrides.get(name) ?? s.weightOf(name);
     }
 
     /** Let go of one held morph, or of every one. */
@@ -229,7 +231,7 @@ export class ModelNode extends Node {
      * Sequencer track keying `morphs.jawOpen` does). Use {@link setMorph} for a value that stays.
      */
     public get morphs(): MorphWeights {
-        return this._morphWeights ??= new MorphWeights(() => this.morphState);
+        return this._morphWeights ??= new MorphWeights(() => this.morphState, () => this._morphTick);
     }
 
     /**
@@ -240,7 +242,7 @@ export class ModelNode extends Node {
         const s = this.morphState;
         if (!s) return false;
         const model = this._model as AnimatedModel;
-        const changed = s.resolve(model.morphDefaults, this._animator ? this._animator.curveValues : null);
+        const changed = s.resolve(model.morphDefaults, this._animator ? this._animator.curveValues : null, this._morphTick);
         if (changed) {
             const g = morphBoundsGrowth(model.morphMaxLengths, s.weights);
             // Grow at once, shrink only once well inside: a talking face must not re-dirty its bounds every frame.
@@ -554,6 +556,7 @@ export class ModelNode extends Node {
     }
 
     public update(delta: number, time: number): void {
+        this._morphTick++;
         super.update(delta, time);
         // Skip animator playback when the scene has animations disabled (editor scenes), so skinned
         // meshes hold their bind pose.
