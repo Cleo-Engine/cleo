@@ -16,7 +16,7 @@ import { RIGGED_ACCEPT } from '../../core/riggedImport';
 import { VIDEO_ACCEPT } from '../reference/videoImport';
 import { frameBox, installOrbitCamera } from '../../fx/ui/fxPreview';
 import { bakeMotion, bakePose, poseFromClip, type BakedClip } from '../bakeMotion';
-import { exportCharacter, normaliseCharacter, type CharacterDoc } from '../character';
+import { characterModelName, exportCharacter, normaliseCharacter, type CharacterDoc } from '../character';
 import type { ExportFile } from '../../core/generator';
 import type { Animation } from 'cleo/animation/animatedModel';
 import { exportMotion } from '../exportMotion';
@@ -311,8 +311,23 @@ export function MotionWorkspace() {
     if (!character || !charAsset.active || !charFiles) return;
     if (character.rig) {
       // Rigged here: the document on every edit (how it stands, its bones), Studio's files once it is bound.
+      // Rigged here: the document on every edit (how it stands, its bones), Studio's files once it is bound -- the
+      // clips' skeleton, and the skinned model itself (made when the publish runs, rig/skinnedGlb.ts).
       const bound = character.rig.state === 'bound' && !!rig && !!s?.skin && ready;
-      charAsset.publish({ from: character, files: bound ? exportCharacter(character, rig!, s!.skin as any, []) : [], privateFiles: rigMode.privateFiles(charBytes.current) });
+      const privateFiles = rigMode.privateFiles(charBytes.current);
+      if (!bound) { charAsset.publish({ from: character, files: [], privateFiles }); return; }
+      const skin = s!.skin, model = characterModelName(character), r = rig!;
+      charAsset.publish({
+        from: character, files: [], privateFiles,
+        build: async () => {
+          const glb = await rigMode.buildGlb();
+          return {
+            files: [...exportCharacter(character, r, skin as any, [], glb ? model : undefined),
+                    ...(glb ? [{ name: model, mime: 'model/gltf-binary', bytes: glb }] : [])],
+            privateFiles: rigMode.privateFiles(charBytes.current),
+          };
+        },
+      });
       return;
     }
     if (!rig || !s?.skin || !ready) return;

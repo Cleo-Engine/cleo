@@ -28,6 +28,9 @@ import { mirrorWelds } from '../../rig/brush';
 import { weldMesh, type WeldMesh } from '../../rig/cpuSkin';
 import { DEFAULT_BRUSH, PaintSession, heatUvs, type BrushSettings } from '../../rig/paintSession';
 import { toWeld, weldGraph, type WeldGraph } from '../../rig/smoothWeights';
+import { writeSkinnedGlb } from '../../rig/skinnedGlb';
+import { characterModelName } from '../../character';
+import { downloadAll } from '../../../core/download';
 
 // Rig mode: a character whose model came in static gets its skeleton and weights here. This hook owns the
 // mode's state -- the model read for rigging and baked into the character's space (rig/bake.ts), the skeleton
@@ -75,6 +78,8 @@ export interface RigMode {
   privateFiles: (base: ExportFile[]) => ExportFile[];
   /** Bumped when the weights change without the rig document changing (a brush stroke): worth publishing. */
   weightsVersion: number;
+  /** The character as a skinned .glb, as it is now (null: not bound yet, or the model not read). */
+  buildGlb: () => Promise<Uint8Array | null>;
 }
 
 interface Source { files: File[]; parse: RiggedParse; materials: Material[] }
@@ -429,7 +434,7 @@ export function useRigMode(p: RigModeParams): RigMode {
     available, active, setActive, rig, bake, busy, editRig, name: p.character?.name ?? 'The character',
     bound, making: !!jobRef.current, makeWeights: () => void makeWeights(), cancelWeights,
     testing, setTesting, testLength: romClip?.samplers[0]?.input.at(-1) ?? 0,
-    weightsTool: tool === 'weights', setWeightsTool, brush, setBrush, paintBone,
+    weightsTool: tool === 'weights', setWeightsTool, brush, setBrush, paintBone, downloadGlb: () => void downloadGlb(),
     selected, setSelected, centre, setCentre, tool, placing, setReplacing, markerTool, setMarkerTool,
     fit, chooseTemplate, startOver,
     setFingers: (n: FingerCount) => editRig(r => ({ ...r, fingers: n }), 'Fingers'),
@@ -465,6 +470,28 @@ export function useRigMode(p: RigModeParams): RigMode {
     : tool === 'bones' ? 'Drag a joint to move it · Shift-drag moves what hangs from it · Ctrl-drag grows a bone · Delete removes the picked one'
     : null;
 
+  // The export reads the latest of these when it runs (a publish runs after a debounce).
+  const glbInputs = useRef({ source, bake, rigSkin, joints });
+  glbInputs.current = { source, bake, rigSkin, joints };
+  const buildGlb = async (): Promise<Uint8Array | null> => {
+    const { source: src, bake: bk, rigSkin: rs, joints: js } = glbInputs.current;
+    if (!src || !bk || !rs || !js) return null;
+    const parsed = src.parse.parsed;
+    return writeSkinnedGlb({
+      bake: bk, rigSkin: rs, joints: js, files: src.files,
+      materials: { json: parsed.materialJson ?? [], textureImages: parsed.textureImages ?? [], images: parsed.images, imageNames: parsed.imageNames,
+                   recovered: src.parse.recovered, embedded: parsed.embedded },
+    });
+  };
+  const downloadGlb = async () => {
+    const c = characterRef.current;
+    try {
+      const bytes = await buildGlb();
+      if (!bytes || !c) return;
+      await downloadAll([{ name: characterModelName(c), mime: 'model/gltf-binary', bytes }]);
+    } catch (e) { toast.error(String((e as Error)?.message ?? e), { title: 'Could not write the model' }); }
+  };
+
   const privateFiles = (base: ExportFile[]): ExportFile[] => {
     const kept = base.filter(f => f.name !== RIG_WEIGHTS_FILE);
     const w = weightsRef.current;
@@ -472,7 +499,7 @@ export function useRigMode(p: RigModeParams): RigMode {
   };
 
   return {
-    available, active, activeRef, setActive, value, overlay: <>{overlay}{brushOverlay}</>, hint, privateFiles, weightsVersion,
+    available, active, activeRef, setActive, value, overlay: <>{overlay}{brushOverlay}</>, hint, privateFiles, weightsVersion, buildGlb,
     undo: { undo: () => step('undo'), redo: () => step('redo'), canUndo: history.canUndo, canRedo: history.canRedo,
             undoLabel: history.undoLabel, redoLabel: history.redoLabel },
     hotkeys: {

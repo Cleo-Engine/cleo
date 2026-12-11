@@ -66,6 +66,8 @@ export interface RigUiState {
   setBrush: (b: BrushSettings) => void;
   /** The bone the brush paints (the picked one, or the first that weights anything). */
   paintBone: string | null;
+  /** Save the rigged character as a skinned .glb. */
+  downloadGlb: () => void;
 }
 
 export const RigCtx = createContext<RigUiState | null>(null);

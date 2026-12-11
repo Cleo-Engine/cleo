@@ -30,6 +30,8 @@ export interface RigSkin {
   segments: BoneSegments[];
   /** Each joint's rotation at rest, model space. */
   rest: quat[];
+  /** Each joint's local rest translation and rotation, in float32: exactly what `nodeTransforms` is made of. */
+  locals: { t: vec3; r: quat }[];
 }
 
 /** For each bone (by index), the child it leads to, or -1. `bones` parents first. */
@@ -94,6 +96,7 @@ export function buildRigSkin(bones: RigBone[], name = 'Rig'): RigSkin {
   const nodeTransforms = new Map<number, mat4>(), nodeParents = new Map<number, number>(), nodeNames = new Map<number, string>();
   const globals: mat4[] = [];
   const joints: Skin['joints'] = [];
+  const locals: { t: vec3; r: quat }[] = [];
   bones.forEach((b, i) => {
     const p = parentOf[i];
     const parentRot = p >= 0 ? rest[p] : quat.create();
@@ -101,6 +104,7 @@ export function buildRigSkin(bones: RigBone[], name = 'Rig'): RigSkin {
     const r = quat.normalize(quat.create(), quat.multiply(quat.create(), inv, rest[i]));
     const t = vec3.transformQuat(vec3.create(), p >= 0 ? sub(b.head, bones[p].head) : vec3.fromValues(b.head[0], b.head[1], b.head[2]), inv);
     const local = mat4.fromRotationTranslation(mat4.create(), r, t);
+    locals.push({ t, r });
     nodeTransforms.set(i, local);
     nodeNames.set(i, b.name);
     if (p >= 0) nodeParents.set(i, p);
@@ -112,6 +116,6 @@ export function buildRigSkin(bones: RigBone[], name = 'Rig'): RigSkin {
   bones.forEach((b, i) => { const p = parentOf[i]; if (p >= 0) segments[p].push({ a: [...bones[p].head] as Vec3, b: [...b.head] as Vec3 }); });
   return {
     skin: { name, joints, skeleton: 0, nodeParents, nodeTransforms, nodeNames },
-    jointOf: new Map(bones.map((b, i) => [b.id, i])), segments, rest,
+    jointOf: new Map(bones.map((b, i) => [b.id, i])), segments, rest, locals,
   };
 }

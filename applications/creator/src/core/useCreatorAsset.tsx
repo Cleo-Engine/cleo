@@ -30,6 +30,11 @@ export interface PublishInput<D> {
   files: ExportFile[];
   /** Files only the Creator reads back (a user's texture overrides). */
   privateFiles?: ExportFile[];
+  /**
+   * Files too heavy to make on every edit (a skinned model): made once, when the publish actually runs (after
+   * the debounce), and used in place of `files` and `privateFiles`.
+   */
+  build?: () => Promise<{ files: ExportFile[]; privateFiles?: ExportFile[] }>;
 }
 
 export interface CreatorAssetState<D> {
@@ -164,10 +169,13 @@ export function useCreatorAsset<D>(kind: CreatorAssetKind, doc: D, setDoc: (d: D
     let thumbnail: string | undefined;
     try { thumbnail = await captureRef.current?.() || undefined; } catch { /* a missing picture is fine */ }
     try {
+      // The heavy files, made now (once per publish, not per edit).
+      const built = job.input.build ? await job.input.build() : null;
       // The document the files were built from (the working one when the job was taken; it may have moved
       // on, or gone, while the thumbnail was taken).
       const written = await writeCreatorAsset({
-        id: meta.id, kind, name: meta.name, doc: job.input.from, files: job.input.files, privateFiles: job.input.privateFiles, thumbnail,
+        id: meta.id, kind, name: meta.name, doc: job.input.from, files: built?.files ?? job.input.files,
+        privateFiles: built ? built.privateFiles : job.input.privateFiles, thumbnail,
       });
       setSynced(written?.revision ?? meta.revision);
       if (written) optionsRef.current.onPublished?.(written);

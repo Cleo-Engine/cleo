@@ -691,6 +691,13 @@ A stroke is one step of **Ctrl+Z**. Paint at a held moment of the [test motion](
 shows: the brush lands on the figure as it is posed. A stroke on the quick weights (before any are made) makes them
 the character's own. Each vertex keeps at most four bones.
 
+### The rigged model
+
+Once its weights are made (or painted), the character is a rigged model in its own right. **Download .glb** saves
+it as a skinned `.glb` (`<name>.rigged.glb`): the model as it stands here (upright, in metres, on the floor), its
+skeleton with Mixamo's bone names, its weights and its own materials and textures, for Blender or another engine.
+The same file goes to Studio with the character (see [In the Editor](#in-the-editor)).
+
 ### Test motion
 
 **Play** puts the figure through its range: arms up and bent, a reach forward, a kick with each leg, a bend and a

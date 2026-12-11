@@ -27,7 +27,8 @@ Sections written before that are generated commit lists.
   motion** puts the figure through its range (arms, reach, kicks, spine, head, fists) to see how it bends. A
   **weight brush** (**V**) shows the picked bone's weights as heat and paints them (Add, Remove, Smooth; radius,
   strength, mirrored, front faces only), on the figure as posed, so a bend is fixed where it shows; each stroke is
-  one undo step.
+  one undo step. The rigged character is written as a skinned **.glb** (Download .glb, and with the character's
+  files): its skeleton, weights and the model's own materials and textures, read back by any glTF reader.
 - **Engine: skin weights can change after a model is made.** `AnimatedModel.setJointWeights(indices, weights,
   firstVertex)` rewrites the weights of a range of vertices in place, normalised as on load (`packBoneStreams`), and
   `Mesh.updateBoneData` re-uploads just those vertices' bone streams. `Loader.assembleGltfMaterials` makes a parsed

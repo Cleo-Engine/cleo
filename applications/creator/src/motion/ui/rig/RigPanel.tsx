@@ -215,6 +215,12 @@ function WeightsSection({ r }: { r: RigUiState }) {
     <div className='flex flex-col gap-1'>
       {status && <div className='text-ui-xs text-dim'>{status}</div>}
       {r.weightsTool && <BrushControls r={r} />}
+      <div className='flex items-center gap-2 pt-1'>
+        <Button size='sm' variant='ghost' onClick={r.downloadGlb}
+                title='The character as a skinned .glb: its model, skeleton and weights, for Blender or another engine (Studio gets it on its own)'>
+          Download .glb
+        </Button>
+      </div>
       <div className='flex items-center gap-2'>
         <span className='w-20 text-ui-sm text-muted'>Quality</span>
         <SegmentedControl<WeightQuality> size='sm' value={rig.quality} onChange={q => r.editRig(x => ({ ...x, quality: q }), 'Weight quality')}

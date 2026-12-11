@@ -74,8 +74,23 @@ export function normaliseCharacter(raw: Partial<CharacterDoc> | null | undefined
   };
 }
 
-/** The public files for Studio (see the header). */
-export function exportCharacter(doc: CharacterDoc, _rig: MotionRig, skin: ExportSkin, animations: Animation[]): ExportFile[] {
+/**
+ * The model file of a character rigged here (rig/skinnedGlb.ts), beside its other public files. Never one of its
+ * uploaded files' names: an asset's public and private files share one store, and the upload would be overwritten.
+ */
+export function characterModelName(doc: Pick<CharacterDoc, 'name'> & { sourceFiles?: string[] }): string {
+  const taken = new Set((doc.sourceFiles ?? []).map(n => n.toLowerCase()));
+  const stem = `${fileStem(doc.name, 'character')}.rigged`;
+  let name = `${stem}.glb`;
+  for (let i = 2; taken.has(name.toLowerCase()); i++) name = `${stem}${i}.glb`;
+  return name;
+}
+
+/**
+ * The public files for Studio (see the header). `model`: the name of the skinned .glb a character rigged here
+ * ships beside them (written by the caller), named in the sidecar for Studio to import as its model.
+ */
+export function exportCharacter(doc: CharacterDoc, _rig: MotionRig, skin: ExportSkin, animations: Animation[], model?: string): ExportFile[] {
   const stem = fileStem(doc.name, 'character');
   const enc = (v: unknown) => new TextEncoder().encode(JSON.stringify(v));
   const byName = new Map(animations.map(a => [a.name, a]));
@@ -87,7 +102,7 @@ export function exportCharacter(doc: CharacterDoc, _rig: MotionRig, skin: Export
     { name: `${stem}.anim.json`, mime: 'application/json', bytes: enc({ clips, sourceSkin: storedSkin(skin), rigName: doc.name }) },
   ];
   const json = sidecar('character', { name: doc.name, clips: doc.clips }, 0, {
-    name: doc.name, anim: `${stem}.anim.json`, clips: clips.map(c => c.name),
+    name: doc.name, anim: `${stem}.anim.json`, clips: clips.map(c => c.name), ...(model ? { model } : {}),
   });
   out.push({ ...json, name: `${stem}.character.json` });
   return out;

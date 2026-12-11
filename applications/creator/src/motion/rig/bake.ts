@@ -129,7 +129,8 @@ function bakeOne(m: GltfMeshDescriptor, index: number, xf: mat4): RigPart {
   const count = g.positions.length / 3;
   const indices = g.indices.length ? g.indices : Uint32Array.from({ length: count }, (_, i) => i);
   const hasNormals = g.normals.length === count * 3, hasUvs = g.uvs.length === count * 2;
-  const hasTangents = g.tangents.length === count * 3 && g.bitangents.length === count * 3;
+  // Tangents mean nothing without the normals they were made against (the reader's bitangents need them too).
+  const hasTangents = hasNormals && g.tangents.length === count * 3 && g.bitangents.length === count * 3;
   const hasLightmap = !!g.lightmapUVs && g.lightmapUVs.length === count * 2;
 
   // Merge exact copies (every attribute equal, bit for bit); first occurrence wins, order kept.
