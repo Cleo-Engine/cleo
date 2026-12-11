@@ -1,4 +1,4 @@
-import { assetSourcePanel, type AddonModule } from '../api'
+import { assetSourcePanel, localCatalogues, type AddonModule } from '../api'
 import manifest from './manifest'
 import { createCleoPrefabsSource } from './source'
 
@@ -8,7 +8,7 @@ import { createCleoPrefabsSource } from './source'
 
 const addon: AddonModule = {
   activate: () => {
-    const source = createCleoPrefabsSource()
+    const source = createCleoPrefabsSource({ live: localCatalogues() })
     return { assetSources: [source], panels: { browser: assetSourcePanel(source, manifest) } }
   },
 }

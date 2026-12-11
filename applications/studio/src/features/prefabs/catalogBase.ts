@@ -17,6 +17,14 @@ export function resolveCatalogBase(name: string, host: CatalogHost): string {
   return `${host.url.endsWith('/') ? host.url : `${host.url}/`}${name}/`
 }
 
+/**
+ * Whether Cleo's catalogues are this checkout's own: a dev server serves them from public/ (the local example gallery,
+ * the local prefab catalogue), packed while Studio runs, so what lists them reads them afresh rather than once.
+ */
+export function localCatalogues(): boolean {
+  return !!import.meta.env.DEV
+}
+
 /** The base URL of Cleo's own catalogue `name`, for this build. */
 export function firstPartyCatalogBase(name: string): string {
   return resolveCatalogBase(name, {

@@ -42,6 +42,6 @@ export type { ImageCodec } from '../../features/assetSources/textureCap'
 // cache of packs this computer already has.
 export { PREFAB_CATEGORIES } from '../../features/prefabs/manifest'
 export type { PrefabCategory } from '../../features/prefabs/manifest'
-export { fetchCatalogFile, firstPartyCatalogBase, resolveCatalogBase } from '../../features/prefabs/catalogBase'
+export { fetchCatalogFile, firstPartyCatalogBase, localCatalogues, resolveCatalogBase } from '../../features/prefabs/catalogBase'
 export { sha256Hex } from '../../features/prefabs/packFile'
 export { cachePack, cachedPack } from '../../features/prefabs/packCache'

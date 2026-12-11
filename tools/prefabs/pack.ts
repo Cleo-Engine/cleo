@@ -2,11 +2,14 @@
 // Studio's folder codec, its closure packed by Studio's own packer (features/prefabs/pack.ts) and written as a
 // `.cleoprefab`, named by its content, with the catalogue the Prefabs tab reads (index.json, version 1).
 //
-//   npx vite-node --config applications/studio/vitest.config.ts tools/prefabs/pack.ts [slug…] [--out <dir>]
+//   npx vite-node --config applications/studio/vitest.config.ts tools/prefabs/pack.ts [slug…] [--out <dir>] [--local]
 //   (npm run prefabs:pack)
 //
 // Writes into build/prefabs-release/ (what tools/prefabs/release.mjs uploads) and copies it to
-// applications/studio/public/prefabs/, which the dev server serves, so a prefab's author sees their edit in the tab.
+// applications/studio/public/prefabs/, the local catalogue the dev server serves, so a prefab's author sees their edit
+// in the tab. Named slugs are packed again in place, the others kept. --local packs straight into the local catalogue
+// alone (what the dev server's own check runs: tools/ensurePrefabs.mjs). Every pack's stamp is recorded beside the
+// local catalogue (tools/prefabs/local.mjs), so a prefab is packed again only once its folder changes.
 //
 // A prefab folder holds, beside the project Studio writes:
 //   prefab.json     the draft: what the packer cannot work out (features/prefabs/pack.ts PrefabDraft), plus `order`
@@ -20,11 +23,11 @@ import { DEFAULT_INPUT_MAP, type InputMap } from '../../src/input/actionMap'
 import { buildPrefabPack, scriptsOf, type PrefabDraft } from '../../applications/studio/src/features/prefabs/pack'
 import { sha256Hex, writePrefabPack } from '../../applications/studio/src/features/prefabs/packFile'
 import type { PrefabManifest } from '../../applications/studio/src/features/prefabs/manifest'
+import { LOCAL_CATALOGUE, listPrefabFolders, prefabStamp, writeStamps } from './local.mjs'
 
 const ROOT = path.resolve(__dirname, '../..')
-export const PREFABS_DIR = path.join(ROOT, 'prefabs')
 const DEFAULT_OUT = path.join(ROOT, 'build', 'prefabs-release')
-const PUBLIC = path.join(ROOT, 'applications', 'studio', 'public', 'prefabs')
+const PUBLIC: string = LOCAL_CATALOGUE
 
 interface FolderDraft extends PrefabDraft {
   readonly order?: number
@@ -33,13 +36,7 @@ interface FolderDraft extends PrefabDraft {
 }
 
 /** The prefab folders: every child of prefabs/ with a prefab.json, by slug. */
-export function listPrefabs(): { slug: string; dir: string }[] {
-  if (!fs.existsSync(PREFABS_DIR)) return []
-  return fs.readdirSync(PREFABS_DIR, { withFileTypes: true })
-    .filter(e => e.isDirectory() && fs.existsSync(path.join(PREFABS_DIR, e.name, 'prefab.json')))
-    .map(e => ({ slug: e.name, dir: path.join(PREFABS_DIR, e.name) }))
-    .sort((a, b) => a.slug.localeCompare(b.slug))
-}
+const listPrefabs = (): { slug: string; dir: string }[] => listPrefabFolders()
 
 /** The keys and buttons of `action` in `map`, as Studio's Input panel names them ('C, R3'). */
 function keysOf(map: InputMap, action: string): string {
@@ -111,30 +108,45 @@ function readIndexRows(out: string): any[] {
 
 async function main(args: string[]) {
   const flag = (name: string) => { const i = args.indexOf(name); return i < 0 ? undefined : args[i + 1] }
-  const out = path.resolve(flag('--out') ?? DEFAULT_OUT)
+  const local = args.includes('--local')
+  const out = path.resolve(local ? PUBLIC : flag('--out') ?? DEFAULT_OUT)
   const named = args.filter(a => !a.startsWith('--') && a !== flag('--out'))
   const all = listPrefabs()
   const chosen = named.length ? all.filter(p => named.includes(p.slug)) : all
   for (const n of named) if (!all.some(p => p.slug === n)) throw new Error(`${n}: no prefabs/${n}/prefab.json`)
 
-  // Named prefabs are packed again in place: the others' files and index rows stay as the last pack left them.
+  // Named prefabs are packed again in place: the others' files and index rows stay as the last pack left them, but for
+  // a prefab whose folder is gone.
   const partial = named.length > 0
   const slugs = chosen.map(p => p.slug)
   const ownFile = (f: string) => slugs.some(slug => isPackFileOf(slug, f))
-  const kept: any[] = partial ? readIndexRows(out).filter(r => !slugs.includes(r.slug)) : []
+  const gone = (r: { slug: string }) => !all.some(p => p.slug === r.slug)
+  const previous = partial ? readIndexRows(out) : []
+  const kept: any[] = previous.filter(r => !slugs.includes(r.slug) && !gone(r))
+  const goneFile = (f: string) => previous.filter(gone).some(r => isPackFileOf(r.slug, f))
   if (!partial) fs.rmSync(out, { recursive: true, force: true })
   fs.mkdirSync(out, { recursive: true })
-  if (partial) for (const f of fs.readdirSync(out).filter(ownFile)) fs.rmSync(path.join(out, f))
+  if (partial) for (const f of fs.readdirSync(out).filter(f => ownFile(f) || goneFile(f))) fs.rmSync(path.join(out, f))
   const rows = [...kept]
-  for (const p of chosen) rows.push(await packOne(p.slug, p.dir, out))
+  const stamps: Record<string, string> = {}
+  for (const p of chosen) {
+    // Stamped before it is read, so an edit made while it packs makes it stale again rather than lost.
+    const stamp = prefabStamp(p.dir)
+    rows.push(await packOne(p.slug, p.dir, out))
+    stamps[p.slug] = stamp
+  }
   rows.sort((a, b) => (a.order ?? 1e9) - (b.order ?? 1e9) || a.name.localeCompare(b.name))
   fs.writeFileSync(path.join(out, 'index.json'), JSON.stringify({ version: 1, prefabs: rows }, null, 2) + '\n')
 
-  if (!partial) fs.rmSync(PUBLIC, { recursive: true, force: true })
-  fs.mkdirSync(PUBLIC, { recursive: true })
-  if (partial) for (const f of fs.readdirSync(PUBLIC).filter(ownFile)) fs.rmSync(path.join(PUBLIC, f))
-  for (const f of fs.readdirSync(out)) fs.copyFileSync(path.join(out, f), path.join(PUBLIC, f))
-  console.log(`prefabs: ${chosen.length} packed into ${path.relative(ROOT, out)} (and applications/studio/public/prefabs)${partial ? `, ${kept.length} kept as they were` : ''}`)
+  if (out !== path.resolve(PUBLIC)) {
+    if (!partial) fs.rmSync(PUBLIC, { recursive: true, force: true })
+    fs.mkdirSync(PUBLIC, { recursive: true })
+    if (partial) for (const f of fs.readdirSync(PUBLIC).filter(f => ownFile(f) || goneFile(f))) fs.rmSync(path.join(PUBLIC, f))
+    for (const f of fs.readdirSync(out)) fs.copyFileSync(path.join(out, f), path.join(PUBLIC, f))
+  }
+  writeStamps(PUBLIC, stamps)
+  const where = local ? 'the local catalogue (applications/studio/public/prefabs)' : `${path.relative(ROOT, out)} (and applications/studio/public/prefabs)`
+  console.log(`prefabs: ${chosen.length} packed into ${where}${partial ? `, ${kept.length} kept as they were` : ''}`)
 }
 
 main(process.argv.slice(2)).catch(e => { console.error(e?.message ?? e); process.exitCode = 1 })

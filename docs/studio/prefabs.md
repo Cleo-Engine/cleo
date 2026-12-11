@@ -116,6 +116,9 @@ The tab reads Cleo's prefab catalogue: in the desktop app through its own connec
 through Cleo's examples server. A prefab is downloaded once per computer and kept, so a second project installs it
 without the network.
 
+A Studio run from the engine's own repository (its dev server) lists that checkout's prefab folders instead, packed as
+the server starts: see `prefabs/README.md` there.
+
 ## See also
 
 - [First Person](../prefabs/first-person.md), [First Person Shooter](../prefabs/first-person-shooter.md),

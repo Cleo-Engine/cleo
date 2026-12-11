@@ -58,6 +58,21 @@ describe('the Cleo Prefabs source', () => {
     return { src: createCleoPrefabsSource({ base: 'https://cat/', fetch, cache }), fetch, cache, sha }
   }
 
+  it('reads its catalogue once a session, or each time it lists it when the catalogue is a dev server\'s own', async () => {
+    const indexReads = (f: ReturnType<typeof vi.fn>) => f.mock.calls.filter(c => String(c[0]).endsWith('index.json')).length
+    const { fetch } = await source()
+    const once = createCleoPrefabsSource({ base: 'https://cat/', fetch, cache: { get: async () => null, put: async () => {} } })
+    await once.search({ kind: 'prefab', text: '' }); await once.search({ kind: 'prefab', text: 'first' }); await once.details('prefab', 'cleo.first-person')
+    expect(indexReads(fetch)).toBe(1)
+    fetch.mockClear()
+    const live = createCleoPrefabsSource({ base: 'https://cat/', fetch, cache: { get: async () => null, put: async () => {} }, live: true })
+    await live.search({ kind: 'prefab', text: '' }); await live.search({ kind: 'prefab', text: 'first' })
+    // A listing reads it again (a repack lands while Studio runs); the details of what was listed do not.
+    expect(indexReads(fetch)).toBe(2)
+    await live.details('prefab', 'cleo.first-person')
+    expect(indexReads(fetch)).toBe(2)
+  })
+
   it('lists and details prefabs, naming the kits they build on', async () => {
     const { src } = await source()
     const page = await src.search({ kind: 'prefab', text: '' })
