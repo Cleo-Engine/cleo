@@ -214,8 +214,20 @@ export class ModelNode extends Node {
     public getMorph(name: string): number {
         const s = this.morphState;
         if (!s) return 0;
-        return s.frameWeight(name, this._morphTick) ?? s.overrides.get(name) ?? s.weightOf(name);
+        return s.frameWeight(name, this._morphTick) ?? s.preview.get(name) ?? s.overrides.get(name) ?? s.weightOf(name);
     }
+
+    /**
+     * Show morph `name` at `weight` for an editor's preview (Studio's Model tab): over the held values, never
+     * saved. `null` ends it.
+     */
+    public previewMorph(name: string, weight: number | null): void {
+        if (weight === null || !Number.isFinite(weight)) { this._morphState?.preview.delete(name); return; }
+        (this._morphState ??= new MorphState()).preview.set(name, weight);
+    }
+
+    /** End every preview ({@link previewMorph}). */
+    public clearMorphPreview(): void { this._morphState?.preview.clear(); }
 
     /** Let go of one held morph, or of every one. */
     public clearMorph(name?: string): void {

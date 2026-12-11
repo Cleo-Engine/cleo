@@ -1,6 +1,7 @@
 import { Node, SkyboxNode, LightNode, LightProbeNode, DecalNode, CameraNode, CameraRigNode, SpriteNode, TilemapNode, LandscapeNode, VolumetricCloudsNode, SkyAtmosphereNode, UINode, UIRootNode, isUINodeType, SkyLightNode, WindNode, WeatherNode, SoundNode, CharacterNode, ControllerNode, NavMeshNode, ParticleSystemNode, ForceFieldNode, WaterVolumeNode, OcclusionVolumeNode, ExposureVolumeNode, ReverbZoneNode, FootstepsNode, MusicNode, DialogueNode, GIVolumeNode, VolumetricFogNode, ClothNode, SequenceNode, Camera2DNode, Room2DNode, ParallaxLayerNode, CharacterBody2DNode, Body2DNode, LightOccluder2DNode, ColliderNode, TriggerNode, VehicleNode, WheelNode, PlayerSpawnNode, InstancedModelNode, JointNode } from 'cleo'
 import MaterialSlot from './MaterialSlot'
 import RigSlot from './RigSlot';
+import MorphsSlot from '../../morphs/MorphsSlot'
 import ModelSlot from './ModelSlot'
 import SocketAttachSlot from './SocketAttachSlot'
 import SkyboxEditor from './SkyboxEditor'
@@ -118,6 +119,8 @@ export default function PropertyEditor(props: {node: Node, readOnly?: boolean}) 
               owns the clips, animators and ragdoll profile, and its "This character" rows hold what the node
               decides for itself (which animator, clip overrides, ragdoll mass and push). */}
           { !root && <fieldset disabled={lock.locked} title={lock.locked ? lock.reason : undefined} className='border-0 m-0 p-0 min-w-0'><RigSlot node={props.node} /></fieldset> }
+          {/* This placement's own morph values, on every model of it that has the morph. Renders away without morphs. */}
+          { !root && <MorphsSlot node={props.node} /> }
           { props.node.nodeType === 'sprite' && <SpriteEditor node={props.node as SpriteNode} /> }
           { props.node.nodeType === 'animatedSprite' && <AnimatedSpriteEditor /> }
           { props.node.nodeType === 'light' && <LightEditor node={props.node as LightNode} /> }

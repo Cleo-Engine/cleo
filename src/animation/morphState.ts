@@ -4,7 +4,8 @@
  *
  *  1. the asset's defaults (AnimatedModel.morphDefaults: its own look),
  *  2. the animation curves its Animator plays (clips, fades, layers; see curveNodes.ts),
- *  3. sticky overrides (a script's `setMorph`, the inspector's per-placement value), held until cleared,
+ *  3. sticky overrides (a script's `setMorph`, the inspector's per-placement value), held until cleared, and over
+ *     them an editor's preview (Studio's Model tab sliders), never saved,
  *  4. this frame's writes (`modelNode.morphs.set`, which is what a Sequencer property track uses): each holds for
  *     the tick it was written in (stamped with the model's update tick), so a sequence that stops hands the morph
  *     straight back to what was below it, and two renders of one tick (a split viewport) agree.
@@ -20,6 +21,8 @@ export class MorphState {
     private _weights = new Float32Array(0);
     /** Sticky per-name overrides (script, inspector). */
     readonly overrides = new Map<string, number>();
+    /** An editor's preview values (never saved): over the overrides, under this frame's writes. */
+    readonly preview = new Map<string, number>();
     /** This frame's writes and the tick each was made in; see {@link resolve}. */
     readonly frame = new Map<string, { weight: number; tick: number }>();
     /** Bumped every time {@link resolve} changes a weight. */
@@ -87,6 +90,8 @@ export class MorphState {
             if (c !== undefined) w = c;
             const o = this.overrides.get(name);
             if (o !== undefined) w = o;
+            const p = this.preview.get(name);
+            if (p !== undefined) w = p;
             const f = this.frame.get(name);
             if (f !== undefined) w = f.weight;
             // Compared as stored (float32): a float64 0.2 never equals its float32 and would read as a change.

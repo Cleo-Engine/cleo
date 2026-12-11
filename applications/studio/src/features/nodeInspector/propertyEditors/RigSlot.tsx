@@ -41,7 +41,9 @@ export default function RigSlot(props: { node: Node }) {
   const [pending, setPending] = useState<RetargetOverride[]>([])
   const [mapperOpen, setMapperOpen] = useState(false)
 
-  const modelNode = ownSkinnedModelNodeOf(props.node)
+  const owned = ownSkinnedModelNodeOf(props.node)
+  // A stand-in skeleton (a mesh with morphs and no skin) has nothing to retarget or ragdoll: no Skeleton section.
+  const modelNode = owned && (owned.model as { skin?: { morphOnly?: boolean } | null }).skin?.morphOnly ? null : owned
   const modelId = modelNode ? resolveModelAssetId(modelNode) : null
   const model = modelId ? models.find(m => m.id === modelId) : undefined
 

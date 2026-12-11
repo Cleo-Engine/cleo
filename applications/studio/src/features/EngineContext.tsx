@@ -56,6 +56,7 @@ import { TerrainMaterialAsset, buildTerrainMaterialAsset, parseTerrainMaterialAs
 import { buildFoliageRuleFromModelAsset } from "../utils/foliageRules";
 import { runtimeReactionSets, reactionsUsePose } from '../utils/reactionSets';
 import { ModelAsset, ModelLodDef, MODEL_ID_VAR, buildModelAsset, instantiateModelAsset, separateSubModels, mergeSubModels, groupSubModels, recenterIfOffOrigin, rescaleLodDistances, nodeJsonHasSkinnedModel, lodLevelJson, nodeJsonHasModel, modelIdOf, refreshModelClips, assetWithClipAdded, assetWithClipRenamed, assetWithClipRemoved, assetWithClipRootMotion, assetWithBoneNames, assetWithIkRig, assetWithSockets, assetWithRagdollProfile, assetWithReactionSets, flattenModelAsset, skinnedModelJsonOf, skinnedModelJsonsOf, assetWithoutEmbeddedClips, modelAssetHasLodBehavior, modelInstanceShape, applyModelTransformDelta, readModelBaseTrs, modelNodeOf, LOD_CULL_MARGIN, DEFAULT_IMPOSTOR_DISTANCE, buildPartsAsset, uniqueModelName, lodLevelMaterialLinks, withLevelLinks, type ModelPart } from "../utils/models";
+import { assetMorphDefaults, defaultsFor } from "./morphs/morphRows";
 import { downscaleTextures, levelTextureIds, maskTextureIds } from "../utils/lodTextures";
 import { detachForeignChildren, reattachForeignChildren } from "../utils/foreignChildren";
 import { ScriptAsset, ScriptBaseType, BASE_CLASS, SCRIPT_ID_VAR, buildScriptAsset, applyScriptAsset, unlinkScript, getScriptIdOf, defaultScriptClass, defaultScriptModule, seedScriptFields, scriptKindOf, scriptKindOfAsset, SCRIPT_REFLECT_VERSION } from "../utils/scripts";
@@ -5510,6 +5511,9 @@ export function EngineProvider(props: { children: React.ReactNode }) {
       purgeLegacyLodAssets(tab.modelId, new Set((asset.lods ?? []).map(l => l.modelId).filter((x): x is string => !!x)));
       withoutDirty(() => {
         syncModelInstances(tab.modelId!, asset, tab.id);
+        // Morph defaults are not structural (no rebuild): pushed to the placed copies in place.
+        const morphDefaults = assetMorphDefaults(asset.nodeJson);
+        propagateModelClips(tab.modelId!, m => { if (m.morphTargets) m.morphDefaults = defaultsFor(morphDefaults, m.morphTargets.names); });
         syncFoliageRulesForModel(asset, tab.id);
         // Levels are references, so this mesh may be a LOD of others whose placed instances embed a copy of
         // what was just edited. Refresh those too.
