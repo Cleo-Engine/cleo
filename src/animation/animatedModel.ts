@@ -23,10 +23,24 @@ export interface AnimationChannel {
     targetPath: 'translation' | 'rotation' | 'scale' | 'weights';
 }
 
+/**
+ * A named float over a clip's time: what a morph's weight does (`jawOpen` from 0 to 1 and back). Addressed by
+ * NAME, never by an index into one mesh's morphs, so a clip plays on every character whose morphs share the
+ * names. Times in seconds; cubic keys are baked to linear when read.
+ */
+export interface AnimationCurve {
+    name: string;
+    input: number[];
+    output: number[];
+    interpolation: 'LINEAR' | 'STEP';
+}
+
 export interface Animation {
     name: string;
     samplers: AnimationSampler[];
     channels: AnimationChannel[];
+    /** Named float curves — morph weights by morph name (see {@link AnimationCurve}). */
+    curves?: AnimationCurve[];
     /**
      * Extract this clip's root bone translation/rotation and apply it to the character — the nearest
      * bodied ancestor, else the model node — instead of posing it in place.
