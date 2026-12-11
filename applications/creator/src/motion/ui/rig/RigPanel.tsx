@@ -1,6 +1,7 @@
 import { Button, Collapsable, NameInput, PauseIcon, PlayIcon, SegmentedControl, Select, Slider, Toggle } from '@cleo/app-kit/ui';
 import { PanelBody } from '../../../app/workspace';
 import { markersComplete } from '../../rig/fitTemplate';
+import type { BrushMode } from '../../rig/brush';
 import { descendants } from '../../rig/skeletonEdit';
 import { MARKERS, MAX_BONES, UPRIGHTS, type FingerCount, type RigBone, type RigUnits, type Upright, type WeightQuality } from '../../rig/rigDoc';
 import { MARKER_LABEL } from './RigLayer';
@@ -40,6 +41,13 @@ export function RigPanel() {
   return (
     <PanelBody>
       {r.busy && <div className='px-1 pb-2 text-ui-xs text-muted'>{r.busy}…</div>}
+      {rig.bones.length > 0 && (
+        <div className='flex items-center gap-2 px-1 pb-2'>
+          <SegmentedControl<'bones' | 'weights'> size='sm' value={r.weightsTool ? 'weights' : 'bones'} onChange={v => r.setWeightsTool(v === 'weights')}
+            options={[{ value: 'bones', label: 'Skeleton', title: 'Edit the bones in the view (V switches)' },
+                      { value: 'weights', label: 'Weights', title: 'See and paint the weights in the view (V switches)' }]} />
+        </div>
+      )}
       <Collapsable title='Model' persistKey='cleo_creator_rig_model'>
         <div className='flex items-center gap-2'>
           <span className='w-20 text-ui-sm text-muted'>Facing</span>
@@ -206,6 +214,7 @@ function WeightsSection({ r }: { r: RigUiState }) {
   return (
     <div className='flex flex-col gap-1'>
       {status && <div className='text-ui-xs text-dim'>{status}</div>}
+      {r.weightsTool && <BrushControls r={r} />}
       <div className='flex items-center gap-2'>
         <span className='w-20 text-ui-sm text-muted'>Quality</span>
         <SegmentedControl<WeightQuality> size='sm' value={rig.quality} onChange={q => r.editRig(x => ({ ...x, quality: q }), 'Weight quality')}
@@ -258,6 +267,38 @@ function TestSection({ r }: { r: RigUiState }) {
         <Button size='sm' variant='ghost' disabled={!t} onClick={() => r.setTesting(null)} title='Back to the rest pose'>Rest</Button>
       </div>
       <div className='text-ui-xs text-dim'>Hold it at a moment that bends badly and the weights can be fixed there.</div>
+    </div>
+  );
+}
+
+function BrushControls({ r }: { r: RigUiState }) {
+  const rig = r.rig!;
+  const b = r.brush;
+  const depth = new Map<string, number>();
+  for (const x of rig.bones) depth.set(x.id, x.parent === null ? 0 : (depth.get(x.parent) ?? 0) + 1);
+  return (
+    <div className='flex flex-col gap-1 rounded border border-border p-1'>
+      <div className='flex items-center gap-2'>
+        <span className='w-20 text-ui-sm text-muted'>Brush</span>
+        <SegmentedControl<BrushMode> size='sm' value={b.mode} onChange={mode => r.setBrush({ ...b, mode })}
+          options={[{ value: 'add', label: 'Add', title: 'Give the bone more of what is under the brush' },
+                    { value: 'remove', label: 'Remove', title: 'Take the bone’s weight away (Ctrl-drag in Add)' },
+                    { value: 'smooth', label: 'Smooth', title: 'Even the weights out with their neighbours (Shift-drag)' }]} />
+      </div>
+      <Slider label='Radius (m)' min={0.005} max={0.5} step={0.005} value={b.radius} onChange={radius => r.setBrush({ ...b, radius })} />
+      <Slider label='Strength' min={0.02} max={1} step={0.01} value={b.strength} onChange={strength => r.setBrush({ ...b, strength })} />
+      <Toggle label='Mirror' checked={b.mirror} onChange={mirror => r.setBrush({ ...b, mirror })} />
+      <Toggle label='Front faces only' checked={b.frontOnly} onChange={frontOnly => r.setBrush({ ...b, frontOnly })} />
+      <div className='pt-1 text-ui-xs text-dim'>The bone painted, red where it moves the mesh wholly, blue where not at all. Alt-click the model to pick the bone there.</div>
+      <div className='max-h-48 overflow-auto rounded border border-border'>
+        {rig.bones.map(x => (
+          <button key={x.id} onClick={() => r.setSelected(x.id)}
+                  className={`block w-full truncate px-1 py-px text-left text-ui-sm ${x.id === r.paintBone ? 'bg-accent/25 text-fg' : 'text-muted hover:bg-control'}`}
+                  style={{ paddingLeft: 4 + (depth.get(x.id) ?? 0) * 10 }}>
+            {shortName(x.name)}
+          </button>
+        ))}
+      </div>
     </div>
   );
 }

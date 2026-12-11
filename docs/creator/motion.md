@@ -672,6 +672,25 @@ whole of it is one step of **Ctrl+Z**.
 
 The weights are saved with the character. Deleting a bone hands its weights to its parent.
 
+### Brush
+
+Where the weights bend badly, paint them. Switch the Rig tab from **Skeleton** to **Weights** (or press **V**):
+the model shows the picked bone's weight as heat, red where it moves the mesh wholly, through yellow and green,
+to blue where it does not move it at all. Pick the bone in the list under the brush, or **Alt-click** the model to
+pick the bone that holds the most there. Then drag over the model:
+
+| Field | Meaning |
+|---|---|
+| **Brush** | **Add** gives the bone more of what is under the brush (the other bones give it up, in proportion); **Remove** takes it away (to the other bones there, or to its parent where it was alone); **Smooth** evens the weights out with their neighbours. **Ctrl**-drag removes and **Shift**-drag smooths whatever the brush is set to. |
+| **Radius (m)** | How big the brush is, in metres on the model; **[** and **]** shrink and grow it. |
+| **Strength** | How far one dab goes, at the brush's centre (it falls off to nothing at its rim). |
+| **Mirror** | Paints the other side of the body too, for the bone of the other side (Left for Right). |
+| **Front faces only** | Leaves what faces away from you alone: painting a chest does not paint the back. |
+
+A stroke is one step of **Ctrl+Z**. Paint at a held moment of the [test motion](#test-motion) to fix a bend where it
+shows: the brush lands on the figure as it is posed. A stroke on the quick weights (before any are made) makes them
+the character's own. Each vertex keeps at most four bones.
+
 ### Test motion
 
 **Play** puts the figure through its range: arms up and bent, a reach forward, a kick with each leg, a bend and a

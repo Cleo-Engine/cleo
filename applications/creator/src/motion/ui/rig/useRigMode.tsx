@@ -22,6 +22,12 @@ import { buildRigSkin, type RigSkin } from '../../rig/skinFromRig';
 import type { MotionStage } from '../motionStage';
 import type { RigUiState } from './rigContext';
 import { RigLayer, type RigTool } from './RigLayer';
+import { WeightBrushLayer, type BrushHost } from './WeightBrushLayer';
+import { heatMaterial } from './heatView';
+import { mirrorWelds } from '../../rig/brush';
+import { weldMesh, type WeldMesh } from '../../rig/cpuSkin';
+import { DEFAULT_BRUSH, PaintSession, heatUvs, type BrushSettings } from '../../rig/paintSession';
+import { toWeld, weldGraph, type WeldGraph } from '../../rig/smoothWeights';
 
 // Rig mode: a character whose model came in static gets its skeleton and weights here. This hook owns the
 // mode's state -- the model read for rigging and baked into the character's space (rig/bake.ts), the skeleton
@@ -74,6 +80,11 @@ export interface RigMode {
 interface Source { files: File[]; parse: RiggedParse; materials: Material[] }
 
 const CENTRE_KEY = 'cleo_creator_rig_centre';
+const BRUSH_KEY = 'cleo_creator_rig_brush';
+const loadBrush = (): BrushSettings => {
+  try { const raw = JSON.parse(localStorage.getItem(BRUSH_KEY) ?? 'null'); if (raw && typeof raw === 'object') return { ...DEFAULT_BRUSH, ...raw }; } catch { /* default */ }
+  return DEFAULT_BRUSH;
+};
 /** How sharply a bone's pull falls off with distance (rig/autoWeights.ts). */
 const STIFFNESS = 4;
 
@@ -163,9 +174,17 @@ export function useRigMode(p: RigModeParams): RigMode {
   /** The test motion: playing, or held at a time; null: the figure at rest (and its skeleton drawn). */
   const [testing, setTesting] = useState<{ playing: boolean; time: number } | null>(null);
   useEffect(() => { setTesting(null); }, [p.subject, active]);
+  const loaded = useRef<{ bake: RigBake; source: Source; rigSkin: RigSkin | null; active: boolean; skinned: boolean } | null>(null);
   useEffect(() => {
     const s = p.stageRef.current;
     if (!s || !bake || !source || !rig) return;
+    const l = loaded.current;
+    // Only the weights changed (a stroke, a recompute): the shown models take them in place.
+    if (l && l.bake === bake && l.source === source && l.rigSkin === rigSkin && l.active === active && l.skinned && joints && rigSkin) {
+      s.updateJoints(joints);
+      return;
+    }
+    loaded.current = { bake, source, rigSkin, active, skinned: !!(rigSkin && joints) };
     const r = s.loadRigging({
       parts: bake.parts, materials: source.materials, min: bake.min, max: bake.max,
       ...(rigSkin && joints ? { skin: rigSkin.skin, joints } : {}),
@@ -265,12 +284,19 @@ export function useRigMode(p: RigModeParams): RigMode {
   const [centre, setCentreState] = useState(() => localStorage.getItem(CENTRE_KEY) !== '0');
   const setCentre = (on: boolean) => { setCentreState(on); try { localStorage.setItem(CENTRE_KEY, on ? '1' : '0'); } catch { /* quota */ } };
   const [markerTool, setMarkerTool] = useState(false);
+  /** Painting weights rather than editing bones. */
+  const [weightsTool, setWeightsToolState] = useState(false);
+  const [brush, setBrushState] = useState<BrushSettings>(loadBrush);
+  const setBrush = (b: BrushSettings) => { setBrushState(b); try { localStorage.setItem(BRUSH_KEY, JSON.stringify(b)); } catch { /* quota */ } };
   /** A marker asked for again from the Rig tab, ahead of the order. */
   const [replacing, setReplacing] = useState<MarkerId | null>(null);
   const humanoid = rig?.template === 'humanoid';
-  const tool: RigTool = !active || !rig || !bake || testing ? 'off'
+  const tool: RigTool = !active || !rig || !bake ? 'off'
+    : weightsTool && rig.bones.length && !markerTool ? 'weights'
+    : testing ? 'off'
     : humanoid && (!rig.bones.length || markerTool) ? 'markers'
     : rig.bones.length ? 'bones' : 'off';
+  const setWeightsTool = (on: boolean) => { setWeightsToolState(on && !!characterRef.current?.rig?.bones.length); if (on) setMarkerTool(false); };
   const nextMarker = rig ? MARKERS.find(m => !rig.markers[m]) ?? null : null;
   const placing: MarkerId | null = tool === 'markers' ? replacing ?? nextMarker : null;
   const centreX = bake ? (bake.min[0] + bake.max[0]) / 2 : 0;
@@ -325,10 +351,85 @@ export function useRigMode(p: RigModeParams): RigMode {
     setSelected(null);
   };
 
+  // --- The weight brush: the weights shown as heat, and strokes on them (rig/paintSession.ts) ---
+  const mesh = useMemo<WeldMesh | null>(() => (bake ? weldMesh(bake) : null), [bake]);
+  const graph = useMemo<WeldGraph | null>(() => (bake ? weldGraph(bake.parts, bake.weldCount) : null), [bake]);
+  const mirrorMap = useMemo(() => (bake && mesh ? mirrorWelds(mesh.pos, (bake.min[0] + bake.max[0]) / 2, bake.height * 0.004) : null), [bake, mesh]);
+  /** The bone painted: the picked one, else the first that weights anything. */
+  const paintBone = rig ? (rig.bones.find(b => b.id === selected)?.id ?? rig.bones.find((_, i) => rigSkin?.segments[i]?.length)?.id ?? null) : null;
+  /** The weights by slot as they are shown now (the stored ones, or the quick ones by joint, which is by bone). */
+  const shownWeights = (): { w: SlotWeights; table: string[] } | null => {
+    if (!bake || !joints || !rig) return null;
+    if (bound && rig.weights && weightsRef.current) return { w: weightsRef.current, table: rig.weights.bones };
+    return { w: toWeld(bake.parts, joints, bake.weldCount), table: rig.bones.map(b => b.id) };
+  };
+  useEffect(() => {
+    const s = p.stageRef.current;
+    if (!s) return;
+    if (tool !== 'weights' || !motionRig || !bake || !paintBone) { s.setHeat(null); return; }
+    let alive = true;
+    void heatMaterial().then(material => {
+      const shown = shownWeights();
+      if (!alive || !shown) return;
+      const uvs = heatUvs(bake.parts, shown.w, shown.table, paintBone);
+      if (s.hasHeat()) uvs.forEach((u, i) => s.updateHeat(i, u)); else s.setHeat({ uvs, material });
+    });
+    return () => { alive = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tool, paintBone, joints, motionRig, bake]);
+  /** The model to pick on (posed as on screen), kept until the weights or the pose change; a stroke paints on it. */
+  const session = useRef<PaintSession | null>(null);
+  const painting = useRef(false);
+  useEffect(() => { if (!painting.current) session.current = null; }, [joints, testing, bake, rigSkin]);
+  const sessionNow = (): PaintSession | null => {
+    if (session.current) return session.current;
+    const r = characterRef.current?.rig;
+    if (!r || !bake || !rigSkin || !joints || !mesh || !graph) return null;
+    session.current = new PaintSession({
+      mesh, graph, mirror: mirrorMap, parts: bake.parts, bones: r.bones, jointOf: rigSkin.jointOf,
+      weights: bound ? weightsRef.current : null, table: bound && r.weights ? r.weights.bones : null, fallback: joints,
+      mats: testing ? p.stageRef.current?.skinningMatrices() ?? null : null,
+    });
+    return session.current;
+  };
+  const brushHost: BrushHost = {
+    hover: (o, d) => sessionNow()?.hit(o, d)?.point ?? null,
+    begin: () => { const s = sessionNow(); if (!s || !paintBone || jobRef.current) return false; painting.current = true; return true; },
+    paint: (o, d, eye, mode) => {
+      const s = session.current, stage = p.stageRef.current;
+      if (!s || !paintBone || !bake) return null;
+      const hit = s.hit(o, d);
+      if (!hit) return null;
+      const parts = s.dab(hit.point, paintBone, { ...brush, mode }, eye);
+      for (const pi of parts) stage?.updateHeat(pi, heatUvs([bake.parts[pi]], s.weights, s.table, paintBone)[0], s.streams(pi));
+      return hit.point;
+    },
+    end: () => {
+      painting.current = false;
+      const s = session.current, prev = characterRef.current?.rig;
+      session.current = null;
+      if (!s || !prev || !bake) return;
+      const patch = s.patch();
+      if (!patch) return;
+      const tableChanged = !prev.weights || prev.weights.bones.join(',') !== s.table.join(',');
+      history.recordWeights('Paint the weights', [patch], s.fresh || tableChanged ? prev : undefined);
+      setWeights(s.weights);
+      if (s.fresh || tableChanged || prev.state !== 'bound') putRig({ ...prev, state: 'bound', weights: { bakeKey: bake.key, bones: s.table } });
+      setTick(x => x + 1);
+    },
+    pickBone: (o, d) => {
+      const s = sessionNow();
+      const hit = s?.hit(o, d);
+      const id = hit ? s!.boneAt(hit.weld) : null;
+      if (id) setSelected(id);
+    },
+  };
+
   const value: RigUiState = {
     available, active, setActive, rig, bake, busy, editRig, name: p.character?.name ?? 'The character',
     bound, making: !!jobRef.current, makeWeights: () => void makeWeights(), cancelWeights,
     testing, setTesting, testLength: romClip?.samplers[0]?.input.at(-1) ?? 0,
+    weightsTool: tool === 'weights', setWeightsTool, brush, setBrush, paintBone,
     selected, setSelected, centre, setCentre, tool, placing, setReplacing, markerTool, setMarkerTool,
     fit, chooseTemplate, startOver,
     setFingers: (n: FingerCount) => editRig(r => ({ ...r, fingers: n }), 'Fingers'),
@@ -348,6 +449,11 @@ export function useRigMode(p: RigModeParams): RigMode {
               onGrow={growFrom}
               onMissed={() => toast.info('Click on the model itself: the marker goes inside it, under the pointer.')} />
   );
+  const shortName = (id: string | null) => (id ? rig?.bones.find(b => b.id === id)?.name.replace(/^.*[:|]/, '') ?? null : null);
+  const brushOverlay = (
+    <WeightBrushLayer instance={p.instance} bus={p.bus} viewportRef={p.viewportRef} active={tool === 'weights'} brush={brush}
+                      boneLabel={shortName(paintBone)} host={brushHost} />
+  );
 
   const hint = !active || !rig ? null
     : busy ? `${busy}…`
@@ -355,6 +461,7 @@ export function useRigMode(p: RigModeParams): RigMode {
     : rig.state === 'pending' && !rig.template ? 'Rig ▸ Model: stand the model up, facing you; then Rig ▸ Skeleton makes its bones'
     : tool === 'markers' ? (placing ? 'Click on the model to place the marker · drag a placed marker to move it · orbit to see it from the side'
       : 'Every marker is placed: Rig ▸ Skeleton ▸ Make the skeleton')
+    : tool === 'weights' ? `Painting ${shortName(paintBone) ?? 'a bone'} · drag to add weight · Ctrl-drag takes it away · Shift-drag smooths · Alt-click picks the bone there · [ ] size · V bones`
     : tool === 'bones' ? 'Drag a joint to move it · Shift-drag moves what hangs from it · Ctrl-drag grows a bone · Delete removes the picked one'
     : null;
 
@@ -365,11 +472,14 @@ export function useRigMode(p: RigModeParams): RigMode {
   };
 
   return {
-    available, active, activeRef, setActive, value, overlay, hint, privateFiles, weightsVersion,
+    available, active, activeRef, setActive, value, overlay: <>{overlay}{brushOverlay}</>, hint, privateFiles, weightsVersion,
     undo: { undo: () => step('undo'), redo: () => step('redo'), canUndo: history.canUndo, canRedo: history.canRedo,
             undoLabel: history.undoLabel, redoLabel: history.redoLabel },
     hotkeys: {
       b: () => setActive(!activeRef.current),
+      v: () => setWeightsTool(!weightsTool),
+      '[': () => setBrush({ ...brush, radius: Math.max(0.005, brush.radius / 1.2) }),
+      ']': () => setBrush({ ...brush, radius: Math.min(1, brush.radius * 1.2) }),
       delete: removeSelected,
       backspace: removeSelected,
       escape: () => { if (replacing) setReplacing(null); else if (markerTool && rig?.bones.length) setMarkerTool(false); else if (selected) setSelected(null); else setActive(false); },

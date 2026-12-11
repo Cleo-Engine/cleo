@@ -28,7 +28,7 @@ export const MARKER_LABEL: Record<MarkerId, string> = {
   'wrist.R': 'Right wrist', 'elbow.R': 'Right elbow', 'knee.R': 'Right knee',
 };
 
-export type RigTool = 'markers' | 'bones' | 'off';
+export type RigTool = 'markers' | 'bones' | 'weights' | 'off';
 
 interface Props {
   instance: CleoEngine | null;
@@ -86,7 +86,7 @@ export function RigLayer(props: Props) {
       const { instance, viewportRef, bones: bs, markers: ms, selected, tool: t } = live.current;
       const svg = svgRef.current, el = viewportRef.current;
       const cam = instance?.scene?.activeCamera?.camera;
-      if (!svg || !el || !cam || t === 'off') { if (svg) svg.style.display = 'none'; return; }
+      if (!svg || !el || !cam || t === 'off' || t === 'weights') { if (svg) svg.style.display = 'none'; return; }
       svg.style.display = '';
       const rect = el.getBoundingClientRect();
       const vp = mat4.multiply(TMP_VP, cam.projectionMatrix, cam.viewMatrix);
@@ -212,6 +212,7 @@ export function RigLayer(props: Props) {
         }
         return;
       }
+      if (p.tool !== 'bones') return;
       const i = pickJoint(e);
       if (i < 0) return;
       e.preventDefault();
@@ -280,7 +281,7 @@ export function RigLayer(props: Props) {
     };
   }, [props.viewportRef]);
 
-  if (tool === 'off') return null;
+  if (tool === 'off' || tool === 'weights') return null;
   return (
     <>
       <svg ref={svgRef} className='pointer-events-none absolute inset-0 z-10 h-full w-full' style={{ display: 'none' }}>

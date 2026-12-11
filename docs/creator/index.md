@@ -57,6 +57,7 @@ in the [Studio](../studio/interface.md#menu-bar).
 | **M** | Motion: [Map mode](motion.md#map), the figure and its video side by side |
 | **B** | Motion: [Rig mode](motion.md#rig), for a character whose model came in without a skeleton |
 | **Delete** in Rig mode | Motion: remove the picked bone; **Shift**-drag a joint moves what hangs from it, **Ctrl**-drag grows a bone |
+| **V** in Rig mode | Motion: switch between the skeleton and [painting the weights](motion.md#brush); **[** / **]** size the brush, **Ctrl**-drag removes, **Shift**-drag smooths, **Alt**-click picks the bone |
 | **X** | FX: switch the gizmo between local and world axes |
 | **Delete** or **Backspace** | FX: remove the selected body |
 | **Esc** | FX: clear the selection. Motion: put a dragged pose back while dragging; else clear the picked joint; with none picked, end Map mode |

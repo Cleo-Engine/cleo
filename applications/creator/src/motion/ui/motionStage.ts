@@ -229,6 +229,7 @@ export class MotionStage {
       const node = new ModelNode(part.name, model);
       root.addChild(node);
       this.owned.push(model);
+      this.rigging.push({ node, model, geometry, part });
       if (skinned) this.models.push({ node, model: model as AnimatedModel });
     });
     this.world.addNode(root);
@@ -242,8 +243,84 @@ export class MotionStage {
     return this.rig;
   }
 
-  /** The character's parts as nodes, by part (rigging only): the weight view and the brush draw and pick on them. */
-  partNodes(): ModelNode[] { return (this.root?.children ?? []) as ModelNode[]; }
+  /** The character's parts as nodes, by part (rigging only). */
+  partNodes(): ModelNode[] { return this.rigging.map(p => p.node); }
+
+  /** The parts of a character being rigged, with their heat twins while the weights are shown. */
+  private rigging: { node: ModelNode; model: Model | AnimatedModel; geometry: Geometry; part: RigPart;
+                     heat?: { node: ModelNode; model: AnimatedModel; geometry: Geometry } }[] = [];
+
+  /**
+   * Show the weights (null: the model again): each skinned part drawn by a twin that shares its skin and weights,
+   * coloured by `uvs` (one per vertex, its u reading `material`'s ramp). The twins pose with the figure.
+   */
+  setHeat(heat: { uvs: Float32Array[]; material: Material } | null): void {
+    for (const p of this.rigging) {
+      if (p.heat) {
+        this.root?.removeChild(p.heat.node);
+        this.models = this.models.filter(m => m.node !== p.heat!.node);
+        const gone = p.heat.model;
+        requestAnimationFrame(() => requestAnimationFrame(() => gone.dispose()));
+        p.heat = undefined;
+      }
+      p.node.visible = true;
+    }
+    if (!heat || !this.root) return;
+    this.rigging.forEach((p, i) => {
+      const display = p.model as AnimatedModel;
+      if (!display.skin || !display.jointIndices || !display.jointWeights) return;
+      const geometry = new Geometry(p.part.positions, p.part.normals, heat.uvs[i], new Float32Array(0), new Float32Array(0), p.part.indices, false);
+      const model = new AnimatedModel(geometry, heat.material, display.skin, Float32Array.from(display.jointIndices), Float32Array.from(display.jointWeights), []);
+      const node = new ModelNode(`${p.part.name} · weights`, model);
+      this.root!.addChild(node);
+      p.node.visible = false;
+      p.heat = { node, model, geometry };
+      this.models.push({ node, model });
+    });
+    if (this.lastClip) this.show(this.lastClip.clip, this.lastClip.loop, this.lastClip.time);
+  }
+
+  /** Whether the weights are shown (setHeat). */
+  hasHeat(): boolean { return this.rigging.some(p => p.heat); }
+
+  /** A part's heat colours (and its weights, when they changed) put on its twin at once, as a brush paints. */
+  updateHeat(part: number, uvs: Float32Array, joints?: { indices: Float32Array; weights: Float32Array }): void {
+    const p = this.rigging[part], h = p?.heat;
+    if (!h) return;
+    h.geometry.uvs.set(uvs);
+    h.node.initializeModel();
+    if (joints) h.model.setJointWeights(joints.indices, joints.weights, 0);
+  }
+
+  /** Every part's weights changed in place (a stroke ended): the shown models take them without being rebuilt. */
+  updateJoints(joints: { indices: Float32Array; weights: Float32Array }[]): void {
+    this.rigging.forEach((p, i) => {
+      const j = joints[i];
+      if (!j) return;
+      if (p.model instanceof AnimatedModel && p.model.jointIndices?.length === j.indices.length) p.model.setJointWeights(j.indices, j.weights, 0);
+      if (p.heat && p.heat.model.jointIndices?.length === j.indices.length) p.heat.model.setJointWeights(j.indices, j.weights, 0);
+    });
+  }
+
+  /** The model the pose is read from: the first one drawn (a heat twin while the weights are shown). */
+  private body(): { node: ModelNode; model: AnimatedModel } | undefined {
+    return this.models.find(m => m.node.visible) ?? this.models[0];
+  }
+
+  /** The skinning matrix of every joint right now (joint global x inverse bind, 16 each): the pose on screen. */
+  skinningMatrices(): Float32Array | null {
+    const body = this.body();
+    const animator = body?.node.animator, skin = body?.model.skin as Skin | undefined;
+    if (!animator || !skin) return null;
+    const out = new Float32Array(skin.joints.length * 16);
+    const m = mat4.create();
+    skin.joints.forEach((j, i) => {
+      const jm = animator.getJointModelMatrix(i);
+      if (jm) mat4.multiply(m, jm as mat4, j.inverseBindMatrix); else mat4.identity(m);
+      out.set(m, i * 16);
+    });
+    return out;
+  }
 
   /** Take the character off the stage; the models it made are let go a few frames on (a frame in flight may still draw them). */
   private clear(): void {
@@ -251,13 +328,19 @@ export class MotionStage {
     this.root = null;
     this.models = [];
     this.attached = [];
-    const gone = this.owned;
+    const gone = [...this.owned, ...this.rigging.flatMap(p => (p.heat ? [p.heat.model] : []))];
     this.owned = [];
+    this.rigging = [];
+    this.lastClip = null;
     if (gone.length) requestAnimationFrame(() => requestAnimationFrame(() => { for (const m of gone) m.dispose(); }));
   }
 
+  /** The clip last shown, so models made after it (the heat twins) show it too. */
+  private lastClip: { clip: BakedClip; loop: boolean; time?: number } | null = null;
+
   /** Play a baked clip on every part of the character, from the start (or held at `time`). */
   show(clip: BakedClip, loop: boolean, time?: number): void {
+    this.lastClip = { clip, loop, time };
     for (const { node, model } of this.models) {
       const animator = node.animator;
       if (!animator) continue;
@@ -312,7 +395,7 @@ export class MotionStage {
   /** Every joint's position in the scene right now, by bone name: the pose on screen (Match pose pins them). */
   jointWorld(): Map<string, vec3> {
     const out = new Map<string, vec3>();
-    const body = this.models[0];
+    const body = this.body();
     const animator = body?.node.animator;
     const skin = body?.model.skin as Skin | undefined;
     if (!body || !animator || !skin) return out;
@@ -336,7 +419,7 @@ export class MotionStage {
 
   /** Per frame: carry the attached parts with their bones. */
   private tick(): void {
-    const body = this.models[0];
+    const body = this.body();
     const animator = body?.node.animator;
     const skin = body?.model.skin as Skin | undefined;
     if (!body || !animator || !skin) return;

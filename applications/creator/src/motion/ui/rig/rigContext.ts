@@ -2,6 +2,7 @@ import { createContext, useContext } from 'react';
 import type { CharacterRig, FingerCount, MarkerId, RigTemplate } from '../../rig/rigDoc';
 import type { RigBake } from '../../rig/bake';
 import type { RigTool } from './RigLayer';
+import type { BrushSettings } from '../../rig/paintSession';
 
 // Rig mode's shared state, for the Rig tab and the viewport layers (useRigMode.tsx owns it). Kept apart from
 // the motion's context: rigging is its own job, with its own undo history.
@@ -58,6 +59,13 @@ export interface RigUiState {
   setTesting: (t: { playing: boolean; time: number } | null) => void;
   /** The test motion's length, seconds. */
   testLength: number;
+  /** Painting weights (rather than editing bones). */
+  weightsTool: boolean;
+  setWeightsTool: (on: boolean) => void;
+  brush: BrushSettings;
+  setBrush: (b: BrushSettings) => void;
+  /** The bone the brush paints (the picked one, or the first that weights anything). */
+  paintBone: string | null;
 }
 
 export const RigCtx = createContext<RigUiState | null>(null);
