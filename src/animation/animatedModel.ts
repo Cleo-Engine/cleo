@@ -9,6 +9,7 @@ import type { IkRig } from './ik';
 import type { RagdollProfile } from '../physics/ragdollProfile';
 import type { ReactionSets } from '../physics/reactive/reactionSet';
 import { parseSkinnedCloth, type SkinnedClothData } from '../physics/cloth/skinnedClothData';
+import { maskMorphVertices, morphMaxLengths, parseMorphTargets, serializeMorphTargets, type MorphTargets } from './morphTargets';
 
 // Animation data structures based on GLTF specification
 export interface AnimationSampler {
@@ -101,6 +102,11 @@ export interface Skin {
      * the reaction sets authored on the rig, poses resolved. Absent: the built-in default set.
      */
     reactionSets?: ReactionSets;
+    /**
+     * A stand-in skeleton (one identity joint) given to a mesh that has morphs but no skin, so it draws and
+     * animates like every other animated model. Studio hides the rig tools for it.
+     */
+    morphOnly?: boolean;
 }
 
 /** One attach point: a bone (by NAME) plus a local offset from it. */
@@ -171,6 +177,15 @@ export class AnimatedModel {
      * free each is of the skin. Plain JSON, carried through serialize/parse. Null: none.
      */
     public skinnedCloth: SkinnedClothData | null = null;
+
+    /** This mesh's morphs (src/animation/morphTargets.ts), or null. */
+    private _morphs: MorphTargets | null = null;
+    private _morphMaxLengths: Float32Array | null = null;
+    /**
+     * The weight each morph rests at, by morph NAME (the asset's own look: a body shape, a resting smile). Absent
+     * names rest at 0. Plain JSON, carried through serialize/parse.
+     */
+    public morphDefaults: Record<string, number> = {};
 
     private _isAnimated: boolean = false;
     
@@ -391,6 +406,7 @@ export class AnimatedModel {
                 ragdollProfile: data.skin.ragdollProfile && Array.isArray(data.skin.ragdollProfile.parts) ? data.skin.ragdollProfile : undefined,
                 // Plain JSON too; the reactions read it through parseReactionSets.
                 reactionSets: data.skin.reactionSets && Array.isArray(data.skin.reactionSets.sets) ? data.skin.reactionSets : undefined,
+                ...(data.skin.morphOnly ? { morphOnly: true } : {}),
             };
         }
         
@@ -414,6 +430,8 @@ export class AnimatedModel {
         
         const model = new AnimatedModel(geometry, materials, skin, jointIndices, jointWeights, animations, submeshes);
         model.skinnedCloth = parseSkinnedCloth(data.skinnedCloth);
+        model.morphTargets = parseMorphTargets(data.morphs);
+        model.morphDefaults = parseMorphDefaults(data.morphDefaults);
         return model;
     }
 
@@ -583,6 +601,7 @@ export class AnimatedModel {
                 ...(this._skin.sockets?.length ? { sockets: this._skin.sockets } : {}),
                 ...(this._skin.ragdollProfile?.parts?.length ? { ragdollProfile: this._skin.ragdollProfile } : {}),
                 ...(this._skin.reactionSets?.sets?.length ? { reactionSets: this._skin.reactionSets } : {}),
+                ...(this._skin.morphOnly ? { morphOnly: true } : {}),
             };
         }
         
@@ -610,6 +629,10 @@ export class AnimatedModel {
             out.materials = materials;
             out.submeshes = this._submeshes.map(s => ({ start: s.start, count: s.count }));
         }
+        // Last and only when present, so a model without morphs serializes (and hashes) exactly as before.
+        if (this._morphs) out.morphs = serializeMorphTargets(this._morphs);
+        const defaults = parseMorphDefaults(this.morphDefaults);
+        if (Object.keys(defaults).length) out.morphDefaults = defaults;
         return out;
     }
     
@@ -694,6 +717,28 @@ export class AnimatedModel {
     public get jointWeights(): Float32Array | null { return this._jointWeights; }
     public get animations(): Animation[] { return this._animations; }
 
+    /** This mesh's morphs, or null. Set to replace them; entries naming a vertex the mesh lacks are dropped. */
+    public get morphTargets(): MorphTargets | null { return this._morphs; }
+    public set morphTargets(morphs: MorphTargets | null) {
+        this._morphMaxLengths = null;
+        if (!morphs || !morphs.names.length) { this._morphs = null; return; }
+        const vertexCount = this._geometry.vertexCount;
+        let bad = 0;
+        for (const v of morphs.vertices) if (v >= vertexCount) bad++;
+        if (bad) {
+            Logger.warn(`Morphs name ${bad} vertices past this mesh's ${vertexCount}: those entries are dropped`, 'Model');
+            morphs = maskMorphOutside(morphs, vertexCount);
+        }
+        this._morphs = morphs;
+    }
+    /** True when this mesh has morphs. */
+    public get hasMorphs(): boolean { return !!this._morphs; }
+    /** Per morph, the longest position delta (cached): how far its full weight moves any vertex. */
+    public get morphMaxLengths(): Float32Array {
+        if (!this._morphMaxLengths) this._morphMaxLengths = this._morphs ? morphMaxLengths(this._morphs) : new Float32Array(0);
+        return this._morphMaxLengths;
+    }
+
     /**
      * Add an animation clip at runtime, de-duplicating its name so it stays selectable by name. The
      * clip is immediately playable.
@@ -756,4 +801,17 @@ export class AnimatedModel {
     public getAnimationByIndex(index: number): Animation | undefined {
         return this._animations[index];
     }
+}
+
+/** Morph default weights read tolerantly: finite numbers by name, zeros left out. */
+export function parseMorphDefaults(data: unknown): Record<string, number> {
+    const out: Record<string, number> = {};
+    if (!data || typeof data !== 'object') return out;
+    for (const [name, w] of Object.entries(data as Record<string, unknown>))
+        if (typeof w === 'number' && Number.isFinite(w) && w !== 0) out[name] = w;
+    return out;
+}
+
+function maskMorphOutside(m: MorphTargets, vertexCount: number): MorphTargets {
+    return maskMorphVertices(m, v => v < vertexCount);
 }
