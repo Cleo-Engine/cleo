@@ -3,6 +3,7 @@ import { useCleoEngine } from '../EngineContext'
 import { useAssetLibrary } from '../AssetLibraryContext'
 import { pinKey, useCreatorPins } from '../creator/creatorPins'
 import type { AnimationAsset, StoredClip } from '../../utils/animationAssets'
+import { takeRequestedClip } from './clipSelection'
 
 // The Clip Player session: which `.anim` the active tab shows, and which of its clips is on screen.
 //
@@ -33,7 +34,7 @@ export function useClip(): ClipContextValue {
 }
 
 export function ClipProvider({ children }: { children: React.ReactNode }) {
-  const { editingAnimationId } = useCleoEngine()
+  const { editingAnimationId, eventEmitter } = useCleoEngine()
   const { animations } = useAssetLibrary()
   const pins = useCreatorPins()
   const [clipName, setClipName] = useState<string | null>(null)
@@ -46,10 +47,24 @@ export function ClipProvider({ children }: { children: React.ReactNode }) {
   // Keep the selection while the asset still has that clip; otherwise fall back to its first. Keyed on the
   // clip NAMES, so an events edit (which replaces the asset object) never resets it.
   const names = asset?.clips.map(c => c.name).join('\n') ?? ''
+  // A clip picked in the Clips list wins (clipSelection.ts): the tab was pointed at its asset to show it.
   useEffect(() => {
-    setClipName(prev => (asset && asset.clips.some(c => c.name === prev) ? prev : asset?.clips[0]?.name ?? null))
+    const asked = takeRequestedClip(editingAnimationId)
+    setClipName(prev => {
+      if (asset && asked && asset.clips.some(c => c.name === asked)) return asked
+      return asset && asset.clips.some(c => c.name === prev) ? prev : asset?.clips[0]?.name ?? null
+    })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editingAnimationId, names])
+
+  // A clip of the asset already on screen, picked in the Clips list.
+  useEffect(() => {
+    const onSelect = (e: { animationId?: string; clipName?: string } | undefined) => {
+      if (e?.clipName && e.animationId === editingAnimationId) { takeRequestedClip(e.animationId); setClipName(e.clipName) }
+    }
+    eventEmitter.on('CLIP_SELECT', onSelect)
+    return () => { eventEmitter.off('CLIP_SELECT', onSelect) }
+  }, [eventEmitter, editingAnimationId])
 
   // Re-resolved by NAME rather than held by reference: every write replaces the clip object.
   const clip = useMemo(

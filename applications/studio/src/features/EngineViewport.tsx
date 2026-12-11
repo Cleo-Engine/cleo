@@ -34,14 +34,15 @@ import TilemapBrush from "./tilemap/TilemapBrush";
 import TilemapToolbar from "./tilemap/TilemapToolbar";
 import DebugOverlay from "./logger/DebugOverlay";
 import AnimationSkeletonTool from "./animation/AnimationSkeletonTool";
+import { usePoseEdit } from "./rig/poseEditStore";
 import AnimationPlayer from "./animation/AnimationPlayer";
 import DebugVisibilityMenu from "./DebugVisibilityMenu";
 import PlayFullscreenButton, { canPlayFullscreen } from "./PlayFullscreenButton";
 import PreviewShapeSwitch from './PreviewShapeSwitch';
 import DebugSkeletonOverlay from "./DebugSkeletonOverlay";
 import DebugAnimationOverlay from "./DebugAnimationOverlay";
-import { useStateMachine } from "./animation/StateMachineContext";
-import { SegmentedControl, Select, useContextMenu } from "@cleo/app-kit/ui";
+
+import { Select, useContextMenu } from "@cleo/app-kit/ui";
 import { useSceneNodeActions } from "./sceneInspector/useSceneNodeActions";
 import { actionTargets, clickedSelection, selectSet, subscribePanelSelection } from "./sceneInspector/panelSelection";
 import { instantiateTemplate } from "../utils/templates";
@@ -138,16 +139,13 @@ export default function EngineViewport() {
     const liveRef = useRef({ editorScene, editorMode, activeTabId, isPlayMode: false, models, materials, animations });
     const { selectedNode, isGizmoDragging, gizmoMode, setGizmoMode, gizmoSpace, setGizmoSpace } = useSelection();
     const { isPlayMode, isSimulating } = usePlayback();
-    const { graphView, setGraphView } = useStateMachine();
+    // Which pose the Animator's Poses section is editing, if any: its bones show while one is.
+    const poseEdit = usePoseEdit();
     liveRef.current = { editorScene, editorMode, activeTabId, isPlayMode, models, materials, animations };
 
-    // The animation state machine's graph covers the canvas, so viewport chrome (gizmo modes, 2D/3D,
-    // the eye menu) has nothing to act on. The AI graphs need no equivalent: they live in their own
-    // tab, whose mode is already MODE_RENDERS_VIEWPORT: false.
-    const hideForGraph = editorMode === 'stateMachine' && graphView;
     // Viewport chrome only means something over a render: modes that replace the canvas with their own
     // full-panel editor (script, tileset) get none of it, and neither does the loading splash.
-    const overRender = MODE_RENDERS_VIEWPORT[editorMode] && isSceneReady && !hideForGraph;
+    const overRender = MODE_RENDERS_VIEWPORT[editorMode] && isSceneReady;
     // The view axes gizmo: a 3D scene or template being edited (not Play, not a 2D view).
     const viewAxesShown = !!overRender && !isPlayMode && viewDimension === '3D' && (editorMode === 'scene' || editorMode === 'template');
     // Modes whose viewport is a brush surface or a settings preview rather than a scene to arrange.
@@ -1310,37 +1308,32 @@ export default function EngineViewport() {
                 <LandscapeBrush viewportRef={viewportRef} />
                 <LandscapeToolbar />
             </>}
-            {/* The state graph is a full-canvas view, so everything that belongs to the 3D preview steps
-                aside for it — including the transport, which sits at z-20 against the graph's z-10 and would
-                otherwise float on top of it. The Animations|Graph switch is the way back and lives on the
-                graph's own toolbar while it is up. This is the only mode left with that conflict: the
-                Animation Field editor is a bottom-panel tab, so it floats nothing over the viewport. */}
-            {editorMode === 'stateMachine' && !graphView && <>
-                <div data-cleo-overlay className='absolute top-2 left-2 z-20' onMouseDown={e => e.stopPropagation()}>
-                    <SegmentedControl<'3d' | 'graph'>
-                        options={[
-                            { value: '3d', label: 'Animations', doc: 'studio/animation#the-animator::Animations' },
-                            { value: 'graph', label: 'Graph', doc: 'studio/animation#the-animator::Graph' },
-                        ]}
-                        value='3d'
-                        onChange={v => setGraphView(v === 'graph')} />
-                </div>
-                <AnimationSkeletonTool viewportRef={viewportRef} />
+            {/* The Animator's preview: the graph is a dock panel of its own beside this one (animGraph), so the
+                character plays here while the graph is edited, and the transport's Test runs the graph on it. */}
+            {editorMode === 'stateMachine' && <>
+                {/* The bones only while a pose is edited (its joints are what the pose gizmo turns): otherwise the
+                    character is what the Animator shows. */}
+                <AnimationSkeletonTool viewportRef={viewportRef} visible={!!poseEdit.editing} />
                 <AnimationPlayer />
                 <SocketPreviews />
                 {/* The pose mode's gizmo: turns a bone of the pose being edited (Poses, in the inspector). */}
                 <PoseGizmo viewportRef={viewportRef} />
             </>}
 
-            {/* The rig editor draws the same bone overlay and drives the same transport, over a preview
-                character rather than the model a node happened to select. No graph toggle: a rig has no
-                state machine. */}
+            {/* A rig tab, in either of its views: the Character Animation workspace's Overview (the character playing,
+                as it is) and its Skeleton part (the bones drawn and picked, sockets, poses, ragdoll and reactions). One
+                block, so the transport stays mounted across a switch between the two: remounting it would stop the clip
+                and put the character in bind pose. */}
+            {(editorMode === 'rig' || editorMode === 'animOverview') && <>
+                <AnimationPlayer />
+                <SocketPreviews />
+            </>}
+            {/* The Skeleton part draws the same bone overlay as the Animator, over a preview character rather than the
+                model a node happened to select. */}
             {editorMode === 'rig' && <>
                 <AnimationSkeletonTool viewportRef={viewportRef} />
-                <AnimationPlayer />
                 {/* Sockets are authored here: their preview models ride on them, and the gizmo drags
                     the one selected in the Sockets panel. */}
-                <SocketPreviews />
                 <SocketGizmo viewportRef={viewportRef} />
                 <PoseGizmo viewportRef={viewportRef} />
                 {/* The rig's ragdoll: colliders and joint limits on the preview, and its test fall. */}
@@ -1349,24 +1342,13 @@ export default function EngineViewport() {
                 <ReactionBench viewportRef={viewportRef} />
             </>}
 
-            {/* The Clip Player draws the same bone overlay, but NOT `AnimationPlayer`: its transport is a
-                dock panel (`clipTimeline`), because the timeline is the work surface here rather than a
-                control floating over one. Two transports would also fight over the same animator. */}
-            {/* The animation field previews a character too, and its bones are what the blend is posing —
-                so they are drawn here unconditionally, like the three modes above, rather than only when the
-                Skeletons debug toggle happens to be on. Not pickable: no panel in this mode shows a bone
-                selection. */}
-            {editorMode === 'animationField' && <>
-                <AnimationSkeletonTool viewportRef={viewportRef} targetId={animationFieldTargetId} pickable={false} />
-                <SocketPreviews targetId={animationFieldTargetId} />
-            </>}
-
+            {/* The blend space and the Clips part show the character as it moves, without its bones: the bones are the
+                Skeleton part's subject. Neither mounts AnimationPlayer: the Clips part's transport is a dock panel
+                (`clipTimeline`) and the blend space's is under its plot; two transports would fight over one animator. */}
+            {editorMode === 'animationField' && <SocketPreviews targetId={animationFieldTargetId} />}
             {/* The Clip Player plays a clip on an editor-owned preview character; nothing in its scene is
                 edited, so the scene gizmo stays off here too (`showGizmo`). */}
-            {editorMode === 'animation' && <>
-                <AnimationSkeletonTool viewportRef={viewportRef} />
-                <SocketPreviews />
-            </>}
+            {editorMode === 'animation' && <SocketPreviews />}
         </div>
     );
 }

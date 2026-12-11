@@ -159,7 +159,7 @@ export type AssetDeps = {
   enterAnimationFieldEditor: (id?: string) => void
   enterTilesetEditor: (id?: string) => void
   enterAiBrainEditor: (id?: string) => void
-  enterRigEditor: (id?: string) => void
+  enterRigEditor: (id?: string, adoptTabId?: string, view?: 'overview' | 'skeleton') => void
   openAnimController: (id: string) => void
   enterClipEditor: (id?: string) => void
   enterTextureEditor: (id?: string) => void
@@ -841,7 +841,7 @@ export function openAsset(kind: AssetKind, id: string, deps: AssetDeps): boolean
         Logger.warn(`${KIND_LABEL[kind]} "${asset?.name ?? id}" has no rig to open it in`, 'Studio')
         return false
       }
-      deps.enterRigEditor(asset.rigId)
+      deps.enterRigEditor(asset.rigId, undefined, 'skeleton')
       deps.emit('FOCUS_RIG_ASSET', { kind, id })
       return true
     }

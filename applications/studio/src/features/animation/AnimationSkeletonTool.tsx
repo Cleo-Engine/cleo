@@ -27,9 +27,18 @@ interface Props {
   targetId?: string | null
   /** Whether clicking a joint selects it. Off where no panel shows a bone selection. Default true. */
   pickable?: boolean
+  /**
+   * Whether the bones are drawn (and picked) at all. Off, the tool still holds the overlay slot (nothing else draws
+   * bones in this mode) but leaves it empty: the Animator shows the character, and its bones only while a pose is
+   * edited. Default true.
+   */
+  visible?: boolean
 }
 
-export default function AnimationSkeletonTool({ viewportRef, targetId, pickable = true }: Props) {
+export default function AnimationSkeletonTool({ viewportRef, targetId, pickable: pickableProp = true, visible = true }: Props) {
+  const pickable = pickableProp && visible
+  const visibleRef = useRef(visible)
+  visibleRef.current = visible
   const { instance, editorScene, skeletonTargetId: contextTargetId, eventEmitter } = useCleoEngine()
   const skeletonTargetId = targetId !== undefined ? targetId : contextTargetId
 
@@ -90,6 +99,11 @@ export default function AnimationSkeletonTool({ viewportRef, targetId, pickable 
     const camWorld = Vec.mat4.create()
 
     const tick = () => {
+      if (!visibleRef.current) {
+        instance.renderer.setSkeletonOverlay(null)
+        raf = requestAnimationFrame(tick)
+        return
+      }
       const target = getAnimationTarget(editorScene, skeletonTargetId)
       // The camera's orientation: every circle is turned to face it.
       const viewCam = instance.scene?.activeCamera?.camera

@@ -2,11 +2,12 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useCleoEngine } from '../EngineContext'
 import { useAnimationField } from './AnimationFieldContext'
 import { clamp } from '@cleo/app-kit/utils/math';
-import { Button } from '@cleo/app-kit/ui'
+import { Button, cn } from '@cleo/app-kit/ui'
+import { useAssetLibrary } from '../AssetLibraryContext'
+import { CLIP_DRAG_TYPE, readClipDrag } from '../animation/clipDrag'
 
-// The blend-space plot: the Animation Field mode's work surface, docked as the "Blend Space" tab in the
-// bottom strip beside Logger and Assets (see panels.tsx / DockLayout.tsx) so the viewport stays clear for
-// the pose it is authoring against. Hand-rolled SVG because a sample's position IS its data, in real axis
+// The blend-space plot: the Animation Field mode's work surface, docked beside the viewport (the "Blend Space"
+// panel, see panels.tsx / DockLayout.tsx) so the character it mixes plays next to it, as the Animator's graph does. Hand-rolled SVG because a sample's position IS its data, in real axis
 // units. Drag a sample to move it in axis space; drag anywhere else to move the probe.
 
 const PAD = { left: 56, right: 20, top: 20, bottom: 44 }
@@ -15,6 +16,9 @@ const GRAB_RADIUS = 14
 
 export default function FieldGraph() {
   const { editorMode } = useCleoEngine()
+  const { animations } = useAssetLibrary()
+  // A drag of a clip over the plot (onDrop): its outline lights up.
+  const [dropping, setDropping] = useState(false)
   const { field, clips, weights, probe, setProbe, setSample, addSample, selected, setSelected, removeSample, sampleInfo } = useAnimationField()
 
   const boxRef = useRef<HTMLDivElement | null>(null)
@@ -107,6 +111,19 @@ export default function FieldGraph() {
     window.addEventListener('pointerup', up)
   }
 
+  // A clip dragged from the Clips panel (or a .anim from Assets): a sample playing it where it was dropped.
+  const takesDrag = (e: React.DragEvent) => e.dataTransfer.types.includes(CLIP_DRAG_TYPE) || e.dataTransfer.types.includes('text/cleo-animation')
+  const onDrop = (e: React.DragEvent) => {
+    setDropping(false)
+    const el = boxRef.current
+    if (!el || !takesDrag(e)) return
+    e.preventDefault()
+    const clip = readClipDrag(e.dataTransfer, clips, animations)
+    if (!clip) return
+    const rect = el.getBoundingClientRect()
+    addSample({ x: ux(e.clientX, rect), y: uy(e.clientY, rect) }, clip)
+  }
+
   const onDoubleClick = (e: React.MouseEvent) => {
     const el = boxRef.current
     if (!el) return
@@ -128,10 +145,13 @@ export default function FieldGraph() {
         <span className='text-dim'>·</span>
         <span>{is2D ? '2D' : '1D'} blend space</span>
         <span className='text-dim'>·</span>
-        <span className='text-dim'>double-click to add · drag a point to move it · drag elsewhere to preview</span>
+        <span className='text-dim'>drag a clip in from Clips, or double-click, to add · drag a point to move it · drag elsewhere to preview</span>
       </div>
 
-      <div ref={measure} className='relative mx-3 mb-3 flex-1 rounded border border-border bg-surface-raised/80 shadow-panel'>
+      <div ref={measure} className={cn('relative mx-3 mb-3 flex-1 rounded border bg-surface-raised/80 shadow-panel', dropping ? 'border-accent ring-2 ring-accent/40' : 'border-border')}
+        onDragOver={e => { if (!takesDrag(e)) return; e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; setDropping(true) }}
+        onDragLeave={e => { if (!(e.currentTarget as Element).contains(e.relatedTarget as globalThis.Node | null)) setDropping(false) }}
+        onDrop={onDrop}>
         <svg
           width='100%' height='100%'
           className='cursor-crosshair'

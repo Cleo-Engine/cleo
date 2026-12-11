@@ -23,7 +23,7 @@ function NoField() {
 export default function AnimationFieldPanel() {
   const {
     field, clips, clipDurations, target, weights, selected, setSelected, poses, sampleInfo, setSampleSource,
-    setName, setMode, setAxis, setWeightSmoothing, addSample, setSample, removeSample, save, dirty,
+    setName, setMode, setAxis, setWeightSmoothing, addSample, setSample, removeSample,
   } = useAnimationField()
 
   if (!field) return <NoField />
@@ -68,13 +68,6 @@ export default function AnimationFieldPanel() {
 
   return (
     <div className='flex h-full w-full flex-col overflow-y-auto bg-surface-raised text-fg'>
-      <div className='border-b border-border p-2'>
-        <Button variant='primary' size='sm' className='w-full' onClick={save}
-          title='Write this field to the library and refresh every animation state playing it'>
-          Save Field{dirty ? ' •' : ''}
-        </Button>
-      </div>
-
       <Collapsable title='Field' defaultOpen>
         <div className='flex flex-col gap-2 p-2'>
           <label className='flex items-center gap-1'>
@@ -100,7 +93,7 @@ export default function AnimationFieldPanel() {
         </div>
       </Collapsable>
 
-      <Collapsable title='Smoothing' defaultOpen>
+      <Collapsable title='Smoothing' defaultOpen={false}>
         <div className='flex flex-col gap-2 p-2'>
           {/* This block is the answer to a blend that vibrates. The parameters driving a field are MEASURED —
               a body's speed, a heading off the physics solver — and carry frame-to-frame noise that lands in
@@ -146,10 +139,27 @@ export default function AnimationFieldPanel() {
             const outlier = isOutlier(length)
             const offX = outside(s.x, field.xAxis)
             const offY = is2D && outside(s.y ?? 0, field.yAxis)
+            const warned = outlier || offX || offY || !!coincidentWith[i] || missing
+            // A sample not selected is one line: what it plays, where, and how much of it is in the mix now. Click it
+            // (or its point on the plot) for the rest.
+            if (selected !== i) {
+              return (
+                <button key={i} type='button' onClick={() => setSelected(i)}
+                  className='flex items-center gap-1.5 rounded border border-control px-1.5 py-1 text-left hover:bg-control'
+                  title={warned ? 'Something needs a look: select it to see what' : 'Select it to change it'}>
+                  <span className={cn('min-w-0 flex-1 truncate text-ui', s.clipName ? 'text-fg' : 'text-dim')}>{info.label || s.clipName || '(no clip)'}</span>
+                  {warned && <span className='shrink-0 text-ui-xs text-warning'>⚠</span>}
+                  <span className='shrink-0 text-ui-xs tabular-nums text-dim'>{is2D ? `${s.x}, ${s.y ?? 0}` : s.x}</span>
+                  <span className='relative h-1.5 w-[40px] shrink-0 overflow-hidden rounded bg-control' title={`${(w * 100).toFixed(0)}% at the preview point`}>
+                    <span className='absolute inset-y-0 left-0 bg-highlight' style={{ width: `${Math.round(w * 100)}%` }} />
+                  </span>
+                </button>
+              )
+            }
             return (
               <div
                 key={i}
-                className={`flex flex-col gap-1 rounded border p-1.5 ${selected === i ? 'border-selected' : 'border-control'}`}
+                className='flex flex-col gap-1 rounded border border-accent/50 bg-accent/5 p-1.5'
                 onClick={() => setSelected(i)}>
                 <div className='flex items-center gap-1'>
                   {/* A sample plays a clip or HOLDS a pose: a pose's variants (an aim pose's directions) are

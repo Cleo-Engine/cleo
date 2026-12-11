@@ -22,7 +22,7 @@ import { describeChange, logDirtyMark, logDirtyClear, logDirtySkip } from "../ut
 import { isEditorOwnedChange } from "../utils/editorOwned";
 import { ensureTranslatorFor, prepareSceneShaders, engineShaderProgress, ensureScenePrograms, sceneProgramSource, type CountedShaders, type SpawnableSource, type EffectSource } from "../utils/sceneShaders";
 import { setUITheme, setUIStrings, setUIHostLocale, resetScriptModules, addScriptModuleSources, nextFrame, ForceFieldNode, setMovieRender, engineEventBus, parseRuntimeScene, setSaveStore, resetSaveSession, beginSaveSessionFrom, particleCopiesOf, precompileTemplateScripts, effectsNamedIn } from "cleo";
-import type { SaveDocument } from "cleo";
+import type { SaveDocument, AnimationStateMachine } from "cleo";
 import { playSaveStore, type PlaySavesConfig } from "./saves/playSaves";
 import { dimensionLookPatch, overlayDimensionOf } from "../utils/sceneDimension";
 import { bringAutoloads, clearAutoloads, CleoEngine, Scene, InputSystem, DEFAULT_INPUT_MAP, parseInputMap, cloneInputMap, Model, Geometry, Material, CustomMaterial, TerrainMaterial, FOLIAGE_STARTER, Terrain, allTerrainFoliageRules, Node, ModelNode, CameraNode, AnimatedModel, TextureManager, AudioManager, Logger, Loader, buildBoneMapping, mappingReport, retargetAnimation, describeRetarget, setGameHost, registerTemplates, registerAssetTable, disposeModelSubtree, foliageRuleKey, assetGraph, assetKey, markEditorOwned, isEditorOwnedName, LandscapeNode, UIRootNode, isUINodeType } from "cleo";
@@ -40,7 +40,7 @@ import {
   updateTerrainPreviewMapping, terrainPreviewSphere, elevationLegend,
   type PreviewShape, type TerrainPreview,
 } from './demoScene/previewShapes';
-import { createAnimationEditorScene } from './demoScene/createAnimationEditorScene';
+import { createCharacterPreviewScene } from './demoScene/createAnimationEditorScene';
 import { createAssetEditScene, yieldPreviewLight } from './demoScene/createAssetEditScene';
 import { parseByType, regenerateIds, stripDebug } from "../utils/nodeSubtree";
 import { cryptoRandomId } from "../utils/ids";
@@ -102,10 +102,10 @@ import { copyBaseName } from "./assets/duplicatePlan";
 import type { TextureAsset } from "../utils/textureAssets";
 import { groupImportFiles } from "../utils/importGrouping";
 import {
-  normalizeRootScale, meshBoundsRadius, combineBounds, awaitSubtreeTexturesReady, captureMaterialSphere,
+  normalizeRootScale, meshBoundsRadius, awaitSubtreeTexturesReady, captureMaterialSphere,
   renderModelAssetThumbnail,
   setThumbnailDirtySuppressor, bakeModelImpostor, impostorTextureId, IMPOSTOR_SIZE } from "../utils/modelThumbnails";
-import { parseBundleToRoot, type UnresolvedTexture } from "../utils/modelImport";
+import { NoMeshError, parseBundleToRoot, type UnresolvedTexture } from "../utils/modelImport";
 import { isValidGrouping, compactGroups, type PartInfo } from "../utils/submeshGroups";
 import { readModelLibrary, writeModelLibrary } from "../utils/modelStore";
 import { generateLodLevel, hasSkinnedPart, subtreeTriangles } from "../utils/lodGenerate";
@@ -200,11 +200,11 @@ import { getShellBridge } from '@cleo/app-kit/platform/desktopShell';
 import { confirmDiscard, setSaveInFlight, setUnsavedWork, unloadGuardSuppressed } from './unloadGuard';
 import {
   EDITOR_CLEAR_COLOR, LEGACY_CLEAR_COLOR, tabMetersExposure, TAB_RUNS_POST_PROCESSING, SCENE_TAB_ID,
-  KIND_LABEL, MODE_SHOWS_SCENE_HELPERS, editorModeOf, templateModeFor,
+  KIND_LABEL, MODE_SHOWS_SCENE_HELPERS, editorModeOf, templateModeFor, rigViewFor,
 } from './engineContextTypes';
 import type {
   PendingModelImportView, ModelImportDecision, ModelImportOptions, ModelImportResult, PendingAnimationImportView, PendingRigPickView,
-  AnimationImportDecision, EditorMode, GizmoMode, GizmoSpace, TemplateMode,
+  AnimationImportDecision, EditorMode, GizmoMode, GizmoSpace, TemplateMode, RigView,
   SavingState, TabKind, ModelEditSession, EditorTab, TerrainBrushState, PartRecorder, SaveModelPartsOptions,
 } from './engineContextTypes';
 import { currentOrNoop } from './loading/bootLoad';
@@ -294,10 +294,14 @@ const EngineContext = createContext<{
   /** ParticleEditorProvider hands its save back here, so Ctrl+S and Save All can reach a particle tab by id. */
   registerParticleSystemApply: (reg: { tabId: string; apply: () => void } | null) => void;
   /** Open (or focus) a rig's edit tab. */
-  enterRigEditor: (rigId?: string, adoptTabId?: string) => void;
+  enterRigEditor: (rigId?: string, adoptTabId?: string, view?: RigView) => void;
   /** Open an animation controller asset for editing. */
   openAnimController: (id: string) => void;
-  createAnimatorForRig: (rigId: string, name?: string) => string | null;
+  /**
+   * A new shared Animator on skeleton `rigId`: empty, or `from` a template's machine and the blend spaces it plays
+   * (added to the library first). Opened in the workspace unless `open` is false. Returns the asset.
+   */
+  createAnimatorForRig: (rigId: string, name?: string, from?: { machine: AnimationStateMachine; fields?: AnimationFieldAsset[] }, open?: boolean) => AnimControllerAsset | null;
   /** Show a different character on the open rig tab. */
   setRigPreviewModel: (tabId: string, modelId: string) => void;
   /** Which character the open rig tab is previewing. */
@@ -307,7 +311,7 @@ const EngineContext = createContext<{
   modelsOnRig: (rigId: string) => ModelAsset[];
   editingRigId: string | null;
   /** Open (or focus) a `.anim` asset's Clip Player tab. */
-  enterClipEditor: (animationId?: string, adoptTabId?: string, rigId?: string | null) => void;
+  enterClipEditor: (animationId?: string, adoptTabId?: string, rigId?: string | null, clipName?: string) => void;
   /** Show a different character on the open clip tab. */
   setClipPreviewModel: (tabId: string, modelId: string) => void;
   /** Which character the open clip tab is previewing. */
@@ -1276,9 +1280,14 @@ export function EngineProvider(props: { children: React.ReactNode }) {
    */
   const commitTab = (tab: EditorTab, adoptTabId?: string) => {
     if (adoptTabId) {
-      // A template tab rebuilt in place (restored, reloaded) stays in the mode it was in.
+      // A template tab rebuilt in place (restored, reloaded) stays in the mode it was in, and a rig tab in its view
+      // (the workspace's Overview or its Skeleton part).
       setTabs(prev => prev.map(t => (t.id === adoptTabId
-        ? { ...tab, id: adoptTabId, ...(tab.kind === 'template' && t.templateMode ? { templateMode: t.templateMode } : {}) }
+        ? {
+          ...tab, id: adoptTabId,
+          ...(tab.kind === 'template' && t.templateMode ? { templateMode: t.templateMode } : {}),
+          ...(tab.kind === 'rig' && t.rigView ? { rigView: t.rigView } : {}),
+        }
         : t)));
       return;
     }
@@ -2516,8 +2525,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
       dirtyArmedRef.current = wasArmed;
       return;
     }
-    const bounds = combineBounds(skinned);
-    createAnimationEditorScene(scene, bounds.center, bounds.radius, { silently: withoutDirty });
+    createCharacterPreviewScene(scene, skinned, { silently: withoutDirty });
     scene.start();
     withoutDirty(() => skinned.animator!.setStateMachine(instantiateController(asset, machineLibs())));
     skinned.animator.showBindPose();
@@ -2528,15 +2536,22 @@ export function EngineProvider(props: { children: React.ReactNode }) {
   };
 
   /** A new, empty Animator for a skeleton, opened straight away. Returns its id. */
-  const createAnimatorForRig = (rigId: string, name?: string): string | null => {
+  const createAnimatorForRig = (
+    rigId: string, name?: string, from?: { machine: AnimationStateMachine; fields?: AnimationFieldAsset[] }, open = true,
+  ): AnimControllerAsset | null => {
     const rig = rigsRef.current.find(r => r.id === rigId);
     if (!rig) { Logger.error('Skeleton not found', 'Studio'); return null; }
-    const asset = buildControllerAsset(name ?? `${rig.name} Animator`, null, rigId);
+    // The blend spaces the machine plays go in first, so the machine's fieldIds resolve when it opens.
+    for (const f of from?.fields ?? []) {
+      animationFieldsRef.current = [...animationFieldsRef.current, f];
+      addAnimationField(f);
+    }
+    const asset = buildControllerAsset(name ?? `${rig.name} Animator`, from?.machine ?? null, rigId);
     // Mirrored eagerly: openAnimController reads the ref, which is a render mirror.
     animControllersRef.current = [...animControllersRef.current, asset];
     addAnimController(asset);
-    openAnimController(asset.id);
-    return asset.id;
+    if (open) openAnimController(asset.id);
+    return asset;
   };
 
   // The two halves of the image/texture split. An ImageAsset is metadata over the bytes that already live
@@ -3622,6 +3637,13 @@ export function EngineProvider(props: { children: React.ReactNode }) {
         setTabs(prev => prev.map(t => (t.id === active.id ? { ...t, templateMode: next } : t)));
       return;
     }
+    // A rig tab is the Character Animation workspace's Overview or its Skeleton part, kept on the tab too.
+    if (active?.kind === 'rig') {
+      const next = rigViewFor(mode);
+      if (next && next !== (active.rigView ?? 'skeleton'))
+        setTabs(prev => prev.map(t => (t.id === active.id ? { ...t, rigView: next } : t)));
+      return;
+    }
     if (MAIN_MODES.includes(mode as MainMode)) setMainMode(mode as MainMode);
   };
 
@@ -3695,8 +3717,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
 
     // Frame the camera + build the shadow-catching ground around the clone's bounds.
     scene.root.updateTransforms();
-    const bounds = combineBounds(clone);
-    createAnimationEditorScene(scene, bounds.center, bounds.radius, { silently: withoutDirty });
+    createCharacterPreviewScene(scene, clone, { silently: withoutDirty });
     scene.start();
     clone.animator?.showBindPose(); // start from the rest pose
 
@@ -5956,7 +5977,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
   // ---- Rig editor ------------------------------------------------------------------------------------
   const { enterRigEditor, setRigPreviewModel, rigPreviewModelId, saveRig, modelsOnRig } = useRigEditor({
     instanceRef, rigsRef, modelsRef, materialsRef, animationsRef, tabRuntimeRef,
-    dirtyArmedRef, eventEmitter, tabs, setActiveTab, commitTab, withoutDirty, updateRig,
+    dirtyArmedRef, eventEmitter, tabs, setTabs, setActiveTab, commitTab, withoutDirty, updateRig,
     clearTabDirty, activeTabId,
     // Through a ref: `applyActiveTab` is declared far below this call, and a rig only ever reaches it
     // from a click, never during render.
@@ -6173,6 +6194,8 @@ export function EngineProvider(props: { children: React.ReactNode }) {
       });
     };
 
+    // Files with nothing to draw, handed to the animation import once these are done (NoMeshError).
+    const animationOnly: File[] = [];
     for (let i = 0; i < bundles.length; i++) {
       const bundle = bundles[i];
 
@@ -6198,6 +6221,13 @@ export function EngineProvider(props: { children: React.ReactNode }) {
           // cancelled rather than as a failure, since it is exactly what the user asked for.
           if (e instanceof ImportCancelled || task.cancelled) {
             setStage(i, 'skipped', 'Cancelled');
+            continue;
+          }
+          // Nothing to draw: an animation-only file (Mixamo without skin). Its clips go through the animation
+          // import once this one is done, which matches them to a skeleton and asks first.
+          if (e instanceof NoMeshError && bundle.files.some(f => /\.(gltf|glb|fbx)$/i.test(f.name))) {
+            setStage(i, 'skipped', 'No mesh: imported as animation');
+            animationOnly.push(...bundle.files);
             continue;
           }
           Logger.warn(`${e}`, 'Studio');
@@ -6391,6 +6421,8 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     }
 
     task.finish();
+    // An animation-only file dropped or imported as a model: its clips are matched to a skeleton, and reviewed.
+    if (animationOnly.length) void importAnimationFiles(animationOnly);
     return result;
   };
 
@@ -8108,7 +8140,10 @@ export function EngineProvider(props: { children: React.ReactNode }) {
       if (!renderer) return;
       const kind = activeTabKindRef.current;
       const primary = selectedNodeRef.current;
-      if (kind === 'material' || kind === 'terrainMaterial') renderer.setSelectedNode(null);
+      // An asset preview's subject is not a selection, and the Character Animation workspace's character is what it shows
+      // (an outline round it read as something picked, and hid the pose).
+      if (kind === 'material' || kind === 'terrainMaterial' || kind === 'rig' || kind === 'animation' || kind === 'stateMachine'
+        || kind === 'animationField') renderer.setSelectedNode(null);
       else if (kind === 'model') {
         // A model tab outlines its selected PARTS (a sub-mesh alone, not its whole mesh). With none selected the model
         // itself is (the gizmo moves it), and nothing is outlined: an outline round everything would read as every

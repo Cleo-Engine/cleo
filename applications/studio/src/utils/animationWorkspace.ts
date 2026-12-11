@@ -16,6 +16,8 @@ export type WorkspaceTab = {
   animationId?: string | null
   animationFieldId?: string | null
   workspaceRigId?: string | null
+  /** A rig tab's view: the Overview or the Skeleton part (absent: Skeleton). */
+  rigView?: 'overview' | 'skeleton'
 }
 
 export type WorkspaceLibs = {
@@ -26,8 +28,12 @@ export type WorkspaceLibs = {
 
 /** The tab kinds that are parts of a Character Animation workspace. */
 export const WORKSPACE_KINDS = ['rig', 'animation', 'stateMachine', 'animationField'] as const
-export type WorkspacePart = 'skeleton' | 'clips' | 'animator' | 'blendSpace'
+export type WorkspacePart = 'overview' | 'clips' | 'animator' | 'blendSpace' | 'skeleton'
 
+/** The parts in the order the workspace bar shows them: from what the character has, to the bones underneath. */
+export const WORKSPACE_PARTS: readonly WorkspacePart[] = ['overview', 'clips', 'animator', 'blendSpace', 'skeleton']
+
+/** The part a tab KIND is, a rig tab counted as its Skeleton part (see {@link partOfTab} for its Overview). */
 export const PART_OF_KIND: Record<(typeof WORKSPACE_KINDS)[number], WorkspacePart> = {
   rig: 'skeleton',
   animation: 'clips',
@@ -36,6 +42,7 @@ export const PART_OF_KIND: Record<(typeof WORKSPACE_KINDS)[number], WorkspacePar
 }
 
 export const PART_LABEL: Record<WorkspacePart, string> = {
+  overview: 'Overview',
   skeleton: 'Skeleton',
   clips: 'Clips',
   animator: 'Animator',
@@ -44,6 +51,16 @@ export const PART_LABEL: Record<WorkspacePart, string> = {
 
 export function isWorkspaceKind(kind: string): kind is (typeof WORKSPACE_KINDS)[number] {
   return (WORKSPACE_KINDS as readonly string[]).includes(kind)
+}
+
+/**
+ * The part a tab is, or null when it is not one: its kind's, except that a rig tab is the Overview or the Skeleton
+ * part as its view says (one tab, one preview character, two parts).
+ */
+export function partOfTab(tab: Pick<WorkspaceTab, 'kind' | 'rigView'>): WorkspacePart | null {
+  if (!isWorkspaceKind(tab.kind)) return null
+  if (tab.kind === 'rig') return tab.rigView === 'overview' ? 'overview' : 'skeleton'
+  return PART_OF_KIND[tab.kind]
 }
 
 /**

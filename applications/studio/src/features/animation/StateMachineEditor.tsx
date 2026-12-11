@@ -5,7 +5,7 @@ import type { Animator, AnimationVariableBinding, AnimationParameterType, Animat
 import { NODE_BUILTINS, isConditionGroup, parseReactionSets, pickReactionSet } from 'cleo'
 import { FallIcon, GetUpIcon, KnockOutIcon, TripIcon } from '../rig/reactions/reactionIcons'
 import { useReactionsSupported } from '../rig/reactions/reactionsSupport'
-import { AccessibleVariable, UNSIGNED_BUILTINS } from './skeleton'
+import { AccessibleVariable, UNSIGNED_BUILTINS, bindingSummary, builtinHint } from './skeleton'
 import FieldDebugReadout from './FieldDebugReadout'
 import type { AnimationFieldAsset } from '../../utils/animationFields'
 import { useStateMachine, ANY_STATE, linkKey } from './StateMachineContext'
@@ -15,12 +15,13 @@ import { HoldIcon, IntoGroupIcon, OutOfGroupIcon, UngroupIcon, EntryIcon, ForkIc
 import { waysIn, waysOut } from './forks'
 import { ForkGlyph } from '../../components/MachineGraph'
 import ConditionTree from './ConditionTree'
+import { Disclosure } from './Disclosure'
 import { AssetDropRow, LayerSection, SlotsSection } from './LayerPanels'
 import { EventActionsSection } from './EventActionsPanel'
 import AnimationAssetPicker from './AnimationAssetPicker'
 import PoseLibrary from '../rig/PoseLibrary'
 import Collapsable from '@cleo/app-kit/ui/Collapsable'
-import { BoltIcon, Button, ButtonWithConfirm, cn, ComboSelect, controlClass, FileButton, hintClass, JOINED_DIVIDER_CLASS, JOINED_GROUP_CLASS, NumberInput, OptionalNumberInput, SectionTitle, SegmentedControl, Select, TextInput, Toggle } from '@cleo/app-kit/ui'
+import { BoltIcon, Button, ButtonWithConfirm, cn, ComboSelect, controlClass, hintClass, JOINED_DIVIDER_CLASS, JOINED_GROUP_CLASS, MenuItem, NumberInput, OptionalNumberInput, Popover, SectionTitle, SegmentedControl, Select, TextInput, Toggle } from '@cleo/app-kit/ui'
 import { clamp } from '@cleo/app-kit/utils/math';
 import { promptDialog } from '@cleo/app-kit/feedback/dialogStore'
 
@@ -37,164 +38,168 @@ function NoModel() {
   return <div className='flex flex-col bg-surface-raised w-full h-full p-3 text-ui text-muted'>No skinned model selected.</div>
 }
 
-/**
- * Apply is machine-wide and every panel mutates the machine, Clips included, so it sits on all three.
- */
-function ApplyBar() {
-  const { apply, controller, fullSm, saveAsController, detachController } = useStateMachine()
-  const saveAs = async () => {
+// ---- Parameters panel (parameters, action slots, event actions) ---------------------------------------
+
+/** The four kinds of parameter, as the Add menu and a row's kind say them. */
+const PARAM_KINDS: { type: AnimationParameterType; label: string; hint: string }[] = [
+  { type: 'variable', label: 'Linked', hint: 'Follows a value by itself: how fast the character moves, whether it is on the ground, or any variable. No script needed.' },
+  { type: 'float', label: 'Number', hint: 'A number a script sets: setFloat' },
+  { type: 'bool', label: 'Toggle', hint: 'On or off, set by a script: setBool' },
+  { type: 'trigger', label: 'Trigger', hint: 'Fires once, then resets: a jump, an attack, a hit. A script fires it by name (setTrigger), or a count the engine keeps.' },
+]
+const KIND_LABEL: Record<AnimationParameterType, string> = { variable: 'Linked', float: 'Number', bool: 'Toggle', trigger: 'Trigger' }
+
+export function VariablesPanel() {
+  const { target, sm, addParam, simulate } = useStateMachine()
+  // The row open for editing, by name (an index would drift as rows are added and removed above it).
+  const [editing, setEditing] = useState<string | null>(null)
+  // While testing, the rows read the animator's live values: redraw a few times a second rather than every frame.
+  const [, tick] = useState(0)
+  useEffect(() => {
+    if (!simulate) return
+    const id = window.setInterval(() => tick(x => x + 1), 120)
+    return () => window.clearInterval(id)
+  }, [simulate])
+  if (!target) return <NoModel />
+
+  const add = async (type: AnimationParameterType) => {
     const name = await promptDialog({
-      title: 'Share as an Animator',
-      message: 'A shared animator can drive any number of characters. Each can swap clips with its own overrides.',
-      defaultValue: 'Animator', validate: v => (v.trim() ? null : 'Give the animator a name.'),
+      title: `New ${KIND_LABEL[type]} parameter`,
+      message: type === 'variable'
+        ? 'Name it for what it reads (Speed, Grounded). Pick what it follows in its row.'
+        : 'Name it as a script will ask for it, by name.',
+      defaultValue: type === 'variable' ? 'Speed' : type === 'trigger' ? 'Jump' : type === 'bool' ? 'Crouching' : 'Value',
+      validate: v => (v.trim() ? null : 'Give the parameter a name.'),
     })
-    if (name?.trim()) saveAsController(name.trim())
+    if (!name?.trim()) return
+    addParam(type, name.trim())
+    setEditing(name.trim())
   }
+
+  const indexed = sm.parameters.map((p, i) => ({ p, i }))
+  const linked = indexed.filter(x => x.p.type === 'variable')
+  const scripted = indexed.filter(x => x.p.type !== 'variable')
+
   return (
-    <div className='p-2 border-b border-border flex flex-col gap-1'>
-      {/* Where Apply lands: the shared CONTROLLER asset, or this character's own machine. */}
-      {controller ? (
-        <div className='flex items-center gap-1 text-ui-sm'>
-          <span className='flex-1 truncate text-highlight' title='Saving writes this shared animator; every character using it updates'>
-            Shared animator: {controller.name}
-          </span>
-          <Button size='sm' variant='subtle' onClick={detachController}
-            title='Stop following the shared animator — this character keeps a copy as its own'>Detach</Button>
-        </div>
-      ) : (
-        <div className='flex items-center gap-1 text-ui-sm'>
-          <span className='flex-1 truncate text-muted'>
-            {fullSm.controllerId ? 'Its shared animator was deleted — using its own copy' : 'This character’s own animator'}
-          </span>
-          <Button size='sm' variant='subtle' onClick={() => void saveAs()}
-            title='Turn this into a shared Animator other characters can use too'>Share…</Button>
+    <div className='flex h-full w-full flex-col overflow-y-auto bg-surface-raised text-fg'>
+      <div className='flex items-center gap-1 border-b border-border px-2 py-1.5'>
+        <span className='flex-1 text-ui-sm text-muted'>
+          {simulate ? 'Testing: set a value to drive the graph' : `${sm.parameters.length} parameter${sm.parameters.length === 1 ? '' : 's'}`}
+        </span>
+        <Popover trigger={<span className='text-ui'>+ Add</span>} title='Add a parameter' align='right'
+          triggerClassName='rounded px-1.5 py-0.5 text-muted hover:bg-control hover:text-fg' className='w-[280px] p-1'>
+          {close => PARAM_KINDS.map(k => (
+            <MenuItem key={k.type} hint={k.hint} onClick={() => { close(); void add(k.type) }}>{k.label}</MenuItem>
+          ))}
+        </Popover>
+      </div>
+
+      {sm.parameters.length === 0 && (
+        <p className={cn(hintClass, 'p-2')}>
+          Parameters are what the graph's transitions ask about. Add a <b>Linked</b> one to follow how the character
+          moves (its speed, whether it is on the ground) with no script, or a <b>Trigger</b> for a script to fire.
+        </p>
+      )}
+      {linked.length > 0 && <SectionTitle title='Linked' className='px-2 pt-2' doc='studio/animation#the-parameters-panel' />}
+      {linked.map(({ p, i }) => <ParameterRow key={`${i}:${p.name}`} index={i} open={editing === p.name} onOpen={o => setEditing(o ? p.name : null)} />)}
+      {scripted.length > 0 && <SectionTitle title='Set by scripts' className='px-2 pt-2' />}
+      {scripted.map(({ p, i }) => <ParameterRow key={`${i}:${p.name}`} index={i} open={editing === p.name} onOpen={o => setEditing(o ? p.name : null)} />)}
+
+      <div className='mt-2'>
+        <SlotsSection />
+        <EventActionsSection />
+      </div>
+
+      {/* What the blend spaces are mixing, while a test runs: which samples weigh what. */}
+      {simulate && (
+        <Collapsable title='Blend read-out' defaultOpen={false}>
+          <div className='p-2'><FieldDebugReadout animator={target.animator} /></div>
+        </Collapsable>
+      )}
+    </div>
+  )
+}
+
+/**
+ * One parameter: its name, its kind, and either where it reads from (Linked), its default, or, while testing, the
+ * control that drives it. Click the row to edit it: name, kind, default or link, delete.
+ */
+function ParameterRow({ index, open, onOpen }: { index: number; open: boolean; onOpen: (open: boolean) => void }) {
+  const { target, sm, accessVars, setParam, removeParam, simulate, testValue, setTestValue } = useStateMachine()
+  const p = sm.parameters[index]
+  if (!p || !target) return null
+  const isBool = p.type === 'bool' || (p.type === 'variable' && p.variable?.varType === 'boolean')
+  const set = testValue(p.name)
+  const live = target.animator.getParam(p.name)
+  const fmt = (v: unknown) => (typeof v === 'number' ? (Math.abs(v) >= 100 ? v.toFixed(0) : v.toFixed(2)) : v ? 'on' : 'off')
+
+  // While testing: what drives it, live. Otherwise: what it reads, or the value it starts at.
+  const control = simulate ? (
+    p.type === 'trigger'
+      ? <Button size='sm' variant='subtle' className='gap-1 px-1.5 py-0' title={`Fire ${p.name}`} onClick={() => setTestValue(p.name, true)}>
+        <span className='h-3 w-3'><BoltIcon /></span>Fire</Button>
+      : isBool
+        ? <Toggle checked={typeof set === 'boolean' ? set : !!live} onChange={c => setTestValue(p.name, c)}
+            title={p.type === 'variable' && set === undefined ? `Follows ${bindingSummary(p.variable)}: switch it to try a value` : undefined} />
+        : <OptionalNumberInput className={cn(tight, 'w-[64px] tabular-nums')} step='0.1'
+            placeholder={fmt(live ?? 0)} value={typeof set === 'number' ? set : undefined}
+            title={p.type === 'variable' ? `Follows ${bindingSummary(p.variable)} (${fmt(live ?? 0)} now): type a value to try it` : undefined}
+            onChange={v => setTestValue(p.name, v === undefined ? null : v)} />
+  ) : (
+    <span className='min-w-0 truncate text-ui-sm text-dim'>
+      {p.type === 'variable' ? `← ${bindingSummary(p.variable)}`
+        : p.type === 'trigger' ? (p.variable ? `each ${p.variable.varName === 'hitCount' ? 'hit' : p.variable.varName === 'knockCount' ? 'knock' : p.variable.varName}` : 'by script')
+          : `starts ${fmt(p.default)}`}
+    </span>
+  )
+
+  return (
+    <div className={cn('mx-1 rounded', open && 'bg-surface ring-1 ring-inset ring-border')}>
+      <div className='flex items-center gap-1.5 rounded px-1.5 py-1 hover:bg-control/60'>
+        <button type='button' className='flex min-w-0 flex-1 items-center gap-1.5 text-left' onClick={() => onOpen(!open)}
+          title={open ? 'Close' : 'Edit its name, kind and what it follows'}>
+          {p.type !== 'variable' && <span className='w-[46px] shrink-0 text-ui-xs text-dim'>{KIND_LABEL[p.type]}</span>}
+          <span className='min-w-0 truncate text-ui text-fg'>{p.name}</span>
+        </button>
+        <span className='flex min-w-0 shrink items-center justify-end gap-1'>{control}</span>
+        {simulate && set !== undefined && p.type !== 'trigger' && (
+          <Button size='sm' variant='ghost' className='px-1 py-0' title={p.type === 'variable' ? 'Follow the link again' : 'Back to its default'}
+            onClick={() => setTestValue(p.name, null)}>↺</Button>
+        )}
+      </div>
+      {open && (
+        <div className='flex flex-col gap-1.5 px-2 pb-2 pt-1'>
+          <div className='flex items-center gap-1'>
+            <TextInput className={cn(tight, 'min-w-0 flex-1')} value={p.name} onChange={v => setParam(index, { name: v })} title='Its name: what transitions and scripts ask for' />
+            <Select className={tight} value={p.type} onChange={e => setParam(index, { type: e.target.value as AnimationParameterType })}>
+              {PARAM_KINDS.map(k => <option key={k.type} value={k.type} title={k.hint}>{k.label}</option>)}
+            </Select>
+            <ButtonWithConfirm variant='remove' size='sm' title='Delete this parameter' onClick={() => { removeParam(index); onOpen(false) }}>✕</ButtonWithConfirm>
+          </div>
+          {p.type === 'variable' && (
+            <div className='flex flex-col gap-1'>
+              <span className='text-ui-xs text-muted'>Follows</span>
+              <VariablePicker vars={accessVars} value={p.variable} onPick={b => setParam(index, { variable: b, default: builtinDefault(b) })} />
+              {p.variable?.source === 'builtin' && builtinHint(p.variable.varName) && (
+                <p className={cn(hintClass, 'text-ui-xs')}>{builtinHint(p.variable.varName)}</p>
+              )}
+            </div>
+          )}
+          {p.type === 'float' && (
+            <label className='flex items-center gap-1 text-ui-sm text-muted'>Starts at
+              <NumberInput className={cn(tight, 'w-[64px]')} step='0.1' value={Number(p.default)} onChange={v => setParam(index, { default: v })} />
+            </label>
+          )}
+          {p.type === 'bool' && (
+            <Toggle label='Starts on' checked={!!p.default} onChange={c => setParam(index, { default: c })} />
+          )}
+          {p.type === 'trigger' && (
+            <label className='flex items-center gap-1 text-ui-sm text-muted'>Fired
+              <CounterPicker value={p.variable} onPick={b => setParam(index, { variable: b })} />
+            </label>
+          )}
         </div>
       )}
-      {/* NOT "Apply to Model", which it was called and which is wrong twice over: it writes nothing to
-          the model ASSET, and nothing about clips — those belong to the skeleton. What it commits is the
-          state machine, onto the node's animator. That is genuinely node-owned data (ModelNode
-          serializes `stateMachine`), and this is its only commit path: the working copy lives in
-          per-tab React state and is lost on close without it. */}
-      <Button size='sm' variant='primary' className=' w-full' onClick={apply}
-        title={controller ? 'Save the shared animator (Ctrl+S)' : 'Save this character’s animator (Ctrl+S)'}>
-        Save
-      </Button>
-    </div>
-  )
-}
-
-// ---- Clips panel ------------------------------------------------------------------------------------
-export function ClipsPanel() {
-  const {
-    target, clips, clipAssetId, modelId, adoptModel, hasBoneNames,
-    renameClip, deleteClip, importAnimationFiles, importSkeletonNames,
-  } = useStateMachine()
-  // Above the early return: every hook must run on every render (see hookOrder.test.ts).
-  const { ensureRigForModel } = useEditorSessions()
-  const { models } = useAssetLibrary()
-  const rigOfModel = modelId ? models.find(m => m.id === modelId)?.rigId : undefined
-  if (!target) return <NoModel />
-
-  // A shared clip is one stored copy retargeted onto this rig, so removing it means unlinking its ASSET;
-  // deleting it off this model alone is undone by the next resolve.
-  //
-  // Root motion used to be a toggle on this row. It moved to the CLIP PLAYER: this panel is about which
-  // clips a machine can name, not what they contain.
-  const clipRow = (name: string) => {
-    const sharedId = clipAssetId(name)
-    return (
-      <div key={name} className='flex items-center gap-1'>
-        <input className={cn(input, 'flex-1')} defaultValue={name}
-          title={sharedId ? 'Rename this clip in its animation asset (Enter to apply) — every model using it follows' : 'Rename clip (Enter to apply)'}
-          onBlur={e => renameClip(name, e.target.value)}
-          onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }} />
-        {sharedId
-          ? <span className='text-ui-xs text-muted shrink-0 w-[52px] text-center' title='From a linked animation asset — unlink it above to remove'>linked</span>
-          : <Button variant='remove' size='sm' title='Delete clip' onClick={() => deleteClip(name)}>✕</Button>}
-      </div>
-    )
-  }
-
-  const shared = clips.filter(c => !!clipAssetId(c))
-  const own = clips.filter(c => !clipAssetId(c))
-
-  return (
-    <div className='flex flex-col text-fg bg-surface-raised w-full h-full overflow-y-auto'>
-      <ApplyBar />
-      <div className='p-2 flex flex-col gap-1'>
-        <FileButton variant='subtle' className='w-full' multiple accept='.gltf,.glb,.fbx,.bin'
-          title='Import animation clips (glTF / GLB / FBX) onto this skeleton'
-          onFiles={importAnimationFiles}>
-          Import Animation…
-        </FileButton>
-        {!hasBoneNames && (
-          <FileButton variant='subtle' className='w-full border-warning text-warning' multiple accept='.gltf,.glb,.fbx,.bin'
-            title='This model has no bone names, so imported animations match by node index (wrong bones). Load the ORIGINAL file this character was imported from to add bone names.'
-            onFiles={importSkeletonNames}>
-            ⚠ Add bone names from file…
-          </FileButton>
-        )}
-
-        {/* Clips already in the library, linked rather than re-imported — the same affordance a texture
-            slot gives: pick one, or drag it in from Assets. */}
-        {/* Read-only here; minting happens in onNeedRig — see CharacterRows. */}
-        <AnimationAssetPicker
-          className='mt-1'
-          rigId={rigOfModel ?? null}
-          onNeedRig={async () => {
-            const id = modelId ?? await adoptModel()
-            return id ? ensureRigForModel(id) : null
-          }}
-        />
-
-        <div className='mt-1 flex flex-col gap-1'>
-          {clips.length === 0 && <p className='text-ui-sm text-muted'>No clips. Import or link one above.</p>}
-          {shared.length > 0 && <SectionTitle title='From linked animations' className='mt-1' />}
-          {shared.map(clipRow)}
-          {own.length > 0 && shared.length > 0 && <SectionTitle title='This model’s own clips' className='mt-1' />}
-          {own.map(clipRow)}
-        </div>
-      </div>
-    </div>
-  )
-}
-
-// ---- Variables panel (parameters + action slots) ----------------------------------------------------
-export function VariablesPanel() {
-  const { target, sm, accessVars, addParam, setParam, removeParam } = useStateMachine()
-  if (!target) return <NoModel />
-
-  return (
-    <div className='flex flex-col text-fg bg-surface-raised w-full h-full overflow-y-auto'>
-      <ApplyBar />
-      <Collapsable title='Parameters' defaultOpen>
-        <div className='p-2 flex flex-col gap-1'>
-          {sm.parameters.map((p, i) => (
-            <div key={i} className='flex items-center gap-1'>
-              <TextInput className={cn(tight, 'flex-1')} value={p.name} onChange={v => setParam(i, { name: v })} />
-              <Select className={tight} value={p.type} onChange={e => setParam(i, { type: e.target.value as AnimationParameterType })}>
-                <option value='float' title='A number you set from a script'>Number</option>
-                <option value='bool' title='On or off, set from a script'>Toggle</option>
-                <option value='trigger' title='Fires once, then resets — for jump, attack, hit'>Trigger</option>
-                <option value='variable' title='Follows a value automatically: the character’s speed, whether it is grounded, or any node variable'>Linked</option>
-              </Select>
-              {p.type === 'float'
-                ? <NumberInput className={cn(tight, 'w-[56px]')} step='0.1' value={Number(p.default)} onChange={v => setParam(i, { default: v })} />
-                : p.type === 'bool'
-                  ? <Toggle checked={!!p.default} onChange={c => setParam(i, { default: c })} />
-                  : p.type === 'trigger'
-                    ? <CounterPicker value={p.variable} onPick={b => setParam(i, { variable: b })} />
-                    : <VariablePicker vars={accessVars} value={p.variable}
-                        onPick={b => setParam(i, { variable: b, default: builtinDefault(b) })} />}
-              <Button variant='remove' size='sm' onClick={() => removeParam(i)}>✕</Button>
-            </div>
-          ))}
-          <Button size='sm' variant='subtle' className='self-start mt-1' onClick={addParam}>+ Parameter</Button>
-        </div>
-      </Collapsable>
-
-      <SlotsSection />
-      <EventActionsSection />
     </div>
   )
 }
@@ -206,7 +211,6 @@ export function StateMachinePanel() {
 
   return (
     <div className='flex flex-col text-fg bg-surface-raised w-full h-full overflow-y-auto'>
-      <ApplyBar />
       <LayerSection />
       <Collapsable title='Selected' defaultOpen>
         <div className='p-2 flex flex-col gap-2'>
@@ -225,7 +229,6 @@ export function StateMachinePanel() {
           {selection?.kind === 'transition' && <SelectedTransition />}
         </div>
       </Collapsable>
-      <PreviewSection />
       <PoseSection />
     </div>
   )
@@ -244,7 +247,7 @@ function PoseSection() {
   return (
     <Collapsable title='Poses'>
       <div className='p-2 flex flex-col gap-1'>
-        {!simulate && <p className={cn(hintClass, 'text-ui-xs')}>Turn on <b>simulate</b> above to edit a pose with the layers on.</p>}
+        {!simulate && <p className={cn(hintClass, 'text-ui-xs')}>Press <b>Test</b> on the transport to edit a pose with the layers on.</p>}
         <PoseLibrary rigId={rig.id} rigName={rig.name} targetId={stateMachineTargetId} layered />
       </div>
     </Collapsable>
@@ -318,51 +321,43 @@ function SelectedState() {
     ? speedBuiltin.varName
     : undefined
 
+  // What each closed group says it holds. A group with anything set opens by itself (Disclosure).
+  const triggerNames = (s.triggers ?? []).map(t => t.trigger).filter(Boolean)
+  const playback: string[] = []
+  if (s.loop && (s.loopCount ?? 0) > 0) playback.push(`plays ${s.loopCount}×`)
+  if (!s.loop) playback.push('once')
+  if (byParam) playback.push(`speed from ${s.speedParam}`)
+  if (s.speedScaleParam) playback.push(`× ${s.speedScaleParam}`)
+  if ((s.startTime ?? 0) > 0) playback.push(`from ${s.startTime}s`)
+  if (s.fps) playback.push(`${s.fps} fps`)
+  if (s.extractRootMotion) playback.push('root travel extracted')
+  const playbackSet = (s.loop && (s.loopCount ?? 0) > 0) || byParam || !!s.speedScaleParam || (s.startTime ?? 0) > 0 || !!s.fps || !!s.extractRootMotion
+  const feet: string[] = []
+  if (s.ikWeightParam) feet.push(`placement from ${s.ikWeightParam}`)
+  else if (s.ikWeight !== undefined && s.ikWeight !== 1) feet.push(`placement ${s.ikWeight}`)
+  if (s.footLock === false) feet.push('no lock')
+  if (s.plantInWindows) feet.push('windows')
+  if (s.holdMovement) feet.push('holds the character')
+  const reactionsSet = !!s.reactions && Object.keys(s.reactions).length > 0
+  const home = groups.length > 0 ? groupOf(s.name) : undefined
+  const grouping: string[] = []
+  if (home) grouping.push(`in ${home.name}`)
+  if (s.syncGroup) grouping.push(`sync ${s.syncGroup}`)
+  if (s.meshSpace) grouping.push(`steady ${s.meshSpace}`)
+  const playsName = reactionKind ? (playsRagdoll ? 'Ragdoll' : 'Get up') : playsField ? (field?.name ?? 'Blend space') : playsPose ? 'Pose' : (s.clipName || 'nothing')
+
   return (
-    <div className='flex flex-col gap-2'>
+    // Keyed by the state, so each one opens its groups by what IT has set.
+    <div key={s.name} className='flex flex-col gap-2'>
       <div className='flex items-center gap-1'>
-        <TextInput className={cn(tight, 'flex-1 min-w-0')} title='State name' value={s.name} onChange={v => setState(i, { name: v })} />
-        <Button variant='remove' size='sm' className='shrink-0' title='Delete state' onClick={() => removeState(i)}>✕</Button>
+        <TextInput className={cn(tight, 'flex-1 min-w-0 font-medium')} title='State name' value={s.name} onChange={v => setState(i, { name: v })} />
+        <ButtonWithConfirm variant='remove' size='sm' className='shrink-0' title='Delete this state and its transitions' onClick={() => removeState(i)}>✕</ButtonWithConfirm>
       </div>
       {/* Entry is drawn in the graph (green border + ▶); it can be set here or by right-clicking the node. */}
       {s.isEntry
-        ? <p className='text-ui-xs text-success'>▶ Entry state — the character starts here.</p>
+        ? <p className='text-ui-xs text-success'>▶ Entry state: the character starts here.</p>
         : <Button size='sm' variant='subtle' className='self-start' title='Start the character in this state'
             onClick={() => setState(i, { isEntry: true })}>▶ Make this the entry state</Button>}
-
-      {/* Which group it is in: a group's own transitions leave from each of its states. */}
-      {groups.length > 0 && (() => {
-        const home = groupOf(s.name)
-        return (
-          <>
-            <div className='flex items-center gap-1'>
-              <span className='text-ui-xs text-muted w-[42px] shrink-0'
-                title='The state group this state is in. A transition from a group fires from any of its states, after the state’s own.'>Group</span>
-              <Select className={cn(tight, 'flex-1 min-w-0')} value={home?.name ?? ''}
-                onChange={e => moveToGroup(s.name, e.target.value || null)}>
-                <option value=''>(none)</option>
-                {groups.map(g => <option key={g.name} value={g.name}>{g.name}</option>)}
-              </Select>
-              {home && (
-                <Button variant='ghost' size='sm' className='shrink-0' title={`Select ${home.name}`}
-                  onClick={() => setSelection({ kind: 'group', name: home.name })}>
-                  <span className='inline-block w-3.5 h-3.5'><IntoGroupIcon /></span>
-                </Button>
-              )}
-            </div>
-            {home && (
-              <p className={hintClass}>
-                {home.name}’s own transitions leave from here too, after this state’s own.
-                {entryOf(home) === s.name && ' A transition into the group enters here.'}
-              </p>
-            )}
-          </>
-        )
-      })()}
-
-      <EnterOnTrigger triggers={s.triggers ?? []} params={sm.parameters.filter(p => p.type === 'trigger')}
-        onChange={triggers => setState(i, { triggers: triggers.length ? triggers : undefined })}
-        onNewTrigger={addTriggerParam} />
 
       {/* Dropping a pose asset here makes the state hold that asset's first pose. */}
       <AssetDropRow mime='text/cleo-pose' title='Drop a Pose asset here to hold its first pose'
@@ -380,7 +375,7 @@ function SelectedState() {
           options={[
             { value: 'clip', label: 'Clip', title: 'Play a single animation clip' },
             { value: 'field', label: 'Blend Space', title: 'Blend several clips by speed, direction or any parameter' },
-            { value: 'pose', label: 'Pose', title: 'Hold a static pose from a Pose asset — on a masked layer, a hand grip over locomotion' },
+            { value: 'pose', label: 'Pose', title: 'Hold a static pose from a Pose asset: on a masked layer, a hand grip over locomotion' },
             // The body's own states: base layer only.
             ...(onBase ? [
               { value: 'ragdoll' as const, label: <span className='inline-block w-3.5 h-3.5 align-[-2px]'><FallIcon /></span>,
@@ -396,7 +391,7 @@ function SelectedState() {
       {reactionKind && <ReactionStateLints state={s} />}
 
       {playsPose && (allPoses.length === 0
-        ? <p className='text-ui-xs text-warning'>No poses yet — make one in Cleo Creator ▸ Motion.</p>
+        ? <p className='text-ui-xs text-warning'>No poses yet: make one in Cleo Creator ▸ Motion.</p>
         : <Select className={cn(tight, 'flex-1 min-w-0')} title='The pose this state holds.'
             value={s.poseRef ? `${s.poseRef.assetId}/${s.poseRef.poseId}` : ''}
             onChange={e => {
@@ -410,24 +405,25 @@ function SelectedState() {
           </Select>)}
 
       {activeLayer > 0 && !playsField && !playsPose && !s.clipName && (
-        <p className={hintClass}>No clip on a layer means this state adds nothing — the layer fades out while it is here.</p>
+        <p className={hintClass}>No clip on a layer means this state adds nothing: the layer fades out while it is here.</p>
       )}
 
       {!playsField && !playsPose && !reactionKind && (
-        <Select className={cn(tight, 'flex-1 min-w-0')} title='Animation clip' value={s.clipName} onChange={e => setState(i, { clipName: e.target.value })}>
+        <Select className={cn(tight, 'flex-1 min-w-0')} title='The clip this state plays (or drag one from the Clips panel onto the graph)' value={s.clipName} onChange={e => setState(i, { clipName: e.target.value })}>
           <option value=''>(no clip)</option>
+          {s.clipName && !clips.includes(s.clipName) && <option value={s.clipName}>{s.clipName}: missing</option>}
           {clips.map(c => <option key={c} value={c}>{c}</option>)}
         </Select>
       )}
 
       {playsField && (animationFields.length === 0
-        ? <p className='text-ui-xs text-warning'>No blend spaces yet — create one from <b>Blend Spaces</b> in the bar at the top.</p>
+        ? <p className='text-ui-xs text-warning'>No blend spaces yet: create one from <b>Blend Spaces</b> in the bar at the top.</p>
         : <>
           <Select className={cn(tight, 'flex-1 min-w-0')} value={s.fieldId ?? ''}
             title='The blend space this state plays'
             onChange={e => setState(i, { fieldId: e.target.value })}>
             <option value=''>(no blend space)</option>
-            {!field && s.fieldId && <option value={s.fieldId}>{s.fieldId} — missing</option>}
+            {!field && s.fieldId && <option value={s.fieldId}>{s.fieldId}: missing</option>}
             {animationFields.map(f => <option key={f.id} value={f.id}>{f.name}</option>)}
           </Select>
 
@@ -449,206 +445,255 @@ function SelectedState() {
           </>}
         </>)}
 
-      {!reactionKind && <div className='flex items-center gap-2'>
-        <Toggle label='loop' checked={s.loop} onChange={c => setState(i, { loop: c })} className='text-ui-xs' />
-        {s.loop && (
-          <label className='flex items-center gap-1 text-ui-xs' title='How many times to play the clip. 0 = forever.'>
-            <span className='text-muted'>times</span>
-            <NumberInput className={cn(tight, 'w-[46px]')} step='1' min='0' value={s.loopCount ?? 0}
-              onChange={v => setState(i, { loopCount: Math.max(0, Math.floor(v)) })} />
-            <span className='text-dim'>{(s.loopCount ?? 0) === 0 ? '∞' : ''}</span>
-          </label>
-        )}
-      </div>}
-
-      {/* Speed: a fixed rate, or read live from a parameter (e.g. run faster the faster you move).
-          On a FIELD state this is a multiplier on top of the blend, not the blend's input — see below. */}
-      <div className='flex items-center gap-1'>
-        <span className='text-ui-xs text-muted w-[42px] shrink-0' title={playsField
-          ? 'Playback rate MULTIPLIER on top of the blend. The field already matches speed by picking clips — leave it at 1 unless you want slow motion.'
-          : 'Playback rate for this clip.'}>Speed</span>
-        <SegmentedControl<'number' | 'param'>
-          size='sm' value={byParam ? 'param' : 'number'}
-          onChange={v => setState(i, v === 'param' ? { speedParam: speedParams[0]?.name ?? '' } : { speedParam: undefined })}
-          options={[
-            { value: 'number', label: '#', title: 'A fixed playback rate' },
-            { value: 'param', label: 'P', title: 'Read the rate from a parameter, live' },
-          ]} />
-        {byParam
-          ? (speedParams.length === 0
-              ? <span className='text-ui-xs text-warning flex-1'>No numeric parameter to bind.</span>
-              : <Select className={cn(tight, 'flex-1 min-w-0')} value={s.speedParam}
-                  title='Falls back to the fixed speed if the parameter goes missing.'
-                  onChange={e => setState(i, { speedParam: e.target.value })}>
-                  {!speedParams.some(p => p.name === s.speedParam) && <option value={s.speedParam}>{s.speedParam} — missing</option>}
-                  {speedParams.map(p => <option key={p.name} value={p.name}>{p.name}</option>)}
-                </Select>)
-          : <NumberInput className={cn(tight, 'w-[56px]')} step='0.1' min='0' value={s.speed}
-              onChange={v => setState(i, { speed: Math.max(0, v) })} />}
-      </div>
-      {/* Speed × a parameter: one number speeds up every state that names it (a boss's second phase). */}
-      <div className='flex items-center gap-1'>
-        <span className='text-ui-xs text-muted w-[42px] shrink-0'
-          title='Multiply the playback rate by a parameter, live. A missing parameter multiplies by 1.'>× param</span>
-        <Select className={cn(tight, 'flex-1 min-w-0')} value={s.speedScaleParam ?? ''}
-          onChange={e => setState(i, { speedScaleParam: e.target.value || undefined })}>
-          <option value=''>(none)</option>
-          {s.speedScaleParam && !speedParams.some(p => p.name === s.speedScaleParam)
-            && <option value={s.speedScaleParam}>{s.speedScaleParam} — missing</option>}
-          {speedParams.map(p => <option key={p.name} value={p.name}>{p.name}</option>)}
-        </Select>
-      </div>
-      {!playsField && !playsPose && !reactionKind && (
-        <div className='flex items-center gap-1'>
-          <span className='text-ui-xs text-muted w-[42px] shrink-0'
-            title='Clip seconds to start from: one segment of a longer clip, such as the second attack of a combo authored as one animation.'>Start at</span>
-          <NumberInput className={cn(tight, 'w-[56px]')} step='0.05' min='0' value={s.startTime ?? 0}
-            onChange={v => setState(i, { startTime: v > 0 ? v : undefined })} />
-          <span className='text-ui-xs text-dim'>s</span>
+      {/* The two settings every state has: does it loop, and how fast. The rest is in the groups below. */}
+      {!reactionKind && (
+        <div className='flex items-center gap-3'>
+          <Toggle label='Loop' checked={s.loop} onChange={c => setState(i, { loop: c })} className='text-ui-sm' />
+          {!byParam && (
+            <label className='flex items-center gap-1 text-ui-sm text-muted' title={playsField
+              ? 'Playback rate MULTIPLIER on top of the blend. The field already matches speed by picking clips: leave it at 1 unless you want slow motion.'
+              : 'Playback rate for this clip: 1 as authored, 2 twice as fast.'}>
+              Speed
+              <NumberInput className={cn(tight, 'w-[56px]')} step='0.1' min='0' value={s.speed}
+                onChange={v => setState(i, { speed: Math.max(0, v) })} />
+            </label>
+          )}
+          {byParam && <span className='text-ui-sm text-muted'>Speed from <b className='text-fg'>{s.speedParam}</b></span>}
         </div>
-      )}
-      {/* Stop motion: the state's clips held at this many poses a second. Empty plays smooth. */}
-      {!playsPose && !reactionKind && (
-        <div className='flex items-center gap-1'>
-          <span className='text-ui-xs text-muted w-[42px] shrink-0'
-            title={'Stop motion: show this state’s clip (every clip of a blend space, together) as this many held poses a '
-              + 'second of game time, whatever its speed. Empty plays smooth. Only the poses step: the clip’s events, exit '
-              + 'time and root motion, cross-fades, blend weights, layers and foot placement stay smooth, so the character '
-              + 'still travels smoothly.'}>Frames</span>
-          <OptionalNumberInput className={cn(tight, 'w-[56px]')} step='1' min='1' max='60' placeholder='smooth'
-            value={s.fps}
-            onChange={v => setState(i, { fps: v === undefined || !(v > 0) ? undefined : Math.min(60, Math.max(1, Math.round(v))) })} />
-          <span className='text-ui-xs text-dim'>fps</span>
-        </div>
-      )}
-      {activeLayer > 0 && !playsField && !playsPose && (
-        <Toggle label='extract root travel' checked={!!s.extractRootMotion} className='text-ui-xs'
-          onChange={c => setState(i, { extractRootMotion: c || undefined })} />
       )}
       {byParam && signedSpeed && (
-        <p className='text-ui-xs text-warning -mt-1'>
-          <b>“{signedSpeed}” goes negative</b> — and there is no reverse playback, so the rate is clamped to 0
+        <p className='text-ui-xs text-warning'>
+          <b>“{signedSpeed}” goes negative</b>, and there is no reverse playback, so the rate is clamped to 0
           and the clip freezes for that whole half of its range. With a blend field still re-mixing underneath,
-          that reads on screen as the pose vibrating rather than as an animation that stopped. Bind Speed to a
-          magnitude (<b>planarSpeed</b>, <b>currentSpeed</b>) instead, or set it to <b>#</b> and let the field’s
+          that reads on screen as the pose vibrating rather than as an animation that stopped. Bind the speed to a
+          magnitude (<b>planarSpeed</b>, <b>currentSpeed</b>) instead, or use a fixed speed and let the field’s
           per-sample <b>Rate</b> column set the pace.
         </p>
       )}
       {speedByParamOnField && (
-        <p className='text-ui-xs text-warning -mt-1'>
+        <p className='text-ui-xs text-warning'>
           {speedFeedsAxis
-            ? <><b>“{s.speedParam}” already drives this field’s axis.</b> Using it as the playback rate too applies it twice — at speed 4 the run clip plays 4× too fast.</>
-            : <><b>This state plays a field, and its rate is read from “{s.speedParam}”.</b> If that parameter carries movement speed, it multiplies a blend that is already speed-matched — the same double-apply as binding it to the axis.</>}
-          {' '}Set Speed to <b>#</b> 1 unless you specifically want slow motion; the field matches speed by
-          choosing clips, not by playing them faster. <b>The field editor always previews at rate 1</b>, which
-          is why this only shows up in Play.
+            ? <><b>“{s.speedParam}” already drives this field’s axis.</b> Using it as the playback rate too applies it twice: at speed 4 the run clip plays 4× too fast.</>
+            : <><b>This state plays a field, and its rate is read from “{s.speedParam}”.</b> If that parameter carries movement speed, it multiplies a blend that is already speed-matched: the same double-apply as binding it to the axis.</>}
+          {' '}Use a fixed speed of 1 unless you specifically want slow motion; the field matches speed by
+          choosing clips, not by playing them faster.
         </p>
       )}
 
-      {/* Foot IK weight. On by default and usually left alone — a foot whose ground ray finds nothing fades
-          itself out, so mid-air already looks right with no authoring. This is for the exceptions: a state
-          whose animation should be trusted verbatim, or one gated on a grounded/falling parameter. */}
-      {!reactionKind && <div className='flex items-center gap-1 text-ui-xs'
-        title={'How strongly foot placement applies during this state. 1 is fully on, 0 leaves the animation exactly as '
-          + 'authored. Feet with no ground under them fade out by themselves, so this is rarely needed.'}>
-        <span className='text-muted'>feet</span>
-        <SegmentedControl<'number' | 'param'>
-          size='sm'
-          value={s.ikWeightParam ? 'param' : 'number'}
-          onChange={mode => setState(i, mode === 'param'
-            ? { ikWeightParam: speedParams[0]?.name, ikWeight: undefined }
-            : { ikWeightParam: undefined })}
-          options={[
-            { value: 'number', label: '#', title: 'A fixed weight' },
-            { value: 'param', label: 'P', title: 'Read the weight from a parameter — bind isGrounded or isFalling to drop IK in mid-air' },
-          ]} />
-        {s.ikWeightParam
-          ? (speedParams.length === 0
-            ? <span className='text-warning'>no numeric parameters</span>
-            : <Select className={cn(tight, 'w-[110px]')} value={s.ikWeightParam}
-                title='Falls back to fully on if the parameter goes missing.'
-                onChange={e => setState(i, { ikWeightParam: e.target.value })}>
-                {!speedParams.some(p => p.name === s.ikWeightParam) && <option value={s.ikWeightParam}>{s.ikWeightParam} — missing</option>}
+      <div className='flex flex-col'>
+        <Disclosure title='Enter on trigger' open={triggerNames.length > 0} marked={triggerNames.length > 0}
+          summary={triggerNames.length ? triggerNames.join(', ') : 'none'}>
+          <EnterOnTrigger triggers={s.triggers ?? []} params={sm.parameters.filter(p => p.type === 'trigger')}
+            onChange={triggers => setState(i, { triggers: triggers.length ? triggers : undefined })}
+            onNewTrigger={addTriggerParam} />
+        </Disclosure>
+
+        {!reactionKind && (
+          <Disclosure title='Playback' open={playbackSet} marked={playbackSet} summary={playback.join(' · ') || (s.loop ? 'loops' : 'once')}>
+            {s.loop && (
+              <label className='flex items-center gap-1 text-ui-xs' title='How many times to play the clip. 0 = forever.'>
+                <span className='text-muted w-[64px] shrink-0'>Play count</span>
+                <NumberInput className={cn(tight, 'w-[46px]')} step='1' min='0' value={s.loopCount ?? 0}
+                  onChange={v => setState(i, { loopCount: Math.max(0, Math.floor(v)) })} />
+                <span className='text-dim'>{(s.loopCount ?? 0) === 0 ? 'forever' : ''}</span>
+              </label>
+            )}
+            {/* Speed from a parameter: a rate read live (run faster the faster you move). On a FIELD state this is a
+                multiplier on top of the blend, not the blend's input. */}
+            <div className='flex items-center gap-1 text-ui-xs'>
+              <span className='text-muted w-[64px] shrink-0' title='Read the playback rate from a parameter, live, instead of the fixed Speed above'>Speed from</span>
+              <Select className={cn(tight, 'flex-1 min-w-0')} value={s.speedParam ?? ''}
+                title='Falls back to the fixed speed if the parameter goes missing.'
+                onChange={e => setState(i, { speedParam: e.target.value || undefined })}>
+                <option value=''>(the fixed speed)</option>
+                {byParam && !speedParams.some(p => p.name === s.speedParam) && <option value={s.speedParam}>{s.speedParam}: missing</option>}
                 {speedParams.map(p => <option key={p.name} value={p.name}>{p.name}</option>)}
-              </Select>)
-          : <OptionalNumberInput className={cn(tight, 'w-[56px]')}
-              value={s.ikWeight ?? 1}
-              onChange={v => setState(i, { ikWeight: v === undefined ? undefined : clamp(v, 0, 1) })} />}
-        <span className='text-dim'>{!s.ikWeightParam && s.ikWeight === undefined ? '(on)' : ''}</span>
-        <span title={'Foot locking in this state, when the skeleton has it on: a planted foot keeps its spot while the body '
-          + 'moves or turns over it. Turn it off for a standing state whose small weight shifts should not be pinned; a foot '
-          + 'locked when the state is entered then fades back to the animation.'}>
-          <Toggle label='lock' checked={s.footLock !== false}
-            onChange={c => setState(i, { footLock: c ? undefined : false })} className='text-ui-xs' />
-        </span>
-        <span title={'Plant the feet by the clips’ foot-lock windows, at any height: a foot inside one keeps its ground '
-          + 'correction however far above the other foot the clip holds it. For a stair climb, whose upper foot stands a '
-          + 'riser above the lower one and would otherwise float over its tread. Off, a raised foot reads as swinging.'}>
-          <Toggle label='windows' checked={!!s.plantInWindows}
-            onChange={c => setState(i, { plantInWindows: c || undefined })} className='text-ui-xs' />
-        </span>
-        {/* Base layer only: a layer's state does not move the character. */}
-        {activeLayer === 0 && (
-          <span title={'Hold the character still while this state plays: the Character it animates stops steering (no '
-            + 'speed, no turning; gravity kept), so only the clip’s root motion moves it. For a clip that must not travel '
-            + 'with the speed it came in with or the stick, a hard landing say.'}>
-            <Toggle doc={false} checked={!!s.holdMovement} className='text-ui-xs'
-              label={<span className='inline-block w-3.5 h-3.5 align-[-2px]'><HoldIcon /></span>}
-              onChange={c => setState(i, { holdMovement: c || undefined })} />
-          </span>
-        )}
-      </div>}
-
-      {/* Sync group: a hand-over between two states of one carries the stride (AnimationState.syncGroup). */}
-      {!reactionKind && <div className='flex items-center gap-1 text-ui-xs'
-        title={'States in one sync group hand over in step: the state entered starts at the phase of the cycle the one '
-          + 'left was at, and through the cross-fade the two move as one. For blend spaces whose phase 0 is the same '
-          + 'foot’s plant (a walk and a stair climb, say). On a layer, a state in the group the base layer’s state is '
-          + 'in follows the base’s phase every frame (an upper body keeping step with the legs); never put a held '
-          + 'state (speed 0) in one. Not the same as the state groups above, which share transitions.'}>
-        <span className='text-muted w-[42px] shrink-0'>Sync</span>
-        <div className='flex-1 min-w-0'>
-          <ComboSelect value={s.syncGroup ?? ''} noun='sync group' allowEmpty allowCustom
-            choices={[...new Set([...sm.states, ...(activeLayer > 0 ? fullSm.states : [])]
-              .map(x => x.syncGroup).filter((g): g is string => !!g))].map(value => ({ value }))}
-            onChange={v => setState(i, { syncGroup: v.trim() || undefined })} />
-        </div>
-      </div>}
-
-      {/* Steady (AnimationState.meshSpace), on an override layer: the pose keeps its own model-space turn at the
-          top of the layer's mask, so one held pose sits still over every gait. */}
-      {activeLayer > 0 && (fullSm.layers?.[activeLayer - 1]?.blend ?? 'override') !== 'additive' && (
-        <div className='flex items-center gap-1 text-ui-xs'
-          title={'Steady: how much this state’s pose keeps its own turn in model space at the top of the layer’s mask (the '
-            + 'spine of an upper-body mask), whatever the hips beneath do. 0 rides the hips and sways with the walk; 1 holds '
-            + 'still, so one held pose (a rifle hold) works over every gait and on stairs. Everything below the top of the '
-            + 'mask rides with it, so both hands stay on what they hold; layers above (a lean) still tilt it. A layer with '
-            + 'no mask has no top, and this does nothing there.'}>
-          <span className='text-muted w-[42px] shrink-0'>Steady</span>
-          <OptionalNumberInput className={cn(tight, 'w-[56px]')} value={s.meshSpace ?? 0}
-            onChange={v => setState(i, { meshSpace: v === undefined || v <= 0 ? undefined : clamp(v, 0, 1) })} />
-          <span className='text-dim'>0 rides the hips, 1 holds still</span>
-        </div>
-      )}
-
-      <ReactionEffectsRows value={s.reactions} onChange={reactions => setState(i, { reactions })} />
-
-      <SectionTitle title='Links' className='mt-1' />
-      {linked.length === 0
-        ? <p className={cn(hintClass, 'text-ui-sm')}>None. Drag from this node's right handle in the graph to connect it.</p>
-        : linked.map(l => {
-            const other = l.a === s.name ? l.b : l.a
-            const out = l.forward?.from === s.name || l.backward?.from === s.name
-            const inc = l.forward?.to === s.name || l.backward?.to === s.name
-            return (
-              <div key={`${l.a}|${l.b}`} className='flex items-center gap-1 text-ui-sm text-muted'>
-                <span className='text-dim w-[26px] text-center' title={out && inc ? 'Both ways' : out ? 'Outgoing' : 'Incoming'}>
-                  {out && inc ? '⇄' : out ? '→' : '←'}
-                </span>
-                <span className='truncate flex-1' title={other}>{other === ANY_STATE ? 'Any State' : other}</span>
+              </Select>
+            </div>
+            {/* Speed × a parameter: one number speeds up every state that names it (a boss's second phase). */}
+            <div className='flex items-center gap-1 text-ui-xs'>
+              <span className='text-muted w-[64px] shrink-0'
+                title='Multiply the playback rate by a parameter, live. A missing parameter multiplies by 1.'>× param</span>
+              <Select className={cn(tight, 'flex-1 min-w-0')} value={s.speedScaleParam ?? ''}
+                onChange={e => setState(i, { speedScaleParam: e.target.value || undefined })}>
+                <option value=''>(none)</option>
+                {s.speedScaleParam && !speedParams.some(p => p.name === s.speedScaleParam)
+                  && <option value={s.speedScaleParam}>{s.speedScaleParam}: missing</option>}
+                {speedParams.map(p => <option key={p.name} value={p.name}>{p.name}</option>)}
+              </Select>
+            </div>
+            {!playsField && !playsPose && (
+              <div className='flex items-center gap-1 text-ui-xs'>
+                <span className='text-muted w-[64px] shrink-0'
+                  title='Clip seconds to start from: one segment of a longer clip, such as the second attack of a combo authored as one animation.'>Start at</span>
+                <NumberInput className={cn(tight, 'w-[56px]')} step='0.05' min='0' value={s.startTime ?? 0}
+                  onChange={v => setState(i, { startTime: v > 0 ? v : undefined })} />
+                <span className='text-dim'>s</span>
               </div>
-            )
-          })}
+            )}
+            {/* Stop motion: the state's clips held at this many poses a second. Empty plays smooth. */}
+            {!playsPose && (
+              <div className='flex items-center gap-1 text-ui-xs'>
+                <span className='text-muted w-[64px] shrink-0'
+                  title={'Stop motion: show this state’s clip (every clip of a blend space, together) as this many held poses a '
+                    + 'second of game time, whatever its speed. Empty plays smooth. Only the poses step: the clip’s events, exit '
+                    + 'time and root motion, cross-fades, blend weights, layers and foot placement stay smooth, so the character '
+                    + 'still travels smoothly.'}>Frames</span>
+                <OptionalNumberInput className={cn(tight, 'w-[56px]')} step='1' min='1' max='60' placeholder='smooth'
+                  value={s.fps}
+                  onChange={v => setState(i, { fps: v === undefined || !(v > 0) ? undefined : Math.min(60, Math.max(1, Math.round(v))) })} />
+                <span className='text-dim'>per second (stop motion)</span>
+              </div>
+            )}
+            {activeLayer > 0 && !playsField && !playsPose && (
+              <Toggle label='Extract root travel (for a script to move the body by)' checked={!!s.extractRootMotion} className='text-ui-xs'
+                onChange={c => setState(i, { extractRootMotion: c || undefined })} />
+            )}
+          </Disclosure>
+        )}
+
+        {/* Foot IK weight. On by default and usually left alone — a foot whose ground ray finds nothing fades itself
+            out, so mid-air already looks right with no authoring. These are the exceptions. */}
+        {!reactionKind && (
+          <Disclosure title='Feet' open={feet.length > 0} marked={feet.length > 0} summary={feet.join(' · ') || 'foot placement on'}>
+            <div className='flex items-center gap-1 text-ui-xs'
+              title={'How strongly foot placement applies during this state. 1 is fully on, 0 leaves the animation exactly as '
+                + 'authored. Feet with no ground under them fade out by themselves, so this is rarely needed.'}>
+              <span className='text-muted w-[64px] shrink-0'>Placement</span>
+              <SegmentedControl<'number' | 'param'>
+                size='sm'
+                value={s.ikWeightParam ? 'param' : 'number'}
+                onChange={mode => setState(i, mode === 'param'
+                  ? { ikWeightParam: speedParams[0]?.name, ikWeight: undefined }
+                  : { ikWeightParam: undefined })}
+                options={[
+                  { value: 'number', label: 'Fixed', title: 'A fixed weight, 0 to 1' },
+                  { value: 'param', label: 'From', title: 'Read the weight from a parameter: bind isGrounded or isFalling to drop it in mid-air' },
+                ]} />
+              {s.ikWeightParam
+                ? (speedParams.length === 0
+                  ? <span className='text-warning'>no numeric parameters</span>
+                  : <Select className={cn(tight, 'min-w-0 flex-1')} value={s.ikWeightParam}
+                      title='Falls back to fully on if the parameter goes missing.'
+                      onChange={e => setState(i, { ikWeightParam: e.target.value })}>
+                      {!speedParams.some(p => p.name === s.ikWeightParam) && <option value={s.ikWeightParam}>{s.ikWeightParam}: missing</option>}
+                      {speedParams.map(p => <option key={p.name} value={p.name}>{p.name}</option>)}
+                    </Select>)
+                : <OptionalNumberInput className={cn(tight, 'w-[56px]')}
+                    value={s.ikWeight ?? 1}
+                    onChange={v => setState(i, { ikWeight: v === undefined ? undefined : clamp(v, 0, 1) })} />}
+            </div>
+            <span title={'Foot locking in this state, when the skeleton has it on: a planted foot keeps its spot while the body '
+              + 'moves or turns over it. Turn it off for a standing state whose small weight shifts should not be pinned; a foot '
+              + 'locked when the state is entered then fades back to the animation.'}>
+              <Toggle label='Lock planted feet' checked={s.footLock !== false}
+                onChange={c => setState(i, { footLock: c ? undefined : false })} className='text-ui-xs' />
+            </span>
+            <span title={'Plant the feet by the clips’ foot-lock windows, at any height: a foot inside one keeps its ground '
+              + 'correction however far above the other foot the clip holds it. For a stair climb, whose upper foot stands a '
+              + 'riser above the lower one and would otherwise float over its tread. Off, a raised foot reads as swinging.'}>
+              <Toggle label='Plant by the clips’ lock windows' checked={!!s.plantInWindows}
+                onChange={c => setState(i, { plantInWindows: c || undefined })} className='text-ui-xs' />
+            </span>
+            {/* Base layer only: a layer's state does not move the character. */}
+            {activeLayer === 0 && (
+              <span title={'Hold the character still while this state plays: the Character it animates stops steering (no '
+                + 'speed, no turning; gravity kept), so only the clip’s root motion moves it. For a clip that must not travel '
+                + 'with the speed it came in with or the stick, a hard landing say.'}>
+                <Toggle doc={false} checked={!!s.holdMovement} className='text-ui-xs'
+                  label={<span className='inline-flex items-center gap-1'><span className='inline-block w-3.5 h-3.5'><HoldIcon /></span>Hold the character still</span>}
+                  onChange={c => setState(i, { holdMovement: c || undefined })} />
+              </span>
+            )}
+          </Disclosure>
+        )}
+
+        <Disclosure title='Hit reactions' open={reactionsSet} marked={reactionsSet} summary={reactionsSet ? 'set' : 'as the reactions say'}>
+          <ReactionEffectsRows value={s.reactions} onChange={reactions => setState(i, { reactions })} />
+        </Disclosure>
+
+        {!reactionKind && (
+          <Disclosure title='Group & sync' open={grouping.length > 0} marked={grouping.length > 0} summary={grouping.join(' · ') || 'none'}>
+            {/* Which group it is in: a group's own transitions leave from each of its states. */}
+            {groups.length > 0 && (
+              <>
+                <div className='flex items-center gap-1'>
+                  <span className='text-ui-xs text-muted w-[42px] shrink-0'
+                    title='The state group this state is in. A transition from a group fires from any of its states, after the state’s own.'>Group</span>
+                  <Select className={cn(tight, 'flex-1 min-w-0')} value={home?.name ?? ''}
+                    onChange={e => moveToGroup(s.name, e.target.value || null)}>
+                    <option value=''>(none)</option>
+                    {groups.map(g => <option key={g.name} value={g.name}>{g.name}</option>)}
+                  </Select>
+                  {home && (
+                    <Button variant='ghost' size='sm' className='shrink-0' title={`Select ${home.name}`}
+                      onClick={() => setSelection({ kind: 'group', name: home.name })}>
+                      <span className='inline-block w-3.5 h-3.5'><IntoGroupIcon /></span>
+                    </Button>
+                  )}
+                </div>
+                {home && (
+                  <p className={hintClass}>
+                    {home.name}’s own transitions leave from here too, after this state’s own.
+                    {entryOf(home) === s.name && ' A transition into the group enters here.'}
+                  </p>
+                )}
+              </>
+            )}
+            {/* Sync group: a hand-over between two states of one carries the stride (AnimationState.syncGroup). */}
+            <div className='flex items-center gap-1 text-ui-xs'
+              title={'States in one sync group hand over in step: the state entered starts at the phase of the cycle the one '
+                + 'left was at, and through the cross-fade the two move as one. For blend spaces whose phase 0 is the same '
+                + 'foot’s plant (a walk and a stair climb, say). On a layer, a state in the group the base layer’s state is '
+                + 'in follows the base’s phase every frame (an upper body keeping step with the legs); never put a held '
+                + 'state (speed 0) in one. Not the same as the state groups above, which share transitions.'}>
+              <span className='text-muted w-[42px] shrink-0'>Sync</span>
+              <div className='flex-1 min-w-0'>
+                <ComboSelect value={s.syncGroup ?? ''} noun='sync group' allowEmpty allowCustom
+                  choices={[...new Set([...sm.states, ...(activeLayer > 0 ? fullSm.states : [])]
+                    .map(x => x.syncGroup).filter((g): g is string => !!g))].map(value => ({ value }))}
+                  onChange={v => setState(i, { syncGroup: v.trim() || undefined })} />
+              </div>
+            </div>
+            {/* Steady (AnimationState.meshSpace), on an override layer: the pose keeps its own model-space turn at the
+                top of the layer's mask, so one held pose sits still over every gait. */}
+            {activeLayer > 0 && (fullSm.layers?.[activeLayer - 1]?.blend ?? 'override') !== 'additive' && (
+              <div className='flex items-center gap-1 text-ui-xs'
+                title={'Steady: how much this state’s pose keeps its own turn in model space at the top of the layer’s mask (the '
+                  + 'spine of an upper-body mask), whatever the hips beneath do. 0 rides the hips and sways with the walk; 1 holds '
+                  + 'still, so one held pose (a rifle hold) works over every gait and on stairs. Everything below the top of the '
+                  + 'mask rides with it, so both hands stay on what they hold; layers above (a lean) still tilt it. A layer with '
+                  + 'no mask has no top, and this does nothing there.'}>
+                <span className='text-muted w-[42px] shrink-0'>Steady</span>
+                <OptionalNumberInput className={cn(tight, 'w-[56px]')} value={s.meshSpace ?? 0}
+                  onChange={v => setState(i, { meshSpace: v === undefined || v <= 0 ? undefined : clamp(v, 0, 1) })} />
+                <span className='text-dim'>0 rides the hips, 1 holds still</span>
+              </div>
+            )}
+          </Disclosure>
+        )}
+
+        <Disclosure title='Links' open={false} summary={`${linked.length} ${linked.length === 1 ? 'line' : 'lines'}`}>
+          {linked.length === 0
+            ? <p className={cn(hintClass, 'text-ui-sm')}>None. Drag from this node's right handle in the graph to connect it.</p>
+            : linked.map(l => {
+                const other = l.a === s.name ? l.b : l.a
+                const out = l.forward?.from === s.name || l.backward?.from === s.name
+                const inc = l.forward?.to === s.name || l.backward?.to === s.name
+                const [a, b] = linkKey(s.name, other)
+                return (
+                  <button type='button' key={`${l.a}|${l.b}`} className='flex items-center gap-1 text-left text-ui-sm text-muted hover:text-fg'
+                    title='Edit this transition' onClick={() => setSelection({ kind: 'transition', a, b })}>
+                    <span className='text-dim w-[26px] text-center' title={out && inc ? 'Both ways' : out ? 'Outgoing' : 'Incoming'}>
+                      {out && inc ? '⇄' : out ? '→' : '←'}
+                    </span>
+                    <span className='truncate flex-1' title={other}>{other === ANY_STATE ? 'Any State' : other}</span>
+                  </button>
+                )
+              })}
+        </Disclosure>
+      </div>
+      <p className='text-ui-xs text-dim'>Plays {playsName}{s.loop ? ', looping' : ''}.</p>
     </div>
   )
 }
@@ -1069,49 +1114,54 @@ function SelectedTransition() {
           </div>
 
           {t && <>
-            <div className='flex items-center gap-1'>
-              <span title='Only leave once the clip has played this far: 1 is its end, 0.5 halfway'>
-                <Toggle label='wait for clip end' checked={!!t.hasExitTime} onChange={c => setTransition(from, to, { hasExitTime: c })} className='text-ui-xs' />
+            {/* What makes it go first: the conditions are what a transition IS. Then when it may go and how it blends. */}
+            <span className='text-ui-xs text-muted'>Goes when</span>
+            <ConditionTree from={from} to={to} />
+            <div className='flex flex-wrap items-center gap-x-3 gap-y-1'>
+              <span className='flex items-center gap-1' title='Only leave once the clip has played this far: 1 is its end, 0.5 halfway'>
+                <Toggle label='Wait for clip end' checked={!!t.hasExitTime} onChange={c => setTransition(from, to, { hasExitTime: c })} className='text-ui-xs' />
+                {t.hasExitTime && (
+                  <NumberInput className={cn(tight, 'w-[52px]')} step='0.05' min='0' max='1' value={t.exitTime ?? 1}
+                    title='How far through the clip, 0 to 1'
+                    onChange={v => setTransition(from, to, { exitTime: clamp(v, 0, 1) })} />
+                )}
               </span>
-              {t.hasExitTime && (
-                <NumberInput className={cn(tight, 'w-[52px]')} step='0.05' min='0' max='1' value={t.exitTime ?? 1}
-                  title='How far through the clip, 0 to 1'
-                  onChange={v => setTransition(from, to, { exitTime: clamp(v, 0, 1) })} />
-              )}
+              {/* Per-edge cross-fade. Empty falls back to the animator-wide default, so a landing can snap
+                  while a gait change stays lazy. */}
+              <label className='flex items-center gap-1 text-ui-xs' title='Cross-fade seconds for this transition. Leave empty to use the animator default.'>
+                <span className='text-muted'>Blend</span>
+                <OptionalNumberInput className={cn(tight, 'w-[52px]')} placeholder='0.3'
+                  value={t.blendTime}
+                  onChange={v => setTransition(from, to, { blendTime: v === undefined ? undefined : Math.max(0, v) })} />
+                <span className='text-dim'>s {t.blendTime === undefined ? (intoFork(t) ? '(the way out’s)' : '(default)') : intoFork(t) ? '(when the way out sets none)' : ''}</span>
+              </label>
             </div>
-            {/* Per-edge cross-fade. Empty falls back to the animator-wide default, so a landing can snap
-                while a gait change stays lazy. */}
-            <label className='flex items-center gap-1 text-ui-xs' title='Cross-fade seconds for this transition. Leave empty to use the animator default.'>
-              blend
-              <OptionalNumberInput className={cn(tight, 'w-[52px]')} placeholder='0.3'
-                value={t.blendTime}
-                onChange={v => setTransition(from, to, { blendTime: v === undefined ? undefined : Math.max(0, v) })} />
-              <span className='text-dim'>s {t.blendTime === undefined ? (intoFork(t) ? '(the way out’s)' : '(default)') : intoFork(t) ? '(when the way out sets none)' : ''}</span>
-            </label>
             {intoGetUp(to) && (
               <p className={hintClass}>Into a Get Up state the skin blends from the body, over the rig’s get-up blend: this blend is not used.</p>
             )}
-            {/* The blunt fix for a state pair that ping-pongs. A blend covers a change visually, but the
-                machine can still change its mind mid-blend and re-arm from a pose that barely moved — which
-                reads as a spasm. This stops it changing its mind at all for a while. */}
-            <label className='flex items-center gap-1 text-ui-xs'
-              title={'Seconds the machine must already have spent in the source state before this transition may '
-                + 'fire. Use it when two states flip back and forth every frame. Unlike waiting for the clip end '
-                + 'this is real seconds, so it works for a looping state with no natural end.'}>
-              stay at least
-              <OptionalNumberInput className={cn(tight, 'w-[52px]')} placeholder='0'
-                value={t.minDwell}
-                onChange={v => setTransition(from, to, { minDwell: v === undefined ? undefined : Math.max(0, v) })} />
-              <span className='text-dim'>s {t.minDwell === undefined && '(off)'}</span>
-            </label>
-            {from === ANY_STATE && (
-              <span title={'Fire even while already in the target state, restarting it from its start — a second '
-                + 'hit replays the flinch. Off, a transition into the state the machine is in never fires.'}>
-                <Toggle label='can restart itself' checked={!!t.canTransitionToSelf} className='text-ui-xs'
-                  onChange={c => setTransition(from, to, { canTransitionToSelf: c || undefined })} />
-              </span>
-            )}
-            <ConditionTree from={from} to={to} />
+            <Disclosure title='More' open={t.minDwell !== undefined || !!t.canTransitionToSelf} marked={t.minDwell !== undefined || !!t.canTransitionToSelf}
+              summary={[t.minDwell !== undefined && `stays ${t.minDwell}s`, t.canTransitionToSelf && 'can restart'].filter(Boolean).join(' · ') || 'stay at least'}>
+              {/* The blunt fix for a state pair that ping-pongs. A blend covers a change visually, but the
+                  machine can still change its mind mid-blend and re-arm from a pose that barely moved — which
+                  reads as a spasm. This stops it changing its mind at all for a while. */}
+              <label className='flex items-center gap-1 text-ui-xs'
+                title={'Seconds the machine must already have spent in the source state before this transition may '
+                  + 'fire. Use it when two states flip back and forth every frame. Unlike waiting for the clip end '
+                  + 'this is real seconds, so it works for a looping state with no natural end.'}>
+                <span className='text-muted'>Stay at least</span>
+                <OptionalNumberInput className={cn(tight, 'w-[52px]')} placeholder='0'
+                  value={t.minDwell}
+                  onChange={v => setTransition(from, to, { minDwell: v === undefined ? undefined : Math.max(0, v) })} />
+                <span className='text-dim'>s {t.minDwell === undefined && '(off)'}</span>
+              </label>
+              {from === ANY_STATE && (
+                <span title={'Fire even while already in the target state, restarting it from its start — a second '
+                  + 'hit replays the flinch. Off, a transition into the state the machine is in never fires.'}>
+                  <Toggle label='Can restart itself' checked={!!t.canTransitionToSelf} className='text-ui-xs'
+                    onChange={c => setTransition(from, to, { canTransitionToSelf: c || undefined })} />
+                </span>
+              )}
+            </Disclosure>
           </>}
         </div>
       ))}
@@ -1119,92 +1169,6 @@ function SelectedTransition() {
   )
 }
 
-// ---- Live preview ------------------------------------------------------------------------------------
-// `simulate` runs the machine (checkTriggers each frame) instead of the raw clip, feeding the parameter
-// drivers below and the graph's active-state highlight.
-function PreviewSection() {
-  const { target, sm, simulate, setSimulate } = useStateMachine()
-  if (!target) return null
-  // Simulate runs the working copy (see previewWorkingCopy), so all it needs is something to run.
-  const hasMachine = sm.states.length > 0
-
-  return (
-    <Collapsable title='Preview' defaultOpen>
-      <div className='p-2 flex flex-col gap-1'>
-        <div className='flex items-center gap-2'>
-          <Toggle label='simulate' checked={simulate} disabled={!hasMachine} onChange={setSimulate} />
-          {simulate && hasMachine && <span className='text-highlight'>state: {target.animator.currentStateName ?? '—'}</span>}
-        </div>
-        {!hasMachine && <p className={hintClass}>Add a state to preview it.</p>}
-
-        {sm.parameters.map((p, i) => (
-          <div key={i} className='flex items-center gap-2 text-ui'>
-            <span className='flex-1 truncate' title={p.name}>{p.name}</span>
-            {p.type === 'float' && <FloatDriver initial={Number(p.default)} onSet={(v) => target.animator.setFloat(p.name, v)} />}
-            {p.type === 'bool' && <BoolDriver name={p.name} initial={!!p.default} onSet={(v) => target.animator.setBool(p.name, v)} />}
-            {p.type === 'trigger' && <Button size='sm' variant='subtle' onClick={() => target.animator.setTrigger(p.name)}>fire</Button>}
-            {p.type === 'variable' && <LinkedDriver name={p.name} animator={target.animator}
-              isBool={p.variable?.varType === 'boolean'}
-              source={p.variable ? `${p.variable.nodeRef}.${p.variable.varName}` : 'unbound'} />}
-          </div>
-        ))}
-        {sm.parameters.length === 0 && <p className='text-ui-sm text-muted'>No parameters.</p>}
-        {/* Built-in parameters read MEASURED motion, and Studio has no physics — so in here they are all
-            0 and this can only show a hand-driven blend. The same readout is on the viewport's Animation
-            blend debug toggle, which does run in Play, where those inputs are real. */}
-        {simulate && hasMachine && (
-          <div className='mt-1 rounded border border-control p-1.5'>
-            <FieldDebugReadout animator={target.animator} />
-          </div>
-        )}
-      </div>
-    </Collapsable>
-  )
-}
-
-/**
- * A LINKED parameter in the preview. Nothing moves in Studio, so a parameter linked to the character's
- * speed reads 0 forever and every state or layer gated on it is unreachable. This pins it to a hand-set
- * value (the animator's preview override) until cleared, when it follows its link again.
- */
-function LinkedDriver({ name, animator, isBool, source }: {
-  name: string; animator: import('cleo').Animator; isBool: boolean; source: string
-}) {
-  const [pinned, setPinned] = useState<number | boolean | undefined>(() => animator.getParamOverride(name))
-  const pin = (v: number | boolean | null) => { animator.setParamOverride(name, v); setPinned(v ?? undefined) }
-  return (
-    <span className='flex items-center gap-1 min-w-0' title={`Linked to ${source}. Set a value to try it here; ↺ follows the link again.`}>
-      {isBool
-        ? <Toggle checked={!!pinned} onChange={c => pin(c)} />
-        : <OptionalNumberInput className={cn(tight, 'w-[64px]')} step='0.1' placeholder='0'
-            value={typeof pinned === 'number' ? pinned : undefined}
-            onChange={v => pin(v === undefined ? null : v)} />}
-      {pinned !== undefined
-        ? <Button size='sm' variant='ghost' title='Follow the link again' onClick={() => pin(null)}>↺</Button>
-        : <span className='text-ui-xs text-dim truncate'>{source}</span>}
-    </span>
-  )
-}
-
-/**
- * A bool parameter driver. The live value lives on the animator, not in `sm`, and nothing re-renders on it,
- * so this holds its own state for the controlled Toggle.
- */
-function FloatDriver({ initial, onSet }: { initial: number; onSet: (v: number) => void }) {
-  const [v, setV] = useState(Number.isFinite(initial) ? initial : 0)
-  return <NumberInput className={cn(tight, 'w-[64px]')} step='0.1' value={v} onChange={n => { setV(n); onSet(n) }} />
-}
-
-function BoolDriver({ name, initial, onSet }: { name: string; initial: boolean; onSet: (v: boolean) => void }) {
-  const [v, setV] = useState(initial)
-  return <Toggle checked={v} onChange={c => { setV(c); onSet(c) }} />
-}
-
-/**
- * Grouped dropdown of the values a Variable parameter can bind to: measured built-ins first, then node
- * variables by access group. The option key must include `source` — a built-in and a script field can
- * share a name and nodeRef.
- */
 /** A Linked parameter's starting value: the built-in's own where it has no reactions (HasControl: true), else 0/off. */
 function builtinDefault(b: AnimationVariableBinding | undefined): number | boolean {
   const none = b?.source === 'builtin' ? NODE_BUILTINS[b.varName]?.none : undefined
@@ -1366,6 +1330,10 @@ function ReactionEffectsRows({ value, onChange }: { value?: AnimationReactionEff
   )
 }
 
+/**
+ * Grouped dropdown of the values a Linked parameter can follow: measured built-ins first, then node variables by
+ * access group. The option key must include `source`: a built-in and a script field can share a name and nodeRef.
+ */
 function VariablePicker({ vars, value, onPick }: {
   vars: AccessibleVariable[]
   value?: AnimationVariableBinding

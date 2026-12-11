@@ -6,11 +6,10 @@ import { AnimationAsset } from '../../utils/animationAssets';
 import { ModelAsset, instantiateModelAsset } from '../../utils/models';
 import { RigAsset } from '../../utils/rigAssets';
 import { firstSkinnedModelNode } from '../../utils/animationFields';
-import { combineBounds } from '../../utils/modelThumbnails';
 import { createAssetEditScene } from '../demoScene/createAssetEditScene';
-import { createAnimationEditorScene } from '../demoScene/createAnimationEditorScene';
+import { createAnimationEditorScene, createCharacterPreviewScene } from '../demoScene/createAnimationEditorScene';
 import { buildSkeletonProxy } from '../demoScene/skeletonProxy';
-import type { EditorTab } from '../engineContextTypes';
+import type { EditorTab, RigView } from '../engineContextTypes';
 
 type TabRuntime = { scene: Scene; rootId: string; previewModelId?: string; skinnedId?: string };
 
@@ -34,6 +33,7 @@ export function useRigEditor(deps: {
   dirtyArmedRef: React.MutableRefObject<boolean>;
   eventEmitter: React.MutableRefObject<EventEmitter>;
   tabs: EditorTab[];
+  setTabs: React.Dispatch<React.SetStateAction<EditorTab[]>>;
   setActiveTab: (id: string) => void;
   commitTab: (tab: EditorTab, adoptTabId?: string) => void;
   withoutDirty: <T,>(fn: () => T) => T;
@@ -44,7 +44,7 @@ export function useRigEditor(deps: {
 }) {
   const {
     instanceRef, rigsRef, modelsRef, materialsRef, animationsRef, tabRuntimeRef,
-    dirtyArmedRef, eventEmitter, tabs, setActiveTab, commitTab, withoutDirty, updateRig,
+    dirtyArmedRef, eventEmitter, tabs, setTabs, setActiveTab, commitTab, withoutDirty, updateRig,
     clearTabDirty, applyActiveTab, activeTabId,
   } = deps;
 
@@ -92,8 +92,7 @@ export function useRigEditor(deps: {
 
     if (skinned) {
       // The whole character, not its first skinned mesh: a body split into parts framed on one part alone.
-      const bounds = combineBounds(holder);
-      createAnimationEditorScene(scene, bounds.center, bounds.radius, { silently: withoutDirty, environment: false });
+      createCharacterPreviewScene(scene, holder, { silently: withoutDirty, environment: false });
     } else {
       // No character: stand a proxy up over the rig's skin, so the bone overlay, the bone tree and the
       // transport have a skinned node to read. Framed from its bind pose, since skeletons are often
@@ -117,8 +116,12 @@ export function useRigEditor(deps: {
     return { scene, rootId: holder.id, previewModelId: model?.id, skinnedId: skinned?.id };
   };
 
-  /** Open (or focus) a rig's edit tab. */
-  const enterRigEditor = (rigId?: string, adoptTabId?: string) => {
+  /**
+   * Open (or focus) a rig's tab: the Character Animation workspace's Overview (`view` 'overview', a new tab's
+   * default) or its Skeleton part ('skeleton': what a ragdoll, a mask or a pose opens on). Focusing an open tab
+   * switches it to `view` when one is asked for, and leaves it where it is otherwise.
+   */
+  const enterRigEditor = (rigId?: string, adoptTabId?: string, view?: RigView) => {
     if (!instanceRef.current || !rigId) return;
     const rig = rigsRef.current.find(r => r.id === rigId);
     if (!rig) { Logger.error('Rig not found', 'Studio'); return; }
@@ -127,12 +130,17 @@ export function useRigEditor(deps: {
     // and no-op, leaving the tab with no runtime.
     if (!adoptTabId) {
       const existing = tabs.find(t => t.kind === 'rig' && t.rigId === rigId);
-      if (existing) { setActiveTab(existing.id); return; }
+      if (existing) {
+        if (view && (existing.rigView ?? 'skeleton') !== view) setTabs(prev => prev.map(t => (t.id === existing.id ? { ...t, rigView: view } : t)));
+        setActiveTab(existing.id);
+        return;
+      }
     }
 
     const tabId = adoptTabId ?? cryptoRandomId();
     tabRuntimeRef.current.set(tabId, buildPreview(rig));
-    commitTab({ id: tabId, kind: 'rig', title: rig.name, rigId: rig.id }, adoptTabId);
+    // A restored tab keeps the view it was in (commitTab carries it); a new one opens on the Overview unless asked.
+    commitTab({ id: tabId, kind: 'rig', title: rig.name, rigId: rig.id, ...(adoptTabId && !view ? {} : { rigView: view ?? 'overview' }) }, adoptTabId);
     eventEmitter.current.emit('TEXTURES_CHANGED');
   };
 

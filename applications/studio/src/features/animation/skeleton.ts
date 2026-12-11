@@ -300,3 +300,21 @@ export function accessibleNodeVariables(
   }
   return out
 }
+
+/** Where a Linked parameter reads from, in words: the node it names, as the binding's relationship. */
+const NODE_REF_LABEL: Record<string, string> = { self: 'itself', parent: 'its parent', bodied: 'its body' }
+
+/**
+ * A Linked parameter's source in a few words, for its row: `planarSpeed · its body`, `isJumping · its parent`. A
+ * reaction built-in reads the character's reactions whatever node it names, so it shows no node.
+ */
+export function bindingSummary(b: { nodeRef: string; varName: string; source?: string } | undefined): string {
+  if (!b) return 'not linked'
+  if (b.source === 'builtin' && NODE_BUILTINS[b.varName]?.reactions) return `${b.varName} · reactions`
+  return `${b.varName} · ${NODE_REF_LABEL[b.nodeRef] ?? 'a node'}`
+}
+
+/** What a built-in measures, in a sentence, or undefined for a node variable. */
+export function builtinHint(name: string): string | undefined {
+  return BUILTIN_HINTS[name]
+}

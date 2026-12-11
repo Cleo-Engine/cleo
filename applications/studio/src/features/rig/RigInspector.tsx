@@ -6,7 +6,6 @@ import { useCleoEngine } from '../EngineContext'
 import { useAssetLibrary } from '../AssetLibraryContext'
 import { useEditorSessions } from '../EditorSessionsContext'
 import { useRig } from './RigContext'
-import AnimationAssetPicker from '../animation/AnimationAssetPicker'
 import RetargetMapper from './RetargetMapper'
 import SocketsPanel from './SocketsPanel'
 import PoseAssetsPanel from './PoseAssetsPanel'
@@ -16,8 +15,8 @@ import { applyRetargetOverrides } from '../../utils/animationResolve'
 import { retargetView } from '../../utils/retargetView'
 import { Button, DocScope, Hint, SectionTitle, Select, TextInput, cn, hintClass, valueClass } from '@cleo/app-kit/ui'
 
-// The rig editor's Properties panel: the clips this skeleton owns, the retarget corrections onto it, and
-// which character it is previewed through. Its ragdoll and bone masks are tabs of their own beside it.
+// The Skeleton part's Properties panel: which character it is previewed through, its sockets and poses, and the
+// retarget corrections onto it. Its foot placement, ragdoll, reactions and bone masks are tabs of their own beside it.
 
 const toMat4 = (a: number[]) => {
   const m = mat4.create()
@@ -28,20 +27,14 @@ const toMat4 = (a: number[]) => {
 export default function RigInspector() {
   // Every hook above any early return — a rig tab can be active before its working copy has been adopted.
   const { activeTab, setRigPreviewModel, modelsOnRig } = useCleoEngine()
-  const { rigs, animations, animationFields } = useAssetLibrary()
-  const { enterModelEditor, enterAnimationFieldEditor, createAnimationFieldForModel } = useEditorSessions()
+  const { rigs, animations } = useAssetLibrary()
+  const { enterModelEditor } = useEditorSessions()
   const { asset, patch, setOverride, clearOverrides } = useRig()
   const [sourceRigId, setSourceRigId] = useState<string>('')
   const [mapperOpen, setMapperOpen] = useState(false)
 
   const models = asset ? modelsOnRig(asset.id) : []
   const runtimeModelId = models[0]?.id
-
-  /** The clips linked to this rig, grouped by the asset that holds them. */
-  const linked = useMemo(
-    () => (asset?.animationIds ?? []).map(id => animations.find(a => a.id === id)).filter(Boolean),
-    [asset?.animationIds, animations],
-  )
 
   /** This skeleton, read from the asset itself: mapping onto it needs no preview character. */
   const targetSkin = useMemo(() => (asset ? loadSkin(asset.skin as StoredSkin, toMat4) as Skin | null : null), [asset?.skin])
@@ -72,9 +65,6 @@ export default function RigInspector() {
 
   if (!asset) return <div className={cn(hintClass, 'p-3')}>No skeleton open.</div>
 
-  /** The blend spaces authored on this skeleton. Keyed by rig, so every character on it shares them. */
-  const fields = animationFields.filter(f => f.rigId === asset.id)
-
   /** Other rigs whose clips could be retargeted onto this one. */
   const sourceRigs = rigs.filter(r => r.id !== asset.id && animations.some(a => a.rigId === r.id))
   const remap = (sourceNode: number, targetNode: number | null) => {
@@ -102,8 +92,7 @@ export default function RigInspector() {
   }
 
   return (
-    // The Skeleton part's section first, so "Clips" here is this skeleton's linked clips, not the
-    // Animator's Clips panel; the sockets and poses below fall back to their own sections.
+    // The Skeleton part's section first; the sockets and poses below fall back to their own sections.
     <DocScope page='studio/animation' section='the-skeleton-part'>
       <div className='flex flex-col gap-3 p-2'>
         <div>
@@ -135,42 +124,8 @@ export default function RigInspector() {
           )}
         </div>
 
-        {/* ---- Clips ------------------------------------------------------------------------------ */}
-        <div>
-          <SectionTitle title='Clips' className='mb-1' />
-          <AnimationAssetPicker rigId={asset.id} />
-          {linked.length === 0 && <Hint className='mt-1'>No clips yet — link or drag one in.</Hint>}
-        </div>
-
-        {/* ---- Blend spaces ----------------------------------------------------------------------- */}
-        {/* Moved here from the model node's inspector. A field is keyed by `rigId`, blends clips the RIG
-            owns by name, and is shared by every character on the armature — so the model was only ever a
-            way of reaching it. Creating one still goes through a model (`createAnimationFieldForModel`
-            mints the rig if there is none), which is why this needs a preview character. */}
-        <div>
-          <SectionTitle title='Blend Spaces' className='mb-1' />
-          {fields.length === 0 && (
-            <Hint className='mb-1'>None yet — a blend space mixes this skeleton’s clips by speed, direction or any parameter.</Hint>
-          )}
-          <div className='flex flex-col gap-1'>
-            {fields.map(f => (
-              <Button
-                key={f.id} variant='subtle' className='w-full py-1.5'
-                onClick={() => enterAnimationFieldEditor(f.id)}
-                title={`Open the “${f.name}” blend space`}
-              >⊞ {f.name}</Button>
-            ))}
-            {runtimeModelId ? (
-              <Button
-                variant='subtle' className='w-full py-1.5'
-                onClick={() => createAnimationFieldForModel(runtimeModelId)}
-                title='Create a blend space that mixes this skeleton’s clips by 1D or 2D parameters'
-              >+ New Blend Space</Button>
-            ) : (
-              <Hint>A character on this skeleton is needed to author one against.</Hint>
-            )}
-          </div>
-        </div>
+        {/* The clips and blend spaces on this skeleton are the Overview's (and the Clips and Blend Spaces parts'): this
+            part is the bones and what hangs on them. */}
 
         {/* ---- Sockets ---------------------------------------------------------------------------- */}
         <SocketsPanel />
