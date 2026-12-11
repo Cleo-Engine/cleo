@@ -14,7 +14,7 @@ left end goes back to the home page. A reload keeps the tool that was open; a ne
 | **[World Creator](world.md)** | Landscapes from a node graph of shapes, rivers and erosion, textured by rule-placed surfaces, with the sea and lakes | A 16-bit heightmap (PNG, RAW, optional EXR), RGBA splatmaps and per-surface weight maps, data masks, and a JSON manifest |
 | **FX Creator** | Fire, smoke and explosions from a volumetric fluid simulation, or liquids (splashes, pours) from a particle one | A tileset flipbook (RGBA atlas PNG), a `.tileset` asset, and a JSON sidecar with the particle flipbook settings; for a liquid, its floor decal (an animated colour, normal and ORM atlas) |
 | **Foliage Creator** | Grass clumps, bushes, trees and rocks from parameters, each with an LOD ladder and its materials | One `.glb` per level (textures embedded), impostor atlases for trees, and a JSON sidecar with the LOD distances |
-| **[Motion Creator](motion.md)** | Character animation posed like an action figure, over a reference video if you have one: any rigged model, a few key poses, eased in-betweens, overlapping action, pinned hands and feet | An `.anim.json` clip with its skeleton, and a JSON sidecar |
+| **[Motion Creator](motion.md)** | Character animation posed like an action figure, over a reference video if you have one: any rigged model (or a static one, rigged there), a few key poses, eased in-betweens, overlapping action, pinned hands and feet | An `.anim.json` clip with its skeleton, and a JSON sidecar |
 
 Open it from the Editor's menu bar (**Creator**). On the web it has a site of its own,
 `creator.cleoengine.com`, beside the Editor's `studio.cleoengine.com`; the desktop app opens it as a second
@@ -55,6 +55,7 @@ in the [Studio](../studio/interface.md#menu-bar).
 | **Ctrl+Z** / **Ctrl+Shift+Z** or **Ctrl+Y** | World and Motion: undo / redo |
 | **W** / **E** / **R** | FX: move / rotate / scale gizmo. Motion: **W** and **E** switch the viewport between [Move and Rotate](motion.md#move-and-rotate) |
 | **M** | Motion: [Map mode](motion.md#map), the figure and its video side by side |
+| **B** | Motion: [Rig mode](motion.md#rig), for a character whose model came in without a skeleton |
 | **X** | FX: switch the gizmo between local and world axes |
 | **Delete** or **Backspace** | FX: remove the selected body |
 | **Esc** | FX: clear the selection. Motion: put a dragged pose back while dragging; else clear the picked joint; with none picked, end Map mode |
@@ -81,8 +82,8 @@ Every tool is laid out the same way, so what you learn in one carries to the oth
 - **Bottom** — **Assets** and the **Console**, with the World's **Map** and the Motion's **Timeline** beside
   them. Assets is Studio's own asset explorer, browsing the [saved assets](#saved-assets) of every tool
   under `/Foliage`, `/FX`, `/World`, `/Motion`, `/Characters` and `/Poses`: double-click one to open it in
-  its tool; rename, duplicate, move into folders or delete it there. **+ Add ▸ Rigged character…**, or
-  **Import** beside it, uploads a rigged model as a [character](motion.md#characters); **Import** also takes
+  its tool; rename, duplicate, move into folders or delete it there. **+ Add ▸ Character…**, or
+  **Import** beside it, uploads a model as a [character](motion.md#characters) (a static one to [rig](motion.md#rig)); **Import** also takes
   a `.motion.json` (the Motion Creator's sidecar) as a new motion. The toolbar is the Editor's: the same
   **+ Add** menu, opening upward, and the same **Import** button. Cards show a picture of the stage taken
   when the asset last changed.

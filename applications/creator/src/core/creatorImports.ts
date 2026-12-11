@@ -17,16 +17,20 @@ import { requestOpen } from './creatorOpen';
 
 export { IMPORT_ACCEPT, classifyImport, type ImportKind } from './importKinds';
 
-/** A rigged model (with its .bin and textures): a Character in /Characters, opened in the Motion Creator. */
+/**
+ * A model (with its .bin and textures): a Character in /Characters, opened in the Motion Creator -- to pose when
+ * it is rigged, to rig (Rig mode) when it is static.
+ */
 export async function addCharacterFiles(files: File[]): Promise<string | null> {
   if (!files.some(f => isModelFile(f.name))) { toast.info('Pick a .fbx, .glb or .gltf file (with its .bin and textures, if it has them).'); return null; }
   const model = files.find(f => isModelFile(f.name))!;
   const load = beginLoad('Adding a character', [{ id: 'read', label: 'Reading the model' }], 'overlay', { showAfterMs: 120 });
   const step = load.step('read').start(model.name);
   try {
-    const { id, name, clips } = await importCharacter(files.filter(f => !/\.json$/i.test(f.name)));
+    const { id, name, clips, rigging } = await importCharacter(files.filter(f => !/\.json$/i.test(f.name)));
     step.done(name);
-    toast.success(`${name} is in /Characters${clips ? ` with ${clips} clip${clips === 1 ? '' : 's'}` : ''}: pose it by its joints.`);
+    if (rigging) toast.success(`${name} is in /Characters. It has no skeleton yet: the Rig tab gives it one, and its weights.`);
+    else toast.success(`${name} is in /Characters${clips ? ` with ${clips} clip${clips === 1 ? '' : 's'}` : ''}: pose it by its joints.`);
     requestOpen('character', id);
     return id;
   } catch (e) {

@@ -1,7 +1,7 @@
 // What a file is to the Creator, by its name alone: a rigged model, a video or a motion. Kept apart from the
 // importers (core/creatorImports.ts), which load the engine, so the viewport's drop check and its tests stay light.
 
-/** The files a rigged import reads: one model file and what it references. */
+/** The files a model import reads: one model file (rigged, or static to rig here) and what it references. */
 export const RIGGED_ACCEPT = '.fbx,.glb,.gltf,.bin,.png,.jpg,.jpeg,.tga';
 
 export const isModelFile = (name: string) => /\.(fbx|glb|gltf)$/i.test(name);
@@ -26,7 +26,7 @@ export function classifyImport(files: readonly File[]): { kind: ImportKind } | {
   if (files.every(f => /\.json$/i.test(f.name))) return { kind: 'motion' };
   if (files.some(f => isModelFile(f.name))) return { kind: 'character' };
   if (files.some(f => /\.(obj|stl|ply|usdz?|blend|dae|3ds|max|ma|mb)$/i.test(f.name))) {
-    return { kind: null, reason: 'That format is not read here: export the rigged model as .glb (or .fbx) and drop that.' };
+    return { kind: null, reason: 'That format is not read here: export the model as .glb (or .fbx) and drop that.' };
   }
-  return { kind: null, reason: 'Drop a rigged model (.glb, .gltf with its .bin and textures, or .fbx) or a video (.mp4, .mov, .webm).' };
+  return { kind: null, reason: 'Drop a model (.glb, .gltf with its .bin and textures, or .fbx; rigged, or not yet) or a video (.mp4, .mov, .webm).' };
 }

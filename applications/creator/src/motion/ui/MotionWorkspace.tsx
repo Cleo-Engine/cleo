@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Button, DocScope, HomeIcon, LinkIcon, SegmentedControl, Select } from '@cleo/app-kit/ui';
+import { BoneIcon, Button, DocScope, HomeIcon, LinkIcon, SegmentedControl, Select } from '@cleo/app-kit/ui';
 import { MoveIcon, RotateIcon } from '@cleo/app-kit/gizmo/GizmoModeControls';
 import { toast } from '@cleo/app-kit/feedback/toastStore';
 import { promptDialog } from '@cleo/app-kit/feedback/dialogStore';
@@ -49,6 +49,9 @@ import { frameTolerance, keyAt, keyBefore, poseAtTime, prepareEdit, stillClip, w
 import { FIGURE_PICKS, FIGURE_PROMPTS, slotsFromPicks, type FigurePick } from '../humanoidDetect';
 import { DEFAULT_MOTION_STAGE, MotionStage, type MotionStageSettings } from './motionStage';
 import { homeOrbit } from './homeView';
+import { RigCtx } from './rig/rigContext';
+import { RigPanel } from './rig/RigPanel';
+import { useRigMode } from './rig/useRigMode';
 
 // Motion Creator: a character animated like an action figure. Pick the character (the mannequin, or any
 // rigged model dropped on the viewport), lay a reference video over the view if there is one, then move the
@@ -176,9 +179,15 @@ export function MotionWorkspace() {
   }, [instance, scene, sun]);
   const wantsCharacter = !!doc.characterId;
   const slotsKey = JSON.stringify(character?.slots ?? null);
+  const characterRef = useRef(character);
+  characterRef.current = character;
+  /** Bumped when what the stage shows is new enough to frame (a character loaded, a model stood up anew). */
+  const [frameTick, setFrameTick] = useState(0);
   useEffect(() => {
     const s = stageRef.current;
     if (!s || (wantsCharacter && !charFiles)) return;
+    // A character rigged here is shown by Rig mode (useRigMode), from its static model.
+    if (charFiles && characterRef.current?.rig) return;
     let alive = true;
     const forSubject = charFiles ? docRef.current.characterId ?? null : null;
     setRig(null);
@@ -187,6 +196,7 @@ export function MotionWorkspace() {
       setSourceAnimations(s.sourceAnimations());
       setRigSubject(forSubject);
       setRig(r);
+      setFrameTick(t => t + 1);
       shown.current = { kind: null, ref: null };
     }).catch(e => toast.error(String((e as Error)?.message ?? e), { title: charFiles ? 'Could not load the character' : 'Could not load the mannequin' }));
     return () => { alive = false; };
@@ -198,7 +208,7 @@ export function MotionWorkspace() {
     if (lastSlots.current === slotsKey) return;
     lastSlots.current = slotsKey;
     const r = stageRef.current?.remap(character?.slots);
-    if (r) { setRig(r); shown.current = { kind: null, ref: null }; }
+    if (r) { setRig(r); setFrameTick(t => t + 1); shown.current = { kind: null, ref: null }; }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [slotsKey]);
   const handles = useMemo(() => (rig ? puppetHandles(rig) : []), [rig]);
@@ -227,7 +237,7 @@ export function MotionWorkspace() {
     orbit.current = installOrbitCamera(camera, homeOrbit());
     return () => { orbit.current?.restore(); orbit.current = null; };
   }, [camera]);
-  useEffect(() => { if (rig) frame(); }, [rig]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (frameTick) frame(); }, [frameTick]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // --- The saved assets: the motion and its subject (a Character) ---
   const capture = useStageCapture();
@@ -247,6 +257,18 @@ export function MotionWorkspace() {
   };
   const charAsset = useCreatorAsset<CharacterDoc | null>('character', character, d => setCharacterState(normaliseCharacter(d)), restoreCharacter, capture);
   const setCharacter = (c: CharacterDoc) => setCharacterState(normaliseCharacter(c));
+  // Rig mode: a character whose model came in static gets its skeleton and weights (rig/, ./rig/).
+  const rigMode = useRigMode({
+    character, setCharacter: c => setCharacter(c), charFiles, subject, stageRef, focusPanel,
+    onActivate: () => { setMapMode(false); setMapping(false); },
+    onLoaded: (r, forSubject, reframe) => {
+      setSourceAnimations([]);
+      setRigSubject(forSubject);
+      setRig(r);
+      if (reframe) setFrameTick(t => t + 1);
+      shown.current = { kind: null, ref: null };
+    },
+  });
   /** Animate the mannequin (null) or a library Character. */
   const chooseSubject = (id: string | null) => {
     const d = docRef.current;
@@ -282,7 +304,14 @@ export function MotionWorkspace() {
   // Its clips (and its mapping) follow every edit to Studio.
   useEffect(() => {
     const s = stageRef.current;
-    if (!character || !charAsset.active || !rig || !s?.skin || !charFiles || !ready) return;
+    if (!character || !charAsset.active || !charFiles) return;
+    if (character.rig) {
+      // Rigged here: the document on every edit (how it stands, its bones), Studio's files once it is bound.
+      const bound = character.rig.state === 'bound' && !!rig && !!s?.skin && ready;
+      charAsset.publish({ from: character, files: bound ? exportCharacter(character, rig!, s!.skin as any, []) : [], privateFiles: charBytes.current });
+      return;
+    }
+    if (!rig || !s?.skin || !ready) return;
     charAsset.publish({ from: character, files: exportCharacter(character, rig, s.skin as any, sourceAnimations), privateFiles: charBytes.current });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [character, rig, ready]);
@@ -439,7 +468,7 @@ export function MotionWorkspace() {
       const v = viewRef.current, r = rigRef.current;
       if (v === 'motion') {
         transport.advance(dt);
-        if (r && !dragging.current) {
+        if (r && !dragging.current && !rigMode.activeRef.current) {
           const d = docRef.current, t = transport.time;
           const show = (kind: 'play' | 'pose' | 'still', ref: unknown, c: BakedClip, loop: boolean) => {
             if (shown.current.kind === kind && shown.current.ref === ref) return false;
@@ -691,6 +720,7 @@ export function MotionWorkspace() {
     if (on) {
       if (viewRef.current === 'clip') setView('motion');
       setMapping(false);
+      if (rigMode.activeRef.current) rigMode.setActive(false);
       tools.setCalibrating('off'); tools.setPlacingPin(null); tools.setPlacingTrack(false);
     }
     mapModeRef.current = on;
@@ -754,7 +784,9 @@ export function MotionWorkspace() {
   const filesOver = useViewportDrop(viewportRef);
   const firstPose = doc.poses.find(p => p.id === doc.keys[0]?.poseId);
   const untouched = doc.keys.length <= 1 && !Object.keys(firstPose?.bones ?? {}).length && !firstPose?.ik;
-  const hint = !rig ? null
+  const rigging = rigMode.active;
+  const hint = rigging ? rigMode.hint
+    : !rig ? null
     : mapping || mapMode ? null
     : view === 'clip' ? `Playing ${character?.clips.find(c => c.source === sourceClip)?.name ?? 'a clip'} · Library ▸ Use this frame keeps a frame of it as a key`
     : transportState.playing ? 'Playing · press a joint to stop here and pose this frame'
@@ -765,7 +797,8 @@ export function MotionWorkspace() {
       : 'Rotate: drag a joint to turn the limb at the joint above · Alt-drag pulls it · W moves')
     : selected?.kind === 'tip' ? `${selected.label}: drag it · Alt-drag turns it at the joint above · P pins it · double-click resets it`
     : 'Drag a joint to pose · Alt-drag turns a limb at its joint · double-click resets · drag empty space to orbit';
-  const missing = !!character && !!rig && rig.missing.length > 0;
+  // A skeleton made here as Custom is not a humanoid, and is not asked to be one.
+  const missing = !!character && !!rig && rig.missing.length > 0 && !rigging && character.rig?.template !== 'custom';
   const puppetOptions = { limits: stageSettings.limits, hipsFeet: stageSettings.hipsFeet === 'body' ? 'body' as const : 'planted' as const,
                           keepLengths: stageSettings.keepLengths, chain: stageSettings.chain };
   const video = reference.video;
@@ -780,7 +813,7 @@ export function MotionWorkspace() {
                     onSeed={(id, f, x, y) => links.seedTrack(id, f, x, y)} onUnseed={links.unseed} onPick={links.pickTrack} />
     )}
     <PuppetLayer instance={instance} bus={bus} viewportRef={viewportRef} stage={stageRef} rig={rig} handles={handles}
-                 visible={(stageSettings.skeleton || mapMode) && view === 'motion'} details={stageSettings.details}
+                 visible={(stageSettings.skeleton || mapMode) && view === 'motion' && !rigging} details={stageSettings.details}
                  rings={mapMode ? links.rings : undefined} onFrame={mapMode ? sc => drawLines.current?.(sc) : undefined}
                  selected={handleId} setSelected={setHandleId}
                  pinned={pinnedHandles(rig, handles, framePose)} playing={transportState.playing}
@@ -819,7 +852,7 @@ export function MotionWorkspace() {
       onFrame={frame} />
     <PoseGizmos instance={instance} scene={scene} bus={bus} viewportRef={viewportRef} stage={stageRef} rig={rig}
                 pose={view === 'motion' && !transportState.playing ? framePose : null}
-                handle={selected && stageSettings.skeleton && !mapping ? selected : null}
+                handle={selected && stageSettings.skeleton && !mapping && !rigging ? selected : null}
                 mode={gizmoMode} options={puppetOptions}
                 onBegin={() => { const p = beginEdit(gizmoMode === 'rotation' ? 'Turn' : 'Pose'); if (p) dragging.current = true; return p; }}
                 onPreview={previewPose} onCommit={commitEdit} onEnd={endEdit} onMoveEnd={onDragEnd} />
@@ -829,7 +862,7 @@ export function MotionWorkspace() {
         <button className='text-accent-fg underline' onClick={() => setMapping(true)}>Show me the figure</button> (six clicks) to plant hands and feet.
       </div>
     )}
-    <MotionStart show={!!rig && untouched && !missing && view === 'motion' && !mapMode} character={character?.name ?? null} video={reference.name ?? null} />
+    <MotionStart show={!!rig && untouched && !missing && view === 'motion' && !mapMode && !rigging} character={character?.name ?? null} video={reference.name ?? null} />
     {hipsAsk && <HipsPrompt choice={hipsAsk.choice} onChoose={chooseFeet} onClose={hideHipsPrompt}
                             onAlways={c => setStageSettings({ ...stageSettingsRef.current, hipsFeet: c })} />}
     <HintStrip text={hipsAsk ? null : hint} />
@@ -849,16 +882,16 @@ export function MotionWorkspace() {
   };
 
   return (
-    <MotionCtx.Provider value={value}>
+    <MotionCtx.Provider value={value}><RigCtx.Provider value={rigMode.value}>
       <CreatorWorkspace
         id='motion' page='creator/motion'
         assetState={asset}
         toolbar={<>
-          <Select className='w-44' value={doc.characterId ?? ''} title='The character to pose: the mannequin, or a rigged model of yours'
+          <Select className='w-44' value={doc.characterId ?? ''} title='The character to pose: the mannequin, or a model of yours (a static one is rigged in the Rig tab)'
                   onChange={e => chooseCharacter(e.target.value)}>
             <option value=''>Mannequin</option>
             {charAsset.assets.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
-            <option value='__import'>Import a rigged model…</option>
+            <option value='__import'>Import a model…</option>
           </Select>
           <Select className='w-44' value={doc.reference?.videoId ?? ''} title='The reference video drawn over the viewport, to pose against'
                   onChange={e => chooseVideo(e.target.value)}>
@@ -872,12 +905,18 @@ export function MotionWorkspace() {
                   onClick={() => setMapMode(!mapMode)}>
             <span className='block h-3.5 w-3.5'><LinkIcon /></span>
           </Button>
+          <Button size='sm' active={rigMode.active} disabled={!rigMode.available} className='px-1.5' aria-label='Rig mode'
+                  title={rigMode.available ? 'Rig mode (B): stand the model up, give it a skeleton and bind it to the bones'
+                    : 'Rig mode (B): for a character whose model came in without a skeleton'}
+                  onClick={() => rigMode.setActive(!rigMode.active)}>
+            <span className='block h-3.5 w-3.5'><BoneIcon /></span>
+          </Button>
           <input ref={charInput} className='hidden' type='file' multiple accept={RIGGED_ACCEPT}
                  onChange={e => { const files = Array.from(e.target.files ?? []); e.target.value = ''; if (files.length) void addCharacterFiles(files); }} />
           <input ref={videoInput} className='hidden' type='file' accept={VIDEO_ACCEPT}
                  onChange={e => { const file = e.target.files?.[0]; e.target.value = ''; if (file) void addVideoFile(file); }} />
         </>}
-        toolbarStatus={!rig ? `Loading ${doc.characterId ? 'the character' : 'the mannequin'}…` : undefined}
+        toolbarStatus={rigMode.value.busy ? `${rigMode.value.busy}…` : !rig && !rigMode.available ? `Loading ${doc.characterId ? 'the character' : 'the mannequin'}…` : undefined}
         primaryAction={{ label: 'Download .anim', disabled: !rig || exportJob.status.running, onClick: onExport,
                          title: 'The baked clip with its skeleton (.anim.json) and a .motion.json sidecar, named after the asset' }}
         right={[
@@ -887,8 +926,9 @@ export function MotionWorkspace() {
           { id: 'library', title: 'Library', render: () => <DocScope page='creator/motion' section='library'><LibraryPanel /></DocScope> },
           { id: 'motion', title: 'Feel', render: () => <DocScope page='creator/motion' section='feel'><FeelPanel /></DocScope> },
           { id: 'parts', title: 'Parts', render: () => <DocScope page='creator/motion' section='parts'><PartsPanel /></DocScope> },
+          { id: 'rig', title: 'Rig', render: () => <DocScope page='creator/motion' section='rig'><RigPanel /></DocScope> },
         ]}
-        layoutVersion={2}
+        layoutVersion={3}
         bottom={[{ id: 'motionTimeline', title: 'Timeline', render: () => <DocScope page='creator/motion' section='timeline'><TimelinePanel /></DocScope> }]}
         viewport={overlay} viewportRef={viewportRef} onFrame={frame}
         viewportSplit={mapMode && video ? {
@@ -914,8 +954,9 @@ export function MotionWorkspace() {
                                video={video} leftRef={viewportRef} frame={paneFrame} selected={handleId} />,
         } : null}
         focusPanelRef={focusPanelRef}
-        undo={{ undo, redo, canUndo: history.canUndo, canRedo: history.canRedo, undoLabel: history.undoLabel, redoLabel: history.redoLabel }}
-        hotkeys={{
+        undo={rigging ? rigMode.undo : { undo, redo, canUndo: history.canUndo, canRedo: history.canRedo, undoLabel: history.undoLabel, redoLabel: history.redoLabel }}
+        hotkeys={rigging ? rigMode.hotkeys : {
+          b: () => rigMode.setActive(true),
           ' ': togglePlay, ',': () => stepFrames(-1), '.': () => stepFrames(1), '<': () => stepFrames(-10), '>': () => stepFrames(10),
           arrowleft: () => stepFrames(-1), arrowright: () => stepFrames(1), home: toStart, end: toEnd,
           j: () => shuttle(-1), k: () => shuttle(0), l: () => shuttle(1),
@@ -925,6 +966,6 @@ export function MotionWorkspace() {
           escape: () => { if (mapping) setMapping(false); else if (hipsAsk) hideHipsPrompt(); else if (mapModeRef.current && !handleId) setMapMode(false); else setHandleId(null); },
         }}
         generation={{ status: exportJob.status, onCancel: exportJob.cancel }} />
-    </MotionCtx.Provider>
+    </RigCtx.Provider></MotionCtx.Provider>
   );
 }

@@ -1,4 +1,4 @@
-// A Character: a rigged model uploaded to the Creator library (Assets ▸ + Add ▸ Rigged character…), the
+// A Character: a model uploaded to the Creator library (Assets ▸ + Add ▸ Character…), rigged or rigged here, the
 // subject the Motion Creator can animate instead of the mannequin.
 //
 // Its uploaded files are kept as the asset's PRIVATE files (only the Creator reads them back). The document
@@ -17,6 +17,7 @@ import { newId, normaliseMotion, type MotionPose } from './motionDoc';
 import type { MotionRig } from './motionRig';
 import { fileStem, storedSkin, type ExportSkin } from './exportMotion';
 import type { Animation } from 'cleo/animation/animatedModel';
+import { normaliseRig, type CharacterRig } from './rig/rigDoc';
 
 export interface CharacterClip {
   id: string;
@@ -40,6 +41,11 @@ export interface CharacterDoc {
    * names nor the skeleton's shape gave away. They win over both (motionRig.ts `buildRig`).
    */
   slots?: Record<string, string>;
+  /**
+   * Present when the uploaded model was STATIC and is rigged here (rig/rigDoc.ts): the skeleton made for it and
+   * how its weights were made. Its weights are the private file RIG_WEIGHTS_FILE.
+   */
+  rig?: CharacterRig;
 }
 
 export function newCharacter(name: string, sourceFiles: string[], animations: { name: string }[]): CharacterDoc {
@@ -64,6 +70,7 @@ export function normaliseCharacter(raw: Partial<CharacterDoc> | null | undefined
     name: typeof d.name === 'string' && d.name.trim() ? d.name : 'Character',
     sourceFiles: Array.isArray(d.sourceFiles) ? d.sourceFiles.filter(f => typeof f === 'string') : [],
     clips, poses, ...(Object.keys(slots).length ? { slots } : {}),
+    ...(d.rig ? { rig: normaliseRig(d.rig) } : {}),
   };
 }
 

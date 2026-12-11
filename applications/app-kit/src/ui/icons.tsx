@@ -347,6 +347,15 @@ export const FigureIcon = (props: IconProps) => (
   </Glyph>
 );
 
+/** A bone, lying across: a skeleton to make (the Motion Creator's Rig mode). */
+export const BoneIcon = (props: IconProps) => (
+  <Glyph {...props}>
+    <path d='M8.3 15.7 15.7 8.3' />
+    <circle cx='15.4' cy='5.8' r='2.1' /><circle cx='18.2' cy='8.6' r='2.1' />
+    <circle cx='5.8' cy='15.4' r='2.1' /><circle cx='8.6' cy='18.2' r='2.1' />
+  </Glyph>
+);
+
 /** Three keys on a line: every key of a timeline. */
 export const KeysIcon = (props: IconProps) => (
   <Glyph {...props}>

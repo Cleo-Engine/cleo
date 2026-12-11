@@ -52,17 +52,24 @@ export interface RiggedModel {
 export async function parseRiggedDescriptors(files: File[]): Promise<RiggedParse> {
   const main = files.find(f => isModelFile(f.name));
   if (!main) throw new Error('Pick a .fbx, .glb or .gltf file (with its .bin and textures, if it has them).');
+  // The materials as the file wrote them ride along: a model rigged here is written back out with them.
+  const opts = { keepMaterialJson: true };
   if (/\.(glb|gltf)$/i.test(main.name)) {
-    const parsed = await new GLTFLoader().parseDescriptorsFromFiles(files, true);
-    decodeDataUriImages(parsed);
-    return { parsed };
+    try {
+      const parsed = await new GLTFLoader().parseDescriptorsFromFiles(files, true, opts);
+      decodeDataUriImages(parsed);
+      return { parsed };
+    } catch (e) {
+      // A .glb the reader refuses (Draco-compressed, say) goes the way an .fbx does, as Studio's import does.
+      if (!/\.glb$/i.test(main.name)) throw e;
+    }
   }
   // Studio's import worker does the same (applications/studio/src/workers/importJobs.ts).
   const fbx = await readFbxSource(files);
   const forAssimp = fbx?.stripped ? files.map(f => (f === fbx.file ? new File([fbx.stripped as BlobPart], f.name) : f)) : files;
   const converted = await convertToGltf2FromFiles(forAssimp);
   // The originals stay in the list, after the converted files, for textures referenced by name.
-  const parsed = await new GLTFLoader().parseDescriptorsFromFiles([...converted, ...files], true);
+  const parsed = await new GLTFLoader().parseDescriptorsFromFiles([...converted, ...files], true, opts);
   let recovered: AssimpTextureSlots[] | undefined;
   if (fbx) {
     recovered = slotsFromFbx(fbx.info, parsed);
@@ -71,6 +78,14 @@ export async function parseRiggedDescriptors(files: File[]): Promise<RiggedParse
   }
   decodeDataUriImages(parsed);
   return { parsed, recovered };
+}
+
+/**
+ * Whether any mesh of the file is skinned. A file can carry an armature no mesh is bound to: that is still a
+ * static model, to rig here.
+ */
+export function hasSkinnedMesh({ parsed }: RiggedParse): boolean {
+  return parsed.meshes.some(m => !!m.jointIndices && !!m.jointWeights);
 }
 
 /** The skeleton and clips of a parsed file, or an error naming the file when it has no skeleton. */

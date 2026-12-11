@@ -10,6 +10,12 @@ Sections written before that are generated commit lists.
 
 ## Unreleased
 
+- **Motion Creator: rig a static model (Rig mode).** A model dropped without a skeleton is no longer refused: it
+  becomes a character to rig and opens in Rig mode (the toolbar's bone button, or **B**), with a Rig tab and an undo
+  history of its own. Its **Model** step stands it the way a character stands: turned to face you, stood up if it
+  lay down, in metres (centimetres and millimetres found from its size, or said) and on the floor. Copied vertices
+  (an `.fbx` arrives with three per triangle) are merged and missing normals made. **Assets ▸ + Add ▸ Character…**
+  (was Rigged character…) takes either kind.
 - **Engine: skin weights can change after a model is made.** `AnimatedModel.setJointWeights(indices, weights,
   firstVertex)` rewrites the weights of a range of vertices in place, normalised as on load (`packBoneStreams`), and
   `Mesh.updateBoneData` re-uploads just those vertices' bone streams. `Loader.assembleGltfMaterials` makes a parsed

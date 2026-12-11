@@ -11,8 +11,8 @@ The approach is the one David Rosen described for Overgrowth (GDC 2014): a handf
 with code doing the in-betweening.
 
 The figure is the Editor's **mannequin** until you give it a [character](#characters) of your own: any
-rigged model, dropped on the viewport. Every humanoid in a project that retargets from the mannequin, such as
-the Valley's knights, can play what you make on it.
+rigged model, dropped on the viewport, or a static one, which [Rig mode](#rig) gives a skeleton. Every humanoid
+in a project that retargets from the mannequin, such as the Valley's knights, can play what you make on it.
 
 Clip events (a `hit`, a `footstep`) are not made here: they belong to the clip, and the Editor's clip
 player sets them. They survive every change you make to the motion afterwards.
@@ -24,16 +24,16 @@ drag is one step.
 
 A new motion opens with a card of three steps:
 
-1. **Your character** — drop a rigged `.glb`, `.gltf` (with its `.bin` and textures) or `.fbx` anywhere on the
-   viewport, or choose **Import a rigged model…** in the toolbar's character list. Or keep the mannequin.
+1. **Your character** — drop a `.glb`, `.gltf` (with its `.bin` and textures) or `.fbx` anywhere on the
+   viewport, or choose **Import a model…** in the toolbar's character list. Or keep the mannequin. A model with
+   no skeleton opens in [Rig mode](#rig) to be given one.
 2. **A reference video**, if you have one — drop an `.mp4`, `.mov` or `.webm` on the viewport, or choose
    **Import a video…** in the toolbar's video list. It is drawn over the viewport, see-through.
 3. **Pose it** — drag a hand, a foot, the head or the hips. Move the playhead and pose again: each pose is a
    key.
 
 **Got it** puts the card away for good. Anything dropped that is neither a model nor a video is refused with
-a word on what to drop instead; a model with no skeleton is refused too: it has to be rigged first
-(Mixamo rigs a humanoid for free).
+a word on what to drop instead.
 
 ## Posing
 
@@ -575,10 +575,10 @@ A field shown dim is inherited; the reset button beside one that is set inherits
 
 ## Characters
 
-Any rigged model can be posed: an `.fbx`, `.glb` or `.gltf` (with its `.bin` and textures when it has separate
-ones). Drop it on the viewport, choose **Import a rigged model…** in the toolbar's character list, or use
-**Assets ▸ + Add ▸ Rigged character…**. It is stored in the shared library under `/Characters`, and the motion
-poses it at once. Every part of the model shows: the skinned meshes with their material maps (an FBX's
+Any model can be posed: an `.fbx`, `.glb` or `.gltf` (with its `.bin` and textures when it has separate
+ones). Drop it on the viewport, choose **Import a model…** in the toolbar's character list, or use
+**Assets ▸ + Add ▸ Character…**. It is stored in the shared library under `/Characters`. A rigged model is posed
+at once; a static one (no mesh bound to a skeleton) opens in [Rig mode](#rig), which gives it one. Every part of the model shows: the skinned meshes with their material maps (an FBX's
 embedded textures included), and the parts that are not skinned, such as eyes, hair, armour or a held prop,
 which move with the bone they hang from. A model authored in centimetres is shown at a hundredth, so it stands
 at a human height; poses and the clip stay in the model's own units.
@@ -591,6 +591,31 @@ character has left the library plays on the mannequin.
 
 A character's poses are [library poses](#saved-poses) for it. (A character saved by an older Creator kept a
 pose list of its own: the first time it opens, each of those poses becomes a library pose.)
+
+## Rig
+
+**Rig mode** gives a model that came in without a skeleton its bones and its weights (how much each bone moves
+each part of the mesh), so it poses and animates like any rigged character. A static model opens in it; the
+toolbar's bone button, or **B**, switches it on and off for a character rigged here. While it is on, the figure
+holds its rest pose, the Rig tab is in front, and **Ctrl+Z** takes back rig edits rather than the motion's.
+
+The rig is the character's: it is saved with it in the library, and every motion on the character uses it.
+
+### Model
+
+First the model is stood the way a character stands: upright, facing you in the front view (toward +Z), in
+metres, on the floor. Each change is made to the model itself, so everything after it (the skeleton, the
+weights, Studio's copy) sees it that way.
+
+| Field | Meaning |
+|---|---|
+| **Facing** | **Turn left** / **Turn right** turn it a quarter turn about the vertical, until its front faces you. |
+| **Stand up** | How it lay as it came: **Lying, head toward the front** stands up a model made with Z up (many `.fbx` and `.obj` exports), the others any other way it lay. |
+| **Units** | What one unit of the model is. **Found** reads it from the size: hundreds of units tall is centimetres, thousands millimetres. Say it when that guess is wrong. |
+| **Stand on the floor** | Puts its lowest point on the floor and its middle over the origin, where Studio places it. |
+
+The line under them gives its height and how many vertices it has. Vertices that were exact copies (an `.fbx`
+arrives with three per triangle) are merged, and a model without normals is given smooth ones.
 
 ## In the Editor
 

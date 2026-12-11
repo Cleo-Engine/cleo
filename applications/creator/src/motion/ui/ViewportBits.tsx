@@ -38,7 +38,7 @@ export function MotionStart({ show, character, video, onDone }: {
     <div data-cleo-overlay className='absolute left-2 top-10 z-20 w-[340px] rounded-md border border-border bg-surface-raised/95 p-3 shadow-lg'>
       <div className='flex flex-col gap-2'>
         {step(1, !!character, character ? `Posing ${character}` : 'Your character', <>
-          <span>Drop a rigged .glb, .gltf or .fbx on the viewport, or </span>
+          <span>Drop a .glb, .gltf or .fbx on the viewport (rigged, or not yet: the Rig tab rigs it), or </span>
           <FileButton size='sm' variant='ghost' multiple accept={RIGGED_ACCEPT} className='h-5 px-1 align-baseline'
                       onFiles={files => void importFiles(files)}>import one</FileButton>
           <span>. Or keep the mannequin.</span>
@@ -97,7 +97,7 @@ export function HipsPrompt({ choice, onChoose, onAlways, onClose }: {
 }
 
 /**
- * Files dropped on the viewport: a rigged model becomes the character, a video the reference
+ * Files dropped on the viewport: a model becomes the character (to rig, if it is static), a video the reference
  * (core/creatorImports.ts). Only drags that carry files are taken; a pose dragged from the Library is left
  * to the timeline. Returns whether files are being dragged over it (for the drop outline).
  */
@@ -140,7 +140,7 @@ export function DropOutline({ show }: { show: boolean }) {
   if (!show) return null;
   return (
     <div className='pointer-events-none absolute inset-2 z-30 flex items-center justify-center rounded-lg border-2 border-dashed border-accent bg-accent/10'>
-      <span className='rounded bg-surface/90 px-3 py-1.5 text-ui text-fg'>Drop a rigged model to pose it, or a video to pose over</span>
+      <span className='rounded bg-surface/90 px-3 py-1.5 text-ui text-fg'>Drop a model to pose (or rig) it, or a video to pose over</span>
     </div>
   );
 }

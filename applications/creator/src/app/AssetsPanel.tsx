@@ -224,7 +224,7 @@ export function AssetsPanel() {
   const addVideo = (file: File) => run(() => addVideoFile(file));
   const importFiles = (files: File[]) => run(() => importAny(files));
   const addItems: AddMenuItem[] = [
-    { label: 'Rigged character…', title: 'Upload a rigged model (.fbx, .glb, .gltf): the Motion Creator can animate it, and its clips sync to Studio',
+    { label: 'Character…', title: 'Upload a model (.fbx, .glb, .gltf): a rigged one the Motion Creator animates at once, a static one it rigs first (Rig tab); its clips and rig sync to Studio',
       run: () => document.getElementById('creator-character-import')?.click() },
     { label: 'Video reference…', title: 'Upload a video (.mp4, .mov, .webm) to animate over in the Motion Creator: it plays with the motion, frame for frame',
       run: () => document.getElementById('creator-video-import')?.click() },
@@ -239,7 +239,7 @@ export function AssetsPanel() {
       toolbarStart={<>
         <AddMenu items={addItems} title='Add an asset to the Creator library' />
         <ImportButton accept={IMPORT_ACCEPT} onFiles={files => void importFiles(files)} busy={importing}
-          title='Import a rigged model (.fbx, .glb, .gltf, with its .bin and textures) as a Character, a video as a reference, or a .motion.json as a motion' />
+          title='Import a model (.fbx, .glb, .gltf, with its .bin and textures; rigged or static) as a Character, a video as a reference, or a .motion.json as a motion' />
         <input id='creator-character-import' className='hidden' type='file' multiple accept={RIGGED_ACCEPT}
                onChange={e => { const files = Array.from(e.target.files ?? []); e.target.value = ''; if (files.length) void addCharacter(files); }} />
         <input id='creator-video-import' className='hidden' type='file' accept={VIDEO_ACCEPT}

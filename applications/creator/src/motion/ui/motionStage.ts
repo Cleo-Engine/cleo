@@ -1,6 +1,6 @@
 import {
-  DirectionalLight, Geometry, Loader, Material, Model, ModelNode, Node,
-  type AnimatedModel, type CleoEngine, type LightNode, type Scene,
+  AnimatedModel, DirectionalLight, Geometry, Loader, Material, Model, ModelNode, Node,
+  type CleoEngine, type LightNode, type Scene,
 } from 'cleo';
 import { mat4, quat, vec3 } from 'gl-matrix';
 import { aimSun } from '../../fx/ui/fxPreview';
@@ -9,6 +9,20 @@ import type { MotionPose } from '../motionDoc';
 import { buildRig, type MotionRig, type SkinLike, type SlotOverrides } from '../motionRig';
 import { parseRigged, type RiggedPart } from '../../core/riggedImport';
 import type { Animation, Skin } from 'cleo/animation/animatedModel';
+import type { RigPart } from '../rig/bake';
+
+/** A character being rigged, as the stage shows it (`MotionStage.loadRigging`). */
+export interface RiggingBuild {
+  parts: RigPart[];
+  /** The parse's materials, by a part's `materialIndex`. */
+  materials: Material[];
+  min: [number, number, number];
+  max: [number, number, number];
+  /** Once there is a skeleton: the skin, and each part's joint streams (4 indices and 4 weights per vertex). */
+  skin?: Skin;
+  joints?: { indices: Float32Array; weights: Float32Array }[];
+  slots?: SlotOverrides;
+}
 
 // The Motion Creator's preview stage: the character on a floor under the sun, playing whatever the panels
 // last baked -- the whole motion, or one pose held while it is being edited. The clip goes through the
@@ -86,6 +100,8 @@ export class MotionStage {
   private models: { node: ModelNode; model: AnimatedModel }[] = [];
   /** Unskinned parts under a bone: the joint they follow and their offset from it at rest. */
   private attached: { node: ModelNode; joint: number; offset: mat4 }[] = [];
+  /** Models this stage made for a character being rigged, released when they are replaced. */
+  private owned: (Model | AnimatedModel)[] = [];
   /** The character's display scale: 0.01 for a model authored in centimetres, else 1 (see `load`). */
   public displayScale = 1;
   private raf = 0;
@@ -160,10 +176,7 @@ export class MotionStage {
     const loaded: RiggedPart[] = typeof source === 'string'
       ? await Loader.loadAnimatedModelsFromPath(source)
       : (await parseRigged(source)).models;
-    if (this.root) this.world.removeNode(this.root);
-    this.root = null;
-    this.models = [];
-    this.attached = [];
+    this.clear();
     const skin = (loaded.find(l => (l.model as AnimatedModel).skin)?.model as AnimatedModel | undefined)?.skin;
     if (!skin) throw new Error('This model has no skeleton, so it cannot be posed: rig it first (Mixamo rigs a humanoid for free), then add it again.');
     const root = new Node(PREFIX + 'character');
@@ -195,6 +208,52 @@ export class MotionStage {
     const pad = (k: number) => (hi[k] - lo[k]) * unit * 1.15 + 0.2;
     this.bounds = { size: [pad(0), pad(1), pad(2)], floor: [(lo[0] + hi[0]) / 2 * unit, lo[1] * unit, (lo[2] + hi[2]) / 2 * unit] };
     return this.rig;
+  }
+
+  /**
+   * Show a character being rigged here (rig/bake.ts parts, already in metres, Y up, facing +Z): static models
+   * until it has a skeleton, then skinned by `build.skin` with each part's joint streams -- a figure the rest of
+   * the Motion Creator poses like any other. Returns the rig, or null while there is no skeleton.
+   */
+  loadRigging(build: RiggingBuild): MotionRig | null {
+    this.clear();
+    const root = new Node(PREFIX + 'character');
+    const skinned = !!build.skin && build.joints?.length === build.parts.length;
+    build.parts.forEach((part, i) => {
+      const geometry = new Geometry(part.positions, part.normals, part.uvs, part.tangents, part.bitangents, part.indices);
+      if (part.lightmapUVs) geometry.setLightmapUVs(part.lightmapUVs);
+      const material = build.materials[part.materialIndex] ?? Material.PBR({});
+      const model = skinned
+        ? new AnimatedModel(geometry, material, build.skin!, build.joints![i].indices, build.joints![i].weights, [])
+        : new Model(geometry, material);
+      const node = new ModelNode(part.name, model);
+      root.addChild(node);
+      this.owned.push(model);
+      if (skinned) this.models.push({ node, model: model as AnimatedModel });
+    });
+    this.world.addNode(root);
+    this.root = root;
+    this.displayScale = 1;
+    this.skin = skinned ? build.skin as unknown as SkinLike : null;
+    this.rig = this.skin ? buildRig(this.skin, build.slots) : null;
+    const [lo, hi] = [build.min, build.max];
+    const pad = (k: number) => (hi[k] - lo[k]) * 1.1 + 0.2;
+    this.bounds = { size: [pad(0), pad(1), pad(2)], floor: [(lo[0] + hi[0]) / 2, lo[1], (lo[2] + hi[2]) / 2] };
+    return this.rig;
+  }
+
+  /** The character's parts as nodes, by part (rigging only): the weight view and the brush draw and pick on them. */
+  partNodes(): ModelNode[] { return (this.root?.children ?? []) as ModelNode[]; }
+
+  /** Take the character off the stage; the models it made are let go a few frames on (a frame in flight may still draw them). */
+  private clear(): void {
+    if (this.root) this.world.removeNode(this.root);
+    this.root = null;
+    this.models = [];
+    this.attached = [];
+    const gone = this.owned;
+    this.owned = [];
+    if (gone.length) requestAnimationFrame(() => requestAnimationFrame(() => { for (const m of gone) m.dispose(); }));
   }
 
   /** Play a baked clip on every part of the character, from the start (or held at `time`). */
@@ -294,10 +353,9 @@ export class MotionStage {
 
   dispose(): void {
     cancelAnimationFrame(this.raf);
-    for (const n of [this.ground, this.root]) if (n) this.world.removeNode(n);
-    this.ground = this.root = null;
-    this.models = [];
-    this.attached = [];
+    this.clear();
+    if (this.ground) this.world.removeNode(this.ground);
+    this.ground = null;
     const light = this.sun?.light as DirectionalLight | undefined;
     if (light && this.saved.sunIntensity !== null) light.intensity = this.saved.sunIntensity;
     if (this.sun && this.saved.sunRotation) this.sun.setRotation(this.saved.sunRotation);
