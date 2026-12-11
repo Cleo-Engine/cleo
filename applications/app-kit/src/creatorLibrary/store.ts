@@ -1,13 +1,16 @@
 // The Creator library's storage: its own IndexedDB database, `cleo_creator`, beside Studio's `cleo`.
 //
 // Its own database rather than a store in `cleo`: adding one there means a version bump, which a Studio
-// tab still open at the old version blocks, and a project delete sweeps `cleo` by prefix. Two stores:
-//   'assets'  id -> CreatorAssetMeta. Small; listing reads only this.
-//   'files'   `${id}/${name}` -> { mime, blob }. The payloads, read only for the asset being imported.
+// tab still open at the old version blocks, and a project delete sweeps `cleo` by prefix. Three stores:
+//   'assets'    id -> CreatorAssetMeta. Small; listing reads only this.
+//   'files'     `${id}/${name}` -> { mime, blob }. The payloads, read only for the asset being imported.
+//   'settings'  'links' | 'directory' -> which Studio projects the assets go to (links.ts). Version 2's: a
+//               window still open at version 1 steps aside (onversionchange) and loses the library until reloaded.
 //
 // The backend is an interface so the tests run on a Map; the browser uses IndexedDB.
 
 import { creatorChannel } from './channel';
+import { applyLinkChange, emptyLinkSettings, type CreatorLinkSettings, type CreatorSettingKey, type LinkChange, type StudioProjectDirectory } from './links';
 import type { CreatorAssetKind, CreatorAssetMeta, CreatorFile } from './types';
 
 export interface CreatorBackend {
@@ -21,6 +24,17 @@ export interface CreatorBackend {
    * and written in ONE transaction so two concurrent adds both keep their names. False: no such asset.
    */
   addFile(id: string, file: CreatorFile, isPrivate: boolean): Promise<boolean>;
+  /** A settings record (links.ts), or null when none is stored. */
+  setting(key: CreatorSettingKey): Promise<unknown>;
+  /** One change to the link settings, read and written in ONE transaction. Returns the settings stored. */
+  updateLinks(change: LinkChange): Promise<CreatorLinkSettings>;
+  /**
+   * The first link settings: `linked` written only when no settings are stored yet, so two Studio tabs
+   * migrating at once cannot undo a choice made in between. Returns the settings stored.
+   */
+  initLinks(linked: string[]): Promise<CreatorLinkSettings>;
+  /** Replace a settings record (Studio's project directory). */
+  putSetting(key: CreatorSettingKey, value: unknown): Promise<void>;
 }
 
 /** The meta with `name` in the public or private list (and out of the other). */
@@ -32,9 +46,10 @@ function withFileName(meta: CreatorAssetMeta, name: string, isPrivate: boolean):
 // --- IndexedDB ------------------------------------------------------------------------------------
 
 const DB_NAME = 'cleo_creator';
-const VERSION = 1;
+const VERSION = 2;
 const ASSETS = 'assets';
 const FILES = 'files';
+const SETTINGS = 'settings';
 
 let dbPromise: Promise<IDBDatabase> | null = null;
 function openCreatorDB(): Promise<IDBDatabase> {
@@ -45,6 +60,7 @@ function openCreatorDB(): Promise<IDBDatabase> {
       const db = req.result;
       if (!db.objectStoreNames.contains(ASSETS)) db.createObjectStore(ASSETS);
       if (!db.objectStoreNames.contains(FILES)) db.createObjectStore(FILES);
+      if (!db.objectStoreNames.contains(SETTINGS)) db.createObjectStore(SETTINGS);
     };
     req.onblocked = () => reject(new Error('Creator library upgrade blocked: close Cleo in other tabs and reload'));
     req.onsuccess = () => {
@@ -112,12 +128,50 @@ export const indexedDbBackend: CreatorBackend = {
     await done(tx);
     return found;
   },
+  async setting(key) {
+    const db = await openCreatorDB();
+    return (await result<unknown>(db.transaction(SETTINGS, 'readonly').objectStore(SETTINGS).get(key))) ?? null;
+  },
+  async updateLinks(change) {
+    const db = await openCreatorDB();
+    const tx = db.transaction(SETTINGS, 'readwrite');
+    const store = tx.objectStore(SETTINGS);
+    let next = emptyLinkSettings();
+    const req = store.get('links');
+    req.onsuccess = () => {
+      next = applyLinkChange(req.result as CreatorLinkSettings | undefined, change);
+      store.put(next, 'links');
+    };
+    await done(tx);
+    return next;
+  },
+  async initLinks(linked) {
+    const db = await openCreatorDB();
+    const tx = db.transaction(SETTINGS, 'readwrite');
+    const store = tx.objectStore(SETTINGS);
+    let stored = emptyLinkSettings();
+    const req = store.get('links');
+    req.onsuccess = () => {
+      if (req.result) { stored = req.result as CreatorLinkSettings; return; }
+      stored = applyLinkChange(null, { link: linked.map(project => ({ project, on: true })) });
+      store.put(stored, 'links');
+    };
+    await done(tx);
+    return stored;
+  },
+  async putSetting(key, value) {
+    const db = await openCreatorDB();
+    const tx = db.transaction(SETTINGS, 'readwrite');
+    tx.objectStore(SETTINGS).put(value, key);
+    return done(tx);
+  },
 };
 
 /** A backend on a Map: the tests', and anywhere IndexedDB is missing. */
 export function memoryBackend(): CreatorBackend {
   const assets = new Map<string, CreatorAssetMeta>();
   const files = new Map<string, CreatorFile>();
+  const settings = new Map<CreatorSettingKey, unknown>();
   return {
     async all() { return [...assets.values()].map(m => structuredClone(m)); },
     async get(id) { const m = assets.get(id); return m ? structuredClone(m) : null; },
@@ -134,6 +188,17 @@ export function memoryBackend(): CreatorBackend {
       assets.set(id, withFileName(meta, file.name, isPrivate));
       return true;
     },
+    async setting(key) { const v = settings.get(key); return v === undefined ? null : structuredClone(v); },
+    async updateLinks(change) {
+      const next = applyLinkChange(settings.get('links') as CreatorLinkSettings | undefined, change);
+      settings.set('links', next);
+      return structuredClone(next);
+    },
+    async initLinks(linked) {
+      if (!settings.has('links')) settings.set('links', applyLinkChange(null, { link: linked.map(project => ({ project, on: true })) }));
+      return structuredClone(settings.get('links') as CreatorLinkSettings);
+    },
+    async putSetting(key, value) { settings.set(key, structuredClone(value)); },
   };
 }
 
@@ -256,6 +321,9 @@ export async function duplicateCreatorAsset(id: string, name: string): Promise<C
     files, privateFiles, contentHash: prev.contentHash, thumbnail: prev.thumbnail,
   });
   if (copy && prev.folder) await moveCreatorAsset(copy.id, prev.folder);
+  // A copy goes where the original goes.
+  const only = copy ? (await getCreatorLinks()).only[id] : undefined;
+  if (copy && only) await updateCreatorLinks({ only: { asset: copy.id, projects: only } });
   return copy ? (await b.get(copy.id)) : null;
 }
 
@@ -270,6 +338,43 @@ export async function deleteCreatorAsset(id: string): Promise<void> {
   };
   await b.write(meta, [], [...prev.fileNames, ...prev.privateFileNames]);
   creatorChannel().post({ type: 'delete', id, revision: meta.revision });
+  // Its project list goes with it (where it was received, the tombstone retires it; elsewhere the copy stays).
+  if ((await getCreatorLinks()).only[id]) await updateCreatorLinks({ only: { asset: id, projects: null } });
+}
+
+// --- Studio projects (links.ts) ---------------------------------------------------------------------
+
+/** The link settings: which projects are linked, and which assets go only to some. Empty when none are stored. */
+export async function getCreatorLinks(): Promise<CreatorLinkSettings> {
+  return ((await current().setting('links')) as CreatorLinkSettings | null) ?? emptyLinkSettings();
+}
+
+/** Whether any link settings are stored yet (a Studio meeting none migrates: links.ts). */
+export async function hasCreatorLinks(): Promise<boolean> {
+  return (await current().setting('links')) !== null;
+}
+
+/** Link or unlink projects, or set an asset's projects; announced so every window's sync and Settings follow. */
+export async function updateCreatorLinks(change: LinkChange): Promise<CreatorLinkSettings> {
+  const next = await current().updateLinks(change);
+  creatorChannel().post({ type: 'links' });
+  return next;
+}
+
+/** The first link settings (Studio's migration); changes nothing once any are stored. */
+export async function initCreatorLinks(linked: string[]): Promise<CreatorLinkSettings> {
+  return current().initLinks(linked);
+}
+
+/** Studio's projects, as Studio last listed them; null before any Studio has. */
+export async function getStudioDirectory(): Promise<StudioProjectDirectory | null> {
+  return ((await current().setting('directory')) as StudioProjectDirectory | null) ?? null;
+}
+
+/** Studio's: publish its project list for the Creator, and announce it. */
+export async function putStudioDirectory(directory: StudioProjectDirectory): Promise<void> {
+  await current().putSetting('directory', directory);
+  creatorChannel().post({ type: 'directory' });
 }
 
 /** FNV-1a over byte chunks: the content hash `putCreatorAsset` compares. */

@@ -3,8 +3,8 @@
 // Both apps share this IndexedDB database. On one origin (the desktop app, dev: the Creator at /creator/)
 // each opens it directly; on the web, where the Creator has a site of its own, the Creator reaches
 // Studio's through a hidden frame of Studio's origin (frame.ts). The Creator writes an asset whenever
-// it changes; Studio mirrors every asset into each project's /Creator folder and listens on the
-// channel to follow edits live. See store.ts and channel.ts.
+// it changes; Studio mirrors each asset into the /Creator folder of every LINKED project that receives it
+// (links.ts) and listens on the channel to follow edits live. See store.ts and channel.ts.
 
 export type CreatorAssetKind = 'foliage' | 'fx' | 'world' | 'motion' | 'character' | 'pose' | 'video';
 
@@ -47,7 +47,17 @@ export interface CreatorAssetMeta {
   deleted?: true;
 }
 
-/** Messages on the `cleo-creator` BroadcastChannel, posted after the write commits. */
+/**
+ * Messages on the `cleo-creator` BroadcastChannel, posted after the write commits. `links`: the link settings
+ * changed (links.ts); `directory`: Studio published its project list again.
+ */
 export type CreatorMessage =
   | { type: 'upsert'; id: string; revision: number }
-  | { type: 'delete'; id: string; revision: number };
+  | { type: 'delete'; id: string; revision: number }
+  | { type: 'links' }
+  | { type: 'directory' };
+
+/** An asset message (upsert or delete), rather than a settings one. */
+export function isAssetMessage(msg: CreatorMessage): msg is Extract<CreatorMessage, { id: string }> {
+  return msg?.type === 'upsert' || msg?.type === 'delete';
+}

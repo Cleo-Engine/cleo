@@ -131,6 +131,7 @@
 .wx-willow-dark-theme .wxi-content-paste, .wx-willow-dark-theme .wxi-edit,
 .wx-willow-dark-theme .wxi-download, .wx-willow-dark-theme .wxi-loading,
 .wx-willow-dark-theme .wxi-spin, .wx-willow-dark-theme .wxi-cleo-duplicate,
+.wx-willow-dark-theme .wxi-cleo-link, .wx-willow-dark-theme .wxi-cleo-unlink,
 .wx-willow-dark-theme .wxi-plus, .wx-willow-dark-theme .wxi-delete {
   display: inline-block;
   width: 16px;
@@ -166,6 +167,9 @@
 .wx-willow-dark-theme .wxi-content-copy { --cleo-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='9' y='9' width='13' height='13' rx='2'/%3E%3Cpath d='M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1'/%3E%3C/svg%3E"); }
 /* Studio's Duplicate (a menu item of its own, not SVAR's): the copy glyph with a plus on the front sheet. */
 .wx-willow-dark-theme .wxi-cleo-duplicate { --cleo-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='9' y='9' width='13' height='13' rx='2'/%3E%3Cpath d='M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1'/%3E%3Cpath d='M15.5 12.5v6M12.5 15.5h6'/%3E%3C/svg%3E"); }
+/* Linking a project to Cleo Creator, and unlinking it (ui/icons.tsx LinkIcon, UnlinkIcon). */
+.wx-willow-dark-theme .wxi-cleo-link { --cleo-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10 13.5a4.5 4.5 0 0 0 6.4.4l3-3a4.5 4.5 0 0 0-6.4-6.4l-1.7 1.7'/%3E%3Cpath d='M14 10.5a4.5 4.5 0 0 0-6.4-.4l-3 3a4.5 4.5 0 0 0 6.4 6.4l1.7-1.7'/%3E%3C/svg%3E"); }
+.wx-willow-dark-theme .wxi-cleo-unlink { --cleo-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9.5 14.5 7.6 16.4a3.2 3.2 0 0 1-4.5-4.5L5 10'/%3E%3Cpath d='M14.5 9.5l1.9-1.9a3.2 3.2 0 0 1 4.5 4.5L19 14'/%3E%3Cpath d='M8 3.5 9 6M3.5 8 6 9M16 20.5 15 18M20.5 16 18 15'/%3E%3C/svg%3E"); }
 .wx-willow-dark-theme .wxi-content-cut { --cleo-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='6' cy='6' r='3'/%3E%3Ccircle cx='6' cy='18' r='3'/%3E%3Cpath d='M20 4L8.12 15.88M14.47 14.48L20 20M8.12 8.12L12 12'/%3E%3C/svg%3E"); }
 .wx-willow-dark-theme .wxi-content-paste { --cleo-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2'/%3E%3Crect x='8' y='2' width='8' height='4' rx='1'/%3E%3C/svg%3E"); }
 .wx-willow-dark-theme .wxi-edit { --cleo-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5z'/%3E%3C/svg%3E"); }

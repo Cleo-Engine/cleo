@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { MessageChannel } from 'node:worker_threads';
 import {
-  creatorChannel, getCreatorAsset, getCreatorFiles, listCreatorAssets, memoryBackend, putCreatorAsset, renameCreatorAsset,
-  resetCreatorChannel, setCreatorBackend, setCreatorChannel, type CreatorBackend, type CreatorMessage,
+  creatorChannel, getCreatorAsset, getCreatorFiles, getCreatorLinks, initCreatorLinks, listCreatorAssets, memoryBackend, putCreatorAsset,
+  putStudioDirectory, renameCreatorAsset, resetCreatorChannel, setCreatorBackend, setCreatorChannel, updateCreatorLinks,
+  type CreatorBackend, type CreatorMessage,
 } from '../src/creatorLibrary';
 import { acceptsConnect, servePort, wirePort, type ChannelLike, type PortLike } from '../src/creatorLibrary/frame';
 
@@ -100,6 +101,21 @@ describe('the Creator library through the storage frame', () => {
     pair.editorPosts({ type: 'delete', id: 'foliage_b', revision: 4 });
     await tick();
     expect(creatorHeard).toEqual([{ type: 'delete', id: 'foliage_b', revision: 4 }]);
+  });
+
+  it("reads and changes Studio's link settings, and tells Studio's tabs", async () => {
+    await updateCreatorLinks({ link: [{ project: 'p1', on: true }] });
+    expect(await editorLibrary.setting('links')).toMatchObject({ projects: { p1: true } });
+    expect((await getCreatorLinks()).projects).toEqual({ p1: true });
+    await tick();
+    expect(pair.editorHeard).toEqual([{ type: 'links' }]);
+  });
+
+  it("leaves the first link settings and the project list to Studio", async () => {
+    await expect(initCreatorLinks(['p1'])).rejects.toThrow("Studio's");
+    await expect(putStudioDirectory({ updatedAt: 1, projects: [] })).rejects.toThrow("Studio's");
+    expect(await editorLibrary.setting('links')).toBeNull();
+    expect(await editorLibrary.setting('directory')).toBeNull();
   });
 
   it("passes the library's errors back as rejections", async () => {
