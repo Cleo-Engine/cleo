@@ -11,7 +11,7 @@ A single toolbar row:
 |---|---|
 | **+ Add ▾** | Material, Landscape Material, Template, Script, Tileset, **AI Brain (Machine)**, **AI Brain (Goals)**, **Particle System**, **Sequence**, **Animator**, Sound, Animation, Scene, Folder. The menu opens upward, over the viewport. |
 | **Import** | Picks models, textures and sounds from disk and imports them, as dropping them on the panel does. Reads **Importing…** while it works. |
-| **Creator** | Opens Cleo Creator in its own window. Assets you save there appear here under `/Creator`, in every project, and follow your edits. See [Creator assets](#creator-assets). |
+| **Creator** | Opens Cleo Creator in its own window. Assets you save there appear here under `/Creator` while the project is linked to the Creator, and follow your edits; a broken link on the button means it is not. See [Creator assets](#creator-assets). |
 | **Search** | Filters by name. |
 | **Audit** | Flags assets a library holds but the explorer is not showing, and orphan entries pointing at deleted assets. Carries a warning badge when either exists. |
 | **Reference graph** | One asset in the middle, what uses it on the left and what it uses on the right, each followed one level, two, or all the way. Its badge counts references that point at an asset that no longer exists — the opposite question to **Audit**. |
@@ -219,8 +219,9 @@ this script attached to".
 
 ## Creator assets
 
-Assets saved in [Cleo Creator](../creator/index.md#saved-assets) appear in every project under
-`/Creator/<Foliage|FX|World>/<name>`: a Foliage asset as a model with its LOD levels, materials,
+Assets saved in [Cleo Creator](../creator/index.md#saved-assets) appear in each project linked to it (its
+[Settings ▸ Studio projects](../creator/index.md#studio-projects), or
+[Options ▸ Project ▸ General ▸ Cleo Creator](options.md#general)) under `/Creator/<Foliage|FX|World>/<name>`: a Foliage asset as a model with its LOD levels, materials,
 textures and impostor, wearing its own [instance](models-and-materials.md#material-instances) of each material; an
 FX asset as a particle system and its flipbook textures, lit by its six-way maps and drawing its baked views; a World
 as a [Landscape Geometry](terrain.md#landscape-geometry) and the landscape material of its surfaces, with its heightmap
@@ -238,6 +239,12 @@ longer changes. The one exception is a clip's [events](animation.md#events-on-th
 does not author them, so they are placed in Studio and kept across every sync. When an asset is
 deleted in the Creator, a project that uses it keeps it (in `/Creator/Removed`, unless you moved it
 out); otherwise it is removed.
+
+**Linking.** New projects are not linked. Right-click the `/Creator` folder for **Receive Creator Assets**, or
+**Stop Receiving Creator Assets…** on a linked one. A project that stops receiving them -- unlinked, or left out
+of an asset's own list in the Creator -- keeps its Creator assets as they are: frozen, still read-only (a
+material says so above its editor), neither updated nor removed. Linking it again brings them up to date,
+deletions included.
 
 ## Storage
 

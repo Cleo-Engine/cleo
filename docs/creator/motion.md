@@ -706,13 +706,13 @@ rest again. A figure that is not a humanoid bends each of its joints one way and
 
 ## In the Editor
 
-**File ▸ Save as Asset…** keeps the motion in the shared library. Every change then reaches each project's
+**File ▸ Save as Asset…** keeps the motion in the shared library. Every change then reaches each [linked](index.md#studio-projects) project's
 `/Creator/Motion` folder as an animation asset on the mannequin's rig. The rig is reused when the project
 already has it, and added when it does not. The clip is linked to the rig, so every model on that rig, or
 retargeted from it, lists the clip. Use it from an animator state, an action slot or a blend space like any
 other. Its events are set there, in the clip player, and kept when the motion changes.
 
-Library poses reach every project's `/Creator/Poses` folder as Pose assets on their subject's rig, the IK
+Library poses reach every linked project's `/Creator/Poses` folder as Pose assets on their subject's rig, the IK
 goals solved into the bones' rotations. Updating one here (**Library ▸ Update from this frame**) re-bakes every
 motion on this character that uses it, and both reach the Editor.
 
@@ -726,7 +726,7 @@ would be added too. A hit flinch from the front: neutral at `0`, the chest throw
 right versions are one **Mirror** apart. The Sandbox's hit reactions are made this way (see
 [Sandbox: hit reactions](../studio/sandbox-example.md#hit-reactions)).
 
-A character reaches every project's `/Creator/Characters/<name>` folder by itself, with no save step. Its
+A character reaches every linked project's `/Creator/Characters/<name>` folder by itself, with no save step. Its
 visible clips become one animation asset each, on the rig of its skeleton. Hiding or deleting a clip
 removes its asset, unless something in the project uses it. The model of a character rigged elsewhere is not
 imported: add it to a project with the Editor's **+ Add**, and it plays the clips. A character [rigged

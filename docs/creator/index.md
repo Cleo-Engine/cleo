@@ -31,16 +31,17 @@ Creator is served on the Editor's origin, under `/creator/`. `npm run creator:de
 ## Menu bar
 
 Laid out like the Editor's: the Cleo logo (**home**; pointing at it runs the splash screen's pixel scan),
-then the menus, the graphics backend in use, and the open tool's name. In the desktop app on Windows and
+then the menus, the graphics backend in use, the open tool's name, and the **Settings** gear at the right
+(see [Settings](#settings)). In the desktop app on Windows and
 Linux it is also the window's title bar, with **Minimize**, **Maximize** and **Close** at its right end, as
 in the [Studio](../studio/interface.md#menu-bar).
 
 | Menu | Holds |
 |---|---|
-| **File** | **Save as Asset…** on Scratch, or **Rename Asset…** on a saved one; **Close Asset** (back to Scratch); the tool's output: **Generate & export**, **Export flipbook**, **Download .glb** or **Download .anim**. See [Saved assets](#saved-assets). |
+| **File** | **Save as Asset…** on Scratch, or **Rename Asset…** on a saved one; **Close Asset** (back to Scratch); **Studio Projects for This Asset…** (the [projects it goes to](#one-asset-some-projects)); the tool's output: **Generate & export**, **Export flipbook**, **Download .glb** or **Download .anim**; **Settings…** (**Ctrl+,**). See [Saved assets](#saved-assets). |
 | **Edit** | **Undo** and **Redo** (**Ctrl+Z**, **Ctrl+Shift+Z**): the World and the Motion Creator keep a history of their edits; elsewhere they are greyed. |
 | **View** | **Frame** (**F**), **Reset Layout** (the tool's default panels), and the graphics backend: **WebGL 2** or **WebGPU**. Switching reloads; every tool keeps its document, so nothing is lost. WebGPU runs erosion and the fluid solver on the GPU. |
-| **Project** | **Open Cleo Studio**: the Studio window that opened this one, or a new one. |
+| **Project** | **Open Cleo Studio**: the Studio window that opened this one, or a new one; **Linked Studio Projects…**: [Settings ▸ Studio projects](#studio-projects). |
 | **Help** | **Documentation** (F1): these docs in a floating window; **What's This?** (Shift+F1): click any part of the Creator to open its docs; **Keyboard Shortcuts…** (the table below) and **About Cleo Creator…**. They work as in the Editor: see [Help and the docs](../studio/interface.md#help-and-the-docs). |
 
 ### Keyboard shortcuts
@@ -61,6 +62,7 @@ in the [Studio](../studio/interface.md#menu-bar).
 | **X** | FX: switch the gizmo between local and world axes |
 | **Delete** or **Backspace** | FX: remove the selected body |
 | **Esc** | FX: clear the selection. Motion: put a dragged pose back while dragging; else clear the picked joint; with none picked, end Map mode |
+| **Ctrl+,** | Open [Settings](#settings), from any tool or the home page |
 | **F1** | Open the docs for what the pointer is over |
 | **Shift + F1** | What's This?: click any part of the Creator to open its docs |
 
@@ -104,9 +106,9 @@ sections below (Foliage's light, wind and weather).
 ## Saved assets
 
 Each tool works on **Scratch** — its working document, kept in the browser — until **File ▸ Save as
-Asset…** gives it a name. A saved asset is shared with the Editor: it appears in **every project** under
-`/Creator/<Foliage|FX|World|Motion|Poses>/<name>`, and from then on every change you make here reaches the
-Editor by itself, within a second or two. Nothing to export or import. The asset's name is the one name
+Asset…** gives it a name. A saved asset is shared with the Editor: it appears in each **linked** project
+(see [Settings ▸ Studio projects](#studio-projects)) under `/Creator/<Foliage|FX|World|Motion|Poses>/<name>`,
+and from then on every change you make here reaches the Editor by itself, within a second or two. Nothing to export or import. The asset's name is the one name
 there is: it is what the Editor calls the asset, and it names the files a Foliage or Motion download
 writes (`untitled` on Scratch).
 
@@ -128,8 +130,57 @@ In the Editor, `/Creator` is a root of its own beside the project's, and read-on
 deleting there is refused, because the next change from the Creator would undo it. An asset can be moved
 out into the project's folders, where it stays and still follows your changes here. Placed models, foliage
 rules and particle nodes that use a synced asset update in place. To change one in the Editor, duplicate
-it into another folder. An asset deleted in the Creator disappears from every project that does not use
-it; a project that does keeps it, in `/Creator/Removed` (or wherever it was moved to).
+it into another folder. An asset deleted in the Creator disappears from every linked project that does not
+use it; a project that does keeps it, in `/Creator/Removed` (or wherever it was moved to). A project that is
+not linked keeps what it has, as it is.
+
+## Settings
+
+**File ▸ Settings…**, **Ctrl+,** or the gear at the right end of the menu bar opens the Creator's settings,
+over whichever tool is open (the home page too). The sections are listed down the left. A change applies at
+once: there is nothing to save.
+
+### Studio projects
+
+Which of Studio's projects receive what you save here. A saved asset goes to the **linked** projects, in their
+`/Creator` folder, and follows every change; a project that is not linked receives nothing. Nothing is linked
+until you choose, with one exception: the first Studio to start after this setting arrived linked every project
+that already held Creator assets, so nothing that synced before stopped.
+
+- **Linked** — a project's switch. On, the project receives every saved asset (or the ones [limited](#one-asset-some-projects)
+  to it): at once if it is open in Studio, otherwise the next time it opens. Off, it keeps the Creator assets it
+  has as they are, frozen: they stop changing and stay read-only (duplicate one to edit it). Switching off a
+  project that holds Creator assets asks first. Switching it back on brings them up to date, deletions included.
+- **Link all** — links every project listed.
+- **Unlink all** — unlinks every project; each keeps what it has, as it is.
+- **Search projects** — narrows the list by name (shown from seven projects on).
+- **Limited assets** — the assets set to go only to some projects, each with the projects it goes to and
+  **Change…**.
+
+Each row shows the project's picture, whether it is a **Folder** project (the desktop app's) or kept in the
+**Browser**, when it was last edited and how many Creator assets it holds. **All**, **Linked** and **Not
+linked** filter the list. Rows keep their order while Settings is open, so a row does not move when switched.
+
+New projects made in Studio are not linked. Link one here, or in Studio: **Options ▸ Project ▸ General ▸
+Cleo Creator**, or **Receive Creator Assets** on the `/Creator` folder's menu in its Assets panel. Studio's
+**Creator** button shows a broken link while the open project is not linked.
+
+The Creator lists the projects Studio last told it about: Studio updates the list when it starts, when a
+project is created, renamed, deleted or given a cover, and after it syncs. Until any Studio has, Settings asks
+you to open Cleo Studio once. On its own site the Creator says so here when it cannot reach Studio.
+
+#### One asset, some projects
+
+An asset's menu in the **Assets** tab has **Studio Projects…**, as does **File ▸ Studio Projects for This
+Asset…**: **Every linked project** (the default, which takes in projects linked later) or **Only these
+projects**, ticked from the linked ones. A project left out keeps the copy it has, frozen, as an unlinked one
+does; putting it back brings it up to date. A project ticked and later unlinked stays on the list, marked
+**not linked**. A reference video stays in the Creator, so it has no such choice.
+
+### Graphics
+
+- **Renderer** — **WebGL 2** or **WebGPU**, as the **View** menu has it. Switching reloads the Creator; every
+  tool keeps its document. WebGPU runs erosion and the fluid solver on the GPU.
 
 ## Determinism
 

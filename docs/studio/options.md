@@ -190,6 +190,12 @@ The project's name and main scene, and how its saves are kept.
   turning this on (or **Replace**) makes this project the startup one in its place. It belongs to this browser or
   this desktop app, not to the project, so a bundle or a copy of the folder does not carry it. A reload, and
   Restart to install an update, still reopen the project you were in.
+- **Cleo Creator** — **Receives Cleo Creator assets**: what is saved in [Cleo Creator](../creator/index.md#studio-projects)
+  arrives in this project's `/Creator` folder and follows every change made there. Off, nothing new arrives and
+  the Creator assets the project has stay as they are, frozen (still read-only); switching it off when the project
+  holds some asks first, and switching it back on brings them up to date. New projects start off. The same switch
+  as the Creator's **Settings ▸ Studio projects**; like **Open at startup** it belongs to this browser or desktop
+  app, not to the project.
 
 **Saves**
 

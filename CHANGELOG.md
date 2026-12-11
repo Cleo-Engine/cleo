@@ -10,6 +10,21 @@ Sections written before that are generated commit lists.
 
 ## Unreleased
 
+- **Cleo Creator: Settings, and which Studio projects receive its assets.** The Creator has a **Settings** window
+  (**File ▸ Settings…**, **Ctrl+,**, or the gear at the right of the menu bar), over any tool or the home page. Its
+  **Studio projects** section lists Studio's projects (picture, folder or browser, last edited, Creator assets held)
+  with a switch each, a search, a filter and Link all / Unlink all: a saved asset now goes only to the **linked**
+  projects. New projects start unlinked; the first Studio to start after this links every project that already held
+  Creator assets, so nothing that synced stops. An unlinked project keeps its Creator assets **frozen**: neither
+  updated nor removed, still read-only; linking it again brings them up to date, deletions included. One asset can
+  be limited to some of the linked projects (**Studio Projects…** on its menu in Assets, or File ▸ Studio Projects
+  for This Asset…), listed under **Limited assets**. Studio has the same switch in **Options ▸ Project ▸ General ▸
+  Cleo Creator** and on the `/Creator` folder's menu, and its Creator button shows a broken link while the project
+  is not linked. Studio publishes its project list for the Creator (at start, on every change to the list, and from
+  the storage frame for the Creator on its own site). A **Graphics** section holds the WebGL 2 / WebGPU choice. The
+  shared library's database goes to version 2 (a `settings` store): a window still open on an older build loses the
+  library until it is reloaded.
+
 - **Motion Creator: rig a static model (Rig mode).** A model dropped without a skeleton is no longer refused: it
   becomes a character to rig and opens in Rig mode (the toolbar's bone button, or **B**), with a Rig tab and an undo
   history of its own. Its **Model** step stands it the way a character stands: turned to face you, stood up if it

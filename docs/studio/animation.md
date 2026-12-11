@@ -27,7 +27,7 @@ animator drives them.** Clips are linked to the *skeleton*, never to a single mo
 character built on it plays them.
 
 Motion itself — keys, poses, blending, retiming — is authored in [Cleo Creator ▸
-Motion](../creator/motion.md), and reaches every project's `/Creator` folder by itself. Studio
+Motion](../creator/motion.md), and reaches every [linked](../creator/index.md#studio-projects) project's `/Creator` folder by itself. Studio
 wires clips to characters and plays them: animators, blend spaces, foot placement, sockets, and the
 [events](#events-on-the-clip) that tie a moment of a clip to a script.
 
@@ -677,7 +677,7 @@ and only it changes. **Make independent** (the broken link) turns a variant into
 looks now.
 
 **Poses from Cleo Creator.** Poses made in [Cleo Creator ▸ Motion](../creator/motion.md#saved-poses) reach
-every project's `/Creator/Poses` folder as pose assets on their skeleton's rig, following every change
+every linked project's `/Creator/Poses` folder as pose assets on their skeleton's rig, following every change
 made there. They are read-only in Studio (the next sync would undo an edit): show one with its icon,
 and a variant of one goes into the skeleton's own pose asset. States refer to a pose by id, so a rename
 breaks nothing.
