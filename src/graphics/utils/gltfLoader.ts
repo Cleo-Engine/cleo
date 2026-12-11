@@ -2,7 +2,7 @@ import { Geometry } from "../../core/geometry";
 import { Material, type FoliageSurfaceConfig, type InteractionConfig, type WindConfig } from "../material";
 import { extrasOfGltfExtensions, type ExtraId, type ExtraValue } from "../materialExtras";
 import { TextureManager } from "../systems/textureManager";
-import { AnimatedModel, Skin, Animation, AnimationSampler, AnimationChannel, AnimationCurve } from "../../animation/animatedModel";
+import { AnimatedModel, Skin, Animation, AnimationSampler, AnimationChannel, AnimationCurve, morphOnlyJoints, morphOnlySkin } from "../../animation/animatedModel";
 import { bakeClipCubicSplines } from "../../animation/samplerBake";
 import { mirrorMorphTargetsX, morphTargetsFromDense, uniqueMorphNames, type MorphTargets } from "../../animation/morphTargets";
 import { Logger } from "../../core/logger";
@@ -1126,6 +1126,8 @@ export class GLTFLoader {
         }
 
         const meshes: GltfMeshDescriptor[] = [];
+        // The file's one stand-in skeleton for meshes with morphs and no skin, made when first needed.
+        let standIn = -1;
         if (this.gltf.meshes) {
             for (const instance of this.getMeshInstances()) {
                 const mesh = this.gltf.meshes[instance.meshIndex];
@@ -1157,6 +1159,15 @@ export class GLTFLoader {
                         const morph = this.describeMorphs(primitive, instance.meshIndex, instance.weights, instance.mirror,
                             descriptor.geometry.positions.length / 3);
                         if (morph) descriptor.morph = morph;
+                        // A mesh with morphs and no skin gets a stand-in one, so it draws and animates like
+                        // every animated model (its node transform still places it).
+                        if (morph && !descriptor.jointIndices) {
+                            if (standIn < 0) { standIn = skins.length; skins.push(morphOnlySkin()); }
+                            const joints = morphOnlyJoints(descriptor.geometry.positions.length / 3);
+                            descriptor.jointIndices = joints.jointIndices;
+                            descriptor.jointWeights = joints.jointWeights;
+                            descriptor.skinIndex = standIn;
+                        }
                     }
 
                     meshes.push(descriptor);
@@ -1432,6 +1443,7 @@ export class GLTFLoader {
         if (!this.gltf.meshes) return result;
 
         // Parse all skins first
+        let standIn: Skin | undefined;
         const skins: (Skin | null)[] = [];
         if (this.gltf.skins) {
             for (const gltfSkin of this.gltf.skins) {
@@ -1497,6 +1509,12 @@ export class GLTFLoader {
                     }
                 }
                 
+                const morph = this.describeMorphs(primitive, instance.meshIndex, instance.weights, instance.mirror, geometry.vertexCount);
+                if (morph && !jointIndices) {
+                    standIn ??= morphOnlySkin();
+                    skin = standIn;
+                    ({ jointIndices, jointWeights } = morphOnlyJoints(geometry.vertexCount));
+                }
                 const animatedModel = new AnimatedModel(
                     geometry,
                     material,
@@ -1505,7 +1523,6 @@ export class GLTFLoader {
                     jointWeights,
                     animations
                 );
-                const morph = this.describeMorphs(primitive, instance.meshIndex, instance.weights, instance.mirror, geometry.vertexCount);
                 if (morph) { animatedModel.morphTargets = morph.targets; animatedModel.morphDefaults = morph.defaults; }
                 
                 result.push({

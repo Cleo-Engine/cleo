@@ -142,6 +142,18 @@ describe('glTF morph targets: geometry', () => {
         expect(entries(meshes[3].morph!.targets, 'Plain.0')).toEqual([[0, [-1, 0, 0]]]);
     });
 
+    it('gives meshes with morphs and no skin one shared stand-in skeleton per file', async () => {
+        const { meshes, skins } = await parse();
+        const indices = new Set(meshes.map(m => m.skinIndex));
+        expect(indices.size).toBe(1);
+        const skin = skins[meshes[0].skinIndex!]!;
+        expect(skin.morphOnly).toBe(true);
+        expect(skin.joints).toHaveLength(1);
+        expect(meshes[0].jointIndices!.length).toBe(12);
+        expect(Array.from(meshes[0].jointWeights!.subarray(0, 4))).toEqual([1, 0, 0, 0]);
+        expect(meshes[2].transform).toBeDefined();          // still placed by its node
+    });
+
     it('reads no morphs in static mode, and lists their buffers for a worker transfer', async () => {
         expect((await parse(false)).meshes.every(m => !m.morph)).toBe(true);
         const result = await parse();

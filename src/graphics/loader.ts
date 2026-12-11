@@ -8,6 +8,7 @@ export { materialFromDescriptor };
 // A cycle (model.ts imports Loader), but benign: Model is only referenced inside method bodies.
 import { Model } from "./model";
 import { AnimatedModel, Animation, Skin } from "../animation/animatedModel";
+import { completeMorphNormals, weldWithMorphs } from '../animation/morphImport';
 import { TextureManager } from "./systems/textureManager";
 import { Logger } from "../core/logger";
 import { loadImage, imageToArray } from "./imageLoad";
@@ -328,15 +329,17 @@ export class Loader {
             // A skinned mesh's joint indices and weights go THROUGH the weld: it renumbers the vertices,
             // and arrays left in the old order hand every vertex another vertex's bones — invisible in
             // the bind pose, an explosion of the mesh as soon as a clip moves a bone.
+            // Morphs too: a morph signature joins the weld key and the morphs follow the renumbering.
             const skinned = !!(mesh.jointIndices && mesh.jointWeights);
             let geometry = raw;
             let jointIndices = mesh.jointIndices, jointWeights = mesh.jointWeights;
+            let morphs = mesh.morph?.targets ?? null;
             if (weldCreaseDeg > 0) {
-                const welded = raw.weldSmoothWith(weldCreaseDeg, skinned
-                    ? [{ data: mesh.jointIndices!, components: 4 }, { data: mesh.jointWeights!, components: 4 }]
-                    : []);
+                const welded = weldWithMorphs(raw, weldCreaseDeg,
+                    skinned ? { indices: mesh.jointIndices!, weights: mesh.jointWeights! } : null, morphs);
                 geometry = welded.geometry;
-                if (skinned) [jointIndices, jointWeights] = welded.attributes;
+                if (skinned) { jointIndices = welded.jointIndices; jointWeights = welded.jointWeights; }
+                morphs = welded.morphs;
             }
             const material = materials[mesh.materialIndex] ?? Material.PBR({});
 
@@ -346,6 +349,11 @@ export class Loader {
                     mesh.skinIndex !== undefined ? parsed.skins[mesh.skinIndex] : undefined,
                     jointIndices, jointWeights, parsed.animations)
                 : new Model(geometry, material);
+            if (morphs && model instanceof AnimatedModel) {
+                // Normal deltas measured for the morphs a file left without (the worker usually did it already).
+                model.morphTargets = completeMorphNormals(geometry, morphs);
+                model.morphDefaults = { ...(mesh.morph?.defaults ?? {}) };
+            }
 
             const materialName = parsed.materials[mesh.materialIndex]?.name;
             return { name: mesh.name, model, transform: mesh.transform, ...(mesh.bone ? { bone: mesh.bone } : {}),

@@ -13,6 +13,7 @@ import type { AssimpParseResult, AssimpTextureSlots } from 'cleo/graphics/utils/
 import type { GltfParseResult } from 'cleo/graphics/utils/gltfLoader'
 import type { Animation, Skin } from 'cleo/animation/animatedModel'
 import { Geometry } from 'cleo/core/geometry'
+import { completeMorphNormals, weldWithMorphs } from 'cleo/animation/morphImport'
 import { readFbxSource, bindEmbeddedImages, slotsFromFbx, decodeDataUriImages, applyFbxMaterials } from 'cleo/graphics/utils/fbxEmbedded'
 import { refineImportedMaterials } from 'cleo/graphics/utils/importMaterials'
 import { readMtl, type MtlLibrary } from 'cleo/graphics/utils/mtlReader'
@@ -153,6 +154,7 @@ export async function runImportJob(job: ImportJob, onProgress: ProgressSink = ()
       // The import rules (graphics/utils/importMaterials.ts): measured, baked and refined while the bytes are here.
       onProgress(0.8, 'Reading materials')
       await refineImportedMaterials(parsed, job.files, 'gltf')
+      completeDescriptorMorphs(parsed)
       onProgress(0.95, 'Parsed')
       return { result: { kind: 'parseGltf', parsed }, transfer: GLTFLoader.parseResultTransferables(parsed) }
     }
@@ -202,6 +204,7 @@ export async function runImportJob(job: ImportJob, onProgress: ProgressSink = ()
         onProgress(0.9, 'Welding meshes')
         weldDescriptors(parsed, job.weldCreaseDeg)
       }
+      completeDescriptorMorphs(parsed)
       onProgress(0.95, 'Parsed')
       return { result: { kind: 'parseGltf', parsed, recovered }, transfer: GLTFLoader.parseResultTransferables(parsed) }
     }
@@ -231,16 +234,28 @@ export function weldDescriptors(parsed: GltfParseResult, creaseDeg: number): voi
     const g = mesh.geometry
     const skinned = !!(mesh.jointIndices && mesh.jointWeights)
     const raw = new Geometry(g.positions, g.normals, g.uvs, g.tangents, g.bitangents, g.indices).setLightmapUVs(g.lightmapUVs)
-    const { geometry, attributes } = raw.weldSmoothWith(creaseDeg, skinned
-      ? [{ data: mesh.jointIndices!, components: 4 }, { data: mesh.jointWeights!, components: 4 }]
-      : [])
+    // Morphs ride through the weld too: their signature keeps differently-moved corners apart, and they are
+    // renumbered with the vertices.
+    const welded = weldWithMorphs(raw, creaseDeg,
+      skinned ? { indices: mesh.jointIndices!, weights: mesh.jointWeights! } : null, mesh.morph?.targets ?? null)
+    const geometry = welded.geometry
     mesh.geometry = {
       positions: geometry.positions, normals: geometry.normals, uvs: geometry.uvs,
       tangents: geometry.tangents, bitangents: geometry.bitangents, indices: geometry.indices,
       ...(geometry.hasLightmapUVs ? { lightmapUVs: geometry.lightmapUVs } : {}),
     }
-    if (skinned) [mesh.jointIndices, mesh.jointWeights] = attributes
+    if (skinned) { mesh.jointIndices = welded.jointIndices; mesh.jointWeights = welded.jointWeights }
+    if (mesh.morph && welded.morphs) mesh.morph = { ...mesh.morph, targets: welded.morphs }
   }
+}
+
+/**
+ * Normal deltas measured for every morph a file left without (an FBX through assimp carries none), here in
+ * the worker rather than on the main thread at assembly.
+ */
+export function completeDescriptorMorphs(parsed: GltfParseResult): void {
+  for (const mesh of parsed.meshes)
+    if (mesh.morph) mesh.morph = { ...mesh.morph, targets: completeMorphNormals(mesh.geometry, mesh.morph.targets) }
 }
 
 /** Every uploaded .mtl, read and merged (an OBJ may name several libraries). Null when there is none. */

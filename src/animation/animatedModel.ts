@@ -109,6 +109,36 @@ export interface Skin {
     morphOnly?: boolean;
 }
 
+/**
+ * The node index of a stand-in skeleton's one joint (see {@link morphOnlySkin}): far above any file's node
+ * count, so no clip channel ever targets it and it stays at rest. Below 2^30, where curve nodes start.
+ */
+export const MORPH_ONLY_NODE = 0x3ffffffe;
+
+/**
+ * A stand-in skeleton for a mesh that has morphs but no skin: one identity joint, flagged `morphOnly`. It lets
+ * the mesh draw and animate (its morph curves) exactly like every other animated model. One per imported file,
+ * so that file's morph-only parts stay mergeable.
+ */
+export function morphOnlySkin(): Skin {
+    return {
+        name: 'Morphs',
+        joints: [{ nodeIndex: MORPH_ONLY_NODE, inverseBindMatrix: mat4.create() }],
+        skeleton: MORPH_ONLY_NODE,
+        nodeParents: new Map(),
+        nodeTransforms: new Map([[MORPH_ONLY_NODE, mat4.create()]]),
+        nodeNames: new Map([[MORPH_ONLY_NODE, 'Morphs']]),
+        morphOnly: true,
+    };
+}
+
+/** Joint attributes binding all `vertexCount` vertices fully to joint 0 (a {@link morphOnlySkin}'s). */
+export function morphOnlyJoints(vertexCount: number): { jointIndices: Float32Array; jointWeights: Float32Array } {
+    const jointWeights = new Float32Array(vertexCount * 4);
+    for (let v = 0; v < vertexCount; v++) jointWeights[v * 4] = 1;
+    return { jointIndices: new Float32Array(vertexCount * 4), jointWeights };
+}
+
 /** One attach point: a bone (by NAME) plus a local offset from it. */
 export interface SkinSocket {
     name: string;
