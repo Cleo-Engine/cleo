@@ -181,12 +181,7 @@ function AnalysisSection() {
       <div className='flex items-center gap-1'>
         <Button size='sm' disabled={busy || !r.player} onClick={() => void r.analyze()}
                 title='Read the clip frame by frame (in the background): it is kept with the clip'>{r.analysis ? 'Analyze again' : 'Analyze'}</Button>
-        {busy && (<>
-          <div className='h-1.5 min-w-0 flex-1 overflow-hidden rounded bg-surface'>
-            <div className='h-full bg-primary' style={{ width: `${Math.round((r.analyzing ?? 0) * 100)}%` }} />
-          </div>
-          <Button size='sm' variant='ghost' onClick={r.cancelAnalysis}>Cancel</Button>
-        </>)}
+        {busy && <Button size='sm' variant='ghost' onClick={r.cancelAnalysis}>Cancel</Button>}
       </div>
       {a && (<>
         <div className='pt-1 text-ui-xs text-dim tabular-nums'>
@@ -260,11 +255,6 @@ function TrackingSection() {
         </Button>
         {busy && <Button size='sm' variant='ghost' onClick={r.cancelTracking} title='Stop tracking'>Stop</Button>}
       </div>
-      {busy && (
-        <div className='mt-1 h-1.5 overflow-hidden rounded bg-surface'>
-          <div className='h-full bg-primary' style={{ width: `${Math.round((r.tracking ?? 0) * 100)}%` }} />
-        </div>
-      )}
       {tracks.length > 0 && (
         <div className='flex flex-col pt-1'>
           {tracks.map(t => (

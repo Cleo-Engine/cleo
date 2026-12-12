@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type MutableRefObject, type ReactNode, type RefObject } from 'react';
 import { Loader, type CleoEngine, type Material } from 'cleo';
 import { toast } from '@cleo/app-kit/feedback/toastStore';
+import { jobCard } from '@cleo/app-kit/feedback/jobCard';
 import { parseRiggedDescriptors, type RiggedParse } from '../../../core/riggedImport';
 import type { CharacterDoc } from '../../character';
 import type { MotionRig } from '../../motionRig';
@@ -250,10 +251,14 @@ export function useRigMode(p: RigModeParams): RigMode {
     const job = new AbortController();
     jobRef.current = job;
     setBusy('Making the weights');
+    const card = jobCard({ title: 'Making the weights', onCancel: cancelWeights });
     try {
-      const made = await computeWeights(input, { signal: job.signal, progress: (f, label) => setBusy(`${label} · ${Math.round(f * 100)}%`) });
+      const made = await computeWeights(input, {
+        signal: job.signal,
+        progress: (f, label) => { setBusy(label); card.progress(f, label); },
+      });
       const prev = characterRef.current?.rig;
-      if (!prev || job.signal.aborted) return;
+      if (!prev || job.signal.aborted) { card.cancelled(); return; }
       const all = Uint32Array.from({ length: made.count }, (_, i) => i);
       const before = weightsRef.current && weightsRef.current.count === made.count ? readPairs(weightsRef.current, all) : new Float32Array(made.count * 8).fill(0);
       history.recordWeights('Make the weights', [{ welds: all, before, after: readPairs(made, all) }], prev);
@@ -261,8 +266,10 @@ export function useRigMode(p: RigModeParams): RigMode {
       const { stale: _, ...rest } = prev;
       putRig({ ...rest, state: 'bound', weights: { bakeKey: bake.key, bones: prev.bones.map(b => b.id) } });
       setTick(x => x + 1);
+      card.done();
     } catch (e) {
-      if ((e as Error)?.name !== 'AbortError') toast.error(String((e as Error)?.message ?? e), { title: 'Could not make the weights' });
+      if ((e as Error)?.name === 'AbortError' || job.signal.aborted) card.cancelled();
+      else card.failed(String((e as Error)?.message ?? e));
     } finally {
       if (jobRef.current === job) jobRef.current = null;
       setBusy(null);

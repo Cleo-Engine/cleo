@@ -64,8 +64,6 @@ export function FaceCaptureSection() {
                 title='Read the face on every frame of the clip’s stretch (in to out). The reading is kept with the clip'
                 onClick={() => void read()}>{raw ? 'Read again' : 'Read the face'}</Button>
         {busy && <Button size='sm' variant='ghost' title='Stop reading' onClick={fc.cancel}>Stop</Button>}
-        <div className='flex-1' />
-        {busy && <span className='text-ui-xs text-muted tabular-nums'>{Math.round((fc.progress ?? 0) * 100)}%</span>}
       </div>
       {fc.error && <div className='pt-1 text-ui-xs text-danger-fg'>{fc.error}</div>}
       {raw && !busy && (

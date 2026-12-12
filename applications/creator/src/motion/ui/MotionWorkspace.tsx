@@ -145,7 +145,7 @@ export function MotionWorkspace() {
   useEffect(() => transport.subscribe(() => setTransportState(readTransport())), [transport]); // eslint-disable-line react-hooks/exhaustive-deps
   const stageRef = useRef<MotionStage | null>(null);
   const orbit = useRef<ReturnType<typeof installOrbitCamera> | null>(null);
-  const exportJob = useGeneration();
+  const exportJob = useGeneration({ title: 'Exporting the motion', indeterminate: true });
   const [character, setCharacterState] = useState<CharacterDoc | null>(null);
   const [charFiles, setCharFiles] = useState<File[] | null>(null);
   const [sourceClip, setSourceClip] = useState<string | null>(null);
@@ -987,8 +987,7 @@ export function MotionWorkspace() {
           p: togglePinSelected,
           w: () => setGizmoMode('position'), e: () => setGizmoMode('rotation'), m: () => setMapMode(!mapModeRef.current),
           escape: () => { if (mapping) setMapping(false); else if (hipsAsk) hideHipsPrompt(); else if (mapModeRef.current && !handleId) setMapMode(false); else setHandleId(null); },
-        }}
-        generation={{ status: exportJob.status, onCancel: exportJob.cancel }} />
+        }} />
     </RigCtx.Provider></MotionCtx.Provider>
   );
 }

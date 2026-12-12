@@ -78,7 +78,7 @@ export function FoliageWorkspace() {
   const [lodView, setLodView] = useState<LodView>('auto');
   const [seedHistory, setSeedHistory] = useState<number[]>([doc.seed]);
   const [impostorPreview, setImpostorPreview] = useState<{ albedoUrl: string; normalUrl: string } | null>(null);
-  const exportJob = useGeneration();
+  const exportJob = useGeneration({ title: 'Exporting the foliage' });
 
   const client = useRef<FoliageClient | null>(null);
   const stageRef = useRef<FoliageStage | null>(null);
@@ -249,7 +249,7 @@ export function FoliageWorkspace() {
     const result = await exportJob.run(async ctx => {
       ctx.progress(0.1, 'Baking impostor');
       return c.build(doc, overrideImages, true);
-    });
+    }, { title: 'Baking the impostor preview' });
     if (!result?.impostor) return;
     const url = (bytes: Uint8Array) => URL.createObjectURL(new Blob([bytes as BlobPart], { type: 'image/png' }));
     setImpostorPreview(prev => {
@@ -342,9 +342,7 @@ export function FoliageWorkspace() {
           { id: 'lod', title: 'LOD', render: () => <LodPanel /> },
           { id: 'export', title: 'Export', render: () => <ExportPanel /> },
         ]}
-        viewport={overlay} viewportRef={viewportRef} onFrame={() => frameAsset()}
-        generation={{ status: exportJob.status, onCancel: exportJob.cancel,
-                      idle: build ? `${KIND_LABELS[build.summary.kind]} “${asset.name}”: ${build.summary.levels.length} levels, cull at ${build.summary.cullDistance} m${build.summary.impostor ? `, impostor from ${build.summary.impostor.distance} m` : ''}` : 'Generating…' }} />
+        viewport={overlay} viewportRef={viewportRef} onFrame={() => frameAsset()} />
     </FoliageContext.Provider>
   );
 }

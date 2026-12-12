@@ -12,8 +12,6 @@ import {
   Button, Collapsable, DocHover, DocScope, EyeIcon, PauseIcon, PlayIcon, Popover, PresetMenu, RestartIcon, Slider, Toggle, cn, useDocEntry,
   type PresetMenuEntry, type VisibilityItem,
 } from '@cleo/app-kit/ui';
-import type { GenerationStatus } from '../core/useGeneration';
-import { GenerationBar } from './StatusBar';
 import { AssetsPanel } from './AssetsPanel';
 import { creatorMenu, type UndoSource } from './menuStore';
 import { AssetStatus, type CreatorAssetState } from '../core/useCreatorAsset';
@@ -27,7 +25,9 @@ import { AssetStatus, type CreatorAssetState } from '../core/useCreatorAsset';
 //                a playback bar bottom-centre for a mode that simulates
 //   right dock   Parameters first, then the mode's other tabs (Materials, LOD, Bake, Export), 340 px
 //   bottom       Assets (the shared library, app/AssetsPanel.tsx) and Console, and any mode extras beside them
-//   status bar   the running job's progress, or the last result's summary
+//
+// A running job (a bake, an export, the preview being generated) shows in the progress popup, as in Studio
+// (core/useGeneration.ts; the popup is mounted once, in index.tsx).
 //
 // Panels draw through `PanelHeader` (kind · preset name, Reset, Presets ▾), `SchemaSections` (one
 // collapsable per schema group) and `PanelBody`, so headers, sections and padding match across modes.
@@ -76,7 +76,6 @@ export interface CreatorWorkspaceProps {
   viewportRef?: RefObject<HTMLDivElement>;
   /** The viewport shared side by side with another view (Motion's Map mode: the figure beside its video). */
   viewportSplit?: ViewportSplit | null;
-  generation: { status: GenerationStatus; onCancel: () => void; idle?: string };
   /** F: frame the asset. */
   onFrame?: () => void;
   /** Extra single-key shortcuts (lower case), not while typing into a field. */
@@ -163,7 +162,7 @@ function PanelSlot({ id }: { id: string }) {
 }
 
 export function CreatorWorkspace(props: CreatorWorkspaceProps) {
-  const { id, page, toolbar, assetState, asset, toolbarStatus, primaryAction, left, right, bottom = [], viewport, viewportRef, generation } = props;
+  const { id, page, toolbar, assetState, asset, toolbarStatus, primaryAction, left, right, bottom = [], viewport, viewportRef } = props;
 
   const renderers: Record<string, () => ReactNode> = {
     viewport: () => <CreatorViewport viewportRef={viewportRef} split={props.viewportSplit}>{viewport}</CreatorViewport>,
@@ -271,7 +270,6 @@ export function CreatorWorkspace(props: CreatorWorkspaceProps) {
           <div className='flex-1 min-h-0'>
             <DockShell components={components} storageKey={`cleo_creator_${id}_layout`} version={LAYOUT_VERSION + (props.layoutVersion ?? 0) * 1000} buildDefault={buildDefault} anchorPanel='viewport' onReady={onDockReady} />
           </div>
-          <GenerationBar status={generation.status} onCancel={generation.onCancel} idle={generation.idle} />
         </div>
       </DocScope>
     </Renderers.Provider>

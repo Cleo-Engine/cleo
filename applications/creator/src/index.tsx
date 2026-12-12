@@ -1,6 +1,7 @@
 import ReactDOM from 'react-dom/client';
 import DialogHost from '@cleo/app-kit/feedback/DialogHost';
 import ToastStack from '@cleo/app-kit/feedback/ToastStack';
+import ProgressWindow from '@cleo/app-kit/feedback/ProgressWindow';
 import LoadingScreen from '@cleo/app-kit/feedback/LoadingScreen';
 import { attachLogStore } from '@cleo/app-kit/feedback/logStore';
 import { DocsViewerHost } from '@cleo/app-kit/docs/viewer/DocsViewerHost';
@@ -23,6 +24,8 @@ if (root) void settleEditorLibrary().then(() => ReactDOM.createRoot(root).render
   <LoadingScreen variant='fullscreen' subtitle='Creator' logo={LOGO} logoPixels={LOGO_PIXELS} clearGlass logoBuild />
   <DialogHost />
   <ToastStack />
+  {/* Every mode's running jobs (bakes, exports, previews, clip reads), as Studio shows its own. */}
+  <ProgressWindow />
   {/* Help > Documentation, F1 and What's This?, on every page including Home. */}
   <DocsViewerHost home='creator/index' storageKey='cleo_creator_docs_window' />
 </>));

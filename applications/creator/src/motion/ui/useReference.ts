@@ -4,6 +4,7 @@ import {
 } from '@cleo/app-kit/creatorLibrary';
 import { ReferencePlayer } from '../reference/referencePlayer';
 import { referenceClient, isAbort } from '../reference/referenceClient';
+import { jobCard } from '@cleo/app-kit/feedback/jobCard';
 import type { TimestampsResult } from '../reference/referenceWorker';
 import {
   ANALYSIS_FILE, PEAKS_FILE, THUMBS_FILE, packAnalysis, packPeaks, packThumbs, unpackAnalysis, unpackPeaks, unpackThumbs,
@@ -99,7 +100,13 @@ export function useReference(videoId: string | undefined, proxyWidth: number): R
     if (!videoId) return;
     const abort = new AbortController();
     let opened: ReferencePlayer | null = null;
-    const step = (label: string | null) => { if (!abort.signal.aborted) setBusy(label); };
+    // Its card in the progress popup, should opening take a while (thumbnails are made once, the first time).
+    const card = jobCard({ title: 'Opening the reference clip', indeterminate: true });
+    const step = (label: string | null) => {
+      if (abort.signal.aborted) return;
+      setBusy(label);
+      if (label) card.progress(0, label.replace(/…/g, ''));
+    };
     void (async () => {
       try {
         step('Opening the video…');
@@ -124,7 +131,7 @@ export function useReference(videoId: string | undefined, proxyWidth: number): R
           step('Making thumbnails…');
           const every = Math.max(0.25, doc.duration / 480);
           strip = await client.run<ThumbStrip>(videoId, blob, { job: 'thumbs', every, height: THUMB_HEIGHT }, {
-            signal: abort.signal, progress: (d, n) => step(`Making thumbnails… ${n ? Math.round((d / n) * 100) : 0}%`),
+            signal: abort.signal, progress: (d, n) => { if (!abort.signal.aborted) card.progress(0, `Making thumbnails ${n ? Math.round((d / n) * 100) : 0}%`); },
           });
           void putCreatorFile(videoId, { name: THUMBS_FILE, mime: 'application/octet-stream', blob: packThumbs(strip) });
         }
@@ -140,10 +147,13 @@ export function useReference(videoId: string | undefined, proxyWidth: number): R
           if (!abort.signal.aborted) setPeaks(p);
         }
         step(null);
+        if (abort.signal.aborted) card.dismiss(); else card.done();
       } catch (e) {
-        if (isAbort(e) || abort.signal.aborted) return;
-        setError(String((e as Error)?.message ?? e));
+        if (isAbort(e) || abort.signal.aborted) { card.dismiss(); return; }
+        const message = String((e as Error)?.message ?? e);
+        setError(message);
         setBusy(null);
+        card.failed(message);
       }
     })();
     return () => { abort.abort(); opened?.dispose(); };
@@ -161,15 +171,19 @@ export function useReference(videoId: string | undefined, proxyWidth: number): R
     const abort = new AbortController();
     analysisAbort.current = abort;
     setAnalyzing(0);
+    const card = jobCard({ title: 'Analyzing the clip', onCancel: () => abort.abort() });
     try {
       const r = await referenceClient().run<AnalysisResult | null>(videoId, player.blob, { job: 'analyze' }, {
-        signal: abort.signal, progress: (d, n) => setAnalyzing(n ? Math.min(1, d / n) : 0),
+        signal: abort.signal,
+        progress: (d, n) => { setAnalyzing(n ? Math.min(1, d / n) : 0); card.progress(n ? d / n : 0, n ? `Frame ${d} of ${n}` : undefined); },
       });
-      if (!r || abort.signal.aborted) return;
+      if (!r || abort.signal.aborted) { card.cancelled(); return; }
       setAnalysis(r);
       void putCreatorFile(videoId, { name: ANALYSIS_FILE, mime: 'application/octet-stream', blob: packAnalysis(r) });
+      card.done();
     } catch (e) {
-      if (!isAbort(e)) setError(String((e as Error)?.message ?? e));
+      if (isAbort(e) || abort.signal.aborted) card.cancelled();
+      else { const message = String((e as Error)?.message ?? e); setError(message); card.failed(message); }
     } finally {
       if (analysisAbort.current === abort) { analysisAbort.current = null; setAnalyzing(null); }
     }
@@ -199,11 +213,15 @@ export function useReference(videoId: string | undefined, proxyWidth: number): R
     const abort = new AbortController();
     trackAbort.current = abort;
     setTracking(0);
+    const card = jobCard({ title: `Tracking ${sent.length === 1 ? 'a link' : `${sent.length} links`}`, onCancel: () => abort.abort() });
     try {
       const r = await referenceClient().run<TrackResult | null>(videoId, player.blob,
         { job: 'track', tracks: sent.map(({ id, seeds }) => ({ id, seeds })) },
-        { signal: abort.signal, progress: (d, n) => setTracking(n ? Math.min(1, d / n) : 0) });
-      if (!r || abort.signal.aborted) return;
+        {
+          signal: abort.signal,
+          progress: (d, n) => { setTracking(n ? Math.min(1, d / n) : 0); card.progress(n ? d / n : 0, n ? `Frame ${d} of ${n}` : undefined); },
+        });
+      if (!r || abort.signal.aborted) { card.cancelled(); return; }
       const cur = tracksRef.current;
       const next = {
         times: Array.from(r.times),
@@ -212,8 +230,10 @@ export function useReference(videoId: string | undefined, proxyWidth: number): R
         made: Object.fromEntries(sent.map(t => [t.id, t.key])),
       };
       setTracks({ ...cur, result: mergeTrackResult(cur.result, next, new Set(cur.tracks.map(t => t.id))) });
+      card.done();
     } catch (e) {
-      if (!isAbort(e)) setError(String((e as Error)?.message ?? e));
+      if (isAbort(e) || abort.signal.aborted) card.cancelled();
+      else { const message = String((e as Error)?.message ?? e); setError(message); card.failed(message); }
     } finally {
       if (trackAbort.current === abort) { trackAbort.current = null; setTracking(null); }
     }

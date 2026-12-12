@@ -153,8 +153,8 @@ export function WorldWorkspace() {
   const [presetId, setPresetId] = useState<string>(() => { try { return localStorage.getItem(PRESET_KEY) ?? WORLD_PRESETS[0].id; } catch { return WORLD_PRESETS[0].id; } });
   const [, setHistoryTick] = useState(0);
   const [paintVersion, setPaintVersion] = useState(0);
-  const live = useGeneration();
-  const full = useGeneration();
+  const live = useGeneration({ title: 'Updating the preview' });
+  const full = useGeneration({ title: 'Generating the world' });
   const framedFor = useRef('');
   const client = useRef<WorldClient | null>(null);
   const stage = useRef<WorldStage | null>(null);
@@ -476,7 +476,7 @@ export function WorldWorkspace() {
 
   const generateAndExport = async () => {
     const name = asset.name;
-    const res = await full.run(ctx => buildFiles(doc, name, ctx));
+    const res = await full.run(ctx => buildFiles(doc, name, ctx), { title: `Generating ${doc.settings.resolution}² and exporting` });
     if (!res) return;
     if (doc.output.zip) {
       const bytes = await writeZip(res.files.map(f => ({ name: f.name, bytes: f.bytes })));
@@ -504,7 +504,7 @@ export function WorldWorkspace() {
         asset.publish({ from, files: await withMaterial(from, published.current.files), privateFiles });
         return;
       }
-      const res = await full.run(ctx => buildFiles(from, 'world', ctx));
+      const res = await full.run(ctx => buildFiles(from, 'world', ctx), { title: 'Saving the world to the library' });
       if (!res) return;
       published.current = { asset: id, hash, files: res.files };
       publishedFrom.current = from;
@@ -558,7 +558,6 @@ export function WorldWorkspace() {
     mapView, setMapView, presetId, applyPreset, badges, paintTools, onStroke, painting, info, userMaps, setUserMap,
     showInGraph: (id: string) => { selectNode(id); focusPanel.current?.('graph'); },
   };
-  const status = full.status.running ? full.status : live.status;
   const filters = doc.graph.nodes.filter(n => n.type === 'erosionFilter' && n.enabled && reach.has(n.id)).length;
   const enabledSurfaces = doc.surfaces.filter((s, i) => i === 0 || s.enabled).length;
   const lakes = preview?.result.fields.water.lakes.length ?? 0;
@@ -648,8 +647,7 @@ export function WorldWorkspace() {
         hotkeys={{
           '[': () => setBrush({ ...brush, radius: Math.max(2, Math.round(brush.radius / 1.25)) }),
           ']': () => setBrush({ ...brush, radius: Math.min(2000, Math.round(brush.radius * 1.25)) }),
-        }}
-        generation={{ status, onCancel: () => { full.cancel(); live.cancel(); } }} />
+        }} />
     </WorldContext.Provider>
   );
 }

@@ -111,7 +111,7 @@ export function FxWorkspace() {
   const [useGpu, setUseGpu] = useState(true);
   const [playing, setPlaying] = useState(true);
   const [speed, setSpeed] = useState(1);
-  const bake = useGeneration();
+  const bake = useGeneration({ title: 'Baking the flipbook' });
   const gpu = hasCompute && useGpu;
   // The GPU solver needs compute, which only the WebGPU backend has, and the backend is fixed when the engine is
   // built. WebGL 2 is the default wherever nothing was picked (a fresh install, a new origin), so on WebGL 2 the
@@ -392,9 +392,7 @@ export function FxWorkspace() {
           { id: 'parameters', title: 'Parameters', render: () => <ParametersPanel /> },
           { id: 'bake', title: 'Bake', render: () => <BakeTab /> },
         ]}
-        viewport={viewport} viewportRef={viewportRef} onFrame={frameSelection} hotkeys={hotkeys}
-        generation={{ status: bake.status, onCancel: bake.cancel,
-                      idle: output ? `Baked: ${output.frames.length} frames, ${output.layout.columns}×${output.layout.rows} atlas (${output.layout.width}×${output.layout.height}), ${output.fps} fps, ${output.backend.toUpperCase()}` : 'Live preview — bake the tileset in the Bake tab' }} />
+        viewport={viewport} viewportRef={viewportRef} onFrame={frameSelection} hotkeys={hotkeys} />
     </FxContext.Provider>
   );
 }

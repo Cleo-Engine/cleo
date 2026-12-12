@@ -17,6 +17,7 @@ export default mergeConfig(engineConfig, defineConfig({
             // with their tests from Studio's list.
             include: [
                 'src/feedback/dialogStore.ts',
+                'src/feedback/jobCard.ts',
                 'src/feedback/loadQueue.ts',
                 'src/feedback/pixelBuild.ts',
                 'src/feedback/toastStore.ts',

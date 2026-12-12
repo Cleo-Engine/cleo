@@ -91,7 +91,10 @@ Every tool is laid out the same way, so what you learn in one carries to the oth
   a `.motion.json` (the Motion Creator's sidecar) as a new motion. The toolbar is the Editor's: the same
   **+ Add** menu, opening upward, and the same **Import** button. Cards show a picture of the stage taken
   when the asset last changed.
-- **Status bar** — the running job's progress and Cancel, or a summary of the last result.
+- **Progress** — a job that takes more than a moment (a bake, an export, the World's preview or its save to the
+  library, reading a clip in the Motion Creator) gets a card in the [progress window](../studio/interface.md#progress-and-notifications)
+  at the bottom right, as in Studio: its bar, what it is doing and **Cancel**. A finished card goes on its own; a
+  failed or cancelled one stays until you close it.
 
 Panels dock as in the Editor: drag a tab to move it, and the [docking guides](../studio/interface.md#the-dockable-workspace)
 show where it can land, a floating window's included.

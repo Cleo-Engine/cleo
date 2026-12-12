@@ -195,7 +195,6 @@ body { font-size: var(--text-ui); }
   .tab-active { @apply bg-surface-raised text-fg; box-shadow: inset 0 -2px 0 rgb(var(--accent)); }
 
   .toolbar { @apply h-10 flex items-center gap-2 px-2 bg-surface-sunken border-b border-border shadow; }
-  .status-bar { @apply h-6 flex items-center gap-2 px-2 bg-surface-sunken border-t border-border text-ui text-muted; }
 }
 
 /* Modern dark scrollbars (overrides) */

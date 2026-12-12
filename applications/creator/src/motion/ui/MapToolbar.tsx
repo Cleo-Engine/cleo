@@ -6,7 +6,7 @@ import { PaneButton } from './VideoMapPane';
 // the picked joint's link away. Icons only; each says what it does on hover.
 
 export interface MapToolbarProps {
-  /** Tracking progress (0..1) while it runs, else null. */
+  /** Tracking progress (0..1) while it runs, else null (its card in the progress popup shows how far). */
   busy: number | null;
   canTrack: boolean;
   onTrack: () => void;
@@ -29,7 +29,6 @@ export function MapToolbar(p: MapToolbarProps) {
     {p.busy !== null ? (
       <PaneButton title='Tracking (in the background): click to stop' onClick={p.onCancelTrack} active>
         {glyph(<CloseIcon />)}
-        <span className='tabular-nums'>{Math.round(p.busy * 100)}%</span>
       </PaneButton>
     ) : (
       <PaneButton title='Track: follow the links through the clip, from every frame they were set on (a link changed since is followed again on its own)'

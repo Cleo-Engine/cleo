@@ -1,8 +1,10 @@
 // Reference ▸ Face's reading: the face read off the linked clip, kept beside it (`face.bin`) and loaded with it,
-// read again on request. Lives with the workspace, so a read keeps going while the panel is hidden.
+// read again on request. Lives with the workspace, so a read keeps going while the panel is hidden; its card in the
+// progress popup follows it and can stop it.
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { getCreatorFiles, putCreatorFile } from '@cleo/app-kit/creatorLibrary';
+import { jobCard } from '@cleo/app-kit/feedback/jobCard';
 import { FACE_FILE, packFace, unpackFace, type FaceCaptureRaw } from './faceCapture';
 
 export interface FaceCaptureState {
@@ -46,16 +48,29 @@ export function useFaceCapture(videoId: string | undefined, blob: Blob | null): 
       const ctrl = new AbortController();
       abort.current = ctrl;
       setProgress(0); setError(null);
+      const card = jobCard({ title: 'Reading the face', onCancel: () => ctrl.abort() });
       try {
         // The tracker and its runtime load only once a face is read.
         const { trackFace } = await import('./faceTracker');
-        const r = await trackFace(blob, from, to, { signal: ctrl.signal, progress: (d, n) => setProgress(n ? Math.min(1, d / n) : 0) });
-        if (ctrl.signal.aborted) return null;
+        const r = await trackFace(blob, from, to, {
+          signal: ctrl.signal,
+          progress: (d, n) => {
+            setProgress(n ? Math.min(1, d / n) : 0);
+            card.progress(n ? d / n : 0, n ? `Frame ${d} of ${n}` : undefined);
+          },
+        });
+        if (ctrl.signal.aborted) { card.cancelled(); return null; }
         setRaw(r);
         void putCreatorFile(videoId, { name: FACE_FILE, mime: 'application/octet-stream', blob: packFace(r) });
+        card.done();
         return r;
       } catch (e) {
-        if (!isAbort(e)) setError(String((e as Error)?.message ?? e));
+        if (isAbort(e) || ctrl.signal.aborted) card.cancelled();
+        else {
+          const message = String((e as Error)?.message ?? e);
+          setError(message);
+          card.failed(message);
+        }
         return null;
       } finally {
         if (abort.current === ctrl) { abort.current = null; setProgress(null); }
