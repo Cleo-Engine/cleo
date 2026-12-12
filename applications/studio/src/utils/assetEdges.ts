@@ -417,6 +417,9 @@ export function edgesOfAsset(kind: AssetKind, asset: any): EdgeSpec[] {
  */
 function faceEdges(face: any, out: EdgeSpec[]): void {
   if (face.extends !== STANDARD_FACE_ID) push(out, 'face', face.extends, 'extends')
+  // Its wrinkle maps (the head's own normal map, `base`, is its material's).
+  push(out, 'texture', face.wrinkles?.normal, 'wrinkles.normal')
+  push(out, 'texture', face.wrinkles?.mask, 'wrinkles.mask')
   for (const [name, control] of Object.entries<any>(face.controls ?? {})) {
     for (const [i, pose] of (control?.poses ?? []).entries())
       push(out, 'pose', pose?.ref?.asset, `controls.${name}.poses[${i}].ref.asset`)

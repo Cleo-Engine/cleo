@@ -25,7 +25,7 @@ import { sharedAnimationData } from './sharedAnimations'
 import { buildFieldAssetTable, collectAssetTableTextureIds } from '../../utils/fieldAssets'
 import { collectTextureIds } from '../../utils/nodeSubtree'
 import { expandStoredScene } from '../../utils/storedScenes'
-import { runtimeFaces } from '../../utils/faces'
+import { faceTextureIds, runtimeFaces } from '../../utils/faces'
 
 // game.json v2: a multi-scene published game. The entry (main) scene runs first; scripts call
 // Game.loadScene(name|id) to switch at runtime. Textures are serialized ONCE at the top level (they are
@@ -216,6 +216,8 @@ export async function buildMultiSceneGameData(src: MultiSceneSources): Promise<a
   const assets = buildFieldAssetTable([...Object.values(scenes).map(e => e.scene), ...templates.map((t: any) => t.node)],
     { materials: src.libs.materials, tilesets: (src.libs as any).tilesets })
   collectAssetTableTextureIds(assets, wanted, collectTextureIds)
+  // The faces' wrinkle maps: a face is not a node, so the walks above cannot see them.
+  for (const f of src.libs.faces ?? []) for (const id of faceTextureIds(f)) wanted.add(id)
   // The colour-grading LUT is referenced by RenderSettings, not by any node, so the walks above
   // cannot see it. Without this the build ships a LUT id with no bytes behind it and the published
   // game runs ungraded, with nothing to say why.

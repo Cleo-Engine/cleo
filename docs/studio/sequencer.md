@@ -46,7 +46,9 @@ be keyed either; move the path's points instead.
 The **Keys** card heads the inspector in Sequencer mode. It lists what the sequence animates on the selected
 node, with a filled diamond where there is a key at the playhead, the value the node shows now, jumps to the
 previous and next key, and **✕** to delete the key at the playhead. **Key property…** keys the current value of
-any property the sequence can drive, including ones no inspector field shows.
+any property the sequence can drive, including ones no inspector field shows. On a
+[Face node](faces.md#the-face-node) its controls are listed as **Face › happy** and the like, and **Key a face pose…**
+keys every control a [face pose](faces.md#face-poses) holds at the playhead.
 
 A key inside a section's ease, or under another section, is noted: there the frame blends, so it shows less
 than the value keyed.

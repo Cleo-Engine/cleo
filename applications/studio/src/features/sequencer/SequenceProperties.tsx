@@ -12,6 +12,8 @@ import { KEYING_ROOT_ATTR, namePathOf, useSequenceEditor, useSequenceRevision } 
 import { keyProperties } from './autoKey'
 import * as E from './sequenceEdits'
 import { AssetDropLockContext } from '../../utils/useAssetDrop'
+import { useAssetLibrary } from '../AssetLibraryContext'
+import { facePoses, resolvePoseControls } from '../../utils/poseAssets'
 
 // Properties in Sequencer mode: the same node inspector as Scene mode, under a strip that says changes are
 // keys, with a Keys card for what the sequence already animates on the selected node. The whole panel is a
@@ -59,6 +61,9 @@ function KeyValue({ value, keyable }: { value: unknown; keyable: KeyableProperty
 
 function KeysCard({ node }: { node: Node }) {
   const ed = useSequenceEditor()
+  const { poseAssets } = useAssetLibrary()
+  // A Face node keys face poses too: every control a pose holds, at the playhead.
+  const poses = useMemo(() => (node.nodeType === 'face' ? facePoses(poseAssets) : []), [node, poseAssets])
   const seq = ed.seq!
   const t = ed.preview.time
   const slotId = ed.slotOfNode(node)
@@ -76,6 +81,21 @@ function KeysCard({ node }: { node: Node }) {
     const r = keyProperties(seq, { id: node.id, name: node.name, nodeType: node.nodeType, path: namePathOf(node, node.scene?.root ?? node) },
       [{ path, valueType: p.valueType, before: p.value, after: p.value }], ed.preview.timeRef.current, slotId)
     void ed.commit(`Key ${node.name} ${path}`, r.seq)
+  }
+
+  const keyPose = (id: string) => {
+    const hit = poses.find(p => p.pose.id === id)
+    if (!hit) return
+    const values = Object.entries(resolvePoseControls(poseAssets, hit.pose) ?? {})
+    if (!values.length) return
+    const changes = values.map(([c, v]) => {
+      const path = `controls.${c}`
+      const before = keyable.find(k => k.path === path)?.value
+      return { path, valueType: 'number' as const, before: typeof before === 'number' ? before : 0, after: v }
+    })
+    const r = keyProperties(seq, { id: node.id, name: node.name, nodeType: node.nodeType, path: namePathOf(node, node.scene?.root ?? node) },
+      changes, ed.preview.timeRef.current, slotId)
+    void ed.commit(`Key ${node.name} face pose ${hit.pose.name}`, r.seq)
   }
 
   const deleteKeyHere = (track: PropertyTrack) => {
@@ -130,6 +150,14 @@ function KeysCard({ node }: { node: Node }) {
             <option key={p.path} value={p.path} title={p.path}>{animated.has(p.path) ? `${nameOf(p, p.path)} (animated)` : nameOf(p, p.path)}</option>
           ))}
         </Select>
+        {node.nodeType === 'face' && (
+          <Select value='' className='mt-1' disabled={!poses.length}
+            title={poses.length ? 'Key every control a face pose holds at the playhead' : 'No face poses yet: save one from a Face tab (Try it ▸ Save as pose)'}
+            onChange={e => { if (e.target.value) keyPose(e.target.value) }}>
+            <option value=''>{poses.length ? 'Key a face pose…' : 'No face poses'}</option>
+            {poses.map(p => <option key={p.pose.id} value={p.pose.id}>{p.pose.name}</option>)}
+          </Select>
+        )}
       </div>
     </Collapsable>
   )

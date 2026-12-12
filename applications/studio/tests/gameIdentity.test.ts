@@ -103,8 +103,9 @@ describe('the game in game.bin', () => {
     // (layout version 2) and the imported-material switches; 81 baked occlusion maps; 82 baked lighting maps; 83 light probes captured
     // with occlusion, their own shadows and the GI Volumes; 84 a piece of music's tempo and meter changes, its event tracks and the sound nodes' own channels;
     // 85 a music section's loop bars; 86 Instanced Models and the Foliage & instancing feature chunk; 87 Joint nodes
-    // (the Joints feature chunk) and physical vehicle wheels. The game's identity itself bumped nothing.
-    expect(PLAYER_CONTRACT).toBe(89);
+    // (the Joints feature chunk) and physical vehicle wheels; 88 morphs; 89 faces and lip sync; 90 face poses, corrective
+    // shapes, in-between shapes and wrinkle maps. The game's identity itself bumped nothing.
+    expect(PLAYER_CONTRACT).toBe(90);
   });
 
   it('is absent from a pack built without it (Play in window), and changes the content hash', () => {

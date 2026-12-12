@@ -23,7 +23,7 @@
 import { mat3, mat4, quat, vec3 } from 'gl-matrix';
 import { faceLibrary } from './face/faceLibrary';
 import { faceBonesOf, STANDARD_FACE_ID } from './face/faceAuto';
-import { createFaceOutput, FACE_DEFAULTS, type CompiledFace } from './face/faceDef';
+import { createFaceOutput, FACE_DEFAULTS, wrinkleWeights, type CompiledFace } from './face/faceDef';
 import { faceControlInfo } from './face/faceControls';
 import type { MorphState } from './morphState';
 
@@ -65,6 +65,17 @@ export interface FaceScopeNode {
     readonly model?: { skin?: FaceSkin | null; animations?: readonly { name: string; curves?: readonly FaceCurve[] }[] } | null;
     /** The face a placed model's morphs follow (its asset's link), for a Face node set to Automatic. */
     readonly faceAsset?: string | null;
+    /** The wrinkle maps this face fades in on the model, and each region's weight now (graphics/systems/wrinkleMaps.ts). */
+    wrinkle?: FaceWrinkleState | null;
+}
+
+/** What a face asks of a model's wrinkle maps this frame. */
+export interface FaceWrinkleState {
+    normal: string;
+    mask?: string;
+    base?: string;
+    /** Each region's weight, 0..1 (mask red, green, blue, alpha). */
+    weights: number[];
 }
 
 /** The Face node a controller belongs to (faceNode.ts, duck-typed). */
@@ -227,6 +238,7 @@ export class FaceController {
     private _scanVersion = 0;
     private _active = false;
     private _models: FaceScopeNode[] = [];
+    private readonly _wrinkleWeights = [0, 0, 0, 0];
     private _rigs: FaceRig[] = [];
     private _animators: FaceAnimator[] = [];
     private _morphNames: string[] = [];
@@ -734,7 +746,14 @@ export class FaceController {
 
     private _writeMorphs(): void {
         const weights = this._out.morphs;
+        const w = this._face?.def.wrinkles;
+        const regions = w ? wrinkleWeights(w, c => this.valueOf(c), this._wrinkleWeights) : null;
         for (const model of this._models) {
+            if (w && regions) {
+                const was = model.wrinkle;
+                if (was && was.normal === w.normal && was.mask === w.mask && was.base === w.base) for (let r = 0; r < 4; r++) was.weights[r] = regions[r];
+                else model.wrinkle = { normal: w.normal, ...(w.mask ? { mask: w.mask } : {}), ...(w.base ? { base: w.base } : {}), weights: [...regions] };
+            } else if (model.wrinkle) model.wrinkle = null;
             const state = model.morphState;
             if (!state) continue;
             state.shared = this._shared;
@@ -760,6 +779,7 @@ export class FaceController {
     }
 
     private _releaseModel(model: FaceScopeNode): void {
+        if (model.wrinkle) model.wrinkle = null;
         const s = model.morphState;
         if (!s) return;
         s.drivers.clear();

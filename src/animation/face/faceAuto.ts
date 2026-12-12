@@ -71,6 +71,8 @@ const EXPRESSION_WORDS: Record<string, string> = {
  * articulation name), an expression (alone, or with `all`), or a blink or look name.
  */
 export function controlOfMorph(name: string): string | null {
+    // An in-between shape (`jawOpen@50`) follows its morph's weight: it is no control's of its own.
+    if (/@\d+(?:\.\d+)?$/.test(name)) return null;
     const words = wordsOf(name);
     if (!words.length) return null;
     // A channel: some tail of the words, with a side word at the end read as Left/Right.

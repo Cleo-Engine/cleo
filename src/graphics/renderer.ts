@@ -89,6 +89,7 @@ import { SkyPasses } from './render/sky';
 import { ModelDraw } from './render/modelDraw';
 import { ObjectTable } from './objectTable';
 import { MorphPasses } from './render/morphs';
+import { WrinkleMaps } from './systems/wrinkleMaps';
 import { GeometryPass } from './render/geometryPass';
 import { ForwardPass } from './render/forwardPass';
 import { Frame2DPasses } from './render/frame2d';
@@ -317,6 +318,7 @@ export class Renderer {
     private readonly _objects = new ObjectTable();
     /** Morphs: each frame's weights summed into the meshes' morph result buffers, before anything draws (render/morphs.ts). */
     private readonly _morphs = new MorphPasses();
+    private readonly _wrinkles = new WrinkleMaps();
     /** The deferred geometry pass: G-buffer membership, the opaque draw sort, instanced groups (render/geometryPass.ts). */
     private readonly _geometry: GeometryPass;
     /** Forward drawing: the deferred overlay, the forward pipeline's scene, queues and the per-model draw (render/forwardPass.ts). */
@@ -1234,6 +1236,8 @@ export class Renderer {
         // Combine each material's separate metallic/roughness/occlusion (and specular/reflectivity) maps
         // into the single packed texture the shaders sample. Before any pass binds a material.
         this._passes.scope('prepare.textures');
+        // Wrinkled faces first: a model's material copy is made there, and must be packed like any other this frame.
+        this._wrinkles.update(scene.modelsExceptTerrain, this._view.frameIndex);
         this._ensurePackedTextures(scene);
 
         this._passes.scope('prepare.view');

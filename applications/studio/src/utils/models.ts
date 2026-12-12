@@ -405,6 +405,7 @@ export {
   skinnedModelJsonOf, skinnedModelJsonsOf, assetWithClipAdded, assetWithClipRenamed, assetWithClipRemoved,
   assetWithClipRootMotion, assetWithBoneNames, assetClipNames, assetWithIkRig, assetIkRig,
   assetWithSockets, assetSockets, assetWithRagdollProfile, assetRagdollProfile, assetWithReactionSets, assetReactionSets,
+  assetWithCorrectives, assetCorrectives,
   flattenModelJson, flattenModelAsset, assetWithoutEmbeddedClips,
   carryModelAssetFields, MODEL_ASSET_PRESERVED_KEYS,
 } from './modelClips'

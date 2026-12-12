@@ -401,3 +401,23 @@ describe('a face on bones', () => {
         expect(Math.abs(facing(b.body, b.restOf, 'Eye_L').yaw)).toBeLessThan(0.01);
     });
 });
+
+describe('wrinkle maps', () => {
+    it('hands each model it moves its regions’ weights from the controls, and lets go of them', () => {
+        faceLibrary.set([face('wrinkly', { browInnerUp: { morphs: [['browInnerUp', 1]] }, browDownLeft: { morphs: [['browDownLeft', 1]] } }, {
+            wrinkles: { normal: 'wrinkleNormal', mask: 'wrinkleMask', base: 'headNormal', regions: [['browInnerUp'], ['browDownLeft', 'browDownRight'], [], []], strength: 0.5 },
+        })]);
+        const { root, head, beard, face: node, ctl } = character();
+        node.asset = 'wrinkly';
+        ctl.set('browInnerUp', 1, 0);
+        ctl.set('browDownLeft', 0.6, 0);
+        frame(root);
+        expect(head.wrinkle).toMatchObject({ normal: 'wrinkleNormal', mask: 'wrinkleMask', base: 'headNormal' });
+        expect(head.wrinkle!.weights.map(v => Math.round(v * 100) / 100)).toEqual([0.5, 0.3, 0, 0]);
+        expect(beard.wrinkle).toBeTruthy();   // the renderer keeps it to the models whose normal map is `base`
+        node.asset = null;
+        frame(root);
+        expect(head.wrinkle).toBeNull();
+        faceLibrary.set([]);
+    });
+});

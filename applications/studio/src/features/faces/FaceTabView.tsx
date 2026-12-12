@@ -64,6 +64,14 @@ export default function FaceTabView() {
       n.children.forEach(walk)
     }
     walk(holder)
+    // The normal maps of the preview's parts with morphs: what a face's wrinkle maps can go over (the head's).
+    const normals = new Set<string>()
+    const maps = (n: Node) => {
+      const m = n as { morphState?: unknown; model?: { materials?: { textures?: Map<string, string> }[] } }
+      if (m.morphState) for (const mat of m.model?.materials ?? []) { const id = mat.textures?.get('normalMap'); if (id) normals.add(id) }
+      n.children.forEach(maps)
+    }
+    maps(holder)
     return {
       controller,
       characters: candidates.map(m => ({ id: m.id, name: m.name })),
@@ -72,6 +80,7 @@ export default function FaceTabView() {
       morphNames: [...names].sort((a, b) => a.localeCompare(b)),
       bones: faceBoneChoices(skeletonsUnder(holder), asset.look?.bones),
       clips: [...clips].sort(),
+      normalMaps: [...normals],
       lookingAtCamera: looking,
       lookAtCamera: setLooking,
     }

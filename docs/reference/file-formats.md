@@ -39,7 +39,7 @@ Two kinds keep the real extension of the file their bytes arrived as; every othe
 | `sequence` | `.sequence` | `{ id, name, sequence }`: a cinematic timeline (`version`, `duration`, `fps`, `clock`, `loop`, `slots`, `tracks`, `markers`; a slot's `nodeId` is the node it was authored against, `path` its fallback). Embedded by value into Sequence nodes, which record `sequenceId`. |
 | `animController` | `.animator` | A shared animator: parameters, states, layers, action slots. (`.controller` still opens.) |
 | `boneMask` | `.mask` | Per-bone weights, by bone name, on one rig. |
-| `pose` | `.pose` | Named static poses of one rig. |
+| `pose` | `.pose` | Named static poses of one rig (bones), or a face's poses (face control values, `controls`; no rig, `faceId` naming the face). |
 
 The extension is everything after the **last** dot. Renaming an asset keeps its kind — the
 extension is re-applied, not re-read.

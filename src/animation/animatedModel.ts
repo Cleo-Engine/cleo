@@ -1,3 +1,4 @@
+import { parseCorrectives, type MorphCorrective } from './correctives';
 import { Mesh } from '../graphics/mesh';
 import { Material, optInConfig } from '../graphics/material';
 import { extrasJson, parseExtras } from '../graphics/materialExtras';
@@ -102,6 +103,11 @@ export interface Skin {
      * the reaction sets authored on the rig, poses resolved. Absent: the built-in default set.
      */
     reactionSets?: ReactionSets;
+    /**
+     * Corrective shapes: morphs this skeleton drives from how far a bone has turned (correctives.ts), authored on
+     * the rig. By bone and morph name.
+     */
+    correctives?: MorphCorrective[];
     /**
      * A stand-in skeleton (one identity joint) given to a mesh that has morphs but no skin, so it draws and
      * animates like every other animated model. Studio hides the rig tools for it.
@@ -436,6 +442,7 @@ export class AnimatedModel {
                 ragdollProfile: data.skin.ragdollProfile && Array.isArray(data.skin.ragdollProfile.parts) ? data.skin.ragdollProfile : undefined,
                 // Plain JSON too; the reactions read it through parseReactionSets.
                 reactionSets: data.skin.reactionSets && Array.isArray(data.skin.reactionSets.sets) ? data.skin.reactionSets : undefined,
+                ...(Array.isArray(data.skin.correctives) && data.skin.correctives.length ? { correctives: parseCorrectives(data.skin.correctives) } : {}),
                 ...(data.skin.morphOnly ? { morphOnly: true } : {}),
             };
         }
@@ -631,6 +638,7 @@ export class AnimatedModel {
                 ...(this._skin.sockets?.length ? { sockets: this._skin.sockets } : {}),
                 ...(this._skin.ragdollProfile?.parts?.length ? { ragdollProfile: this._skin.ragdollProfile } : {}),
                 ...(this._skin.reactionSets?.sets?.length ? { reactionSets: this._skin.reactionSets } : {}),
+                ...(this._skin.correctives?.length ? { correctives: this._skin.correctives } : {}),
                 ...(this._skin.morphOnly ? { morphOnly: true } : {}),
             };
         }

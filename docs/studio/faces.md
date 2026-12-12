@@ -82,6 +82,13 @@ edits the face. Changes show at once on every character that uses the face, and 
 beside each control tries it on the preview (not saved), and the reset button lets go of all of them. When the
 character has clips with control curves, the clip list plays one on the face.
 
+- **Try a face pose** — tries a kept [face pose](#face-poses) on the preview: its controls are what is tried here.
+- **Save as pose** — keeps the controls tried here as a face pose, under the name typed beside it. A pose of that
+  name is updated. The face's poses are kept in a pose asset of their own, `<face> Poses`.
+- **New face clip** — makes a clip of face curves alone on the tried character's skeleton and opens it in the
+  [Clip editor](animation.md#face-rows): each control tried here rises from 0 to its value and back over two
+  seconds, or a smile when nothing is tried. Shape it on the Timeline's Face rows.
+
 ### Controls
 
 Every control, grouped, with how many in each group the face binds. Search by name, show only the bound or the
@@ -138,16 +145,53 @@ In the game, a face blinks and its eyes dart about a little. Neither runs in Stu
 
 ### Speech
 
+How a talking face shares its mouth with everything else that moves it.
+
 - **Mouth blend** — how much speech takes over the mouth and jaw from whatever else moves them, from 0 to 1 (0.8
   by default). A smile stays while the character talks; a mouth an idle clip holds open eases back.
 
 Speech comes from dialogue: a speaker's node with a Face node says its lines with the mouth shapes baked for them,
 as visemes. See [Lip sync](dialogue.md#lip-sync).
 
+### Wrinkles
+
+A face can fade a wrinkled normal map in over the head's own where it moves: forehead lines as the brows rise,
+a crease between them as they lower, crow's feet as the eyes squint. The wrinkled map has the same layout as the
+head's. Each character gets a normal map of its own, blended again whenever its wrinkles change, so characters
+that share a head material each wrinkle with their own face.
+
+- **Wrinkle map** — the normal map with the creases. *(none)* turns wrinkles off.
+- **Regions** — a mask whose red, green, blue and alpha each mark a region (forehead, brows, eyes, nose and
+  mouth). Without one, one region covers the whole map.
+- **Over** — the normal map the wrinkles go over: the head's. *Any normal map* puts them on every part the face
+  moves that has one.
+- **Strength** — scales every region's weight.
+- Each region lists the controls that crease it. Its weight is their values added up, times the strength, kept
+  within 0..1. A new wrinkle map starts with the brows rising for the first region, lowering for the second,
+  squinting for the third, and the nose and smile for the fourth.
+
 ### Extends
+
+A face can start from another and change only what differs.
 
 - **Extends** — a face this one starts from. Every control this face does not bind comes from there, along with
   its look, life and speech settings where this face sets none. Extending *Standard* binds the rest by morph name.
+
+## Face poses
+
+A **face pose** is a named expression: a set of control values (`happy` 0.8, `browInnerUp` 0.3), kept in the pose
+library like any [pose](animation.md#poses). Its controls are face controls, not morph names, so it plays on every
+face. Save one from the Face tab's [Try it](#try-it).
+
+- **In an animator.** A state whose **Plays** is **Pose** holds a face pose like a body pose: its controls reach
+  the face as held curves, through the state's fades. On a layer (override, or additive to add to what is
+  already there) it holds an expression over whatever the body does; a blend space of face poses mixes them by a
+  parameter. A pose can hold bones and controls together.
+- **In a clip.** The Timeline's [Face rows](animation.md#face-rows) key a face pose at the playhead.
+- **In a sequence.** A Face node's **Keys** card keys a face pose at the playhead: every control it holds.
+
+A face pose that is a variant of another holds its base's controls under its own, and on an additive layer adds
+what it changes from its base.
 
 ## Recipes
 

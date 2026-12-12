@@ -3,6 +3,7 @@ import type { BindGroup, RenderPipeline } from '../rhi/resources';
 import { Texture } from '../texture';
 import { TextureManager } from '../systems/textureManager';
 import { DILATED_BASE_SLOT } from '../systems/texturePacker';
+import { WRINKLED_NORMAL_SLOT } from '../systems/wrinkleMaps';
 import type { Material, CustomMaterial } from '../material';
 import type { FrameTargets } from './frameTargets';
 
@@ -305,7 +306,9 @@ export class BindGroupCache {
             if (field === BAKED_LIGHTING_FIELD) { textures.push(this._host.bakedLighting() ?? this.fallbackFor('texture_2d_array')); continue; }
             // A cutout's edge-padded base colour stands in for the authored one (TexturePacker
             // `_syncDilation`); until it is baked, or once it is swept, the authored map draws.
-            const dilated = field === 'baseColorTexture' ? material.textures.get(DILATED_BASE_SLOT) : undefined;
+            // A wrinkled model's own normal map (systems/wrinkleMaps.ts) stands in for the authored one the same way.
+            const dilated = field === 'baseColorTexture' ? material.textures.get(DILATED_BASE_SLOT)
+                : field === 'normalMap' ? material.textures.get(WRINKLED_NORMAL_SLOT) : undefined;
             const dilatedTexture = dilated ? TextureManager.Instance.getTexture(dilated) : null;
             const id = material.textures.get(field);
             const texture = dilatedTexture ?? (id ? TextureManager.Instance.getTexture(id) : null);

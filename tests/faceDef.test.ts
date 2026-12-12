@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { quat } from 'gl-matrix';
-import { compileFace, createFaceOutput, flattenFace, parseFaceDef, type FaceDef } from '../src/animation/face/faceDef';
+import { compileFace, createFaceOutput, DEFAULT_WRINKLE_REGIONS, flattenFace, parseFaceDef, parseFaceWrinkles, wrinkleWeights, type FaceDef } from '../src/animation/face/faceDef';
 import { faceControlInfo, FACE_CONTROL_GROUPS } from '../src/animation/face/faceControls';
 import { FaceLibrary } from '../src/animation/face/faceLibrary';
 import { STANDARD_FACE_ID } from '../src/animation/face/faceAuto';
@@ -132,5 +132,29 @@ describe('FaceLibrary', () => {
         lib.upsert(face('a', { x: { morphs: [['Y', 1]] } }));
         expect(lib.version).toBeGreaterThan(v);
         expect(lib.resolve('a')!.morphNames.has('Y')).toBe(true);
+    });
+});
+
+describe('wrinkle maps', () => {
+    it('keeps a wrinkled normal map with up to four regions, and the default regions when none are named', () => {
+        expect(parseFaceWrinkles({ mask: 'm' })).toBeUndefined();
+        const w = parseFaceWrinkles({ normal: 'n', regions: [['browInnerUp', 3], [], ['eyeSquintLeft'], [], ['extra']], strength: 5 })!;
+        expect(w).toEqual({ normal: 'n', regions: [['browInnerUp'], [], ['eyeSquintLeft'], []], strength: 2 });
+        expect(parseFaceWrinkles({ normal: 'n' })!.regions).toEqual(DEFAULT_WRINKLE_REGIONS.map(r => [...r]));
+        expect(parseFaceDef({ version: 2, id: 'f', name: 'F', controls: {}, wrinkles: { normal: 'n', base: 'b' } })!.wrinkles?.base).toBe('b');
+    });
+
+    it('weighs each region by the sum of its controls, times the strength', () => {
+        const w = parseFaceWrinkles({ normal: 'n', regions: [['a', 'b'], ['c']], strength: 0.5 })!;
+        const values: Record<string, number> = { a: 0.6, b: 0.8, c: 0.4 };
+        expect(wrinkleWeights(w, c => values[c] ?? 0)).toEqual([0.7, 0.2, 0, 0]);
+    });
+
+    it('a face extending another takes its wrinkles unless it has its own', () => {
+        const base: FaceDef = { version: 2, id: 'base', name: 'Base', controls: {}, wrinkles: { normal: 'n', regions: [['a']] } };
+        const child: FaceDef = { version: 2, id: 'child', name: 'Child', controls: {}, extends: 'base' };
+        expect(flattenFace(child, id => (id === 'base' ? base : null)).wrinkles?.normal).toBe('n');
+        const own: FaceDef = { ...child, wrinkles: { normal: 'm', regions: [['b']] } };
+        expect(flattenFace(own, id => (id === 'base' ? base : null)).wrinkles?.normal).toBe('m');
     });
 });

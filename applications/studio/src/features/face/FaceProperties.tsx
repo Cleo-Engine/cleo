@@ -1,6 +1,6 @@
 import { memo, useMemo, useState } from 'react'
-import { FACE_CONTROL_GROUPS, FACE_DEFAULTS, FACE_REGIONS, STANDARD_FACE_ID, faceControlInfo, isControlName } from 'cleo'
-import type { FaceControlDef, FaceController, FaceOverride, FaceRegion } from 'cleo'
+import { DEFAULT_WRINKLE_REGIONS, FACE_CONTROL_GROUPS, FACE_DEFAULTS, FACE_REGIONS, STANDARD_FACE_ID, faceControlInfo, isControlName } from 'cleo'
+import type { FaceControlDef, FaceController, FaceOverride, FaceRegion, FaceWrinklesDef } from 'cleo'
 import Collapsable from '@cleo/app-kit/ui/Collapsable'
 import { Button, ComboSelect, CurveInput, DocScope, Field, Hint, NumberInput, RangeInput, SegmentedControl, Select, Slider, TextInput, Toggle, cn } from '@cleo/app-kit/ui'
 import { CloseIcon, RestartIcon, StopIcon, TargetIcon } from '@cleo/app-kit/ui/icons'
@@ -10,6 +10,10 @@ import type { FaceAsset } from '../../utils/faces'
 import type { FaceBoneChoices } from './faceBones'
 import { boundControlsInOrder, mirrorControl, patchControl, patchFace, withControl, withCustom } from './faceEdit'
 import FaceLookControls from './FaceLookControls'
+import { faceClipAsset, facePosesAssetOf, freePoseName, poseControlsOf, withFacePose } from './facePoses'
+import { facePoses, resolvePoseControls } from '../../utils/poseAssets'
+import { uniqueName } from '../../utils/spriteClipEdits'
+import { Logger } from 'cleo'
 
 const DOC = 'studio/faces#'
 const GROUP_LABEL: Record<string, string> = { expressions: 'Expressions', visemes: 'Visemes', eyes: 'Blinks and looks', channels: 'Standard channels', custom: 'Its own' }
@@ -25,6 +29,8 @@ export interface FacePreview {
   bones: FaceBoneChoices
   /** Clips the preview character has with control curves. */
   clips: string[]
+  /** The normal maps (texture ids) of the preview's parts with morphs: what wrinkle maps can go over. */
+  normalMaps: string[]
   lookingAtCamera: boolean
   lookAtCamera: (on: boolean) => void
 }
@@ -34,8 +40,10 @@ export interface FacePreview {
 // back), the face's own controls, its look, life and speech, and what it extends.
 export default function FaceProperties(props: { face: FaceAsset; onEdit: (next: FaceAsset, label: string) => void; preview: FacePreview | null }) {
   const { face, onEdit, preview } = props
-  const { faces } = useCleoEngine()
+  const { faces, models, linkAnimationToRig, enterClipEditor } = useCleoEngine()
+  const { poseAssets, addPoseAsset, updatePoseAsset, animations, addAnimation } = useAssetLibrary()
   const [selected, setSelected] = useState<string | null>(null)
+  const [poseName, setPoseName] = useState('')
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState<'all' | 'bound' | 'unbound'>('all')
   const [tried, setTried] = useState<Record<string, number>>({})
@@ -54,6 +62,38 @@ export default function FaceProperties(props: { face: FaceAsset; onEdit: (next: 
     setTried(t => ({ ...t, [c]: w }))
   }
   const resetTries = () => { ctl?.clear(undefined, 0); setTried({}) }
+  // Face poses: what is tried here kept by name, and any kept one tried again.
+  const poses = useMemo(() => facePoses(poseAssets), [poseAssets])
+  const triedControls = poseControlsOf(tried)
+  const anyTried = Object.keys(triedControls).length > 0
+  const tryPose = (id: string) => {
+    const hit = poses.find(p => p.pose.id === id)
+    if (!hit) return
+    const values = resolvePoseControls(poseAssets, hit.pose) ?? {}
+    ctl?.clear(undefined, 0)
+    for (const [c, w] of Object.entries(values)) ctl?.set(c, w, 0)
+    setTried(values)
+    setPoseName(hit.pose.name)
+  }
+  const savePose = () => {
+    const existing = facePosesAssetOf(poseAssets, face.id)
+    const name = poseName.trim() || freePoseName(existing, 'Expression')
+    const { asset } = withFacePose(existing, face, name, triedControls)
+    if (existing) updatePoseAsset(existing.id, asset)
+    else addPoseAsset(asset)
+    setPoseName(name)
+    Logger.info(`Face pose "${name}" kept in ${asset.name} (${Object.keys(triedControls).length} controls)`, 'Faces')
+  }
+  // A clip of this face's curves alone, on the tried character's skeleton, opened in the Clip editor.
+  const newFaceClip = () => {
+    const model = models.find(m => m.id === preview?.character)
+    const rigId = model?.rigId
+    const name = uniqueName(`${face.name} clip`, animations.map(a => a.name))
+    const asset = faceClipAsset(name, rigId, triedControls)
+    addAnimation(asset)
+    if (rigId) linkAnimationToRig(rigId, asset.id)
+    enterClipEditor(asset.id, undefined, rigId ?? null, name)
+  }
   const extendChoices = [{ value: '', label: 'None' }, { value: STANDARD_FACE_ID, label: 'Standard (from the morph names)' },
     ...faces.filter(f => f.id !== face.id).map(f => ({ value: f.id, label: f.name }))]
 
@@ -79,6 +119,23 @@ export default function FaceProperties(props: { face: FaceAsset; onEdit: (next: 
                   <span className='block w-3.5 h-3.5'><RestartIcon /></span>
                 </Button>
               </div>
+              <div className='flex items-center gap-1'>
+                <Select value='' className='flex-1 min-w-0' disabled={!ctl || !poses.length}
+                        title={poses.length ? 'Try a face pose on the preview: its controls are tried here' : 'No face poses yet: try some controls, then Save as pose'}
+                        onChange={e => tryPose(e.target.value)}>
+                  <option value=''>{poses.length ? 'Try a face pose…' : 'No face poses yet'}</option>
+                  {poses.map(p => <option key={p.pose.id} value={p.pose.id}>{p.pose.name}</option>)}
+                </Select>
+              </div>
+              <div className='flex items-center gap-1'>
+                <TextInput value={poseName} onChange={setPoseName} placeholder='Pose name' />
+                <Button size='sm' variant='subtle' className='shrink-0 whitespace-nowrap' disabled={!anyTried}
+                        title={anyTried ? 'Keep the controls tried here as a face pose (a pose of that name is updated)' : 'Try some controls first'}
+                        onClick={savePose}>Save as pose</Button>
+              </div>
+              <Button size='sm' variant='subtle' disabled={!preview.character}
+                      title='A new clip of face curves alone, on this character’s skeleton, opened in the Clip editor: what is tried here rises and falls over two seconds'
+                      onClick={newFaceClip}>New face clip</Button>
               {preview.clips.length > 0 && (
                 <div className='flex items-center gap-1'>
                   <ComboSelect className='flex-1 min-w-0' value='' choices={preview.clips.map(value => ({ value }))} noun='clip' allowEmpty={false}
@@ -156,6 +213,10 @@ export default function FaceProperties(props: { face: FaceAsset; onEdit: (next: 
                     onChange={v => onEdit(patchFace(face, 'speech', { mouthBlend: v }), 'Mouth blend')}
                     onReset={() => onEdit(patchFace(face, 'speech', { mouthBlend: undefined }), 'Mouth blend')} />
           </div>
+        </Collapsable>
+
+        <Collapsable title='Wrinkles' doc={DOC + 'wrinkles'} persistKey='face.wrinkles'>
+          <WrinklesSection face={face} onEdit={onEdit} normalMaps={preview?.normalMaps ?? []} />
         </Collapsable>
 
         <Collapsable title='Extends' doc={DOC + 'extends'} persistKey='face.extends'>
@@ -330,3 +391,80 @@ function CustomControls(props: { face: FaceAsset; onEdit: (next: FaceAsset, labe
   )
 }
 
+const REGION_LABEL = ['Red', 'Green', 'Blue', 'Alpha']
+
+/**
+ * A face's wrinkle maps: a wrinkled normal map faded in over the head's own where the face moves, by region (the
+ * mask's channels), each region creased by the controls listed for it.
+ */
+function WrinklesSection({ face, onEdit, normalMaps }: { face: FaceAsset; onEdit: (next: FaceAsset, label: string) => void; normalMaps: string[] }) {
+  const { textures } = useAssetLibrary()
+  const w = face.wrinkles
+  const textureChoices = useMemo(() => textures.map(t => ({ value: t.id, label: t.name })), [textures])
+  const labelOf = (id: string) => textures.find(t => t.id === id)?.name ?? id
+  const set = (next: FaceWrinklesDef | undefined, label: string) => {
+    const { wrinkles: _old, ...rest } = face
+    onEdit(next ? { ...rest, wrinkles: next } : rest, label)
+  }
+  const patch = (p: Partial<FaceWrinklesDef>, label: string) => { if (w) set({ ...w, ...p }, label) }
+  const regions = w ? (w.mask ? 4 : 1) : 0
+  const controls = useMemo(() => {
+    const out: string[] = []
+    for (const g of FACE_CONTROL_GROUPS) out.push(...g.controls)
+    for (const c of face.custom ?? []) out.push(c.name)
+    return out
+  }, [face.custom])
+  return (
+    <div className='p-2 space-y-1.5'>
+      <Field label='Wrinkle map' doc={DOC + 'wrinkles::Wrinkle map'} as='div'>
+        <ComboSelect value={w?.normal ?? ''} choices={textureChoices} noun='texture' allowCustom={false}
+                     title='A normal map with the creases, in the same layout as the head’s own'
+                     onChange={v => set(v ? { ...(w ?? { regions: DEFAULT_WRINKLE_REGIONS.map(r => [...r]) }), normal: v } : undefined, 'Wrinkle map')} />
+      </Field>
+      {w && (
+        <>
+          <Field label='Regions' doc={DOC + 'wrinkles::Regions'} as='div'>
+            <ComboSelect value={w.mask ?? ''} choices={textureChoices} noun='texture' allowCustom={false}
+                         title='A mask whose red, green, blue and alpha each mark a region; none: one region everywhere'
+                         onChange={v => patch({ mask: v || undefined }, 'Wrinkle regions')} />
+          </Field>
+          <Field label='Over' doc={DOC + 'wrinkles::Over'} as='div'>
+            <Select value={w.base ?? ''} title='The normal map it goes over: the head’s (any: every part the face moves with a normal map)'
+                    onChange={e => patch({ base: e.target.value || undefined }, 'Wrinkles over')}>
+              <option value=''>Any normal map</option>
+              {[...new Set([...normalMaps, ...(w.base ? [w.base] : [])])].map(id => <option key={id} value={id}>{labelOf(id)}</option>)}
+            </Select>
+          </Field>
+          <Slider label='Strength' doc={DOC + 'wrinkles::Strength'} min={0} max={2} step={0.05} readout value={w.strength ?? 1}
+                  onChange={v => patch({ strength: v }, 'Wrinkle strength')} onReset={() => patch({ strength: undefined }, 'Wrinkle strength')} />
+          {Array.from({ length: regions }, (_, r) => (
+            <div key={r} className='space-y-0.5'>
+              <div className='text-ui-xs text-dim'>{w.mask ? `${REGION_LABEL[r]} region` : 'Everywhere'}: creased by</div>
+              <div className='flex flex-wrap items-center gap-1'>
+                {(w.regions[r] ?? []).map(c => (
+                  <span key={c} className='inline-flex items-center gap-0.5 rounded-sm bg-control px-1 text-ui-xs text-fg'>
+                    {c}
+                    <button type='button' className='text-muted hover:text-fg' title={`Stop ${c} creasing this region`}
+                            onClick={() => patch({ regions: w.regions.map((list, k) => (k === r ? list.filter(x => x !== c) : list)) }, 'Wrinkle region')}>
+                      <span className='block w-2.5 h-2.5'><CloseIcon /></span>
+                    </button>
+                  </span>
+                ))}
+                <Select value='' className='w-32' title='A control that creases this region'
+                        onChange={e => {
+                          const c = e.target.value
+                          if (!c) return
+                          const lists = Array.from({ length: 4 }, (_, k) => w.regions[k] ?? [])
+                          patch({ regions: lists.map((list, k) => (k === r && !list.includes(c) ? [...list, c] : list)) }, 'Wrinkle region')
+                        }}>
+                  <option value=''>Add a control…</option>
+                  {controls.filter(c => !(w.regions[r] ?? []).includes(c)).map(c => <option key={c} value={c}>{c}</option>)}
+                </Select>
+              </div>
+            </div>
+          ))}
+        </>
+      )}
+    </div>
+  )
+}

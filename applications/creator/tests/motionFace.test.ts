@@ -1,0 +1,178 @@
+import { describe, expect, it } from 'vitest';
+import { mat4 } from 'gl-matrix';
+import {
+  DEFAULT_FACE_SETTINGS, faceCurves, faceFoundShare, fillGaps, normaliseFaceSettings, normaliseMotionFace, otherSideOf,
+  packFace, reduceKeys, speedAwareSmooth, unpackFace, type FaceCaptureRaw,
+} from '../src/motion/face/faceCapture';
+import { bakeMotion } from '../src/motion/bakeMotion';
+import { exportMotion } from '../src/motion/exportMotion';
+import { buildRig } from '../src/motion/motionRig';
+import { DEFAULT_MOTION, normaliseMotion, presetBlend, type MotionDoc } from '../src/motion/motionDoc';
+
+/** A reading at 30 frames a second over `seconds`, one column per channel from `f(name, t)` (NaN: no face). */
+function reading(names: string[], seconds: number, f: (name: string, t: number) => number): FaceCaptureRaw {
+  const n = Math.round(seconds * 30) + 1;
+  const times = Float64Array.from({ length: n }, (_, i) => i / 30);
+  const values = new Float32Array(n * names.length);
+  for (let i = 0; i < n; i++) names.forEach((name, c) => { values[i * names.length + c] = f(name, times[i]); });
+  return { times, names, values, from: 0, to: seconds };
+}
+
+const at = (curve: { input: number[]; output: number[] }, t: number) => {
+  const k = curve.input.findIndex(x => x >= t - 1e-9);
+  if (k <= 0) return curve.output[Math.max(0, k)];
+  const u = (t - curve.input[k - 1]) / (curve.input[k] - curve.input[k - 1]);
+  return curve.output[k - 1] + (curve.output[k] - curve.output[k - 1]) * u;
+};
+
+describe('face capture: the pieces', () => {
+  it('names the other side of a channel', () => {
+    expect(otherSideOf('eyeBlinkLeft')).toBe('eyeBlinkRight');
+    expect(otherSideOf('mouthRight')).toBe('mouthLeft');
+    expect(otherSideOf('jawOpen')).toBe('jawOpen');
+  });
+
+  it('bridges short gaps and rests through long ones', () => {
+    const times = Array.from({ length: 40 }, (_, i) => i / 30);
+    const v = times.map(() => 0.5);
+    for (let i = 5; i < 8; i++) v[i] = NaN; // 0.1 s: bridged
+    v[4] = 0.2; v[8] = 0.8;
+    for (let i = 15; i < 35; i++) v[i] = NaN; // 0.67 s: rests
+    fillGaps(times, v);
+    expect(v[6]).toBeCloseTo(0.2 + (0.8 - 0.2) * (2 / 4), 5);
+    expect(v[20]).toBe(0);
+    const lead = [NaN, NaN, 0.4, 0.4];
+    fillGaps([0, 1 / 30, 2 / 30, 3 / 30], lead);
+    expect(lead[0]).toBeCloseTo(0.4);
+  });
+
+  it('keeps only the keys a curve needs', () => {
+    const t = Array.from({ length: 31 }, (_, i) => i / 30);
+    expect(reduceKeys(t, t.map(x => x * 0.5), 0.01)).toEqual([0, 30]);
+    const spike = t.map((_, i) => (i === 15 ? 1 : 0));
+    expect(reduceKeys(t, spike, 0.01)).toEqual(expect.arrayContaining([0, 14, 15, 16, 30]));
+  });
+
+  it('smooths a jittery hold but keeps a fast move fast', () => {
+    const t = Array.from({ length: 61 }, (_, i) => i / 30);
+    const jitter = t.map((_, i) => 0.5 + (i % 2 ? 0.05 : -0.05));
+    const calm = speedAwareSmooth(t, jitter, 1, 0.6);
+    const spread = Math.max(...calm.slice(30)) - Math.min(...calm.slice(30));
+    expect(spread).toBeLessThan(0.04);
+    // A step: the speed-aware filter reaches most of it within a few frames.
+    const step = t.map(x => (x >= 1 ? 1 : 0));
+    const fast = speedAwareSmooth(t, step, 1, 0.6);
+    expect(fast[34]).toBeGreaterThan(0.5);
+  });
+
+  it('cleans stored settings and faces', () => {
+    expect(normaliseFaceSettings({ strength: 9, smoothing: -1, neutral: 'x' })).toEqual({ ...DEFAULT_FACE_SETTINGS, strength: 2, smoothing: 0 });
+    expect(normaliseFaceSettings({ neutral: 1.5 }).neutral).toBe(1.5);
+    expect(normaliseMotionFace({ curves: [] })).toBeUndefined();
+    const f = normaliseMotionFace({
+      videoId: 'v', speed: 0, curves: [{ name: 'jawOpen', input: [0, 0.5, 0.4, 1], output: [0, 2, 0.3, 0.1] }, { name: 'bad' }],
+    })!;
+    expect(f.speed).toBe(1);
+    expect(f.curves).toEqual([{ name: 'jawOpen', input: [0, 0.5, 1], output: [0, 1, 0.1], interpolation: 'LINEAR' }]);
+  });
+
+  it('keeps a reading beside the clip', async () => {
+    const r = reading(['_neutral', 'jawOpen'], 1, (n, t) => (n === 'jawOpen' ? t : 0.9));
+    r.values[3 * 2 + 1] = NaN;
+    const back = (await unpackFace(packFace(r)))!;
+    expect(back.names).toEqual(r.names);
+    expect(Array.from(back.times)).toEqual(Array.from(r.times));
+    expect(Number.isNaN(back.values[3 * 2 + 1])).toBe(true);
+    expect(back.values[10 * 2 + 1]).toBeCloseTo(r.values[10 * 2 + 1]);
+    expect(await unpackFace(new Blob([new Uint8Array(8)]))).toBeNull();
+  });
+});
+
+describe('face capture: curves on the motion', () => {
+  // The jaw rests at 0.1 and opens to 0.9 around 1 s; the left eye blinks at 1.5 s; the brow holds still.
+  const raw = reading(['_neutral', 'jawOpen', 'eyeBlinkLeft', 'browDownLeft'], 2, (n, t) => {
+    if (n === 'jawOpen') return 0.1 + 0.8 * Math.max(0, 1 - Math.abs(t - 1) / 0.3);
+    if (n === 'eyeBlinkLeft') return Math.abs(t - 1.5) < 0.07 ? 0.95 : 0.05;
+    if (n === 'browDownLeft') return 0.3;
+    return 0.8;
+  });
+
+  it('places the channels that move on the timeline, rest taken off', () => {
+    const curves = faceCurves(raw, { ...DEFAULT_FACE_SETTINGS, smoothing: 0 }, { offset: 0.5, speed: 1, length: 1.2 });
+    expect(curves.map(c => c.name).sort()).toEqual(['eyeBlinkLeft', 'jawOpen']);
+    const jaw = curves.find(c => c.name === 'jawOpen')!;
+    expect(jaw.input[0]).toBe(0);
+    expect(jaw.input.at(-1)).toBeCloseTo(1.2, 5);
+    // Video 1 s is motion 0.5 s: the jaw's peak, measured from its rest (0.1), on a scale that still ends at 1.
+    expect(at(jaw, 0.5)).toBeCloseTo((0.9 - 0.1) / (1 - 0.1), 2);
+    expect(at(jaw, 0.05)).toBeLessThan(0.05);
+    const blink = curves.find(c => c.name === 'eyeBlinkLeft')!;
+    expect(at(blink, 1.0)).toBeGreaterThan(0.8);
+    expect(at(blink, 0.6)).toBeLessThan(0.05);
+  });
+
+  it('swaps sides, scales, and smooths without lag', () => {
+    const plain = faceCurves(raw, { ...DEFAULT_FACE_SETTINGS, smoothing: 0 }, { offset: 0, speed: 1, length: 2 });
+    const swapped = faceCurves(raw, { ...DEFAULT_FACE_SETTINGS, smoothing: 0, mirror: true, strength: 0.5 }, { offset: 0, speed: 1, length: 2 });
+    expect(swapped.map(c => c.name)).toContain('eyeBlinkRight');
+    expect(swapped.map(c => c.name)).not.toContain('eyeBlinkLeft');
+    const jawP = plain.find(c => c.name === 'jawOpen')!, jawS = swapped.find(c => c.name === 'jawOpen')!;
+    expect(at(jawS, 1)).toBeCloseTo(at(jawP, 1) / 2, 1);
+    // Smoothed both ways: the peak stays where it was.
+    const smooth = faceCurves(raw, { ...DEFAULT_FACE_SETTINGS, smoothing: 0.6 }, { offset: 0, speed: 1, length: 2 }).find(c => c.name === 'jawOpen')!;
+    const peakT = smooth.input[smooth.output.indexOf(Math.max(...smooth.output))];
+    expect(Math.abs(peakT - 1)).toBeLessThan(0.07);
+  });
+
+  it('follows the reference speed and a chosen rest frame', () => {
+    const slow = faceCurves(raw, { ...DEFAULT_FACE_SETTINGS, smoothing: 0 }, { offset: 0, speed: 2, length: 1 }).find(c => c.name === 'jawOpen')!;
+    // Filmed at twice the rate: video 1 s lands at motion 0.5 s.
+    expect(at(slow, 0.5)).toBeCloseTo((0.9 - 0.1) / (1 - 0.1), 2);
+    // Resting on the jaw's open frame: nothing is left above it.
+    const open = faceCurves(raw, { ...DEFAULT_FACE_SETTINGS, smoothing: 0, neutral: 1 }, { offset: 0, speed: 1, length: 2 });
+    expect(open.find(c => c.name === 'jawOpen')).toBeUndefined();
+  });
+
+  it('counts the frames a face was found in', () => {
+    const gaps = reading(['_neutral', 'jawOpen'], 1, (_, t) => (t < 0.5 ? NaN : 0.5));
+    expect(faceFoundShare(gaps)).toBeCloseTo(16 / 31, 5);
+    expect(faceFoundShare({ ...gaps, names: [], values: new Float32Array() })).toBe(0);
+  });
+});
+
+describe('face capture: the motion and its clip', () => {
+  const bones: [string, number | null, [number, number, number]][] = [
+    ['Root', null, [0, 0, 0]], ['Hips', 0, [0, 1, 0]], ['Spine', 1, [0, 0.1, 0]], ['Head', 2, [0, 0.5, 0]],
+  ];
+  const rig = buildRig({
+    joints: bones.slice(1).map((_, i) => ({ nodeIndex: i + 1 })),
+    nodeParents: bones.flatMap(([, p], i) => (p === null ? [] : [[i, p] as [number, number]])),
+    nodeTransforms: bones.map(([, , t], i) => [i, Array.from(mat4.fromTranslation(mat4.create(), t))] as [number, number[]]),
+    nodeNames: bones.map(([n], i) => [i, n] as [number, string]),
+  });
+  const rest = { id: 'rest', name: 'Rest', bones: {} };
+  const face = {
+    videoId: 'clip', settings: DEFAULT_FACE_SETTINGS, offset: 0, speed: 1,
+    curves: [{ name: 'jawOpen', input: [0, 0.5, 1, 1.5], output: [0, 1, 0, 0.5], interpolation: 'LINEAR' as const }],
+  };
+  const motion = (extra: Partial<MotionDoc> = {}) => normaliseMotion({
+    ...DEFAULT_MOTION, poses: [rest], overlap: 0,
+    keys: [{ id: 'a', poseId: 'rest', time: 0, ...presetBlend('linear') }, { id: 'b', poseId: 'rest', time: 1, ...presetBlend('linear') }],
+    ...extra,
+  });
+
+  it('keeps the face on the document', () => {
+    expect(motion({ face }).face?.curves[0].name).toBe('jawOpen');
+    expect(motion({ face: { ...face, curves: [] } }).face).toBeUndefined();
+  });
+
+  it('bakes the face curves into the clip, within its length, and exports them', () => {
+    const clip = bakeMotion(rig, motion({ face }));
+    expect(clip.curves).toEqual([{ name: 'jawOpen', input: [0, 0.5, 1], output: [0, 1, 0], interpolation: 'LINEAR' }]);
+    expect(bakeMotion(rig, motion()).curves).toBeUndefined();
+    const skin = { joints: [], nodeParents: [], nodeTransforms: [], nodeNames: [] };
+    const files = exportMotion(motion({ face }), clip, skin as never);
+    const anim = JSON.parse(new TextDecoder().decode(files[0].bytes));
+    expect(anim.clips[0].curves[0].name).toBe('jawOpen');
+  });
+});

@@ -57,7 +57,7 @@ import { getScreenMaterialIds, applyScreenMaterials } from "../utils/screenMater
 import { TerrainMaterialAsset, buildTerrainMaterialAsset, parseTerrainMaterialAsset, applyTerrainMaterialToLayer, collectTerrainMaterialTextureIds, syncSlotMaterialInTerrain, withSyncedSlotMaterial, syncLandscapeMaterialLayers } from "../utils/terrainMaterials";
 import { buildFoliageRuleFromModelAsset } from "../utils/foliageRules";
 import { runtimeReactionSets, reactionsUsePose } from '../utils/reactionSets';
-import { ModelAsset, ModelLodDef, MODEL_ID_VAR, buildModelAsset, instantiateModelAsset, separateSubModels, mergeSubModels, groupSubModels, recenterIfOffOrigin, centerOnOrigin, rescaleLodDistances, nodeJsonHasSkinnedModel, lodLevelJson, nodeJsonHasModel, modelIdOf, refreshModelClips, assetWithClipAdded, assetWithClipRenamed, assetWithClipRemoved, assetWithClipRootMotion, assetWithBoneNames, assetWithIkRig, assetWithSockets, assetWithRagdollProfile, assetWithReactionSets, flattenModelAsset, skinnedModelJsonOf, skinnedModelJsonsOf, assetWithoutEmbeddedClips, modelAssetHasLodBehavior, modelInstanceShape, applyModelTransformDelta, readModelBaseTrs, modelNodeOf, LOD_CULL_MARGIN, DEFAULT_IMPOSTOR_DISTANCE, buildPartsAsset, uniqueModelName, lodLevelMaterialLinks, withLevelLinks, type ModelPart } from "../utils/models";
+import { ModelAsset, ModelLodDef, MODEL_ID_VAR, buildModelAsset, instantiateModelAsset, separateSubModels, mergeSubModels, groupSubModels, recenterIfOffOrigin, centerOnOrigin, rescaleLodDistances, nodeJsonHasSkinnedModel, lodLevelJson, nodeJsonHasModel, modelIdOf, refreshModelClips, assetWithClipAdded, assetWithClipRenamed, assetWithClipRemoved, assetWithClipRootMotion, assetWithBoneNames, assetWithIkRig, assetWithSockets, assetWithRagdollProfile, assetWithReactionSets, assetWithCorrectives, flattenModelAsset, skinnedModelJsonOf, skinnedModelJsonsOf, assetWithoutEmbeddedClips, modelAssetHasLodBehavior, modelInstanceShape, applyModelTransformDelta, readModelBaseTrs, modelNodeOf, LOD_CULL_MARGIN, DEFAULT_IMPOSTOR_DISTANCE, buildPartsAsset, uniqueModelName, lodLevelMaterialLinks, withLevelLinks, type ModelPart } from "../utils/models";
 import { assetMorphDefaults, defaultsFor } from "./morphs/morphRows";
 import { applyFaceLinks, assetWithFaceLink, curvesAsControls, importedFaceLink, migrateOldFaces } from "./face/faceAssets";
 import { downscaleTextures, levelTextureIds, maskTextureIds } from "../utils/lodTextures";
@@ -74,7 +74,7 @@ import { AiBrainAsset, AiBrainKind, buildAiBrainAsset, reembedBrains, detachBrai
 import { ParticleSystemAsset, buildParticleSystemAsset, reembedParticleSystems, detachParticleSystem } from "../utils/particleSystems";
 import { SequenceAsset, buildSequenceAsset, detachSequence, reembedSequences } from "../utils/sequenceAssets";
 import type { SurfaceAsset } from "../utils/surfaces";
-import { readFaceAsset, runtimeFaces, type FaceAsset } from "../utils/faces";
+import { facesAsTextureUsers, readFaceAsset, runtimeFaces, type FaceAsset } from "../utils/faces";
 import { detachMusic, type MusicAsset } from "../utils/musicAssets";
 import { detachDialogue, type DialogueAsset } from "../utils/dialogueAssets";
 import { detachSpriteAnim, readSpriteAnimAsset, type SpriteAnimAsset } from "../utils/spriteAnimAssets";
@@ -764,7 +764,7 @@ const EngineContext = createContext<{
   adoptRigController: (modelId: string, onlyRoot?: Node | null) => number;
   /** Rename a clip inside a shared `.anim` asset, or toggle its root motion. */
   /** Write one clip of a `.anim` in the library and re-resolve it everywhere it plays. */
-  editSharedClip: (animationId: string, clipName: string, patch: Partial<Pick<StoredClip, 'name' | 'rootMotion' | 'events' | 'edits' | 'footLocks'>>) => void;
+  editSharedClip: (animationId: string, clipName: string, patch: Partial<Pick<StoredClip, 'name' | 'rootMotion' | 'events' | 'edits' | 'footLocks' | 'curves'>>) => void;
   modelSession: ModelEditSession | null;
   /** Node id of the active LOD level's root in the model tab scene (viewport drop parent), or null. */
   modelEditTargetId: string | null;
@@ -1908,7 +1908,8 @@ export function EngineProvider(props: { children: React.ReactNode }) {
   const animationsRef = useRef<AnimationAsset[]>([]);
   animationsRef.current = animations;
 
-  const addAnimation = (a: AnimationAsset) => setAnimations(prev => [...prev, a]);
+  // Mirrored eagerly, so a caller can link it to a rig or open it in the same tick (a Face tab's New face clip).
+  const addAnimation = (a: AnimationAsset) => { animationsRef.current = [...animationsRef.current, a]; setAnimations(prev => [...prev, a]); };
   const updateAnimation = (id: string, a: AnimationAsset) =>
     setAnimations(prev => prev.map(x => x.id === id ? a : x));
   const removeAnimation = (id: string) => {
@@ -4025,8 +4026,10 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     // it set leaves each model's own copy alone.
     const hasIk = rig.ikRig !== undefined;
     const ikRig = rig.ikRig ?? null;
+    // And the corrective shapes (bone-driven morphs).
+    const correctives = rig.correctives?.length ? rig.correctives : null;
     for (const model of targets) {
-      let updated = assetWithReactionSets(assetWithRagdollProfile(assetWithSockets(model, sockets), ragdoll), reactions);
+      let updated = assetWithCorrectives(assetWithReactionSets(assetWithRagdollProfile(assetWithSockets(model, sockets), ragdoll), reactions), correctives);
       if (hasIk) updated = assetWithIkRig(updated, ikRig);
       if (updated !== model) {
         modelsRef.current = modelsRef.current.map(m => (m.id === model.id ? updated : m));
@@ -4038,6 +4041,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
         m.skin.sockets = sockets.length ? sockets.map(s => ({ ...s })) : undefined;
         m.skin.ragdollProfile = ragdoll ? JSON.parse(JSON.stringify(ragdoll)) : undefined;
         m.skin.reactionSets = reactions ? JSON.parse(JSON.stringify(reactions)) : undefined;
+        m.skin.correctives = correctives ? correctives.map(c => ({ ...c })) : undefined;
         if (hasIk) m.skin.ikRig = ikRig ? JSON.parse(JSON.stringify(ikRig)) : undefined;
       });
     }
@@ -4080,7 +4084,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
    * Must write the LIBRARY asset: clips resolved from an asset carry `assetId` and AnimatedModel.serialize
    * drops those, so the embedded-clip helpers patch a list the clip does not live in.
    */
-  const editSharedClip = (animationId: string, clipName: string, patch: Partial<Pick<StoredClip, 'name' | 'rootMotion' | 'events' | 'edits' | 'footLocks'>>) => {
+  const editSharedClip = (animationId: string, clipName: string, patch: Partial<Pick<StoredClip, 'name' | 'rootMotion' | 'events' | 'edits' | 'footLocks' | 'curves'>>) => {
     const anim = animationsRef.current.find(a => a.id === animationId);
     if (!anim) return;
     const clips = anim.clips.map(c => (c.name === clipName ? { ...c, ...patch } : c));
@@ -6690,7 +6694,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
       },
       referencedTextures: except => referencedTextureIds(
         materialsRef.current.filter(m => !except.has(m.id)), terrainMaterialsRef.current, templatesRef.current,
-        modelsRef.current.filter(m => !except.has(m.id))),
+        modelsRef.current.filter(m => !except.has(m.id)), facesAsTextureUsers(facesRef.current)),
       texturesChanged: () => eventEmitter.current.emit('TEXTURES_CHANGED'),
       // The Image and Texture records the explorer minted for a texture: renamed to the readable name (a
       // record minted before the sync knew it carries the hash id), and dropped with the texture.

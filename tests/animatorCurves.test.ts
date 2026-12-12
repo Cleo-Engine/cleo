@@ -6,6 +6,7 @@ import type { AnimatedModel, Animation, AnimationCurve, Skin } from '../src/anim
 import type { AnimationField } from '../src/animation/animationField';
 import { morphOnlySkin } from '../src/animation/animatedModel';
 import { clipDuration, timeScaleClip, trimClip } from '../src/animation/clipEdit';
+import { resolveTablePose } from '../src/animation/animationPose';
 import { sampleCurve } from '../src/animation/curveNodes';
 
 /**
@@ -170,6 +171,43 @@ describe('Animator curves: layers', () => {
         const v = a.getCurveValue('smile')!;
         expect(v).toBeGreaterThan(0.6);   // 0.5 + ~0.2
         expect(v).toBeLessThan(0.8);
+    });
+
+    it('a state holding a face pose holds its controls as curves', () => {
+        const a = makeAnimator();
+        a.setStateMachine(machine({
+            states: [state('Smirk', '', { isEntry: true, pose: { name: 'Smirk', bones: [], controls: { smile: 0.8, jawOpen: 0.2 } } })],
+        }));
+        runMachine(a, 0.3);
+        expect(a.getCurveValue('smile')).toBeCloseTo(0.8, 5);
+        expect(a.getCurveValue('jawOpen')).toBeCloseTo(0.2, 5);
+    });
+
+    it('a face pose on an additive layer adds its controls, measured from 0 or its base', () => {
+        const a = makeAnimator();
+        a.setStateMachine(machine({
+            layers: [{ name: 'Face', blend: 'additive', states: [state('Pout', '', { isEntry: true, pose: { name: 'Pout', bones: [], controls: { smile: 0.3 } } })], transitions: [] }],
+        }));
+        runMachine(a, 0.5);
+        expect(a.getCurveValue('smile')).toBeCloseTo(0.8, 3);   // the base's 0.5 + 0.3
+        const b = makeAnimator();
+        b.setStateMachine(machine({
+            layers: [{ name: 'Face', blend: 'additive', states: [state('More', '', {
+                isEntry: true, pose: { name: 'More', bones: [], controls: { smile: 0.4 }, referenceControls: { smile: 0.3 } },
+            })], transitions: [] }],
+        }));
+        runMachine(b, 0.5);
+        expect(b.getCurveValue('smile')).toBeCloseTo(0.6, 3);   // 0.5 + (0.4 - 0.3)
+    });
+});
+
+describe('face poses in a blend space table', () => {
+    it('a variant holds its base\'s controls under its own, measured from its base', () => {
+        const table = { aim: { name: 'Aim', bones: [], controls: { smile: 0.3, browDown: 0.2 } } };
+        const v = resolveTablePose({ name: 'AimLeft', bones: [], base: 'aim', controls: { smile: 0.6 } }, table);
+        expect(v.controls).toEqual({ smile: 0.6, browDown: 0.2 });
+        expect(v.referenceControls).toEqual({ smile: 0.3, browDown: 0.2 });
+        expect(resolveTablePose({ name: 'Plain', bones: [], controls: { happy: 1 } }, table).controls).toEqual({ happy: 1 });
     });
 });
 

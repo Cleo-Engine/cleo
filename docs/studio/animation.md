@@ -97,8 +97,10 @@ up in the **Foot Placement** tab beside Properties, with the tree still up. Prop
   plays the skeleton's clips, so the choice only changes what you look at. With no character on the
   skeleton yet, only its bones are drawn; link one from a model's Rig slot.
 - Its [sockets](#on-the-skeleton) and its [poses](#poses).
-- **Default face** — the [face](faces.md#models-and-skeletons) that the models on this skeleton follow when they
-  name none of their own.
+- **Face** — its **Default face**: the [face](faces.md#models-and-skeletons) that the models on this skeleton
+  follow when they name none of their own.
+- **Correctives** — morphs the skeleton drives from how far a bone has turned, so a mesh keeps its shape where
+  skinning pinches it: see [Corrective shapes](#corrective-shapes).
 - **Retargeting** — corrections for clips authored on another skeleton. Pick the source under *Clips
   from…*, then **Map bones…** opens the [bone mapper](models-and-materials.md#the-bone-mapper). Fix a
   bone once and every clip from that skeleton retargets onto this one the same way, permanently.
@@ -110,6 +112,24 @@ and its bone masks each have a tab of their own beside Properties: **Ragdoll** (
 Masks** (see [Bone masks](#bone-masks)). Double-clicking a `.mask` in Assets opens the skeleton on its Bone Masks
 tab, with that mask expanded. The bones are drawn over the character here, and in the Animator while a pose is
 edited; elsewhere the **Skeletons** debug overlay shows them.
+
+### Corrective shapes
+
+A **corrective shape** is a morph the skeleton drives from a bone's turn: an elbow's crease filled as it bends, a
+shoulder's bulge as the arm rises, a wrist kept round as it twists. Skinning alone pinches or flattens those
+places; a sculpted morph, faded in by the bone, puts the volume back. Each is one row of the Skeleton part's
+**Correctives**:
+
+- **Morph** — the morph it drives, on every model on the skeleton that has it.
+- **Bone** — the bone whose turn drives it.
+- **Axis** — the bone's own axis (X, Y or Z, as it lies at rest) the turn is measured about. Only the twist about
+  that axis counts, so the bone's other turns leave it alone.
+- **From**, **to** — the turn, in degrees from rest, where the morph starts (0) and where it is full (1). A
+  negative range drives it from a turn the other way.
+
+Beside each row is the preview's turn and the weight it gives now: pose the character, or play a clip, and read
+them to set the range. Several correctives on one morph add up. Their weight is added to whatever else moves the
+morph (its default, a clip, a face), kept within 0..1, and it reaches every model on the skeleton.
 
 ## The clip player
 
@@ -649,6 +669,9 @@ from rest — a hand grip, a weapon hold, an aim, an injured stance.
 hand closing around a weapon while the rest of the body keeps moving. A [blend space](#blend-spaces)
 sample can hold a pose too.
 
+A pose can also hold face control values: a [face pose](faces.md#face-poses), saved from a Face tab. A state or a
+sample holding one holds that expression on the character's face.
+
 ### Editing a pose
 
 Poses are edited on the character, in the **Poses** section of the Skeleton part (the pose by itself)
@@ -800,6 +823,22 @@ They ride everything the bones do: a cross-fade fades them (a clip without a cur
 morph fades in and out with its clip), a blend space mixes them, a layer puts them over the base
 (override or additive) and trimming or speeding a clip carries them. A layer's bone mask does not apply
 to them. A clip may be curves alone — a blink — and its length is its last key.
+
+### Face rows
+
+The clip player's Timeline shows the clip's curves under the Foot lock rows, one row each, drawn from 0 at the
+bottom to 1 at the top:
+
+- **Add a control** adds a row for a face [control](faces.md#controls) (or a face's own), with a key at 1 at the
+  playhead. **Key a face pose** keys every control a [face pose](faces.md#face-poses) holds at the playhead.
+- **Drag** a key to move it in time and value, **double-click** a row to add a key at the height clicked,
+  **right-click** a key to remove it; a row's last key takes the row with it. A press elsewhere scrubs.
+- The row's buttons key it at the playhead (with its value there) and remove the row.
+
+Times snap to 1/60 s. Each change is written to the clip's `.anim` at once and can be undone, and the preview
+character's face plays it. A clip made in Cleo Creator shows its face rows read-only: its next bake would replace
+them, so change its face in the Creator ([Video ▸ Face](../creator/motion.md#face)). A new clip of face curves
+alone comes from a Face tab's [New face clip](faces.md#try-it).
 
 ## Events on the clip
 

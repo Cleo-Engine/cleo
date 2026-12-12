@@ -94,6 +94,7 @@ The editors, built with Vite and React. They include the engine of [section 1](#
 | [@svar-ui/react-core](https://svar.dev), [@svar-ui/react-filemanager](https://svar.dev) | 2.6.0 | MIT | © 2025 XB Software Sp. z o.o. | app-kit, Studio | The asset explorer |
 | [@xterm/xterm](https://github.com/xtermjs/xterm.js), [@xterm/addon-fit](https://github.com/xtermjs/xterm.js), [@xterm/addon-webgl](https://github.com/xtermjs/xterm.js) | 6.0.0, 0.11.0, 0.19.0 | MIT | © 2017-2019 The xterm.js authors | Studio | The Claude panel's terminal |
 | [@xyflow/react](https://github.com/xyflow/xyflow) | 12.11.3 | MIT | © 2019-2025 webkid GmbH | Studio, Creator | Node graphs (animator, AI, asset graph, world graph, shader graph) |
+| [@mediapipe/tasks-vision](https://github.com/google-ai-edge/mediapipe), with its face landmarker model (`applications/creator/public/models/face_landmarker.task`) | 0.10.35 | Apache-2.0 (the package and the model) | © The MediaPipe Authors; the model © Google LLC | Creator | Face capture: the face channels read off a reference clip (Motion Creator ▸ Video ▸ Face). Runs on the device; this version sends nothing anywhere |
 | [class-variance-authority](https://github.com/joe-bell/cva) | 0.7.1 | Apache-2.0 | © 2022 Joe Bell | app-kit, Studio | Component styling variants |
 | [clsx](https://github.com/lukeed/clsx) | 2.1.1 | MIT | © Luke Edwards | app-kit, Studio | Class names |
 | [comlink](https://github.com/GoogleChromeLabs/comlink) | 4.4.2 | Apache-2.0 | © 2017 Google Inc. | Studio | Talking to xatlas' worker |
@@ -175,7 +176,7 @@ each package counted once.
 | MIT | 23 packages, among them the direct dependencies listed above |
 | Apache-2.0 | `@dimforge/rapier3d-compat@0.21.0`, `ts-interface-checker@0.1.13` |
 
-**Studio, Creator and app-kit**: 301 packages in all.
+**Studio, Creator and app-kit**: 302 packages in all.
 
 | Licence | Packages |
 |---|---|
@@ -183,7 +184,7 @@ each package counted once.
 | ISC | `d3-color@3.1.0`, `d3-dispatch@3.0.1`, `d3-drag@3.0.0`, `d3-interpolate@3.0.1`, `d3-selection@3.0.0`, `d3-timer@3.0.1`, `d3-transition@3.0.1`, `d3-zoom@3.0.0`, `inherits@2.0.4`, `minimatch@3.1.5`, `picocolors@1.1.1`, `semver@7.8.5`, `yaml@1.10.3` |
 | BSD-2-Clause | `@javascript-obfuscator/escodegen@2.3.1`, `@javascript-obfuscator/estraverse@5.4.0`, `eslint-scope@8.4.0`, `esprima@4.0.1`, `esrecurse@4.3.0`, `estraverse@5.3.0`, `esutils@2.0.3`, `javascript-obfuscator@4.2.2`, `json-schema-typed@8.0.2` |
 | BSD-3-Clause | `charenc@0.0.2`, `crypt@0.0.2`, `d3-ease@3.0.1`, `fast-uri@3.1.5`, `hoist-non-react-statics@3.3.2`, `md5@2.3.0`, `source-map@0.5.7`, `source-map@0.6.1` |
-| Apache-2.0 | `@dimforge/rapier3d-compat@0.21.0`, `class-variance-authority@0.7.1`, `comlink@4.4.2`, `eslint-visitor-keys@4.2.1`, `reflect-metadata@0.2.2`, `ts-interface-checker@0.1.13` |
+| Apache-2.0 | `@dimforge/rapier3d-compat@0.21.0`, `@mediapipe/tasks-vision@0.10.35`, `class-variance-authority@0.7.1`, `comlink@4.4.2`, `eslint-visitor-keys@4.2.1`, `reflect-metadata@0.2.2`, `ts-interface-checker@0.1.13` |
 | (MIT AND Zlib) | `pako@1.0.11` |
 | (MIT OR CC0-1.0) | `type-fest@5.8.0` |
 | (MIT OR GPL-3.0-or-later) | `jszip@3.10.1` |
