@@ -244,7 +244,7 @@ export function toolDefinitions(bridge, opts = {}) {
             + '[{type: box|sphere|capsule|cylinder|plane, width/height/depth or radius/height, offset}], or "fit" (boxes the meshes '
             + 'under it). Collider props: mass (0 = static), friction, layer, mask. 2D: props size/offset.'),
         assets: z.partialRecord(z.enum(/** @type {[string, ...string[]]} */ (LINK_KINDS)), z.string().nullable()).optional()
-            .describe('Link library assets by name (null unlinks): a sprite\'s tileset, an animated sprite\'s spriteAnim, a node\'s sequence, particleSystem, music, dialogue, a controller\'s aiBrain, a collider\'s surface, an instancedModel\'s model, a player spawn\'s playerTemplate.'),
+            .describe('Link library assets by name (null unlinks): a sprite\'s tileset, an animated sprite\'s spriteAnim, a node\'s sequence, particleSystem, music, dialogue, a controller\'s aiBrain, a collider\'s surface, an instancedModel\'s model, a player spawn\'s playerTemplate, a Face node\'s face.'),
         layers: z.array(z.record(z.string(), z.any())).optional().describe('tilemap: [{layer: id or name, lit, collision, '
             + 'visible, opacity, ySorted, locked, order, zOffset, parallax, tileset, name}], {add: name, ...}, {layer, remove: true}.'),
         replace: z.boolean().optional().describe('makeTemplate: swap the node for an instance of the new template (default true).'),
@@ -453,7 +453,7 @@ export function toolDefinitions(bridge, opts = {}) {
         title: 'List assets',
         description: 'The project\'s asset libraries by name: templates (prefabs), models, materials, landscape materials, scripts, '
             + 'animations, animation fields, animation controllers, rigs, AI brains, particle systems, sequences, sound surfaces, music, dialogue, sounds, '
-            + 'textures, tilesets, sprite animations (spriteAnim). Filter by kind and/or name. tree: the Assets explorer\'s folders and files as paths instead.',
+            + 'textures, tilesets, sprite animations (spriteAnim), faces. Filter by kind and/or name. tree: the Assets explorer\'s folders and files as paths instead.',
         inputSchema: {
             kind: assetKind.optional(),
             query: z.string().optional().describe('Only names containing this text (case-insensitive).'),

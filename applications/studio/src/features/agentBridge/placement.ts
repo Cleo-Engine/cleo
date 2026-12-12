@@ -34,6 +34,7 @@ export const DEFAULT_FOLDERS: Record<string, string> = {
   animController: '/Animation',
   animationField: '/Animation',
   animation: '/Animation',
+  face: '/Animation/Faces',
 }
 
 export function explorerKind(kind: string): AssetKind {

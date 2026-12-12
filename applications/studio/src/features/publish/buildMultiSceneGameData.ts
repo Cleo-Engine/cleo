@@ -25,6 +25,7 @@ import { sharedAnimationData } from './sharedAnimations'
 import { buildFieldAssetTable, collectAssetTableTextureIds } from '../../utils/fieldAssets'
 import { collectTextureIds } from '../../utils/nodeSubtree'
 import { expandStoredScene } from '../../utils/storedScenes'
+import { runtimeFaces } from '../../utils/faces'
 
 // game.json v2: a multi-scene published game. The entry (main) scene runs first; scripts call
 // Game.loadScene(name|id) to switch at runtime. Textures are serialized ONCE at the top level (they are
@@ -296,6 +297,9 @@ export async function buildMultiSceneGameData(src: MultiSceneSources): Promise<a
   if (surfaces.length) {
     config.audio = { ...(config.audio ?? {}), surfaces, defaultSurface: src.audio?.defaultSurface ?? null }
   }
+  // Every face, whenever there are any (they are small, and Face nodes, models and skeletons name them by id): the
+  // player fills its face library from them. Each pose binding carries the bones of the pose it names, as Studio runs it.
+  if (src.libs.faces?.length) config.faces = runtimeFaces(src.libs.faces, src.libs.poseAssets ?? [])
   // The features the game was built with, for the player (and the shaders publish picks: see publishClient).
   config.features = [...rules.enabled].sort()
   // The script names of the features it goes without (each a chunk the player does not load), with the feature's

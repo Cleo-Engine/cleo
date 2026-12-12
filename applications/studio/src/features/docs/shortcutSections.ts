@@ -56,6 +56,7 @@ export const MODE_SHORTCUTS: Record<EditorMode, { context: string; sections: rea
   surface: { context: 'Surface tab', sections: [] },
   dialogue: { context: 'Dialogue tab', sections: [] },
   spriteAnim: { context: 'Sprite animation tab', sections: [] },
+  face: { context: 'Face tab', sections: [] },
 }
 
 /** The dialog's tables for `mode`, its own first, and what to call it. */

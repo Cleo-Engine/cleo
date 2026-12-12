@@ -218,6 +218,10 @@ export const DialogueIcon = () => (
 export const MusicIcon = () => (
   <S><path d="M9 17.5V6l10-2v11" /><circle cx="6.5" cy="17.5" r="2.5" /><circle cx="16.5" cy="15" r="2.5" /></S>
 );
+/** Face: a face with its eyes and a smile. */
+export const FaceIcon = () => (
+  <S><circle cx="12" cy="12" r="8.5" /><circle cx="9" cy="10" r="1.1" fill="currentColor" stroke="none" /><circle cx="15" cy="10" r="1.1" fill="currentColor" stroke="none" /><path d="M8.5 14.5a4.5 4.5 0 0 0 7 0" /></S>
+);
 /** Footsteps: two footprints on the ground. */
 export const FootstepsIcon = () => (
   <S><path d="M8 3.5c1.8 0 2.7 1.9 2.7 4.1s-1 3.6-2.7 3.6-2.7-1.5-2.7-3.6S6.2 3.5 8 3.5z" /><path d="M15.5 10.5c1.6 0 2.4 1.7 2.4 3.6s-.8 3.2-2.4 3.2-2.4-1.3-2.4-3.2.8-3.6 2.4-3.6z" /><path d="M3.5 20.5h17" strokeOpacity="0.55" /></S>

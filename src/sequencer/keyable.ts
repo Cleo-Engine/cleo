@@ -193,6 +193,17 @@ export function keyableProperties(node: object): KeyableProperty[] {
         }
     }
 
+    // A Face node's controls: each the face binds, by name (`controls.happy`).
+    if (n.nodeType === 'face' && n.controls instanceof Map) {
+        for (const name of (n.controls as Map<string, number>).keys()) {
+            if (typeof name !== 'string' || !name || name.includes('.')) continue;
+            const path = `controls.${name}`;
+            if (seenPaths.has(path)) continue;
+            seenPaths.add(path);
+            out.push({ path, valueType: 'number', value: (n.controls as Map<string, number>).get(name) ?? 0, label: `Face › ${name}` });
+        }
+    }
+
     // Custom variables: the value of each, by name.
     if (n.variables instanceof Map) {
         for (const [name, variable] of n.variables as Map<string, { value: unknown }>) {

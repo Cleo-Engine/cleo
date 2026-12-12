@@ -79,6 +79,7 @@ export const MODE_DOC_PAGE: Record<EditorMode, string> = {
   music: 'studio/music',
   dialogue: 'studio/dialogue',
   spriteAnim: 'studio/sprite-animation',
+  face: 'studio/faces',
 };
 
 const PANEL_DOC_PAGE: Record<string, string> = {

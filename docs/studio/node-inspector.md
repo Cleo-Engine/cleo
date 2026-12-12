@@ -98,11 +98,8 @@ handing back when the sequence stops.
 
 ### Face
 
-On a placed model with a [face](models-and-materials.md#face), its **Face** section holds slots for this
-placement: a slider per bound slot (`happy`, `jawOpen`, `viseme_aa`...), saved with the scene, so one copy
-of a character can smile while another frowns. What scripts set and the living face's blinks add on top.
-The ✕ beside a row lets go of it, and the reset button lets go of all of them. The face itself, its slots,
-blinking and look, is the model's: edit it in the Model tab.
+A [Face node](faces.md#the-face-node) has its own card: the face asset it uses, its say over blinking and eye
+movement, the models it drives, and the controls this placement holds (saved with the scene).
 
 > A node **attached to a socket** has its transform rewritten every frame, so editing its Transform
 > while attached does nothing visible. Move the socket's offset in the rig editor instead, or set the

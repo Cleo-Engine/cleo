@@ -1,8 +1,8 @@
-import { Node, SkyboxNode, LightNode, LightProbeNode, DecalNode, CameraNode, CameraRigNode, SpriteNode, TilemapNode, LandscapeNode, VolumetricCloudsNode, SkyAtmosphereNode, UINode, UIRootNode, isUINodeType, SkyLightNode, WindNode, WeatherNode, SoundNode, CharacterNode, ControllerNode, NavMeshNode, ParticleSystemNode, ForceFieldNode, WaterVolumeNode, OcclusionVolumeNode, ExposureVolumeNode, ReverbZoneNode, FootstepsNode, MusicNode, DialogueNode, GIVolumeNode, VolumetricFogNode, ClothNode, SequenceNode, Camera2DNode, Room2DNode, ParallaxLayerNode, CharacterBody2DNode, Body2DNode, LightOccluder2DNode, ColliderNode, TriggerNode, VehicleNode, WheelNode, PlayerSpawnNode, InstancedModelNode, JointNode } from 'cleo'
+import { Node, SkyboxNode, LightNode, LightProbeNode, DecalNode, CameraNode, CameraRigNode, SpriteNode, TilemapNode, LandscapeNode, VolumetricCloudsNode, SkyAtmosphereNode, UINode, UIRootNode, isUINodeType, SkyLightNode, WindNode, WeatherNode, SoundNode, CharacterNode, ControllerNode, NavMeshNode, ParticleSystemNode, ForceFieldNode, WaterVolumeNode, OcclusionVolumeNode, ExposureVolumeNode, ReverbZoneNode, FootstepsNode, FaceNode, MusicNode, DialogueNode, GIVolumeNode, VolumetricFogNode, ClothNode, SequenceNode, Camera2DNode, Room2DNode, ParallaxLayerNode, CharacterBody2DNode, Body2DNode, LightOccluder2DNode, ColliderNode, TriggerNode, VehicleNode, WheelNode, PlayerSpawnNode, InstancedModelNode, JointNode } from 'cleo'
 import MaterialSlot from './MaterialSlot'
 import RigSlot from './RigSlot';
 import MorphsSlot from '../../morphs/MorphsSlot'
-import FaceSlot from '../../face/FaceSlot'
+import FaceNodeEditor from '../../face/FaceNodeEditor'
 import ModelSlot from './ModelSlot'
 import SocketAttachSlot from './SocketAttachSlot'
 import SkyboxEditor from './SkyboxEditor'
@@ -122,8 +122,6 @@ export default function PropertyEditor(props: {node: Node, readOnly?: boolean}) 
           { !root && <fieldset disabled={lock.locked} title={lock.locked ? lock.reason : undefined} className='border-0 m-0 p-0 min-w-0'><RigSlot node={props.node} /></fieldset> }
           {/* This placement's own morph values, on every model of it that has the morph. Renders away without morphs. */}
           { !root && <MorphsSlot node={props.node} /> }
-          {/* What this placement holds its face's slots at. Renders away on a node that carries no face. */}
-          { !root && <FaceSlot node={props.node} /> }
           { props.node.nodeType === 'sprite' && <SpriteEditor node={props.node as SpriteNode} /> }
           { props.node.nodeType === 'animatedSprite' && <AnimatedSpriteEditor /> }
           { props.node.nodeType === 'light' && <LightEditor node={props.node as LightNode} /> }
@@ -131,6 +129,7 @@ export default function PropertyEditor(props: {node: Node, readOnly?: boolean}) 
           { props.node.nodeType === 'exposureVolume' && <ExposureVolumeEditor key={props.node.id} node={props.node as ExposureVolumeNode} /> }
           { props.node.nodeType === 'reverbZone' && <ReverbZoneEditor key={props.node.id} node={props.node as ReverbZoneNode} /> }
           { props.node.nodeType === 'footsteps' && <FootstepsEditor key={props.node.id} node={props.node as FootstepsNode} /> }
+          { props.node.nodeType === 'face' && <FaceNodeEditor key={props.node.id} node={props.node as FaceNode} /> }
           { props.node.nodeType === 'music' && <MusicNodeEditor key={props.node.id} node={props.node as MusicNode} /> }
           { props.node.nodeType === 'dialogue' && <DialogueNodeEditor key={props.node.id} node={props.node as DialogueNode} /> }
           { props.node.nodeType === 'giVolume' && <GIVolumeEditor key={props.node.id} node={props.node as GIVolumeNode} /> }

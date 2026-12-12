@@ -82,7 +82,7 @@ export default function AssetsExplorer({ active = true }: { active?: boolean }) 
 function AssetsExplorerHost({ active }: { active: boolean }) {
   const {
     enterMaterialEditor, enterFoliageMaterialEditor, enterTerrainMaterialEditor, enterTemplateEditor, enterScriptEditor, createScriptModule, createTilesetFromImage, importAnimationFiles,
-    enterAiBrainEditor, enterParticleSystemEditor, enterSequenceEditor, enterSurfaceEditor, enterMusicEditor, enterDialogueEditor, enterSpriteAnimEditor, addAnimController,
+    enterAiBrainEditor, enterParticleSystemEditor, enterSequenceEditor, enterSurfaceEditor, enterFaceEditor, enterMusicEditor, enterDialogueEditor, enterSpriteAnimEditor, addAnimController,
     importModelFiles, addTemplate, createScene, editorScene, scripts, eventEmitter, scriptAssets,
     createMaterialInstance, viewDimension,
   } = useCleoEngine()
@@ -518,6 +518,9 @@ function AssetsExplorerHost({ active }: { active: boolean }) {
     // The three animation-authoring kinds are created empty and rig-less, straight into the library; the
     // reconcile files them under the landing folder like any asset created outside the explorer.
     { label: 'Animator', icon: <img src={iconFor('animController')} className='w-3.5 h-3.5' alt='' draggable={false} />, run: () => addAnimController(buildControllerAsset('New Animator')), title: 'Create a shareable animator: the graph that decides which clip a character plays' },
+    // A face: how one kind of head makes the face controls (its morphs, bone poses and other controls), named by id by
+    // the Face nodes, models and skeletons that use it. Opened at once, empty.
+    { label: 'Face', icon: <img src={iconFor('face')} className='w-3.5 h-3.5' alt='' draggable={false} />, run: () => { enterFaceEditor() }, title: 'Create a face: the face controls a kind of head has, made from its morphs and bone poses' },
     // No Bone Mask / Pose Asset entries: both are subsets of ONE skeleton, so they are created in that
     // rig's editor (Bone Masks / Poses sections), where they get their rig and a bone tree to edit against.
     { label: 'Sound', icon: <img src={iconFor('soundSample')} className='w-3.5 h-3.5' alt='' draggable={false} />, run: () => document.getElementById('sound-import')?.click(), title: 'Import an audio file: a sound effect, a UI sound, music or a voice line, asked as it comes in' },

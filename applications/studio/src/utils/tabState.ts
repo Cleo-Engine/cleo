@@ -55,6 +55,7 @@ const ID_FIELD: Partial<Record<TabKind, keyof EditorTab>> = {
   music: 'musicId',
   dialogue: 'dialogueId',
   spriteAnim: 'spriteAnimId',
+  face: 'faceId',
 };
 
 /**

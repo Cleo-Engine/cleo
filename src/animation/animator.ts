@@ -1019,6 +1019,8 @@ const POSE_ARENA: mat4[] = [];
 let poseArenaUsed = 0;
 
 /** A scratch matrix valid until the next top-level pose. */
+const FACE_T = vec3.create(), FACE_R = quat.create(), FACE_S = vec3.create();
+
 function arenaMat(): mat4 {
     // A caller outside any pose (an editor reading bones every frame) only ever clones what it gets, so
     // wrapping is safe there; inside a pose this cap is far above any skeleton's needs.
@@ -1719,6 +1721,9 @@ export class Animator {
     private _boneOverrides: Map<number, mat4> | null = null;
     /** Model-space turns put on bones after the pose and IK, parents first: a face's head and eyes (FaceController). */
     private _faceTurns: { node: number; turn: quat }[] | null = null;
+    /** Local deltas from a face's poses, put on after the layers and before IK (FaceController). */
+    private _faceOffsets: Map<number, { rotation: quat; translation: vec3 }> | null = null;
+    /** The face's turns or offsets changed since the last pose. */
     private _faceTurnsDirty = false;
     /** The turned bones' model matrices before their turns, so whoever turns them never feeds a turn back into itself. */
     private readonly _unturned = new Map<number, mat4>();
@@ -2994,6 +2999,44 @@ export class Animator {
         this._faceTurnsDirty = true;
     }
 
+    /**
+     * Move bones by LOCAL deltas on top of whatever poses them, after the layers and before IK: each rotation applied
+     * as `delta x local` (in the bone's parent frame), each translation added, as a pose's deltas from rest are. How
+     * a face's poses (a jaw bone, face joints) ride over the body's animation (FaceController). `null` (or none) lets
+     * them go. Takes effect at the next pose; an idle skeleton poses once for it. Node indices.
+     */
+    public setBoneOffsets(offsets: ReadonlyMap<number, { rotation: quat; translation: vec3 }> | null): void {
+        if (!offsets?.size && !this._faceOffsets) return;
+        if (!offsets?.size) { this._faceOffsets = null; this._faceTurnsDirty = true; return; }
+        const kept = this._faceOffsets ?? new Map<number, { rotation: quat; translation: vec3 }>();
+        // Posed again only when something moved: a face held still costs an idle skeleton nothing.
+        let changed = kept.size !== offsets.size;
+        for (const node of kept.keys()) if (!offsets.has(node)) { kept.delete(node); changed = true; }
+        for (const [node, d] of offsets) {
+            const k = kept.get(node);
+            if (!k) { kept.set(node, { rotation: quat.clone(d.rotation), translation: vec3.clone(d.translation) }); changed = true; continue; }
+            if (!quat.exactEquals(k.rotation, d.rotation) || !vec3.exactEquals(k.translation, d.translation)) {
+                quat.copy(k.rotation, d.rotation); vec3.copy(k.translation, d.translation); changed = true;
+            }
+        }
+        this._faceOffsets = kept;
+        if (changed) this._faceTurnsDirty = true;
+    }
+
+    private _applyFaceOffsets(localTransforms: Map<number, mat4>): void {
+        if (!this._faceOffsets) return;
+        const t = FACE_T, r = FACE_R, s = FACE_S;
+        for (const [node, d] of this._faceOffsets) {
+            const local = localTransforms.get(node);
+            if (!local) continue;
+            decomposeTRS(local, t, r, s);
+            quat.normalize(r, quat.multiply(r, d.rotation, r));
+            vec3.add(t, t, d.translation);
+            // A fresh arena matrix: the old local may be a clip bone's own transform, never to be written.
+            localTransforms.set(node, mat4.fromRotationTranslationScale(arenaMat(), r, t, s));
+        }
+    }
+
     /** A joint's model matrix as the pose left it before the bone turns ({@link setBoneTurns}). Null for a bad joint. */
     public getUnturnedJointModelMatrix(jointIndex: number): mat4 | null {
         const node = this._skin?.joints[jointIndex]?.nodeIndex;
@@ -3469,6 +3512,8 @@ export class Animator {
 
         // The named curves (morph weights) ride the same sources, fades and layers as the bones.
         this._recomputeCurves();
+        // A face's poses ride over the layers, under IK.
+        this._applyFaceOffsets(localTransforms);
 
         // Accumulate global transforms down the hierarchy. A flat loop, because `topo.order` guarantees a
         // parent is finished before any child asks for it.

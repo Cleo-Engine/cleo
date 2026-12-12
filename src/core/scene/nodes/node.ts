@@ -26,8 +26,7 @@ import type { CleoEvent } from "../../events/event";
 import type { Emitter, EventListenerFn, ListenOptions } from "../../events/emitter";
 import { decomposeTRS, eulerFromQuatDeg } from "../../math";
 import { asksLooseSeeThrough } from "./cameraLayersLegacy";
-import { FaceController } from "../../../animation/faceController";
-import { parseFaceProfile, type FaceProfile } from "../../../animation/faceProfile";
+import type { FaceController } from "../../../animation/faceController";
 // Type-only: actionMap is a pure leaf with no imports of its own, so this closes no cycle.
 import type { ActionState } from "../../../input/actionMap";
 
@@ -142,8 +141,8 @@ export class Node {
   protected readonly _id: string;
   protected _name: string;
   protected _parent: Node | null;
-  /** The face this node carries (see {@link faceProfile}). A distinctive name: scripts extend nodes. */
-  private _faceControl: FaceController | null = null;
+  /** The face this placed model's morphs follow (see {@link faceAsset}). A distinctive name: scripts extend nodes. */
+  private _faceAssetLink: string | null = null;
   protected readonly _children: Node[];
   protected _scene: Scene | null;
   protected readonly _nodeType: NodeType;
@@ -1123,8 +1122,6 @@ export class Node {
   }
 
   public update(delta: number, time: number): void {
-    // A face drives the morph models under it: what scripts set always, its blinking and darts where animation runs.
-    if (this._faceControl) this._faceControl.update(delta, this._scene?.animationsEnabled !== false);
     try {
       // Attributes user-script time separately from the rest of the node loop. Gated: two
       // performance.now() calls per node per frame.
@@ -1185,8 +1182,7 @@ export class Node {
       ...(this._processMode !== 'inherit' ? { processMode: this._processMode } : {}),
       ...(this._groups?.length ? { groups: [...this._groups] } : {}),
       ...(this._socketAttachment ? { socketAttachment: { ...this._socketAttachment } } : {}),
-      ...(this._faceControl ? { face: JSON.parse(JSON.stringify(this._faceControl.profile)) } : {}),
-      ...(this._faceControl?.held.size ? { faceHeld: Object.fromEntries(this._faceControl.held) } : {}),
+      ...(this._faceAssetLink ? { faceAsset: this._faceAssetLink } : {}),
       ...(this._storedInstance ? { instance: this._storedInstance } : {}),
       ...(await this._serializePayload()),
     };
@@ -1311,13 +1307,7 @@ export class Node {
       if (groups.length) node._groups = [...new Set(groups)];
     }
 
-    if (json.face) {
-      const profile = parseFaceProfile(json.face);
-      if (profile) node.faceProfile = profile;
-      if (node._faceControl && json.faceHeld && typeof json.faceHeld === 'object')
-        for (const [slot, weight] of Object.entries(json.faceHeld as Record<string, unknown>))
-          if (typeof weight === 'number') node._faceControl.hold(slot, weight);
-    }
+    if (typeof json.faceAsset === 'string' && json.faceAsset) node._faceAssetLink = json.faceAsset;
 
     if (json.socketAttachment && typeof json.socketAttachment.socket === 'string') {
       node._socketAttachment = {
@@ -1801,26 +1791,29 @@ export class Node {
   }
 
   /**
-   * The face this node carries: its slots (expressions, visemes, blinks, looks and the standard facial channels)
-   * bound to the morphs of the models under it (animation/faceProfile.ts). Null when it carries none. Setting it
-   * gives the node a {@link face} that drives those models; null takes it away. Saved with the node.
+   * The face asset (animation/face/faceDef.ts) a placed model's morphs follow: Studio links it from the model asset
+   * (else its skeleton's default). A Face node set to Automatic uses the first one among the models it drives.
+   * Saved with the node.
    */
-  public get faceProfile(): FaceProfile | null { return this._faceControl?.profile ?? null; }
-  public set faceProfile(profile: FaceProfile | null) {
-    if (!profile) { this._faceControl?.dispose(); this._faceControl = null; return; }
-    if (this._faceControl) this._faceControl.profile = profile;
-    else this._faceControl = new FaceController(this as unknown as ConstructorParameters<typeof FaceController>[0], profile);
-  }
+  public get faceAsset(): string | null { return this._faceAssetLink; }
+  public set faceAsset(id: string | null) { this._faceAssetLink = typeof id === 'string' && id ? id : null; }
 
   /**
-   * The face this node belongs to (animation/faceController.ts): its own, an ancestor's, else the first one under it.
-   * `face.set('happy', 1)`, `face.lookAt(player)`, `face.blink()`. Null when there is none.
+   * The face this node is part of (animation/faceController.ts): the Face node's that drives it (this node's own
+   * if it is one, else one under this node or an ancestor: a Face node drives its parent's models), else the first
+   * one under it. `face.set('happy', 1)`, `face.lookAt(player)`, `face.play('Laugh')`. Null when there is none.
    */
   public get face(): FaceController | null {
-    for (let n: Node | null = this; n; n = n._parent) if (n._faceControl) return n._faceControl;
+    const faceOf = (n: Node): FaceController | null => (n.nodeType === 'face' ? (n as unknown as { controller: FaceController }).controller : null);
+    for (let n: Node | null = this; n; n = n._parent) {
+      const own = faceOf(n);
+      if (own) return own;
+      for (const c of n._children) { const f = faceOf(c); if (f) return f; }
+    }
     const queue: Node[] = [...this._children];
     for (let i = 0; i < queue.length; i++) {
-      if (queue[i]._faceControl) return queue[i]._faceControl;
+      const f = faceOf(queue[i]);
+      if (f) return f;
       queue.push(...queue[i]._children);
     }
     return null;

@@ -10,6 +10,7 @@ import type { AiBrainAsset } from './aiBrains'
 import type { ParticleSystemAsset } from './particleSystems'
 import type { SequenceAsset } from './sequenceAssets'
 import type { SurfaceAsset } from './surfaces'
+import type { FaceAsset } from './faces'
 import type { MusicAsset } from './musicAssets'
 import type { DialogueAsset } from './dialogueAssets'
 import type { LandscapeGeometryAsset } from './landscapeGeometry'
@@ -43,7 +44,7 @@ function fnv1a(str: string): string {
  * STRUCTURALLY. Geometry, materials, hierarchy and clip lists all fail it and must stay hashed.
  */
 // `morphDefaults`: the weights a model's morphs rest at, pushed to live instances like the rest of this list.
-const NON_STRUCTURAL_KEYS = new Set(['thumbnail', 'ikRig', 'nodeNames', 'sockets', 'ragdollProfile', 'reactionSets', 'morphDefaults', 'face', 'faceHeld'])
+const NON_STRUCTURAL_KEYS = new Set(['thumbnail', 'ikRig', 'nodeNames', 'sockets', 'ragdollProfile', 'reactionSets', 'morphDefaults', 'face', 'faceHeld', 'faceAsset'])
 
 /**
  * Bump this whenever {@link hashAsset} changes what it hashes — including anything that changes the
@@ -198,6 +199,8 @@ export interface AssetLibs {
   landscapeGeometries?: LandscapeGeometryAsset[]
   /** Sprite animations: embedded into Animated Sprites (re-embedded on save and on resync). Carried and not hashed. */
   spriteAnimAssets?: SpriteAnimAsset[]
+  /** Faces: named by id and shipped as `config.faces`. Carried and not hashed, like surfaces: nothing embeds one. */
+  faces?: FaceAsset[]
 }
 
 /** The hash-map key for an asset of a given kind. Kept in one place so save and resync agree. */

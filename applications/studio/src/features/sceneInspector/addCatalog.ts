@@ -10,6 +10,7 @@ import {
   ExposureVolumeNode,
   ReverbZoneNode,
   FootstepsNode,
+  FaceNode,
   MusicNode,
   DialogueNode,
   GIVolumeNode,
@@ -95,7 +96,7 @@ import {
 } from './primitiveIcons'
 import {
   EmptyIcon, TriggerIcon, PlayerSpawnIcon, CameraIcon, CameraRigIcon, CharacterAddIcon, ControllerAddIcon,
-  DirectionalLightIcon, PointLightIcon, SpotlightIcon, AreaLightIcon, LightProbeIcon, ExposureVolumeIcon, ReverbZoneIcon, FootstepsIcon, MusicIcon, DialogueIcon, GiVolumeIcon, VolumetricFogIcon,
+  DirectionalLightIcon, PointLightIcon, SpotlightIcon, AreaLightIcon, LightProbeIcon, ExposureVolumeIcon, ReverbZoneIcon, FootstepsIcon, FaceIcon, MusicIcon, DialogueIcon, GiVolumeIcon, VolumetricFogIcon,
   SpriteIcon, AnimatedSpriteIcon, TilemapIcon, NavMeshIcon,
   SkyboxIcon, SkyAtmosphereIcon, SkyLightIcon, CloudsIcon, LandscapeIcon, WindIcon, WeatherIcon,
   InstancedModelIcon, SoundIcon, AmbientSoundIcon, DecalIcon, ParticlesIcon, ForceFieldIcon, WaterVolumeIcon, OcclusionVolumeIcon, ClothIcon, VehicleIcon, JointIcon,
@@ -664,6 +665,12 @@ export const ADD_ITEMS: AddItem[] = [
     // sized with the box gizmo's face handles, like an exposure volume; starts as a room.
     id: 'reverbZone', label: 'Reverb Zone', icon: ReverbZoneIcon, category: 'audio',
     create: async () => new ReverbZoneNode('reverb zone', { size: [10, 4, 10], preset: 'room' }),
+  },
+  {
+    // A character's face: put under the character (its root), it drives the morphs and face bones of every model
+    // under it as one face, by name, and blinks and looks. Not placed: where it sits in the tree is what counts.
+    id: 'face', label: 'Face', icon: FaceIcon, category: 'gameplay', dimension: '3D', placeable: false,
+    create: async () => new FaceNode('Face'),
   },
   {
     // Steps that sound like the ground: put under a character (at its feet), it plays the surface stood on at each

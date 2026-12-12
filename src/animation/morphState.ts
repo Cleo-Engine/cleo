@@ -3,7 +3,9 @@
  * before it:
  *
  *  1. the asset's defaults (AnimatedModel.morphDefaults: its own look),
- *  2. the animation curves its Animator plays (clips, fades, layers; see curveNodes.ts),
+ *  2. the animation curves its Animator plays (clips, fades, layers; see curveNodes.ts), and where it plays none of
+ *     a name, the curves its character's face SHARES from the other parts' animators (FaceController); curves the
+ *     face CONSUMES (they name its controls) are not morph weights here, whatever morph shares their name,
  *  3. sticky overrides (a script's `setMorph`, the inspector's per-placement value), held until cleared; then the
  *     DRIVERS, added on top (a face's expressions, blinks and looks: FaceController), the sum kept within 0..1 unless
  *     what was under it already went past; and over them an editor's preview (Studio's Model tab sliders), never saved,
@@ -24,6 +26,10 @@ export class MorphState {
     readonly overrides = new Map<string, number>();
     /** Weights ADDED to what the defaults, curves and overrides give (a face controller's), until changed or deleted. */
     readonly drivers = new Map<string, number>();
+    /** Curves another part of the character plays, by name (its face shares them): used where this model's own play none. */
+    shared: ReadonlyMap<string, number> | null = null;
+    /** Curve names that are a face's controls, not morph weights: skipped as curves. */
+    consumed: ReadonlySet<string> | null = null;
     /** An editor's preview values (never saved): over the overrides, under this frame's writes. */
     readonly preview = new Map<string, number>();
     /** This frame's writes and the tick each was made in; see {@link resolve}. */
@@ -89,8 +95,10 @@ export class MorphState {
         for (let k = 0; k < names.length; k++) {
             const name = names[k];
             let w = defaults[name] ?? 0;
-            const c = curves?.get(name);
-            if (c !== undefined) w = c;
+            if (!this.consumed?.has(name)) {
+                const c = curves?.get(name) ?? this.shared?.get(name);
+                if (c !== undefined) w = c;
+            }
             const o = this.overrides.get(name);
             if (o !== undefined) w = o;
             const d = this.drivers.get(name);

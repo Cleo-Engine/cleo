@@ -97,11 +97,8 @@ up in the **Foot Placement** tab beside Properties, with the tree still up. Prop
   plays the skeleton's clips, so the choice only changes what you look at. With no character on the
   skeleton yet, only its bones are drawn; link one from a model's Rig slot.
 - Its [sockets](#on-the-skeleton) and its [poses](#poses).
-- **Face** — the skeleton's default [face](models-and-materials.md#face): the one a model on it starts from
-  when its morph names give none, and that a model's Face section can take. Pick a model on the skeleton
-  to take its face as the default (or make a model's face the default from its own Face section); its
-  blinking, eye movement and look are set here as in a model's Face section, and ✕ clears it (the models
-  that took it keep theirs).
+- **Default face** — the [face](faces.md#models-and-skeletons) that the models on this skeleton follow when they
+  name none of their own.
 - **Retargeting** — corrections for clips authored on another skeleton. Pick the source under *Clips
   from…*, then **Map bones…** opens the [bone mapper](models-and-materials.md#the-bone-mapper). Fix a
   bone once and every clip from that skeleton retargets onto this one the same way, permanently.
@@ -791,10 +788,13 @@ With **no** slots declared, an action plays full-body over everything. The scrip
 
 ## Morph curves
 
-A clip can carry **morph curves**: a named weight over time for each [morph](models-and-materials.md#morphs)
-it moves — a talking clip's `jawOpen`, a blink's `eyeBlinkLeft`. They come in with the clip (a glTF's
-morph animation, an FBX take's blend-shape animation) and play by **name**, so a clip plays on every
-character whose morphs share the names, and on every model of one (head, teeth, lashes).
+A clip can carry **curves**: a named weight over time — a talking clip's `jawOpen`, a smile's `happy`. They
+come in with the clip (a glTF's morph animation, an FBX take's blend-shape animation) and play by **name**.
+A curve named after a face [control](faces.md#controls) moves the character's face, so the clip plays on every
+face whatever its morphs are called; an import renames a morph curve to its control where the face makes that
+control from the one morph. Any other curve moves the [morph](models-and-materials.md#morphs) of that name. On
+a character with a [Face node](faces.md#the-face-node), every curve its animators play reaches every model it
+drives (head, teeth, lashes, a beard beside them), whichever model's animator plays the clip.
 
 They ride everything the bones do: a cross-fade fades them (a clip without a curve counts as 0, so a
 morph fades in and out with its clip), a blend space mixes them, a layer puts them over the base

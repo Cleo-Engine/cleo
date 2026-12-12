@@ -137,6 +137,9 @@ function nodeAssets(h: BridgeHost, node: Node): Record<string, unknown> | null {
     out.sequence = { name: node.sequenceId ? (e.sequences.find(q => q.id === node.sequenceId)?.name ?? node.sequenceId) : '(embedded copy)', duration: round(node.sequence?.duration ?? 0, 2) }
   if (node instanceof cleo.ParticleSystemNode)
     out.particleSystem = node.particleSystemId ? (e.particleSystems.find(q => q.id === node.particleSystemId)?.name ?? node.particleSystemId) : '(embedded copy)'
+  // The face a Face node uses (Automatic: the one its models link), and the face a placed model's morphs follow.
+  if (node instanceof cleo.FaceNode) out.face = node.asset ? (e.faces.find(f => f.id === node.asset)?.name ?? node.asset) : 'Automatic'
+  else if (node.faceAsset) out.face = e.faces.find(f => f.id === node.faceAsset)?.name ?? node.faceAsset
   if (node instanceof cleo.TilemapNode)
     out.layers = node.tilemap.layers.map(l => describeLayer(l, id => e.tilesets.find(t => t.id === id)?.name))
   return Object.keys(out).length ? out : null

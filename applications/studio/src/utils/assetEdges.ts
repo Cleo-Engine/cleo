@@ -1,4 +1,4 @@
-import { isBuiltinTextureId, isDerivedTextureId, isInlineTilesetId, isAssetRef, particleSystemReferences } from 'cleo'
+import { isBuiltinTextureId, isDerivedTextureId, isInlineTilesetId, isAssetRef, particleSystemReferences, STANDARD_FACE_ID } from 'cleo'
 import type { AssetRef } from 'cleo'
 import { isBinaryPayload } from './binaryPayload'
 import type { AssetKind } from './vfs'
@@ -17,8 +17,8 @@ import { FIELD_ASSET_LIBRARY } from './fieldAssets'
 // branch. `assetEdgeCoverage.test.ts` asserts the two never drift apart: a reference field added there and
 // missed here would make the graph silently under-report, which is worse than not having it.
 //
-// Engine-light on purpose: the only `cleo` values imported are two pure string predicates and the pure
-// particle-reference reader, so this module unit-tests with no GL context (as animationAssets.ts does).
+// Engine-light on purpose: the only `cleo` values imported are pure string predicates, the built-in face's id and
+// the pure particle-reference reader, so this module unit-tests with no GL context (as animationAssets.ts does).
 
 /** One outgoing reference: the asset pointed at, and the field the pointer sits in. */
 export type EdgeSpec = { to: AssetRef; field: string }
@@ -128,6 +128,14 @@ export function walkRefs(obj: any, out: EdgeSpec[]): void {
     // string: a water column's `surface` is its height.
     if ((key === 'surface' || key === 'soundSurface' || key === 'groundSoundSurface' || key === 'fallbackSurface') && typeof val === 'string') {
       push(out, 'surface', val, key); continue
+    }
+    // The face a placed model's morphs follow, on the root of its subtree (any node may carry one).
+    if (key === 'faceAsset') { push(out, 'face', val, key); continue }
+    // A Face node's payload is an OBJECT, `{ asset, blink, eyeMovement, held }`, and only `asset` names a face; anywhere
+    // else a `face` names one only as a string (a skeleton's default face), and anything else under that key is data.
+    if (key === 'face') {
+      if (typeof val === 'string') { push(out, 'face', val, key); continue }
+      if (obj.type === 'face' && val && typeof val === 'object') { push(out, 'face', (val as any).asset, 'face.asset'); continue }
     }
     // A node machine's link to the animation controller it was instantiated from. The machine around it
     // is the embedded copy, walked on for the references it holds itself.
@@ -275,6 +283,10 @@ export function edgesOfAsset(kind: AssetKind, asset: any): EdgeSpec[] {
       for (const s of asset.music?.stems ?? []) push(out, 'soundSample', s.sampleId, 'stems[].sampleId')
       for (const s of asset.music?.stingers ?? []) push(out, 'soundSample', s.sampleId, 'stingers[].sampleId')
       break
+    // A face starts from the face it extends, and its controls' bone poses each name the pose asset they come from.
+    case 'face':
+      faceEdges(asset, out)
+      break
     case 'surface':
       if (asset.footsteps?.sampleId) push(out, 'soundSample', asset.footsteps.sampleId, 'footsteps.sampleId')
       if (asset.impacts?.sampleId) push(out, 'soundSample', asset.impacts.sampleId, 'impacts.sampleId')
@@ -312,6 +324,9 @@ export function edgesOfAsset(kind: AssetKind, asset: any): EdgeSpec[] {
       // A socket's preview model: editor-only, but deleting it should still show up as a dependent.
       for (const [i, socket] of (asset.sockets ?? []).entries())
         push(out, 'model', socket?.previewModelId, `sockets[${i}].previewModelId`)
+      // The face a model on the skeleton follows when it names none of its own. Only an id: a project from before
+      // faces were assets may hold an embedded face here, which names nothing.
+      push(out, 'face', asset.face, 'face')
       break
 
     // --- the two byte splits -------------------------------------------------------------------------
@@ -397,6 +412,18 @@ export function edgesOfAsset(kind: AssetKind, asset: any): EdgeSpec[] {
 }
 
 /**
+ * What a face references: the face it extends (never the built-in Standard face, which is not an asset), and the pose
+ * asset each of its controls' bone poses was taken from.
+ */
+function faceEdges(face: any, out: EdgeSpec[]): void {
+  if (face.extends !== STANDARD_FACE_ID) push(out, 'face', face.extends, 'extends')
+  for (const [name, control] of Object.entries<any>(face.controls ?? {})) {
+    for (const [i, pose] of (control?.poses ?? []).entries())
+      push(out, 'pose', pose?.ref?.asset, `controls.${name}.poses[${i}].ref.asset`)
+  }
+}
+
+/**
  * A scene's references, from the `SceneRefs` snapshot captured at save time.
  *
  * THIS IS WHY SCENES ARE AFFORDABLE IN THE GRAPH. A scene blob embeds full vertex data, so walking every
@@ -429,6 +456,7 @@ export function edgesOfScene(refs: SceneRefs | null | undefined): EdgeSpec[] {
   each(refs.particleSystemIds, 'particleSystem', SCENE_LINK_FIELD.particleSystem)
   each(refs.sequenceIds, 'sequence', SCENE_LINK_FIELD.sequence)
   each(refs.surfaceIds, 'surface', SCENE_LINK_FIELD.surface)
+  each(refs.faceIds, 'face', SCENE_LINK_FIELD.face)
   each(refs.musicIds, 'music', SCENE_LINK_FIELD.music)
   each(refs.dialogueIds, 'dialogue', SCENE_LINK_FIELD.dialogue)
   each(refs.spriteAnimIds, 'spriteAnim', SCENE_LINK_FIELD.spriteAnim)
@@ -469,6 +497,7 @@ const SCENE_LINK_FIELD: Record<AssetKind, string> = {
   particleSystem: 'particleSystemId',
   sequence: 'sequenceId',
   surface: 'collider.surface',
+  face: 'faceAsset',
   music: 'musicId',
   dialogue: 'dialogueId',
   spriteAnim: 'animationSetId',

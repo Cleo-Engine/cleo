@@ -7,6 +7,7 @@ import { buildParticleSystemAsset, type ParticleSystemAsset } from '../../utils/
 import { buildSequenceAsset, type SequenceAsset } from '../../utils/sequenceAssets'
 import { buildSpriteAnimAsset, readSpriteAnimAsset, type SpriteAnimAsset } from '../../utils/spriteAnimAssets'
 import { buildSurfaceAsset, type SurfaceAsset } from '../../utils/surfaces'
+import { buildFaceAsset, readFaceAsset, type FaceAsset } from '../../utils/faces'
 import { buildTilesetAsset, normalizeTilesetAsset, resliceTileset, toRuntimeTileset, type TilesetAsset } from '../../utils/tilesets'
 import { buildTerrainMaterialAsset, parseTerrainMaterialAsset, type TerrainMaterialAsset } from '../../utils/terrainMaterials'
 import { buildControllerAsset, controllerMachineOf, type AnimControllerAsset } from '../../utils/animationControllers'
@@ -378,6 +379,28 @@ export const CODECS: Record<string, AssetCodec> = {
     save: (e, a) => e.saveSurface(a),
     remove: (e, id) => e.removeSurface(id),
   } satisfies AssetCodec<SurfaceAsset>,
+  // A face: its controls (each the morphs, bone poses and other controls it moves), what it extends, its look and life.
+  // Read back through the engine's tolerant parser, which keeps what it understands.
+  face: {
+    label: 'face',
+    list: e => e.faces,
+    data: (_e, a: FaceAsset) => (({ id: _i, name: _n, version: _v, ...rest }) => clone(rest))(a),
+    example: () => ({ controls: { jawOpen: { morphs: [['jawOpen', 1]] }, blinkLeft: { morphs: [['eyeBlinkLeft', 1]] } } }),
+    build: (_e, name, data) => {
+      const f = readFaceAsset({ ...clone(obj(data)), id: buildFaceAsset(name).id, name })
+      if (!f) throw new Error('That is not a face: {controls: {jawOpen: {morphs: [["jawOpen", 1]]}}, extends?} (asset_read {kind:"face", example:true}).')
+      return f
+    },
+    with: (_e, a: FaceAsset, data) => {
+      const f = readFaceAsset({ ...clone(obj(data)), id: a.id, name: a.name })
+      if (!f) throw new Error('That is not a face.')
+      return f
+    },
+    rename: (a, name) => ({ ...a, name }),
+    add: (e, a) => e.addFace(a),
+    save: (e, a) => e.saveFace(a),
+    remove: (e, id) => e.removeFace(id),
+  } satisfies AssetCodec<FaceAsset>,
   tileset: {
     label: 'tileset',
     list: e => e.tilesets,
@@ -571,6 +594,13 @@ export const LINKS: Record<string, AssetLink> = {
     fits: n => 'surface' in (n as any) && (n instanceof cleo.ColliderNode || n instanceof cleo.Body2DNode),
     list: e => e.surfaces,
     apply: (_e, node, asset) => { (node as any).surface = asset?.id ?? null; return `surface=${asset?.name ?? 'default'}` },
+  },
+  // Named by id like a surface: unlinking a Face node sets it back to Automatic (the face its models link).
+  face: {
+    takes: 'a Face node',
+    fits: n => n instanceof cleo.FaceNode,
+    list: e => e.faces,
+    apply: (_e, node, asset) => { (node as cleo.FaceNode).asset = asset?.id ?? null; return `face=${asset?.name ?? 'Automatic'}` },
   },
   model: {
     takes: 'an Instanced Model',

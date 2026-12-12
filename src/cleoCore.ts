@@ -33,8 +33,13 @@ export type { NodeType } from "./core/scene/nodes/nodeType";
 export { ModelNode, disposeModelSubtree, setMorphs } from "./core/scene/nodes/modelNode";
 export { MorphState, MorphWeights } from "./animation/morphState";
 export { FaceController } from "./animation/faceController";
-export { autoFaceProfile, faceBonesOf, faceMorphWeights, parseFaceProfile, slotOfMorph, DEFAULT_HEAD_FOLLOW, FACE_CHANNELS, VISEMES, VISEME_SLOTS, EXPRESSION_SLOTS, EYE_SLOTS, FACE_SLOT_GROUPS } from "./animation/faceProfile";
-export type { FaceProfile, FaceBinding } from "./animation/faceProfile";
+export type { FacePlayOptions, FaceScopeReport } from "./animation/faceController";
+export { FACE_CHANNELS, VISEMES, VISEME_CONTROLS, EXPRESSION_CONTROLS, BLINK_CONTROLS, LOOK_CONTROLS, EYE_CONTROLS, FACE_CONTROL_GROUPS, FACE_REGIONS, BUILTIN_FACE_CONTROLS, faceControlInfo, isControlName } from "./animation/face/faceControls";
+export type { FaceRegion, FaceGroup, FaceControlInfo, FaceCustomControl } from "./animation/face/faceControls";
+export { parseFaceDef, flattenFace, compileFace, createFaceOutput, FACE_DEFAULTS } from "./animation/face/faceDef";
+export type { FaceDef, FaceControlDef, FacePoseBind, FacePoseBone, FaceLookDef, FaceLifeDef, FaceOverride, CompiledFace, FaceOutput, FaceBoneDelta } from "./animation/face/faceDef";
+export { controlOfMorph, controlsOfMorphs, faceFromMorphNames, faceBonesOf, faceFit, wordsOf, STANDARD_FACE_ID, STANDARD_COMPOSITES } from "./animation/face/faceAuto";
+export { FaceLibrary, faceLibrary } from "./animation/face/faceLibrary";
 export type { ModelGeometryHit } from "./core/scene/nodes/modelNode";
 // Device entry points. Exported so an embedder — or a test that has to construct a Model, which
 // allocates GPU buffers in its constructor — can stand up a context without reaching into src/.
@@ -94,6 +99,8 @@ export { ExposureVolumeNode, EXPOSURE_OVERRIDE_KEYS, MIN_EXPOSURE_VOLUME_SIZE } 
 export { ReverbZoneNode, MIN_REVERB_ZONE_SIZE, REVERB_ZONE_PRESETS } from "./core/scene/nodes/reverbZoneNode";
 export type { ReverbZoneOptions } from "./core/scene/nodes/reverbZoneNode";
 export { FootstepsNode } from "./core/scene/nodes/footstepsNode";
+export { FaceNode, FaceControlValues } from "./core/scene/nodes/faceNode";
+export type { FaceNodeOptions } from "./core/scene/nodes/faceNode";
 export type { FootstepsOptions } from "./core/scene/nodes/footstepsNode";
 export { MusicNode } from "./core/scene/nodes/musicNode";
 export { DialogueNode } from "./core/scene/nodes/dialogueNode";

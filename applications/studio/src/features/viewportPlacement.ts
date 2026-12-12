@@ -1,4 +1,4 @@
-import { LightNode, Logger, Model, ModelNode, Skybox, SkyboxNode, Vec, isUINodeType, type Node, type Scene } from 'cleo'
+import { FaceNode, LightNode, Logger, Model, ModelNode, Skybox, SkyboxNode, Vec, isUINodeType, type Node, type Scene } from 'cleo'
 import type { CubemapFaces } from 'cleo/graphics/texture'
 import type EventEmitter from '@cleo/app-kit/utils/eventEmitter'
 import { instantiateModelAsset, adoptModelMaterial, type ModelAsset } from '../utils/models'
@@ -7,6 +7,7 @@ import type { AnimationAsset } from '../utils/animationAssets'
 import { removeExistingSky } from './sceneInspector/addCatalog'
 import type { EditorMode } from './engineContextTypes'
 import { isLockedInCopy } from '../utils/copyEditing'
+import { faceHolderFor, isFaceBearing } from './face/faceAssets'
 
 // Putting assets into the scene where something was dropped: a model asset at a point, a material on the surface
 // under the cursor, an HDRI as the scene's sky. Shared by the viewport's own drops (EngineViewport) and an asset
@@ -66,6 +67,10 @@ export interface PlaceModelContext {
   models: readonly ModelAsset[]
   animations: readonly AnimationAsset[]
   adoptRigController: (modelId: string, onlyRoot?: Node | null) => number
+  /** The skeletons, for a model that follows its skeleton's face. */
+  rigs?: readonly { id: string; face?: unknown }[]
+  /** The template being edited, whose root is the character's: where a Face node for its parts goes. */
+  templateRoot?: Node | null
 }
 
 /**
@@ -86,6 +91,12 @@ export function placeModelAsset(ctx: PlaceModelContext, asset: ModelAsset, paren
   // A dropped character has no state machine of its own; give it its rig's controller, or it stands in its bind
   // pose when it walks.
   if (node && editorMode !== 'model') ctx.adoptRigController(asset.id, node)
+  // A face-bearing model where no Face node drives it yet gets one at its character's root, so it blinks and answers
+  // face calls with no setup (one Face drives every part under it: a head dropped into a character joins its face).
+  if (node && editorMode !== 'model' && isFaceBearing(asset, ctx.rigs ?? [])) {
+    const holder = faceHolderFor(node, parent, ctx.templateRoot ?? null)
+    if (holder) holder.addChild(new FaceNode('Face'))
+  }
   // A model is one Geometry + one Material, and the renderer draws in material batches, so every part of a model
   // must share its material for the whole asset to batch as one. In the model editor the edited model's material
   // therefore wins: the dropped part adopts it.

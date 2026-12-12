@@ -316,55 +316,9 @@ reflections and motion blur all see them.
 
 ### Face
 
-A model with morphs can have a **face**: named slots bound to its morphs, so anything that drives a face
-names a slot and works on any character, whatever its morphs are called. The slots are:
-
-- *Expressions*: `happy`, `sad`, `angry`, `surprised`, `relaxed`.
-- *Visemes*, the mouth shapes of speech: `viseme_sil`, `viseme_PP`, `viseme_FF`, `viseme_TH`, `viseme_DD`,
-  `viseme_kk`, `viseme_CH`, `viseme_SS`, `viseme_nn`, `viseme_RR`, `viseme_aa`, `viseme_E`, `viseme_I`,
-  `viseme_O`, `viseme_U`.
-- *Blinks and looks*: `blink`, `blinkLeft`, `blinkRight`, `lookUp`, `lookDown`, `lookLeft`, `lookRight`
-  (left and right are the character's own).
-- *Facial channels*: the 52 standard names (`jawOpen`, `eyeBlinkLeft`, `mouthSmileRight`...).
-
-An imported model gets its face from its morph names: a morph named after a slot binds it, with any
-prefix, a side as `_L`/`_R` and the usual viseme and vowel names. A slot no morph names is made from the
-facial channels when the model has them (a smile from the mouth-smile and cheek channels, a viseme from
-the jaw and lips). With no morph name to go by, the model takes its skeleton's default face, if it has one.
-A model imported before faces existed, or whose morphs carry only numbers, starts with none: **From morph
-names**, **Skeleton's face** or **Empty** gives it one.
-
-Each bound slot has a slider that previews it (not saved). Its arrow shows the morphs it moves, each at a
-weight: pick another morph, change the weight, take one out, add one, or unbind the slot. **Bind another
-slot** lists the slots not bound yet.
-
-- **Blink** — the character blinks on its own in the game, every few seconds, both eyes and every part
-  (lashes with lids) together.
-- **Eye movement** — the eyes dart about a little in the game, wider when they have nothing to look at.
-
-The buttons beside them bind the slots again from the morph names, make this face the skeleton's default
-(for the models on it that have none), take the skeleton's default instead, or remove the face. The face
-is saved with the model and goes to every placed copy when the model is saved; changing it rebuilds none.
-
-When a script tells the face to look at something, the head turns part of the way and the eyes turn the
-rest, in the game. The face is taken to look along the model's +Z at rest, and a look follows the head as
-the animation turns it. *Look* sets which bones turn, on a model with a skeleton:
-
-- **Head bone** — the bone that turns the head. Found by its name (one ending in `head`); pick another
-  where the names do not say, or **(none)** to go back to the one its name gives.
-- **Left eye**, **Right eye** — the eye bones, found by names with `eye` and a side (never a lid, lash or
-  brow bone).
-- **Gaze** — what turns the eyes: **Bones** turns the eye bones; **Morphs** moves the eyes with the
-  `lookUp`, `lookDown`, `lookLeft` and `lookRight` slots instead. Shown when the skeleton has eye bones;
-  without them the eyes always turn by the morphs.
-- **Follow** — how much of a look the head takes, 0 to 1 (0.35 when unset): 0 keeps the head still and
-  turns only the eyes. Shown when the skeleton has a head bone.
-
-A model with no morphs but with a head or eye bones has a Face section too: an **Empty** face lets scripts
-turn its head and eyes. A placed copy can hold slots of its own in the node inspector's
-[Face](node-inspector.md#face) section; a skeleton's default face is shown and set in the
-[Skeleton part](animation.md#the-skeleton-part)'s **Face**.
-Scripts drive it through [`face`](../scripting/animation.md#face).
+A model with morphs or a skeleton has a **Face** section: the [face](faces.md#models-and-skeletons) its morphs
+follow, shared by every head made with the same morph names. An import links one for you. **New face from its
+morphs** makes one and opens it in the [Face tab](faces.md#the-face-tab).
 
 ### Cloth
 

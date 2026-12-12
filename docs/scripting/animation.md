@@ -651,52 +651,65 @@ get curveValues(): ReadonlyMap<string, number>
 
 ## Face
 
-A character whose model has a [face](../studio/models-and-materials.md#face) is driven by **slot**:
-`happy`, `viseme_aa`, `blink`, `lookLeft`, `jawOpen`. `node.face` is the face the node belongs to (its
-own, an ancestor's, or the first under it), or null.
+A character's face is moved by **controls** (`happy`, `jawOpen`, `viseme_aa`, `blink`, a face's own), and its
+[Face node](../studio/faces.md#the-face-node) turns them into the morphs and bones of every model it drives, by
+name. `node.face` is the face a node is part of: the Face node's that drives it (one under the node or under any of
+its ancestors), else the first one under it; null when there is none.
 
 ```ts
-face.set(slot: string, weight: number, fade = 0.15): void   // move to weight (0..1) over fade s, and hold
-face.get(slot: string): number                             // what the script set it to, now
-face.clear(slot?: string, fade = 0.15): void               // let go of one slot, or of all
-face.blink(): void                                         // blink now
-face.lookAt(target: Node | [x, y, z] | null): void         // look at a node or a world point; null: ahead
-face.hold(slot: string, weight: number | null): void       // what this placement holds it at (saved); null: let go
-face.held: ReadonlyMap<string, number>                     // the slots this placement holds
-face.life: { blink: boolean; eyes: boolean }               // the blinking and the eye darts
-face.slots: string[]                                       // the slots this face binds
-face.has(slot: string): boolean
+face.set(control: string, weight: number, fade = 0.15): void    // move to weight (0..1) over fade s, and keep it there
+face.get(control: string): number                               // what the script set it to, now
+face.clear(control?: string, fade = 0.15): void                 // let go of one control, or of all
+face.hold(control: string, weight: number | null): void         // what this placement holds it at (saved); null: let go
+face.held: ReadonlyMap<string, number>
+face.play(clip: string, { fade, weight, loop, speed }?): boolean  // a clip's control curves, over the animation
+face.stop(clip?: string, fade = 0.2): void
+face.playing: string[]
+face.blink(): void                                              // blink now
+face.lookAt(target: Node | [x, y, z] | null): void              // look at a node or a world point; null: ahead
+face.life: { blink: boolean; eyes: boolean }                    // the blinking and the eye darts
+face.asset: string                                              // the face used; set an id (or null: Automatic) to swap it
+face.controls: string[]                                         // the controls the face binds
+face.has(control: string): boolean
+face.valueOf(control: string): number                           // this frame's value, everything mixed
 ```
 
 ```ts
 const face = this.node.face
 face?.set('happy', 1, 0.4)       // smile, fading in over 0.4 s
-face?.lookAt(player)             // the eyes follow the player
+face?.lookAt(player)             // the head turns part of the way, the eyes the rest
+face?.play('Laugh')              // a clip of control curves the character has
 face?.clear('happy')
 ```
 
-A slot's weight is what the placement holds plus what a script set and the living face adds, kept within
-0..1, and it is added over what the animation and the held morph values give. Blinking, eye darts and
-looks run in the game only; a slot set or held shows in Studio too.
+Each frame the controls are mixed in layers, each over the one before:
 
-A look turns the head bone part of the way (the face's **Follow**, 0.35 by default: up to 60° to the
-side and 30° up or down) and the eyes the rest (up to 30° and 22°): the eye bones when the skeleton has
-them, else the `look` slots' morphs. Both turn after the animation and foot placement, and let go when the
-face looks ahead again; the eyes look ahead again when the target goes behind the head. The face is taken
-to look along its model's +Z at rest. `node.faceProfile` is the face itself (its slots and their morphs,
-its look's bones, `gaze` and `headFollow`), settable from a script.
+1. the control curves of the clips the character's animators play (curves that are not controls are shared with
+   every model of the character as morph curves);
+2. face clips (`face.play`), over the animation;
+3. held controls, then what scripts set, added;
+4. speech, over the mouth and jaw (lip sync);
+5. blinks and the look, added, held back by the overrides of what else is on;
+6. a Sequencer track's value for the frame (`controls.<name>` on the Face node), over everything.
 
-The turning is the animator's `setBoneTurns`, which a script can use for its own bones:
+Values stay within 0..1. Blinks, eye darts and looks run in the game only; everything else shows in Studio too. A
+look turns the head bone by the face's **Follow** and the eyes the rest, after the animation and foot placement,
+and lets go when the face looks ahead again. The face is taken to look along its model's +Z at rest.
+
+The turning is the animator's `setBoneTurns`, and a face's poses are its `setBoneOffsets`, which a script can use
+for bones of its own:
 
 ```ts
-animator.setBoneTurns(turns: { node: number; turn: quat }[] | null): void   // model-space turns, parents first
-animator.getUnturnedJointModelMatrix(jointIndex: number): mat4 | null      // a joint before the turns
+animator.setBoneTurns(turns: { node: number; turn: quat }[] | null): void          // model-space turns, parents first
+animator.setBoneOffsets(offsets: Map<number, { rotation; translation }> | null)    // local deltas, over the layers, under IK
+animator.getUnturnedJointModelMatrix(jointIndex: number): mat4 | null             // a joint before the turns
 ```
 
-Each turn rotates its bone (a skeleton node index) about its own origin in model space, after the pose and
-foot placement, carrying the bones under it; `null` lets them go. A skeleton nothing animates poses once
-for new turns. A face drives these itself: use them on a skeleton with no face, or the face's turns replace
-yours.
+Each takes skeleton node indices and lets go with `null`. A skeleton nothing animates poses once when they change.
+A face drives these itself: on a character with a Face node, its turns and offsets replace yours.
+
+Faces are data too: `faceLibrary` holds the game's faces by id (`resolve(id, morphNames)` gives one ready to
+evaluate), and `parseFaceDef`, `compileFace` and `faceFromMorphNames` read, compile and make them.
 
 ## Bone matrices
 
