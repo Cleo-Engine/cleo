@@ -2,9 +2,10 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useCleoEngine } from '../EngineContext'
 import { useHistory } from '../HistoryContext'
 import Collapsable from '@cleo/app-kit/ui/Collapsable'
-import { Button, SegmentedControl, Slider, TextInput, Hint } from '@cleo/app-kit/ui'
+import { Button, SegmentedControl, TextInput } from '@cleo/app-kit/ui'
 import { RestartIcon } from '@cleo/app-kit/ui/icons'
-import { filterMorphNames, morphDefaultsOf, morphModelsOf, morphNamesOf, withMorphDefault } from './morphRows'
+import { filterMorphNames, morphDefaultsOf, morphModelsOf, morphNamesOf, morphOwners, morphRowsSignature, withMorphDefault } from './morphRows'
+import MorphRowList from './MorphRowList'
 
 type Mode = 'preview' | 'default'
 
@@ -20,17 +21,25 @@ export default function MorphsSection() {
   const [, setVersion] = useState(0)
   const [mode, setMode] = useState<Mode>('preview')
   const [query, setQuery] = useState('')
-  useEffect(() => {
-    const bump = () => setVersion(v => v + 1)
-    eventEmitter.on('SCENE_CHANGED', bump)
-    return () => { eventEmitter.off('SCENE_CHANGED', bump) }
-  }, [eventEmitter])
-
   const rootId = modelSession?.levelIds[0]
   const root = rootId ? editorScene?.getNodeById(rootId) : null
   const models = morphModelsOf(root)
-  const names = useMemo(() => morphNamesOf(models), [models.map(m => m.id).join(',')])
-  const shown = filterMorphNames(names, query)
+  const signature = morphRowsSignature(models)
+  // Only a change to what the rows show re-renders them: moving a part must not redraw hundreds of sliders.
+  const seen = useRef({ root, signature })
+  seen.current = { root, signature }
+  useEffect(() => {
+    const onChange = () => {
+      const now = morphRowsSignature(morphModelsOf(seen.current.root))
+      if (now !== seen.current.signature) setVersion(v => v + 1)
+    }
+    eventEmitter.on('SCENE_CHANGED', onChange)
+    return () => { eventEmitter.off('SCENE_CHANGED', onChange) }
+  }, [eventEmitter])
+
+  const names = useMemo(() => morphNamesOf(models), [signature])
+  const owners = useMemo(() => morphOwners(models), [signature])
+  const shown = useMemo(() => filterMorphNames(names, query), [names, query])
 
   // Leaving the model ends its previews: they are a look at the open asset, never part of it.
   useEffect(() => () => { for (const m of morphModelsOf(root)) m.clearMorphPreview() }, [rootId])
@@ -57,7 +66,7 @@ export default function MorphsSection() {
   if (!names.length) return null
 
   const valueOf = (name: string): number => {
-    const m = models.find(x => x.morphNames.includes(name))
+    const m = owners.get(name)
     if (!m) return 0
     if (mode === 'default') return (m.model as { morphDefaults?: Record<string, number> }).morphDefaults?.[name] ?? 0
     return m.getMorph(name)
@@ -102,13 +111,8 @@ export default function MorphsSection() {
           </Button>
         </div>
         {names.length > 8 && <TextInput value={query} onChange={setQuery} placeholder='Search morphs' />}
-        <div className='space-y-0.5 max-h-[420px] overflow-y-auto'>
-          {shown.map(name => (
-            <Slider key={name} label={name} doc={false} min={0} max={1} step={0.01} hardMax={2}
-                    value={valueOf(name)} readout onChange={v => set(name, v)} onReset={() => set(name, 0)} />
-          ))}
-          {!shown.length && <Hint>No morph matches.</Hint>}
-        </div>
+        <MorphRowList className='max-h-[420px]' names={shown} resetKey={`${rootId}:${query}`} valueOf={valueOf}
+                      onSet={set} onReset={name => set(name, 0)} />
       </div>
     </Collapsable>
   )

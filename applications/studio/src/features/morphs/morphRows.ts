@@ -73,3 +73,35 @@ export function defaultsFor(defaults: Record<string, number>, names: readonly st
   for (const n of names) if (defaults[n] !== undefined && defaults[n] !== 0) out[n] = defaults[n]
   return out
 }
+
+/** Each morph name's first model, for reading a row's value without a search per row. */
+export function morphOwners(models: readonly ModelNode[]): Map<string, ModelNode> {
+  const out = new Map<string, ModelNode>()
+  for (const m of models) for (const n of m.morphNames) if (!out.has(n)) out.set(n, m)
+  return out
+}
+
+const stamps = new WeakMap<object, number>()
+let nextStamp = 0
+const stampOf = (o: object): number => {
+  let s = stamps.get(o)
+  if (s === undefined) stamps.set(o, s = ++nextStamp)
+  return s
+}
+
+/**
+ * What the Morphs rows show, as a string that changes when any of it does: the models (a rebuild or an undo
+ * makes new ones), their meshes, their defaults (replaced, never mutated: withMorphDefault) and their held values.
+ * A scene change that leaves it alone (a part moved) need not re-render the rows: a Character Creator head has
+ * 600 of them, and re-rendering them on every step of a gizmo drag took seconds.
+ */
+export function morphRowsSignature(models: readonly ModelNode[]): string {
+  let out = ''
+  for (const m of models) {
+    out += `${stampOf(m)}:${stampOf(m.model)}`
+    if (m.model instanceof AnimatedModel) out += `:${stampOf(m.model.morphDefaults)}`
+    for (const [name, weight] of m.morphOverrides) out += `|${name}=${weight}`
+    out += ';'
+  }
+  return out
+}

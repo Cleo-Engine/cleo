@@ -8,7 +8,7 @@ import { AnimatedModel, morphOnlyJoints, morphOnlySkin } from 'cleo/animation/an
 import { morphTargetsFromDense } from 'cleo/animation/morphTargets'
 import { ModelNode } from 'cleo/core/scene/nodes/modelNode'
 import { Node } from 'cleo/core/scene/nodes/node'
-import { assetMorphDefaults, defaultsFor, filterMorphNames, morphDefaultsOf, morphModelsOf, morphNamesOf, withMorphDefault } from '../src/features/morphs/morphRows'
+import { assetMorphDefaults, defaultsFor, filterMorphNames, morphDefaultsOf, morphModelsOf, morphNamesOf, morphOwners, morphRowsSignature, withMorphDefault } from '../src/features/morphs/morphRows'
 
 // The rows of Studio's Morphs section and slot: every model of a character that has morphs, their names once
 // each (a head and its teeth share jawOpen), a search, and defaults set by name on every model that has it.
@@ -82,5 +82,34 @@ describe('morph rows', () => {
     const all = assetMorphDefaults(json)
     expect(all).toEqual({ smile: 0.5, jawOpen: 0.2 })
     expect(defaultsFor(all, ['jawOpen', 'blink'])).toEqual({ jawOpen: 0.2 })
+  })
+
+  it('finds each name\'s first model, for reading a row without a search per row', () => {
+    const head = part('Head', ['jawOpen', 'smile']), teeth = part('Teeth', ['jawOpen', 'tongueOut'])
+    const owners = morphOwners([head, teeth])
+    expect(owners.get('jawOpen')).toBe(head)
+    expect(owners.get('tongueOut')).toBe(teeth)
+    expect(owners.has('blink')).toBe(false)
+  })
+
+  // A gizmo drag emits a scene change every frame; the rows re-render only when this changes.
+  it('changes its signature with what the rows show, not with a part moving', () => {
+    const head = part('Head', ['jawOpen', 'smile']), teeth = part('Teeth', ['jawOpen'])
+    const models = [head, teeth]
+    const at = morphRowsSignature(models)
+    head.setPosition([1, 2, 3])
+    expect(morphRowsSignature(models)).toBe(at)
+
+    withMorphDefault(models, 'smile', 0.5)            // a default: a new defaults object
+    const defaulted = morphRowsSignature(models)
+    expect(defaulted).not.toBe(at)
+
+    teeth.setMorph('jawOpen', 0.25)                    // a held value
+    const held = morphRowsSignature(models)
+    expect(held).not.toBe(defaulted)
+    teeth.setMorph('jawOpen', 0.75)
+    expect(morphRowsSignature(models)).not.toBe(held)
+
+    expect(morphRowsSignature([head, part('Teeth', ['jawOpen'])])).not.toBe(morphRowsSignature(models)) // a rebuilt model
   })
 })
