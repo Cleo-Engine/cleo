@@ -158,6 +158,7 @@ import { EDITOR_CAMERA_MAP } from "@cleo/app-kit/engine/viewCameraMap";
 import { KEYS, libKey, inputMapKey, projectSettingsKey } from "../utils/storageKeys";
 import { ProjectSettings, DEFAULT_PROJECT_SETTINGS, parseProjectSettings, applyEngineRuntime, applyCollisionLayers, physicsBackendOverride, resolveGameName, twoDOf } from "./options/projectSettings";
 import { apply2DGrid, reset2DGrid, sceneArtPpu, view2DContext } from "./viewport/view2D";
+import { cursorZoomContext } from "./viewport/zoomPick";
 import { getTilemapBrush } from "./tilemap/tilemapBrushStore";
 import { frameAll } from "./viewport/frameNode";
 import { inferTemplateDimension } from "../utils/templateDimension";
@@ -1223,7 +1224,7 @@ export function viewCameraPrefs(): ViewCameraPrefs {
   const prefs = getEditorPrefs();
   return {
     flySpeed: prefs.cameraFlySpeed, lookSensitivity: prefs.cameraLookSensitivity, boost: prefs.cameraBoost,
-    middleLooks: middleDragLooks,
+    middleLooks: middleDragLooks, cursorZoom: prefs.cameraCursorZoom,
   };
 }
 
@@ -8154,7 +8155,8 @@ export function EngineProvider(props: { children: React.ReactNode }) {
         // scene set up. Only a remembered pose moves the camera.
         if (remembered) cameraNode.setPosition(remembered.position).setRotation(remembered.rotation);
         cameraNode.onUpdate = (delta) => {
-          if (instanceRef.current?.scene?.activeCamera === cameraNode) stepViewCamera3D(cameraNode, delta, viewCameraPrefs());
+          const inst = instanceRef.current;
+          if (inst?.scene?.activeCamera === cameraNode) stepViewCamera3D(cameraNode, delta, viewCameraPrefs(), cursorZoomContext(inst));
         };
 
         // Orient the infinite grid onto the ground (XZ) plane for 3D, at its 3D spacing.

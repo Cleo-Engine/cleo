@@ -313,6 +313,13 @@ stored for it. Every other mode keeps its own.
 | Right rail (25%) | *Properties*, *Behaviors*, plus any mode-specific panels |
 | Bottom strip (30%) | *Logger*, *Assets*, the *Debugger* (while a game plays in a window or a script is open), the *Mixer*, the *Sequencer* (Sequencer mode), and in animation-field mode the *Blend Space* plot |
 
+### Sections
+
+The inspector and most panels are made of sections that open and close from their header, and each remembers
+whether it was open. **Alt+click** a header to open or close every section in the panel to match it. While you scroll
+through a long open section its header stays at the top of the panel, a nested section's under its parent's, so you
+can always see, and close, what you are in.
+
 ### Every panel
 
 | Panel | What it is |

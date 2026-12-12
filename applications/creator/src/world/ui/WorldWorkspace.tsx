@@ -3,6 +3,10 @@ import { ParamForm } from '@cleo/app-kit/params/ParamForm';
 import { Button, Collapsable, Select, Slider } from '@cleo/app-kit/ui';
 import { toast } from '@cleo/app-kit/feedback/toastStore';
 import { useCreatorEngine } from '../../app/CreatorEngine';
+import { stagePointAlong } from '../../app/zoomPick';
+import { ScaleBar } from '@cleo/app-kit/engine/ScaleBar';
+import { scaleReading } from '@cleo/app-kit/engine/scaleBarMath';
+import { viewRectOf } from '@cleo/app-kit/engine/viewRect';
 import { CreatorWorkspace, PanelBody, PanelHeader, StageSection, ViewportOverlay } from '../../app/workspace';
 import { downloadAll, downloadFile } from '../../core/download';
 import type { ExportFile, GenerateContext } from '../../core/generator';
@@ -143,6 +147,8 @@ export function WorldWorkspace() {
   const docRef = useRef(doc);
   const [selectedNode, selectNode] = useState<string | null>(null);
   const focusPanel = useRef<((id: string) => void) | null>(null);
+  // The scale bar's metres per pixel, at the depth of the terrain in the middle of the view.
+  const scaleRead = useMemo(() => (scene ? scaleReading((origin, direction) => stagePointAlong(scene, origin, direction)) : null), [scene]);
   const [selectedSurface, selectSurface] = useState<string | null>(null);
   const [preview, setPreview] = useState<{ result: PreviewResult; doc: WorldDoc } | null>(null);
   const [mapView, setMapView] = useState<MapLayerView>('surfaces');
@@ -564,7 +570,7 @@ export function WorldWorkspace() {
   const parity = typeof location !== 'undefined' && new URLSearchParams(location.search).has('worldParity');
 
   const setWater = (patch: Partial<WaterLook>) => setDoc({ ...doc, preview: { ...doc.preview, water: { ...doc.preview.water, ...patch } } });
-  const overlay = (
+  const overlay = (<>
     <ViewportOverlay
       readout={preview && <>
         {realtime.active ? `Live (${realtime.backend === 'gpu' ? 'GPU' : 'CPU'}, ${realtime.ms.toFixed(0)} ms)` : `Preview ${preview.result.out.frame.resolution}²`}
@@ -601,7 +607,12 @@ export function WorldWorkspace() {
         </>),
       }}
       onFrame={frame} frameTitle='Frame the world (F)' />
-  );
+    {/* How long a length on screen is, at the depth the view is centred on: the world's scale at a glance. */}
+    {scaleRead && <ScaleBar metresPerPixel={() => {
+      const rect = viewRectOf(instance, viewportRef.current);
+      return rect ? scaleRead(camera, rect.height) : null;
+    }} />}
+  </>);
 
   const runParity = async () => {
     if (!selectedNode || !rt.current) { toast.error('Select a node to check'); return; }

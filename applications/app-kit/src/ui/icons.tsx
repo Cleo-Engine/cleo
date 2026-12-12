@@ -145,6 +145,11 @@ export const ChevronLeftIcon = (props: IconProps) => (
   <Glyph {...props}><path d='M15 5l-7 7 7 7' /></Glyph>
 );
 
+/** A chevron pointing down: an open section (rotated a quarter turn back when closed). */
+export const ChevronDownIcon = (props: IconProps) => (
+  <Glyph {...props}><path d='M5 9l7 7 7-7' /></Glyph>
+);
+
 /** A chevron pointing right: forward. */
 export const ChevronRightIcon = (props: IconProps) => (
   <Glyph {...props}><path d='M9 5l7 7-7 7' /></Glyph>

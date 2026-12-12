@@ -1,6 +1,7 @@
 import { quat, vec3 } from 'gl-matrix'
 import { CameraNode, Logger, aimFromDirection, type CleoEngine } from 'cleo'
 import { toast } from '@cleo/app-kit/feedback/toastStore'
+import { cancelCursorZoom } from '@cleo/app-kit/engine/cursorZoom'
 import { LS_KEYS, lsKey } from '../../utils/lsScope'
 
 // Camera bookmarks: Ctrl+1..9 keeps the Studio camera's view under that digit, 1..9 takes the camera back to it, and
@@ -135,6 +136,8 @@ export interface CameraPose {
  * camera is the Studio's own, under the scene root, so its local transform is its world one. Returns a cancel.
  */
 export function glideCamera(camera: CameraNode, to: CameraPose, animate: boolean): () => void {
+  // A wheel zoom still easing in would pull against the glide.
+  cancelCursorZoom(camera)
   const fromP = vec3.clone(camera.position as vec3)
   const fromQ = quat.clone(camera.quaternion as quat)
   const toP = vec3.fromValues(to.position[0], to.position[1], to.position[2])

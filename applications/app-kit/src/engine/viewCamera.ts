@@ -1,4 +1,5 @@
 import { InputSystem, type CameraNode } from 'cleo';
+import { stepCursorDolly, stepOrthoGlide, type CursorZoomContext } from './cursorZoom';
 
 /**
  * The free-navigation viewport camera every Cleo application shares: fly/orbit/pan/dolly in 3D, pan and
@@ -21,6 +22,12 @@ export interface ViewCameraPrefs {
    * mode), so the view can still be turned without leaving the brush. Off (it pans) when not given.
    */
   middleLooks?: boolean;
+  /**
+   * The wheel zooms to the point under the cursor, easing there, by a share of the distance to it (cursorZoom.ts),
+   * when the host also gives the 3D step a {@link CursorZoomContext}. Off (or no context): a fixed dolly along the
+   * view, and instant 2D steps.
+   */
+  cursorZoom?: boolean;
 }
 
 /** The speed factor this frame: `prefs.boost` while the Boost action (Shift) is held, else 1. Look is never boosted. */
@@ -42,9 +49,10 @@ export function withMiddleDrag(look: [number, number], pan: [number, number], mi
 
 /**
  * One frame of 3D navigation: left-drag look, WASD/QE fly while a button is held, right-drag pan, middle-drag pan
- * (or look, with `prefs.middleLooks`), wheel dolly.
+ * (or look, with `prefs.middleLooks`), wheel dolly -- to the point under the cursor with `prefs.cursorZoom` and a
+ * `zoom` context from the host (what the cursor is over), else straight ahead.
  */
-export function stepViewCamera3D(node: CameraNode, delta: number, prefs: ViewCameraPrefs): void {
+export function stepViewCamera3D(node: CameraNode, delta: number, prefs: ViewCameraPrefs, zoom?: CursorZoomContext): void {
   const input = InputSystem.instance;
   const boost = boostFactor(prefs);
   const movement = delta * 2 * prefs.flySpeed * boost;
@@ -65,6 +73,12 @@ export function stepViewCamera3D(node: CameraNode, delta: number, prefs: ViewCam
     node.addUp(pan[1] * movement);
   }
   const wheel = input.value('EditorCamera/Zoom');
+  if (prefs.cursorZoom && zoom) {
+    // Turning, panning or flying takes over from a zoom still easing in.
+    const moved = look[0] !== 0 || look[1] !== 0 || pan[0] !== 0 || pan[1] !== 0 || fly[0] !== 0 || fly[1] !== 0 || lift !== 0;
+    stepCursorDolly(node, delta, wheel * boost, zoom, moved);
+    return;
+  }
   if (Math.abs(wheel) > 0) node.addForward(-wheel * 0.01 * boost); // wheel up -> move forward
 }
 
@@ -113,9 +127,12 @@ export function stepViewCamera2D(node: CameraNode, delta: number, prefs: ViewCam
     moveInView(node, nudge[0] * step, nudge[1] * step);
   }
   const wheel = input.value('EditorCamera/Zoom');
-  if (!(Math.abs(wheel) > 0)) return;
   const cursor = view?.cursor ?? null;
-  if (view && view.pixelZoomPpu > 0 && view.heightPx > 0) {
+  const pixelZoom = !!view && view.pixelZoomPpu > 0 && view.heightPx > 0;
+  // Eased about the cursor; a pixel-art view keeps its whole-pixel steps.
+  if (prefs.cursorZoom && !pixelZoom) { stepOrthoGlide(node, delta, wheel * boost, cursor, zoomOrthoAt, MIN_ORTHO_EXTENT * 2); return; }
+  if (!(Math.abs(wheel) > 0)) return;
+  if (view && pixelZoom) {
     const notches = takeWheelNotches(node, wheel);
     for (let i = 0; i < Math.abs(notches); i++) {
       const next = nextPixelZoom(pixelZoomOf(cam, view.heightPx, view.pixelZoomPpu), notches < 0 ? 1 : -1);
@@ -300,7 +317,8 @@ export function stepViewCameraOrtho(node: CameraNode, delta: number, prefs: View
   const step = span * 0.5 * delta * prefs.flySpeed * boost;
   if (nudge[0] !== 0) node.addRight(nudge[0] * step);
   if (nudge[1] !== 0) node.addUp(nudge[1] * step);
-  // About the cursor when the host knows where it is, as the 2D view zooms.
+  // About the cursor when the host knows where it is, as the 2D view zooms; eased with `prefs.cursorZoom`.
   const wheel = input.value('EditorCamera/Zoom') * boost;
-  if (Math.abs(wheel) > 0) zoomOrthoAt(node, wheelZoomFactor(wheel), cursor);
+  if (prefs.cursorZoom) stepOrthoGlide(node, delta, wheel, cursor, zoomOrthoAt, MIN_ORTHO_EXTENT * 2);
+  else if (Math.abs(wheel) > 0) zoomOrthoAt(node, wheelZoomFactor(wheel), cursor);
 }

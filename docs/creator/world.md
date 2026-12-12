@@ -295,6 +295,9 @@ The world's heights. There is always exactly one.
 
 ## Live preview
 
+Bottom-right of the view, a scale bar shows how long a length on screen is, in metres or kilometres, at the depth of
+the terrain in the middle of the view; it follows every zoom.
+
 Dragging a parameter of a shape, a Combine or an erosion filter, or painting a mask, updates the
 landscape every frame: with GPU compute (WebGPU) those nodes and everything after them run as compute
 kernels at 257², from the outputs of the nodes before them; without it (WebGL 2) the graph's heights

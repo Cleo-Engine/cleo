@@ -2,10 +2,11 @@ import { createContext, useContext, useEffect, useMemo, useRef, useState, type R
 import { CameraNode, Camera, CleoEngine, DirectionalLight, InputSystem, LIGHT_UNIT, LightNode, Scene } from 'cleo';
 import { EngineHostProvider, type EngineHost } from '@cleo/app-kit/engine/EngineHost';
 import { EDITOR_CAMERA_MAP } from '@cleo/app-kit/engine/viewCameraMap';
-import { DEFAULT_VIEW_CAMERA_PREFS, stepViewCamera3D } from '@cleo/app-kit/engine/viewCamera';
+import { DEFAULT_VIEW_CAMERA_PREFS, stepViewCamera3D, type ViewCameraPrefs } from '@cleo/app-kit/engine/viewCamera';
 import { readBackendPreference } from '@cleo/app-kit/renderer/backendPreference';
 import { EventEmitter } from '@cleo/app-kit/utils/eventEmitter';
 import { abandonBoot, bootLoad, finishIfSettled } from './bootLoad';
+import { creatorZoomContext } from './zoomPick';
 
 // Cleo Creator hosts one CleoEngine, exactly as the Editor does, so a preview looks the way the asset
 // will in a game: the same renderer, the same lighting model, the same terrain. The difference is that
@@ -34,13 +35,17 @@ export function useCreatorEngine(): CreatorEngineState {
 
 const CLEAR_COLOR = [0.11, 0.12, 0.16, 1];
 
-function buildStage(): { scene: Scene; camera: CameraNode; sun: LightNode } {
+/** The stage camera's navigation: the World flies over kilometres; the wheel always zooms to the cursor. */
+const STAGE_CAMERA_PREFS: ViewCameraPrefs = { ...DEFAULT_VIEW_CAMERA_PREFS, flySpeed: 60, cursorZoom: true };
+
+function buildStage(engine: CleoEngine): { scene: Scene; camera: CameraNode; sun: LightNode } {
   const scene = new Scene();
   // Named like the Editor's own camera so the engine treats it as tooling, never as content.
   const camera = new CameraNode('__editor__Camera', new Camera({ near: 1, far: 40000 }));
   camera.active = true;
   camera.setPosition([0, 260, 420]).setRotation([28, 180, 0]);
-  camera.onUpdate = (dt) => stepViewCamera3D(camera, dt, { ...DEFAULT_VIEW_CAMERA_PREFS, flySpeed: 60 });
+  const zoom = creatorZoomContext(engine, scene);
+  camera.onUpdate = (dt) => stepViewCamera3D(camera, dt, STAGE_CAMERA_PREFS, zoom);
   scene.addNode(camera);
   scene.setActiveCamera(camera);
   const sun = new LightNode('sun', new DirectionalLight({ unit: LIGHT_UNIT }));
@@ -77,7 +82,7 @@ export function CreatorEngineProvider({ children }: { children: ReactNode }) {
           else step.done(phase === 'device' ? engine.renderer.backend ?? '' : undefined);
         } });
         if (disposed) return;
-        const { scene, camera, sun } = buildStage();
+        const { scene, camera, sun } = buildStage(engine);
         engine.setScene(scene);
         // Unpaused, so the scene updates every frame: camera navigation and transform edits need it.
         engine.isPaused = false;

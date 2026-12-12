@@ -261,6 +261,12 @@ function ViewportOptions() {
           title='How much faster the camera flies, pans and zooms while Shift is held.'
           value={prefs.cameraBoost} onChange={v => editorPrefsStore.set({ cameraBoost: v })}
           readout={multiplier} />
+        <Field label='Zoom to the cursor' labelClassName={OPTION_LABEL}>
+          <span className='flex flex-1'
+            title='The wheel zooms toward what the pointer is over, easing there, by a share of the distance to it: a small thing close by is approached, never flown past. Off: the wheel steps the camera straight ahead.'>
+            <Toggle checked={prefs.cameraCursorZoom} onChange={v => editorPrefsStore.set({ cameraCursorZoom: v })} />
+          </span>
+        </Field>
       </Section>
 
       <Section title='Gizmo snapping'>
@@ -291,6 +297,7 @@ function ViewportOptions() {
 
       <Button size='sm' variant='ghost' onClick={() => editorPrefsStore.set({
         cameraFlySpeed: d.cameraFlySpeed, cameraLookSensitivity: d.cameraLookSensitivity, cameraBoost: d.cameraBoost,
+        cameraCursorZoom: d.cameraCursorZoom,
         snapTranslate: d.snapTranslate, snapRotateDeg: d.snapRotateDeg, snapScale: d.snapScale,
         gizmoFineFactor: d.gizmoFineFactor,
         releaseMouseKey: d.releaseMouseKey,

@@ -382,9 +382,14 @@ not UI, where it does not lay out.
 ## Selecting and moving
 
 **Camera:** left-drag orbits, right-drag and middle-drag pan, wheel zooms (in Landscape mode, where the left
-button paints, middle-drag orbits instead). The pointer is only captured past a
-small threshold, so a click still selects. Hold **Shift** to fly, pan and zoom faster (Options ▸ Studio ▸
-Viewport ▸ Shift speed-up).
+button paints, middle-drag orbits instead). The wheel zooms toward what the pointer is over, easing there, and slows
+as it closes in, so it never flies past a small thing close to the camera (Options ▸ Studio ▸ Viewport ▸ Zoom to the
+cursor turns this off). The pointer is only captured past a small threshold, so a click still selects. Hold
+**Shift** to fly, pan and zoom faster (Options ▸ Studio ▸ Viewport ▸ Shift speed-up).
+
+**Scale bar:** bottom-right of the view in the scene and a template, a ruler shows how long a length on screen is in
+metres, at the depth of what the middle of the view shows. It changes as you zoom, so something made at the wrong
+scale shows itself even with the grid hidden. In a split view it sits in the pane being edited.
 
 **Selection:** click to select, click empty space (the sky included) to deselect. Template instances
 select as one object (unless their [Editable children](#editable-children) is on), and the outline goes round all of it: every model and sprite in the instance, so

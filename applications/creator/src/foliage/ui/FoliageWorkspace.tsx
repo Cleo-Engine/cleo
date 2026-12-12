@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Button, NumberInput, Popover, SegmentedControl, Select } from '@cleo/app-kit/ui';
 import { toast } from '@cleo/app-kit/feedback/toastStore';
 import { useCreatorEngine } from '../../app/CreatorEngine';
+import { creatorZoomContext } from '../../app/zoomPick';
 import { CreatorWorkspace, ViewportOverlay } from '../../app/workspace';
 import { downloadAll } from '../../core/download';
 import { createCreatorAsset, useCreatorAsset } from '../../core/useCreatorAsset';
@@ -122,10 +123,10 @@ export function FoliageWorkspace() {
   useEffect(() => { stageRef.current?.apply(stage); }, [stage]);
   useEffect(() => { stageRef.current?.setLod(lodView); }, [lodView]);
   useEffect(() => {
-    if (!camera) return;
-    orbit.current = installOrbitCamera(camera, frameBox([10, 10, 10], 30));
+    if (!camera || !instance || !scene) return;
+    orbit.current = installOrbitCamera(camera, frameBox([10, 10, 10], 30), creatorZoomContext(instance, scene));
     return () => { orbit.current?.restore(); orbit.current = null; };
-  }, [camera]);
+  }, [camera, instance, scene]);
 
   // Regenerate on every edit, debounced; the client coalesces anything that arrives mid-build.
   const overrideImages = useMemo<Overrides>(() => {

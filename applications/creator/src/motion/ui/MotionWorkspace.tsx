@@ -6,6 +6,7 @@ import { promptDialog } from '@cleo/app-kit/feedback/dialogStore';
 import { getCreatorAsset, listCreatorAssets, newCreatorAssetId, type CreatorAssetMeta, type CreatorFile } from '@cleo/app-kit/creatorLibrary';
 import type { vec3 } from 'gl-matrix';
 import { useCreatorEngine } from '../../app/CreatorEngine';
+import { creatorZoomContext } from '../../app/zoomPick';
 import { CreatorWorkspace, ViewportOverlay } from '../../app/workspace';
 import { downloadAll } from '../../core/download';
 import { useCreatorAsset, writeCreatorAsset } from '../../core/useCreatorAsset';
@@ -234,10 +235,10 @@ export function MotionWorkspace() {
     o.frame(homeOrbit(stageRef.current?.bounds, hips ? [hips[0], hips[2]] : null));
   };
   useEffect(() => {
-    if (!camera) return;
-    orbit.current = installOrbitCamera(camera, homeOrbit());
+    if (!camera || !instance || !scene) return;
+    orbit.current = installOrbitCamera(camera, homeOrbit(), creatorZoomContext(instance, scene));
     return () => { orbit.current?.restore(); orbit.current = null; };
-  }, [camera]);
+  }, [camera, instance, scene]);
   useEffect(() => { if (frameTick) frame(); }, [frameTick]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // --- The saved assets: the motion and its subject (a Character) ---

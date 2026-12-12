@@ -115,6 +115,9 @@ How fast the Studio camera responds, as multipliers on its normal speeds.
 - **Fly speed** — how fast it flies, pans and lifts (WASD/QE, right-drag).
 - **Look sensitivity** — how fast it turns with the mouse.
 - **Shift speed-up** — how much faster it flies, pans and zooms while Shift is held: 4× by default.
+- **Zoom to the cursor** — the wheel zooms toward whatever the pointer is over, easing there, by a share of the
+  distance to it, so a small thing close by is approached and never flown past. On by default. Off: each wheel
+  step moves the camera a fixed distance straight ahead (and the 2D view zooms in instant steps).
 
 **Gizmo snapping**
 

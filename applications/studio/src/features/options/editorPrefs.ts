@@ -29,6 +29,11 @@ export interface EditorPrefs {
   cameraLookSensitivity: number;
   /** How much faster the Studio camera flies, pans and dollies while Shift is held. */
   cameraBoost: number;
+  /**
+   * The wheel zooms to the point under the cursor, easing there, by a share of the distance to it (app-kit
+   * engine/cursorZoom.ts). Off: a fixed step straight ahead, and instant 2D steps.
+   */
+  cameraCursorZoom: boolean;
   /** Alt-held gizmo snap steps. */
   snapTranslate: number;
   snapRotateDeg: number;
@@ -88,6 +93,7 @@ export const DEFAULT_EDITOR_PREFS: EditorPrefs = {
   cameraFlySpeed: 1,
   cameraLookSensitivity: 1,
   cameraBoost: 4,
+  cameraCursorZoom: true,
   snapTranslate: 1,
   snapRotateDeg: 15,
   snapScale: 0.1,
@@ -138,6 +144,7 @@ export function parseEditorPrefs(raw: unknown): EditorPrefs {
     cameraFlySpeed: pos(o.cameraFlySpeed, d.cameraFlySpeed, 0.05, 50),
     cameraLookSensitivity: pos(o.cameraLookSensitivity, d.cameraLookSensitivity, 0.05, 10),
     cameraBoost: pos(o.cameraBoost, d.cameraBoost, 1, 20),
+    cameraCursorZoom: o.cameraCursorZoom !== false,
     snapTranslate: pos(o.snapTranslate, d.snapTranslate),
     snapRotateDeg: pos(o.snapRotateDeg, d.snapRotateDeg, 0.1, 180),
     snapScale: pos(o.snapScale, d.snapScale),

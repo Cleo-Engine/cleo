@@ -78,7 +78,9 @@ Every tool is laid out the same way, so what you learn in one carries to the oth
   (Motion poses the figure in the viewport, its keys on the Timeline).
 - **Viewport** — the live preview. Numbers top-left; the **Stage** menu, the tool's controls and
   **Frame** top-right. **F** frames the asset in every tool. Left-drag turns the view, right- or
-  middle-drag pans it, the wheel zooms. As in the Editor, a drag captures the mouse once it has moved a
+  middle-drag pans it, the wheel zooms toward what the pointer is over, easing there and slowing as it closes in,
+  so a leaf or a finger can be looked at close up without flying past it. In the World a scale bar bottom-right
+  shows how long a length on screen is, in metres. As in the Editor, a drag captures the mouse once it has moved a
   few pixels (the cursor hides and the drag runs past the panel's edge) and lets it go when the button
   comes up; a right-click never opens the browser's menu over the view.
 - **Right dock** — **Parameters** first, with the preset name, **Reset** and **Presets ▾** at its top,

@@ -83,6 +83,7 @@ import { rect2DOf } from "./gizmo/rect2DTargets";
 import { cellSnapFor } from "../utils/gridCells2D";
 import { effectiveGizmoMode2D, transformCaps2DOf } from "./viewport/transformCaps2D";
 import ZoomReadout from "./viewport/ZoomReadout";
+import ViewScaleBar from "./viewport/ViewScaleBar";
 import RoomLabels2D from "./viewport/RoomLabels2D";
 import { useDebugVisibility } from "./DebugVisibilityContext";
 import { twoDOf } from "./options/projectSettings";
@@ -1283,6 +1284,10 @@ export default function EngineViewport() {
             <ZoomReadout instance={instance} scene={editorScene} ppu={artPpuOfView} selectedNode={selectedNode}
                 enabled={overRender && !isPlayMode && viewDimension === '2D' && (editorMode === 'scene' || editorMode === 'template' || editorMode === 'tilemap')}
                 raised={editorMode === 'tilemap'} />
+            {/* How many metres a length on screen is, at the depth the view is centred on, bottom-right: scale stays
+                readable with the grid hidden. */}
+            {overRender && !isPlayMode && (editorMode === 'scene' || editorMode === 'template') &&
+                <ViewScaleBar instance={instance} viewportRef={viewportRef} raised={viewDimension === '2D'} />}
             {/* Each 2D room's name at its top-left corner, where a click selects it; with the Studio icons. */}
             <RoomLabels2D instance={instance} scene={editorScene} viewportRef={viewportRef}
                 enabled={!!overRender && !isPlayMode && viewDimension === '2D' && visibility.icons.editor

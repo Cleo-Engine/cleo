@@ -48,7 +48,7 @@ export { Slider, sliderFill } from './Slider';
 export {
   Glyph, DiceIcon, BoltIcon, LinkIcon, PlayIcon, PauseIcon, RestartIcon, StopIcon, LoopIcon, StepBackIcon,
   StepForwardIcon, ToStartIcon, ToEndIcon, PilotIcon, SnapIcon, FilmIcon, BookIcon, WhatsThisIcon,
-  ChevronLeftIcon, ChevronRightIcon, SidebarIcon, HomeIcon, CloseIcon, CopyIcon, SearchIcon, ImageIcon, HashIcon,
+  ChevronLeftIcon, ChevronRightIcon, ChevronDownIcon, SidebarIcon, HomeIcon, CloseIcon, CopyIcon, SearchIcon, ImageIcon, HashIcon,
   UpdateIcon, RestartUpdateIcon, FlaskIcon, DesktopIcon, DownloadIcon, PlaceIcon, ExternalLinkIcon, CheckCircleIcon, LockIcon, UnlockIcon,
   SpeakerIcon, MuteIcon, SoloIcon, BusIcon, SendIcon, DuckIcon, SnapshotIcon, MarkerIcon, StingerIcon, WaveformIcon,
   MeterIcon, MetronomeIcon, CaptionIcon, OnsetIcon, AccountIcon, SignOutIcon, WarningIcon, KeyboardIcon, FollowIcon, FitWidthIcon,

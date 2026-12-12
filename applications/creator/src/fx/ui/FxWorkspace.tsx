@@ -4,6 +4,7 @@ import { Toggle } from '@cleo/app-kit/ui';
 import { readBackendPreference, writeBackendPreference } from '@cleo/app-kit/renderer/backendPreference';
 import { toast } from '@cleo/app-kit/feedback/toastStore';
 import { useCreatorEngine } from '../../app/CreatorEngine';
+import { creatorZoomContext } from '../../app/zoomPick';
 import { CreatorWorkspace, PanelBody, PanelHeader, SchemaSections, ViewportOverlay } from '../../app/workspace';
 import { sectionPresets } from './sectionPresets';
 import { downloadAll } from '../../core/download';
@@ -155,7 +156,7 @@ export function FxWorkspace() {
   // anything down.
   const liquid = params.medium === 'liquid';
   useEffect(() => {
-    if (!scene || !camera) return;
+    if (!scene || !camera || !instance) return;
     const volume = showFxVolume(scene);
     node.current = volume;
     volume.shading = liquid ? 'liquid' : 'gas';
@@ -171,7 +172,7 @@ export function FxWorkspace() {
       stage.current?.updateShadow(sim.shadowTexture, sim.shadowPlacement());
       stage.current?.updateFloorDecal(sim instanceof LiveLiquid ? sim.floorDecal() : null);
     };
-    orbit.current ??= installOrbitCamera(camera, frameBox(volume.size, 20, stageRef.current.regionOffset ?? [0, 0, 0]));
+    orbit.current ??= installOrbitCamera(camera, frameBox(volume.size, 20, stageRef.current.regionOffset ?? [0, 0, 0]), creatorZoomContext(instance, scene));
     return () => {
       sim.dispose();
       volume.onUpdate = () => { /* the simulation is gone; the volume holds its last frame */ };

@@ -213,6 +213,13 @@ describe('editor preferences', () => {
     expect(p).toEqual(DEFAULT_EDITOR_PREFS);
   });
 
+  it('zooms to the cursor unless turned off', () => {
+    expect(DEFAULT_EDITOR_PREFS.cameraCursorZoom).toBe(true);
+    expect(parseEditorPrefs({}).cameraCursorZoom).toBe(true);
+    expect(parseEditorPrefs({ cameraCursorZoom: 'no' }).cameraCursorZoom).toBe(true);
+    expect(parseEditorPrefs({ cameraCursorZoom: false }).cameraCursorZoom).toBe(false);
+  });
+
   it('only accepts a bare program name as the external editor command', () => {
     expect(parseEditorPrefs({ externalEditorCommand: 'cursor' }).externalEditorCommand).toBe('cursor');
     expect(parseEditorPrefs({ externalEditorCommand: 'code-insiders' }).externalEditorCommand).toBe('code-insiders');
