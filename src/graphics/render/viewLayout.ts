@@ -44,6 +44,12 @@ export interface ViewPane {
     realtime: boolean;
     /** The primary view's culling, shown in this pane while it is a preview. Absent: none. */
     culling?: PaneCulling;
+    /**
+     * The MAIN pane: the one a reference picture behind the scene belongs to (EditorOverlays
+     * `referenceBackdrop`), drawn there whether it is the primary view or a preview, and nowhere else. At most
+     * one pane; with none flagged, the primary view is the main one.
+     */
+    main?: boolean;
 }
 
 /** How the canvas is split. `panes` is row-major, `cols * rows` long. */
@@ -76,6 +82,12 @@ export function paneRects(width: number, height: number, cols: number, rows: num
  */
 export function paneViewport(rect: PaneRect, targetHeight: number, originTopLeft: boolean): [number, number, number, number] {
     return [rect.x, originTopLeft ? rect.y : targetHeight - rect.y - rect.h, rect.w, rect.h];
+}
+
+/** The index of `layout`'s main pane (ViewPane.main): the flagged one, else the primary. */
+export function mainPaneOf(layout: ViewLayout): number {
+    const flagged = layout.panes.findIndex(p => p.main);
+    return flagged >= 0 ? flagged : layout.primary;
 }
 
 /** True when `layout` describes a real split: more than one pane, the right count, a primary in range. */

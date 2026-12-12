@@ -28,6 +28,12 @@ export interface FrameView {
      */
     preview: boolean;
     /**
+     * Whether the view being drawn is the split viewport's MAIN pane (render/viewLayout.ts `ViewPane.main`):
+     * the editing view unless another pane is flagged main, that pane while its preview renders. Always true
+     * unsplit. Only what belongs to one framing reads it (the reference backdrop).
+     */
+    mainPane: boolean;
+    /**
      * While a preview renders, what of the editing view's culling it shows (render/viewLayout.ts
      * `PaneCulling`), or null. Visibility, foliage and the light grid read it; null outside a preview.
      */
@@ -153,6 +159,7 @@ export function createFrameView(): FrameView {
         frameIndex: 0,
         capturing: false,
         preview: false,
+        mainPane: true,
         previewCulling: null,
         lodEye: vec3.create(),
         cubeFace: false,

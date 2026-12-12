@@ -2,7 +2,7 @@
 // `Glyph` (24-unit viewBox, currentColor, sized by its container), so they tint with the button they sit in.
 
 import type React from 'react';
-import { Glyph } from '@cleo/app-kit/ui';
+import { Glyph } from '../ui';
 import type { PaneLayout, PanePreset } from './paneState';
 
 type Icon = () => React.ReactElement;
