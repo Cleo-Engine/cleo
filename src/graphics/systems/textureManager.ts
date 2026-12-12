@@ -1,4 +1,5 @@
 import { loadImage } from "../imageLoad";
+import { isTga, tgaToPng } from '../utils/tga';
 import { CubemapFaces, Texture, TextureConfig } from "../texture";
 import { parseBase64DataUri } from "../../core/base64";
 import { Logger } from "../../core/logger";
@@ -226,6 +227,17 @@ export class TextureManager {
 
     /** Decode compressed bytes into an already-registered texture, retaining them for serialization. */
     private _decodeInto(texture: Texture, identifier: string, bytes: Uint8Array, mime: string): void {
+        // No browser decodes a TGA: it becomes a PNG first, and the texture keeps the PNG (utils/tga.ts).
+        if (isTga(bytes, mime)) {
+            this._beginLoad();
+            void tgaToPng(bytes).then(png => {
+                if (this._textures.get(identifier) !== texture) return;   // removed or replaced meanwhile
+                if (png) this._decodeInto(texture, identifier, png, 'image/png');
+                else { Logger.warn('Could not read a TGA texture', 'Texture'); this._textures.delete(identifier); }
+            }, () => { Logger.warn('Could not read a TGA texture', 'Texture'); this._textures.delete(identifier); })
+                .finally(() => this._endLoad());
+            return;
+        }
         texture.setSource(bytes, mime);
 
         // Cast: a Uint8Array is a valid BlobPart at runtime, but lib.dom's type is narrower.
