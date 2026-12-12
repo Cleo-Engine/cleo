@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { deflateSync } from 'node:zlib';
-import { applyFbxBlendShapes, channelMorphNames, readFbxBlendShapes, FBX_TICKS_PER_SECOND } from '../src/graphics/utils/fbxBlendShapes';
+import { applyFbxBlendShapes, channelMorphNames, fbxMeshFor, fbxMorphTargetsFor, readFbxBlendShapes, FBX_TICKS_PER_SECOND } from '../src/graphics/utils/fbxBlendShapes';
 import { morphTargetsFromDense } from '../src/animation/morphTargets';
 import type { GltfParseResult } from '../src/graphics/utils/gltfLoader';
 
@@ -11,7 +11,7 @@ import type { GltfParseResult } from '../src/graphics/utils/gltfLoader';
  */
 
 type Prop = { t: 'I'; v: number } | { t: 'L'; v: number } | { t: 'D'; v: number } | { t: 'S'; v: string }
-    | { t: 'd' | 'f' | 'l'; v: number[]; deflate?: boolean };
+    | { t: 'd' | 'f' | 'l' | 'i'; v: number[]; deflate?: boolean };
 interface Rec { name: string; props: Prop[]; children?: Rec[] }
 
 const I = (v: number): Prop => ({ t: 'I', v }), L = (v: number): Prop => ({ t: 'L', v }), D = (v: number): Prop => ({ t: 'D', v });
@@ -27,9 +27,10 @@ function propBytes(p: Prop): Uint8Array {
     else if (p.t === 'D') { const b = new DataView(new ArrayBuffer(8)); b.setFloat64(0, p.v, true); push(b.buffer); }
     else if (p.t === 'S') { const s = enc.encode(p.v); const b = new DataView(new ArrayBuffer(4)); b.setUint32(0, s.length, true); push(b.buffer); push(s); }
     else {
-        const size = p.t === 'f' ? 4 : 8;
+        const size = p.t === 'f' || p.t === 'i' ? 4 : 8;
         const raw = new DataView(new ArrayBuffer(p.v.length * size));
-        p.v.forEach((x, i) => p.t === 'f' ? raw.setFloat32(i * size, x, true) : p.t === 'd' ? raw.setFloat64(i * size, x, true) : raw.setBigInt64(i * size, BigInt(Math.round(x)), true));
+        p.v.forEach((x, i) => p.t === 'f' ? raw.setFloat32(i * size, x, true) : p.t === 'i' ? raw.setInt32(i * size, x, true)
+            : p.t === 'd' ? raw.setFloat64(i * size, x, true) : raw.setBigInt64(i * size, BigInt(Math.round(x)), true));
         const data = p.deflate ? new Uint8Array(deflateSync(new Uint8Array(raw.buffer))) : new Uint8Array(raw.buffer);
         const head = new DataView(new ArrayBuffer(12));
         head.setUint32(0, p.v.length, true); head.setUint32(4, p.deflate ? 1 : 0, true); head.setUint32(8, data.length, true);
@@ -157,5 +158,89 @@ describe('FBX blend shapes', () => {
         applyFbxBlendShapes(parsed, info);
         expect(parsed.animations.map(a => a.name)).toEqual(['Walk', 'Run', 'Take 001']);
         expect(await readFbxBlendShapes(new Uint8Array(64))).toBeNull();
+    });
+});
+
+/**
+ * Two quads whose shared edge is split (control points 1/4 and 2/7 sit at the same positions, as lips that touch
+ * do), with shapes that move control points by their own offsets: jawOpen moves 1 (and 5, and 0 by float noise),
+ * smile has an in-between.
+ */
+function shaped(): Uint8Array {
+    const shape = (id: number, label: string, indexes: number[], offsets: number[]): Rec => ({
+        name: 'Geometry', props: [L(id), name(label, 'Geometry'), S('Shape')], children: [
+            { name: 'Indexes', props: [{ t: 'i', v: indexes }] },
+            { name: 'Vertices', props: [{ t: 'd', v: offsets, deflate: true }] },
+        ] });
+    return fbx([
+        { name: 'Objects', props: [], children: [
+            { name: 'Geometry', props: [L(10), name('Lips', 'Geometry'), S('Mesh')], children: [
+                { name: 'Vertices', props: [{ t: 'd', v: [0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0, 1, 0, 0, 2, 0, 0, 2, 1, 0, 1, 1, 0] }] },
+                { name: 'PolygonVertexIndex', props: [{ t: 'i', v: [0, 1, 2, ~3, 4, 5, 6, ~7] }] },
+            ] },
+            { name: 'Model', props: [L(20), name('Lips', 'Model'), S('Mesh')] },
+            { name: 'Deformer', props: [L(30), name('blendShape1', 'Deformer'), S('BlendShape')] },
+            { name: 'Deformer', props: [L(31), name('jawOpen', 'SubDeformer'), S('BlendShapeChannel')] },
+            { name: 'Deformer', props: [L(32), name('smile', 'SubDeformer'), S('BlendShapeChannel')], children: [
+                { name: 'FullWeights', props: [{ t: 'd', v: [50, 100] }] },
+            ] },
+            shape(40, 'jawOpen', [0, 1, 5], [1e-9, 0, 0, 0, 0, 1, 0, 0, 2]),
+            shape(41, 'smile_half', [2], [0.5, 0, 0]),
+            shape(42, 'smile', [2], [1, 0, 0]),
+        ] },
+        { name: 'Connections', props: [], children: [
+            C('OO', 10, 20), C('OO', 30, 10), C('OO', 31, 30), C('OO', 32, 30), C('OO', 40, 31), C('OO', 41, 32), C('OO', 42, 32),
+        ] },
+    ]);
+}
+
+/** The two quads as a conversion writes them: unwelded triangles, (0,1,2) (0,2,3) then (4,5,6) (4,6,7). */
+function converted(mirror = 1, shift = 0) {
+    const points = [[0, 0, 0], [1, 0, 0], [1, 1, 0], [0, 1, 0], [1, 0, 0], [2, 0, 0], [2, 1, 0], [1, 1, 0]];
+    const corners = [0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7];
+    return {
+        positions: corners.flatMap(c => [mirror * points[c][0] + shift, points[c][1], points[c][2]]),
+        indices: corners.map((_, i) => i),
+    };
+}
+
+describe('FBX blend shape deltas', () => {
+    const deltaOf = (t: { names: string[]; offsets: Uint32Array; vertices: Uint32Array; deltas: Float32Array }, morph: string, v: number) => {
+        const k = t.names.indexOf(morph);
+        for (let e = t.offsets[k]; e < t.offsets[k + 1]; e++) if (t.vertices[e] === v) return Array.from(t.deltas.subarray(e * 3, e * 3 + 3));
+        return [0, 0, 0];
+    };
+
+    it('reads each shape\'s control points and offsets, and the mesh\'s control points and polygons', async () => {
+        const mesh = (await readFbxBlendShapes(shaped()))!.meshes[0];
+        expect(mesh.controlPoints!.length).toBe(24);
+        expect(Array.from(mesh.polygons!)).toEqual([0, 1, 2, ~3, 4, 5, 6, ~7]);
+        expect(Array.from(mesh.channels[0].shapes![0].indexes)).toEqual([0, 1, 5]);
+        expect(mesh.channels[1].shapes!.length).toBe(2);
+    });
+
+    it('carries each control point\'s offset onto every converted copy of it, telling apart points that share a position', async () => {
+        const info = (await readFbxBlendShapes(shaped()))!;
+        const { positions, indices } = converted();
+        const { targets, mirrored } = fbxMorphTargetsFor(fbxMeshFor('Lips', info)!, positions, indices)!;
+        expect(mirrored).toBe(false);
+        expect(targets.names).toEqual(['jawOpen', 'smile@50', 'smile']);
+        expect(deltaOf(targets, 'jawOpen', 1)).toEqual([0, 0, 1]);     // control point 1, in the first quad
+        expect(deltaOf(targets, 'jawOpen', 6)).toEqual([0, 0, 0]);     // control point 4: same place, the other quad
+        expect(deltaOf(targets, 'jawOpen', 7)).toEqual([0, 0, 2]);     // control point 5
+        expect(deltaOf(targets, 'jawOpen', 0)).toEqual([0, 0, 0]);     // float noise left out
+        expect(deltaOf(targets, 'smile@50', 2)).toEqual([0.5, 0, 0]);
+        expect(deltaOf(targets, 'smile', 4)).toEqual([1, 0, 0]);       // control point 2's second copy
+        expect(deltaOf(targets, 'smile', 11)).toEqual([0, 0, 0]);      // control point 7 shares 2's place, not its shape
+    });
+
+    it('matches a mesh mirrored in x, its offsets mirrored too, and gives up on one that does not match', async () => {
+        const mesh = (await readFbxBlendShapes(shaped()))!.meshes[0];
+        const mirrored = converted(-1);
+        const result = fbxMorphTargetsFor(mesh, mirrored.positions, mirrored.indices)!;
+        expect(result.mirrored).toBe(true);
+        expect(deltaOf(result.targets, 'smile', 2)).toEqual([-1, 0, 0]);
+        const moved = converted(1, 0.5);
+        expect(fbxMorphTargetsFor(mesh, moved.positions, moved.indices)).toBeNull();
     });
 });

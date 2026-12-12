@@ -43,8 +43,8 @@ export { readFbxTextures, isBinaryFbx, fbxBaseName } from "./graphics/utils/fbxE
 export type { FbxTextureInfo, FbxEmbeddedImage, FbxMaterialTextures } from "./graphics/utils/fbxEmbedded";
 // Import tools for morphs: the weld that carries them, and an FBX's blend-shape names and animation.
 export { weldWithMorphs, completeMorphNormals, type WeldedMesh } from "./animation/morphImport";
-export { readFbxBlendShapes, applyFbxBlendShapes, applyFbxTakes, channelMorphNames, FBX_TICKS_PER_SECOND } from "./graphics/utils/fbxBlendShapes";
-export type { FbxBlendShapeInfo, FbxBlendShapeMesh, FbxBlendShapeChannel, FbxBlendShapeTake } from "./graphics/utils/fbxBlendShapes";
+export { readFbxBlendShapes, applyFbxBlendShapes, applyFbxTakes, channelMorphNames, fbxMeshFor, fbxMorphTargetsFor, FBX_TICKS_PER_SECOND } from "./graphics/utils/fbxBlendShapes";
+export type { FbxBlendShapeInfo, FbxBlendShapeMesh, FbxBlendShapeChannel, FbxBlendShapeTake, FbxShapeDeltas } from "./graphics/utils/fbxBlendShapes";
 export { GLTFLoader } from "./graphics/utils/gltfLoader";
 export type { GltfParseResult, GltfMeshDescriptor, GltfMaterialDescriptor, GltfImageSource } from "./graphics/utils/gltfLoader";
 // The import rules every model route runs (graphics/utils/importMaterialRules.ts), and the pieces they are made of.
