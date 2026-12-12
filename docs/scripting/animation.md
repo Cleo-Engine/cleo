@@ -672,6 +672,7 @@ face.asset: string                                              // the face used
 face.controls: string[]                                         // the controls the face binds
 face.has(control: string): boolean
 face.valueOf(control: string): number                           // this frame's value, everything mixed
+face.setSpeech(visemes: Map<string, number> | null): void       // what the mouth says now (lip sync); null: done
 ```
 
 ```ts

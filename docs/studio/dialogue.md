@@ -34,7 +34,7 @@ Who speaks. **+** adds one.
 
 | Setting | Meaning |
 |---|---|
-| **At node** | The name of the node the speaker's voice comes from (the character), when the Dialogue node is spatial; empty: the Dialogue node itself. |
+| **At node** | The speaker's node (the character), by name or name path (`Guard`, `Town/Guard`): looked for under the Dialogue node's parent first, then anywhere in the scene. The voice comes from there when the Dialogue node is spatial, and the character's [face](faces.md) says the lines. Empty: the Dialogue node itself, and no face. |
 
 A speaker's colour is the colour of its name in captions.
 
@@ -49,6 +49,22 @@ The selected line.
 | **Caption** | What is said, as captions show it (the whole line, when it has no segments). |
 | **Event** | An event the line fires as it starts: `Reveal` on the node's channel (`@onEvent('dialogue:Reveal')`), or `fx:Reveal` on another. |
 | **Hold** | Seconds a line without a voice shows for. |
+
+## Lip sync
+
+A speaker whose node has a [Face node](faces.md#the-face-node) says each line with its mouth. A line can be **baked**:
+its voice is read for the mouth shapes it makes (closed for M, B and P, wide open for "ah", rounded, puckered, teeth on
+the lip for F and V, and so on), each timed, and its caption's words guide the reading. The face makes each shape with
+its visemes, eased from one to the next, over whatever else its mouth is doing (its **Mouth blend** says how much
+speech takes over). A line never baked still moves: the jaw opens as loud as the voice is.
+
+Baking happens in Studio, once per line; a game plays the baked shapes and needs nothing else. The first bake of a
+session loads the speech reader (about 40 MB) and takes a few seconds; later ones are quick. It reads English best.
+
+| Setting | Meaning |
+|---|---|
+| **Lip sync** | In the **Dialogue** section: how many voiced lines are not baked (or were baked from another voice or other words), and **Bake all** to bake them. |
+| **Mouth** | In the **Line** section: the selected line's mouth: not baked, how many shapes it was baked into, or baked from another voice or other words (bake it again). **Bake** bakes it; ✕ clears it. A mouth baked from another voice than the line's is not used: the jaw follows the voice instead. |
 
 ## The Dialogue node
 

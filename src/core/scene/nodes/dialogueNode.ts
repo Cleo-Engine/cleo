@@ -7,6 +7,9 @@ import { DIALOGUE_CHANNEL, eventChannelOr, fireAudioEvent, type DialogueEventInf
 import { defaultDialogue, dialogueLine, parseDialogue, type DialogueData, type DialogueLine } from "../../../audio/dialogue/dialogueData";
 import { captionAt, lineDuration } from "../../../audio/dialogue/dialogueTimeline";
 import { clamp01, finiteOr } from "../../math";
+import { resolveNodePath } from "./nodePath";
+import { mouthAt, voiceKey } from "../../../animation/face/mouthShapes";
+import type { FaceController } from "../../../animation/faceController";
 
 export interface DialogueNodeOptions {
     /** The `.dialogue` asset it was copied from (Studio's link); the copy in `dialogue` is what plays. */
@@ -33,6 +36,8 @@ interface Playing {
     elapsed: number;
     duration: number;
     caption: number | null;
+    /** The speaker's face, which says the line (null: none, or nothing to say it with). */
+    face: FaceController | null;
 }
 
 /**
@@ -123,6 +128,7 @@ export class DialogueNode extends Node {
             t = Math.max(0, sound.seek(p.voice) - (cut?.start ?? 0));
         }
         if (p.caption !== null) captionStore.update(p.caption, captionAt(p.line, t));
+        if (p.face) this._say(p, t, sound);
         const voiceDone = !sound || p.voice === null || !sound.voiceAlive(p.voice);
         if (p.elapsed >= p.duration && voiceDone) this._endLine();
     }
@@ -184,6 +190,7 @@ export class DialogueNode extends Node {
     /** Stop: the voice cut, the caption gone. `announce` fires DialogueEnd (when it was playing). */
     public stop(announce = true): void {
         const p = this._playing;
+        this._quiet(p);
         if (p) {
             const sound = p.sampleId ? AudioManager.Instance.getSound(p.sampleId) : undefined;
             if (sound && p.voice !== null) sound.stopVoice(p.voice, 0.05);
@@ -204,11 +211,46 @@ export class DialogueNode extends Node {
 
     private _speakerOf(line: DialogueLine) { return this._dialogue.speakers.find(s => s.id === line.speaker) ?? null; }
 
+    /** A speaker's node: its path under this node's parent, else anywhere in the scene. */
+    private _speakerNode(path: string): Node | null {
+        if (!path) return null;
+        const near = this.parent ? resolveNodePath(this.parent, path) : null;
+        return near ?? (this._scene ? resolveNodePath(this._scene.root, path) : null);
+    }
+
+    private readonly _mouth = new Map<string, number>();
+
+    /**
+     * The speaker's face says the line `t` seconds into its voice: the mouth shapes baked for it, else (a line never
+     * baked) the jaw opening as loud as the voice is.
+     */
+    private _say(p: Playing, t: number, sound: ReturnType<typeof AudioManager.Instance.getSound>): void {
+        // A mouth baked from another voice than the line's now says other sounds: the voice's loudness says more.
+        const mouth = p.line.mouth;
+        const fits = mouth && (!mouth.voice || mouth.voice === voiceKey(p.line.sampleId, p.line.slice));
+        if (mouth && fits) mouthAt(mouth, t, this._mouth);
+        else {
+            this._mouth.clear();
+            if (sound && p.voice !== null && sound.voiceAlive(p.voice)) {
+                const level = sound.voiceLevel(p.voice) / Math.max(1e-3, this._volume);
+                const open = clamp01((level - 0.04) * 2.2);
+                if (open > 0) this._mouth.set('viseme_aa', open);
+            }
+        }
+        p.face!.setSpeech(this._mouth);
+    }
+
+    /** The line's speaker stops saying it. */
+    private _quiet(p: Playing | null): void {
+        p?.face?.setSpeech(null);
+    }
+
     private _startLine(index: number): void {
         const line = this._dialogue.lines[index];
         if (!line) { this._finish(); return; }
         this._last = index;
         const speaker = this._speakerOf(line);
+        const speakerNode = speaker ? this._speakerNode(speaker.node) : null;
         const sound = line.sampleId ? AudioManager.Instance.getSound(line.sampleId) : undefined;
         let voice: number | null = null;
         let voiceSeconds = 0;
@@ -216,16 +258,13 @@ export class DialogueNode extends Node {
             const cut = line.slice ? sound.slices.find(s => s.name === line.slice) : undefined;
             voiceSeconds = cut ? cut.end - cut.start : sound.duration;
             let at: ArrayLike<number> | null = null;
-            if (this.spatial) {
-                const named = speaker?.node ? this._scene?.getNodesByName(speaker.node)[0] : undefined;
-                at = (named ?? this).worldPosition;
-            }
+            if (this.spatial) at = (speakerNode ?? this).worldPosition;
             voice = AudioManager.Instance.playAt(line.sampleId, at, { slice: line.slice, volume: this._volume });
         }
         const caption = this.captions && (line.text || line.segments.length)
             ? captionStore.show(captionAt(line, 0), { kind: 'dialogue', ...(speaker ? { speaker: speaker.name, color: speaker.color } : {}) })
             : null;
-        this._playing = { index, line, sampleId: line.sampleId, voice, elapsed: 0, duration: lineDuration(line, voiceSeconds), caption };
+        this._playing = { index, line, sampleId: line.sampleId, voice, elapsed: 0, duration: lineDuration(line, voiceSeconds), caption, face: speakerNode?.face ?? null };
         this._fire('Line', line, index);
         if (line.event) this._fire(line.event, line, index);
     }
@@ -233,6 +272,7 @@ export class DialogueNode extends Node {
     private _endLine(): void {
         const p = this._playing;
         if (!p) return;
+        this._quiet(p);
         if (p.caption !== null) captionStore.remove(p.caption);
         const sound = p.sampleId ? AudioManager.Instance.getSound(p.sampleId) : undefined;
         if (sound && p.voice !== null && sound.voiceAlive(p.voice)) sound.stopVoice(p.voice, 0.05);

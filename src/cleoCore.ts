@@ -40,6 +40,8 @@ export { parseFaceDef, flattenFace, compileFace, createFaceOutput, FACE_DEFAULTS
 export type { FaceDef, FaceControlDef, FacePoseBind, FacePoseBone, FaceLookDef, FaceLifeDef, FaceOverride, CompiledFace, FaceOutput, FaceBoneDelta } from "./animation/face/faceDef";
 export { controlOfMorph, controlsOfMorphs, faceFromMorphNames, faceBonesOf, faceFit, wordsOf, STANDARD_FACE_ID, STANDARD_COMPOSITES } from "./animation/face/faceAuto";
 export { FaceLibrary, faceLibrary } from "./animation/face/faceLibrary";
+export { MOUTH_SHAPES, MOUTH_SHAPE_VISEMES, mouthFromCues, mouthAt, parseLineMouth, voiceKey } from "./animation/face/mouthShapes";
+export type { MouthShape, LineMouth } from "./animation/face/mouthShapes";
 export type { ModelGeometryHit } from "./core/scene/nodes/modelNode";
 // Device entry points. Exported so an embedder — or a test that has to construct a Model, which
 // allocates GPU buffers in its constructor — can stand up a context without reaching into src/.
