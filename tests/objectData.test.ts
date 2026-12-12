@@ -5,7 +5,7 @@ import { resolveIncludes } from '../tools/shaderIncludes.mjs';
 import { translateWgsl } from '../tools/wgslTranslate.mjs';
 import {
     OBJECT_TABLE_WIDTH, OBJECT_TABLE_WIDTH_SHIFT, OBJECT_RECORD_TEXELS, OBJECT_RECORD_SHIFT, OBJECT_RECORD_FLOATS,
-    PALETTE_RECORDS, dissolveOf, packObjectRecord, uploadRects,
+    PALETTE_RECORDS, MAX_SKIN_JOINTS, dissolveOf, packObjectRecord, paletteRecords, uploadRects,
 } from '../src/graphics/objectData';
 import { ObjectTable, type ObjectTableBackend } from '../src/graphics/objectTable';
 
@@ -27,6 +27,19 @@ describe('object record layout', () => {
         expect(1 << OBJECT_RECORD_SHIFT).toBe(OBJECT_RECORD_TEXELS);
         expect(constant('OBJECT_RECORD_SHIFT')).toBe(OBJECT_RECORD_SHIFT);
         expect(Number.isInteger(PALETTE_RECORDS)).toBe(true);
+    });
+
+    // Every skinned program skips a bone id at or past its MAX_BONES: the engine's cap, not the old palette size.
+    it('caps bone ids at MAX_SKIN_JOINTS in every skinned shader', () => {
+        const root = join(__dirname, '..', 'src', 'graphics', 'shaders', 'wgsl');
+        const files = ['chunks/skinnedVertex.wgsl', 'chunks/basicSkinnedVertex.wgsl', 'chunks/translucentShadowCaster.wgsl',
+                       'shadowMapSkinned.wgsl', 'shadowMapSkinnedCutout.wgsl', 'shadowMapBasicSkinnedCutout.wgsl',
+                       'objectVelocitySkinned.wgsl', 'objectVelocityBasicSkinned.wgsl'];
+        for (const file of files) {
+            const src = readFileSync(join(root, file), 'utf-8');
+            expect(Number(/const MAX_BONES: i32 = (\d+);/.exec(src)![1]), file).toBe(MAX_SKIN_JOINTS);
+            expect(src, file).not.toMatch(/array<mat4x4<f32>, \d+>/);   // no bone uniform arrays: palettes live in the table
+        }
     });
 
     it('computes the dissolve exactly as setDissolve does', () => {
@@ -179,6 +192,25 @@ describe('ObjectTable bone palettes', () => {
         expect(table.palette(knight, pose(1))).toBe((1 + PALETTE_RECORDS) * OBJECT_RECORD_TEXELS);
         submit();
         expect(table.palette(knight, pose(1))).toBe(0);
+    });
+
+    it('makes a palette as long as the skeleton, zero past the pose it was given', () => {
+        const { table } = fakeBackend();
+        const owner = {};
+        const big = new Float32Array(102 * 16).fill(3);
+        expect(paletteRecords(102)).toBe(51);
+        expect(table.palette(owner, big, 102)).toBe(0);
+        expect(table.count).toBe(51);
+        expect(table.staging[101 * 16]).toBe(3);                    // the 102nd matrix is there
+        expect(table.palette(owner, big, 102)).toBe(0);             // reused unchanged
+        // A pose shorter than the palette: the matrices it does not cover are zero, never a stale one.
+        const short = new Float32Array(2 * 16).fill(5);
+        const texel = table.palette({}, short, 3);
+        const base = (texel / OBJECT_RECORD_TEXELS) * OBJECT_RECORD_FLOATS;
+        expect(table.staging[base + 31]).toBe(5);
+        expect(table.staging[base + 32]).toBe(0);
+        expect(table.staging[base + 47]).toBe(0);
+        expect(table.count).toBe(51 + paletteRecords(3));
     });
 
     it('never lets an object record share the palette written before it', () => {

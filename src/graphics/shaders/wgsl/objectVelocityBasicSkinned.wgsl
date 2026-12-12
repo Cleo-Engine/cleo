@@ -4,8 +4,9 @@
 // there — a family-specific program, picked at draw time — is the fix here.
 
 #include "./chunks/objectVelocity.wgsl"
+#include "./chunks/objectData.wgsl"
 
-const MAX_BONES: i32 = 100;
+const MAX_BONES: i32 = 1024;   // objectData.ts MAX_SKIN_JOINTS
 const MAX_BONE_INFLUENCE: i32 = 4;
 
 struct ObjectVelocitySkinnedUniforms {
@@ -17,8 +18,10 @@ struct ObjectVelocitySkinnedUniforms {
     u_prevModel: mat4x4<f32>,
     u_noBlur: f32,
     u_trueMotion: f32,
-    u_boneMatrices: array<mat4x4<f32>, 100>,
-    u_prevBoneMatrices: array<mat4x4<f32>, 100>,
+    // The texels this frame's and last frame's bone palettes start at in the per-object table
+    // (chunks/objectData.wgsl; ModelDraw.bindVelocityPalettes): as long as the skeleton, where a uniform
+    // array held 100 bones at most.
+    u_palettes: vec2<f32>,
 };
 @group(1) @binding(0) var<uniform> u_ov: ObjectVelocitySkinnedUniforms;
 
@@ -36,12 +39,14 @@ fn vs_main(
     var skinned = vec4<f32>(0.0);
     var prevSkinned = vec4<f32>(0.0);
 
+    let palette = u32(u_ov.u_palettes.x);
+    let prevPalette = u32(u_ov.u_palettes.y);
     for (var i = 0; i < MAX_BONE_INFLUENCE; i++) {
         let id = boneIds[i];
         if (id == -1) { continue; }
         if (id >= MAX_BONES) { continue; }
-        skinned += (u_ov.u_boneMatrices[id] * local) * weights[i];
-        prevSkinned += (u_ov.u_prevBoneMatrices[id] * prevLocal) * weights[i];
+        skinned += (objectBone(palette, id) * local) * weights[i];
+        prevSkinned += (objectBone(prevPalette, id) * prevLocal) * weights[i];
     }
 
     if (all(skinned == vec4<f32>(0.0))) {

@@ -26,6 +26,7 @@ import { ModelDraw } from './modelDraw';
 import { CustomMaterial } from '../material';
 import { usesVelocity } from '../systems/customShaders';
 import { renderNow } from './renderClock';
+import { MAX_SKIN_JOINTS } from '../objectData';
 import type { RenderSubsystems } from './subsystems';
 
 /** What TemporalPasses reads from the renderer that owns it: its own state, not another subsystem's. */
@@ -114,7 +115,8 @@ export class TemporalPasses {
     // previous frame is treated as absent — a node that was just spawned, unhidden, LOD-swapped or
     // teleported has no honest previous position, and inventing one draws a full-length streak across
     // the screen on the frame it appears.
-    private readonly _prevXform = new WeakMap<ModelNode, { world: mat4; bones: Float32Array | null; frame: number }>();
+    /** Per model, where it sat last frame: its world matrix and a skinned one's skinning matrices (`boneCount` of them). */
+    private readonly _prevXform = new WeakMap<ModelNode, { world: mat4; bones: Float32Array | null; boneCount: number; frame: number }>();
 
     // Terrain chunks are not in `_prevXform`: their history derives from their landscape's (see
     // LandscapeHistory), so ~1,000 chunk snapshots are not copied and compared every frame.
@@ -140,7 +142,6 @@ export class TemporalPasses {
     private readonly _uvPrevViewProjScratch: mat4 = mat4.create();
     private readonly _uvVmViewProjScratch: mat4 = mat4.create();
     private readonly _vmViewProj: mat4 = mat4.create();
-    private readonly _prevBoneScratch: Float32Array = new Float32Array(100 * 16);
 
     // Reused selection buffer for the object-velocity pass, so picking the movers allocates nothing.
     private readonly _velocityDrawList: ModelNode[] = [];
@@ -290,7 +291,7 @@ export class TemporalPasses {
             if (node.drawCulled) continue;
             let entry = this._prevXform.get(node);
             if (entry === undefined) {
-                entry = { world: mat4.create(), bones: null, frame: this._view.frameIndex };
+                entry = { world: mat4.create(), bones: null, boneCount: 0, frame: this._view.frameIndex };
                 this._prevXform.set(node, entry);
             }
             mat4.copy(entry.world, node.worldTransform);
@@ -298,12 +299,13 @@ export class TemporalPasses {
 
             const skin = TemporalPasses._skinOf(node);
             if (!skin) { entry.bones = null; continue; }
-            // Allocated on first use and reused after: 6.4KB per skinned node, and only for the ones
-            // that actually have a pose to remember.
-            if (!entry.bones) entry.bones = new Float32Array(100 * 16);
+            // Allocated on first use and reused after: 64 bytes a bone (6.4KB for most), and only for the ones that
+            // actually have a pose to remember. As many as the skeleton has: it becomes last frame's palette.
             const boneMatrices = node.animator!.getFinalBoneMatrices();
-            const n = Math.min(100, boneMatrices.length);
+            const n = Math.min(MAX_SKIN_JOINTS, boneMatrices.length);
+            if (!entry.bones || entry.bones.length !== n * 16) entry.bones = new Float32Array(n * 16);
             for (let i = 0; i < n; i++) entry.bones.set(boneMatrices[i], i * 16);
+            entry.boneCount = n;
         }
     }
 
@@ -636,13 +638,11 @@ export class TemporalPasses {
             this._shaderManager.setUniform('u_trueMotion', mode === 'objectOnly' ? 0 : 1);
 
             if (skin) {
-                // Fills ModelDraw.boneMatrixScratch with THIS frame's pose and uploads it as u_boneMatrices —
-                // which is also exactly the right PREVIOUS pose when there is no history to use.
-                this._sys.modelDraw.uploadBoneMatrices(shaderType, node);
+                // Both poses from the per-object table, as long as the skeleton: this frame's, and last frame's —
+                // or this frame's again when there is no history to use, which writes no motion.
                 const prev = this._prevXform.get(node);
                 const fresh = prev !== undefined && prev.frame === this._view.frameIndex - 1;
-                this._prevBoneScratch.set(fresh && prev!.bones ? prev!.bones : this._sys.modelDraw.boneMatrixScratch);
-                this._shaderManager.setUniform('u_prevBoneMatrices', this._prevBoneScratch);
+                this._shaderManager.setUniform('u_palettes', this._sys.modelDraw.bindVelocityPalettes(pass, pipeline, node, fresh ? prev : null));
             }
 
             // Velocity is per surface, not per material: a merged model is one draw over its whole

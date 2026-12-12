@@ -297,7 +297,6 @@ export class DecalPasses {
                 }
             } else {
                 this._shaderManager.setUniform('u_model', node.worldTransform);
-                if (skinned) modelDraw.uploadBoneMatrices(program, node);
             }
             // The submeshes that opt out, or the whole buffer when it has none.
             if (!model.hasSubmeshes) this._passes.recordDraw(pass, model.mesh, 0, 0, -1, row);

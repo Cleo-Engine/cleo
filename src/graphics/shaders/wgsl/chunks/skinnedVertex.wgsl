@@ -7,11 +7,11 @@
 #include "./objectData.wgsl"
 #include "./morphInput.wgsl"
 
-const MAX_BONES: i32 = 100;
+const MAX_BONES: i32 = 1024;   // objectData.ts MAX_SKIN_JOINTS
 const MAX_BONE_INFLUENCE: i32 = 4;
 
 // The world matrix, dissolve, camera-hole opt-in and the BONE PALETTE come from the per-object table
-// (chunks/objectData.wgsl): the palette is 100 matrices starting at the texel the record names, written
+// (chunks/objectData.wgsl): the palette is the skeleton's matrices starting at the texel the record names, written
 // once per submission rather than uploaded with every draw of every pass. The block keeps what is the
 // same for a whole pass — see chunks/modelVertex.wgsl for the member names.
 struct SkinnedTransform {

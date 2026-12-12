@@ -82,7 +82,7 @@ solvers.
 
 | Need | What exists | Where |
 |---|---|---|
-| Skinned pose | GPU linear-blend skinning. The animator's final bone matrices are available on the CPU | `chunks/skinnedVertex.wgsl`; `Animator.getFinalBoneMatrices()`; `Renderer._uploadBoneMatrices` |
+| Skinned pose | GPU linear-blend skinning. The animator's final bone matrices are available on the CPU | `chunks/skinnedVertex.wgsl`; `Animator.getFinalBoneMatrices()`; the palette in the per-object table (`ObjectTable.palette`) |
 | CPU skinning | **None.** No CPU path skins a vertex today | Phase 2 needs one for pinned or blended vertices |
 | Rewriting a mesh's vertices each frame | `Mesh.updateVertexData` (a fixed-size `writeBuffer`; terrain sculpting uses it) | `src/graphics/mesh.ts` |
 | Compute writing a vertex buffer | A `STORAGE \| VERTEX` buffer written by compute and read as instance data | `src/graphics/foliageGpuCulling.ts` |
