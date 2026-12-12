@@ -1,36 +1,20 @@
-// The GLSL parser behind the Shader Graph (@shaderfrog/glsl-parser, ISC). It is ~480 KB of generated parser, so
-// it is imported on demand, the first time a Shader Graph panel shows a custom material, like naga is.
+// Parsing for the Shader Graph (glslParser.ts), and the span helpers extract.ts cuts the source with.
+import { GlslParseError, parseGlslProgram } from './glslParser'
 import type { Span } from './types'
-
-type ParseFn = (src: string, options?: Record<string, unknown>) => any
-
-let parseFn: ParseFn | null = null
-let loading: Promise<void> | null = null
-
-/** Load the parser once. Resolves immediately when it is already in. */
-export function ensureGlslParser(): Promise<void> {
-  if (parseFn) return Promise.resolve()
-  loading ??= import('@shaderfrog/glsl-parser').then(m => { parseFn = m.parse as ParseFn })
-  return loading
-}
-
-export function glslParserReady(): boolean { return parseFn !== null }
 
 export interface GlslSyntaxProblem { message: string; line?: number; column?: number }
 
 /**
  * Parse a custom material's source. The prelude is not part of it, so prelude names (fragTexCoord, u_time,
- * getNormal…) are undeclared here: `quiet` keeps the parser from logging each one.
+ * getNormal…) are simply undeclared here: the parser checks syntax, never names or types.
  */
 export function parseGlsl(src: string): { ok: true; ast: any } | { ok: false; problem: GlslSyntaxProblem } {
-  if (!parseFn) throw new Error('parseGlsl before ensureGlslParser()')
   try {
-    return { ok: true, ast: parseFn(src, { quiet: true, includeLocation: true, stage: 'fragment' }) }
+    return { ok: true, ast: parseGlslProgram(src) }
   } catch (e: any) {
-    const start = e?.location?.start
-    // Peggy's message names every token it expected, which runs to a paragraph: the first sentence is the point.
-    const message = String(e?.message ?? e).split('\n')[0]
-    return { ok: false, problem: { message, line: start?.line, column: start?.column } }
+    if (!(e instanceof GlslParseError)) throw e
+    const start = e.location.start
+    return { ok: false, problem: { message: e.message, line: start.line, column: start.column } }
   }
 }
 

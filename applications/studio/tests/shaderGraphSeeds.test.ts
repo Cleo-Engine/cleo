@@ -1,7 +1,6 @@
-import { describe, it, expect, beforeAll } from 'vitest'
+import { describe, it, expect } from 'vitest'
 import { customSeedTemplate, customSeedUniforms } from 'cleo'
 import type { CustomBaseType, CustomRenderMode } from 'cleo'
-import { ensureGlslParser } from '../src/features/shaderGraph/glslParse'
 import { extractGraph } from '../src/features/shaderGraph/extract'
 import { applyGraphOp } from '../src/features/shaderGraph/edit'
 import { addEntries } from '../src/features/shaderGraph/nodeCatalog'
@@ -9,7 +8,6 @@ import { addEntries } from '../src/features/shaderGraph/nodeCatalog'
 // Every scaffold a new custom material starts from must open in the Shader Graph: the engine's own seeds are
 // the shaders users meet first, light loops and all.
 
-beforeAll(() => ensureGlslParser())
 
 const SEEDS: [CustomRenderMode, CustomBaseType][] = [
   ['forward', null], ['forward', 'basic'], ['forward', 'blinn_phong'], ['forward', 'pbr'],

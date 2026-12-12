@@ -835,14 +835,16 @@ The slot's caption turns into a warning when the bound image is not 2 : 1. Anoth
 but stretched.
 
 **Screen** mode makes the material a fullscreen post-processing pass, ordered within a camera's
-post chain. Screen materials run for the **active camera only**.
+post chain. Screen materials run for the **active camera only**. In its material tab a screen material is previewed
+over a plain grey stand-in of the preview shape (sphere, plane or box), as the preview camera's only post effect: the
+pass has the shape's depth, normals and shading to work on, and none of the project's own effects run with it.
 
 Set uniforms from script through the material's properties — see
 [Rendering (scripting)](../scripting/rendering.md#custom-materials).
 
 ## Shader Graph
 
-The **Shader Graph** panel, under the preview in a material tab, draws a custom material's shader as nodes, the way
+The **Shader Graph** panel, between the preview and Material in a material tab, draws a custom material's shader as nodes, the way
 Blender draws a shader tree. It is a second way to write the same shader, not a separate kind of material: the
 graph is read from the code in the inspector, and every change you make in the graph is written back into that
 code. Type in the code and the graph redraws; wire a node and the code changes. A material that uses a built-in

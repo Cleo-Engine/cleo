@@ -101,10 +101,12 @@ const OLD_DOCK_LAYOUT_KEYS = [
 // 39: Material mode's Shader Graph (shaderGraph), a custom shader's nodes, under the preview in the viewport's column.
 // A store at 32 to 38 is still read; only its Material tree is dropped (as 23 did for Options), rebuilding that mode
 // with the panel.
+// 40: the Shader Graph moved beside the preview (preview, graph and Material 1 : 3 : 1, the bottom strip under the
+// first two). A store at 32 to 39 is still read; only its Material tree is dropped again.
 // Addon dock tabs (layout/addonPanels.ts) do NOT move it: they are added and closed at runtime, the way the
 // Debugger is (syncAddonPanels), and every one of them is the one `addonPanel` component, so a stored tree
 // holding one still resolves whether or not its addon is on.
-const LAYOUT_VERSION = 39;
+const LAYOUT_VERSION = 40;
 
 /**
  * One saved arrangement per editor mode. There is deliberately no key for play: play is a restriction
@@ -212,7 +214,7 @@ const MUSIC_PANELS = ['musicTransitions'] as const;
 
 /**
  * Material-mode panels: the Shader Graph, a custom material's shader as nodes, kept in step with its code in
- * Properties. A work surface, so it sits under the preview in the viewport's column. Shown only in material mode.
+ * Properties. A work surface, so it sits beside the preview, over the bottom strip. Shown only in material mode.
  */
 const MATERIAL_PANELS = ['shaderGraph'] as const;
 
@@ -350,12 +352,13 @@ function buildDefaultLayout(api: DockviewApi) {
     position: { referencePanel: 'viewport', direction: 'left' },
     initialWidth: Math.round(width * 0.32),
   });
-  // The Shader Graph: under the material preview, in the viewport's own column (above the bottom strip), the way a
-  // node editor sits under the 3D view. Closing it (every other mode) hands its height back to the viewport.
+  // The Shader Graph: beside the material preview, both over the bottom strip (it is added after the strip, so it nests
+  // in the viewport's own column). Closing it (every other mode) hands its width back to the viewport. Material mode
+  // sizes the three columns 1 : 3 : 1 (WORKSPACE_WIDTHS).
   api.addPanel({
     id: 'shaderGraph', component: 'shaderGraph', title: PANEL_TITLES['shaderGraph'],
-    position: { referencePanel: 'viewport', direction: 'below' },
-    initialHeight: Math.round(height * 0.45),
+    position: { referencePanel: 'viewport', direction: 'right' },
+    initialWidth: Math.round(width * 0.6),
   });
   const assets = api.addPanel({
     id: 'assets', component: 'assets', title: 'Assets', renderer: 'always',
@@ -511,7 +514,7 @@ function loadLayouts(): LayoutStore['layouts'] {
     // differs in the Tilemap and Landscape trees and where Saves is; one at 33 in the last two; each of them, and one
     // at 34, in the Script tree's width; all of them, and one at 35, in the Music tree's Transitions tab; all of them,
     // and one at 36, in the Model tree's Parts panel; all of them, and one at 37, in the animation trees; all of them,
-    // and one at 38, in the Material tree's Shader Graph.
+    // and one at 38 or 39, in the Material tree's Shader Graph.
     const version = saved.version as number;
     if (version >= 32 && version < 37) delete saved.layouts.model;
     if (version >= 32 && version < 38) {
@@ -519,7 +522,7 @@ function loadLayouts(): LayoutStore['layouts'] {
       delete saved.layouts.animation;
       delete saved.layouts.animationField;
     }
-    if (version >= 32 && version < 39) delete saved.layouts.material;
+    if (version >= 32 && version < 40) delete saved.layouts.material;
     if (version === 32 || version === 33) {
       const { tilemap, landscape: _landscape, script: _script, music: _music, ...rest } = saved.layouts;
       return moveSavesInLayouts<EditorMode>(version === 32 ? rest : { ...rest, tilemap });
@@ -533,7 +536,7 @@ function loadLayouts(): LayoutStore['layouts'] {
       return rest;
     }
     if (version === 36 || version === 37) return saved.layouts;
-    if (version === 38) return saved.layouts;
+    if (version === 38 || version === 39) return saved.layouts;
     if (version !== LAYOUT_VERSION) return {};
     return saved.layouts;
   } catch {
@@ -581,20 +584,24 @@ function sizeScriptScene(api: DockviewApi) {
 }
 
 /**
- * The Character Animation workspace's parts open with their columns at widths that suit them, the first time (a saved
- * tree keeps what it was left at): each closes columns the default tree sized for Scene mode, and dockview hands the
- * freed width to whichever view is last, which left the Overview's list at half the window. The list on the left, the
- * work surface beside the character (the graph, the plot) and the inspector on the right, in fractions of the dock,
- * each clamped to a sensible pixel range. Set twice: each setSize moves its neighbours.
+ * A workspace's columns at widths that suit it, the first time (a saved tree keeps what it was left at): each mode
+ * closes columns the default tree sized for Scene mode, and dockview hands the freed width to whichever view is last,
+ * which left the Overview's list at half the window. In fractions of the dock, each clamped to a sensible pixel range.
+ * Set twice: each setSize moves its neighbours.
+ *
+ * The Character Animation workspace's parts: the list on the left, the work surface beside the character (the graph,
+ * the plot) and the inspector on the right. Material mode: the preview, the Shader Graph and Material, 1 : 3 : 1 (the
+ * graph takes what the other two leave).
  */
-const ANIM_WORKSPACE_WIDTHS: Partial<Record<EditorMode, [panelId: string, fraction: number, min: number, max: number][]>> = {
+const WORKSPACE_WIDTHS: Partial<Record<EditorMode, [panelId: string, fraction: number, min: number, max: number][]>> = {
   animOverview: [['animOverview', 0.3, 340, 480]],
   stateMachine: [['animVariables', 0.17, 240, 320], ['animGraph', 0.32, 420, 900], ['animStateMachine', 0.21, 300, 360]],
   animation: [['animClips', 0.17, 240, 320], ['clipInspector', 0.2, 260, 340]],
   animationField: [['animClips', 0.17, 240, 320], ['animFieldPlot', 0.36, 380, 800], ['animField', 0.22, 280, 360]],
+  material: [['viewport', 0.2, 200, Infinity], ['properties', 0.2, 260, Infinity]],
 }
-function sizeAnimationWorkspace(api: DockviewApi, mode: EditorMode) {
-  const plan = ANIM_WORKSPACE_WIDTHS[mode];
+function sizeWorkspace(api: DockviewApi, mode: EditorMode) {
+  const plan = WORKSPACE_WIDTHS[mode];
   if (!plan) return;
   const width = api.width || window.innerWidth;
   for (let pass = 0; pass < 2; pass++) {
@@ -965,7 +972,7 @@ export default function DockLayout() {
       }
       // A script tab opens with a narrow Scene panel the first time; a saved Script tree keeps the width it was left at.
       if (editorMode === 'script' && !restored) sizeScriptScene(api);
-      if (!restored) sizeAnimationWorkspace(api, editorMode);
+      if (!restored) sizeWorkspace(api, editorMode);
       // A mask or pose double-clicked from another mode: open on the tab that edits it.
       const rigTab = pendingRigTabRef.current;
       pendingRigTabRef.current = null;
@@ -1057,7 +1064,7 @@ export default function DockLayout() {
         openOnPalette(api);
         if (editorMode === 'options') sizeOptionsRail(api);
         if (editorMode === 'script') sizeScriptScene(api);
-        sizeAnimationWorkspace(api, editorMode);
+        sizeWorkspace(api, editorMode);
         restoreBottomTab(api);
         relayout(api);
       });

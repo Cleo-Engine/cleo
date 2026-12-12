@@ -6,7 +6,7 @@
 import { useMemo, useSyncExternalStore } from 'react'
 import { CustomMaterial, assembleCustomFragment, customWgslHash, tryCompileCustom, vulkanUnsupportedReason } from 'cleo'
 import type { CustomUniform } from 'cleo'
-import { ensureGlslParser, glslParserReady, lineOf } from './glslParse'
+import { lineOf } from './glslParse'
 import { extractGraph } from './extract'
 import { applyGraphOp, type EditOutcome, type GraphOp } from './edit'
 import { emptyLayout, placeMissing, renameKeys, type GraphLayout, type XY } from './layout'
@@ -35,7 +35,6 @@ export interface ShaderSessionState {
   graph: ShaderGraph | null
   /** Set while the current source doesn't parse: the graph shows the last good one, read-only. */
   parseError: { message: string; line?: number } | null
-  parserReady: boolean
   layout: GraphLayout
   /** The code editor's caret, as an offset: the graph lights the node it is in. */
   caret: number | null
@@ -90,7 +89,7 @@ export class ShaderSession {
     this.compiledUniforms = uniformSig(mat.uniforms)
     this.state = {
       source: mat.fragmentSource, compiledSource: mat.fragmentSource, stale: false, error: null, wgslWarning: null,
-      graph: null, parseError: null, parserReady: glslParserReady(), layout: emptyLayout(), caret: null, reveal: null,
+      graph: null, parseError: null, layout: emptyLayout(), caret: null, reveal: null,
       errorLines: [],
     }
     // What the material tab's save stores: only once there is an arrangement worth keeping.
@@ -204,10 +203,6 @@ export class ShaderSession {
   }
 
   parseNow(): void {
-    if (!glslParserReady()) {
-      void ensureGlslParser().then(() => { this.set({ parserReady: true }); this.parseNow() })
-      return
-    }
     const r = extractGraph(this.state.source, { mode: this.mat.renderMode, uniforms: this.mat.uniforms, pinned: this.state.layout.pinned })
     if (r.ok) {
       this.graphSource = this.state.source
