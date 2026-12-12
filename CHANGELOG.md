@@ -341,7 +341,7 @@ Sections written before that are generated commit lists.
   metallic and roughness factors scale their maps, transmission refracts tinted by the base colour (a metal's is
   dropped, a transmission map is baked into an opacity map, and a solid one writes depth), `KHR_materials_specular`
   and `_ior` set the Reflectance (their maps baked into a new **Specular** map), spec/gloss materials are converted to
-  metal/roughness texel by texel, and unlit ones come in Basic. FBX: opacity by Blender's rule, the opacity map, 3ds
+  metal/roughness texel by texel, and unlit ones come in Basic. FBX: opacity by the exporter's rule, the opacity map, 3ds
   Max / Maya / Arnold transmission as glass in its own colour, and a specular map as a specular level. OBJ: `d`/`Tr`,
   `map_d`, the PBR keys and the glass `illum` models with `Ni` and `Tf`. Files that lost their transparency are
   repaired: an opacity map beside a texture whose alpha a JPEG dropped (Poly Haven's glTFs, which now also download
@@ -576,7 +576,7 @@ Sections written before that are generated commit lists.
   copy set stays set when the template stops exposing that property. **Revert overrides** in the scene tree's menu
   is now **Revert to template**, and the template notice counts the nodes the copy changed.
 - **Editable children:** right-click a placed copy (or use its banner) for **Editable children**, and the copy's inside
-  opens in the scene, as in Godot: every node in it shows in the tree and is picked in the viewport, its properties,
+  opens in the scene: every node in it shows in the tree and is picked in the viewport, its properties,
   transforms, materials, colliders and scripts can be edited, and nodes can be added under them. The template's own
   nodes keep their names and places (shown in italics) and private script attributes stay the template's; nodes the
   copy added are its own. All of it is kept with the copy through every template edit. **Lock children** closes it
@@ -962,7 +962,7 @@ loading, script debugging, and the Sandbox and Duskwell examples.
 - **The agent link.** Claude Code inside Studio through the Cleo MCP server, and the Cleo Companion, a tray app
   that runs the agent host for web Studio, with installers of its own.
 - **Examples** are project folders: the Sandbox (weapons, a car, NPCs, day and night), Duskwell (a 2D
-  metroidvania), the Valley, the Island and the Hollow Keep.
+  action platformer), the Valley, the Island and the Hollow Keep.
 
 The full list follows in CHANGELOG.md under this version.
 
@@ -1026,8 +1026,7 @@ in a hand. Turn-in-place picks the right clip when the camera swings behind.
 - **The Firing Line example is gone.** Its shooter lives on in the Sandbox (the pistol, the AK-47 and the SAPS-12, in
   first or third person); the docs that pointed at it point at the Sandbox, and Multiplayer's walk to a VPS is for
   any online game.
-- **Asset sources, and Poly Haven as the first.** An online asset library in a dock tab, the way Unreal's Bridge and
-  Fab work. Drag a card onto the viewport or the Assets explorer and it is downloaded, imported and placed.
+- **Asset sources, and Poly Haven as the first.** An online asset library in a dock tab. Drag a card onto the viewport or the Assets explorer and it is downloaded, imported and placed.
   - A model goes through the model import wizard, with Normalize size off: a source's models are in metres.
   - A material lands on the part of the model it is dropped on.
   - An HDRI is cut into a Skybox's six faces and becomes the scene's sky and reflections.
@@ -1042,7 +1041,7 @@ in a hand. Turn-in-place picks the right clip when the camera swings behind.
 
 - **Reactive ragdolls: characters take hits, stagger, fall, protect themselves and get up, with their whole body.**
   - A powered ragdoll: physics moves the body, and a muscle in every joint pulls it toward the animation the character
-    was playing, the way NaturalMotion's Euphoria does. Behaviours run when their moment comes, each on the parts it
+    was playing. Behaviours run when their moment comes, each on the parts it
     moves: a hit reaction (the struck part goes weak, a hand goes to the wound), stepping to balance by the capture
     point, catching the fall on the hands, protecting the head, landing on bent knees, flailing on a long drop,
     tumbling down stairs and slopes, bailing out of a moving vehicle, writhing, relaxing, and getting up face up or
@@ -1094,7 +1093,7 @@ in a hand. Turn-in-place picks the right clip when the camera swings behind.
   - A NavMesh over the course with the patrol routes, and Look Points and Cover Points to look at and hide behind.
   - The car knocks down whoever it hits faster than 2.5 m/s, warns whoever is ahead of it (an NPC steps off its line),
     and lets only the player drive.
-  - Every body gets up on Mixamo's *Getting Up* (face down) and *Stand Up* (face up), the Mannequin rig's Default set.
+  - Every body gets up on a *Getting Up* (face down) and a *Stand Up* (face up) clip, the Mannequin rig's Default set.
   - tests/npcs.test.ts plays them headless on every physics backend.
   - Their brains are AI Brain assets (**Civilian Brain**, **Enemy Brain** in `/Characters/NPCs/AI`): behaviour
     machines whose states set the AI Controller's goal and whose transitions read its senses of the player and the
@@ -1159,17 +1158,17 @@ in a hand. Turn-in-place picks the right clip when the camera swings behind.
     it is hurt, fired one-handed.
   - The player driving, in sight, an enemy strafes off the car's path, away from where it is going, keeping 9 m and
     firing at the cabin (**car engage**).
-  - Every body gets up on Mixamo's *Stand Up*, rolling onto its back first when it lies on its front.
+  - Every body gets up on a *Stand Up* clip, rolling onto its back first when it lies on its front.
 - **Reactions with muscles and a nervous system: arms that no longer wobble after a hit, and a stagger that stays up.**
-  What Endorphin and Euphoria publish of their muscles and their "motor nervous system", and what Cleo does with it,
-  is in the Reactive ragdolls reference.
+  How muscles and a "motor nervous system" work, and what Cleo does with them, is in the Reactive ragdolls
+  reference.
   - An animator layer can be **drawn over the body** (`AnimationLayer.body: 'overlay'`): while a character reacts,
     its muscles reach for the pose without it and the layer is drawn over the simulated body. Recoil and flinch clips
     no longer set the arms ringing. The Hit reaction preset's layer has it on.
   - The animation's own turning reaches the muscles smoothed and scaled (**Follow spin**), led once instead of twice;
     a part drawn partly simulated is blended against its parent as drawn, so a hand on a weapon rides a swaying chest.
-  - Muscles are sized to what they hold up against the rest of the body (PhysX articulations' way, morpheme's "drive
-    compensation"), knee and elbow targets turn about their hinge alone, inside their range, and arms pass through
+  - Muscles are sized to what they hold up against the rest of the body (drive compensation), knee and elbow
+    targets turn about their hinge alone, inside their range, and arms pass through
     the body while it stands.
   - A nervous system (`nerves.ts`): gains move with a muscle's time constants, the upper body tenses after a hit
     (**Tense**), and the look, the pain and the reaching hand come at a body's latencies. Hits add up as looseness on
@@ -1222,7 +1221,7 @@ in a hand. Turn-in-place picks the right clip when the camera swings behind.
 - **Fix: an enemy could start moving before its get-up had finished.** Its control came back the moment the reaction
   left getUp, with the clip's last moments and the blend onto the animation still to play; `isDown` (and
   `hasControl`) now cover the whole get-up. The Sandbox's NPCs no longer count a get-up under way toward their stuck
-  rescue, which put them back on their feet, and moving, in the middle of Mixamo's eight-second clip.
+  rescue, which put them back on their feet, and moving, in the middle of the eight-second clip.
 - **Fix: a character reacting on its feet had its legs snap and leap.** Its legs, kinematic on the animation, counted
   as ground to every ground-only ray (`groundOnly` passes kinematic bodies): foot placement stood each foot on its own
   shin, 60 cm up, again and again. A ragdoll's parts are never ground now. Shoved (a stagger), its feet are no longer
@@ -1365,9 +1364,8 @@ in a hand. Turn-in-place picks the right clip when the camera swings behind.
     feet-first in one collider rebuild (`ColliderNode.reshape`, `PhysicsBody.setColliders`, every backend and the
     worker). It stands only where the standing capsule fits, and it publishes `crouched`. The Controller gains
     `crouchToggle`. `MathUtils.directionFromAim` and `MathUtils.randomInCone` are new. Player contract 53.
-- **The Sandbox moves armed on Mixamo's rifle and pistol motion capture.**
-  - Mixamo's Rifle 8-Way Locomotion, Pistol Handgun Locomotion, Shooter and Slim Shooter packs, retargeted onto the
-    Mannequin. With the rifle or the shotgun out, the body idles, walks, jogs and sprints in eight directions,
+- **The Sandbox moves armed on rifle and pistol motion capture.**
+  - Rifle and pistol locomotion packs and two shooter packs, retargeted onto the Mannequin. With the rifle or the shotgun out, the body idles, walks, jogs and sprints in eight directions,
     crouches, turns in place and jumps on the rifle pack's clips. With the pistol it does so on the pistol pack's,
     kneeling down, holding the kneel and getting up. They replace the generated Carry, Sprint and Reload poses and
     Firing Line's crouch clips.
@@ -1419,7 +1417,7 @@ in a hand. Turn-in-place picks the right clip when the camera swings behind.
 - **The animator graph picks its layer from a dropdown, routes lines through reroute points, and tidies itself.**
   - The toolbar's row of layer buttons (Base, then one per layer) is one dropdown beside **+ Layer**, so a machine
     with many layers (the Sandbox has 13) no longer scrolls the toolbar.
-  - **Reroute points**, as in a Blueprint: double-click a line to add one where you clicked, drag it, and from its
+  - **Reroute points**: double-click a line to add one where you clicked, drag it, and from its
     hover buttons turn how the line passes through it (left to right, or top to bottom) or delete it. Saved with
     the animator by layer and view (authoring only: `AnimationStateMachine.reroutes`, `AnimationLayer.reroutes`);
     a rename keeps them, a line that goes away takes its points.
@@ -1710,8 +1708,8 @@ in a hand. Turn-in-place picks the right clip when the camera swings behind.
     (what it changes from it), so editing Aim moves every direction and editing one moves only it; the bore points
     where the camera looks (within 4 degrees standing, 6 walking, in the tests).
   - *Solved, then editable.* The poses are first solved at build time by two-bone IK onto the placed weapon
-    (`tools/sandbox/weapons`), the right hand closing round each grip as Mixamo's Pro Rifle Pack's does round its
-    rifle's, each elbow where its wrist bends least and kept down: the wrists bend 3 to 25 degrees, as the pack's
+    (`tools/sandbox/weapons`), the right hand closing round each grip as the rifle pack's clips do round their
+    rifle, each elbow where its wrist bends least and kept down: the wrists bend 3 to 25 degrees, as the pack's
     own holds do. The rifle is carried low across the body as the pack's idle carries it, and the pistol at the low
     ready with the arms out. There are no weapon clips at all.
   - *Layers in step with the legs.* A layer's state in the sync group of the base layer's current state now follows
@@ -1741,7 +1739,7 @@ in a hand. Turn-in-place picks the right clip when the camera swings behind.
 
 - **A car in the Sandbox, and Controllers that drive vehicles.**
   - *The car.* The Sandbox has a car to get into by its door (Interact, E), drive and get out of again: the vehicle
-    simulation with the Car preset, on a model's own wheels ("Dirty car" by 3D Error 404, CC-BY-4.0), with Mixamo
+    simulation with the Car preset, on a model's own wheels ("Dirty car" by 3D Error 404, CC-BY-4.0), with
     clips for getting in, driving and getting out. It is the **Car** template: its chassis, body and windows, four
     wheels each turning its tyre, a seat with where getting in starts and getting out ends, a door zone, its own
     camera rig and its own Controller. Getting in switches the Controller in possession: the character lets go of
@@ -2060,12 +2058,12 @@ in a hand. Turn-in-place picks the right clip when the camera swings behind.
     follower and body step before it is kept — or an air grid for a flier. `path`, `investigate` and
     `patrol` plan on it and the agent jumps where its path says; patrol routes may stand on different
     platforms.
-- **Duskwell, a 2D metroidvania example.** A new example project in the gallery, built on the flat 2D frame,
+- **Duskwell, a 2D action-platformer example.** A new example project in the gallery, built on the flat 2D frame,
   the 2D physics and the sprite clips from the art in `build/platformer`: a warrior with a three-hit sword
   combo (a press during a swing, or just after it, chains the next), bats that wake as you pass and swoop,
   two rooms the camera slides between, one-way stone platforms, checkpoint lamps that bring you back whole,
   diamonds, and a dash relic that is the only way across a pit. Pixel-perfect at 480 × 270 under five
-  parallax backdrops. Generated by `tools/duskwell/build.ts`; see **Duskwell (the 2D metroidvania example)**
+  parallax backdrops. Generated by `tools/duskwell/build.ts`; see **Duskwell (the 2D action-platformer example)**
   in the docs.
   - *Enemies with brains.* The enemies are AI Controllers running AI Brain assets (in the AI tab), on the
     scene's two 2D Nav Meshes. A **Ruin Guard** (the Pixel Platformer knight, darkened) walks its route on
@@ -2193,7 +2191,7 @@ in a hand. Turn-in-place picks the right clip when the camera swings behind.
   - *Renderer.* **Rain & Snow** (`precipitationDensity`) is how much of it is drawn: 1 on Ultra and High,
     0.7 on Medium, 0.4 on Low. Player contract 26.
 - **Wind as a vector field.** The Wind node's air now has a speed and a direction at every point, the
-  same function on the CPU and the GPU, built the way Ghost of Tsushima built its wind.
+  same function on the CPU and the GPU.
   - *Gusts that roll and veer.* One authored wind whose strength rides Perlin noise scrolled along it, so
     gusts sweep across a meadow, and a broader noise that turns it by up to **Veer** degrees from one
     meadow to the next. **Gustiness** says how much of the air the gusts carry. Each plant leans the way
@@ -2273,7 +2271,7 @@ in a hand. Turn-in-place picks the right clip when the camera swings behind.
     Fireflies at night are gone: the Karis weight uses exposed luma.
   - *Night Vision* (`purkinjeStrength`). Below a few cd/m² colour drains toward a bluish grey and reds
     darken, per pixel on absolute luminance, so moonlight reads as night while a torch pool stays warm.
-  - *AgX Punchy.* A new tone mapper: AgX with Blender's Punchy look, more contrast and saturated colour
+  - *AgX Punchy.* A new tone mapper: AgX with a punchy look, more contrast and saturated colour
     kept rich, so a clear sky stays blue where plain AgX turns it steel-grey. Middle grey is held where
     AgX puts it, so switching keeps the exposure. Player contract 21.
   - *Local Exposure.* Exposure fusion gives each region of the frame its own exposure (Shadow Lift,
@@ -2421,7 +2419,7 @@ in a hand. Turn-in-place picks the right clip when the camera swings behind.
 - **The FX region is room, not scale.** A gas effect's emitter position, radius and turbulence size are in metres (saves migrate once, keeping the same effect; every preset is rewritten), and its noise is anchored on the emitter, so growing a face gives an explosion room to bloom past its old bounds instead of a bigger explosion. A face drag keeps the emitter where it stands in the world, and the fire light measures what burns, not how big the region is. The toolbar's voxel count turns amber when the region outgrew the voxel budget.
 - **Stage floors in the Foliage and FX Creators.** The Stage menu's **Floor** wears any PBR set from `build/terrain_textures` (served in dev, shipped in builds) with a **Tile size**. The floor is a stochastic, non-repeating re-make of the set and its height map is drawn as parallax relief. In the Foliage Creator, **Wetness** and **Snow** also reach the floor: it darkens, glosses and puddles, and snow covers low spots first, textured by `snow_02`.
 - **Gas no longer drifts sideways in still air.** Turbulence and disturbance pushed the whole plume one way (it is about one eddy wide), shredding -- which stretches the flow it finds -- grew that lean step after step, and the effect slid off: the same way every time for a seed, the realistic campfire's smoke half a metre in ten seconds. Shredding now stretches the flow's own detail (the velocity less its neighbours' mean) rather than the whole velocity, with its net push taken back out (`fxShred`), and the random forcing only stirs: each step its net push over the domain is taken back out in proportion to each voxel's share (`removeNetForce`; on the GPU three small passes, `fxForcing`, `fxForcingSum` and `fxForcingApply`, summing in a fixed order). And with open boundaries the air flowing in through a side is still air: it used to carry the edge voxel's own velocity in, so any sideways flow fed itself through the box. A test pins that the solver has no side.
-- **Lit sprites: six-way smoke and surface-lit liquids.** A sprite or animated sprite can be **Lit** (`Sprite.lit`): it takes the scene's light instead of showing its texture as it is -- the key light (sun or moon) with the cascaded shadow it casts on the sprite and the cloud shadow, the ambient and sky fill, and the strongest light near it, as lit particles take them. How is its tileset's: the new **Lighting maps** (`Tileset` `sixWayPositiveTextureId`/`sixWayNegativeTextureId`, `normalTextureId`/`ormTextureId`). With the FX Creator's six-way lightmaps (smoke) each light's direction blends the six baked responses, Unity VFX Graph's six-way lighting, so self-shadowing, back-lit glow and the fire's underside light come from the bake and the direction from the scene; with a normal and an ORM map (a liquid's Surface maps) it is shaded as a surface, diffuse plus GGX highlights; with neither, flat. A new program, `spriteLit.wgsl`; unlit sprites draw exactly as before. The Tileset editor has a **Lighting maps** section and the sprite's Appearance a **Lit** toggle.
+- **Lit sprites: six-way smoke and surface-lit liquids.** A sprite or animated sprite can be **Lit** (`Sprite.lit`): it takes the scene's light instead of showing its texture as it is -- the key light (sun or moon) with the cascaded shadow it casts on the sprite and the cloud shadow, the ambient and sky fill, and the strongest light near it, as lit particles take them. How is its tileset's: the new **Lighting maps** (`Tileset` `sixWayPositiveTextureId`/`sixWayNegativeTextureId`, `normalTextureId`/`ormTextureId`). With the FX Creator's six-way lightmaps (smoke) each light's direction blends the six baked responses (six-way lighting), so self-shadowing, back-lit glow and the fire's underside light come from the bake and the direction from the scene; with a normal and an ORM map (a liquid's Surface maps) it is shaded as a surface, diffuse plus GGX highlights; with neither, flat. A new program, `spriteLit.wgsl`; unlit sprites draw exactly as before. The Tileset editor has a **Lighting maps** section and the sprite's Appearance a **Lit** toggle.
 - **A looping smoke's six-way negative map keeps its light.** The FX Creator cross-faded the loop premultiplied by each atlas's own alpha, and the six-way negative map's alpha is the emission, zero for plain smoke: the light from the left, bottom and front was wiped out of the first loop-blend frames (a quarter of the Valley's smoke loop). It now loops by the positive map's coverage and blends its emission as a plain value (`loopBlend` `cover`).
 - **Sparks only where a blade meets a wall; blood where it meets a body.** `SoulsWeapon.strike` no longer spawns Hit Spark on a landed hit (a barrel's included): sparks are the wall bounce's alone. `receiveHit(damage, poise, from, point)` carries the contact point -- a blade's, an enemy's blade's, a bolt's -- to `GameManager.bleed`, which spawns the blood spray there (chest height without one) and scales it with the hit.
 - **Sprite soft fade is a real fade.** `Sprite.softness` used to depth-test the sprite that many metres nearer the camera, so a torch flame (0.25-0.4 m) showed through its own torch head from below. A sprite now keeps the plain depth test (whatever is in front of it hides it) and fades out over `softness` metres as it nears the opaque surface behind it, against the scene's depth snapshot, as soft particles do (`chunks/basicForward.wgsl`).
@@ -2473,11 +2471,10 @@ in a hand. Turn-in-place picks the right clip when the camera swings behind.
   - The Valley's player and every enemy type play all their one-shots this way: an **Actions** layer
     per animator whose states their triggers enter directly (the enemies now have one animator per
     type), no `playAction` left in the scripts, and moves and attacks naming an `animTrigger`.
-- **Lights keep one intensity; exposure does the rest.** The way Frostbite, Unreal and HDRP treat
-  light: a light's lux or lumens never change with the time of day or the room, and auto exposure
+- **Lights keep one intensity; exposure does the rest.** A light's lux or lumens never change with the time of day or the room, and auto exposure
   adapts to them as an eye does. The artistic control moved to the exposure:
   - `exposureCompensationCurve` (renderer setting, *Compensation curve* in the Renderer panel) adds
-    stops keyed on the metered scene EV100, Unreal's exposure compensation curve. A negative key at the
+    stops keyed on the metered scene EV100: an exposure compensation curve. A negative key at the
     dark end keeps a night or a cave darker than a fully adapted eye would show it. The *Day–Night
     Cycle* and *Cave / Dungeon* exposure presets carry one.
   - Materials gained an **Exposure weight** (`setEmissiveExposureWeight`, 0..1, default 1), like
@@ -2524,8 +2521,8 @@ in a hand. Turn-in-place picks the right clip when the camera swings behind.
   `Material.displaceLevel`, the Subdivision/Cost rows in the material editor and the `MAX_TESS_LEVEL`
   family of exports are gone. A stored `displaceLevel` is ignored and dropped on the next save.
 - **Animation Controller assets (`.controller`).** A state machine — parameters, states,
-  transitions, layers, action slots — as an asset any number of characters share, like Unity's
-  Animator Controller. Create one from **+ Add**, or with **Save as Controller…** in the state
+  transitions, layers, action slots — as an asset any number of characters share.
+  Create one from **+ Add**, or with **Save as Controller…** in the state
   machine editor; double-click one to edit it on a character built on its rig. A character's
   **Animation** section picks its own machine or a controller, and **Clip overrides (this character
   only)** swaps clips by name. **Apply to Controller** updates every character using it; **Detach**
@@ -2712,7 +2709,7 @@ in a hand. Turn-in-place picks the right clip when the camera swings behind.
 
 ### Fixes & refactors
 
-- **Possess is now control** (scripts must change). Unreal's words are gone: a Controller controls a Character, a
+- **Possess is now control** (scripts must change). The old words are gone: a Controller controls a Character, a
   Character Body 2D or a Vehicle. `controller.possess(node)` is `controller.control(node)`, `possessed` is
   `controlled`, `possessedId` is `controlledId`, the aim source `'possessed'` is `'controlled'`,
   `driveWhenUnpossessed` is `driveWithoutController`, the types `Pawn` and `Possessable` are `AnyCharacter` and
@@ -2836,13 +2833,13 @@ in a hand. Turn-in-place picks the right clip when the camera swings behind.
   write-back changed (a decorative script turning a windmill's sails) reached Studio as an edit.
   Those writes are now counted as the scene ticking (`authoring.derived`), not as authoring, and setting
   `visible` to the value it already has no longer reports a change.
-- **Fixed: bones with exporter numbers did not match.** Sketchfab numbers every node in its glTF
+- **Fixed: bones with exporter numbers did not match.** Some exporters number every node in their glTF
   exports (`mixamorig:Hips_01`), so those rigs matched nothing on retarget, implicit hand sockets or bone
   masks. A trailing `_NN` is now ignored under a namespace. A bare `spine_01` is still its own bone,
-  because it is Unreal's real name. Bone masks and pose states also accept another exporter's spelling
+  because it is a real bone name in a common convention. Bone masks and pose states also accept another exporter's spelling
   of a bone.
 - **Fixed: retargeting from a root hips onto a child hips laid the character down.** When one skeleton's
-  hips is its root joint and the other's sits under a parent joint (Sketchfab's `_rootJoint`), the
+  hips is its root joint and the other's sits under a parent joint (a converter's `_rootJoint`), the
   correction compared bones posed under different parent frames. It now bridges the two parent frames.
 - **Fixed: retargeting between rigs bound in different poses folded the arms into the chest.** The
   correction re-applied the source's motion relative to the target's own bind, so an arm a clip lowers
@@ -3079,7 +3076,7 @@ BRDF, and the model pipeline gained LOD generation and a storage format that sur
   switching SSAO off left the previous frame's occlusion bound, so the kill switch stopped the work
   and left the effect.
 - **Auto-exposure** readback placement was causing context loss, and its adaptation speeds carried
-  Unreal's names with the meaning inverted, adapting nine times slower than the numbers implied.
+  names with the meaning inverted, adapting nine times slower than the numbers implied.
 - Empty and degenerate draws are skipped rather than recorded; the Performance panel's Physics and
   Scene rows read a field that did not exist and always showed 0.00 ms.
 - Internally: comment volume across `src/` and `editor/src/` cut ~37%, `EngineContext.tsx` split into
