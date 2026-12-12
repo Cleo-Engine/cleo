@@ -135,14 +135,17 @@ export default function MenuBar() {
   const canViews = !!viewScope && !isPlayMode && (editorMode === 'scene' || editorMode === 'template');
   const keptViews = viewScope ? listBookmarks(viewScope) : [];
   // View ▸ High-Fidelity Screenshot (viewport/highFidelityScreenshot.ts): the pane being edited, at the size picked.
+  // Scene mode only: the scene tab's, or a template tab's ('template' is its Scene mode).
   const screenshotHeight = useScreenshotHeight();
   const screenshotRunning = useScreenshotRunning();
-  const screenshotWhy = screenshotRunning ? 'A screenshot is being taken'
+  const screenshotMode = editorMode === 'scene' || editorMode === 'template';
+  const screenshotWhy = !screenshotMode ? 'Only in Scene mode'
+    : screenshotRunning ? 'A screenshot is being taken'
     : screenshotBlocked({ engine: instance, scene: editorScene, isPlayMode });
   const screenshotDims = (height: number) => screenshotSizeFor(instance, editorScene, height);
   const shotSize = screenshotDims(screenshotHeight);
   const takeScreenshot = () => {
-    if (!instance) return;
+    if (!instance || !screenshotMode) return;
     const sceneName = activeTab.kind === 'scene' ? sceneList.find(s => s.id === openSceneId)?.name ?? activeTab.title : activeTab.title;
     void takeHighFidelityScreenshot({ engine: instance, scene: editorScene, name: sceneName, height: screenshotHeight, isPlayMode });
   };
@@ -605,8 +608,8 @@ export default function MenuBar() {
         { kind: 'item', label: `High-Fidelity Screenshot (${shotSize.width} × ${shotSize.height})`, icon: <ScreenshotIcon />,
           title: screenshotWhy ?? 'Render the view being edited at the highest quality the renderer has, every effect at its most rays and steps, and save it as a PNG',
           disabled: !!screenshotWhy, onSelect: takeScreenshot },
-        { kind: 'submenu', label: 'Screenshot Size', icon: <ScreenshotIcon />,
-          title: "How large High-Fidelity Screenshot renders, in the view's own shape",
+        { kind: 'submenu', label: 'Screenshot Size', icon: <ScreenshotIcon />, disabled: !screenshotMode,
+          title: screenshotMode ? "How large High-Fidelity Screenshot renders, in the view's own shape" : 'Only in Scene mode',
           items: SCREENSHOT_SIZES.map(s => {
             const dims = screenshotDims(s.height);
             return {
@@ -617,7 +620,8 @@ export default function MenuBar() {
             };
           }) },
         { kind: 'separator' },
-        { kind: 'item', label: 'Reset Layout', icon: <LayoutIcon />, title: 'Restore the default panel layout',
+        { kind: 'item', label: 'Reset Layout', icon: <LayoutIcon />,
+          title: 'Restore the default panel layout of the mode being edited. Every other mode keeps its own',
           disabled: !stopped, onSelect: () => eventEmitter.emit('RESET_DOCK_LAYOUT') },
         // The desktop app has no Ctrl+R (app-kit/desktop/main.js): a stray press threw the page away. A browser
         // has its own reload, so the item is the desktop's.

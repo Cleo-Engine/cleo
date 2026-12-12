@@ -15,8 +15,8 @@ Each panel's settings come in sections (Engine's Renderer, Performance and Runti
 game, NetSync and the rest), tabbed along the panel's top. The sections are docked inside their panel: drag a tab
 to stack it with others, put two side by side or one above the other, or Shift-drag it to float, and it stays
 within its panel, which keeps the arrangement on this machine. Tabs that do not fit the panel's width are listed
-under the arrow at the end of the strip. **View ▸ Reset Layout** puts every panel's sections back in one row of
-tabs. The section you were on is remembered while Studio is open.
+under the arrow at the end of the strip. **View ▸ Reset Layout**, in Options mode, puts every panel's sections back in
+one row of tabs. The section you were on is remembered while Studio is open.
 
 ## Engine
 

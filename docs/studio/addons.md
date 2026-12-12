@@ -65,7 +65,7 @@ there, and ambientCG, Poly Haven and Sketchfab start off.
 
 An addon's dock tab opens beside the panel it belongs with the first time the addon is turned on, and from then on
 stays where you put it, like any other panel. It hides while a game plays and in Options mode, the way the Logger
-does, and Reset Layout puts it back in its first place. Turning the addon off closes its tab.
+does, and Reset Layout, in a mode that shows it, puts it back in its first place. Turning the addon off closes its tab.
 
 Addons come with Studio. Each one other than Studio's own is a folder of Studio's source, written against one public
 module, the addon API: a manifest (name, category, docs page, the dock tabs it brings) and a module that, turned on,

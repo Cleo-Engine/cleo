@@ -46,8 +46,8 @@ describe('Options sections', () => {
     expect(project).toMatch(/function InputPage\(\) \{\s+useMarkOptionPageShown\(INPUT_PAGE_ID\)/)
   })
 
-  it('go back to their default tabs on Reset Layout', () => {
+  it('go back to their default tabs on Reset Layout, in Options mode only', () => {
     const dock = read('features', 'layout', 'DockLayout.tsx')
-    expect(dock).toMatch(/clearLayouts\(\);\s+resetOptionsDocks\(\);/)
+    expect(dock).toMatch(/clearLayoutFor\(editorMode\);\s+if \(editorMode === 'options'\) resetOptionsDocks\(\);/)
   })
 })

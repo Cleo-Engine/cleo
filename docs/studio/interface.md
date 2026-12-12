@@ -53,9 +53,10 @@ nodes, hidden ones and those picked by their icon (the sky, a volume, a light), 
 ### High-fidelity screenshots
 
 **High-Fidelity Screenshot** renders the view being edited as one picture at the highest quality the renderer
-has, and saves it as a PNG where you choose. The save dialog comes first; cancelling it takes nothing. In a
-[split viewport](scene-authoring.md#split-viewport) it is the pane being edited, through its camera and in its
-shape. Nothing of Studio is in it: no grid, gizmos, icons, helpers or selection outline.
+has, and saves it as a PNG where you choose. It is offered in Scene mode only, a scene's or a template's. The save
+dialog comes first; cancelling it takes nothing. In a [split viewport](scene-authoring.md#split-viewport) it is
+the pane being edited, through its camera and in its shape. Nothing of Studio is in it: no grid, gizmos, icons,
+helpers or selection outline.
 
 **Screenshot Size** picks how large: 1080p, 1440p, 4K (the default) or 8K, by height, the width following the
 view's shape. A size larger than the GPU can render in one picture is not offered. The size is kept for the next
@@ -300,7 +301,8 @@ stays where you put it. A floating window docks back this way with a plain drag 
 from the one in Scene mode. Play mode is never persisted, so hiding everything to play does not
 disturb your layout.
 
-**View ▸ Reset Layout** clears every stored arrangement and rebuilds the default.
+**View ▸ Reset Layout** rebuilds the default arrangement of the mode the open tab is in, and forgets the one
+stored for it. Every other mode keeps its own.
 
 ### The default layout
 

@@ -56,3 +56,13 @@ describe('a high-fidelity screenshot\'s file', () => {
     expect(body).toMatch(/quality: 'max'/)
   })
 })
+
+describe('View ▸ High-Fidelity Screenshot', () => {
+  it('is offered in Scene mode only (the scene tab\'s, or a template tab\'s), its size with it', () => {
+    const menu = readFileSync(new URL('../src/features/MenuBar.tsx', import.meta.url), 'utf8')
+    expect(menu).toContain("const screenshotMode = editorMode === 'scene' || editorMode === 'template';")
+    expect(menu).toMatch(/const screenshotWhy = !screenshotMode \? 'Only in Scene mode'/)
+    expect(menu).toMatch(/if \(!instance \|\| !screenshotMode\) return;/)
+    expect(menu).toMatch(/label: 'Screenshot Size', icon: <ScreenshotIcon \/>, disabled: !screenshotMode,/)
+  })
+})

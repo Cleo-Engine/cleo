@@ -612,8 +612,17 @@ function sizeWorkspace(api: DockviewApi, mode: EditorMode) {
   }
 }
 
-function clearLayouts() {
-  try { localStorage.removeItem(dockLayoutKey()); } catch { /* ignore */ }
+/**
+ * Forget `mode`'s stored arrangement, leaving every other mode's. Written back whole, so a store that no longer
+ * parses is replaced by the modes that could be read (none): Reset Layout stays the escape hatch for a corrupt one.
+ */
+function clearLayoutFor(mode: EditorMode) {
+  try {
+    const layouts = loadLayouts();
+    delete layouts[mode];
+    const store: LayoutStore = { version: LAYOUT_VERSION, layouts };
+    localStorage.setItem(dockLayoutKey(), JSON.stringify(store));
+  } catch { /* ignore */ }
 }
 
 /**
@@ -1051,10 +1060,10 @@ export default function DockLayout() {
   useEffect(() => {
     if (!api) return;
     const onReset = () => {
-      // Every mode, not just this one: reset is also the escape hatch for a corrupt stored arrangement. The Options
+      // The open tab's mode only: every other mode keeps the arrangement it was left in. In Options mode the Options
       // panels' sections, docked inside them, go back to their tabs too.
-      clearLayouts();
-      resetOptionsDocks();
+      clearLayoutFor(editorMode);
+      if (editorMode === 'options') resetOptionsDocks();
       withProgrammaticLayout(() => {
         buildDefaultLayout(api);
         // buildDefaultLayout adds EVERY panel and the mode has not changed, so the effect above will not
