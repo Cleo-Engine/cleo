@@ -4,8 +4,9 @@
  *
  *  1. the asset's defaults (AnimatedModel.morphDefaults: its own look),
  *  2. the animation curves its Animator plays (clips, fades, layers; see curveNodes.ts),
- *  3. sticky overrides (a script's `setMorph`, the inspector's per-placement value), held until cleared, and over
- *     them an editor's preview (Studio's Model tab sliders), never saved,
+ *  3. sticky overrides (a script's `setMorph`, the inspector's per-placement value), held until cleared; then the
+ *     DRIVERS, added on top (a face's expressions, blinks and looks: FaceController), the sum kept within 0..1 unless
+ *     what was under it already went past; and over them an editor's preview (Studio's Model tab sliders), never saved,
  *  4. this frame's writes (`modelNode.morphs.set`, which is what a Sequencer property track uses): each holds for
  *     the tick it was written in (stamped with the model's update tick), so a sequence that stops hands the morph
  *     straight back to what was below it, and two renders of one tick (a split viewport) agree.
@@ -21,6 +22,8 @@ export class MorphState {
     private _weights = new Float32Array(0);
     /** Sticky per-name overrides (script, inspector). */
     readonly overrides = new Map<string, number>();
+    /** Weights ADDED to what the defaults, curves and overrides give (a face controller's), until changed or deleted. */
+    readonly drivers = new Map<string, number>();
     /** An editor's preview values (never saved): over the overrides, under this frame's writes. */
     readonly preview = new Map<string, number>();
     /** This frame's writes and the tick each was made in; see {@link resolve}. */
@@ -90,6 +93,12 @@ export class MorphState {
             if (c !== undefined) w = c;
             const o = this.overrides.get(name);
             if (o !== undefined) w = o;
+            const d = this.drivers.get(name);
+            if (d !== undefined && d !== 0) {
+                // Added, then kept within 0..1, or within what the base itself reached past it.
+                const base = w;
+                w = Math.max(Math.min(base + d, Math.max(1, base)), Math.min(0, base));
+            }
             const p = this.preview.get(name);
             if (p !== undefined) w = p;
             const f = this.frame.get(name);

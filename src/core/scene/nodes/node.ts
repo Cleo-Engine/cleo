@@ -26,6 +26,8 @@ import type { CleoEvent } from "../../events/event";
 import type { Emitter, EventListenerFn, ListenOptions } from "../../events/emitter";
 import { decomposeTRS, eulerFromQuatDeg } from "../../math";
 import { asksLooseSeeThrough } from "./cameraLayersLegacy";
+import { FaceController } from "../../../animation/faceController";
+import { parseFaceProfile, type FaceProfile } from "../../../animation/faceProfile";
 // Type-only: actionMap is a pure leaf with no imports of its own, so this closes no cycle.
 import type { ActionState } from "../../../input/actionMap";
 
@@ -140,6 +142,8 @@ export class Node {
   protected readonly _id: string;
   protected _name: string;
   protected _parent: Node | null;
+  /** The face this node carries (see {@link faceProfile}). A distinctive name: scripts extend nodes. */
+  private _faceControl: FaceController | null = null;
   protected readonly _children: Node[];
   protected _scene: Scene | null;
   protected readonly _nodeType: NodeType;
@@ -1119,6 +1123,8 @@ export class Node {
   }
 
   public update(delta: number, time: number): void {
+    // A face drives the morph models under it: what scripts set always, its blinking and darts where animation runs.
+    if (this._faceControl) this._faceControl.update(delta, this._scene?.animationsEnabled !== false);
     try {
       // Attributes user-script time separately from the rest of the node loop. Gated: two
       // performance.now() calls per node per frame.
@@ -1179,6 +1185,7 @@ export class Node {
       ...(this._processMode !== 'inherit' ? { processMode: this._processMode } : {}),
       ...(this._groups?.length ? { groups: [...this._groups] } : {}),
       ...(this._socketAttachment ? { socketAttachment: { ...this._socketAttachment } } : {}),
+      ...(this._faceControl ? { face: JSON.parse(JSON.stringify(this._faceControl.profile)) } : {}),
       ...(this._storedInstance ? { instance: this._storedInstance } : {}),
       ...(await this._serializePayload()),
     };
@@ -1301,6 +1308,11 @@ export class Node {
     if (Array.isArray(json.groups)) {
       const groups: string[] = (json.groups as unknown[]).filter((g): g is string => typeof g === 'string' && g.trim().length > 0).map(g => g.trim());
       if (groups.length) node._groups = [...new Set(groups)];
+    }
+
+    if (json.face) {
+      const profile = parseFaceProfile(json.face);
+      if (profile) node.faceProfile = profile;
     }
 
     if (json.socketAttachment && typeof json.socketAttachment.socket === 'string') {
@@ -1782,6 +1794,32 @@ export class Node {
   public get effectiveProcessMode(): Exclude<ProcessMode, 'inherit'> {
     for (let n: Node | null = this; n; n = n.parent) if (n._processMode !== 'inherit') return n._processMode;
     return 'pausable';
+  }
+
+  /**
+   * The face this node carries: its slots (expressions, visemes, blinks, looks and the standard facial channels)
+   * bound to the morphs of the models under it (animation/faceProfile.ts). Null when it carries none. Setting it
+   * gives the node a {@link face} that drives those models; null takes it away. Saved with the node.
+   */
+  public get faceProfile(): FaceProfile | null { return this._faceControl?.profile ?? null; }
+  public set faceProfile(profile: FaceProfile | null) {
+    if (!profile) { this._faceControl?.dispose(); this._faceControl = null; return; }
+    if (this._faceControl) this._faceControl.profile = profile;
+    else this._faceControl = new FaceController(this as unknown as ConstructorParameters<typeof FaceController>[0], profile);
+  }
+
+  /**
+   * The face this node belongs to (animation/faceController.ts): its own, an ancestor's, else the first one under it.
+   * `face.set('happy', 1)`, `face.lookAt(player)`, `face.blink()`. Null when there is none.
+   */
+  public get face(): FaceController | null {
+    for (let n: Node | null = this; n; n = n._parent) if (n._faceControl) return n._faceControl;
+    const queue: Node[] = [...this._children];
+    for (let i = 0; i < queue.length; i++) {
+      if (queue[i]._faceControl) return queue[i]._faceControl;
+      queue.push(...queue[i]._children);
+    }
+    return null;
   }
 
   /**

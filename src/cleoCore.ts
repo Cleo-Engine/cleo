@@ -32,6 +32,9 @@ export { isEditorOnlyNode, markEditorOnly, isEditorOwnedNode, markEditorOwned, i
 export type { NodeType } from "./core/scene/nodes/nodeType";
 export { ModelNode, disposeModelSubtree, setMorphs } from "./core/scene/nodes/modelNode";
 export { MorphState, MorphWeights } from "./animation/morphState";
+export { FaceController } from "./animation/faceController";
+export { autoFaceProfile, faceMorphWeights, parseFaceProfile, slotOfMorph, FACE_CHANNELS, VISEMES, VISEME_SLOTS, EXPRESSION_SLOTS, EYE_SLOTS, FACE_SLOT_GROUPS } from "./animation/faceProfile";
+export type { FaceProfile, FaceBinding } from "./animation/faceProfile";
 export type { ModelGeometryHit } from "./core/scene/nodes/modelNode";
 // Device entry points. Exported so an embedder — or a test that has to construct a Model, which
 // allocates GPU buffers in its constructor — can stand up a context without reaching into src/.

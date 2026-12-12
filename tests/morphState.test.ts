@@ -70,6 +70,26 @@ describe('MorphState', () => {
         expect(s.weightOf('nothing')).toBe(0);
     });
 
+    it('adds the drivers over the held value, kept within 0..1 unless the base went past', () => {
+        const s = new MorphState();
+        s.sync(morphs());
+        s.drivers.set('jawOpen', 0.3);
+        s.resolve({}, new Map([['jawOpen', 0.4]]));
+        expect(s.weightOf('jawOpen')).toBeCloseTo(0.7, 6);              // the curve's 0.4 plus the driver's 0.3
+        s.drivers.set('jawOpen', 0.9);
+        s.resolve({}, new Map([['jawOpen', 0.4]]));
+        expect(s.weightOf('jawOpen')).toBe(1);                          // capped at 1
+        s.resolve({}, new Map([['jawOpen', 1.5]]));
+        expect(s.weightOf('jawOpen')).toBe(1.5);                        // an authored 1.5 is not cut back
+        s.overrides.set('smile', 0.2);
+        s.drivers.set('smile', -0.5);
+        s.resolve({}, null);
+        expect(s.weightOf('smile')).toBe(0);                            // and not below 0
+        s.drivers.clear();
+        s.resolve({}, null);
+        expect(s.weightOf('smile')).toBeCloseTo(0.2, 6);
+    });
+
     it('keeps weights by name when the morphs are replaced', () => {
         const s = new MorphState();
         s.sync(morphs());
