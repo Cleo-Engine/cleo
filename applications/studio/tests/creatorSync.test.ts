@@ -138,6 +138,12 @@ describe('Motion Creator clips', () => {
     // A newer bake replaces the same record.
     await sync.upsertMotion({ ...m, revision: 4 }, [{ name: 'Wave.anim.json', mime: 'application/json', blob: anim }]);
     expect(animations).toHaveLength(1);
+    // A motion with a face brings its face clip too, under its own name.
+    const face = { name: 'Wave face', samplers: [], channels: [], curves: [{ name: 'jawOpen', input: [0, 1], output: [0, 1], interpolation: 'LINEAR' }] };
+    const withFace = new Blob([JSON.stringify({ clips: [clip, face], sourceSkin: skin, rigName: 'Mannequin' })], { type: 'application/json' });
+    await sync.upsertMotion({ ...m, revision: 5 }, [{ name: 'Wave.anim.json', mime: 'application/json', blob: withFace }]);
+    expect(animations[0].clips.map((c: { name: string }) => c.name)).toEqual(['Wave', 'Wave face']);
+    expect(animations[0].clips[1].curves[0].name).toBe('jawOpen');
   });
 });
 

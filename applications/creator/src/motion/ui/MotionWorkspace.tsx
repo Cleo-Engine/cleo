@@ -977,7 +977,7 @@ export function MotionWorkspace() {
           { id: 'parts', title: 'Parts', render: () => <DocScope page='creator/motion' section='parts'><PartsPanel /></DocScope> },
           { id: 'rig', title: 'Rig', render: () => <DocScope page='creator/motion' section='rig'><RigPanel /></DocScope> },
         ]}
-        layoutVersion={3}
+        layoutVersion={4}
         bottom={[{ id: 'motionTimeline', title: 'Timeline', render: () => <DocScope page='creator/motion' section='timeline'><TimelinePanel /></DocScope> }]}
         viewport={overlay} viewportRef={viewportRef} onFrame={frame}
         viewportSplit={mapMode && video ? {

@@ -197,6 +197,10 @@ describe('face capture: the motion and its clip', () => {
     const files = exportMotion(motion({ face }), clip, skin as never);
     const anim = JSON.parse(new TextDecoder().decode(files[0].bytes));
     expect(anim.clips[0].curves[0].name).toBe('jawOpen');
+    // And a clip of the face alone beside it.
+    expect(anim.clips[1]).toMatchObject({ name: 'motion face', samplers: [], channels: [] });
+    expect(anim.clips[1].curves).toEqual(anim.clips[0].curves);
+    expect(JSON.parse(new TextDecoder().decode(exportMotion(motion(), bakeMotion(rig, motion()), skin as never)[0].bytes)).clips).toHaveLength(1);
   });
 });
 
