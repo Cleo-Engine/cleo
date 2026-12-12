@@ -153,6 +153,23 @@ How a talking face shares its mouth with everything else that moves it.
 Speech comes from dialogue: a speaker's node with a Face node says its lines with the mouth shapes baked for them,
 as visemes. See [Lip sync](dialogue.md#lip-sync).
 
+### Wrinkles
+
+A face can fade a wrinkled normal map in over the head's own where it moves: forehead lines as the brows rise,
+a crease between them as they lower, crow's feet as the eyes squint. The wrinkled map has the same layout as the
+head's. Each character gets a normal map of its own, blended again whenever its wrinkles change, so characters
+that share a head material each wrinkle with their own face.
+
+- **Wrinkle map** — the normal map with the creases. *(none)* turns wrinkles off.
+- **Regions** — a mask whose red, green, blue and alpha each mark a region (forehead, brows, eyes, nose and
+  mouth). Without one, one region covers the whole map.
+- **Over** — the normal map the wrinkles go over: the head's. *Any normal map* puts them on every part the face
+  moves that has one.
+- **Strength** — scales every region's weight.
+- Each region lists the controls that crease it. Its weight is their values added up, times the strength, kept
+  within 0..1. A new wrinkle map starts with the brows rising for the first region, lowering for the second,
+  squinting for the third, and the nose and smile for the fourth.
+
 ### Extends
 
 A face can start from another and change only what differs.

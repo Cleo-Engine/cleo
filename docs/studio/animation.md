@@ -97,8 +97,10 @@ up in the **Foot Placement** tab beside Properties, with the tree still up. Prop
   plays the skeleton's clips, so the choice only changes what you look at. With no character on the
   skeleton yet, only its bones are drawn; link one from a model's Rig slot.
 - Its [sockets](#on-the-skeleton) and its [poses](#poses).
-- **Default face** — the [face](faces.md#models-and-skeletons) that the models on this skeleton follow when they
-  name none of their own.
+- **Face** — its **Default face**: the [face](faces.md#models-and-skeletons) that the models on this skeleton
+  follow when they name none of their own.
+- **Correctives** — morphs the skeleton drives from how far a bone has turned, so a mesh keeps its shape where
+  skinning pinches it: see [Corrective shapes](#corrective-shapes).
 - **Retargeting** — corrections for clips authored on another skeleton. Pick the source under *Clips
   from…*, then **Map bones…** opens the [bone mapper](models-and-materials.md#the-bone-mapper). Fix a
   bone once and every clip from that skeleton retargets onto this one the same way, permanently.
@@ -110,6 +112,24 @@ and its bone masks each have a tab of their own beside Properties: **Ragdoll** (
 Masks** (see [Bone masks](#bone-masks)). Double-clicking a `.mask` in Assets opens the skeleton on its Bone Masks
 tab, with that mask expanded. The bones are drawn over the character here, and in the Animator while a pose is
 edited; elsewhere the **Skeletons** debug overlay shows them.
+
+### Corrective shapes
+
+A **corrective shape** is a morph the skeleton drives from a bone's turn: an elbow's crease filled as it bends, a
+shoulder's bulge as the arm rises, a wrist kept round as it twists. Skinning alone pinches or flattens those
+places; a sculpted morph, faded in by the bone, puts the volume back. Each is one row of the Skeleton part's
+**Correctives**:
+
+- **Morph** — the morph it drives, on every model on the skeleton that has it.
+- **Bone** — the bone whose turn drives it.
+- **Axis** — the bone's own axis (X, Y or Z, as it lies at rest) the turn is measured about. Only the twist about
+  that axis counts, so the bone's other turns leave it alone.
+- **From**, **to** — the turn, in degrees from rest, where the morph starts (0) and where it is full (1). A
+  negative range drives it from a turn the other way.
+
+Beside each row is the preview's turn and the weight it gives now: pose the character, or play a clip, and read
+them to set the range. Several correctives on one morph add up. Their weight is added to whatever else moves the
+morph (its default, a clip, a face), kept within 0..1, and it reaches every model on the skeleton.
 
 ## The clip player
 

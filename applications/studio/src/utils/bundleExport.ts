@@ -1,5 +1,6 @@
 import { Logger, TextureManager, AudioManager, GiBakeRegistry } from 'cleo'
 import type { VfsIndex } from './vfs'
+import { facesAsTextureUsers } from './faces'
 import type { ProjectMeta } from './sceneStorage'
 import { loadSceneData } from './sceneStorage'
 import { referencedTextureIds } from './textureStore'
@@ -66,7 +67,7 @@ export async function exportBundle(opts: {
     ? undefined
     // Tilesets must be in this list: their atlas is reached only through `TilesetAsset.textureIds`.
     : referencedTextureIds(libraries.materials, libraries.terrainMaterials, libraries.templates,
-                           libraries.models, libraries.tilesets)
+                           libraries.models, libraries.tilesets, facesAsTextureUsers(libraries.faces ?? []))
   const textures: BundleTexture[] = TextureManager.Instance.serializeTextureBytes(wanted).map(t => ({
     id: t.id,
     mime: t.mime,

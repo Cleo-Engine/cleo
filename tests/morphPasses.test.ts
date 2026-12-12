@@ -7,7 +7,7 @@ import { Material } from '../src/graphics/material';
 import { AnimatedModel, morphOnlyJoints, morphOnlySkin } from '../src/animation/animatedModel';
 import { morphTargetsFromDense, MORPH_PAGE_VERTICES, MORPH_RESULT_FLOATS } from '../src/animation/morphTargets';
 import { ModelNode } from '../src/core/scene/nodes/modelNode';
-import { MorphPasses } from '../src/graphics/render/morphs';
+import { MorphPasses, MORPH_LOD } from '../src/graphics/render/morphs';
 
 /**
  * The morph pass: once a frame, a model whose weights changed gets them summed into its mesh's spare result
@@ -109,5 +109,38 @@ describe('MorphPasses', () => {
         pass.update({ models: [node] });
         for (let i = 0; i < 121; i++) pass.update({ models: [] });
         expect(node.model.mesh.morphBuffer).toBeNull();
+    });
+});
+
+describe('morph detail by distance', () => {
+    it('writes a far model every other frame, leaves out a sub-pixel morph, and rewrites it in full up close', () => {
+        const node = face(), pass = new MorphPasses();
+        node.model.morphTargets = morphTargetsFromDense(['jawOpen', 'smile'], [
+            (() => { const a = new Float32Array(VERTICES * 3); a[10 * 3 + 1] = -1; return a; })(),       // a 1 m move, page 0
+            (() => { const a = new Float32Array(VERTICES * 3); a[550 * 3] = 0.001; return a; })(),       // a 1 mm move, page 2
+        ], null, VERTICES);
+        node.cameraDistance = 30;   // past `fullDistance`: every 2nd frame
+        node.setMorph('jawOpen', 1); node.setMorph('smile', 1);
+        let writes = 0;
+        for (let f = 0; f < 4; f++) { pass.update({ models: [node] }); if (pass.written.has(node)) writes++; node.setMorph('jawOpen', f % 2 ? 1 : 0.9); }
+        expect(writes).toBe(2);
+        // At 30 m a 1 mm move is under a pixel: only the jaw's page was summed.
+        node.setMorph('jawOpen', 0.5);
+        for (let f = 0; f < 2 && !pass.written.has(node); f++) pass.update({ models: [node] });
+        expect(pass.uploadedFloats).toBe(MORPH_PAGE_VERTICES * MORPH_RESULT_FLOATS);
+        // Near again: written at once, the small morph with it.
+        node.cameraDistance = 2;
+        pass.update({ models: [node] });
+        expect(pass.written.has(node)).toBe(true);
+        expect(pass.uploadedFloats).toBeGreaterThan(MORPH_PAGE_VERTICES * MORPH_RESULT_FLOATS);
+    });
+
+    it('keeps full detail when it is off', () => {
+        const node = face(), pass = new MorphPasses();
+        node.cameraDistance = 100;
+        MORPH_LOD.enabled = false;
+        try {
+            for (let f = 0; f < 3; f++) { node.setMorph('jawOpen', 0.2 + f * 0.1); pass.update({ models: [node] }); expect(pass.written.has(node)).toBe(true); }
+        } finally { MORPH_LOD.enabled = true; }
     });
 });

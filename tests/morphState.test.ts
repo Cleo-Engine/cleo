@@ -7,7 +7,7 @@ import { Geometry } from '../src/core/geometry';
 import { Material } from '../src/graphics/material';
 import { AnimatedModel, morphOnlyJoints, morphOnlySkin, type Animation } from '../src/animation/animatedModel';
 import { morphTargetsFromDense } from '../src/animation/morphTargets';
-import { MorphState } from '../src/animation/morphState';
+import { MorphState, inBetweenGroups, isInBetweenName } from '../src/animation/morphState';
 import { ModelNode, setMorphs } from '../src/core/scene/nodes/modelNode';
 import { Node } from '../src/core/scene/nodes/node';
 import { keyableProperties } from '../src/sequencer/keyable';
@@ -179,5 +179,51 @@ describe('morphs on a Sequencer track', () => {
         node.update(1 / 60, 0); node.update(1 / 60, 0);                // the sequence stopped writing
         node.resolveMorphs();
         expect(node.morphState!.weightOf('jawOpen')).toBe(0);
+    });
+});
+
+describe('in-between shapes', () => {
+    const three = () => morphTargetsFromDense(['smile', 'smile@40', 'frown'],
+        [new Float32Array(12), new Float32Array(12), new Float32Array(12)], null, 4);
+
+    it('groups a morph with its in-betweens, and leaves a lone `@` name alone', () => {
+        expect(inBetweenGroups(['smile', 'smile@40', 'smile@70', 'frown', 'x@50'])).toEqual([
+            { final: 0, points: [{ k: 1, at: 0.4 }, { k: 2, at: 0.7 }] },
+        ]);
+        expect(isInBetweenName('smile@40', ['smile'])).toBe(true);
+        expect(isInBetweenName('x@50', new Set(['smile']))).toBe(false);
+    });
+
+    it('spreads a morph’s weight over its shapes: up to the in-between, then on to the full shape', () => {
+        const s = new MorphState();
+        s.sync(three());
+        const drawn = () => Array.from(s.drawnWeights).map(v => Math.round(v * 1000) / 1000);
+        s.overrides.set('smile', 0.2); s.resolve({}, null);
+        expect(drawn()).toEqual([0, 0.5, 0]);          // half-way to the in-between at 0.4
+        s.overrides.set('smile', 0.4); s.resolve({}, null);
+        expect(drawn()).toEqual([0, 1, 0]);
+        s.overrides.set('smile', 0.7); s.resolve({}, null);
+        expect(drawn()).toEqual([0.5, 0.5, 0]);        // half-way from the in-between to the full shape
+        s.overrides.set('smile', 1); s.resolve({}, null);
+        expect(drawn()).toEqual([1, 0, 0]);
+        expect(s.weightOf('smile')).toBe(1);            // the weight set stays readable by name
+    });
+
+    it('draws the weights as they are when a mesh has no in-betweens', () => {
+        const s = new MorphState();
+        s.sync(morphs());
+        expect(s.drawnWeights).toBe(s.weights);
+    });
+
+    it('adds bone-driven corrective weights like a face’s drivers', () => {
+        const s = new MorphState();
+        s.sync(morphs());
+        s.correctives = new Map([['smile', 0.4]]);
+        s.overrides.set('smile', 0.8);
+        s.resolve({}, null);
+        expect(s.weightOf('smile')).toBe(1);
+        s.overrides.delete('smile');
+        s.resolve({}, null);
+        expect(s.weightOf('smile')).toBeCloseTo(0.4, 6);
     });
 });

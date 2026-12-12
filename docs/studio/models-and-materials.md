@@ -310,9 +310,18 @@ name. A long list shows its first rows and adds more as you scroll.
 Double-click a slider to put it back to 0. Morphs are added before skinning, on every pass: shadows,
 reflections and motion blur all see them.
 
+**In-between shapes.** An FBX blend shape can pass through shapes on its way to the full one (a lip curling
+before it smiles). They import as morphs named `name@50` (the percent where each is reached) and follow their
+morph's weight: as `name` goes from 0 to 1, its shape moves through each in-between in turn. They have no
+slider of their own.
+
+**Detail by distance.** Farther than 20 m from the camera, a character's morphs are written every second
+frame (every eighth past 50 m), and a morph whose largest move would cover less than a pixel there is left out.
+Off screen and far, a change waits until the character is seen. A character whose animator is exempt from
+level of detail (`animator.lodExempt`) keeps full detail; `MORPH_LOD` holds the distances.
+
 > Morphs move the vertices of a mesh drawn with the built-in materials. A **custom material** on a
-> skinned mesh draws its bind pose and no morphs; **cloth** vertices are left to the cloth; a
-> shape's **in-between** shapes (FBX) are kept, named `name@50`, but play at 0 for now.
+> skinned mesh draws its bind pose and no morphs; **cloth** vertices are left to the cloth.
 
 ### Face
 

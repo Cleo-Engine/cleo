@@ -212,6 +212,28 @@ export function assetRagdollProfile(asset: ClipBearingAsset | undefined): any | 
   return skinnedModelJsonOf(asset?.nodeJson)?.skin?.ragdollProfile ?? null
 }
 
+/** The corrective shapes an asset's skeleton carries, or null. */
+export function assetCorrectives(asset: ClipBearingAsset | undefined): any[] | null {
+  return skinnedModelJsonOf(asset?.nodeJson)?.skin?.correctives ?? null
+}
+
+/**
+ * The corrective shapes an asset's skeleton carries, embedded from its rig like the sockets (see `syncRigSockets`).
+ * Stored as `skin.correctives`; null or empty removes them.
+ */
+export function assetWithCorrectives<T extends ClipBearingAsset>(asset: T, correctives: any[] | null | undefined): T {
+  const next = correctives && correctives.length ? correctives : null
+  if (JSON.stringify(assetCorrectives(asset) ?? null) === JSON.stringify(next)) return asset
+  const nodeJson = deepClone(asset.nodeJson)
+  const models = skinnedModelJsonsOf(nodeJson)
+  if (!models.length) return asset
+  for (const model of models) {
+    if (next) model.skin.correctives = deepClone(next)
+    else delete model.skin.correctives
+  }
+  return { ...asset, nodeJson }
+}
+
 /** The sockets an asset's skeleton carries, or null. */
 export function assetSockets(asset: ClipBearingAsset | undefined): any[] | null {
   return skinnedModelJsonOf(asset?.nodeJson)?.skin?.sockets ?? null

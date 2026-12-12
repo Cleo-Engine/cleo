@@ -13,19 +13,78 @@
  *     the tick it was written in (stamped with the model's update tick), so a sequence that stops hands the morph
  *     straight back to what was below it, and two renders of one tick (a split viewport) agree.
  *
+ * Corrective weights (a skeleton's bone-driven shapes: an elbow's bulge as it bends; Animator.correctiveValues) are
+ * added with the drivers.
+ *
+ * IN-BETWEENS: a morph named `<name>@<percent>` beside a morph `<name>` is one of that morph's in-between shapes,
+ * reached when `<name>`'s weight is at that percent. The weight set on `<name>` is spread over its shapes
+ * ({@link drawnWeights}): between two of them it moves from one to the next, below the first it grows from
+ * nothing, so a lip curls through its in-between on the way to its full shape. An in-between's own weight is not
+ * used.
+ *
  * A name the mesh has no morph for is kept (a clip or a script may name morphs another mesh of the same
  * character has) but has no effect here. Pure data: no GPU.
  */
+
+/** A morph with its in-between shapes: the final shape's index and each in-between's, at its weight (0..1). */
+interface InBetweenGroup { final: number; points: { k: number; at: number }[] }
+
+const IN_BETWEEN = /^(.+)@(\d+(?:\.\d+)?)$/;
+
+/** The in-between groups of a list of morph names (see {@link MorphState}). */
+export function inBetweenGroups(names: readonly string[]): InBetweenGroup[] {
+    const index = new Map(names.map((n, k) => [n, k]));
+    const byFinal = new Map<number, { k: number; at: number }[]>();
+    names.forEach((n, k) => {
+        const m = IN_BETWEEN.exec(n);
+        if (!m) return;
+        const final = index.get(m[1]);
+        const at = Number(m[2]) / 100;
+        if (final === undefined || !(at > 0 && at < 1)) return;
+        let list = byFinal.get(final);
+        if (!list) byFinal.set(final, list = []);
+        list.push({ k, at });
+    });
+    return [...byFinal].map(([final, points]) => ({ final, points: points.sort((a, b) => a.at - b.at) }));
+}
+
+/** Whether `name` is an in-between shape of another morph in `names` (shown under that morph, not on its own). */
+export function isInBetweenName(name: string, names: ReadonlySet<string> | readonly string[]): boolean {
+    const m = IN_BETWEEN.exec(name);
+    if (!m) return false;
+    return Array.isArray(names) ? names.includes(m[1]) : (names as ReadonlySet<string>).has(m[1]);
+}
+
+/** Spread `weight` over a group's shapes into `out` (weights by morph index). */
+function spreadInBetweens(group: InBetweenGroup, weight: number, out: Float32Array): void {
+    for (const p of group.points) out[p.k] = 0;
+    out[group.final] = 0;
+    const shapes = [...group.points, { k: group.final, at: 1 }];
+    if (weight <= shapes[0].at) { out[shapes[0].k] = weight / shapes[0].at; return; }
+    if (weight >= 1) { out[group.final] = weight; return; }
+    for (let i = 1; i < shapes.length; i++) {
+        if (weight > shapes[i].at) continue;
+        const a = shapes[i - 1], b = shapes[i];
+        const u = (weight - a.at) / (b.at - a.at);
+        out[a.k] = 1 - u;
+        out[b.k] = u;
+        return;
+    }
+}
 import type { MorphTargets } from './morphTargets';
 
 export class MorphState {
     private _source: MorphTargets | null = null;
     private _index = new Map<string, number>();
     private _weights = new Float32Array(0);
+    private _groups: InBetweenGroup[] = [];
+    private _drawn: Float32Array | null = null;
     /** Sticky per-name overrides (script, inspector). */
     readonly overrides = new Map<string, number>();
     /** Weights ADDED to what the defaults, curves and overrides give (a face controller's), until changed or deleted. */
     readonly drivers = new Map<string, number>();
+    /** Bone-driven corrective weights by name (the character's Animator: `correctiveValues`), added like drivers. */
+    correctives: ReadonlyMap<string, number> | null = null;
     /** Curves another part of the character plays, by name (its face shares them): used where this model's own play none. */
     shared: ReadonlyMap<string, number> | null = null;
     /** Curve names that are a face's controls, not morph weights: skipped as curves. */
@@ -49,6 +108,8 @@ export class MorphState {
             const was = old.get(name);
             if (was !== undefined) this._weights[k] = oldWeights[was];
         }
+        this._groups = inBetweenGroups(morphs?.names ?? []);
+        this._drawn = this._groups.length ? new Float32Array(this._index.size) : null;
         this._resolvedOnce = false;
     }
 
@@ -56,6 +117,12 @@ export class MorphState {
 
     /** The resolved weights, parallel to the morphs' names. Live: overwritten by the next resolve. */
     get weights(): Float32Array { return this._weights; }
+
+    /**
+     * The weights each morph is DRAWN at, parallel to the names: {@link weights} with every morph's weight spread over
+     * its in-between shapes. The same array as `weights` when the mesh has none. Live.
+     */
+    get drawnWeights(): Float32Array { return this._drawn ?? this._weights; }
 
     /** The last resolved weight of `name`, or 0 for a name the mesh lacks. */
     weightOf(name: string): number {
@@ -101,6 +168,8 @@ export class MorphState {
             }
             const o = this.overrides.get(name);
             if (o !== undefined) w = o;
+            const cv = this.correctives?.get(name);
+            if (cv !== undefined && cv !== 0) w = Math.max(Math.min(w + cv, Math.max(1, w)), Math.min(0, w));
             const d = this.drivers.get(name);
             if (d !== undefined && d !== 0) {
                 // Added, then kept within 0..1, or within what the base itself reached past it.
@@ -116,6 +185,10 @@ export class MorphState {
             if (this._weights[k] !== w) { this._weights[k] = w; changed = true; }
         }
         this._resolvedOnce = true;
+        if (changed && this._drawn) {
+            this._drawn.set(this._weights);
+            for (const g of this._groups) spreadInBetweens(g, this._weights[g.final], this._drawn);
+        }
         if (changed) this.version++;
         return changed;
     }

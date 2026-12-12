@@ -1,6 +1,6 @@
 import { memo, useMemo, useState } from 'react'
-import { FACE_CONTROL_GROUPS, FACE_DEFAULTS, FACE_REGIONS, STANDARD_FACE_ID, faceControlInfo, isControlName } from 'cleo'
-import type { FaceControlDef, FaceController, FaceOverride, FaceRegion } from 'cleo'
+import { DEFAULT_WRINKLE_REGIONS, FACE_CONTROL_GROUPS, FACE_DEFAULTS, FACE_REGIONS, STANDARD_FACE_ID, faceControlInfo, isControlName } from 'cleo'
+import type { FaceControlDef, FaceController, FaceOverride, FaceRegion, FaceWrinklesDef } from 'cleo'
 import Collapsable from '@cleo/app-kit/ui/Collapsable'
 import { Button, ComboSelect, CurveInput, DocScope, Field, Hint, NumberInput, RangeInput, SegmentedControl, Select, Slider, TextInput, Toggle, cn } from '@cleo/app-kit/ui'
 import { CloseIcon, RestartIcon, StopIcon, TargetIcon } from '@cleo/app-kit/ui/icons'
@@ -29,6 +29,8 @@ export interface FacePreview {
   bones: FaceBoneChoices
   /** Clips the preview character has with control curves. */
   clips: string[]
+  /** The normal maps (texture ids) of the preview's parts with morphs: what wrinkle maps can go over. */
+  normalMaps: string[]
   lookingAtCamera: boolean
   lookAtCamera: (on: boolean) => void
 }
@@ -213,6 +215,10 @@ export default function FaceProperties(props: { face: FaceAsset; onEdit: (next: 
           </div>
         </Collapsable>
 
+        <Collapsable title='Wrinkles' doc={DOC + 'wrinkles'} persistKey='face.wrinkles'>
+          <WrinklesSection face={face} onEdit={onEdit} normalMaps={preview?.normalMaps ?? []} />
+        </Collapsable>
+
         <Collapsable title='Extends' doc={DOC + 'extends'} persistKey='face.extends'>
           <div className='p-2 space-y-1'>
             <Field label='Extends' doc={DOC + 'extends::Extends'} as='div'>
@@ -385,3 +391,80 @@ function CustomControls(props: { face: FaceAsset; onEdit: (next: FaceAsset, labe
   )
 }
 
+const REGION_LABEL = ['Red', 'Green', 'Blue', 'Alpha']
+
+/**
+ * A face's wrinkle maps: a wrinkled normal map faded in over the head's own where the face moves, by region (the
+ * mask's channels), each region creased by the controls listed for it.
+ */
+function WrinklesSection({ face, onEdit, normalMaps }: { face: FaceAsset; onEdit: (next: FaceAsset, label: string) => void; normalMaps: string[] }) {
+  const { textures } = useAssetLibrary()
+  const w = face.wrinkles
+  const textureChoices = useMemo(() => textures.map(t => ({ value: t.id, label: t.name })), [textures])
+  const labelOf = (id: string) => textures.find(t => t.id === id)?.name ?? id
+  const set = (next: FaceWrinklesDef | undefined, label: string) => {
+    const { wrinkles: _old, ...rest } = face
+    onEdit(next ? { ...rest, wrinkles: next } : rest, label)
+  }
+  const patch = (p: Partial<FaceWrinklesDef>, label: string) => { if (w) set({ ...w, ...p }, label) }
+  const regions = w ? (w.mask ? 4 : 1) : 0
+  const controls = useMemo(() => {
+    const out: string[] = []
+    for (const g of FACE_CONTROL_GROUPS) out.push(...g.controls)
+    for (const c of face.custom ?? []) out.push(c.name)
+    return out
+  }, [face.custom])
+  return (
+    <div className='p-2 space-y-1.5'>
+      <Field label='Wrinkle map' doc={DOC + 'wrinkles::Wrinkle map'} as='div'>
+        <ComboSelect value={w?.normal ?? ''} choices={textureChoices} noun='texture' allowCustom={false}
+                     title='A normal map with the creases, in the same layout as the head’s own'
+                     onChange={v => set(v ? { ...(w ?? { regions: DEFAULT_WRINKLE_REGIONS.map(r => [...r]) }), normal: v } : undefined, 'Wrinkle map')} />
+      </Field>
+      {w && (
+        <>
+          <Field label='Regions' doc={DOC + 'wrinkles::Regions'} as='div'>
+            <ComboSelect value={w.mask ?? ''} choices={textureChoices} noun='texture' allowCustom={false}
+                         title='A mask whose red, green, blue and alpha each mark a region; none: one region everywhere'
+                         onChange={v => patch({ mask: v || undefined }, 'Wrinkle regions')} />
+          </Field>
+          <Field label='Over' doc={DOC + 'wrinkles::Over'} as='div'>
+            <Select value={w.base ?? ''} title='The normal map it goes over: the head’s (any: every part the face moves with a normal map)'
+                    onChange={e => patch({ base: e.target.value || undefined }, 'Wrinkles over')}>
+              <option value=''>Any normal map</option>
+              {[...new Set([...normalMaps, ...(w.base ? [w.base] : [])])].map(id => <option key={id} value={id}>{labelOf(id)}</option>)}
+            </Select>
+          </Field>
+          <Slider label='Strength' doc={DOC + 'wrinkles::Strength'} min={0} max={2} step={0.05} readout value={w.strength ?? 1}
+                  onChange={v => patch({ strength: v }, 'Wrinkle strength')} onReset={() => patch({ strength: undefined }, 'Wrinkle strength')} />
+          {Array.from({ length: regions }, (_, r) => (
+            <div key={r} className='space-y-0.5'>
+              <div className='text-ui-xs text-dim'>{w.mask ? `${REGION_LABEL[r]} region` : 'Everywhere'}: creased by</div>
+              <div className='flex flex-wrap items-center gap-1'>
+                {(w.regions[r] ?? []).map(c => (
+                  <span key={c} className='inline-flex items-center gap-0.5 rounded-sm bg-control px-1 text-ui-xs text-fg'>
+                    {c}
+                    <button type='button' className='text-muted hover:text-fg' title={`Stop ${c} creasing this region`}
+                            onClick={() => patch({ regions: w.regions.map((list, k) => (k === r ? list.filter(x => x !== c) : list)) }, 'Wrinkle region')}>
+                      <span className='block w-2.5 h-2.5'><CloseIcon /></span>
+                    </button>
+                  </span>
+                ))}
+                <Select value='' className='w-32' title='A control that creases this region'
+                        onChange={e => {
+                          const c = e.target.value
+                          if (!c) return
+                          const lists = Array.from({ length: 4 }, (_, k) => w.regions[k] ?? [])
+                          patch({ regions: lists.map((list, k) => (k === r && !list.includes(c) ? [...list, c] : list)) }, 'Wrinkle region')
+                        }}>
+                  <option value=''>Add a control…</option>
+                  {controls.filter(c => !(w.regions[r] ?? []).includes(c)).map(c => <option key={c} value={c}>{c}</option>)}
+                </Select>
+              </div>
+            </div>
+          ))}
+        </>
+      )}
+    </div>
+  )
+}

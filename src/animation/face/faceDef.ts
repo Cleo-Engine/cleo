@@ -63,6 +63,34 @@ export interface FaceLifeDef {
     eyes?: boolean;
 }
 
+/**
+ * Wrinkle maps: a second normal map (forehead lines, crow's feet, a nose scrunch) faded in over a model's own normal
+ * map where the face moves, by region. `mask`'s red, green, blue and alpha each mark a region; each region's weight
+ * is the sum of its controls' values (0..1), times `strength`. Without a mask, one region (`regions[0]`) covers the
+ * whole map. Applied to the face's models whose material's normal map is `base` (the head's; absent: every model it
+ * moves with morphs and a normal map). See graphics/systems/wrinkleMaps.ts.
+ */
+export interface FaceWrinklesDef {
+    /** The wrinkled normal map (a texture id), in the same layout as the model's own. */
+    normal: string;
+    /** The regions, one per channel (texture id); absent: one region everywhere. */
+    mask?: string;
+    /** The normal map (texture id) of the models it applies to. */
+    base?: string;
+    /** Per region (mask red, green, blue, alpha), the controls whose values sum to its weight. */
+    regions: string[][];
+    /** Scales every region's weight, 0..2 (1). */
+    strength?: number;
+}
+
+/** The controls that crease each region by default: forehead, between the brows, around the eyes, nose and mouth. */
+export const DEFAULT_WRINKLE_REGIONS: readonly (readonly string[])[] = [
+    ['browInnerUp', 'browOuterUpLeft', 'browOuterUpRight'],
+    ['browDownLeft', 'browDownRight'],
+    ['eyeSquintLeft', 'eyeSquintRight', 'cheekSquintLeft', 'cheekSquintRight'],
+    ['noseSneerLeft', 'noseSneerRight', 'mouthSmileLeft', 'mouthSmileRight'],
+];
+
 export interface FaceDef {
     version: 2;
     id: string;
@@ -75,6 +103,36 @@ export interface FaceDef {
     life?: FaceLifeDef;
     /** How much speech takes over the mouth from what else moves it, 0..1 (lip sync). */
     speech?: { mouthBlend?: number };
+    /** Wrinkle maps faded in where the face moves. */
+    wrinkles?: FaceWrinklesDef;
+}
+
+/** A face's wrinkles, cleaned; undefined without a wrinkled normal map. */
+export function parseFaceWrinkles(raw: unknown): FaceWrinklesDef | undefined {
+    if (!raw || typeof raw !== 'object') return undefined;
+    const w = raw as Record<string, unknown>;
+    if (typeof w.normal !== 'string' || !w.normal) return undefined;
+    const regions = (Array.isArray(w.regions) ? w.regions : []).slice(0, 4)
+        .map(r => (Array.isArray(r) ? r.filter((c): c is string => typeof c === 'string' && !!c) : []));
+    const strength = typeof w.strength === 'number' && Number.isFinite(w.strength) ? Math.max(0, Math.min(2, w.strength)) : undefined;
+    return {
+        normal: w.normal,
+        ...(typeof w.mask === 'string' && w.mask ? { mask: w.mask } : {}),
+        ...(typeof w.base === 'string' && w.base ? { base: w.base } : {}),
+        regions: regions.length ? regions : DEFAULT_WRINKLE_REGIONS.map(r => [...r]),
+        ...(strength !== undefined && strength !== 1 ? { strength } : {}),
+    };
+}
+
+/** Each region's weight (0..1) from the face's control values: its controls summed, times the strength. */
+export function wrinkleWeights(w: FaceWrinklesDef, valueOf: (control: string) => number, out: number[] = [0, 0, 0, 0]): number[] {
+    const k = w.strength ?? 1;
+    for (let r = 0; r < 4; r++) {
+        let sum = 0;
+        for (const c of w.regions[r] ?? []) sum += valueOf(c);
+        out[r] = Math.max(0, Math.min(1, sum * k));
+    }
+    return out;
 }
 
 /** The defaults a face's look and life take where neither it nor what it extends says. */
@@ -197,6 +255,8 @@ export function parseFaceDef(data: unknown): FaceDef | null {
     }
     if (r.speech && typeof r.speech === 'object' && finite((r.speech as Record<string, unknown>).mouthBlend))
         def.speech = { mouthBlend: clamp01((r.speech as { mouthBlend: number }).mouthBlend) };
+    const wrinkles = parseFaceWrinkles(r.wrinkles);
+    if (wrinkles) def.wrinkles = wrinkles;
     return def;
 }
 
@@ -227,6 +287,7 @@ export function flattenFace(def: FaceDef, lookup: (id: string) => FaceDef | null
         if (f.look) out.look = { ...out.look, ...f.look, ...(f.look.bones || out.look?.bones ? { bones: { ...out.look?.bones, ...f.look.bones } } : {}), ...(f.look.limits || out.look?.limits ? { limits: { ...out.look?.limits, ...f.look.limits } } : {}) };
         if (f.life) out.life = { ...out.life, ...f.life };
         if (f.speech) out.speech = { ...out.speech, ...f.speech };
+        if (f.wrinkles) out.wrinkles = f.wrinkles;
     }
     if (custom.size) out.custom = [...custom.values()];
     return out;

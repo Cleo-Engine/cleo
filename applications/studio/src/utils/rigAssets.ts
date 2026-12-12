@@ -36,6 +36,11 @@ export type RigAsset = {
    */
   face?: any
   /**
+   * Corrective shapes: morphs this skeleton drives from how far a bone has turned (an elbow's crease filled as it
+   * bends). By bone and morph name; embedded into every model's skin as `skin.correctives` by `syncRigSockets`.
+   */
+  correctives?: RigCorrective[]
+  /**
    * Foot-IK setup. Belongs to the SKELETON — its fields are joint indices into this skin — which is also
    * why it could never really live on one model.
    */
@@ -119,6 +124,9 @@ export type RigAsset = {
  * A named pose: bones as deltas from rest, and for a FACE pose the face control values it holds (`happy: 0.8`), by
  * control name. A pose may hold bones, controls or both; a variant's controls go over its base's.
  */
+/** One corrective shape (the engine's `MorphCorrective`): `morph` follows `bone`'s turn about `axis`, 0 at `from` degrees, 1 at `to`. */
+export type RigCorrective = { morph: string; bone: string; axis: 'x' | 'y' | 'z'; from: number; to: number }
+
 export type RigPose = {
   id: string; name: string; bones: StoredPoseBone[]; baseRef?: { assetId: string; poseId: string }
   controls?: Record<string, number>

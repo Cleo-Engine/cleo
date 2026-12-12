@@ -1,4 +1,4 @@
-import { AnimatedModel, ModelNode } from 'cleo'
+import { AnimatedModel, ModelNode, isInBetweenName } from 'cleo'
 import type { Node } from 'cleo'
 
 // The models with morphs under a node, and the morph names they share: what the Model tab's Morphs section and
@@ -17,12 +17,15 @@ export function morphModelsOf(root: Node | null | undefined): ModelNode[] {
   return out
 }
 
-/** The morph names of `models`, each once, in first-seen order. */
+/**
+ * The morph names of `models`, each once, in first-seen order. A morph's in-between shapes (`smile@50` beside
+ * `smile`) are left out: they follow their morph's weight.
+ */
 export function morphNamesOf(models: readonly ModelNode[]): string[] {
   const seen = new Set<string>()
   const out: string[] = []
   for (const m of models) for (const n of m.morphNames) if (!seen.has(n)) { seen.add(n); out.push(n) }
-  return out
+  return out.filter(n => !isInBetweenName(n, seen))
 }
 
 /** `names` matching `query`: every word of it, case ignored, anywhere in the name (`mouth left` finds mouthSmileLeft). */

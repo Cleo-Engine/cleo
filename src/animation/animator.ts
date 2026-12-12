@@ -1,3 +1,4 @@
+import { correctiveWeight, turnAbout, type MorphCorrective } from './correctives';
 import { mat3, mat4, quat, vec3 } from 'gl-matrix';
 import { AnimatedModel, Animation, AnimationSampler, AnimationChannel, AnimationCurve, Skin } from './animatedModel';
 import {
@@ -3545,6 +3546,7 @@ export class Animator {
         if (bodyPass) { this._preFootIk.clear(); for (const [n, l] of localTransforms) this._preFootIk.set(n, l); }
         this._applyFootIk(localTransforms, globalTransforms, topo);
         this._applyFaceTurns(localTransforms, globalTransforms, topo);
+        this._measureCorrectives(localTransforms);
         this._ikDelta = 0;
         this._bodyPosed = bodyPass;
         if (bodyPass) this._poseBody(localTransforms, topo);
@@ -3565,6 +3567,52 @@ export class Animator {
                 if (!copy) { copy = mat4.create(); this._posedLocalCopies.set(nodeIndex, copy); }
                 mat4.copy(copy, local);
             }
+        }
+    }
+
+    // ---- Corrective shapes ------------------------------------------------------------------------------------------
+    // The skin's correctives (correctives.ts), measured on the final locals of each pose: the weight of each morph
+    // a bone's turn drives, by name. Several on one morph add up (MorphState keeps the sum within 0..1).
+
+    private readonly _correctiveValues = new Map<string, number>();
+    private _correctiveBones: { list: MorphCorrective[]; nodes: (number | undefined)[]; rest: (quat | null)[] } | null = null;
+    private readonly _correctiveQ = quat.create();
+    private readonly _correctiveScratch = quat.create();
+
+    /** This pose's corrective weights by morph name (the skin's correctives; empty when it has none). */
+    public get correctiveValues(): ReadonlyMap<string, number> { return this._correctiveValues; }
+
+    /** This pose's turn of each corrective's bone (degrees about its axis), by the skin's corrective order; NaN where its bone is missing. */
+    public get correctiveAngles(): readonly number[] { return this._correctiveAngles; }
+    private _correctiveAngles: number[] = [];
+
+    private _measureCorrectives(locals: Map<number, mat4>): void {
+        const list = this._skin?.correctives;
+        if (!list?.length) { if (this._correctiveValues.size) this._correctiveValues.clear(); this._correctiveAngles.length = 0; return; }
+        let bones = this._correctiveBones;
+        if (!bones || bones.list !== list) {
+            const nodeOf = this._nodeOfBoneName();
+            const nodes = list.map(c => nodeOf(c.bone));
+            const rest = nodes.map(n => {
+                const m = n !== undefined ? this._skin!.nodeTransforms?.get(n) : undefined;
+                return m ? quat.normalize(quat.create(), mat4.getRotation(quat.create(), m)) : null;
+            });
+            bones = this._correctiveBones = { list, nodes, rest };
+        }
+        const values = this._correctiveValues;
+        values.clear();
+        const angles = this._correctiveAngles;
+        angles.length = list.length;
+        for (let i = 0; i < list.length; i++) {
+            angles[i] = NaN;
+            const node = bones.nodes[i], rest = bones.rest[i];
+            if (node === undefined || !rest) continue;
+            const local = locals.get(node);
+            if (!local) continue;
+            const q = quat.normalize(this._correctiveQ, mat4.getRotation(this._correctiveQ, local));
+            const angle = angles[i] = turnAbout(rest, q, list[i].axis, this._correctiveScratch);
+            const w = correctiveWeight(list[i], angle);
+            if (w > 0) values.set(list[i].morph, (values.get(list[i].morph) ?? 0) + w);
         }
     }
 

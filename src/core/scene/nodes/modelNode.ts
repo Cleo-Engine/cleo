@@ -97,6 +97,11 @@ export class ModelNode extends Node {
     public cameraVisible = true;
     public cameraDistance = 0;
     /**
+     * The wrinkle maps a face fades in on this model now (its Face node's controller writes it each frame; null
+     * when none): graphics/systems/wrinkleMaps.ts blends them into a normal map of this model's own. Runtime only.
+     */
+    public wrinkle: { normal: string; mask?: string; base?: string; weights: number[] } | null = null;
+    /**
      * Set by `LandscapeNode` on the chunk nodes it generates. The shadow caster gather takes those per
      * landscape, from a cache, rather than one node at a time: a large terrain is a thousand of them.
      */
@@ -254,9 +259,11 @@ export class ModelNode extends Node {
         const s = this.morphState;
         if (!s) return false;
         const model = this._model as AnimatedModel;
+        // The skeleton's corrective shapes, as the last pose measured them.
+        s.correctives = this._animator && this._animator.correctiveValues.size ? this._animator.correctiveValues : null;
         const changed = s.resolve(model.morphDefaults, this._animator ? this._animator.curveValues : null, this._morphTick);
         if (changed) {
-            const g = morphBoundsGrowth(model.morphMaxLengths, s.weights);
+            const g = morphBoundsGrowth(model.morphMaxLengths, s.drawnWeights);
             // Grow at once, shrink only once well inside: a talking face must not re-dirty its bounds every frame.
             if (g > this._morphGrowth || g < this._morphGrowth * 0.5) {
                 this._morphGrowth = g > this._morphGrowth ? g * 1.25 : g;

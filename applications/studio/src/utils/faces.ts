@@ -25,6 +25,15 @@ export function buildFaceAsset(name = 'Face', morphNames: readonly string[] = []
   return made ?? { version: 2, id: faceId, name, controls: {} }
 }
 
+/** The textures a face uses itself: its wrinkle maps (the wrinkled normal map and the region mask). */
+export function faceTextureIds(face: Pick<FaceAsset, 'wrinkles'>): string[] {
+  const w = face.wrinkles
+  return w ? [w.normal, w.mask].filter((id): id is string => !!id) : []
+}
+
+/** The faces as texture walkers read a library (`textureIds`, utils/textureStore.ts `referencedTextureIds`). */
+export const facesAsTextureUsers = (faces: readonly FaceAsset[]) => faces.map(f => ({ textureIds: faceTextureIds(f) }))
+
 /** A stored face read back through the engine's tolerant parser (null: not one). */
 export function readFaceAsset(raw: unknown): FaceAsset | null {
   return parseFaceDef(raw)
