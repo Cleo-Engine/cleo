@@ -35,6 +35,7 @@ import { LibraryPanel } from './LibraryPanel';
 import { FeelPanel } from './FeelPanel';
 import { ReferencePanel } from './ReferencePanel';
 import { FacePanel } from './FacePanel';
+import { FacePicture } from './FacePicture';
 import { PuppetLayer, pinnedHandles, type DragEnd, type PuppetScreen } from './PuppetLayer';
 import { TrackOverlay } from './TrackOverlay';
 import { VideoMapPane, type PaneFrame } from './VideoMapPane';
@@ -839,6 +840,10 @@ export function MotionWorkspace() {
   const video = reference.video;
   const overlay = (<>
     {tools.overlays}
+    {/* The face video beside the head (Face ▸ Show), never behind the character. */}
+    <FacePicture stage={stageRef} camera={() => camera?.camera ?? null} player={face.reference.player} live={null}
+                 visible={stageSettings.facePicture && !mapMode && view === 'motion' && !rigging && !!doc.faceReference}
+                 size={stageSettings.facePictureSize} side={stageSettings.facePictureSide} />
     {tools.showTracks && !mapMode && video && tools.gate && reference.timestamps && view !== 'clip' && (
       <TrackOverlay gate={tools.gate} videoW={video.width} videoH={video.height} player={reference.player} timestamps={reference.timestamps}
                     state={reference.tracks} placing={tools.placingTrack} placingLabel={`Click the ${links.linkLabel(tools.trackPart).toLowerCase()} on this frame`}

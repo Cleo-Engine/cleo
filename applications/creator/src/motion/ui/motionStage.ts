@@ -426,6 +426,28 @@ export class MotionStage {
     return out;
   }
 
+  /**
+   * Where the character's face is in the scene right now, and the head's rough height there (metres in the scene):
+   * the head joint (its humanoid slot), lifted half a head to the face's middle; a sixth of the figure's height for
+   * the head. Null without a head joint (the picture then falls back to the top of the figure).
+   */
+  faceWorld(): { at: vec3; height: number } | null {
+    const body = this.body();
+    const animator = body?.node.animator;
+    const skin = body?.model.skin as Skin | undefined;
+    const rig = this.rig, bounds = this.bounds;
+    if (!body || !animator || !skin || !rig || !bounds) return null;
+    // `bounds` is padded (load: x 1.15, + 0.2 m): the figure's own height back out of it.
+    const figure = Math.max(0.1, (bounds.size[1] - 0.2) / 1.15);
+    const height = figure / 6.5;
+    const bone = rig.bySlot.get('head');
+    const joint = bone === undefined ? -1 : skin.joints.findIndex(j => j.nodeIndex === rig.bones[bone].node);
+    const jm = joint >= 0 ? animator.getJointModelMatrix(joint) : null;
+    if (!jm) return { at: vec3.fromValues(bounds.floor[0], bounds.floor[1] + figure - height / 2, bounds.floor[2]), height };
+    const w = mat4.multiply(mat4.create(), body.node.worldTransform as unknown as mat4, jm as mat4);
+    return { at: vec3.fromValues(w[12], w[13] + height * 0.5, w[14]), height };
+  }
+
   /** Hold a pose right now, without waiting for the panels' debounced rebake: what a viewport drag shows. */
   showPoseNow(rig: MotionRig, pose: MotionPose): void { this.show(bakePose(rig, pose), false, 0); }
 
