@@ -6,7 +6,6 @@ import { rateLabel } from '../reference/videoDoc';
 import { VIDEO_ACCEPT } from '../reference/videoImport';
 import { useMotion } from './motionContext';
 import { ReferenceCameraSections } from './ReferenceCameraSections';
-import { FaceCaptureSection } from './FaceCaptureSection';
 import { CameraRecorder } from './CameraRecorder';
 import { footContacts, isFootPart, isStale, partColor, partOfBone, type TrackDoc } from '../reference/tracks';
 import type { ReferenceMode } from './motionStage';
@@ -55,7 +54,7 @@ export function ReferencePanel() {
                         title='An .mp4, .mov or .webm (H.264, HEVC, VP9 or AV1). It is kept in the library, under /Video'>
               {linking ? 'Adding…' : 'Load video…'}
             </FileButton>
-            <Button disabled={linking || filming} title='Film a clip with a camera on this computer (a face close-up for Face, or the action itself)'
+            <Button disabled={linking || filming} title='Film the action with a camera on this computer (a face goes in the Face tab, with a video of its own)'
                     onClick={() => setFilming(true)}>Film…</Button>
             {libraryPicker}
           </div>
@@ -112,8 +111,6 @@ export function ReferencePanel() {
       </Collapsable>
 
       <TrackingSection />
-
-      <FaceCaptureSection />
 
       <Collapsable title='Advanced' persistKey='cleo_creator_motion_ref_advanced' defaultOpen={false}>
       <Collapsable title='Timing' persistKey='cleo_creator_motion_ref_timing'>

@@ -115,3 +115,25 @@ export async function trackFace(blob: Blob, from: number, to: number, opts: Trac
     input.dispose();
   }
 }
+
+/** One frame of a live picture read: the channels' names and scores, or null when no face was found in it. */
+export type LiveReading = { names: string[]; scores: Float32Array } | null;
+
+/**
+ * A reader for a live picture (a camera's `<video>`): call it once a frame; it reads a frame the video has not shown
+ * before and answers undefined for one it has. Made once the tracker is ready (its first use loads it).
+ */
+export async function liveTracker(): Promise<(video: HTMLVideoElement) => LiveReading | undefined> {
+  const landmarker = await faceLandmarker();
+  let shown = -1;
+  return (video) => {
+    if (video.readyState < 2 || !video.videoWidth) return undefined;
+    if (video.currentTime === shown) return undefined;
+    shown = video.currentTime;
+    // The clock only rises, whichever clip or camera the tracker read last.
+    clock = Math.max(clock + 1, Math.round(performance.now()));
+    const shapes = landmarker.detectForVideo(video, clock).faceBlendshapes?.[0]?.categories;
+    if (!shapes?.length) return null;
+    return { names: shapes.map(c => c.categoryName), scores: Float32Array.from(shapes, c => c.score) };
+  };
+}

@@ -8,6 +8,9 @@ import type { BakedClip } from './bakeMotion';
 import { motionDuration, type MotionDoc } from './motionDoc';
 import type { SkinLike } from './motionRig';
 
+/** The name of a motion's face clip (its face curves alone), beside the motion's own clip. */
+export const faceClipName = (name: string) => `${name} face`;
+
 /** A file name stem from an asset name: whitespace to `_`; nothing left: `fallback`. */
 export const fileStem = (name: string, fallback = 'untitled') => name.trim().replace(/\s+/g, '_') || fallback;
 
@@ -41,10 +44,13 @@ export function storedSkin(skin: ExportSkin) {
  */
 export function exportMotion(doc: MotionDoc, clip: BakedClip, skin: ExportSkin, rigName = 'Mannequin', name = doc.name): ExportFile[] {
   const stem = fileStem(name);
-  const anim = { clips: [{ ...clip, name }], sourceSkin: storedSkin(skin), rigName };
+  // A motion with a face also carries a clip of its face curves alone: a script plays it with `face.play('<name> face')`,
+  // a face layer holds it, whatever the body does.
+  const faceClip = clip.curves?.length ? [{ name: faceClipName(name), samplers: [], channels: [], curves: clip.curves }] : [];
+  const anim = { clips: [{ ...clip, name }, ...faceClip], sourceSkin: storedSkin(skin), rigName };
   const out: ExportFile[] = [{ name: `${stem}.anim.json`, mime: 'application/json', bytes: new TextEncoder().encode(JSON.stringify(anim)) }];
-  // The reference video stays in the Creator: the sidecar regenerates the clip, which never needed it.
-  const { reference: _, ...params } = doc;
+  // The reference videos stay in the Creator: the sidecar regenerates the clip, which never needed them.
+  const { reference: _, faceReference: _f, ...params } = doc;
   const json = sidecar('motion', params, doc.seed, {
     name,
     anim: `${stem}.anim.json`,

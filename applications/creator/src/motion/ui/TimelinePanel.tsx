@@ -49,7 +49,7 @@ export function TimelinePanel() {
   const {
     doc, setDoc, view, setView, keyId, setKeyId, partId, setPartId, applyLibraryPose,
     playing, togglePlay, scrub, stageTime, clip, savedPresets, transport, transportState, stepFrames, toStart, toEnd, grid,
-    timelineEnd, reference, setReference, keyFromFrame, analysisView, linkLabel,
+    timelineEnd, reference, setReference, keyFromFrame, analysisView, linkLabel, face,
   } = useMotion();
   const [easing, setEasingState] = useState(() => localStorage.getItem(EASING_KEY) === '1');
   const setEasing = (on: boolean) => { setEasingState(on); try { localStorage.setItem(EASING_KEY, on ? '1' : '0'); } catch { /* quota */ } };
@@ -90,7 +90,11 @@ export function TimelinePanel() {
     return { contacts, turns: turnMarks, times: Float64Array.from(res.times) };
   }, [reference.tracks, reference.video, doc.reference, linkLabel]);
   const analysisLane = videoLane && ((!!analysisView && !!reference.analysis) || !!trackMarks);
-  const top = RULER_H + (videoLane ? VIDEO_LANE_H : 0) + (analysisLane ? ANALYSIS_LANE_H : 0);
+  // The face's own video (the Face tab), slid and trimmed apart from the body's.
+  const fref = doc.faceReference;
+  const faceLane = !!fref && !!face.reference.video;
+  const faceTop = RULER_H + (videoLane ? VIDEO_LANE_H : 0) + (analysisLane ? ANALYSIS_LANE_H : 0);
+  const top = faceTop + (faceLane ? VIDEO_LANE_H : 0);
   const x = (t: number) => timeToX(t, pxPerSec, GUTTER);
   const tAt = (clientX: number) => {
     const el = scrollRef.current!;
@@ -230,6 +234,7 @@ export function TimelinePanel() {
               <div style={{ height: RULER_H }} className='border-b border-border bg-surface-raised' />
               {videoLane && label(`Video · ${rateLabel(reference.video!.fps)} fps`, VIDEO_LANE_H)}
               {analysisLane && label('Motion energy', ANALYSIS_LANE_H)}
+              {faceLane && label(`Face video · ${rateLabel(face.reference.video!.fps)} fps`, VIDEO_LANE_H)}
               {label('Keys', TRACK_H)}
               {easing && label('Easing', LANE_H, undefined, () => setPartId(null), !selPart)}
               {easing && parts.map(p => <div key={p.id}>{label(p.name, PART_H, p.color, () => setPartId(p.id), p.id === selPart?.id)}</div>)}
@@ -263,6 +268,13 @@ export function TimelinePanel() {
                     <AnalysisLane reference={ref!} times={reference.analysis?.times ?? trackMarks!.times} view={reference.analysis ? analysisView : null}
                                   contacts={trackMarks?.contacts} turns={trackMarks?.turns} x={x} width={width}
                                   onSeek={t => { transport.pause(); transport.seek(t); setView('motion'); }} />
+                  </div>
+                )}
+                {/* The face video */}
+                {faceLane && (
+                  <div className='absolute inset-x-0 border-b border-border/40' style={{ top: faceTop, height: VIDEO_LANE_H }}>
+                    <VideoLane reference={fref!} video={face.reference.video!} thumbs={face.reference.thumbs} peaks={face.reference.peaks}
+                               x={x} pxPerSec={pxPerSec} width={width} onChange={face.setReference} />
                   </div>
                 )}
                 {/* Keys */}

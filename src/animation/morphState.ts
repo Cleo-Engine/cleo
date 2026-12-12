@@ -27,7 +27,7 @@
  */
 
 /** A morph with its in-between shapes: the final shape's index and each in-between's, at its weight (0..1). */
-interface InBetweenGroup { final: number; points: { k: number; at: number }[] }
+export interface InBetweenGroup { final: number; points: { k: number; at: number }[] }
 
 const IN_BETWEEN = /^(.+)@(\d+(?:\.\d+)?)$/;
 
@@ -56,7 +56,7 @@ export function isInBetweenName(name: string, names: ReadonlySet<string> | reado
 }
 
 /** Spread `weight` over a group's shapes into `out` (weights by morph index). */
-function spreadInBetweens(group: InBetweenGroup, weight: number, out: Float32Array): void {
+export function spreadInBetweens(group: InBetweenGroup, weight: number, out: Float32Array): void {
     for (const p of group.points) out[p.k] = 0;
     out[group.final] = 0;
     const shapes = [...group.points, { k: group.final, at: 1 }];

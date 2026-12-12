@@ -105,7 +105,7 @@ import { RenderStats } from './render/stats';
 import type { RenderSubsystems } from './render/subsystems';
 import { ProgramRegistry } from './render/programRegistry';
 import { renderNow, renderClockOverridden } from './render/renderClock';
-import { anyPaneCulling, isSplitLayout, paneRects, paneViewport, type PaneCulling, type PaneRect, type ViewLayout } from './render/viewLayout';
+import { anyPaneCulling, isSplitLayout, mainPaneOf, paneRects, paneViewport, type PaneCulling, type PaneRect, type ViewLayout } from './render/viewLayout';
 import type { RenderPassEncoder } from './rhi/device';
 export { QUALITY_TIERS, RENDER_2D_DEFAULTS, RENDER_3D_DEFAULTS } from './render/settingsTypes';
 export type { DebugView, OcclusionMode, QualityPreset, ToneMapper, RenderSettings, QualityTier, TaaHistoryFilter, FxaaQuality, SkeletonOverlay, Pipeline2D, ReferenceBackdrop } from './render/settingsTypes';
@@ -983,6 +983,8 @@ export class Renderer {
             this._resizeBuffers(this._renderWidth, this._renderHeight);
         }
         this._passes.beginScreenFrame(this._panesLive && this._layout ? this._paneRects[this._layout.primary] : null);
+        // The editing view is the main pane unless another pane is flagged main (ViewPane.main).
+        this._view.mainPane = !(this._panesLive && this._layout) || mainPaneOf(this._layout) === this._layout.primary;
         // A 2D game camera sizes its projection from the screen, in art pixels: fitted before either frame
         // builds its matrices from it.
         const active = scene.activeCamera;
@@ -1946,7 +1948,7 @@ export class Renderer {
     public setViewLayout(layout: ViewLayout | null): void {
         const next = isSplitLayout(layout)
             ? { ...layout, panes: layout.panes.map(p => ({
-                camera: p.camera, realtime: p.realtime, ...(p.culling ? { culling: { ...p.culling } } : {}),
+                camera: p.camera, realtime: p.realtime, ...(p.culling ? { culling: { ...p.culling } } : {}), ...(p.main ? { main: true } : {}),
             })) }
             : null;
         // The culling view's ghost meshes are only kept while some pane shows it.
@@ -2087,7 +2089,7 @@ export class Renderer {
             // editing view's under its own recorded draws, and a buffer grown here would be destroyed
             // while those draws still reference it.
             this._passes.flushFrameEncoder(true);
-            this._withPreviewState(camera, target, layout.panes[i].culling ?? null,
+            this._withPreviewState(camera, target, layout.panes[i].culling ?? null, i === mainPaneOf(layout),
                 () => this._renderPreviewView(scene, shadowLight));
             this._paneHasImage[i] = true;
             this._paneDrawnAt[i] = now;
@@ -2118,9 +2120,9 @@ export class Renderer {
      * Swap the frame view to a preview camera for `body`, and back, with everything it must not keep.
      * `culling` is what of the editing view's culling the preview shows (FrameView.previewCulling).
      */
-    private _withPreviewState(camera: Camera, target: Framebuffer, culling: PaneCulling | null, body: () => void): void {
+    private _withPreviewState(camera: Camera, target: Framebuffer, culling: PaneCulling | null, main: boolean, body: () => void): void {
         const view = this._view, saved = this._previewSaved;
-        const editingCamera = view.camera;
+        const editingCamera = view.camera, editingMain = view.mainPane;
         const hadPrev = view.hasPrevViewProj, jitter = view.taaJitterActive;
         mat4.copy(saved.viewProj, view.viewProj);
         mat4.copy(saved.invViewProj, view.invViewProj);
@@ -2128,6 +2130,7 @@ export class Renderer {
         mat4.copy(saved.jitteredCam, this._jitteredCameraProj);
         mat4.copy(saved.jitteredView, this._jitteredViewProj);
         view.preview = true;
+        view.mainPane = main;
         view.previewCulling = anyPaneCulling(culling) ? culling : null;
         view.camera = camera;
         view.hasPrevViewProj = false;
@@ -2137,6 +2140,7 @@ export class Renderer {
             body();
         } finally {
             view.preview = false;
+            view.mainPane = editingMain;
             view.previewCulling = null;
             view.camera = editingCamera;
             view.hasPrevViewProj = hadPrev;
@@ -4144,7 +4148,9 @@ export class Renderer {
         }
         // Not load-only: copyExternalImageToTexture (how a canvas or video frame uploads) needs the
         // render-attachment usage on its destination as well as copy-dst.
-        this._backdropTexture ??= new Texture({ mipMap: false, wrapping: 'clamp' });
+        // Kept as the frame arrives, its top row first (TextureConfig.flipY's inverted sense: no flip on upload),
+        // which is the orientation the backdrop shader samples: v = 0 at the picture's top, on both backends.
+        this._backdropTexture ??= new Texture({ mipMap: false, wrapping: 'clamp', flipY: true });
         if (backdrop.version !== this._backdropVersion) {
             this._backdropTexture.uploadSource(backdrop.source, backdrop.width, backdrop.height);
             this._backdropVersion = backdrop.version;

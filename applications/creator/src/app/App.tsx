@@ -110,6 +110,10 @@ function CreatorMenus({ tool }: { tool: Tool }) {
         { kind: 'separator' },
         { kind: 'item', label: action?.label ?? 'Export', icon: glyph('M12 14V4 M8 7.5l4-4 4 4 M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3'),
           disabled: !action || action.disabled, title: action?.title, onSelect: () => action?.onClick() },
+        ...(tool === 'home' ? [] : source?.moreActions ?? []).map(more => ({
+          kind: 'item' as const, label: more.label, icon: glyph('M12 14V4 M8 7.5l4-4 4 4 M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3'),
+          disabled: more.disabled, title: more.title, onSelect: () => more.onClick(),
+        })),
         { kind: 'separator' },
         { kind: 'item', label: 'Settings…', icon: <span className='inline-block w-3.5 h-3.5'><SettingsIcon /></span>, shortcut: 'Ctrl+,',
           title: 'Which Studio projects receive what you save here, and the graphics API', onSelect: () => openSettings() },

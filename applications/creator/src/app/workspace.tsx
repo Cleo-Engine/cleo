@@ -66,6 +66,8 @@ export interface CreatorWorkspaceProps {
   toolbarStatus?: ReactNode;
   /** The mode's output (Download .glb, Export flipbook...): File's last item in the menu bar. */
   primaryAction?: PrimaryAction;
+  /** Further outputs, listed under the primary one in File. */
+  moreActions?: PrimaryAction[];
   left?: WorkspacePanel;
   /** The first is active; the Parameters panel by convention. */
   right: WorkspacePanel[];
@@ -217,7 +219,7 @@ export function CreatorWorkspace(props: CreatorWorkspaceProps) {
   // What the menu bar offers for this mode (App.tsx): re-published every render, so it always holds the
   // asset's and the action's current state; cleared when the mode closes.
   useLayoutEffect(() => {
-    creatorMenu.set({ asset: assetState, primaryAction, onFrame: props.onFrame, resetLayout, undo: props.undo });
+    creatorMenu.set({ asset: assetState, primaryAction, moreActions: props.moreActions, onFrame: props.onFrame, resetLayout, undo: props.undo });
   });
   useEffect(() => () => creatorMenu.set(null), []);
 

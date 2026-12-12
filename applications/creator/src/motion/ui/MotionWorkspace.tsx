@@ -20,7 +20,8 @@ import { bakeMotion, bakePose, poseFromClip, type BakedClip } from '../bakeMotio
 import { characterModelName, exportCharacter, normaliseCharacter, type CharacterDoc } from '../character';
 import type { ExportFile } from '../../core/generator';
 import type { Animation } from 'cleo/animation/animatedModel';
-import { exportMotion } from '../exportMotion';
+import { exportMotion, fileStem } from '../exportMotion';
+import { writeAnimatedGlb } from '../export/animatedGlb';
 import { DEFAULT_MOTION, LIMB_CHAINS, motionDuration, normaliseMotion, type Limb, type MotionDoc, type MotionPose } from '../motionDoc';
 import { MotionTransport, motionClipTime, type TransportState } from '../reference/transport';
 import { referenceSpan, timelineFrames, videoTimeOf, showsVideoAt, type FrameGrid } from '../reference/referenceDoc';
@@ -35,6 +36,8 @@ import { PosePanel } from './PosePanel';
 import { LibraryPanel } from './LibraryPanel';
 import { FeelPanel } from './FeelPanel';
 import { ReferencePanel } from './ReferencePanel';
+import { FacePanel } from './FacePanel';
+import { FacePicture } from './FacePicture';
 import { PuppetLayer, pinnedHandles, type DragEnd, type PuppetScreen } from './PuppetLayer';
 import { TrackOverlay } from './TrackOverlay';
 import { VideoMapPane, type PaneFrame } from './VideoMapPane';
@@ -42,18 +45,20 @@ import { MapConnectors } from './MapConnectors';
 import { MapToolbar } from './MapToolbar';
 import { useMotionLinks } from './useMotionLinks';
 import { DropOutline, HintStrip, HipsPrompt, MotionStart, useViewportDrop } from './ViewportBits';
+import { MainViewBox, useStagePanes, type StagePanes } from './stagePanes';
+import { PaneFrames, PaneLayoutSelect } from '@cleo/app-kit/viewportPanes/ViewportPanes';
 import { useReferenceTools } from './useReferenceTools';
 import { MotionHistory, type HistorySide, type HistoryStep } from './motionHistory';
 import type { MotionRig } from '../motionRig';
 import { dragHips, puppetHandles, resetHandle, togglePin, type PuppetHandle } from '../puppet';
 import { frameTolerance, keyAt, keyBefore, poseAtTime, prepareEdit, stillClip, withPose } from '../playheadEdit';
 import { FIGURE_PICKS, FIGURE_PROMPTS, slotsFromPicks, type FigurePick } from '../humanoidDetect';
-import { DEFAULT_MOTION_STAGE, MotionStage, type MotionStageSettings } from './motionStage';
+import { DEFAULT_MOTION_STAGE, MANNEQUIN_URL, MotionStage, type MotionStageSettings } from './motionStage';
 import { homeOrbit } from './homeView';
 import { RigCtx } from './rig/rigContext';
 import { RigPanel } from './rig/RigPanel';
 import { useRigMode } from './rig/useRigMode';
-import { useFaceCapture } from '../face/useFaceCapture';
+import { useFaceSource } from './useFaceSource';
 
 // Motion Creator: a character animated like an action figure. Pick the character (the mannequin, or any
 // rigged model dropped on the viewport), lay a reference video over the view if there is one, then move the
@@ -218,7 +223,10 @@ export function MotionWorkspace() {
   // Looking through the video's camera ends when the view is framed anew (set once the reference tools exist).
   const leaveLookThrough = useRef<() => void>(() => {});
   /** F / Frame: the figure framed from the side the view looks from now. */
+  // The split views (stagePanes.tsx), set below: Frame frames the view being edited.
+  const panesRef = useRef<StagePanes | null>(null);
   const frame = () => {
+    if (panesRef.current?.frameEditing()) return;
     const o = orbit.current;
     if (!o) return;
     leaveLookThrough.current();
@@ -236,7 +244,8 @@ export function MotionWorkspace() {
   };
   useEffect(() => {
     if (!camera || !instance || !scene) return;
-    orbit.current = installOrbitCamera(camera, homeOrbit(), creatorZoomContext(instance, scene));
+    // Only while it is the view being edited: a split's other pane navigates its own camera.
+    orbit.current = installOrbitCamera(camera, homeOrbit(), creatorZoomContext(instance, scene), () => !scene.activeCamera || scene.activeCamera === camera);
     return () => { orbit.current?.restore(); orbit.current = null; };
   }, [camera, instance, scene]);
   useEffect(() => { if (frameTick) frame(); }, [frameTick]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -453,8 +462,13 @@ export function MotionWorkspace() {
 
   // --- The transport, and the timeline's length ---
   const tools = useReferenceTools({ instance, camera, doc, docRef, setDoc: edit, rig, stageRef, orbit, transport, clipRef, stageSettings, view, mapMode });
+  // Several views of the figure: not in Map mode, nor while looking through the video's camera.
+  const panes = useStagePanes({ instance, scene, camera, viewportRef, allowed: !mapMode && !tools.lookThrough, bounds: () => stageRef.current?.bounds });
+  panesRef.current = panes;
   const { reference, referenceRef } = tools;
-  const faceCapture = useFaceCapture(doc.reference?.videoId, reference.player?.blob ?? null);
+  const face = useFaceSource(doc, docRef, edit, stageSettings.refProxy);
+  const faceRef = useRef(face);
+  faceRef.current = face;
   leaveLookThrough.current = () => { if (tools.lookThrough) tools.setLookThrough(false); };
   linkSide.current = {
     now: () => (referenceRef.current.videoId ? { videoId: referenceRef.current.videoId, tracks: referenceRef.current.tracks } : undefined),
@@ -527,7 +541,23 @@ export function MotionWorkspace() {
         }
       }
       // The video shows the frame of the same moment.
-      const ref = docRef.current.reference, player = referenceRef.current.player, st = stageSettingsRef.current;
+      const st = stageSettingsRef.current;
+      // Face ▸ Live: the camera's face drives the character's, this frame (over what the motion's curves say).
+      const live = faceRef.current.live.face;
+      if (live?.active) {
+        const controls = stageRef.current?.faceNode?.controls;
+        if (controls) for (const [name, value] of live.processor.values) controls.set(name, value);
+      }
+      // The face video shows its frame of the same moment too (beside the head, FacePicture.tsx), with its sound.
+      const fref = docRef.current.faceReference, fplayer = faceRef.current.reference.player;
+      if (fplayer && fref) {
+        const ft = transport.time;
+        const fvt = v !== 'clip' && st.facePicture && showsVideoAt(fref, ft) ? videoTimeOf(fref, ft) : null;
+        const frate = v === 'motion' && transport.playing ? transport.rate * fref.speed : 0;
+        fplayer.show(fvt, frate);
+        fplayer.sound(fvt, frate, !st.faceSound);
+      }
+      const ref = docRef.current.reference, player = referenceRef.current.player;
       if (!player || !ref) return;
       const t = transport.time;
       const vt = v !== 'clip' && (st.refMode !== 'off' || mapModeRef.current) && showsVideoAt(ref, t) ? videoTimeOf(ref, t) : null;
@@ -761,12 +791,32 @@ export function MotionWorkspace() {
     await downloadAll(files);
     toast.success(`Exported ${files.map(f => f.name).join(', ')}.`);
   };
+  // The character's own files, for a file that carries it: one rigged here is written out first (its skinned
+  // .glb, nodes in the skin's order as the stage's), the mannequin is its bundled file.
+  const characterFiles = async (): Promise<File[]> => {
+    if (character?.rig) {
+      const glb = await rigMode.buildGlb();
+      if (!glb) throw new Error('The character has no skeleton yet: rig it first (in Rig mode).');
+      return [new File([glb as BlobPart], `${fileStem(character.name, 'character')}.glb`)];
+    }
+    if (charFiles) return charFiles;
+    const res = await fetch(MANNEQUIN_URL);
+    return [new File([await res.blob()], 'mannequin.gltf')];
+  };
+  const onExportGlb = async () => {
+    if (!rig || !stageRef.current?.skin) return;
+    const bytes = await exportJob.run(async () => writeAnimatedGlb({ files: await characterFiles(), clip: bakeMotion(rig, doc, asset.name), fps: doc.fps }));
+    if (!bytes) return;
+    const name = `${fileStem(asset.name)}.glb`;
+    await downloadAll([{ name, mime: 'model/gltf-binary', bytes }]);
+    toast.success(`Exported ${name}.`);
+  };
 
   // The context's callbacks read the latest state through this, so they can stay in a memoised value.
   const actions = {
     edit, editFrame, scrub, togglePlay, stepFrames, toStart, toEnd, keyFromFrame, setView, applyLibraryPose,
     saveFrameToLibrary, updateLibraryPose, setCharacter, showSourceClip, seekSourceClip, poseFromSourceClip, focusPanel, setMapping, clearMapping,
-    setMapMode, links,
+    setMapMode, links, onExportGlb,
   };
   const live = useRef(actions);
   live.current = actions;
@@ -779,7 +829,7 @@ export function MotionWorkspace() {
     view, setView: v => live.current.setView(v), clip, time, stageTime, scrub: t => live.current.scrub(t),
     playing, togglePlay: () => live.current.togglePlay(),
     transport, transportState, stepFrames: n => live.current.stepFrames(n), toStart: () => live.current.toStart(), toEnd: () => live.current.toEnd(),
-    grid, timelineEnd, reference, faceCapture, linkVideo: tools.linkVideo, setReference: tools.setReference,
+    grid, timelineEnd, reference, face, exportGlb: () => void live.current.onExportGlb(), exporting: exportJob.status.running, linkVideo: tools.linkVideo, setReference: tools.setReference,
     keyFromFrame: () => live.current.keyFromFrame(), stage: stageSettings, setStage: setStageSettings,
     gate: tools.gate, viewSize: tools.viewSize, lookThrough: tools.lookThrough, setLookThrough: tools.setLookThrough,
     viewCamera: tools.viewCamera, setCamera: tools.setCamera,
@@ -799,7 +849,7 @@ export function MotionWorkspace() {
     missingSlots: character && rig ? rig.missing : [], mapping, setMapping: on => live.current.setMapping(on), clearMapping: () => live.current.clearMapping(),
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }), [doc, rig, handles, handleId, framePose, frameKey, libraryPoses, libraryPick, view, clip, time, playing, transportState, grid, timelineEnd,
-       reference, faceCapture, stageSettings, tools.gate, tools.viewSize, tools.lookThrough, tools.calibrating, tools.calibration, tools.solve, tools.placingPin,
+       reference, face, exportJob.status.running, stageSettings, tools.gate, tools.viewSize, tools.lookThrough, tools.calibrating, tools.calibration, tools.solve, tools.placingPin,
        tools.subjectHeight, tools.analysisView, tools.showTracks, tools.trackPart, tools.placingTrack, tools.suggestions,
        keyId, partId, savedPresets, character, sourceClip, sourceAnimations, clipTime, mapping, mapMode]);
 
@@ -826,7 +876,14 @@ export function MotionWorkspace() {
                           keepLengths: stageSettings.keepLengths, chain: stageSettings.chain };
   const video = reference.video;
   const overlay = (<>
+    {/* What belongs to the stage camera's framing, in the main view only (stagePanes.tsx). */}
+    <MainViewBox>
     {tools.overlays}
+    {/* The face video beside the head (Face ▸ Show), never behind the character. */}
+    <FacePicture stage={stageRef} camera={() => camera?.camera ?? null} player={face.reference.player}
+                 live={face.live.active ? face.live.face?.video ?? null : null}
+                 visible={stageSettings.facePicture && !mapMode && view === 'motion' && !rigging && (!!doc.faceReference || face.live.active)}
+                 size={stageSettings.facePictureSize} side={stageSettings.facePictureSide} />
     {tools.showTracks && !mapMode && video && tools.gate && reference.timestamps && view !== 'clip' && (
       <TrackOverlay gate={tools.gate} videoW={video.width} videoH={video.height} player={reference.player} timestamps={reference.timestamps}
                     state={reference.tracks} placing={tools.placingTrack} placingLabel={`Click the ${links.linkLabel(tools.trackPart).toLowerCase()} on this frame`}
@@ -835,6 +892,8 @@ export function MotionWorkspace() {
                     onPlace={(f, x, y) => { links.placeTrack(tools.trackPart, f, x, y); tools.setPlacingTrack(false); tools.dropSuggestion(x, y); }}
                     onSeed={(id, f, x, y) => links.seedTrack(id, f, x, y)} onUnseed={links.unseed} onPick={links.pickTrack} />
     )}
+    </MainViewBox>
+    <PaneFrames panes={panes} cornerTop='top-10' pane0Title='The main view: the stage camera. The video, looking through its camera, the calibration and the face picture are in this one' />
     {rigMode.overlay}
     <PuppetLayer instance={instance} bus={bus} viewportRef={viewportRef} stage={stageRef} rig={rig} handles={handles}
                  visible={(stageSettings.skeleton || mapMode) && view === 'motion' && !rigging} details={stageSettings.details}
@@ -872,6 +931,7 @@ export function MotionWorkspace() {
                 aria-label='Reset the camera' onClick={resetCamera}>
           <span className='block h-3.5 w-3.5'><HomeIcon /></span>
         </Button>
+        {!mapMode && !tools.lookThrough && <PaneLayoutSelect panes={panes} what='the figure' />}
       </>}
       onFrame={frame} />
     <PoseGizmos instance={instance} scene={scene} bus={bus} viewportRef={viewportRef} stage={stageRef} rig={rig}
@@ -943,16 +1003,19 @@ export function MotionWorkspace() {
         toolbarStatus={rigMode.value.busy ? `${rigMode.value.busy}…` : !rig && !rigMode.available ? `Loading ${doc.characterId ? 'the character' : 'the mannequin'}…` : undefined}
         primaryAction={{ label: 'Download .anim', disabled: !rig || exportJob.status.running, onClick: onExport,
                          title: 'The baked clip with its skeleton (.anim.json) and a .motion.json sidecar, named after the asset' }}
+        moreActions={[{ label: 'Download animated character (.glb)', disabled: !rig || exportJob.status.running, onClick: () => void onExportGlb(),
+                        title: 'The character with this motion, its face included, as one .glb: opens in a 3D package, a viewer or Studio' }]}
         right={[
           // Each tab looks its titles up in its own section of the docs first (three tabs have an Advanced).
           { id: 'pose', title: 'Pose', render: () => <DocScope page='creator/motion' section='pose'><PosePanel /></DocScope> },
           { id: 'reference', title: 'Video', render: () => <DocScope page='creator/motion' section='video'><ReferencePanel /></DocScope> },
+          { id: 'face', title: 'Face', render: () => <DocScope page='creator/motion' section='face'><FacePanel /></DocScope> },
           { id: 'library', title: 'Library', render: () => <DocScope page='creator/motion' section='library'><LibraryPanel /></DocScope> },
           { id: 'motion', title: 'Feel', render: () => <DocScope page='creator/motion' section='feel'><FeelPanel /></DocScope> },
           { id: 'parts', title: 'Parts', render: () => <DocScope page='creator/motion' section='parts'><PartsPanel /></DocScope> },
           { id: 'rig', title: 'Rig', render: () => <DocScope page='creator/motion' section='rig'><RigPanel /></DocScope> },
         ]}
-        layoutVersion={3}
+        layoutVersion={4}
         bottom={[{ id: 'motionTimeline', title: 'Timeline', render: () => <DocScope page='creator/motion' section='timeline'><TimelinePanel /></DocScope> }]}
         viewport={overlay} viewportRef={viewportRef} onFrame={frame}
         viewportSplit={mapMode && video ? {

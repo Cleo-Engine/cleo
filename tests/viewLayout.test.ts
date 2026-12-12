@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'fs';
 import { join } from 'path';
-import { isSplitLayout, paneRects, paneViewport, type ViewLayout } from '../src/graphics/render/viewLayout';
+import { isSplitLayout, mainPaneOf, paneRects, paneViewport, type ViewLayout } from '../src/graphics/render/viewLayout';
 import { methodBody } from './helpers/rendererSource';
 
 // Studio's split viewport (render/viewLayout.ts): one editing pane drawn by the full frame, preview
@@ -50,6 +50,23 @@ describe('isSplitLayout', () => {
     it('refuses a pane count or a primary that does not fit', () => {
         expect(isSplitLayout({ cols: 2, rows: 2, primary: 0, panes: [pane, pane] } as ViewLayout)).toBe(false);
         expect(isSplitLayout({ cols: 2, rows: 1, primary: 2, panes: [pane, pane] })).toBe(false);
+    });
+});
+
+describe('the main pane', () => {
+    const pane = { camera: null, realtime: false };
+    it('is the flagged pane, else the primary', () => {
+        expect(mainPaneOf({ cols: 2, rows: 2, primary: 2, panes: [pane, pane, pane, pane] })).toBe(2);
+        expect(mainPaneOf({ cols: 2, rows: 2, primary: 2, panes: [{ ...pane, main: true }, pane, pane, pane] })).toBe(0);
+    });
+    it('is where the reference backdrop draws, editing view or preview', () => {
+        const backdrop = readFileSync(join(__dirname, '..', 'src', 'graphics', 'render', 'editorOverlays.ts'), 'utf-8');
+        expect(methodBody('_renderReferenceBackdrop', backdrop)).toContain('!this._view.mainPane');
+        expect(methodBody('_renderFrame')).not.toContain('mainPane'); // set once a frame, before either view
+        const swap = methodBody('_withPreviewState');
+        expect(swap).toContain('view.mainPane = main;');
+        expect(swap).toMatch(/finally \{[\s\S]*view\.mainPane = editingMain;/);
+        expect(methodBody('_renderPreviews')).toContain('i === mainPaneOf(layout)');
     });
 });
 

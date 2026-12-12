@@ -331,11 +331,12 @@ export class EditorOverlays {
      * The reference picture behind the scene: one fullscreen pass at the far plane, LEQUAL against the
      * scene's live depth, so it shows only where nothing was drawn. First into the layer, so the grid and
      * every helper, gizmo and the skeleton draw over it. Never written to depth (the attachment is the
-     * scene's), never in a preview pane (it belongs to the editing view's framing).
+     * scene's). Only in the split viewport's main pane (FrameView.mainPane), whose framing it belongs to:
+     * the editing view, or a preview pane flagged main.
      */
     private _renderReferenceBackdrop(): void {
         const b = this.referenceBackdrop;
-        if (!b || this._view.preview || b.opacity <= 0) return;
+        if (!b || !this._view.mainPane || b.opacity <= 0) return;
         const pass = this._beginOverlayPass('overlay.reference');
         const pipeline = this._pipelines.fullscreen('referenceBackdrop', ReferenceBackdropProgram, OVERLAY_BLEND,
             { format: 'depth24plus', depthWriteEnabled: false, depthCompare: 'less-equal' });

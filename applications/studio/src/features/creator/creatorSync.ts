@@ -620,7 +620,8 @@ export class CreatorSync {
     // the next bake too.
     const asset: AnimationAsset = {
       ...(existing ?? {}), id, name: meta.name,
-      clips: keepClipEvents(data.clips.map(c => ({ ...c, name: meta.name })), existing?.clips),
+      // The motion's clip takes the motion's name; another (its face clip, `<name> face`) keeps its own.
+      clips: keepClipEvents(data.clips.map((c, i) => (i === 0 ? { ...c, name: meta.name } : c)), existing?.clips),
       sourceSkin: data.sourceSkin, rigId: rig?.id, sourceFile: file.name,
     }
     this.host.putAnimation(asset)

@@ -91,6 +91,12 @@ export interface MotionStageSettings {
   mapSplit: number;
   /** Fit: first place the whole figure (where it stands, how far, which way it faces) from its trunk's links. */
   fitPlaceBody: boolean;
+  /** The face video beside the character's head (Face ▸ Show), how large (times the head's height), on which side. */
+  facePicture: boolean;
+  facePictureSize: number;
+  facePictureSide: 'auto' | 'left' | 'right';
+  /** The face video's sound while the motion plays. */
+  faceSound: boolean;
 }
 
 export type ReferenceMode = 'off' | 'over' | 'behind';
@@ -99,6 +105,7 @@ export const DEFAULT_MOTION_STAGE: MotionStageSettings = {
   grid: true, ground: true, skeleton: true, keepLengths: true, chain: 0, limits: true, hipsFeet: 'ask', details: false, sunYaw: 35, sunElevation: 40,
   refMode: 'over', refOpacity: 0.5, refDifference: false, refFlip: false, refGate: true, refSound: true, refSnap: true, refProxy: 720,
   refKeySensitivity: 0.5, refShowBox: false, refCrop: 'none', mapSplit: 0.5, fitPlaceBody: true,
+  facePicture: true, facePictureSize: 1.6, facePictureSide: 'auto', faceSound: true,
 };
 
 export class MotionStage {
@@ -111,6 +118,8 @@ export class MotionStage {
   private owned: (Model | AnimatedModel)[] = [];
   /** The character's display scale: 0.01 for a model authored in centimetres, else 1 (see `load`). */
   public displayScale = 1;
+  /** The character's face on the stage (it plays the motion's face curves; Face ▸ Live writes it each frame). */
+  public faceNode: FaceNode | null = null;
   private raf = 0;
   private readonly machined = new WeakSet<object>();
   /** The skin as the engine holds it, for the export's source skeleton. */
@@ -199,7 +208,7 @@ export class MotionStage {
       const joint = bone ? jointOf(skin, bone.node, bone.name) : -1;
       if (bone && joint >= 0) this.attached.push({ node, joint, offset: mat4.clone(bone.offset as unknown as mat4) });
     }
-    root.addChild(stageFace());
+    root.addChild(this.faceNode = stageFace());
     this.world.addNode(root);
     this.root = root;
     this.skin = skin as unknown as SkinLike;
@@ -240,7 +249,7 @@ export class MotionStage {
       this.rigging.push({ node, model, geometry, part });
       if (skinned) this.models.push({ node, model: model as AnimatedModel });
     });
-    root.addChild(stageFace());
+    root.addChild(this.faceNode = stageFace());
     this.world.addNode(root);
     this.root = root;
     this.displayScale = 1;
@@ -417,6 +426,28 @@ export class MotionStage {
       out.set(name, vec3.fromValues(w[12], w[13], w[14]));
     });
     return out;
+  }
+
+  /**
+   * Where the character's face is in the scene right now, and the head's rough height there (metres in the scene):
+   * the head joint (its humanoid slot), lifted half a head to the face's middle; a sixth of the figure's height for
+   * the head. Null without a head joint (the picture then falls back to the top of the figure).
+   */
+  faceWorld(): { at: vec3; height: number } | null {
+    const body = this.body();
+    const animator = body?.node.animator;
+    const skin = body?.model.skin as Skin | undefined;
+    const rig = this.rig, bounds = this.bounds;
+    if (!body || !animator || !skin || !rig || !bounds) return null;
+    // `bounds` is padded (load: x 1.15, + 0.2 m): the figure's own height back out of it.
+    const figure = Math.max(0.1, (bounds.size[1] - 0.2) / 1.15);
+    const height = figure / 6.5;
+    const bone = rig.bySlot.get('head');
+    const joint = bone === undefined ? -1 : skin.joints.findIndex(j => j.nodeIndex === rig.bones[bone].node);
+    const jm = joint >= 0 ? animator.getJointModelMatrix(joint) : null;
+    if (!jm) return { at: vec3.fromValues(bounds.floor[0], bounds.floor[1] + figure - height / 2, bounds.floor[2]), height };
+    const w = mat4.multiply(mat4.create(), body.node.worldTransform as unknown as mat4, jm as mat4);
+    return { at: vec3.fromValues(w[12], w[13] + height * 0.5, w[14]), height };
   }
 
   /** Hold a pose right now, without waiting for the panels' debounced rebake: what a viewport drag shows. */

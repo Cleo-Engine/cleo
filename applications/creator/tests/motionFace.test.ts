@@ -6,6 +6,8 @@ import {
 } from '../src/motion/face/faceCapture';
 import { bakeMotion } from '../src/motion/bakeMotion';
 import { exportMotion } from '../src/motion/exportMotion';
+import { placeFace } from '../src/motion/face/facePlace';
+import { LiveFaceProcessor, LiveLog } from '../src/motion/face/liveFace';
 import { buildRig } from '../src/motion/motionRig';
 import { DEFAULT_MOTION, normaliseMotion, presetBlend, type MotionDoc } from '../src/motion/motionDoc';
 
@@ -166,6 +168,27 @@ describe('face capture: the motion and its clip', () => {
     expect(motion({ face: { ...face, curves: [] } }).face).toBeUndefined();
   });
 
+  it('gives the face a video of its own, and moves an older face onto the body video it was read from', () => {
+    const body = { videoId: 'clip', offset: 2, speed: 1, in: 2, out: 8, camera: { fov: 40 } };
+    const migrated = motion({ face, reference: body } as never);
+    expect(migrated.faceReference).toEqual({ videoId: 'clip', offset: 2, speed: 1, in: 2, out: 8 });
+    const own = motion({ face, reference: body, faceReference: { videoId: 'faceClip', offset: 0, speed: 1, in: 0, out: 4 } } as never);
+    expect(own.faceReference?.videoId).toBe('faceClip');
+    expect(motion({ face: { ...face, videoId: 'other' }, reference: body } as never).faceReference).toBeUndefined();
+  });
+
+  it('places a reading through the face video’s timing, and keeps the face video out of the sidecar', () => {
+    const reading = { times: Float64Array.from([0, 0.5, 1]), names: ['jawOpen'], values: Float32Array.from([0, 0.9, 0]), from: 0, to: 1 };
+    const fref = { videoId: 'faceClip', offset: -0.5, speed: 1, in: 0, out: 1 };
+    const d = placeFace(motion({ faceReference: fref } as never), reading, { ...DEFAULT_FACE_SETTINGS, smoothing: 0, neutral: 'none' }, fref);
+    const jaw = d.face!.curves.find(c => c.name === 'jawOpen')!;
+    expect(d.face!.videoId).toBe('faceClip');
+    expect(jaw.input[jaw.output.indexOf(Math.max(...jaw.output))]).toBeCloseTo(1, 5);   // video 0.5 s lands at 1 s
+    const skin = { joints: [], nodeParents: [], nodeTransforms: [], nodeNames: [] };
+    const sidecar = JSON.parse(new TextDecoder().decode(exportMotion(d, bakeMotion(rig, d), skin as never)[1].bytes));
+    expect(JSON.stringify(sidecar)).not.toContain('faceReference');
+  });
+
   it('bakes the face curves into the clip, within its length, and exports them', () => {
     const clip = bakeMotion(rig, motion({ face }));
     expect(clip.curves).toEqual([{ name: 'jawOpen', input: [0, 0.5, 1], output: [0, 1, 0], interpolation: 'LINEAR' }]);
@@ -174,5 +197,56 @@ describe('face capture: the motion and its clip', () => {
     const files = exportMotion(motion({ face }), clip, skin as never);
     const anim = JSON.parse(new TextDecoder().decode(files[0].bytes));
     expect(anim.clips[0].curves[0].name).toBe('jawOpen');
+    // And a clip of the face alone beside it.
+    expect(anim.clips[1]).toMatchObject({ name: 'motion face', samplers: [], channels: [] });
+    expect(anim.clips[1].curves).toEqual(anim.clips[0].curves);
+    expect(JSON.parse(new TextDecoder().decode(exportMotion(motion(), bakeMotion(rig, motion()), skin as never)[0].bytes)).clips).toHaveLength(1);
+  });
+});
+
+describe('face capture: live', () => {
+  const frame = (jaw: number, blink: number) => ({ names: ['_neutral', 'jawOpen', 'eyeBlinkLeft'], scores: Float32Array.from([0.9, jaw, blink]) });
+
+  it('takes the face at rest off as it comes, scales it, and lets go when the face is lost', () => {
+    const p = new LiveFaceProcessor({ strength: 1, smoothing: 0, mirror: false });
+    p.push(frame(0.1, 0.05), 0);
+    expect(p.values.get('jawOpen')).toBe(0);                                   // the first frame is the rest
+    p.push(frame(0.55, 0.05), 1 / 30);
+    expect(p.values.get('jawOpen')).toBeCloseTo((0.55 - 0.1) / 0.9, 2);
+    expect(p.values.has('_neutral')).toBe(false);
+    p.settings = { ...p.settings, strength: 2 };
+    p.push(frame(0.55, 0.05), 2 / 30);
+    expect(p.values.get('jawOpen')).toBeCloseTo(1, 2);                          // the rest creeps up slowly
+    p.push(frame(0.9, 0.05), 3 / 60);
+    expect(p.values.get('jawOpen')).toBe(1);                                    // kept within 0..1
+    p.push(null, 3 / 30);
+    expect(p.values.get('jawOpen')).toBe(0);
+  });
+
+  it('rests on the frame it is told to, swaps sides, and smooths without losing a blink', () => {
+    const p = new LiveFaceProcessor({ strength: 1, smoothing: 0, mirror: true });
+    p.push(frame(0.3, 0.1), 0);
+    p.restNow();
+    p.push(frame(0.3, 0.9), 1 / 30);
+    expect(p.values.get('jawOpen')).toBe(0);
+    expect(p.values.get('eyeBlinkRight')).toBeCloseTo((0.9 - 0.1) / 0.9, 2);
+    expect(p.values.has('eyeBlinkLeft')).toBe(false);
+    const smooth = new LiveFaceProcessor({ strength: 1, smoothing: 0.5, mirror: false });
+    smooth.push(frame(0, 0), 0);
+    for (let f = 1; f <= 4; f++) smooth.push(frame(0, 1), f / 30);
+    expect(smooth.values.get('eyeBlinkLeft')!).toBeGreaterThan(0.5);
+  });
+
+  it('logs a take as a face reading of its clip', () => {
+    const log = new LiveLog();
+    log.push(null, 0);
+    log.push(frame(0.4, 0.2), 0.04);
+    log.push(frame(0.5, 0.3), 0.08);
+    const r = log.reading();
+    expect(r.names).toEqual(['_neutral', 'jawOpen', 'eyeBlinkLeft']);
+    expect(Array.from(r.times)).toEqual([0, 0.04, 0.08]);
+    expect(Number.isNaN(r.values[0])).toBe(true);
+    expect(r.values[1 * 3 + 1]).toBeCloseTo(0.4);
+    expect(r.to).toBeCloseTo(0.08);
   });
 });
