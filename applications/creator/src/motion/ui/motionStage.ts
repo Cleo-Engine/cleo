@@ -118,6 +118,8 @@ export class MotionStage {
   private owned: (Model | AnimatedModel)[] = [];
   /** The character's display scale: 0.01 for a model authored in centimetres, else 1 (see `load`). */
   public displayScale = 1;
+  /** The character's face on the stage (it plays the motion's face curves; Face ▸ Live writes it each frame). */
+  public faceNode: FaceNode | null = null;
   private raf = 0;
   private readonly machined = new WeakSet<object>();
   /** The skin as the engine holds it, for the export's source skeleton. */
@@ -206,7 +208,7 @@ export class MotionStage {
       const joint = bone ? jointOf(skin, bone.node, bone.name) : -1;
       if (bone && joint >= 0) this.attached.push({ node, joint, offset: mat4.clone(bone.offset as unknown as mat4) });
     }
-    root.addChild(stageFace());
+    root.addChild(this.faceNode = stageFace());
     this.world.addNode(root);
     this.root = root;
     this.skin = skin as unknown as SkinLike;
@@ -247,7 +249,7 @@ export class MotionStage {
       this.rigging.push({ node, model, geometry, part });
       if (skinned) this.models.push({ node, model: model as AnimatedModel });
     });
-    root.addChild(stageFace());
+    root.addChild(this.faceNode = stageFace());
     this.world.addNode(root);
     this.root = root;
     this.displayScale = 1;

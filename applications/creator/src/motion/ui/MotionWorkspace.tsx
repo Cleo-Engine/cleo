@@ -531,6 +531,12 @@ export function MotionWorkspace() {
       }
       // The video shows the frame of the same moment.
       const st = stageSettingsRef.current;
+      // Face ▸ Live: the camera's face drives the character's, this frame (over what the motion's curves say).
+      const live = faceRef.current.live.face;
+      if (live?.active) {
+        const controls = stageRef.current?.faceNode?.controls;
+        if (controls) for (const [name, value] of live.processor.values) controls.set(name, value);
+      }
       // The face video shows its frame of the same moment too (beside the head, FacePicture.tsx), with its sound.
       const fref = docRef.current.faceReference, fplayer = faceRef.current.reference.player;
       if (fplayer && fref) {
@@ -841,8 +847,9 @@ export function MotionWorkspace() {
   const overlay = (<>
     {tools.overlays}
     {/* The face video beside the head (Face ▸ Show), never behind the character. */}
-    <FacePicture stage={stageRef} camera={() => camera?.camera ?? null} player={face.reference.player} live={null}
-                 visible={stageSettings.facePicture && !mapMode && view === 'motion' && !rigging && !!doc.faceReference}
+    <FacePicture stage={stageRef} camera={() => camera?.camera ?? null} player={face.reference.player}
+                 live={face.live.active ? face.live.face?.video ?? null : null}
+                 visible={stageSettings.facePicture && !mapMode && view === 'motion' && !rigging && (!!doc.faceReference || face.live.active)}
                  size={stageSettings.facePictureSize} side={stageSettings.facePictureSide} />
     {tools.showTracks && !mapMode && video && tools.gate && reference.timestamps && view !== 'clip' && (
       <TrackOverlay gate={tools.gate} videoW={video.width} videoH={video.height} player={reference.player} timestamps={reference.timestamps}

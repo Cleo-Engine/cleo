@@ -1,7 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { Button, Collapsable, FileButton, SegmentedControl, Select, Slider, Toggle } from '@cleo/app-kit/ui';
 import { PanelBody } from '../../app/workspace';
-import { DEFAULT_FACE_SETTINGS, faceFoundShare, type FaceCaptureSettings } from '../face/faceCapture';
+import { DEFAULT_FACE_SETTINGS, FACE_FILE, faceFoundShare, packFace, type FaceCaptureSettings } from '../face/faceCapture';
+import { DEFAULT_LIVE_SETTINGS, type LiveFaceSettings } from '../face/liveFace';
+import { motionDuration } from '../motionDoc';
+import { newReference } from '../reference/referenceDoc';
+import { importVideo } from '../reference/videoImport';
+import { putCreatorFile } from '@cleo/app-kit/creatorLibrary';
+import { toast } from '@cleo/app-kit/feedback/toastStore';
 import { placeFace, withoutFace } from '../face/facePlace';
 import { videoTimeOf } from '../reference/referenceDoc';
 import { rateLabel } from '../reference/videoDoc';
@@ -20,6 +26,7 @@ export function FacePanel() {
   return (
     <PanelBody>
       <FaceVideoSection />
+      <FaceLiveSection />
       <FaceReadSection />
       <FaceShowSection />
     </PanelBody>
@@ -78,6 +85,96 @@ function FaceVideoSection() {
         )}
       </div>
       {filming && <CameraRecorder onFile={async file => { await link(file, Math.max(0, stageTime())); }} onClose={() => setFilming(false)} />}
+    </Collapsable>
+  );
+}
+
+const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+
+/**
+ * Face ▸ Live: the camera's face drives the character's as it comes; Record films a take from the playhead, the
+ * motion playing along, and Stop makes it the face video, its face read already.
+ */
+function FaceLiveSection() {
+  const { doc, setDoc, face, transport, stageTime } = useMotion();
+  const live = face.live;
+  const l = live.face;
+  const [settings, setSettings] = useState<LiveFaceSettings>(() => ({ ...(l?.processor.settings ?? DEFAULT_LIVE_SETTINGS) }));
+  const [saving, setSaving] = useState(false);
+  const [now, setNow] = useState(0);
+  const docRef = useRef(doc);
+  docRef.current = doc;
+  const startAt = useRef(0);
+  useEffect(() => { if (l) l.processor.settings = settings; }, [l, settings]);
+  useEffect(() => {
+    if (!live.recording) return;
+    const id = window.setInterval(() => setNow(performance.now() / 1000), 250);
+    return () => window.clearInterval(id);
+  }, [live.recording]);
+
+  const record = async () => {
+    if (!l) return;
+    startAt.current = Math.max(0, stageTime());
+    await l.record();
+    live.refresh();
+    // The motion plays along from the playhead, so the face is acted against the body.
+    if (motionDuration(docRef.current) > startAt.current + 0.05) transport.play();
+  };
+  const stop = async () => {
+    if (!l) return;
+    transport.pause();
+    setSaving(true);
+    try {
+      const take = await l.stopRecording();
+      live.refresh();
+      if (!take) return;
+      const made = await importVideo(take.file);
+      // The scores read while filming are the clip's reading: kept beside it, so it is never read again.
+      await putCreatorFile(made.id, { name: FACE_FILE, mime: 'application/octet-stream', blob: packFace(take.reading) });
+      const r = newReference(made.id, made.doc.start, made.doc.duration);
+      const fref = { ...r, offset: r.offset - startAt.current * r.speed };
+      const s = { ...(docRef.current.face?.settings ?? DEFAULT_FACE_SETTINGS), mirror: settings.mirror };
+      setDoc(placeFace({ ...docRef.current, faceReference: fref }, take.reading, s, fref), 'Record a face take');
+      toast.success(`${made.name} is the face video now, in the library under /Video.`);
+    } catch (e) {
+      toast.error(String((e as Error)?.message ?? e), { title: 'Could not keep the take' });
+    } finally {
+      setSaving(false);
+    }
+  };
+  const since = l?.recordingSince ?? null;
+  return (
+    <Collapsable title='Live' persistKey='cleo_creator_motion_face_live'>
+      <div className='flex items-center gap-1'>
+        <Button size='sm' disabled={saving || live.recording} active={live.active}
+                title={live.active ? 'Stop the camera' : 'The camera on this computer drives the character’s face as you move yours'}
+                onClick={() => void (live.active ? live.stop() : live.start())}>{live.active ? 'Stop camera' : 'Start camera'}</Button>
+        {live.active && (live.recording
+          ? <Button size='sm' disabled={saving} title='Stop: the take becomes the face video, its face read already' onClick={() => void stop()}>{saving ? 'Saving…' : 'Stop'}</Button>
+          : <Button size='sm' disabled={saving} title='Film a take from the playhead, the motion playing along' onClick={() => void record()}>Record</Button>)}
+        {live.recording && since !== null && (
+          <span className='flex items-center gap-1 text-ui-xs text-danger-fg tabular-nums' title='Recording'>
+            <span className='inline-block h-2 w-2 rounded-full' style={{ backgroundColor: 'currentColor' }} />{clock(Math.max(0, now - since))}
+          </span>
+        )}
+        <div className='flex-1' />
+        {live.active && <span className={live.found ? 'text-ui-xs text-success' : 'text-ui-xs text-warning'}>{live.found ? 'Face found' : 'No face'}</span>}
+      </div>
+      {live.error && <div className='pt-1 text-ui-xs text-danger-fg'>{live.error}</div>}
+      {live.active && (
+        <>
+          <div className='flex items-center gap-1 pt-1'>
+            <span className='w-16 shrink-0 text-ui-sm text-muted'>Rest</span>
+            <Button size='sm' variant='ghost' title='Your face as it is now is the face at rest: relax it first' onClick={() => { l?.processor.restNow(); live.refresh(); }}>Rest now</Button>
+            <Button size='sm' variant='ghost' active={!l?.processor.restFixed} title='Each channel’s resting value, followed as you go'
+                    onClick={() => { l?.processor.restAuto(); live.refresh(); }}>Auto</Button>
+          </div>
+          <Slider label='Strength' min={0} max={2} step={0.05} readout value={settings.strength} onChange={v => setSettings({ ...settings, strength: v })} />
+          <Slider label='Smoothing' min={0} max={1} step={0.05} readout value={settings.smoothing} onChange={v => setSettings({ ...settings, smoothing: v })} />
+          <Toggle label='Swap sides' checked={settings.mirror} title='Left for right, when the sides come out swapped'
+                  onChange={v => setSettings({ ...settings, mirror: v })} />
+        </>
+      )}
     </Collapsable>
   );
 }
