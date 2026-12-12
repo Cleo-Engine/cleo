@@ -138,6 +138,8 @@ In the game, a face blinks and its eyes dart about a little. Neither runs in Stu
 
 ### Speech
 
+How a talking face shares its mouth with everything else that moves it.
+
 - **Mouth blend** — how much speech takes over the mouth and jaw from whatever else moves them, from 0 to 1 (0.8
   by default). A smile stays while the character talks; a mouth an idle clip holds open eases back.
 
@@ -145,6 +147,8 @@ Speech comes from dialogue: a speaker's node with a Face node says its lines wit
 as visemes. See [Lip sync](dialogue.md#lip-sync).
 
 ### Extends
+
+A face can start from another and change only what differs.
 
 - **Extends** — a face this one starts from. Every control this face does not bind comes from there, along with
   its look, life and speech settings where this face sets none. Extending *Standard* binds the rest by morph name.

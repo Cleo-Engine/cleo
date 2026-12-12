@@ -3,6 +3,7 @@ import {
   type CleoEngine, type LightNode, type Scene,
 } from 'cleo';
 import { mat4, quat, vec3 } from 'gl-matrix';
+import { FaceNode } from 'cleo/core/scene/nodes/faceNode';
 import { aimSun } from '../../fx/ui/fxPreview';
 import { bakePose, type BakedClip } from '../bakeMotion';
 import type { MotionPose } from '../motionDoc';
@@ -33,6 +34,12 @@ export interface RiggingBuild {
 // (PuppetLayer.tsx), drawn above the reference video, from the joints this stage reports.
 
 const PREFIX = 'Motion stage · ';
+
+/**
+ * The character's face on the stage: plays the face curves a motion's clip carries (Reference ▸ Face) on the
+ * character's own morphs and bones. It neither blinks nor looks around by itself: what shows is the motion's.
+ */
+const stageFace = () => new FaceNode(PREFIX + 'face', { blink: false, eyeMovement: false });
 const CLIP = 'motion';
 
 /**
@@ -192,6 +199,7 @@ export class MotionStage {
       const joint = bone ? jointOf(skin, bone.node, bone.name) : -1;
       if (bone && joint >= 0) this.attached.push({ node, joint, offset: mat4.clone(bone.offset as unknown as mat4) });
     }
+    root.addChild(stageFace());
     this.world.addNode(root);
     this.root = root;
     this.skin = skin as unknown as SkinLike;
@@ -232,6 +240,7 @@ export class MotionStage {
       this.rigging.push({ node, model, geometry, part });
       if (skinned) this.models.push({ node, model: model as AnimatedModel });
     });
+    root.addChild(stageFace());
     this.world.addNode(root);
     this.root = root;
     this.displayScale = 1;

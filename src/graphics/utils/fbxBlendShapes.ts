@@ -217,6 +217,28 @@ export function applyFbxBlendShapes(parsed: GltfParseResult, info: FbxBlendShape
 }
 
 /**
+ * An FBX's morphs made right on its converted parse, in place: each mesh's deltas rebuilt from the file's own
+ * shapes (the ones the conversion writes are not the shapes: a head's 175 targets came out as one array, sized
+ * for the mesh before it was unwelded), then their names, default weights and animation. A mesh none of whose
+ * vertices any shape moves (a body split from its head) loses its morphs. Returns what could not be matched,
+ * for the caller to report: meshes whose deltas stay as converted, and how many of the meshes with morphs
+ * were named.
+ */
+export function applyFbxMorphs(parsed: GltfParseResult, shapes: FbxBlendShapeInfo): { unmatched: number; named: number; withMorphs: number } {
+    let unmatched = 0;
+    for (const d of parsed.meshes) {
+        if (!d.morph) continue;
+        const source = fbxMeshFor(d.name, shapes);
+        const rebuilt = source ? fbxMorphTargetsFor(source, d.geometry.positions, d.geometry.indices ?? null) : null;
+        if (!rebuilt) { unmatched++; continue; }
+        if (rebuilt.targets.vertices.length === 0) { d.morph = undefined; continue; }
+        d.morph = { targets: rebuilt.targets, defaults: d.morph.defaults };
+    }
+    const named = applyFbxBlendShapes(parsed, shapes);
+    return { unmatched, named, withMorphs: parsed.meshes.filter(m => m.morph).length };
+}
+
+/**
  * Put each take's morph curves on the clip made for it (by the take's name; the only clip when there is one take
  * and one clip), or on a new clip of curves alone. In place.
  */

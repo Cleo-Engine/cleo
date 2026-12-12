@@ -6,6 +6,8 @@ import { rateLabel } from '../reference/videoDoc';
 import { VIDEO_ACCEPT } from '../reference/videoImport';
 import { useMotion } from './motionContext';
 import { ReferenceCameraSections } from './ReferenceCameraSections';
+import { FaceCaptureSection } from './FaceCaptureSection';
+import { CameraRecorder } from './CameraRecorder';
 import { footContacts, isFootPart, isStale, partColor, partOfBone, type TrackDoc } from '../reference/tracks';
 import type { ReferenceMode } from './motionStage';
 
@@ -23,6 +25,7 @@ export function ReferencePanel() {
     doc, setDoc, reference: r, linkVideo, setReference, stage, setStage, transport, stageTime, view,
   } = useMotion();
   const [linking, setLinking] = useState(false);
+  const [filming, setFilming] = useState(false);
   const ref = doc.reference;
   const video = r.video;
   const link = async (source: File | string | null) => {
@@ -52,8 +55,11 @@ export function ReferencePanel() {
                         title='An .mp4, .mov or .webm (H.264, HEVC, VP9 or AV1). It is kept in the library, under /Video'>
               {linking ? 'Adding…' : 'Load video…'}
             </FileButton>
+            <Button disabled={linking || filming} title='Film a clip with a camera on this computer (a face close-up for Face, or the action itself)'
+                    onClick={() => setFilming(true)}>Film…</Button>
             {libraryPicker}
           </div>
+          {filming && <CameraRecorder onFile={file => link(file)} onClose={() => setFilming(false)} />}
         </Collapsable>
       </PanelBody>
     );
@@ -73,6 +79,8 @@ export function ReferencePanel() {
           <span className='min-w-0 flex-1 truncate text-ui-sm text-fg' title={r.name ?? undefined}>{r.name ?? 'Reference'}</span>
           <FileButton size='sm' accept={VIDEO_ACCEPT} disabled={linking} title='Use another video file instead'
                       onFiles={files => { if (files[0]) void link(files[0]); }}>Replace…</FileButton>
+          <Button size='sm' disabled={linking || filming} title='Film a new clip with a camera on this computer, in place of this one'
+                  onClick={() => setFilming(true)}>Film…</Button>
           <Button size='sm' variant='remove' title='Stop using a reference (the clip stays in the library)' onClick={() => void link(null)}>Unlink</Button>
         </div>
         {video && (
@@ -85,6 +93,7 @@ export function ReferencePanel() {
         {r.busy && <div className='pt-1 text-ui-xs text-muted'>{r.busy}</div>}
         {r.error && <div className='pt-1 text-ui-xs text-danger-fg'>{r.error}</div>}
         <div className='flex items-center gap-1 pt-2'>{libraryPicker}</div>
+        {filming && <CameraRecorder onFile={file => link(file)} onClose={() => setFilming(false)} />}
       </Collapsable>
 
       <Collapsable title='Display' persistKey='cleo_creator_motion_ref_display'>
@@ -103,6 +112,8 @@ export function ReferencePanel() {
       </Collapsable>
 
       <TrackingSection />
+
+      <FaceCaptureSection />
 
       <Collapsable title='Advanced' persistKey='cleo_creator_motion_ref_advanced' defaultOpen={false}>
       <Collapsable title='Timing' persistKey='cleo_creator_motion_ref_timing'>

@@ -280,6 +280,9 @@ HEVC where the graphics card has it, VP8, VP9 or AV1; not ProRes or DNxHD). A fi
 and the toolbar's video list, do the same. Its size, frame rate, length and codec show under its name.
 **From the library…** uses a clip already there; opening a clip in the Assets tab links it to the open
 motion. **Replace…** links another file and **Unlink** stops using one (the clip stays in the library).
+**Film…** films a clip with a camera on this computer, with its microphone's sound when there is one: the
+camera's picture shows in the tab (as a mirror; the clip is filmed as the camera sees it), **Record** starts,
+**Stop** keeps the clip in the library and links it, and **Discard** drops it.
 
 The first time a clip is opened its frames are read (where each one falls in time), and the Timeline's
 thumbnails and sound are made and kept with it. A phone often records at a **variable frame rate**: its frames
@@ -332,6 +335,32 @@ The links belong to the clip and are kept with it, whichever motion uses it, by 
 another character posed against the same clip finds them on its own joints. Tracks made before links were
 joints keep their meaning: a Left foot track is the left ankle's link, a Head track the top of the head's.
 Linking, moving or removing a link is a step of **Ctrl+Z** like any other edit.
+
+### Face
+
+The **Face** section reads the face in the clip into face curves that the motion's clip carries, so a
+character's face plays them with the body. The face tracker scores the 52 standard face channels (`jawOpen`,
+`eyeBlinkLeft`, `mouthSmileRight` ...) on every frame of the clip's stretch, and each channel that moves becomes
+a curve on the motion's timeline. Every face that maps the standard channels plays them on its own morphs and
+bones (see [Faces](../studio/faces.md)). A close-up of the face, lit from the front, reads best; a face small in
+a full-body shot may not be found. [Film…](#video) films one with this computer's camera.
+
+- **Read the face** — reads every frame from the clip's in point to its out point, then puts the curves on the
+  motion. The reading is kept with the clip, so the settings below reshape it at once, without reading the
+  video again. **Read again** reads it anew (after the clip's stretch grows, say); **Stop** ends a reading.
+  A motion of one key gets a second at the clip's end, so it lasts as long as the face.
+- **Use on this motion** — on, the motion's clip carries the face's curves; off, they are taken off.
+- **Strength** — scales every channel, after its rest is taken off: above 1 exaggerates the face.
+- **Smoothing** — steadies the curves. Holds calm down while quick moves such as blinks stay quick, and the
+  curves do not lag behind the video.
+- **Detail** — how closely the curves follow the reading: lower keeps fewer keys.
+- **Swap sides** — left for right: for a mirrored recording, or when the sides come out swapped.
+- **Rest** — the face at rest, taken off every channel: **Auto** takes each channel's quietest values in the
+  clip, **This frame** the face on the frame at the playhead, **None** nothing.
+
+When the clip moves on the timeline after the face was placed, the section says so; **Place again** puts the
+face where the clip is now. On the stage, a character with morphs shows the face with the motion: its face
+blinks and looks only as the clip does.
 
 ### Advanced
 
@@ -711,6 +740,8 @@ rest again. A figure that is not a humanoid bends each of its joints one way and
 already has it, and added when it does not. The clip is linked to the rig, so every model on that rig, or
 retargeted from it, lists the clip. Use it from an animator state, an action slot or a blend space like any
 other. Its events are set there, in the clip player, and kept when the motion changes.
+A motion with a [face](#face) carries its curves in the clip: the character's [Face](../studio/faces.md) plays them
+with the body, or plays them alone from a script with `face.play('<clip>')`.
 
 Library poses reach every linked project's `/Creator/Poses` folder as Pose assets on their subject's rig, the IK
 goals solved into the bones' rotations. Updating one here (**Library ▸ Update from this frame**) re-bakes every

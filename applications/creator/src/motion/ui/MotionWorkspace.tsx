@@ -52,6 +52,7 @@ import { homeOrbit } from './homeView';
 import { RigCtx } from './rig/rigContext';
 import { RigPanel } from './rig/RigPanel';
 import { useRigMode } from './rig/useRigMode';
+import { useFaceCapture } from '../face/useFaceCapture';
 
 // Motion Creator: a character animated like an action figure. Pick the character (the mannequin, or any
 // rigged model dropped on the viewport), lay a reference video over the view if there is one, then move the
@@ -452,6 +453,7 @@ export function MotionWorkspace() {
   // --- The transport, and the timeline's length ---
   const tools = useReferenceTools({ instance, camera, doc, docRef, setDoc: edit, rig, stageRef, orbit, transport, clipRef, stageSettings, view, mapMode });
   const { reference, referenceRef } = tools;
+  const faceCapture = useFaceCapture(doc.reference?.videoId, reference.player?.blob ?? null);
   leaveLookThrough.current = () => { if (tools.lookThrough) tools.setLookThrough(false); };
   linkSide.current = {
     now: () => (referenceRef.current.videoId ? { videoId: referenceRef.current.videoId, tracks: referenceRef.current.tracks } : undefined),
@@ -512,7 +514,8 @@ export function MotionWorkspace() {
             if (c) { show('play', c, c, true); seek(c); }
           } else {
             const k = keyAt(d, transport.snap(t), tolerance(d));
-            const p = k ? d.poses.find(x => x.id === k.poseId) : undefined;
+            // A key's pose, held -- unless the motion carries a face, which only the motion's own bake plays.
+            const p = k && !d.face ? d.poses.find(x => x.id === k.poseId) : undefined;
             if (p) show('pose', p, bakePose(r, p), false);
             else {
               const c = stillClip(r, d);
@@ -775,7 +778,7 @@ export function MotionWorkspace() {
     view, setView: v => live.current.setView(v), clip, time, stageTime, scrub: t => live.current.scrub(t),
     playing, togglePlay: () => live.current.togglePlay(),
     transport, transportState, stepFrames: n => live.current.stepFrames(n), toStart: () => live.current.toStart(), toEnd: () => live.current.toEnd(),
-    grid, timelineEnd, reference, linkVideo: tools.linkVideo, setReference: tools.setReference,
+    grid, timelineEnd, reference, faceCapture, linkVideo: tools.linkVideo, setReference: tools.setReference,
     keyFromFrame: () => live.current.keyFromFrame(), stage: stageSettings, setStage: setStageSettings,
     gate: tools.gate, viewSize: tools.viewSize, lookThrough: tools.lookThrough, setLookThrough: tools.setLookThrough,
     viewCamera: tools.viewCamera, setCamera: tools.setCamera,
@@ -795,7 +798,7 @@ export function MotionWorkspace() {
     missingSlots: character && rig ? rig.missing : [], mapping, setMapping: on => live.current.setMapping(on), clearMapping: () => live.current.clearMapping(),
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }), [doc, rig, handles, handleId, framePose, frameKey, libraryPoses, libraryPick, view, clip, time, playing, transportState, grid, timelineEnd,
-       reference, stageSettings, tools.gate, tools.viewSize, tools.lookThrough, tools.calibrating, tools.calibration, tools.solve, tools.placingPin,
+       reference, faceCapture, stageSettings, tools.gate, tools.viewSize, tools.lookThrough, tools.calibrating, tools.calibration, tools.solve, tools.placingPin,
        tools.subjectHeight, tools.analysisView, tools.showTracks, tools.trackPart, tools.placingTrack, tools.suggestions,
        keyId, partId, savedPresets, character, sourceClip, sourceAnimations, clipTime, mapping, mapMode]);
 

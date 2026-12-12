@@ -12,6 +12,7 @@
 import { quat } from 'gl-matrix';
 import { builtinPreset, cloneCurve, DEFAULT_BLEND_PRESET, normaliseCurve, type BlendCurve } from './blendCurve';
 import { normaliseReference, type MotionReference } from './reference/referenceDoc';
+import { normaliseMotionFace, type MotionFace } from './face/faceCapture';
 
 export type Limb = 'footL' | 'footR' | 'handL' | 'handR';
 export const LIMBS: Limb[] = ['footL', 'footR', 'handL', 'handR'];
@@ -138,6 +139,8 @@ export interface MotionDoc {
   characterId?: string;
   /** A video the motion is made against (reference/referenceDoc.ts); absent: none. */
   reference?: MotionReference;
+  /** The face read from a reference clip, as control curves the clip carries (face/faceCapture.ts); absent: none. */
+  face?: MotionFace;
 }
 
 /** The bake rates offered, the NTSC ones as cameras write them. */
@@ -264,6 +267,7 @@ export function normaliseMotion(raw: Partial<MotionDoc> | null | undefined): Mot
     .sort((a, b) => a.time - b.time);
   if (!keys.length) keys.push({ id: newId(), poseId: poses[0].id, time: 0, ...presetBlend() });
   const reference = normaliseReference(d.reference);
+  const face = normaliseMotionFace(d.face);
   return {
     name: typeof d.name === 'string' && d.name.trim() ? d.name : 'motion',
     seed: Math.floor(num(d.seed, 0, 0x7fffffff, 1)),
@@ -275,6 +279,7 @@ export function normaliseMotion(raw: Partial<MotionDoc> | null | undefined): Mot
     loop: !!d.loop,
     ...(typeof d.characterId === 'string' && d.characterId ? { characterId: d.characterId } : {}),
     ...(reference ? { reference } : {}),
+    ...(face?.curves.length ? { face } : {}),
   };
 }
 

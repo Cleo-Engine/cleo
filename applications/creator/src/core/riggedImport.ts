@@ -19,6 +19,8 @@ import { GLTFLoader, Loader, convertToGltf2FromFiles, type AnimatedModel, type M
 import type { GltfParseResult } from 'cleo/graphics/utils/gltfLoader';
 import { bindEmbeddedImages, decodeDataUriImages, readFbxSource, slotsFromFbx } from 'cleo/graphics/utils/fbxEmbedded';
 import { readAssimpMaterials, type AssimpTextureSlots } from 'cleo/graphics/utils/assimpLoader';
+import { applyFbxMorphs, readFbxBlendShapes } from 'cleo/graphics/utils/fbxBlendShapes';
+import { completeMorphNormals } from 'cleo/animation/morphImport';
 import type { Animation, Skin } from 'cleo/animation/animatedModel';
 import { isModelFile } from './importKinds';
 
@@ -84,6 +86,12 @@ export async function parseRiggedDescriptors(files: File[]): Promise<RiggedParse
   const converted = await convertToGltf2FromFiles(forAssimp);
   // The originals stay in the list, after the converted files, for textures referenced by name.
   const parsed = await new GLTFLoader().parseDescriptorsFromFiles([...converted, ...files], true, opts);
+  // The conversion keeps neither the morphs' names, default weights and animation nor their right deltas: read
+  // them from the FBX itself, so a character's face has its shapes by name (and Reference ▸ Face plays on it).
+  const shapes = fbx && parsed.meshes.some(m => m.morph) ? await readFbxBlendShapes(fbx.bytes) : null;
+  if (shapes) applyFbxMorphs(parsed, shapes);
+  // Their normals' change too (the file has none), so a deformed face is lit as it is shaped.
+  for (const m of parsed.meshes) if (m.morph && m.geometry.indices) m.morph = { ...m.morph, targets: completeMorphNormals({ positions: m.geometry.positions, indices: m.geometry.indices }, m.morph.targets) };
   let recovered: AssimpTextureSlots[] | undefined;
   if (fbx) {
     recovered = slotsFromFbx(fbx.info, parsed);
