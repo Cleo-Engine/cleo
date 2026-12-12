@@ -4148,7 +4148,9 @@ export class Renderer {
         }
         // Not load-only: copyExternalImageToTexture (how a canvas or video frame uploads) needs the
         // render-attachment usage on its destination as well as copy-dst.
-        this._backdropTexture ??= new Texture({ mipMap: false, wrapping: 'clamp' });
+        // Kept as the frame arrives, its top row first (TextureConfig.flipY's inverted sense: no flip on upload),
+        // which is the orientation the backdrop shader samples: v = 0 at the picture's top, on both backends.
+        this._backdropTexture ??= new Texture({ mipMap: false, wrapping: 'clamp', flipY: true });
         if (backdrop.version !== this._backdropVersion) {
             this._backdropTexture.uploadSource(backdrop.source, backdrop.width, backdrop.height);
             this._backdropVersion = backdrop.version;
