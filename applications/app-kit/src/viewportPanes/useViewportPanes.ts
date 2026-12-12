@@ -264,21 +264,22 @@ export function useViewportPanes(options: ViewportPanesOptions): ViewportPanes {
 
   // Whatever points at a pane makes it the editing pane, BEFORE any other handler sees the event: a
   // pointerdown precedes every mousedown and click (picking, the gizmo, the brushes), and the capture phase
-  // on the viewport precedes the canvas's own wheel listener, which feeds the camera's zoom.
+  // on the document precedes the canvas's own wheel listener, which feeds the camera's zoom. On the document,
+  // not the viewport element: a host may mount its viewport after this hook (a dock panel), or remount it.
   useEffect(() => {
-    const el = viewportRef.current;
-    if (!el) return;
     const inOverlay = (t: EventTarget | null) => !!(t as HTMLElement | null)?.closest?.('[data-cleo-overlay]');
     const focusFrom = (e: { clientX: number; clientY: number; target: EventTarget | null }) => {
+      const el = viewportRef.current;
+      if (!el || !el.contains(e.target as Node | null)) return;
       if (!paneView().active || inOverlay(e.target) || document.pointerLockElement) return;
       const index = paneAt(e.clientX, e.clientY);
       if (index >= 0) focusPane(index);
     };
-    el.addEventListener('pointerdown', focusFrom, true);
-    el.addEventListener('wheel', focusFrom, { capture: true, passive: true });
+    document.addEventListener('pointerdown', focusFrom, true);
+    document.addEventListener('wheel', focusFrom, { capture: true, passive: true });
     return () => {
-      el.removeEventListener('pointerdown', focusFrom, true);
-      el.removeEventListener('wheel', focusFrom, { capture: true } as EventListenerOptions);
+      document.removeEventListener('pointerdown', focusFrom, true);
+      document.removeEventListener('wheel', focusFrom, { capture: true } as EventListenerOptions);
     };
   }, [viewportRef, focusPane]);
 

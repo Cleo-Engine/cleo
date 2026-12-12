@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type MutableRefObject, type RefOb
 import { mat4, vec3 } from 'gl-matrix';
 import { Raycaster, type CleoEngine } from 'cleo';
 import { projectToScreen } from 'cleo/core/uiLayout';
+import { fitOverlayToView, viewRectOf } from '@cleo/app-kit/engine/viewRect';
 import { solvedPoseLocals } from '../bakeMotion';
 import type { Limb, MotionPose } from '../motionDoc';
 import { modelPose, type MotionRig } from '../motionRig';
@@ -116,6 +117,8 @@ export function PuppetLayer(props: Props) {
   const live = useRef(props);
   live.current = props;
   const svgRef = useRef<SVGSVGElement>(null);
+  // The drawing sits over the pane being edited (a split viewport's), which the handles are projected into.
+  const rootRef = useRef<HTMLDivElement>(null);
   const [hover, setHover] = useState<{ label: string; x: number; y: number } | null>(null);
 
   // --- What is drawn: the bones between joints, the handles, the head's top ---
@@ -176,7 +179,8 @@ export function PuppetLayer(props: Props) {
       const cam = instance?.scene?.activeCamera?.camera;
       if (!svg || !s || !el || !sh || !cam || !rig || !live.current.visible) { if (svg) svg.style.display = 'none'; return; }
       svg.style.display = '';
-      const rect = el.getBoundingClientRect();
+      const rect = viewRectOf(instance, el)!;
+      if (rootRef.current) fitOverlayToView(rootRef.current, el, rect);
       const viewProj = mat4.multiply(TMP_VP, cam.projectionMatrix, cam.viewMatrix);
       const world = s.jointWorld();
       const n = rig.bones.length;
@@ -255,7 +259,7 @@ export function PuppetLayer(props: Props) {
     const pick = (e: MouseEvent): PuppetHandle | null => {
       const sh = shapeRef.current, sc = screen.current;
       if (!sh || !live.current.visible || !sc.ok.length) return null;
-      const rect = el.getBoundingClientRect();
+      const rect = viewRectOf(live.current.instance, el)!;
       const px = e.clientX - rect.left, py = e.clientY - rect.top;
       let best: { h: PuppetHandle; d: number; depth: number } | null = null;
       for (const h of sh.shownHandles) {
@@ -272,7 +276,7 @@ export function PuppetLayer(props: Props) {
     const ray = (e: MouseEvent) => {
       const cam = live.current.instance?.scene?.activeCamera?.camera;
       if (!cam) return null;
-      const rect = el.getBoundingClientRect();
+      const rect = viewRectOf(live.current.instance, el)!;
       return Raycaster.screenToRay(e.clientX - rect.left, e.clientY - rect.top, rect.width, rect.height, cam);
     };
     const solve = (start: MotionPose, h: PuppetHandle, target: vec3, alt: boolean): MotionPose =>
@@ -306,7 +310,7 @@ export function PuppetLayer(props: Props) {
       if (!d) {
         if (!inViewport(e) || e.buttons) { setHover(null); return; }
         const h = pick(e);
-        const rect = el.getBoundingClientRect();
+        const rect = viewRectOf(live.current.instance, el)!;
         setHover(h ? { label: h.label, x: e.clientX - rect.left, y: e.clientY - rect.top } : null);
         el.style.cursor = h ? (live.current.mapping ? 'crosshair' : 'grab') : '';
         return;
@@ -340,7 +344,7 @@ export function PuppetLayer(props: Props) {
       const cam = live.current.instance?.scene?.activeCamera?.camera;
       d.band = null;
       if (cam) {
-        const rect = el.getBoundingClientRect();
+        const rect = viewRectOf(live.current.instance, el)!;
         const p = projectToScreen(mat4.multiply(TMP_VP, cam.projectionMatrix, cam.viewMatrix), reached, rect.width, rect.height);
         const px = e.clientX - rect.left, py = e.clientY - rect.top;
         if (p.inFront && Math.hypot(p.x - px, p.y - py) > 8) d.band = [p.x, p.y, px, py];
@@ -393,6 +397,7 @@ export function PuppetLayer(props: Props) {
   const sideOf = (bone: number): keyof typeof SIDE_COLOR => shape.side[bone];
   return (
     <>
+      <div ref={rootRef} className='pointer-events-none absolute inset-0 z-10'>
       <svg ref={svgRef} className='pointer-events-none absolute inset-0 z-10 h-full w-full' style={{ display: 'none' }}>
         <g stroke='rgba(0,0,0,0.55)' strokeWidth={4} strokeLinecap='round'>
           {shape.lines.map(([a, b]) => <line key={`s${a}`} data-b={a} data-p={b} />)}
@@ -426,6 +431,7 @@ export function PuppetLayer(props: Props) {
           {hover.label}
         </div>
       )}
+      </div>
       {mapping && (
         <div data-cleo-overlay className='absolute left-1/2 top-12 z-20 -translate-x-1/2 rounded bg-surface-raised/95 px-3 py-2 text-ui-sm text-fg shadow'>
           {mapping.prompt}

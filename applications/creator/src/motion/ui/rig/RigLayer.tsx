@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type RefObject } from 'react';
 import { mat4, vec3 } from 'gl-matrix';
 import { Raycaster, type CleoEngine } from 'cleo';
 import { projectToScreen } from 'cleo/core/uiLayout';
+import { fitOverlayToView, viewRectOf } from '@cleo/app-kit/engine/viewRect';
 import { centreAlong, pickInside, type MeshQuery } from '../../rig/meshQuery';
 import { MARKERS, type MarkerId, type RigBone, type Vec3 } from '../../rig/rigDoc';
 
@@ -66,6 +67,8 @@ export function RigLayer(props: Props) {
   const live = useRef(props);
   live.current = props;
   const svgRef = useRef<SVGSVGElement>(null);
+  // The drawing sits over the pane being edited (a split viewport's), which the bones are projected into.
+  const rootRef = useRef<HTMLDivElement>(null);
   const drag = useRef<Drag | null>(null);
   const [hover, setHover] = useState<{ label: string; x: number; y: number } | null>(null);
   /** Screen points this frame, by bone index and by marker. */
@@ -88,7 +91,8 @@ export function RigLayer(props: Props) {
       const cam = instance?.scene?.activeCamera?.camera;
       if (!svg || !el || !cam || t === 'off' || t === 'weights') { if (svg) svg.style.display = 'none'; return; }
       svg.style.display = '';
-      const rect = el.getBoundingClientRect();
+      const rect = viewRectOf(instance, el)!;
+      if (rootRef.current) fitOverlayToView(rootRef.current, el, rect);
       const vp = mat4.multiply(TMP_VP, cam.projectionMatrix, cam.viewMatrix);
       const d = drag.current;
       const headOf = (b: RigBone, i: number): Vec3 => {
@@ -156,7 +160,7 @@ export function RigLayer(props: Props) {
     const el = props.viewportRef.current;
     if (!el) return;
     const inViewport = (e: MouseEvent) => el.contains(e.target as globalThis.Node) && !(e.target as HTMLElement | null)?.closest?.('[data-cleo-overlay]');
-    const local = (e: MouseEvent) => { const r = el.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top, w: r.width, h: r.height }; };
+    const local = (e: MouseEvent) => { const r = viewRectOf(live.current.instance, el)!; return { x: e.clientX - r.left, y: e.clientY - r.top, w: r.width, h: r.height }; };
     const ray = (e: MouseEvent) => {
       const cam = live.current.instance?.scene?.activeCamera?.camera;
       if (!cam) return null;
@@ -284,6 +288,7 @@ export function RigLayer(props: Props) {
   if (tool === 'off' || tool === 'weights') return null;
   return (
     <>
+      <div ref={rootRef} className='pointer-events-none absolute inset-0 z-10'>
       <svg ref={svgRef} className='pointer-events-none absolute inset-0 z-10 h-full w-full' style={{ display: 'none' }}>
         <g strokeLinecap='round'>
           {bones.map((b, i) => <line key={`s${b.id}`} data-bone={i} stroke='rgba(0,0,0,0.55)' strokeWidth={4} />)}
@@ -303,6 +308,7 @@ export function RigLayer(props: Props) {
           {hover.label}
         </div>
       )}
+      </div>
       {tool === 'markers' && props.placing && (
         <div data-cleo-overlay className='pointer-events-none absolute left-1/2 top-12 z-20 -translate-x-1/2 rounded bg-surface-raised/95 px-3 py-2 text-ui-sm text-fg shadow'>
           Click the {MARKER_LABEL[props.placing].toLowerCase()}{props.placing.endsWith('.L') ? ' (on your right, in the front view)' : props.placing.endsWith('.R') ? ' (on your left, in the front view)' : ''}

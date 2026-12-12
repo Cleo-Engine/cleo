@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type RefObject } from 'react';
 import { mat4, vec3 } from 'gl-matrix';
 import { Raycaster, type CleoEngine } from 'cleo';
 import { projectToScreen } from 'cleo/core/uiLayout';
+import { viewRectOf } from '@cleo/app-kit/engine/viewRect';
 import type { BrushMode } from '../../rig/brush';
 import type { BrushSettings } from '../../rig/paintSession';
 import type { Vec3 } from '../../rig/rigDoc';
@@ -39,7 +40,8 @@ const TMP = mat4.create();
 export function WeightBrushLayer(props: Props) {
   const live = useRef(props);
   live.current = props;
-  const [cursor, setCursor] = useState<{ x: number; y: number; r: number } | null>(null);
+  // In the editing pane's pixels (a split viewport's), with where that pane sits in the viewport.
+  const [cursor, setCursor] = useState<{ x: number; y: number; r: number; left: number; top: number; w: number; h: number } | null>(null);
 
   useEffect(() => {
     const el = props.viewportRef.current;
@@ -49,20 +51,21 @@ export function WeightBrushLayer(props: Props) {
     const ray = (e: MouseEvent) => {
       const c = cam();
       if (!c) return null;
-      const r = el.getBoundingClientRect();
+      const r = viewRectOf(live.current.instance, el)!;
       return Raycaster.screenToRay(e.clientX - r.left, e.clientY - r.top, r.width, r.height, c);
     };
     /** The ring on screen for a brush landing at `p`: its centre and its radius in pixels. */
     const ring = (p: Vec3) => {
       const c = cam();
       if (!c) return null;
-      const r = el.getBoundingClientRect();
+      const r = viewRectOf(live.current.instance, el)!;
       const vp = mat4.multiply(TMP, c.projectionMatrix, c.viewMatrix);
       const v = c.viewMatrix;
       const right = vec3.fromValues(v[0], v[4], v[8]);
       const at = projectToScreen(vp, vec3.fromValues(p[0], p[1], p[2]), r.width, r.height);
       const edge = projectToScreen(vp, vec3.scaleAndAdd(vec3.create(), vec3.fromValues(p[0], p[1], p[2]), right, live.current.brush.radius), r.width, r.height);
-      return at.inFront ? { x: at.x, y: at.y, r: Math.hypot(edge.x - at.x, edge.y - at.y) } : null;
+      const host = el.getBoundingClientRect();
+      return at.inFront ? { x: at.x, y: at.y, r: Math.hypot(edge.x - at.x, edge.y - at.y), left: r.left - host.left, top: r.top - host.top, w: r.width, h: r.height } : null;
     };
     let painting = false;
     let mode: BrushMode = 'add';
@@ -124,7 +127,7 @@ export function WeightBrushLayer(props: Props) {
 
   if (!props.active || !cursor) return null;
   return (
-    <svg className='pointer-events-none absolute inset-0 z-10 h-full w-full'>
+    <svg className='pointer-events-none absolute z-10' style={{ left: cursor.left, top: cursor.top, width: cursor.w, height: cursor.h }}>
       <circle cx={cursor.x} cy={cursor.y} r={Math.max(3, cursor.r)} fill='none' stroke='white' strokeWidth={1.5} strokeOpacity={0.9} />
       <circle cx={cursor.x} cy={cursor.y} r={Math.max(3, cursor.r)} fill='none' stroke='black' strokeWidth={3} strokeOpacity={0.25} />
       <circle cx={cursor.x} cy={cursor.y} r={1.5} fill='white' />

@@ -63,10 +63,12 @@ export interface PaneFramesProps {
   extra?: (index: number) => ReactNode;
   /** Header strips start this far down in a pane at the top right, below the viewport's own controls (Tailwind top class). */
   clusterTop?: string;
+  /** And in the pane at the top left, below what the viewport shows there (the Motion stage's readout). */
+  cornerTop?: string;
 }
 
 /** A frame and a header strip over every pane while the viewport is split. */
-export function PaneFrames({ panes, pane0Title, culling: cullingMenu, extra, clusterTop = 'top-11' }: PaneFramesProps) {
+export function PaneFrames({ panes, pane0Title, culling: cullingMenu, extra, clusterTop = 'top-11', cornerTop = 'top-2' }: PaneFramesProps) {
   const view = usePaneView();
   if (!view.active) return null;
   return <>
@@ -81,7 +83,7 @@ export function PaneFrames({ panes, pane0Title, culling: cullingMenu, extra, clu
         <div key={i} className='pointer-events-none absolute z-10'
              style={{ left: box.left, top: box.top, width: box.width, height: box.height }}>
           <div className={`absolute inset-0 border ${editing ? 'border-primary' : 'border-border-subtle'}`} />
-          <div data-cleo-overlay className={cn('pointer-events-auto absolute left-2', underCluster ? clusterTop : 'top-2', JOINED_GROUP_CLASS)}
+          <div data-cleo-overlay className={cn('pointer-events-auto absolute left-2', underCluster ? clusterTop : box.top === 0 && box.left === 0 ? cornerTop : 'top-2', JOINED_GROUP_CLASS)}
                onMouseDown={e => e.stopPropagation()}>
             {i === 0
               ? <span className={cn(ITEM, 'cursor-default hover:bg-transparent')} title={pane0Title}>

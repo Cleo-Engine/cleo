@@ -44,6 +44,8 @@ import { MapConnectors } from './MapConnectors';
 import { MapToolbar } from './MapToolbar';
 import { useMotionLinks } from './useMotionLinks';
 import { DropOutline, HintStrip, HipsPrompt, MotionStart, useViewportDrop } from './ViewportBits';
+import { MainViewBox, useStagePanes, type StagePanes } from './stagePanes';
+import { PaneFrames, PaneLayoutSelect } from '@cleo/app-kit/viewportPanes/ViewportPanes';
 import { useReferenceTools } from './useReferenceTools';
 import { MotionHistory, type HistorySide, type HistoryStep } from './motionHistory';
 import type { MotionRig } from '../motionRig';
@@ -220,7 +222,10 @@ export function MotionWorkspace() {
   // Looking through the video's camera ends when the view is framed anew (set once the reference tools exist).
   const leaveLookThrough = useRef<() => void>(() => {});
   /** F / Frame: the figure framed from the side the view looks from now. */
+  // The split views (stagePanes.tsx), set below: Frame frames the view being edited.
+  const panesRef = useRef<StagePanes | null>(null);
   const frame = () => {
+    if (panesRef.current?.frameEditing()) return;
     const o = orbit.current;
     if (!o) return;
     leaveLookThrough.current();
@@ -238,7 +243,8 @@ export function MotionWorkspace() {
   };
   useEffect(() => {
     if (!camera) return;
-    orbit.current = installOrbitCamera(camera, homeOrbit());
+    // Only while it is the view being edited: a split's other pane navigates its own camera.
+    orbit.current = installOrbitCamera(camera, homeOrbit(), () => !scene?.activeCamera || scene.activeCamera === camera);
     return () => { orbit.current?.restore(); orbit.current = null; };
   }, [camera]);
   useEffect(() => { if (frameTick) frame(); }, [frameTick]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -455,6 +461,9 @@ export function MotionWorkspace() {
 
   // --- The transport, and the timeline's length ---
   const tools = useReferenceTools({ instance, camera, doc, docRef, setDoc: edit, rig, stageRef, orbit, transport, clipRef, stageSettings, view, mapMode });
+  // Several views of the figure: not in Map mode, nor while looking through the video's camera.
+  const panes = useStagePanes({ instance, scene, camera, viewportRef, allowed: !mapMode && !tools.lookThrough, bounds: () => stageRef.current?.bounds });
+  panesRef.current = panes;
   const { reference, referenceRef } = tools;
   const face = useFaceSource(doc, docRef, edit, stageSettings.refProxy);
   const faceRef = useRef(face);
@@ -866,6 +875,8 @@ export function MotionWorkspace() {
                           keepLengths: stageSettings.keepLengths, chain: stageSettings.chain };
   const video = reference.video;
   const overlay = (<>
+    {/* What belongs to the stage camera's framing, in the main view only (stagePanes.tsx). */}
+    <MainViewBox>
     {tools.overlays}
     {/* The face video beside the head (Face ▸ Show), never behind the character. */}
     <FacePicture stage={stageRef} camera={() => camera?.camera ?? null} player={face.reference.player}
@@ -880,6 +891,8 @@ export function MotionWorkspace() {
                     onPlace={(f, x, y) => { links.placeTrack(tools.trackPart, f, x, y); tools.setPlacingTrack(false); tools.dropSuggestion(x, y); }}
                     onSeed={(id, f, x, y) => links.seedTrack(id, f, x, y)} onUnseed={links.unseed} onPick={links.pickTrack} />
     )}
+    </MainViewBox>
+    <PaneFrames panes={panes} cornerTop='top-10' pane0Title='The main view: the stage camera. The video, looking through its camera, the calibration and the face picture are in this one' />
     {rigMode.overlay}
     <PuppetLayer instance={instance} bus={bus} viewportRef={viewportRef} stage={stageRef} rig={rig} handles={handles}
                  visible={(stageSettings.skeleton || mapMode) && view === 'motion' && !rigging} details={stageSettings.details}
@@ -917,6 +930,7 @@ export function MotionWorkspace() {
                 aria-label='Reset the camera' onClick={resetCamera}>
           <span className='block h-3.5 w-3.5'><HomeIcon /></span>
         </Button>
+        {!mapMode && !tools.lookThrough && <PaneLayoutSelect panes={panes} what='the figure' />}
       </>}
       onFrame={frame} />
     <PoseGizmos instance={instance} scene={scene} bus={bus} viewportRef={viewportRef} stage={stageRef} rig={rig}
