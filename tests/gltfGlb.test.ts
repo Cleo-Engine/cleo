@@ -61,6 +61,12 @@ describe('GLTFLoader .glb', () => {
         });
     }
 
+    // A lit material's vertex layout has a uv; without one the interleave was one stride short and drew spikes.
+    it('gives a primitive with no uv set zero uvs, one pair a vertex', async () => {
+        const parsed = await new GLTFLoader().parseDescriptorsFromFiles([triangle(false)], false);
+        expect(Array.from(parsed.meshes[0].geometry.uvs!)).toEqual([0, 0, 0, 0, 0, 0]);
+    });
+
     // What gltfpack writes: quantized attributes (KHR_mesh_quantization), every view meshopt-compressed
     // into buffer 0 with an empty fallback buffer, and uvs dequantized by KHR_texture_transform.
     it('reads meshopt-compressed, quantized geometry', async () => {

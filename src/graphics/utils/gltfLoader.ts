@@ -4,6 +4,7 @@ import { extrasOfGltfExtensions, type ExtraId, type ExtraValue } from "../materi
 import { TextureManager } from "../systems/textureManager";
 import { AnimatedModel, Skin, Animation, AnimationSampler, AnimationChannel, AnimationCurve, morphOnlyJoints, morphOnlySkin } from "../../animation/animatedModel";
 import { bakeClipCubicSplines } from "../../animation/samplerBake";
+import { strongestInfluences } from "../../animation/jointInfluences";
 import { mirrorMorphTargetsX, morphTargetsFromDense, uniqueMorphNames, type MorphTargets } from "../../animation/morphTargets";
 import { Logger } from "../../core/logger";
 import { mat4, quat, vec3 } from "gl-matrix";
@@ -200,6 +201,9 @@ interface GLTFMesh {
             TANGENT?: number;
             JOINTS_0?: number;
             WEIGHTS_0?: number;
+            /** A second four influences a vertex: a face's or a hand's (src/animation/jointInfluences.ts). */
+            JOINTS_1?: number;
+            WEIGHTS_1?: number;
         };
         indices?: number;
         material?: number;
@@ -721,6 +725,18 @@ export class GLTFLoader {
      * tangents and uvs as (normalized) 8/16-bit integers, and core glTF already allows that for
      * weights and animation outputs. Normalized values map to [0,1] / [-1,1] per the spec.
      */
+    /**
+     * A skinned primitive's bone influences, four a vertex: JOINTS_0/WEIGHTS_0, and with JOINTS_1/WEIGHTS_1 the
+     * four strongest of the eight, renormalized (src/animation/jointInfluences.ts).
+     */
+    private jointInfluences(attributes: { JOINTS_0?: number; WEIGHTS_0?: number; JOINTS_1?: number; WEIGHTS_1?: number }):
+                            { jointIndices: Float32Array; jointWeights: Float32Array } {
+        const second = attributes.JOINTS_1 !== undefined && attributes.WEIGHTS_1 !== undefined;
+        return strongestInfluences(
+            this.getAccessorData(attributes.JOINTS_0!), this.getFloatAccessor(attributes.WEIGHTS_0!),
+            second ? this.getAccessorData(attributes.JOINTS_1!) : null, second ? this.getFloatAccessor(attributes.WEIGHTS_1!) : null);
+    }
+
     private getFloatAccessor(accessorIndex: number): Float32Array {
         const data = this.getAccessorData(accessorIndex);
         if (data instanceof Float32Array) return data;
@@ -1033,6 +1049,11 @@ export class GLTFLoader {
                 uvs[i] = ox + cos * u + sin * v;
                 uvs[i + 1] = 1.0 - (oy - sin * u + cos * v);
             }
+        } else if (positions.length) {
+            // No uv set: zeros, one pair a vertex. A lit material's vertex buffer is laid out with a uv
+            // (rhi/vertexLayouts.ts), and Geometry.getData leaves an absent attribute out of the interleave,
+            // so a mesh without one was read at the wrong stride and drew as a fan of spikes.
+            uvs = new Float32Array((positions.length / 3) * 2);
         }
 
         // glTF tangents are vec4: xyz plus a HANDEDNESS in w, with `bitangent = cross(N, T) * w`.
@@ -1142,15 +1163,11 @@ export class GLTFLoader {
                     };
 
                     if (animated && primitive.attributes.JOINTS_0 !== undefined && primitive.attributes.WEIGHTS_0 !== undefined) {
-                        const jointData = this.getAccessorData(primitive.attributes.JOINTS_0);
-                        // Joint indices ride in a Float32Array (that is what the skinned shader binds),
-                        // so integer accessor types are widened and float ones floored.
-                        const jointIndices = new Float32Array(jointData.length);
-                        for (let i = 0; i < jointData.length; i++)
-                            jointIndices[i] = jointData instanceof Float32Array ? Math.floor(jointData[i]) : jointData[i];
-
-                        descriptor.jointIndices = jointIndices;
-                        descriptor.jointWeights = this.getFloatAccessor(primitive.attributes.WEIGHTS_0);
+                        // Joint indices ride in a Float32Array (that is what the skinned shader binds); a vertex
+                        // given eight influences keeps its four strongest.
+                        const influences = this.jointInfluences(primitive.attributes);
+                        descriptor.jointIndices = influences.jointIndices;
+                        descriptor.jointWeights = influences.jointWeights;
                         // Skins are referenced by the node that instantiates the mesh; fall back to the
                         // first skin when the node does not say.
                         descriptor.skinIndex = instance.skinIndex !== undefined ? instance.skinIndex : 0;
@@ -1477,29 +1494,8 @@ export class GLTFLoader {
                 
                 // Check if this mesh has skinning attributes
                 if (primitive.attributes.JOINTS_0 !== undefined && primitive.attributes.WEIGHTS_0 !== undefined) {
-                    // Load joint indices (keep as original integer type, don't convert to Float32Array)
-                    const jointData = this.getAccessorData(primitive.attributes.JOINTS_0);
-                    
-                    // Convert to Float32Array only if it's not already a typed array of integers
-                    if (jointData instanceof Float32Array) {
-                        // If it's already float32, convert to integers
-                        jointIndices = new Float32Array(jointData.length);
-                        for (let i = 0; i < jointData.length; i++) {
-                            jointIndices[i] = Math.floor(jointData[i]);
-                        }
-                    } else if (jointData instanceof Uint16Array || jointData instanceof Uint32Array) {
-                        // Convert integer arrays to Float32Array with proper integer values
-                        jointIndices = new Float32Array(jointData.length);
-                        for (let i = 0; i < jointData.length; i++) {
-                            jointIndices[i] = jointData[i];
-                        }
-                    } else {
-                        jointIndices = new Float32Array(jointData);
-                    }
-                    
-                    // Load joint weights
-                    const weightData = this.getFloatAccessor(primitive.attributes.WEIGHTS_0);
-                    jointWeights = weightData;
+                    // As the descriptor path: a Float32Array of ids, a vertex's four strongest influences.
+                    ({ jointIndices, jointWeights } = this.jointInfluences(primitive.attributes));
                     
                     // Skins are referenced by the glTF node that instantiates the mesh; use that
                     // node's skin when known, otherwise fall back to the first available skin.

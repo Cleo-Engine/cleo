@@ -15,6 +15,10 @@ three routes end up in the same place. Every format's materials come in as **PBR
 import rules, so a model looks the same whichever format it came in: see
 [How materials are imported](#how-materials-are-imported).
 
+A skinned model's skeleton can have up to 1,024 bones (a Character Creator or Daz figure has a few hundred).
+Each vertex follows at most four bones: a file that gives a vertex more (a glTF's second set of joints, which
+faces and hands often have) keeps its four strongest, their weights scaled back up to a whole.
+
 ### The review modal
 
 Import stops once per model and asks before it commits: which textures are missing, how the file's
