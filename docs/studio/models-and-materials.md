@@ -340,11 +340,30 @@ slot** lists the slots not bound yet.
 
 - **Blink** — the character blinks on its own in the game, every few seconds, both eyes and every part
   (lashes with lids) together.
-- **Eye movement** — the eyes dart about a little, and follow what a script tells them to look at.
+- **Eye movement** — the eyes dart about a little in the game, wider when they have nothing to look at.
 
 The buttons beside them bind the slots again from the morph names, make this face the skeleton's default
 (for the models on it that have none), take the skeleton's default instead, or remove the face. The face
 is saved with the model and goes to every placed copy when the model is saved; changing it rebuilds none.
+
+When a script tells the face to look at something, the head turns part of the way and the eyes turn the
+rest, in the game. The face is taken to look along the model's +Z at rest, and a look follows the head as
+the animation turns it. *Look* sets which bones turn, on a model with a skeleton:
+
+- **Head bone** — the bone that turns the head. Found by its name (one ending in `head`); pick another
+  where the names do not say, or **(none)** to go back to the one its name gives.
+- **Left eye**, **Right eye** — the eye bones, found by names with `eye` and a side (never a lid, lash or
+  brow bone).
+- **Gaze** — what turns the eyes: **Bones** turns the eye bones; **Morphs** moves the eyes with the
+  `lookUp`, `lookDown`, `lookLeft` and `lookRight` slots instead. Shown when the skeleton has eye bones;
+  without them the eyes always turn by the morphs.
+- **Follow** — how much of a look the head takes, 0 to 1 (0.35 when unset): 0 keeps the head still and
+  turns only the eyes. Shown when the skeleton has a head bone.
+
+A model with no morphs but with a head or eye bones has a Face section too: an **Empty** face lets scripts
+turn its head and eyes. A placed copy can hold slots of its own in the node inspector's
+[Face](node-inspector.md#face) section; a skeleton's default face is shown and set in the
+[Skeleton part](animation.md#the-skeleton-part)'s **Face**.
 Scripts drive it through [`face`](../scripting/animation.md#face).
 
 ### Cloth

@@ -661,6 +661,8 @@ face.get(slot: string): number                             // what the script se
 face.clear(slot?: string, fade = 0.15): void               // let go of one slot, or of all
 face.blink(): void                                         // blink now
 face.lookAt(target: Node | [x, y, z] | null): void         // look at a node or a world point; null: ahead
+face.hold(slot: string, weight: number | null): void       // what this placement holds it at (saved); null: let go
+face.held: ReadonlyMap<string, number>                     // the slots this placement holds
 face.life: { blink: boolean; eyes: boolean }               // the blinking and the eye darts
 face.slots: string[]                                       // the slots this face binds
 face.has(slot: string): boolean
@@ -673,11 +675,28 @@ face?.lookAt(player)             // the eyes follow the player
 face?.clear('happy')
 ```
 
-A slot's weight is added over what the animation and the held morph values give, and kept within 0..1.
-Blinking and eye darts run in the game only; a slot set by a script shows in Studio too. The eyes turn up
-to 30° to the side and 22° up or down, through the head bone when the skeleton has one, and look ahead
-again when the target goes behind the head. `node.faceProfile` is the face itself (its slots and their
-morphs), settable from a script.
+A slot's weight is what the placement holds plus what a script set and the living face adds, kept within
+0..1, and it is added over what the animation and the held morph values give. Blinking, eye darts and
+looks run in the game only; a slot set or held shows in Studio too.
+
+A look turns the head bone part of the way (the face's **Follow**, 0.35 by default: up to 60° to the
+side and 30° up or down) and the eyes the rest (up to 30° and 22°): the eye bones when the skeleton has
+them, else the `look` slots' morphs. Both turn after the animation and foot placement, and let go when the
+face looks ahead again; the eyes look ahead again when the target goes behind the head. The face is taken
+to look along its model's +Z at rest. `node.faceProfile` is the face itself (its slots and their morphs,
+its look's bones, `gaze` and `headFollow`), settable from a script.
+
+The turning is the animator's `setBoneTurns`, which a script can use for its own bones:
+
+```ts
+animator.setBoneTurns(turns: { node: number; turn: quat }[] | null): void   // model-space turns, parents first
+animator.getUnturnedJointModelMatrix(jointIndex: number): mat4 | null      // a joint before the turns
+```
+
+Each turn rotates its bone (a skeleton node index) about its own origin in model space, after the pose and
+foot placement, carrying the bones under it; `null` lets them go. A skeleton nothing animates poses once
+for new turns. A face drives these itself: use them on a skeleton with no face, or the face's turns replace
+yours.
 
 ## Bone matrices
 

@@ -97,6 +97,11 @@ up in the **Foot Placement** tab beside Properties, with the tree still up. Prop
   plays the skeleton's clips, so the choice only changes what you look at. With no character on the
   skeleton yet, only its bones are drawn; link one from a model's Rig slot.
 - Its [sockets](#on-the-skeleton) and its [poses](#poses).
+- **Face** — the skeleton's default [face](models-and-materials.md#face): the one a model on it starts from
+  when its morph names give none, and that a model's Face section can take. Pick a model on the skeleton
+  to take its face as the default (or make a model's face the default from its own Face section); its
+  blinking, eye movement and look are set here as in a model's Face section, and ✕ clears it (the models
+  that took it keep theirs).
 - **Retargeting** — corrections for clips authored on another skeleton. Pick the source under *Clips
   from…*, then **Map bones…** opens the [bone mapper](models-and-materials.md#the-bone-mapper). Fix a
   bone once and every clip from that skeleton retargets onto this one the same way, permanently.

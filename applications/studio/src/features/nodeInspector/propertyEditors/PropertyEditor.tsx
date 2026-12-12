@@ -2,6 +2,7 @@ import { Node, SkyboxNode, LightNode, LightProbeNode, DecalNode, CameraNode, Cam
 import MaterialSlot from './MaterialSlot'
 import RigSlot from './RigSlot';
 import MorphsSlot from '../../morphs/MorphsSlot'
+import FaceSlot from '../../face/FaceSlot'
 import ModelSlot from './ModelSlot'
 import SocketAttachSlot from './SocketAttachSlot'
 import SkyboxEditor from './SkyboxEditor'
@@ -121,6 +122,8 @@ export default function PropertyEditor(props: {node: Node, readOnly?: boolean}) 
           { !root && <fieldset disabled={lock.locked} title={lock.locked ? lock.reason : undefined} className='border-0 m-0 p-0 min-w-0'><RigSlot node={props.node} /></fieldset> }
           {/* This placement's own morph values, on every model of it that has the morph. Renders away without morphs. */}
           { !root && <MorphsSlot node={props.node} /> }
+          {/* What this placement holds its face's slots at. Renders away on a node that carries no face. */}
+          { !root && <FaceSlot node={props.node} /> }
           { props.node.nodeType === 'sprite' && <SpriteEditor node={props.node as SpriteNode} /> }
           { props.node.nodeType === 'animatedSprite' && <AnimatedSpriteEditor /> }
           { props.node.nodeType === 'light' && <LightEditor node={props.node as LightNode} /> }

@@ -135,3 +135,20 @@ export function restoreAnimationState(inst: NodeLike, saved: PlacedAnimationStat
       for (const [name, weight] of s.morphs) nodes[i].setMorph!(name, weight)
   }
 }
+
+/** A node that may carry a face (Node.faceProfile / Node.face), as far as its placement's held slots go. */
+export interface FaceHolderLike {
+  faceProfile?: unknown
+  face?: { held: ReadonlyMap<string, number>; hold(slot: string, weight: number | null): void } | null
+}
+
+/** The face slots a placement holds (FaceController.hold), on the node that carries its face: none without one. */
+export function captureFaceHeld(inst: FaceHolderLike): [string, number][] {
+  return inst.faceProfile && inst.face?.held.size ? [...inst.face.held] : []
+}
+
+/** Put a placement's held face slots back onto its rebuilt copy, unless the rebuild already holds some. */
+export function restoreFaceHeld(inst: FaceHolderLike, held: readonly [string, number][]): void {
+  if (!held.length || !inst.faceProfile || !inst.face || inst.face.held.size) return
+  for (const [slot, weight] of held) inst.face.hold(slot, weight)
+}

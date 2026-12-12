@@ -96,6 +96,14 @@ them. A row this placement does not hold shows, dimmed, the weight drawn now.
 A Sequencer track can key a morph too: its path is `morphs.<name>`, and it plays over everything,
 handing back when the sequence stops.
 
+### Face
+
+On a placed model with a [face](models-and-materials.md#face), its **Face** section holds slots for this
+placement: a slider per bound slot (`happy`, `jawOpen`, `viseme_aa`...), saved with the scene, so one copy
+of a character can smile while another frowns. What scripts set and the living face's blinks add on top.
+The ✕ beside a row lets go of it, and the reset button lets go of all of them. The face itself, its slots,
+blinking and look, is the model's: edit it in the Model tab.
+
 > A node **attached to a socket** has its transform rewritten every frame, so editing its Transform
 > while attached does nothing visible. Move the socket's offset in the rig editor instead, or set the
 > socket back to **Not attached**.

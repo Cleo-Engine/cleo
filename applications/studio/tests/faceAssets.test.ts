@@ -4,7 +4,9 @@ import { WebGL2Device } from 'cleo/graphics/rhi/webgl2/webgl2Device'
 import { setDevice } from 'cleo/graphics/rhi/deviceHandle'
 import { Node } from 'cleo/core/scene/nodes/node'
 import { applyAssetFaces, assetWithFace, faceOfAsset, importedFace, morphNamesOfJson } from '../src/features/face/faceAssets'
-import { withBinding, withLife, withoutSlot } from '../src/features/face/faceEdit'
+import { boundSlotsInOrder, withBinding, withFaceBone, withGaze, withHeadFollow, withLife, withoutSlot } from '../src/features/face/faceEdit'
+import { faceBoneChoices, skeletonsUnder } from '../src/features/face/faceBones'
+import { captureFaceHeld, restoreFaceHeld } from '../src/utils/placedAnimation'
 import { flattenModelJson } from '../src/utils/modelClips'
 import { MODEL_ID_VAR } from '../src/utils/models'
 
@@ -70,5 +72,55 @@ describe('face edits', () => {
     const off = withLife(face, 'blink', false)
     expect(off.life).toEqual({ blink: false })
     expect(withLife(off, 'blink', true)).not.toHaveProperty('life')
+  })
+})
+
+describe('face look edits', () => {
+  const face = { version: 1 as const, slots: { blink: { morphs: [['eyesClosed', 1]] as [string, number][] }, happy: { morphs: [['smile', 1]] as [string, number][] }, custom: { morphs: [] } } }
+  it('sets and clears the gaze, the head follow and the bones, storing nothing for the defaults', () => {
+    expect(withGaze(face, 'morphs').gaze).toBe('morphs')
+    expect(withGaze(withGaze(face, 'morphs'), undefined)).not.toHaveProperty('gaze')
+    expect(withHeadFollow(face, 2).headFollow).toBe(1)
+    expect(withHeadFollow(withHeadFollow(face, 0.5), undefined)).not.toHaveProperty('headFollow')
+    const named = withFaceBone(withFaceBone(face, 'head', 'Skull'), 'eyeLeft', 'Ball_L')
+    expect(named.bones).toEqual({ head: 'Skull', eyeLeft: 'Ball_L' })
+    expect(withFaceBone(withFaceBone(named, 'head', undefined), 'eyeLeft', undefined)).not.toHaveProperty('bones')
+  })
+
+  it('lists the bound slots in the groups\' order, then any other', () => {
+    expect(boundSlotsInOrder(face)).toEqual(['happy', 'blink', 'custom'])
+  })
+})
+
+describe('face bones', () => {
+  const skin = (names: string[], morphOnly = false) => ({
+    joints: names.map((_, i) => ({ nodeIndex: i })),
+    nodeNames: new Map(names.map((n, i) => [i, n] as [number, string])),
+    ...(morphOnly ? { morphOnly: true } : {}),
+  })
+
+  it('lists the bones of the skinned models under a root once, and the head and eyes their names give', () => {
+    const body = skin(['Hips', 'Neck', 'Head', 'Eye_L', 'Eye_R', 'Eyelid_L'])
+    const root = { children: [{ model: { skin: body }, children: [] }, { model: { skin: body }, children: [] }, { model: { skin: skin(['Joint'], true) }, children: [] }] }
+    const skeletons = skeletonsUnder(root)
+    expect(skeletons).toEqual([body])
+    const found = faceBoneChoices(skeletons)
+    expect(found.names).toEqual(['Hips', 'Neck', 'Head', 'Eye_L', 'Eye_R', 'Eyelid_L'])
+    expect([found.head, found.eyeLeft, found.eyeRight]).toEqual(['Head', 'Eye_L', 'Eye_R'])
+    expect(faceBoneChoices(skeletons, { eyeLeft: 'Eyelid_L' }).eyeLeft).toBe('Eyelid_L')
+    expect(faceBoneChoices([skin(['Joint'], true)]).names).toEqual([])
+  })
+})
+
+describe('a placement\'s held face slots', () => {
+  it('are carried onto its rebuilt copy, unless the rebuild holds some', () => {
+    const faced = { version: 1, slots: { happy: { morphs: [['smile', 1]] } } } as any
+    const old = new Node('Copy'); old.faceProfile = faced; old.face!.hold('happy', 0.5)
+    const held = captureFaceHeld(old)
+    expect(held).toEqual([['happy', 0.5]])
+    const rebuilt = new Node('Copy'); rebuilt.faceProfile = faced
+    restoreFaceHeld(rebuilt, held)
+    expect(rebuilt.face!.held.get('happy')).toBe(0.5)
+    expect(captureFaceHeld(new Node('Bare'))).toEqual([])
   })
 })

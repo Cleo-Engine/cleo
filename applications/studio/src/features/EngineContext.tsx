@@ -137,7 +137,7 @@ import {
 } from "../utils/sceneStorage";
 import { resyncScene, reinstantiate, applyModelRigData, keepOwnMaterials } from "../utils/sceneResync";
 import { migrateSceneSprites } from "../utils/spriteMigration";
-import { captureAnimationState, restoreAnimationState } from "../utils/placedAnimation";
+import { captureAnimationState, captureFaceHeld, restoreAnimationState, restoreFaceHeld } from "../utils/placedAnimation";
 import { buildAssetHashes, hashAsset, AssetLibs, ASSET_HASH_VERSION } from "../utils/assetHash";
 import {
   collectReferencedMaterialIds, collectReferencedModelIds, collectReferencedTemplateIds,
@@ -5089,6 +5089,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
         // The animation state machine is authored onto the PLACED node and never stored in the asset, so a
         // rebuild would replace a configured character with a bare one. Same reasoning as spawnOnStart above.
         const animation = captureAnimationState(inst);
+        const faceHeld = captureFaceHeld(inst);
         // What the asset's own root transform said when this copy was built. Restoring `pos/rot/scl` below
         // is right for where the user put the copy and wrong for a change the MODEL made to its root
         // transform — the two share one slot — so the difference is re-applied on top afterwards.
@@ -5126,6 +5127,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
           newNode.spawnOnStart = spawnOnStart;
           newNode.saved = saved;
           restoreAnimationState(newNode, animation);
+          restoreFaceHeld(newNode, faceHeld);
           reattachForeignChildren(newNode, foreign);
           // A LOD-wrapped asset keeps its root transform on the wrapper's child 0, so the edit already
           // arrives through the child and applying it here as well would double it.

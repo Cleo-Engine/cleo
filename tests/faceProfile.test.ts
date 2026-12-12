@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { FACE_CHANNELS, autoFaceProfile, faceMorphWeights, parseFaceProfile, slotOfMorph } from '../src/animation/faceProfile';
+import { FACE_CHANNELS, autoFaceProfile, faceBonesOf, faceMorphWeights, parseFaceProfile, slotOfMorph } from '../src/animation/faceProfile';
 
 // A face is driven by SLOT (happy, viseme_aa, blink, jawOpen) and each character's profile binds the slots to its own
 // morphs, so the same script, blink or lip sync works whatever the morphs are called.
@@ -84,5 +84,32 @@ describe('face profile data', () => {
         expect(profile.slots).toEqual({ happy: { morphs: [['smile', 0.8]] } });
         expect(profile.life).toEqual({ blink: false });
         expect(parseFaceProfile(null)).toBeNull();
+    });
+});
+
+describe('faceBonesOf', () => {
+    const bones = (...names: string[]) => faceBonesOf(names.map((n, i) => [i, n] as [number, string]));
+
+    it('finds the head and the eyes under the usual ways of naming them', () => {
+        expect(bones('Hips', 'Neck', 'Head', 'HeadTop_End', 'Eye_L', 'Eye_R')).toEqual({ head: 2, eyeLeft: 4, eyeRight: 5 });
+        expect(bones('Root01 Neck', 'Root01 Head', 'Root01 LEye', 'Root01 REye', 'Root01 LEyeBlinkTop', 'Root01 REyeBlinkBottom'))
+            .toEqual({ head: 1, eyeLeft: 2, eyeRight: 3 });
+        expect(bones('rig:Head', 'rig:LeftEye', 'rig:RightEye')).toEqual({ head: 0, eyeLeft: 1, eyeRight: 2 });
+        expect(bones('Base_Head', 'Base_L_Eye', 'Base_R_Eye', 'Base_L_Eyelid')).toEqual({ head: 0, eyeLeft: 1, eyeRight: 2 });
+        expect(bones('head', 'eyeball.L', 'eyeball.R', 'eye_lid.L')).toEqual({ head: 0, eyeLeft: 1, eyeRight: 2 });
+    });
+
+    it('takes no lid, lash, brow or end for an eye, and a name over the names', () => {
+        expect(bones('Head', 'L_Eye_End', 'LeftEyeBrow', 'Eye_L_Lash')).toEqual({ head: 0 });
+        expect(faceBonesOf([[0, 'Skull'], [1, 'Ball_L'], [2, 'Ball_R']], { head: 'Skull', eyeLeft: 'Ball_L', eyeRight: 'Ball_R' }))
+            .toEqual({ head: 0, eyeLeft: 1, eyeRight: 2 });
+    });
+
+    it('keeps the gaze, head follow and bones of a saved profile', () => {
+        const p = parseFaceProfile({ version: 1, slots: {}, gaze: 'morphs', headFollow: 2, bones: { head: 'Skull', eyeLeft: 7 } })!;
+        expect(p.gaze).toBe('morphs');
+        expect(p.headFollow).toBe(1);
+        expect(p.bones).toEqual({ head: 'Skull' });
+        expect(parseFaceProfile({ version: 1, slots: {}, gaze: 'sideways' })!.gaze).toBeUndefined();
     });
 });

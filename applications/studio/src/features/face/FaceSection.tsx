@@ -8,12 +8,16 @@ import { Button, ComboSelect, Hint, NumberInput, Slider, Toggle, cn } from '@cle
 import { BoneIcon, ChevronRightIcon, CloseIcon, LinkIcon, RestartIcon } from '@cleo/app-kit/ui/icons'
 import { morphModelsOf, morphNamesOf } from '../morphs/morphRows'
 import { parseFaceProfileOrNull, withBinding, withLife, withoutSlot } from './faceEdit'
+import { faceBoneChoices, skeletonsUnder } from './faceBones'
+import FaceLookControls from './FaceLookControls'
 
 const GROUP_LABEL: Record<string, string> = { expressions: 'Expressions', visemes: 'Visemes', eyes: 'Blinks and looks', channels: 'Facial channels' }
 
 // The Model tab's Face section: the model's face profile (engine animation/faceProfile.ts), stored on its root and so
 // on every placement. Slots (expressions, visemes, blinks, looks, the standard facial channels) are bound to the
-// model's morphs, each previewed with a slider; blinking and eye movement switch on or off for the game.
+// model's morphs, each previewed with a slider; blinking and eye movement switch on or off for the game; a look
+// turns the head and eye bones its skeleton names (FaceLookControls). Shown for a model with morphs, or with a
+// skeleton that has a head or eye bones.
 export default function FaceSection(props: { rigId?: string }) {
   const { modelSession, editorScene, eventEmitter, rigs, updateRig } = useCleoEngine()
   const { push } = useHistory()
@@ -41,8 +45,10 @@ export default function FaceSection(props: { rigId?: string }) {
   const rig = rigs.find(r => r.id === props.rigId)
   const rigFace = parseFaceProfileOrNull(rig?.face)
 
-  if (!root || !morphNames.length) return null
+  if (!root) return null
   const profile = root.faceProfile
+  const bones = faceBoneChoices(skeletonsUnder(root), profile?.bones)
+  if (!morphNames.length && !bones.head && !bones.eyeLeft && !bones.eyeRight) return null
 
   const apply = (next: FaceProfile | null, label: string) => {
     const before = root.faceProfile
@@ -89,7 +95,7 @@ export default function FaceSection(props: { rigId?: string }) {
                   onChange={v => apply(withLife(profile, 'eyes', v), v ? 'Eye movement on' : 'Eye movement off')} />
           <span className='flex-1' />
           <Button size='icon' variant='ghost' title='Bind the slots again from the morph names' disabled={!fromNames}
-                  onClick={() => fromNames && apply({ ...fromNames, ...(profile.life ? { life: profile.life } : {}) }, 'Face from morph names')}>
+                  onClick={() => { if (fromNames) { const { slots: _slots, version: _version, ...kept } = profile; apply({ ...fromNames, ...kept }, 'Face from morph names') } }}>
             <span className='block w-3.5 h-3.5'><RestartIcon /></span>
           </Button>
           {rig && (
@@ -107,6 +113,7 @@ export default function FaceSection(props: { rigId?: string }) {
             <span className='block w-3.5 h-3.5'><CloseIcon /></span>
           </Button>
         </div>
+        <FaceLookControls profile={profile} bones={bones} onEdit={apply} />
         {FACE_SLOT_GROUPS.map(g => {
           const slots = g.slots.filter(s => bound.has(s))
           if (!slots.length) return null
@@ -121,9 +128,9 @@ export default function FaceSection(props: { rigId?: string }) {
             </div>
           )
         })}
-        {!bound.size && <Hint>No slot bound yet.</Hint>}
-        <ComboSelect value='' choices={unbound} noun='slot' allowEmpty={false} allowCustom={false} title='Bind another slot'
-                     onChange={slot => { if (slot) { apply(withBinding(profile, slot, []), `Bind ${slot}`); setOpen(slot) } }} />
+        {!bound.size && morphNames.length > 0 && <Hint>No slot bound yet.</Hint>}
+        {morphNames.length > 0 && <ComboSelect value='' choices={unbound} noun='slot' allowEmpty={false} allowCustom={false} title='Bind another slot'
+                     onChange={slot => { if (slot) { apply(withBinding(profile, slot, []), `Bind ${slot}`); setOpen(slot) } }} />}
       </div>
     </Collapsable>
   )

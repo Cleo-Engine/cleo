@@ -18,7 +18,7 @@ import { refreshSpriteTileset, refreshTilemapTileset, toRuntimeTileset } from '.
 import { embeddedSpriteAnimSet, linkSpriteAnimToNode } from './spriteAnimAssets'
 import { getScriptIdOf, seedScriptFields, unlinkScript } from './scripts'
 import { hashAsset, assetHashKey, AssetLibs, hashesComparable } from './assetHash'
-import { captureAnimationState, restoreAnimationState, applyIkRig, applySockets, applyRagdollProfile, applyReactionSets } from './placedAnimation'
+import { captureAnimationState, restoreAnimationState, applyIkRig, applySockets, applyRagdollProfile, applyReactionSets, captureFaceHeld, restoreFaceHeld } from './placedAnimation'
 import { disposeModelSubtree, ModelNode } from 'cleo'
 import { reembedMachine } from './animationControllers'
 import { reembedParticleSystems } from './particleSystems'
@@ -118,6 +118,8 @@ export function reinstantiate(
   // Saved (the Save card): a placement's choice, which the asset's copy knows nothing about.
   const saved = inst.saved
   const animation = captureAnimationState(inst)
+  // The face slots the placement holds: the asset's face knows nothing of them.
+  const faceHeld = captureFaceHeld(inst)
   // `instantiateModelAsset` overwrites the clone's `variables` wholesale, taking the placement's
   // `__scriptId`, `__templateId` and every authored variable with it.
   const variables = new Map(inst.variables)
@@ -155,6 +157,7 @@ export function reinstantiate(
       newNode.setVariable(name, v.value, v.type, v.access)
     }
     restoreAnimationState(newNode, animation)
+    restoreFaceHeld(newNode, faceHeld)
     reattachForeignChildren(newNode, foreign)
     // Same path, new id: anything outside that pointed into the old copy points into the new one.
     const moved = new Map<string, string>()

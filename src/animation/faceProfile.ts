@@ -52,7 +52,19 @@ export interface FaceProfile {
     slots: Record<string, FaceBinding>;
     /** The blinking and the eye darts of a living face. Each on unless set false. */
     life?: { blink?: boolean; eyes?: boolean };
+    /**
+     * What turns the eyes: their BONES, or the look slots' MORPHS. Absent: the bones when the skeleton has eye
+     * bones, else the morphs.
+     */
+    gaze?: 'bones' | 'morphs';
+    /** How much of a look the head turns, 0..1 (default {@link DEFAULT_HEAD_FOLLOW}); the eyes turn the rest. */
+    headFollow?: number;
+    /** The bones a look turns, by name, where their names do not say it themselves ({@link faceBonesOf}). */
+    bones?: { head?: string; eyeLeft?: string; eyeRight?: string };
 }
+
+/** How much of a look the head takes when the profile does not say. */
+export const DEFAULT_HEAD_FOLLOW = 0.35;
 
 /** Slots made from the standard channels, for a character that has them and no morph of the slot's own. */
 const RECIPES: Record<string, Record<string, number>> = {
@@ -205,9 +217,58 @@ export function parseFaceProfile(data: unknown): FaceProfile | null {
         const kept = morphs.filter((m): m is [string, number] => Array.isArray(m) && typeof m[0] === 'string' && typeof m[1] === 'number' && Number.isFinite(m[1]));
         if (kept.length) slots[slot] = { morphs: kept.map(([n, w]) => [n, w]) };
     }
-    const lifeRaw = (data as { life?: { blink?: unknown; eyes?: unknown } }).life;
+    const raw2 = data as { life?: { blink?: unknown; eyes?: unknown }; gaze?: unknown; headFollow?: unknown; bones?: Record<string, unknown> };
+    const lifeRaw = raw2.life;
     const life = lifeRaw && typeof lifeRaw === 'object'
         ? { ...(lifeRaw.blink === false ? { blink: false } : {}), ...(lifeRaw.eyes === false ? { eyes: false } : {}) }
         : undefined;
-    return { version: 1, slots, ...(life && Object.keys(life).length ? { life } : {}) };
+    const gaze = raw2.gaze === 'bones' || raw2.gaze === 'morphs' ? raw2.gaze : undefined;
+    const headFollow = typeof raw2.headFollow === 'number' && Number.isFinite(raw2.headFollow)
+        ? Math.max(0, Math.min(1, raw2.headFollow)) : undefined;
+    const bones: NonNullable<FaceProfile['bones']> = {};
+    for (const key of ['head', 'eyeLeft', 'eyeRight'] as const)
+        if (typeof raw2.bones?.[key] === 'string' && raw2.bones[key]) bones[key] = raw2.bones[key] as string;
+    return {
+        version: 1, slots,
+        ...(life && Object.keys(life).length ? { life } : {}),
+        ...(gaze ? { gaze } : {}),
+        ...(headFollow !== undefined ? { headFollow } : {}),
+        ...(Object.keys(bones).length ? { bones } : {}),
+    };
+}
+
+const NOT_AN_EYE = new Set(['lid', 'lash', 'brow', 'blink', 'top', 'bottom', 'end', 'nub', 'target', 'socket', 'look']);
+
+/**
+ * The head and eye bones among a skeleton's bone names (node index -> name), by their names: a head is a name
+ * whose last word is `head`; an eye names `eye` (or `eyeball`, or a joined `leye`/`reye`) with a side, and no
+ * lid, lash, brow or end word. `named` gives a bone by name instead, where the names do not say. Node indices.
+ */
+export function faceBonesOf(names: Iterable<[number, string]>, named?: FaceProfile['bones']):
+    { head?: number; eyeLeft?: number; eyeRight?: number } {
+    const out: { head?: number; eyeLeft?: number; eyeRight?: number } = {};
+    const fewest: Record<string, number> = {};
+    const take = (key: 'head' | 'eyeLeft' | 'eyeRight', node: number, words: number) => {
+        if (fewest[key] === undefined || words < fewest[key]) { out[key] = node; fewest[key] = words; }
+    };
+    const byName = new Map<string, number>();
+    for (const [node, name] of names) {
+        byName.set(name, node);
+        const words = wordsOf(name);
+        if (!words.length) continue;
+        if (words[words.length - 1] === 'head') take('head', node, words.length);
+        if (words.some(w => NOT_AN_EYE.has(w))) continue;
+        const joined = words.find(w => w === 'leye' || w === 'reye');
+        const isEye = joined || words.some(w => w === 'eye' || w === 'eyeball');
+        if (!isEye) continue;
+        const side = joined ? (joined[0] === 'l' ? 'left' : 'right') : words.map(w => SIDE[w]).find(Boolean);
+        if (side === 'left') take('eyeLeft', node, words.length);
+        else if (side === 'right') take('eyeRight', node, words.length);
+    }
+    for (const key of ['head', 'eyeLeft', 'eyeRight'] as const) {
+        const name = named?.[key];
+        const node = name !== undefined ? byName.get(name) : undefined;
+        if (node !== undefined) out[key] = node;
+    }
+    return out;
 }

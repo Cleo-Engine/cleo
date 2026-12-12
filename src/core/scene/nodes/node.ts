@@ -1186,6 +1186,7 @@ export class Node {
       ...(this._groups?.length ? { groups: [...this._groups] } : {}),
       ...(this._socketAttachment ? { socketAttachment: { ...this._socketAttachment } } : {}),
       ...(this._faceControl ? { face: JSON.parse(JSON.stringify(this._faceControl.profile)) } : {}),
+      ...(this._faceControl?.held.size ? { faceHeld: Object.fromEntries(this._faceControl.held) } : {}),
       ...(this._storedInstance ? { instance: this._storedInstance } : {}),
       ...(await this._serializePayload()),
     };
@@ -1313,6 +1314,9 @@ export class Node {
     if (json.face) {
       const profile = parseFaceProfile(json.face);
       if (profile) node.faceProfile = profile;
+      if (node._faceControl && json.faceHeld && typeof json.faceHeld === 'object')
+        for (const [slot, weight] of Object.entries(json.faceHeld as Record<string, unknown>))
+          if (typeof weight === 'number') node._faceControl.hold(slot, weight);
     }
 
     if (json.socketAttachment && typeof json.socketAttachment.socket === 'string') {

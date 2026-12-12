@@ -1,4 +1,4 @@
-import { parseFaceProfile, type FaceProfile } from 'cleo'
+import { FACE_SLOT_GROUPS, parseFaceProfile, type FaceProfile } from 'cleo'
 
 // Edits to a face profile, each a new profile (the old one stays as it was, for undo). Engine-light.
 
@@ -25,4 +25,33 @@ export function withLife(profile: FaceProfile, what: 'blink' | 'eyes', on: boole
   else life[what] = false
   const { life: _old, ...rest } = profile
   return Object.keys(life).length ? { ...rest, life } : rest
+}
+
+/** `profile` with its eyes turned by `gaze` (undefined: by their bones where the skeleton has eye bones). */
+export function withGaze(profile: FaceProfile, gaze: 'bones' | 'morphs' | undefined): FaceProfile {
+  const { gaze: _old, ...rest } = profile
+  return gaze ? { ...rest, gaze } : rest
+}
+
+/** `profile` with its head taking `follow` (0..1) of a look (undefined: the default share). */
+export function withHeadFollow(profile: FaceProfile, follow: number | undefined): FaceProfile {
+  const { headFollow: _old, ...rest } = profile
+  return follow === undefined || !Number.isFinite(follow) ? rest : { ...rest, headFollow: Math.max(0, Math.min(1, follow)) }
+}
+
+/** `profile` with its head or an eye taken from the bone named `name` (undefined: found by the bones' names). */
+export function withFaceBone(profile: FaceProfile, which: 'head' | 'eyeLeft' | 'eyeRight', name: string | undefined): FaceProfile {
+  const bones = { ...(profile.bones ?? {}) }
+  if (name) bones[which] = name
+  else delete bones[which]
+  const { bones: _old, ...rest } = profile
+  return Object.keys(bones).length ? { ...rest, bones } : rest
+}
+
+/** The slots `profile` binds, in the groups' order (expressions, visemes, blinks and looks, channels), then any other. */
+export function boundSlotsInOrder(profile: FaceProfile): string[] {
+  const bound = new Set(Object.keys(profile.slots))
+  const ordered = FACE_SLOT_GROUPS.flatMap(g => g.slots.filter(s => bound.has(s)))
+  const listed = new Set(ordered)
+  return [...ordered, ...Object.keys(profile.slots).filter(s => !listed.has(s))]
 }

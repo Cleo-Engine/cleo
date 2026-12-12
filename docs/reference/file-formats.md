@@ -142,7 +142,8 @@ The link ids ride alongside for Studio, and are ignored at runtime.
 | A clip | `curves` | `[{ name, input, output, interpolation }]`: morph weights by morph name, times in clip seconds. Omitted when none. |
 | A model | `morphs` | `{ names, offsets, vertices, deltas, normalDeltas? }`: per morph, the vertices it moves and their position (and normal) deltas, in the bind pose. Omitted without morphs. |
 | A model | `morphDefaults` | `{ name: weight }`, the weights its morphs rest at. Omitted when all are 0. |
-| Any node | `face` | `{ version: 1, slots: { slot: { morphs: [[name, weight], ...] } }, life?: { blink?: false, eyes?: false } }`: the face it carries, slots bound to the morphs of the models under it. Omitted without one. A model asset keeps it on its root. |
+| Any node | `face` | `{ version: 1, slots: { slot: { morphs: [[name, weight], ...] } }, life?: { blink?: false, eyes?: false }, gaze?: 'bones' \| 'morphs', headFollow?: number, bones?: { head?, eyeLeft?, eyeRight? } }`: the face it carries, slots bound to the morphs of the models under it; `gaze`, `headFollow` and `bones` (bone names) say how a look turns its head and eyes. Omitted without one. A model asset keeps it on its root. |
+| Any node | `faceHeld` | `{ slot: weight }`: the face slots this placement holds (0..1). Omitted when it holds none. |
 | A model node | `morphOverrides` | `{ name: weight }`, this placement's held values. Omitted when none. |
 | `stateMachine` | `layers` | `[{ name, states, transitions, weight?, weightParam?, blend?, maskId?, mask? }]`. `mask` maps bone name to weight; absent means whole body. |
 | `stateMachine` | `slots` | `[{ name, afterLayer?, blend?, maskId?, mask? }]`. |

@@ -1717,6 +1717,13 @@ export class Animator {
      * single null test in the overwhelmingly common case.
      */
     private _boneOverrides: Map<number, mat4> | null = null;
+    /** Model-space turns put on bones after the pose and IK, parents first: a face's head and eyes (FaceController). */
+    private _faceTurns: { node: number; turn: quat }[] | null = null;
+    private _faceTurnsDirty = false;
+    /** The turned bones' model matrices before their turns, so whoever turns them never feeds a turn back into itself. */
+    private readonly _unturned = new Map<number, mat4>();
+    /** Counts poses, so `update` can tell it posed nothing (an idle skeleton) and pose once for new turns. */
+    private _poseCount = 0;
     private _rootRefT: vec3 = vec3.create();
     private _rootRefR: quat = quat.create();
     private _rootRefS: vec3 = vec3.fromValues(1, 1, 1);
@@ -2629,7 +2636,10 @@ export class Animator {
         }
         // A Ragdoll or Get Up state forced since checkTriggers (forceState, resetStateMachine).
         if (this._reactionEdge !== null) this._flushReactionEdge();
+        const poses = this._poseCount;
         this._updatePosed(deltaTime);
+        // A skeleton nothing animates poses only when asked: turns changed since, so pose once for them.
+        if (this._faceTurnsDirty && this._poseCount === poses) this._recomputePose();
         // A powered ragdoll: the animation above posed the target; the bodies carry the skin from it.
         if (this._physicsMapping) this._applyPhysicsMapping();
     }
@@ -2971,6 +2981,44 @@ export class Animator {
     private _rootParentRotation(rootNodeIndex: number): quat {
         if (!this._skin) return quat.create();
         return rootParentRotation(this._skin, rootNodeIndex, this._topology());
+    }
+
+    /**
+     * Turn bones by model-space rotations after the pose and IK, each about its own origin, in the order given (a
+     * parent before its children): how a face turns its head and eyes toward what it looks at (FaceController).
+     * `null` (or none) lets them go. Takes effect at the next pose; an idle skeleton poses once for it.
+     */
+    public setBoneTurns(turns: readonly { node: number; turn: quat }[] | null): void {
+        if (!turns?.length && !this._faceTurns) return;
+        this._faceTurns = turns?.length ? turns.map(t => ({ node: t.node, turn: quat.clone(t.turn) })) : null;
+        this._faceTurnsDirty = true;
+    }
+
+    /** A joint's model matrix as the pose left it before the bone turns ({@link setBoneTurns}). Null for a bad joint. */
+    public getUnturnedJointModelMatrix(jointIndex: number): mat4 | null {
+        const node = this._skin?.joints[jointIndex]?.nodeIndex;
+        if (node === undefined) return null;
+        return this._unturned.get(node) ?? this.getJointModelMatrix(jointIndex);
+    }
+
+    private _applyFaceTurns(localTransforms: Map<number, mat4>, globalTransforms: Map<number, mat4>, topo: SkeletonTopology): void {
+        this._poseCount++;
+        this._faceTurnsDirty = false;
+        this._unturned.clear();
+        if (!this._faceTurns) return;
+        for (const t of this._faceTurns) {
+            const global = globalTransforms.get(t.node);
+            if (!global) continue;
+            this._unturned.set(t.node, mat4.copy(this._unturnedPool(t.node), global));
+            this._rotateGlobal(t.node, t.turn, localTransforms, globalTransforms, topo);
+            this._reaccumulate(localTransforms, globalTransforms, topo, t.node);
+        }
+    }
+    private readonly _unturnedMatrices = new Map<number, mat4>();
+    private _unturnedPool(node: number): mat4 {
+        let m = this._unturnedMatrices.get(node);
+        if (!m) this._unturnedMatrices.set(node, m = mat4.create());
+        return m;
     }
 
     /**
@@ -3451,6 +3499,7 @@ export class Animator {
         if (this._overlays.length) this._applyHandIk(localTransforms, globalTransforms, topo);
         if (bodyPass) { this._preFootIk.clear(); for (const [n, l] of localTransforms) this._preFootIk.set(n, l); }
         this._applyFootIk(localTransforms, globalTransforms, topo);
+        this._applyFaceTurns(localTransforms, globalTransforms, topo);
         this._ikDelta = 0;
         this._bodyPosed = bodyPass;
         if (bodyPass) this._poseBody(localTransforms, topo);
