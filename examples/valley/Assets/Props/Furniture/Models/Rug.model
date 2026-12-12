@@ -12,7 +12,7 @@
     "variables": {
       "__materialId": {
         "type": "string",
-        "value": "d133ee34de16bc65e3c045c01a8a2f85",
+        "value": "82d8242461063f386bea1d7516c1d6eb",
         "access": "public"
       }
     },
@@ -78,7 +78,7 @@
     "86b34fbe6267ce9c3421895a7af892ba"
   ],
   "materialIds": [
-    "d133ee34de16bc65e3c045c01a8a2f85"
+    "82d8242461063f386bea1d7516c1d6eb"
   ],
   "thumbnail": ""
 }

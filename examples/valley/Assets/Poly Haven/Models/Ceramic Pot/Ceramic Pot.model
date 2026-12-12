@@ -12,7 +12,7 @@
     "variables": {
       "__materialId": {
         "type": "string",
-        "value": "0b4a5cc5537e1d4b92fcea7a96baf73f",
+        "value": "7c6d3719131e4acc12def65f8ad6e8dd",
         "access": "public"
       }
     },
@@ -87,7 +87,7 @@
     "ceramic_pot_nor_gl_1k.jpg"
   ],
   "materialIds": [
-    "0b4a5cc5537e1d4b92fcea7a96baf73f"
+    "7c6d3719131e4acc12def65f8ad6e8dd"
   ],
   "thumbnail": "",
   "provenance": {

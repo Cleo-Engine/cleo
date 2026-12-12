@@ -12,7 +12,7 @@
     "variables": {
       "__materialId": {
         "type": "string",
-        "value": "11cdcfdd4ca676fab9c4f3cb66fd4837",
+        "value": "ed49de7762a46ba781acf87a61da4cc9",
         "access": "public"
       }
     },
@@ -87,7 +87,7 @@
     "ornate_mirror_01_nor_gl_1k.jpg"
   ],
   "materialIds": [
-    "11cdcfdd4ca676fab9c4f3cb66fd4837"
+    "ed49de7762a46ba781acf87a61da4cc9"
   ],
   "thumbnail": "",
   "provenance": {

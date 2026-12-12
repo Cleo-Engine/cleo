@@ -12,7 +12,7 @@
     "variables": {
       "__materialId": {
         "type": "string",
-        "value": "5a940ab75bed534c99622a79355fcb37",
+        "value": "9f234d309c5f440fe4d9786809aefd16",
         "access": "public"
       }
     },
@@ -87,7 +87,7 @@
     "sand_rocks_small_01_nor_gl_1k.jpg"
   ],
   "materialIds": [
-    "5a940ab75bed534c99622a79355fcb37"
+    "9f234d309c5f440fe4d9786809aefd16"
   ],
   "thumbnail": "",
   "provenance": {

@@ -1,0 +1,47 @@
+{
+  "id": "8a78b2ae4249451fd3dcb6d846627b17",
+  "name": "Brass Vase 03 pbr · Brass Vase 03",
+  "material": {
+    "type": "pbr",
+    "baseColor": [1, 1, 1],
+    "metallic": 1,
+    "roughness": 1,
+    "reflectance": 0.5,
+    "opacity": 1,
+    "alphaCutoff": 0,
+    "emissiveFactor": [0, 0, 0],
+    "emissiveIntensity": 1,
+    "displacementScale": 0.05,
+    "depthSpace": "world",
+    "invertHeight": false,
+    "clipSilhouette": false,
+    "textures": {
+      "baseColorTexture": "brass_vase_03_diff_1k.jpg",
+      "metallicMap": "brass_vase_03_arm_1k.jpg",
+      "roughnessMap": "brass_vase_03_arm_1k.jpg",
+      "normalMap": "brass_vase_03_nor_gl_1k.jpg"
+    },
+    "config": {
+      "side": "double",
+      "wireframe": false,
+      "transparent": false,
+      "castShadow": true,
+      "probeable": true
+    }
+  },
+  "textureIds": [
+    "brass_vase_03_diff_1k.jpg",
+    "brass_vase_03_arm_1k.jpg",
+    "brass_vase_03_nor_gl_1k.jpg"
+  ],
+  "thumbnail": "",
+  "instance": {
+    "parentMaterialId": "0a55a9956a618786e05f28d1976f9edd",
+    "overrides": {},
+    "owner": {
+      "kind": "model",
+      "id": "4023d005e71fb68a95ecf2e796c9a135",
+      "name": "Brass Vase 03"
+    }
+  }
+}

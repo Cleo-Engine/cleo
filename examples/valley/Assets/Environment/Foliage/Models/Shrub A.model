@@ -20,7 +20,7 @@
         "variables": {
           "__materialId": {
             "type": "string",
-            "value": "a14e6ddc617c9dae1edee371643e3f00",
+            "value": "1efcbfeaf6a6a577523a21f1488ed319",
             "access": "public"
           }
         },
@@ -104,7 +104,7 @@
         "variables": {
           "__materialId": {
             "type": "string",
-            "value": "ebeff95954d7ddff51f8f5708c6d8baf",
+            "value": "5a570f3230067aee684fa536a0c2e3e8",
             "access": "public"
           }
         },
@@ -192,8 +192,8 @@
     "eaccb9818c21086a28754372465a9b0f"
   ],
   "materialIds": [
-    "a14e6ddc617c9dae1edee371643e3f00",
-    "ebeff95954d7ddff51f8f5708c6d8baf"
+    "1efcbfeaf6a6a577523a21f1488ed319",
+    "5a570f3230067aee684fa536a0c2e3e8"
   ],
   "thumbnail": "",
   "lods": [

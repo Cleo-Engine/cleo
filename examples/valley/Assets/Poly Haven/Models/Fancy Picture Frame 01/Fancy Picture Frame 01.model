@@ -12,12 +12,12 @@
     "variables": {
       "__materialId": {
         "type": "string",
-        "value": "bedb0c2819c8d176f85fd2330c40b7d7",
+        "value": "ad45a72c490e9a7461edab6419bc36b8",
         "access": "public"
       },
       "__materialIds": {
         "type": "string",
-        "value": "[\"bedb0c2819c8d176f85fd2330c40b7d7\",\"7e46f86df7ebc877185606afab1f67f4\"]",
+        "value": "[\"ad45a72c490e9a7461edab6419bc36b8\",\"feec019f44a1cba3dfb372b7fd537a66\"]",
         "access": "public"
       }
     },
@@ -163,8 +163,8 @@
     "fancy_picture_frame_01_canvas_nor_gl_1k.jpg"
   ],
   "materialIds": [
-    "bedb0c2819c8d176f85fd2330c40b7d7",
-    "7e46f86df7ebc877185606afab1f67f4"
+    "ad45a72c490e9a7461edab6419bc36b8",
+    "feec019f44a1cba3dfb372b7fd537a66"
   ],
   "thumbnail": "",
   "provenance": {

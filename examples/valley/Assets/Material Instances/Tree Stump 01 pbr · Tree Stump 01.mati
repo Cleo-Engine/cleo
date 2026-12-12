@@ -1,0 +1,47 @@
+{
+  "id": "639a0c5c5315c0c829d8f7ebc9346528",
+  "name": "Tree Stump 01 pbr · Tree Stump 01",
+  "material": {
+    "type": "pbr",
+    "baseColor": [1, 1, 1],
+    "metallic": 0,
+    "roughness": 1,
+    "reflectance": 0.5,
+    "opacity": 1,
+    "alphaCutoff": 0,
+    "emissiveFactor": [0, 0, 0],
+    "emissiveIntensity": 1,
+    "displacementScale": 0.05,
+    "depthSpace": "world",
+    "invertHeight": false,
+    "clipSilhouette": false,
+    "textures": {
+      "baseColorTexture": "tree_stump_01_diff_1k.jpg",
+      "metallicMap": "tree_stump_01_arm_1k.jpg",
+      "roughnessMap": "tree_stump_01_arm_1k.jpg",
+      "normalMap": "tree_stump_01_nor_gl_1k.jpg"
+    },
+    "config": {
+      "side": "double",
+      "wireframe": false,
+      "transparent": false,
+      "castShadow": true,
+      "probeable": true
+    }
+  },
+  "textureIds": [
+    "tree_stump_01_diff_1k.jpg",
+    "tree_stump_01_arm_1k.jpg",
+    "tree_stump_01_nor_gl_1k.jpg"
+  ],
+  "thumbnail": "",
+  "instance": {
+    "parentMaterialId": "de893a127f2936280742ba1cf8f29133",
+    "overrides": {},
+    "owner": {
+      "kind": "model",
+      "id": "ea2dac5921e4546ea59e712c049a8e5a",
+      "name": "Tree Stump 01"
+    }
+  }
+}

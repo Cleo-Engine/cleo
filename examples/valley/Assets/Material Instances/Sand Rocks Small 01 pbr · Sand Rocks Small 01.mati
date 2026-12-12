@@ -1,0 +1,47 @@
+{
+  "id": "9f234d309c5f440fe4d9786809aefd16",
+  "name": "Sand Rocks Small 01 pbr · Sand Rocks Small 01",
+  "material": {
+    "type": "pbr",
+    "baseColor": [1, 1, 1],
+    "metallic": 0,
+    "roughness": 1,
+    "reflectance": 0.5,
+    "opacity": 1,
+    "alphaCutoff": 0,
+    "emissiveFactor": [0, 0, 0],
+    "emissiveIntensity": 1,
+    "displacementScale": 0.05,
+    "depthSpace": "world",
+    "invertHeight": false,
+    "clipSilhouette": false,
+    "textures": {
+      "baseColorTexture": "sand_rocks_small_01_diff_1k.jpg",
+      "metallicMap": "sand_rocks_small_01_arm_1k.jpg",
+      "roughnessMap": "sand_rocks_small_01_arm_1k.jpg",
+      "normalMap": "sand_rocks_small_01_nor_gl_1k.jpg"
+    },
+    "config": {
+      "side": "double",
+      "wireframe": false,
+      "transparent": false,
+      "castShadow": true,
+      "probeable": true
+    }
+  },
+  "textureIds": [
+    "sand_rocks_small_01_diff_1k.jpg",
+    "sand_rocks_small_01_arm_1k.jpg",
+    "sand_rocks_small_01_nor_gl_1k.jpg"
+  ],
+  "thumbnail": "",
+  "instance": {
+    "parentMaterialId": "5a940ab75bed534c99622a79355fcb37",
+    "overrides": {},
+    "owner": {
+      "kind": "model",
+      "id": "628c424f13272ffd9ca8e21ccb1409cd",
+      "name": "Sand Rocks Small 01"
+    }
+  }
+}
