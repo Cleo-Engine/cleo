@@ -1,5 +1,5 @@
 // Solving the reference video's camera from what is drawn on its frame -- no learning, only the geometry of
-// a pinhole camera (the method fSpy and Blender's camera matchers use):
+// a pinhole camera (the method camera-matching tools use):
 //
 //   two vanishing points   two pairs of lines along the ground's two axes (floor tiles, a road, a table's
 //                          edges). Their crossings are the axes' vanishing points; for a centred principal

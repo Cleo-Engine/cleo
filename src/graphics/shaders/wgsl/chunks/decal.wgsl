@@ -4,8 +4,8 @@
 // box's BACK faces with no depth test, so every pixel whose view ray crosses the volume is shaded
 // exactly once, with the camera outside the box or inside it. Nothing about the box's own surface is
 // used: each fragment reads the SCENE depth under it, rebuilds the world position there, and asks
-// whether that position lies inside the unit box. That is the whole projection — it is how Unreal's
-// deferred decals and HDRP's DecalProjector work, and why a decal hugs whatever geometry it overlaps.
+// whether that position lies inside the unit box. That is the whole projection — it is how deferred
+// decals work, and why a decal hugs whatever geometry it overlaps.
 //
 // NO DISCARD, anywhere. A pixel outside the volume returns zero coverage, which the premultiplied
 // blends the renderer uses turn into "leave the target alone". Keeping every fragment alive keeps the

@@ -47,7 +47,7 @@ pushes the new definition into every open scene whose nodes link the asset.
 ## Modules
 
 Modules run in a fixed order whatever their order in the stack: forces, integration, velocity limits,
-collision, then the over-life changes. This is Unity's module model rather than a free-form graph.
+collision, then the over-life changes. It is a stack of modules rather than a free-form graph.
 The order is fixed so that one precompiled program serves every emitter.
 
 | Stage | Module | Does |
@@ -83,8 +83,7 @@ are not included; keep **Scene depth** on as well to cover them. Triggers never 
 panel's **physics colliders** row counts what was handed over. New Collision modules have this on;
 assets authored before it keep their old behaviour until you turn it on.
 
-**Scene depth** collision uses the previous frame's depth buffer, the way Niagara's GPU collision
-does. It is cheap and works against any geometry, but it only knows what the camera sees: a particle off
+**Scene depth** collision uses the previous frame's depth buffer. It is cheap and works against any geometry, but it only knows what the camera sees: a particle off
 screen, or further behind a surface than **Surface thickness**, passes through. **Planes** work
 everywhere, including 2D scenes and off screen.
 

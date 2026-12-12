@@ -2,7 +2,7 @@
 //
 // The GPU never evaluates a curve. Every curve and gradient an emitter uses is sampled here into one row
 // of a small float texture, and the shaders read that row with two `textureLoad`s and a lerp — the same
-// trade every modern GPU particle system makes (VFX Graph bakes to textures, Niagara to LUTs): a fixed
+// trade every modern GPU particle system makes (curves baked to textures or LUTs): a fixed
 // cost per lookup whatever the key count, and no key arrays in a uniform block.
 
 // The curve and gradient types and their evaluation are general math and live in core/math.ts; they are

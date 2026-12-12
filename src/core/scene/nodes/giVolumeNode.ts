@@ -12,8 +12,8 @@ import { boxBlendFractions, boxInverseMatrix, boxWeight, boxWorldBounds } from "
  * rasterizing the STATIC scene, and only captured again when that geometry changes. The light is then put
  * back on those hits at runtime — the sun with its shadow, the lights set to bake, the sky, the emissives,
  * and the volume's own previous result for the bounces after the first — so a time of day, a torch or a
- * lamp switched off needs no re-bake (the Far Cry 3 "deferred radiance transfer" practice, in the DDGI
- * probe format Overwatch 2 ships: an octahedral irradiance and a visibility map per probe, the visibility
+ * lamp switched off needs no re-bake (deferred radiance transfer, stored in the DDGI probe format: an
+ * octahedral irradiance and a visibility map per probe, the visibility
  * keeping a probe on the far side of a wall from lighting this side).
  *
  * The box is `size` (full extents, local units) centred on the node and carried by its world transform.

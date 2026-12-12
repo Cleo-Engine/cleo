@@ -15,6 +15,7 @@ import { sharedAnimationData } from './sharedAnimations'
 import { parseProjectSettings, projectSettingsConfig } from '../options/projectSettings'
 import { settleScriptCopies } from '../../utils/folder/scriptCopies'
 import { expandStoredScene } from '../../utils/storedScenes'
+import { runtimeFaces } from '../../utils/faces'
 
 export interface ProjectGameOptions {
   /** Physics backend to record in the game's config. Default: the project's, else the engine's. */
@@ -78,6 +79,8 @@ export function projectGameData(bundle: any, options: ProjectGameOptions = {}): 
     const defaultSurface = libs.audioSettings ? parseAudioProjectSettings(libs.audioSettings).defaultSurface : null
     config.audio = { ...(config.audio ?? {}), surfaces: libs.surfaces, defaultSurface }
   }
+  // The faces, as Publish writes them: each pose binding with the bones of the pose it names.
+  if (Array.isArray(libs.faces) && libs.faces.length) config.faces = runtimeFaces(libs.faces, libs.poseAssets ?? [])
   if (options.physicsBackend) config.physics = { ...(config.physics ?? {}), backend: options.physicsBackend }
   data.config = config
   options.edit?.(data)

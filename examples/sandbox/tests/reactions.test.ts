@@ -13,7 +13,7 @@ import { resetScriptChannels } from '@engine/core/events/hub';
 
 // The Sandbox's mannequin reacts with its whole body (physics/reactive/): shot, it flinches and holds the wound;
 // tripped, it catches itself on its arms, lies down and gets up; thrown from the car at speed, it tumbles and gets
-// up. Played on the example's own skeleton (a Mixamo rig, the automatic humanoid ragdoll) and its own idle, with
+// up. Played on the example's own skeleton (a humanoid rig, the automatic humanoid ragdoll) and its own idle, with
 // the built-in reaction set its skeleton reacts with; and the scripts that send it there.
 
 const present = dataReady();

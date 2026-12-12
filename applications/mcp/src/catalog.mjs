@@ -5,7 +5,7 @@
 
 /** Every Add-catalog id a scene_edit create takes as `type`, by the catalog's own categories. */
 export const ADD_TYPES = {
-    gameplay: ['empty', 'character', 'controller', 'playerSpawn', 'sequence', 'navMesh'],
+    gameplay: ['empty', 'character', 'controller', 'playerSpawn', 'face', 'sequence', 'navMesh'],
     cameras: ['perspectiveCamera', 'orthographicCamera', 'cameraRig'],
     lights: ['directionalLight', 'pointLight', 'spotlight', 'areaLight', 'skyLight'],
     audio: ['spatialSound', 'ambientSound', 'reverbZone', 'footsteps', 'music', 'dialogue'],
@@ -47,7 +47,7 @@ export function addTypesText() {
 export const ASSET_KINDS = [
     'template', 'model', 'material', 'terrainMaterial', 'script', 'animation', 'animationField', 'animController',
     'rig', 'aiBrain', 'particleSystem', 'sequence', 'surface', 'music', 'dialogue', 'sound', 'texture', 'tileset',
-    'spriteAnim',
+    'spriteAnim', 'face',
 ];
 
 /**
@@ -56,12 +56,12 @@ export const ASSET_KINDS = [
  */
 export const WRITABLE_KINDS = [
     'music', 'dialogue', 'aiBrain', 'particleSystem', 'sequence', 'spriteAnim', 'surface', 'tileset', 'terrainMaterial',
-    'animController', 'animationField', 'texture', 'sound',
+    'animController', 'animationField', 'texture', 'sound', 'face',
 ];
 
 /** What a node links by kind: scene_edit `assets` and asset_write `assignTo` (Studio: assetCodecs.ts LINKS). */
 export const LINK_KINDS = [
-    'tileset', 'sequence', 'particleSystem', 'spriteAnim', 'music', 'dialogue', 'aiBrain', 'surface', 'model', 'playerTemplate',
+    'tileset', 'sequence', 'particleSystem', 'spriteAnim', 'music', 'dialogue', 'aiBrain', 'surface', 'model', 'playerTemplate', 'face',
 ];
 
 /**

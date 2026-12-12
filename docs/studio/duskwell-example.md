@@ -1,6 +1,6 @@
-# Duskwell (the 2D metroidvania example)
+# Duskwell (the 2D action-platformer example)
 
-A small 2D metroidvania, and the example the 2D tools are built against: one tilemap world split into rooms,
+A small 2D action platformer, and the example the 2D tools are built against: one tilemap world split into rooms,
 a warrior with a three-hit sword combo, bats, checkpoints, diamonds, and a dash relic that opens the way on.
 Open it from the example gallery (**Duskwell**) and press Play.
 

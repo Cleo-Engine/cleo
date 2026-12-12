@@ -16,7 +16,7 @@ import { Geometry } from 'cleo/core/geometry'
 import { completeMorphNormals, weldWithMorphs } from 'cleo/animation/morphImport'
 import { readFbxSource, bindEmbeddedImages, slotsFromFbx, decodeDataUriImages, applyFbxMaterials } from 'cleo/graphics/utils/fbxEmbedded'
 import { refineImportedMaterials } from 'cleo/graphics/utils/importMaterials'
-import { applyFbxBlendShapes, applyFbxTakes, readFbxBlendShapes } from 'cleo/graphics/utils/fbxBlendShapes'
+import { applyFbxBlendShapes, applyFbxTakes, fbxMeshFor, fbxMorphTargetsFor, readFbxBlendShapes } from 'cleo/graphics/utils/fbxBlendShapes'
 import { isBinaryFbx } from 'cleo/graphics/utils/fbxEmbedded'
 import { Logger } from 'cleo/core/logger'
 import { readMtl, type MtlLibrary } from 'cleo/graphics/utils/mtlReader'
@@ -164,7 +164,7 @@ export async function runImportJob(job: ImportJob, onProgress: ProgressSink = ()
     case 'parseModelAsGltf': {
       // A binary .fbx is read here first: its embedded images and material slots come straight out of
       // its node records, and the copy handed to assimp has those images REMOVED. assimpjs copies its
-      // input into WASM one byte at a time — 80 s for a 120 MB Mixamo character, 110 MB of which was
+      // input into WASM one byte at a time — 80 s for a 120 MB character, 110 MB of which was
       // its own textures — so a 2 MB stripped file is what makes this import take seconds, not minutes.
       onProgress(0.03, 'Reading embedded textures')
       const fbx = await readFbxSource(job.files)
@@ -180,6 +180,9 @@ export async function runImportJob(job: ImportJob, onProgress: ProgressSink = ()
       // The conversion keeps each blend shape's deltas but drops its name, default weight and animation: read
       // those from the FBX itself (fbxBlendShapes.ts).
       await nameFbxMorphs(parsed, fbx?.bytes ?? null, job.files)
+      // A take that moves nothing (an exporter's empty default take) is not a clip: it would be stored as an
+      // animation asset that plays nothing.
+      parsed.animations = dropEmptyClips(parsed.animations)
       // The exporter above emits baseColorTexture and little else — FBX's Bump channel arrives as
       // aiTextureType_HEIGHT, which it does not look for, and AMBIENT/SPECULAR have no destination in
       // its output at all — so the other maps are recovered from the SOURCE.
@@ -251,10 +254,29 @@ async function nameFbxMorphs(parsed: GltfParseResult, bytes: Uint8Array | null, 
   }
   const shapes = await readFbxBlendShapes(bytes)
   if (!shapes) return
+  // The deltas too, from the FBX's own shapes: the ones the conversion writes are not the shapes (a head's 175
+  // targets came out as one array, sized for the mesh before it was unwelded). A part none of whose vertices any
+  // shape moves (a body split from its head) loses its morphs.
+  let unmatched = 0
+  for (const d of parsed.meshes) {
+    if (!d.morph) continue
+    const source = fbxMeshFor(d.name, shapes)
+    const rebuilt = source ? fbxMorphTargetsFor(source, d.geometry.positions, d.geometry.indices ?? null) : null
+    if (!rebuilt) { unmatched++; continue }
+    if (rebuilt.targets.vertices.length === 0) { d.morph = undefined; continue }
+    d.morph = { targets: rebuilt.targets, defaults: d.morph.defaults }
+  }
+  if (unmatched)
+    Logger.warn(`${unmatched} mesh${unmatched === 1 ? '' : 'es'} of this FBX could not be matched to the file's blend shapes, so their morphs are as the conversion made them and may be wrong.`, 'Import')
   const named = applyFbxBlendShapes(parsed, shapes)
   const withMorphs = parsed.meshes.filter(m => m.morph).length
   if (named < withMorphs)
     Logger.warn(`Named the morphs of ${named} of ${withMorphs} meshes from the FBX; the rest keep generic names (their shape counts did not match).`, 'Import')
+}
+
+/** The clips that move something: a channel or a morph curve. */
+export function dropEmptyClips<T extends { channels?: unknown[]; curves?: unknown[] }>(clips: T[]): T[] {
+  return clips.filter(c => (c.channels?.length ?? 0) > 0 || (c.curves?.length ?? 0) > 0)
 }
 
 /**

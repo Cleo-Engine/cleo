@@ -1,4 +1,4 @@
-// McGuire 2012 "A Reconstruction Filter for Plausible Motion Blur" (the basis of UE's filter).
+// McGuire 2012 "A Reconstruction Filter for Plausible Motion Blur".
 
 #include "./chunks/fullscreen.wgsl"
 #include "./chunks/motionBlurShutter.wgsl"

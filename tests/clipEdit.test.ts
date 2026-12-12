@@ -147,7 +147,7 @@ describe('mirrorClip', () => {
         expect([t[0], t[1], t[2]]).toEqual([expect.closeTo(0.5, 5), expect.closeTo(1.2, 5), expect.closeTo(0.1, 5)]);
     });
 
-    // THE case the robust formula exists for. Most real rigs — Rigify, Unreal, hand-authored FBX — have
+    // THE case the robust formula exists for. Most real rigs — generated, exported or hand-authored — have
     // per-side bone roll, so the left and right rest orientations are NOT mirror images of one another.
     // Naive component negation copies the left curve onto the right as if they were, and the arm ends up
     // twisted by exactly the bind discrepancy. Re-seating the pose DELTA on the partner's own rest is what

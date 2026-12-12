@@ -6,7 +6,7 @@ import {
   rebuildTerrainRules, ringOfMask, terrainColour, terrainRules, toggleZone, zoneSet, type PeeringZone,
 } from '../src/utils/terrainPeering'
 
-// A terrain authored Godot's way: each tile's middle says it belongs, its sides and corners which neighbours are the
+// A terrain authored per tile: each tile's middle says it belongs, its sides and corners which neighbours are the
 // same terrain, and the rules the painter reads are rebuilt from the tiles.
 
 // The atlas zones: 0 1 2 / 3 4 5 / 6 7 8 (row by row from the top-left).

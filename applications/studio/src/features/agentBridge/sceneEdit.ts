@@ -1,3 +1,5 @@
+import { FaceNode } from 'cleo'
+import { faceHolderFor, isFaceBearing } from '../face/faceAssets'
 import * as cleo from 'cleo'
 import type { Node, Scene } from 'cleo'
 import type { ShapeDescription } from '../engineContextTypes'
@@ -432,6 +434,12 @@ async function opCreate(ctx: EditCtx, op: any): Promise<string> {
     const id = instantiateModelAsset(m, parent, h.engine.materials, h.engine.models, h.engine.animations)
     node = scene.getNodeById(id)
     if (node && h.engine.activeTab?.kind !== 'model') h.engine.adoptRigController(m.id, node)
+    // As a drop does: a face-bearing model nothing drives yet gets a Face node at its character's root.
+    if (node && h.engine.activeTab?.kind !== 'model' && isFaceBearing(m, h.engine.rigs)) {
+      const templateRoot = h.engine.editingTemplate && h.engine.templateRootId ? (scene.getNodeById(h.engine.templateRootId) ?? null) : null
+      const holder = faceHolderFor(node, parent, templateRoot)
+      if (holder) holder.addChild(new FaceNode('Face'))
+    }
     h.engine.eventEmitter.emit('TEXTURES_CHANGED')
     what = `model ${m.name}`
   }

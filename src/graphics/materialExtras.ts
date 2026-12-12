@@ -183,9 +183,9 @@ const REFRACTION_FIELDS: readonly ExtraField[] = [
     toggle('refractRippleStatic', 'Static ripple'),
     num('refractTextureBend', 'Texture bend', 0, 0, 1, 0.01, ['basic']),
     // How much the BASE COLOUR tints what is seen through it. 1 is glTF's transmission (the base colour is the
-    // glass's colour); 0 is OpenPBR's / Autodesk Standard Surface's and an OBJ's (the glass has its own colour, the
-    // Tint above, and the base colour is only the surface's), and alpha-blended glass's (it never tinted what was
-    // behind it). 1 by default, so a refracting material made before this existed looks the same.
+    // glass's colour); 0 is an OBJ's and a material model's with a transmission colour of its own (the glass has its
+    // own colour, the Tint above, and the base colour is only the surface's), and alpha-blended glass's (it never
+    // tinted what was behind it). 1 by default, so a refracting material made before this existed looks the same.
     num('refractBaseTint', 'Tint by base colour', 1, 0, 1, 0.01, LIT),
 ];
 const DEPTH_FADE_FIELDS: readonly ExtraField[] = [

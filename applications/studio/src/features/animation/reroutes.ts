@@ -2,9 +2,8 @@ import type { AnimationStateMachine } from 'cleo'
 import { graphPlan, groupsOf } from './stateGroups'
 
 /**
- * Reroute points: where a drawn transition line is routed through on the graph, as in a Blueprint. Double-click a line
- * to add one, drag it, and from its hover buttons flip how the line passes through it (left to right, or top to bottom)
- * or delete it.
+ * Reroute points: where a drawn transition line is routed through on the graph. Double-click a line to add one, drag
+ * it, and from its hover buttons flip how the line passes through it (left to right, or top to bottom) or delete it.
  *
  * They are layout, like a state's x/y: kept on each layer (`reroutes`, see AnimationReroutes in the engine), ignored
  * at runtime. A line is named by the view it is drawn in and its own key (stateGroups' PlanLink.key), so a line drawn

@@ -6,9 +6,9 @@ Each folder here is a Cleo project folder, the same kind desktop Studio creates
 | Folder | Example |
 |---|---|
 | `valley/` | Valley: a 2 km mountain valley with a day and night cycle, shown by a looping cinematic tour |
-| `dungeon/` | Dungeon: a souls-like in a three-level dungeon ([docs/SOULS_DEMO.md](dungeon/docs/SOULS_DEMO.md)) |
-| `duskwell/` | Duskwell: a small 2D metroidvania |
-| `sandbox/` | Sandbox: ALS-style locomotion, a car, and three guns in first or third person |
+| `dungeon/` | Dungeon: an action RPG in a three-level dungeon ([docs/SOULS_DEMO.md](dungeon/docs/SOULS_DEMO.md)) |
+| `duskwell/` | Duskwell: a small 2D action platformer |
+| `sandbox/` | Sandbox: eight-way locomotion with planted feet, a car, and three guns in first or third person |
 
 A folder IS the example, and it is edited in the Cleo desktop app and nowhere else: no tool generates or patches
 it. Studio's Examples gallery installs a bundle built from the folder, and its tests are its own.

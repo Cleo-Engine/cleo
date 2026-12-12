@@ -98,8 +98,8 @@ export interface LocomotionTuning {
      */
     acceleration: number;
     /**
-     * Per second: how fast a moving body's velocity TURNS toward a new direction, keeping its speed (the ground
-     * friction of Unreal's CharacterMovement, 8 there). **0 is off**: `acceleration` alone then moves the velocity
+     * Per second: how fast a moving body's velocity TURNS toward a new direction, keeping its speed (a ground
+     * friction; 8 is a typical value). **0 is off**: `acceleration` alone then moves the velocity
      * in a straight line toward the new one, which at 11 m/s2 takes half a second to turn a jog by 90 degrees,
      * dipping to 70% of the speed halfway, while the body coasts on its old heading. A reversal (past
      * {@link TURN_FRICTION_MAX_ANGLE}) is never turned, only braked through by `acceleration`. Grounded only.

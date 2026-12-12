@@ -10,7 +10,7 @@ import { decomposeTRS } from '../src/core/math';
 // everything below the mask's top rides in local space. Measured against the body as the layers BELOW compose
 // it, so a lean layer above still tilts it.
 //
-// The rig is Armature (a non-joint node: 30 deg yaw and the 0.01 scale of a Mixamo export) -> Hips -> Spine ->
+// The rig is Armature (a non-joint node: 30 deg yaw and the 0.01 scale of a centimetre export) -> Hips -> Spine ->
 // Chest, all joints at rest identity. The base clip yaws the Hips; the layers hold the Spine and Chest.
 
 const W = quat.setAxisAngle(quat.create(), [0, 1, 0], 30 * Math.PI / 180);

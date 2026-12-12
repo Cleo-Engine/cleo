@@ -28,6 +28,10 @@ export const LIBRARIES: Record<string, (e: Engine) => LibraryItem[]> = {
   sound: e => e.soundSamples.map(s => ({ id: s.id, name: s.name })),
   texture: e => e.textures.map(t => ({ id: t.id, name: t.name })),
   tileset: e => e.tilesets.map(t => ({ id: t.id, name: t.name })),
+  face: e => e.faces.map(f => {
+    const n = Object.keys(f.controls).length
+    return { id: f.id, name: f.name, note: `${n} control${n === 1 ? '' : 's'}${f.extends ? `, extends ${e.faces.find(x => x.id === f.extends)?.name ?? f.extends}` : ''}` }
+  }),
   spriteAnim: e => e.spriteAnimAssets.map(a => ({ id: a.id, name: a.name, note: `${a.set.clips.length} clip${a.set.clips.length === 1 ? '' : 's'}${a.set.machine ? `, ${a.set.machine.states.length} states` : ''}` })),
 }
 
@@ -52,4 +56,5 @@ export const OPENERS: Record<string, (e: Engine, id: string) => void> = {
   texture: (e, id) => e.enterTextureEditor(id),
   tileset: (e, id) => e.enterTilesetEditor(id),
   spriteAnim: (e, id) => { e.enterSpriteAnimEditor(id) },
+  face: (e, id) => { e.enterFaceEditor(id) },
 }

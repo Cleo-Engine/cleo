@@ -7,7 +7,7 @@ import type { LightProbeNode } from '../../core/scene/nodes/lightProbeNode';
  *
  * A probe is RELIGHTABLE: a full bake captures its scene once as a G-buffer (one face a step), and a
  * relight lights that G-buffer again (the sun moved, a light changed) without drawing any geometry but the
- * sun's shadow — what a time of day needs (the Far Cry / Assassin's Creed / Frostbite practice).
+ * sun's shadow — what a time of day needs.
  *
  * Pure, so the order and the steps are tested without a device.
  */

@@ -6,7 +6,7 @@
 // nearest's (a thigh is a long way from the other thigh, up and over the crotch, however close through the air).
 // Among those, the straight distance to each bone's segments shares the weight out, (nearest / d)^SHARPNESS: it
 // follows a limb's shape more closely than the voxel distance does. (Measured on the mannequin against the weights
-// Mixamo gave it, that agrees with them best; the paper's own falloff, w = 1 / ((1 - a) d + a d^2)^2, is `mode:
+// it shipped with, that agrees with them best; the paper's own falloff, w = 1 / ((1 - a) d + a d^2)^2, is `mode:
 // 'geodesic'`.) The four largest are kept, then smoothed across the mesh's edges (smoothWeights.ts). At Fine
 // quality a hand with fingers gets a finer grid of its own: at the body's resolution two fingers held together
 // touch, and one would bend the other.

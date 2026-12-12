@@ -1,9 +1,8 @@
 # Asset sources
 
-An asset source is an online asset library that Studio browses, downloads from and imports. It works the way
-Unreal's Bridge (Megascans) and Fab do. An addon brings each source, and the source gets a dock tab of its own. You
-drag a card from that tab onto the viewport or the Assets explorer, and Studio downloads the asset, imports it
-and places it. [Poly Haven](poly-haven.md) is the first source, [Sketchfab](sketchfab.md) the second and
+An asset source is an online asset library that Studio browses, downloads from and imports. An addon brings
+each source, and the source gets a dock tab of its own. You drag a card from that tab onto the viewport or the
+Assets explorer, and Studio downloads the asset, imports it and places it. [Poly Haven](poly-haven.md) is the first source, [Sketchfab](sketchfab.md) the second and
 [ambientCG](ambientcg.md) the third. [Prefabs](prefabs.md) is a source of another kind: its cards are ready-made
 gameplay (templates with their scripts and art), which a drop installs and places rather than imports.
 

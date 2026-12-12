@@ -6,7 +6,7 @@ import { Logger } from '../src/core/logger';
 import '../src/cleo';
 
 // Groups (names nodes share, so a script finds or calls all of them at once) and process modes (whether a node runs
-// while the game plays and while it is paused), as Godot has them.
+// while the game plays and while it is paused).
 
 /** A node that counts its updates. */
 function counter(name: string): Node & { ticks: number } {

@@ -4,9 +4,9 @@ import { holdsCopyLinks } from './copyLinkMark'
 import { cloneJson, emptyDiff, jsonPathMap, pathSegment, upgradeControlDiff, upgradeControlTree, type NodePatch, type TemplateDiff } from './templateVariants'
 
 // A placed template copy as a scene STORES it: a stub with the copy's own id, name and placement, plus one diff
-// against its template, instead of the whole subtree. Godot stores a placed scene the same way. The copy is rebuilt
-// from the template and the diff whenever its scene is read, so a template edit reaches every scene without
-// rewriting it, and a scene file holds only what is its own.
+// against its template, instead of the whole subtree. The copy is rebuilt from the template and the diff whenever
+// its scene is read, so a template edit reaches every scene without rewriting it, and a scene file holds only what
+// is its own.
 //
 // This module is the pure half: JSON in, JSON out.
 //

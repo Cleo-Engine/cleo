@@ -23,20 +23,20 @@ import { Nerves, reflexEnvelope, TONE_DELAY } from './nerves';
 
 export type { HitZone, ReactionState, ReactionWound } from './behaviours';
 
-// A character's reactions: Euphoria's reactive ragdoll for one skinned model. It owns a POWERED ragdoll while
+// A character's reactions: a reactive ragdoll for one skinned model. It owns a POWERED ragdoll while
 // a reaction runs (physics/ragdoll.ts — the animation keeps playing underneath as the muscles' target) and
 // moves it through a few states:
 //
 //   animated ─hit─► hitReact ─shoved─► stagger ─tipped over─► falling ─lands─► tumble ─► down ─► getUp ─► recover ─► animated
 //                      └──────── recover ◄─ walked it out ◄──┘                (dead: no getting up)
 //
-// ON ITS FEET (hitReact, stagger and a recovery from them) a reaction is PHYSICAL ANIMATION, as Unreal's Physical
-// Animation and PuppetMaster do it: the character keeps its Collider and its control, its legs and hips are
-// kinematic on the animation (moved to where it has them every step), and its upper body is dynamic on firm muscles
-// that follow the animation with its motion, so a hit is a sway on whatever the animation does and a stagger is a
-// shove on the capsule (CharacterNode.knockback) the legs walk out of. OFF THEM (falling, tumble, down, getUp, dead)
-// the body has every part, alive: its muscles brace and protect and tire on the ground; the Collider is out of the
-// world and follows the hips, so cameras and AI follow the body; getting up puts it back.
+// ON ITS FEET (hitReact, stagger and a recovery from them) a reaction is PHYSICAL ANIMATION: the character keeps its
+// Collider and its control, its legs and hips are kinematic on the animation (moved to where it has them every step),
+// and its upper body is dynamic on firm muscles that follow the animation with its motion, so a hit is a sway on
+// whatever the animation does and a stagger is a shove on the capsule (CharacterNode.knockback) the legs walk out of.
+// OFF THEM (falling, tumble, down, getUp, dead) the body has every part, alive: its muscles brace and protect and tire
+// on the ground; the Collider is out of the world and follows the hips, so cameras and AI follow the body; getting up
+// puts it back.
 //
 // Each state lets some behaviours run (behaviours.ts: protect the head, catch the fall, lean into a shove...),
 // which compose the muscles' targets and stiffness; the controller sends them on before every physics step and
@@ -279,7 +279,7 @@ export class ReactionController implements AnimatorReactionLink {
     /** Times it has been knocked off balance so far: each stagger and each fall from its feet. */
     public get knockCount(): number { return this._knockCount; }
     /**
-     * How much it hurts now, 0..1 (Euphoria's conscious pain): each wound's, by how hard it was against the fall
+     * How much it hurts now, 0..1 (conscious pain): each wound's, by how hard it was against the fall
      * threshold, rising over 0.2 s, held a second, easing off over 1.5 s; a knock off balance hurts too.
      */
     public get pain(): number {
@@ -456,8 +456,8 @@ export class ReactionController implements AnimatorReactionLink {
         const p = r.parts[part];
         const point = h.point ? [h.point[0], h.point[1], h.point[2]] : [p.body.position.x, p.body.position.y, p.body.position.z];
         if ((kept && this._physicsCanStand()) || (!full && this._state === 'getUp')) {
-            // On its feet the struck part takes a kick, no more: what is left of the hit is the shove's. Shaped as
-            // Euphoria shapes a bullet: most of it at once where it struck, the rest along the spine over 0.1 s. A part
+            // On its feet the struck part takes a kick, no more: what is left of the hit is the shove's. Shaped as a
+            // bullet is: most of it at once where it struck, the rest along the spine over 0.1 s. A part
             // that is the animation's (a leg, the hips) passes it to the trunk's centre: at the leg's point it would
             // tip the chest toward the shooter.
             const lower = LOWER(p.region) && !!this._body?.kinematic[part];
@@ -482,7 +482,7 @@ export class ReactionController implements AnimatorReactionLink {
     }
 
     /**
-     * How much of a hit the body takes, by how it is standing (Euphoria's bullet multipliers by balance state): all of
+     * How much of a hit the body takes, by how it is standing (a multiplier by balance state): all of
      * it on both feet (or its legs on the animation), less on one foot (stepping), less again in the air, where there
      * is nothing to push against and a full hit would fling it rather than snap it. The hit still counts in full
      * toward a stagger or a fall.
@@ -1740,8 +1740,7 @@ export class ReactionController implements AnimatorReactionLink {
             // Self-collision off for a part that asks to pass through the body (and back on after), and for the legs
             // and hips while they are the animation's: kinematic, they would shove an arm hanging beside them out of
             // the way with no give at all (the animation's own arm passes them by).
-            // And the arms and hands while it stands (Euphoria's self-avoidance; PuppetMaster turns internal collisions
-            // off while pinned): a hand on a grip beside the other, a forearm across the chest, are where the animation
+            // And the arms and hands while it stands (self-avoidance; internal collisions off while pinned): a hand on a grip beside the other, a forearm across the chest, are where the animation
             // puts them, and contacts there are a chatter the muscles fight. Back on half a second after it leaves its
             // feet, once the arms have come away.
             const arm = p.region === 'arms' || p.region === 'hands';
@@ -1906,8 +1905,8 @@ export class ReactionController implements AnimatorReactionLink {
         const zone = this._zoneOf(part, dir);
         const severity = Math.min(1, impulse / Math.max(1, this.set.thresholds.fallImpulse) * 2);
         this._wounds.push({ part, local, normal, impulse: [dir[0] * impulse, dir[1] * impulse, dir[2] * impulse], at: this._time, hand, zone, severity, clock: this._physics.simulatedTime });
-        // The struck part goes loose by how bad the hit was, ON TOP of what looseness it still has (Euphoria's
-        // looseness per bullet): a second round on a weak arm keeps it weak, it does not start its ramp over. Off its
+        // The struck part goes loose by how bad the hit was, ON TOP of what looseness it still has
+        // (looseness per hit): a second round on a weak arm keeps it weak, it does not start its ramp over. Off its
         // feet its neighbours give a little too.
         const L = this._loose;
         if (L.length > part) {

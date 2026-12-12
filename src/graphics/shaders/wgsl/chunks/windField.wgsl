@@ -1,6 +1,6 @@
-// The scene's wind as a vector field: air velocity (m/s) at a point, as Ghost of Tsushima built it — one
+// The scene's wind as a vector field: air velocity (m/s) at a point, after Rockenbeck (2021) — one
 // authored vector whose magnitude rides 2D Perlin noise scrolled along the wind (gusts that roll across a
-// field), a broader Perlin "veer" that turns it, and local sources summed on top (GoT's vorticles: the
+// field), a broader Perlin "veer" that turns it, and local sources summed on top ("vorticles": the
 // Force Fields flagged `affectsWind`). The CPU twin is src/core/wind/windField.ts, line for line; every
 // literal both carry is in its WIND_FIELD_CONSTANTS, which tests/windField.test.ts finds here.
 //

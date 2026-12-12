@@ -96,6 +96,11 @@ them. A row this placement does not hold shows, dimmed, the weight drawn now.
 A Sequencer track can key a morph too: its path is `morphs.<name>`, and it plays over everything,
 handing back when the sequence stops.
 
+### Face
+
+A [Face node](faces.md#the-face-node) has its own card: the face asset it uses, its say over blinking and eye
+movement, the models it drives, and the controls this placement holds (saved with the scene).
+
 > A node **attached to a socket** has its transform rewritten every frame, so editing its Transform
 > while attached does nothing visible. Move the socket's offset in the rig editor instead, or set the
 > socket back to **Not attached**.

@@ -1,7 +1,7 @@
 # Addons
 
 Addons extend Studio, and Project ▸ Addons turns them on or off for this project. An addon brings a panel, a dock tab,
-a top-bar button, an online asset library or a background service. Like Godot's editor plugins, the choice is the
+a top-bar button, an online asset library or a background service. The choice is the
 project's: it is saved in its Project Settings and travels with its bundle, so one project can have an addon on and
 another off.
 

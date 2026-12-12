@@ -59,7 +59,7 @@ function nameOf(style: NamingStyle, key: string, index: number): string {
 
 /**
  * The humanoid as a skin. In the Unreal style the `root` (a hips synonym) is a JOINT on the floor above the
- * pelvis, as Unreal's mannequins have it; elsewhere it is the non-joint armature.
+ * pelvis; elsewhere it is the non-joint armature.
  */
 export function humanoidSkin(style: NamingStyle = 'mixamo'): SkinLike & { names: Map<string, string> } {
   const index = new Map(SHAPE.map(([k], i) => [k, i]));

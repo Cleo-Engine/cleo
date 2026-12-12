@@ -808,10 +808,9 @@ describe('totality and purity', () => {
 });
 
 // With an acceleration, a new direction has to be caught up with. Turn friction turns the velocity toward it,
-// keeping its speed (Unreal's ground friction); without it the ramp moves the velocity along the CHORD, which is
-// slow and dips the speed, and the body coasts on its old heading meanwhile. moveDirSource 'velocity' makes the
-// blend direction that real travel rather than the input, so the legs do not play a direction the body is not
-// going yet.
+// keeping its speed; without it the ramp moves the velocity along the CHORD, which is slow and dips the speed, and
+// the body coasts on its old heading meanwhile. moveDirSource 'velocity' makes the blend direction that real travel
+// rather than the input, so the legs do not play a direction the body is not going yet.
 describe('turning under acceleration', () => {
     const heading = (v: number[]) => Math.atan2(v[0], v[2]) * 180 / Math.PI;
     /** Run with the velocity fed back, the body facing +Z: the heading still to turn and the slowest speed seen. */

@@ -37,7 +37,7 @@ interface MaterialConfig {
     opacityFromMask?: boolean;
     /**
      * Opt-in, and meaningful only while `transparent`: the surface writes depth in the transparent queue, so its own
-     * faces hide each other the way an opaque surface's do. What three.js does for a glTF transmission material that
+     * faces hide each other the way an opaque surface's do. The usual reading of a glTF transmission material that
      * is not `alphaMode: BLEND`: a refracting surface replaces what is behind it (it shows the scene through itself),
      * so it occludes like an opaque one. Particles behind it are then hidden. Serialized only when on.
      */
@@ -229,7 +229,7 @@ interface PBRProperties extends UvConfig {
     /**
      * The glTF rule for the scalars and their maps: with a metallic/roughness map (or a specular map) bound, the
      * `metallic`, `roughness` and `reflectance` scalars MULTIPLY it (glTF 2.0: metallic = metallicFactor x B,
-     * roughness = roughnessFactor x G), as three.js, Godot and Blender's importer do. Off (absent), a bound map
+     * roughness = roughnessFactor x G), as glTF importers do. Off (absent), a bound map
      * REPLACES its scalar, the rule every material authored before this existed was made under, so it keeps its look.
      * The importers and Studio's new materials switch it on. Serialized only when on.
      */
@@ -309,7 +309,7 @@ interface PBRProperties extends UvConfig {
         occlusionMap?: string;
         /**
          * The dielectric specular LEVEL per texel, read from RED: it multiplies `reflectance` (0.5 neutral, F0 = 0.16
-         * r^2), as Unreal's and Filament's specular input does. An authored source like the three above: the packer
+         * r^2), as the usual scalar specular input does. An authored source like the three above: the packer
          * puts it in the derived ORM texture's alpha, so it costs no texture unit. Where glTF's KHR_materials_specular
          * maps land on import, baked into one level (graphics/utils/textureBake.ts).
          */
@@ -346,7 +346,7 @@ export interface DefaultProperties extends PBRProperties, HeightConfig {
     diffuse?: number[];
     /** The emissive colour (`emissiveFactor` wins when both are given). */
     emissive?: number[];
-    /** A Phong exponent, 0..1000, read as roughness by Blender's rule when `roughness` is not given. */
+    /** A Phong exponent, 0..1000, read as roughness by `roughnessFromShininess` when `roughness` is not given. */
     shininess?: number;
     /** No PBR counterpart: ignored. */
     ambient?: number[];
@@ -432,12 +432,11 @@ export type UvSpace = 'object' | 'world';
 /**
  * Texture mapping for the lit material types (Blinn-Phong, Cel, PBR) — chunks/uvProjection.wgsl.
  *
- * `'mesh'` reads the geometry's own uv, tiled and offset — Unity's Tiling & Offset. `'box'` and
+ * `'mesh'` reads the geometry's own uv, tiled and offset. `'box'` and
  * `'triplanar'` ignore the uv and PROJECT the texture along the surface's axes in metres instead, which is
  * what keeps it from stretching on scaled geometry: a primitive's uv runs 0..1 per face whatever its size,
  * so a 10 m wall built from a unit cube shows one squashed repeat. Box picks each face's dominant axis
- * (walls, floors, props); triplanar blends all three by the normal (rocks, anything organic). Unreal's
- * world-aligned textures and Godot's UV1 Triplanar are the same idea.
+ * (walls, floors, props); triplanar blends all three by the normal (rocks, anything organic).
  *
  * Every field is optional and absent means "as before", so an asset written before this existed loads in
  * mesh mode with tiling 1 — bit-identical.
@@ -733,7 +732,7 @@ export function applyMaterialExtras(material: Material, extras: Partial<Record<E
 }
 
 /**
- * How much of the camera's exposure an emissive surface takes, 0..1 (HDRP's emission "exposure weight",
+ * How much of the camera's exposure an emissive surface takes, 0..1 (an emission "exposure weight",
  * the same as `Sprite.exposureWeight`). 1, the default, is physical: the glow is a luminance like any
  * other, so it is faint at noon and fierce in a cave. Lower weights hold it closer to one look in every
  * exposure — a rune or a magic bolt that must read the same by day and by night. The renderer divides
@@ -900,8 +899,8 @@ export class Material {
      *
      * Takes every {@link PBRProperties} key, and also the Blinn-Phong names it took when it built Blinn-Phong, so a
      * script written against that keeps its colour and its maps: `diffuse` is the base colour, `emissive` the
-     * emissive colour, `shininess` (a Phong exponent, 0..1000) becomes roughness by Blender's rule
-     * (`roughnessFromShininess`), and `textures.base` / `normal` / `emissive` / `specular` land in the base colour,
+     * emissive colour, `shininess` (a Phong exponent, 0..1000) becomes roughness by
+     * `roughnessFromShininess`, and `textures.base` / `normal` / `emissive` / `specular` land in the base colour,
      * normal, emissive and specular-level slots. A PBR key given beside its alias wins. `ambient`, the `specular`
      * colour and `reflectivity` have no PBR counterpart and are ignored. For Blinn-Phong itself, use
      * {@link Material.BlinnPhong}.

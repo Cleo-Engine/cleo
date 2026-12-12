@@ -26,6 +26,7 @@ import type { CleoEvent } from "../../events/event";
 import type { Emitter, EventListenerFn, ListenOptions } from "../../events/emitter";
 import { decomposeTRS, eulerFromQuatDeg } from "../../math";
 import { asksLooseSeeThrough } from "./cameraLayersLegacy";
+import type { FaceController } from "../../../animation/faceController";
 // Type-only: actionMap is a pure leaf with no imports of its own, so this closes no cycle.
 import type { ActionState } from "../../../input/actionMap";
 
@@ -140,6 +141,8 @@ export class Node {
   protected readonly _id: string;
   protected _name: string;
   protected _parent: Node | null;
+  /** The face this placed model's morphs follow (see {@link faceAsset}). A distinctive name: scripts extend nodes. */
+  private _faceAssetLink: string | null = null;
   protected readonly _children: Node[];
   protected _scene: Scene | null;
   protected readonly _nodeType: NodeType;
@@ -1179,6 +1182,7 @@ export class Node {
       ...(this._processMode !== 'inherit' ? { processMode: this._processMode } : {}),
       ...(this._groups?.length ? { groups: [...this._groups] } : {}),
       ...(this._socketAttachment ? { socketAttachment: { ...this._socketAttachment } } : {}),
+      ...(this._faceAssetLink ? { faceAsset: this._faceAssetLink } : {}),
       ...(this._storedInstance ? { instance: this._storedInstance } : {}),
       ...(await this._serializePayload()),
     };
@@ -1302,6 +1306,8 @@ export class Node {
       const groups: string[] = (json.groups as unknown[]).filter((g): g is string => typeof g === 'string' && g.trim().length > 0).map(g => g.trim());
       if (groups.length) node._groups = [...new Set(groups)];
     }
+
+    if (typeof json.faceAsset === 'string' && json.faceAsset) node._faceAssetLink = json.faceAsset;
 
     if (json.socketAttachment && typeof json.socketAttachment.socket === 'string') {
       node._socketAttachment = {
@@ -1782,6 +1788,35 @@ export class Node {
   public get effectiveProcessMode(): Exclude<ProcessMode, 'inherit'> {
     for (let n: Node | null = this; n; n = n.parent) if (n._processMode !== 'inherit') return n._processMode;
     return 'pausable';
+  }
+
+  /**
+   * The face asset (animation/face/faceDef.ts) a placed model's morphs follow: Studio links it from the model asset
+   * (else its skeleton's default). A Face node set to Automatic uses the first one among the models it drives.
+   * Saved with the node.
+   */
+  public get faceAsset(): string | null { return this._faceAssetLink; }
+  public set faceAsset(id: string | null) { this._faceAssetLink = typeof id === 'string' && id ? id : null; }
+
+  /**
+   * The face this node is part of (animation/faceController.ts): the Face node's that drives it (this node's own
+   * if it is one, else one under this node or an ancestor: a Face node drives its parent's models), else the first
+   * one under it. `face.set('happy', 1)`, `face.lookAt(player)`, `face.play('Laugh')`. Null when there is none.
+   */
+  public get face(): FaceController | null {
+    const faceOf = (n: Node): FaceController | null => (n.nodeType === 'face' ? (n as unknown as { controller: FaceController }).controller : null);
+    for (let n: Node | null = this; n; n = n._parent) {
+      const own = faceOf(n);
+      if (own) return own;
+      for (const c of n._children) { const f = faceOf(c); if (f) return f; }
+    }
+    const queue: Node[] = [...this._children];
+    for (let i = 0; i < queue.length; i++) {
+      const f = faceOf(queue[i]);
+      if (f) return f;
+      queue.push(...queue[i]._children);
+    }
+    return null;
   }
 
   /**

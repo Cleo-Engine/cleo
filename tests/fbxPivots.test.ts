@@ -15,11 +15,11 @@ import type { Animation, Joint } from '../src/animation/animatedModel';
 // ANIMATION is not associative here, because assimp does not write what the glTF node hierarchy implies.
 // An assimp animation channel carries the node's COMPLETE local, pivot chain included, so the deepest
 // keyed node in a chain SUPERSEDES the pivots above it and they must not be multiplied in again. That is
-// measured, not assumed: tools/dump-rig.mjs reconstructs every joint's global from a Mixamo character's
+// measured, not assumed: tools/dump-rig.mjs reconstructs every joint's global from a downloaded character's
 // own rest-pose clip and compares it with the bind (the inverse of its inverse-bind matrix). Composing
 // the pivots on top of a keyed bone is closer on 0 of 65 joints and wrong by 118 degrees / 146 units on
 // average; superseding them is wrong by 11 degrees / 5.5 units, which is the genuine bind-vs-T-pose
-// difference. The error lands on whichever bones carry a large FBX PreRotation — for Mixamo, UpLeg (179
+// difference. The error lands on whichever bones carry a large FBX PreRotation — for that character, UpLeg (179
 // degrees) and Shoulder (129 degrees), exactly the reported symptom.
 
 const qy = (deg: number) => quat.setAxisAngle(quat.create(), [0, 1, 0], deg * Math.PI / 180);
@@ -248,7 +248,7 @@ describe('collapseFbxPivots — the world-transform invariant', () => {
 
   it('does not double-apply a large PreRotation the keyed bone already carries', () => {
     // The real-file case, reduced: the pivot holds the whole bind orientation and the bone's own rest is
-    // identity, exactly as assimp writes a Mixamo UpLeg. A rest-pose clip keys the BONE with that same
+    // identity, exactly as assimp writes the real file's UpLeg. A rest-pose clip keys the BONE with that same
     // orientation. Composing would give ~360 degrees of twist; superseding gives the bind back.
     const g = () => graphOf([
       { name: 'mixamorig:Hips', local: trs([0, 1, 0]) },

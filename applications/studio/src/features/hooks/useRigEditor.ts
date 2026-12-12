@@ -1,5 +1,6 @@
 import EventEmitter from '@cleo/app-kit/utils/eventEmitter';
-import { Logger, Node, Scene, CleoEngine, markEditorOwned } from 'cleo';
+import { Logger, Node, Scene, CleoEngine, markEditorOwned, FaceNode } from 'cleo';
+import { addPreviewFace } from '../face/faceAssets';
 import { cryptoRandomId } from '../../utils/ids';
 import { MaterialAsset } from '../../utils/materials';
 import { AnimationAsset } from '../../utils/animationAssets';
@@ -83,6 +84,8 @@ export function useRigEditor(deps: {
       // bottom-up, so every nested add fires while its parent is still detached and owned by nothing.
       withoutDirty(() =>
         instantiateModelAsset(model, holder, materialsRef.current, modelsRef.current, animationsRef.current));
+      // Its face, so face curves and the look show on the preview.
+      withoutDirty(() => addPreviewFace(holder, () => new FaceNode('Face')));
       scene.root.updateTransforms();
       skinned = firstSkinnedModelNode(holder);
       if (!skinned) {

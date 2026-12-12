@@ -1019,6 +1019,8 @@ const POSE_ARENA: mat4[] = [];
 let poseArenaUsed = 0;
 
 /** A scratch matrix valid until the next top-level pose. */
+const FACE_T = vec3.create(), FACE_R = quat.create(), FACE_S = vec3.create();
+
 function arenaMat(): mat4 {
     // A caller outside any pose (an editor reading bones every frame) only ever clones what it gets, so
     // wrapping is safe there; inside a pose this cap is far above any skeleton's needs.
@@ -1702,7 +1704,7 @@ export class Animator {
     // For a clip flagged `rootMotion`, the root bone's per-frame delta drives the character and the bone
     // is locked to its clip-start pose. Single-clip playback only — a field has no single root.
     private _rootMotionActive: boolean = false;
-    /** Units of the root bone's channels -> model units (a Mixamo armature's 0.01). See rootParentScale. */
+    /** Units of the root bone's channels -> model units (0.01 under a centimetre armature). See rootParentScale. */
     private _rootParentScale: number = 1;
     /** A slot playing an action with `rootMotion`: extract the travel (see AnimationActionOptions). */
     private _extractRoot: boolean = false;
@@ -1717,6 +1719,16 @@ export class Animator {
      * single null test in the overwhelmingly common case.
      */
     private _boneOverrides: Map<number, mat4> | null = null;
+    /** Model-space turns put on bones after the pose and IK, parents first: a face's head and eyes (FaceController). */
+    private _faceTurns: { node: number; turn: quat }[] | null = null;
+    /** Local deltas from a face's poses, put on after the layers and before IK (FaceController). */
+    private _faceOffsets: Map<number, { rotation: quat; translation: vec3 }> | null = null;
+    /** The face's turns or offsets changed since the last pose. */
+    private _faceTurnsDirty = false;
+    /** The turned bones' model matrices before their turns, so whoever turns them never feeds a turn back into itself. */
+    private readonly _unturned = new Map<number, mat4>();
+    /** Counts poses, so `update` can tell it posed nothing (an idle skeleton) and pose once for new turns. */
+    private _poseCount = 0;
     private _rootRefT: vec3 = vec3.create();
     private _rootRefR: quat = quat.create();
     private _rootRefS: vec3 = vec3.fromValues(1, 1, 1);
@@ -1745,8 +1757,11 @@ export class Animator {
             vec3.copy(this._lastPosition, this._node.position);
         }
         
-        // Initialize bone matrices array with identity matrices
-        for (let i = 0; i < 100; i++) {
+        // One matrix per joint, and never fewer than the 100 a draw's palette holds. Sized by the skin: a fixed
+        // 100 threw on the 101st joint of a larger skeleton (a production skeleton can have 102) the moment anything
+        // posed it, and every Rig and Animation tab on such a character failed to open.
+        const jointCount = animatedModel.skin?.joints.length ?? 0;
+        for (let i = 0; i < Math.max(100, jointCount); i++) {
             this._finalBoneMatrices.push(mat4.create());
         }
         
@@ -1765,6 +1780,12 @@ export class Animator {
         ANIMATOR_TALLY.add({
             animators: 1, joints: this._skin?.joints.length ?? 0, animations: animatedModel.animations.length,
         });
+
+        // Drawn at rest until something poses it. Studio's scenes never tick their animators, and a palette of
+        // identities draws the mesh as it was bound, not as its skeleton holds it: a character bound in
+        // centimetres under a 0.01 armature drew a hundred times its size, far from where its bounds (which
+        // go through the rest pose, see skinRestTransform) culled it.
+        if (this._skin) this._writeRestPose(false);
 
         // If model has animations, set the first one as default. None yet is not reported: a model on shared
         // clips gets them after it is built.
@@ -2620,7 +2641,10 @@ export class Animator {
         }
         // A Ragdoll or Get Up state forced since checkTriggers (forceState, resetStateMachine).
         if (this._reactionEdge !== null) this._flushReactionEdge();
+        const poses = this._poseCount;
         this._updatePosed(deltaTime);
+        // A skeleton nothing animates poses only when asked: turns changed since, so pose once for them.
+        if (this._faceTurnsDirty && this._poseCount === poses) this._recomputePose();
         // A powered ragdoll: the animation above posed the target; the bodies carry the skin from it.
         if (this._physicsMapping) this._applyPhysicsMapping();
     }
@@ -2965,6 +2989,82 @@ export class Animator {
     }
 
     /**
+     * Turn bones by model-space rotations after the pose and IK, each about its own origin, in the order given (a
+     * parent before its children): how a face turns its head and eyes toward what it looks at (FaceController).
+     * `null` (or none) lets them go. Takes effect at the next pose; an idle skeleton poses once for it.
+     */
+    public setBoneTurns(turns: readonly { node: number; turn: quat }[] | null): void {
+        if (!turns?.length && !this._faceTurns) return;
+        this._faceTurns = turns?.length ? turns.map(t => ({ node: t.node, turn: quat.clone(t.turn) })) : null;
+        this._faceTurnsDirty = true;
+    }
+
+    /**
+     * Move bones by LOCAL deltas on top of whatever poses them, after the layers and before IK: each rotation applied
+     * as `delta x local` (in the bone's parent frame), each translation added, as a pose's deltas from rest are. How
+     * a face's poses (a jaw bone, face joints) ride over the body's animation (FaceController). `null` (or none) lets
+     * them go. Takes effect at the next pose; an idle skeleton poses once for it. Node indices.
+     */
+    public setBoneOffsets(offsets: ReadonlyMap<number, { rotation: quat; translation: vec3 }> | null): void {
+        if (!offsets?.size && !this._faceOffsets) return;
+        if (!offsets?.size) { this._faceOffsets = null; this._faceTurnsDirty = true; return; }
+        const kept = this._faceOffsets ?? new Map<number, { rotation: quat; translation: vec3 }>();
+        // Posed again only when something moved: a face held still costs an idle skeleton nothing.
+        let changed = kept.size !== offsets.size;
+        for (const node of kept.keys()) if (!offsets.has(node)) { kept.delete(node); changed = true; }
+        for (const [node, d] of offsets) {
+            const k = kept.get(node);
+            if (!k) { kept.set(node, { rotation: quat.clone(d.rotation), translation: vec3.clone(d.translation) }); changed = true; continue; }
+            if (!quat.exactEquals(k.rotation, d.rotation) || !vec3.exactEquals(k.translation, d.translation)) {
+                quat.copy(k.rotation, d.rotation); vec3.copy(k.translation, d.translation); changed = true;
+            }
+        }
+        this._faceOffsets = kept;
+        if (changed) this._faceTurnsDirty = true;
+    }
+
+    private _applyFaceOffsets(localTransforms: Map<number, mat4>): void {
+        if (!this._faceOffsets) return;
+        const t = FACE_T, r = FACE_R, s = FACE_S;
+        for (const [node, d] of this._faceOffsets) {
+            const local = localTransforms.get(node);
+            if (!local) continue;
+            decomposeTRS(local, t, r, s);
+            quat.normalize(r, quat.multiply(r, d.rotation, r));
+            vec3.add(t, t, d.translation);
+            // A fresh arena matrix: the old local may be a clip bone's own transform, never to be written.
+            localTransforms.set(node, mat4.fromRotationTranslationScale(arenaMat(), r, t, s));
+        }
+    }
+
+    /** A joint's model matrix as the pose left it before the bone turns ({@link setBoneTurns}). Null for a bad joint. */
+    public getUnturnedJointModelMatrix(jointIndex: number): mat4 | null {
+        const node = this._skin?.joints[jointIndex]?.nodeIndex;
+        if (node === undefined) return null;
+        return this._unturned.get(node) ?? this.getJointModelMatrix(jointIndex);
+    }
+
+    private _applyFaceTurns(localTransforms: Map<number, mat4>, globalTransforms: Map<number, mat4>, topo: SkeletonTopology): void {
+        this._poseCount++;
+        this._faceTurnsDirty = false;
+        this._unturned.clear();
+        if (!this._faceTurns) return;
+        for (const t of this._faceTurns) {
+            const global = globalTransforms.get(t.node);
+            if (!global) continue;
+            this._unturned.set(t.node, mat4.copy(this._unturnedPool(t.node), global));
+            this._rotateGlobal(t.node, t.turn, localTransforms, globalTransforms, topo);
+            this._reaccumulate(localTransforms, globalTransforms, topo, t.node);
+        }
+    }
+    private readonly _unturnedMatrices = new Map<number, mat4>();
+    private _unturnedPool(node: number): mat4 {
+        let m = this._unturnedMatrices.get(node);
+        if (!m) this._unturnedMatrices.set(node, m = mat4.create());
+        return m;
+    }
+
+    /**
      * Pin one bone's LOCAL transform, overriding whatever is posing it. `null` releases it.
      *
      * For the clip editor's gizmo. The honest way to show a posed bone would be to write the key and re-bind
@@ -3094,7 +3194,7 @@ export class Animator {
         quat.normalize(wp, wp);
         const wpInv = quat.invert(quat.create(), wp);
         // Into metres: the armature's own scale (bones in centimetres under a 0.01 armature) and the
-        // character node's. Without them a Mixamo death clip's one-metre fall moved the body 100 m.
+        // character node's. Without them a death clip's one-metre fall moved the body 100 m.
         const nw = this._node?.worldTransform;
         const nodeScale = nw ? Math.cbrt(Math.abs(mat4.determinant(nw as mat4))) || 1 : 1;
         vec3.scale(deltaT, deltaT, this._rootParentScale * nodeScale);
@@ -3412,6 +3512,8 @@ export class Animator {
 
         // The named curves (morph weights) ride the same sources, fades and layers as the bones.
         this._recomputeCurves();
+        // A face's poses ride over the layers, under IK.
+        this._applyFaceOffsets(localTransforms);
 
         // Accumulate global transforms down the hierarchy. A flat loop, because `topo.order` guarantees a
         // parent is finished before any child asks for it.
@@ -3442,6 +3544,7 @@ export class Animator {
         if (this._overlays.length) this._applyHandIk(localTransforms, globalTransforms, topo);
         if (bodyPass) { this._preFootIk.clear(); for (const [n, l] of localTransforms) this._preFootIk.set(n, l); }
         this._applyFootIk(localTransforms, globalTransforms, topo);
+        this._applyFaceTurns(localTransforms, globalTransforms, topo);
         this._ikDelta = 0;
         this._bodyPosed = bodyPass;
         if (bodyPass) this._poseBody(localTransforms, topo);
@@ -3964,7 +4067,7 @@ export class Animator {
             // Applied to the hips' LOCAL translation, so ordinary accumulation carries it down the skeleton.
             const shift = vec3.scale(IK_SHIFT, up, this._ikHipOffset);
             // Into the frame the hips' LOCAL lives in — the parent joint AND any non-joint wrappers between
-            // (a Mixamo `Armature` at 0.01 scale, rotated Z-up to Y-up). Skipping the wrappers turned a
+            // (an `Armature` node at 0.01 scale, rotated Z-up to Y-up). Skipping the wrappers turned a
             // model-space drop into a hundredth of a step sideways: the pelvis never lowered, so the foot
             // over the lower ground stayed straight and hovering while the other knee bent.
             const parentFrame = this._parentFrameOf(checked.hips!, localTransforms, globalTransforms, topo);
@@ -6472,6 +6575,15 @@ export class Animator {
         // Same for a live field: the next _recomputePose would overwrite the bind pose with the blend.
         this._clearField();
 
+        this._writeRestPose(true);
+    }
+
+    /**
+     * The skin's rest pose into the skinning matrices (and, with `jointModels`, the joints' model matrices),
+     * touching nothing else: what {@link _setTPose} shows, and what a new animator draws before anything poses it.
+     */
+    private _writeRestPose(jointModels: boolean): void {
+        if (!this._skin) return;
         // Accumulate the bind pose along the SHARED topology, exactly as _recomputePose does — a
         // one-level parent lookup would end the walk at any non-joint node.
         const topo = this._topology();
@@ -6497,7 +6609,7 @@ export class Animator {
             const joint = this._skin.joints[jointIndex];
             const globalTransform = globalTransforms.get(joint.nodeIndex) ?? mat4.create();
             mat4.multiply(this._finalBoneMatrices[jointIndex], globalTransform, joint.inverseBindMatrix);
-            mat4.copy(this._jointModelMatrices[jointIndex] ??= mat4.create(), globalTransform);
+            if (jointModels) mat4.copy(this._jointModelMatrices[jointIndex] ??= mat4.create(), globalTransform);
         }
     }
     

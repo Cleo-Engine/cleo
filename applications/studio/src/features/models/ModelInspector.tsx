@@ -6,6 +6,7 @@ import Collapsable from '@cleo/app-kit/ui/Collapsable'
 import { Button, Field, NumberInput, Select, Slider, TextInput, cn, labelClass, hintClass } from '@cleo/app-kit/ui'
 import ClothPaintSection from './ClothPaintSection'
 import MorphsSection from '../morphs/MorphsSection'
+import ModelFaceField from '../face/ModelFaceField'
 import GenerateLodsModal, { defaultSpecs, type GenerateLodsSpec } from './GenerateLodsModal'
 import { lodImpostorOf, modelAssetTextureIds, modelAssetDiameter } from '../../utils/models'
 
@@ -122,6 +123,7 @@ export default function ModelInspector() {
       )}
 
       <MorphsSection />
+      <ModelFaceField rigId={modelRigId} />
       <ClothPaintSection />
 
       <Collapsable title='LOD levels'>

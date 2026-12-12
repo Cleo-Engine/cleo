@@ -108,7 +108,7 @@ export interface TilesetConfig {
      *  - six-way lightmaps (smoke, steam, dust: anything soft and see-through), the FX Creator's Six-way +
      *    and Six-way − outputs: the positive map's RGB is the effect lit from its right, top and back (away
      *    from the camera), A its coverage; the negative map's RGB lit from its left, bottom and front, A its
-     *    emission. A lit sprite blends them by each light's direction (Unity VFX Graph's six-way lighting).
+     *    emission. A lit sprite blends them by each light's direction (six-way lighting).
      *  - surface maps (liquids, anything with a surface): a tangent-space normal map (OpenGL: R right,
      *    G up, B toward the viewer) and an optional ORM map (R occlusion, G roughness, B metallic). The
      *    tileset's own texture is then the base colour (the Creator's Surface maps albedo output).

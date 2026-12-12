@@ -1,5 +1,5 @@
 // Five more parametric landforms for the World graph, each a whole recognisable feature from a few named numbers
-// (the World Creator / Gaea "primitive" idea: a volcano is a radius, a height and a caldera, not a node network):
+// (the "primitive" idea: a volcano is a radius, a height and a caldera, not a node network):
 //   volcano -- a concave cone with a caldera and radial gullies;
 //   mesa    -- a flat-topped table with a cliff edge and terraced slopes;
 //   canyon  -- a flat-floored gorge with stepped walls along a spline;

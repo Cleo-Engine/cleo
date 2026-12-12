@@ -21,6 +21,7 @@ export type AssetLibraryContextValue = Pick<EngineValue,
   | 'tilesets' | 'addTileset' | 'removeTileset' | 'updateTileset'
   | 'aiBrains' | 'addAiBrain' | 'removeAiBrain' | 'updateAiBrain'
   | 'surfaces' | 'addSurface' | 'removeSurface' | 'updateSurface'
+  | 'faces' | 'addFace' | 'removeFace' | 'updateFace'
   | 'musicAssets' | 'addMusicAsset' | 'removeMusicAsset' | 'updateMusicAsset'
   | 'dialogueAssets' | 'addDialogueAsset' | 'removeDialogueAsset' | 'updateDialogueAsset'
   | 'spriteAnimAssets' | 'addSpriteAnimAsset' | 'removeSpriteAnimAsset' | 'updateSpriteAnimAsset'

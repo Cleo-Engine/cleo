@@ -1,5 +1,5 @@
 import type { BundleLibraries } from '../../utils/bundle'
-import { remapDeep, type Remaps } from '../../utils/bundleMerge'
+import { remapDeep, remapFace, type Remaps } from '../../utils/bundleMerge'
 import { KIND_EXT, type AssetKind } from '../../utils/vfs'
 import type { AssetProvenance } from '../assetSources/types'
 import type { PrefabStamp } from './manifest'
@@ -35,6 +35,7 @@ export const LIBRARY_OF: Record<PackKind, keyof BundleLibraries> = {
   dialogue: 'dialogueAssets',
   spriteAnim: 'spriteAnimAssets',
   landscapeGeometry: 'landscapeGeometries',
+  face: 'faces',
 }
 
 export const PACK_KINDS = Object.keys(LIBRARY_OF) as PackKind[]
@@ -42,11 +43,12 @@ export const PACK_KINDS = Object.keys(LIBRARY_OF) as PackKind[]
 /**
  * The order assets enter a project, so that nothing arrives before what it names: bytes, then what samples them,
  * then surfaces, skeletons and clips, then models, then data kinds, scripts and templates last (a template names all
- * of the others).
+ * of the others). A face comes after the poses it takes bones from; a skeleton names its default face, so that one
+ * pair cannot both be in order.
  */
 export const INSTALL_ORDER: readonly PackKind[] = [
   'image', 'texture', 'audioSource', 'soundSample', 'surface', 'material', 'terrainMaterial', 'tileset',
-  'rig', 'animation', 'boneMask', 'pose', 'animationField', 'animController', 'model', 'landscapeGeometry',
+  'rig', 'animation', 'boneMask', 'pose', 'face', 'animationField', 'animController', 'model', 'landscapeGeometry',
   'particleSystem', 'aiBrain', 'spriteAnim', 'music', 'dialogue', 'sequence', 'script', 'template',
 ]
 
@@ -67,7 +69,7 @@ export const KIND_FOLDER_NAME: Record<PackKind, string> = {
   animationField: 'Animation', animation: 'Animation', rig: 'Animation', tileset: 'Tilesets', aiBrain: 'AI',
   animController: 'Animation', boneMask: 'Animation', pose: 'Animation', particleSystem: 'Effects',
   sequence: 'Sequences', surface: 'Surfaces', music: 'Audio', dialogue: 'Dialogue', spriteAnim: 'Animation',
-  landscapeGeometry: 'Landscapes',
+  landscapeGeometry: 'Landscapes', face: 'Animation',
 }
 
 /** A file name for an asset with no place in the folder index: its name and its kind's extension. */
@@ -87,7 +89,7 @@ export const REMAP_OF: Record<PackKind, keyof Remaps> = {
   template: 'tpl', model: 'model', script: 'script', animationField: 'afield', animation: 'anim', rig: 'rig',
   tileset: 'tileset', aiBrain: 'brain', animController: 'ctrl', boneMask: 'mask', pose: 'pose', particleSystem: 'vfx',
   sequence: 'seq', surface: 'surface', music: 'music', dialogue: 'dialogue', spriteAnim: 'spriteAnim',
-  landscapeGeometry: 'landscapeGeometry',
+  landscapeGeometry: 'landscapeGeometry', face: 'face',
 }
 
 export function emptyRemaps(): Remaps {
@@ -116,4 +118,6 @@ export function remapRecord(kind: PackKind, rec: AnyRecord, r: Remaps): void {
     if (Array.isArray(rec.textureIds)) rec.textureIds = rec.textureIds.map(sub)
     if (Array.isArray(rec.imageIds)) rec.imageIds = rec.imageIds.map(sub)
   }
+  // A face's own links (what it extends, the poses its controls take bones from) are not keys remapDeep knows.
+  if (kind === 'face') remapFace(rec as any, r)
 }

@@ -53,6 +53,7 @@ import DialogueProperties from '../dialogue/DialogueProperties';
 import CaptionsLayer from '../dialogue/CaptionsLayer';
 import SpriteAnimTabView from '../spriteAnimation/SpriteAnimTabView';
 import SpriteAnimInspector from '../spriteAnimation/SpriteAnimInspector';
+import FaceTabView from '../faces/FaceTabView';
 import TilesetInspector from '../tileset/TilesetInspector';
 import TilemapToolsPanel from '../tilemap/TilemapToolsPanel';
 import TilemapLayersPanel from '../tilemap/TilemapLayersPanel';
@@ -203,6 +204,7 @@ function PropertiesPanel(_: IDockviewPanelProps) {
   if (editorMode === 'soundSample') return <SidePanel><SoundProperties /></SidePanel>;
   if (editorMode === 'aiBrain') return <SidePanel><AiBrainInspector /></SidePanel>;
   if (editorMode === 'surface') return <SidePanel><SurfaceProperties /></SidePanel>;
+  if (editorMode === 'face') return <SidePanel><FaceTabView /></SidePanel>;
   if (editorMode === 'music') return <SidePanel><MusicProperties /></SidePanel>;
   if (editorMode === 'dialogue') return <SidePanel><DialogueProperties /></SidePanel>;
   if (editorMode === 'spriteAnim') return <SidePanel><SpriteAnimInspector /></SidePanel>;

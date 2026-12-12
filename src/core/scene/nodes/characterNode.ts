@@ -157,8 +157,8 @@ export class CharacterNode extends Node {
     /** Units/s² the planar speed ramps at. 0 snaps, which is what a keyboard controller usually wants. */
     public acceleration: number = 0;
     /**
-     * Per second: how fast a moving body's velocity turns toward a new direction, keeping its speed (Unreal's
-     * ground friction, 8 there). 0 leaves turning to {@link acceleration}, which is slower and dips the speed.
+     * Per second: how fast a moving body's velocity turns toward a new direction, keeping its speed (a ground
+     * friction; 8 is a typical value). 0 leaves turning to {@link acceleration}, which is slower and dips the speed.
      */
     public turnFriction: number = 0;
     /** What {@link moveDir} reads: the input's direction, or the body's actual travel. See `MoveDirSource`. */

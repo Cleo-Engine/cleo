@@ -7,7 +7,7 @@
 //   .obj           converted to glTF2 by assimp too (with its .mtl and textures): never rigged, so always a model to
 //                  rig here; the maps assimp's glTF export drops (a bump map) are read back from assimp's own scene.
 //   .fbx           converted to glTF2 by assimp first. A binary FBX's embedded images are taken out of the
-//                  copy assimp gets -- it copies its input into WASM a byte at a time, so a 120 MB Mixamo
+//                  copy assimp gets -- it copies its input into WASM a byte at a time, so a 120 MB
 //                  character with its textures inside takes minutes, without them seconds -- and bound back
 //                  onto the converted glTF's image references by name; the material maps assimp's glTF
 //                  export drops (normal, specular, ambient) are read back from the FBX's own records.
@@ -43,7 +43,7 @@ export interface RiggedModel {
   /** Every mesh: the skinned ones first. */
   models: RiggedPart[];
   skin: Skin;
-  /** Every clip the file carries (a Mixamo character's is often a two-key bind-pose stub). */
+  /** Every clip the file carries (an unanimated character's is often a two-key bind-pose stub). */
   animations: Animation[];
 }
 

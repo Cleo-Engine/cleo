@@ -48,6 +48,8 @@ export interface SceneRefs {
   sequenceIds?: string[];
   /** Sound surface links (colliders, water, Footsteps, landscape surfaces). Added at SCENE_REFS_VERSION 7. */
   surfaceIds?: string[];
+  /** Face links (placed models' `faceAsset`, Face nodes' assets). Added at SCENE_REFS_VERSION 12. */
+  faceIds?: string[];
   /** Music node links (`musicId`). Added at SCENE_REFS_VERSION 8. */
   musicIds?: string[];
   /** Dialogue node links (`dialogueId`). Added at SCENE_REFS_VERSION 9. */

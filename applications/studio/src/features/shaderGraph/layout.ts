@@ -1,6 +1,6 @@
 // Where the Shader Graph's nodes sit. Only positions are stored (MaterialAsset.shaderGraph), keyed by the stable
-// node keys extract.ts gives; a node without one is placed here, left of whatever reads it, the way Blender's
-// trees read right to left into the output.
+// node keys extract.ts gives; a node without one is placed here, left of whatever reads it, so the tree flows left
+// to right into the output.
 import type { ShaderGraph, SgNode } from './types'
 
 export interface XY { x: number; y: number }

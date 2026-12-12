@@ -8,7 +8,7 @@ import { selectionBounds } from './frameNode'
 import { actionTargets } from '../sceneInspector/panelSelection'
 
 // The view axes: a small gizmo in the bottom-left corner of the view being edited, showing which way the world's X, Y
-// and Z point as the Studio camera sees them, as Blender's and Unity's do. Clicking an axis end glides the camera round
+// and Z point as the Studio camera sees them. Clicking an axis end glides the camera round
 // to look along it from that side (+Y: from above), round the selection, or round the point ahead of it when nothing
 // is selected. In a split view it sits in the focused pane, and an orthographic preset pane only shows it.
 

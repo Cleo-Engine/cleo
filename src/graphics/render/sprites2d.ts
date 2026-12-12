@@ -625,7 +625,7 @@ export class Sprite2DPasses {
     }
 
     /**
-     * The list's sprites by ascending sorting order (higher on top, whatever the distances say, as Unreal's
+     * The list's sprites by ascending sorting order (higher on top, whatever the distances say, like a
      * translucency sort priority), and within one farthest from the camera first; stable for equal distances.
      */
     private _sortByOrderThenDistance(): Int32Array {

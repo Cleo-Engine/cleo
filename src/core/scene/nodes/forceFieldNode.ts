@@ -24,7 +24,7 @@ export interface ForceFieldOptions {
     enabled?: boolean;
     /**
      * Also move the scene's AIR: the field joins the wind field (core/wind/windField.ts) that foliage,
-     * Scene-wind particles and `WindNode.sampleAt` read — Ghost of Tsushima's "vorticles". In wind terms
+     * Scene-wind particles and `WindNode.sampleAt` read, as a local source ("vorticle"). In wind terms
      * strength is air speed in m/s (directional along +Y; radial inward, negative a blast; vortex round
      * +Y; turbulence the eddy speed), and for drag the fraction of the wind it blocks (0..1, a shelter).
      */

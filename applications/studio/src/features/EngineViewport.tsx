@@ -132,7 +132,7 @@ export default function EngineViewport() {
             templateRootId, modelEditTargetId, templates, models, materials, animations, scripts,
             animationFieldTargetId, adoptRigController, inspectedScene, sequences, linkSequenceToNode,
             mainScene, openSceneId, activeTabId, linkMaterialToNode, withoutDirty, projectSettings, tilesets, addTileset,
-            terrainMaterials, landscapeGeometries, setProjectSettings } = useCleoEngine();
+            terrainMaterials, landscapeGeometries, setProjectSettings, rigs } = useCleoEngine();
     // Images dropped on the 2D view are asked about (texture, sprite, sheet) on their way in, as in Assets.
     const importImages = useImageImport();
     // An asset-source card dropped here is downloaded and imported first (features/assetSources), then placed.
@@ -879,7 +879,8 @@ export default function EngineViewport() {
             let first: string | null = null;
             for (const asset of result.models) {
                 const id = placeModelAsset({ editorScene: scene, editorMode: live.editorMode, eventEmitter, materials, models,
-                    animations: live.animations, adoptRigController }, asset, drop.parent, drop.point);
+                    animations: live.animations, adoptRigController, rigs,
+                    templateRoot: editingTemplate && templateRootId ? scene.getNodeById(templateRootId) : null }, asset, drop.parent, drop.point);
                 first ??= id;
             }
             if (first) eventEmitter.emit('SELECT_NODE', first);
@@ -1175,7 +1176,8 @@ export default function EngineViewport() {
                 return;
             }
             try {
-                const newId = placeModelAsset({ editorScene, editorMode, eventEmitter, materials, models, animations, adoptRigController },
+                const newId = placeModelAsset({ editorScene, editorMode, eventEmitter, materials, models, animations, adoptRigController, rigs,
+                    templateRoot: editingTemplate && templateRootId ? editorScene.getNodeById(templateRootId) : null },
                     asset, dropParent, point);
                 if (newId) eventEmitter.emit('SELECT_NODE', newId);
             } catch (err) {

@@ -30,7 +30,7 @@ import { setUIStrings, setUILocale, resetUILocale } from '@engine/core/scene/nod
 /** A controller JSON's controlled node: `controlledId`, or `possessedId` in files saved before the rename. */
 const controlledIdOf = (j: any): string | null => j?.controlledId ?? j?.possessedId ?? null;
 
-// The Sandbox example: a mannequin with ALS-style locomotion built from the engine's own tools.
+// The Sandbox example: a mannequin with eight-way locomotion built from the engine's own tools.
 // Almost everything that can go wrong with it is silent: a parameter bound to a field that does not exist reads
 // its default forever, a turn clip whose root motion tilts the capsule tips the character over, a landing gated
 // on the wrong flag fires at take-off. So this suite reads the bundle and PLAYS it, headless: the real Collider,
@@ -651,7 +651,7 @@ describe.skipIf(!present)('the Sandbox example project', { timeout: 300_000 }, (
     it('names only clips its skeleton owns, and links every parameter to something that exists', () => {
         const own = library('animations').filter(a => a.rigId === rig().id)
         const clipNames = new Set(own.map(a => a.clips[0].name));
-        // Its own clips, the get-up clips (Mixamo's, imported with skeletons of their own), the hit flinches and the
+        // Its own clips, the get-up clips (imported with skeletons of their own), the hit flinches and the
         // pain pose (made in Cleo Creator on its mannequin), linked to it and retargeted onto the Mannequin when they play.
         const linked = library('animations').filter(a => rig().animationIds.includes(a.id) && a.rigId !== rig().id);
         const hits = ['Hit Back', 'Hit Front', 'Hit Head Back', 'Hit Head Front', 'Hit Head Left', 'Hit Head Right', 'Hit Left', 'Hit Right'];
@@ -709,7 +709,7 @@ describe.skipIf(!present)('the Sandbox example project', { timeout: 300_000 }, (
         const conds = (c: any): any[] => !c ? [] : c.children ? c.children.flatMap(conds) : [c];
         for (const t of sm.transitions) for (const c of conds(t.condition)) expect(params.has(c.param), c.param).toBe(true);
         // Only the turns, the stop (which plants sideways), the hard landing (which crouches where it came down),
-        // getting in and out of the car (from the door to the seat and back) and Mixamo's Stand Up (played anywhere but
+        // getting in and out of the car (from the door to the seat and back) and the Stand Up get-up (played anywhere but
         // a Get Up state, which lines the body up itself) drive the character with their root motion.
         const rootMotion = library('animations').filter(a => a.clips[0].rootMotion).map(a => a.name).sort();
         expect(rootMotion).toEqual(['CarEnter', 'CarExit', 'CrouchTurn90L', 'CrouchTurn90R', 'LandHard', 'Rifle CrouchTurn90L', 'Rifle CrouchTurn90R', 'Rifle Turn90L', 'Rifle Turn90R', 'RunTurnL', 'RunTurnR', 'Stand Up', 'Stop', 'StopMirror', 'Turn180L', 'Turn180R', 'Turn90L', 'Turn90R']);
@@ -2210,7 +2210,7 @@ describe.skipIf(!present)('the Sandbox example project', { timeout: 300_000 }, (
         expect(p.player.weapon).toBe(3);
     });
 
-    it('holds its weapons in Mixamo’s hands: each set’s clips, the aim’s directions variants of its mocap aim', () => {
+    it('holds its weapons in the motion capture’s hands: each set’s clips, the aim’s directions variants of its mocap aim', () => {
         const poseAssets = library('poseAssets');
         const fields = new Map(library('animationFields').map((f: any) => [f.name, f]));
         const own = new Map(library('animations').filter((a: any) => a.rigId === rig().id).map((a: any) => [a.name, a]));
@@ -3247,7 +3247,7 @@ describe.skipIf(!present)('the Sandbox example project', { timeout: 300_000 }, (
         expect(p.animator.currentStateName).not.toBe('Crouch');
     });
 
-    it('crouches on Mixamo’s crouch: the unarmed arms free, the rifle’s and the pistol’s on their own clips, the turns on the Pivot', () => {
+    it('crouches on the motion capture’s crouch: the unarmed arms free, the rifle’s and the pistol’s on their own clips, the turns on the Pivot', () => {
         const names = new Map<number, string>(rig().skin.nodeNames);
         const own = library('animations').filter((a: any) => a.rigId === rig().id);
         const crouch = own.filter((a: any) => /^Crouch/.test(a.name));
@@ -3377,7 +3377,7 @@ describe.skipIf(!present)('the Sandbox example project', { timeout: 300_000 }, (
         expect(vec3.distance(crate.worldPosition as vec3, at), 'shoved').toBeGreaterThan(0.3);
     });
 
-    it("puts its body's falls in its graph: Down holds a Ragdoll and a Get Up state, followed into from anywhere and up on Mixamo's clips", () => {
+    it("puts its body's falls in its graph: Down holds a Ragdoll and a Get Up state, followed into from anywhere and up on its get-up clips", () => {
         const sm = machine();
         const state = (n: string) => sm.states.find((s: any) => s.name === n);
         expect(sm.groups.find((g: any) => g.name === 'Down').states).toEqual(['Ragdoll', 'Get Up']);

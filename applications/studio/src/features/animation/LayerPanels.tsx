@@ -27,8 +27,7 @@ const MASK_MIME = 'text/cleo-bone-mask'
 // through a bone mask: the base walks, an "Upper body" layer aims or holds a torch. The graph edits the
 // ACTIVE layer (the layer dropdown on the graph toolbar); this is where a layer's own settings live.
 //
-// A slot is where a script's `animator.playAction('Reload', { slot: 'UpperBody' })` plays — no graph
-// wiring at all. Unity has nothing quite like it; it is Unreal's Montage slot.
+// A slot is where a script's `animator.playAction('Reload', { slot: 'UpperBody' })` plays — no graph wiring at all.
 
 /** Dense-row padding for the library controls (their default is px-2 py-1). */
 const tight = 'px-1 py-0.5'

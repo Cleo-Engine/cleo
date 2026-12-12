@@ -37,11 +37,25 @@ export const OBJECT_RECORD_SHIFT = 3;
 /** Floats per record. */
 export const OBJECT_RECORD_FLOATS = OBJECT_RECORD_TEXELS * 4;
 
-/** A bone matrix is four texels; a palette is this many bones (the skinning uniform's old array size). */
+/** A bone matrix is four texels. */
 export const BONE_TEXELS = 4;
+/**
+ * The bones a palette holds at least: the skinning uniform's old array size, and what an Animator's skinning
+ * matrices never fall below. A larger skeleton's palette is as long as the skeleton ({@link paletteRecords}).
+ */
 export const PALETTE_BONES = 100;
-/** Records a palette occupies (it starts on a record boundary, so its matrices never straddle a row). */
-export const PALETTE_RECORDS = (PALETTE_BONES * BONE_TEXELS) / OBJECT_RECORD_TEXELS;
+/**
+ * The most joints a skin can draw with: the skinned shaders skip a bone id at or past it (their `MAX_BONES`,
+ * which tests/objectData.test.ts holds equal to this). A guard against a corrupt id reading another object's
+ * records, far above any real skeleton (a detailed character figure has a few hundred).
+ */
+export const MAX_SKIN_JOINTS = 1024;
+/** Records a palette of `bones` matrices occupies. It starts on a record boundary, so its matrices never straddle a row. */
+export function paletteRecords(bones: number): number {
+    return Math.ceil((Math.max(1, Math.floor(bones)) * BONE_TEXELS) / OBJECT_RECORD_TEXELS);
+}
+/** Records a palette of {@link PALETTE_BONES} occupies. */
+export const PALETTE_RECORDS = paletteRecords(PALETTE_BONES);
 
 /**
  * A node's despawn dissolve as the shader reads it: how far gone, 0 = solid. EXACTLY the expression

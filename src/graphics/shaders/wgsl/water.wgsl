@@ -1220,7 +1220,7 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     let absorb = u_wf.u_absorption.rgb * (1.0 + turbidity * 3.0);
     let sigma = absorb + vec3<f32>(turbidity / clarity + 0.15 / clarity);
     // Fast water is churned: air and silt in it scatter the light, so it lightens toward its shallow colour and
-    // hides what is under it (Unreal's river material does the same with its velocity scattering).
+    // hides what is under it.
     // So is water with air in it: under its foam, and between the foam's streaks, whitewater is pale and
     // milky, not clear. How much air: the foam it carries (the live simulation's round the camera, the
     // bake's past it).
@@ -1299,7 +1299,7 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     spec = min(spec, u_wf.u_sunColor.rgb * pre * 40.0);
 
     // Subsurface scattering: light that entered the water through one face of a wave and leaves through
-    // the face we see, tinted by the water on the way (the Frostbite / Barre-Brisebois translucency
+    // the face we see, tinted by the water on the way (the Barre-Brisebois & Bouchard translucency
     // approximation). The light's path is bent by the surface normal (`distortion`), so the glow spreads
     // over the faces of the waves rather than only where the sun is exactly behind them, and gathered
     // round the backlit direction by `sharpness`. Thin water passes most: the crests standing above the

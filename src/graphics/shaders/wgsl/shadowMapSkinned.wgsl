@@ -10,7 +10,7 @@
 #include "./chunks/objectData.wgsl"
 #include "./chunks/morphInput.wgsl"
 
-const MAX_BONES: i32 = 100;
+const MAX_BONES: i32 = 1024;   // objectData.ts MAX_SKIN_JOINTS
 const MAX_BONE_INFLUENCE: i32 = 4;
 
 struct VertexOutput {

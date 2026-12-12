@@ -3,7 +3,7 @@
 //
 // The .fbx route converts to glTF2 with assimp, and that exporter keeps the base colour and drops the
 // rest (normal, specular, ambient maps). They used to be recovered with a SECOND full assimp pass to
-// assjson: on a 120 MB Mixamo character that was ~45 s — most of it assimpjs copying the file into WASM
+// assjson: on a 120 MB character that was ~45 s — most of it assimpjs copying the file into WASM
 // one byte at a time — and a JSON string big enough to run the WASM heap out of memory. And it only
 // returned the maps' FILE NAMES, which the importer then looked for among the uploaded files, so
 // textures that were embedded in the .fbx all along were reported as "missing, link them manually".
@@ -333,7 +333,7 @@ function assemble(objects: FbxNode, connections: FbxNode | undefined): FbxTextur
  * binary FBX (or stripping would change nothing).
  *
  * Why: assimpjs copies its input into WASM ONE BYTE AT A TIME (its `AddFile` binding goes through
- * `vecFromJSArray`), which measured 43 s for a 120 MB Mixamo character — and 110 MB of that file was
+ * `vecFromJSArray`), which measured 43 s for a 120 MB character — and 110 MB of that file was
  * its own embedded PNGs, which the importer reads with {@link readFbxTextures} anyway. Without them
  * assimp gets a 10 MB file, writes the textures as plain file references, and the assembler resolves
  * those names against the embedded images.
@@ -468,15 +468,15 @@ export function slotsFromFbx(fbx: FbxTextureInfo, parsed: GltfParseResult): Assi
       baseColorTexture: s.DiffuseColor,
       normalMap: s.NormalMap ?? s.Bump,
       occlusionMap: s.AmbientColor,
-      // A Phong specular map is a specular LEVEL (Material.PBR `specularMap`), as Unreal's FBX import reads it --
-      // not a metallic/roughness map, which made a bright specular read as metal.
+      // A Phong specular map is a specular LEVEL (Material.PBR `specularMap`) -- not a metallic/roughness map,
+      // which made a bright specular read as metal.
       specularMap: s.SpecularColor ?? s.SpecularFactor,
     }
   })
 }
 
 /**
- * The opacity of an FBX material, by Blender's importer's rule (which follows Unity's): 1 - TransparencyFactor; when
+ * The opacity of an FBX material, by the common importers' rule: 1 - TransparencyFactor; when
  * that says fully opaque or fully clear -- what most exporters write whatever the truth -- the `Opacity` property,
  * else 1 - TransparentColor's red. `source` names the property it came from.
  */

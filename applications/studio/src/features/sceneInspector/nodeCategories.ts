@@ -17,6 +17,8 @@ export const NODE_CATEGORY: Record<NodeType, IconCategory> = {
   camera: 'cinematics', cameraRig: 'cinematics', sequence: 'cinematics',
   // Lights
   light: 'light',
+  // Animation
+  face: 'animation',
   // Audio
   sound: 'audio', reverbZone: 'audio', footsteps: 'audio', music: 'audio', dialogue: 'audio',
   // Environment: the sky and its light, probes and volumes, the ground, the weather, water

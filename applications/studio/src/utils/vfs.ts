@@ -22,6 +22,7 @@ import type { MusicAsset } from './musicAssets'
 import type { DialogueAsset } from './dialogueAssets'
 import type { LandscapeGeometryAsset } from './landscapeGeometry'
 import type { SpriteAnimAsset } from './spriteAnimAssets'
+import type { FaceAsset } from './faces'
 import { MATERIAL_INSTANCE_EXT, isMaterialInstance } from './materialInstances'
 
 // Studio's virtual filesystem: a side table giving each flat asset library a folder path.
@@ -31,7 +32,7 @@ import { MATERIAL_INSTANCE_EXT, isMaterialInstance } from './materialInstances'
 // FileTree.normalizeFile, the extension is everything after the LAST dot.
 
 export type AssetKind = 'image' | 'texture' | 'audioSource' | 'soundSample' | 'material' | 'terrainMaterial' | 'template' | 'model' | 'scene' | 'script' | 'animationField' | 'animation' | 'rig' | 'tileset' | 'aiBrain'
-  | 'animController' | 'boneMask' | 'pose' | 'particleSystem' | 'sequence' | 'surface' | 'music' | 'dialogue' | 'spriteAnim' | 'landscapeGeometry'
+  | 'animController' | 'boneMask' | 'pose' | 'particleSystem' | 'sequence' | 'surface' | 'music' | 'dialogue' | 'spriteAnim' | 'landscapeGeometry' | 'face'
 
 /**
  * The BYTE kinds — image and audioSource — keep their real file extensions; every other kind carries a
@@ -66,6 +67,7 @@ export const KIND_EXT: Record<Exclude<AssetKind, RawByteKind>, string> = {
   dialogue: '.dialogue',
   landscapeGeometry: '.landscape',
   spriteAnim: '.spriteanim',
+  face: '.face',
 }
 
 /**
@@ -108,6 +110,7 @@ export const KIND_LABEL: Record<AssetKind, string> = {
   dialogue: 'dialogue',
   landscapeGeometry: 'landscape geometry',
   spriteAnim: 'sprite animation',
+  face: 'face',
 }
 
 export type VfsEntry = {
@@ -159,6 +162,8 @@ export type LibSnapshot = {
   /** Optional: a snapshot from before Landscape Geometry has none. */
   landscapeGeometries?: LandscapeGeometryAsset[]
   spriteAnimAssets: SpriteAnimAsset[]
+  /** Optional: a snapshot from before faces were assets has none. */
+  faces?: FaceAsset[]
   /**
    * Every live TextureManager id. No longer drives entries — `textures` does — but bundle export and the
    * missing-asset audit still ask what is actually registered, which is not the same question.
@@ -225,6 +230,7 @@ export function kindOfExt(ext: string): AssetKind {
     case '.dialogue': return 'dialogue'
     case '.landscape': return 'landscapeGeometry'
     case '.spriteanim': return 'spriteAnim'
+    case '.face': return 'face'
     default: return 'image'
   }
 }
@@ -661,6 +667,7 @@ export function reconcileVfs(prev: VfsIndex, libs: LibSnapshot, opts: ReconcileO
   for (const d of libs.dialogueAssets ?? []) visit('dialogue', d.id, d.name)
   for (const g of libs.landscapeGeometries ?? []) visit('landscapeGeometry', g.id, g.name)
   for (const a of libs.spriteAnimAssets ?? []) visit('spriteAnim', a.id, a.name)
+  for (const f of libs.faces ?? []) visit('face', f.id, f.name)
   for (const s of libs.scenes) visit('scene', s.id, s.name)
   // Both halves of the image/texture split are ordinary libraries now — the entries no longer come from
   // whatever happens to be registered in the TextureManager.
@@ -763,6 +770,7 @@ export function findMissingFromExplorer(vfs: VfsIndex, libs: LibSnapshot, treeId
   for (const d of libs.dialogueAssets ?? []) check('dialogue', d.id, d.name)
   for (const g of libs.landscapeGeometries ?? []) check('landscapeGeometry', g.id, g.name)
   for (const a of libs.spriteAnimAssets ?? []) check('spriteAnim', a.id, a.name)
+  for (const f of libs.faces ?? []) check('face', f.id, f.name)
   for (const s of libs.scenes) check('scene', s.id, s.name)
   for (const i of libs.images) check('image', i.id, i.name)
   for (const t of libs.textures) check('texture', t.id, t.name)
@@ -822,6 +830,7 @@ function aliveIds(libs: LibSnapshot): Record<AssetKind, Set<string>> {
     dialogue: new Set((libs.dialogueAssets ?? []).map(d => d.id)),
     landscapeGeometry: new Set((libs.landscapeGeometries ?? []).map(g => g.id)),
     spriteAnim: new Set((libs.spriteAnimAssets ?? []).map(a => a.id)),
+    face: new Set((libs.faces ?? []).map(f => f.id)),
     scene: new Set(libs.scenes.map(s => s.id)),
     image: new Set(libs.images.map(i => i.id)),
     // The RECORD, not the live registration: a texture whose image failed to decode is still an asset the

@@ -378,7 +378,7 @@ describe.skipIf(!present)(`the Sandbox's NPCs (${TEST_PHYSICS})`, { timeout: 300
         expect(leap, 'the farthest a foot moved in a tick').toBeLessThan(0.2);
     });
 
-    // Mixamo's get-up runs eight seconds. The brain took the NPC back the moment the reaction left getUp (the clip's last
+    // The get-up clip runs eight seconds. The brain took the NPC back the moment the reaction left getUp (the clip's last
     // quarter second and the blend still to play), and a long reaction tripped the stuck rescue in the middle of the
     // clip: either way it walked off while it still climbed up.
     it('knocked down, an enemy stays put until its get-up is over, even when that takes past its stuck rescue', async () => {
@@ -425,7 +425,7 @@ describe.skipIf(!present)(`the Sandbox's NPCs (${TEST_PHYSICS})`, { timeout: 300
         expect(civ.reactions.alive).toBe(true);
     });
 
-    it("goes down and up through its animator graph: Ragdoll while the body is down, Get Up on Mixamo's clip, then on its way", async () => {
+    it("goes down and up through its animator graph: Ragdoll while the body is down, Get Up on its clip, then on its way", async () => {
         const p = await play({ npcs: { 'Civilian 1': { at: [32, 0, -24], yaw: 180 } }, player: { at: [32, 0.02, -34], yaw: 0 } });
         const civ = p.npc('Civilian 1');
         const a = civ.children.find((c: any) => c.nodeType === 'model' && c.animator).animator;

@@ -80,7 +80,7 @@ async function writeBundleReplace(bundle: BundleData, pid: string): Promise<void
     ['materials', libs.materials], ['terrainMaterials', libs.terrainMaterials], ['templates', libs.templates],
     ['scripts', libs.scripts ?? []], ['animationFields', libs.animationFields ?? []], ['animations', libs.animations ?? []],
     ['rigs', libs.rigs ?? []], ['tilesets', libs.tilesets ?? []], ['aiBrains', libs.aiBrains ?? []],
-    ['particleSystems', libs.particleSystems ?? []], ['sequences', libs.sequences ?? []], ['surfaces', libs.surfaces ?? []], ['musicAssets', libs.musicAssets ?? []], ['dialogueAssets', libs.dialogueAssets ?? []], ['spriteAnimAssets', libs.spriteAnimAssets ?? []], ['landscapeGeometries', libs.landscapeGeometries ?? []], ['animControllers', libs.animControllers ?? []],
+    ['particleSystems', libs.particleSystems ?? []], ['sequences', libs.sequences ?? []], ['surfaces', libs.surfaces ?? []], ['faces', libs.faces ?? []], ['musicAssets', libs.musicAssets ?? []], ['dialogueAssets', libs.dialogueAssets ?? []], ['spriteAnimAssets', libs.spriteAnimAssets ?? []], ['landscapeGeometries', libs.landscapeGeometries ?? []], ['animControllers', libs.animControllers ?? []],
     ['boneMasks', libs.boneMasks ?? []], ['poseAssets', libs.poseAssets ?? []],
     ['audioSources', libs.audioSources ?? []], ['soundSamples', libs.soundSamples ?? []],
   ]
@@ -188,7 +188,7 @@ export async function applyBundleAsNewProject(
 
 /** Read the local state a merge needs to detect id/path/name collisions. */
 async function readLocalState(): Promise<LocalState> {
-  const [materials, terrainMaterials, templates, models, scripts, animationFields, animations, rigs, tilesets, aiBrains, animControllers, boneMasks, poseAssets, vfs, meta, storedTex, audioSources, soundSamples, storedAudio, particleSystems, sequences, surfaces, musicAssets, dialogueAssets, spriteAnimAssets, landscapeGeometries] = await Promise.all([
+  const [materials, terrainMaterials, templates, models, scripts, animationFields, animations, rigs, tilesets, aiBrains, animControllers, boneMasks, poseAssets, vfs, meta, storedTex, audioSources, soundSamples, storedAudio, particleSystems, sequences, surfaces, musicAssets, dialogueAssets, spriteAnimAssets, landscapeGeometries, faces] = await Promise.all([
     idbGet<any[]>(libKey('materials')),
     idbGet<any[]>(libKey('terrainMaterials')),
     idbGet<any[]>(libKey('templates')),
@@ -215,6 +215,7 @@ async function readLocalState(): Promise<LocalState> {
     idbGet<any[]>(libKey('dialogueAssets')),
     idbGet<any[]>(libKey('spriteAnimAssets')),
     idbGet<any[]>(libKey('landscapeGeometries')),
+    idbGet<any[]>(libKey('faces')),
   ])
   const textures = new Map<string, { size: number; mime: string }>()
   for (const t of storedTex) textures.set(t.id, { size: t.blob.size, mime: t.mime })
@@ -234,6 +235,7 @@ async function readLocalState(): Promise<LocalState> {
     particleSystemIds: new Set((particleSystems ?? []).map(p => p.id)),
     sequenceIds: new Set((sequences ?? []).map(q => q.id)),
     surfaceIds: new Set((surfaces ?? []).map(s => s.id)),
+    faceIds: new Set((faces ?? []).map(f => f.id)),
     musicIds: new Set((musicAssets ?? []).map(m => m.id)),
     dialogueIds: new Set((dialogueAssets ?? []).map(d => d.id)),
     spriteAnimIds: new Set((spriteAnimAssets ?? []).map(a => a.id)),
@@ -279,7 +281,7 @@ async function writeBundleMerge(bundle: BundleData): Promise<void> {
     ['materials', plan.materials], ['terrainMaterials', plan.terrainMaterials], ['templates', plan.templates],
     ['scripts', plan.scripts], ['animationFields', plan.animationFields], ['animations', plan.animations],
     ['rigs', plan.rigs], ['tilesets', plan.tilesets], ['aiBrains', plan.aiBrains],
-    ['particleSystems', plan.particleSystems], ['sequences', plan.sequences], ['surfaces', plan.surfaces], ['musicAssets', plan.musicAssets], ['dialogueAssets', plan.dialogueAssets], ['spriteAnimAssets', plan.spriteAnimAssets], ['landscapeGeometries', plan.landscapeGeometries], ['animControllers', plan.animControllers],
+    ['particleSystems', plan.particleSystems], ['sequences', plan.sequences], ['surfaces', plan.surfaces], ['faces', plan.faces], ['musicAssets', plan.musicAssets], ['dialogueAssets', plan.dialogueAssets], ['spriteAnimAssets', plan.spriteAnimAssets], ['landscapeGeometries', plan.landscapeGeometries], ['animControllers', plan.animControllers],
     ['boneMasks', plan.boneMasks], ['poseAssets', plan.poseAssets],
     ['audioSources', plan.audioSources], ['soundSamples', plan.soundSamples],
   ]

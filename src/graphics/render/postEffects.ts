@@ -91,9 +91,9 @@ export class PostEffects {
      * turning into a ball of haze. 0.35 lifts it by 2.8%, keeps the floor readable, and still glows
      * clearly on the blown highlights.
      *
-     * For reference, Unreal ships 0.675 — but over a DIFFERENT model, with no threshold at all and five
-     * weighted passes summing to roughly 0.7 tint, which is a wide thin veiling glare rather than this
-     * pyramid's thresholded glow. The number does not transfer; the restraint does.
+     * For reference, a common engine default is 0.675 — but over a DIFFERENT model, with no threshold at
+     * all and five weighted passes summing to roughly 0.7 tint, which is a wide thin veiling glare rather
+     * than this pyramid's thresholded glow. The number does not transfer; the restraint does.
      */
     public bloomIntensity: number = 0.35;
 
@@ -104,15 +104,14 @@ export class PostEffects {
 
     /**
      * 'physical' (the default): no threshold — the whole image is blurred and a small share of it,
-     * `bloomMix`, is LERPED in (Jimenez, "Next Generation Post Processing in Call of Duty: Advanced
-     * Warfare", 2014). Glare is then in proportion to a thing's energy: a torch at midnight, five stops
-     * over the world around it, glows; the same torch at noon barely does; a glint never floods the frame,
-     * because it can only ever hand on its own share. 'threshold': the old behaviour, only what clears
-     * `bloomThreshold` blooms, added on top at `bloomIntensity`.
+     * `bloomMix`, is LERPED in (Jimenez, 2014). Glare is then in proportion to a thing's energy: a torch at
+     * midnight, five stops over the world around it, glows; the same torch at noon barely does; a glint never
+     * floods the frame, because it can only ever hand on its own share. 'threshold': the old behaviour, only
+     * what clears `bloomThreshold` blooms, added on top at `bloomIntensity`.
      */
     public bloomMode: 'physical' | 'threshold' = 'physical';
 
-    /** Physical bloom's share of the blurred image, 0..1. Call of Duty ships 0.04. */
+    /** Physical bloom's share of the blurred image, 0..1. */
     public bloomMix: number = 0.04;
 
     /**
@@ -479,9 +478,8 @@ export class PostEffects {
     }
 
     /**
-     * HDR bloom via a downsample/upsample mip pyramid (Jimenez, "Next Generation Post Processing in
-     * Call of Duty: Advanced Warfare", SIGGRAPH 2014). Chain: bright-pass into mip 0, downsample to
-     * the smallest mip, upsample back with additive blending, composite mip 0 over the scene.
+     * HDR bloom via a downsample/upsample mip pyramid (Jimenez, 2014). Chain: bright-pass into mip 0,
+     * downsample to the smallest mip, upsample back with additive blending, composite mip 0 over the scene.
      *
      * Build the bloom pyramid from `source`: bright pass, downsample chain, additive upsample chain.
      * Writes only its own mips — the composite that puts the result back over the image is

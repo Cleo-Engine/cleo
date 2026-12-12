@@ -748,7 +748,7 @@ describe('physical animation on its feet (jolt)', () => {
         }
         expect(errors.length).toBeGreaterThan(20);
         const rms = Math.sqrt(errors.reduce((a, e) => a + e * e, 0) / errors.length);
-        // The arm swings at up to 2.7 rad/s: a second's lag (Euphoria's loose muscles) would be tens of degrees.
+        // The arm swings at up to 2.7 rad/s: a second's lag (loose muscles) would be tens of degrees.
         expect(rms * 180 / Math.PI).toBeLessThan(10);
         expect(Math.max(...errors) * 180 / Math.PI).toBeLessThan(20);
     });

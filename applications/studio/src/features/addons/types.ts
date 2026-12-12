@@ -2,8 +2,8 @@ import type { ComponentType } from 'react'
 import type { AssetSource } from '../assetSources/types'
 
 // Studio's addon contract. An addon is a Studio extension a project turns on in Project ▸ Addons (stored
-// in its Project Settings, so it travels with the project, as Godot's editor plugins do). It is loaded only
-// while on: its module, and everything that module imports, stays out of Studio until then.
+// in its Project Settings, so it travels with the project). It is loaded only while on: its module, and
+// everything that module imports, stays out of Studio until then.
 //
 // Studio's own addons (the MCP server, Claude Code) are listed in registry.ts; every other addon is a folder of
 // src/addons, found there by its manifest (src/addons/index.ts) and written against src/addons/api only (see

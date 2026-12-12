@@ -4,7 +4,7 @@ import { slotsFromPicks } from '../src/motion/humanoidDetect';
 import { humanoidSkin, type NamingStyle } from './support/motionRigs';
 
 // Any rigged model: the humanoid is found by its bones' names, and what the names miss by the skeleton's
-// shape -- so a rig named `Bone.001`… poses with planted feet and bending knees like a Mixamo one.
+// shape -- so a rig named `Bone.001`… poses with planted feet and bending knees like a conventionally named one.
 
 const EXPECT: [slot: string, key: string][] = [
   ['hips', 'hips'], ['head', 'head'], ['neck', 'neck'], ['chest', 'chest'],

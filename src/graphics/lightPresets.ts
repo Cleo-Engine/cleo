@@ -31,7 +31,7 @@ export interface LightPresetOptions {
  * Real-world lights in real units: lux for the sun, lumens for lamps, the colour from the source's colour
  * temperature. Pick the table with {@link lightPresetsFor}. A preset applies exactly as stored, in every
  * scene: a candle is 12 lm at noon and at midnight, and it is the exposure (auto exposure, its range and its
- * compensation curve) that decides how bright that reads — the way Frostbite, Unreal and HDRP treat lights.
+ * compensation curve) that decides how bright that reads — the way physically based renderers treat lights.
  * Never touches shadows.
  */
 export type LightPreset = Preset<LightPresetOptions>;
@@ -44,7 +44,7 @@ const roundSig = (v: number) => {
 
 /**
  * Lumens a spot needs here to match a real fixture's beam. The engine converts a spot's lumens to intensity
- * as if they were spread over a whole sphere (so narrowing the cone does not brighten it, as in Unreal),
+ * as if they were spread over a whole sphere (so narrowing the cone does not brighten it),
  * while a real fixture's rating is emitted into its cone: `real * 4pi / (2pi * (1 - cos(outer)))`.
  */
 export function spotEquivalentLumens(realLumens: number, outerHalfAngleDeg: number): number {

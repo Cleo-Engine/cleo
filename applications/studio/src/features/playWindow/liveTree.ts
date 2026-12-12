@@ -1,5 +1,5 @@
 // The running game's tree, game side: what a game in a window (player/session.tsx) tells Studio's Game tree about its
-// scene, and how it takes a change made there. Godot's remote scene tree and inspector, over the play channel
+// scene, and how it takes a change made there: a remote scene tree and inspector, over the play channel
 // (protocol.ts `live-watch` / `live-edit`). Studio's side is liveGame.ts.
 
 import { Node, PROCESS_MODES, scriptInfoOf, type Scene } from 'cleo';

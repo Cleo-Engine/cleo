@@ -59,7 +59,7 @@ describe('storeSkin / loadSkin — the JSON round trip', () => {
 
 describe('clip fingerprints — what makes two clips "the same walk"', () => {
   it('ignores the NAME, which is the whole point', () => {
-    // The same Mixamo download is called "mixamo.com" in one import and "Walk" in the next. Those are
+    // The same download is called "mixamo.com" in one import and "Walk" in the next. Those are
     // exactly the copies worth collapsing, so matching on name would find nothing.
     expect(clipFingerprint(clipOf('mixamo.com'))).toBe(clipFingerprint(clipOf('Walk')));
   });

@@ -4,7 +4,7 @@ import { skinRestTransform } from '../src/core/scene/nodes/modelNode';
 import type { Skin } from '../src/animation/animatedModel';
 
 // A skinned mesh is culled by its raw vertex bounds. When the skin draws those vertices somewhere else --
-// a Sketchfab glTF of an FBX keeps centimetre vertices under a 0.01 armature node -- the bounds must be
+// a glTF converted from an FBX keeps centimetre vertices under a 0.01 armature node -- the bounds must be
 // carried there first, or parts of the character are culled from where they are not.
 
 const skinOf = (armature: mat4, jointLocal: mat4, inverseBind: mat4): Skin => ({

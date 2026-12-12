@@ -1,5 +1,5 @@
-import { featureFactory, bringAutoloads, CleoEngine, PhysicsSystem, TextureManager, AudioManager, parseSoundSettings, setGameHost, setScriptProvider, setScriptModuleProvider, Logger, InputSystem, shaderStats, nextFrame, GiBakeRegistry, installShaderLibrary, shadersAreLibraryHandles, restrictFeatures, setAbsentFeatureNames, setSaveStore, beginSaveSessionFrom, createBridgeSaveStore, createIndexedDbSaveStore, registeredTemplates, precompileTemplateScripts, mountSpawnWarmup, particleCopiesOf, openScreen, setGameIdentity, setBaseScreenStyle, setScreenAssets, setImageResolver, setBaseStartCards, startCards, Splash, resolveScriptModule, addScriptModuleSources, loadPlayerPrefs, mountCaptions } from 'cleo';
-import type { BackendKind, LoadProgressListener, SaveStore, SaveDocument, Scene, LoadingScreenStyle, SplashCard } from 'cleo';
+import { featureFactory, bringAutoloads, CleoEngine, PhysicsSystem, TextureManager, AudioManager, parseSoundSettings, setGameHost, setScriptProvider, setScriptModuleProvider, Logger, InputSystem, shaderStats, nextFrame, GiBakeRegistry, installShaderLibrary, shadersAreLibraryHandles, restrictFeatures, setAbsentFeatureNames, setSaveStore, beginSaveSessionFrom, createBridgeSaveStore, createIndexedDbSaveStore, registeredTemplates, precompileTemplateScripts, mountSpawnWarmup, particleCopiesOf, openScreen, setGameIdentity, setBaseScreenStyle, setScreenAssets, setImageResolver, setBaseStartCards, startCards, Splash, resolveScriptModule, addScriptModuleSources, loadPlayerPrefs, mountCaptions, faceLibrary, parseFaceDef } from 'cleo';
+import type { BackendKind, LoadProgressListener, SaveStore, SaveDocument, Scene, LoadingScreenStyle, SplashCard, FaceDef } from 'cleo';
 import { CLEO_BRAND_FONT, CLEO_LOGO_FILES, type GamePageInfo } from 'cleo/core/screens/cleoPage';
 import { mountVirtualControls } from './virtualControls';
 import { collectUiTextureIds, type GameHeader } from './unpack';
@@ -227,6 +227,8 @@ export async function bootPlayer(options: PlayerBootOptions): Promise<PlayerHand
   // The project's mixer and spatial budget, before any scene parses (absent: the four built-in buses at unity), then
   // its output volume and window title (Options ▸ Engine / Project). Older builds carry none of them.
   AudioManager.Instance.configure(data?.config?.audio ?? {});
+  // The game's faces (`config.faces`), before any scene parses: Face nodes, models and skeletons name them by id.
+  faceLibrary.set((Array.isArray(data?.config?.faces) ? data.config.faces : []).map(parseFaceDef).filter((f: FaceDef | null): f is FaceDef => !!f));
   const masterVolume = data?.config?.audio?.masterVolume;
   if (typeof masterVolume === 'number') AudioManager.Instance.mixer.masterVolume = masterVolume;
   const title = data?.config?.window?.title;

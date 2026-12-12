@@ -72,6 +72,7 @@ export const LIVE: Record<PackKind, Live> = {
   dialogue: live('addDialogueAsset', 'updateDialogueAsset'),
   spriteAnim: live('addSpriteAnimAsset', 'updateSpriteAnimAsset'),
   landscapeGeometry: live('addLandscapeGeometry', 'updateLandscapeGeometry'),
+  face: live('addFace', 'updateFace'),
 }
 
 const studioBytes: NonNullable<InstallHost['bytes']> = {

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { completeDescriptorMorphs, weldDescriptors } from '../src/workers/importJobs'
+import { completeDescriptorMorphs, dropEmptyClips, weldDescriptors } from '../src/workers/importJobs'
 import { morphTargetsFromDense, type MorphTargets } from 'cleo/animation/morphTargets'
 import type { GltfParseResult } from 'cleo/graphics/utils/gltfLoader'
 
@@ -54,5 +54,16 @@ describe('import worker: morphs through the weld', () => {
     const m = parsed.meshes[0].morph!.targets
     expect(m.normalDeltas).not.toBeNull()
     expect(m.vertices.length).toBeGreaterThan(1)   // the corners around the lifted one tilt too
+  })
+})
+
+describe('empty takes', () => {
+  it('are not clips: only a take with a channel or a morph curve is kept', () => {
+    const kept = dropEmptyClips([
+      { name: 'Take 001', channels: [], curves: [] },
+      { name: 'Walk', channels: [{}] },
+      { name: 'Smile', channels: [], curves: [{}] },
+    ])
+    expect(kept.map(c => c.name)).toEqual(['Walk', 'Smile'])
   })
 })

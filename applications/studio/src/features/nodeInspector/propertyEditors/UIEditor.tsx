@@ -182,7 +182,7 @@ function AnchorGlyph({ min, max }: { min: [number, number], max: [number, number
 }
 
 /**
- * Apply an anchor preset. The element stays where it is on screen (its offsets compensate, as Unity's presets do), unless
+ * Apply an anchor preset. The element stays where it is on screen (its offsets compensate), unless
  * `move` puts it at the new anchors: stretched axes fill the parent, pinned ones sit on the anchor. `pivot` also sets
  * the pivot to the preset's point (the middle of a stretched axis).
  */

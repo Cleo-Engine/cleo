@@ -6,13 +6,17 @@
  */
 
 import { clamp, finiteOr } from '../../core/math';
+import { parseLineMouth, type LineMouth } from '../../animation/face/mouthShapes';
 
 export interface DialogueSpeaker {
     id: string;
     name: string;
     /** CSS colour of the name in captions. */
     color: string;
-    /** A node the voice plays at (a path from the Dialogue node, as a node field holds one); '' the Dialogue node. */
+    /**
+     * The speaker's node: a name path ("Guard", "Town/Guard") looked for under the Dialogue node's parent, then in the
+     * whole scene. The voice plays there (when spatial) and its face says the lines. '' the Dialogue node, no face.
+     */
     node: string;
 }
 
@@ -35,6 +39,8 @@ export interface DialogueLine {
     event: string;
     /** Seconds a line without a voice shows for; also the least a voiced line shows. */
     hold: number;
+    /** The mouth shapes its voice makes, timed (Studio's lip sync bakes them): what the speaker's face says it with. */
+    mouth?: LineMouth;
 }
 
 export interface DialogueData {
@@ -92,6 +98,7 @@ export function parseDialogue(raw: unknown): DialogueData {
             return { start, end: Math.max(start, finiteOr(g.end, start)), text: g.text };
         }).sort((a, b) => a.start - b.start),
         event: str(l.event), hold: clamp(finiteOr(l.hold, 2), 0, 60),
+        ...((m => (m ? { mouth: m } : {}))(parseLineMouth(l.mouth))),
     }));
     return {
         mode: r.mode === 'random' ? 'random' : 'sequence',

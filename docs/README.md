@@ -97,7 +97,7 @@ After that the two halves are independent, and you can read either first:
 | [File formats](reference/file-formats.md) | Asset extensions, project bundles, published builds |
 | [Physics threading](reference/physics-threading.md) | The physics step on the main thread or in a Web Worker, and measurements |
 | [Physics backends](reference/physics-backends.md) | The layer physics runs behind (Jolt by default, Rapier, cannon-es), and how a backend is added |
-| [Reactive ragdolls](reference/reactive-ragdolls.md) | How reactions work, the systems they are modelled on (Euphoria, PuppetMaster) and where the code is |
+| [Reactive ragdolls](reference/reactive-ragdolls.md) | How reactions work, the systems they are modelled on and where the code is |
 | [Hosting an online game](reference/netsync-hosting.md) | Dedicated hosts, the allocator and gateway, where to run them, every host setting |
 | [Glossary](reference/glossary.md) | Terms used throughout |
 
@@ -122,10 +122,10 @@ something moving. They are written against real, working scenes:
 - [Third-person strafe character](scripting/third-person-character.md) — a complete character: camera-relative
   movement, a blend-space locomotion set, turn-in-place, and the physics setup that makes it feel
   right. Includes measured numbers for friction, collider shape and grounding.
-- [Dungeon](../examples/dungeon/docs/SOULS_DEMO.md) — the souls-like example game: stamina combat, rolls,
+- [Dungeon](../examples/dungeon/docs/SOULS_DEMO.md) — the action RPG example game: stamina combat, rolls,
   lock-on, bonfires, levers, breakables and ragdolls on a 2 km landscape with foliage, water and a
   second scene behind a skull cave, plus a guide to swapping in final assets. Its
-  [feature matrix](../examples/dungeon/docs/SOULS_FEATURE_MATRIX.md) maps which engine and souls-like
+  [feature matrix](../examples/dungeon/docs/SOULS_FEATURE_MATRIX.md) maps which engine and action RPG
   features it uses and which are missing.
 
 ## A note on what these docs are

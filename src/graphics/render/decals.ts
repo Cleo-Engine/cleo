@@ -297,7 +297,6 @@ export class DecalPasses {
                 }
             } else {
                 this._shaderManager.setUniform('u_model', node.worldTransform);
-                if (skinned) modelDraw.uploadBoneMatrices(program, node);
             }
             // The submeshes that opt out, or the whole buffer when it has none.
             if (!model.hasSubmeshes) this._passes.recordDraw(pass, model.mesh, 0, 0, -1, row);
@@ -339,7 +338,7 @@ export class DecalPasses {
     }
 
     /**
-     * Surface decals: Unreal's DBuffer path, and the reason there is one.
+     * Surface decals: the DBuffer path, and the reason there is one.
      *
      * The G-buffer cannot be blended into directly. Its normal is octahedral-packed — a lerp of two
      * encodings is not the encoding of a lerp — and metallic, roughness and AO live in ALPHA channels,
@@ -355,7 +354,7 @@ export class DecalPasses {
     public surfaceDecalPass(): void {
         const w = this._host.renderWidth, h = this._host.renderHeight;
         const gBuffer = this._targets.gBuffer;
-        // RGBA8 — Unreal's DBuffer precision. Every value written is a premultiplied 0..1 quantity.
+        // RGBA8: every value written is a premultiplied 0..1 quantity.
         const dbuffer = this.dBufferFBO = this.decalTarget(this.dBufferFBO, () => new Framebuffer({
             colorAttachments: 3, colorTextureOptions: { mipMap: false }, depth: false }));
         // The G-buffer's OWN options, so the copy takes the same format and the same rgba8 fallback.
@@ -423,9 +422,9 @@ export class DecalPasses {
     }
 
     /**
-     * Emissive decals: additive light on the lit image, after the opaque depth snapshot — Unreal draws
-     * decal emissive in its own post-lighting pass the same way. The snapshot holds forward opaques
-     * too, so this is the one decal output that reaches the Blinn-Phong and Cel materials.
+     * Emissive decals: additive light on the lit image, after the opaque depth snapshot, in a post-lighting
+     * pass of their own. The snapshot holds forward opaques too, so this is the one decal output that
+     * reaches the Blinn-Phong and Cel materials.
      */
     public emissiveDecalPass(): void {
         const pass = this._passes.beginFullscreenPass(this._targets.scene.renderTarget, 'decals.emissive', false, undefined, false);

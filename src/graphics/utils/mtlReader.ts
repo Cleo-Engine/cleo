@@ -2,9 +2,9 @@
  * A Wavefront .mtl library, read for what assimp's OBJ importer loses on the way to Cleo: the transparency and
  * glass keys (`d`, `Tr`, `Tf`, `Ni`, `illum`) and the PBR extension (`Pr`, `Pm`, `Ke`, `map_Pr`, `map_Pm`, `norm`).
  * Pure text in, plain records out, so it runs in the import worker and in Node tests. utils/importMaterialRules.ts
- * turns a record into a PBR material by Blender's conventions.
+ * turns a record into a PBR material.
  *
- * The keys, as the format and its PBR extension define them (Blender's OBJ importer and exporter agree):
+ * The keys, as the format and its PBR extension define them:
  *   Kd / map_Kd   diffuse colour and texture             Ks / map_Ks   specular colour and texture
  *   Ns            specular exponent, 0..1000             Ke / map_Ke   emission
  *   d / map_d     dissolve: 1 opaque, 0 clear; map_d its texture (alpha)
@@ -125,7 +125,7 @@ export function mapFileOf(args: string): string | undefined {
     return path.split(/[\\/]/).pop();
 }
 
-/** Blender's roughness from a Phong exponent. Lives in core/math.ts; re-exported for the importers that read it here. */
+/** Roughness from a Phong exponent. Lives in core/math.ts; re-exported for the importers that read it here. */
 export { roughnessFromShininess } from '../../core/math';
 
 /** Whether an illumination model is one of the glass ones (refraction and/or ray-traced transparency). */

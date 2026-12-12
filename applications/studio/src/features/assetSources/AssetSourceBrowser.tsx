@@ -25,7 +25,7 @@ import type {
   AssetSource, SourceAssetKind, SourceCategory, SourceItem, SourceItemDetails, SourceOption, SourcePrefabDetails, SourcePrefabEntry, SourceSort,
 } from './types'
 
-// The browser of one asset source, in its addon's dock tab: what Unreal's Bridge and Fab are to Megascans and Fab.
+// The browser of one asset source, in its addon's dock tab.
 // A kind switch (models, materials, skies), a search, a category, the source's own filters (a license, a size) and a
 // sort over a grid of cards, and the detail pane of the card picked, with its license, authors, facts and the
 // download to make. A card is dragged onto the viewport or the Assets explorer (dragPayload.ts) or brought in from

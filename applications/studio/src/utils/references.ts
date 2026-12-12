@@ -419,6 +419,21 @@ export function collectReferencedSurfaceIds(scene: Scene | null | undefined): Se
 }
 
 /**
+ * FACE asset ids a scene names: the face each placed model's morphs follow (`faceAsset` on its root) and the one each
+ * Face node uses. Named by id, never copied: the game resolves them through the face library.
+ */
+export function collectReferencedFaceIds(scene: Scene | null | undefined): Set<string> {
+  const set = new Set<string>()
+  if (!scene) return set
+  for (const node of scene.nodes) {
+    const n = node as unknown as { nodeType?: string; faceAsset?: unknown; asset?: unknown }
+    if (typeof n.faceAsset === 'string' && n.faceAsset) set.add(n.faceAsset)
+    if (n.nodeType === 'face' && typeof n.asset === 'string' && n.asset) set.add(n.asset)
+  }
+  return set
+}
+
+/**
  * PARTICLE SYSTEM asset ids a scene references.
  *
  * The brain arrangement exactly: the link is `particleSystemId` on the ParticleSystemNode, beside a full
@@ -682,7 +697,8 @@ export function collectFieldAssetIds(scene: Scene | null | undefined, kind: Asse
 // 9: dialogue links (`dialogueIds`).
 // 10: sprite animation links (`spriteAnimIds`).
 // 11: landscape links to Landscape Geometry (`landscapeGeometryIds`).
-export const SCENE_REFS_VERSION = 11
+// 12: face links (`faceIds`): placed models' faces and Face nodes' assets.
+export const SCENE_REFS_VERSION = 12
 
 /**
  * Everything a scene DIRECTLY references: what its placed nodes, terrain layers, tilemaps, sounds and
@@ -718,6 +734,7 @@ export function buildSceneRefs(
     particleSystemIds: [...collectReferencedParticleSystemIds(scene)],
     sequenceIds: [...collectReferencedSequenceIds(scene)],
     surfaceIds: [...collectReferencedSurfaceIds(scene)],
+    faceIds: [...collectReferencedFaceIds(scene)],
     musicIds: [...collectReferencedMusicIds(scene)],
     dialogueIds: [...collectReferencedDialogueIds(scene)],
     spriteAnimIds: [...collectReferencedSpriteAnimIds(scene)],
@@ -755,6 +772,7 @@ export type SceneRefsShape = {
   particleSystemIds: string[]
   sequenceIds: string[]
   surfaceIds: string[]
+  faceIds: string[]
   musicIds: string[]
   dialogueIds: string[]
   spriteAnimIds: string[]

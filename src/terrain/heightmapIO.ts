@@ -232,7 +232,7 @@ export async function encodePng16(img: Pick<HeightImage, 'width' | 'height' | 'd
 // --- RAW ----------------------------------------------------------------------------------------
 
 /**
- * Decode a headerless R16 file (Unreal/Unity/World Machine "RAW"): unsigned 16-bit samples, LITTLE-endian
+ * Decode a headerless R16 file (the "RAW" terrain tools exchange): unsigned 16-bit samples, LITTLE-endian
  * unless told otherwise, square unless `width` is given.
  */
 export function decodeRaw16(bytes: Uint8Array, opts: { width?: number; littleEndian?: boolean } = {}): HeightImage {

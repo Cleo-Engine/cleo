@@ -9,6 +9,7 @@ import { useRig } from './RigContext'
 import RetargetMapper from './RetargetMapper'
 import SocketsPanel from './SocketsPanel'
 import PoseAssetsPanel from './PoseAssetsPanel'
+import RigFaceField from '../face/RigFaceField'
 import { loadSkin, type StoredSkin } from '../../utils/animationAssets'
 import { overridesFor } from '../../utils/rigAssets'
 import { applyRetargetOverrides } from '../../utils/animationResolve'
@@ -129,6 +130,10 @@ export default function RigInspector() {
 
         {/* ---- Sockets ---------------------------------------------------------------------------- */}
         <SocketsPanel />
+
+        {/* ---- Face ------------------------------------------------------------------------------- */}
+        {/* The skeleton's default face, for the models on it whose morph names give none. */}
+        <RigFaceField />
 
         {/* The ragdoll and the bone masks are not here: each has a tab of its own beside this one (DockLayout's
             RIG_PANELS), since either fills the rail once a part or a mask is open. */}

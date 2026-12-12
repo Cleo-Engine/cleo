@@ -14,7 +14,9 @@ import { resolve } from 'node:path';
  * opened once.
  */
 const FROZEN: Record<string, string> = {
-    'chunks/pbrLighting.wgsl': 'ce051619af387f2b',
+    // 2026-12-12: three comments reworded. naga drops comments, so the generated prelude (and every stored
+    // material's hash) is what it was.
+    'chunks/pbrLighting.wgsl': 'ceeea61167c5a933',
     'chunks/clusteredLights.wgsl': 'd7ab3d8bd1ae1012',
     // 2026-11-19: the shadow biases (a normal offset shaped by the light's angle, a world-unit step toward a spot
     // or point light) fixed shadows starting away from their casters. No bundled example stores custom WGSL.

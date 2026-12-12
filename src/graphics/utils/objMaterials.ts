@@ -8,7 +8,7 @@ import { isGlassIllum, roughnessFromShininess, type MtlLibrary, type MtlMaterial
  * through the same import rules and the same material builder as a glTF and an FBX (utils/importMaterialRules.ts,
  * utils/materialFromDescriptor.ts) instead of as Blinn-Phong. What assimp read is the floor; the .mtl's own text
  * (utils/mtlReader.ts), where there is one, adds what assimp's reading loses -- the illum glass models, `Tf`, `Tr`,
- * the PBR extension -- by Blender's conventions:
+ * the PBR extension -- by these conventions:
  *
  *   base colour   Kd (map_Kd)                 roughness  Pr (map_Pr), else 1 - sqrt(Ns / 1000)
  *   metallic      Pm (map_Pm), else 0         specular   map_Ks, as a specular level
@@ -77,7 +77,7 @@ function describe(a: OutputMaterial, m: MtlMaterial | undefined,
     } else if (typeof a.opacity === 'number' && a.opacity > 0) opacity = a.opacity;
     opacity = Math.min(1, Math.max(0, opacity));
 
-    // Emission: a colour above 1 carries its strength (Blender splits it the same way).
+    // Emission: a colour above 1 carries its strength.
     const ke: Rgb = m?.Ke ?? a.emissive ?? [0, 0, 0];
     const strength = Math.max(1, ke[0], ke[1], ke[2]);
     const emissiveFactor = ke.map(c => c / strength) as Rgb;
@@ -118,7 +118,7 @@ function describe(a: OutputMaterial, m: MtlMaterial | undefined,
         opacity,
         emissiveFactor,
         emissiveIntensity: strength,
-        // OBJ says nothing about sides; one-sided, as Blender and Unity import it.
+        // OBJ says nothing about sides; one-sided, as importers usually read it.
         doubleSided: false,
         transparent: source.alphaMode === 'BLEND',
         alphaCutoff: 0,

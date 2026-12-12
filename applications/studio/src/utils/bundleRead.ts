@@ -59,6 +59,8 @@ export async function readBundle(src: BundleSource): Promise<ReadBundleResult> {
     particleSystems: (await src.json(`${BUNDLE_PATHS.librariesDir}particleSystems.json`)) ?? [],
     sequences: (await src.json(`${BUNDLE_PATHS.librariesDir}sequences.json`)) ?? [],
     surfaces: (await src.json(`${BUNDLE_PATHS.librariesDir}surfaces.json`)) ?? [],
+    // Absent in a bundle written before faces were assets, or with none.
+    faces: (await src.json(`${BUNDLE_PATHS.librariesDir}faces.json`)) ?? [],
     musicAssets: (await src.json(`${BUNDLE_PATHS.librariesDir}musicAssets.json`)) ?? [],
     dialogueAssets: (await src.json(`${BUNDLE_PATHS.librariesDir}dialogueAssets.json`)) ?? [],
     landscapeGeometries: (await src.json(`${BUNDLE_PATHS.librariesDir}landscapeGeometries.json`)) ?? [],
@@ -211,6 +213,8 @@ export async function bundleEntries(bundle: BundleData): Promise<BundleEntry[]> 
   if (libraries.inputMap) entries.push(json(`${BUNDLE_PATHS.librariesDir}inputMap.json`, libraries.inputMap));
   if (libraries.projectSettings) entries.push(json(`${BUNDLE_PATHS.librariesDir}projectSettings.json`, libraries.projectSettings));
   if (libraries.audioSettings) entries.push(json(`${BUNDLE_PATHS.librariesDir}audioSettings.json`, libraries.audioSettings));
+  // Faces only when there are some, so a project without any exports exactly what it did before faces were assets.
+  if (libraries.faces?.length) entries.push(json(`${BUNDLE_PATHS.librariesDir}faces.json`, libraries.faces));
   // Only when carried, so a bundle without the records stays exactly what it was.
   if (libraries.images) entries.push(json(`${BUNDLE_PATHS.librariesDir}images.json`, libraries.images));
   if (libraries.textures) entries.push(json(`${BUNDLE_PATHS.librariesDir}textures.json`, libraries.textures));

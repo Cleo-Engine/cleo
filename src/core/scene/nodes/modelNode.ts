@@ -44,7 +44,7 @@ const bindToModel = new WeakMap<Skin, mat4 | null>();
  * The transform a skin applies to its mesh at rest: the first joint's rest global (its node transforms
  * multiplied down from the top of the hierarchy, as the animator accumulates them) times its inverse
  * bind matrix. Identity for most models; not for an export whose mesh sits in other units than its
- * skeleton -- a Sketchfab glTF of an FBX keeps centimetre vertices under a 0.01 armature node -- whose
+ * skeleton -- a glTF converted from an FBX can keep centimetre vertices under a 0.01 armature node -- whose
  * raw vertex bounds would otherwise cull the drawn mesh from where it is not.
  */
 export function skinRestTransform(skin: Skin | null | undefined): mat4 | null {

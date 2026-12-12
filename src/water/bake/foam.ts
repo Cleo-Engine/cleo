@@ -1,7 +1,7 @@
 // FOAM on baked water: whitewater made where the water churns and carried downstream by the current, fading
-// as it goes, so a rapid trails foam below it and an eddy behind a rock gathers some. As Unreal's baked river
-// simulation makes its foam mask: emitted from the surface's curvature, the water's speed, its swirl and its
-// drop, moved with the velocity, dissipating.
+// as it goes, so a rapid trails foam below it and an eddy behind a rock gathers some. The foam mask is
+// emitted from the surface's curvature, the water's speed, its swirl and its drop, moved with the velocity,
+// dissipating.
 //
 // Where it is made: where the water loses its energy. Water that runs down a slope or over a drop turns the
 // height it falls into speed, and what the bed and its own tumbling take back out of it is what whitens it:

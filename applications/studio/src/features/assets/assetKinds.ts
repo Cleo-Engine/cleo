@@ -20,6 +20,7 @@ import type { MusicAsset } from '../../utils/musicAssets'
 import type { DialogueAsset } from '../../utils/dialogueAssets'
 import { LANDSCAPE_GEOMETRY_DRAG_MIME, type LandscapeGeometryAsset } from '../../utils/landscapeGeometry'
 import { SPRITE_ANIM_DRAG_MIME, type SpriteAnimAsset } from '../../utils/spriteAnimAssets'
+import { FACE_DRAG_MIME, type FaceAsset } from '../../utils/faces'
 import { renderParticleSystemThumbnail } from '../../utils/particleThumbnails'
 import type { SceneMeta } from '../../utils/sceneStorage'
 import {
@@ -69,6 +70,7 @@ export type AssetDeps = {
   dialogueAssets: DialogueAsset[]
   spriteAnimAssets: SpriteAnimAsset[]
   landscapeGeometries: LandscapeGeometryAsset[]
+  faces: FaceAsset[]
   scenes: SceneMeta[]
 
   addMaterial: (m: MaterialAsset) => void
@@ -140,6 +142,9 @@ export type AssetDeps = {
   addSpriteAnimAsset: (a: SpriteAnimAsset) => void
   updateSpriteAnimAsset: (id: string, a: SpriteAnimAsset) => void
   removeSpriteAnimAsset: (id: string) => void
+  addFace: (f: FaceAsset) => void
+  updateFace: (id: string, f: FaceAsset) => void
+  removeFace: (id: string) => void
   addLandscapeGeometry: (g: LandscapeGeometryAsset) => void
   updateLandscapeGeometry: (id: string, g: LandscapeGeometryAsset) => void
   removeLandscapeGeometry: (id: string) => void
@@ -170,11 +175,12 @@ export type AssetDeps = {
   enterMusicEditor: (id?: string) => void
   enterDialogueEditor: (id?: string) => void
   enterSpriteAnimEditor: (id?: string) => void
+  enterFaceEditor: (id?: string) => void
 
   emit: (event: string, payload?: any) => void
 }
 
-type AnyAsset = MaterialAsset | TerrainMaterialAsset | Template | ModelAsset | ScriptAsset | AnimationFieldAsset | AnimationAsset | RigAsset | TilesetAsset | AiBrainAsset | AnimControllerAsset | BoneMaskAsset | PoseAsset | SceneMeta | ImageAsset | TextureAsset | AudioSourceAsset | SoundSampleAsset | ParticleSystemAsset | SequenceAsset | SurfaceAsset | MusicAsset | DialogueAsset | SpriteAnimAsset | LandscapeGeometryAsset
+type AnyAsset = MaterialAsset | TerrainMaterialAsset | Template | ModelAsset | ScriptAsset | AnimationFieldAsset | AnimationAsset | RigAsset | TilesetAsset | AiBrainAsset | AnimControllerAsset | BoneMaskAsset | PoseAsset | SceneMeta | ImageAsset | TextureAsset | AudioSourceAsset | SoundSampleAsset | ParticleSystemAsset | SequenceAsset | SurfaceAsset | MusicAsset | DialogueAsset | SpriteAnimAsset | LandscapeGeometryAsset | FaceAsset
 
 /** The asset record behind an entry, or undefined. Every kind has one now, textures included. */
 export function findAsset(kind: AssetKind, id: string, deps: AssetDeps): AnyAsset | undefined {
@@ -203,6 +209,7 @@ export function findAsset(kind: AssetKind, id: string, deps: AssetDeps): AnyAsse
     case 'music': return deps.musicAssets.find(m => m.id === id)
     case 'dialogue': return deps.dialogueAssets.find(d => d.id === id)
     case 'spriteAnim': return deps.spriteAnimAssets.find(a => a.id === id)
+    case 'face': return deps.faces.find(f => f.id === id)
     case 'landscapeGeometry': return deps.landscapeGeometries.find(g => g.id === id)
   }
 }
@@ -373,6 +380,11 @@ export function renameAsset(kind: AssetKind, id: string, stem: string, deps: Ass
       if (a) deps.updateSurface(id, { ...a, name: stem })
       break
     }
+    case 'face': {
+      const a = deps.faces.find(f => f.id === id)
+      if (a) deps.updateFace(id, { ...a, name: stem })
+      break
+    }
     case 'music': {
       const a = deps.musicAssets.find(m => m.id === id)
       if (a) deps.updateMusicAsset(id, { ...a, name: stem })
@@ -426,6 +438,7 @@ export function deleteAsset(kind: AssetKind, id: string, deps: AssetDeps): void 
     case 'particleSystem': deps.removeParticleSystem(id); break
     case 'sequence': deps.removeSequence(id); break
     case 'surface': deps.removeSurface(id); break
+    case 'face': deps.removeFace(id); break
     case 'music': deps.removeMusicAsset(id); break
     case 'dialogue': deps.removeDialogueAsset(id); break
     case 'spriteAnim': deps.removeSpriteAnimAsset(id); break
@@ -608,6 +621,12 @@ export function duplicateAsset(kind: AssetKind, id: string, stem: string, deps: 
       const a = deps.surfaces.find(s => s.id === id)
       if (!a) return null
       deps.addSurface({ ...copyOf(a), id: newId, name: stem })
+      return newId
+    }
+    case 'face': {
+      const a = deps.faces.find(f => f.id === id)
+      if (!a) return null
+      deps.addFace({ ...copyOf(a), id: newId, name: stem })
       return newId
     }
     case 'music': {
@@ -795,6 +814,8 @@ export async function regenerateThumbnail(
     case 'sequence':
     // A surface is two sound choices: its card shows the kind glyph.
     case 'surface':
+    // A face is controls bound by name, with no head of its own to draw: its card shows the kind glyph.
+    case 'face':
     // A piece of music is stems on a clock: its card shows the kind glyph.
     case 'music':
     // A dialogue is lines of text and voices: its card shows the kind glyph.
@@ -827,6 +848,7 @@ export function openAsset(kind: AssetKind, id: string, deps: AssetDeps): boolean
     case 'particleSystem': deps.enterParticleSystemEditor(id); return true
     case 'sequence': deps.enterSequenceEditor(id); return true
     case 'surface': deps.enterSurfaceEditor(id); return true
+    case 'face': deps.enterFaceEditor(id); return true
     case 'music': deps.enterMusicEditor(id); return true
     case 'dialogue': deps.enterDialogueEditor(id); return true
     case 'spriteAnim': deps.enterSpriteAnimEditor(id); return true
@@ -884,6 +906,8 @@ export function deleteConsequence(kind: AssetKind): string {
     case 'sequence': return 'sequence nodes keep the timeline they copied, but stop tracking this asset'
     // Named by id, never copied: what named it falls back to the default surface.
     case 'surface': return 'colliders, landscape surfaces and water that name it fall back to the default surface'
+    // Named by id, never copied, like a surface: what named it falls back to Automatic.
+    case 'face': return 'Face nodes, models and skeletons that name it fall back to Automatic'
     // Embedded like a sequence: a Music node keeps the music it copied and goes on playing it.
     case 'music': return 'music nodes keep the music they copied, but stop tracking this asset'
     case 'dialogue': return 'dialogue nodes keep the lines they copied, but stop tracking this asset'
@@ -916,6 +940,7 @@ export function dragPayload(kind: AssetKind, assetId: string): [string, string][
     case 'particleSystem': return [['text/cleo-particle-system', assetId]]
     case 'sequence': return [['text/cleo-sequence', assetId]]
     case 'surface': return [['text/cleo-surface', assetId]]
+    case 'face': return [[FACE_DRAG_MIME, assetId]]
     case 'music': return [['text/cleo-music', assetId]]
     case 'dialogue': return [['text/cleo-dialogue', assetId]]
     case 'spriteAnim': return [[SPRITE_ANIM_DRAG_MIME, assetId]]
@@ -974,7 +999,7 @@ export const ASSET_CATEGORY: Record<AssetKind, IconCategory> = {
   script: 'gameplay', aiBrain: 'gameplay',
   sequence: 'cinematics',
   animation: 'animation', animationField: 'animation', animController: 'animation', rig: 'animation',
-  boneMask: 'animation', pose: 'animation',
+  boneMask: 'animation', pose: 'animation', face: 'animation',
   tileset: 'twoD', spriteAnim: 'twoD',
   scene: 'template', template: 'template',
 }
@@ -1026,6 +1051,8 @@ const GLYPHS: Record<AssetKind | 'folder', Glyph> = {
   music: glyph('audio', c => `<rect x="3" y="15.5" width="18" height="4" rx="1" fill="${c}" fill-opacity=".3"/><path d="M10 13.5V5l8-1.5V12"/><circle cx="8.2" cy="13.6" r="1.9" fill="${c}" fill-opacity=".45"/><circle cx="16.2" cy="12.1" r="1.9" fill="${c}" fill-opacity=".45"/><path d="M9 15.5v4M15 15.5v4" stroke-opacity=".6"/>`),
   // A surface: the ground, a footprint on it and the sound it makes.
   surface: glyph('audio', c => `<rect x="3" y="16" width="18" height="4.5" rx="1" fill="${c}" fill-opacity=".35"/><path d="M8.5 5.5c1.7 0 2.6 1.7 2.6 3.7s-.9 3.3-2.6 3.3-2.6-1.4-2.6-3.3.9-3.7 2.6-3.7z" fill="${c}" fill-opacity=".3"/><path d="M14.5 7.6a3.2 3.2 0 0 1 0 3.8M17.2 6a5.8 5.8 0 0 1 0 7" stroke-opacity=".8"/>`),
+  // A face: the outline of a head, its eyes and its mouth.
+  face: glyph('animation', c => `<ellipse cx="12" cy="12" rx="7.5" ry="9" fill="${c}" fill-opacity=".2"/><circle cx="9.2" cy="10" r="1.2" fill="${c}" stroke="none"/><circle cx="14.8" cy="10" r="1.2" fill="${c}" stroke="none"/><path d="M9 14.8a3.6 3.6 0 0 0 6 0" stroke-opacity=".85"/>`),
   // A sliced atlas: the grid, with one cell picked out.
   tileset: glyph('twoD', c => `<rect x="3.5" y="3.5" width="17" height="17" rx="2" fill="${c}" fill-opacity=".2"/><path d="M9 3.5v17M14.5 3.5v17M3.5 9h17M3.5 14.5h17" stroke-opacity=".55"/><rect x="9" y="9" width="5.5" height="5.5" fill="${c}" fill-opacity=".45" stroke="none"/>`),
   // A raw picture: the photo frame, unadorned. Kept as the old texture glyph so an existing project's

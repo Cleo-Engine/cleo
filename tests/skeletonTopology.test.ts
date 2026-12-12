@@ -235,7 +235,7 @@ function nodeSkin(nodes: { name: string; parent?: number }[], jointNodes: number
 
 describe('skeletonTopology — climbing through non-joint ancestors', () => {
     it('leaves a clean rig untouched (every parent is already a joint)', () => {
-        // The overwhelmingly common case: a Blender-exported glTF. Must behave exactly as before.
+        // The overwhelmingly common case: a glTF whose joints parent joints. Must behave exactly as before.
         const t = skeletonTopology(nodeSkin(
             [{ name: 'Hips' }, { name: 'Spine', parent: 0 }, { name: 'Head', parent: 1 }], [0, 1, 2]));
 

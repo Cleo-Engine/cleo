@@ -140,7 +140,7 @@ water is deep.
 
 ## Flow bake
 
-A simulation of the water itself, the way Unreal's baked river simulation works: **Bake flow** runs the
+A simulation of the water itself: **Bake flow** runs the
 shallow-water equations over the ground until the water settles, and every water in the system then draws
 what was found: where the water really stands and how high, currents that bend with the banks and round a
 rock, wakes and eddies behind it, water speeding over a shallow bar and piling up before a narrows, and foam

@@ -51,7 +51,7 @@ struct VertexOutput {
     @location(1) objPos: vec3<f32>,
 };
 
-const MAX_BONES: i32 = 100;
+const MAX_BONES: i32 = 1024;   // objectData.ts MAX_SKIN_JOINTS
 const MAX_BONE_INFLUENCE: i32 = 4;
 
 // The caster's world matrix and bone palette come from the per-object table (chunks/objectData.wgsl).

@@ -530,7 +530,7 @@ export default class SandboxNpcNode extends SandboxCharacterNode {
 
     /**
      * It never dies: health kept full, a body down too long got up, one reacting too long put back on its feet. A
-     * get-up under way is no reaction stuck: its clip (eight seconds of Mixamo's) is let finish, or the NPC was put
+     * get-up under way is no reaction stuck: its clip (eight seconds of motion capture) is let finish, or the NPC was put
      * back on its feet, and moving, while it still climbed up.
      */
     private _keepAlive(delta: number): void {

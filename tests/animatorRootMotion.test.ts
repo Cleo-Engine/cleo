@@ -258,7 +258,7 @@ describe('Animator — root motion', () => {
     });
 });
 
-// A Mixamo rig keeps its bones in centimetres under an `Armature` node scaled 0.01, so the root's channel
+// A rig exported in centimetres keeps its bones under an `Armature` node scaled 0.01, so the root's channel
 // says 100 for a one-metre step. Read raw, root motion threw the character a hundred times too far — the
 // Hollow Keep enemies' death clip launched their bodies across the map.
 describe('Animator — root motion units', () => {

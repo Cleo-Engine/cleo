@@ -6,7 +6,7 @@ unified Y-sorted 2D draw pass, and sprites instead of meshes.
 Make one with **+ Add ▸ 2D Scene** in the Assets panel or **File ▸ New 2D Scene**: it starts with a
 [Camera 2D](#camera-2d) at the project's pixels per unit (**Project ▸ 2D**), no sun, and opens in the 2D view. An
 existing scene switches in [Scene settings](scene-authoring.md#scene-settings). The
-[Duskwell example](duskwell-example.md) is a small metroidvania made with everything on this page.
+[Duskwell example](duskwell-example.md) is a small 2D action platformer made with everything on this page.
 
 ## Tilesets
 
@@ -111,8 +111,8 @@ a texture slot like the atlas's, and the card's badge says how lit sprites from 
   outputs): the effect rendered six more times, lit from its right, top and back, and from its left,
   bottom and front. A lit sprite blends them by each light's direction, so the side facing the sun is
   bright, the far side dark, a back-lit edge glows and a fire below lights the underside: the effect is
-  relit by the scene's own lights, its self-shadowing baked in. This is the six-way lighting of Unity's
-  VFX Graph, and the maps are the same.
+  relit by the scene's own lights, its self-shadowing baked in. This is six-way lighting, and the maps
+  follow its common layout.
 - **Normal** and **ORM** — a surface, for liquids and anything solid: a tangent-space normal map (OpenGL
   convention: R right, G up, B toward the viewer) and an optional ORM map (R occlusion, G roughness,
   B metallic). The atlas is then the base colour. The FX Creator bakes all three for a liquid (**Bake ▸
@@ -142,7 +142,7 @@ Terrains (Wang sets), where the engine picks the right tile from the neighbours:
 four sides), **Corner** (the four corners) or **Blob** (all eight, the 47-tile sets); changing the kind keeps the
 sides and corners both kinds have.
 
-A terrain is authored on its tiles, the way Godot paints them. Turn on **Paint bits** (the square split three by
+A terrain is authored on its tiles. Turn on **Paint bits** (the square split three by
 three) and the atlas shows each tile split the same way, in the terrain's colour: click a tile's **middle** to add
 it to the terrain or take it out, and click its **sides and corners** to mark which of its neighbours are the
 same terrain. A tile of another terrain clicked this way joins this one. **Esc**, or the button again, stops.

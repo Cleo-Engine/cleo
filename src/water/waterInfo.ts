@@ -1,8 +1,8 @@
 import { YIELD_BELOW, waterColumnAt, type ResolvedWaterShape, type WaterColumn } from '../physics/water/waterColumn';
 
-// The WATER INFO grid of a Water node: what the surface renderer reads per point (Unreal's Water Zone "water
-// info texture"). Built here analytically from the shapes and the landscape under them; a bake
-// (water/bake/) replaces it with the shallow-water simulation's settled flow, height and foam.
+// The WATER INFO grid of a Water node: what the surface renderer reads per point. Built here analytically from
+// the shapes and the landscape under them; a bake (water/bake/) replaces it with the shallow-water simulation's
+// settled flow, height and foam.
 //
 // Two RGBA float layers over the same XZ grid:
 //   info0: resting surface height (world), flow x, flow z (m/s), shore distance (m; < 0 = dry)

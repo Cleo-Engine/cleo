@@ -27,7 +27,7 @@ import { playSaveStore, type PlaySavesConfig } from "./saves/playSaves";
 import { dimensionLookPatch, overlayDimensionOf } from "../utils/sceneDimension";
 import { bringAutoloads, clearAutoloads, CleoEngine, Scene, InputSystem, DEFAULT_INPUT_MAP, parseInputMap, cloneInputMap, Model, Geometry, Material, TerrainMaterial, FOLIAGE_STARTER, Terrain, allTerrainFoliageRules, Node, ModelNode, CameraNode, AnimatedModel, TextureManager, AudioManager, Logger, Loader, buildBoneMapping, mappingReport, retargetAnimation, describeRetarget, setGameHost, registerTemplates, registerAssetTable, disposeModelSubtree, foliageRuleKey, assetGraph, assetKey, markEditorOwned, isEditorOwnedName, LandscapeNode, UIRootNode, isUINodeType } from "cleo";
 import type { SceneChange, TerrainFoliageRule, InputMap, LoadProgressListener, RenderSettings, AudioProjectSettings } from "cleo";
-import { defaultAudioProjectSettings, surfaceLibrary, RENDER_2D_DEFAULTS, RENDER_3D_DEFAULTS } from "cleo";
+import { defaultAudioProjectSettings, surfaceLibrary, faceLibrary, FaceNode, RENDER_2D_DEFAULTS, RENDER_3D_DEFAULTS } from "cleo";
 import { useAudioSettings } from "./hooks/useAudioSettings";
 import EventEmitter from "@cleo/app-kit/utils/eventEmitter";
 import { createEmptyScene, createEmpty2DScene, ensureEditorCamera, editorViewCamera } from './demoScene/createEmptyScene';
@@ -57,8 +57,9 @@ import { getScreenMaterialIds, applyScreenMaterials } from "../utils/screenMater
 import { TerrainMaterialAsset, buildTerrainMaterialAsset, parseTerrainMaterialAsset, applyTerrainMaterialToLayer, collectTerrainMaterialTextureIds, syncSlotMaterialInTerrain, withSyncedSlotMaterial, syncLandscapeMaterialLayers } from "../utils/terrainMaterials";
 import { buildFoliageRuleFromModelAsset } from "../utils/foliageRules";
 import { runtimeReactionSets, reactionsUsePose } from '../utils/reactionSets';
-import { ModelAsset, ModelLodDef, MODEL_ID_VAR, buildModelAsset, instantiateModelAsset, separateSubModels, mergeSubModels, groupSubModels, recenterIfOffOrigin, rescaleLodDistances, nodeJsonHasSkinnedModel, lodLevelJson, nodeJsonHasModel, modelIdOf, refreshModelClips, assetWithClipAdded, assetWithClipRenamed, assetWithClipRemoved, assetWithClipRootMotion, assetWithBoneNames, assetWithIkRig, assetWithSockets, assetWithRagdollProfile, assetWithReactionSets, flattenModelAsset, skinnedModelJsonOf, skinnedModelJsonsOf, assetWithoutEmbeddedClips, modelAssetHasLodBehavior, modelInstanceShape, applyModelTransformDelta, readModelBaseTrs, modelNodeOf, LOD_CULL_MARGIN, DEFAULT_IMPOSTOR_DISTANCE, buildPartsAsset, uniqueModelName, lodLevelMaterialLinks, withLevelLinks, type ModelPart } from "../utils/models";
+import { ModelAsset, ModelLodDef, MODEL_ID_VAR, buildModelAsset, instantiateModelAsset, separateSubModels, mergeSubModels, groupSubModels, recenterIfOffOrigin, centerOnOrigin, rescaleLodDistances, nodeJsonHasSkinnedModel, lodLevelJson, nodeJsonHasModel, modelIdOf, refreshModelClips, assetWithClipAdded, assetWithClipRenamed, assetWithClipRemoved, assetWithClipRootMotion, assetWithBoneNames, assetWithIkRig, assetWithSockets, assetWithRagdollProfile, assetWithReactionSets, flattenModelAsset, skinnedModelJsonOf, skinnedModelJsonsOf, assetWithoutEmbeddedClips, modelAssetHasLodBehavior, modelInstanceShape, applyModelTransformDelta, readModelBaseTrs, modelNodeOf, LOD_CULL_MARGIN, DEFAULT_IMPOSTOR_DISTANCE, buildPartsAsset, uniqueModelName, lodLevelMaterialLinks, withLevelLinks, type ModelPart } from "../utils/models";
 import { assetMorphDefaults, defaultsFor } from "./morphs/morphRows";
+import { applyFaceLinks, assetWithFaceLink, curvesAsControls, importedFaceLink, migrateOldFaces } from "./face/faceAssets";
 import { downscaleTextures, levelTextureIds, maskTextureIds } from "../utils/lodTextures";
 import { detachForeignChildren, reattachForeignChildren } from "../utils/foreignChildren";
 import { ScriptAsset, ScriptBaseType, BASE_CLASS, SCRIPT_ID_VAR, buildScriptAsset, applyScriptAsset, unlinkScript, getScriptIdOf, defaultScriptClass, defaultScriptModule, seedScriptFields, scriptKindOf, scriptKindOfAsset, SCRIPT_REFLECT_VERSION } from "../utils/scripts";
@@ -73,6 +74,7 @@ import { AiBrainAsset, AiBrainKind, buildAiBrainAsset, reembedBrains, detachBrai
 import { ParticleSystemAsset, buildParticleSystemAsset, reembedParticleSystems, detachParticleSystem } from "../utils/particleSystems";
 import { SequenceAsset, buildSequenceAsset, detachSequence, reembedSequences } from "../utils/sequenceAssets";
 import type { SurfaceAsset } from "../utils/surfaces";
+import { readFaceAsset, runtimeFaces, type FaceAsset } from "../utils/faces";
 import { detachMusic, type MusicAsset } from "../utils/musicAssets";
 import { detachDialogue, type DialogueAsset } from "../utils/dialogueAssets";
 import { detachSpriteAnim, readSpriteAnimAsset, type SpriteAnimAsset } from "../utils/spriteAnimAssets";
@@ -136,7 +138,7 @@ import {
 } from "../utils/sceneStorage";
 import { resyncScene, reinstantiate, applyModelRigData, keepOwnMaterials } from "../utils/sceneResync";
 import { migrateSceneSprites } from "../utils/spriteMigration";
-import { captureAnimationState, restoreAnimationState } from "../utils/placedAnimation";
+import { captureAnimationState, captureFaceHeld, restoreAnimationState, restoreFaceHeld } from "../utils/placedAnimation";
 import { buildAssetHashes, hashAsset, AssetLibs, ASSET_HASH_VERSION } from "../utils/assetHash";
 import {
   collectReferencedMaterialIds, collectReferencedModelIds, collectReferencedTemplateIds,
@@ -191,6 +193,7 @@ import { useAiBrainEditor } from './hooks/useAiBrainEditor';
 import { useParticleSystemEditor } from './hooks/useParticleSystemEditor';
 import { useSequenceEditor } from './hooks/useSequenceEditor';
 import { useSurfaceEditor } from './hooks/useSurfaceEditor';
+import { useFaceEditor } from './hooks/useFaceEditor';
 import { useMusicEditor } from './hooks/useMusicEditor';
 import { useDialogueEditor } from './hooks/useDialogueEditor';
 import { useSpriteAnimEditor } from './hooks/useSpriteAnimEditor';
@@ -615,6 +618,24 @@ const EngineContext = createContext<{
   saveSurface: (asset: SurfaceAsset) => void;
   /** SurfaceEditorProvider hands its Apply back here, so Ctrl+S and Save All reach a surface tab. */
   registerSurfaceApply: (reg: { tabId: string; apply: () => void } | null) => void;
+  // Faces (`.face`: how one kind of head makes the face controls; named by id by Face nodes, models and skeletons)
+  faces: FaceAsset[];
+  addFace: (f: FaceAsset) => void;
+  /** Drops the library entry, clears what names it in every live scene (Automatic takes over there) and closes its tabs. */
+  removeFace: (id: string) => void;
+  updateFace: (id: string, f: FaceAsset) => void;
+  /** The face the active tab edits, or null when the active tab is not a face tab. */
+  editingFaceId: string | null;
+  /** Open (or focus) a face's tab, minting a new one (named `name`) when called with no id. Returns the asset. */
+  enterFaceEditor: (id?: string, adoptTabId?: string, name?: string) => FaceAsset | undefined;
+  /** Persist an edited face (the game's face library follows). */
+  saveFace: (asset: FaceAsset) => void;
+  /** Try the open face tab's face on another model. */
+  setFacePreviewModel: (tabId: string, modelId: string) => void;
+  /** The model a face tab tries its face on, if any. */
+  facePreviewModelId: (tabId: string) => string | undefined;
+  /** FaceEditorProvider hands its Apply back here, so Ctrl+S and Save All reach a face tab. */
+  registerFaceApply: (reg: { tabId: string; apply: () => void } | null) => void;
   // Music (`.music`: adaptive music, embedded into Music nodes like a sequence into Sequence nodes)
   musicAssets: MusicAsset[];
   addMusicAsset: (m: MusicAsset) => void;
@@ -1041,6 +1062,16 @@ const EngineContext = createContext<{
     enterSurfaceEditor: () => undefined,
     saveSurface: () => {},
     registerSurfaceApply: () => {},
+    faces: [],
+    addFace: () => {},
+    removeFace: () => {},
+    updateFace: () => {},
+    editingFaceId: null,
+    enterFaceEditor: () => undefined,
+    saveFace: () => {},
+    setFacePreviewModel: () => {},
+    facePreviewModelId: () => undefined,
+    registerFaceApply: () => {},
     musicAssets: [],
     addMusicAsset: () => {},
     removeMusicAsset: () => {},
@@ -2282,6 +2313,44 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     for (const open of tabsRef.current.filter(t => t.kind === 'spriteAnim' && t.spriteAnimId === id)) removeTabById(open.id);
   };
 
+  // FACES. Named by id, never copied, like surfaces: a Face node names the one it uses, a placed model links the one its
+  // morphs follow and a skeleton names its default, and the game resolves them through `faceLibrary` (kept in step
+  // below), so a saved edit shows at once.
+  const [faces, setFaces] = useState<FaceAsset[]>([]);
+  const facesLoadedRef = useRef(false);
+  useEffect(() => {
+    (async () => {
+      try {
+        const list = await idbGet<unknown[]>(libKey('faces'));
+        const read = (list ?? []).map(readFaceAsset).filter((f): f is FaceAsset => !!f);
+        if (read.length) setFaces(prev => prev.length ? prev : read);
+      } catch (e) { console.warn('Failed to load faces:', e); }
+      finally { facesLoadedRef.current = true; }
+    })();
+  }, []);
+  usePersistedLibrary(libKey('faces'), faces, facesLoadedRef);
+
+  const facesRef = useRef<FaceAsset[]>([]);
+  facesRef.current = faces;
+
+  // The ref too, at once: what adds a face often opens it, or links a model to it, before the state lands.
+  const addFace = (f: FaceAsset) => { facesRef.current = [...facesRef.current, f]; setFaces(prev => [...prev, f]); };
+  const updateFace = (id: string, f: FaceAsset) => setFaces(prev => prev.map(x => x.id === id ? f : x));
+  const removeFace = (id: string) => {
+    setFaces(prev => prev.filter(x => x.id !== id));
+    facesRef.current = facesRef.current.filter(x => x.id !== id);
+    // What named it falls back to Automatic: the links in the live scenes are cleared rather than left dangling.
+    let changed = false;
+    for (const scene of liveScenes()) {
+      for (const node of scene.nodes) {
+        if (node.faceAsset === id) { node.faceAsset = null; changed = true; }
+        if (node instanceof FaceNode && node.asset === id) { node.asset = null; changed = true; }
+      }
+    }
+    if (changed) eventEmitter.current.emit('SCENE_CHANGED');
+    for (const open of tabsRef.current.filter(t => t.kind === 'face' && t.faceId === id)) removeTabById(open.id);
+  };
+
   // LANDSCAPE GEOMETRY. A landscape's shape as an asset: a scene's landscape LINKS one (terrain.geometryLink) and keeps
   // its own sculpting and paint as a difference, so a new revision -- the World Creator publishing again -- is taken
   // in with those edits on top (utils/landscapeGeometry.ts). Few and large: the whole list is one key.
@@ -2916,7 +2985,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     const flags = [templatesLoadedRef, materialsLoadedRef, terrainMaterialsLoadedRef, modelsLoadedRef, scriptAssetsLoadedRef,
       animationFieldsLoadedRef, animationsLoadedRef, rigsLoadedRef, scenesLoadedRef, imagesLoadedRef, texturesLoadedRef,
       audioSourcesLoadedRef, soundSamplesLoadedRef, aiBrainsLoadedRef, particleSystemsLoadedRef, sequencesLoadedRef, surfacesLoadedRef, musicAssetsLoadedRef, dialogueAssetsLoadedRef, spriteAnimAssetsLoadedRef, landscapeGeometriesLoadedRef, animControllersLoadedRef,
-      boneMasksLoadedRef, poseAssetsLoadedRef];
+      boneMasksLoadedRef, poseAssetsLoadedRef, facesLoadedRef];
     const step = bootLoadRef.current.step('libraries').start();
     const timer = window.setInterval(() => {
       const ready = flags.filter(f => f.current).length;
@@ -2950,6 +3019,16 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     if (!librariesRead || assetsLoaded) return;
     try { migrateMaterialLibraries(); }
     catch (e) { Logger.error(`Material instances: the libraries were left as they were (${e})`, 'Studio'); }
+    // Faces carried by models and skeletons from before faces were assets become face assets and links.
+    try {
+      const moved = migrateOldFaces(modelsRef.current, rigsRef.current);
+      if (moved) {
+        modelsRef.current = moved.models; setModels(moved.models);
+        rigsRef.current = moved.rigs; setRigs(moved.rigs);
+        facesRef.current = [...facesRef.current, ...moved.created]; setFaces(prev => [...prev, ...moved.created]);
+        Logger.info(`Moved ${moved.created.length} face${moved.created.length === 1 ? '' : 's'} onto face assets`, 'Studio');
+      }
+    } catch (e) { Logger.error(`Faces: the libraries were left as they were (${e})`, 'Studio'); }
     setAssetsLoaded(true);
   }, [librariesRead, assetsLoaded]);
 
@@ -3132,6 +3211,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
         case 'particleSystem': return particleSystemsRef.current.some(p => p.id === id);
         case 'sequence': return sequencesRef.current.some(q => q.id === id);
         case 'surface': return surfacesRef.current.some(s => s.id === id);
+        case 'face': return facesRef.current.some(f => f.id === id);
         case 'music': return musicAssetsRef.current.some(m => m.id === id);
         case 'dialogue': return dialogueAssetsRef.current.some(d => d.id === id);
         case 'spriteAnim': return spriteAnimAssetsRef.current.some(a => a.id === id);
@@ -3353,6 +3433,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
   const editingParticleSystemId = activeTab.kind === 'particleSystem' ? (activeTab.particleSystemId ?? null) : null;
   const editingSequenceId = activeTab.kind === 'sequence' ? (activeTab.sequenceId ?? null) : null;
   const editingSurfaceId = activeTab.kind === 'surface' ? (activeTab.surfaceId ?? null) : null;
+  const editingFaceId = activeTab.kind === 'face' ? (activeTab.faceId ?? null) : null;
   const editingMusicId = activeTab.kind === 'music' ? (activeTab.musicId ?? null) : null;
   const editingDialogueId = activeTab.kind === 'dialogue' ? (activeTab.dialogueId ?? null) : null;
   const editingSpriteAnimId = activeTab.kind === 'spriteAnim' ? (activeTab.spriteAnimId ?? null) : null;
@@ -3430,6 +3511,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     particleSystems: particleSystemsRef.current,
     sequences: sequencesRef.current,
     surfaces: surfacesRef.current,
+    faces: facesRef.current,
     musicAssets: musicAssetsRef.current,
     dialogueAssets: dialogueAssetsRef.current,
     spriteAnimAssets: spriteAnimAssetsRef.current,
@@ -4184,7 +4266,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
         });
 
         // A second import of the same file should link the existing asset, not make a byte-identical twin —
-        // matched on clip CONTENT, since the same Mixamo download is routinely renamed between imports.
+        // matched on clip CONTENT, since the same download is routinely renamed between imports.
         const existing = findEquivalentAnimation(animationsRef.current, namedClips as any);
         // Give the source skeleton an identity at IMPORT, not only in the migration. The v1->v2 lesson is
         // written into the comment above: a one-shot pass while the importer keeps producing the old shape
@@ -4413,6 +4495,8 @@ export function EngineProvider(props: { children: React.ReactNode }) {
       case 'sequence': return !!tab.sequenceId && sequencesRef.current.some(q => q.id === tab.sequenceId);
       // A surface tab is two sound choices over the record: only the asset must exist.
       case 'surface': return !!tab.surfaceId && surfacesRef.current.some(s => s.id === tab.surfaceId);
+      // So is a face tab: the face's controls over the record.
+      case 'face': if (assetId) enterFaceEditor(assetId, tab.id); break;
       // A music tab is the music's arrangement over the record: only the asset must exist.
       case 'music': return !!tab.musicId && musicAssetsRef.current.some(m => m.id === tab.musicId);
       // A dialogue tab is the lines over the record: only the asset must exist.
@@ -5088,6 +5172,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
         // The animation state machine is authored onto the PLACED node and never stored in the asset, so a
         // rebuild would replace a configured character with a bare one. Same reasoning as spawnOnStart above.
         const animation = captureAnimationState(inst);
+        const faceHeld = captureFaceHeld(inst);
         // What the asset's own root transform said when this copy was built. Restoring `pos/rot/scl` below
         // is right for where the user put the copy and wrong for a change the MODEL made to its root
         // transform — the two share one slot — so the difference is re-applied on top afterwards.
@@ -5125,6 +5210,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
           newNode.spawnOnStart = spawnOnStart;
           newNode.saved = saved;
           restoreAnimationState(newNode, animation);
+          restoreFaceHeld(newNode, faceHeld);
           reattachForeignChildren(newNode, foreign);
           // A LOD-wrapped asset keeps its root transform on the wrapper's child 0, so the edit already
           // arrives through the child and applying it here as well would double it.
@@ -5523,6 +5609,8 @@ export function EngineProvider(props: { children: React.ReactNode }) {
         // Morph defaults are not structural (no rebuild): pushed to the placed copies in place.
         const morphDefaults = assetMorphDefaults(asset.nodeJson);
         propagateModelClips(tab.modelId!, m => { if (m.morphTargets) m.morphDefaults = defaultsFor(morphDefaults, m.morphTargets.names); });
+        // So is its face link: every placed copy's root takes the face the asset follows now.
+        for (const scene of liveScenes(activeTabId)) applyFaceLinks(scene.root, modelsRef.current, rigsRef.current);
         syncFoliageRulesForModel(asset, tab.id);
         // Levels are references, so this mesh may be a LOD of others whose placed instances embed a copy of
         // what was just edited. Refresh those too.
@@ -6040,6 +6128,12 @@ export function EngineProvider(props: { children: React.ReactNode }) {
   const { enterSurfaceEditor, saveSurface } = useSurfaceEditor({
     surfacesRef, tabsRef, setTabs, addSurface, updateSurface, setActiveTab, commitTab, clearTabDirty,
   });
+  // ---- Faces -----------------------------------------------------------------------------------------
+  const facePreviewModelId = (tabId: string) => tabRuntimeRef.current.get(tabId)?.previewModelId;
+  const { enterFaceEditor, saveFace, setFacePreviewModel } = useFaceEditor({
+    facesRef, tabsRef, setTabs, addFace, updateFace, setActiveTab, commitTab, clearTabDirty,
+    instanceRef, tabRuntimeRef, dirtyArmedRef, eventEmitter, withoutDirty, modelsRef, materialsRef, animationsRef, rigsRef,
+  });
   // ---- Music -----------------------------------------------------------------------------------------
   const { enterMusicEditor, saveMusicAsset, linkMusicAssetToNode } = useMusicEditor({
     musicAssetsRef, tabsRef, setTabs, addMusicAsset, updateMusicAsset, setActiveTab, commitTab, clearTabDirty,
@@ -6058,6 +6152,16 @@ export function EngineProvider(props: { children: React.ReactNode }) {
   });
   // The game's surface library follows Studio's (and the project's default), so a Play hears what is authored.
   useEffect(() => { surfaceLibrary.configure(surfaces, audioSettings.defaultSurface); }, [surfaces, audioSettings.defaultSurface]);
+  // The game's face library follows Studio's, each pose binding's bones taken from the pose it names, so a Play (and
+  // every Face node in Studio) shows the saved faces and an edit to a pose reaches the faces that bind it.
+  useEffect(() => { faceLibrary.set(runtimeFaces(faces, poseAssets)); }, [faces, poseAssets]);
+  // A skeleton's default face is a link too: a model naming none of its own follows it, so the placed copies in the
+  // open scenes take a changed default at once (a link is not structural: nothing rebuilds).
+  useEffect(() => {
+    if (!assetsLoaded) return;
+    withoutDirty(() => { for (const scene of liveScenes()) applyFaceLinks(scene.root, modelsRef.current, rigs); });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rigs, assetsLoaded]);
 
   // ---- Texture editor --------------------------------------------------------------------------------
   const { enterSoundEditor, saveSoundSample, previewSoundSettings } = useSoundEditor({
@@ -6172,6 +6276,21 @@ export function EngineProvider(props: { children: React.ReactNode }) {
         // migration, which moves them later). The skeleton is the only clip owner now, so they go there at
         // once: left on the model they would be read by nothing and the character would import clip-less.
         const { animationIds: lifted = [], ...model } = asset as ModelAsset & { animationIds?: string[] };
+        // Its face: the one it names, else an existing face that fits its morph names (a second head from the same
+        // generator shares it), else a new one made from them (features/face/faceAssets.ts).
+        const faced = importedFaceLink(model as ModelAsset, facesRef.current);
+        if (faced.created) {
+          addFace(faced.created);
+          placeAssetsIn(layout.base, 'face', [faced.created.id]);
+        }
+        const face = faced.link ? facesRef.current.find(f => f.id === faced.link) : undefined;
+        // Its clips' morph curves that the face makes from one morph alone become that control's: the clip then
+        // plays on every face, not only on heads with these morph names.
+        if (face && lifted.length) {
+          animLib = animLib.map(a => (lifted.includes(a.id) ? { ...a, clips: curvesAsControls(a.clips, face) } : a));
+          animationsRef.current = animLib;
+          setAnimations(animLib);
+        }
         if (rig && lifted.length) {
           let owner = rigsRef.current.find(x => x.id === rig.id) ?? rig;
           for (const id of lifted) owner = withAnimationRef(owner, id);
@@ -6181,7 +6300,8 @@ export function EngineProvider(props: { children: React.ReactNode }) {
           animationsRef.current = animLib;
           setAnimations(animLib);
         }
-        const stored: ModelAsset = { ...(rig ? { ...model, rigId: rig.id } : model), ...(provenance ? { provenance } : {}) };
+        const unfaced: ModelAsset = { ...(rig ? { ...model, rigId: rig.id } : model), ...(provenance ? { provenance } : {}) };
+        const stored = assetWithFaceLink(unfaced, faced.link);
         placeAssetsIn(layout.base, 'model', [stored.id]);
         // Every texture it reads, into its material's folder or Shared (one none of its materials reads goes to Shared).
         for (const t of stored.textureIds ?? []) relocateAssets(layout.textureFolder(t), 'texture', [t]);
@@ -6236,8 +6356,8 @@ export function EngineProvider(props: { children: React.ReactNode }) {
             setStage(i, 'skipped', 'Cancelled');
             continue;
           }
-          // Nothing to draw: an animation-only file (Mixamo without skin). Its clips go through the animation
-          // import once this one is done, which matches them to a skeleton and asks first.
+          // Nothing to draw: an animation-only file (a motion downloaded without its skin). Its clips go through
+          // the animation import once this one is done, which matches them to a skeleton and asks first.
           if (e instanceof NoMeshError && bundle.files.some(f => /\.(gltf|glb|fbx)$/i.test(f.name))) {
             setStage(i, 'skipped', 'No mesh: imported as animation');
             animationOnly.push(...bundle.files);
@@ -6411,9 +6531,11 @@ export function EngineProvider(props: { children: React.ReactNode }) {
           setStage(i, 'done', summary);
           Logger.info(`Imported "${bundle.name}" as ${summary}`, 'Studio');
         } else {
-          // A file that places the model far from the origin (a scene placement baked into its root
-          // matrix) would otherwise open as an empty model tab and drop out of sight when placed.
-          if (recenterIfOffOrigin(root, children))
+          // Centred on the origin when the review asked; otherwise only a file that places the model far from
+          // it (a scene placement baked into its root matrix), which would open as an empty model tab and drop
+          // out of sight when placed.
+          if (decision.center) centerOnOrigin(root, children);
+          else if (recenterIfOffOrigin(root, children))
             Logger.info(`Re-centred "${bundle.name}": the file placed it away from the origin`, 'Import');
           // Collapse the import's holder into its single ModelNode, so a one-part model is ONE row in the
           // Scene panel instead of two identically-named ones. A multi-part model keeps its holder.
@@ -7122,9 +7244,10 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     }
     eventEmitter.current.emit('TEXTURES_CHANGED');
     eventEmitter.current.emit('SCENE_CHANGED');
-    // Animation tabs select via the skeleton tree (SELECT_JOINT), not the mesh, so start with none.
+    // Animation tabs select via the skeleton tree (SELECT_JOINT), not the mesh, so start with none; a face tab edits
+    // the face, not its preview character, whose selection outline would only frame the face being looked at.
     if (!sameScene)
-      eventEmitter.current.emit('SELECT_NODE', (runtime && tab.kind !== 'stateMachine' && tab.kind !== 'animation') ? runtime.rootId : null);
+      eventEmitter.current.emit('SELECT_NODE', (runtime && tab.kind !== 'stateMachine' && tab.kind !== 'animation' && tab.kind !== 'face') ? runtime.rootId : null);
     // Last: everything above stops Sequencer previews (the tab switch, the 2D/3D re-rig), so a Sequencer tab
     // applies its preview only once the tab is fully in place.
     eventEmitter.current.emit('TAB_APPLIED', tab.id);
@@ -7171,7 +7294,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
         markTabDirty(SCENE_TAB_ID, describeChange(e));
         return;
       }
-      // A music, dialogue, surface or sound tab edits an asset, never a scene: its provider marks it unsaved itself
+      // A music, dialogue, surface, face or sound tab edits an asset, never a scene: its provider marks it unsaved itself
       // (an edit of its working copy), and the scene it shows behind it is the open scene. A change to that scene is
       // the scene tab's, as in a Sequencer tab; before this, any such change (an agent's edit, a panel's
       // "something changed") marked the asset's tab unsaved, the moment it was saved too.
@@ -7311,7 +7434,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
   // ---- Saving: one action per tab, plus Save All ------------------------------------------------
   const {
     registerAnimationApply, registerTilesetApply, registerTextureApply, registerSoundApply,
-    registerAiBrainApply, registerSurfaceApply, registerMusicApply, registerDialogueApply, registerSpriteAnimApply, registerParticleSystemApply, registerRigApply, registerSequenceApply, saveTabById, runSave,
+    registerAiBrainApply, registerSurfaceApply, registerFaceApply, registerMusicApply, registerDialogueApply, registerSpriteAnimApply, registerParticleSystemApply, registerRigApply, registerSequenceApply, saveTabById, runSave,
     saveActiveTab, saveAll, saveProjectToStorage,
   } = useSaving({
     tabsRef, dirtyTabsRef, activeTabIdRef, setSavingState,
@@ -7565,6 +7688,8 @@ export function EngineProvider(props: { children: React.ReactNode }) {
       load.step('resync').done(relinked ? 'updated' : 'up to date');
       load.step('finish').start();
       showBindPoseForSkinnedModels(scene);
+      // A face link is not structural, so a copy saved before its asset's link changed takes the new one here.
+      withoutDirty(() => applyFaceLinks(scene.root, modelsRef.current, rigsRef.current));
       // Same tab id, different document: every undo step and baseline refers to the tree just replaced.
       eventEmitter.current.emit('HISTORY_RESET', SCENE_TAB_ID);
 
@@ -8832,6 +8957,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     addParticleSystem, removeParticleSystem, updateParticleSystem,
     addSequence, removeSequence, updateSequence,
     addSurface, removeSurface, updateSurface,
+    addFace, removeFace, updateFace,
     addMusicAsset, removeMusicAsset, updateMusicAsset,
     addDialogueAsset, removeDialogueAsset, updateDialogueAsset,
     addSpriteAnimAsset, removeSpriteAnimAsset, updateSpriteAnimAsset,
@@ -8846,10 +8972,10 @@ export function EngineProvider(props: { children: React.ReactNode }) {
   });
   const assetLibraryValue = useMemo<AssetLibraryContextValue>(() => ({
     templates, materials, terrainMaterials, models, scriptAssets, animationFields, animations, rigs, tilesets, aiBrains,
-    particleSystems, sequences, surfaces, musicAssets, dialogueAssets, spriteAnimAssets, landscapeGeometries, animControllers, boneMasks, poseAssets,
+    particleSystems, sequences, surfaces, faces, musicAssets, dialogueAssets, spriteAnimAssets, landscapeGeometries, animControllers, boneMasks, poseAssets,
     images, textures, audioSources, soundSamples, assetsLoaded, ...libraryActions,
   }), [templates, materials, terrainMaterials, models, scriptAssets, animationFields, animations, rigs, tilesets, aiBrains,
-       particleSystems, sequences, surfaces, musicAssets, dialogueAssets, spriteAnimAssets, landscapeGeometries, animControllers, boneMasks, poseAssets,
+       particleSystems, sequences, surfaces, faces, musicAssets, dialogueAssets, spriteAnimAssets, landscapeGeometries, animControllers, boneMasks, poseAssets,
        images, textures, audioSources, soundSamples, assetsLoaded, libraryActions]);
 
   const documentActions = useStableActions({
@@ -8905,6 +9031,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     registerParticleSystemApply,
     enterSequenceEditor, saveSequence, linkSequenceToNode, extractSequenceFromNode, registerSequenceApply,
     enterSurfaceEditor, saveSurface, registerSurfaceApply,
+    enterFaceEditor, saveFace, registerFaceApply, setFacePreviewModel, facePreviewModelId,
     enterMusicEditor, saveMusicAsset, linkMusicAssetToNode, registerMusicApply,
     enterDialogueEditor, saveDialogueAsset, linkDialogueAssetToNode, registerDialogueApply,
     enterSpriteAnimEditor, saveSpriteAnimAsset, linkSpriteAnimAssetToNode, registerSpriteAnimApply,
@@ -8923,6 +9050,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     editingParticleSystemId,
     editingSequenceId,
     editingSurfaceId,
+    editingFaceId,
     editingMusicId,
     editingDialogueId,
     editingSpriteAnimId,
@@ -8939,7 +9067,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     editingTemplateName, editingTemplateVariant, templateRootId, editingMaterialName,
     editingTerrainMaterialName, editingTerrainMaterialNode,
     stateMachineTargetId, stateMachineSourceId, stateMachineSourceScene, pendingAnimationImport, pendingRigPick,
-    editingAnimationFieldId, animationFieldTargetId, editingSoundId, editingAiBrainId, editingParticleSystemId, editingSequenceId, editingSurfaceId, editingMusicId, editingDialogueId, editingSpriteAnimId, editingRigId,
+    editingAnimationFieldId, animationFieldTargetId, editingSoundId, editingAiBrainId, editingParticleSystemId, editingSequenceId, editingSurfaceId, editingFaceId, editingMusicId, editingDialogueId, editingSpriteAnimId, editingRigId,
     editingAnimationId,
     activeTab, modelSessions, pendingModelImport, sessionActions,
   ]);
@@ -9145,6 +9273,16 @@ export function EngineProvider(props: { children: React.ReactNode }) {
       enterSurfaceEditor,
       saveSurface,
       registerSurfaceApply,
+      faces,
+      addFace,
+      removeFace,
+      updateFace,
+      editingFaceId,
+      enterFaceEditor,
+      saveFace,
+      setFacePreviewModel,
+      facePreviewModelId,
+      registerFaceApply,
       musicAssets,
       addMusicAsset,
       removeMusicAsset,

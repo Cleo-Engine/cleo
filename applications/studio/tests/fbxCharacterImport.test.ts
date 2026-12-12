@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from 'fs';
 import { join } from 'path';
 import { runImportJob } from '../src/workers/importJobs';
 
-// A real Mixamo character through the worker's .fbx route: examples/assets/Ch05_nonPBR.fbx, 120 MB,
+// A real downloaded character through the worker's .fbx route: examples/assets/Ch05_nonPBR.fbx, 120 MB,
 // three skinned meshes, twelve embedded PNGs. Skipped when the file is not in the checkout.
 //
 // It pins the three things that went wrong importing it:
@@ -16,7 +16,7 @@ import { runImportJob } from '../src/workers/importJobs';
 const FILE = join(__dirname, '..', '..', '..', 'examples', 'assets', 'Ch05_nonPBR.fbx');
 const present = existsSync(FILE);
 
-describe.skipIf(!present)('importing a Mixamo FBX character', () => {
+describe.skipIf(!present)('importing a real skinned FBX character', () => {
     const load = async (weldCreaseDeg: number) => {
         const file = new File([readFileSync(FILE)], 'Ch05_nonPBR.fbx');
         const { result } = await runImportJob({ kind: 'parseModelAsGltf', files: [file], animated: true, weldCreaseDeg });

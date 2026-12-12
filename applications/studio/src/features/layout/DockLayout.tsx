@@ -743,6 +743,11 @@ export function hiddenPanelIds(
     case 'spriteAnim':
       hide(...ADD_PANELS, 'scene', 'scripts');
       break;
+    // A face tab tries the face on a preview character: Properties hosts the face itself (FaceProperties), and the
+    // preview's tree is Studio's, not something to browse.
+    case 'face':
+      hide(...ADD_PANELS, 'scene', 'scripts');
+      break;
     // A particle tab previews ONE editor-owned node: there is no tree worth browsing, and Properties hosts
     // the emitter/module stack (see PropertiesPanel) rather than a node inspector.
     case 'particleSystem':

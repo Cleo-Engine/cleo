@@ -254,9 +254,9 @@ bounds(): LayerBounds
 ```
 
 Tilemaps are chunked and effectively infinite: `CHUNK_SIZE` cells per chunk, `CELL_EMPTY` for an
-empty cell, and a packed cell carries tile index plus Tiled's three orientation flags (`packCell`, `cellTile`,
+empty cell, and a packed cell carries tile index plus three orientation flags (`packCell`, `cellTile`,
 `cellFlags`, `cellFlipX`, `cellFlipY`, `cellRot90`, `withTile`): flip X, flip Y, and `rot90`, which despite its
-name is Tiled's diagonal flip (the tile mirrored across its top-left to bottom-right diagonal; the diagonal is
+name is the diagonal flip (the tile mirrored across its top-left to bottom-right diagonal; the diagonal is
 applied first, then the flips). A quarter turn clockwise is `rot90` with flip X, the brush's **Z** turn.
 
 ---

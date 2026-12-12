@@ -136,7 +136,7 @@ describe('control', () => {
     });
 
     it('lets a second controller take over, warning and naming both', () => {
-        // Last-control-wins is Unreal's rule, and it is what makes "the player takes over this NPC" one
+        // Last-control-wins is the rule, and it is what makes "the player takes over this NPC" one
         // call rather than a handshake with the AI controller.
         const { scene, character, controller } = controlledPair();
         const player = new ControllerNode('player');

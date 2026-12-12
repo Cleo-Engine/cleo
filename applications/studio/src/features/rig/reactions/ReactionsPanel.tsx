@@ -29,8 +29,7 @@ import {
 } from './reactionIcons'
 
 // The rig's Reactions tab: how characters on this skeleton react when they are hit, shoved, trip, drop or are
-// thrown from a vehicle (the engine's physics/reactive/, Euphoria's model: muscles per body region, reflexes
-// called behaviours). A skeleton holds named SETS (a soldier and a civilian on one rig); every number comes from
+// thrown from a vehicle (the engine's physics/reactive/: muscles per body region, reflexes called behaviours). A skeleton holds named SETS (a soldier and a civilian on one rig); every number comes from
 // the engine's spec tables, and each behaviour can be given poses from the pose library and clips of the rig.
 // The bench below runs the set being edited on the preview character, live: change a number and see it.
 

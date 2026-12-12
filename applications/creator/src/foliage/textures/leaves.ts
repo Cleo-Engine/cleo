@@ -4,9 +4,9 @@
 // off a height field drawn alongside: each leaf a gentle dome with a sunken midrib and veins, each needle
 // and twig a rounded ridge.
 //
-// A card per sprig rather than a card per leaf is the standard trade (SpeedTree's leaf clusters): ten
-// to twenty leaves for two triangles. Every card is anchored at the MIDDLE OF ITS BOTTOM EDGE, where the
-// twig meets the branch, which is how tree/treeMesh.ts places them.
+// A card per sprig rather than a card per leaf is the standard trade: ten to twenty leaves for two triangles.
+// Every card is anchored at the MIDDLE OF ITS BOTTOM EDGE, where the twig meets the branch, which is how
+// tree/treeMesh.ts places them.
 
 import type { FrondStyle, LeafShape, Rgba } from '../foliageParams';
 import { stream } from '../../core/texture/rng';

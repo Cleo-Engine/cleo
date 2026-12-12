@@ -15,6 +15,10 @@ three routes end up in the same place. Every format's materials come in as **PBR
 import rules, so a model looks the same whichever format it came in: see
 [How materials are imported](#how-materials-are-imported).
 
+A skinned model's skeleton can have up to 1,024 bones (a production character can have a few hundred).
+Each vertex follows at most four bones: a file that gives a vertex more (a glTF's second set of joints, which
+faces and hands often have) keeps its four strongest, their weights scaled back up to a whole.
+
 ### The review modal
 
 Import stops once per model and asks before it commits: which textures are missing, how the file's
@@ -31,6 +35,7 @@ that model.
 | **Merge** | Collapse sub-meshes into one mesh with one submesh per material. Parts that use different material types, or mix opaque and transparent, stay separate, and the log says why. |
 | **Groups** | With both Separate and Merge on, each group becomes one model asset, its parts merged into a single mesh. It starts with one group per material; drag a part to another group (or pick the group's number beside it), and **+ Add group** for another. |
 | **Size** / **Normalize size** | Rescales to a target bounding diameter (**Fit to**, in units). Use it — imported models disagree wildly about what one unit means. |
+| **Position** / **Centre on the origin** | Moves the model so the middle of everything it draws sits on the origin: the box around every vertex (a skinned part as its skeleton holds it at rest), all parts moved together so their layout survives. Off, only a model the file places away from the origin is moved, and one standing on its own origin (a character on its feet) stays as authored. Separate assets are each centred on their own parts either way. |
 
 Progress runs queued → parsing → **review** → reparsing → scaling → textures → materials → saving.
 The review step shows as *paused*, which is how you tell "waiting on you" from "still working".
@@ -84,7 +89,7 @@ Then, for what files get wrong:
 
 - **Lost transparency.** A see-through material whose texture lost its alpha (Poly Haven converts its
   glTF textures to JPEG, say) gets its opacity map back from a file beside it: the alpha half of a
-  Blender-merged image's name (`…_diff-…_opacity`), or the colour texture's name with `diff` / `albedo`
+  merged colour-and-opacity image's name (`…_diff-…_opacity`), or the colour texture's name with `diff` / `albedo`
   / `basecolor` turned into `opacity` or `alpha`. A base colour texture named like an opacity map is used as one.
 - **Glass by name.** A see-through material named like glass (glass, window, windshield, lens, crystal,
   bottle, jar, vial, pane; not frame, wood, metal, handle, label…) becomes thin refracting glass with its
@@ -282,7 +287,9 @@ toward: a face's `jawOpen`, `mouthSmileLeft`, `eyeBlinkRight`, a body's `muscula
 
 - **glTF / GLB** — every primitive's morph targets, sparse or not, named from the file's
   `targetNames` (else `<mesh>_<n>`), with the mesh's (or node's) default weights. A clip's morph
-  animation becomes [morph curves](animation.md#morph-curves) on that clip.
+  animation becomes [morph curves](animation.md#morph-curves) on that clip. Some glTF downloads
+  carry no target names, so theirs import numbered, and a character that gives each part (head, teeth,
+  lashes) its own copy of every expression can list hundreds.
 - **FBX** — blend shapes, named after their channels (a `blendShape1.` prefix is dropped), with their
   default weights and their animation in each take. Only a **binary** FBX gives names and animation;
   an ASCII one imports the shapes with generic names, and says so.
@@ -291,7 +298,7 @@ toward: a face's `jawOpen`, `mouthSmileLeft`, `eyeBlinkRight`, a body's `muscula
 
 On a model with morphs the inspector lists them, one slider per name — a head, its teeth and its
 lashes that share `jawOpen` share the row. Past eight, a search box finds them by any words of the
-name.
+name. A long list shows its first rows and adds more as you scroll.
 
 - **Preview** — moves the sliders without changing the model: a look at each shape. Nothing of it is
   saved, and leaving the model ends it.
@@ -306,6 +313,12 @@ reflections and motion blur all see them.
 > Morphs move the vertices of a mesh drawn with the built-in materials. A **custom material** on a
 > skinned mesh draws its bind pose and no morphs; **cloth** vertices are left to the cloth; a
 > shape's **in-between** shapes (FBX) are kept, named `name@50`, but play at 0 for now.
+
+### Face
+
+A model with morphs or a skeleton has a **Face** section: the [face](faces.md#models-and-skeletons) its morphs
+follow, shared by every head made with the same morph names. An import links one for you. **New face from its
+morphs** makes one and opens it in the [Face tab](faces.md#the-face-tab).
 
 ### Cloth
 
@@ -782,8 +795,8 @@ falling leaves emitted from foliage rules.
 
 A primitive's texture coordinates run 0..1 across each face whatever its size, so a texture on a wall
 made from a cube scaled to 10 × 3 m shows one repeat stretched across the whole face. **UV Mapping**
-fixes that the way other engines do: Unreal's world-aligned / triplanar textures, Unity's Tiling &
-Offset plus ProBuilder's world UVs, Godot's UV1 Triplanar.
+fixes that with tiling and offset, or with box and triplanar projections measured against the object or
+the world.
 
 | Projection | Use it for |
 |---|---|
@@ -888,8 +901,8 @@ Set uniforms from script through the material's properties — see
 
 ## Shader Graph
 
-The **Shader Graph** panel, between the preview and Material in a material tab, draws a custom material's shader as nodes, the way
-Blender draws a shader tree. It is a second way to write the same shader, not a separate kind of material: the
+The **Shader Graph** panel, between the preview and Material in a material tab, draws a custom material's shader as a
+tree of nodes. It is a second way to write the same shader, not a separate kind of material: the
 graph is read from the code in the inspector, and every change you make in the graph is written back into that
 code. Type in the code and the graph redraws; wire a node and the code changes. A material that uses a built-in
 shading model shows a **Make custom shader** button, which turns it into a deferred custom material.

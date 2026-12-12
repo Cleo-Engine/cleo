@@ -998,8 +998,7 @@ export class ShadowPasses {
                 modelSet = true;
             }
 
-            // The palette rides in the object table for a program that reads it (the caster's record).
-            if (state.skinned && !objectData) this._sys.modelDraw.uploadBoneMatrices('shadowMapSkinned', node);
+            // A skinned caster's palette rides in the object table (the caster's record): every skinned program reads it.
 
             // Depth-only, so no material is bound — a merged model normally casts its whole buffer in
             // ONE call. Only when some submesh opts out of shadows, or needs its own cutout texture,

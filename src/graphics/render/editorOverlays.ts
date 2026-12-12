@@ -214,6 +214,8 @@ export class EditorOverlays {
     private readonly _shaderManager = ShaderManager.Instance;
     /** Scratch for the foliage layers the culling view's ghosts walk (render/foliageLayers.ts). */
     private readonly _foliageLayers: FoliageLayer[] = [];
+    /** A selected model's drawn transform, for the outline mask. */
+    private readonly _maskModelScratch = mat4.create();
 
     constructor(private readonly _host: EditorOverlaysHost,
                 private readonly _view: FrameView,
@@ -447,13 +449,17 @@ export class EditorOverlays {
                 this._shaderManager.setUniform('u_model', model);
                 this._passes.recordDraw(pass, mesh, 0, 0);
             };
-            // A model: whole, or the sub-meshes `only` lists, never one Studio hid.
+            // A model: whole, or the sub-meshes `only` lists, never one Studio hid. The mask draws raw vertices, so
+            // a skinned model goes through its skin's matrix as the animator holds it (ModelNode.drawnTransform),
+            // exact at rest: through the world matrix alone, a character bound in centimetres under a 0.01
+            // armature had its outline a hundred times its size, far off.
             const drawModel = (node: ModelNode, only: readonly number[] | undefined) => {
                 const model = node.model;
-                if (!only && !node.hiddenSubmeshes) { drawWith(model.mesh, model.material.type, node.worldTransform); return; }
+                const transform = node.drawnTransform(this._maskModelScratch);
+                if (!only && !node.hiddenSubmeshes) { drawWith(model.mesh, model.material.type, transform); return; }
                 const ranges = drawRanges(model);
                 pipelineFor(model.material.type);
-                this._shaderManager.setUniform('u_model', node.worldTransform);
+                this._shaderManager.setUniform('u_model', transform);
                 for (const i of only ?? ranges.map((_, k) => k)) {
                     const r = ranges[i];
                     if (!r || node.isSubmeshHidden(i)) continue;

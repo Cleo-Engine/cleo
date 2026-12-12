@@ -44,7 +44,7 @@ function libraries(): Partial<BundleLibraries> {
   return {
     materials: d.materials, terrainMaterials: d.terrainMaterials, templates: d.templates, models: d.models, scripts: d.scripts,
     animationFields: d.animationFields, animations: d.animations, rigs: d.rigs, tilesets: d.tilesets, aiBrains: d.aiBrains,
-    particleSystems: d.particleSystems, sequences: d.sequences, surfaces: d.surfaces, musicAssets: d.musicAssets,
+    particleSystems: d.particleSystems, sequences: d.sequences, surfaces: d.surfaces, faces: d.faces, musicAssets: d.musicAssets,
     dialogueAssets: d.dialogueAssets, landscapeGeometries: d.landscapeGeometries, spriteAnimAssets: d.spriteAnimAssets,
     animControllers: d.animControllers, boneMasks: d.boneMasks, poseAssets: d.poseAssets, audioSources: d.audioSources,
     soundSamples: d.soundSamples, images: d.images, textures: d.textures,

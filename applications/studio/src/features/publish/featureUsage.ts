@@ -1,6 +1,6 @@
 // What a game uses of the engine's optional features (src/modules/catalog.ts), read from its serialized scenes,
 // templates and scripts: the Features panel's "Detect from project" and the check Publish runs when a project
-// has features turned off. Static, like Godot's detection: a node a script builds from a string, or a feature
+// has features turned off. Static: a node a script builds from a string, or a feature
 // reached through another, is not seen. Pure, over serialized JSON.
 import { FEATURES, featureApiNames, type FeatureDef } from 'cleo'
 

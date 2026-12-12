@@ -51,7 +51,7 @@ export type ModelImportOptions = {
    * The review modal's answer given up front (the agent's asset_import): the import runs without the modal, as if
    * these were chosen in it. Absent, the modal asks.
    */
-  decision?: Partial<Pick<ModelImportDecision, 'normalize' | 'targetSize' | 'separate' | 'merge'>>;
+  decision?: Partial<Pick<ModelImportDecision, 'normalize' | 'targetSize' | 'separate' | 'merge' | 'center'>>;
 };
 
 /** What an import made: the model assets and material assets it added to the library, in order. */
@@ -71,6 +71,12 @@ export type ModelImportDecision = {
    * `separate`. Merged, a character is one node with one Animator instead of several over one skeleton.
    */
   merge: boolean;
+  /**
+   * Centre the model on the origin: the middle of everything it draws, all its parts moved together. Off,
+   * only a model the file places away from the origin is moved (recenterIfOffOrigin). Separate and grouped
+   * assets are each centred on their own parts either way.
+   */
+  center?: boolean;
   /**
    * How to partition the sub-meshes into assets when `separate` and `merge` are BOTH on: one asset per
    * group, each group merged into a single mesh. Indices address the REVIEW-TIME sub-mesh order, so the
@@ -121,7 +127,7 @@ export type { ShapeDescription } from '@cleo/app-kit/gizmo/shapeDescription';
 export const EDITOR_CLEAR_COLOR: [number, number, number, number] = [0.68, 0.80, 0.90, 1.0];
 export const LEGACY_CLEAR_COLOR = [0.65, 0.65, 0.71];
 
-export type EditorMode = 'scene' | 'landscape' | 'tilemap' | 'ui' | 'template' | 'options' | 'material' | 'terrainMaterial' | 'stateMachine' | 'animation' | 'animationField' | 'model' | 'script' | 'tileset' | 'texture' | 'soundSample' | 'aiBrain' | 'rig' | 'animOverview' | 'particleSystem' | 'sequence' | 'surface' | 'music' | 'dialogue' | 'spriteAnim';
+export type EditorMode = 'scene' | 'landscape' | 'tilemap' | 'ui' | 'template' | 'options' | 'material' | 'terrainMaterial' | 'stateMachine' | 'animation' | 'animationField' | 'model' | 'script' | 'tileset' | 'texture' | 'soundSample' | 'aiBrain' | 'rig' | 'animOverview' | 'particleSystem' | 'sequence' | 'surface' | 'music' | 'dialogue' | 'spriteAnim' | 'face';
 
 /**
  * Whether a mode paints the 3D viewport, or replaces it with a full-panel editor of its own; the
@@ -156,6 +162,7 @@ export const MODE_RENDERS_VIEWPORT: Record<EditorMode, boolean> = {
   music: false,          // the music's arrangement fills the panel
   dialogue: false,       // the lines and the selected one's voice fill the panel
   spriteAnim: false,     // the preview, frames and state graph fill the panel
+  face: true,            // a character the face is tried on
 };
 
 /**
@@ -191,6 +198,7 @@ export const MODE_SHOWS_SCENE_HELPERS: Record<EditorMode, boolean> = {
   music: false,
   dialogue: false,
   spriteAnim: false,
+  face: false,
 };
 
 /**
@@ -227,6 +235,7 @@ export const MODE_SKELETON_OWNER: Record<EditorMode, boolean> = {
   music: false,
   dialogue: false,
   spriteAnim: false,
+  face: false,
 };
 // The gizmo types live with the gizmo math in the app-kit; re-exported so editor code keeps one import.
 export type { GizmoMode, GizmoSpace } from '@cleo/app-kit/gizmo/types';
@@ -235,7 +244,7 @@ export type SavingState = 'idle' | 'saving' | 'saved' | 'error';
 // Browser-style editor tabs. `editorMode` is derived from the active tab (see EngineProvider). The scene
 // tab hosts the open scene asset; the library tabs each own a live edit session (a throwaway Scene in
 // tabRuntimeRef), except 'script' and 'tileset', which own no 3D scene and get no tabRuntimeRef entry.
-export type TabKind = 'scene' | 'template' | 'material' | 'terrainMaterial' | 'stateMachine' | 'animation' | 'animationField' | 'model' | 'script' | 'tileset' | 'texture' | 'soundSample' | 'aiBrain' | 'rig' | 'particleSystem' | 'sequence' | 'surface' | 'music' | 'dialogue' | 'spriteAnim';
+export type TabKind = 'scene' | 'template' | 'material' | 'terrainMaterial' | 'stateMachine' | 'animation' | 'animationField' | 'model' | 'script' | 'tileset' | 'texture' | 'soundSample' | 'aiBrain' | 'rig' | 'particleSystem' | 'sequence' | 'surface' | 'music' | 'dialogue' | 'spriteAnim' | 'face';
 
 /**
  * The Studio mode a library tab puts Studio into. Exhaustive, like `MODE_RENDERS_VIEWPORT` above — a
@@ -265,6 +274,7 @@ export const TAB_EDITOR_MODE: Record<Exclude<TabKind, 'scene'>, EditorMode> = {
   music: 'music',
   dialogue: 'dialogue',
   spriteAnim: 'spriteAnim',
+  face: 'face',
 };
 
 /**
@@ -341,6 +351,7 @@ export const TAB_METERS_EXPOSURE: Record<TabKind, boolean> = {
   music: false,          // no viewport at all
   dialogue: false,       // no viewport at all
   spriteAnim: false,
+  face: false,           // no viewport at all
 };
 
 /**
@@ -396,6 +407,7 @@ export const TAB_RUNS_POST_PROCESSING: Record<TabKind, boolean> = {
   music: false,
   dialogue: false,
   spriteAnim: false,
+  face: false,
 };
 
 /**
@@ -433,6 +445,7 @@ export const TAB_ASSET_KIND: Record<TabKind, AssetKind | null> = {
   music: 'music',
   dialogue: 'dialogue',
   spriteAnim: 'spriteAnim',
+  face: 'face',
 };
 
 /**
@@ -464,6 +477,7 @@ export const KIND_LABEL: Record<TabKind, string> = {
   music: 'Music',
   dialogue: 'Dialogue',
   spriteAnim: 'Sprite animation',
+  face: 'Face',
 };
 
 // Reactive per-mesh-tab edit state (the tab's Scene itself lives in tabRuntimeRef). levelIds[i] is the
@@ -541,6 +555,8 @@ export interface EditorTab {
   dialogueId?: string | null;
   /** Sprite animation tabs: the edited `.spriteanim` asset id. */
   spriteAnimId?: string | null;
+  /** Face tabs: the edited `.face` asset id. */
+  faceId?: string | null;
   /**
    * Animator tabs: the skeleton whose Character Animation workspace this tab belongs to. Stamped when the
    * tab opens, since a character's machine reaches its skeleton only through a live node. Clip tabs carry it

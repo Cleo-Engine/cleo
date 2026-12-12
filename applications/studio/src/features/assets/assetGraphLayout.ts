@@ -1,8 +1,8 @@
 import type { AssetGraph, AssetKey, AssetRef } from 'cleo'
 
 // Layout for the reference viewer: the root in the middle, what REFERENCES it fanning left, what it
-// REFERENCES fanning right — the reading Unreal's reference viewer established, and the one that matches
-// the question being asked ("what breaks if I change this" on the left, "what does this need" on the right).
+// REFERENCES fanning right — the reading that matches the question being asked ("what breaks if I change
+// this" on the left, "what does this need" on the right).
 //
 // Hand-rolled rather than dagre or elk. Neither is in the project, and this graph is already layered by
 // construction: BFS depth from the root IS the column. A layout library would be a dependency, a bundle

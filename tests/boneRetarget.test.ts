@@ -30,7 +30,7 @@ function skinOf(bones: BoneSpec[]): Skin {
 
 /**
  * Build a Skin whose joints carry REAL inverse bind matrices computed from the bind pose, and whose
- * `nodeTransforms` can be a DIFFERENT ("frame-0") pose. This is the Mixamo situation reduced: the true bind
+ * `nodeTransforms` can be a DIFFERENT ("frame-0") pose. This is the converted-FBX situation reduced: the true bind
  * is in the IBMs, while the animation file's node transforms hold frame 0.
  */
 function skinWithIBM(bind: BoneSpec[], frame0?: BoneSpec[]): Skin {
@@ -157,7 +157,7 @@ describe('buildBoneMapping — matching', () => {
 });
 
 describe('bind pose comes from the inverse bind matrices', () => {
-    // The Mixamo bug, reduced: both skins have the SAME bind pose (same IBMs), but the SOURCE's node
+    // The frame-0 bug, reduced: both skins have the SAME bind pose (same IBMs), but the SOURCE's node
     // transforms are a different, animated frame-0 pose. Reading node transforms made this look like a
     // different rig and twisted every bone; reading IBMs must see it as same-rig.
     it('detects same-rig when node transforms differ but IBMs agree', () => {
@@ -186,10 +186,10 @@ describe('bind pose comes from the inverse bind matrices', () => {
         expect(m.sameRig).toBe(true); // identical rig, identity IBMs, node-transform bind — still same-rig
     });
 
-    // The exact reported case, reduced: the Mixamo ANIMATION has no IBMs (bind lives in its node transforms),
-    // the Mixamo MODEL has IBMs but garbage (frame-0) node transforms, and the namespaces differ
+    // The exact reported case, reduced: the downloaded ANIMATION has no IBMs (bind lives in its node transforms),
+    // the downloaded MODEL has IBMs but garbage (frame-0) node transforms, and the namespaces differ
     // (mixamorig: vs mixamorig1:). Same skeleton → must be same-rig → raw copy → limbs untouched.
-    it('is same-rig for a Mixamo animation (no IBM) onto its model (IBM, garbage node transforms)', () => {
+    it('is same-rig for an animation-only file (no IBM) onto its model (IBM, garbage node transforms)', () => {
         const bind = rig('mixamorig:');
         const source = skinOf(bind); // animation: identity IBMs, node transforms = bind
 
@@ -226,7 +226,7 @@ describe('bind pose comes from the inverse bind matrices', () => {
     });
 
     // The root/armature correction, isolated: two rigs identical except a non-joint ARMATURE node above the
-    // hips is rotated 90° on the target (the classic Mixamo armature difference — "lying down instead of
+    // hips is rotated 90° on the target (the classic converted-FBX armature difference — "lying down instead of
     // upright"). The retargeted hips must cancel it so the DISPLAYED world orientation matches the source.
     it('cancels an armature difference at the root so the world pose matches the source', () => {
         // node 0 = armature (non-joint), node 1 = Hips (joint), node 2 = LeftForeArm (joint).
@@ -299,7 +299,7 @@ describe('retargetAnimation — identities', () => {
 
     // Pins the "no source bind -> raw" guard. NOTE the premise this fixture encodes — that a bind-less
     // source's node transforms are a mid-swing FRAME-0 pose — is NOT what assimp writes: tools/dump-rig.mjs
-    // measured the authored TRS to equal the local bind on every joint of both real Mixamo files. The guard
+    // measured the authored TRS to equal the local bind on every joint of both real downloaded files. The guard
     // is kept because a bind-less import is the same skeleton either way, not because a delta is unsound.
     // See the regime notes on boneCorrection before changing this.
     it('copies a limb straight through when the source has no bind (frame-0 node transforms)', () => {
@@ -355,7 +355,7 @@ describe('retargetAnimation — translation handling', () => {
     /**
      * The armature-scale case, with the numbers it was actually found on.
      *
-     * A Mixamo clip is authored in CENTIMETRES (hips 105.5 from an unscaled parent). The mannequin it
+     * The clip it was found on is authored in CENTIMETRES (hips 105.5 from an unscaled parent). The mannequin it
      * retargets onto stores the same skeleton with the cm->m conversion on its ARMATURE, so its hips sit
      * at local [0.09, 3.63, -97.70] under a 0.01-scaled parent.
      *
@@ -490,7 +490,7 @@ describe('applyManualMapping + mappingReport', () => {
 // Pivot rigs.
 //
 // Every fixture above is bone-parented-to-bone, which is exactly why this file passed while a converted
-// FBX was badly broken. Assimp's importer preserves FBX pivots, so a real Mixamo rig has a
+// FBX was badly broken. Assimp's importer preserves FBX pivots, so a real downloaded FBX rig has a
 // `Bone_$AssimpFbx$_Rotation` node between every pair of bones, and the bone's ROTATION CURVE targets
 // that pivot rather than the bone.
 //
@@ -507,7 +507,7 @@ function pivotRig(prefix: string) { return pivotRigOf(rig(prefix)); }
 
 /**
  * `pivotRest` gives every pivot a non-identity rest rotation, and `identityIBMs` reproduces a SKINLESS
- * source (Mixamo "Without Skin"): gltfLoader synthesizes joints from the animated nodes with identity
+ * source (a clip exported without its character): gltfLoader synthesizes joints from the animated nodes with identity
  * inverse bind matrices, and the node transforms are the clip's frame 0 rather than any rest pose.
  *
  * Both matter. With identity pivot rests on both sides — which is what this fixture used to do — a
@@ -621,7 +621,7 @@ describe('retarget across an assimp pivot rig', () => {
 /**
  * The reported bug, reduced.
  *
- * A Mixamo "Without Skin" clip has NO skin, so gltfLoader synthesizes its joints from the animated nodes
+ * A clip exported without its character has NO skin, so gltfLoader synthesizes its joints from the animated nodes
  * with identity inverse bind matrices, and those animated nodes are the `$AssimpFbx$` pivots. The
  * long-standing rule for that case is stated in boneCorrection: a source with no usable bind is copied
  * straight through, because its node transforms are the clip FRAME 0, not a rest pose, and deltaing
@@ -629,9 +629,9 @@ describe('retarget across an assimp pivot rig', () => {
  *
  * A correction branch that keys only on the TARGET being a non-joint bypasses that rule for 100% of such
  * a clip, and deltas the character file's bind against the animation file's frame-0 value — two unrelated
- * quantities. Playing Mixamo's own T-Pose clip, which should be a visual no-op, then twists every limb.
+ * quantities. Playing the source's own T-pose clip, which should be a visual no-op, then twists every limb.
  */
-describe('retarget from a SKINLESS animation source (Mixamo "Without Skin")', () => {
+describe('retarget from a SKINLESS animation source (a clip exported without its character)', () => {
     // Distinct pivot rests: the character file's bind vs the animation file's frame-0. Any correction
     // derived from these two disagrees with itself, which is the whole point.
     const target = () => pivotRigOf(rig('mixamorig:'), { pivotRest: qy(15) as any });

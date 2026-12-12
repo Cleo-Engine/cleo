@@ -30,6 +30,12 @@ export type RigAsset = {
    */
   skin: StoredSkin
   /**
+   * The face (a face asset's id, utils/faces.ts) the models on this skeleton follow when they name none of their own
+   * (features/face/faceAssets.ts). A project from before faces were assets may hold an embedded face here instead,
+   * moved onto an asset when it loads (migrateOldFaces).
+   */
+  face?: any
+  /**
    * Foot-IK setup. Belongs to the SKELETON — its fields are joint indices into this skin — which is also
    * why it could never really live on one model.
    */

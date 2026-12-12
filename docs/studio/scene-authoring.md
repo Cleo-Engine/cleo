@@ -33,7 +33,7 @@ icons, the node's card in the inspector, the [Assets](assets.md) panel and the d
 | Steel | Physics | Collider, Trigger, Cloth, Vehicle, Wheel | — |
 | Green | Gameplay & logic | Empty, Character, Controller, Player Spawn, Nav Mesh | Script, AI Brain |
 | Peach | Cameras & cinematics | Camera, Camera Rig, Sequence | Sequence |
-| Gold | Animation | — | Animation, Animator, Blend Space, Rig, Bone Mask, Pose |
+| Gold | Animation | Face | Animation, Animator, Blend Space, Rig, Bone Mask, Pose, Face |
 | Lime | 2D | Sprites, Tilemap, Camera 2D, Room, Parallax Layer, the 2D bodies, Light Occluder 2D | Tileset, Sprite Animation |
 | Cyan | UI | Every UI element | — |
 | Violet | Scenes & templates | A placed template | Scene, Template |
@@ -153,6 +153,7 @@ and a 2D game's in [2D](#2d).
 | **Player Spawn** | Where the player starts: names a template a player drives and makes a copy of it there when the scene starts. Its arrow and disc show green where the template fits, red where it would start inside something. See [Player Spawn](node-inspector.md#player-spawn). |
 | **Nav Mesh** | The walkable surface AI characters find their way on, baked inside a `20 × 10 × 20` box. See [Navigation meshes](ai-agents.md#navigation-meshes). |
 | **Sequence** | Plays a cinematic: a `.sequence` asset's camera paths, cuts, property animation and script calls, edited in [Sequencer mode](sequencer.md). |
+| **Face** | A character's face: put it under the character's root, and it moves the morphs and face bones of every model under that root as one face, blinks and looks. See [Faces](faces.md#the-face-node). |
 
 > The Nav Mesh box defaults to a real size rather than the class default of "whole scene", so a node
 > you just added shows its volume and cyan preview immediately. Scenes saved before volumes existed
@@ -711,7 +712,7 @@ the template point at the copy's own parts.
 ### Editable children
 
 **Editable children** (in the tree's right-click menu on a placed copy, and in the template-instance banner) opens one
-copy's inside for editing in the scene, as in Godot:
+copy's inside for editing in the scene:
 
 - every node inside it shows in the tree and can be selected in the viewport;
 - their properties, transforms, materials, colliders and scripts can be edited;

@@ -57,6 +57,9 @@ export function useSaving(deps: {
   // ...and the surface session, whose working copy lives in SurfaceEditorProvider.
   const surfaceApplyRef = useRef<{ tabId: string; apply: () => void } | null>(null);
   const registerSurfaceApply = (reg: { tabId: string; apply: () => void } | null) => { surfaceApplyRef.current = reg; };
+  // ...and the face session, whose working copy lives in FaceEditorProvider.
+  const faceApplyRef = useRef<{ tabId: string; apply: () => void } | null>(null);
+  const registerFaceApply = (reg: { tabId: string; apply: () => void } | null) => { faceApplyRef.current = reg; };
   // ...and the music session, whose working copy lives in MusicEditorProvider.
   const musicApplyRef = useRef<{ tabId: string; apply: () => void } | null>(null);
   const registerMusicApply = (reg: { tabId: string; apply: () => void } | null) => { musicApplyRef.current = reg; };
@@ -114,6 +117,12 @@ export function useSaving(deps: {
       }
       case 'surface': {
         const session = surfaceApplyRef.current;
+        if (!session || session.tabId !== tabId) return false;
+        session.apply();
+        break;
+      }
+      case 'face': {
+        const session = faceApplyRef.current;
         if (!session || session.tabId !== tabId) return false;
         session.apply();
         break;
@@ -185,6 +194,7 @@ export function useSaving(deps: {
       case 'soundSample': return soundApplyRef;
       case 'aiBrain': return aiBrainApplyRef;
       case 'surface': return surfaceApplyRef;
+      case 'face': return faceApplyRef;
       case 'music': return musicApplyRef;
       case 'dialogue': return dialogueApplyRef;
       case 'spriteAnim': return spriteAnimApplyRef;
@@ -296,6 +306,8 @@ export function useSaving(deps: {
       animation: 0,
       material: 0, terrainMaterial: 0, script: 0, stateMachine: 0, animationField: 0, tileset: 0, texture: 0,
       soundSample: 0, aiBrain: 0, surface: 0,
+      // Leaf too: a face names pose assets and other faces, never a model or a scene.
+      face: 0,
       // Leaf like a sequence: a piece of music names samples, and re-embeds into the scene before it is written.
       music: 0,
       // Leaf too: a dialogue names samples, and re-embeds into the scene before it is written.
@@ -321,7 +333,7 @@ export function useSaving(deps: {
 
   return {
     registerAnimationApply, registerTilesetApply, registerTextureApply, registerSoundApply,
-    registerAiBrainApply, registerSurfaceApply, registerMusicApply, registerDialogueApply, registerSpriteAnimApply, registerParticleSystemApply, registerRigApply, registerSequenceApply, saveTabById, runSave,
+    registerAiBrainApply, registerSurfaceApply, registerFaceApply, registerMusicApply, registerDialogueApply, registerSpriteAnimApply, registerParticleSystemApply, registerRigApply, registerSequenceApply, saveTabById, runSave,
     saveActiveTab, saveAll, saveProjectToStorage,
   };
 }

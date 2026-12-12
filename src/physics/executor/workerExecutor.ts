@@ -31,8 +31,8 @@ import { NO_CONTACTS, type ContactSource, type PhysicsExecutor, type StepResult 
 //     frame ran longer than predicted, or the step has not come back (see visualPose);
 //   - the body keeps the latest simulated pose. Node._showSimulatedPose remembers the gap, so a script that
 //     moves or turns the node moves the body by the same amount (root motion, a character's turn).
-// This is how engines that step physics off the game thread draw it (Unreal's async Chaos, Godot's
-// threaded physics with physics interpolation): decoupled ticks, interpolated presentation.
+// This is how engines that step physics off the game thread draw it: decoupled ticks, interpolated
+// presentation.
 //
 // One step is in flight at a time, with no SharedArrayBuffer (no cross-origin isolation is needed
 // anywhere the engine runs). A step that is late is not waited for: the frame applies nothing, draws its

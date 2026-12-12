@@ -120,8 +120,8 @@ export interface ProjectIdentitySettings {
 
 /**
  * The engine features this project's games leave out (Project ▸ Features; the catalog is the engine's
- * src/modules/catalog.ts). A DISABLED list, as Godot's build profiles are: a feature the engine gains later is
- * on in every project until someone turns it off.
+ * src/modules/catalog.ts). A DISABLED list, so a feature the engine gains later is on in every project until
+ * someone turns it off.
  */
 export interface ProjectFeatureSettings {
   disabled: string[];
@@ -129,7 +129,7 @@ export interface ProjectFeatureSettings {
 
 /**
  * Studio addons this project turns on (Project ▸ Addons; the built-in ones are in features/addons). Per
- * project, like Godot's editor plugins: they travel with the project's bundle.
+ * project: they travel with the project's bundle.
  */
 export interface ProjectAddonSettings {
   enabled: string[];

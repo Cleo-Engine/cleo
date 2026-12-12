@@ -32,6 +32,16 @@ export { isEditorOnlyNode, markEditorOnly, isEditorOwnedNode, markEditorOwned, i
 export type { NodeType } from "./core/scene/nodes/nodeType";
 export { ModelNode, disposeModelSubtree, setMorphs } from "./core/scene/nodes/modelNode";
 export { MorphState, MorphWeights } from "./animation/morphState";
+export { FaceController } from "./animation/faceController";
+export type { FacePlayOptions, FaceScopeReport } from "./animation/faceController";
+export { FACE_CHANNELS, VISEMES, VISEME_CONTROLS, EXPRESSION_CONTROLS, BLINK_CONTROLS, LOOK_CONTROLS, EYE_CONTROLS, FACE_CONTROL_GROUPS, FACE_REGIONS, BUILTIN_FACE_CONTROLS, faceControlInfo, isControlName } from "./animation/face/faceControls";
+export type { FaceRegion, FaceGroup, FaceControlInfo, FaceCustomControl } from "./animation/face/faceControls";
+export { parseFaceDef, flattenFace, compileFace, createFaceOutput, FACE_DEFAULTS } from "./animation/face/faceDef";
+export type { FaceDef, FaceControlDef, FacePoseBind, FacePoseBone, FaceLookDef, FaceLifeDef, FaceOverride, CompiledFace, FaceOutput, FaceBoneDelta } from "./animation/face/faceDef";
+export { controlOfMorph, controlsOfMorphs, faceFromMorphNames, faceBonesOf, faceFit, wordsOf, STANDARD_FACE_ID, STANDARD_COMPOSITES } from "./animation/face/faceAuto";
+export { FaceLibrary, faceLibrary } from "./animation/face/faceLibrary";
+export { MOUTH_SHAPES, MOUTH_SHAPE_VISEMES, mouthFromCues, mouthAt, parseLineMouth, voiceKey } from "./animation/face/mouthShapes";
+export type { MouthShape, LineMouth } from "./animation/face/mouthShapes";
 export type { ModelGeometryHit } from "./core/scene/nodes/modelNode";
 // Device entry points. Exported so an embedder — or a test that has to construct a Model, which
 // allocates GPU buffers in its constructor — can stand up a context without reaching into src/.
@@ -91,6 +101,8 @@ export { ExposureVolumeNode, EXPOSURE_OVERRIDE_KEYS, MIN_EXPOSURE_VOLUME_SIZE } 
 export { ReverbZoneNode, MIN_REVERB_ZONE_SIZE, REVERB_ZONE_PRESETS } from "./core/scene/nodes/reverbZoneNode";
 export type { ReverbZoneOptions } from "./core/scene/nodes/reverbZoneNode";
 export { FootstepsNode } from "./core/scene/nodes/footstepsNode";
+export { FaceNode, FaceControlValues } from "./core/scene/nodes/faceNode";
+export type { FaceNodeOptions } from "./core/scene/nodes/faceNode";
 export type { FootstepsOptions } from "./core/scene/nodes/footstepsNode";
 export { MusicNode } from "./core/scene/nodes/musicNode";
 export { DialogueNode } from "./core/scene/nodes/dialogueNode";
@@ -159,7 +171,7 @@ export { SkyAtmosphereNode, DEFAULT_MOON_LUX } from "./core/scene/nodes/skyAtmos
 export type { SkyAtmosphereOptions } from "./core/scene/nodes/skyAtmosphereNode";
 export { SkyLightNode, DEFAULT_NIGHT_AMBIENT } from "./core/scene/nodes/skyLightNode";
 export { WindNode, WIND_DEFAULTS, type WindOptions } from "./core/scene/nodes/windNode";
-// The wind as a vector field (Ghost of Tsushima's): one function on the CPU and in chunks/windField.wgsl.
+// The wind as a vector field (Rockenbeck, 2021): one function on the CPU and in chunks/windField.wgsl.
 export {
     sampleWindField, sampleSceneWind, packWindSources, windGustAt, windVeerAt,
     createWindSample, WindFieldSnapshot, windFieldClock, advanceGustTravel,
@@ -380,7 +392,7 @@ export type { TriggerOptions, TriggerContact } from "./physics/body";
 export type { TriggerOverlap } from "./physics/triggerOverlaps";
 export { Ragdoll, RAGDOLL_DEFAULTS } from "./physics/ragdoll";
 export type { RagdollOptions, RagdollPartInfo, RagdollRegion, RagdollPartHit } from "./physics/ragdoll";
-// Reactions: reactive (powered) ragdolls, Euphoria-style (physics/reactive/).
+// Reactions: reactive (powered) ragdolls (physics/reactive/).
 export { ReactionController } from "./physics/reactive/reactionController";
 export type { ReactionHit, ReactionEventInfo, ModelReactionConfig, ReactionState, ReactionWound, HitZone } from "./physics/reactive/reactionController";
 export { REACTION_VALUES } from "./animation/reactionLink";

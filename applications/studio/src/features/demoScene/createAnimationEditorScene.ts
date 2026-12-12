@@ -55,14 +55,14 @@ export function previewBounds(root: Node): PreviewBounds | null {
  * angle. `radius` must be the MESH's sphere, without the skinned culling margin (`combineBounds(root, false)`):
  * with it a rigged character reads 1.75 times its size and was framed seven metres off, a figure a few pixels tall.
  */
-export function framePreviewCamera(cam: CameraNode, center: readonly number[], radius: number): void {
+export function framePreviewCamera(cam: CameraNode, center: readonly number[], radius: number, view: { pitch: number; yaw: number } = { pitch: PITCH, yaw: YAW }): void {
   const r = Math.max(radius, 0.001);
   const dist = (r / Math.sin((FOV / 2) * Math.PI / 180)) * MARGIN;
-  const p = PITCH * Math.PI / 180, y = YAW * Math.PI / 180;
+  const p = view.pitch * Math.PI / 180, y = view.yaw * Math.PI / 180;
   // Forward for rotation [pitch, yaw, 0]: +Z at yaw 0, yaw = atan2(dx, dz), +pitch looks down.
   const f = [Math.sin(y) * Math.cos(p), -Math.sin(p), Math.cos(y) * Math.cos(p)];
   cam.setPosition([center[0] - f[0] * dist, center[1] - f[1] * dist, center[2] - f[2] * dist]);
-  cam.setRotation([PITCH, YAW, 0]);
+  cam.setRotation([view.pitch, view.yaw, 0]);
 }
 
 /** {@link createAnimationEditorScene} framed on `subject`, the preview character, with the ground under its feet. */

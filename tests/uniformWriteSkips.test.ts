@@ -59,7 +59,8 @@ describe('beginModel', () => {
         expect(body).toMatch(/if \(declares\.uv\) \{/);
         expect(body).toMatch(/setDissolve\(node\.effectiveFade, declares\.dissolve\)/);
         expect(body).toMatch(/setCameraHole\(this\._materials\.holeOptIn\(node\), declares\.camHolePivot\)/);
-        expect(body).toMatch(/if \(animated && declares\.bones\) this\.uploadBoneMatrices/);
+        // A bone palette is never a uniform: every skinned program reads it from the per-object table.
+        expect(body).not.toMatch(/uploadBoneMatrices|u_boneMatrices/);
     });
 
     it('asks hasUniform, which on WebGL2 must see block members too', () => {

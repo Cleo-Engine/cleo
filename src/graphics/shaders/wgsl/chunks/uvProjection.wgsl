@@ -5,8 +5,7 @@
 // Projection is what stops a texture stretching on scaled geometry. A primitive's uv runs 0..1 per face
 // whatever its size, so a 10 m wall built from a unit cube scaled by its node shows ONE repeat squashed
 // across it. A projection measures the surface instead: `uvWorldSize` metres per repeat on every face,
-// at any scale — Unreal's world-aligned / triplanar textures, Unity ProBuilder's world UVs, Godot's
-// UV1 Triplanar.
+// at any scale: world-aligned and triplanar texturing.
 //
 // Rides in chunks/modelVarying.wgsl for the same "exactly once" reason parallax.wgsl does. Takes the
 // material's settings as a `UvParams` rather than reading `u_material`, because every material names

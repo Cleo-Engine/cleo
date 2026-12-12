@@ -10,7 +10,7 @@ const libs: WorkspaceLibs = {
     { id: 'mixamo', name: 'Mixamo', animationIds: [] },
     { id: 'wolf', name: 'Wolf', animationIds: ['walk'] },
   ],
-  // The walk's keys were authored on the Mixamo skeleton; Hero and Wolf both link it.
+  // The walk's keys were authored on the `mixamo` rig; Hero and Wolf both link it.
   animations: [{ id: 'walk', rigId: 'mixamo' }, { id: 'orphan', rigId: 'mixamo' }],
   animationFields: [{ id: 'loco', rigId: 'hero' }],
 }

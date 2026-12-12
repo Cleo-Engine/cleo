@@ -14,6 +14,7 @@ import type { AiBrainAsset } from './aiBrains'
 import type { ParticleSystemAsset } from './particleSystems'
 import type { SequenceAsset } from './sequenceAssets'
 import type { SurfaceAsset } from './surfaces'
+import type { FaceAsset } from './faces'
 import type { MusicAsset } from './musicAssets'
 import type { DialogueAsset } from './dialogueAssets'
 import type { LandscapeGeometryAsset } from './landscapeGeometry'
@@ -77,6 +78,8 @@ export interface BundleLibraries {
   sequences?: SequenceAsset[]
   /** Optional, so a bundle written before sound surfaces existed still reads. */
   surfaces?: SurfaceAsset[]
+  /** Optional, so a bundle written before faces were assets still reads. */
+  faces?: FaceAsset[]
   /** Optional, so a bundle written before music assets existed still reads. */
   musicAssets?: MusicAsset[]
   /** Optional, so a bundle written before dialogue assets existed still reads. */

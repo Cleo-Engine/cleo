@@ -16,6 +16,7 @@ export default function ModelImportModal() {
   const [targetSize, setTargetSize] = useState(2)
   const [separate, setSeparate] = useState(false)
   const [merge, setMerge] = useState(false)
+  const [center, setCenter] = useState(false)
   // Only meaningful with both toggles on; seeded on the transition into that state, not on every render.
   const [groups, setGroups] = useState<PartGroup[]>([])
 
@@ -28,6 +29,7 @@ export default function ModelImportModal() {
     setTargetSize(2)
     setSeparate(false)
     setMerge(false)
+    setCenter(false)
     setGroups([])
   }, [pendingModelImport])
 
@@ -77,6 +79,7 @@ export default function ModelImportModal() {
     separate: separate && info.subMeshCount > 1,
     merge: merge && !separate && info.subMeshCount > 1,
     groups: grouping ? compactGroups(groups) : undefined,
+    center,
   })
   const cancel = () => resolveModelImport(null)
 
@@ -249,6 +252,19 @@ export default function ModelImportModal() {
               </div>
               <p className='text-ui-sm text-muted mt-1'>
                 Current size ≈ {currentSize.toFixed(2)} units{normalize && info.sizeRadius > 0 ? ` → scale ×${factor.toFixed(4)}` : ''}
+              </p>
+            </div>
+
+            {/* Placement */}
+            <div>
+              <SectionTitle title='Position' className='mb-1' />
+              <Toggle label='Centre on the origin' checked={center} onChange={setCenter} />
+              <p className={cn(hintClass, 'mt-1')}>
+                {separate
+                  ? 'Each separate asset is centred on its own parts either way.'
+                  : center
+                    ? `Moves the model so the middle of ${info.subMeshCount > 1 ? 'all its parts, together,' : 'the mesh'} sits on the origin.`
+                    : 'Off, only a model the file places away from the origin is moved; one standing on its own origin (a character on its feet) stays as authored.'}
               </p>
             </div>
           </div>

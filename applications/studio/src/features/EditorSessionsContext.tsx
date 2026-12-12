@@ -42,6 +42,7 @@ export type EditorSessionsContextValue = Pick<EngineValue,
   | 'enterAiBrainEditor' | 'saveAiBrain' | 'editingAiBrainId'
   | 'extractBrainFromController' | 'linkBrainToController' | 'registerAiBrainApply'
   | 'enterSurfaceEditor' | 'saveSurface' | 'editingSurfaceId' | 'registerSurfaceApply'
+  | 'enterFaceEditor' | 'saveFace' | 'editingFaceId' | 'registerFaceApply' | 'setFacePreviewModel' | 'facePreviewModelId'
   | 'enterMusicEditor' | 'saveMusicAsset' | 'editingMusicId' | 'registerMusicApply' | 'linkMusicAssetToNode'
   | 'enterDialogueEditor' | 'saveDialogueAsset' | 'editingDialogueId' | 'registerDialogueApply' | 'linkDialogueAssetToNode'
   | 'enterSpriteAnimEditor' | 'saveSpriteAnimAsset' | 'editingSpriteAnimId' | 'registerSpriteAnimApply' | 'linkSpriteAnimAssetToNode'

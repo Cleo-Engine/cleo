@@ -5,7 +5,7 @@ import { isGenericClipName, fileStem, clipNameFromFile } from '../src/utils/clip
 import { groupImportFiles } from '../src/utils/importGrouping';
 
 // Two silent failures that together made "import the model and all its animations" play the wrong
-// clips, both measured on a real Mixamo zombie (build/zombie/*.fbx):
+// clips, both measured on a real downloaded zombie (build/zombie/*.fbx):
 //
 // 1. All FIVE files — the character and its four animations — name their single clip `mixamo.com`.
 //    Imported as-is the de-duper turns them into `mixamo.com`, `(2)`, `(3)`, `(4)`, `(5)`, which nothing

@@ -4,7 +4,7 @@ import { GLTFLoader } from '../src/graphics/utils/gltfLoader';
 import { eulerFromQuatDeg } from '../src/core/math';
 
 /**
- * Where each part of a multi-mesh glTF lands. A Sketchfab download is a root node turning Z-up into Y-up with the
+ * Where each part of a multi-mesh glTF lands. A typical download is a root node turning Z-up into Y-up with the
  * scene's objects under it, each turned about its own up axis; a city's buildings sit at quarter turns. Studio
  * places each part with `setRotation(euler)` (Node.serialize keeps only the eulers), so two steps must be exact:
  *
@@ -39,7 +39,7 @@ const NORMALS = [0, 0, 1, 0, 0, 1, 0, 0, 1];
 const axisAngle = (axis: [number, number, number], deg: number) =>
     Array.from(quat.setAxisAngle(quat.create(), axis, (deg * Math.PI) / 180)) as [number, number, number, number];
 
-const ROOT_ROTATION = axisAngle([1, 0, 0], -90);   // Sketchfab_model: Z-up -> Y-up
+const ROOT_ROTATION = axisAngle([1, 0, 0], -90);   // the root: Z-up -> Y-up
 const BUILDINGS: { name: string; rotation: [number, number, number, number]; scale?: [number, number, number] }[] = [
     { name: 'b0', rotation: axisAngle([0, 0, 1], 0) },
     { name: 'b15', rotation: axisAngle([0, 0, 1], 15) },

@@ -76,8 +76,8 @@ export function ExposureSettingsFields({ values, onChange, meteredEV, labelClass
         onChange={(v) => set('exposureMinEV', v)} />)}
       {row('exposureMaxEV', <Slider label='Max EV' value={values.exposureMaxEV} min={-4} max={20} step={0.5}
         onChange={(v) => set('exposureMaxEV', v)} />)}
-      {/* SPEEDS, so right is faster — the same two controls Unreal exposes, under the same names and with
-          its defaults (3 and 1). */}
+      {/* SPEEDS, so right is faster — the usual pair of eye-adaptation controls, defaulting to 3 (to bright)
+          and 1 (to dark). */}
       {row('exposureSpeedUp', <Slider label='Adaptation speed (to bright)' value={values.exposureSpeedUp} min={0} max={10} step={0.1}
         onChange={(v) => set('exposureSpeedUp', v)} />)}
       {row('exposureSpeedDown', <Slider label='Adaptation speed (to dark)' value={values.exposureSpeedDown} min={0} max={10} step={0.1}

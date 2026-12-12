@@ -15,7 +15,7 @@ import type { MaterialBinder } from './materialBinder';
 import type { ViewProjection } from './viewProjection';
 import { ShaderManager } from '../systems/shaderManager';
 import type { ObjectTable } from '../objectTable';
-import { dissolveOf } from '../objectData';
+import { dissolveOf, MAX_SKIN_JOINTS, PALETTE_BONES } from '../objectData';
 import { GBUFFER_SURFACE_TARGETS } from './gBufferLayout';
 import { drawsBackFacesFirst } from '../materialExtras';
 import { LIGHTMAP_UV_ATTRIBUTE } from '../rhi/vertexLayouts';
@@ -26,13 +26,12 @@ import type { Buffer as GpuBuffer } from '../rhi/resources';
 
 /**
  * Which of `beginModel`'s per-draw names a program declares. A program that reads the per-object table
- * has none of them, and writing them anyway cost a route lookup each — and, for a skinned draw, copying
- * the whole bone palette into a scratch the program never reads. Resolved once per program.
+ * has none of them, and writing them anyway cost a route lookup each. Resolved once per program. (Bone
+ * palettes are never a uniform: every skinned program reads its palette from the table.)
  */
 interface ModelProgramProfile {
     readonly model: boolean;
     readonly uv: boolean;
-    readonly bones: boolean;
     readonly dissolve: boolean;
     readonly camHolePivot: boolean;
 }
@@ -104,22 +103,44 @@ export class ModelDraw {
     /** A skinned node's bone palette in the table (its first texel), 0 for a static one. */
     private _paletteOf(node: ModelNode): number {
         if (!(node.model instanceof AnimatedModel)) return 0;
-        return this._objects.palette(node, this._bonesOf(node));
+        const bones = this._bonesOf(node);
+        return this._objects.palette(node, bones, this._boneCount);
     }
 
     /**
-     * The skinning palette a draw of `node` uses: this frame's pose in `boneMatrixScratch`, or the identity
-     * palette for an animated model with no animator. Exactly what {@link uploadBoneMatrices} sends.
+     * The skinning palette a draw of `node` uses: this frame's pose in the bone scratch, as many matrices as
+     * the skeleton has ({@link _boneCount}), or the identity palette for an animated model with no animator.
      */
     private _bonesOf(node: ModelNode): Float32Array {
         const animatedModel = node.model as AnimatedModel;
-        if (!animatedModel.hasSkin || !node.animator) return this.boneIdentityScratch;
+        if (!animatedModel.hasSkin || !node.animator) { this._boneCount = PALETTE_BONES; return this._boneIdentity; }
         const boneMatrices = node.animator.getFinalBoneMatrices();
-        const scratch = this.boneMatrixScratch;
-        const n = Math.min(100, boneMatrices.length);
+        const n = Math.min(MAX_SKIN_JOINTS, boneMatrices.length);
+        if (this._boneScratch.length < n * 16) this._boneScratch = new Float32Array(n * 16);
+        const scratch = this._boneScratch;
         for (let i = 0; i < n; i++) scratch.set(boneMatrices[i], i * 16);
+        this._boneCount = n;
         return scratch;
     }
+
+    /**
+     * A skinned velocity draw's two palettes in the per-object table, uploaded, with the table's group bound to
+     * `pipeline` (call it after `setPipeline`): this frame's pose, and `previous` — last frame's skinning matrices
+     * (render/temporal.ts keeps them, and is their palette's owner), or null (or no bones) when there is no
+     * history, and this frame's pose stands in. The
+     * texels they start at, as `u_palettes` takes them; the array is reused.
+     */
+    public bindVelocityPalettes(pass: RenderPassEncoder, pipeline: RenderPipeline, node: ModelNode,
+                                previous: { readonly bones: Float32Array | null; readonly boneCount: number } | null): readonly number[] {
+        const current = this._paletteOf(node);
+        const before = previous?.bones ? this._objects.palette(previous, previous.bones, previous.boneCount) : current;
+        this._objects.flush();
+        pass.setBindGroup(2, this._bindGroups.objectDataGroup(pipeline, this._objects.texture));
+        this._velocityPalettes[0] = current;
+        this._velocityPalettes[1] = before;
+        return this._velocityPalettes;
+    }
+    private readonly _velocityPalettes = [0, 0];
 
     /** Append every node's record, then upload them in one go — before a pass records its draws. */
     public prepareRows(nodes: Iterable<ModelNode>): void {
@@ -203,10 +224,12 @@ export class ModelDraw {
     private static readonly _UV_OFFSET = [0, 0];
     private static readonly _UV_SCALE = [1, 1];
 
-    // Reused scratch to avoid per-frame allocations
-    public boneMatrixScratch: Float32Array = new Float32Array(100 * 16);
-    /** Preallocated identity bone matrices, uploaded for an animated model that has no animator. */
-    public readonly boneIdentityScratch: Float32Array = identityPalette(100);
+    /** A skinned draw's pose, as many matrices as its skeleton has: grows to the largest seen. */
+    private _boneScratch: Float32Array = new Float32Array(PALETTE_BONES * 16);
+    /** Matrices in the palette {@link _bonesOf} last returned. */
+    private _boneCount = PALETTE_BONES;
+    /** Identity bone matrices, the palette of an animated model that has no animator. */
+    private readonly _boneIdentity: Float32Array = identityPalette(PALETTE_BONES);
 
     // Object -> stable id (for grouping identical mesh+material into instanced draws)
     private _objIds: WeakMap<object, number> = new WeakMap();
@@ -289,7 +312,6 @@ export class ModelDraw {
         }
         this._materials.setDissolve(node.effectiveFade, declares.dissolve);
         this._materials.setCameraHole(this._materials.holeOptIn(node), declares.camHolePivot);
-        if (animated && declares.bones) this.uploadBoneMatrices(shaderType, node);
         return animated;
     }
 
@@ -301,7 +323,6 @@ export class ModelDraw {
             profile = {
                 model: program.hasUniform('u_model'),
                 uv: program.hasUniform('u_uvOffset') || program.hasUniform('u_uvScale'),
-                bones: program.hasUniform('u_boneMatrices'),
                 dissolve: program.hasUniform('u_dissolve'),
                 camHolePivot: program.hasUniform('u_camHolePivot'),
             };
@@ -459,22 +480,5 @@ export class ModelDraw {
         let id = this._objIds.get(obj);
         if (id === undefined) { id = this._objIdCounter++; this._objIds.set(obj, id); }
         return id;
-    }
-
-    /**
-     * Upload the skinning palette. By NAME, never a cached location: `getUniformLocation` returns null
-     * for a std140 block member, which is indistinguishable from "this shader has no bones".
-     */
-    public uploadBoneMatrices(shaderType: string, node: ModelNode): void {
-        const animatedModel = node.model as AnimatedModel;
-        if (animatedModel.hasSkin && node.animator) {
-            const boneMatrices = node.animator.getFinalBoneMatrices();
-            const scratch = this.boneMatrixScratch;
-            const n = Math.min(100, boneMatrices.length);
-            for (let i = 0; i < n; i++) scratch.set(boneMatrices[i], i * 16);
-            this._shaderManager.setUniform('u_boneMatrices', scratch.subarray(0, 100 * 16));
-        } else {
-            this._shaderManager.setUniform('u_boneMatrices', this.boneIdentityScratch);
-        }
     }
 }

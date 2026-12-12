@@ -1,6 +1,6 @@
 // Alpha planes (the stack's "over" coverage) → normalised weights, the interchange every engine reads:
-// at each texel the layers' weights sum to exactly 255. Unity alphamaps, Godot splat shaders and
-// Unreal's weight-blended layers all take weights; and because weights do not depend on layer order, an
+// at each texel the layers' weights sum to exactly 255. Terrain alphamaps, splat shaders and
+// weight-blended landscape layers all take weights; and because weights do not depend on layer order, an
 // importer can recomposite them in whatever order its own material lists the layers.
 
 import { compositeWeights } from 'cleo/terrain/terrainLayers';

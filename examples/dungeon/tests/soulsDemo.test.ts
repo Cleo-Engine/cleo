@@ -21,7 +21,7 @@ import SoulsBonfireMenuNode from '@/Game/UI/Scripts/Bonfire Menu';
 import SoulsBloodSplatNode from '@/Effects/Blood/Scripts/Blood Splat';
 import { DecalNode } from '@engine/core/scene/nodes/decalNode';
 
-// The Hollow Keep souls-like example. Its balance lives with the things it describes — the player's stat
+// The Hollow Keep action RPG example. Its balance lives with the things it describes — the player's stat
 // curves on the player, attack rating on each weapon, defence on each fighter — and its feel
 // in a handful of state machines whose bugs are invisible until someone plays a long session: a roll
 // that is not actually invulnerable, a bloodstain that keeps the souls of the death before, a boss that

@@ -1,7 +1,7 @@
 # Valley — feature matrix
 
 This page lists which engine features the [Valley](SOULS_DEMO.md) example game uses, and which
-souls-like game features it has or lacks. It is a map for two jobs:
+action RPG features it has or lacks. It is a map for two jobs:
 - **Growing the demo:** what to add next, and whether the engine already supports it.
 - **Showcasing the engine:** what the demo does not exercise yet.
 
@@ -164,10 +164,10 @@ souls-like game features it has or lacks. It is a map for two jobs:
 | Landscape, foliage, heightmaps | ✅ | A 2 km heightmap landscape with five surfaces, pre-scattered grass, flowers, rocks and pines, wind. |
 | Water volumes, buoyancy | ✅ | The pond: wading slows you and stops rolls; barrels and debris float. |
 | Multiple scenes, `Game.loadScene` | ✅ | The skull cave loads the Dungeon scene behind a loading overlay. |
-| Tilemaps, sprites | ✗ | Not relevant to a 3D souls-like. |
+| Tilemaps, sprites | ✗ | Not relevant to a 3D action RPG. |
 | Publishing (web, desktop) | ◐ | Not exercised by the example itself. Every feature it uses is in player contract 8. |
 
-## 2. Souls-like game features
+## 2. Action RPG features
 
 | Area | Feature | | Evidence / what is missing | Engine support for the missing part |
 |---|---|---|---|---|
