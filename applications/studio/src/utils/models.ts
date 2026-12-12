@@ -1,5 +1,5 @@
 import { Node, ModelNode, AnimatedModel, Logger, TextureManager, mergeBlocker, mergeModels, isEditorOwnedName, extractSubmeshes, withoutSubmeshes, decomposeTRS } from 'cleo'
-import { mat4, quat, vec3 } from 'gl-matrix'
+import { mat3, mat4, quat, vec3 } from 'gl-matrix'
 import { cryptoRandomId } from './ids'
 import { parseByType, stripDebug, collectTextureIds, copyIds } from './nodeSubtree'
 import { resolveMaterialRefs, applyMaterialAsset, applyMaterialAssets, serializedVar, getMaterialIdsOf, MATERIAL_ID_VAR, MATERIAL_IDS_VAR, LOD_MATERIAL_ID_VAR, LOD_MATERIAL_IDS_VAR, LOD_LEVEL_VAR, MaterialAsset } from './materials'
@@ -728,6 +728,57 @@ export function recenterIfOffOrigin(root: Node, children: Node[]): boolean {
   if (inside) return false
 
   recenterGroupOnBounds(root, children, root.scale)
+  return true
+}
+
+/**
+ * The box around every vertex of `models` as they are drawn, in world space: a skinned model through its
+ * skeleton's rest pose ({@link ModelNode.drawnTransform}). The box of the parts' convex hull, so a part's
+ * bounding-sphere slack (a skinned one's is 1.75 times its mesh) never pulls the middle aside. Null when they
+ * have no vertices.
+ */
+export function drawnVertexBox(models: readonly ModelNode[]): { min: vec3; max: vec3 } | null {
+  const min = vec3.fromValues(Infinity, Infinity, Infinity), max = vec3.fromValues(-Infinity, -Infinity, -Infinity)
+  const m = mat4.create(), p = vec3.create()
+  for (const model of models) {
+    const positions = model.model.geometry.positions
+    model.drawnTransform(m)
+    for (let i = 0; i + 2 < positions.length; i += 3) {
+      vec3.set(p, positions[i], positions[i + 1], positions[i + 2])
+      vec3.transformMat4(p, p, m)
+      vec3.min(min, min, p)
+      vec3.max(max, max, p)
+    }
+  }
+  return Number.isFinite(min[0]) && Number.isFinite(max[0]) ? { min, max } : null
+}
+
+/**
+ * Move an import so the middle of everything it draws sits on the origin: the import modal's "Centre on the
+ * origin", for a one-part model and for a model of several parts alike (the parts move together, so their
+ * layout survives). Unlike {@link recenterIfOffOrigin} it moves a model whose origin already lies inside it (a
+ * character standing on its feet is centred on its middle). Each part moves by the same WORLD offset, brought
+ * into its parent's space, so a part under a rotated or scaled parent moves as far as the rest. Returns false
+ * when there was nothing to measure.
+ */
+export function centerOnOrigin(root: Node, children: readonly ModelNode[]): boolean {
+  root.updateTransforms()
+  const box = drawnVertexBox(children)
+  if (!box) return false
+  const offset = vec3.fromValues(-(box.min[0] + box.max[0]) / 2, -(box.min[1] + box.max[1]) / 2, -(box.min[2] + box.max[2]) / 2)
+  // A part under another listed part moves with it already.
+  const listed = new Set<Node>(children)
+  const linear = mat3.create(), local = vec3.create(), inverse = mat4.create()
+  for (const child of children) {
+    let nested = false
+    for (let a = child.parent; a; a = a.parent) if (listed.has(a)) { nested = true; break }
+    if (nested) continue
+    vec3.copy(local, offset)
+    if (child.parent && mat4.invert(inverse, child.parent.worldTransform)) vec3.transformMat3(local, local, mat3.fromMat4(linear, inverse))
+    const at = child.position
+    child.setPosition([at[0] + local[0], at[1] + local[1], at[2] + local[2]])
+  }
+  root.updateTransforms()
   return true
 }
 

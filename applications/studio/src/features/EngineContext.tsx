@@ -57,7 +57,7 @@ import { getScreenMaterialIds, applyScreenMaterials } from "../utils/screenMater
 import { TerrainMaterialAsset, buildTerrainMaterialAsset, parseTerrainMaterialAsset, applyTerrainMaterialToLayer, collectTerrainMaterialTextureIds, syncSlotMaterialInTerrain, withSyncedSlotMaterial, syncLandscapeMaterialLayers } from "../utils/terrainMaterials";
 import { buildFoliageRuleFromModelAsset } from "../utils/foliageRules";
 import { runtimeReactionSets, reactionsUsePose } from '../utils/reactionSets';
-import { ModelAsset, ModelLodDef, MODEL_ID_VAR, buildModelAsset, instantiateModelAsset, separateSubModels, mergeSubModels, groupSubModels, recenterIfOffOrigin, rescaleLodDistances, nodeJsonHasSkinnedModel, lodLevelJson, nodeJsonHasModel, modelIdOf, refreshModelClips, assetWithClipAdded, assetWithClipRenamed, assetWithClipRemoved, assetWithClipRootMotion, assetWithBoneNames, assetWithIkRig, assetWithSockets, assetWithRagdollProfile, assetWithReactionSets, flattenModelAsset, skinnedModelJsonOf, skinnedModelJsonsOf, assetWithoutEmbeddedClips, modelAssetHasLodBehavior, modelInstanceShape, applyModelTransformDelta, readModelBaseTrs, modelNodeOf, LOD_CULL_MARGIN, DEFAULT_IMPOSTOR_DISTANCE, buildPartsAsset, uniqueModelName, lodLevelMaterialLinks, withLevelLinks, type ModelPart } from "../utils/models";
+import { ModelAsset, ModelLodDef, MODEL_ID_VAR, buildModelAsset, instantiateModelAsset, separateSubModels, mergeSubModels, groupSubModels, recenterIfOffOrigin, centerOnOrigin, rescaleLodDistances, nodeJsonHasSkinnedModel, lodLevelJson, nodeJsonHasModel, modelIdOf, refreshModelClips, assetWithClipAdded, assetWithClipRenamed, assetWithClipRemoved, assetWithClipRootMotion, assetWithBoneNames, assetWithIkRig, assetWithSockets, assetWithRagdollProfile, assetWithReactionSets, flattenModelAsset, skinnedModelJsonOf, skinnedModelJsonsOf, assetWithoutEmbeddedClips, modelAssetHasLodBehavior, modelInstanceShape, applyModelTransformDelta, readModelBaseTrs, modelNodeOf, LOD_CULL_MARGIN, DEFAULT_IMPOSTOR_DISTANCE, buildPartsAsset, uniqueModelName, lodLevelMaterialLinks, withLevelLinks, type ModelPart } from "../utils/models";
 import { assetMorphDefaults, defaultsFor } from "./morphs/morphRows";
 import { downscaleTextures, levelTextureIds, maskTextureIds } from "../utils/lodTextures";
 import { detachForeignChildren, reattachForeignChildren } from "../utils/foreignChildren";
@@ -6411,9 +6411,11 @@ export function EngineProvider(props: { children: React.ReactNode }) {
           setStage(i, 'done', summary);
           Logger.info(`Imported "${bundle.name}" as ${summary}`, 'Studio');
         } else {
-          // A file that places the model far from the origin (a scene placement baked into its root
-          // matrix) would otherwise open as an empty model tab and drop out of sight when placed.
-          if (recenterIfOffOrigin(root, children))
+          // Centred on the origin when the review asked; otherwise only a file that places the model far from
+          // it (a scene placement baked into its root matrix), which would open as an empty model tab and drop
+          // out of sight when placed.
+          if (decision.center) centerOnOrigin(root, children);
+          else if (recenterIfOffOrigin(root, children))
             Logger.info(`Re-centred "${bundle.name}": the file placed it away from the origin`, 'Import');
           // Collapse the import's holder into its single ModelNode, so a one-part model is ONE row in the
           // Scene panel instead of two identically-named ones. A multi-part model keeps its holder.

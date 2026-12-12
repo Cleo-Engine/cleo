@@ -51,7 +51,7 @@ export type ModelImportOptions = {
    * The review modal's answer given up front (the agent's asset_import): the import runs without the modal, as if
    * these were chosen in it. Absent, the modal asks.
    */
-  decision?: Partial<Pick<ModelImportDecision, 'normalize' | 'targetSize' | 'separate' | 'merge'>>;
+  decision?: Partial<Pick<ModelImportDecision, 'normalize' | 'targetSize' | 'separate' | 'merge' | 'center'>>;
 };
 
 /** What an import made: the model assets and material assets it added to the library, in order. */
@@ -71,6 +71,12 @@ export type ModelImportDecision = {
    * `separate`. Merged, a character is one node with one Animator instead of several over one skeleton.
    */
   merge: boolean;
+  /**
+   * Centre the model on the origin: the middle of everything it draws, all its parts moved together. Off,
+   * only a model the file places away from the origin is moved (recenterIfOffOrigin). Separate and grouped
+   * assets are each centred on their own parts either way.
+   */
+  center?: boolean;
   /**
    * How to partition the sub-meshes into assets when `separate` and `merge` are BOTH on: one asset per
    * group, each group merged into a single mesh. Indices address the REVIEW-TIME sub-mesh order, so the

@@ -31,6 +31,7 @@ that model.
 | **Merge** | Collapse sub-meshes into one mesh with one submesh per material. Parts that use different material types, or mix opaque and transparent, stay separate, and the log says why. |
 | **Groups** | With both Separate and Merge on, each group becomes one model asset, its parts merged into a single mesh. It starts with one group per material; drag a part to another group (or pick the group's number beside it), and **+ Add group** for another. |
 | **Size** / **Normalize size** | Rescales to a target bounding diameter (**Fit to**, in units). Use it — imported models disagree wildly about what one unit means. |
+| **Position** / **Centre on the origin** | Moves the model so the middle of everything it draws sits on the origin: the box around every vertex (a skinned part as its skeleton holds it at rest), all parts moved together so their layout survives. Off, only a model the file places away from the origin is moved, and one standing on its own origin (a character on its feet) stays as authored. Separate assets are each centred on their own parts either way. |
 
 Progress runs queued → parsing → **review** → reparsing → scaling → textures → materials → saving.
 The review step shows as *paused*, which is how you tell "waiting on you" from "still working".
@@ -282,7 +283,9 @@ toward: a face's `jawOpen`, `mouthSmileLeft`, `eyeBlinkRight`, a body's `muscula
 
 - **glTF / GLB** — every primitive's morph targets, sparse or not, named from the file's
   `targetNames` (else `<mesh>_<n>`), with the mesh's (or node's) default weights. A clip's morph
-  animation becomes [morph curves](animation.md#morph-curves) on that clip.
+  animation becomes [morph curves](animation.md#morph-curves) on that clip. Sketchfab's glTF downloads
+  carry no target names, so theirs import numbered, and a character that gives each part (head, teeth,
+  lashes) its own copy of every expression can list hundreds.
 - **FBX** — blend shapes, named after their channels (a `blendShape1.` prefix is dropped), with their
   default weights and their animation in each take. Only a **binary** FBX gives names and animation;
   an ASCII one imports the shapes with generic names, and says so.
@@ -291,7 +294,7 @@ toward: a face's `jawOpen`, `mouthSmileLeft`, `eyeBlinkRight`, a body's `muscula
 
 On a model with morphs the inspector lists them, one slider per name — a head, its teeth and its
 lashes that share `jawOpen` share the row. Past eight, a search box finds them by any words of the
-name.
+name. A long list shows its first rows and adds more as you scroll.
 
 - **Preview** — moves the sliders without changing the model: a look at each shape. Nothing of it is
   saved, and leaving the model ends it.
