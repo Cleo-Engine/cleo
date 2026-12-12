@@ -91,6 +91,12 @@ export interface MotionStageSettings {
   mapSplit: number;
   /** Fit: first place the whole figure (where it stands, how far, which way it faces) from its trunk's links. */
   fitPlaceBody: boolean;
+  /** The face video beside the character's head (Face ▸ Show), how large (times the head's height), on which side. */
+  facePicture: boolean;
+  facePictureSize: number;
+  facePictureSide: 'auto' | 'left' | 'right';
+  /** The face video's sound while the motion plays. */
+  faceSound: boolean;
 }
 
 export type ReferenceMode = 'off' | 'over' | 'behind';
@@ -99,6 +105,7 @@ export const DEFAULT_MOTION_STAGE: MotionStageSettings = {
   grid: true, ground: true, skeleton: true, keepLengths: true, chain: 0, limits: true, hipsFeet: 'ask', details: false, sunYaw: 35, sunElevation: 40,
   refMode: 'over', refOpacity: 0.5, refDifference: false, refFlip: false, refGate: true, refSound: true, refSnap: true, refProxy: 720,
   refKeySensitivity: 0.5, refShowBox: false, refCrop: 'none', mapSplit: 0.5, fitPlaceBody: true,
+  facePicture: true, facePictureSize: 1.6, facePictureSide: 'auto', faceSound: true,
 };
 
 export class MotionStage {

@@ -6,6 +6,7 @@ import {
 } from '../src/motion/face/faceCapture';
 import { bakeMotion } from '../src/motion/bakeMotion';
 import { exportMotion } from '../src/motion/exportMotion';
+import { placeFace } from '../src/motion/face/facePlace';
 import { buildRig } from '../src/motion/motionRig';
 import { DEFAULT_MOTION, normaliseMotion, presetBlend, type MotionDoc } from '../src/motion/motionDoc';
 
@@ -164,6 +165,27 @@ describe('face capture: the motion and its clip', () => {
   it('keeps the face on the document', () => {
     expect(motion({ face }).face?.curves[0].name).toBe('jawOpen');
     expect(motion({ face: { ...face, curves: [] } }).face).toBeUndefined();
+  });
+
+  it('gives the face a video of its own, and moves an older face onto the body video it was read from', () => {
+    const body = { videoId: 'clip', offset: 2, speed: 1, in: 2, out: 8, camera: { fov: 40 } };
+    const migrated = motion({ face, reference: body } as never);
+    expect(migrated.faceReference).toEqual({ videoId: 'clip', offset: 2, speed: 1, in: 2, out: 8 });
+    const own = motion({ face, reference: body, faceReference: { videoId: 'faceClip', offset: 0, speed: 1, in: 0, out: 4 } } as never);
+    expect(own.faceReference?.videoId).toBe('faceClip');
+    expect(motion({ face: { ...face, videoId: 'other' }, reference: body } as never).faceReference).toBeUndefined();
+  });
+
+  it('places a reading through the face video’s timing, and keeps the face video out of the sidecar', () => {
+    const reading = { times: Float64Array.from([0, 0.5, 1]), names: ['jawOpen'], values: Float32Array.from([0, 0.9, 0]), from: 0, to: 1 };
+    const fref = { videoId: 'faceClip', offset: -0.5, speed: 1, in: 0, out: 1 };
+    const d = placeFace(motion({ faceReference: fref } as never), reading, { ...DEFAULT_FACE_SETTINGS, smoothing: 0, neutral: 'none' }, fref);
+    const jaw = d.face!.curves.find(c => c.name === 'jawOpen')!;
+    expect(d.face!.videoId).toBe('faceClip');
+    expect(jaw.input[jaw.output.indexOf(Math.max(...jaw.output))]).toBeCloseTo(1, 5);   // video 0.5 s lands at 1 s
+    const skin = { joints: [], nodeParents: [], nodeTransforms: [], nodeNames: [] };
+    const sidecar = JSON.parse(new TextDecoder().decode(exportMotion(d, bakeMotion(rig, d), skin as never)[1].bytes));
+    expect(JSON.stringify(sidecar)).not.toContain('faceReference');
   });
 
   it('bakes the face curves into the clip, within its length, and exports them', () => {

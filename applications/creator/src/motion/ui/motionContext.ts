@@ -11,7 +11,7 @@ import type { MotionTransport, TransportState } from '../reference/transport';
 import type { FrameGrid, MotionReference } from '../reference/referenceDoc';
 import type { MotionStageSettings } from './motionStage';
 import type { ReferenceState } from './useReference';
-import type { FaceCaptureState } from '../face/useFaceCapture';
+import type { FaceSourceState } from './useFaceSource';
 import type { Rect } from '../reference/gate';
 import type { ReferenceCamera, Vec3 } from '../reference/referenceCamera';
 import type { CalibrationDoc, SolveResult } from '../reference/calibrate';
@@ -84,8 +84,8 @@ export interface MotionState {
   timelineEnd: number;
   /** The linked reference video, opened (useReference.ts). */
   reference: ReferenceState;
-  /** The face read off the linked video (Reference ▸ Face). */
-  faceCapture: FaceCaptureState;
+  /** The face's own video and the face read off it (the Face tab; useFaceSource.ts). */
+  face: FaceSourceState;
   /** Link a video (a new file, or a library clip by id); null: unlink. */
   linkVideo: (source: File | string | null) => Promise<void>;
   setReference: (r: MotionReference) => void;

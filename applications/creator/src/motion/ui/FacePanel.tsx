@@ -1,0 +1,199 @@
+import { useEffect, useRef, useState } from 'react';
+import { Button, Collapsable, FileButton, SegmentedControl, Select, Slider, Toggle } from '@cleo/app-kit/ui';
+import { PanelBody } from '../../app/workspace';
+import { DEFAULT_FACE_SETTINGS, faceFoundShare, type FaceCaptureSettings } from '../face/faceCapture';
+import { placeFace, withoutFace } from '../face/facePlace';
+import { videoTimeOf } from '../reference/referenceDoc';
+import { rateLabel } from '../reference/videoDoc';
+import { VIDEO_ACCEPT } from '../reference/videoImport';
+import { useMotion } from './motionContext';
+import { CameraRecorder } from './CameraRecorder';
+
+// The Face tab: the face's own video (apart from the body's, in the Video tab), shown beside the character's head;
+// the face read off it into face curves the motion's clip carries (`jawOpen`, `eyeBlinkLeft` ...), so the
+// character's face plays them with the body; how those curves are shaped. The reading is kept beside the clip, so the
+// settings reshape it without reading the video again.
+
+type Rest = 'auto' | 'none' | 'frame';
+
+export function FacePanel() {
+  return (
+    <PanelBody>
+      <FaceVideoSection />
+      <FaceReadSection />
+      <FaceShowSection />
+    </PanelBody>
+  );
+}
+
+/** Face ▸ Video: which clip the face comes from. */
+function FaceVideoSection() {
+  const { doc, face, stageTime } = useMotion();
+  const r = face.reference;
+  const ref = doc.faceReference;
+  const [linking, setLinking] = useState(false);
+  const [filming, setFilming] = useState(false);
+  const link = async (source: File | string | null, at = 0) => {
+    setLinking(true);
+    try { await face.link(source, at); } finally { setLinking(false); }
+  };
+  const video = r.video;
+  return (
+    <Collapsable title='Video' persistKey='cleo_creator_motion_face_video'>
+      {ref ? (
+        <div className='flex items-center gap-1'>
+          <span className='min-w-0 flex-1 truncate text-ui-sm text-fg' title={r.name ?? undefined}>{r.name ?? 'Face video'}</span>
+          <FileButton size='sm' accept={VIDEO_ACCEPT} disabled={linking} title='Use another video file for the face instead'
+                      onFiles={files => { if (files[0]) void link(files[0]); }}>Replace…</FileButton>
+          <Button size='sm' variant='remove' title='Stop using a face video (the clip stays in the library; the face read off it stays on the motion)'
+                  onClick={() => void link(null)}>Unlink</Button>
+        </div>
+      ) : (
+        <div className='flex items-center gap-1'>
+          <FileButton accept={VIDEO_ACCEPT} disabled={linking} onFiles={files => { if (files[0]) void link(files[0]); }}
+                      title='A video of the face: a close-up, lit from the front, reads best. It is kept in the library, under /Video'>
+            {linking ? 'Adding…' : 'Load video…'}
+          </FileButton>
+          <Button disabled={linking || filming} title='Film the face with a camera on this computer'
+                  onClick={() => setFilming(true)}>Film…</Button>
+        </div>
+      )}
+      {video && (
+        <div className='pt-1 text-ui-xs text-dim tabular-nums'>
+          {video.width}×{video.height} · {rateLabel(video.fps)} fps · {video.duration.toFixed(2)} s{video.hasAudio ? ' · sound' : ''}
+        </div>
+      )}
+      {r.busy && <div className='pt-1 text-ui-xs text-muted'>{r.busy}</div>}
+      {r.error && <div className='pt-1 text-ui-xs text-danger-fg'>{r.error}</div>}
+      <div className='flex items-center gap-1 pt-2'>
+        <Select className='flex-1' value='' disabled={!r.library.length || linking}
+                title='A clip already in the library (Assets ▸ /Video) for the face'
+                onChange={e => { if (e.target.value) void link(e.target.value); }}>
+          <option value=''>{r.library.length ? 'From the library…' : 'No clips in the library yet'}</option>
+          {r.library.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
+        </Select>
+        {ref && (
+          <Button size='sm' disabled={linking || filming} title='Film a new face clip with a camera on this computer, in place of this one'
+                  onClick={() => setFilming(true)}>Film…</Button>
+        )}
+      </div>
+      {filming && <CameraRecorder onFile={async file => { await link(file, Math.max(0, stageTime())); }} onClose={() => setFilming(false)} />}
+    </Collapsable>
+  );
+}
+
+/** Face ▸ Read the face, and the settings that shape what was read. */
+function FaceReadSection() {
+  const { doc, setDoc, face: source, stageTime } = useMotion();
+  const fc = source.capture;
+  const ref = doc.faceReference;
+  // The document now, for a read that finishes after other edits.
+  const docRef = useRef(doc);
+  docRef.current = doc;
+  const mounted = useRef(true);
+  useEffect(() => () => { mounted.current = false; }, []);
+
+  const raw = fc.raw;
+  const face = doc.face;
+  const busy = fc.progress !== null;
+  const found = raw ? faceFoundShare(raw) : 0;
+  const settings = face?.settings ?? DEFAULT_FACE_SETTINGS;
+  const fromOtherClip = !!face && !!ref && face.videoId !== ref.videoId;
+  const moved = !!face && !!ref && !fromOtherClip && (Math.abs(face.offset - ref.offset) > 1e-6 || Math.abs(face.speed - ref.speed) > 1e-9);
+  const missesStretch = !!raw && !!ref && (ref.in < raw.from - 1e-3 || ref.out > raw.to + 1e-3);
+
+  const read = async () => {
+    if (!ref) return;
+    const reading = await fc.capture(ref.in, ref.out);
+    const now = docRef.current.faceReference;
+    if (!reading || !mounted.current || !now || faceFoundShare(reading) <= 0) return;
+    setDoc(placeFace(docRef.current, reading, docRef.current.face?.settings ?? DEFAULT_FACE_SETTINGS, now), 'Read the face');
+  };
+  const change = (patch: Partial<FaceCaptureSettings>, label: string, key?: string) => {
+    if (!raw || !ref) return;
+    setDoc(placeFace(doc, raw, { ...settings, ...patch }, ref), label, key);
+  };
+  const rest: Rest = typeof settings.neutral === 'number' ? 'frame' : settings.neutral;
+  const locked = !raw || !ref || fromOtherClip;
+
+  return (
+    <Collapsable title='Read' persistKey='cleo_creator_motion_face_read'>
+      <div className='flex items-center gap-1'>
+        <Button size='sm' disabled={busy || !source.reference.player || !ref}
+                title={ref ? 'Read the face on every frame of the clip’s stretch (in to out). The reading is kept with the clip' : 'Pick a face video first'}
+                onClick={() => void read()}>{raw ? 'Read again' : 'Read the face'}</Button>
+        {busy && <Button size='sm' variant='ghost' title='Stop reading' onClick={fc.cancel}>Stop</Button>}
+        <div className='flex-1' />
+        {busy && <span className='text-ui-xs text-muted tabular-nums'>{Math.round((fc.progress ?? 0) * 100)}%</span>}
+      </div>
+      {fc.error && <div className='pt-1 text-ui-xs text-danger-fg'>{fc.error}</div>}
+      {raw && !busy && (
+        <div className='pt-1 text-ui-xs text-dim tabular-nums'>
+          Face found on {Math.round(found * 100)}% of {raw.times.length} frames{face && !fromOtherClip ? ` · ${face.curves.length} channels move` : ''}
+        </div>
+      )}
+      {raw && !busy && found <= 0 && <div className='pt-1 text-ui-xs text-warning'>No face was found in this clip: try a closer shot of the face.</div>}
+      {missesStretch && !busy && <div className='pt-1 text-ui-xs text-warning'>The clip’s stretch reaches past what was read: read it again to cover it.</div>}
+      {fromOtherClip && <div className='pt-1 text-ui-xs text-warning'>This motion’s face was read from another clip: read this one to replace it.</div>}
+      <Toggle label='Use on this motion' checked={!!face} disabled={!face && (!raw || found <= 0 || !ref)}
+              title='The clip carries the face’s curves'
+              onChange={on => { if (!on) setDoc(withoutFace(doc), 'Remove the face'); else if (raw && ref) setDoc(placeFace(doc, raw, settings, ref), 'Use the face'); }} />
+      {face && (
+        <div className={locked ? 'pointer-events-none opacity-50' : undefined} title={locked ? 'Read the face from the face video to change these' : undefined}>
+          <Slider label='Strength' min={0} max={2} step={0.05} readout value={settings.strength}
+                  onChange={v => change({ strength: v }, 'Face strength', 'faceStrength')} />
+          <Slider label='Smoothing' min={0} max={1} step={0.05} readout value={settings.smoothing}
+                  onChange={v => change({ smoothing: v }, 'Face smoothing', 'faceSmoothing')} />
+          <Slider label='Detail' min={0} max={1} step={0.05} readout value={settings.detail}
+                  onChange={v => change({ detail: v }, 'Face detail', 'faceDetail')} />
+          <Toggle label='Swap sides' checked={settings.mirror}
+                  title='Left for right: for a mirrored (selfie) recording, or when the sides come out swapped'
+                  onChange={v => change({ mirror: v }, 'Face sides', 'faceMirror')} />
+          <div className='flex items-center gap-1 pt-1' title='The face at rest, taken off every channel'>
+            <span className='w-16 shrink-0 text-ui-sm text-muted'>Rest</span>
+            <SegmentedControl<Rest> size='sm' value={rest}
+              onChange={v => change({ neutral: v === 'frame' && ref ? Math.max(0, videoTimeOf(ref, stageTime())) : v === 'frame' ? 'auto' : v }, 'Face rest', 'faceRest')}
+              options={[
+                { value: 'auto', label: 'Auto', title: 'Each channel’s quietest values in the clip' },
+                { value: 'frame', label: 'This frame', title: 'The face on the frame at the playhead is the face at rest' },
+                { value: 'none', label: 'None', title: 'Take nothing off: the tracker’s values as read' },
+              ]} />
+          </div>
+          {moved && (
+            <div className='flex items-center gap-1 pt-1 text-ui-xs text-warning'>
+              <span className='flex-1'>The face video moved on the timeline since the face was placed.</span>
+              <Button size='sm' title='Place the face where the face video is now' onClick={() => change({}, 'Place the face')}>Place again</Button>
+            </div>
+          )}
+        </div>
+      )}
+    </Collapsable>
+  );
+}
+
+/** Face ▸ Show: the face video beside the character's head, and its sound. */
+function FaceShowSection() {
+  const { stage, setStage } = useMotion();
+  return (
+    <Collapsable title='Show' persistKey='cleo_creator_motion_face_show'>
+      <Toggle label='Beside the head' checked={stage.facePicture}
+              title='The face video next to the character’s head, in the main view, on the frame of the playhead'
+              onChange={v => setStage({ ...stage, facePicture: v })} />
+      <div className={stage.facePicture ? undefined : 'pointer-events-none opacity-50'}>
+        <Slider label='Size' min={0.8} max={3} step={0.1} readout value={stage.facePictureSize}
+                onChange={v => setStage({ ...stage, facePictureSize: v })} />
+        <div className='flex items-center gap-1 pt-1'>
+          <span className='w-16 shrink-0 text-ui-sm text-muted'>Side</span>
+          <SegmentedControl<'auto' | 'left' | 'right'> size='sm' value={stage.facePictureSide} onChange={v => setStage({ ...stage, facePictureSide: v })}
+            options={[
+              { value: 'auto', label: 'Auto', title: 'The side of the head with more room in the view' },
+              { value: 'left', label: 'Left', title: 'Left of the head' },
+              { value: 'right', label: 'Right', title: 'Right of the head' },
+            ]} />
+        </div>
+      </div>
+      <Toggle label='Sound' checked={stage.faceSound} title='The face video’s sound while the motion plays'
+              onChange={v => setStage({ ...stage, faceSound: v })} />
+    </Collapsable>
+  );
+}

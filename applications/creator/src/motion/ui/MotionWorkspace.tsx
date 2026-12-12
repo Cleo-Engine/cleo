@@ -34,6 +34,7 @@ import { PosePanel } from './PosePanel';
 import { LibraryPanel } from './LibraryPanel';
 import { FeelPanel } from './FeelPanel';
 import { ReferencePanel } from './ReferencePanel';
+import { FacePanel } from './FacePanel';
 import { PuppetLayer, pinnedHandles, type DragEnd, type PuppetScreen } from './PuppetLayer';
 import { TrackOverlay } from './TrackOverlay';
 import { VideoMapPane, type PaneFrame } from './VideoMapPane';
@@ -52,7 +53,7 @@ import { homeOrbit } from './homeView';
 import { RigCtx } from './rig/rigContext';
 import { RigPanel } from './rig/RigPanel';
 import { useRigMode } from './rig/useRigMode';
-import { useFaceCapture } from '../face/useFaceCapture';
+import { useFaceSource } from './useFaceSource';
 
 // Motion Creator: a character animated like an action figure. Pick the character (the mannequin, or any
 // rigged model dropped on the viewport), lay a reference video over the view if there is one, then move the
@@ -453,7 +454,9 @@ export function MotionWorkspace() {
   // --- The transport, and the timeline's length ---
   const tools = useReferenceTools({ instance, camera, doc, docRef, setDoc: edit, rig, stageRef, orbit, transport, clipRef, stageSettings, view, mapMode });
   const { reference, referenceRef } = tools;
-  const faceCapture = useFaceCapture(doc.reference?.videoId, reference.player?.blob ?? null);
+  const face = useFaceSource(doc, docRef, edit, stageSettings.refProxy);
+  const faceRef = useRef(face);
+  faceRef.current = face;
   leaveLookThrough.current = () => { if (tools.lookThrough) tools.setLookThrough(false); };
   linkSide.current = {
     now: () => (referenceRef.current.videoId ? { videoId: referenceRef.current.videoId, tracks: referenceRef.current.tracks } : undefined),
@@ -526,7 +529,17 @@ export function MotionWorkspace() {
         }
       }
       // The video shows the frame of the same moment.
-      const ref = docRef.current.reference, player = referenceRef.current.player, st = stageSettingsRef.current;
+      const st = stageSettingsRef.current;
+      // The face video shows its frame of the same moment too (beside the head, FacePicture.tsx), with its sound.
+      const fref = docRef.current.faceReference, fplayer = faceRef.current.reference.player;
+      if (fplayer && fref) {
+        const ft = transport.time;
+        const fvt = v !== 'clip' && st.facePicture && showsVideoAt(fref, ft) ? videoTimeOf(fref, ft) : null;
+        const frate = v === 'motion' && transport.playing ? transport.rate * fref.speed : 0;
+        fplayer.show(fvt, frate);
+        fplayer.sound(fvt, frate, !st.faceSound);
+      }
+      const ref = docRef.current.reference, player = referenceRef.current.player;
       if (!player || !ref) return;
       const t = transport.time;
       const vt = v !== 'clip' && (st.refMode !== 'off' || mapModeRef.current) && showsVideoAt(ref, t) ? videoTimeOf(ref, t) : null;
@@ -778,7 +791,7 @@ export function MotionWorkspace() {
     view, setView: v => live.current.setView(v), clip, time, stageTime, scrub: t => live.current.scrub(t),
     playing, togglePlay: () => live.current.togglePlay(),
     transport, transportState, stepFrames: n => live.current.stepFrames(n), toStart: () => live.current.toStart(), toEnd: () => live.current.toEnd(),
-    grid, timelineEnd, reference, faceCapture, linkVideo: tools.linkVideo, setReference: tools.setReference,
+    grid, timelineEnd, reference, face, linkVideo: tools.linkVideo, setReference: tools.setReference,
     keyFromFrame: () => live.current.keyFromFrame(), stage: stageSettings, setStage: setStageSettings,
     gate: tools.gate, viewSize: tools.viewSize, lookThrough: tools.lookThrough, setLookThrough: tools.setLookThrough,
     viewCamera: tools.viewCamera, setCamera: tools.setCamera,
@@ -798,7 +811,7 @@ export function MotionWorkspace() {
     missingSlots: character && rig ? rig.missing : [], mapping, setMapping: on => live.current.setMapping(on), clearMapping: () => live.current.clearMapping(),
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }), [doc, rig, handles, handleId, framePose, frameKey, libraryPoses, libraryPick, view, clip, time, playing, transportState, grid, timelineEnd,
-       reference, faceCapture, stageSettings, tools.gate, tools.viewSize, tools.lookThrough, tools.calibrating, tools.calibration, tools.solve, tools.placingPin,
+       reference, face, stageSettings, tools.gate, tools.viewSize, tools.lookThrough, tools.calibrating, tools.calibration, tools.solve, tools.placingPin,
        tools.subjectHeight, tools.analysisView, tools.showTracks, tools.trackPart, tools.placingTrack, tools.suggestions,
        keyId, partId, savedPresets, character, sourceClip, sourceAnimations, clipTime, mapping, mapMode]);
 
@@ -946,6 +959,7 @@ export function MotionWorkspace() {
           // Each tab looks its titles up in its own section of the docs first (three tabs have an Advanced).
           { id: 'pose', title: 'Pose', render: () => <DocScope page='creator/motion' section='pose'><PosePanel /></DocScope> },
           { id: 'reference', title: 'Video', render: () => <DocScope page='creator/motion' section='video'><ReferencePanel /></DocScope> },
+          { id: 'face', title: 'Face', render: () => <DocScope page='creator/motion' section='face'><FacePanel /></DocScope> },
           { id: 'library', title: 'Library', render: () => <DocScope page='creator/motion' section='library'><LibraryPanel /></DocScope> },
           { id: 'motion', title: 'Feel', render: () => <DocScope page='creator/motion' section='feel'><FeelPanel /></DocScope> },
           { id: 'parts', title: 'Parts', render: () => <DocScope page='creator/motion' section='parts'><PartsPanel /></DocScope> },
