@@ -24,6 +24,8 @@ export const PROGRAM_CLASS: Readonly<Record<string, 'core' | 'feature' | 'editor
     tilemap: 'feature',
     ssil: 'feature', ssilTemporal: 'feature', ssilBlur: 'feature', ssilHistory: 'feature',
     ssr: 'feature', ssrResolve: 'feature', ssrTemporal: 'feature',
+    // The Subsurface extra's screen-space scattering (render/subsurface.ts): with a Subsurface material.
+    subsurfaceBlur: 'feature', subsurfaceComposite: 'feature',
     shadowMapSkinned: 'feature', shadowMapInstanced: 'feature', shadowMapInstancedCutout: 'feature',
     shadowMapCutout: 'feature', shadowMapSkinnedCutout: 'feature', shadowMapBasicCutout: 'feature',
     shadowMapBasicSkinnedCutout: 'feature',

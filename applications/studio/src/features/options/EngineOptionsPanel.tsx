@@ -23,7 +23,7 @@ export default function EngineOptionsPanel({ active = true }: { active?: boolean
   // The render features the project leaves out of its games (Project ▸ Features), for the Renderer section to say so.
   const features = useProjectFeatures()
   const off = (id: string) => (features.isOn(id) ? undefined : featureById(id)?.label)
-  const leftOut = { volumetricFog: off('volumetricFog'), ssil: off('ssil'), ssr: off('ssr'), gi: off('gi') }
+  const leftOut = { volumetricFog: off('volumetricFog'), ssil: off('ssil'), ssr: off('ssr'), gi: off('gi'), subsurface: off('subsurface') }
   return (
     <OptionsDock panel='engine' visible={active} sections={[
       { value: 'renderer', label: 'Renderer', doc: 'studio/options#renderer', render: () => <RendererSettingsPanel leftOut={leftOut} /> },

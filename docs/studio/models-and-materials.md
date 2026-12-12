@@ -522,21 +522,32 @@ Foliage makes a material sway, part and weather on plants scattered by a landsca
 
 #### Subsurface
 
-Subsurface lets light enter the surface and come out somewhere else: shadows soften and take the scatter
-colour, and thin parts glow when a light is behind them. Use it for skin, wax, marble, jade, milk and soap.
+Subsurface lets light enter the surface and come out somewhere else: shadow edges, the line between lit
+and unlit and a normal map's fine detail soften and take the scatter colour, and thin parts glow when a
+light is behind them. Use it for skin, wax, marble, jade, milk and soap.
 
 | Setting | What it does |
 |---|---|
-| **Scatter colour** | The colour light takes inside the material and carries into the shadow side. Skin scatters red, jade green. |
-| **Radius** | How far light wraps past the shadow line. 0 keeps a hard edge; 1 lights well round the back. |
-| **Transmission** | How much light from behind shines through. |
+| **Scatter colour** | The colour light takes inside the material, and how far each colour travels: the strongest channel scatters furthest. Skin scatters red, jade green. |
+| **Radius** | How far light travels under the surface before it comes out: 1 is 3 cm for the colour that travels furthest, up to 4. The Skin preset's 0.55 suits a life-size head; scale it with your model, and raise it for a stronger look. 0 keeps every edge hard. |
+| **Transmission** | How much light from behind shines through thin parts. |
 | **Distortion** | How much the surface's normal bends the light that comes through. Higher spreads the glow. |
 | **Falloff** | How tightly the glow gathers around a light seen through the surface. Higher is smaller and sharper. |
-| **Thickness** | How thick the material is: thicker passes less light through. |
+| **Thickness** | How thick the material is: thicker passes less light through, and only the scatter colour's strongest channel (red, on skin) gets far. |
+
+On a deferred PBR material the scattering happens on screen, after the lighting: each pixel's diffuse
+light is spread over the surface around it by the material's own profile, the red furthest on skin,
+while reflections and highlights stay sharp. It needs the renderer's
+[Subsurface Scattering](rendering.md#subsurface-scattering) setting, on from the Medium preset up.
+Transparent and forward materials, and every material while that setting is off, scatter in their own
+shader instead: the light wraps past the shadow line in the scatter colour, and shadow edges soften
+more in the colours that travel further. Either way the sun's shadow on a Subsurface surface is filtered
+as wide as it scatters, so a coarse shadow map does not draw stair steps across a face.
 
 The presets are **Skin**, **Wax**, **Marble**, **Jade**, **Milk**, **Soap** and **Cream**. Their scatter
-colours follow measured albedos of real materials; tune Radius and Falloff to your model's size. On a Cel
-material the scatter colour tints the band nearest the shadow line.
+colours follow measured albedos of real materials; tune Radius to your model's size. On Blinn-Phong and
+Cel materials Radius wraps the light past the shadow line, at most fully at 1, and on Cel the scatter
+colour tints the band nearest the shadow line.
 
 #### Clearcoat
 

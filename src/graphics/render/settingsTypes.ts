@@ -315,6 +315,16 @@ export interface RenderSettings {
     ssrMaxDistance?: number;
     /** How far behind its visible face a surface is assumed to extend, world units. Absent = 0.3. */
     ssrThickness?: number;
+    /**
+     * Screen-space subsurface scattering (render/subsurface.ts): on deferred materials with the Subsurface extra,
+     * the diffuse light carried under the surface the material's Radius, the red furthest on skin, so shadow edges,
+     * the light/dark line and normal-map detail soften as they do on skin, wax or marble. Off, those materials take
+     * the cheaper in-shader approximation forward materials always use. A quality-tier field (off on Low). Nothing
+     * runs in a frame with no Subsurface material on screen.
+     */
+    subsurfaceEnabled?: boolean;
+    /** Its taps each side of a pixel, per axis (2..16). A quality-tier field (tier: 10 ultra, 7 high, 5 medium). */
+    subsurfaceSamples?: number;
     motionBlurEnabled: boolean;
     motionBlurIntensity: number;
     motionBlurSamples: number;
@@ -499,6 +509,9 @@ export interface QualityTier {
     ssrEnabled: boolean;
     ssrResolutionScale: number;
     ssrSteps: number;
+    /** Screen-space subsurface scattering (see RenderSettings.subsurfaceEnabled) and its taps per side. */
+    subsurfaceEnabled: boolean;
+    subsurfaceSamples: number;
     /** GI Volumes (see RenderSettings.giEnabled), the apply's resolution, the relight and fill budgets. */
     giEnabled: boolean;
     giResolutionScale: number;
@@ -545,6 +558,7 @@ export const QUALITY_TIERS: Record<Exclude<QualityPreset, 'custom'>, QualityTier
         cloudResolutionScale: 1.0, cloudSteps: 48, cloudLightSteps: 6,
         ssaoEnabled: true, ssaoSamples: 64, ssaoResolutionScale: 1.0, ssilEnabled: true,
         ssrEnabled: true, ssrResolutionScale: 1.0, ssrSteps: 64, localExposureEnabled: true,
+        subsurfaceEnabled: true, subsurfaceSamples: 10,
         giEnabled: true, giResolutionScale: 1.0, giRaysPerFrame: 262144, giFillDrawsPerFrame: 96,
         volumetricFogEnabled: true, volumetricFogTileSize: 12, volumetricFogSlices: 96, volumetricFogLocalShadows: true,
         weatherShelterEnabled: true, weatherShelterResolution: 2048, precipitationDensity: 1,
@@ -557,6 +571,7 @@ export const QUALITY_TIERS: Record<Exclude<QualityPreset, 'custom'>, QualityTier
         cloudResolutionScale: 0.5, cloudSteps: 40, cloudLightSteps: 5,
         ssaoEnabled: true, ssaoSamples: 24, ssaoResolutionScale: 0.5, ssilEnabled: true,
         ssrEnabled: true, ssrResolutionScale: 0.5, ssrSteps: 32, localExposureEnabled: true,
+        subsurfaceEnabled: true, subsurfaceSamples: 7,
         giEnabled: true, giResolutionScale: 0.5, giRaysPerFrame: 131072, giFillDrawsPerFrame: 64,
         volumetricFogEnabled: true, volumetricFogTileSize: 16, volumetricFogSlices: 64, volumetricFogLocalShadows: true,
         weatherShelterEnabled: true, weatherShelterResolution: 1024, precipitationDensity: 1,
@@ -570,6 +585,7 @@ export const QUALITY_TIERS: Record<Exclude<QualityPreset, 'custom'>, QualityTier
         // AO alone: the bounce costs a normal and a radiance fetch per visible sample on top.
         ssaoEnabled: true, ssaoSamples: 16, ssaoResolutionScale: 0.5, ssilEnabled: false,
         ssrEnabled: false, ssrResolutionScale: 0.5, ssrSteps: 24, localExposureEnabled: false,
+        subsurfaceEnabled: true, subsurfaceSamples: 5,
         giEnabled: true, giResolutionScale: 0.5, giRaysPerFrame: 65536, giFillDrawsPerFrame: 48,
         volumetricFogEnabled: true, volumetricFogTileSize: 20, volumetricFogSlices: 48, volumetricFogLocalShadows: false,
         weatherShelterEnabled: true, weatherShelterResolution: 1024, precipitationDensity: 0.7,
@@ -584,6 +600,7 @@ export const QUALITY_TIERS: Record<Exclude<QualityPreset, 'custom'>, QualityTier
         cloudResolutionScale: 0.25, cloudSteps: 20, cloudLightSteps: 3,
         ssaoEnabled: false, ssaoSamples: 16, ssaoResolutionScale: 0.5, ssilEnabled: false,
         ssrEnabled: false, ssrResolutionScale: 0.5, ssrSteps: 16, localExposureEnabled: false,
+        subsurfaceEnabled: false, subsurfaceSamples: 5,
         giEnabled: true, giResolutionScale: 0.5, giRaysPerFrame: 32768, giFillDrawsPerFrame: 32,
         volumetricFogEnabled: false, volumetricFogTileSize: 24, volumetricFogSlices: 32, volumetricFogLocalShadows: false,
         weatherShelterEnabled: false, weatherShelterResolution: 512, precipitationDensity: 0.4,

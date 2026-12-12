@@ -138,6 +138,7 @@ export interface LeftOutRenderFeatures {
   ssil?: string;
   ssr?: string;
   gi?: string;
+  subsurface?: string;
 }
 
 /** A setting Studio still previews but a published game will not run. */
@@ -230,6 +231,8 @@ export default function RendererSettingsPanel({ leftOut = {} }: { leftOut?: Left
   const [ssrEnabled, setSsrEnabled] = useState<boolean>(() => renderer?.ssrEnabled ?? true);
   const [ssrResolution, setSsrResolution] = useState<number>(() => renderer?.ssrResolutionScale ?? 0.5);
   const [ssrSteps, setSsrSteps] = useState<number>(() => renderer?.ssrSteps ?? 32);
+  const [subsurfaceEnabled, setSubsurfaceEnabled] = useState<boolean>(() => renderer?.subsurfaceEnabled ?? true);
+  const [subsurfaceSamples, setSubsurfaceSamples] = useState<number>(() => renderer?.subsurfaceSamples ?? 7);
   const [ssrMaxRoughness, setSsrMaxRoughness] = useState<number>(() => renderer?.ssrMaxRoughness ?? 0.6);
   const [ssrMaxDistance, setSsrMaxDistance] = useState<number>(() => renderer?.ssrMaxDistance ?? 50);
   const [ssrThickness, setSsrThickness] = useState<number>(() => renderer?.ssrThickness ?? 0.3);
@@ -379,6 +382,8 @@ export default function RendererSettingsPanel({ leftOut = {} }: { leftOut?: Left
     setSsrEnabled(renderer.ssrEnabled);
     setSsrResolution(renderer.ssrResolutionScale);
     setSsrSteps(renderer.ssrSteps);
+    setSubsurfaceEnabled(renderer.subsurfaceEnabled);
+    setSubsurfaceSamples(renderer.subsurfaceSamples);
     setSsrMaxRoughness(renderer.ssrMaxRoughness);
     setSsrMaxDistance(renderer.ssrMaxDistance);
     setSsrThickness(renderer.ssrThickness);
@@ -1114,6 +1119,19 @@ export default function RendererSettingsPanel({ leftOut = {} }: { leftOut?: Left
             ]}
           />
         </div>
+      </div></Collapsable>
+
+      {/* The Subsurface material extra's scattering on deferred surfaces: diffuse light carried under the skin. */}
+      <Collapsable title='Subsurface Scattering' persistKey='renderer.subsurface-scattering' defaultOpen={false}><div className='w-full p-2'>
+        <Toggle label='Enabled' checked={subsurfaceEnabled} className='my-1'
+          onChange={(c) => { renderer.subsurfaceEnabled = c; setSubsurfaceEnabled(c); touch(); }} />
+        <LeftOut feature={leftOut.subsurface} />
+        {subsurfaceEnabled && !renderer.subsurfaceSupported &&
+          <Hint>Disabled on this device: float render targets are unavailable, so the scattering cannot hold HDR
+            light. Subsurface materials scatter in their own shaders instead.</Hint>}
+        <Slider label='Samples' labelClassName={LABEL_W} value={subsurfaceSamples} min={2} max={16} step={1}
+          readout={(v) => v.toFixed(0)}
+          onChange={(v) => { renderer.subsurfaceSamples = v; setSubsurfaceSamples(renderer.subsurfaceSamples); touch(); }} />
       </div></Collapsable>
 
       <Collapsable title='Shading' persistKey='renderer.shading' defaultOpen={false}><div className='w-full p-2'>

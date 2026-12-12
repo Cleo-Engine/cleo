@@ -1,5 +1,5 @@
 import type { Material } from '../material';
-import { LIGHTING_EXTRAS_MASK, extrasMaskOf } from '../materialExtras';
+import { EXTRA_BITS, LIGHTING_EXTRAS_MASK, extrasMaskOf } from '../materialExtras';
 import { Logger } from '../../core/logger';
 
 /**
@@ -84,6 +84,16 @@ export class ExtrasTable {
         this._byKey.set(key, slot);
         this.data.set(record, slot * RECORD_FLOATS);
         return slot;
+    }
+
+    /**
+     * Whether a material with Subsurface took its slot in frame `frame`: drawn into this frame's G-buffer, by the time
+     * the deferred lighting pass asks, which then hands its pixels to the screen-space scattering (render/subsurface.ts).
+     */
+    public subsurfaceDrawn(frame: number): boolean {
+        for (const entry of this._entries.values())
+            if (entry.lastFrame === frame && (this.data[entry.slot * RECORD_FLOATS] & EXTRA_BITS.subsurface) !== 0) return true;
+        return false;
     }
 
     /** Free the slots of materials that have not drawn for KEEP_FRAMES. Once a second at most. */

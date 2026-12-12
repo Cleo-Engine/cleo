@@ -117,19 +117,99 @@ fn extrasVAniso(xAt: f32, xAb: f32, xToV: f32, xBoV: f32, xToL: f32, xBoL: f32, 
     return 0.5 / max(xLv + xLl, 1e-5);
 }
 
+// --- Subsurface (graphics/subsurface.ts holds the CPU twin of every function here) -----------------------
+
+/** Each channel's share of the widest channel's scatter: the scatter colour over its strongest channel. */
+fn extrasSssSpread(xColor: vec3<f32>) -> vec3<f32> {
+    let xC = max(xColor, vec3<f32>(1e-3));
+    return xC / max(max(xC.r, max(xC.g, xC.b)), 1e-3);
+}
+
+/**
+ * The fallback's diffuse: N.L clamped at zero and smoothed per channel by a Gaussian of `xSigma` radians over the
+ * angle to the light (Penner's pre-integrated skin, the ring's curvature folded into the width). A surface facing
+ * the light keeps about exp(-sigma^2 / 2) of it, and past the shadow line the widest channel, skin's red, still
+ * arrives. Five-node Gauss-Hermite: cos(a +- d) = N.L cos d -+ sin a sin d.
+ */
+fn extrasWrapDiffuse(xNoL: f32, xSigma: vec3<f32>) -> vec3<f32> {
+    let xSinA = sqrt(max(1.0 - xNoL * xNoL, 0.0));
+    let xD1 = xSigma * 1.3556262;
+    let xD2 = xSigma * 2.85697;
+    let xC1 = cos(xD1);
+    let xS1 = sin(xD1) * xSinA;
+    let xC2 = cos(xD2);
+    let xS2 = sin(xD2) * xSinA;
+    let xZero = vec3<f32>(0.0);
+    let xPair1 = max(xC1 * xNoL - xS1, xZero) + max(xC1 * xNoL + xS1, xZero);
+    let xPair2 = max(xC2 * xNoL - xS2, xZero) + max(xC2 * xNoL + xS2, xZero);
+    return vec3<f32>(0.5333333 * max(xNoL, 0.0)) + 0.2220759 * xPair1 + 0.0112574 * xPair2;
+}
+
+/** The fallback's per-channel smoothing width, radians: Radius x 0.8 for the widest channel, at most 1. */
+fn extrasWrapSigma(xLit: ExtrasLit) -> vec3<f32> {
+    return min(extrasSssSpread(xLit.sssColor) * (xLit.sssRadius * 0.8), vec3<f32>(1.0));
+}
+
+/**
+ * The fallback's penumbra: a shadow's visibility per channel, the channels that scatter further reaching further
+ * into the shadow, so a shadow's edge on skin goes soft and red. Fully lit and fully shadowed stay as they are.
+ */
+fn extrasSssPenumbra(xVisibility: f32, xLit: ExtrasLit) -> vec3<f32> {
+    let xK = vec3<f32>(1.0) + extrasSssSpread(xLit.sssColor) * (2.0 * xLit.sssRadius);
+    return pow(vec3<f32>(clamp(xVisibility, 0.0, 1.0)), vec3<f32>(1.0) / xK);
+}
+
+/**
+ * The light that comes out of the far side of a part, per channel: the scatter colour where it is thin, the channels
+ * the colour lacks absorbed first as it thickens (Beer-Lambert), nothing at Thickness 1. Skin passes red.
+ */
+fn extrasSssTransmittance(xLit: ExtrasLit) -> vec3<f32> {
+    let xT = clamp(xLit.sssThickness, 0.0, 1.0);
+    let xC = clamp(xLit.sssColor, vec3<f32>(0.0), vec3<f32>(1.0));
+    let xAbsorb = vec3<f32>(1.0) / max(xC, vec3<f32>(0.05)) - vec3<f32>(1.0);
+    return xC * ((1.0 - xT) * exp(-3.0 * xT * xAbsorb));
+}
+
+/**
+ * Light from behind, through the material: a view-independent share for the light reaching the back face, and a
+ * glow seen looking at the light through a thin part, its normal bending where the light comes out (Barre-Brisebois
+ * & Bouchard, "Approximating Translucency for a Fast, Cheap and Convincing Subsurface-Scattering Look", GDC 2011).
+ * Per unit of radiance, already over pi; the caller multiplies the albedo in.
+ */
+fn extrasSssThrough(xN: vec3<f32>, xV: vec3<f32>, xL: vec3<f32>, xLit: ExtrasLit) -> vec3<f32> {
+    let xBack = normalize(xL + xN * xLit.sssDistortion);
+    let xGlow = pow(clamp(dot(xV, -xBack), 0.0, 1.0), xLit.sssPower);
+    let xBehind = 0.35 * clamp(-dot(xN, xL), 0.0, 1.0);
+    return extrasSssTransmittance(xLit) * ((xGlow + xBehind) * xLit.sssTransmission * (1.0 / PI));
+}
+
 // --- The physically based model (PBR) -------------------------------------------------------------------
+
+/** One light's diffuse and specular, apart: the deferred pass's Subsurface blur takes the diffuse alone. */
+struct ExtrasParts {
+    diffuse: vec3<f32>,
+    specular: vec3<f32>,
+};
 
 /**
  * `shadeSurface` (chunks/pbrLighting.wgsl) with the lighting extras: one light's diffuse and specular on the same
- * representative directions, Subsurface's wrap and back-light, Iridescence's film in the Fresnel term, Anisotropy's
- * stretched lobe, and a clear coat on top of it all. `xRadiance` carries the light's visibility but no cosine.
+ * representative directions, Subsurface's scattering and light through, Iridescence's film in the Fresnel term,
+ * Anisotropy's stretched lobe, and a clear coat on top of it all. `xRadiance` carries no visibility and no cosine;
+ * `xVisibility` is the shadow's.
+ *
+ * Subsurface carries the light past the shadow line in the scatter colour (`extrasWrapDiffuse`). `xSplit`: the
+ * deferred pass scatters this pixel in screen space afterwards (render/subsurface.ts), which softens the shadows'
+ * edges and spreads the light across the surface, so the shadow is left as it is here. Otherwise this is all the
+ * scattering there is, the fallback, and each shadow's edge is widened per channel (`extrasSssPenumbra`).
  */
-fn extrasShade(xN: vec3<f32>, xV: vec3<f32>, xAlbedo: vec3<f32>, xMetallic: f32, xRoughness: f32,
-               xLd: vec3<f32>, xLs: vec3<f32>, xSpecScale: f32, xRadiance: vec3<f32>, xLit: ExtrasLit) -> vec3<f32> {
+fn extrasShadeParts(xN: vec3<f32>, xV: vec3<f32>, xAlbedo: vec3<f32>, xMetallic: f32, xRoughness: f32,
+                    xLd: vec3<f32>, xLs: vec3<f32>, xSpecScale: f32, xRadiance: vec3<f32>, xVisibility: f32,
+                    xLit: ExtrasLit, xSplit: bool) -> ExtrasParts {
     let xNoV = max(dot(xN, xV), 1e-4);
     let xPerceptual = max(xRoughness, MIN_PERCEPTUAL_ROUGHNESS);
     let xAlpha = xPerceptual * xPerceptual;
     let xF0 = mix(vec3<f32>(0.04), xAlbedo, xMetallic);
+    let xLight = xRadiance * xVisibility;
 
     // Specular, on the representative direction.
     let xH = normalize(xV + xLs);
@@ -150,32 +230,21 @@ fn extrasShade(xN: vec3<f32>, xV: vec3<f32>, xAlbedo: vec3<f32>, xMetallic: f32,
     } else {
         xLobe = D_GGX(xNoH, xAlpha) * V_SmithGGXCorrelated(xNoV, xNoL, xAlpha);
     }
-    let xSpec = xF * (xLobe * xNoL * xSpecScale) * energyCompensation(xF0, xNoV, xPerceptual);
+    var xOut: ExtrasParts;
+    xOut.specular = xF * (xLobe * xNoL * xSpecScale) * energyCompensation(xF0, xNoV, xPerceptual) * xLight;
 
     // Diffuse, on the direction to the source's centre.
     let xNoLraw = dot(xN, xLd);
     let xNoLd = clamp(xNoLraw, 0.0, 1.0);
     let xLoHd = clamp(dot(xLd, normalize(xV + xLd)), 0.0, 1.0);
     let xDiffuseColor = xAlbedo * (1.0 - xMetallic);
-    var xDiffuse = xDiffuseColor * (Fd_Burley(xNoV, xNoLd, xLoHd, xPerceptual) * xNoLd);
+    xOut.diffuse = xDiffuseColor * (Fd_Burley(xNoV, xNoLd, xLoHd, xPerceptual) * xNoLd) * xLight;
     if (extrasLitOn(xLit, 1)) {
-        // Wrapped per channel (Green, "Real-Time Approximations to Subsurface Scattering", GPU Gems 16): the
-        // scatter colour's strong channels reach furthest past the shadow line, so skin's terminator goes red.
-        // Divided by (1 + w)^2 so a wider wrap spreads the same light rather than adding more.
-        let xW = xLit.sssRadius * xLit.sssColor;
-        let xOne = vec3<f32>(1.0);
-        let xWrap = clamp((vec3<f32>(xNoLraw) + xW) / ((xOne + xW) * (xOne + xW)), vec3<f32>(0.0), xOne);
-        xDiffuse = xDiffuseColor * xWrap * (1.0 / PI);
-        // Light from behind, through the material (Barre-Brisebois & Bouchard, "Approximating Translucency for
-        // a Fast, Cheap and Convincing Subsurface-Scattering Look", GDC 2011): brightest looking at the light
-        // through a thin part, with the normal bending where it comes out.
-        let xBack = normalize(xLd + xN * xLit.sssDistortion);
-        let xThrough = pow(clamp(dot(xV, -xBack), 0.0, 1.0), xLit.sssPower)
-                     * xLit.sssTransmission * (1.0 - xLit.sssThickness);
-        xDiffuse = xDiffuse + xAlbedo * xLit.sssColor * (xThrough * (1.0 / PI));
+        let xPenumbra = select(extrasSssPenumbra(xVisibility, xLit), vec3<f32>(xVisibility), xSplit);
+        xOut.diffuse = xDiffuseColor * extrasWrapDiffuse(xNoLraw, extrasWrapSigma(xLit)) * (1.0 / PI) * xPenumbra * xRadiance
+                     + xAlbedo * extrasSssThrough(xN, xV, xLd, xLit) * xLight;
     }
 
-    var xOut = (xDiffuse + xSpec) * xRadiance;
     if (extrasLitOn(xLit, 2) && xLit.coatAmount > 0.0) {
         // A clear dielectric layer (F0 0.04) with its own roughness and normal, and Kelemen's visibility: what
         // it reflects comes off the top, and what it lets through reaches the base through its tint.
@@ -187,37 +256,61 @@ fn extrasShade(xN: vec3<f32>, xV: vec3<f32>, xAlbedo: vec3<f32>, xMetallic: f32,
         let xCa = max(xLit.coatRoughness, MIN_PERCEPTUAL_ROUGHNESS);
         let xFc = extrasSchlick(0.04, xCLoH) * xLit.coatAmount;
         let xCoat = D_GGX(xCNoH, xCa * xCa) * (0.25 / max(xCLoH * xCLoH, 1e-4)) * xFc * xCNoL * xSpecScale;
-        xOut = xOut * (1.0 - xFc) * mix(vec3<f32>(1.0), xLit.coatTint, xLit.coatAmount) + xRadiance * xCoat;
+        let xUnder = (1.0 - xFc) * mix(vec3<f32>(1.0), xLit.coatTint, xLit.coatAmount);
+        xOut.diffuse = xOut.diffuse * xUnder;
+        xOut.specular = xOut.specular * xUnder + xLight * xCoat;
     }
     return xOut;
+}
+
+/** `evaluateDirectionalLight` with the lighting extras, its diffuse and specular apart. */
+fn extrasDirectionalParts(xLight: DirectionalLight, xN: vec3<f32>, xV: vec3<f32>, xAlbedo: vec3<f32>,
+                          xMetallic: f32, xRoughness: f32, xVisibility: f32, xLit: ExtrasLit,
+                          xSplit: bool) -> ExtrasParts {
+    var xNone: ExtrasParts;
+    xNone.diffuse = vec3<f32>(0.0);
+    xNone.specular = vec3<f32>(0.0);
+    if (dot(xLight.direction, xLight.direction) <= 1e-6) { return xNone; }
+    let xL = normalize(-xLight.direction);
+    let xRadiance = xLight.color * xLight.intensity;
+    let xPerceptual = max(xRoughness, MIN_PERCEPTUAL_ROUGHNESS);
+    let xSun = discLightSample(xL, xLight.angularRadius, reflect(-xV, xN), xPerceptual * xPerceptual);
+    return extrasShadeParts(xN, xV, xAlbedo, xMetallic, xRoughness, xL, xSun.direction, xSun.normalization,
+                            xRadiance, xVisibility, xLit, xSplit);
 }
 
 /** `evaluateDirectionalLight` with the lighting extras. */
 fn extrasDirectionalLight(xLight: DirectionalLight, xN: vec3<f32>, xV: vec3<f32>, xAlbedo: vec3<f32>,
                           xMetallic: f32, xRoughness: f32, xVisibility: f32, xLit: ExtrasLit) -> vec3<f32> {
-    if (dot(xLight.direction, xLight.direction) <= 1e-6) { return vec3<f32>(0.0); }
-    let xL = normalize(-xLight.direction);
-    let xRadiance = xLight.color * (xLight.intensity * xVisibility);
+    let xParts = extrasDirectionalParts(xLight, xN, xV, xAlbedo, xMetallic, xRoughness, xVisibility, xLit, false);
+    return xParts.diffuse + xParts.specular;
+}
+
+/** `evaluateSpotLight` with the lighting extras (a point light is a spot with an open cone), its lobes apart. */
+fn extrasSpotParts(xLight: SpotLight, xP: vec3<f32>, xN: vec3<f32>, xV: vec3<f32>, xAlbedo: vec3<f32>,
+                   xMetallic: f32, xRoughness: f32, xVisibility: f32, xLit: ExtrasLit, xSplit: bool) -> ExtrasParts {
+    var xNone: ExtrasParts;
+    xNone.diffuse = vec3<f32>(0.0);
+    xNone.specular = vec3<f32>(0.0);
+    let xToLight = xLight.position - xP;
+    let xD2 = max(dot(xToLight, xToLight), xLight.sourceRadius * xLight.sourceRadius);
+    let xAtten = distanceAttenuation(xD2, xLight.invRangeSquared);
+    if (xAtten <= 0.0) { return xNone; }
+    let xDist = sqrt(xD2);
+    let xL = xToLight / max(xDist, 1e-6);
+    let xCone = spotAttenuation(dot(xL, normalize(-xLight.direction)), xLight.coneScale, xLight.coneOffset);
+    let xRadiance = xLight.color * (xLight.intensity * xAtten * xCone);
     let xPerceptual = max(xRoughness, MIN_PERCEPTUAL_ROUGHNESS);
-    let xSun = discLightSample(xL, xLight.angularRadius, reflect(-xV, xN), xPerceptual * xPerceptual);
-    return extrasShade(xN, xV, xAlbedo, xMetallic, xRoughness, xL, xSun.direction, xSun.normalization, xRadiance, xLit);
+    let xSphere = sphereLightSample(xToLight, xDist, xLight.sourceRadius, reflect(-xV, xN), xPerceptual * xPerceptual);
+    return extrasShadeParts(xN, xV, xAlbedo, xMetallic, xRoughness, xL, xSphere.direction, xSphere.normalization,
+                            xRadiance, xVisibility, xLit, xSplit);
 }
 
 /** `evaluateSpotLight` with the lighting extras (a point light is a spot with an open cone). */
 fn extrasSpotLight(xLight: SpotLight, xP: vec3<f32>, xN: vec3<f32>, xV: vec3<f32>, xAlbedo: vec3<f32>,
                    xMetallic: f32, xRoughness: f32, xVisibility: f32, xLit: ExtrasLit) -> vec3<f32> {
-    let xToLight = xLight.position - xP;
-    let xD2 = max(dot(xToLight, xToLight), xLight.sourceRadius * xLight.sourceRadius);
-    let xAtten = distanceAttenuation(xD2, xLight.invRangeSquared);
-    if (xAtten <= 0.0) { return vec3<f32>(0.0); }
-    let xDist = sqrt(xD2);
-    let xL = xToLight / max(xDist, 1e-6);
-    let xCone = spotAttenuation(dot(xL, normalize(-xLight.direction)), xLight.coneScale, xLight.coneOffset);
-    let xRadiance = xLight.color * (xLight.intensity * xAtten * xCone * xVisibility);
-    let xPerceptual = max(xRoughness, MIN_PERCEPTUAL_ROUGHNESS);
-    let xSphere = sphereLightSample(xToLight, xDist, xLight.sourceRadius, reflect(-xV, xN), xPerceptual * xPerceptual);
-    return extrasShade(xN, xV, xAlbedo, xMetallic, xRoughness, xL, xSphere.direction, xSphere.normalization,
-                       xRadiance, xLit);
+    let xParts = extrasSpotParts(xLight, xP, xN, xV, xAlbedo, xMetallic, xRoughness, xVisibility, xLit, false);
+    return xParts.diffuse + xParts.specular;
 }
 
 /** Whether a light behind the surface still reaches it: Subsurface with any transmission (its shadow looks the other way). */
@@ -266,9 +359,10 @@ fn extrasClassicLight(xN: vec3<f32>, xV: vec3<f32>, xL: vec3<f32>, xShininess: f
     xOut.through = vec3<f32>(0.0);
     xOut.coat = 0.0;
     if (extrasLitOn(xLit, 1)) {
-        let xW = xLit.sssRadius * xLit.sssColor;
+        // Radius past 1 is a scatter distance for the PBR model (graphics/subsurface.ts); here it is a wrap, at most whole.
+        let xW = min(xLit.sssRadius, 1.0) * xLit.sssColor;
         let xOne = vec3<f32>(1.0);
-        // Not energy-normalised as the PBR wrap is: in these models it is a look, a shadow line pushed round
+        // Not energy-normalised as the PBR one is: in these models it is a look, a shadow line pushed round
         // the form (and Cel bands it, where the normalised wrap's dimmer values would all fall in the dark band).
         xOut.diffuse = clamp((vec3<f32>(xNoLraw) + xW) / (xOne + xW), vec3<f32>(0.0), xOne);
         let xBack = normalize(xL + xN * xLit.sssDistortion);

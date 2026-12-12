@@ -121,10 +121,12 @@ describe('clouds in front of the sun disc', () => {
         expect(RAYMARCH).toMatch(/let cover = select\(1\.0 - transmittance, 1\.0, transmittance < 0\.01\);/);
     });
 
+    // The import pulls in the renderer's program table, whose WGSL (every variant of it) is translated on the way:
+    // past the default 30 s on a loaded machine.
     it('stop the disc where the sky draw stops it', async () => {
         const { sunDiscHorizonY } = await import('../src/graphics/render/clouds');
         const r = 6371000;
         expect(sunDiscHorizonY(r)).toBe(-Math.sqrt(2 * r + 1) / (r + 1));
         expect(SKY).toMatch(/setUniform\('u_sunDiscHorizonY', -Math\.sqrt\(2 \* r \+ 1\) \/ \(r \+ 1\)\)/);
-    });
+    }, 90_000);
 });

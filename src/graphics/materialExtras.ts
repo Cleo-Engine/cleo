@@ -115,7 +115,9 @@ const presetsOf = (fields: readonly ExtraField[], entries: Entry[]) => {
 
 const SUBSURFACE_FIELDS: readonly ExtraField[] = [
     color('sssColor', 'Scatter colour', [0.95, 0.35, 0.22]),
-    num('sssRadius', 'Radius', 0.5, 0, 1),
+    // How far light travels under the surface: SSS_METRES_PER_RADIUS (graphics/subsurface.ts) per unit, for the
+    // channel that scatters furthest. Up to 4 for a large creature; values saved when the most was 1 still mean it.
+    num('sssRadius', 'Radius', 0.5, 0, 4),
     num('sssTransmission', 'Transmission', 0.25, 0, 1),
     num('sssDistortion', 'Distortion', 0.25, 0, 1),
     num('sssPower', 'Falloff', 4, 1, 16, 0.1),

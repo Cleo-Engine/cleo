@@ -153,6 +153,10 @@ import GiProbeOverlayProgram from '../shaders/wgsl/giProbeOverlay.wgsl';
 import GiStateStampProgram from '../shaders/wgsl/giStateStamp.wgsl';
 import LightmapRadianceProgram from '../shaders/wgsl/lightmapRadiance.wgsl';
 import LightmapReduceProgram from '../shaders/wgsl/lightmapReduce.wgsl';
+// The Subsurface extra's screen-space scattering: its horizontal blur, and its vertical one back into the scene
+// (render/subsurface.ts).
+import SubsurfaceBlurProgram from '../shaders/wgsl/subsurfaceBlur.wgsl';
+import SubsurfaceCompositeProgram from '../shaders/wgsl/subsurfaceComposite.wgsl';
 
 // IBL (image-based lighting) precompute shaders
 import IrradianceProgram from '../shaders/wgsl/irradiance.wgsl';
@@ -199,6 +203,7 @@ export {
     WaterFlowGroundProgram, WaterFlowShiftProgram, WaterFlowAdvectProgram, WaterFlowLimitProgram, WaterFlowDepthProgram,
     WaterFlowAccelerateProgram, WaterFlowWavesProgram, WaterFlowSurfaceProgram, ReferenceBackdropProgram,
     TransparentFogBuildProgram, LightmapRadianceProgram, LightmapReduceProgram,
+    SubsurfaceBlurProgram, SubsurfaceCompositeProgram,
 };
 
 // Every program the renderer registers, by the name `ShaderManager` knows it as. Built through
@@ -414,6 +419,9 @@ export function programTable(): ReadonlyArray<readonly [string, Omit<ShaderProgr
         // A GI Volume's baked lighting maps, lit and averaged on the GPU while Studio bakes them (render/gi/giSystem.ts). APPENDED.
         ['lightmapRadiance',             LightmapRadianceProgram],
         ['lightmapReduce',               LightmapReduceProgram],
+        // The Subsurface extra's screen-space scattering, horizontal then vertical (render/subsurface.ts). APPENDED.
+        ['subsurfaceBlur',               SubsurfaceBlurProgram],
+        ['subsurfaceComposite',          SubsurfaceCompositeProgram],
     ];
 }
 

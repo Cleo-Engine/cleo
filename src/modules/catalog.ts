@@ -96,6 +96,12 @@ export const FEATURES: readonly FeatureDef[] = [
         renderSettingsOff: ['ssrEnabled'],
     },
     {
+        id: 'subsurface', label: 'Subsurface scattering', group: 'rendering',
+        description: 'Screen-space scattering under skin, wax and marble (the Subsurface material extra).',
+        shaderModules: wgsl('subsurfaceBlur', 'subsurfaceComposite'),
+        renderSettingsOff: ['subsurfaceEnabled'],
+    },
+    {
         id: 'ssil', label: 'Ambient occlusion & indirect light', group: 'rendering',
         description: 'Screen-space ambient occlusion and its bounce light (SSAO, SSIL).',
         shaderModules: wgsl('ssil', 'ssilTemporal', 'ssilBlur', 'ssilHistory'),
@@ -345,7 +351,7 @@ export const FEATURE_PRESETS: readonly FeaturePreset[] = [
     {
         id: '2d', label: '2D', dimension: '2D',
         description: 'Tilemaps, sprites and 2D physics. No 3D world rendering.',
-        disabled: ['gi', 'ssr', 'ssil', 'volumetricFog', 'volumetricClouds', 'skyAtmosphere', 'decals', ...SHADING_MODELS,
+        disabled: ['gi', 'ssr', 'ssil', 'subsurface', 'volumetricFog', 'volumetricClouds', 'skyAtmosphere', 'decals', ...SHADING_MODELS,
                    'landscape', 'instancing', 'water', 'fluids', 'weather', 'cloth', 'sequencer'],
     },
     {

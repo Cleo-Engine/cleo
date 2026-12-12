@@ -54,6 +54,8 @@ export const RENDER_PASSES = [
     'gi',
     'gi.update',
     'lighting',
+    // The Subsurface extra's screen-space scattering, right after the lighting (render/subsurface.ts).
+    'subsurface',
     'sky',
     'clouds',
     'clouds.resolve',
@@ -106,7 +108,7 @@ export type RenderPass = typeof RENDER_PASSES[number];
 
 /** Passes the profiler panel offers as on/off switches. Excludes any pass the image cannot do without. */
 export const TOGGLEABLE_PASSES: RenderPass[] = [
-    'shadows.cascades', 'shadows.spot', 'shadows.point', 'weather.shelter', 'foliage', 'decals', 'decals.emissive', 'ssao', 'ssao.temporal', 'ssao.blur', 'ssao.history', 'ssr', 'ssr.temporal', 'sky', 'clouds', 'skyFog', 'taa', 'grid',
+    'shadows.cascades', 'shadows.spot', 'shadows.point', 'weather.shelter', 'foliage', 'decals', 'decals.emissive', 'ssao', 'ssao.temporal', 'ssao.blur', 'ssao.history', 'ssr', 'ssr.temporal', 'subsurface', 'sky', 'clouds', 'skyFog', 'taa', 'grid',
     'transparent', 'particles', '2d', 'gizmos', 'overlay', 'velocity', 'motionBlur', 'godRays', 'bloom.bright',
     'bloom.blur', 'bloom.composite', 'chromatic', 'screenMaterials',
     // `dof.coc` switches depth of field as a whole. Its other two passes report their own timings
@@ -134,6 +136,8 @@ export const PASS_LABEL_TO_SCOPE: Readonly<Record<string, RenderPass>> = {
     ssr: 'ssr',
     'ssr.resolve': 'ssr.resolve',
     'ssr.temporal': 'ssr.temporal',
+    'subsurface.blur': 'subsurface',
+    'subsurface.composite': 'subsurface',
     gi: 'gi',
     sky: 'sky',
     clouds: 'clouds',

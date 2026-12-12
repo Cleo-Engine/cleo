@@ -10,6 +10,10 @@
 // Subsurface, Clearcoat, Anisotropy or Iridescence (render/extrasTable.ts).
 // @variant pcf.extras CLEO_SHADOW_FILTER=0 CLEO_NO_CASCADE_DEBUG CLEO_EXTRAS=1
 // @variant poisson.extras CLEO_SHADOW_FILTER=1 CLEO_NO_CASCADE_DEBUG CLEO_EXTRAS=1
+// The same, while a Subsurface material is on screen and the screen-space scattering runs (render/subsurface.ts):
+// a second output carries each Subsurface pixel's diffuse light to its blur.
+// @variant pcf.sss.extras CLEO_SHADOW_FILTER=0 CLEO_NO_CASCADE_DEBUG CLEO_EXTRAS=1 CLEO_SSS_SPLIT=1
+// @variant poisson.sss.extras CLEO_SHADOW_FILTER=1 CLEO_NO_CASCADE_DEBUG CLEO_EXTRAS=1 CLEO_SSS_SPLIT=1
 
 #include "./chunks/fullscreen.wgsl"
 // Cascaded shadow maps. Every uniform and every sampling function lives in the shared chunk, so this
@@ -26,6 +30,22 @@
 #if CLEO_EXTRAS
 #include "./chunks/materialExtrasLit.wgsl"
 #include "./chunks/materialExtrasLighting.wgsl"
+#endif
+#if CLEO_EXTRAS
+// The Subsurface extra's sun shadow, as wide as the material scatters.
+#include "./chunks/subsurfaceShadow.wgsl"
+#endif
+
+#if CLEO_SSS_SPLIT
+/**
+ * The `sss` variants' two outputs: the lit pixel, as every variant writes it, and for a Subsurface pixel its diffuse
+ * light over the square root of its albedo, with its view depth in alpha (0 elsewhere), which render/subsurface.ts
+ * blurs and puts back. Member names no local of fs_main takes: naga names the GLSL outputs after them.
+ */
+struct DeferredSplitOut {
+    @location(0) cleoLitOut: vec4<f32>,
+    @location(1) cleoSssDiffuseOut: vec4<f32>,
+};
 #endif
 
 /**
@@ -516,7 +536,11 @@ fn sampleGI(uv: vec2<f32>, centerDepth: f32, N: vec3<f32>) -> vec4<f32> {
 }
 
 @fragment
+#if CLEO_SSS_SPLIT
+fn fs_main(in: VertexOutput) -> DeferredSplitOut {
+#else
 fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
+#endif
     // The shadow library reads the fragment coordinate through a module-scope global, because only an
     // entry point receives @builtin(position). Publish it before calling in.
     cleoFragCoord = in.position.xy;
@@ -570,6 +594,12 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     extrasLit.mask = 0;
     if (extrasSlot > 0) { extrasLit = extrasLitOfTexel(extrasSlot, gExtrasTexel, N, V); }
     let extrasLighting = (extrasLit.mask & 15) != 0;
+    // Subsurface: the sun's shadow as wide as the material scatters, and in the `sss` variants the diffuse light
+    // gathered apart for the screen-space blur.
+    let extrasSss = extrasLitOn(extrasLit, 1);
+#endif
+#if CLEO_SSS_SPLIT
+    var sssDiffuse = vec3<f32>(0.0);
 #endif
 
     // Indirect lighting. When a light probe / environment is available, use full split-sum IBL
@@ -757,11 +787,30 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     backLit = backLit || extrasBackLit(extrasLit);
 #endif
     let sunShadowN = select(N, -N, backLit && dot(N, sunL) < 0.0);
+#if CLEO_EXTRAS
+    // Subsurface: a sun shadow as soft as the material scatters, looked up with the UNFLIPPED normal
+    // (chunks/subsurfaceShadow.wgsl). Radius in units of graphics/subsurface.ts SSS_METRES_PER_RADIUS, 0.03 m.
+    var sunShadow = 0.0;
+    if (extrasSss) {
+        sunShadow = extrasSssSunShadow(worldPos, N, viewDepth, extrasLit.sssRadius * 0.03);
+    } else {
+        sunShadow = directionalShadow(worldPos, sunShadowN, viewDepth);
+    }
+#else
     let sunShadow = directionalShadow(worldPos, sunShadowN, viewDepth);
+#endif
     // The sun's colour as it arrives through see-through casters (chunks/shadowTint.wgsl); 1 with none.
     var stSun = u_lighting.u_dirLight;
     stSun.color *= cleoSunTint(worldPos, sunShadowN, viewDepth);
-#if CLEO_EXTRAS
+#if CLEO_SSS_SPLIT
+    if (extrasLighting) {
+        let xSun = extrasDirectionalParts(stSun, N, V, albedo, metallic, roughness, 1.0 - sunShadow, extrasLit, true);
+        Lo += xSun.diffuse + xSun.specular;
+        sssDiffuse += xSun.diffuse;
+    } else {
+        Lo += evaluateDirectionalLight(stSun, N, V, albedo, metallic, roughness, 1.0 - sunShadow);
+    }
+#elif CLEO_EXTRAS
     if (extrasLighting) {
         Lo += extrasDirectionalLight(stSun, N, V, albedo, metallic, roughness, 1.0 - sunShadow, extrasLit);
     } else {
@@ -801,7 +850,16 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
             } else {
                 visibility = cleoPunctualVisibility(cl.spotShadowLayer, cl.pointShadowSlot,
                                                     worldPos, shadowN, cl.light.position);
-#if CLEO_EXTRAS
+#if CLEO_SSS_SPLIT
+                if (extrasLighting) {
+                    let xSpot = extrasSpotParts(stLight, worldPos, N, V, albedo, metallic, roughness, visibility,
+                                                extrasLit, true);
+                    Lo += xSpot.diffuse + xSpot.specular;
+                    sssDiffuse += xSpot.diffuse;
+                } else {
+                    Lo += evaluateSpotLight(stLight, worldPos, N, V, albedo, metallic, roughness, visibility);
+                }
+#elif CLEO_EXTRAS
                 if (extrasLighting) {
                     Lo += extrasSpotLight(stLight, worldPos, N, V, albedo, metallic, roughness, visibility, extrasLit);
                 } else {
@@ -878,5 +936,23 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     if (dot(albedo, albedo) > 0.0) { bloomMask = 1.0; }
     // Below the half-float ceiling (graphics/preExposure.ts HDR_STORE_MAX): a dark-adapted camera's
     // pre-exposure can push a sunlit glint past it, and an Inf is turned to black downstream.
+#if CLEO_SSS_SPLIT
+    // A Subsurface pixel's diffuse light, for the screen-space blur (render/subsurface.ts): the lights' diffuse and
+    // light through, the indirect fill under its occlusion and SSIL's bounce, everything above but the specular and
+    // the emission. Over the square root of the albedo, which the blur multiplies back in: half the texture is
+    // blurred with the light and half stays sharp, so pores and freckles keep their detail. Alpha = view depth, by
+    // which the blur stays on one surface; 0 is "not Subsurface". The area lights stay in `color` alone.
+    var xOut: DeferredSplitOut;
+    xOut.cleoLitOut = vec4<f32>(min(color, vec3<f32>(32768.0)), bloomMask);
+    xOut.cleoSssDiffuseOut = vec4<f32>(0.0);
+    if (extrasSss && viewDepth > 0.0) {
+        let xDiffuse = sssDiffuse + indirect.diffuse * diffuseAO
+                     + albedo * (1.0 - metallic) * ssil.rgb * (u_lighting.u_ssilIntensity * ao);
+        let xPre = max(sqrt(max(albedo, vec3<f32>(0.0))), vec3<f32>(0.01));
+        xOut.cleoSssDiffuseOut = vec4<f32>(min(max(xDiffuse, vec3<f32>(0.0)) / xPre, vec3<f32>(32768.0)), viewDepth);
+    }
+    return xOut;
+#else
     return vec4<f32>(min(color, vec3<f32>(32768.0)), bloomMask);
+#endif
 }

@@ -40,6 +40,7 @@ Game.updateRenderSettings(settings: Partial<RenderSettings>): void
 | `ssaoEnabled` / `ssaoSamples` / `ssaoResolutionScale` | on / 64 / 1.0 | on / 24 / 0.5 | on / 16 / 0.5 | **off** / 16 / 0.5 |
 | `ssilEnabled` | on | on | off | off |
 | `ssrEnabled` / `ssrResolutionScale` / `ssrSteps` | on / 1.0 / 64 | on / 0.5 / 32 | **off** / 0.5 / 24 | **off** / 0.5 / 16 |
+| `subsurfaceEnabled` / `subsurfaceSamples` | on / 10 | on / 7 | on / 5 | **off** / 5 |
 | `giEnabled` / `giResolutionScale` / `giRaysPerFrame` / `giFillDrawsPerFrame` | on / 1.0 / 262144 / 96 | on / 0.5 / 131072 / 64 | on / 0.5 / 65536 / 48 | on / 0.5 / 32768 / 32 |
 | `localExposureEnabled` | on | on | off | off |
 | `volumetricFogEnabled` / `TileSize` / `Slices` / `LocalShadows` | on / 12 / 96 / on | on / 16 / 64 / on | on / 20 / 48 / off | **off** / 24 / 32 / off |
@@ -217,6 +218,8 @@ screen-space reflections, which reflect the same copy of last frame's image SSIL
 | `ssrMaxRoughness` | `number` | `0.6` | Rougher surfaces than this reflect the environment alone; the screen's share fades out over the last `0.1`. |
 | `ssrMaxDistance` | `number` | `50` | How far a reflection ray travels, in world units. |
 | `ssrThickness` | `number` | `0.3` | How deep a surface is assumed to extend behind the depth buffer, in world units. |
+| `subsurfaceEnabled` | `boolean` | preset | Screen-space subsurface scattering: on deferred materials with the Subsurface extra, the diffuse light spread under the surface by the material's Radius, the red furthest on skin. Off, they take the in-shader approximation forward materials use. |
+| `subsurfaceSamples` | `number` | preset | Its taps on each side of a pixel, per axis, `2`–`16`. |
 | `specularOcclusionEnabled` | `boolean` | `true` | Give the indirect specular lobe its own occlusion term. Off multiplies both lobes by the same number, which visibly strips the reflection off a polished floor in a corner. |
 | `specularAaEnabled` | `boolean` | `true` | Widen roughness by sub-pixel normal variance so highlights stop flickering, and by the detail a normal map's far mips average away, so distant rough surfaces stay rough. PBR and terrain only. |
 | `horizonOcclusionEnabled` | `boolean` | `true` | Drop indirect specular where the reflection ray points into the surface. This is the fix for the wet-looking rim on strongly normal-mapped surfaces at glancing angles. |

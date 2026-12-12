@@ -74,6 +74,8 @@ import { tintResolutionOf } from './render/translucentShadows';
 import { Visibility } from './render/visibility';
 import { SsilPasses } from './render/ssil';
 import { SsrPasses } from './render/ssr';
+import { SubsurfacePasses } from './render/subsurface';
+import { clampSubsurfaceSamples } from './subsurface';
 import { SceneRadianceCopy } from './render/sceneRadiance';
 import { ssrStepCount } from './ssrSettings';
 import { LightingPasses } from './render/lighting';
@@ -301,6 +303,8 @@ export class Renderer {
     private readonly _ssil: SsilPasses;
     /** Screen-space reflections: trace, ray-sharing resolve, temporal accumulation (render/ssr.ts). */
     private readonly _ssr: SsrPasses;
+    /** The Subsurface extra's screen-space scattering: its source, blur and composite (render/subsurface.ts). */
+    private readonly _subsurface: SubsurfacePasses;
     /** Last frame's lit opaque image, which SSIL bounces and SSR reflects (render/sceneRadiance.ts). */
     private readonly _radiance: SceneRadianceCopy;
     /** The frame's lights: key light, clustered light grid, cloud grade, forward uploads, deferred lighting (render/lighting.ts). */
@@ -554,6 +558,9 @@ export class Renderer {
             get renderHeight() { return renderer._renderHeight; },
             get renderWidth() { return renderer._renderWidth; },
         }, this._view, this._targets, this._passes, this._pipelines, this._bindGroups, this._projection, this._radiance, this._fullscreen);
+        this._subsurface = new SubsurfacePasses({
+            get jitteredCameraProj() { return renderer._jitteredCameraProj; },
+        }, this._view, this._targets, this._passes, this._fullscreen, this._subsystems);
         this._lighting = new LightingPasses({
             get renderHeight() { return renderer._renderHeight; },
             get renderWidth() { return renderer._renderWidth; },
@@ -645,6 +652,7 @@ export class Renderer {
             foliage: this._foliage,
             wind: this._wind,
             transparentFog: this._transparentFog,
+            subsurface: this._subsurface,
             water: featureFactory<(...a: ConstructorParameters<typeof WaterPasses>) => WaterPasses>(RENDER_FACTORY.water)?.({
                 get renderHeight() { return renderer._renderHeight; },
                 get renderWidth() { return renderer._renderWidth; },
@@ -1166,6 +1174,10 @@ export class Renderer {
             }],
             ['clouds', true, () => this._clouds.prefetchPipelines(prefetch, scene)],
             ['auto exposure', wants('autoExposure'), () => this._autoExposure.prefetchPipelines(prefetch)],
+            // Not script-switchable: what a scene with a Subsurface material runs the first frame it is on screen.
+            ['subsurface scattering', true, () => {
+                if (SubsurfacePasses.sceneUses(scene)) this._subsurface.prefetchPipelines(prefetch);
+            }],
             ['shadow filter', wants('shadowFilter'), () => {
                 if (!this._programs.variants) return;
                 const other: ShadowFilter = this._programs.filter() === 1 ? 0 : 1;
@@ -1694,6 +1706,16 @@ export class Renderer {
         this._passes.scope('lighting');
         this._lighting.deferredLightingPass(scene, shadowLight);
         this._stats.checkGLErrors('deferredLighting');
+        // 2a. The Subsurface extra's screen-space scattering, over the lit image before anything forward draws on
+        //     it: only when the lighting pass handed it the Subsurface pixels' diffuse light (render/subsurface.ts).
+        if (this._subsurface.activeThisFrame) {
+            if (this._passes.beginPass('subsurface')) {
+                this._subsurface.apply();
+                this._stats.checkGLErrors('subsurface');
+            }
+            this._subsurface.activeThisFrame = false;
+            this._passes.scope('lighting');
+        }
         // 3. Forward passes (skybox, transparent, sprites, outlines, gizmos) into the scene FBO.
         this._forward.renderForwardOverlay(scene, shadowLight);
         this._stats.checkGLErrors('forwardOverlay');
@@ -3282,6 +3304,23 @@ export class Renderer {
     public get ssrThickness(): number { return this._ssr.ssrThickness; }
     public set ssrThickness(v: number) { this._ssr.ssrThickness = clampFinite(v, 0.01, 10, 0.3); }
 
+    /** See {@link RenderSettings.subsurfaceEnabled}. A quality-tier field. */
+    public get subsurfaceEnabled(): boolean { return this._subsurface.subsurfaceEnabled; }
+    public set subsurfaceEnabled(enabled: boolean) { this._subsurface.subsurfaceEnabled = !!enabled; }
+    /**
+     * False once the float-format guard has fired: the device cannot hold the scattering's light, and Subsurface
+     * materials scatter in their own shaders. Read-only, a property of the device, as {@link ssrSupported}.
+     */
+    public get subsurfaceSupported(): boolean { return this._subsurface.supported; }
+    /** See {@link RenderSettings.subsurfaceSamples}. A quality-tier field. */
+    public get subsurfaceSamples(): number { return this._subsurface.subsurfaceSamples; }
+    public set subsurfaceSamples(samples: number) {
+        const n = clampSubsurfaceSamples(samples);
+        if (n === this._subsurface.subsurfaceSamples) return;
+        this._subsurface.subsurfaceSamples = n;
+        this._quality = 'custom';
+    }
+
     /** See {@link RenderSettings.specularOcclusionEnabled}. */
     public get specularOcclusionEnabled(): boolean { return this._lighting.specularOcclusionEnabled; }
     public set specularOcclusionEnabled(on: boolean) { this._lighting.specularOcclusionEnabled = on; }
@@ -3493,6 +3532,8 @@ export class Renderer {
         this._particlePasses.precipitationDensity = t.precipitationDensity;
         this._ssr.ssrResolutionScale = t.ssrResolutionScale;
         this._ssr.ssrSteps = t.ssrSteps;
+        this._subsurface.subsurfaceEnabled = t.subsurfaceEnabled;
+        this._subsurface.subsurfaceSamples = t.subsurfaceSamples;
         this._temporal.motionBlurEnabled = t.motionBlurEnabled;
         if (this._temporal.taaEnabled !== t.taaEnabled) {
             this._temporal.taaEnabled = t.taaEnabled;
@@ -3853,6 +3894,8 @@ export class Renderer {
             ssrMaxRoughness: this._ssr.ssrMaxRoughness,
             ssrMaxDistance: this._ssr.ssrMaxDistance,
             ssrThickness: this._ssr.ssrThickness,
+            subsurfaceEnabled: this._subsurface.subsurfaceEnabled,
+            subsurfaceSamples: this._subsurface.subsurfaceSamples,
             motionBlurEnabled: this._temporal.motionBlurEnabled,
             motionBlurIntensity: this._temporal.motionBlurIntensity,
             motionBlurSamples: this._temporal.motionBlurSamples,
@@ -4022,6 +4065,8 @@ export class Renderer {
         if (s.ssrMaxRoughness !== undefined) this.ssrMaxRoughness = s.ssrMaxRoughness;
         if (s.ssrMaxDistance !== undefined) this.ssrMaxDistance = s.ssrMaxDistance;
         if (s.ssrThickness !== undefined) this.ssrThickness = s.ssrThickness;
+        if (s.subsurfaceEnabled !== undefined) this.subsurfaceEnabled = s.subsurfaceEnabled;
+        if (s.subsurfaceSamples !== undefined) this.subsurfaceSamples = s.subsurfaceSamples;
         if (s.motionBlurEnabled !== undefined) this.motionBlurEnabled = s.motionBlurEnabled;
         if (s.motionBlurIntensity !== undefined) this.motionBlurIntensity = s.motionBlurIntensity;
         if (s.motionBlurSamples !== undefined) this.motionBlurSamples = s.motionBlurSamples;

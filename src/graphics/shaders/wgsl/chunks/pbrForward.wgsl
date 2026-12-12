@@ -10,6 +10,10 @@
 #include "./materialExtrasLighting.wgsl"
 #include "./materialExtrasTransparency.wgsl"
 #endif
+#if CLEO_EXTRAS
+// The Subsurface extra's sun shadow, as wide as the material scatters (needs chunks/shadows.wgsl, included before).
+#include "./subsurfaceShadow.wgsl"
+#endif
 // Forward PBR (metallic-roughness) shading, shared by the plain and skinned programs.
 //
 // Computes the same Cook-Torrance result as deferredLighting.wgsl from the same light structures — the
@@ -559,7 +563,20 @@ fn fs_main(in: VertexOutput, @builtin(front_facing) front: bool) -> @location(0)
     backLit = backLit || extrasBackLit(extrasLit);
 #endif
     let sunShadowN = select(N, -N, backLit && dot(N, -u_lighting.u_dirLight.direction) < 0.0);
+#if CLEO_EXTRAS
+    // Subsurface: a shadow's edge as soft as the material scatters, looked up with the UNFLIPPED normal
+    // (chunks/subsurfaceShadow.wgsl). Its Radius is in
+    // units of graphics/subsurface.ts SSS_METRES_PER_RADIUS, 0.03 m.
+    var sunShadowAmount = 0.0;
+    if (extrasLitOn(extrasLit, 1)) {
+        sunShadowAmount = extrasSssSunShadow(fragPos, N, viewDepth, extrasLit.sssRadius * 0.03);
+    } else {
+        sunShadowAmount = directionalShadow(fragPos, sunShadowN, viewDepth);
+    }
+    let sunVisibility = (1.0 - sunShadowAmount) * selfShadow;
+#else
     let sunVisibility = (1.0 - directionalShadow(fragPos, sunShadowN, viewDepth)) * selfShadow;
+#endif
     // The sun's colour as it arrives through see-through casters (chunks/shadowTint.wgsl); 1 with none.
     var stSun = u_lighting.u_dirLight;
     stSun.color *= cleoSunTint(fragPos, sunShadowN, viewDepth);

@@ -224,6 +224,26 @@ export class ProgramRegistry implements PipelineCacheHost {
         return program;
     }
 
+    /**
+     * Whether `name` draws with its OWN program now: built, rather than a stand-in drawing in its place while it
+     * compiles (buildOnDemand) or its family's base serving a variant a published game did not ship. Asking starts
+     * the build when nothing has. For a variant whose outputs differ from its base's, which no stand-in can draw for:
+     * the deferred lighting's `sss` variants write a second target (render/subsurface.ts).
+     */
+    public ownProgramReady(name: string): boolean {
+        const physical = this.physicalOf(name);
+        let program = this._shaderManager.find(physical);
+        if (!program) {
+            if (this.compileQueue.isPending(physical)) return false;
+            this.buildOnDemand(name);
+            program = this._shaderManager.find(physical);
+            if (!program) return false;
+        }
+        if (this._unshippedWarned.has(physical)) return false;
+        const split = splitPhysical(physical);
+        return !split || program !== this._shaderManager.find(split[0]);
+    }
+
     /** Variants already reported as not shipped, so a name looked up each frame warns once. */
     private readonly _unshippedWarned = new Set<string>();
 

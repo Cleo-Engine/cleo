@@ -133,6 +133,10 @@ function addModel(model: any, use: ProgramUsage, shadows: boolean): void {
             add(base + (skinned ? 'Skinned' : '') + (base === 'pbr' ? pom : '') + extras);
             if (base === 'pbr' && geometryExtras) add(`pbrGeometry${skinned ? 'Skinned' : ''}${pom}${geometryExtras}`);
             if (base === 'pbr' && litExtrasJson(m)) add('deferredLightingExtras');
+            // Subsurface's screen-space scattering (render/subsurface.ts): the lighting variant that hands it the
+            // diffuse light, and its two blurs. Whatever the render settings say: a script can switch it on.
+            if (base === 'pbr' && m?.extras?.subsurface?.on === true)
+                for (const n of ['deferredLightingSubsurface', 'subsurfaceBlur', 'subsurfaceComposite']) add(n);
         }
         if (base === 'pbr' || base === 'blinn_phong' || base === 'basic') {
             add(`${base}Geometry${skinned ? 'Skinned' : ''}${base === 'pbr' ? pom : ''}`);

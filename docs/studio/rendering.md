@@ -596,6 +596,20 @@ pond does. The **Reflections** channel shows the reflected
 light, and **Refl. Share** how much of each pixel's reflection the screen supplied (white) rather than
 the environment (black).
 
+### Subsurface scattering
+
+Materials with the [Subsurface](models-and-materials.md#subsurface) extra carry light under their surface:
+after the lighting, each such pixel's diffuse light is spread over the surface around it, as far as the
+material's Radius says and the red furthest on skin, so shadow edges, the line between lit and unlit and
+fine normal-map detail soften the way they do on skin, wax or marble. Reflections and highlights are not
+spread, and the light never crosses onto another object. On from the Medium preset up; deferred PBR
+surfaces only. A frame with no Subsurface material on screen runs none of it.
+
+| Setting | What it does |
+|---|---|
+| **Enabled** | The whole pass. Off, Subsurface materials take the cheaper approximation in their own shader, as transparent ones always do. |
+| **Samples** | Taps on each side of a pixel, across and then down. More keeps a wide scatter smooth up close; the cost is per Subsurface pixel. |
+
 ### Shading
 
 Three corrections to how the specular lobe behaves, all on by default. They act where a highlight is

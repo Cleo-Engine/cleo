@@ -87,7 +87,7 @@ fn extrasLitOfMaterial(exNormal: vec3<f32>, exGeo: vec3<f32>, exT: vec3<f32>, ex
     var exLit: ExtrasLit;
     exLit.mask = u_material.extrasMask & 15;
     exLit.sssColor = u_material.sssColor;
-    exLit.sssRadius = clamp(u_material.sssRadius, 0.0, 1.0);
+    exLit.sssRadius = clamp(u_material.sssRadius, 0.0, 4.0);
     exLit.sssTransmission = clamp(u_material.sssTransmission, 0.0, 1.0);
     exLit.sssDistortion = clamp(u_material.sssDistortion, 0.0, 1.0);
     exLit.sssPower = max(u_material.sssPower, 1.0);

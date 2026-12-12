@@ -21,8 +21,9 @@ import { DeferredLightingProgram } from './programs';
 import { createLightingProbeArrays, createReflectionProbeArrays, orderLightingProbes, orderReflectionProbes,
          packLightingProbes, packReflectionProbes, probeAmbientAt, probeLightingAt } from './probeLighting';
 import type { Framebuffer } from '../framebuffer';
-import type { RenderTarget } from '../rhi/resources';
+import type { RenderPipeline, RenderTarget } from '../rhi/resources';
 import type { RenderPassEncoder } from '../rhi/device';
+import { SUBSURFACE_LIGHTING_PROGRAM } from './subsurface';
 import { ShadowPasses } from './shadows';
 import type { FrameView } from './frameView';
 import type { FrameTargets } from './frameTargets';
@@ -381,9 +382,25 @@ export class LightingPasses {
         // empty bloom mask. Thumbnails clear to transparent black, so no fringe bleeds in.
         const cc = this._host.clearColor;
         const bg = this._host.thumbnailMode ? [0, 0, 0] : cc;
+        // Subsurface's screen-space scattering (render/subsurface.ts): while a Subsurface material is in the
+        // G-buffer, the `sss` variant draws into the scene colour AND the blur's source, once its program and its
+        // pipeline are built (until then the in-shader fallback shades those pixels, as with the blur off).
+        const sss = this._sys.subsurface;
+        let splitTarget: RenderTarget | null = null;
+        let split: RenderPipeline | null = null;
+        if (this._view.extrasTable.count > 0 && sss.wanted()) {
+            splitTarget = sss.lightingTarget();
+            if (splitTarget)
+                split = this._pipelines.getOrDefer(SUBSURFACE_LIGHTING_PROGRAM, DeferredLightingProgram,
+                    { vertex: 'model', builtFor: SUBSURFACE_LIGHTING_PROGRAM, targets: 2, target: splitTarget });
+        }
+        sss.activeThisFrame = split !== null;
         // This pass binds its shadows through group 3, but the unit reservation stays: CUSTOM materials
         // still sample the cascade array at 6 and the spot atlas at 15, bound once per frame.
-        const pass = this._passes.beginFullscreenPass(this._targets.scene.renderTarget, 'deferredLighting', true,
+        const pass = split
+            ? this._passes.beginFullscreenPass(splitTarget!, 'deferredLighting', true, [bg[0], bg[1], bg[2], 0.0], false,
+                                               true, LightingPasses._SPLIT_CLEARS)
+            : this._passes.beginFullscreenPass(this._targets.scene.renderTarget, 'deferredLighting', true,
                                                [bg[0], bg[1], bg[2], 0.0], false);
         const ssr = this._sys.ssr;
         const ssrLive = ssr.ssrProducedThisFrame && ssr.ssrResult !== null;
@@ -403,9 +420,13 @@ export class LightingPasses {
             giTexelSize: this._sys.gi.resolutionScale >= 0.999 || !this._sys.gi.texture
                 ? [0, 0] : [1 / this._sys.gi.targetWidth, 1 / this._sys.gi.targetHeight],
             bakeOnly: false,
+            split,
         });
         this._passes.endFullscreenPass(pass);
     }
+
+    /** The Subsurface split's clears: the scene colour as asked, the blur's source to 0 ("not Subsurface"). */
+    private static readonly _SPLIT_CLEARS: readonly ([number, number, number, number] | undefined)[] = [undefined, [0, 0, 0, 0]];
 
     /**
      * RELIGHT one face of a light probe (render/probeBaker.ts): this very pass, over the face's captured
@@ -428,7 +449,7 @@ export class LightingPasses {
             invViewProj, viewPos, view,
             ssaoEnabled: terms.occlusion !== null, ssilIntensity: 0, ssaoTexelSize: [0, 0], ssrEnabled: false, ssrTexelSize: [0, 0],
             gi: terms.indirect ?? fallback, giEnabled: terms.indirect !== null, giTexelSize: [0, 0],
-            bakeOnly: true,
+            bakeOnly: true, split: null,
         });
         this._passes.endFullscreenPass(pass);
     }
@@ -446,12 +467,15 @@ export class LightingPasses {
         ssaoEnabled: boolean; ssilIntensity: number; ssaoTexelSize: number[];
         ssrEnabled: boolean; ssrTexelSize: number[]; bakeOnly: boolean;
         gi: Texture; giEnabled: boolean; giTexelSize: number[];
+        /** The Subsurface split's pipeline (`deferredLightingPass`), drawing into its two targets; null without. */
+        split: RenderPipeline | null;
     }): void {
         // The `extras` variant while any material on screen has a lighting extra (render/extrasTable.ts): it shades
-        // them by the slot each G-buffer texel carries. Every uniform below goes to whichever program draws.
+        // them by the slot each G-buffer texel carries; its `sss` twin when Subsurface's diffuse light goes to the
+        // screen-space blur as well. Every uniform below goes to whichever program draws.
         const extras = this._view.extrasTable.count > 0;
-        const program = extras ? 'deferredLightingExtras' : 'deferredLighting';
-        const pipeline = this._pipelines.fullscreen(program, DeferredLightingProgram);
+        const program = o.split ? SUBSURFACE_LIGHTING_PROGRAM : extras ? 'deferredLightingExtras' : 'deferredLighting';
+        const pipeline = o.split ?? this._pipelines.fullscreen(program, DeferredLightingProgram);
         pass.setPipeline(pipeline);
 
         // Group 0: the G-buffer plus SSIL and SSR. Both always bind a complete texture even when disabled —

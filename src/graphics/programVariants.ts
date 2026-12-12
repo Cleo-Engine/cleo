@@ -34,6 +34,7 @@ const filteredPom = (base: string): Rule => ({ base, tag: f => FILTER_TAG(f) + '
 const fixed = (base: string, tag: string): Rule => ({ base, tag: () => tag });
 const filteredExtras = (base: string): Rule => ({ base, tag: f => FILTER_TAG(f) + '.extras' });
 const filteredPomExtras = (base: string): Rule => ({ base, tag: f => FILTER_TAG(f) + '.pom.extras' });
+const filteredSubsurfaceExtras = (base: string): Rule => ({ base, tag: f => FILTER_TAG(f) + '.sss.extras' });
 
 /** Every logical name that resolves to a variant, by name. */
 const RULES: Readonly<Record<string, Rule>> = {
@@ -87,6 +88,8 @@ const RULES: Readonly<Record<string, Rule>> = {
     celExtras: filteredExtras('cel'),
     celSkinnedExtras: filteredExtras('celSkinned'),
     deferredLightingExtras: filteredExtras('deferredLighting'),
+    // The same with Subsurface's diffuse light handed to the screen-space blur (render/subsurface.ts).
+    deferredLightingSubsurface: filteredSubsurfaceExtras('deferredLighting'),
     pbrGeometryExtras: fixed('pbrGeometry', 'extras'),
     pbrGeometryPomExtras: fixed('pbrGeometry', 'pom.extras'),
     pbrGeometrySkinnedExtras: fixed('pbrGeometrySkinned', 'extras'),
@@ -135,6 +138,7 @@ export const EXTRA_LOGICAL_NAMES: Readonly<Record<string, string>> = {
     celExtras: 'cel',
     celSkinnedExtras: 'celSkinned',
     deferredLightingExtras: 'deferredLighting',
+    deferredLightingSubsurface: 'deferredLighting',
     pbrGeometryExtras: 'pbrGeometry',
     pbrGeometryPomExtras: 'pbrGeometry',
     pbrGeometrySkinnedExtras: 'pbrGeometrySkinned',
@@ -148,7 +152,7 @@ export const EXTRAS_LOGICAL_NAMES: readonly string[] = [
     'pbrExtras', 'pbrPomExtras', 'pbrSkinnedExtras', 'pbrSkinnedPomExtras',
     'blinn_phongExtras', 'blinn_phongSkinnedExtras', 'celExtras', 'celSkinnedExtras',
     'pbrGeometryExtras', 'pbrGeometryPomExtras', 'pbrGeometrySkinnedExtras', 'pbrGeometrySkinnedPomExtras',
-    'deferredLightingExtras', 'basicExtras', 'basicSkinnedExtras',
+    'deferredLightingExtras', 'deferredLightingSubsurface', 'basicExtras', 'basicSkinnedExtras',
 ];
 
 /**
