@@ -1,6 +1,7 @@
 // A glTF 2.0 binary (.glb) put together piece by piece: the JSON is built up as plain objects, the data goes
 // into one buffer (each view padded to four bytes), and `build` writes the two chunks. What the Rigger's export
-// writes a skinned character with (motion/rig/skinnedGlb.ts).
+// writes a skinned character with (motion/rig/skinnedGlb.ts), and the Motion Creator an animated one
+// (motion/export/animatedGlb.ts).
 
 const COMPONENT = { f32: 5126, u32: 5125, u16: 5123, u8: 5121 } as const;
 type Typed = Float32Array | Uint32Array | Uint16Array | Uint8Array;
@@ -36,6 +37,34 @@ export class GlbBuilder {
       const min = new Array(n).fill(Infinity), max = new Array(n).fill(-Infinity);
       for (let i = 0; i < data.length; i++) { const k = i % n; if (data[i] < min[k]) min[k] = data[i]; if (data[i] > max[k]) max[k] = data[i]; }
       accessor.min = min; accessor.max = max;
+    }
+    const index = this.json.accessors.length;
+    this.json.accessors.push(accessor);
+    return index;
+  }
+
+  /**
+   * A SPARSE float accessor of `count` elements, zero but for the elements at `indices` (ascending), whose values
+   * are `values` (one element each): what a morph target that moves a few vertices is written as. `minMax` covers
+   * the zeros too.
+   */
+  sparseAccessor(count: number, type: AccessorType, indices: Uint32Array, values: Float32Array, opts: { minMax?: boolean } = {}): number {
+    const n = SIZE[type];
+    const accessor: Record<string, unknown> = { componentType: COMPONENT.f32, count, type };
+    if (indices.length) {
+      const wide = count > 0xffff;
+      const at = wide ? Uint32Array.from(indices) : Uint16Array.from(indices);
+      accessor.sparse = {
+        count: indices.length,
+        indices: { bufferView: this.view(new Uint8Array(at.buffer, at.byteOffset, at.byteLength).slice()), componentType: wide ? COMPONENT.u32 : COMPONENT.u16 },
+        values: { bufferView: this.view(new Uint8Array(values.buffer, values.byteOffset, values.byteLength).slice()) },
+      };
+    }
+    if (opts.minMax) {
+      const zeros = indices.length < count;
+      const min = new Array(n).fill(zeros ? 0 : Infinity), max = new Array(n).fill(zeros ? 0 : -Infinity);
+      for (let i = 0; i < indices.length * n; i++) { const k = i % n; if (values[i] < min[k]) min[k] = values[i]; if (values[i] > max[k]) max[k] = values[i]; }
+      accessor.min = min.map(v => (Number.isFinite(v) ? v : 0)); accessor.max = max.map(v => (Number.isFinite(v) ? v : 0));
     }
     const index = this.json.accessors.length;
     this.json.accessors.push(accessor);

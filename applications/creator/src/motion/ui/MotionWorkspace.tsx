@@ -19,7 +19,8 @@ import { bakeMotion, bakePose, poseFromClip, type BakedClip } from '../bakeMotio
 import { characterModelName, exportCharacter, normaliseCharacter, type CharacterDoc } from '../character';
 import type { ExportFile } from '../../core/generator';
 import type { Animation } from 'cleo/animation/animatedModel';
-import { exportMotion } from '../exportMotion';
+import { exportMotion, fileStem } from '../exportMotion';
+import { writeAnimatedGlb } from '../export/animatedGlb';
 import { DEFAULT_MOTION, LIMB_CHAINS, motionDuration, normaliseMotion, type Limb, type MotionDoc, type MotionPose } from '../motionDoc';
 import { MotionTransport, motionClipTime, type TransportState } from '../reference/transport';
 import { referenceSpan, timelineFrames, videoTimeOf, showsVideoAt, type FrameGrid } from '../reference/referenceDoc';
@@ -49,7 +50,7 @@ import type { MotionRig } from '../motionRig';
 import { dragHips, puppetHandles, resetHandle, togglePin, type PuppetHandle } from '../puppet';
 import { frameTolerance, keyAt, keyBefore, poseAtTime, prepareEdit, stillClip, withPose } from '../playheadEdit';
 import { FIGURE_PICKS, FIGURE_PROMPTS, slotsFromPicks, type FigurePick } from '../humanoidDetect';
-import { DEFAULT_MOTION_STAGE, MotionStage, type MotionStageSettings } from './motionStage';
+import { DEFAULT_MOTION_STAGE, MANNEQUIN_URL, MotionStage, type MotionStageSettings } from './motionStage';
 import { homeOrbit } from './homeView';
 import { RigCtx } from './rig/rigContext';
 import { RigPanel } from './rig/RigPanel';
@@ -780,12 +781,32 @@ export function MotionWorkspace() {
     await downloadAll(files);
     toast.success(`Exported ${files.map(f => f.name).join(', ')}.`);
   };
+  // The character's own files, for a file that carries it: one rigged here is written out first (its skinned
+  // .glb, nodes in the skin's order as the stage's), the mannequin is its bundled file.
+  const characterFiles = async (): Promise<File[]> => {
+    if (character?.rig) {
+      const glb = await rigMode.buildGlb();
+      if (!glb) throw new Error('The character has no skeleton yet: rig it first (in Rig mode).');
+      return [new File([glb as BlobPart], `${fileStem(character.name, 'character')}.glb`)];
+    }
+    if (charFiles) return charFiles;
+    const res = await fetch(MANNEQUIN_URL);
+    return [new File([await res.blob()], 'mannequin.gltf')];
+  };
+  const onExportGlb = async () => {
+    if (!rig || !stageRef.current?.skin) return;
+    const bytes = await exportJob.run(async () => writeAnimatedGlb({ files: await characterFiles(), clip: bakeMotion(rig, doc, asset.name), fps: doc.fps }));
+    if (!bytes) return;
+    const name = `${fileStem(asset.name)}.glb`;
+    await downloadAll([{ name, mime: 'model/gltf-binary', bytes }]);
+    toast.success(`Exported ${name}.`);
+  };
 
   // The context's callbacks read the latest state through this, so they can stay in a memoised value.
   const actions = {
     edit, editFrame, scrub, togglePlay, stepFrames, toStart, toEnd, keyFromFrame, setView, applyLibraryPose,
     saveFrameToLibrary, updateLibraryPose, setCharacter, showSourceClip, seekSourceClip, poseFromSourceClip, focusPanel, setMapping, clearMapping,
-    setMapMode, links,
+    setMapMode, links, onExportGlb,
   };
   const live = useRef(actions);
   live.current = actions;
@@ -798,7 +819,7 @@ export function MotionWorkspace() {
     view, setView: v => live.current.setView(v), clip, time, stageTime, scrub: t => live.current.scrub(t),
     playing, togglePlay: () => live.current.togglePlay(),
     transport, transportState, stepFrames: n => live.current.stepFrames(n), toStart: () => live.current.toStart(), toEnd: () => live.current.toEnd(),
-    grid, timelineEnd, reference, face, linkVideo: tools.linkVideo, setReference: tools.setReference,
+    grid, timelineEnd, reference, face, exportGlb: () => void live.current.onExportGlb(), exporting: exportJob.status.running, linkVideo: tools.linkVideo, setReference: tools.setReference,
     keyFromFrame: () => live.current.keyFromFrame(), stage: stageSettings, setStage: setStageSettings,
     gate: tools.gate, viewSize: tools.viewSize, lookThrough: tools.lookThrough, setLookThrough: tools.setLookThrough,
     viewCamera: tools.viewCamera, setCamera: tools.setCamera,
@@ -818,7 +839,7 @@ export function MotionWorkspace() {
     missingSlots: character && rig ? rig.missing : [], mapping, setMapping: on => live.current.setMapping(on), clearMapping: () => live.current.clearMapping(),
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }), [doc, rig, handles, handleId, framePose, frameKey, libraryPoses, libraryPick, view, clip, time, playing, transportState, grid, timelineEnd,
-       reference, face, stageSettings, tools.gate, tools.viewSize, tools.lookThrough, tools.calibrating, tools.calibration, tools.solve, tools.placingPin,
+       reference, face, exportJob.status.running, stageSettings, tools.gate, tools.viewSize, tools.lookThrough, tools.calibrating, tools.calibration, tools.solve, tools.placingPin,
        tools.subjectHeight, tools.analysisView, tools.showTracks, tools.trackPart, tools.placingTrack, tools.suggestions,
        keyId, partId, savedPresets, character, sourceClip, sourceAnimations, clipTime, mapping, mapMode]);
 
@@ -967,6 +988,8 @@ export function MotionWorkspace() {
         toolbarStatus={rigMode.value.busy ? `${rigMode.value.busy}…` : !rig && !rigMode.available ? `Loading ${doc.characterId ? 'the character' : 'the mannequin'}…` : undefined}
         primaryAction={{ label: 'Download .anim', disabled: !rig || exportJob.status.running, onClick: onExport,
                          title: 'The baked clip with its skeleton (.anim.json) and a .motion.json sidecar, named after the asset' }}
+        moreActions={[{ label: 'Download animated character (.glb)', disabled: !rig || exportJob.status.running, onClick: () => void onExportGlb(),
+                        title: 'The character with this motion, its face included, as one .glb: opens in a 3D package, a viewer or Studio' }]}
         right={[
           // Each tab looks its titles up in its own section of the docs first (three tabs have an Advanced).
           { id: 'pose', title: 'Pose', render: () => <DocScope page='creator/motion' section='pose'><PosePanel /></DocScope> },

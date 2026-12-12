@@ -86,6 +86,10 @@ export interface MotionState {
   reference: ReferenceState;
   /** The face's own video and the face read off it (the Face tab; useFaceSource.ts). */
   face: FaceSourceState;
+  /** Download the character with this motion, its face included, as one animated .glb (export/animatedGlb.ts). */
+  exportGlb: () => void;
+  /** An export is being written. */
+  exporting: boolean;
   /** Link a video (a new file, or a library clip by id); null: unlink. */
   linkVideo: (source: File | string | null) => Promise<void>;
   setReference: (r: MotionReference) => void;

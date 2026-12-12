@@ -11,6 +11,8 @@ export interface CreatorMenuSource {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   asset?: CreatorAssetState<any>;
   primaryAction?: PrimaryAction;
+  /** Further outputs, listed under the primary one (the Motion Creator's animated character). */
+  moreActions?: PrimaryAction[];
   onFrame?: () => void;
   resetLayout?: () => void;
   /** Edit ▸ Undo / Redo, for an app that keeps a history (the World). */
