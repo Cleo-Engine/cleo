@@ -13,8 +13,12 @@ import type { AssimpParseResult, AssimpTextureSlots } from 'cleo/graphics/utils/
 import type { GltfParseResult } from 'cleo/graphics/utils/gltfLoader'
 import type { Animation, Skin } from 'cleo/animation/animatedModel'
 import { Geometry } from 'cleo/core/geometry'
+import { completeMorphNormals, weldWithMorphs } from 'cleo/animation/morphImport'
 import { readFbxSource, bindEmbeddedImages, slotsFromFbx, decodeDataUriImages, applyFbxMaterials } from 'cleo/graphics/utils/fbxEmbedded'
 import { refineImportedMaterials } from 'cleo/graphics/utils/importMaterials'
+import { applyFbxBlendShapes, applyFbxTakes, readFbxBlendShapes } from 'cleo/graphics/utils/fbxBlendShapes'
+import { isBinaryFbx } from 'cleo/graphics/utils/fbxEmbedded'
+import { Logger } from 'cleo/core/logger'
 import { readMtl, type MtlLibrary } from 'cleo/graphics/utils/mtlReader'
 import { objPbrOf, objAsParseResult } from 'cleo/graphics/utils/objMaterials'
 import { decodeRadianceHdr } from '../utils/hdri/rgbe'
@@ -153,6 +157,7 @@ export async function runImportJob(job: ImportJob, onProgress: ProgressSink = ()
       // The import rules (graphics/utils/importMaterials.ts): measured, baked and refined while the bytes are here.
       onProgress(0.8, 'Reading materials')
       await refineImportedMaterials(parsed, job.files, 'gltf')
+      completeDescriptorMorphs(parsed)
       onProgress(0.95, 'Parsed')
       return { result: { kind: 'parseGltf', parsed }, transfer: GLTFLoader.parseResultTransferables(parsed) }
     }
@@ -172,6 +177,9 @@ export async function runImportJob(job: ImportJob, onProgress: ProgressSink = ()
       // The ORIGINAL files stay in the list: externally-referenced textures remain relative URIs for
       // GLTFLoader.findFile to resolve. Converted first so its .gltf wins the `.gltf` lookup.
       const parsed = await new GLTFLoader().parseDescriptorsFromFiles([...converted, ...job.files], job.animated)
+      // The conversion keeps each blend shape's deltas but drops its name, default weight and animation: read
+      // those from the FBX itself (fbxBlendShapes.ts).
+      await nameFbxMorphs(parsed, fbx?.bytes ?? null, job.files)
       // The exporter above emits baseColorTexture and little else — FBX's Bump channel arrives as
       // aiTextureType_HEIGHT, which it does not look for, and AMBIENT/SPECULAR have no destination in
       // its output at all — so the other maps are recovered from the SOURCE.
@@ -202,6 +210,7 @@ export async function runImportJob(job: ImportJob, onProgress: ProgressSink = ()
         onProgress(0.9, 'Welding meshes')
         weldDescriptors(parsed, job.weldCreaseDeg)
       }
+      completeDescriptorMorphs(parsed)
       onProgress(0.95, 'Parsed')
       return { result: { kind: 'parseGltf', parsed, recovered }, transfer: GLTFLoader.parseResultTransferables(parsed) }
     }
@@ -213,6 +222,13 @@ export async function runImportJob(job: ImportJob, onProgress: ProgressSink = ()
       const parseFiles = hasGltf ? job.files : await convertToGltf2FromFiles(job.files)
       onProgress(0.5, 'Reading animations')
       const parsed = await new GLTFLoader().loadAnimationsFromFiles(parseFiles)
+      // An FBX's blend-shape animation (the conversion drops it), as named curves on its clips.
+      const fbxFile = hasGltf ? undefined : job.files.find(f => f.name.toLowerCase().endsWith('.fbx'))
+      if (fbxFile) {
+        const bytes = new Uint8Array(await fbxFile.arrayBuffer())
+        const shapes = isBinaryFbx(bytes) ? await readFbxBlendShapes(bytes) : null
+        if (shapes?.takes.length) applyFbxTakes(parsed.animations, shapes.takes)
+      }
       onProgress(0.95, 'Parsed')
       // Nothing worth transferring; structured clone handles the Maps on `skin` natively (JSON would not).
       return { result: { kind: 'parseAnimations', parsed }, transfer: [] }
@@ -220,6 +236,25 @@ export async function runImportJob(job: ImportJob, onProgress: ProgressSink = ()
     default:
       throw new Error(`Unknown import job: ${(job as any).kind}`)
   }
+}
+
+/**
+ * Name an FBX's morphs and give them their default weights and animation, from the binary FBX (the assimp
+ * conversion keeps only the deltas). An ASCII .fbx keeps generic names, said once.
+ */
+async function nameFbxMorphs(parsed: GltfParseResult, bytes: Uint8Array | null, files: File[]): Promise<void> {
+  if (!parsed.meshes.some(m => m.morph)) return
+  if (!bytes) {
+    if (files.some(f => f.name.toLowerCase().endsWith('.fbx')))
+      Logger.warn('This FBX is not binary: its blend shapes keep generic names and their animation is not read. Export it as binary FBX to keep them.', 'Import')
+    return
+  }
+  const shapes = await readFbxBlendShapes(bytes)
+  if (!shapes) return
+  const named = applyFbxBlendShapes(parsed, shapes)
+  const withMorphs = parsed.meshes.filter(m => m.morph).length
+  if (named < withMorphs)
+    Logger.warn(`Named the morphs of ${named} of ${withMorphs} meshes from the FBX; the rest keep generic names (their shape counts did not match).`, 'Import')
 }
 
 /**
@@ -231,16 +266,28 @@ export function weldDescriptors(parsed: GltfParseResult, creaseDeg: number): voi
     const g = mesh.geometry
     const skinned = !!(mesh.jointIndices && mesh.jointWeights)
     const raw = new Geometry(g.positions, g.normals, g.uvs, g.tangents, g.bitangents, g.indices).setLightmapUVs(g.lightmapUVs)
-    const { geometry, attributes } = raw.weldSmoothWith(creaseDeg, skinned
-      ? [{ data: mesh.jointIndices!, components: 4 }, { data: mesh.jointWeights!, components: 4 }]
-      : [])
+    // Morphs ride through the weld too: their signature keeps differently-moved corners apart, and they are
+    // renumbered with the vertices.
+    const welded = weldWithMorphs(raw, creaseDeg,
+      skinned ? { indices: mesh.jointIndices!, weights: mesh.jointWeights! } : null, mesh.morph?.targets ?? null)
+    const geometry = welded.geometry
     mesh.geometry = {
       positions: geometry.positions, normals: geometry.normals, uvs: geometry.uvs,
       tangents: geometry.tangents, bitangents: geometry.bitangents, indices: geometry.indices,
       ...(geometry.hasLightmapUVs ? { lightmapUVs: geometry.lightmapUVs } : {}),
     }
-    if (skinned) [mesh.jointIndices, mesh.jointWeights] = attributes
+    if (skinned) { mesh.jointIndices = welded.jointIndices; mesh.jointWeights = welded.jointWeights }
+    if (mesh.morph && welded.morphs) mesh.morph = { ...mesh.morph, targets: welded.morphs }
   }
+}
+
+/**
+ * Normal deltas measured for every morph a file left without (an FBX through assimp carries none), here in
+ * the worker rather than on the main thread at assembly.
+ */
+export function completeDescriptorMorphs(parsed: GltfParseResult): void {
+  for (const mesh of parsed.meshes)
+    if (mesh.morph) mesh.morph = { ...mesh.morph, targets: completeMorphNormals(mesh.geometry, mesh.morph.targets) }
 }
 
 /** Every uploaded .mtl, read and merged (an OBJ may name several libraries). Null when there is none. */

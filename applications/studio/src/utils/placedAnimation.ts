@@ -22,6 +22,9 @@ export interface AnimatorLike {
 export interface NodeLike {
   animator?: AnimatorLike | null
   ragdollConfig?: any
+  /** ModelNodes only: this placement's held morph values (ModelNode.setMorph). */
+  morphOverrides?: ReadonlyMap<string, number>
+  setMorph?(name: string, weight: number | null): void
   /** ModelNodes only; `skin` exists only on an AnimatedModel. */
   model?: { skin?: { ikRig?: any; sockets?: any[]; ragdollProfile?: any; reactionSets?: any } | null } | null
   children: NodeLike[]
@@ -71,6 +74,8 @@ export interface PlacedAnimationState {
   stateMachine: any | null
   mappings: any[] | null
   ragdoll: any | null
+  /** The placement's own morph values, by name (an asset carries none, so they are always the placement's). */
+  morphs?: [string, number][]
 }
 
 /** Whether a node is the kind that can carry animation state. */
@@ -97,6 +102,7 @@ export function captureAnimationState(inst: NodeLike): PlacedAnimationState[] {
     stateMachine: n.animator?.getStateMachine() ?? null,
     mappings: n.animator?.getAnimationMappings() ?? null,
     ragdoll: n.ragdollConfig ?? null,
+    ...(n.morphOverrides?.size ? { morphs: [...n.morphOverrides] } : {}),
   }))
 }
 
@@ -124,5 +130,8 @@ export function restoreAnimationState(inst: NodeLike, saved: PlacedAnimationStat
       animator.setAnimationMappings(s.mappings)
     }
     if (s.ragdoll && !nodes[i].ragdollConfig) nodes[i].ragdollConfig = s.ragdoll
+    // Held morph values belong to the placement: a model rebuilt from a changed asset keeps them.
+    if (s.morphs?.length && nodes[i].setMorph && !nodes[i].morphOverrides?.size)
+      for (const [name, weight] of s.morphs) nodes[i].setMorph!(name, weight)
   }
 }

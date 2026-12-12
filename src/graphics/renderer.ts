@@ -86,6 +86,7 @@ import type { WeatherNode } from '../core/scene/nodes/weatherNode';
 import { SkyPasses } from './render/sky';
 import { ModelDraw } from './render/modelDraw';
 import { ObjectTable } from './objectTable';
+import { MorphPasses } from './render/morphs';
 import { GeometryPass } from './render/geometryPass';
 import { ForwardPass } from './render/forwardPass';
 import { Frame2DPasses } from './render/frame2d';
@@ -310,6 +311,8 @@ export class Renderer {
     private readonly _modelDraw: ModelDraw;
     /** The per-object table (graphics/objectTable.ts). Allocates its texture on first use. */
     private readonly _objects = new ObjectTable();
+    /** Morphs: each frame's weights summed into the meshes' morph result buffers, before anything draws (render/morphs.ts). */
+    private readonly _morphs = new MorphPasses();
     /** The deferred geometry pass: G-buffer membership, the opaque draw sort, instanced groups (render/geometryPass.ts). */
     private readonly _geometry: GeometryPass;
     /** Forward drawing: the deferred overlay, the forward pipeline's scene, queues and the per-model draw (render/forwardPass.ts). */
@@ -1246,6 +1249,8 @@ export class Renderer {
         mat4.multiply(this._view.viewProj, proj, view);
         this._visibility.frustum.setFromViewProjection(this._view.viewProj);
         if (!this._thumbnailMode) this._visibility.stampAnimationView(scene);
+        // Before the shadows: every pass this frame draws the same morphed vertices.
+        this._morphs.update(scene);
 
         // The matrix actually RASTERIZED this frame, and its inverse. Every pass that unprojects the
         // depth buffer wants this one: the depth was written through the jittered projection, so the

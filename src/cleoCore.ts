@@ -30,7 +30,8 @@ export type { MotionBlurMode, SocketAttachment, ProcessMode } from "./core/scene
 export { PROCESS_MODES } from "./core/scene/nodes/node";
 export { isEditorOnlyNode, markEditorOnly, isEditorOwnedNode, markEditorOwned, isEditorOwnedName, EDITOR_NODE_MARKERS } from "./core/scene/editorNodes";
 export type { NodeType } from "./core/scene/nodes/nodeType";
-export { ModelNode, disposeModelSubtree } from "./core/scene/nodes/modelNode";
+export { ModelNode, disposeModelSubtree, setMorphs } from "./core/scene/nodes/modelNode";
+export { MorphState, MorphWeights } from "./animation/morphState";
 export type { ModelGeometryHit } from "./core/scene/nodes/modelNode";
 // Device entry points. Exported so an embedder — or a test that has to construct a Model, which
 // allocates GPU buffers in its constructor — can stand up a context without reaching into src/.
@@ -405,8 +406,9 @@ export type {
 export { Model, serializeGeometry, parseGeometry, submeshOfTriangle } from "./graphics/model";
 export type { Submesh } from "./graphics/model";
 export type { SelectedPart } from "./graphics/render/editorOverlays";
-export { AnimatedModel } from "./animation/animatedModel";
-export type { Skin, SkinSocket, Joint, Animation, AnimationSampler, AnimationChannel } from "./animation/animatedModel";
+export { AnimatedModel, morphOnlySkin, morphOnlyJoints, parseMorphDefaults, MORPH_ONLY_NODE } from "./animation/animatedModel";
+export type { Skin, SkinSocket, Joint, Animation, AnimationSampler, AnimationChannel, AnimationCurve } from "./animation/animatedModel";
+export * from "./animation/morphTargets";
 export { socketNames, socketJoint, socketModelMatrix, socketOffsetMatrix, IMPLICIT_SOCKETS } from "./animation/sockets";
 export { resolveSocketOwner } from "./core/scene/socketFollow";
 export { remapAnimationToSkin, buildBoneMapping, applyManualMapping, mappingReport, retargetAnimation, retargetSegments, describeRetarget, humanoidRigOf } from "./animation/animationRetarget";

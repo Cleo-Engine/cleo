@@ -784,6 +784,18 @@ plays into one by name — `animator.playAction('Reload', { slot: 'UpperBody' })
 With **no** slots declared, an action plays full-body over everything. The script side is
 [`animator.playAction`](../scripting/animation.md#actions).
 
+## Morph curves
+
+A clip can carry **morph curves**: a named weight over time for each [morph](models-and-materials.md#morphs)
+it moves — a talking clip's `jawOpen`, a blink's `eyeBlinkLeft`. They come in with the clip (a glTF's
+morph animation, an FBX take's blend-shape animation) and play by **name**, so a clip plays on every
+character whose morphs share the names, and on every model of one (head, teeth, lashes).
+
+They ride everything the bones do: a cross-fade fades them (a clip without a curve counts as 0, so a
+morph fades in and out with its clip), a blend space mixes them, a layer puts them over the base
+(override or additive) and trimming or speeding a clip carries them. A layer's bone mask does not apply
+to them. A clip may be curves alone — a blink — and its length is its last key.
+
 ## Events on the clip
 
 An event marker belongs to the **clip**, and fires wherever that clip plays — a base state, a layer or

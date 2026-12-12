@@ -266,13 +266,46 @@ Picking on a skinned character reads its mesh as it is drawn at rest, which is h
 ## The model inspector
 
 Open a model asset (double-click it in Assets) and Properties shows the **Model inspector** above the
-usual node inspector: the model's name, the blend spaces on its skeleton, and its cloth and its LOD
-levels. What is selected in the model comes below it, and its parts are in the [Parts](#parts) panel.
+usual node inspector: the model's name, the blend spaces on its skeleton, its morphs, and its cloth and its
+LOD levels. What is selected in the model comes below it, and its parts are in the [Parts](#parts) panel.
 
 **Blend spaces** — on a skinned model, the blend spaces of the skeleton it is built on, shared by every
 character on that skeleton: click one to open it, or **+ New Blend Space** to make one from this
 model. A blend space mixes clips by one or two parameters and stands in an animator as a state of its
 own instead of a single clip — see [Blend spaces](animation.md#blend-spaces).
+
+### Morphs
+
+**Morphs** (also called morph targets, blend shapes or shape keys) are named shapes a mesh can move
+toward: a face's `jawOpen`, `mouthSmileLeft`, `eyeBlinkRight`, a body's `muscular`. Each has a weight,
+0 at rest and 1 at the full shape; several add up. They import with the model:
+
+- **glTF / GLB** — every primitive's morph targets, sparse or not, named from the file's
+  `targetNames` (else `<mesh>_<n>`), with the mesh's (or node's) default weights. A clip's morph
+  animation becomes [morph curves](animation.md#morph-curves) on that clip.
+- **FBX** — blend shapes, named after their channels (a `blendShape1.` prefix is dropped), with their
+  default weights and their animation in each take. Only a **binary** FBX gives names and animation;
+  an ASCII one imports the shapes with generic names, and says so.
+- A mesh with morphs but no skeleton gets a one-bone stand-in, so it plays morph clips like a
+  character. It has no Skeleton section.
+
+On a model with morphs the inspector lists them, one slider per name — a head, its teeth and its
+lashes that share `jawOpen` share the row. Past eight, a search box finds them by any words of the
+name.
+
+- **Preview** — moves the sliders without changing the model: a look at each shape. Nothing of it is
+  saved, and leaving the model ends it.
+- **Default** — the weight the model rests at, saved with it: a character's own look (a resting
+  smile, a body shape). Placed copies take a new default when the model is saved, and animation and
+  per-copy values still go over it.
+- **Reset** — clears the preview, or (in Default) sets every default back to 0.
+
+Double-click a slider to put it back to 0. Morphs are added before skinning, on every pass: shadows,
+reflections and motion blur all see them.
+
+> Morphs move the vertices of a mesh drawn with the built-in materials. A **custom material** on a
+> skinned mesh draws its bind pose and no morphs; **cloth** vertices are left to the cloth; a
+> shape's **in-between** shapes (FBX) are kept, named `name@50`, but play at 0 for now.
 
 ### Cloth
 

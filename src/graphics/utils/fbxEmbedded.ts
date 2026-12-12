@@ -49,10 +49,65 @@ export interface FbxTextureInfo {
     application?: string;
 }
 
-interface FbxNode {
+export interface FbxNode {
     name: string;
-    props: (number | bigint | string | Uint8Array | null)[];
+    props: (number | bigint | string | Uint8Array | FbxArrayProp | null)[];
     children: FbxNode[];
+}
+
+/**
+ * An array property (`f d l i b`), kept undecoded: its element type and count, whether it is deflated
+ * (`encoding` 1), and a view of its bytes. Decoded on demand by {@link decodeFbxArray}. Only produced when a
+ * reader asks for arrays (fbxBlendShapes.ts); the texture reader skips them.
+ */
+export interface FbxArrayProp {
+    kind: 'array';
+    type: 'f' | 'd' | 'l' | 'i' | 'b';
+    count: number;
+    encoding: number;
+    data: Uint8Array;
+}
+
+/** An array property's values: floats and doubles as numbers, int64 times as numbers too (they fit). */
+export async function decodeFbxArray(prop: FbxArrayProp): Promise<number[]> {
+    let bytes = prop.data;
+    if (prop.encoding === 1) bytes = await inflateZlib(bytes);
+    const size = prop.type === 'd' || prop.type === 'l' ? 8 : prop.type === 'b' ? 1 : 4;
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    const count = Math.min(prop.count, Math.floor(bytes.byteLength / size));
+    const out = new Array<number>(count);
+    for (let i = 0; i < count; i++) {
+        const o = i * size;
+        switch (prop.type) {
+            case 'f': out[i] = view.getFloat32(o, true); break;
+            case 'd': out[i] = view.getFloat64(o, true); break;
+            case 'l': out[i] = Number(view.getBigInt64(o, true)); break;
+            case 'i': out[i] = view.getInt32(o, true); break;
+            case 'b': out[i] = bytes[o]; break;
+        }
+    }
+    return out;
+}
+
+/** zlib (RFC 1950) inflate, what FBX's encoding 1 is: the platform's DecompressionStream, no library. */
+async function inflateZlib(bytes: Uint8Array): Promise<Uint8Array> {
+    const stream = new Blob([bytes as BlobPart]).stream().pipeThrough(new DecompressionStream('deflate'));
+    return new Uint8Array(await new Response(stream).arrayBuffer());
+}
+
+/**
+ * The top-level records of a binary FBX named in `names` (children decoded), with array properties kept
+ * (undecoded) when `arrays`. Null when the bytes are not a binary FBX or are damaged.
+ */
+export function readFbxRecords(bytes: Uint8Array, names: readonly string[], arrays = false): FbxNode[] | null {
+    try {
+        if (!isBinaryFbx(bytes)) return null;
+        const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+        const wide = view.getUint32(23, true) >= 7500;
+        return readChildren(bytes, view, 27, bytes.length, wide, name => names.includes(name), arrays);
+    } catch {
+        return null;
+    }
 }
 
 const MAGIC = 'Kaydara FBX Binary  \u0000';
@@ -104,7 +159,7 @@ export function readFbxTextures(bytes: Uint8Array): FbxTextureInfo | null {
  * except Content and geometry arrays, and arrays are skipped without inflating.
  */
 function readChildren(bytes: Uint8Array, view: DataView, offset: number, end: number, wide: boolean,
-                      descend?: (name: string) => boolean): FbxNode[] {
+                      descend?: (name: string) => boolean, arrays = false): FbxNode[] {
     const out: FbxNode[] = [];
     const headerLen = wide ? 25 : 13;
     while (offset + headerLen <= end) {
@@ -120,16 +175,16 @@ function readChildren(bytes: Uint8Array, view: DataView, offset: number, end: nu
         const childrenStart = propsStart + propLen;
 
         const wanted = !descend || descend(name);
-        const node: FbxNode = { name, props: wanted ? readProps(bytes, view, propsStart, numProps) : [], children: [] };
+        const node: FbxNode = { name, props: wanted ? readProps(bytes, view, propsStart, numProps, arrays) : [], children: [] };
         if (wanted && childrenStart < endOffset)
-            node.children = readChildren(bytes, view, childrenStart, endOffset, wide);
+            node.children = readChildren(bytes, view, childrenStart, endOffset, wide, undefined, arrays);
         out.push(node);
         offset = endOffset;
     }
     return out;
 }
 
-function readProps(bytes: Uint8Array, view: DataView, offset: number, count: number): FbxNode['props'] {
+function readProps(bytes: Uint8Array, view: DataView, offset: number, count: number, arrays = false): FbxNode['props'] {
     const props: FbxNode['props'] = [];
     for (let i = 0; i < count; i++) {
         const type = String.fromCharCode(bytes[offset++]);
@@ -154,9 +209,11 @@ function readProps(bytes: Uint8Array, view: DataView, offset: number, count: num
                 break;
             }
             case 'f': case 'd': case 'l': case 'i': case 'b': {
-                // Arrays (geometry, weights): skipped by length, never inflated — not needed here.
+                // Arrays (geometry, weights): skipped by length, never inflated here; kept as a view when asked.
+                const length = view.getUint32(offset, true);
+                const encoding = view.getUint32(offset + 4, true);
                 const compressedLen = view.getUint32(offset + 8, true);
-                props.push(null);
+                props.push(arrays ? { kind: 'array', type, count: length, encoding, data: bytes.subarray(offset + 12, offset + 12 + compressedLen) } : null);
                 offset += 12 + compressedLen;
                 break;
             }
@@ -180,9 +237,9 @@ const utf8 = (b: Uint8Array, start: number, len: number) =>
 // Objects + Connections -> images and material slots
 
 /** "Name\x00\x01Class" -> "Name": the binary format's name/class separator. */
-const objectName = (raw: unknown) => String(raw ?? '').split('\u0000\u0001')[0];
-const idOf = (raw: unknown) => (typeof raw === 'bigint' ? raw.toString() : String(raw));
-const child = (node: FbxNode, name: string) => node.children.find(c => c.name === name);
+export const objectName = (raw: unknown) => String(raw ?? '').split('\u0000\u0001')[0];
+export const idOf = (raw: unknown) => (typeof raw === 'bigint' ? raw.toString() : String(raw));
+export const child = (node: FbxNode, name: string) => node.children.find(c => c.name === name);
 const stringChild = (node: FbxNode, ...names: string[]) => {
     for (const n of names) {
         const v = child(node, n)?.props[0];
@@ -195,7 +252,7 @@ const stringChild = (node: FbxNode, ...names: string[]) => {
  * A node's `Properties70`: each `P` record's value by its name -- one number, a colour's three, or a string. The
  * record is `P: name, type, label, flags, value...`.
  */
-function propertiesOf(node: FbxNode): Record<string, number | number[] | string> {
+export function propertiesOf(node: FbxNode): Record<string, number | number[] | string> {
     const out: Record<string, number | number[] | string> = {};
     const p70 = child(node, 'Properties70');
     for (const p of p70?.children ?? []) {
@@ -370,14 +427,15 @@ class ByteSink {
  * The first binary .fbx among `files`: its texture info, and a copy without its embedded images for
  * assimp (null when it had none to strip). Null for no .fbx, an ASCII one, or one that cannot be read.
  */
-export async function readFbxSource(files: File[]): Promise<{ file: File; info: FbxTextureInfo; stripped: Uint8Array | null } | null> {
+export async function readFbxSource(files: File[]): Promise<{ file: File; bytes: Uint8Array; info: FbxTextureInfo; stripped: Uint8Array | null } | null> {
   const file = files.find(f => f.name.toLowerCase().endsWith('.fbx'))
   if (!file) return null
   const bytes = new Uint8Array(await file.arrayBuffer())
   if (!isBinaryFbx(bytes)) return null
   const info = readFbxTextures(bytes)
   if (!info) return null
-  return { file, info, stripped: info.embedded.length ? stripFbxEmbeddedContent(bytes) : null }
+  // `bytes` too: the blend-shape reader (fbxBlendShapes.ts) reads the same file, and reading it twice costs a copy.
+  return { file, bytes, info, stripped: info.embedded.length ? stripFbxEmbeddedContent(bytes) : null }
 }
 
 /**

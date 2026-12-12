@@ -28,8 +28,11 @@ fn vs_main(
     @location(1) texCoord: vec2<f32>,
     @location(2) boneIds: vec4<i32>,
     @location(3) weights: vec4<f32>,
+    @location(4) morphPosition: vec3<f32>,      // this frame's morph deltas (render/morphs.ts)
+    @location(5) prevMorphPosition: vec3<f32>,  // last frame's
 ) -> VertexOutput {
-    let local = vec4<f32>(position, 1.0);
+    let local = vec4<f32>(position + morphPosition, 1.0);
+    let prevLocal = vec4<f32>(position + prevMorphPosition, 1.0);
     var skinned = vec4<f32>(0.0);
     var prevSkinned = vec4<f32>(0.0);
 
@@ -38,12 +41,12 @@ fn vs_main(
         if (id == -1) { continue; }
         if (id >= MAX_BONES) { continue; }
         skinned += (u_ov.u_boneMatrices[id] * local) * weights[i];
-        prevSkinned += (u_ov.u_prevBoneMatrices[id] * local) * weights[i];
+        prevSkinned += (u_ov.u_prevBoneMatrices[id] * prevLocal) * weights[i];
     }
 
     if (all(skinned == vec4<f32>(0.0))) {
         skinned = local;
-        prevSkinned = local;
+        prevSkinned = prevLocal;
     }
 
     let world = u_ov.u_model * skinned;

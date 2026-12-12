@@ -245,6 +245,7 @@ fn vs_main(
 #if TINT_SKINNED
     @location(2) boneIds: vec4<i32>,
     @location(3) weights: vec4<f32>,
+    @location(4) morphPosition: vec3<f32>,   // this frame's morph deltas (render/morphs.ts)
 #endif
 #else
     @location(1) normal: vec3<f32>,
@@ -254,6 +255,7 @@ fn vs_main(
 #if TINT_SKINNED
     @location(5) boneIds: vec4<i32>,
     @location(6) weights: vec4<f32>,
+    @location(7) morphPosition: vec3<f32>,   // this frame's morph deltas (render/morphs.ts)
 #endif
 #endif
     @builtin(instance_index) objectIndex: u32,
@@ -266,6 +268,8 @@ fn vs_main(
 #endif
 #if TINT_SKINNED
     let xtPalette = u32(objectParams(objectIndex).z);
+    // Morphed in bind space first; the normal keeps its rest direction (a tint does not need the morph's).
+    let xtMorphed = position + morphPosition;
     var xtSkinPos = vec4<f32>(0.0);
     var xtSkinNrm = vec3<f32>(0.0);
     for (var i = 0; i < MAX_BONE_INFLUENCE; i++) {
@@ -273,11 +277,11 @@ fn vs_main(
         if (xtId == -1) { continue; }
         if (xtId >= MAX_BONES) { continue; }
         let xtBone = objectBone(xtPalette, xtId);
-        xtSkinPos += (xtBone * vec4<f32>(position, 1.0)) * weights[i];
+        xtSkinPos += (xtBone * vec4<f32>(xtMorphed, 1.0)) * weights[i];
         xtSkinNrm += (xtBone * vec4<f32>(xtNrm, 0.0)).xyz * weights[i];
     }
     // No bone influence at all: the bind pose, as the depth programs fall back.
-    if (all(xtSkinPos == vec4<f32>(0.0))) { xtSkinPos = vec4<f32>(position, 1.0); xtSkinNrm = xtNrm; }
+    if (all(xtSkinPos == vec4<f32>(0.0))) { xtSkinPos = vec4<f32>(xtMorphed, 1.0); xtSkinNrm = xtNrm; }
     xtPos = xtSkinPos;
     xtNrm = xtSkinNrm;
 #endif

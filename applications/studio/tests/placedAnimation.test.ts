@@ -52,6 +52,21 @@ describe('captureAnimationState / restoreAnimationState', () => {
         expect(rebuilt.children[0].animator!.getStateMachine()).toEqual(SM);
     });
 
+    it('carries the placement held morph values, unless the rebuilt node already holds some', () => {
+        const held = new Map([['smile', 0.5]]);
+        const morphNode = (overrides = new Map<string, number>()) => {
+            const m = overrides;
+            return modelNode({ morphOverrides: m, setMorph: (name: string, w: number | null) => { if (w === null) m.delete(name); else m.set(name, w); } });
+        };
+        const old = holder([morphNode(held)]);
+        const rebuilt = holder([morphNode()]);
+        restoreAnimationState(rebuilt, captureAnimationState(old));
+        expect([...rebuilt.children[0].morphOverrides!]).toEqual([['smile', 0.5]]);
+        const own = holder([morphNode(new Map([['blink', 1]]))]);
+        restoreAnimationState(own, captureAnimationState(old));
+        expect([...own.children[0].morphOverrides!]).toEqual([['blink', 1]]);
+    });
+
     it('carries animation mappings and the ragdoll config too', () => {
         const old = holder([modelNode({ animator: animator(null, MAPPINGS), ragdollConfig: RAGDOLL })]);
         const rebuilt = holder([modelNode()]);

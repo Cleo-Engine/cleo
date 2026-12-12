@@ -2,6 +2,7 @@ import { Geometry } from '../core/geometry';
 import { Model, Submesh } from './model';
 import { AnimatedModel } from '../animation/animatedModel';
 import type { SkinnedClothData } from '../physics/cloth/skinnedClothData';
+import { compactMorphTargets } from '../animation/morphTargets';
 
 // Splitting a merged mesh: the reverse of modelMerge.ts. A merged model is ONE geometry drawn in index
 // ranges (`submeshes`), one material each; cutting a range out means keeping only the vertices its
@@ -151,6 +152,10 @@ function rebuild(source: Model | AnimatedModel, keep: number[]): Model | Animate
             c.jointWeights ?? undefined, a.animations, submeshes);
         // The cloth names vertices by number, and those numbers just changed.
         model.skinnedCloth = remapSkinnedCloth(a.skinnedCloth, c.vertexMap);
+        // So do the morphs' (a morph left with no vertex in these ranges is dropped, with its default).
+        model.morphTargets = a.morphTargets ? compactMorphTargets(a.morphTargets, c.vertexMap) : null;
+        const kept = new Set(model.morphTargets?.names ?? []);
+        model.morphDefaults = Object.fromEntries(Object.entries(a.morphDefaults).filter(([name]) => kept.has(name)));
         return model;
     }
     return new Model(geometry, materials, submeshes);

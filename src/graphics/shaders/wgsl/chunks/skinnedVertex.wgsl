@@ -5,6 +5,7 @@
 
 #include "./modelVarying.wgsl"
 #include "./objectData.wgsl"
+#include "./morphInput.wgsl"
 
 const MAX_BONES: i32 = 100;
 const MAX_BONE_INFLUENCE: i32 = 4;
@@ -36,8 +37,14 @@ fn vs_main(
     @location(4) bitangent: vec3<f32>,
     @location(5) boneIds: vec4<i32>,    // Joint indices (up to 4 bones per vertex)
     @location(6) weights: vec4<f32>,    // Joint weights (up to 4 weights per vertex)
+    @location(7) morphPosition: vec3<f32>,  // this frame's morph deltas (chunks/morphInput.wgsl)
+    @location(8) morphNormal: vec3<f32>,
     @builtin(instance_index) objectIndex: u32,
 ) -> VertexOutput {
+    let mPosition = position + morphPosition;
+    let mNormal = morphedNormal(normal, morphNormal);
+    let mTangent = morphedFrame(tangent, mNormal, morphNormal);
+    let mBitangent = morphedFrame(bitangent, mNormal, morphNormal);
     let model = objectModel(objectIndex);
     let params = objectParams(objectIndex);
     let palette = u32(params.z);
@@ -53,18 +60,18 @@ fn vs_main(
 
         let bone = objectBone(palette, id);
         let rot = boneRotation(bone);
-        totalPosition += (bone * vec4<f32>(position, 1.0)) * weights[i];
-        totalNormal += (rot * normal) * weights[i];
-        totalTangent += (rot * tangent) * weights[i];
-        totalBitangent += (rot * bitangent) * weights[i];
+        totalPosition += (bone * vec4<f32>(mPosition, 1.0)) * weights[i];
+        totalNormal += (rot * mNormal) * weights[i];
+        totalTangent += (rot * mTangent) * weights[i];
+        totalBitangent += (rot * mBitangent) * weights[i];
     }
 
     // If no bone influences were applied, use the original attributes.
     if (all(totalPosition == vec4<f32>(0.0))) {
-        totalPosition = vec4<f32>(position, 1.0);
-        totalNormal = normal;
-        totalTangent = tangent;
-        totalBitangent = bitangent;
+        totalPosition = vec4<f32>(mPosition, 1.0);
+        totalNormal = mNormal;
+        totalTangent = mTangent;
+        totalBitangent = mBitangent;
     }
 
     var out: VertexOutput;

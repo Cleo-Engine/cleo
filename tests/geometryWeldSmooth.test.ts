@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Geometry } from '../src/core/geometry';
+import { morphSignature, morphTargetsFromDense, remapMorphTargets } from '../src/animation/morphTargets';
 
 /**
  * `weldSmooth` exists because a mesh can arrive with every triangle owning its own three vertices.
@@ -172,5 +173,33 @@ describe('weldSmoothWith carries skinning through the weld', () => {
     it('weldSmooth itself is unchanged', () => {
         const g = hinge(30);
         expect(g.weldSmooth(45).vertexCount).toBe(g.weldSmoothWith(45, []).geometry.vertexCount);
+    });
+});
+
+describe('weldSmoothWith reports where each welded vertex came from (sourceOf)', () => {
+    it('maps every new vertex to a source corner at the same position', () => {
+        const g = hinge(60);
+        const { geometry, sourceOf } = g.weldSmoothWith(45, []);
+        expect(sourceOf.length).toBe(geometry.vertexCount);
+        for (let v = 0; v < geometry.vertexCount; v++)
+            for (let c = 0; c < 3; c++) expect(geometry.positions[v * 3 + c]).toBe(g.positions[sourceOf[v] * 3 + c]);
+    });
+
+    it('is the identity when there is nothing to weld', () => {
+        const g = new Geometry([0, 0, 0], [], [], [], [], [], false);
+        expect(Array.from(g.weldSmoothWith(45, []).sourceOf)).toEqual([0]);
+    });
+
+    it('carries morphs: a morph signature keeps differently-moved corners apart, and the remap follows the weld', () => {
+        const g = hinge(30);
+        // Lift ONE of the two corners at C (corner 2; corner 4 is the other copy): they must not weld.
+        const lift = new Float32Array(36); lift[2 * 3 + 2] = 0.5;
+        const morphs = morphTargetsFromDense(['lift'], [lift], null, 12);
+        const plain = g.weldSmoothWith(45, []).geometry.vertexCount;
+        const { geometry, sourceOf } = g.weldSmoothWith(45, [{ data: morphSignature(morphs, 12), components: 2 }]);
+        expect(geometry.vertexCount).toBe(plain + 1);
+        const welded = remapMorphTargets(morphs, sourceOf);
+        expect(welded.vertices.length).toBe(1);
+        expect(sourceOf[welded.vertices[0]]).toBe(2);
     });
 });

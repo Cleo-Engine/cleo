@@ -1,3 +1,5 @@
+import { zeroVertexBuffer } from './zeroVertexBuffer';
+import { MORPH_RESULT_STRIDE, MORPH_SLOT, PREV_MORPH_SLOT } from '../rhi/vertexLayouts';
 import { device } from '../rhi/deviceHandle';
 import { countFullscreenPass, frameStats, setViewportSize } from '../renderStats';
 import type { RenderPass } from '../gpuProfiler';
@@ -340,6 +342,12 @@ export class PassEncoder {
             // unlit families. See boneLayouts.
             pass.setVertexBuffer(1, mesh.boneIndicesBuffer!);
             pass.setVertexBuffer(2, mesh.boneWeightsBuffer!);
+            // Every skinned program reads the morph results (slot 3; the velocity programs last frame's at 4):
+            // the mesh's own, or zeros. A pipeline that reads neither just ignores the slots.
+            const morphs = mesh.morphBuffer;
+            const zeros = morphs ? null : zeroVertexBuffer(mesh.vertexCount * MORPH_RESULT_STRIDE);
+            pass.setVertexBuffer(MORPH_SLOT, morphs ?? zeros!);
+            pass.setVertexBuffer(PREV_MORPH_SLOT, mesh.prevMorphBuffer ?? zeros!);
         }
         // A mesh with no index buffer records an ARRAY draw; `firstIndex`/`indexCount` become the
         // vertex range. Nothing to rasterize is not a draw: an empty mesh reaches here from a node added

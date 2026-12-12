@@ -9,6 +9,7 @@ import type { IkRig } from './ik';
 import type { RagdollProfile } from '../physics/ragdollProfile';
 import type { ReactionSets } from '../physics/reactive/reactionSet';
 import { parseSkinnedCloth, type SkinnedClothData } from '../physics/cloth/skinnedClothData';
+import { maskMorphVertices, morphMaxLengths, parseMorphTargets, serializeMorphTargets, type MorphTargets } from './morphTargets';
 
 // Animation data structures based on GLTF specification
 export interface AnimationSampler {
@@ -23,10 +24,24 @@ export interface AnimationChannel {
     targetPath: 'translation' | 'rotation' | 'scale' | 'weights';
 }
 
+/**
+ * A named float over a clip's time: what a morph's weight does (`jawOpen` from 0 to 1 and back). Addressed by
+ * NAME, never by an index into one mesh's morphs, so a clip plays on every character whose morphs share the
+ * names. Times in seconds; cubic keys are baked to linear when read.
+ */
+export interface AnimationCurve {
+    name: string;
+    input: number[];
+    output: number[];
+    interpolation: 'LINEAR' | 'STEP';
+}
+
 export interface Animation {
     name: string;
     samplers: AnimationSampler[];
     channels: AnimationChannel[];
+    /** Named float curves — morph weights by morph name (see {@link AnimationCurve}). */
+    curves?: AnimationCurve[];
     /**
      * Extract this clip's root bone translation/rotation and apply it to the character — the nearest
      * bodied ancestor, else the model node — instead of posing it in place.
@@ -87,6 +102,41 @@ export interface Skin {
      * the reaction sets authored on the rig, poses resolved. Absent: the built-in default set.
      */
     reactionSets?: ReactionSets;
+    /**
+     * A stand-in skeleton (one identity joint) given to a mesh that has morphs but no skin, so it draws and
+     * animates like every other animated model. Studio hides the rig tools for it.
+     */
+    morphOnly?: boolean;
+}
+
+/**
+ * The node index of a stand-in skeleton's one joint (see {@link morphOnlySkin}): far above any file's node
+ * count, so no clip channel ever targets it and it stays at rest. Below 2^30, where curve nodes start.
+ */
+export const MORPH_ONLY_NODE = 0x3ffffffe;
+
+/**
+ * A stand-in skeleton for a mesh that has morphs but no skin: one identity joint, flagged `morphOnly`. It lets
+ * the mesh draw and animate (its morph curves) exactly like every other animated model. One per imported file,
+ * so that file's morph-only parts stay mergeable.
+ */
+export function morphOnlySkin(): Skin {
+    return {
+        name: 'Morphs',
+        joints: [{ nodeIndex: MORPH_ONLY_NODE, inverseBindMatrix: mat4.create() }],
+        skeleton: MORPH_ONLY_NODE,
+        nodeParents: new Map(),
+        nodeTransforms: new Map([[MORPH_ONLY_NODE, mat4.create()]]),
+        nodeNames: new Map([[MORPH_ONLY_NODE, 'Morphs']]),
+        morphOnly: true,
+    };
+}
+
+/** Joint attributes binding all `vertexCount` vertices fully to joint 0 (a {@link morphOnlySkin}'s). */
+export function morphOnlyJoints(vertexCount: number): { jointIndices: Float32Array; jointWeights: Float32Array } {
+    const jointWeights = new Float32Array(vertexCount * 4);
+    for (let v = 0; v < vertexCount; v++) jointWeights[v * 4] = 1;
+    return { jointIndices: new Float32Array(vertexCount * 4), jointWeights };
 }
 
 /** One attach point: a bone (by NAME) plus a local offset from it. */
@@ -157,6 +207,15 @@ export class AnimatedModel {
      * free each is of the skin. Plain JSON, carried through serialize/parse. Null: none.
      */
     public skinnedCloth: SkinnedClothData | null = null;
+
+    /** This mesh's morphs (src/animation/morphTargets.ts), or null. */
+    private _morphs: MorphTargets | null = null;
+    private _morphMaxLengths: Float32Array | null = null;
+    /**
+     * The weight each morph rests at, by morph NAME (the asset's own look: a body shape, a resting smile). Absent
+     * names rest at 0. Plain JSON, carried through serialize/parse.
+     */
+    public morphDefaults: Record<string, number> = {};
 
     private _isAnimated: boolean = false;
     
@@ -377,6 +436,7 @@ export class AnimatedModel {
                 ragdollProfile: data.skin.ragdollProfile && Array.isArray(data.skin.ragdollProfile.parts) ? data.skin.ragdollProfile : undefined,
                 // Plain JSON too; the reactions read it through parseReactionSets.
                 reactionSets: data.skin.reactionSets && Array.isArray(data.skin.reactionSets.sets) ? data.skin.reactionSets : undefined,
+                ...(data.skin.morphOnly ? { morphOnly: true } : {}),
             };
         }
         
@@ -400,6 +460,8 @@ export class AnimatedModel {
         
         const model = new AnimatedModel(geometry, materials, skin, jointIndices, jointWeights, animations, submeshes);
         model.skinnedCloth = parseSkinnedCloth(data.skinnedCloth);
+        model.morphTargets = parseMorphTargets(data.morphs);
+        model.morphDefaults = parseMorphDefaults(data.morphDefaults);
         return model;
     }
 
@@ -569,6 +631,7 @@ export class AnimatedModel {
                 ...(this._skin.sockets?.length ? { sockets: this._skin.sockets } : {}),
                 ...(this._skin.ragdollProfile?.parts?.length ? { ragdollProfile: this._skin.ragdollProfile } : {}),
                 ...(this._skin.reactionSets?.sets?.length ? { reactionSets: this._skin.reactionSets } : {}),
+                ...(this._skin.morphOnly ? { morphOnly: true } : {}),
             };
         }
         
@@ -596,6 +659,10 @@ export class AnimatedModel {
             out.materials = materials;
             out.submeshes = this._submeshes.map(s => ({ start: s.start, count: s.count }));
         }
+        // Last and only when present, so a model without morphs serializes (and hashes) exactly as before.
+        if (this._morphs) out.morphs = serializeMorphTargets(this._morphs);
+        const defaults = parseMorphDefaults(this.morphDefaults);
+        if (Object.keys(defaults).length) out.morphDefaults = defaults;
         return out;
     }
     
@@ -680,6 +747,28 @@ export class AnimatedModel {
     public get jointWeights(): Float32Array | null { return this._jointWeights; }
     public get animations(): Animation[] { return this._animations; }
 
+    /** This mesh's morphs, or null. Set to replace them; entries naming a vertex the mesh lacks are dropped. */
+    public get morphTargets(): MorphTargets | null { return this._morphs; }
+    public set morphTargets(morphs: MorphTargets | null) {
+        this._morphMaxLengths = null;
+        if (!morphs || !morphs.names.length) { this._morphs = null; return; }
+        const vertexCount = this._geometry.vertexCount;
+        let bad = 0;
+        for (const v of morphs.vertices) if (v >= vertexCount) bad++;
+        if (bad) {
+            Logger.warn(`Morphs name ${bad} vertices past this mesh's ${vertexCount}: those entries are dropped`, 'Model');
+            morphs = maskMorphOutside(morphs, vertexCount);
+        }
+        this._morphs = morphs;
+    }
+    /** True when this mesh has morphs. */
+    public get hasMorphs(): boolean { return !!this._morphs; }
+    /** Per morph, the longest position delta (cached): how far its full weight moves any vertex. */
+    public get morphMaxLengths(): Float32Array {
+        if (!this._morphMaxLengths) this._morphMaxLengths = this._morphs ? morphMaxLengths(this._morphs) : new Float32Array(0);
+        return this._morphMaxLengths;
+    }
+
     /**
      * Add an animation clip at runtime, de-duplicating its name so it stays selectable by name. The
      * clip is immediately playable.
@@ -742,4 +831,17 @@ export class AnimatedModel {
     public getAnimationByIndex(index: number): Animation | undefined {
         return this._animations[index];
     }
+}
+
+/** Morph default weights read tolerantly: finite numbers by name, zeros left out. */
+export function parseMorphDefaults(data: unknown): Record<string, number> {
+    const out: Record<string, number> = {};
+    if (!data || typeof data !== 'object') return out;
+    for (const [name, w] of Object.entries(data as Record<string, unknown>))
+        if (typeof w === 'number' && Number.isFinite(w) && w !== 0) out[name] = w;
+    return out;
+}
+
+function maskMorphOutside(m: MorphTargets, vertexCount: number): MorphTargets {
+    return maskMorphVertices(m, v => v < vertexCount);
 }

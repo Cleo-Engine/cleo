@@ -41,6 +41,15 @@ export class Mesh {
      * part of the interleaved vertex, so no other program's stride moves.
      */
     private _lightmapBuffer: GpuBuffer | null = null;
+    /**
+     * The morph results (render/morphs.ts): two buffers, 24 bytes a vertex (position delta, normal delta), this
+     * frame's and last frame's — the velocity pass reads both, so a talking mouth streaks rather than smears. Null
+     * for a mesh with no morphs drawn (its draws read a shared buffer of zeros instead).
+     */
+    private _morphBuffers: [GpuBuffer, GpuBuffer] | null = null;
+    private _morphCurrent = 0;
+    /** Last frame's result is this frame's (nothing written since). */
+    private _morphHeld = true;
 
     constructor() {
         // COPY_DST because terrain sculpting rewrites the geometry in place through updateVertexData.
@@ -202,7 +211,50 @@ export class Mesh {
     /** The lightmap uv buffer, or null when the geometry has no lightmap uv set. */
     public get lightmapBuffer(): GpuBuffer | null { return this._lightmapBuffer; }
 
+    /**
+     * The buffer the next morph result goes into: the one NOT drawn this frame, so draws already recorded with
+     * the current one keep reading it. Allocated (zeroed, `bytes` long) on first use.
+     */
+    public morphWriteBuffer(bytes: number): GpuBuffer {
+        if (!this._morphBuffers) {
+            const make = () => device.reallocateBuffer(
+                device.createBuffer({ label: 'mesh.morphs', size: 0, usage: BufferUsage.VERTEX | BufferUsage.COPY_DST }),
+                new Uint8Array(bytes));
+            this._morphBuffers = [make(), make()];
+            this._morphCurrent = 0;
+            this._morphHeld = true;
+        }
+        return this._morphBuffers[1 - this._morphCurrent];
+    }
+
+    /** The buffer {@link morphWriteBuffer} gave is written: it is this frame's now, the other last frame's. */
+    public commitMorphs(): void {
+        if (!this._morphBuffers) return;
+        this._morphCurrent = 1 - this._morphCurrent;
+        this._morphHeld = false;
+    }
+
+    /** Nothing new this frame: last frame's result is this frame's too (no motion for the velocity pass). */
+    public holdMorphs(): void { this._morphHeld = true; }
+
+    /** This frame's morph result, or null for a mesh with none drawn. */
+    public get morphBuffer(): GpuBuffer | null { return this._morphBuffers ? this._morphBuffers[this._morphCurrent] : null; }
+    /** Last frame's morph result (this frame's when nothing changed), or null. */
+    public get prevMorphBuffer(): GpuBuffer | null {
+        if (!this._morphBuffers) return null;
+        return this._morphBuffers[this._morphHeld ? this._morphCurrent : 1 - this._morphCurrent];
+    }
+
+    /** Release the morph results; the mesh draws with zeros again. */
+    public dropMorphBuffers(): void {
+        if (!this._morphBuffers) return;
+        this._morphBuffers[0].destroy();
+        this._morphBuffers[1].destroy();
+        this._morphBuffers = null;
+    }
+
     public dispose(): void {
+        this.dropMorphBuffers();
         if (this._lightmapBuffer) { this._lightmapBuffer.destroy(); this._lightmapBuffer = null; }
         // Start at 1: `_lodBuffers[0] === _indexBuffer`, an aliasing other code relies on.
         for (let i = 1; i < this._lodBuffers.length; i++) this._lodBuffers[i].destroy();

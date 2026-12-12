@@ -5,6 +5,8 @@ const S = (props: React.SVGProps<SVGSVGElement>) => (
   <svg viewBox='0 0 24 24' width='15' height='15' fill='none' stroke='currentColor' strokeWidth='1.8' strokeLinecap='round' strokeLinejoin='round' {...props} />
 );
 
+/** A face whose mouth is a slider: a model's morphs. */
+export const MorphsIcon = () => (<S><circle cx='12' cy='12' r='9' /><circle cx='9' cy='10' r='1.1' fill='currentColor' stroke='none' /><circle cx='15' cy='10' r='1.1' fill='currentColor' stroke='none' /><path d='M8 15.5h8' /><circle cx='13.5' cy='15.5' r='1.4' fill='currentColor' stroke='none' /></S>);
 export const InfoIcon = () => (<S><circle cx='12' cy='12' r='9' /><path d='M12 11v5' /><path d='M12 8h.01' /></S>);
 export const TransformIcon = () => (<S><path d='M12 3v18M3 12h18' /><path d='M12 3l-2.5 2.5M12 3l2.5 2.5M12 21l-2.5-2.5M12 21l2.5-2.5M3 12l2.5-2.5M3 12l2.5 2.5M21 12l-2.5-2.5M21 12l-2.5 2.5' /></S>);
 export const MaterialIcon = () => (<S><circle cx='12' cy='12' r='9' /><path d='M12 3a9 9 0 0 0 0 18' /><circle cx='9' cy='9' r='1.4' fill='currentColor' stroke='none' /></S>);

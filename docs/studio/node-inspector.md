@@ -85,6 +85,17 @@ what each character decides for itself:
 | **Gets up** | Off: a reaction that ends on the ground stays there. |
 | **Flinch holds control** | On (the default): after a hit its Character neither walks nor turns for a moment (the hit reaction's **Hold control**), and while it steps to stay up its facing follows its body; then its control comes back. Off: a hit never holds it (a player's character, whose input is never taken from it). |
 
+### Morphs
+
+On a placed model with [morphs](models-and-materials.md#morphs), its **Morphs** section sets this
+placement's own values: a slider per morph name, on every model of the placed character that has it. A
+value set here is held — over the model's default and its animation — and saved with the scene; the ✕
+beside a row lets go of it (back to the model and its animation), and the reset button lets go of all of
+them. A row this placement does not hold shows, dimmed, the weight drawn now.
+
+A Sequencer track can key a morph too: its path is `morphs.<name>`, and it plays over everything,
+handing back when the sequence stops.
+
 > A node **attached to a socket** has its transform rewritten every frame, so editing its Transform
 > while attached does nothing visible. Move the socket's offset in the rig editor instead, or set the
 > socket back to **Not attached**.
