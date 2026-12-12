@@ -180,6 +180,9 @@ export async function runImportJob(job: ImportJob, onProgress: ProgressSink = ()
       // The conversion keeps each blend shape's deltas but drops its name, default weight and animation: read
       // those from the FBX itself (fbxBlendShapes.ts).
       await nameFbxMorphs(parsed, fbx?.bytes ?? null, job.files)
+      // A take that moves nothing (an exporter's empty default take) is not a clip: it would be stored as an
+      // animation asset that plays nothing.
+      parsed.animations = dropEmptyClips(parsed.animations)
       // The exporter above emits baseColorTexture and little else — FBX's Bump channel arrives as
       // aiTextureType_HEIGHT, which it does not look for, and AMBIENT/SPECULAR have no destination in
       // its output at all — so the other maps are recovered from the SOURCE.
@@ -269,6 +272,11 @@ async function nameFbxMorphs(parsed: GltfParseResult, bytes: Uint8Array | null, 
   const withMorphs = parsed.meshes.filter(m => m.morph).length
   if (named < withMorphs)
     Logger.warn(`Named the morphs of ${named} of ${withMorphs} meshes from the FBX; the rest keep generic names (their shape counts did not match).`, 'Import')
+}
+
+/** The clips that move something: a channel or a morph curve. */
+export function dropEmptyClips<T extends { channels?: unknown[]; curves?: unknown[] }>(clips: T[]): T[] {
+  return clips.filter(c => (c.channels?.length ?? 0) > 0 || (c.curves?.length ?? 0) > 0)
 }
 
 /**

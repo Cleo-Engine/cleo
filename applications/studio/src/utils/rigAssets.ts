@@ -30,6 +30,11 @@ export type RigAsset = {
    */
   skin: StoredSkin
   /**
+   * The face every model on this skeleton starts from when it has none of its own (a FaceProfile: slots bound to
+   * morph names; features/face/faceAssets.ts). Kept as data: this module stays engine-free.
+   */
+  face?: any
+  /**
    * Foot-IK setup. Belongs to the SKELETON — its fields are joint indices into this skin — which is also
    * why it could never really live on one model.
    */

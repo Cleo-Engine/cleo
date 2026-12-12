@@ -59,6 +59,7 @@ import { buildFoliageRuleFromModelAsset } from "../utils/foliageRules";
 import { runtimeReactionSets, reactionsUsePose } from '../utils/reactionSets';
 import { ModelAsset, ModelLodDef, MODEL_ID_VAR, buildModelAsset, instantiateModelAsset, separateSubModels, mergeSubModels, groupSubModels, recenterIfOffOrigin, centerOnOrigin, rescaleLodDistances, nodeJsonHasSkinnedModel, lodLevelJson, nodeJsonHasModel, modelIdOf, refreshModelClips, assetWithClipAdded, assetWithClipRenamed, assetWithClipRemoved, assetWithClipRootMotion, assetWithBoneNames, assetWithIkRig, assetWithSockets, assetWithRagdollProfile, assetWithReactionSets, flattenModelAsset, skinnedModelJsonOf, skinnedModelJsonsOf, assetWithoutEmbeddedClips, modelAssetHasLodBehavior, modelInstanceShape, applyModelTransformDelta, readModelBaseTrs, modelNodeOf, LOD_CULL_MARGIN, DEFAULT_IMPOSTOR_DISTANCE, buildPartsAsset, uniqueModelName, lodLevelMaterialLinks, withLevelLinks, type ModelPart } from "../utils/models";
 import { assetMorphDefaults, defaultsFor } from "./morphs/morphRows";
+import { applyAssetFaces, assetWithFace, importedFace } from "./face/faceAssets";
 import { downscaleTextures, levelTextureIds, maskTextureIds } from "../utils/lodTextures";
 import { detachForeignChildren, reattachForeignChildren } from "../utils/foreignChildren";
 import { ScriptAsset, ScriptBaseType, BASE_CLASS, SCRIPT_ID_VAR, buildScriptAsset, applyScriptAsset, unlinkScript, getScriptIdOf, defaultScriptClass, defaultScriptModule, seedScriptFields, scriptKindOf, scriptKindOfAsset, SCRIPT_REFLECT_VERSION } from "../utils/scripts";
@@ -5523,6 +5524,8 @@ export function EngineProvider(props: { children: React.ReactNode }) {
         // Morph defaults are not structural (no rebuild): pushed to the placed copies in place.
         const morphDefaults = assetMorphDefaults(asset.nodeJson);
         propagateModelClips(tab.modelId!, m => { if (m.morphTargets) m.morphDefaults = defaultsFor(morphDefaults, m.morphTargets.names); });
+        // So is its face: every placed copy's root takes the one the asset carries now.
+        for (const scene of liveScenes(activeTabId)) applyAssetFaces(scene.root, modelsRef.current);
         syncFoliageRulesForModel(asset, tab.id);
         // Levels are references, so this mesh may be a LOD of others whose placed instances embed a copy of
         // what was just edited. Refresh those too.
@@ -6181,7 +6184,9 @@ export function EngineProvider(props: { children: React.ReactNode }) {
           animationsRef.current = animLib;
           setAnimations(animLib);
         }
-        const stored: ModelAsset = { ...(rig ? { ...model, rigId: rig.id } : model), ...(provenance ? { provenance } : {}) };
+        // Its face: from its morph names, else its skeleton's default (features/face/faceAssets.ts).
+        const unfaced: ModelAsset = { ...(rig ? { ...model, rigId: rig.id } : model), ...(provenance ? { provenance } : {}) };
+        const stored = assetWithFace(unfaced, importedFace(unfaced, rigsRef.current.find(x => x.id === rig?.id)?.face));
         placeAssetsIn(layout.base, 'model', [stored.id]);
         // Every texture it reads, into its material's folder or Shared (one none of its materials reads goes to Shared).
         for (const t of stored.textureIds ?? []) relocateAssets(layout.textureFolder(t), 'texture', [t]);
@@ -7567,6 +7572,8 @@ export function EngineProvider(props: { children: React.ReactNode }) {
       load.step('resync').done(relinked ? 'updated' : 'up to date');
       load.step('finish').start();
       showBindPoseForSkinnedModels(scene);
+      // A face is not structural, so a copy saved before its asset's face changed takes the new one here.
+      withoutDirty(() => applyAssetFaces(scene.root, modelsRef.current));
       // Same tab id, different document: every undo step and baseline refers to the tree just replaced.
       eventEmitter.current.emit('HISTORY_RESET', SCENE_TAB_ID);
 

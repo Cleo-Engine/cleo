@@ -261,6 +261,8 @@ export function flattenModelJson(nodeJson: any): any {
     scale: [hs[0] * cs[0], hs[1] * cs[1], hs[2] * cs[2]],
     // Holder variables win only where the child has none; the child is the node being kept.
     variables: { ...(nodeJson.variables ?? {}), ...(child.variables ?? {}) },
+    // The face the model carries is the asset's (its root's): it moves to the node that becomes the root.
+    ...(nodeJson.face ? { face: nodeJson.face } : {}),
   }
   if (!Object.keys(flat.variables).length) delete flat.variables
   return flat

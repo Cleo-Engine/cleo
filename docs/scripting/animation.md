@@ -649,6 +649,36 @@ getCurveValue(name: string): number | undefined      // Animator, the last pose'
 get curveValues(): ReadonlyMap<string, number>
 ```
 
+## Face
+
+A character whose model has a [face](../studio/models-and-materials.md#face) is driven by **slot**:
+`happy`, `viseme_aa`, `blink`, `lookLeft`, `jawOpen`. `node.face` is the face the node belongs to (its
+own, an ancestor's, or the first under it), or null.
+
+```ts
+face.set(slot: string, weight: number, fade = 0.15): void   // move to weight (0..1) over fade s, and hold
+face.get(slot: string): number                             // what the script set it to, now
+face.clear(slot?: string, fade = 0.15): void               // let go of one slot, or of all
+face.blink(): void                                         // blink now
+face.lookAt(target: Node | [x, y, z] | null): void         // look at a node or a world point; null: ahead
+face.life: { blink: boolean; eyes: boolean }               // the blinking and the eye darts
+face.slots: string[]                                       // the slots this face binds
+face.has(slot: string): boolean
+```
+
+```ts
+const face = this.node.face
+face?.set('happy', 1, 0.4)       // smile, fading in over 0.4 s
+face?.lookAt(player)             // the eyes follow the player
+face?.clear('happy')
+```
+
+A slot's weight is added over what the animation and the held morph values give, and kept within 0..1.
+Blinking and eye darts run in the game only; a slot set by a script shows in Studio too. The eyes turn up
+to 30° to the side and 22° up or down, through the head bone when the skeleton has one, and look ahead
+again when the target goes behind the head. `node.faceProfile` is the face itself (its slots and their
+morphs), settable from a script.
+
 ## Bone matrices
 
 ```ts

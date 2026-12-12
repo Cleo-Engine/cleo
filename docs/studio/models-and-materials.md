@@ -314,6 +314,39 @@ reflections and motion blur all see them.
 > skinned mesh draws its bind pose and no morphs; **cloth** vertices are left to the cloth; a
 > shape's **in-between** shapes (FBX) are kept, named `name@50`, but play at 0 for now.
 
+### Face
+
+A model with morphs can have a **face**: named slots bound to its morphs, so anything that drives a face
+names a slot and works on any character, whatever its morphs are called. The slots are:
+
+- *Expressions*: `happy`, `sad`, `angry`, `surprised`, `relaxed`.
+- *Visemes*, the mouth shapes of speech: `viseme_sil`, `viseme_PP`, `viseme_FF`, `viseme_TH`, `viseme_DD`,
+  `viseme_kk`, `viseme_CH`, `viseme_SS`, `viseme_nn`, `viseme_RR`, `viseme_aa`, `viseme_E`, `viseme_I`,
+  `viseme_O`, `viseme_U`.
+- *Blinks and looks*: `blink`, `blinkLeft`, `blinkRight`, `lookUp`, `lookDown`, `lookLeft`, `lookRight`
+  (left and right are the character's own).
+- *Facial channels*: the 52 standard names (`jawOpen`, `eyeBlinkLeft`, `mouthSmileRight`...).
+
+An imported model gets its face from its morph names: a morph named after a slot binds it, with any
+prefix, a side as `_L`/`_R` and the usual viseme and vowel names. A slot no morph names is made from the
+facial channels when the model has them (a smile from the mouth-smile and cheek channels, a viseme from
+the jaw and lips). With no morph name to go by, the model takes its skeleton's default face, if it has one.
+A model imported before faces existed, or whose morphs carry only numbers, starts with none: **From morph
+names**, **Skeleton's face** or **Empty** gives it one.
+
+Each bound slot has a slider that previews it (not saved). Its arrow shows the morphs it moves, each at a
+weight: pick another morph, change the weight, take one out, add one, or unbind the slot. **Bind another
+slot** lists the slots not bound yet.
+
+- **Blink** — the character blinks on its own in the game, every few seconds, both eyes and every part
+  (lashes with lids) together.
+- **Eye movement** — the eyes dart about a little, and follow what a script tells them to look at.
+
+The buttons beside them bind the slots again from the morph names, make this face the skeleton's default
+(for the models on it that have none), take the skeleton's default instead, or remove the face. The face
+is saved with the model and goes to every placed copy when the model is saved; changing it rebuilds none.
+Scripts drive it through [`face`](../scripting/animation.md#face).
+
 ### Cloth
 
 On a skinned model: paint which parts of the mesh are cloth, and how freely each part moves — see

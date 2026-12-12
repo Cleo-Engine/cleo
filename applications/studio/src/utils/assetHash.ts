@@ -43,7 +43,7 @@ function fnv1a(str: string): string {
  * STRUCTURALLY. Geometry, materials, hierarchy and clip lists all fail it and must stay hashed.
  */
 // `morphDefaults`: the weights a model's morphs rest at, pushed to live instances like the rest of this list.
-const NON_STRUCTURAL_KEYS = new Set(['thumbnail', 'ikRig', 'nodeNames', 'sockets', 'ragdollProfile', 'reactionSets', 'morphDefaults'])
+const NON_STRUCTURAL_KEYS = new Set(['thumbnail', 'ikRig', 'nodeNames', 'sockets', 'ragdollProfile', 'reactionSets', 'morphDefaults', 'face'])
 
 /**
  * Bump this whenever {@link hashAsset} changes what it hashes — including anything that changes the
