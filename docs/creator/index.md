@@ -30,7 +30,7 @@ Creator is served on the Editor's origin, under `/creator/`. `npm run creator:de
 
 ## Menu bar
 
-Laid out like the Editor's: the Cleo logo (**home**; pointing at it runs the splash screen's pixel scan),
+Laid out like the Editor's: the Cleo logo (**home**; pointing at it runs a pixel scan across it),
 then the menus, the graphics backend in use, the open tool's name, and the **Settings** gear at the right
 (see [Settings](#settings)). In the desktop app on Windows and
 Linux it is also the window's title bar, with **Minimize**, **Maximize** and **Close** at its right end, as

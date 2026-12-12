@@ -214,7 +214,7 @@ function Shell() {
         {error && <div className='p-4 text-danger-fg'>The engine could not start: {error}</div>}
         {toolError && <div className='p-4 text-danger-fg'>{appLabel(tool)} could not load: {toolError}</div>}
         {tool === 'home' ? <Home /> : instance && Component && <Component key={tool} />}
-        <LoadingScreen variant='overlay' subtitle='Creator' logo={LOGO} logoPixels={LOGO_PIXELS} clearGlass />
+        <LoadingScreen variant='overlay' subtitle='Creator' logo={LOGO} logoPixels={LOGO_PIXELS} clearGlass logoBuild />
       </div>
       <SettingsHost />
     </div>

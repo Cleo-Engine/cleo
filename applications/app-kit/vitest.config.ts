@@ -18,6 +18,7 @@ export default mergeConfig(engineConfig, defineConfig({
             include: [
                 'src/feedback/dialogStore.ts',
                 'src/feedback/loadQueue.ts',
+                'src/feedback/pixelBuild.ts',
                 'src/feedback/toastStore.ts',
                 'src/gizmo/gizmoDrag.ts',
                 'src/gizmo/gizmoHandles.ts',

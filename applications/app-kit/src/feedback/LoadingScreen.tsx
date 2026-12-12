@@ -26,6 +26,8 @@ export interface LoadingBrand {
   logoPixels?: string
   /** The logo is clear glass (the Creator's), so the light crossing it is white (LogoLoader `clear`). */
   clearGlass?: boolean
+  /** The logo builds from its pixels instead of the light scan (the Creator's; LogoLoader `build`). */
+  logoBuild?: boolean
 }
 
 function StatusIcon({ status }: { status: LoadStepState['status'] }) {
@@ -100,7 +102,7 @@ function QueueRow({ entry }: { entry: QueueSlot }) {
 }
 
 /** The screen for one load. `variant` decides whether it covers the window or only its host. */
-export function LoadingView({ load, subtitle, versionLabel, logo, logoPixels, clearGlass }: { load: LoadState } & LoadingBrand) {
+export function LoadingView({ load, subtitle, versionLabel, logo, logoPixels, clearGlass, logoBuild }: { load: LoadState } & LoadingBrand) {
   const fraction = loadFraction(load)
   const pct = Math.round(fraction * 100)
   const position = load.variant === 'fullscreen' ? 'fixed inset-0 z-[1000]' : 'absolute inset-0 z-40'
@@ -116,7 +118,7 @@ export function LoadingView({ load, subtitle, versionLabel, logo, logoPixels, cl
       {load.variant === 'fullscreen' && <BareTitleBar />}
       <div className='flex w-[340px] max-w-[90%] flex-col items-center gap-5'>
         <div className='flex flex-col items-center gap-2'>
-          {logo && <LogoLoader src={logo} pixels={logoPixels} progress={fraction} clear={clearGlass} className='mb-3 w-[180px]' />}
+          {logo && <LogoLoader src={logo} pixels={logoPixels} progress={fraction} clear={clearGlass} build={logoBuild} className='mb-3 w-[180px]' />}
           <h1 className='type-brand text-2xl font-semibold tracking-[0.3em] text-fg'>CLEO ENGINE</h1>
           <span className='type-brand text-ui-xs uppercase tracking-[0.3em] text-muted'>{subtitle}</span>
           {versionLabel && <span className='text-ui-xs tabular-nums tracking-[0.2em] text-dim'>{versionLabel}</span>}
@@ -148,7 +150,7 @@ export function LoadingView({ load, subtitle, versionLabel, logo, logoPixels, cl
  * Shows the current load, if it is of `variant`. Mount one fullscreen host at the app root, and one
  * overlay host inside the viewport for loads that cover only it (opening a scene).
  */
-export default function LoadingScreen({ variant = 'fullscreen', subtitle, versionLabel, logo, logoPixels, clearGlass }: { variant?: LoadState['variant'] } & LoadingBrand) {
+export default function LoadingScreen({ variant = 'fullscreen', subtitle, versionLabel, logo, logoPixels, clearGlass, logoBuild }: { variant?: LoadState['variant'] } & LoadingBrand) {
   const load = useLoad()
   // A load with a show delay renders nothing until the delay is up — re-checked by a timer, since
   // nothing in the store changes just because time passed.
@@ -160,5 +162,5 @@ export default function LoadingScreen({ variant = 'fullscreen', subtitle, versio
     return () => window.clearTimeout(t)
   }, [load?.id, hiddenFor > 0])
   if (!load || load.variant !== variant || hiddenFor > 0) return null
-  return <LoadingView load={load} subtitle={subtitle} versionLabel={versionLabel} logo={logo} logoPixels={logoPixels} clearGlass={clearGlass} />
+  return <LoadingView load={load} subtitle={subtitle} versionLabel={versionLabel} logo={logo} logoPixels={logoPixels} clearGlass={clearGlass} logoBuild={logoBuild} />
 }

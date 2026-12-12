@@ -1,4 +1,5 @@
-import { useEffect, useState, type CSSProperties } from 'react'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
+import { createPixelBuild, type PixelBuild } from './pixelBuildCanvas'
 import './logoLoader.css'
 
 // The Cleo logo as a progress bar: the whole logo shows dimmed and pixelated, and what has loaded turns
@@ -6,6 +7,7 @@ import './logoLoader.css'
 // cut to the logo's silhouette and blurred). Without `progress`, a pixelated band of light sweeps across
 // the dimmed logo instead. And light passes behind the glass: a band of it crosses every few seconds, glowing round
 // the edges and through the glass, bent as glass bends it. The layers are described in logoLoader.css.
+// The Creator's loader (`build`) has none of that: its logo gathers from scattered pixels instead (pixelBuild.ts).
 
 /**
  * The refraction's filter (logoLoader.css, `.cleo-logo-light`): drifting noise that displaces the light seen through
@@ -26,7 +28,7 @@ export function GlassDefs() {
   )
 }
 
-export default function LogoLoader({ src, pixels = src, progress, clear = false, className = '' }: {
+export default function LogoLoader({ src, pixels = src, progress, clear = false, build = false, className = '' }: {
   /** The logo's URL: each app serves its own from public/brand/ (tools/brandIcons.mjs). */
   src: string
   /** The same logo a few dozen pixels across (brand/logo-pixel.png), drawn pixelated. Without it, nothing is. */
@@ -35,8 +37,14 @@ export default function LogoLoader({ src, pixels = src, progress, clear = false,
   progress?: number
   /** Clear glass (the Creator's): the light behind it is pale, where Studio's blue glass has sky blue and violet. */
   clear?: boolean
+  /**
+   * Build the logo from its pixels (the Creator's) instead of the light scan: they gather from a sparse cloud into
+   * place as a scan crosses, and blend into the sharp logo (PixelBuildLoader).
+   */
+  build?: boolean
   className?: string
 }) {
+  if (build) return <PixelBuildLoader src={src} pixels={pixels} progress={progress} className={className} />
   const sweep = progress === undefined
   const style = { '--cleo-logo': `url("${src}")` } as Record<string, string>
   if (!sweep) style['--cleo-progress'] = `${(Math.min(1, Math.max(0, progress)) * 100).toFixed(1)}%`
@@ -54,6 +62,34 @@ export default function LogoLoader({ src, pixels = src, progress, clear = false,
       <div className='cleo-logo-rest'>{sweep ? sharp : blocky}</div>
       <div className='cleo-logo-window'>{sweep ? blocky : sharp}</div>
       <div className='cleo-logo-light'><i /></div>
+    </div>
+  )
+}
+
+/**
+ * LogoLoader's `build` mode: the logo built from its pixels on a canvas (pixelBuildCanvas.ts), following `progress`
+ * or looping without it, over the halo (.cleo-logo-glow), which follows the part already sharp. No light crosses it.
+ */
+function PixelBuildLoader({ src, pixels, progress, className }: { src: string; pixels: string; progress?: number; className: string }) {
+  const root = useRef<HTMLDivElement>(null)
+  const canvas = useRef<HTMLCanvasElement>(null)
+  const build = useRef<PixelBuild | null>(null)
+  const latest = useRef(progress)
+  latest.current = progress
+  useEffect(() => {
+    const b = createPixelBuild(canvas.current!, { logo: src, pixels, host: root.current })
+    b.setProgress(latest.current)
+    build.current = b
+    return () => { b.dispose(); build.current = null }
+  }, [src, pixels])
+  useEffect(() => { build.current?.setProgress(progress) }, [progress])
+  // --cleo-progress is the builder's to set (how much is sharp), so it is not in this style.
+  const style = { '--cleo-logo': `url("${src}")` } as CSSProperties
+  return (
+    <div ref={root} className={`cleo-logo-loader cleo-logo-build ${className}`} style={style} aria-hidden>
+      <div className='cleo-logo-glow'><div className='cleo-logo-window'><i /></div></div>
+      <img className='cleo-logo-size' src={src} alt='' draggable={false} />
+      <canvas ref={canvas} className='cleo-logo-canvas' />
     </div>
   )
 }
