@@ -28,6 +28,14 @@ export interface AnimationPose {
      * reference: how an aim pose and its many directions are embedded once each.
      */
     base?: string;
+    /**
+     * Face control values the pose holds (`happy: 0.8`, `jawOpen: 0.3`), by control name: a FACE pose. Played as
+     * named curves held at these values, so the character's Face node takes them like a clip's control curves,
+     * through the same fades, blends and layers as the bones. A pose may hold bones, controls or both.
+     */
+    controls?: Record<string, number>;
+    /** What an ADDITIVE layer measures {@link controls} from, by name (a variant's base); absent: 0. */
+    referenceControls?: Record<string, number>;
 }
 
 // Plain arrays, not gl-matrix's Float32Array scratch: a pose is doubles.
@@ -81,9 +89,14 @@ export function resolveTablePose(entry: AnimationPose, table: Record<string, Ani
     const cached = RESOLVED.get(entry);
     if (cached) return cached;
     const base = table?.[entry.base];
+    // Controls: the variant's own over its base's, measured from the base's on an additive layer.
     const resolved: AnimationPose = base && base !== entry && !base.base
-        ? { name: entry.name, bones: composePoseBones(base.bones, entry.bones), reference: base.bones }
-        : { name: entry.name, bones: entry.bones };
+        ? {
+            name: entry.name, bones: composePoseBones(base.bones, entry.bones), reference: base.bones,
+            ...(base.controls || entry.controls ? { controls: { ...base.controls, ...entry.controls } } : {}),
+            ...(base.controls ? { referenceControls: base.controls } : {}),
+        }
+        : { name: entry.name, bones: entry.bones, ...(entry.controls ? { controls: entry.controls } : {}) };
     RESOLVED.set(entry, resolved);
     return resolved;
 }

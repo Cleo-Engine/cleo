@@ -10,6 +10,10 @@ import type { FaceAsset } from '../../utils/faces'
 import type { FaceBoneChoices } from './faceBones'
 import { boundControlsInOrder, mirrorControl, patchControl, patchFace, withControl, withCustom } from './faceEdit'
 import FaceLookControls from './FaceLookControls'
+import { faceClipAsset, facePosesAssetOf, freePoseName, poseControlsOf, withFacePose } from './facePoses'
+import { facePoses, resolvePoseControls } from '../../utils/poseAssets'
+import { uniqueName } from '../../utils/spriteClipEdits'
+import { Logger } from 'cleo'
 
 const DOC = 'studio/faces#'
 const GROUP_LABEL: Record<string, string> = { expressions: 'Expressions', visemes: 'Visemes', eyes: 'Blinks and looks', channels: 'Standard channels', custom: 'Its own' }
@@ -34,8 +38,10 @@ export interface FacePreview {
 // back), the face's own controls, its look, life and speech, and what it extends.
 export default function FaceProperties(props: { face: FaceAsset; onEdit: (next: FaceAsset, label: string) => void; preview: FacePreview | null }) {
   const { face, onEdit, preview } = props
-  const { faces } = useCleoEngine()
+  const { faces, models, linkAnimationToRig, enterClipEditor } = useCleoEngine()
+  const { poseAssets, addPoseAsset, updatePoseAsset, animations, addAnimation } = useAssetLibrary()
   const [selected, setSelected] = useState<string | null>(null)
+  const [poseName, setPoseName] = useState('')
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState<'all' | 'bound' | 'unbound'>('all')
   const [tried, setTried] = useState<Record<string, number>>({})
@@ -54,6 +60,38 @@ export default function FaceProperties(props: { face: FaceAsset; onEdit: (next: 
     setTried(t => ({ ...t, [c]: w }))
   }
   const resetTries = () => { ctl?.clear(undefined, 0); setTried({}) }
+  // Face poses: what is tried here kept by name, and any kept one tried again.
+  const poses = useMemo(() => facePoses(poseAssets), [poseAssets])
+  const triedControls = poseControlsOf(tried)
+  const anyTried = Object.keys(triedControls).length > 0
+  const tryPose = (id: string) => {
+    const hit = poses.find(p => p.pose.id === id)
+    if (!hit) return
+    const values = resolvePoseControls(poseAssets, hit.pose) ?? {}
+    ctl?.clear(undefined, 0)
+    for (const [c, w] of Object.entries(values)) ctl?.set(c, w, 0)
+    setTried(values)
+    setPoseName(hit.pose.name)
+  }
+  const savePose = () => {
+    const existing = facePosesAssetOf(poseAssets, face.id)
+    const name = poseName.trim() || freePoseName(existing, 'Expression')
+    const { asset } = withFacePose(existing, face, name, triedControls)
+    if (existing) updatePoseAsset(existing.id, asset)
+    else addPoseAsset(asset)
+    setPoseName(name)
+    Logger.info(`Face pose "${name}" kept in ${asset.name} (${Object.keys(triedControls).length} controls)`, 'Faces')
+  }
+  // A clip of this face's curves alone, on the tried character's skeleton, opened in the Clip editor.
+  const newFaceClip = () => {
+    const model = models.find(m => m.id === preview?.character)
+    const rigId = model?.rigId
+    const name = uniqueName(`${face.name} clip`, animations.map(a => a.name))
+    const asset = faceClipAsset(name, rigId, triedControls)
+    addAnimation(asset)
+    if (rigId) linkAnimationToRig(rigId, asset.id)
+    enterClipEditor(asset.id, undefined, rigId ?? null, name)
+  }
   const extendChoices = [{ value: '', label: 'None' }, { value: STANDARD_FACE_ID, label: 'Standard (from the morph names)' },
     ...faces.filter(f => f.id !== face.id).map(f => ({ value: f.id, label: f.name }))]
 
@@ -79,6 +117,23 @@ export default function FaceProperties(props: { face: FaceAsset; onEdit: (next: 
                   <span className='block w-3.5 h-3.5'><RestartIcon /></span>
                 </Button>
               </div>
+              <div className='flex items-center gap-1'>
+                <Select value='' className='flex-1 min-w-0' disabled={!ctl || !poses.length}
+                        title={poses.length ? 'Try a face pose on the preview: its controls are tried here' : 'No face poses yet: try some controls, then Save as pose'}
+                        onChange={e => tryPose(e.target.value)}>
+                  <option value=''>{poses.length ? 'Try a face pose…' : 'No face poses yet'}</option>
+                  {poses.map(p => <option key={p.pose.id} value={p.pose.id}>{p.pose.name}</option>)}
+                </Select>
+              </div>
+              <div className='flex items-center gap-1'>
+                <TextInput value={poseName} onChange={setPoseName} placeholder='Pose name' />
+                <Button size='sm' variant='subtle' className='shrink-0 whitespace-nowrap' disabled={!anyTried}
+                        title={anyTried ? 'Keep the controls tried here as a face pose (a pose of that name is updated)' : 'Try some controls first'}
+                        onClick={savePose}>Save as pose</Button>
+              </div>
+              <Button size='sm' variant='subtle' disabled={!preview.character}
+                      title='A new clip of face curves alone, on this character’s skeleton, opened in the Clip editor: what is tried here rises and falls over two seconds'
+                      onClick={newFaceClip}>New face clip</Button>
               {preview.clips.length > 0 && (
                 <div className='flex items-center gap-1'>
                   <ComboSelect className='flex-1 min-w-0' value='' choices={preview.clips.map(value => ({ value }))} noun='clip' allowEmpty={false}

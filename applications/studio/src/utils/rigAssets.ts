@@ -115,7 +115,14 @@ export type RigAsset = {
  * A named pose: per-bone deltas from rest ({@link StoredPoseBone}). A VARIANT names its base (`baseRef`) and
  * stores its bones RELATIVE to it (poseAssets.ts `composePoseBones`), so editing the base moves the variant.
  */
-export type RigPose = { id: string; name: string; bones: StoredPoseBone[]; baseRef?: { assetId: string; poseId: string } }
+/**
+ * A named pose: bones as deltas from rest, and for a FACE pose the face control values it holds (`happy: 0.8`), by
+ * control name. A pose may hold bones, controls or both; a variant's controls go over its base's.
+ */
+export type RigPose = {
+  id: string; name: string; bones: StoredPoseBone[]; baseRef?: { assetId: string; poseId: string }
+  controls?: Record<string, number>
+}
 
 /**
  * One attach point. `offset` is in the bone's frame with the bone's own scale removed, so its units are

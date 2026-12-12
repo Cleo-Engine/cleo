@@ -868,6 +868,9 @@ export function openAsset(kind: AssetKind, id: string, deps: AssetDeps): boolean
       const asset = kind === 'boneMask'
         ? deps.boneMasks.find(m => m.id === id)
         : deps.poseAssets.find(p => p.id === id)
+      // A face's poses (control values, no skeleton) open with the face they were made for.
+      const faceId = kind === 'pose' ? (asset as { faceId?: string } | undefined)?.faceId : undefined
+      if (!asset?.rigId && faceId && deps.faces.some(f => f.id === faceId)) { deps.enterFaceEditor(faceId); return true }
       if (!asset?.rigId) {
         Logger.warn(`${KIND_LABEL[kind]} "${asset?.name ?? id}" has no rig to open it in`, 'Studio')
         return false

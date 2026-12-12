@@ -764,7 +764,7 @@ const EngineContext = createContext<{
   adoptRigController: (modelId: string, onlyRoot?: Node | null) => number;
   /** Rename a clip inside a shared `.anim` asset, or toggle its root motion. */
   /** Write one clip of a `.anim` in the library and re-resolve it everywhere it plays. */
-  editSharedClip: (animationId: string, clipName: string, patch: Partial<Pick<StoredClip, 'name' | 'rootMotion' | 'events' | 'edits' | 'footLocks'>>) => void;
+  editSharedClip: (animationId: string, clipName: string, patch: Partial<Pick<StoredClip, 'name' | 'rootMotion' | 'events' | 'edits' | 'footLocks' | 'curves'>>) => void;
   modelSession: ModelEditSession | null;
   /** Node id of the active LOD level's root in the model tab scene (viewport drop parent), or null. */
   modelEditTargetId: string | null;
@@ -1908,7 +1908,8 @@ export function EngineProvider(props: { children: React.ReactNode }) {
   const animationsRef = useRef<AnimationAsset[]>([]);
   animationsRef.current = animations;
 
-  const addAnimation = (a: AnimationAsset) => setAnimations(prev => [...prev, a]);
+  // Mirrored eagerly, so a caller can link it to a rig or open it in the same tick (a Face tab's New face clip).
+  const addAnimation = (a: AnimationAsset) => { animationsRef.current = [...animationsRef.current, a]; setAnimations(prev => [...prev, a]); };
   const updateAnimation = (id: string, a: AnimationAsset) =>
     setAnimations(prev => prev.map(x => x.id === id ? a : x));
   const removeAnimation = (id: string) => {
@@ -4080,7 +4081,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
    * Must write the LIBRARY asset: clips resolved from an asset carry `assetId` and AnimatedModel.serialize
    * drops those, so the embedded-clip helpers patch a list the clip does not live in.
    */
-  const editSharedClip = (animationId: string, clipName: string, patch: Partial<Pick<StoredClip, 'name' | 'rootMotion' | 'events' | 'edits' | 'footLocks'>>) => {
+  const editSharedClip = (animationId: string, clipName: string, patch: Partial<Pick<StoredClip, 'name' | 'rootMotion' | 'events' | 'edits' | 'footLocks' | 'curves'>>) => {
     const anim = animationsRef.current.find(a => a.id === animationId);
     if (!anim) return;
     const clips = anim.clips.map(c => (c.name === clipName ? { ...c, ...patch } : c));

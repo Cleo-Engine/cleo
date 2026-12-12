@@ -649,6 +649,9 @@ from rest — a hand grip, a weapon hold, an aim, an injured stance.
 hand closing around a weapon while the rest of the body keeps moving. A [blend space](#blend-spaces)
 sample can hold a pose too.
 
+A pose can also hold face control values: a [face pose](faces.md#face-poses), saved from a Face tab. A state or a
+sample holding one holds that expression on the character's face.
+
 ### Editing a pose
 
 Poses are edited on the character, in the **Poses** section of the Skeleton part (the pose by itself)
@@ -800,6 +803,22 @@ They ride everything the bones do: a cross-fade fades them (a clip without a cur
 morph fades in and out with its clip), a blend space mixes them, a layer puts them over the base
 (override or additive) and trimming or speeding a clip carries them. A layer's bone mask does not apply
 to them. A clip may be curves alone — a blink — and its length is its last key.
+
+### Face rows
+
+The clip player's Timeline shows the clip's curves under the Foot lock rows, one row each, drawn from 0 at the
+bottom to 1 at the top:
+
+- **Add a control** adds a row for a face [control](faces.md#controls) (or a face's own), with a key at 1 at the
+  playhead. **Key a face pose** keys every control a [face pose](faces.md#face-poses) holds at the playhead.
+- **Drag** a key to move it in time and value, **double-click** a row to add a key at the height clicked,
+  **right-click** a key to remove it; a row's last key takes the row with it. A press elsewhere scrubs.
+- The row's buttons key it at the playhead (with its value there) and remove the row.
+
+Times snap to 1/60 s. Each change is written to the clip's `.anim` at once and can be undone, and the preview
+character's face plays it. A clip made in Cleo Creator shows its face rows read-only: its next bake would replace
+them, so change its face in the Creator ([Video ▸ Face](../creator/motion.md#face)). A new clip of face curves
+alone comes from a Face tab's [New face clip](faces.md#try-it).
 
 ## Events on the clip
 

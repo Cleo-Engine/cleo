@@ -1,5 +1,5 @@
 import { mat3, mat4, quat, vec3 } from 'gl-matrix';
-import { AnimatedModel, Animation, AnimationSampler, AnimationChannel, Skin } from './animatedModel';
+import { AnimatedModel, Animation, AnimationSampler, AnimationChannel, AnimationCurve, Skin } from './animatedModel';
 import {
     AnimationField, AnimationFieldAxis, FieldWeight, fieldWeights, rateScaleOf, phaseOffsetOf,
     axisSmoothing, axisDeadzone, axisWrapSpan, weightSmoothing,
@@ -5841,7 +5841,7 @@ export class Animator {
         return mat4.fromRotationTranslationScale(arenaMat(), BL_R0, BL_T0, BL_S0);
     }
 
-    // A pose as a clip: every listed bone held at `delta x rest` across one second. Two identical keys, because
+    // A pose as a clip: every listed bone held at `delta x rest` across one second, and its face controls as curves. Two identical keys, because
     // a zero-length clip would wrap by `% 0`. Its additive reference (POSE_REFERENCES) is `pose.reference` (a
     // variant's base) or rest, so on an additive layer a pose adds what it changes from its base.
     private _poseClipOf(pose: AnimationPose, label: string): Animation {
@@ -5883,7 +5883,14 @@ export class Animator {
                     : quat.clone(restR),
             });
         }
-        const clip: Animation = { name: `pose:${label}`, samplers, channels };
+        // A face pose's controls: each a curve held at its value, measured from its reference (0, or a variant's base).
+        const curves: AnimationCurve[] = [];
+        for (const [name, value] of Object.entries(pose.controls ?? {})) {
+            if (!name || !Number.isFinite(value)) continue;
+            curves.push({ name, input: [0, 1], output: [value, value], interpolation: 'LINEAR' });
+            refs.set(curveNodeOf(name), { t: vec3.fromValues(pose.referenceControls?.[name] ?? 0, 0, 0), r: quat.create() });
+        }
+        const clip: Animation = { name: `pose:${label}`, samplers, channels, ...(curves.length ? { curves } : {}) };
         POSE_REFERENCES.set(clip, refs);
         this._poseClips.set(pose, clip);
         return clip;

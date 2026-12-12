@@ -27,9 +27,11 @@ import { promptDialog } from '@cleo/app-kit/feedback/dialogStore'
 export const ANIMATION_IMPORT_ACCEPT = '.gltf,.glb,.fbx,.bin'
 
 /** A clip's length in seconds: the last key of its longest curve. */
-export function storedClipLength(clip: Pick<StoredClip, 'samplers'>): number {
+export function storedClipLength(clip: Pick<StoredClip, 'samplers'> & Pick<Partial<StoredClip>, 'curves'>): number {
   let end = 0
   for (const s of clip.samplers) if (s.input.length) end = Math.max(end, s.input[s.input.length - 1])
+  // Named curves count too: a clip of curves alone (a face's) is as long as its last key.
+  for (const c of clip.curves ?? []) if (c.input.length) end = Math.max(end, c.input[c.input.length - 1])
   return end
 }
 

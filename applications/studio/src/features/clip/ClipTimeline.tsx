@@ -7,6 +7,7 @@ import { rememberPreviewHome, returnPreviewHome } from './previewHome'
 import { takeClipPlay } from './clipSelection'
 import ClipEventsTrack, { TRACK_GUTTER, TRACK_TAIL } from '../animation/ClipEventsTrack'
 import ClipFootLocksTrack from '../animation/ClipFootLocksTrack'
+import ClipFaceTrack from '../animation/ClipFaceTrack'
 import type { AnimationAsset } from '../../utils/animationAssets'
 import { Button, cn } from '@cleo/app-kit/ui'
 import { TransportBar } from '@cleo/app-kit/timeline'
@@ -35,7 +36,7 @@ export default function ClipTimeline() {
   const { editorScene, skeletonTargetId, eventEmitter, models, activeTab, clipPreviewModelId, editorMode } = useCleoEngine()
   // The preview character's skeleton, for its retarget corrections when it is not the clip's own (modelsForClip).
   const previewRigId = models.find(m => m.id === clipPreviewModelId(activeTab.id))?.rigId
-  const { asset, clipName, selectClip } = useClip()
+  const { asset, clipName, selectClip, creatorManaged } = useClip()
 
   const [playing, setPlaying] = useState(false)
   const [time, setTime] = useState(0)
@@ -234,6 +235,9 @@ export default function ClipTimeline() {
       <ClipEventsTrack assetId={asset.id} clipName={clipName ?? undefined} duration={duration} time={time} onSeek={onScrub} />
       {/* When each foot is planted and may be locked by foot placement, also on the .anim. */}
       <ClipFootLocksTrack asset={asset} clipName={clipName ?? undefined} duration={duration} time={time} onSeek={onScrub} />
+      {/* The clip's face: a row per control it moves (its named curves), also on the .anim. */}
+      <ClipFaceTrack asset={asset} clipName={clipName ?? undefined} duration={duration} time={time} onSeek={onScrub}
+        locked={creatorManaged ? 'Made in the Creator: change its face there (Video ▸ Face)' : undefined} />
     </div>
   )
 }

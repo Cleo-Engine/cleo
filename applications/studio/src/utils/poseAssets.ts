@@ -30,12 +30,20 @@ export type PoseAsset = {
   id: string
   name: string
   rigId?: string
+  /**
+   * A FACE poses asset: the face it was made for (its poses hold control values, so they play on any face; this is
+   * where the Face tab keeps the ones it saves, and what opening the asset opens). Such an asset has no rig.
+   */
+  faceId?: string
   poses: RigPose[]
   thumbnail?: string
 }
 
 export function buildPoseAsset(name: string, rigId?: string, poses: RigPose[] = [], id?: string): PoseAsset {
-  return { id: id ?? cryptoRandomId(), name, ...(rigId ? { rigId } : {}), poses: poses.map(p => ({ ...p, bones: p.bones.map(b => ({ ...b })) })) }
+  return {
+    id: id ?? cryptoRandomId(), name, ...(rigId ? { rigId } : {}),
+    poses: poses.map(p => ({ ...p, bones: p.bones.map(b => ({ ...b })), ...(p.controls ? { controls: { ...p.controls } } : {}) })),
+  }
 }
 
 export function newPose(name: string, bones: StoredPoseBone[]): RigPose {
@@ -164,13 +172,48 @@ const copyBones = (bones: StoredPoseBone[]): StoredPoseBone[] => bones.map(b => 
  * A linked pose as the runtime embeds it (`AnimationPose`): its resolved bones, and for a variant its resolved
  * base as `reference`, what an additive layer measures it from. Null when the link dangles. Deep copies.
  */
-export function resolvedPoseFor(assets: PoseAsset[], ref: PoseRef): { name: string; bones: StoredPoseBone[]; reference?: StoredPoseBone[] } | null {
+export function resolvedPoseFor(assets: PoseAsset[], ref: PoseRef): ResolvedPose | null {
   const pose = lookupPose(assets, ref)
   if (!pose) return null
   const bones = copyBones(resolvePoseBones(assets, pose).bones)
-  if (!pose.baseRef) return { name: pose.name, bones }
+  const controls = resolvePoseControls(assets, pose)
+  if (!pose.baseRef) return { name: pose.name, bones, ...(controls ? { controls } : {}) }
   const base = lookupPose(assets, pose.baseRef)
-  return { name: pose.name, bones, ...(base && base.id !== pose.id ? { reference: copyBones(resolvePoseBones(assets, base, new Set([pose.id])).bones) } : {}) }
+  if (!base || base.id === pose.id) return { name: pose.name, bones, ...(controls ? { controls } : {}) }
+  const under = resolvePoseControls(assets, base, new Set([pose.id]))
+  return {
+    name: pose.name, bones, reference: copyBones(resolvePoseBones(assets, base, new Set([pose.id])).bones),
+    ...(controls ? { controls } : {}), ...(under ? { referenceControls: under } : {}),
+  }
+}
+
+/** A pose as the runtime embeds it (the engine's `AnimationPose`): bones resolved, and a face pose's controls. */
+export type ResolvedPose = {
+  name: string; bones: StoredPoseBone[]; reference?: StoredPoseBone[]
+  controls?: Record<string, number>; referenceControls?: Record<string, number>
+}
+
+/**
+ * A pose's face controls RESOLVED: its own over its base's, all the way down. Undefined when the chain holds none.
+ * A copy.
+ */
+export function resolvePoseControls(assets: PoseAsset[], pose: RigPose, seen: Set<string> = new Set()): Record<string, number> | undefined {
+  let under: Record<string, number> | undefined
+  if (pose.baseRef && !seen.has(pose.id)) {
+    seen.add(pose.id)
+    const base = lookupPose(assets, pose.baseRef)
+    if (base && !seen.has(base.id)) under = resolvePoseControls(assets, base, seen)
+  }
+  if (!under && !pose.controls) return undefined
+  return { ...under, ...pose.controls }
+}
+
+/** Whether a pose is a face pose: it holds face control values. */
+export const isFacePose = (pose: RigPose): boolean => !!pose.controls && Object.keys(pose.controls).length > 0
+
+/** Every face pose in the library (they hold controls, so any character with a face plays them). */
+export function facePoses(assets: PoseAsset[]): { asset: PoseAsset; pose: RigPose }[] {
+  return assets.flatMap(asset => asset.poses.filter(isFacePose).map(pose => ({ asset, pose })))
 }
 
 /** One pose in a {@link poseTree}: where it lives, and its variants under it. */
@@ -233,7 +276,7 @@ export function poseChoices(assets: PoseAsset[], rigId: string | undefined): { a
 }
 
 /** A pose as a blend space's pose table holds it (the engine's `AnimationPose`, `base` naming another entry's key). */
-export type TablePose = { name: string; bones: StoredPoseBone[]; base?: string }
+export type TablePose = { name: string; bones: StoredPoseBone[]; base?: string; controls?: Record<string, number> }
 
 /**
  * A blend space's pose table (`AnimationField.poses`): every pose its samples' `poseRef`s name, once, by sample key.
@@ -264,10 +307,15 @@ export function fieldPoseTable(
     const base = pose.baseRef ? lookupPose(poses, pose.baseRef) : null
     if (base && base.id !== pose.id && !resolvePoseBones(poses, pose).broken) {
       const baseKey = poseSampleKey(base.id)
-      if (!table[baseKey]?.bones || table[baseKey].base) table[baseKey] = { name: base.name, bones: copyBones(resolvePoseBones(poses, base).bones) }
-      table[key] = { name: pose.name, bones: copyBones(pose.bones), base: baseKey }
+      if (!table[baseKey]?.bones || table[baseKey].base) {
+        const baseControls = resolvePoseControls(poses, base)
+        table[baseKey] = { name: base.name, bones: copyBones(resolvePoseBones(poses, base).bones), ...(baseControls ? { controls: baseControls } : {}) }
+      }
+      // A variant's own controls: the engine lays them over its base's (resolveTablePose).
+      table[key] = { name: pose.name, bones: copyBones(pose.bones), base: baseKey, ...(pose.controls ? { controls: { ...pose.controls } } : {}) }
     } else {
-      table[key] = { name: pose.name, bones: copyBones(resolvePoseBones(poses, pose).bones) }
+      const controls = resolvePoseControls(poses, pose)
+      table[key] = { name: pose.name, bones: copyBones(resolvePoseBones(poses, pose).bones), ...(controls ? { controls } : {}) }
     }
   }
   return table
