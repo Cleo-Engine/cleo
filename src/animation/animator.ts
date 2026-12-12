@@ -1745,8 +1745,11 @@ export class Animator {
             vec3.copy(this._lastPosition, this._node.position);
         }
         
-        // Initialize bone matrices array with identity matrices
-        for (let i = 0; i < 100; i++) {
+        // One matrix per joint, and never fewer than the 100 a draw's palette holds. Sized by the skin: a fixed
+        // 100 threw on the 101st joint of a larger skeleton (Character Creator's has 102) the moment anything
+        // posed it, and every Rig and Animation tab on such a character failed to open.
+        const jointCount = animatedModel.skin?.joints.length ?? 0;
+        for (let i = 0; i < Math.max(100, jointCount); i++) {
             this._finalBoneMatrices.push(mat4.create());
         }
         
@@ -1765,6 +1768,12 @@ export class Animator {
         ANIMATOR_TALLY.add({
             animators: 1, joints: this._skin?.joints.length ?? 0, animations: animatedModel.animations.length,
         });
+
+        // Drawn at rest until something poses it. Studio's scenes never tick their animators, and a palette of
+        // identities draws the mesh as it was bound, not as its skeleton holds it: a character bound in
+        // centimetres under a 0.01 armature drew a hundred times its size, far from where its bounds (which
+        // go through the rest pose, see skinRestTransform) culled it.
+        if (this._skin) this._writeRestPose(false);
 
         // If model has animations, set the first one as default. None yet is not reported: a model on shared
         // clips gets them after it is built.
@@ -6472,6 +6481,15 @@ export class Animator {
         // Same for a live field: the next _recomputePose would overwrite the bind pose with the blend.
         this._clearField();
 
+        this._writeRestPose(true);
+    }
+
+    /**
+     * The skin's rest pose into the skinning matrices (and, with `jointModels`, the joints' model matrices),
+     * touching nothing else: what {@link _setTPose} shows, and what a new animator draws before anything poses it.
+     */
+    private _writeRestPose(jointModels: boolean): void {
+        if (!this._skin) return;
         // Accumulate the bind pose along the SHARED topology, exactly as _recomputePose does — a
         // one-level parent lookup would end the walk at any non-joint node.
         const topo = this._topology();
@@ -6497,7 +6515,7 @@ export class Animator {
             const joint = this._skin.joints[jointIndex];
             const globalTransform = globalTransforms.get(joint.nodeIndex) ?? mat4.create();
             mat4.multiply(this._finalBoneMatrices[jointIndex], globalTransform, joint.inverseBindMatrix);
-            mat4.copy(this._jointModelMatrices[jointIndex] ??= mat4.create(), globalTransform);
+            if (jointModels) mat4.copy(this._jointModelMatrices[jointIndex] ??= mat4.create(), globalTransform);
         }
     }
     
