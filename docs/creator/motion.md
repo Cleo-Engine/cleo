@@ -7,8 +7,7 @@ where you leave it: a **key** at that frame. Do the same a few frames on, and th
 everything in between, with overlapping action and a little life. The result is an ordinary clip, so the
 Editor plays and retargets it like any imported animation.
 
-The approach is the one David Rosen described for Overgrowth (GDC 2014): a handful of poses per motion,
-with code doing the in-betweening.
+The approach: a handful of poses per motion, with code doing the in-betweening.
 
 The figure is the Editor's **mannequin** until you give it a [character](#characters) of your own: any
 rigged model, dropped on the viewport, or a static one, which [Rig mode](#rig) gives a skeleton. Every humanoid
@@ -79,6 +78,14 @@ Drag empty space to orbit, right-drag (or middle-drag) to pan, and the wheel zoo
 - **Reset the camera** (the house, beside the switch) puts the view back where it starts: in front of the
   figure, a little above it, the whole figure in view.
 - **Frame** (**F**) frames the whole figure again from the side you are looking from.
+- **Split the viewport** (the layout menu beside the house) shows the figure in two or four views at once, as
+  Studio's scene editor does. The view you click is the one you work in: posing, the gizmos and the rig tools
+  work in any view. The first view is the **main view**, the stage camera: the video over or behind the scene,
+  [Look through](#camera), the calibration and the [face picture](#show) belong to it and show nowhere else.
+  The others each have a camera of their own, picked in their corner: **Perspective** orbits the figure like the
+  main view, **Front**, **Back**, **Left**, **Right**, **Top** and **Bottom** look straight along an axis
+  (drag to pan, the wheel zooms). **Frame** frames the figure in the view you work in. [Map mode](#map) and Look
+  through show one view while they last, and the split comes back after.
 
 Either one ends [Look through](#camera): the view no longer looks through the video's camera, though the
 camera itself is kept.
@@ -136,7 +143,8 @@ keys around it; the playing motion adds the overlap and the life on top.
 
 With a [reference video](#video), the **Video** lane under the ruler lays the clip along the motion: a strip of
 its frames and, under them, its sound. Footsteps and impacts show as spikes, often the quickest way to time a
-contact. Drag the strip to slide the video along the motion; drag either end to trim it.
+contact. Drag the strip to slide the video along the motion; drag either end to trim it. A [face video](#face)
+has a **Face video** lane of its own under it, slid and trimmed the same way.
 
 Once the clip is [analysed](#analysis), the **Motion energy** lane draws how much the subject changes from
 frame to frame: the curve dips where the action holds or turns. A yellow mark at a dip is a key-pose
@@ -336,32 +344,6 @@ another character posed against the same clip finds them on its own joints. Trac
 joints keep their meaning: a Left foot track is the left ankle's link, a Head track the top of the head's.
 Linking, moving or removing a link is a step of **Ctrl+Z** like any other edit.
 
-### Face
-
-The **Face** section reads the face in the clip into face curves that the motion's clip carries, so a
-character's face plays them with the body. The face tracker scores the 52 standard face channels (`jawOpen`,
-`eyeBlinkLeft`, `mouthSmileRight` ...) on every frame of the clip's stretch, and each channel that moves becomes
-a curve on the motion's timeline. Every face that maps the standard channels plays them on its own morphs and
-bones (see [Faces](../studio/faces.md)). A close-up of the face, lit from the front, reads best; a face small in
-a full-body shot may not be found. [Film…](#video) films one with this computer's camera.
-
-- **Read the face** — reads every frame from the clip's in point to its out point, then puts the curves on the
-  motion. The reading is kept with the clip, so the settings below reshape it at once, without reading the
-  video again. **Read again** reads it anew (after the clip's stretch grows, say); **Stop** ends a reading.
-  A motion of one key gets a second at the clip's end, so it lasts as long as the face.
-- **Use on this motion** — on, the motion's clip carries the face's curves; off, they are taken off.
-- **Strength** — scales every channel, after its rest is taken off: above 1 exaggerates the face.
-- **Smoothing** — steadies the curves. Holds calm down while quick moves such as blinks stay quick, and the
-  curves do not lag behind the video.
-- **Detail** — how closely the curves follow the reading: lower keeps fewer keys.
-- **Swap sides** — left for right: for a mirrored recording, or when the sides come out swapped.
-- **Rest** — the face at rest, taken off every channel: **Auto** takes each channel's quietest values in the
-  clip, **This frame** the face on the frame at the playhead, **None** nothing.
-
-When the clip moves on the timeline after the face was placed, the section says so; **Place again** puts the
-face where the clip is now. On the stage, a character with morphs shows the face with the motion: its face
-blinks and looks only as the clip does.
-
 ### Advanced
 
 Lining the video's time up with the motion's, how its picture is decoded, matching the stage camera to the
@@ -511,6 +493,84 @@ keyed if it was not. It needs the camera: **Match camera**, or [Calibrate](#cali
 **Fit every key** copies a pose other keys share (or one from the library) for each key first, and leaves a
 key with fewer than two points on its frame as it was.
 
+## Face
+
+The **Face** tab gives the motion a face: what a filmed face does, read into face curves that the motion's clip
+carries, so a character's face plays them with the body. The face has a video of its own, apart from the body's
+[Video](#video): a close-up of the face, filmed or recorded live, while the body follows a wide shot. The face
+tracker scores the 52 standard face channels (`jawOpen`, `eyeBlinkLeft`, `mouthSmileRight` ...) on every frame,
+and each channel that moves becomes a curve. Every face that maps the standard channels plays them on its own
+morphs and bones (see [Faces](../studio/faces.md)). A face lit from the front, filling much of the frame, reads
+best.
+
+The face video is never drawn behind the character: its frame shows **beside the head** in the main view, a
+short line to the face, so the face and the picture it copies are seen side by side (see [Show](#show)). On the
+Timeline it has a lane of its own, **Face video**, under the body's: drag it to slide the face along the motion,
+drag either end to trim it.
+
+### Video
+
+The clip the face is read from. **Load video…** adds a file, **From the library…** uses a clip already there,
+**Film…** films one with this computer's camera from the playhead (it is placed so its first frame is there),
+**Replace…** links another file and **Unlink** stops using one: the clip stays in the library, and the face read
+off it stays on the motion. Its size, frame rate and length show under its name.
+
+### Live
+
+The face from the camera, as it happens: the character on the stage takes the camera's face every frame, to try
+an expression or rehearse a line.
+
+- **Start camera** turns the camera on (the browser asks first, the first time); **Stop camera** turns it off.
+  The picture beside the head shows the camera while it is on, as a mirror. **Face found** says the tracker sees
+  a face; with none, the face eases back to rest.
+- **Record** makes a take: the motion plays from the playhead, so you can act against the body, and the camera
+  films with its microphone's sound. **Stop** keeps the clip in the library as the face video, placed where the
+  take started, with what was read during it, so it is not read again; the face goes on the motion with the
+  settings of [Read](#read), and a motion of one key gets a second at the take's end.
+- **Rest now** takes the face as it is now as its rest, taken off every channel; **Auto** finds the rest by itself
+  (each channel's quietest value so far).
+- **Strength** scales every channel after its rest is taken off; **Smoothing** steadies the face, quick moves
+  such as blinks staying quick; **Swap sides** swaps left for right.
+
+### Read
+
+- **Read the face** — reads every frame from the clip's in point to its out point, then puts the curves on the
+  motion. The reading is kept with the clip, so the settings below reshape it at once, without reading the
+  video again. **Read again** reads it anew (after the clip's stretch grows, say); **Stop** ends a reading.
+  A motion of one key gets a second at the clip's end, so it lasts as long as the face.
+- **Use on this motion** — on, the motion's clip carries the face's curves; off, they are taken off.
+- **Strength** — scales every channel, after its rest is taken off: above 1 exaggerates the face.
+- **Smoothing** — steadies the curves. Holds calm down while quick moves such as blinks stay quick, and the
+  curves do not lag behind the video.
+- **Detail** — how closely the curves follow the reading: lower keeps fewer keys.
+- **Swap sides** — left for right: for a mirrored recording, or when the sides come out swapped.
+- **Rest** — the face at rest, taken off every channel: **Auto** takes each channel's quietest values in the
+  clip, **This frame** the face on the frame at the playhead, **None** nothing.
+
+When the face video moves on the timeline after the face was placed, the section says so; **Place again** puts
+the face where the clip is now. On the stage, a character with morphs shows the face with the motion: its face
+blinks and looks only as the clip does.
+
+### Show
+
+- **Beside the head** — the face video's frame next to the character's head, in the main view, on the frame of
+  the playhead. It follows the head as the figure moves and the view turns.
+- **Size** — how tall the picture is, in heads on screen.
+- **Side** — **Auto** puts it on the side of the head with more room in the view; **Left** and **Right** keep it
+  on one side.
+- **Sound** — the face video's sound while the motion plays.
+
+### Export
+
+The face goes to Cleo Studio with the motion: **File ▸ Save as Asset…**, and its clip carries the curves (see
+[In the Editor](#in-the-editor)). The face also arrives as a clip of its own, named after the motion with
+` face` added, for a face to play alone.
+
+**Download animated character (.glb)** (also in **File**) writes the character with this motion as one `.glb`:
+its meshes, materials and skeleton as its files have them, its morphs, and one animation that moves the bones
+and the face, the face as morph weights sampled at the motion's frame rate. It opens in a 3D package, a viewer
+or another engine, and Studio imports it as a model with its clip.
+
 ## Library
 
 The **Library** tab holds what the motion can borrow.
@@ -565,6 +625,8 @@ baked at: a common rate, the NTSC ones included (23.976, 29.97, 59.94), or any r
 
 **File ▸ Download .anim** writes `<name>.anim.json`, which holds the clip and the skeleton it was made on, and
 a `.motion.json` sidecar that regenerates it, both named after the asset (`untitled` on Scratch).
+**File ▸ Download animated character (.glb)** writes the character with the motion as one file (see
+[Export](#export)).
 **Assets ▸ Import** reads a `.motion.json` back as a new motion, to edit it again.
 
 ### Advanced
@@ -741,7 +803,8 @@ already has it, and added when it does not. The clip is linked to the rig, so ev
 retargeted from it, lists the clip. Use it from an animator state, an action slot or a blend space like any
 other. Its events are set there, in the clip player, and kept when the motion changes.
 A motion with a [face](#face) carries its curves in the clip: the character's [Face](../studio/faces.md) plays them
-with the body, or plays them alone from a script with `face.play('<clip>')`.
+with the body. The face also comes as a clip of its own, `<name> face`, for a face to play alone: from a script
+with `face.play('<name> face')`, or held on a face layer while the body does something else.
 
 Library poses reach every linked project's `/Creator/Poses` folder as Pose assets on their subject's rig, the IK
 goals solved into the bones' rotations. Updating one here (**Library ▸ Update from this frame**) re-bakes every
