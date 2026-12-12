@@ -4,9 +4,9 @@
 // curve that peaks in the midtones — real grain is silver halide, and a fully exposed or fully black
 // patch has none — and it is ANIMATED, because a static pattern reads as dirt on the screen instead.
 //
-// Applied in linear HDR, before the tone curve, which is where Unreal applies it. Grain will therefore
-// be more visible in midtones than in highlights, since the curve compresses what is above them. That
-// is the film-like behaviour and it is intended; Unity's post-tonemap grain has uniform visibility.
+// Applied in linear HDR, before the tone curve. Grain will therefore be more visible in midtones than in
+// highlights, since the curve compresses what is above them. That is the film-like behaviour and it is
+// intended; grain added after the tone curve would have uniform visibility.
 //
 // Everything is measured on the EXPOSED image (radiance x `u_exposure`, what the tone curve will see) and
 // the grain is divided back out of it. The buffer here is pre-exposure, so measuring it raw made one

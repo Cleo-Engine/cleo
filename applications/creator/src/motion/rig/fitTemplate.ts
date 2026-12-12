@@ -1,5 +1,5 @@
 // The humanoid template fitted into a model from the markers the user clicked (chin, groin, each wrist, elbow
-// and knee), the way Mixamo's auto-rigger asks for them.
+// and knee), the way an auto-rigger asks for them.
 //
 //   trunk    the template's hips, spine, neck and head heights scaled between the groin and the chin, on the
 //            line between them, then each moved to the middle of the body front to back

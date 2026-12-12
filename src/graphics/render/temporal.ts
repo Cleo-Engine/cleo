@@ -54,7 +54,7 @@ export class TemporalPasses {
                 private readonly _fullscreen: FullscreenPasses,
                 private readonly _sys: RenderSubsystems) {}
 
-    // Camera-reprojection motion blur (UE5-style tile reconstruction). Off by default.
+    // Camera-reprojection motion blur (the tile-based reconstruction filter). Off by default.
     public motionBlurEnabled: boolean = true;
     public motionBlurIntensity: number = 1.0;
     public motionBlurSamples: number = 12;
@@ -678,7 +678,7 @@ export class TemporalPasses {
         return ready;
     }
 
-    // UE5-style tile reconstruction motion blur: velocity -> TileMax -> NeighborMax -> jittered
+    // Tile-based reconstruction motion blur (McGuire et al., 2012): velocity -> TileMax -> NeighborMax -> jittered
     // gather. Reads the lit scene (_targets.scene) and writes the blurred result into the head of the post
     // chain, replacing the plain scene->compose copy so the rest of the chain is unchanged.
     public motionBlurPass(target: Framebuffer): void {

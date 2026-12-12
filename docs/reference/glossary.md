@@ -5,7 +5,7 @@ Terms used throughout the documentation and in Studio's own labels.
 | Term | Meaning |
 |---|---|
 | **Action** | A named input verb (`Jump`, `Move`). Scripts read actions; players rebind what drives them. See [Input](../scripting/input.md). |
-| **Action slot** | A named place on an animation state machine that a script plays one-shot clips into with `animator.playAction`, over whatever the machine is doing. Optionally masked and placed above a given layer. Unreal's montage slot. See [Animation](../studio/animation.md#action-slots). |
+| **Action slot** | A named place on an animation state machine that a script plays one-shot clips into with `animator.playAction`, over whatever the machine is doing. Optionally masked and placed above a given layer. See [Animation](../studio/animation.md#action-slots). |
 | **AI brain** | A `.brain` asset holding either a behaviour machine or a goal graph, plus the fuzzy model both read. See [AI brains](../studio/ai-brains.md). |
 | **Animator** | The graph that decides which clip a character plays: states, transitions, parameters, layers, action slots. A shared one is stored as `.animator`. |
 | **Animation controller** | A `.controller` asset: an animation state machine — parameters, layers, action slots — shared by any number of characters, each with optional clip overrides. Not the *Controller* node. See [Shared animators](../studio/animation.md#shared-animators). |

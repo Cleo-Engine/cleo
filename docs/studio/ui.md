@@ -74,7 +74,7 @@ card says, giving each back when it closes. A hidden Canvas is shown while it is
 
 ## Anchors and rectangles
 
-Layout is an **anchor pair plus two offsets**, as in Unity's `RectTransform`. The **Anchor & Rect**
+Layout is an **anchor pair plus two offsets**. The **Anchor & Rect**
 section (on everything but a root) picks the anchors from a grid of presets — nine pins, the
 horizontal and vertical stretches, and stretch both — then holds the offsets, the pivot, a rotation
 and a scale. On a pinned axis the offsets read as position and size; on a stretched one, as insets

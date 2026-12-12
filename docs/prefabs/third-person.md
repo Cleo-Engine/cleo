@@ -7,8 +7,8 @@ to take the mouse.
 
 It builds on [Gameplay Core](gameplay-core.md), which comes with it. Its files are in `/Prefabs/Third Person`.
 
-The mannequin and its animations are Quaternius's, from the Universal Animation Library, under CC0: free for any
-use, no credit required. A published game credits them anyway (see [Credits](../studio/publishing.md#credits)).
+The mannequin and its animations are under CC0: free for any use, no credit required. A published game credits
+their author anyway (see [Credits](../studio/publishing.md#credits)).
 
 ## Controls
 

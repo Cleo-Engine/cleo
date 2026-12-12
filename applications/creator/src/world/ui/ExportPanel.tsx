@@ -9,14 +9,14 @@ import { RESOLUTIONS, SPLAT_RESOLUTIONS, type WorldDoc, type WorldOutputSettings
 // (and so the export hash a Studio re-applies on); nothing here changes the preview.
 
 const HEIGHT_SCHEMA: GenericParamSpec[] = [
-  { key: 'resolution', label: 'Resolution', kind: 'enum', options: RESOLUTIONS.map(r => ({ value: String(r), label: `${r} x ${r}` })), hint: 'Height samples per side (2^n + 1, Unity\'s terrain sizes). The live preview runs smaller.' },
+  { key: 'resolution', label: 'Resolution', kind: 'enum', options: RESOLUTIONS.map(r => ({ value: String(r), label: `${r} x ${r}` })), hint: 'Height samples per side (2^n + 1, the usual terrain heightmap sizes). The live preview runs smaller.' },
   { key: 'exr', label: 'OpenEXR heights', kind: 'bool', hint: '32-bit float heights in metres, beside the 16-bit PNG and RAW.' },
 ];
 
 const SURFACE_SCHEMA: GenericParamSpec[] = [
   { key: 'splatResolution', label: 'Splat resolution', kind: 'enum', options: SPLAT_RESOLUTIONS.map(r => ({ value: String(r), label: `${r} x ${r}` })), hint: 'Texels per side of the splat and weight maps.' },
-  { key: 'splat', label: 'RGBA splatmaps', kind: 'bool', hint: 'Four surfaces\' normalised weights per image (Unity alphamaps, Godot, custom shaders).' },
-  { key: 'weightmaps', label: 'Weight maps', kind: 'bool', hint: 'One grayscale weight map per surface (Unreal weight-blended layers, Gaea, Blender).' },
+  { key: 'splat', label: 'RGBA splatmaps', kind: 'bool', hint: 'Four surfaces\' normalised weights per image (terrain alphamaps, splat shaders).' },
+  { key: 'weightmaps', label: 'Weight maps', kind: 'bool', hint: 'One grayscale weight map per surface (weight-blended landscape layers).' },
 ];
 
 const PACKAGE_SCHEMA: GenericParamSpec[] = [

@@ -217,7 +217,7 @@ function WeightsSection({ r }: { r: RigUiState }) {
       {r.weightsTool && <BrushControls r={r} />}
       <div className='flex items-center gap-2 pt-1'>
         <Button size='sm' variant='ghost' onClick={r.downloadGlb}
-                title='The character as a skinned .glb: its model, skeleton and weights, for Blender or another engine (Studio gets it on its own)'>
+                title='The character as a skinned .glb: its model, skeleton and weights, for a 3D package or another engine (Studio gets it on its own)'>
           Download .glb
         </Button>
       </div>

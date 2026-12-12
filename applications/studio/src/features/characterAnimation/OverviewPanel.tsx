@@ -96,7 +96,7 @@ export default function OverviewPanel() {
   const next = !clips.length
     ? {
       title: 'Bring in its animation',
-      text: 'Import clips from a file (glTF, GLB or FBX, from Mixamo for one), or make them in Cleo Creator ▸ Motion. Clips from another skeleton are matched to this one bone by bone, and you check the match before they are added.',
+      text: 'Import clips from a file (glTF, GLB or FBX), or make them in Cleo Creator ▸ Motion. Clips from another skeleton are matched to this one bone by bone, and you check the match before they are added.',
       action: <FileButton variant='primary' multiple accept={ANIMATION_IMPORT_ACCEPT} onFiles={importClips}>Import clips…</FileButton>,
     }
     : !animators.length

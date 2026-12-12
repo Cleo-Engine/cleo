@@ -1,8 +1,7 @@
 import type { ReactionBody } from './reactionBody';
 
 // The nervous system between the behaviours and the muscles: what a body's muscles are TOLD is not what they DO at
-// once. NaturalMotion's characters are "a body, its muscles and the motor nervous system that drives them"; in the
-// body a muscle takes about 10 ms to activate and 40 ms to let go (Millard 2013), a stretch reflex answers in 20 to
+// once. A character is a body, its muscles and the motor nervous system that drives them; in the body a muscle takes about 10 ms to activate and 40 ms to let go (Millard 2013), a stretch reflex answers in 20 to
 // 45 ms, a deliberate move in 150 ms or more (Kurtzer 2015), and tensing (co-contraction: both sides of a joint
 // pulling) makes a joint stiffer without turning it (Hogan 1984), which is how a body braces rather than by quicker
 // reflexes, whose delays would make it shake (Milner 1995).

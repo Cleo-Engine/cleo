@@ -23,7 +23,7 @@ export const MIN_EXPOSURE_VOLUME_SIZE = 0.01;
 
 /**
  * A region of the scene with its own exposure: while the camera is inside the box, the volume's overrides
- * replace the scene's exposure settings, eased in over `blendDistance` at the faces. Unreal's post-process
+ * replace the scene's exposure settings, eased in over `blendDistance` at the faces. A post-process
  * volume, for exposure only.
  *
  * The scene's settings stay the scene's: the renderer blends an effective copy per frame from the camera

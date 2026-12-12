@@ -61,7 +61,7 @@ export function cpuBackend(dims: FluidDims): FluidBackend {
 
 /**
  * The extra atlases a bake can make, beside the colour flipbook:
- *   sixWayPos / sixWayNeg  six-way lightmaps (Unity VFX Graph / Unreal convention): the smoke lit from the
+ *   sixWayPos / sixWayNeg  six-way lightmaps: the smoke lit from the
  *                          right, top and back in RGB with alpha in A; from the left, bottom and front in
  *                          RGB with the fire's emission in A;
  *   motion                 screen-space flow, R/G = 0.5 + motion x `motionScale` (right, up), alpha in A;
@@ -480,7 +480,7 @@ export async function exportFx(out: FxOutput, params: FxParams, name = 'fx'): Pr
   }
   if (extras.sixWayPos) {
     extras.sixWay = {
-      convention: 'Unity VFX Graph six-way: positive map RGB = lit from right, top, back, A = alpha; negative map RGB = lit from left, bottom, front, A = emission',
+      convention: 'Six-way lightmaps: positive map RGB = lit from right, top, back, A = alpha; negative map RGB = lit from left, bottom, front, A = emission',
       positive: extras.sixWayPos, negative: extras.sixWayNeg,
     };
     delete extras.sixWayPos; delete extras.sixWayNeg;

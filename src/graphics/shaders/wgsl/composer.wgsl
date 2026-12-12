@@ -3,8 +3,7 @@
 // This is also where the LENS DIRT overlay is applied, and it belongs here rather than in a pass of its
 // own: dirt on the front element is only visible because it catches glare. A dirt texture composited
 // over the image on its own would just be a semi-transparent photograph of a dirty lens; what makes it
-// read is that it MODULATES a glow that is already there. Unreal and Unity HDRP both apply it in
-// exactly this spot, for the same reason.
+// read is that it MODULATES a glow that is already there.
 
 #include "./chunks/fullscreen.wgsl"
 

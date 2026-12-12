@@ -1702,7 +1702,7 @@ export class Animator {
     // For a clip flagged `rootMotion`, the root bone's per-frame delta drives the character and the bone
     // is locked to its clip-start pose. Single-clip playback only — a field has no single root.
     private _rootMotionActive: boolean = false;
-    /** Units of the root bone's channels -> model units (a Mixamo armature's 0.01). See rootParentScale. */
+    /** Units of the root bone's channels -> model units (0.01 under a centimetre armature). See rootParentScale. */
     private _rootParentScale: number = 1;
     /** A slot playing an action with `rootMotion`: extract the travel (see AnimationActionOptions). */
     private _extractRoot: boolean = false;
@@ -1746,7 +1746,7 @@ export class Animator {
         }
         
         // One matrix per joint, and never fewer than the 100 a draw's palette holds. Sized by the skin: a fixed
-        // 100 threw on the 101st joint of a larger skeleton (Character Creator's has 102) the moment anything
+        // 100 threw on the 101st joint of a larger skeleton (a production skeleton can have 102) the moment anything
         // posed it, and every Rig and Animation tab on such a character failed to open.
         const jointCount = animatedModel.skin?.joints.length ?? 0;
         for (let i = 0; i < Math.max(100, jointCount); i++) {
@@ -3103,7 +3103,7 @@ export class Animator {
         quat.normalize(wp, wp);
         const wpInv = quat.invert(quat.create(), wp);
         // Into metres: the armature's own scale (bones in centimetres under a 0.01 armature) and the
-        // character node's. Without them a Mixamo death clip's one-metre fall moved the body 100 m.
+        // character node's. Without them a death clip's one-metre fall moved the body 100 m.
         const nw = this._node?.worldTransform;
         const nodeScale = nw ? Math.cbrt(Math.abs(mat4.determinant(nw as mat4))) || 1 : 1;
         vec3.scale(deltaT, deltaT, this._rootParentScale * nodeScale);
@@ -3973,7 +3973,7 @@ export class Animator {
             // Applied to the hips' LOCAL translation, so ordinary accumulation carries it down the skeleton.
             const shift = vec3.scale(IK_SHIFT, up, this._ikHipOffset);
             // Into the frame the hips' LOCAL lives in — the parent joint AND any non-joint wrappers between
-            // (a Mixamo `Armature` at 0.01 scale, rotated Z-up to Y-up). Skipping the wrappers turned a
+            // (an `Armature` node at 0.01 scale, rotated Z-up to Y-up). Skipping the wrappers turned a
             // model-space drop into a hundredth of a step sideways: the pelvis never lowered, so the foot
             // over the lower ground stayed straight and hovering while the other knee bent.
             const parentFrame = this._parentFrameOf(checked.hips!, localTransforms, globalTransforms, topo);

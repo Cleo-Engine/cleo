@@ -4,7 +4,7 @@
 // What a module DOES lives in exactly two places — `particlePack.ts` turns its params into uniforms and
 // LUT rows, and the shared WGSL core applies them — and both are fixed-order. A stack's order is
 // therefore presentation, not evaluation order: forces sum, and the core integrates them in one place.
-// That is the Unity "module" model rather than Niagara's scriptable stack, and it is what lets ONE
+// That is a fixed "module" model rather than a scriptable stack, and it is what lets ONE
 // pre-compiled program serve every emitter on both backends with no shader permutations.
 
 import type { ParticleViews } from './particleViews';

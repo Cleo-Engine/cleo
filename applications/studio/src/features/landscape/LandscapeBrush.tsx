@@ -42,7 +42,7 @@ interface StrokeRecord {
  * point is marked by a decal projected onto the ground: a gradient of the brush's own weight curve,
  * coloured by tool and as opaque as the strength (see BrushCursor and brushDecal.ts).
  *
- * Modifiers, as Unreal and Unity have them: Shift inverts (raise/lower, paint/erase), Ctrl smooths — or,
+ * Modifiers: Shift inverts (raise/lower, paint/erase), Ctrl smooths — or,
  * with Flatten or Set Height, Ctrl+click PICKS the height under the cursor. `[` / `]` size the brush,
  * Shift+`[` / `]` its strength, Ctrl+wheel sizes it too; Q/W/E pick the mode and the digits a tool.
  *

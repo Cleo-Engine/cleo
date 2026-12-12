@@ -5,7 +5,7 @@ import { TRANSITION_EASINGS, type TransitionEasing } from "../../math";
 
 /**
  * A room of a 2D world: a rectangle on the XY plane, centred on the node, that a 2D camera
- * (Camera2DNode) keeps its view inside while what it follows stands in it. A metroidvania's screens:
+ * (Camera2DNode) keeps its view inside while what it follows stands in it. A 2D action game's screens:
  * walk out of one and the camera slides into the next.
  *
  * The rectangle is world-aligned whatever the node's rotation and scale: `size` is the whole of it.

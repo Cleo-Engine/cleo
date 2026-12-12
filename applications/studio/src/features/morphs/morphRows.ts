@@ -92,8 +92,8 @@ const stampOf = (o: object): number => {
 /**
  * What the Morphs rows show, as a string that changes when any of it does: the models (a rebuild or an undo
  * makes new ones), their meshes, their defaults (replaced, never mutated: withMorphDefault) and their held values.
- * A scene change that leaves it alone (a part moved) need not re-render the rows: a Character Creator head has
- * 600 of them, and re-rendering them on every step of a gizmo drag took seconds.
+ * A scene change that leaves it alone (a part moved) need not re-render the rows: a head can have 600 of them,
+ * and re-rendering them on every step of a gizmo drag took seconds.
  */
 export function morphRowsSignature(models: readonly ModelNode[]): string {
   let out = ''

@@ -1,5 +1,5 @@
 // A character rigged here, written out as a skinned .glb: what Studio imports as its model (and anyone can open
-// in Blender or a game engine). The joints are nodes 0..n-1 parents first, the skin's root node 0, with exactly the
+// in a 3D package or a game engine). The joints are nodes 0..n-1 parents first, the skin's root node 0, with exactly the
 // local transforms and inverse bind matrices the Creator's own skin has (skinFromRig.ts), so the skin read back
 // from the file is the one the character's clips and poses name: one rig in Studio for both.
 //

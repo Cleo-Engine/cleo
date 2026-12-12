@@ -7,7 +7,7 @@ import { isExtraOn } from '../src/graphics/materialExtras';
 /**
  * A .gltf through the reader and the import rules end to end, as the import worker runs them (with no image decoder,
  * as in Node: the rules then read what the images' headers say): the descriptors carry what the file said, the image
- * names Blender gave, and the materials come out of the rules as the standards and the repairs say.
+ * names the exporter gave, and the materials come out of the rules as the standards and the repairs say.
  */
 
 const JPEG = new Uint8Array([0xFF, 0xD8, 0xFF, 0xE0, 0, 0x10]);
@@ -59,7 +59,7 @@ describe('a Poly Haven-style lantern, end to end', () => {
     const images = [
         { uri: 'textures/Lantern_01_brass_diff_1k.jpg', name: 'Lantern_01_brass_diff' },
         { uri: 'textures/Lantern_01_brass_arm_1k.jpg', name: 'Lantern_01_brass_metallic-Lantern_01_brass_roughness' },
-        // The glass's own entry: the same JPEG, under Blender's merged name.
+        // The glass's own entry: the same JPEG, under the exporter's merged name.
         { uri: 'textures/Lantern_01_brass_diff_1k.jpg', name: 'Lantern_01_brass_diff-Lantern_01_brass_opacity' },
     ];
     const files = () => [

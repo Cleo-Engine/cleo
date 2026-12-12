@@ -3,7 +3,7 @@ import { mat4, vec3 } from 'gl-matrix';
 import { Animator } from '../src/animation/animator';
 import type { AnimatedModel, Skin } from '../src/animation/animatedModel';
 
-// Two things a Character Creator head from Sketchfab showed: a skeleton of 102 joints threw "Cannot set
+// Two things a downloaded character head showed: a skeleton of 102 joints threw "Cannot set
 // properties of undefined" the moment anything posed it (the skinning matrices were a fixed 100), and a
 // skin bound in centimetres under a 0.01 armature drew a hundred times its size, far away, until something
 // posed it, because a new animator's matrices were identities rather than its rest pose.

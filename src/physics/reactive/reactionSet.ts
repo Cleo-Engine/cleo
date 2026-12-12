@@ -5,7 +5,7 @@ import type { AnimationPose } from '../../animation/animationPose';
 // and carried on the skin (Skin.reactionSets), like the ragdoll profile; a skeleton can hold several (a soldier
 // and a civilian on the same rig) and a placed model picks one.
 //
-// Euphoria's model, in plain numbers: every joint is a MUSCLE (a spring toward the pose it is asked for, as
+// The model, in plain numbers: every joint is a MUSCLE (a spring toward the pose it is asked for, as
 // stiff as its frequency, as damped as its damping ratio, no stronger than its torque), muscles are set per
 // region of the body, and BEHAVIOURS (protect the head, brace for the ground, clutch a wound, take a step to
 // keep balance...) each own some regions for a while and tell their muscles where to go. Every number here has
@@ -103,7 +103,7 @@ export const MUSCLE_SPECS: readonly ReactionParamSpec[] = [
     p('gravityCompensation', 'Hold up', 1, 0, 1, 0.05, undefined, 'How much of their own weight the muscles hold up without sagging toward the ground.'),
 ];
 
-/** Euphoria's stiffness defaults (rad/s) as frequencies (Hz = rad/s ÷ 2π). */
+/** Common stiffness defaults (rad/s) as frequencies (Hz = rad/s ÷ 2π). */
 export const MUSCLE_DEFAULTS: Record<MuscleRegion, MuscleSettings> = {
     neck: { frequency: 2.23, damping: 1, maxTorque: 40, gravityCompensation: 1 },
     spine: { frequency: 1.75, damping: 1, maxTorque: 250, gravityCompensation: 1 },
@@ -188,7 +188,7 @@ export const BEHAVIOUR_SPECS: readonly BehaviourSpec[] = [
             p('widthMax', 'Widest step', 0.4, 0.1, 1, 0.01, 'm', 'The most it steps out to the side.'),
             p('maxSteps', 'Steps', 4, 1, 12, 1, undefined, 'How many steps it takes before it gives up and falls, if they have not caught it.'),
             p('tire', 'Tires to', 0.7, 0.1, 1, 0.01, undefined, 'The strength its legs keep with each step after the second.'),
-            p('assist', 'Help', 1, 0, 2, 0.05, undefined, 'A hand keeping the trunk upright, the hips from sinking and the body slowing over its feet while a foot is down (Euphoria\'s StayUpright and resistAcc), on top of what its legs, hips and ankles do (0: those alone).'),
+            p('assist', 'Help', 1, 0, 2, 0.05, undefined, 'A hand keeping the trunk upright, the hips from sinking and the body slowing over its feet while a foot is down, on top of what its legs, hips and ankles do (0: those alone).'),
             p('yawDamp', 'Stops turning in', 0.25, 0, 2, 0.01, 's', 'How quickly a body turning about the vertical as it steps is brought to a stop while a foot grips the ground (what a planted foot does against a twist; part of Help). 0: not at all.'),
             p('firstStep', 'First step after', 0.12, 0, 1, 0.01, 's', 'How long before the first step: a body takes about a tenth of a second to start one.'),
             p('crossMax', 'Crosses by', 0.08, 0, 0.3, 0.01, 'm', 'How far a foot may cross over the other to catch a push to the side.'),
@@ -201,7 +201,7 @@ export const BEHAVIOUR_SPECS: readonly BehaviourSpec[] = [
         poses: [], clips: [],
     },
     {
-        id: 'armsOut', label: 'Arms out', doc: 'Shoved or spun on its feet: the free arms go out to the sides to keep its balance, circling when it turns fast (Euphoria\'s bodyBalance arms and ArmsWindmill).',
+        id: 'armsOut', label: 'Arms out', doc: 'Shoved or spun on its feet: the free arms go out to the sides to keep its balance, circling when it turns fast.',
         params: [
             p('spin', 'After a turn of', 1.2, 0, 10, 0.05, 'rad/s', 'The trunk turning about the vertical faster than this as it steps to stay up (on legs that are the animation, a turn is the walk turning it: no cause), or a shove faster than Shove, puts the arms out.'),
             p('shove', 'Or a shove of', 1.2, 0, 10, 0.05, 'm/s', 'A shove at least this fast puts the arms out.'),

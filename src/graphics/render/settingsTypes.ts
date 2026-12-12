@@ -28,13 +28,13 @@ export type QualityPreset = 'low' | 'medium' | 'high' | 'ultra' | 'custom';
  * `agx` is the default. Its advantage over the ACES fit is what it does to an over-range saturated
  * colour: the inset matrix pulls the primaries in before the sigmoid, so a bright blue light
  * desaturates toward WHITE as it clips instead of skewing purple, which is the ACES fit's most
- * visible failure and the reason Godot changed its own default in 4.6.
+ * visible failure.
  *
  * `aces` is the Narkowicz fit this engine shipped before the choice existed. `neutral` is Khronos
  * PBR Neutral, which leaves in-gamut albedo untouched — what an asset or product viewer wants.
  * `none` clamps, which is how you see what the buffer actually holds.
  *
- * `agxPunchy` is AgX with Filament's Punchy look (Blender's): more contrast, and saturated colour kept
+ * `agxPunchy` is AgX with the Punchy look: more contrast, and saturated colour kept
  * rich instead of drained toward grey — a clear sky stays blue. Its input is raised so middle grey lands
  * where plain AgX puts it, so switching between the two keeps the exposure.
  */
@@ -207,7 +207,7 @@ export interface RenderSettings {
     /** Artist trim on the metered result, in stops. Positive is brighter, as on a camera. */
     exposureCompensation: number;
     /**
-     * Extra trim in stops keyed on the METERED scene EV100 (Unreal's exposure compensation curve), on
+     * Extra trim in stops keyed on the METERED scene EV100 (an exposure compensation curve), on
      * top of `exposureCompensation`. Lights keep fixed physical values; this is how an artist keeps a
      * night or a cave darker than a fully adapted eye would show it. Empty = no curve.
      */
@@ -216,8 +216,7 @@ export interface RenderSettings {
     exposureMinEV: number;
     exposureMaxEV: number;
     /**
-     * Adaptation RATES, matching Unreal's `AutoExposureSpeedUp` / `SpeedDown` in both name and meaning:
-     * higher adapts faster, and the defaults 3.0 and 1.0 are Unreal's. `Up` is the scene getting
+     * Adaptation RATES: higher adapts faster, and the defaults are 3.0 and 1.0. `Up` is the scene getting
      * brighter, which an eye handles faster than the reverse. 0 snaps instantly.
      */
     exposureSpeedUp: number;

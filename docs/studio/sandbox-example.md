@@ -1,7 +1,6 @@
 # Sandbox (the locomotion example)
 
-The Sandbox is a gray-box course with a Mixamo mannequin that moves the way Unreal's Advanced Locomotion System v4
-does. It can:
+The Sandbox is a gray-box course with a mannequin animated by motion capture. It can:
 
 - walk and jog in eight directions, facing the camera;
 - sprint in any direction, facing where it runs;
@@ -84,9 +83,8 @@ feet's detail, the stairs' ramps and the pillars).
 Each is placed once.
 
 It is edited in desktop Studio, as the project folder `examples/sandbox`
-([examples/README.md](../../examples/README.md)). Its clips are Mixamo's: the **Locomotion Pack** unarmed; the
-**Rifle 8-Way Locomotion Pack**, the **Pistol Handgun Locomotion Pack**, the **Shooter Pack** and the **Slim Shooter
-Pack** armed; *Crouch To Stand* and *Shooting* on their own.
+([examples/README.md](../../examples/README.md)). Its clips are motion capture: an unarmed locomotion set;
+rifle and pistol locomotion sets and two shooter sets armed; a crouch-to-stand and a shooting clip on their own.
 
 ## Playing
 
@@ -166,19 +164,19 @@ What each layer is for:
 
 | What you see | What does it |
 |---|---|
-| Walking and jogging relative to the camera, the body facing it, side-stepping and backpedalling | The Character (facing **Aim**, ALS's looking direction), driven by the Player Controller |
-| Changing direction without coasting on, at full speed | The Character's **Turn Friction** (8, Unreal's ground friction) |
+| Walking and jogging relative to the camera, the body facing it, side-stepping and backpedalling | The Character (facing **Aim**, the looking direction), driven by the Player Controller |
+| Changing direction without coasting on, at full speed | The Character's **Turn Friction** (8, a common ground friction) |
 | Eight directions at a walk and a jog, the legs matching the speed and the way the body really goes | The **Locomotion** blend space: Direction (`moveDir`, read from the body's travel) x Speed (the body's speed) |
 | Moving with a weapon on that weapon's own clips: walking, jogging, sprinting, crouching, turning, jumping | The states' **armed variants** (Rifle Locomotion, Pistol Idle, ...), picked by the script's `stance` (see [Moving armed](#moving-armed)) |
 | Taking a weapon out or putting it away mid-stride without missing a step | A 0.25 s cross-fade between a state and its variant, the two in one **sync group** |
-| Sprinting in any direction at 6.5 m/s, the body turned to where it runs | The script sets facing to **Velocity** while sprinting (ALS's velocity direction); the blend space has only a forward sprint |
+| Sprinting in any direction at 6.5 m/s, the body turned to where it runs | The script sets facing to **Velocity** while sprinting (the velocity direction); the blend space has only a forward sprint |
 | Setting off into a sprint | The **Start** state, the start clip sped up to the Character's acceleration |
 | Stopping from a run, off whichever foot is swinging | The **Stop** and **StopMirror** states, picked by the run's phase |
 | Reversing a sprint | The **RunTurnL/R** states: the running-turn clip's root motion turns the body |
 | Leaning the whole body into a change of direction at a jog or a sprint, and forward into a start | Three additive **lean** layers |
 | Turning in place when the camera swings more than 70 degrees away | The Character's turn request, and the turn clips' **root motion** |
 | Jump, fall, soft and hard landings | The animator, from `isJumping`, `isGrounded`, `airTime` and `verticalSpeed` |
-| A jump on the move going the way it flies, not the way the camera looks | The script turns the body to the jump's velocity through the flight (facing **None** meanwhile; ALS's in-air rotation) |
+| A jump on the move going the way it flies, not the way the camera looks | The script turns the body to the jump's velocity through the flight (facing **None** meanwhile) |
 | Crouching through a hard landing where it came down, whatever the stick says | The hard landing's **root motion**, and its state's **hold** switch |
 | Rolling out of a far fall while running, and running on | The **LandRoll** state, entered from the fall by the graph alone (`Running` and `Speed`) |
 | Looking round at the camera standing still, before turning to it | The additive **Look** layer (a blend space of look poses), and the Character's turn delay |
@@ -478,7 +476,7 @@ person and its viewmodels, the depth of field and the HUD. The NPCs' scripts ans
   (135 degrees) back, the script holds `runTurn`, with facing **None**, so the clip turns the body. It lets go once
   the body is within 30 degrees of the new way.
 - **The lean.** The sideways acceleration in the body's frame, divided by `leanAcceleration` (4 m/s²). It fades in
-  from a walk to a run and follows at `leanSpeed`, ALS's 4 per second.
+  from a walk to a run and follows at `leanSpeed`, 4 per second.
 - **The look-at.** `lookYaw` is the aim's yaw off the body (clamped to 90 degrees), `lookPitch` its pitch off
   `lookPitchRest` (the rig's resting 12 degrees, so the camera as it sits is a level look; clamped to 45), and
   `lookWeight` eases to 1 standing still and to 0 moving, at `lookSpeed`. The Look layer holds its blend space at
@@ -587,17 +585,17 @@ reverse lights come on in reverse. Each light gives the brightness it is set to 
 so they are tuned on the lights themselves; SandboxCar's **Tail Share** sets the tail lights' glow when not
 braking. The Sandbox is set at dusk, the sun 9 degrees under the horizon, so they show.
 
-**The clips** are Mixamo's: getting in and out have their ground travel
+**The clips** are motion capture: getting in and out have their ground travel
 and their yaw moved onto the Pivot joint, as root motion, and driving is held in place; each is placed so the next
-starts in the pose the last one ends in (the Mixamo driving loop sits 22 cm lower than the end of getting in). The
+starts in the pose the last one ends in (the captured driving loop sits 22 cm lower than the end of getting in). The
 clips sit the hips about 20 cm higher than this car's cushion, so getting in lowers them the rest of the way as it
 sits down, and getting out raises them as it stands up. The Seat, the Enter Point and the Exit Point are worked out
 from the clips' root motion, so the seated hips land on the cushion, the driver's back against the seat's backrest.
 That is 18 cm further back than the clips' hands reach the steering wheel from, so the hands fall short of it.
 
-**The model** is "Dirty car" by 3D Error 404 (CC-BY-4.0, Sketchfab), scaled to 0.83 of its own size, 5 m long: as
-tight round a seated driver as it goes, the head just under the roof. It is
-mirrored to left-hand drive, since the Mixamo clips get in on the driver's left.
+**The model** is a CC-BY-4.0 car (credited in [ATTRIBUTIONS.md](../../ATTRIBUTIONS.md)), scaled to 0.83 of its own
+size, 5 m long: as tight round a seated driver as it goes, the head just under the roof. It is
+mirrored to left-hand drive, since the clips get in on the driver's left.
 
 What the car does not do yet: the doors do not open (the character passes through the door), the hands do not
 reach the steering wheel (the clips are for a seat further forward; no hand IK), the driver does not lean or turn
@@ -629,7 +627,7 @@ its legs on their animation and its weapon in hand, while its upper body sways a
 (it falls, lies or gets up) the stick does nothing and the weapon is put away; foot placement, foot locking and the
 support hand's IK fade out while the body has it and back in after (on its feet they stay on). Nothing in the Sandbox has health: a body that falls always gets up. Off
 its feet it is alive: it braces as it falls, tucks when thrown from the car, and lies in the pose it came to rest
-in. Lying on its front or side it rolls onto its back, then gets up on Mixamo's *Stand Up* (the set's **Get up**
+in. Lying on its front or side it rolls onto its back, then gets up on a motion-capture stand-up (the set's **Get up**
 clip, in `/Characters/Mannequin/Animation/Clips/Get Up`), joined where the body in it starts to rise: the clip
 lies still 1.4 s first, which the character skips. The clip is turned to lie the way the body lies, and the skin
 blends from the body onto it before it plays, so the body does not turn round to meet it. A hit while it gets up
@@ -844,7 +842,7 @@ The script shows the one in the hands and hides the others.
 The grips are fitted to the motion capture's right fist: the rifle's bore runs along the line the clips hold their
 rifle on (from the right fist to the left, averaged over the walks, the runs and the aim), turned 8.8 degrees as the
 rifle was set in the hand in Studio; the long guns' aims are turned onto it. The AK-47's pistol grip sits further
-behind its trigger than Mixamo's rifle's did, so the rifle is moved forward in the hand until its grip is in the fist
+behind its trigger than the capture's rifle's did, so the rifle is moved forward in the hand until its grip is in the fist
 (the index finger lies along the frame), and the aiming idles' right hand is moved back by as much: aimed, the rifle
 is where it was, its butt at the shoulder. Three more sockets on the right hand, **Pistol Support**, **Rifle Support** and **Shotgun
 Support**, mark where the left hand holds each weapon: the pistol's grip from below, the AK-47's handguard, the
@@ -904,7 +902,7 @@ snapped across the chest as that clip changed.
   unarmed.
 - **Hand IK** keeps the left hand on the weapon: on the weapon's support socket (**Pistol Support**, **Rifle
   Support**, **Shotgun Support**), whatever the layers above do to the right arm, so the hand is on these models
-  whatever weapon Mixamo's actor held. The pistol's lets go at a sprint: its weight is `supportHand`, which the
+  whatever weapon the capture's actor held. The pistol's lets go at a sprint: its weight is `supportHand`, which the
   script eases to 0 over the 0.3 s the arms take to go over to the sprint's.
 
 **The low ready.** The **Lowered** layer is additive, over the **Lowered** bone mask (both arms, the neck and the
@@ -1105,8 +1103,8 @@ rifle's quarter turns are its own (see [Moving armed](#moving-armed)). They are 
 Locomotion and Stairs crouch when Crouching comes on, through **Crouch Down** (where the pistol kneels when it stands
 still), and Crouch stands up into Idle when it goes off.
 
-**The unarmed crouch is combined.** Mixamo has no unarmed crouch walk in the packs the Sandbox uses (its *Crouch
-Walking* holds a rifle), so each unarmed crouch clip is two:
+**The unarmed crouch is combined.** The sets the Sandbox uses have no unarmed crouch walk (their crouch walk holds a
+rifle), so each unarmed crouch clip is two:
 
 - the hips and the legs of the rifle pack's crouch clip of that direction (its idle, its walk, its turn), so the
   stride, the plants and the foot locks are motion capture;

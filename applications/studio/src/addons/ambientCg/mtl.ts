@@ -1,5 +1,5 @@
 // An ambientCG model's .mtl, made to say what Studio reads. ambientCG writes its roughness map as `map_Ns` (the
-// specular exponent's map, which Blender's exporter also uses for roughness); Studio reads roughness from the PBR
+// specular exponent's map, which some exporters also use for roughness); Studio reads roughness from the PBR
 // extension's `map_Pr` and turns `Ns` into a flat roughness instead. So a `map_Ns` naming a roughness image becomes
 // `map_Pr`, with `Pr 1` (the map carries the roughness, the factor leaves it as it is). The rest is left alone:
 // `map_Kd` and `map_bump` (its `-bm` option included) already read as colour and normal.

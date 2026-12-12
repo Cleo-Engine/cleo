@@ -18,8 +18,7 @@ A `UIRootNode` is either:
 
 ## Layout
 
-Rectangles are authored the way Unity's `RectTransform` works: an **anchor** pair against the
-parent, plus two **offsets**.
+Rectangles are authored as an **anchor** pair against the parent, plus two **offsets**.
 
 ```ts
 anchorMin: [number, number]     // 0..1 of the parent rect

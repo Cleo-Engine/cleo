@@ -5,7 +5,7 @@ import { stableHexId } from '../math';
 import { Logger } from '../logger';
 
 // AUTOLOADS: templates a game makes once, when it starts, that then live across every scene switch — a music
-// director, the player's inventory, a quest log, a pause menu. Godot's autoload singletons.
+// director, the player's inventory, a quest log, a pause menu.
 //
 // The project names them (Options ▸ Project ▸ Published game ▸ Autoloads); the host running the game (Studio's Play,
 // the published player, a NetSync host) hands each scene it starts to `bringAutoloads`. The first time they are

@@ -33,8 +33,8 @@ const MorphRow = memo(function MorphRow({ name, value, held, onSet, onReset }: R
 })
 
 /**
- * The slider rows of a Morphs section, mounted a page at a time as the list scrolls: a Character Creator head
- * has hundreds of morphs, and mounting every slider at once made the section slow to open.
+ * The slider rows of a Morphs section, mounted a page at a time as the list scrolls: a head can have hundreds of
+ * morphs, and mounting every slider at once made the section slow to open.
  */
 export default function MorphRowList(props: {
   /** The rows to list, already filtered. */

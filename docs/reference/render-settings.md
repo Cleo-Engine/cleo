@@ -69,7 +69,7 @@ Game.updateRenderSettings(settings: Partial<RenderSettings>): void
 | `exposureMaxEV` | `number` | `17.0` | Upper clamp on metered EV100. |
 | `exposureSpeedUp` | `number` | `3.0` | Adaptation rate as the scene gets brighter. `0` snaps. |
 | `exposureSpeedDown` | `number` | `1.0` | Adaptation rate as it gets darker. |
-| `toneMapper` | `ToneMapper` | `'agx'` | `'agx' \| 'agxPunchy' \| 'aces' \| 'neutral' \| 'none'`. `'agxPunchy'` is AgX with Blender's Punchy look: more contrast and saturation, middle grey unchanged. |
+| `toneMapper` | `ToneMapper` | `'agx'` | `'agx' \| 'agxPunchy' \| 'aces' \| 'neutral' \| 'none'`. `'agxPunchy'` is AgX with a punchy look: more contrast and saturation, middle grey unchanged. |
 | `saturation` | `number` | `1.0` | Final saturation trim; `1` is untouched. |
 | `colorGradingLut` | `string \| null` | `null` | Texture id of a grading LUT. `null` = no LUT. |
 | `colorGradingIntensity` | `number` | `1.0` | How far toward the LUT the image is pulled. |

@@ -5,8 +5,8 @@ import { downloadedFile } from './download'
 // gives them: the model importer bundles them into one model and finds each texture by the path its file names.
 //
 // The ZIP comes from a server, so every entry's path is checked before it is used (no `..`, no absolute path, no
-// drive, no URL), as Sketchfab's own Blender add-on does, and its size is counted while it is unpacked: a ZIP
-// claiming more than the cap is refused rather than filling memory.
+// drive, no URL), and its size is counted while it is unpacked: a ZIP claiming more than the cap is refused rather
+// than filling memory.
 
 export interface UnzipOptions {
   /** The folder every file goes under (the asset's id). */

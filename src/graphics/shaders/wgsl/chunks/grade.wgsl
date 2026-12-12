@@ -20,10 +20,9 @@ const TONE_NONE: i32 = 3;
 const TONE_AGX_PUNCHY: i32 = 4;
 
 // ---------------------------------------------------------------------------------------------
-// AgX — Troy Sobotka's curve, Filament's polynomial fit; the same operator Godot 4.6 and three.js
-// ship. Its point over the ACES fit is what it does to a bright saturated colour: the inset matrix
-// pulls the primaries in before a per-channel sigmoid, so an over-range blue desaturates toward
-// WHITE as it clips instead of skewing toward purple.
+// AgX — Troy Sobotka's curve, Filament's polynomial fit. Its point over the ACES fit is what it does to
+// a bright saturated colour: the inset matrix pulls the primaries in before a per-channel sigmoid, so an
+// over-range blue desaturates toward WHITE as it clips instead of skewing toward purple.
 //
 // The matrices are COLUMN-major, exactly as the `mat3(vec3, vec3, vec3)` they were transcribed
 // from: each vec3 below is a column. A transposed inset still renders a picture — with wrong hues,
@@ -95,7 +94,7 @@ fn agx(hdr: vec3<f32>) -> vec3<f32> {
 }
 
 // ---------------------------------------------------------------------------------------------
-// AgX Punchy — AgX with Filament's AgxLook::PUNCHY (Blender's "Punchy" look): an ASC CDL on the
+// AgX Punchy — AgX with Filament's AgxLook::PUNCHY: an ASC CDL on the
 // sigmoid's output, power 1.35 and saturation 1.4, so saturated colours stay rich instead of draining
 // toward grey. A clear sky is the case it is for: plain AgX turns a Rayleigh blue steel-grey.
 //

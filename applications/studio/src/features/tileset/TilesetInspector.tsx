@@ -646,7 +646,7 @@ function withoutTerrain(asset: TilesetAsset, setId: number): TilesetAsset {
 }
 
 /**
- * Auto-tile terrains, authored on the atlas the way Godot paints them: with a terrain's bits being painted, a click on
+ * Auto-tile terrains, authored on the atlas: with a terrain's bits being painted, a click on
  * a tile's middle adds it to the terrain, and clicks on its sides and corners say which of its neighbours are the same
  * terrain. The rules the painter reads follow from the tiles.
  */

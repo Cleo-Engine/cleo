@@ -11,9 +11,9 @@ Reactions run on the **Jolt** physics backend only, the default (see [Physics ba
 cannon-es or Rapier characters do not react, and the Reactions tab shows a warning above its controls, every one
 of them off.
 
-The model is the one behind NaturalMotion's Euphoria (used by Rockstar's games) and similar systems:
-muscles per body region, reflexes called **behaviours** that run when their moment comes, and the
-animation the character was playing as the pose the muscles reach for. The
+The model is the one behind the best-known commercial reactive-ragdoll systems: muscles per body region,
+reflexes called **behaviours** that run when their moment comes, and the animation the character was playing
+as the pose the muscles reach for. The
 [Reactive ragdolls reference](../reference/reactive-ragdolls.md) covers that background and its sources;
 [Reactions (scripting)](../scripting/reactions.md) covers what a script can ask of a body.
 
@@ -62,8 +62,8 @@ the ground far from its pose gives way to it.
 ### On its feet: physical animation
 
 A character flinching or staggering is never taken out of the game: it keeps its Collider and its control, so
-it goes on walking, running, aiming and firing while it reacts. It is the model of Unreal's Physical Animation
-and of PuppetMaster, on Jolt's ragdoll tools:
+it goes on walking, running, aiming and firing while it reacts. It is physical animation, on Jolt's ragdoll
+tools:
 
 - **The legs and hips are the animation's.** They are kinematic bodies moved every step to where the animation
   has them (`PhysicsBody.setType`, Jolt's kinematic motion), so they push what they meet and nothing pushes them,
@@ -161,7 +161,7 @@ same on a light body as on a heavy one.
 | **Strength** | The most the muscles can push with, in N·m for a 70 kg body (heavier bodies scale it up): what a fall or a hit overpowers. |
 | **Hold up** | How much of their own weight the muscles hold up, 0 to 1. Below 1 a limb sags toward the ground. |
 
-The defaults are Euphoria's stiffnesses (in rad/s, divided by 2π for Hz):
+The defaults are the stiffnesses the best-known behaviour system uses (in rad/s, divided by 2π for Hz):
 
 | Region | Stiffness | Strength |
 |---|---|---|
@@ -226,11 +226,11 @@ what the animation does.
 | Setting | What it does |
 |---|---|
 | **Weakness** | How much strength the struck part keeps at first, 0 to 1 (1 is none lost). On its feet only that part weakens. |
-| **Recover in** | How long the struck part takes to get its strength back. A round on a part still weak adds to its weakness rather than starting it over (Euphoria's looseness). |
+| **Recover in** | How long the struck part takes to get its strength back. A round on a part still weak adds to its weakness rather than starting it over. |
 | **Weakest** | The least strength a struck part keeps however many rounds land on it, 0 to 1. |
 | **Tracking** | How firmly, in Hz, the upper body follows the animation while the character stands (the arms a little less, the hands less again). |
 | **Tracking strength** | The muscles' strength while it stands, as a multiple of the set's **Strength**. |
-| **Follow spin** | How much of the animation's own turning (smoothed) the muscles are given to follow, 0 to 1: less keeps a fast layer's jerk out of them (Euphoria's angVelScale). |
+| **Follow spin** | How much of the animation's own turning (smoothed) the muscles are given to follow, 0 to 1: less keeps a fast layer's jerk out of them. |
 | **Kick** | The most of a hit's impulse, in N·s, the struck part takes while the character stands; the whole hit still decides whether it stumbles or falls. |
 | **Snap** | An extra jolt to the spine and neck, away from the hit. |
 | **Reach after** | How long before a hand goes to the wound: a deliberate move, about 0.15 s or more after the hit. |
@@ -259,7 +259,7 @@ what the animation does.
 
 A wounded arm is not used to reach: the other hand goes to it, across the body if it has to.
 
-**Where it lands decides how it reacts** (Euphoria's shot behaviours). Every hit is read as one of six zones:
+**Where it lands decides how it reacts.** Every hit is read as one of six zones:
 the **head** (the neck goes loose and comes back over 0.4 s, the snap is the neck's), the **chest** (it spins the
 way the hit pushed the side it struck, and the spine bows in pain), the **gut** (it folds over the wound), the
 **back** (a hit from behind arches it), an **arm** (the arm goes loose, the trunk turns with it, the other hand
@@ -271,7 +271,7 @@ it: a bad one stays longer (its hand, its pain), and of the four wounds kept the
 
 ### Stagger
 
-Knocked back but on its feet: it steps to stay up, as Euphoria's balancer does. Its legs are the physics' for
+Knocked back but on its feet: it steps to stay up, as a person does. Its legs are the physics' for
 the stagger (on their muscles, not the animation's), and it takes short, quick steps, the first after **First step
 after**: each one aimed where the body will be **Looks ahead** from now, no longer than **Step length**, a foot
 lifting **Step height** and landing in **Step time**. It steps with whichever foot catches it best (where the capture
@@ -301,7 +301,7 @@ its walk still turns and aims it. Turning the behaviour off makes every hit that
 | **Widest step** | The most it steps out to the side, in metres. |
 | **Steps** | How many steps it takes before it gives up and falls, if they have not caught it. |
 | **Tires to** | The strength its legs keep with each step after the second (0.7: 70% of the step before). |
-| **Help** | A hand keeping the trunk upright, the hips from sinking and the body slowing over its feet while a foot is down (Euphoria's StayUpright and resistAcc), on top of what its legs do (0: those alone). |
+| **Help** | A hand keeping the trunk upright, the hips from sinking and the body slowing over its feet while a foot is down, on top of what its legs do (0: those alone). |
 | **Stops turning in** | How quickly a body turning about the vertical as it steps comes to a stop while a foot grips the ground, in seconds (part of **Help**; 0: not at all). |
 | **Falls above** | A shove faster than this (m/s) knocks it straight down: no step could catch it. |
 | **Falls past** | How far, in radians, the trunk may lean from upright before it falls. |
@@ -319,7 +319,7 @@ its velocity times √(height ÷ g)). Scripts read the steps on `reactions.balan
 ### Arms out
 
 Shoved, or its trunk turning fast as it steps to stay up: the free arms go out to the sides to keep its balance, and
-circle when it turns faster still (Euphoria's bodyBalance arms out and ArmsWindmill). A turn on legs that are the
+circle when it turns faster still. A turn on legs that are the
 animation's is its walk turning it (running off, facing something) and puts no arms out. A hand on a weapon stays
 there, and a hand holding a wound holds it.
 
@@ -513,8 +513,8 @@ it lies flat), and placed where the body lies. The clip is joined where the body
 motion-capture get-up often lies still a second or more first, and played from its first frame the character would
 lie there as though nothing were happening. It waits on that frame for **Blend** while the skin blends from the
 body onto it, and plays. Without clips the strings lift the body back onto the animation it was playing,
-which works but looks like a puppet; Mixamo's "Getting Up" (face down) and "Stand Up" (face up) imported onto the
-skeleton work well. A character whose **Gets up** is off, or that is dead or knocked out, stays down.
+which works but looks like a puppet; motion-capture get-ups from face down and from face up, imported onto the
+skeleton, work well. A character whose **Gets up** is off, or that is dead or knocked out, stays down.
 
 A hit or a shove while it gets up stops the clip: it staggers if it was up far enough, and falls if not.
 

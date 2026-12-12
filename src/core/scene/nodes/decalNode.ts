@@ -22,7 +22,7 @@ export type DecalPattern = 'material' | 'radial';
  *
  * `power` is `pow(1 - t, exponent)` — the terrain brush's classic `soft` curve when `exponent` is
  * `brushFalloffExponent(falloff)`. The other four are the band curves of `curveWeight` in
- * terrain/sculpt.ts (the Unreal/Unity convention): full weight over the inner `1 - falloff` of the
+ * terrain/sculpt.ts: full weight over the inner `1 - falloff` of the
  * radius, then `smooth` (smoothstep), `linear`, `sphere` (a quarter circle) or `tip` (its inverse)
  * down to 0 at the rim.
  */
@@ -36,8 +36,7 @@ export const DECAL_RADIAL_CURVES: readonly DecalRadialCurve[] = ['power', 'smoot
 
 /**
  * The surface attributes a decal writes. Grouped the way the renderer's decal buffer is: `surface` is
- * roughness, metallic and ambient occlusion together, which share ONE coverage channel exactly as
- * Unreal's DBufferC does.
+ * roughness, metallic and ambient occlusion together, which share ONE coverage channel.
  */
 export interface DecalAffects {
     albedo: boolean;
@@ -228,8 +227,7 @@ const color = (v: unknown, fallback: DecalColor): DecalColor =>
         : [fallback[0], fallback[1], fallback[2], fallback[3]];
 
 /**
- * A decal volume: an oriented box that projects a material onto every surface inside it, the way
- * Unreal's DecalActor and HDRP's DecalProjector do.
+ * A decal volume: an oriented box that projects a material onto every surface inside it.
  *
  * ## The box
  *
@@ -351,7 +349,7 @@ export class DecalNode extends Node {
     /**
      * How the decal fades on surfaces turned away from the projector, 0..1: the weight is
      * `smoothstep(0, angleFade, dot(surfaceNormal, decalUp))`. 0 disables the test entirely — the
-     * decal then also lands on walls and back faces inside the box, as Unreal's does by default.
+     * decal then also lands on walls and back faces inside the box.
      */
     public get angleFade(): number { return this._angleFade; }
     public set angleFade(v: number) { this._angleFade = clamp01(v); }

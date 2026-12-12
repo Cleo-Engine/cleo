@@ -387,8 +387,7 @@ export class Scene {
 
     /**
      * Whether particle systems simulate while Studio is AUTHORING this scene (play mode and a
-     * published game always simulate). The viewport's "Preview particles" toggle; on by default, like
-     * Niagara's realtime viewport.
+     * published game always simulate). The viewport's "Preview particles" toggle; on by default.
      */
     public particlePreview: boolean = true;
 

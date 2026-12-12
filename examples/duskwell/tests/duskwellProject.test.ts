@@ -15,7 +15,7 @@ import type { UIButtonNode, UIListNode, UISliderNode, UITextNode } from 'cleo';
 /** A controller JSON's controlled node: `controlledId`, or `possessedId` in files saved before the rename. */
 const controlledIdOf = (j: any): string | null => j?.controlledId ?? j?.possessedId ?? null;
 
-// The Duskwell example: a 2D metroidvania slice on the flat 2D frame,
+// The Duskwell example: a 2D action-platformer slice on the flat 2D frame,
 // the 2D physics and the sprite clips. Most of what can go wrong with it does not fail loudly -- a scene
 // not marked 2D draws through the 3D frame, a tilemap with its 3D colliders on builds a box per rock
 // cell, a script id that resolves to nothing leaves the player standing, a pit a plain jump clears

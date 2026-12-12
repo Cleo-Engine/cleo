@@ -98,7 +98,7 @@ export function nonNegativeOr(v: unknown, fallback: number): number {
 // =================================================================================================
 
 /**
- * Blender's roughness from a Phong exponent: 1 - sqrt(Ns / 1000), Ns clamped to 0..1000. How an OBJ's `Ns` and a
+ * Roughness from a Phong exponent: 1 - sqrt(Ns / 1000), Ns clamped to 0..1000. How an OBJ's `Ns` and a
  * Blinn-Phong `shininess` become PBR roughness (shininess 32 gives about 0.82).
  */
 export function roughnessFromShininess(ns: number): number {

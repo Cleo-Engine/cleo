@@ -772,7 +772,7 @@ Raymarched clouds. Option groups: **shape** (`coverage`, `density`, `cloudType`,
 
 ### DecalNode — `'decal'`
 
-A decal volume, the way Unreal's DecalActor and HDRP's Decal Projector work: an oriented box that
+A decal volume: an oriented box that
 projects a material onto every surface inside it. A decal has no geometry of its own. It takes the
 shape of whatever it overlaps, so a scorch mark wraps over a kerb and a painted line follows the
 terrain.
@@ -792,7 +792,7 @@ where it lies inside the box **and** faces the projector.
 | `sortOrder` | `0` | Integer. Where decals overlap, higher lands on top. Ties break by id, never by distance. |
 | `angleFade` | `0.3` | Fade on surfaces turned away from the projector: the weight is `smoothstep(0, angleFade, dot(N, boxY))`, where `boxY` is the box's own +Y axis. `0` disables the test, and the decal then lands on walls and back faces inside the box too. |
 | `depthFade` | `0.2` | Feather toward the box's top and bottom faces, as a fraction of its half-height. `0` is a hard cut. |
-| `affects` | all `true` | `{ albedo, normal, surface, emissive }`. `surface` is roughness, metallic and AO under **one** coverage, as in Unreal's DBufferC. |
+| `affects` | all `true` | `{ albedo, normal, surface, emissive }`. `surface` is roughness, metallic and AO under **one** coverage. |
 | `receivers` | `'all'` | `'terrain'` keeps the decal off everything but landscapes. Either way it keeps off a surface whose material has `receiveDecals: false`. See below. |
 | `pattern` | `'material'` | `'radial'` draws the procedural gradient in `radial` instead of the material. |
 | `radial` | see below | The gradient's parameters. The setter accepts a `Partial`. |
@@ -1274,7 +1274,7 @@ and `splashTemplate`, when set, is instantiated at the surface where something e
 ## UI
 
 Fifteen types. Screen-space UI **ignores `Node.position` / `rotation` / `scale` entirely** — layout
-is an anchor pair plus two offsets, as in Unity's `RectTransform`. Only a world-space `UIRootNode`
+is an anchor pair plus two offsets. Only a world-space `UIRootNode`
 uses the node transform. UI is also the only node family that persists `visible`.
 
 Authored properties shared by every UI node: `anchorMin`, `anchorMax`, `offsetMin`, `offsetMax`,

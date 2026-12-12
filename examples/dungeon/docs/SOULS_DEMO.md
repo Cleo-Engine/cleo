@@ -1,8 +1,8 @@
-# Dungeon — the souls-like example game
+# Dungeon — the action RPG example game
 
-*Dungeon* is the engine's example game: a souls-like in a three-level torch-lit dungeon. The mechanics are
+*Dungeon* is the engine's example game: an action RPG in a three-level torch-lit dungeon. The mechanics are
 all real; the characters are not final art. The enemies are the engine's mannequin and scanned characters
-in tinted materials, the player a scanned knight, and the combat clips are Mixamo motions plus a few
+in tinted materials, the player a scanned knight, and the combat clips are motion capture plus a few
 procedural stubs. The level is real content — a medieval dungeon structure, chunked, with box colliders,
 torches and fire pits, cages, bookcases and racked weapons. This document covers how the game works and how
 to replace each placeholder with final art from inside Studio, without touching a script.
@@ -393,7 +393,7 @@ while it is locked on, while any enemy is engaged with it (`SoulsEnemy.engagedWi
 
 ### Clips the player uses
 
-**The combat clips are Mixamo downloads.** These come from `build/animations/`:
+**The combat clips are motion capture.** These come from `build/animations/`:
 - the straight sword and greatsword movesets, the roll (Standing Dive Forward), the heavy hit reaction and the
   player death;
 - sheathe and draw;
@@ -631,7 +631,7 @@ Blinn-Phong, Cel, forward custom materials and transparent surfaces, and the who
 renderer runs forward (`graphics.deferred: false`). The decal box is shallow (0.4 m) so a body standing in
 the pool only gets its boots painted.
 
-See [SOULS_FEATURE_MATRIX.md](SOULS_FEATURE_MATRIX.md) for which engine features and which souls-like
+See [SOULS_FEATURE_MATRIX.md](SOULS_FEATURE_MATRIX.md) for which engine features and which action RPG
 features this demo uses, and what is missing.
 
 ## 10. UI widgets
@@ -663,13 +663,13 @@ stay. A missing widget is simply skipped.
 ### 11.1 Import a character model
 
 1. In the Assets panel, choose **+ Add ▸ Import Files…** (or drop the `.fbx` / `.glb` on the panel).
-2. In the review modal, enable **Normalize scale** if the model is not in metres, then confirm. A Mixamo
-   character comes in several parts (body, clothes, hair): **Merge sub-meshes into a single mesh** makes
+2. In the review modal, enable **Normalize scale** if the model is not in metres, then confirm. A character
+   often comes in several parts (body, clothes, hair): **Merge sub-meshes into a single mesh** makes
    it one model with one material per part, which is what the character scripts expect.
 3. You get a `.model` asset, its materials, and a `.rig` for its skeleton.
 
-Textures embedded in the `.fbx` (Mixamo embeds them) are found automatically: the review modal says
-"All referenced textures are present". A 120 MB Mixamo character imports in well under a minute, in the
+Textures embedded in the `.fbx` are found automatically: the review modal says
+"All referenced textures are present". A 120 MB character imports in well under a minute, in the
 background; most of that is the converter itself.
 
 **A Mixamo character on the mannequin's animations.** Mixamo rigs name their bones `mixamorig:Hips`,

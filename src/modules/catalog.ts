@@ -13,8 +13,8 @@
 // models it draws (`materialTypes`), the render settings that switch it on and the engine names a script
 // imports from 'cleo' (`apiNames`).
 //
-// Modelled on Godot's build profiles (disabled classes and build options, detected from the project), with
-// the compile step replaced by choosing from what the player was built with.
+// A build profile, in effect (disabled classes and build options, detected from the project), with the compile
+// step replaced by choosing from what the player was built with.
 
 export type FeatureGroup = 'rendering' | 'world' | 'effects' | '2d' | 'simulation' | 'gameplay' | 'cinematic' | 'platform';
 

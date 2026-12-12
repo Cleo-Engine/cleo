@@ -1122,7 +1122,7 @@ for (const preset of FX_PRESETS) (preset as Preset<FxParams>).description ??= PR
 // and shredding for fires; condensation for steam; the blast for explosions; settling and ground drag for dust;
 // diffusion, albedo, powder and sky occlusion for every smoke. From the research pass (docs/creator/fx.md,
 // References): flames nearly transparent (only soot hides what is behind them) and brighter than the smoke;
-// chromatic, warm smoke extinction (Pyro's suggested absorption colour); fire dimmed inside dense soot; glow only
+// chromatic, warm smoke extinction; fire dimmed inside dense soot; glow only
 // from the hot core; smooth tricubic sampling with a little contrast; turbulence on the smoke as well as the hot
 // gas, with a finer octave. The gas presets' values were generated (build/probe/scale/generate.ts) from the
 // format-2 presets scaled by Froude similarity to their real-world sizes, with the standards of

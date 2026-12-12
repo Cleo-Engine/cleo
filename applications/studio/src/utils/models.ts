@@ -705,7 +705,7 @@ function sameTransform(a: Node, b: Node): boolean {
 /**
  * Bring an imported model whose file places it far from the origin back to it — the import modal's plain
  * and merge-only paths, which (unlike separate/grouped) used to keep the file's layout verbatim. A
- * Sketchfab export routinely bakes its scene placement into the root matrix: a 20 m pine sat 365 m below
+ * downloaded model routinely bakes its scene placement into the root matrix: a 20 m pine sat 365 m below
  * and 367 m away, so its model tab and every placement showed nothing.
  *
  * Only when the origin lies OUTSIDE the bounds: a model authored around its own pivot (a character

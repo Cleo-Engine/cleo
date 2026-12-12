@@ -1,5 +1,5 @@
-// A minimal OpenEXR writer: one 32-bit float channel, uncompressed scanlines, single part. What Houdini,
-// Gaea, World Machine and Blender read a float heightmap from, with no 16-bit quantisation and the
+// A minimal OpenEXR writer: one 32-bit float channel, uncompressed scanlines, single part. What terrain
+// generators and 3D packages read a float heightmap from, with no 16-bit quantisation and the
 // heights in true metres. Written by hand (the format's header is a handful of typed attributes) so the
 // bytes are a pure function of the data, like core/png.ts.
 

@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { jointIdsOf, strongestInfluences } from '../src/animation/jointInfluences';
 
-// The skinned shaders read four influences a vertex. A glTF of a Character Creator or Daz figure gives eight on its
+// The skinned shaders read four influences a vertex. A glTF of a high-detail character figure gives eight on its
 // face and hands (JOINTS_1 / WEIGHTS_1); reading only the first four handed those vertices to the wrong bones.
 
 describe('strongestInfluences', () => {

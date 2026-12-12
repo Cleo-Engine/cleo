@@ -1,5 +1,5 @@
-// TileMax (UE5): each output texel covers one KxK tile of the velocity buffer and keeps the velocity
-// with the largest magnitude in that tile.
+// TileMax (McGuire et al., 2012): each output texel covers one KxK tile of the velocity buffer and keeps
+// the velocity with the largest magnitude in that tile.
 //
 // The velocity buffer is raw (see chunks/motionBlurShutter.wgsl), so the shutter scale and the
 // one-tile clamp are applied HERE, per texel, before the magnitude compare. Scaling after the compare

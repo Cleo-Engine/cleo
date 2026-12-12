@@ -695,7 +695,7 @@ the character's own. Each vertex keeps at most four bones.
 
 Once its weights are made (or painted), the character is a rigged model in its own right. **Download .glb** saves
 it as a skinned `.glb` (`<name>.rigged.glb`): the model as it stands here (upright, in metres, on the floor), its
-skeleton with Mixamo's bone names, its weights and its own materials and textures, for Blender or another engine.
+skeleton with Mixamo's bone names, its weights and its own materials and textures, for a 3D tool or another engine.
 The same file goes to Studio with the character (see [In the Editor](#in-the-editor)).
 
 ### Test motion

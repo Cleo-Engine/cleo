@@ -711,7 +711,7 @@ the template point at the copy's own parts.
 ### Editable children
 
 **Editable children** (in the tree's right-click menu on a placed copy, and in the template-instance banner) opens one
-copy's inside for editing in the scene, as in Godot:
+copy's inside for editing in the scene:
 
 - every node inside it shows in the tree and can be selected in the viewport;
 - their properties, transforms, materials, colliders and scripts can be edited;

@@ -5,8 +5,8 @@
 //           times, lit from the frame's right, top and back and from its left, bottom and front, into two
 //           atlases (positive: R right, G top, B back, A coverage; negative: R left, G bottom, B front,
 //           A emission). Here each light's direction, in the sprite's own frame, picks and blends three of
-//           the six by the squares of its components (they sum to 1), which is Unity VFX Graph's six-way
-//           lighting and what EmberGen and Houdini export for: self-shadowing, back-lit glow and thick
+//           the six by the squares of its components (they sum to 1), which is six-way lighting, the
+//           format flipbook simulation tools export for: self-shadowing, back-lit glow and thick
 //           cores, all baked, relit from any direction at the cost of two texture reads.
 //   mode 2  SURFACE MAPS (liquids). The texture is the base colour; a tangent-space normal map (OpenGL)
 //           and an ORM map shade it as a surface: diffuse plus GGX highlights.

@@ -1,10 +1,10 @@
 // Colour decals — the two passes that paint a decal onto the IMAGE rather than into the G-buffer.
 //
-//   mode 0, EMISSIVE: after lighting, additively, into the lit scene buffer. Unreal renders decal
-//     emissive the same way, in its own post-lighting pass. Because it reads the full opaque depth
-//     snapshot (deferred AND forward opaques), emissive reaches every opaque surface — including the
-//     forward-shaded Default and Cel materials the G-buffer path cannot. Output alpha is irrelevant:
-//     the renderer's blend leaves the scene buffer's alpha (the bloom mask) untouched.
+//   mode 0, EMISSIVE: after lighting, additively, into the lit scene buffer, in a post-lighting pass
+//     of its own. Because it reads the full opaque depth snapshot (deferred AND forward opaques),
+//     emissive reaches every opaque surface — including the forward-shaded Default and Cel materials
+//     the G-buffer path cannot. Output alpha is irrelevant: the renderer's blend leaves the scene
+//     buffer's alpha (the bloom mask) untouched.
 //   mode 1, OVERLAY: editor chrome, into the overlay layer after the post chain — the landscape brush.
 //     Straight-alpha colour with coverage alpha, for the overlay's `OVERLAY_BLEND`. Unlit and
 //     exposure-independent, like every other piece of chrome.

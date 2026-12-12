@@ -56,8 +56,8 @@ export interface ParticleSystemDef {
     version: number;
     emitters: EmitterDef[];
     /**
-     * Fixed local-space bounds every particle is assumed to stay inside, for culling and selection —
-     * the Niagara model. GPU particles are never read back, so the bounds cannot be measured per frame.
+     * Fixed local-space bounds every particle is assumed to stay inside, for culling and selection.
+     * GPU particles are never read back, so the bounds cannot be measured per frame.
      */
     bounds: { center: [number, number, number]; extents: [number, number, number] };
     /** Level of detail by camera distance. See {@link ParticleLod}. */

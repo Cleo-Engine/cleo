@@ -1,4 +1,4 @@
-// The World graph read as a LAYER STACK, the way Photoshop, Gaea's Layers mode or Unreal's landscape edit layers
+// The World graph read as a LAYER STACK, the way layer-based terrain editors
 // show a terrain: a base at the bottom and, above it, each step that changes the height in order. The graph stays the
 // one source of truth: the stack is read from it (layersOf) and every edit here rewires its edges (insertLayer,
 // moveLayer, removeLayer, setLayer*), so the Graph tab always shows what the Layers tab made, and the other way round.

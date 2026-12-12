@@ -33,7 +33,7 @@ Logger.
 
 ## Signing in
 
-Downloads go through your own Sketchfab account, with its API token, the way Sketchfab's own Blender add-on does it.
+Downloads go through your own Sketchfab account, with its API token.
 
 1. Sign in on sketchfab.com and open **Settings ▸ Password & API** (the sign-in window links there).
 2. Copy the **API token** and paste it into Studio's sign-in window.

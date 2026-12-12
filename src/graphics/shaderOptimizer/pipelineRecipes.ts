@@ -8,7 +8,7 @@
  * driver), and the renderer builds one the first time a draw needs a new combination of program, cull
  * mode, targets, blend and depth state. That is the classic PSO hitch, and the classic fix is the one
  * here: record every combination a play-through produces, ship the list with the game, and build them all
- * asynchronously while the loading screen is up (Unreal's bundled PSO cache works the same way).
+ * asynchronously while the loading screen is up.
  *
  * A recipe holds no shader source — only the program's NAME and the fixed-function state — so the list
  * is small, and it stays valid across engine rebuilds that change shader code: the warm-up looks the

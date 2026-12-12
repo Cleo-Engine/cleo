@@ -19,7 +19,7 @@ const DOCS = 'studio/ui';
 
 /**
  * One side of the rect on one axis: an inset from that edge on a stretched axis, else a position or a size. On a
- * pinned axis the position is where the PIVOT sits, from the anchor (Unity's anchored position): with the pivot at the
+ * pinned axis the position is where the PIVOT sits, from the anchor (an anchored position): with the pivot at the
  * centre, `0` centres the element on its anchor. A new size keeps the pivot where it is. The stored offsets are the
  * rect's corners either way, so nothing saved changes meaning.
  */

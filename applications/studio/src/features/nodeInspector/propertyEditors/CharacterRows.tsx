@@ -15,9 +15,9 @@ import { openNewAnimatorDialog } from '../../characterAnimation/newAnimatorStore
 // What a CHARACTER decides for itself, under its Skeleton: everything else about its animation and its ragdoll
 // is the skeleton's (the rig's clips, animators, blend spaces, ragdoll profile), authored in the Skeleton part.
 //
-// - **Animator**: which machine this character runs, its own or a shared Animator (Unity's Animator
-//   Controller, Unreal's Anim Blueprint), and when shared, the clips it swaps for this character only. Either
-//   way the node holds a resolved copy (that is what plays and what ships); `controllerId` is where it came from.
+// - **Animator**: which machine this character runs, its own or a shared Animator asset, and when shared, the
+//   clips it swaps for this character only. Either way the node holds a resolved copy (that is what plays and
+//   what ships); `controllerId` is where it came from.
 // - **Ragdoll**: how heavy this character falls and how hard it is pushed (ModelNode.ragdollConfig). Which
 //   bodies and joints it falls with is the skeleton's ragdoll profile.
 // - **Reactions**: which of the skeleton's reaction sets it takes hits and falls with, how strong and how healthy

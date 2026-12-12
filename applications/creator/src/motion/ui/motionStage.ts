@@ -178,7 +178,7 @@ export class MotionStage {
       : (await parseRigged(source)).models;
     this.clear();
     const skin = (loaded.find(l => (l.model as AnimatedModel).skin)?.model as AnimatedModel | undefined)?.skin;
-    if (!skin) throw new Error('This model has no skeleton, so it cannot be posed: rig it first (Mixamo rigs a humanoid for free), then add it again.');
+    if (!skin) throw new Error('This model has no skeleton, so it cannot be posed: rig it first (in Rig mode), then add it again.');
     const root = new Node(PREFIX + 'character');
     for (const { name, model, transform, bone } of loaded) {
       const node = new ModelNode(name, model);
@@ -196,7 +196,7 @@ export class MotionStage {
     this.root = root;
     this.skin = skin as unknown as SkinLike;
     this.rig = buildRig(this.skin, slots);
-    // A model authored in centimetres (most Sketchfab and many Mixamo exports without an armature scale)
+    // A model authored in centimetres (many exports converted from FBX, without an armature scale)
     // would stand a hundred metres tall here: shown at a hundredth. Display only -- poses, the bake and
     // the export stay in the model's own units.
     const lo = [0, 1, 2].map(k => Math.min(...this.rig!.restModel.pos.map(p => p[k])));

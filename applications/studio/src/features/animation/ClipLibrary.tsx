@@ -129,7 +129,7 @@ export default function ClipLibrary() {
             onKeyDown={e => { if (e.key === 'Escape') setQuery('') }} />
         </div>
         <FileButton variant='ghost' size='sm' multiple accept={ANIMATION_IMPORT_ACCEPT} onFiles={importFiles}
-          title='Import clips from glTF, GLB or FBX files (Mixamo works): each is matched to this skeleton, and you check the match'>Import…</FileButton>
+          title='Import clips from glTF, GLB or FBX files: each is matched to this skeleton, and you check the match'>Import…</FileButton>
         <Popover trigger={<span className='text-ui'>Link…</span>} triggerClassName='px-1.5 py-0.5 rounded hover:bg-control text-muted hover:text-fg'
           title='Link an animation already in the project to this skeleton' className='w-[300px] p-1.5'>
           {() => <AnimationAssetPicker rigId={rig.id} />}

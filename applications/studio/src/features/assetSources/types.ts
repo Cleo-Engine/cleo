@@ -1,11 +1,11 @@
-// The asset-source contract: an online asset library Studio browses, downloads from and imports, the way
-// Unreal's Bridge (Megascans) and Fab do. A source is brought by an addon (AddonContributions.assetSources): the
-// addon only answers these calls, and everything else is Studio's (features/assetSources): the browser in
-// the addon's dock tab, the drag onto the viewport or the Assets explorer, the download with its progress card,
-// the import (the model import wizard for models), placing the result, and the provenance each imported asset
-// keeps. The sources are addons in src/addons, which see this contract through src/addons/api: Poly Haven is the
-// first; Sketchfab the second, whose downloads need the user's own account and whose assets each carry their own
-// license; ambientCG the third, whose servers only the desktop app can reach (AddonNetwork).
+// The asset-source contract: an online asset library Studio browses, downloads from and imports. A source is
+// brought by an addon (AddonContributions.assetSources): the addon only answers these calls, and everything else
+// is Studio's (features/assetSources): the browser in the addon's dock tab, the drag onto the viewport or the
+// Assets explorer, the download with its progress card, the import (the model import wizard for models), placing
+// the result, and the provenance each imported asset keeps. The sources are addons in src/addons, which see this
+// contract through src/addons/api: Poly Haven is the first; Sketchfab the second, whose downloads need the user's
+// own account and whose assets each carry their own license; ambientCG the third, whose servers only the desktop
+// app can reach (AddonNetwork).
 
 /**
  * What a source offers: models (imported through the model import wizard), PBR materials, HDRI skies, and prefabs

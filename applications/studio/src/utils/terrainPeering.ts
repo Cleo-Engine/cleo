@@ -1,7 +1,7 @@
 import { autoTileMask } from 'cleo'
 import type { TerrainSet, TileMeta, WangKind } from 'cleo'
 
-// A terrain's tiles as Godot paints them: each tile of the set says, side by side and corner by corner, which of its
+// A terrain's tiles as they are painted: each tile of the set says, side by side and corner by corner, which of its
 // neighbours are the same terrain (its PEERING bits), and the rules the painter reads (TerrainSet.tiles, mask ->
 // tiles) follow from the tiles. On the atlas a tile is split three by three: the middle makes it one of the terrain's
 // tiles, the sides and corners are its bits.

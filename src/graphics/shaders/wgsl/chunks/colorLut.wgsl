@@ -1,7 +1,7 @@
 // The colour-grading LUT: a 3D lookup applied to the DISPLAY colour, after the tone curve.
 //
-// After, and in display space, because that is what every LUT authoring tool assumes — a .cube from
-// Resolve or a strip graded in Photoshop describes a mapping of 0..1 sRGB onto 0..1 sRGB. Applying
+// After, and in display space, because that is what every LUT authoring tool assumes — a .cube from a
+// grading suite or a strip graded in an image editor describes a mapping of 0..1 sRGB onto 0..1 sRGB. Applying
 // one in linear would grade a signal it was never measured against.
 //
 // This chunk OWNS @group(0) @binding(4) and (5), so it is separate from chunks/grade.wgsl: a

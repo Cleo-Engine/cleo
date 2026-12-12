@@ -128,7 +128,7 @@ describe('welding is what lets tangents be a field at all', () => {
 /**
  * A SKINNED mesh through the weld. The weld renumbers vertices; joint indices and weights indexed by the
  * old order then give every vertex some other vertex's bones. In the bind pose every bone matrix is ~the
- * identity, so the model looked right at rest — and exploded the moment a clip moved a bone. A Mixamo
+ * identity, so the model looked right at rest — and exploded the moment a clip moved a bone. A downloaded
  * character imported through the .fbx route did exactly that.
  */
 describe('weldSmoothWith carries skinning through the weld', () => {

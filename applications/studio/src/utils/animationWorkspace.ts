@@ -67,7 +67,7 @@ export function partOfTab(tab: Pick<WorkspaceTab, 'kind' | 'rigView'>): Workspac
  * The skeleton a tab's workspace is keyed on, or null when it has none (it then stands alone).
  *
  * A clip asset is OWNED by the skeletons that link it, which need not be the one its keys were authored
- * against (a Mixamo clip linked to a custom character). The linking skeleton wins, preferring one whose
+ * against (a stock rig's clip linked to a custom character). The linking skeleton wins, preferring one whose
  * workspace is already open (`openRigIds`), so editing a clip from Hero's workspace stays in it.
  */
 export function workspaceRigIdOf(tab: WorkspaceTab, libs: WorkspaceLibs, openRigIds: ReadonlySet<string> = new Set()): string | null {

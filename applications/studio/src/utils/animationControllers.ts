@@ -1,5 +1,5 @@
 // Animation CONTROLLER assets: a character's state machine — parameters, layers, slots — as a named,
-// shareable asset, the way Unity's Animator Controller and Unreal's Anim Blueprint are.
+// shareable asset.
 //
 // ## Embedded, not referenced
 //
@@ -10,9 +10,8 @@
 //
 // ## Per-character clip overrides
 //
-// `clipOverrides` on a node's copy swaps clips by name — Unity's Animator Override Controller: one zombie
-// controller, a crawling zombie whose Walk is a crawl. Overrides belong to the NODE and survive a
-// re-embed; the controller never sees them.
+// `clipOverrides` on a node's copy swaps clips by name: one zombie controller, a crawling zombie whose
+// Walk is a crawl. Overrides belong to the NODE and survive a re-embed; the controller never sees them.
 //
 // Must stay engine-free (type-only `cleo` imports) so it is unit-testable without a GL context.
 

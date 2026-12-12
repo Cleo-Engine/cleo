@@ -3,7 +3,7 @@ import type { TileOrient, TileStamp } from './tilemapBrushStore'
 // What the tile brush lays, as pure functions: how a tile is turned, how a block of tiles turns with it, which tile of
 // a block a cell gets during a stroke, and the blocks the picker and the selection make.
 //
-// A placed tile's turn is three flags, as Tiled's: a DIAGONAL flip (the engine's `rot90`, which swaps the picture's
+// A placed tile's turn is three flags: a DIAGONAL flip (the engine's `rot90`, which swaps the picture's
 // axes) applied first, then the mirrors across (`flipX`) and up and down (`flipY`) (tileMesh.ts orientUVFlags). The
 // eight combinations are the eight ways to turn and mirror a square, and every action here is one of them composed
 // with what is there: Flip X, Flip Y and a true quarter turn clockwise.

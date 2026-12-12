@@ -89,7 +89,7 @@ function Dialog({ request }: { request: NewAnimatorRequest }) {
               <div className='flex items-center'>
                 <span className='flex-1 text-ui-sm text-muted'>Clips, matched by name: check each, and change any</span>
                 <FileButton variant='subtle' size='sm' multiple accept={ANIMATION_IMPORT_ACCEPT}
-                  title='Import clips from glTF, GLB or FBX files (Mixamo works): each is matched to this skeleton, and you check the match'
+                  title='Import clips from glTF, GLB or FBX files: each is matched to this skeleton, and you check the match'
                   onFiles={files => { if (files.length) void importAnimationFiles(files, importTarget ? { modelId: importTarget } : undefined) }}>
                   Import clips…
                 </FileButton>

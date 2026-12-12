@@ -9,7 +9,7 @@
  * what it is. That is what pushes a card's takeover out to ~8x the model's height. An octahedral impostor
  * stores N x N views over the upper hemisphere (hemi-octahedral mapping) and blends the three nearest to
  * the actual view direction, which holds up much closer — so the expensive mesh levels can hand over
- * earlier. It is the technique Fortnite's and Horizon's foliage use (Ryan Brucks' ImposterBaker).
+ * earlier. It is a technique shipped game foliage uses (Brucks, 2018).
  *
  * ## The conventions, which the baker and chunks/octahedralImpostor.wgsl must share exactly
  *

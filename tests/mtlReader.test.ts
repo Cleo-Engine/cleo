@@ -65,7 +65,7 @@ describe('reading a library', () => {
 });
 
 describe('the conventions', () => {
-    it('turns a Phong exponent into roughness as Blender does', () => {
+    it('turns a Phong exponent into roughness as 1 - sqrt(Ns / 1000)', () => {
         expect(roughnessFromShininess(0)).toBe(1);
         expect(roughnessFromShininess(1000)).toBe(0);
         expect(roughnessFromShininess(250)).toBeCloseTo(0.5);

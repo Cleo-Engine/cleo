@@ -79,7 +79,7 @@ export function ambientCubeAt(volume: GiVolumeCpu, p: ArrayLike<number>, out: Fl
     return Math.min(1, valid / GI_FULL_COVERAGE_WEIGHT);
 }
 
-/** An ambient cube's irradiance (E/pi) at normal `n`: Valve's n_i^2 blend of the three facing sides. */
+/** An ambient cube's irradiance (E/pi) at normal `n`: the n_i^2 blend of the three facing sides. */
 export function evalAmbientCube(cube: ArrayLike<number>, n: ArrayLike<number>, out: number[] | Float32Array): void {
     const xx = n[0] * n[0], yy = n[1] * n[1], zz = n[2] * n[2];
     const ox = n[0] >= 0 ? 0 : 3, oy = n[1] >= 0 ? 6 : 9, oz = n[2] >= 0 ? 12 : 15;

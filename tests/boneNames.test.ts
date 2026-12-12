@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { normalizeBoneName, humanoidSlotOf, mirrorBoneName } from '../src/animation/boneNames';
 
-// Bone-name matching is the difference between a Mixamo clip driving a custom rig and driving nothing at
+// Bone-name matching is the difference between a downloaded clip driving a custom rig and driving nothing at
 // all. It is exact-token, not substring, on purpose: the classic failure is `forearm` being swallowed by an
 // `arm` rule and the elbow ending up on the shoulder.
 

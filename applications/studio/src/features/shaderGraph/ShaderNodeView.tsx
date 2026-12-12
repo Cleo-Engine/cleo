@@ -6,9 +6,9 @@ import type { SgCategory, SgInput, SgNode, SgOutput, SgType } from './types'
 import TextureSlotPicker from '../texture/TextureSlotPicker'
 import { NODE_W } from './layout'
 
-// One node of the Shader Graph, drawn the way Blender draws its shader nodes: a header tinted by category, the
-// outputs on the right, the inputs on the left. An input nothing is wired into shows its value inline, edited in
-// place (the code's literal changes with it). Code and Expression nodes show their text.
+// One node of the Shader Graph: a header tinted by category, the outputs on the right, the inputs on the left. An
+// input nothing is wired into shows its value inline, edited in place (the code's literal changes with it). Code and
+// Expression nodes show their text.
 
 /** What the canvas hands every node. */
 export interface ShaderNodeData {

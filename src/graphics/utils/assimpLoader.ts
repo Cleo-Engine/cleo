@@ -20,8 +20,8 @@ const NORMALS_TEXTURE = 6;
 const MASK_TEXTURE = 8;
 const BASE_COLOR_TEXTURE = 12;
 
-// Base colour: legacy exporters write DIFFUSE, PBR ones (Stingray / Maya Standard Surface / 3ds Max
-// Physical, and glTF via assimp) write BASE_COLOR — often only BASE_COLOR.
+// Base colour: legacy exporters write DIFFUSE, PBR ones (and glTF via assimp) write BASE_COLOR — often only
+// BASE_COLOR.
 const BASE_SLOT = [DIFFUSE_TEXTURE, BASE_COLOR_TEXTURE];
 // Image formats a browser can decode. DDS/TGA/PSD/EXR appear in FBX files and must be REPORTED, not
 // handed to an `<img>` that fails silently later.
@@ -235,7 +235,7 @@ async function readAssimpMaterials(files: File[]): Promise<{ slots: AssimpTextur
             return {
                 normalMap: pick(NORMAL_SLOT),
                 occlusionMap: pick([AMBIENT_TEXTURE]),
-                // A specular LEVEL, as Unreal's FBX import reads it: not a metal/roughness map.
+                // A specular LEVEL: not a metal/roughness map.
                 specularMap: pick([SPECULAR_TEXTURE]),
             };
         });

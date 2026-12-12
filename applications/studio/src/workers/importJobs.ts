@@ -164,7 +164,7 @@ export async function runImportJob(job: ImportJob, onProgress: ProgressSink = ()
     case 'parseModelAsGltf': {
       // A binary .fbx is read here first: its embedded images and material slots come straight out of
       // its node records, and the copy handed to assimp has those images REMOVED. assimpjs copies its
-      // input into WASM one byte at a time — 80 s for a 120 MB Mixamo character, 110 MB of which was
+      // input into WASM one byte at a time — 80 s for a 120 MB character, 110 MB of which was
       // its own textures — so a 2 MB stripped file is what makes this import take seconds, not minutes.
       onProgress(0.03, 'Reading embedded textures')
       const fbx = await readFbxSource(job.files)

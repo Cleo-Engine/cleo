@@ -47,7 +47,7 @@ export const PALETTE_BONES = 100;
 /**
  * The most joints a skin can draw with: the skinned shaders skip a bone id at or past it (their `MAX_BONES`,
  * which tests/objectData.test.ts holds equal to this). A guard against a corrupt id reading another object's
- * records, far above any real skeleton (a Character Creator or Daz figure has a few hundred).
+ * records, far above any real skeleton (a detailed character figure has a few hundred).
  */
 export const MAX_SKIN_JOINTS = 1024;
 /** Records a palette of `bones` matrices occupies. It starts on a record boundary, so its matrices never straddle a row. */

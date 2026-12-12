@@ -47,9 +47,9 @@ is built from those folders (see `examples/README.md` in the repository).
 
 Examples are the fastest way to see a working setup. These are documented in depth:
 
-- [Sandbox](sandbox-example.md), locomotion in the style of Advanced Locomotion System v4
+- [Sandbox](sandbox-example.md), eight-way locomotion with planted feet
 - [Third-person strafe character](../scripting/third-person-character.md)
-- [Dungeon](../../examples/dungeon/docs/SOULS_DEMO.md), the souls-like example game
+- [Dungeon](../../examples/dungeon/docs/SOULS_DEMO.md), the action RPG example game
 
 ## Scenes
 

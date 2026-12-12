@@ -462,11 +462,11 @@ re-applies on); none changes the preview.
 
 | Field | Meaning |
 |---|---|
-| **Resolution** | Height samples per side, 2^n + 1 (Unity's terrain sizes). |
-| **OpenEXR heights** | Also write 32-bit float heights in metres (`<name>_height.exr`), for Houdini, Gaea or Blender. |
+| **Resolution** | Height samples per side, 2^n + 1 (the sizes engines' terrains take). |
+| **OpenEXR heights** | Also write 32-bit float heights in metres (`<name>_height.exr`), for terrain and 3D tools. |
 
 Always written: `<name>_height.png` (16-bit greyscale) and `<name>_height.r16` (headerless little-endian
-16-bit RAW, Unity and Unreal), normalised over the manifest's `minHeight`..`maxHeight`. Heights are
+16-bit RAW, for engines' terrain importers), normalised over the manifest's `minHeight`..`maxHeight`. Heights are
 vertex-aligned: sample (0, 0) sits on the -X/-Z corner.
 
 ### Surface maps
@@ -474,8 +474,8 @@ vertex-aligned: sample (0, 0) sits on the -X/-Z corner.
 | Field | Meaning |
 |---|---|
 | **Splat resolution** | Texels per side of the splat and weight maps. |
-| **RGBA splatmaps** | `<name>_splat_<k>.png`: four surfaces' normalised weights per image, in stack order (base first): Unity alphamaps, Godot, custom shaders. Unused channels are 0. |
-| **Weight maps** | `<name>_weight_<index>_<name>.png`: one 8-bit greyscale weight map per surface: Unreal weight-blended layers, Gaea, Blender. |
+| **RGBA splatmaps** | `<name>_splat_<k>.png`: four surfaces' normalised weights per image, in stack order (base first): for engines' splatmap terrains and custom shaders. Unused channels are 0. |
+| **Weight maps** | `<name>_weight_<index>_<name>.png`: one 8-bit greyscale weight map per surface: for weight-blended terrain layers and terrain or 3D tools. |
 
 At every texel the weights sum to exactly 255, so any engine can blend them in its own layer order.
 Splat and weight maps are texel-centred over the map square; row 0 is the -Z edge, column 0 the -X edge.

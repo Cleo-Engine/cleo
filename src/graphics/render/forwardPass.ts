@@ -596,11 +596,11 @@ export class ForwardPass {
             envCube = cube ?? null;
         }
 
-        // Per-draw light probe LIGHTING, at the centre of the object's bounds (where Unity anchors a
-        // renderer's probe): the probes that hold that point, blended as the deferred pass blends them per
-        // pixel, in their share of the ambient and sky light. Zero share during a capture, which is never
-        // lit by probes (LightingPasses.lightingProbes). Custom materials and the forward terrain do not
-        // take it: the one has no slot for it, the other is one draw across the whole landscape.
+        // Per-draw light probe LIGHTING, at the centre of the object's bounds: the probes that hold that
+        // point, blended as the deferred pass blends them per pixel, in their share of the ambient and sky
+        // light. Zero share during a capture, which is never lit by probes (LightingPasses.lightingProbes).
+        // Custom materials and the forward terrain do not take it: the one has no slot for it, the other is
+        // one draw across the whole landscape.
         if (this._view.scene && PROBE_LIT_FORWARD.has(shaderType)) {
             const box = node.getBoundingBox();
             const centre = vec3.set(this._probeCentre, (box.min[0] + box.max[0]) * 0.5,

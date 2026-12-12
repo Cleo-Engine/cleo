@@ -148,7 +148,7 @@ export function legacyRange(constant: number, linear: number, quadratic: number)
 
 /**
  * One key of an exposure compensation curve: at a metered scene EV100 of `[0]`, trim the exposure by
- * `[1]` stops (positive is brighter, as on a camera). Unreal's `ExposureCompensationCurve`.
+ * `[1]` stops (positive is brighter, as on a camera).
  */
 export type ExposureCurveKey = [ev100: number, stops: number];
 
@@ -330,8 +330,7 @@ export interface PointLightProperties extends LightProperties {
 /**
  * Shared by point and spot, which differ only by the cone. Both carry luminous POWER; the conversion
  * to intensity is `lm / 4pi` for either, so narrowing a spot's cone does not brighten it. That is
- * Unreal's candela convention rather than its lumen one, and it is the behaviour an artist expects
- * when dragging a cone-angle slider.
+ * the behaviour an artist expects when dragging a cone-angle slider.
  */
 abstract class PunctualLight extends Light {
     private _intensity: number;

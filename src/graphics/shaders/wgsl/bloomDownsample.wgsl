@@ -1,5 +1,5 @@
 // One level of the bloom downsample pyramid — the 13-tap "dual filter" from Jorge Jimenez's
-// SIGGRAPH 2014 Call of Duty presentation.
+// SIGGRAPH 2014 presentation.
 //
 // WHY 13 TAPS AND NOT A BOX: halving resolution with a plain bilinear box aliases badly on
 // high-contrast HDR highlights, and the aliasing then *pulses* as the camera moves because a

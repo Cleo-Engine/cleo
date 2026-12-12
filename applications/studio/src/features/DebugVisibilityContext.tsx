@@ -85,7 +85,7 @@ export const DEBUG_CATEGORIES: DebugCategoryMeta[] = [
   // The Light Occluder 2Ds' outlines (editorHelpers ensureCollider2DOutline, lilac): they draw nothing in the game, so
   // this is how they are seen, placed and picked. On by default, as the collision wireframes are.
   { key: 'lightOccluders', label: 'Light occluders', runtimeAvailable: true, only: '2D' },
-  // Not an overlay: whether particle systems SIMULATE while authoring, like Niagara's realtime toggle.
+  // Not an overlay: whether particle systems SIMULATE while authoring.
   // Editor only — a playing game always simulates them.
   { key: 'particles', label: 'Preview particles', runtimeAvailable: false },
   // The game's UI nodes over the viewport. Off while authoring the scene, where a HUD only hides the world

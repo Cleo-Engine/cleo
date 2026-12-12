@@ -57,7 +57,7 @@ describe('names', () => {
 
     it('finds the opacity map a texture lost, among the files that came with it', () => {
         const files = ['Lantern_01_1k.gltf', 'Lantern_01_brass_diff_1k.jpg', 'Lantern_01_brass_opacity_1k.jpg', 'Lantern_01_brass_opacity_1k.png'];
-        // Blender's merged name, `<colour>-<alpha>` ...
+        // An exporter's merged name, `<colour>-<alpha>` ...
         expect(findOpacitySidecar('Lantern_01_brass_diff_1k.jpg', 'Lantern_01_brass_diff-Lantern_01_brass_opacity', files))
             .toBe('Lantern_01_brass_opacity_1k.png');
         // ... or the colour word turned into an opacity word; PNG first.
@@ -126,7 +126,7 @@ describe('Poly Haven Lantern_01', () => {
         const parsed = make();
         applyImportRules(parsed, headerFacts(parsed), { route: 'gltf', sidecars });
         expect(parsed.materials[0].materialExtras?.refraction).toBeDefined();
-        // ...and transmission without BLEND writes depth, as three.js draws it.
+        // ...and transmission without BLEND writes depth.
         expect(parsed.materials[0].depthWrite).toBe(true);
     });
 });
@@ -281,7 +281,7 @@ describe('the glTF extensions', () => {
 });
 
 describe('FBX', () => {
-    it('reads opacity as Blender does', () => {
+    it('reads opacity from the transparency factor, the opacity or the transparent colour', () => {
         expect(fbxOpacityOf({ transparencyFactor: 0.6 })).toEqual({ alpha: 0.4, source: 'TransparencyFactor' });
         // Factor 1 with a black colour: what exporters write for an opaque material.
         expect(fbxOpacityOf({ transparencyFactor: 1, transparentColor: [0, 0, 0] }).alpha).toBe(1);

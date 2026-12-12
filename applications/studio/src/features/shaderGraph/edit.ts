@@ -309,7 +309,7 @@ class Editor {
     this.apply(edits)
   }
 
-  /** Before `at` takes a new value, keep the inline node it holds now (Blender keeps a replaced node too). */
+  /** Before `at` takes a new value, keep the inline node it holds now. */
   keepInlineSource(nodeKey: string, inputId: string): void {
     const input = this.input(this.node(nodeKey), inputId)
     if (!input.link) return
@@ -553,7 +553,7 @@ class Editor {
     const next = opDef(opId)
     if (!cur || !next) throw new Refusal(`${n.title} has no operation to change.`)
     if (cur.id === next.id) return
-    // Inputs the new operation doesn't have: keep what was wired into them (named), like Blender keeps nodes.
+    // Inputs the new operation doesn't have: keep what was wired into them (named), so no node is lost.
     for (const input of n.inputs.slice(next.inputs.length)) {
       if (!input.link) continue
       const src = this.node(input.link.node)

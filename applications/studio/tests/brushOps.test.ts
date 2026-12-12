@@ -7,7 +7,7 @@ import {
 import type { TileOrient } from '../src/features/tilemap/tilemapBrushStore'
 import { cellsOutline } from '../src/features/tilemap/tileOverlay'
 
-// What the tile brush lays: the turns as the eight symmetries of a square on Tiled's H/V/D flags, a block turning with
+// What the tile brush lays: the turns as the eight symmetries of a square on the H/V/D flags, a block turning with
 // its tiles, the pattern a stroke repeats from where it began, and the blocks the picker and Copy take off the map.
 
 const ALL: TileOrient[] = Array.from({ length: 8 }, (_, bits) => turnFromBits(bits))

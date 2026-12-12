@@ -118,7 +118,7 @@ camera is inside it.
 **Light intensity vs exposure.** A light keeps one value for the whole game — the sun its lux, a torch
 its lumens — and never needs scaling for the time of day or the room it is in. Auto exposure is the
 eye: at noon it meters near EV 15 and a 1,000 lm torch is lost in the sun; at midnight or underground
-it opens up to EV 3–5 and the same torch carries the scene. This is how Frostbite, Unreal and HDRP
+it opens up to EV 3–5 and the same torch carries the scene. This is how physically based renderers
 treat light. The artistic control is in the exposure, not the lights: the EV range, the
 **Compensation**, and the **Compensation curve**. Glows that should read the same everywhere (runes,
 magic, UI in the world) take less of the exposure through their **Exposure weight** (materials,
@@ -149,8 +149,8 @@ fusion, as Ghost of Tsushima and Wronski describe it) into a map of how far each
 smooth across a region and stops at its edges, so detail inside each is untouched and no halo rings a
 silhouette. On from the High quality tier.
 
-**Compensation curve** — extra compensation, in stops, keyed on the metered scene EV100 (Unreal's
-exposure compensation curve), added to Compensation. Between keys it is linear; past the first and last
+**Compensation curve** — extra compensation, in stops, keyed on the metered scene EV100, added to
+Compensation. Between keys it is linear; past the first and last
 key it holds. A fully adapted eye lifts a moonlit night or a torch-lit crypt to a grey day; a negative
 key at the dark end (say −2 stops at EV −2, rising to 0 by EV 12) keeps a night a night without touching
 a single light. The *Day–Night Cycle* and *Cave / Dungeon* exposure presets carry one. It is edited
@@ -161,7 +161,7 @@ scene is metered at now.
 
 The tone map is the curve that turns linear HDR into a displayable image, and it is the single
 biggest lever here. *AgX* rolls a saturated highlight toward white instead of clipping it to a
-primary; *AgX Punchy* is AgX with Blender's Punchy look (Filament's `AgxLook::PUNCHY`): more contrast,
+primary; *AgX Punchy* is AgX with a punchy look: more contrast,
 and saturated colour kept rich where plain AgX drains it toward grey — a clear sky stays blue instead of
 turning steel-grey — with middle grey held where AgX puts it, so switching between the two keeps the
 exposure; *ACES* is the older filmic fit every scene was graded under before the curve was

@@ -79,7 +79,7 @@ describe('the painting modes in the command palette', () => {
     run('tilemap', 'tilemap/flipX')
     run('tilemap', 'tilemap/flipX')
     run('tilemap', 'tilemap/rot90')
-    // Turns are actions on what is there: two flips undo each other, and a quarter turn clockwise is Tiled's
+    // Turns are actions on what is there: two flips undo each other, and a quarter turn clockwise is the
     // diagonal flip followed by the mirror across.
     expect(getTilemapBrush().orient).toEqual({ flipX: true, flipY: false, rot90: true })
     run('tilemap', 'tilemap/resetTurn')

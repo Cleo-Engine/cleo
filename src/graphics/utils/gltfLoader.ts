@@ -185,7 +185,7 @@ interface GLTFImage {
     uri?: string;
     mimeType?: string;
     bufferView?: number;
-    /** The authoring tool's name for it: Blender's exporter writes `<colour>-<alpha>` for an image it merged. */
+    /** The authoring tool's name for it: an exporter may write `<colour>-<alpha>` for an image it merged. */
     name?: string;
 }
 
@@ -196,7 +196,7 @@ interface GLTFMesh {
             POSITION?: number;
             NORMAL?: number;
             TEXCOORD_0?: number;
-            /** A second uv set: by convention a lightmap's (Blender's and the glTF exporters' second UV map). */
+            /** A second uv set: by convention a lightmap's (the second UV map exporters write). */
             TEXCOORD_1?: number;
             TANGENT?: number;
             JOINTS_0?: number;
@@ -213,7 +213,7 @@ interface GLTFMesh {
     }[];
     /** The morphs' default weights (a node's own `weights` override them). */
     weights?: number[];
-    /** `targetNames`: the morphs' names, the convention Blender and most exporters write. */
+    /** `targetNames`: the morphs' names, the convention most exporters write. */
     extras?: { targetNames?: unknown[] };
 }
 
@@ -1351,7 +1351,7 @@ export class GLTFLoader {
                 const world = mat4.multiply(mat4.create(), parentWorld, local);
                 if (node.mesh !== undefined) {
                     // decomposeTRS, not mat4.getRotation/getScaling: those report every scale positive, so a
-                    // MIRRORED node (negative determinant, a building flipped with a -1 scale in Blender) came
+                    // MIRRORED node (negative determinant, a building flipped with a -1 scale) came
                     // out as some unrelated rotation of the unmirrored mesh.
                     const t = vec3.create(), r = quat.create(), s = vec3.create();
                     decomposeTRS(world, t, r, s);

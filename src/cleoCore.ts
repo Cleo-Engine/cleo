@@ -159,7 +159,7 @@ export { SkyAtmosphereNode, DEFAULT_MOON_LUX } from "./core/scene/nodes/skyAtmos
 export type { SkyAtmosphereOptions } from "./core/scene/nodes/skyAtmosphereNode";
 export { SkyLightNode, DEFAULT_NIGHT_AMBIENT } from "./core/scene/nodes/skyLightNode";
 export { WindNode, WIND_DEFAULTS, type WindOptions } from "./core/scene/nodes/windNode";
-// The wind as a vector field (Ghost of Tsushima's): one function on the CPU and in chunks/windField.wgsl.
+// The wind as a vector field (Rockenbeck, 2021): one function on the CPU and in chunks/windField.wgsl.
 export {
     sampleWindField, sampleSceneWind, packWindSources, windGustAt, windVeerAt,
     createWindSample, WindFieldSnapshot, windFieldClock, advanceGustTravel,
@@ -380,7 +380,7 @@ export type { TriggerOptions, TriggerContact } from "./physics/body";
 export type { TriggerOverlap } from "./physics/triggerOverlaps";
 export { Ragdoll, RAGDOLL_DEFAULTS } from "./physics/ragdoll";
 export type { RagdollOptions, RagdollPartInfo, RagdollRegion, RagdollPartHit } from "./physics/ragdoll";
-// Reactions: reactive (powered) ragdolls, Euphoria-style (physics/reactive/).
+// Reactions: reactive (powered) ragdolls (physics/reactive/).
 export { ReactionController } from "./physics/reactive/reactionController";
 export type { ReactionHit, ReactionEventInfo, ModelReactionConfig, ReactionState, ReactionWound, HitZone } from "./physics/reactive/reactionController";
 export { REACTION_VALUES } from "./animation/reactionLink";

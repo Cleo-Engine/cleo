@@ -631,7 +631,7 @@ export class PhysicsSystem {
             }
           } else if (ownBody.mass > 0) {
             // DYNAMIC: physics owns the world pose, and the node's local one is rebased from it under
-            // whatever parent it has. A moving parent does not drag the body (as in Unity or Godot).
+            // whatever parent it has. A moving parent does not drag the body.
             // A sleeping body did not move: writing its pose back would only dirty the node's transform (and
             // every descendant's) for nothing. Its motion record still samples, so its speed reads 0.
             node._clearSimulatedPose();

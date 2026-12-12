@@ -1,7 +1,7 @@
-// Studio's Game tree: the scene tree and an inspector of a game running in a window (Play in window), live, as
-// Godot's remote scene tree is. The Scene panel switches to it (sceneInspector/LiveGameTree.tsx) and the Properties
-// panel shows the node picked in it (nodeInspector/LiveNodeInspector.tsx). The game sends what it is watched for
-// over the play channel (protocol.ts `live-watch`); its side is liveTree.ts.
+// Studio's Game tree: the scene tree and an inspector of a game running in a window (Play in window), live. The
+// Scene panel switches to it (sceneInspector/LiveGameTree.tsx) and the Properties panel shows the node picked in it
+// (nodeInspector/LiveNodeInspector.tsx). The game sends what it is watched for over the play channel (protocol.ts
+// `live-watch`); its side is liveTree.ts.
 
 import { useSyncExternalStore } from 'react';
 import { windowPlay } from './windowPlay';

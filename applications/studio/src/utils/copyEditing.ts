@@ -7,7 +7,7 @@ import { derivedNodeId } from './templateVariants'
 //
 // A copy's insides are its template's, so by default only the copy itself is the placement's: where it stands, its
 // name, the script attributes its scripts make public and the properties its template exposes. Switched on for a copy
-// (a private variable on its root, saved with its link), every node inside it can be edited too, as in Godot: their
+// (a private variable on its root, saved with its link), every node inside it can be edited too: their
 // properties, transforms, materials and colliders, and nodes can be added under them. A copy keeps what it changes in
 // its link (templateInstances.ts), so all of it survives every rebuild from the template.
 //

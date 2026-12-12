@@ -280,8 +280,8 @@ reference graph read the same way.
 
 ### Reroute points
 
-A busy graph's lines cross its nodes and each other. A **reroute point** routes a line, as a reroute node does in a
-Blueprint: **double-click a line** to put one where you clicked, then drag it. The line runs through each of its
+A busy graph's lines cross its nodes and each other. A **reroute point** routes a line:
+**double-click a line** to put one where you clicked, then drag it. The line runs through each of its
 points in turn, and passes through a point either **left to right** (-o-) or **top to bottom** (| o |), whichever
 way it is heading there. Hover a point for its two buttons: the first turns it from one to the other, the second
 deletes it (so does Delete with it selected). Double-clicking a line never adds a state.
@@ -527,8 +527,8 @@ Speed, which is what the turn's exit reads. Without the band, an idle turn can t
 ## Shared animators
 
 A **shared animator** (`.animator`) is an animator as a library asset — parameters, states,
-transitions, layers and action slots — the way Unity's Animator Controller or Unreal's Animation
-Blueprint is. One zombie animator can drive every zombie.
+transitions, layers and action slots — that any number of characters use. One zombie animator can
+drive every zombie.
 
 Make one:
 
@@ -549,7 +549,7 @@ inspector's Skeleton section (under **This character**).
 |---|---|
 | **Its own** / **Shared: *name*** | Which animator the character runs. Shared animators on the character's skeleton are offered, plus any with none. |
 | ✎ | Opens the workspace on it. |
-| **Clip overrides (this character only)** | Every clip the shared animator plays, each with an optional replacement: the row says how many are swapped, click it to list them. A crawler on the shared zombie animator can swap its Walk for a crawl. This is Unity's Override Controller. |
+| **Clip overrides (this character only)** | Every clip the shared animator plays, each with an optional replacement: the row says how many are swapped, click it to list them. A crawler on the shared zombie animator can swap its Walk for a crawl. |
 
 While editing a linked character, the bar above **Save** names the shared animator. Saving writes the
 asset, and **every character using it updates**. **Detach** stops following it: the character keeps
@@ -641,7 +641,7 @@ using the mask without saving the animator again.
 ## Poses
 
 A **pose asset** (`.pose`) holds named static poses of one skeleton, each a set of per-bone changes
-from rest — a hand grip, a weapon hold, an aim, an injured stance. It is Unreal's Pose Asset.
+from rest — a hand grip, a weapon hold, an aim, an injured stance.
 
 **Using.** A state holds a pose: set **Plays** to **Pose** and pick it. On a masked layer, that is a
 hand closing around a weapon while the rest of the body keeps moving. A [blend space](#blend-spaces)
@@ -769,7 +769,7 @@ The **Built-in · Reactions** values, read from the character's reactions whatev
 
 An **action** is a one-shot a script plays over whatever the machine is doing — an attack, a reload,
 a wave — with no graph wiring at all. It fades in, plays, and fades out by itself; a second action in
-the same slot cross-fades from the first. Unreal calls this a montage slot.
+the same slot cross-fades from the first.
 
 Slots are declared on the machine, in the Parameters panel's **Action slots** section, and a script
 plays into one by name — `animator.playAction('Reload', { slot: 'UpperBody' })`:

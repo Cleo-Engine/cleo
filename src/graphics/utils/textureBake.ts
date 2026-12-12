@@ -4,12 +4,11 @@
  * so it runs in the import worker and in Node tests; decoding and encoding are utils/importMaterials.ts's.
  *
  *   KHR_materials_pbrSpecularGlossiness -> a base colour and a metallic/roughness map, by the per-texel
- *       `solveMetallic` conversion of Khronos's sample code (the one Babylon.js's exporter and Microsoft's glTF
- *       Toolkit use): the metal is solved from how bright the specular is against the diffuse, and the base colour
- *       blended from the two by it. Roughness = 1 - glossiness.
+ *       `solveMetallic` conversion of the extension's sample code: the metal is solved from how bright the
+ *       specular is against the diffuse, and the base colour blended from the two by it. Roughness = 1 - glossiness.
  *   KHR_materials_specular -> a SPECULAR LEVEL map (Material.PBR `specularMap`, the engine's Filament-style
  *       reflectance, F0 = 0.16 r^2): F0 = ((ior - 1) / (ior + 1))^2 x specular x max(specular colour), its colour
- *       folded into its strength as a scalar specular input (Unreal's, Filament's) has no hue.
+ *       folded into its strength as a scalar specular input has no hue.
  *   KHR_materials_transmission's texture -> an OPACITY map (config.opacityFromMask): opacity = 1 - factor x T.r,
  *       so the share that refracts is exactly glTF's transmission, texel by texel.
  *

@@ -143,7 +143,7 @@ function topoOf(skin: Skin, given?: SkeletonTopology): SkeletonTopology {
  * accumulating `nodeTransforms` from the root down.
  *
  * The IBM is preferred because it is the authoritative bind — `nodeTransforms` can legitimately hold
- * frame 0 rather than the bind pose (the Mixamo case `skinWithIBM` in the retarget tests encodes), and
+ * frame 0 rather than the bind pose (the case `skinWithIBM` in the retarget tests encodes), and
  * mirroring against frame 0 would fold the first frame's pose into every other one.
  */
 const modelBindCache = new WeakMap<Skin, Map<number, mat4>>();
@@ -302,8 +302,8 @@ function mirrorFrameOf(skin: Skin, src: number, dst: number, topo: SkeletonTopol
  * the bone's parent maps to the partner's parent, which is what makes a humanoid chain work at all.
  *
  * That gives the familiar shortcut: negate two quaternion components and one translation component. It is
- * correct ONLY when the two bones' bind frames are themselves exact mirror images. Mixamo rigs very nearly
- * are; Rigify, Unreal and hand-authored FBX rigs routinely are not, because of per-side bone roll. On
+ * correct ONLY when the two bones' bind frames are themselves exact mirror images. Some generated rigs very
+ * nearly are; production and hand-authored FBX rigs routinely are not, because of per-side bone roll. On
  * those, copying the left curve onto the right starts the limb from a different rest and the whole arm
  * sits twisted — the same failure `retargetAnimation`'s bind-delta correction exists to fix.
  *
@@ -482,7 +482,7 @@ export function rootParentRotation(skin: Skin, rootNode: number, topo?: Skeleton
 
 /**
  * The uniform SCALE of the joints above `rootNode`, in the model node's local space -- what turns the
- * root bone's channel units into model units. A Mixamo rig keeps its bones in centimetres under an
+ * root bone's channel units into model units. A rig exported in centimetres keeps its bones in them under an
  * `Armature` node scaled 0.01, so a root clip's 100-unit step is ONE metre; read raw, root motion threw
  * the character a hundred times as far as the clip moves. Same chain as {@link rootParentRotation}.
  */

@@ -12,7 +12,7 @@ import type { BodyHandle, BodyPin, JointDrive, MassProperties, Out, V3 } from '.
 // with Ω = 2πf, e the rotation still to go, ω the relative angular velocity measured from the target's own,
 // and M the joint's effective inertia: what it actually turns, everything it holds up (the record's subtree)
 // about its pivot against what it turns against about the same pivot: the rest of its chain when the record
-// names one (a ragdoll: every other part, PhysX articulation drives' way, which is what morpheme's "drive
+// names one (a ragdoll: every other part, the way articulation drives work, which is what "drive
 // compensation" amounts to; the parent alone would leave a limb under-damped in a chain whose parents are held
 // by muscles of their own), else the parent alone. That is the inertia the spring meets once the joint carries
 // the subtree round with it, so `frequency` and `damping` mean what they say on a hand and a thigh alike. A drive

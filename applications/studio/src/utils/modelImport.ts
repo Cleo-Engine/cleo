@@ -32,7 +32,7 @@ type ParsedEntry = { name: string; model: Model | AnimatedModel; transform?: Imp
 // Quaternion → euler DEGREES for setRotation (Node.serialize saves only the eulers). The engine's
 // eulerFromQuatDeg, not a local copy of the textbook formula: that one reads the two outer angles as
 // atan2(~0, ~0) at a quarter turn about Y (yaw ±90°, the pole of quat.fromEuler's order), so a part
-// turned a quarter turn came out with an arbitrary tilt — a Sketchfab city's buildings leaning by 15°,
+// turned a quarter turn came out with an arbitrary tilt — a downloaded city's buildings leaning by 15°,
 // 90°, anything. eulerFromQuatDeg pins roll to 0 there and folds the rest into pitch.
 function quatToEulerDeg([x, y, z, w]: [number, number, number, number]): [number, number, number] {
   const e = eulerFromQuatDeg(vec3.create(), quat.fromValues(x, y, z, w))
@@ -56,7 +56,7 @@ function quatToEulerDeg([x, y, z, w]: [number, number, number, number]): [number
 //              Also the second try for a .glb the reader refused (e.g. Draco-compressed).
 //   anything   the assjson path, and the route for .obj, which cannot be rigged.
 /**
- * A file that parsed to nothing to draw: no mesh at all. An animation-only file (a Mixamo download without its skin,
+ * A file that parsed to nothing to draw: no mesh at all. An animation-only file (a motion downloaded without its skin,
  * an exported clip) reads so, and the model import hands it on to the animation import (`importAnimationFiles`),
  * which matches its clips to a skeleton and asks first, instead of failing it.
  */

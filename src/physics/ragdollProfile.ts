@@ -83,8 +83,8 @@ export interface RagdollProfile {
     friction?: number;
     restitution?: number;
     /**
-     * The feet's grip, above the rest's: a foot that slips cannot step (Euphoria gives its feet 2.25 to the other
-     * parts' 0.75). Default 2.
+     * The feet's grip, above the rest's: a foot that slips cannot step (2.25 for the feet to 0.75 for the other parts
+     * is a usual split). Default 2.
      */
     footFriction?: number;
 }

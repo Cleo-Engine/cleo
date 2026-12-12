@@ -324,7 +324,7 @@ export default function LandscapeEditor(props: { node: LandscapeNode }) {
                 <MenuItem onClick={() => exportHeightmap('png16')}
                   title='Full precision; the height range is kept in the file name'>16-bit PNG</MenuItem>
                 <MenuItem onClick={() => exportHeightmap('raw16')}
-                  title='Headerless little-endian R16, as Unreal, Unity and World Machine read it'>RAW (R16)</MenuItem>
+                  title='Headerless little-endian R16, as most terrain tools read it'>RAW (R16)</MenuItem>
                 <MenuItem onClick={() => exportHeightmap('png8')}
                   title='256 levels, normalised to the terrain’s own range'>8-bit PNG</MenuItem>
               </div>

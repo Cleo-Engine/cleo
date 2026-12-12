@@ -45,9 +45,9 @@ export interface WorldPreview {
 export interface WorldOutputSettings {
   /** Splat / weight map texels per side. */
   splatResolution: number;
-  /** RGBA splatmaps, four normalised layers each (Unity, Godot, custom shaders). */
+  /** RGBA splatmaps, four normalised layers each (terrain alphamaps, splat shaders). */
   splat: boolean;
-  /** One grayscale weight map per layer (Unreal weight-blended layers, Gaea, Blender). */
+  /** One grayscale weight map per layer (weight-blended landscape layers). */
   weightmaps: boolean;
   /** 32-bit float heights, OpenEXR. */
   exr: boolean;

@@ -13,13 +13,13 @@ import { f0OfIor, reflectanceOfF0, reflectanceOfSpecular, specGlossTexel } from 
  *   - glTF 2.0: alpha = baseColorFactor.a x baseColorTexture.a; OPAQUE ignores it; MASK cuts; BLEND blends. The
  *     metallic and roughness factors MULTIPLY their map. KHR_materials_transmission is not coverage: what passes is
  *     tinted by the base colour, and a metal passes nothing.
- *   - three.js's GLTFLoader: BLEND writes no depth; transmission without BLEND does (it occludes like an opaque
- *     surface); a double-sided transparent surface draws its back faces first (TwoPassDoubleSide).
+ *   - glTF renderers' common practice: BLEND writes no depth; transmission without BLEND does (it occludes like an
+ *     opaque surface); a double-sided transparent surface draws its back faces first, in a pass of their own.
  *   - KHR_materials_specular / _ior: F0 = ((ior - 1) / (ior + 1))^2 x specular x specular colour, as the engine's
  *     Filament-style reflectance. KHR_materials_pbrSpecularGlossiness: the solveMetallic conversion.
- *   - Transmission colour per format: glTF's is the base colour; an OBJ's Tf and an Autodesk Standard Surface /
+ *   - Transmission colour per format: glTF's is the base colour; an OBJ's Tf and a Standard Surface /
  *     OpenPBR transmission_color are a colour of their own; alpha-blended glass tints nothing behind it.
- *   - Blender's conventions where a format left room: the `<colour>-<alpha>` names its glTF exporter gives a merged
+ *   - Exporters' conventions where a format left room: the `<colour>-<alpha>` names a glTF exporter gives a merged
  *     image, FBX's alpha = 1 - TransparencyFactor (falling back to Opacity, then 1 - TransparentColor), OBJ roughness
  *     1 - sqrt(Ns / 1000) and illum 4/6/7/9 as glass.
  *
@@ -136,7 +136,7 @@ export function isOpacityName(name: string | undefined): boolean {
 }
 
 /**
- * The opacity map a colour texture lost, among `sidecars`: the ALPHA half of a Blender-merged image name
+ * The opacity map a colour texture lost, among `sidecars`: the ALPHA half of a merged image name
  * (`<colour>-<alpha>`), or a sibling named like the colour texture with its colour word replaced by an opacity word
  * (`x_diff_1k.jpg` -> `x_opacity_1k.png`). A PNG wins over another format.
  */
@@ -471,7 +471,7 @@ export function applyImportRules(parsed: GltfParseResult, facts: ImportFacts, op
                 // glTF transmission: the alpha scales what is there, the transmission is the share that refracts.
                 r.opacity = transmissionMapped ? opacityFactor : opacityFactor * (1 - Math.min(1, transmission));
                 r.refractBaseTint = 1;
-                // Not BLEND: it occludes like an opaque surface (three.js writes its depth).
+                // Not BLEND: it occludes like an opaque surface, so it writes its depth.
                 if (src.alphaMode !== 'BLEND') d.depthWrite = true;
             }
         }

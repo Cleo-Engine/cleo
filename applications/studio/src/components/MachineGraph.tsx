@@ -49,11 +49,11 @@ import { RerouteAcrossIcon, RerouteDownIcon, TidyIcon } from './graphIcons'
  *
  * ## Reroute points
  *
- * A link's `points` route its line, as a Blueprint's reroute nodes do. Each is a small node of the canvas, so it is
- * dragged, selected and deleted as any node is, and its line follows it live. Double-clicking a line adds one where
- * it was clicked (`onAddLinkPoint`); hovering one shows its two buttons: which way the line passes through it, left
- * to right or top to bottom (`onToggleLinkPoint`), and delete (`onRemoveLinkPoints`). A caller without the callbacks
- * gets plain lines, and a double-click on a line does nothing.
+ * A link's `points` route its line. Each is a small node of the canvas, so it is dragged, selected and deleted as
+ * any node is, and its line follows it live. Double-clicking a line adds one where it was clicked (`onAddLinkPoint`);
+ * hovering one shows its two buttons: which way the line passes through it, left to right or top to bottom
+ * (`onToggleLinkPoint`), and delete (`onRemoveLinkPoints`). A caller without the callbacks gets plain lines, and a
+ * double-click on a line does nothing.
  */
 
 const NODE_W = 156

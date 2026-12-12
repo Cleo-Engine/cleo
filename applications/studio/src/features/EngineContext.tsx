@@ -4184,7 +4184,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
         });
 
         // A second import of the same file should link the existing asset, not make a byte-identical twin —
-        // matched on clip CONTENT, since the same Mixamo download is routinely renamed between imports.
+        // matched on clip CONTENT, since the same download is routinely renamed between imports.
         const existing = findEquivalentAnimation(animationsRef.current, namedClips as any);
         // Give the source skeleton an identity at IMPORT, not only in the migration. The v1->v2 lesson is
         // written into the comment above: a one-shot pass while the importer keeps producing the old shape
@@ -6236,8 +6236,8 @@ export function EngineProvider(props: { children: React.ReactNode }) {
             setStage(i, 'skipped', 'Cancelled');
             continue;
           }
-          // Nothing to draw: an animation-only file (Mixamo without skin). Its clips go through the animation
-          // import once this one is done, which matches them to a skeleton and asks first.
+          // Nothing to draw: an animation-only file (a motion downloaded without its skin). Its clips go through
+          // the animation import once this one is done, which matches them to a skeleton and asks first.
           if (e instanceof NoMeshError && bundle.files.some(f => /\.(gltf|glb|fbx)$/i.test(f.name))) {
             setStage(i, 'skipped', 'No mesh: imported as animation');
             animationOnly.push(...bundle.files);

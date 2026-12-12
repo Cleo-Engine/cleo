@@ -11,7 +11,7 @@ import { AnimatedModel } from 'cleo/animation/animatedModel'
 import { ModelNode } from 'cleo/core/scene/nodes/modelNode'
 import { centerOnOrigin, drawnVertexBox, recenterIfOffOrigin } from '../src/utils/models'
 
-// A Sketchfab pine baked its scene placement into the glTF root matrix: 20 m tall, 365 m below and
+// A downloaded pine baked its scene placement into the glTF root matrix: 20 m tall, 365 m below and
 // 367 m away from the origin. The plain and merge-only import paths kept that verbatim, so the model tab
 // showed nothing and the tree dropped out of sight wherever it was placed; only the grouped path (both
 // modal toggles on) re-centred.
@@ -94,7 +94,7 @@ describe('centerOnOrigin', () => {
   })
 
   it('measures a skinned part as its skeleton holds it at rest, not in the units it was bound in', () => {
-    // Bound in centimetres under a 0.01 armature, as a Character Creator head comes: the mesh sits 150 cm up.
+    // Bound in centimetres under a 0.01 armature, as an exported character head comes: the mesh sits 150 cm up.
     const skin = {
       joints: [{ nodeIndex: 1, inverseBindMatrix: mat4.create(), parentIndex: 0 }],
       nodeParents: new Map([[1, 0]]),

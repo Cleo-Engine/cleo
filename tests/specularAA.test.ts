@@ -9,7 +9,7 @@ import { join } from 'path';
  * `src/graphics/shaders/wgsl/chunks/modelVarying.wgsl`. It is here because the one thing that is easy
  * to get wrong in this filter is also invisible in review: WHICH SPACE the kernel is added in.
  *
- * Filament's formulation adds the variance kernel to `alpha * alpha`, where `alpha` is
+ * The usual formulation adds the variance kernel to `alpha * alpha`, where `alpha` is
  * `perceptualRoughness ^ 2`. So the sum lives in `pr^4`, and the fourth root at the end takes it
  * straight back to perceptual. Add the same kernel to `pr` or to `alpha` instead and nothing throws,
  * nothing looks obviously broken in a still frame, and every matte surface in the scene quietly gets
@@ -81,7 +81,7 @@ describe('the shader it was ported from', () => {
         expect(CHUNK).toContain('sqrt(sqrt(');
     });
 
-    it("keeps Filament's two constants", () => {
+    it('keeps the formulation\'s two constants', () => {
         expect(CHUNK).toContain('SPECULAR_AA_VARIANCE: f32 = 0.15');
         expect(CHUNK).toContain('SPECULAR_AA_THRESHOLD: f32 = 0.25');
     });

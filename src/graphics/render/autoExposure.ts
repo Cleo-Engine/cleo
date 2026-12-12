@@ -69,10 +69,10 @@ export class AutoExposure {
     // --- auto-exposure ------------------------------------------------------------------------
     public autoExposureEnabled: boolean = true;
 
-    // +1 stop, which is Unreal's `AutoExposureBias` default. Metering to middle grey alone lands a
-    // scene about a stop under where a hand-set exposure usually sits — measured on the harness scene,
-    // frame mean 202 to 146 — because 0.18 is a reflectance target and most content is not an 18% grey
-    // card. Every engine that ships auto-exposure ships a positive bias on top of it for that reason.
+    // +1 stop. Metering to middle grey alone lands a scene about a stop under where a hand-set exposure
+    // usually sits — measured on the harness scene, frame mean 202 to 146 — because 0.18 is a reflectance
+    // target and most content is not an 18% grey card. Every engine that ships auto-exposure ships a positive
+    // bias on top of it for that reason.
     public exposureCompensation: number = 1.0;
     public exposureCompensationCurve: ExposureCurveKey[] = [];
     public exposureMinEV: number = 2.0;
@@ -220,8 +220,7 @@ export class AutoExposure {
      * covers few pixels but is many stops brighter than the world around it, and metered it pumps the
      * exposure every time it enters the frame — the camera darkened when it saw a fire, which is the
      * opposite of what an eye does and what the fire is there for. What the camera adapts to is the light
-     * the world receives; the effects are then exposed by it. (Ghost of Tsushima meters illuminance for
-     * the same reason.)
+     * the world receives; the effects are then exposed by it.
      *
      * The READ is a frame late, deliberately. Reading a target the GPU finished with a frame ago costs
      * nothing; reading the one just written forces the pipeline to drain, and `readPixels` is synchronous
@@ -398,7 +397,7 @@ export class AutoExposure {
     private _clampExposureEV(ev: number): number {
         // Compensation is SUBTRACTED: +1 stop of exposure compensation means a brighter picture, which
         // on a meter is a LOWER EV. Applied after the clamp so the trim can still reach past it. The
-        // curve is keyed on the UNCLAMPED metered EV, the scene's own brightness, as Unreal keys it.
+        // curve is keyed on the UNCLAMPED metered EV, the scene's own brightness.
         // Reads the settings in force, so an exposure volume around the camera clamps and trims too.
         const e = this.effExposure;
         const lo = Math.min(e.exposureMinEV, e.exposureMaxEV);
@@ -414,9 +413,9 @@ export class AutoExposure {
      * at 120fps as at 60, so a scene's look would depend on the machine it ran on.
      *
      * A RATE, not a duration — `* speed`, not `/ speed`. This was the other way round when it landed,
-     * which made the settings a time constant in seconds while carrying Unreal's rate NAMES and Unreal's
-     * rate VALUES. The digits matched and the meaning did not: at 3.0 it was a three-second constant
-     * where Unreal's is a third of a second, so adaptation ran nine times slower than the numbers
+     * which made the settings a time constant in seconds while carrying the NAMES and VALUES of rates. The
+     * digits matched and the meaning did not: at 3.0 it was a three-second constant where a rate of 3 is a
+     * third of a second, so adaptation ran nine times slower than the numbers
      * implied, and a slider labelled speed would have moved the wrong way.
      */
     private _adaptExposure(dtSeconds: number): void {

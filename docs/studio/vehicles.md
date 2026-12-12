@@ -4,8 +4,8 @@ A vehicle is one rigid body carried by its wheels. The body is a [Collider](phys
 the **chassis**. A **Vehicle** node stands in it, and **Wheel** nodes under the Vehicle are its wheels.
 
 By default the wheels are not bodies of their own (**Wheels: Virtual**). Each physics step every wheel finds the
-ground below it, and its spring, damper and tyre push the chassis at the point where it touches. Jolt, PhysX,
-Unreal's Chaos, Unity and Bullet all build vehicles this way, and virtual wheels stay steady at any speed. With
+ground below it, and its spring, damper and tyre push the chassis at the point where it touches. Jolt and most
+other physics engines build vehicles this way, and virtual wheels stay steady at any speed. With
 **Wheels: Physical** each wheel is a body of its own on a [Wheel joint](joints.md) to the chassis instead: it spins
 on its axle, slides up and down its sprung suspension and turns as it steers, and meets the ground, kerbs, debris
 and the lip of a ramp as bodies do. See [Physical wheels](#physical-wheels).

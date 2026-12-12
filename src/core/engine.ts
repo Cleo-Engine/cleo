@@ -89,8 +89,8 @@ interface CleoConfig {
  * Game time and wall-clock time diverge across a tab-out, GC pause or breakpoint — a `this.after(5, ...)`
  * spanning a 30s tab-out fires ~5s AFTER the tab returns. Physics advances by exactly this delta as well
  * (PhysicsSystem.update, in substeps of at most 1/60 s), so the simulation and the scripts never
- * disagree about how much time passed; that is why the cap is 0.1 s and not Unity's 0.333 s — a third
- * of a second in one frame is twenty physics substeps of work.
+ * disagree about how much time passed; that is why the cap is 0.1 s and not a third of a second — that
+ * much in one frame is twenty physics substeps of work.
  */
 const MAX_DELTA = 0.1;
 

@@ -1,6 +1,6 @@
 // ---------------------------------------------------------------------------------------------------
 // A vertex's bone influences as the skinned shaders read them: four (joint, weight) pairs, `vec4<i32>` ids and
-// `vec4<f32>` weights. A glTF can give eight (JOINTS_1 / WEIGHTS_1, which Character Creator, Daz and Blender write
+// `vec4<f32>` weights. A glTF can give eight (JOINTS_1 / WEIGHTS_1, which character exporters often write
 // for faces and hands); each vertex keeps its four strongest, renormalized to sum to 1. Reading only the first four
 // instead (packBoneStreams scales them up to a whole) hands a vertex whose strongest bone sits in the second set to
 // whatever bones the first set names: a cheek follows the jaw's neighbour, not the cheek bone.

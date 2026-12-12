@@ -15,7 +15,7 @@ three routes end up in the same place. Every format's materials come in as **PBR
 import rules, so a model looks the same whichever format it came in: see
 [How materials are imported](#how-materials-are-imported).
 
-A skinned model's skeleton can have up to 1,024 bones (a Character Creator or Daz figure has a few hundred).
+A skinned model's skeleton can have up to 1,024 bones (a production character can have a few hundred).
 Each vertex follows at most four bones: a file that gives a vertex more (a glTF's second set of joints, which
 faces and hands often have) keeps its four strongest, their weights scaled back up to a whole.
 
@@ -89,7 +89,7 @@ Then, for what files get wrong:
 
 - **Lost transparency.** A see-through material whose texture lost its alpha (Poly Haven converts its
   glTF textures to JPEG, say) gets its opacity map back from a file beside it: the alpha half of a
-  Blender-merged image's name (`…_diff-…_opacity`), or the colour texture's name with `diff` / `albedo`
+  merged colour-and-opacity image's name (`…_diff-…_opacity`), or the colour texture's name with `diff` / `albedo`
   / `basecolor` turned into `opacity` or `alpha`. A base colour texture named like an opacity map is used as one.
 - **Glass by name.** A see-through material named like glass (glass, window, windshield, lens, crystal,
   bottle, jar, vial, pane; not frame, wood, metal, handle, label…) becomes thin refracting glass with its
@@ -287,7 +287,7 @@ toward: a face's `jawOpen`, `mouthSmileLeft`, `eyeBlinkRight`, a body's `muscula
 
 - **glTF / GLB** — every primitive's morph targets, sparse or not, named from the file's
   `targetNames` (else `<mesh>_<n>`), with the mesh's (or node's) default weights. A clip's morph
-  animation becomes [morph curves](animation.md#morph-curves) on that clip. Sketchfab's glTF downloads
+  animation becomes [morph curves](animation.md#morph-curves) on that clip. Some glTF downloads
   carry no target names, so theirs import numbered, and a character that gives each part (head, teeth,
   lashes) its own copy of every expression can list hundreds.
 - **FBX** — blend shapes, named after their channels (a `blendShape1.` prefix is dropped), with their
@@ -778,8 +778,8 @@ falling leaves emitted from foliage rules.
 
 A primitive's texture coordinates run 0..1 across each face whatever its size, so a texture on a wall
 made from a cube scaled to 10 × 3 m shows one repeat stretched across the whole face. **UV Mapping**
-fixes that the way other engines do: Unreal's world-aligned / triplanar textures, Unity's Tiling &
-Offset plus ProBuilder's world UVs, Godot's UV1 Triplanar.
+fixes that with tiling and offset, or with box and triplanar projections measured against the object or
+the world.
 
 | Projection | Use it for |
 |---|---|
@@ -884,8 +884,8 @@ Set uniforms from script through the material's properties — see
 
 ## Shader Graph
 
-The **Shader Graph** panel, between the preview and Material in a material tab, draws a custom material's shader as nodes, the way
-Blender draws a shader tree. It is a second way to write the same shader, not a separate kind of material: the
+The **Shader Graph** panel, between the preview and Material in a material tab, draws a custom material's shader as a
+tree of nodes. It is a second way to write the same shader, not a separate kind of material: the
 graph is read from the code in the inspector, and every change you make in the graph is written back into that
 code. Type in the code and the graph redraws; wire a node and the code changes. A material that uses a built-in
 shading model shows a **Make custom shader** button, which turns it into a deferred custom material.

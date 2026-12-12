@@ -148,7 +148,7 @@ export default function ShapeEditor(props: {
           </>}
           {s.type === 'capsule' && <>
             <PropertyRow label='Radius'><Size value={s.radius} onChange={(v) => patch({ radius: v })} /></PropertyRow>
-            {/* Labelled "Total" because it spans the caps too (as in Unity/Godot): the straight section is
+            {/* Labelled "Total" because it spans the caps too: the straight section is
                 height - 2*radius, and there is no way to read that off a bare "Height". */}
             <PropertyRow label='Total Height' hint={CAPSULE_HEIGHT_HINT}><Size value={s.height} onChange={(v) => patch({ height: v })} /></PropertyRow>
             <PropertyRow label='Segments'><Segments value={s.numSegments} onChange={(v) => patch({ numSegments: v })} /></PropertyRow>

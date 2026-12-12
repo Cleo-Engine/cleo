@@ -2,8 +2,8 @@
 // any tool that writes the same industry-standard files) into what a landscape's layer stack paints with.
 //
 // Two layouts carry the same thing, NORMALIZED WEIGHTS (each texel's layers sum to one):
-//   - splatmaps: RGBA8 PNGs, four layers per image (Unity alphamaps, Godot, custom shaders);
-//   - weightmaps: one 8-bit grey PNG per layer (Unreal weight-blended layers, Gaea, Blender).
+//   - splatmaps: RGBA8 PNGs, four layers per image (engine alphamaps, custom shaders);
+//   - weightmaps: one 8-bit grey PNG per layer (weight-blended layers, terrain generators).
 // The engine's stack composites front-to-back "over" instead (terrainLayers.ts `compositeWeights`), so
 // weights are turned into over-alphas here. Normalized weights do not depend on any layer order, which is
 // why they are the interchange format: the importer picks the order (the landscape material's slots).

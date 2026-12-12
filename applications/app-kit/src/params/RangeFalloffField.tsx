@@ -3,7 +3,7 @@ import { NumberInput, cn } from '../ui';
 
 /**
  * A pass band with soft edges over a value's distribution: the band [min, max] passes fully, and the
- * falloffs fade it out below and above -- the shape of a terrain selector in World Machine or Gaea, drawn
+ * falloffs fade it out below and above -- the shape of a terrain tool's range selector, drawn
  * over a histogram of the value it selects on, so the user sees how much of the map a band takes.
  *
  * Drag a band edge to move it, a falloff end to widen that fade, or the band's middle to slide it; the

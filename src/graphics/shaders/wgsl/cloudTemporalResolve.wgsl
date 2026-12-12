@@ -1,4 +1,4 @@
-// Temporal resolve for the volumetric clouds (Guerrilla/Horizon-style Bayer-subset reprojection).
+// Temporal resolve for the volumetric clouds (Bayer-subset reprojection, Schneider 2015).
 //
 // The trace pass only raymarched 1/16 of this buffer's pixels this frame — the subset selected by
 // `u_bayerIndex`. This pass reconstructs the full image:

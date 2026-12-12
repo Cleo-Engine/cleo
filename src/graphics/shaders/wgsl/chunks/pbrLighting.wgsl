@@ -179,7 +179,7 @@ fn Fd_Burley(NoV: f32, NoL: f32, LoH: f32, roughness: f32) -> f32 {
 
 /**
  * The split-sum DFG pair (A, B) such that the single-scatter specular is `f0 * A + B`. Karis' analytic
- * fit from "Physically Based Shading on Mobile" (UE4).
+ * fit from "Physically Based Shading on Mobile" (2014).
  *
  * ANALYTIC RATHER THAN THE LUT, and that is forced rather than chosen. `brdf.wgsl` bakes a real 512x512
  * DFG table, but it is bound only in the deferred pass: `terrainForward.wgsl` documents that its layer
@@ -382,7 +382,7 @@ fn accumulateLight(N: vec3<f32>, V: vec3<f32>, albedo: vec3<f32>, metallic: f32,
 }
 
 // -----------------------------------------------------------------------------------------------
-// Area lights: the representative point (Karis, "Real Shading in Unreal Engine 4").
+// Area lights: the representative point (Karis, 2013).
 //
 // A light with no size reflects off a polished surface as an infinitely small, infinitely bright dot.
 // Real highlights are PICTURES OF THE SOURCE, and that is most of what separates a rendered chrome
@@ -580,7 +580,7 @@ fn evaluateSpotLight(light: SpotLight, fragPos: vec3<f32>, N: vec3<f32>, V: vec3
  * crown from every angle -- a glow painted on the leaves rather than seen through them. The lobe still
  * wants the light on the far side, softened, because a bent card normal is only a rough orientation.
  *
- * ADDITIVE, as game foliage models are (Unreal's Two Sided Foliage): the front face keeps its full diffuse
+ * ADDITIVE, as game foliage models are: the front face keeps its full diffuse
  * and this adds the back-lit glow on top. Not strictly energy conserving, but `t` then never changes how
  * the sun-lit side looks — splitting the albedo by `1 - t` read as shadow on lit leaves. Adds nothing for
  * an opaque surface, so callers branch on `t > 0` and every other pixel pays only that test.

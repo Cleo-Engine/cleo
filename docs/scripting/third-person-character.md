@@ -1,7 +1,7 @@
 # Third-person strafe character
 
 > **Building a whole game?** [SOULS_DEMO.md](../../examples/dungeon/docs/SOULS_DEMO.md) documents the *Dungeon*
-> example, a souls-like: stamina combat, rolls with i-frames, lock-on, bonfires, with a full guide to swapping in
+> example, an action RPG: stamina combat, rolls with i-frames, lock-on, bonfires, with a full guide to swapping in
 > final art. Its scripts are the `Souls*.ts` files in its project folder, `examples/dungeon/Assets/`.
 
 A third-person **strafe** character: move relative to the camera, sprint, jump, look. "Forward" is always where

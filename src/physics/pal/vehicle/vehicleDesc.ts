@@ -2,8 +2,8 @@ import type { BodyHandle, JointHandle, V3 } from '../types';
 
 // A vehicle as the physics layer builds it: one chassis body carried by virtual wheels. A wheel is not a
 // body. Each substep it finds the ground (a ray or a cast shape down its suspension), and its spring,
-// damper and tyre push the chassis at the contact. This is how Jolt, PhysX, Chaos, Unity and Bullet all do
-// it: jointed wheel bodies tunnel, bounce on mesh edges and go soft in an iterative solver. A vehicle may
+// damper and tyre push the chassis at the contact. This is how game physics engines commonly do it:
+// jointed wheel bodies tunnel, bounce on mesh edges and go soft in an iterative solver. A vehicle may
 // still have PHYSICAL wheels (VehicleDesc.wheelBodies: bodies on joints, jointedVehicle.ts), from the same
 // description: the same engine, gearbox, brakes and steering drive them.
 //

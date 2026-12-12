@@ -452,7 +452,7 @@ The options:
 | Option | Examples | Pros | Cons |
 |---|---|---|---|
 | **A. Self-managed VPS / bare metal** | Hetzner, OVH, Vultr, DigitalOcean, any VPS | Cheapest per session; generous or unmetered traffic on many providers (egress mostly free); full control of UDP and TCP 443; simple to reason about; run many sessions per box. | You build the allocator and health checks; fixed capacity (pay when idle, can run out at peaks); you pick regions by hand; you patch the machines. Prices are not fixed — Hetzner raised cloud prices sharply twice in 2026. |
-| **B. Managed game-server hosting** | Edgegap, Amazon GameLift Servers (managed containers), Gameye, Nitrado GameFabric | Starts a container per match on demand near the players, scales to zero, global regions, allocation API built in, made for UDP game traffic. | Pay per vCPU-minute **plus egress** (Edgegap ≈ $0.069 / vCPU-hour and $0.10 / GB → about $0.10–0.20 of traffic per session-hour at our rates); hosts usually get an IP and a random port, which is fine for WebTransport but breaks "fallback on TCP 443" unless traffic goes through your own entry point (below); vendor risk — Hathora shut down game hosting in May 2026 and Unity ended Multiplay in March 2026. |
+| **B. Managed game-server hosting** | Edgegap, Amazon GameLift Servers (managed containers), Gameye, Nitrado GameFabric | Starts a container per match on demand near the players, scales to zero, global regions, allocation API built in, made for UDP game traffic. | Pay per vCPU-minute **plus egress** (Edgegap ≈ $0.069 / vCPU-hour and $0.10 / GB → about $0.10–0.20 of traffic per session-hour at our rates); hosts usually get an IP and a random port, which is fine for WebTransport but breaks "fallback on TCP 443" unless traffic goes through your own entry point (below); vendor risk — two managed hosts ended their game-server hosting in 2026. |
 | **C. Kubernetes + Agones** (self-run) | Agones on GKE, EKS, AKS, or on VPS nodes | Open source, portable between clouds, autoscaling fleets and allocation done for you; no per-minute vendor fee. | You run Kubernetes — a lot of operations for a small team; still need the TCP 443 entry point; cloud egress is expensive on the big three. |
 | **D. General app platforms** | Fly.io, Railway, Render, Cloud Run, Azure Container Apps | Easy deploys. | Mostly HTTP / WebSocket only. Fly.io supports UDP but its docs say QUIC / HTTP/3 is not supported. Using these means WebSocket only — defeats the plan. **Not recommended.** |
 | **E. Edge serverless** | Cloudflare Workers / Durable Objects | Great for lobbies, chat, turn-based games. | WebSocket only, CPU-time limits; cannot run a 30 Hz physics + 50-AI simulation. **Not suitable for the host**; fine for a lobby service. |
@@ -549,8 +549,8 @@ supported OS / Node versions. This is the main reason the container image is the
 ## 8. Editor
 
 - **Node inspector › NetSync section:** synced on/off, owner rule (host / spawning peer), scope, priority,
-  per-variable sync, the script's `@synced` fields listed read-only. Clear "nothing synced" state (Godot's
-  most common pitfall is properties silently not syncing).
+  per-variable sync, the script's `@synced` fields listed read-only. Clear "nothing synced" state (the most
+  common pitfall of property sync is properties silently not syncing).
 - **Project › NetSync settings:** tick rate, interpolation delay, pulse budget, max peers, host port.
 - **Play › Multiplayer:** start a local `cleo-host` with the current scene and open N peer windows (or panes)
   with self-signed cert hashes wired in automatically; per-peer `ConditionedLink` sliders (latency, jitter,
@@ -960,5 +960,3 @@ Phase-1 details worth knowing for later phases:
   [entity interpolation](https://gabrielgambetta.com/entity-interpolation.html),
   [lag compensation](https://gabrielgambetta.com/lag-compensation.html)
 - Pulse encoding: Fiedler, [snapshot compression](https://gafferongames.com/post/snapshot_compression/)
-- Prior art: Godot [MultiplayerSynchronizer](https://docs.godotengine.org/en/latest/classes/class_multiplayersynchronizer.html),
-  Photon Fusion [interpolation](https://doc.photonengine.com/fusion/current/manual/interpolator)

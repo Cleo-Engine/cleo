@@ -298,7 +298,7 @@ export class FluidCpu {
       let px = 0, py = 0, pz = 0, w = 0;
       if (!(solid && solid[i])) {
         // Turbulence wherever there is something hot to stir -- and, with `turbulenceOnSmoke`, cooled
-        // smoke too (FumeFX's lesson: missing motion complexity is what makes smoke look fake).
+        // smoke too (missing motion complexity is what makes smoke look fake).
         const t = this.temperature[i];
         const stir = Math.min(1, t) + (onSmoke > 0 ? onSmoke * Math.min(1, this.density[i]) : 0);
         if (p.turbulence > 0 && (t > 0.02 || (onSmoke > 0 && stir > 0.02))) {

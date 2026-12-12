@@ -3,9 +3,9 @@ import { SignInRequiredError, abortable } from '../api'
 // Sketchfab's Data API v3 (https://api.sketchfab.com/v3, documented at sketchfab.com/developers/data-api/v3) and
 // its Download API (sketchfab.com/developers/download-api). Searching, a model's details, the categories and the
 // licenses are public; a download needs the user's own account, so it is asked with their API token
-// (`Authorization: Token …`), as Sketchfab's own Blender add-on does. The API answers any origin
-// (Access-Control-Allow-Origin mirrors the page's, `authorization` is an allowed header), so the Studio page reads
-// it directly; only the two calls that carry the token are preflighted.
+// (`Authorization: Token …`). The API answers any origin (Access-Control-Allow-Origin mirrors the page's,
+// `authorization` is an allowed header), so the Studio page reads it directly; only the two calls that carry the
+// token are preflighted.
 //
 // What a download hands back is a short-lived signed link (about five minutes) to a ZIP of the model: it is fetched
 // at once, without the token, and never kept (archive.ts reads the ZIP).

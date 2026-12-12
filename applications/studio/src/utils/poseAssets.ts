@@ -1,5 +1,4 @@
-// POSE assets: named static poses of a skeleton — Unreal's Pose Asset. A hand grip, a pointing finger,
-// an injured stance.
+// POSE assets: named static poses of a skeleton. A hand grip, a pointing finger, an injured stance.
 //
 // Each pose is stored as per-bone DELTAS from rest (the same `StoredPoseBone` form rig poses use), so one
 // pose can ride on top of any clip as a `poseOffset` edit, or be held outright by a controller state —
