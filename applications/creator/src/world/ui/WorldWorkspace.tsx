@@ -11,7 +11,7 @@ import { CreatorWorkspace, PanelBody, PanelHeader, StageSection, ViewportOverlay
 import { downloadAll, downloadFile } from '../../core/download';
 import type { ExportFile, GenerateContext } from '../../core/generator';
 import { useGeneration } from '../../core/useGeneration';
-import { useCreatorAsset } from '../../core/useCreatorAsset';
+import { useCreatorAsset, type TabStart } from '../../core/useCreatorAsset';
 import { useStageCapture } from '../../core/stageCapture';
 import { writeZip } from '../../core/zip';
 import type { CreatorFile } from '@cleo/app-kit/creatorLibrary';
@@ -70,6 +70,12 @@ const BRUSH_KEY = 'cleo_creator_world_brush_v1';
 
 const PARAMETER_SETTINGS = SETTINGS_SCHEMA.filter(s => s.key !== 'resolution');
 const PRESET_ENTRIES = WORLD_PRESETS.map(p => ({ ...p, description: p.description ?? p.label }));
+
+/** What a new World tab starts from: the world presets (core/useCreatorAsset.tsx tabs). */
+const WORLD_TABS: { starts: TabStart<WorldDoc>[]; noun: string } = {
+  noun: 'world',
+  starts: WORLD_PRESETS.map(p => ({ id: p.id, label: p.label, group: 'Worlds', description: p.description, make: () => normaliseWorld(p.params()) })),
+};
 
 const LAKE_SCHEMA = [
   { key: 'enabled', label: 'Lakes', kind: 'bool' as const, hint: 'Fill the basins the sea does not reach.' },
@@ -268,7 +274,18 @@ export function WorldWorkspace() {
       setPaintVersion(v => v + 1);
     })();
   };
-  const asset = useCreatorAsset<WorldDoc>('world', doc, d => { setDoc(normaliseWorld(d)); history.current.clear(); setHistoryTick(t => t + 1); selectNode(null); }, restorePaint, capture);
+  const asset = useCreatorAsset<WorldDoc>('world', doc, d => { setDoc(normaliseWorld(d)); selectNode(null); }, restorePaint, capture, { tabs: WORLD_TABS });
+  // Each tab keeps its own undo history while the page is open.
+  const histories = useRef(new Map<string, WorldHistory>());
+  useEffect(() => {
+    const id = asset.active?.id;
+    if (!id) return;
+    let h = histories.current.get(id);
+    if (!h) { h = new WorldHistory(); histories.current.set(id, h); }
+    if (history.current === h) return;
+    history.current = h;
+    setHistoryTick(t => t + 1);
+  }, [asset.active?.id]);
 
   // Masks the document names but whose pixels are not here yet: the Scratch document's come from
   // IndexedDB at once; an asset's from its files (restorePaint), blank if they never come.
@@ -284,13 +301,15 @@ export function WorldWorkspace() {
       syncHashes();
       setPaintVersion(v => v + 1);
     };
-    if (!assetActive) {
-      void loadScratchMasks(missing.map(m => m.id)).then(found => {
-        if (cancelled) return;
-        for (const m of missing) if (found[m.id]?.length === m.resolution ** 2) paint.current[m.id] = found[m.id];
-        blank();
-      });
-    }
+    // Masks painted before projects were tabs (on Scratch) are in IndexedDB: looked for first, whatever the tab.
+    void loadScratchMasks(missing.map(m => m.id)).then(found => {
+      if (cancelled) return;
+      let any = false;
+      for (const m of missing) if (found[m.id]?.length === m.resolution ** 2) { paint.current[m.id] = found[m.id]; any = true; }
+      if (any) { syncHashes(); setPaintVersion(v => v + 1); }
+      // An asset's own masks come with its files (restorePaint): blank-filled only if they never do.
+      if (!assetActive) blank();
+    });
     // Never blank-fill before the store has answered: a preview of blank pixels would be cached under the
     // mask's real hash.
     const t = assetActive ? setTimeout(blank, MASK_WAIT_MS) : undefined;
@@ -504,6 +523,9 @@ export function WorldWorkspace() {
     const hash = worldExportHash(from);
     const t = setTimeout(async () => {
       const privateFiles = await maskFiles(from);
+      // A draft (no Studio project has it) keeps its document and masks only: the world is generated at full
+      // resolution once it is saved as an asset.
+      if (!asset.shared) { asset.publish({ from, files: [], privateFiles }); return; }
       // A look edit (a surface's material) publishes at once with the terrain it has: no terrain is generated.
       if (published.current?.asset === id && published.current.hash === hash) {
         publishedFrom.current = from;
@@ -515,10 +537,10 @@ export function WorldWorkspace() {
       published.current = { asset: id, hash, files: res.files };
       publishedFrom.current = from;
       asset.publish({ from, files: await withMaterial(from, res.files), privateFiles });
-    }, published.current?.asset === id && published.current.hash === hash ? 0 : WORLD_PUBLISH_IDLE_MS);
+    }, !asset.shared || (published.current?.asset === id && published.current.hash === hash) ? (asset.shared ? 0 : 400) : WORLD_PUBLISH_IDLE_MS);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [doc, asset.active?.id, paintReady, userMaps]);
+  }, [doc, asset.active?.id, asset.shared, paintReady, userMaps]);
 
   // Each surface's share of the map, from the preview (what the Surfaces list captions).
   const coverage = useMemo(() => {

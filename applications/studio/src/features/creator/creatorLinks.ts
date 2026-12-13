@@ -84,8 +84,9 @@ export function planCreatorSync(assets: readonly CreatorAssetMeta[], links: Read
       if (link && !link.removed) retire.push(a.id)
       continue
     }
-    // An asset saved but not yet built has no files: nothing to make until its first publish.
-    if (!a.fileNames.length) continue
+    // An asset saved but not yet built has no files: nothing to make until its first publish. A draft (a Creator tab
+    // never saved as an asset) is the Creator's alone.
+    if (!a.fileNames.length || a.draft) continue
     if (!isLinkCurrent(link, a)) upsert.push(a)
   }
   for (const id of Object.keys(links)) if (!seen.has(id) && !links[id].removed) retire.push(id)

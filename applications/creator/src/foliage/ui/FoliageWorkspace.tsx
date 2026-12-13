@@ -5,7 +5,8 @@ import { useCreatorEngine } from '../../app/CreatorEngine';
 import { creatorZoomContext } from '../../app/zoomPick';
 import { CreatorWorkspace, ViewportOverlay } from '../../app/workspace';
 import { downloadAll } from '../../core/download';
-import { createCreatorAsset, useCreatorAsset } from '../../core/useCreatorAsset';
+import { createCreatorAsset, useCreatorAsset, type TabStart } from '../../core/useCreatorAsset';
+import { applyPreset, presetsFor } from '../foliagePresets';
 import { useStageCapture } from '../../core/stageCapture';
 import type { CreatorFile } from '@cleo/app-kit/creatorLibrary';
 import type { ExportFile } from '../../core/generator';
@@ -67,6 +68,15 @@ async function decodeImage(file: File, flipGreen = false): Promise<Image> {
 }
 
 const randomSeed = () => Math.floor(Math.random() * 0x7fffffff);
+
+/** What a new Foliage tab starts from: each kind's presets, a fresh seed each (core/useCreatorAsset.tsx tabs). */
+const FOLIAGE_TABS: { starts: TabStart<FoliageDoc>[]; noun: string } = {
+  noun: 'foliage',
+  starts: (['tree', 'grass', 'bush', 'rock'] as FoliageKind[]).flatMap(kind => presetsFor(kind).map(p => ({
+    id: `${kind}:${p.id}`, label: p.label, group: KIND_LABELS[kind], description: p.description,
+    make: (): FoliageDoc => ({ ...DEFAULT_DOC, kind, [kind]: applyPreset(p), name: p.id, seed: randomSeed() }),
+  }))),
+};
 
 export function FoliageWorkspace() {
   const { instance, scene, camera, sun } = useCreatorEngine();
@@ -209,7 +219,8 @@ export function FoliageWorkspace() {
     }
   };
   const capture = useStageCapture();
-  const asset = useCreatorAsset<FoliageDoc>('foliage', doc, d => { impostorBake.current = null; setDoc(normaliseFoliage(d)); }, restoreOverrides, capture);
+  const asset = useCreatorAsset<FoliageDoc>('foliage', doc, d => { impostorBake.current = null; setDoc(normaliseFoliage(d)); }, restoreOverrides, capture,
+                                            { tabs: FOLIAGE_TABS });
   const wantsImpostor = (d: FoliageDoc) => d.kind === 'tree' && d.tree.impostor;
   function publishBuild(result: FoliageBuild, from: FoliageDoc) {
     if (!asset.active) return;
@@ -224,9 +235,10 @@ export function FoliageWorkspace() {
     if (build && builtFrom.current === doc) publishBuild(build, doc);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [asset.active?.id]);
-  // A saved tree's impostor follows its edits once they pause: the bake re-builds the tree, so it waits.
+  // A saved tree's impostor follows its edits once they pause: the bake re-builds the tree, so it waits. Not for a
+  // draft (no Studio project has it): saving it bakes then.
   useEffect(() => {
-    if (!asset.active || !build || builtFrom.current !== doc || !wantsImpostor(doc) || impostorBake.current?.doc === doc) return;
+    if (!asset.shared || !build || builtFrom.current !== doc || !wantsImpostor(doc) || impostorBake.current?.doc === doc) return;
     const from = doc;
     const t = setTimeout(async () => {
       const c = client.current;
@@ -242,7 +254,7 @@ export function FoliageWorkspace() {
     }, IMPOSTOR_IDLE_MS);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [build, asset.active?.id]);
+  }, [build, asset.active?.id, asset.shared]);
 
   const bakeImpostorPreview = async () => {
     const c = client.current;

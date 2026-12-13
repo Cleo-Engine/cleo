@@ -644,7 +644,7 @@ so, and **Close the loop** gives the last key the first key's pose. **Frames per
 baked at: a common rate, the NTSC ones included (23.976, 29.97, 59.94), or any rate from 10 to 240.
 
 **File ▸ Download .anim** writes `<name>.anim.json`, which holds the clip and the skeleton it was made on, and
-a `.motion.json` sidecar that regenerates it, both named after the asset (`untitled` on Scratch).
+a `.motion.json` sidecar that regenerates it, both named after the project.
 **File ▸ Download animated character (.glb)** writes the character with the motion as one file (see
 [Export](#export)).
 **Assets ▸ Import** reads a `.motion.json` back as a new motion, to edit it again.

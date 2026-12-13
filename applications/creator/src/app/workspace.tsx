@@ -15,6 +15,7 @@ import {
 import { AssetsPanel } from './AssetsPanel';
 import { creatorMenu, type UndoSource } from './menuStore';
 import { AssetStatus, type CreatorAssetState } from '../core/useCreatorAsset';
+import { DocumentTabs } from './DocumentTabs';
 
 // The one layout every Creator mode is built from, so World, FX and Foliage read the same:
 //
@@ -258,11 +259,12 @@ export function CreatorWorkspace(props: CreatorWorkspaceProps) {
     <Renderers.Provider value={renderers}>
       <DocScope page={page}>
         <div className='flex flex-col h-full'>
+          {assetState?.tabbed && <DocumentTabs state={assetState} />}
           <div className='toolbar'>
             {toolbar}
-            {(assetState || asset) && (
+            {((assetState && !assetState.tabbed) || asset) && (
               <div className='flex items-center gap-2 border-l border-border pl-2 ml-1'>
-                {assetState && <AssetStatus state={assetState} />}
+                {assetState && !assetState.tabbed && <AssetStatus state={assetState} />}
                 {asset}
               </div>
             )}

@@ -19,7 +19,7 @@ The layout is the Creator's own (see [the Creator](index.md#layout)), without a 
 dock holds **Parameters** (the shape, with **Presets ▾** at its top), **Materials** (every material the
 asset carries, in the Editor's material sections), **LOD** (the level ladder) and **Export** (texture sizes
 and the embedded textures). **File ▸ Download .glb** writes the files, named after the saved asset
-(`untitled` while on Scratch).
+(the draft's name until it is saved).
 
 Every asset is a pure function of its parameters and **Seed**. Random choices are keyed by what they
 decide (this branch, this leaf), so changing one slider moves only what it touches.

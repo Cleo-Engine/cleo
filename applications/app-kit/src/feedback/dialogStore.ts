@@ -34,10 +34,17 @@ export interface PromptOptions extends DialogOptions {
   validate?: (value: string) => string | null
 }
 
+/** A question with more than one way to say yes (Save / Discard), beside Cancel. */
+export interface ChoiceOptions extends DialogOptions {
+  /** The answers, left to right; the last is the default (Enter). */
+  choices: { id: string; label: string; tone?: DialogTone }[]
+}
+
 export type DialogRequest =
   | { kind: 'alert'; id: string; options: DialogOptions }
   | { kind: 'confirm'; id: string; options: DialogOptions }
   | { kind: 'prompt'; id: string; options: PromptOptions }
+  | { kind: 'choice'; id: string; options: ChoiceOptions }
 
 interface Answer {
   confirmed: boolean
@@ -92,6 +99,12 @@ export function confirmDialog(options: DialogOptions): Promise<boolean> {
 export function promptDialog(options: PromptOptions): Promise<string | null> {
   return enqueue({ kind: 'prompt', id: `dlg-${nextId++}`, options })
     .then(a => (a.confirmed ? a.value ?? '' : null))
+}
+
+/** Ask the user to pick one of several answers. Resolves its id, or null on Cancel, Escape or a backdrop click. */
+export function choiceDialog(options: ChoiceOptions): Promise<string | null> {
+  return enqueue({ kind: 'choice', id: `dlg-${nextId++}`, options })
+    .then(a => (a.confirmed ? a.value ?? null : null))
 }
 
 /**

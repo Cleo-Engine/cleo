@@ -36,6 +36,12 @@ describe('planCreatorSync', () => {
     expect(plan.upsert).toEqual([]);
   });
 
+  it('never builds a draft (a Creator tab not saved as an asset yet), files or not', () => {
+    const plan = planCreatorSync([meta({ id: 'draft', draft: true }), meta({ id: 'saved' })], {});
+    expect(plan.upsert.map(a => a.id)).toEqual(['saved']);
+    expect(plan.retire).toEqual([]);
+  });
+
   it('rebuilds an asset saved again after a project kept it as removed', () => {
     expect(planCreatorSync([meta({ id: 'back', revision: 9 })], { back: link({ removed: true, revision: 9 }) }).upsert).toHaveLength(1);
   });

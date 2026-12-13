@@ -29,7 +29,7 @@ function useCreatorWorlds(): CreatorAssetMeta[] {
   const [worlds, setWorlds] = useState<CreatorAssetMeta[]>([])
   useEffect(() => {
     const load = () => listCreatorAssets()
-      .then(all => setWorlds(all.filter(a => a.kind === 'world' && !a.deleted && a.fileNames.length)))
+      .then(all => setWorlds(all.filter(a => a.kind === 'world' && !a.deleted && !a.draft && a.fileNames.length)))
       .catch(() => setWorlds([]))
     load()
     return creatorChannel().subscribe(msg => { if (isAssetMessage(msg)) load() })

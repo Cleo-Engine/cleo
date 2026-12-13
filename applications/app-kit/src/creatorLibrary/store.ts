@@ -261,6 +261,8 @@ export interface CreatorAssetInput {
   keepPrivateFiles?: string[];
   /** The same for files Studio imports: ones the asset holds that stay, not sent again (a character's face maps). */
   keepFiles?: string[];
+  /** A draft (types.ts `draft`): set when it is made, kept by every later write until `saveCreatorDraft`. */
+  draft?: boolean;
   /** Of the files and the document; equal to the stored one -> nothing is written or announced. */
   contentHash: string;
   /** A new thumbnail; absent keeps the stored one. Never part of the hash. */
@@ -290,6 +292,7 @@ export async function putCreatorAsset(input: CreatorAssetInput): Promise<Creator
     sidecar: input.sidecar, fileNames: [...input.files.map(f => f.name), ...keptPublic], privateFileNames: [...privateFiles.map(f => f.name), ...kept],
     ...(prev?.folder ? { folder: prev.folder } : {}),
     ...(input.thumbnail ?? prev?.thumbnail ? { thumbnail: input.thumbnail ?? prev?.thumbnail } : {}),
+    ...(input.draft ?? (prev && !prev.deleted && prev.draft) ? { draft: true as const } : {}),
   };
   const keep = new Set([...meta.fileNames, ...meta.privateFileNames]);
   const drop = prev ? [...prev.fileNames, ...prev.privateFileNames].filter(n => !keep.has(n)) : [];
@@ -304,6 +307,21 @@ export async function renameCreatorAsset(id: string, name: string): Promise<Crea
   const prev = await b.get(id);
   if (!prev || prev.deleted || prev.name === name) return null;
   const meta = { ...prev, name, revision: prev.revision + 1, updatedAt: Date.now() };
+  await b.write(meta, [], []);
+  creatorChannel().post({ type: 'upsert', id, revision: meta.revision });
+  return meta;
+}
+
+/**
+ * A draft saved as an asset: named, listed, and from this revision on received by the linked Studio projects.
+ * Null when it is gone or is not a draft.
+ */
+export async function saveCreatorDraft(id: string, name: string): Promise<CreatorAssetMeta | null> {
+  const b = current();
+  const prev = await b.get(id);
+  if (!prev || prev.deleted || !prev.draft) return null;
+  const { draft: _draft, ...rest } = prev;
+  const meta: CreatorAssetMeta = { ...rest, name, revision: prev.revision + 1, updatedAt: Date.now() };
   await b.write(meta, [], []);
   creatorChannel().post({ type: 'upsert', id, revision: meta.revision });
   return meta;
@@ -334,7 +352,7 @@ export async function putCreatorFile(id: string, file: CreatorFile, options: { p
 }
 
 /** A copy of an asset under a new name and id, in the same folder: its document, files and thumbnail. */
-export async function duplicateCreatorAsset(id: string, name: string): Promise<CreatorAssetMeta | null> {
+export async function duplicateCreatorAsset(id: string, name: string, options: { draft?: boolean } = {}): Promise<CreatorAssetMeta | null> {
   const b = current();
   const prev = await b.get(id);
   if (!prev || prev.deleted) return null;
@@ -342,7 +360,7 @@ export async function duplicateCreatorAsset(id: string, name: string): Promise<C
   const privateFiles = await b.files(id, prev.privateFileNames);
   const copy = await putCreatorAsset({
     id: newCreatorAssetId(prev.kind), kind: prev.kind, name, doc: prev.doc, sidecar: prev.sidecar,
-    files, privateFiles, contentHash: prev.contentHash, thumbnail: prev.thumbnail,
+    files, privateFiles, contentHash: prev.contentHash, thumbnail: prev.thumbnail, ...(options.draft ? { draft: true } : {}),
   });
   if (copy && prev.folder) await moveCreatorAsset(copy.id, prev.folder);
   // A copy goes where the original goes.

@@ -86,7 +86,7 @@ export function AssetsPanel() {
   useEffect(() => { try { localStorage.setItem(FOLDERS_KEY, JSON.stringify(extraFolders)); } catch { /* quota */ } }, [extraFolders]);
 
   const refresh = useCallback(async () => {
-    setAssets((await listCreatorAssets()).filter(a => !a.deleted));
+    setAssets((await listCreatorAssets()).filter(a => !a.deleted && !a.draft));
     setReady(true);
   }, []);
   useEffect(() => {

@@ -44,6 +44,12 @@ export interface CreatorAssetMeta {
   folder?: string;
   /** A small PNG data URL of the asset, for the explorer's cards. Not part of the content hash. */
   thumbnail?: string;
+  /**
+   * A project open in a Creator tab and not saved as an asset yet: kept here like any asset (so the tab reopens it,
+   * private files and all), but no Studio project receives it and the Assets explorer does not list it, until
+   * File ▸ Save as Asset (`saveCreatorDraft`).
+   */
+  draft?: true;
   deleted?: true;
 }
 

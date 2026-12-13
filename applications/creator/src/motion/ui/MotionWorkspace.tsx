@@ -266,10 +266,28 @@ export function MotionWorkspace() {
 
   // --- The saved assets: the motion and its subject (a Character) ---
   const capture = useStageCapture();
-  const asset = useCreatorAsset<MotionDoc>('motion', doc, d => put(normaliseMotion(d)), () => {}, capture);
+  // A new tab: a new motion on the character shown, or on the mannequin (core/useCreatorAsset.tsx tabs).
+  const motionTabs = {
+    noun: 'motion',
+    starts: [
+      { id: 'motion', label: 'New motion', group: 'Motion', description: 'An empty motion on the character shown',
+        make: () => normaliseMotion({ ...DEFAULT_MOTION, characterId: docRef.current.characterId }) },
+      { id: 'mannequin', label: 'New motion on the mannequin', group: 'Motion', make: () => normaliseMotion({ ...DEFAULT_MOTION, characterId: undefined }) },
+    ],
+  };
+  const asset = useCreatorAsset<MotionDoc>('motion', doc, d => put(normaliseMotion(d)), () => {}, capture, { tabs: motionTabs });
   const rigName = character?.name ?? 'Mannequin';
-  // Another motion opened: its history starts empty.
-  useEffect(() => { history.clear(); setHistoryTick(x => x + 1); }, [asset.active?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Each tab keeps its own undo history while the page is open.
+  const histories = useRef(new Map<string, MotionHistory>());
+  useEffect(() => {
+    const id = asset.active?.id;
+    if (!id) return;
+    let h = histories.current.get(id);
+    if (!h) { h = new MotionHistory(); histories.current.set(id, h); }
+    if (historyRef.current === h) return;
+    historyRef.current = h;
+    setHistoryTick(x => x + 1);
+  }, [asset.active?.id]);
 
   // An opened character's files (its upload, and its weights once rigged here), as the subject's: set in one step with
   // the id they belong to, and only while that character is still the one asked for.

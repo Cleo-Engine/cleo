@@ -15,6 +15,7 @@ import { bootLoad, booting, finishIfSettled, LOGO, LOGO_PIXELS } from './bootLoa
 import { APPS, CreatorShellContext, appLabel, type AppId, type Tool } from './shell';
 import { Home } from './Home';
 import { creatorMenu } from './menuStore';
+import { openNewTabMenu } from './DocumentTabs';
 import { APP_CHANGELOG, VERSION_LABEL } from '../version';
 const TOOL_KEY = 'cleo_creator_tool';
 
@@ -96,16 +97,22 @@ function CreatorMenus({ tool }: { tool: Tool }) {
   const menus: MenuSpec[] = [
     {
       id: 'file', label: 'File', items: [
-        asset?.active
+        ...(asset?.tabbed ? [{ kind: 'item' as const, label: 'New…', icon: glyph('M12 5v14 M5 12h14'),
+          title: 'A new project in a tab of its own: from a start, or a copy of this one', onSelect: () => openNewTabMenu() }] : []),
+        asset?.shared || (asset?.active && !asset.tabbed)
           ? { kind: 'item', label: 'Rename Asset…', icon: glyph('M4 20h4L19 9l-4-4L4 16Z M13.5 6.5l4 4'),
-              title: 'The files it writes, and its copy in Studio, take the new name', onSelect: () => void asset.rename() }
+              title: 'The files it writes, and its copy in Studio, take the new name', onSelect: () => void asset!.rename() }
           : { kind: 'item', label: 'Save as Asset…', icon: glyph('M4 4h11l5 5v11a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1Z M8 4v5h7'),
               disabled: !asset, title: 'Name this as an asset: it appears in Studio under /Creator and follows every change',
               onSelect: () => void asset?.saveAs() },
-        { kind: 'item', label: 'Close Asset', icon: glyph('M6 6l12 12M18 6 6 18'), disabled: !asset?.active,
-          title: 'Back to Scratch: stop editing this asset (it stays in the library, in Assets)', onSelect: () => void asset?.open(null) },
+        asset?.tabbed
+          ? { kind: 'item', label: 'Close Tab', icon: glyph('M6 6l12 12M18 6 6 18'), disabled: !asset.active,
+              title: 'Close this project’s tab: a saved asset stays in the library (Assets); a draft is thrown away unless saved',
+              onSelect: () => void asset.open(null) }
+          : { kind: 'item', label: 'Close Asset', icon: glyph('M6 6l12 12M18 6 6 18'), disabled: !asset?.active,
+              title: 'Back to Scratch: stop editing this asset (it stays in the library, in Assets)', onSelect: () => void asset?.open(null) },
         { kind: 'item', label: 'Studio Projects for This Asset…', icon: glyph('M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z M9 13h6'),
-          disabled: !asset?.active, title: 'Choose which Studio projects this asset goes to: every linked project, or only some',
+          disabled: !asset?.shared, title: 'Choose which Studio projects this asset goes to: every linked project, or only some',
           onSelect: () => { if (asset?.active) openAssetProjects(asset.active.id); } },
         { kind: 'separator' },
         { kind: 'item', label: action?.label ?? 'Export', icon: glyph('M12 14V4 M8 7.5l4-4 4 4 M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3'),

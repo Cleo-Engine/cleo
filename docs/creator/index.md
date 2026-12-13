@@ -38,7 +38,7 @@ in the [Studio](../studio/interface.md#menu-bar).
 
 | Menu | Holds |
 |---|---|
-| **File** | **Save as Asset…** on Scratch, or **Rename Asset…** on a saved one; **Close Asset** (back to Scratch); **Studio Projects for This Asset…** (the [projects it goes to](#one-asset-some-projects)); the tool's output: **Generate & export**, **Export flipbook**, **Download .glb** or **Download .anim**; **Settings…** (**Ctrl+,**). See [Saved assets](#saved-assets). |
+| **File** | **New…** (a new project in a tab of its own); **Save as Asset…** on a draft, or **Rename Asset…** on a saved one; **Close Tab**; **Studio Projects for This Asset…** (the [projects it goes to](#one-asset-some-projects)); the tool's output: **Generate & export**, **Export flipbook**, **Download .glb** or **Download .anim**; **Settings…** (**Ctrl+,**). See [Saved assets](#saved-assets). |
 | **Edit** | **Undo** and **Redo** (**Ctrl+Z**, **Ctrl+Shift+Z**): the World and the Motion Creator keep a history of their edits; elsewhere they are greyed. |
 | **View** | **Frame** (**F**), **Reset Layout** (the tool's default panels), and the graphics backend: **WebGL 2** or **WebGPU**. Switching reloads; every tool keeps its document, so nothing is lost. WebGPU runs erosion and the fluid solver on the GPU. |
 | **Project** | **Open Cleo Studio**: the Studio window that opened this one, or a new one; **Linked Studio Projects…**: [Settings ▸ Studio projects](#studio-projects). |
@@ -72,8 +72,9 @@ None of them fire while a text field has the keyboard.
 
 Every tool is laid out the same way, so what you learn in one carries to the others:
 
-- **Toolbar** — the tool's own controls on the left (kind, seed, the subject), then the
-  [asset chip](#saved-assets) and what is running. The tool's output action is **File**'s last item.
+- **Tabs** — the tool's open [projects](#projects-and-tabs), one tab each, and **+** for a new one.
+- **Toolbar** — the tool's own controls on the left (kind, seed, the subject), then what is running. The
+  tool's output action is **File**'s last item.
 - **Left dock** — what is being built: the World's layers, the FX scene. Foliage and Motion have none
   (Motion poses the figure in the viewport, its keys on the Timeline).
 - **Viewport** — the live preview. Numbers top-left; the **Stage** menu, the tool's controls and
@@ -108,27 +109,40 @@ switches what the viewport draws (the grid, the floor, and the tool's own: the s
 FX region), **Sun** turns the sun (**Direction**) and raises it (**Elevation**), and a tool adds its own
 sections below (Foliage's light, wind and weather).
 
+## Projects and tabs
+
+Each tool keeps its projects in **tabs**, above its toolbar: a grass and a tree, two effects, several worlds
+or motions, each open in a tab of its own, each with its own undo. Click a tab to work on it; nothing one tab
+does reaches another.
+
+| In the tab strip | What it does |
+|---|---|
+| **+** | A new project in a new tab, from a start: Foliage's presets for each kind (Grass, Tree, Bush, Rock), the FX presets, the World presets, a new motion; or **Copy of** the project shown. **File ▸ New…** opens the same menu. |
+| A tab | Shows the project. Its dot is green once its last change is saved, amber while saving; a hollow dot and an italic name mark a **draft**. Double-click renames it. |
+| **×** (or middle-click) | Closes the tab. A saved asset stays in the library (the **Assets** tab opens it again); an edited draft asks first: **Save as Asset…** or **Discard**. Closing the last tab opens a fresh one. |
+
+A new project is a **draft**: kept here, reopened as it was after a reload, but not in the Editor and not in
+the Assets tab. **File ▸ Save as Asset…** names it and shares it.
+
 ## Saved assets
 
-Each tool works on **Scratch** — its working document, kept in the browser — until **File ▸ Save as
-Asset…** gives it a name. A saved asset is shared with the Editor: it appears in each **linked** project
+A saved asset is shared with the Editor: it appears in each **linked** project
 (see [Settings ▸ Studio projects](#studio-projects)) under `/Creator/<Foliage|FX|World|Motion|Poses>/<name>`,
-and from then on every change you make here reaches the Editor by itself, within a second or two. Nothing to export or import. The asset's name is the one name
+and from then on every change you make in its tab reaches the Editor by itself, within a second or two. Nothing to export or import. The asset's name is the one name
 there is: it is what the Editor calls the asset, and it names the files a Foliage or Motion download
-writes (`untitled` on Scratch).
+writes (a draft's name until it is saved).
 
 | Tool | Published when | Becomes, in the Editor |
 |---|---|---|
-| **Foliage** | Each rebuild (about a second after an edit). A tree's impostor is re-baked once edits pause for 3 s, and the previous one is kept until then. | A model with its LOD levels and cull distance, a material per part (Bark, Leaves…), and for a tree the octahedral impostor, which a foliage rule made from the model starts with. |
-| **FX** | Each finished bake. With **Auto-bake** on, a saved asset re-bakes 1.5 s after an edit. | The flipbook (and six-way and motion maps) as textures, and a particle system drawing it. A liquid's floor decal comes as two decal materials: the settled pool, and its animated atlases; a decal using them stands at the sidecar's `outputs.decal.offset` from the effect's floor centre, `size` across. |
-| **World** | Once edits pause for 2 s, at full resolution (an edit to how the preview looks only re-saves the document). | The data masks as textures. A landscape imports the world, heights and surfaces, with **Import world ▸ From Creator**: each surface maps onto a slot of the landscape's material. It offers **Re-apply** when the world's files change. |
+| **Foliage** | Each rebuild (about a second after an edit). A tree's impostor is re-baked once edits pause for 3 s, and the previous one is kept until then (not for a draft). | A model with its LOD levels and cull distance, a material per part (Bark, Leaves…), and for a tree the octahedral impostor, which a foliage rule made from the model starts with. |
+| **FX** | Each finished bake. With **Auto-bake** on, a saved asset re-bakes 1.5 s after an edit (a draft is baked by hand). | The flipbook (and six-way and motion maps) as textures, and a particle system drawing it. A liquid's floor decal comes as two decal materials: the settled pool, and its animated atlases; a decal using them stands at the sidecar's `outputs.decal.offset` from the effect's floor centre, `size` across. |
+| **World** | Once edits pause for 2 s, at full resolution (an edit to how the preview looks only re-saves the document). A draft keeps only its document and masks until it is saved. | The data masks as textures. A landscape imports the world, heights and surfaces, with **Import world ▸ From Creator**: each surface maps onto a slot of the landscape's material. It offers **Re-apply** when the world's files change. |
 | **Motion** | Each re-bake (about a second after an edit), and when a library pose it uses changes. | An animation asset on its subject's rig. See [the Motion Creator](motion.md#in-the-editor). |
 | **Pose** | As it is saved or updated from the Motion Creator's Library tab. | A Pose asset on its subject's rig. |
 
-The toolbar's **asset chip** shows the asset being edited; its dot turns green once the last change is
-saved. **File ▸ Rename Asset…** renames it, and **File ▸ Close Asset** goes back to Scratch, which stops
-publishing (the asset stays in the library) and keeps the document to go on from. Everything else is the **Assets** tab's: open an asset
-there to edit it, and duplicate, move or delete it there. A Foliage asset also keeps the texture images
+**File ▸ Rename Asset…** renames the asset shown, and **File ▸ Close Tab** closes its tab (it stays in the
+library). Everything else is the **Assets** tab's: open an asset there to edit it (in its tab, or a new one),
+and duplicate, move or delete it there. A Foliage asset also keeps the texture images
 you loaded in its Materials tab, so reopening it restores them.
 
 In the Editor, `/Creator` is a root of its own beside the project's, and read-only: renaming, moving or

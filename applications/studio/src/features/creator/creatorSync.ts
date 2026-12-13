@@ -294,7 +294,7 @@ export class CreatorSync {
     const meta = await getCreatorAsset(id)
     const link = this.links[id]
     if (!meta || meta.deleted) { if (link && !link.removed) await this.retire(id, link); return }
-    if (!meta.fileNames.length) return
+    if (!meta.fileNames.length || meta.draft) return
     if (isLinkCurrent(link, meta)) return
     const files = await getCreatorFiles(id)
     let next: CreatorLink | null

@@ -287,7 +287,7 @@ painted value, its **Height** output the value times **Height amount** (metres):
 *Add* to raise and lower ground by hand. Switch **Paint** on and brush on the **Map** or straight on the
 landscape (the camera stops orbiting while you paint): *Add*, *Erase*, *Smooth* or *Set* to a
 **Value**, with **Radius**, **Strength** and **Falloff**; **[** and **]** change the size. **Clear** and
-**Fill** cover the whole mask. Masks save with the asset (or, on Scratch, in the browser).
+**Fill** cover the whole mask. Masks save with the project.
 
 ### Output
 
@@ -509,7 +509,7 @@ Splat and weight maps are texel-centred over the map square; row 0 is the -Z edg
 | **16-bit masks** | Data masks at 16 bits rather than 8. |
 | **One zip** | Download a single `<name>.zip` rather than separate files. |
 
-`<name>` is the asset's name (`untitled` on Scratch). Saved assets sync to Studio with fixed
+`<name>` is the project's name. Saved assets sync to Studio with fixed
 `world_*` names, and with their surfaces' materials: `world_material.json` (each surface's look and
 map files), `world_surf_<kind>_<map>.png` (a generated kind's maps, once per kind) and
 `world_surfmap_<surface>_<map>.<ext>` (your own maps).

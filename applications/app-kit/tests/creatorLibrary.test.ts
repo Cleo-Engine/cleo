@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   creatorChannel, deleteCreatorAsset, duplicateCreatorAsset, getCreatorAsset, getCreatorFiles, hashChunks, listCreatorAssets, memoryBackend,
-  moveCreatorAsset, putCreatorAsset, putCreatorFile, renameCreatorAsset, resetCreatorChannel, setCreatorBackend, type CreatorMessage,
+  moveCreatorAsset, putCreatorAsset, putCreatorFile, renameCreatorAsset, resetCreatorChannel, saveCreatorDraft, setCreatorBackend, type CreatorMessage,
   applyLinkChange, getCreatorLinks, getStudioDirectory, hasCreatorLinks, initCreatorLinks, isAssetMessage, linkedProjects, projectsReceiving,
   putStudioDirectory, receives, updateCreatorLinks, type StudioProjectEntry,
 } from '../src/creatorLibrary';
@@ -63,6 +63,24 @@ describe('Creator library', () => {
     const r3 = await putCreatorAsset(input({ contentHash: 'h3', files: [file('Hero.json', 'side3')] }));
     expect(r3!.fileNames).toEqual(['Hero.json']);
     expect((await getCreatorFiles('foliage_a', ['face.wrinkles.png'])).length).toBe(0);
+  });
+
+  it('keeps a draft a draft across writes, until it is saved as an asset', async () => {
+    await putCreatorAsset(input({ draft: true }));
+    expect((await getCreatorAsset('foliage_a'))!.draft).toBe(true);
+    // A later write that does not say keeps it.
+    await putCreatorAsset(input({ contentHash: 'h2' }));
+    expect((await getCreatorAsset('foliage_a'))!.draft).toBe(true);
+    heard.length = 0;
+    const saved = await saveCreatorDraft('foliage_a', 'Grass');
+    expect(saved!.draft).toBeUndefined();
+    expect(saved!.name).toBe('Grass');
+    expect(saved!.revision).toBe(3);
+    expect(heard).toEqual([{ type: 'upsert', id: 'foliage_a', revision: 3 }]);
+    // Saved, a write keeps it saved; saving again is nothing.
+    await putCreatorAsset(input({ contentHash: 'h3', name: 'Grass' }));
+    expect((await getCreatorAsset('foliage_a'))!.draft).toBeUndefined();
+    expect(await saveCreatorDraft('foliage_a', 'Other')).toBeNull();
   });
 
   it('renames and deletes with a tombstone', async () => {
