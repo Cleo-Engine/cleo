@@ -2,11 +2,10 @@ import { TextureManager, uniqueTextureId } from 'cleo'
 import { isModelFile } from '../../utils/importGrouping'
 import { AUDIO_EXTS } from '../../utils/vfs'
 import { IMAGE_EXTS } from '../assets/uploadRouter'
-import { assetSourceById, assetSources } from '../assetSources/registry'
-import type { SourceAssetKind } from '../assetSources/types'
 import { ready, sleep, until, type BridgeHost, type CommandResult, type GetHost } from './bridgeHost'
 import { CODECS } from './assetCodecs'
 import { filedNote, folderFor } from './placement'
+import { importFromSource } from './sources'
 import { placeAssetsIn } from '../../utils/vfsPlacements'
 import { AUDIO_USES, BATCH, audioImportOpen, defaultAudioChoice, type AudioImportChoice, type AudioUse } from '../sound/audioImport'
 import { importAudioFiles } from '../sound/importAudio'
@@ -16,8 +15,9 @@ import { extractPeaks } from '../sound/waveform'
 // a URL, or bytes it was handed: applications/mcp/src/importFiles.mjs) arrive here as base64 and go through Studio's
 // own ingestion, as a drop on the Assets explorer would: images become textures, audio what `audio.as` says (a sound
 // effect, a UI sound, music, a voice line: the audio window's choice, sound/importAudio.ts), a model (with its .bin and
-// textures) the model importer's work, without their windows (the call says what the window would). An asset source (Poly Haven, ambientCG) is searched, or one of its assets
-// downloaded and imported the way its browser does. Everything lands in the folder asked for, never the root.
+// textures) the model importer's work, without their windows (the call says what the window would). An asset of an
+// asset source the project has on is downloaded and imported the way its browser does (sources.ts, with which
+// asset_search finds them). Everything lands in the folder asked for, never the root.
 // Imports are not undo steps, as in Studio: the answer names what was made, for asset_files to remove.
 
 interface InFile { name: string; data: string }
@@ -118,41 +118,9 @@ async function importModels(h: BridgeHost, files: File[], p: any): Promise<strin
   ]
 }
 
-async function fromSource(h: BridgeHost, p: any, signal?: AbortSignal): Promise<CommandResult> {
-  const s = p.source
-  const enabled = assetSources()
-  const source = assetSourceById(s.from) ?? enabled.find(x => x.name.toLowerCase() === String(s.from).toLowerCase())
-  if (!source) throw new Error(`No asset source "${s.from}"${enabled.length ? `: the project has ${enabled.map(x => `${x.id} (${x.name})`).join(', ')}` : ': turn one on in Project ▸ Addons (Poly Haven, ambientCG)'}.`)
-  if (source.account) throw new Error(`${source.name} downloads need the user's own sign-in: the user adds it from its dock tab in Studio.`)
-  const kind = (s.kind ?? 'model') as SourceAssetKind
-  if (!source.kinds.includes(kind)) throw new Error(`${source.name} has ${source.kinds.join(', ')}, not ${kind}.`)
-  if (!s.id) {
-    const page = await source.search({ kind, text: s.query ?? '', limit: 12 }, signal)
-    if (!page.items.length) return { text: `${source.name}: no ${kind} matches "${s.query ?? ''}".` }
-    return {
-      text: `${source.name} ${kind}s for "${s.query ?? ''}"${page.total !== undefined ? ` (${page.total} in all)` : ''}: import one with source {from:"${source.id}", kind:"${kind}", id}.\n`
-        + page.items.map(i => `  ${i.id}: ${i.name}${i.tags.length ? ` [${i.tags.slice(0, 5).join(', ')}]` : ''}${(i as any).license ? ` (${(i as any).license.name ?? (i as any).license.id ?? ''})` : ''}`).join('\n'),
-    }
-  }
-  if (!h.ingest) throw new Error('Studio cannot download from asset sources here.')
-  const details = await source.details(kind, s.id, signal)
-  const variant = s.variant ?? details.defaultVariant
-  if (!details.variants.some(v => v.id === variant)) throw new Error(`"${variant}" is no download of it: ${details.variants.map(v => v.id).join(', ')}.`)
-  const res = await h.ingest({ sourceId: source.id, kind, itemId: s.id, variant, name: details.name }, p.folder ? { folder: folderFor(kind === 'model' ? 'model' : kind === 'material' ? 'material' : 'texture', p.folder) } : {})
-  if (!res) throw new Error('The download was cancelled or failed (logs_read says why).')
-  const licence = `${details.license?.name ?? 'see its page'} by ${details.authors.map(a => a.name).join(', ') || source.name} (${details.pageUrl})`
-  const what = res.kind === 'model' ? `model${res.models.length > 1 ? 's' : ''} ${res.models.map(m => `"${m.name}"`).join(', ')}`
-    : res.kind === 'material' ? `material "${res.material.name}"`
-    : res.kind === 'prefab' ? `prefab "${res.name}" under /Prefabs${res.place ? ` (its ${res.place.placement === 'spawn' ? 'player template, for a Player Spawn' : 'template'}: "${res.place.label}")` : ''}`
-    : `sky "${res.name}" (six face textures)`
-  if (res.kind === 'prefab')
-    return { text: `${res.reused ? 'Already in the project' : 'Installed'} from ${source.name}: ${what}. Licence: ${details.license?.name ?? 'see its docs'}. Place it with scene_edit (a Player Spawn naming a player template, or a copy).` }
-  return { text: `${res.reused ? 'Already in the project' : 'Imported'} from ${source.name}: ${what}. Licence: ${licence}. Credited in the published game's CREDITS.txt.` }
-}
-
 export async function assetImport(p: any, getHost: GetHost, signal?: AbortSignal): Promise<CommandResult> {
   const h = ready(getHost)
-  if (p.source) return fromSource(h, p, signal)
+  if (p.source) return importFromSource(h, getHost, p, signal)
   const files: InFile[] = p.files ?? []
   if (!files.length) throw new Error('asset_import needs path, url, base64 or source.')
   const all = files.map(toFile)

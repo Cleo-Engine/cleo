@@ -14,7 +14,7 @@ There are two ways in:
 - **External agents** such as Claude Code in any terminal or IDE, or Claude Desktop, through the stdio MCP
   server.
 
-Status: cleo-mcp 0.8. Dev builds of Studio run it from this checkout; web Studio and the installed desktop
+Status: cleo-mcp 0.9. Dev builds of Studio run it from this checkout; web Studio and the installed desktop
 app run it in the **Cleo Companion** (`applications/companion`), see [In the Cleo Companion](#in-the-cleo-companion).
 
 ## Quick start
@@ -175,7 +175,8 @@ name, `"$alias"` from an earlier create in the same call, or `"@selected"` (Stud
 | `material_write` | Create or update a material, PBR, cel, foliage or unlit, with texture slots by texture name and any other property by name; answers with every property. `instanceOf` makes or updates a material instance that keeps only what differs from its parent. Filed in `folder`. Updates reach everything using it. One undo step. |
 | `project` | The project's settings by section, read or changed as data, each change one undo step: `input` (actions and bindings in one compact form: `key:Space`, `pad:a`, `mouse:left`, `wasd`, `stick:left`, `key:KeyQ>negative`), `layers`, `physics`, `audio`, `render`, `uiTheme`, `strings`, `autoloads`, `twoD`, `splash`, `identity`, `publish` (reading it runs the publish checks; `build` opens the Publish window for the user to accept). A field a section lacks is named. |
 | `world_edit` | Paints and bakes the world, one undo step: a tilemap's tiles as a picture (`rows` and a `legend`), cells and filled rectangles, a tileset's terrains autotiled; a landscape sculpted (raise, lower, smooth, flatten, ramp, noise, terrace, erode), its layers painted and its foliage grown; bakes of a nav mesh (2D or 3D), light probes and a GI volume's capture. |
-| `asset_import` | Brings content in, filed in `folder`: images as textures (`pixelArt` for crisp filtering), audio as `audio.as` says, the choice Studio's import window asks for (a sound effect, a UI sound, a stem of new or named music, a line of new or named dialogue with its text), a model with its `.bin` and textures as a model and its materials, without the windows. From a file or folder on this machine, a URL or base64, read by the MCP server and sent with the call (40 MB at most); or Poly Haven and ambientCG searched, or an asset downloaded with its licence named. Not an undo step. |
+| `asset_import` | Brings content in, filed in `folder`: images as textures (`pixelArt` for crisp filtering), audio as `audio.as` says, the choice Studio's import window asks for (a sound effect, a UI sound, a stem of new or named music, a line of new or named dialogue with its text), a model with its `.bin` and textures as a model and its materials, without the windows. From a file or folder on this machine, a URL or base64, read by the MCP server and sent with the call (40 MB at most); or, with `source {from, id, kind}`, an `asset_search` result downloaded and imported as its browser does, with no window and its licence named (a model fits to 2 m unless `normalize` says; `sky: true` makes an HDRI the scene's sky; `restricted: true` allows a non-commercial, no-derivatives or editorial licence, only when the user asked). Downloads over 200 MB are refused with the smaller variants named. Not an undo step. |
+| `asset_search` | The asset-source addons the project has on (Poly Haven, Sketchfab, ambientCG, Prefabs, and any added later): with no arguments, the sources, their kinds and whether downloads need the user's sign-in; with `query` (and `kind`), every source with that kind searched at once, or one with `from`, paged by `offset`. Lists only licences a game may be sold with and changed in unless `restricted: true`; marks what the project already holds; `thumbnails: true` returns previews. Never turns an addon on. |
 | `asset_list` | Templates, models, materials, landscape materials, scripts, clips, animation fields, controllers, rigs, brains, particles, sequences, sound surfaces, music, dialogue, sounds, textures, tilesets, sprite animations; `ids` adds ids. `tree` (with `folder`) lists the Assets explorer's folders and files as paths. |
 | `asset_files` | Changes the Assets explorer as its own actions do: `move` (into a folder, or to a new path, which renames; scripts importing a moved script are rewritten, a template's root is renamed), `newFolder`, `delete` (an asset still in use only with `inUse: true`). `/Poly Haven` and `/Creator` are roots of their own: assets move out of them into the game's folders, never into them, and Creator assets are not renamed or deleted. Moves and new folders are one undo step; deletes are not undoable. |
 | `view_capture` | Screenshot of the viewport (the game view during Play): the editing pane of a split view (`pane: "all"` for every pane), optionally framing a node, from up to four angles in one image (`views: "quad"`). |
@@ -275,8 +276,10 @@ server and the smoke script with `CLEO_AGENT_BRIDGE_FILE` and `CLEO_MCP_PORT` po
   through any of those bindings. No pointer lock (a browser grants it only to a real click).
 - **Window play** is outside the agent's reach except stop and pause: the game runs in another process.
 - **Not undoable:** imports (`asset_files delete` removes one) and a publish build.
-- **Missing:** custom (shader) materials and screen materials, lightmap bakes, Sketchfab downloads (they need the
-  user's sign-in).
+- **Missing:** custom (shader) materials and screen materials, lightmap bakes.
+- **Asset sources:** only those whose addon the user turned on. A source whose downloads need an account (Sketchfab)
+  downloads only once the user has signed in from its tab; the agent never opens the sign-in. A desktop-only source
+  (ambientCG) is not reachable from web Studio.
 - **One hosted Claude Code at a time**, per host. It runs in the engine checkout (the companion: in its engine
   mirror), not in a folder of the project (projects live in IndexedDB).
 - **Protocol version.** The stdio server is on MCP SDK v2 (`@modelcontextprotocol/server`); `serveStdio`

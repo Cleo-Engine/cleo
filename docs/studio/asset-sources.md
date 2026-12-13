@@ -147,6 +147,13 @@ on (**Project ▸ Addons**), and a source that needs an account asks you to [sig
 Earlier versions of Studio could lose the images of a downloaded model this way, and of any `.gltf` imported with its
 texture files beside it: the textures were filed as having no image while their files were still being read.
 
+## The AI agent
+
+An AI agent working on the project through the [agent link](ai-agent-link.md#asset-sources) can search the sources
+whose addons are on and import from them, as their tabs do. It keeps to licences a game may be sold with unless you ask
+otherwise, never turns an addon on, and never opens a sign-in: a source that needs your account downloads for it only
+once you have signed in from its tab.
+
 ## Network
 
 The browser reads the source's catalogue and images, and downloads its files, straight from the source's servers. On

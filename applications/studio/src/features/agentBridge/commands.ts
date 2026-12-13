@@ -33,6 +33,7 @@ import { scriptWrite } from './scriptWrite'
 import { project } from './project'
 import { worldEdit } from './worldEdit'
 import { assetImport } from './imports'
+import { assetSearch } from './sources'
 import { playerSpawnStatus } from '../../utils/playerSpawnStatus'
 import { describeLayer } from './tilemapLayers'
 
@@ -50,7 +51,7 @@ type Command = (params: any, getHost: GetHost, signal?: AbortSignal) => Promise<
  * as they arrive instead of queueing them behind changes (bridgeClient.ts dispatch), so an agent's look at
  * the scene never waits on a capture, a Play run or a cold type check.
  */
-export const CONCURRENT_METHODS = ['status', 'scene.tree', 'node.get', 'asset.list', 'asset.read', 'logs.read', 'engine.files'] as const
+export const CONCURRENT_METHODS = ['status', 'scene.tree', 'node.get', 'asset.list', 'asset.read', 'asset.search', 'logs.read', 'engine.files'] as const
 
 // --- reading nodes ---------------------------------------------------------------------------------------
 
@@ -253,6 +254,7 @@ const commands: Record<string, Command> = {
   'world.edit': worldEdit,
   // Files, URLs and asset sources into the project: imports.ts.
   'asset.import': assetImport,
+  'asset.search': assetSearch,
 
   async 'material.write'(p, getHost, signal) {
     const h = ready(getHost)

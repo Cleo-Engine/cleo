@@ -23,7 +23,8 @@ test('the whole catalog stays within budget', () => {
     // scene_edit's own raised again (7,700 -> 8,000) with the 23 primitive and complex geometries in its type list.
     // 0.8 (asset_read/asset_write, project, asset_import, world_edit, folders, batches): 37,500, with scene_edit's
     // type list cut to a brief one so that it shrinks.
-    assert.ok(total < 37_500, `catalog: ${total} characters`);
+    // asset_search (the asset-source addons, ~1,000 with asset_import's source fields): 39,500.
+    assert.ok(total < 39_500, `catalog: ${total} characters`);
     assert.ok(size(tool('scene_edit')) < 8_000, `scene_edit: ${size(tool('scene_edit'))} characters`);
     // Claude Code cuts up-front descriptions at 4,096 characters.
     for (const d of defs) assert.ok(d.config.description.length < 4096, d.name);

@@ -12,8 +12,10 @@ An AI agent such as Claude Code or Claude Desktop can work in Studio alongside y
   animations, tilesets, sound surfaces, landscape materials, animators and blend spaces
 - set up the project: input actions and their bindings, collision layers, physics, audio, render settings,
   the UI theme and strings, autoloads, and the publish settings, with the publish checks read back
-- import images, sounds and models from this computer or a link, or from Poly Haven and ambientCG; a sound is
-  imported for a use it names (a sound effect, a UI sound, music, a voice line), as the import window asks you
+- import images, sounds and models from this computer or a link; a sound is imported for a use it names (a sound
+  effect, a UI sound, music, a voice line), as the import window asks you
+- search the [asset sources](asset-sources.md) the project has on and import from them (models, materials, HDRI skies
+  and prefabs), when the project has nothing that fits: see [Asset sources](#asset-sources)
 - paint a tilemap's tiles, sculpt and paint a landscape and grow its foliage
 - bake a nav mesh, light probes and a GI volume
 - open and create scenes, and open assets in their tabs
@@ -190,6 +192,25 @@ The agent builds a game the way Cleo is meant to be used, and its tools steer it
 The [Cookbook](../scripting/cookbook.md) shows these with working scripts, and the agent reads it, the API and
 the example projects' scripts through its `engine_api` tool.
 
+## Asset sources
+
+When a request needs art the project does not have ("give this hall a gothic look"), the agent searches the
+[asset sources](asset-sources.md) whose addons are on in **Project ▸ Addons**: Poly Haven, Sketchfab, ambientCG,
+Prefabs, and any source addon added later. It searches them all at once, can look at their previews, and imports what
+it picks the way the source's own tab does: the download shows in the progress popup, where you can cancel it, and the
+asset lands in the source's folder with its provenance, so a publish credits it.
+
+- **Only the addons you turned on.** The agent never turns an addon on. Turn one off and the agent no longer sees it.
+- **Licences a game may be sold with.** The agent keeps to assets whose licence allows commercial use and changes
+  (CC0, CC BY and the like). Non-commercial, no-derivatives and editorial assets are hidden from it unless you ask for
+  them.
+- **No windows.** A model is imported without the review window. A source's model is fitted to 2 m, as the window
+  would start, unless you ask for another size. An HDRI can become the scene's sky, as one undo step.
+- **Your sign-in stays yours.** A source whose downloads need an account (Sketchfab) downloads for the agent only after
+  you have signed in from its tab. The agent never opens the sign-in; it asks you to.
+- **A size limit.** A download over 200 MB is refused, and the agent picks a smaller resolution.
+- **What you already have is reused.** An asset the project already holds is placed again, not downloaded twice.
+
 ## What to expect
 
 - **Edits land on your undo stack.** Each request the agent makes is one step, labelled with what it did,
@@ -197,7 +218,7 @@ the example projects' scripts through its `engine_api` tool.
   A request that fails part-way changes nothing at all. Opening another scene starts that scene's undo
   history fresh, as it does for you; a new scene stays in the project.
 - **Imports are not undo steps.** An image, sound or model the agent imports stays until it is deleted from the
-  Assets explorer. A downloaded Poly Haven or ambientCG asset comes with its licence, which the agent reports.
+  Assets explorer. An asset downloaded from an asset source comes with its licence, which the agent reports.
 - **Publishing is yours.** The agent can read the publish settings and their checks, but a build only opens the
   Publish window for you to accept.
 - **Nothing is saved until someone saves.** The agent's edits mark the tab unsaved like yours do. The

@@ -145,6 +145,17 @@ importer sees it, and report its bytes to `onProgress`. Hand the `signal` to eve
 cancel button works. A ZIP goes through `unzipArchive`, which refuses paths that climb out of the folder and archives
 that unpack too large, and keeps only the files its `keep` pattern names.
 
+### The AI agent
+
+A source is the agent's too, with nothing more to write: while its addon is on, the agent's `asset_search` searches it
+alongside the others and `asset_import` downloads from it through the same ingest as the browser, with no window and no
+sign-in prompt. Two things make that work well:
+
+- give each card its `license` in `search`, so the agent's list can leave out licences a game may not be sold with
+  (without it, the license in `details` is checked at download);
+- give each variant its `bytes` in `details`, so the agent's size limit can refuse an oversized download before it
+  starts.
+
 ### Licenses and credits
 
 `details` gives each asset's license: its name and text, whether it asks for credit and whether it allows commercial

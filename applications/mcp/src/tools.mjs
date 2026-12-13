@@ -71,6 +71,9 @@ const WRITE = { readOnlyHint: false, destructiveHint: false, openWorldHint: fals
  */
 const LOAD = { 'anthropic/alwaysLoad': true };
 
+/** What an asset source offers. */
+const sourceKind = z.enum(['model', 'material', 'hdri', 'prefab']);
+
 /** Up to four angles around the framed node, composited into one image. */
 const views = z.union([
     z.literal('quad'),
@@ -418,15 +421,16 @@ export function toolDefinitions(bridge, opts = {}) {
             + 'or of `music` by name; several files: one music), voice (a line of new or named `dialogue`, `text` its caption); '
             + 'a model (.glb .gltf .fbx .obj; its folder as path brings its .bin and textures) as a model and its materials, no '
             + 'review window (normalize: metres, default 2; false keeps its size). From path (a file or folder here), url, or '
-            + 'base64 {name, data}. source: {from: "polyhaven" | "ambientcg", kind: model|material|hdri, query} searches; with id '
-            + 'it downloads and imports (its licence in the answer). Not an undo step: asset_files delete removes an import.',
+            + 'base64 {name, data}. source {from, id, kind}: download an asset_search result and import it (a source\'s model '
+            + 'normalizes to 2 m unless normalize says; sky: an hdri becomes the scene\'s sky; restricted: a non-commercial, '
+            + 'no-derivatives or editorial licence, only when the user asked). Not an undo step: asset_files delete removes an import.',
         inputSchema: {
             path: z.string().optional(),
             url: z.string().optional(),
             base64: z.strictObject({ name: z.string().min(1), data: z.string().min(1) }).optional(),
             source: z.strictObject({
-                from: z.string(), kind: z.enum(['model', 'material', 'hdri']).optional(), query: z.string().optional(),
-                id: z.string().optional(), variant: z.string().optional(),
+                from: z.string(), id: z.string(), kind: sourceKind.optional(), variant: z.string().optional(),
+                restricted: z.boolean().optional(), sky: z.boolean().optional(),
             }).optional(),
             folder,
             name: z.string().optional().describe('A single model\'s name.'),
@@ -448,6 +452,24 @@ export function toolDefinitions(bridge, opts = {}) {
             return { ...rest, files: await readImport({ path: p, url, base64 }) };
         },
     });
+
+    relay('asset_search', 'asset.search', {
+        title: 'Search asset sources',
+        description: 'Find models, materials, HDRI skies and prefabs in the asset-source addons the project has on, for '
+            + 'what the project lacks (asset_list first). No arguments: the sources, their kinds and sign-in. query (+ kind) '
+            + 'searches every source with that kind at once, or from: one; offset pages. Lists only licences a game may be '
+            + 'sold with (restricted: true adds the rest, only when the user asked). thumbnails: previews, to judge a look. '
+            + 'asset_import source {from, id, kind} brings one in.',
+        inputSchema: {
+            query: z.string().optional(),
+            kind: sourceKind.optional(),
+            from: z.string().optional(),
+            offset: z.number().int().nonnegative().optional(),
+            restricted: z.boolean().optional(),
+            thumbnails: z.boolean().optional(),
+        },
+        annotations: { ...READ, openWorldHint: true },
+    }, { timeoutMs: 45_000 });
 
     relay('asset_list', 'asset.list', {
         title: 'List assets',

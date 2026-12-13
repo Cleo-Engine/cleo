@@ -42,6 +42,9 @@ Studio checks the token with Sketchfab and keeps it on this computer, never in t
 [Signing in](asset-sources.md#signing-in) for where it is kept and how to sign out. A token is good until you make a
 new one on Sketchfab; the next download then asks for the new one.
 
+An [AI agent](ai-agent-link.md#asset-sources) can search Sketchfab without your token, but downloads for it only once
+you have signed in here. It never opens the sign-in window itself.
+
 ## What a model becomes
 
 Sketchfab hands each model over as a glTF in a ZIP, with the textures it was uploaded with. Studio unpacks it, reduces

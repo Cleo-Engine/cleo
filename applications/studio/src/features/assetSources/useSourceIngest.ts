@@ -22,6 +22,7 @@ import { materialFromMaps, type MaterialMapIds } from './materialFromMaps'
 import { withSourceCredentials } from './sourceAccounts'
 import type { SourceDragPayload } from './dragPayload'
 import type { AssetProvenance, MaterialMapSlot, SourceAssetKind } from './types'
+import type { ModelImportOptions } from '../engineContextTypes'
 import { usePrefabIngest, type PrefabIngestResult } from '../prefabs/usePrefabIngest'
 
 // Getting a source asset into the project: what a drop on the viewport or the Assets explorer, and the browser's
@@ -44,6 +45,17 @@ export type IngestResult =
 export interface IngestOptions {
   /** The explorer folder it lands in. Default `/<Source>/<Kind>/<Name>`. */
   folder?: string
+  /**
+   * A model's import review, answered by the caller (the AI agent), so no review window opens. A `normalize` left
+   * out is the source's own default (SourceDownload.normalizeSize), as the window would start on.
+   */
+  decision?: ModelImportOptions['decision']
+  /** Cancels the download with the caller, as the progress card's Cancel does. */
+  signal?: AbortSignal
+  /** False: never ask the user to sign in; a source that needs it fails with a SignInRequiredError instead. */
+  prompt?: boolean
+  /** Reject with the failure (after the card and the log have it) instead of resolving to null. */
+  throwErrors?: boolean
 }
 
 const KIND_NOUN: Record<SourceAssetKind, string> = { model: 'model', material: 'material', hdri: 'sky', prefab: 'prefab' }
@@ -94,6 +106,8 @@ export function useSourceIngest(): (payload: SourceDragPayload, options?: Ingest
     if (reuse) return reuse
 
     const abort = new AbortController()
+    if (options.signal?.aborted) abort.abort()
+    else options.signal?.addEventListener('abort', () => abort.abort(), { once: true })
     const noun = KIND_NOUN[payload.kind]
     const task = startTask({
       title: `${source.name}: ${payload.name}`,
@@ -117,7 +131,7 @@ export function useSourceIngest(): (payload: SourceDragPayload, options?: Ingest
         }),
         abort.signal,
         credentials,
-      ), abort.signal)
+      ), abort.signal, { prompt: options.prompt })
       task.setStep(0, { status: 'done', progress: 1, detail: 'Downloaded' })
       const changes = download.kind === 'model' ? download.changes : undefined
       const provenance: AssetProvenance = {
@@ -147,9 +161,10 @@ export function useSourceIngest(): (payload: SourceDragPayload, options?: Ingest
         // folder of the material that reads each, or Shared, inside `folder`).
         const images = download.files.filter(f => /\.(png|jpe?g|webp)$/i.test(f.name)).map(f => f.name)
         for (const name of images) hintTexture(name, provenance)
-        task.setStep(1, { status: 'paused', detail: 'In the import window' })
+        task.setStep(1, options.decision ? { status: 'running', detail: 'Importing' } : { status: 'paused', detail: 'In the import window' })
         const made = await callsRef.current.importModelFiles([...download.files], {
           provenance, name: details.name, normalizeByDefault: download.normalizeSize ?? false, folder,
+          ...(options.decision ? { decision: options.decision } : {}),
         })
         if (!made.models.length) {
           task.setStep(1, { status: 'skipped', detail: 'Not imported' })
@@ -176,11 +191,14 @@ export function useSourceIngest(): (payload: SourceDragPayload, options?: Ingest
         // Declining the sign-in a download asked for aborts it too ('Not signed in').
         task.setStep(0, { status: 'skipped', detail: !abort.signal.aborted && (e as Error)?.message === 'Not signed in' ? 'Not signed in' : 'Cancelled' })
         task.setStep(1, { status: 'skipped' })
+        if (options.throwErrors) throw e
         return null
       }
       const message = (e as Error)?.message ?? String(e)
       Logger.error(`Could not bring in "${payload.name}" from ${source.name}: ${message}`, 'Asset sources')
       task.setStep(1, { status: 'failed', error: message })
+      // A caller that reports the failure itself (the agent) says it where it was asked; the user still sees the card.
+      if (options.throwErrors) throw e
       toast.error(`The ${noun} "${payload.name}" could not be brought in: ${message}`)
       return null
     } finally {
