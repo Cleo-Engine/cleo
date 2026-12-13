@@ -6,7 +6,7 @@ import {
   CameraIcon, CameraRigIcon, CharacterAddIcon, ControllerAddIcon, NavMeshIcon, ModelIcon, InstancedModelIcon, LightIcon, LightProbeIcon, ExposureVolumeIcon, ReverbZoneIcon, FootstepsIcon, FaceIcon, MusicIcon, DialogueIcon, GiVolumeIcon, VolumetricFogIcon, SkyboxIcon, SkyLightIcon, CloudsIcon, WindIcon, WeatherIcon,
   SpriteIcon, AnimatedSpriteIcon, TilemapIcon, LandscapeIcon, VisibleIcon, HiddenIcon, SoundIcon, DecalIcon, ParticlesIcon, ForceFieldIcon, WaterVolumeIcon, FluidVolumeIcon, OcclusionVolumeIcon, ClothIcon, VehicleIcon, WheelIcon, JointIcon,
   SequenceIcon, Camera2DIcon, Room2DIcon, ParallaxLayerIcon, CharacterBody2DIcon, Collider2DIcon, LightOccluder2DIcon, ColliderIcon, TriggerIcon, PlayerSpawnIcon,
-  TemplateIcon,
+  TemplateIcon, EmptyIcon, GroupIcon, SceneRootIcon,
 } from './nodeIcons'
 import { nodeTypeLabel } from './nodeTypeCatalog'
 import { nodeCategoryOf } from './nodeCategories'
@@ -25,6 +25,8 @@ import { LOCK_VAR, setLocked } from '../../utils/nodeLock';
 
 /** Glyph per node type, as a table rather than a chain of per-type conditionals in the row. */
 const TYPE_ICONS: Record<string, () => JSX.Element> = {
+  // A plain node (Add ▸ Empty): the empty circle, so a row of one lines up with the rest.
+  node: EmptyIcon,
   camera: CameraIcon, cameraRig: CameraRigIcon, model: ModelIcon, instancedModel: InstancedModelIcon,
   character: CharacterAddIcon, controller: ControllerAddIcon, navMesh: NavMeshIcon,
   sprite: SpriteIcon, animatedSprite: AnimatedSpriteIcon, tilemap: TilemapIcon,
@@ -40,9 +42,21 @@ const TYPE_ICONS: Record<string, () => JSX.Element> = {
   collider: ColliderIcon, trigger: TriggerIcon, playerSpawn: PlayerSpawnIcon,
 };
 
-/** The glyph a node type is drawn with, UI elements included; undefined for a type with none (a plain node). */
+/** The glyph a node type is drawn with, UI elements included; undefined for a type with none. */
 export const typeIconFor = (type: string): (() => JSX.Element) | undefined =>
   isUINodeType(type) ? UI_ICONS[type] : TYPE_ICONS[type];
+
+/**
+ * What a plain node is doing in the tree, which its type alone does not say: the root everything hangs from, a group
+ * gathering other nodes (one with children), or an empty marker (none).
+ */
+export type PlainNodeRole = 'root' | 'group' | 'empty';
+
+/** A plain node's role from where it sits: the tree's top, or whether it has children. */
+export const plainNodeRole = (isTop: boolean, childCount: number): PlainNodeRole => (isTop ? 'root' : childCount > 0 ? 'group' : 'empty');
+
+const ROLE_ICONS: Record<PlainNodeRole, () => JSX.Element> = { root: SceneRootIcon, group: GroupIcon, empty: EmptyIcon };
+const ROLE_TITLES: Partial<Record<PlainNodeRole, string>> = { root: 'The root: everything in it hangs from here', group: 'A group: an empty node holding others, which move with it' };
 
 /**
  * The glyph at the head of a tree row or a Graph view card, in its category's colour (nodeCategories.ts). A template
@@ -50,8 +64,10 @@ export const typeIconFor = (type: string): (() => JSX.Element) | undefined =>
  * Collider), in the templates' colour, and the tooltip names the template and what its root is. A light's glyph takes
  * the light's own colour (`nodeId`, through lightTints.tsx); `tint` (a CSS colour) wins over both.
  */
-export function NodeTypeGlyph({ type, templateId, nodeId, tint: tintProp, className = 'align-middle' }: {
+export function NodeTypeGlyph({ type, templateId, nodeId, tint: tintProp, className = 'align-middle', role }: {
   type: string; templateId?: string; nodeId?: string; tint?: string; className?: string
+  /** For a plain node (`node`): the root, a group, or an empty one (plainNodeRole). */
+  role?: PlainNodeRole
 }) {
   const { templates } = useCleoEngine()
   // A light's own colour, from the LightTintsProvider over the tree (none over the live game tree).
@@ -68,8 +84,9 @@ export function NodeTypeGlyph({ type, templateId, nodeId, tint: tintProp, classN
       </span>
     )
   }
-  const TypeIcon = typeIconFor(type)
-  return TypeIcon ? <span className={box} style={style}><TypeIcon /></span> : null
+  const TypeIcon = type === 'node' && role ? ROLE_ICONS[role] : typeIconFor(type)
+  const title = type === 'node' && role ? ROLE_TITLES[role] : undefined
+  return TypeIcon ? <span className={box} style={style} title={title}><TypeIcon /></span> : null
 }
 
 export const PenIcon = () => (

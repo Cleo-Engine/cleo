@@ -8,6 +8,8 @@ import {
 import { dockComponents, PanelTab } from './panels';
 import { PANEL_TITLES, panelTitle } from './panelTitles';
 import { EditorMode, useCleoEngine } from '../EngineContext';
+import { CustomMaterial, type ModelNode } from 'cleo';
+import { useSelectedNode } from '../nodeInspector/useSelectedNode';
 import { LS_KEYS, lsKey } from '../../utils/lsScope';
 import { cleoDockTheme as cleoTheme, lockAnchorPanel } from '@cleo/app-kit/layout/DockShell';
 import { attachDockMotion } from '@cleo/app-kit/layout/dockMotion';
@@ -774,8 +776,31 @@ export function hiddenPanelIds(
   return [...hidden];
 }
 
+/**
+ * Material mode: whether the material on the preview is a custom (shader) one, the only kind the Shader Graph draws;
+ * null while there is no preview to tell (a tab opening), so the panel is not closed and reopened in between.
+ * Follows the material live: switching its shading model in the inspector shows or hides the graph at once.
+ */
+function usePreviewIsCustom(active: boolean): boolean | null {
+  const { eventEmitter } = useCleoEngine();
+  const { node } = useSelectedNode();
+  const read = (): boolean | null => (!active || !node || node.nodeType !== 'model' ? null : (node as ModelNode).model?.material instanceof CustomMaterial);
+  const [value, setValue] = useState<boolean | null>(read);
+  useEffect(() => {
+    setValue(read());
+    if (!active) return;
+    // Read on every scene change, but the dock re-renders only when the answer flips (a slider drag emits dozens).
+    const update = () => setValue(read());
+    eventEmitter.on('SCENE_CHANGED', update);
+    return () => { eventEmitter.off('SCENE_CHANGED', update); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [active, node, eventEmitter]);
+  return value;
+}
+
 export default function DockLayout() {
   const { eventEmitter, editorMode, isPlayMode, isSimulating, tabs, projectSettings, projectSettingsReady } = useCleoEngine();
+  const previewIsCustom = usePreviewIsCustom(editorMode === 'material');
   const { pinPerformanceInPlay, pinMixerInPlay } = useEditorPrefs();
   const windowPlaying = useWindowPlay().active;
   const showDebugger = windowPlaying || tabs.some(t => t.kind === 'script');
@@ -996,6 +1021,25 @@ export default function DockLayout() {
     keyRef.current = editorMode;
     playingRef.current = isPlayMode;
   }, [api, editorMode, isPlayMode, isSimulating, pinPerformanceInPlay, pinMixerInPlay, applyRestriction, restoreBottomTab, withProgrammaticLayout]);
+
+  // The Shader Graph only for a custom material: a built-in shading model has no graph, so the panel closes and the
+  // preview takes its width; switching to a custom shader (or opening one) brings it back beside the preview.
+  useEffect(() => {
+    if (!api || editorMode !== 'material' || isPlayMode || previewIsCustom === null) return;
+    const panel = api.getPanel('shaderGraph');
+    if (previewIsCustom === !!panel) return;
+    withProgrammaticLayout(() => {
+      if (!previewIsCustom) panel?.api.close();
+      else {
+        api.addPanel({
+          id: 'shaderGraph', component: 'shaderGraph', title: PANEL_TITLES['shaderGraph'],
+          position: { referencePanel: 'viewport', direction: 'right' },
+          initialWidth: Math.round((api.width || window.innerWidth) * 0.4),
+        });
+      }
+      relayout(api);
+    });
+  }, [api, editorMode, isPlayMode, previewIsCustom, withProgrammaticLayout]);
 
   // Remember which bottom tab the user is on. When a mode hides both there is no selection to read, so
   // the remembered value is left alone.

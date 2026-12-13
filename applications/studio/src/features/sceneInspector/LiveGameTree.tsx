@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from 'react';
 import { liveGame, useLiveGame } from '../playWindow/liveGame';
 import { liveRows } from '../playWindow/liveRows';
-import { Chevron, NodeTypeGlyph, ScriptIcon } from './sceneNodeParts';
+import { Chevron, NodeTypeGlyph, ScriptIcon, plainNodeRole } from './sceneNodeParts';
 
 // The Scene panel's Game tree: the scene tree of a game running in a window, live (playWindow/liveGame.ts). Picking a
 // node shows it in the Properties panel, where it can be changed in the running game. Nothing here changes the scene
@@ -44,7 +44,7 @@ export default function LiveGameTree({ filter }: { filter: string }) {
               {node.children > 0 && <Chevron open={open} />}
             </span>
             <div className={`flex items-center min-w-0 flex-1 gap-[2px] ${asleep ? 'opacity-50' : ''}`}>
-              <NodeTypeGlyph type={node.type} />
+              <NodeTypeGlyph type={node.type} role={plainNodeRole(node.depth === 0, node.children)} />
               <span className='truncate'>{node.depth === 0 ? tree.scene || 'Scene' : node.name}</span>
             </div>
             {node.script && (

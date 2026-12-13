@@ -17,6 +17,13 @@ A virtualized tree with per-type icons. You can:
 
 Selecting the tree's **root** shows [Scene settings](#scene-settings) instead of a node inspector.
 
+A plain node's icon says what it is doing: the root has its own (a small tree on the ground), an empty node holding
+others is a **group** (three circles in brackets: they move with it), and an empty one with nothing under it is a
+circle.
+
+A node picked in the viewport is shown in the tree (its parents opened, the list scrolled to it) and in the Graph view.
+Each document tab keeps its own selection: going back to a tab selects what was selected there.
+
 ### Icon colours
 
 A node's icon is coloured by what the node is, and an asset's icon by the same rule, so a Sound node and the sound it

@@ -41,7 +41,16 @@ describe('a template instance row shows the template', () => {
     expect(parts).toMatch(/export function NodeTypeGlyph[\s\S]{0,1200}if \(templateId\)[\s\S]{0,400}<TemplateIcon \/>/)
     expect(parts).toContain('title={`Template instance${name ? `: ${name}` : \'\'} (${nodeTypeLabel(type)} root)`}')
     expect(read('features', 'sceneInspector', 'nodeIcons.tsx')).toContain('export const TemplateIcon = () => (')
-    expect(read('features', 'sceneInspector', 'SceneInspector.tsx')).toContain('<NodeTypeGlyph type={data.type} templateId={data.templateId} nodeId={data.id} />')
-    expect(read('features', 'sceneInspector', 'SceneGraphView.tsx')).toContain("<NodeTypeGlyph type={desc.type} templateId={desc.templateId} nodeId={desc.id} className='shrink-0' />")
+    expect(read('features', 'sceneInspector', 'SceneInspector.tsx')).toContain('<NodeTypeGlyph type={data.type} templateId={data.templateId} nodeId={data.id} role={plainNodeRole(node.level === 0, data.children.length)} />')
+    expect(read('features', 'sceneInspector', 'SceneGraphView.tsx')).toContain("<NodeTypeGlyph type={desc.type} templateId={desc.templateId} nodeId={desc.id} className='shrink-0' role={plainNodeRole(card.depth === 0, desc.children.length)} />")
+  })
+
+  it('draws a plain node as what it does: the root, a group (it has children) or an empty one', () => {
+    const parts = read('features', 'sceneInspector', 'sceneNodeParts.tsx')
+    expect(parts).toContain("export const plainNodeRole = (isTop: boolean, childCount: number): PlainNodeRole => (isTop ? 'root' : childCount > 0 ? 'group' : 'empty');")
+    expect(parts).toContain('const ROLE_ICONS: Record<PlainNodeRole, () => JSX.Element> = { root: SceneRootIcon, group: GroupIcon, empty: EmptyIcon };')
+    expect(parts).toContain("const TypeIcon = type === 'node' && role ? ROLE_ICONS[role] : typeIconFor(type)")
+    const icons = read('features', 'sceneInspector', 'nodeIcons.tsx')
+    for (const name of ['EmptyIcon', 'GroupIcon', 'SceneRootIcon']) expect(icons).toContain(`export const ${name} = () => (`)
   })
 })

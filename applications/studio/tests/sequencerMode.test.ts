@@ -36,7 +36,8 @@ describe('Sequencer mode', () => {
   it('keeps the selection and the view between the scene tab and a Sequencer tab, and applies its preview last', () => {
     const ctx = read('features', 'EngineContext.tsx')
     expect(ctx).toContain("const showsOpenScene = (k: TabKind | null) => k === 'scene' || k === 'sequence';")
-    expect(ctx).toMatch(/if \(!sameScene\)\s+eventEmitter\.current\.emit\('SELECT_NODE'/)
+    // Only a tab showing another scene changes the selection (to what that tab last had selected, else its start).
+    expect(ctx).toMatch(/if \(!sameScene\) \{\s+\/\/ What was selected when the tab was last shown[\s\S]{0,900}selectSet\(eventEmitter\.current,[\s\S]{0,300}eventEmitter\.current\.emit\('SELECT_NODE'/)
     expect(ctx).toMatch(/eventEmitter\.current\.emit\('TAB_APPLIED', tab\.id\);\s+\};/)
     expect(ctx).toContain("if (activeTabKindRef.current === 'scene' || activeTabKindRef.current === 'sequence') viewDimensionRef.current = dimension;")
   })

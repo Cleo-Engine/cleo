@@ -5,7 +5,7 @@ import { EngineHostProvider, type EngineHost } from "@cleo/app-kit/engine/Engine
 import { stepViewCamera2D, stepViewCamera3D, type ViewCameraPrefs } from "@cleo/app-kit/engine/viewCamera";
 import { ensureWgslTranslator } from "@cleo/app-kit/engine/wgslTranslator";
 import { SelectionContext, type SelectionContextValue } from "./SelectionContext";
-import { actionTargets, panelSelection, setPanelSelection, subscribePanelSelection } from "./sceneInspector/panelSelection";
+import { actionTargets, panelSelection, selectSet, setPanelSelection, subscribePanelSelection } from "./sceneInspector/panelSelection";
 import { clearSelectionHistory, recordSelection } from "./sceneInspector/selectionHistory";
 import { PlaybackContext, type PlaybackContextValue } from "./PlaybackContext";
 import {
@@ -1367,6 +1367,10 @@ export function EngineProvider(props: { children: React.ReactNode }) {
    * key, or a tab's whose session scene it is. Unlike activeTabKindRef, which follows state.
    */
   const appliedSceneKeyRef = useRef<string | null>(null);
+  // Each tab's selection (its primary and the whole set), kept while Studio is open: going back to a tab selects
+  // what was selected there. Written as a tab is left (applyActiveTab), read as it is shown again.
+  const tabSelectionsRef = useRef(new Map<string, { primary: string | null; ids: string[] }>());
+  const appliedTabIdRef = useRef<string | null>(null);
   /** Whether a tab's session scene is built (a restored tab is not until it is first shown). */
   const hasRuntime = (tabId: string) => tabRuntimeRef.current.has(tabId);
   const dirtyArmedRef = useRef(false); // suppress false-dirty from the helper reconciler right after open
@@ -7225,6 +7229,10 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     // two frames later, once the editor-helper reconciler's opening pass has settled.
     dirtyArmedRef.current = false;
     activeTabKindRef.current = tab.kind;
+    // The tab being left keeps its selection for when it is shown again.
+    const leaving = appliedTabIdRef.current;
+    if (leaving && leaving !== tab.id) tabSelectionsRef.current.set(leaving, { primary: selectedNodeRef.current, ids: [...panelSelection()] });
+    appliedTabIdRef.current = tab.id;
     // A Sequencer tab shows the OPEN scene (it has no runtime), and a script tab the scene or template it was
     // opened from (scriptHost.ts): going between tabs that show one scene keeps the selection and the view too.
     const previousKey = appliedSceneKeyRef.current;
@@ -7268,8 +7276,19 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     eventEmitter.current.emit('SCENE_CHANGED');
     // Animation tabs select via the skeleton tree (SELECT_JOINT), not the mesh, so start with none; a face tab edits
     // the face, not its preview character, whose selection outline would only frame the face being looked at.
-    if (!sameScene)
-      eventEmitter.current.emit('SELECT_NODE', (runtime && tab.kind !== 'stateMachine' && tab.kind !== 'animation' && tab.kind !== 'face') ? runtime.rootId : null);
+    if (!sameScene) {
+      // What was selected when the tab was last shown, if it is still there; else the tab's own start.
+      const scene = runtime ? runtime.scene : editorSceneRef.current;
+      const kept = tabSelectionsRef.current.get(tab.id);
+      const startsEmpty = tab.kind === 'stateMachine' || tab.kind === 'animation' || tab.kind === 'face';
+      if (kept && !startsEmpty) {
+        const ids = kept.ids.filter(id => !!scene?.getNodeById(id));
+        const primary = kept.primary && scene?.getNodeById(kept.primary) ? kept.primary : null;
+        selectSet(eventEmitter.current, ids.length ? ids : primary ? [primary] : [], primary);
+      } else {
+        eventEmitter.current.emit('SELECT_NODE', (runtime && !startsEmpty) ? runtime.rootId : null);
+      }
+    }
     // Last: everything above stops Sequencer previews (the tab switch, the 2D/3D re-rig), so a Sequencer tab
     // applies its preview only once the tab is fully in place.
     eventEmitter.current.emit('TAB_APPLIED', tab.id);

@@ -914,7 +914,8 @@ The **Shader Graph** panel, between the preview and Material in a material tab, 
 tree of nodes. It is a second way to write the same shader, not a separate kind of material: the
 graph is read from the code in the inspector, and every change you make in the graph is written back into that
 code. Type in the code and the graph redraws; wire a node and the code changes. A material that uses a built-in
-shading model shows a **Make custom shader** button, which turns it into a deferred custom material.
+shading model has no graph, so the panel is closed and the preview takes its room; choosing **Custom (shader)** as
+the material's shader in Material brings the graph back beside the preview.
 
 The graph draws the body of the shader's entry point: `surface(inout Surface s)` in Deferred mode, `fragment()` in
 Forward and Screen modes.

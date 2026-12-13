@@ -13,6 +13,14 @@ import { Glyph as S } from './iconBase';
 export const EmptyIcon = () => (
   <S><circle cx="12" cy="12" r="7.5" /></S>
 );
+/** An empty node holding others: a group -- a bracket gathering three circles, which move as one. */
+export const GroupIcon = () => (
+  <S><path d="M6 4.5H4a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1h2M18 4.5h2a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-2" /><circle cx="9" cy="9.5" r="2.4" /><circle cx="15" cy="9.5" r="2.4" /><circle cx="12" cy="15" r="2.4" /></S>
+);
+/** The scene's root: a ground with a tree of three nodes standing on it -- everything in the scene hangs from it. */
+export const SceneRootIcon = () => (
+  <S><path d="M3.5 20.5h17" /><path d="M12 7v5M12 12l-5 4M12 12l5 4" /><circle cx="12" cy="5" r="2" fill="currentColor" fillOpacity="0.25" /><circle cx="6.5" cy="17" r="1.6" /><circle cx="17.5" cy="17" r="1.6" /></S>
+);
 /**
  * Template instance: a sheet stamped from the one behind it. The scene tree draws it in place of the
  * instance root's own type glyph, since what the row IS is a placement of the template, whatever its root.

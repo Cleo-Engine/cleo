@@ -18,7 +18,7 @@ import { useScopedDndManager } from '../../utils/treeDnd';
 import { useTreeFocusGuard } from '../../utils/treeFocusGuard';
 import { Button, TextInput, useContextMenu } from '@cleo/app-kit/ui';
 import { filterSceneTree, nameMatches, type NodeDescription } from './sceneGraphLayout';
-import { Chevron, GameTreeIcon, GraphViewIcon, NodeControls, NodeTypeGlyph, RenameField } from './sceneNodeParts';
+import { Chevron, GameTreeIcon, GraphViewIcon, NodeControls, NodeTypeGlyph, RenameField, plainNodeRole } from './sceneNodeParts';
 import { LightTintsProvider, useLightTints } from './lightTints';
 import LiveGameTree from './LiveGameTree';
 import { useWindowPlay } from '../playWindow/windowPlay';
@@ -35,7 +35,7 @@ const readView = (): SceneView => {
   try { return localStorage.getItem(VIEW_KEY) === 'graph' ? 'graph' : 'tree'; } catch { return 'tree'; }
 };
 
-const ROW_HEIGHT = 24;
+const ROW_HEIGHT = 22;
 const INDENT = 12;
 const GUTTER = 6;   // left inset before the first level, so a rule never hugs the panel edge
 const CHEVRON = 16; // the disclosure column; guides are centred on it
@@ -110,7 +110,8 @@ function SceneNodeRow({ node, dragHandle }: NodeRendererProps<NodeDescription>) 
       onDoubleClick={() => { if (node.isEditable) void node.edit(); }}
       onDragStart={handleDragStart}
       style={{ paddingLeft: GUTTER + node.level * INDENT }}
-      className={`scene-item group relative flex items-center h-[22px] mt-[1px] pr-[6px] rounded-md overflow-hidden whitespace-nowrap ${
+      // The full row height, no margin: the indent guides run unbroken from row to row.
+      className={`scene-item group relative flex items-center h-full pr-[6px] rounded-md overflow-hidden whitespace-nowrap ${
         selected ? 'bg-primary/40 text-fg cursor-default'
           : node.willReceiveDrop ? 'bg-primary/20 cursor-pointer'
             : `${isUI ? 'text-node-ui ' : 'text-fg '}hover:bg-fg/[0.06] cursor-pointer`}`}>
@@ -127,7 +128,7 @@ function SceneNodeRow({ node, dragHandle }: NodeRendererProps<NodeDescription>) 
              : data.spawnOnStart === false ? 'Dormant until a script spawns it' : '',
              data.fromTemplate ? 'From its template: it keeps its name and place in the copy' : '',
              experimental ? experimentalTitle(experimental) : ''].filter(Boolean).join(String.fromCharCode(10)) || undefined}>
-        <NodeTypeGlyph type={data.type} templateId={data.templateId} nodeId={data.id} />
+        <NodeTypeGlyph type={data.type} templateId={data.templateId} nodeId={data.id} role={plainNodeRole(node.level === 0, data.children.length)} />
         { node.isEditing ? <RenameInput node={node} /> : <span className={`truncate ${offFeature ? 'line-through' : ''} ${data.fromTemplate ? 'italic text-muted' : ''}`}>{data.name}</span> }
       </div>
       <NodeControls data={data} />
@@ -282,10 +283,19 @@ export default function SceneInspector() {
   const selectedRef = useRef<string | null>(selectedNode ?? null);
   selectedRef.current = selectedNode ?? null;
 
+  // The node the tree last brought into view: once per selection, so a rebuild (an eye toggled, a rename) does not
+  // drag the list back after the user has scrolled away from it.
+  const revealedRef = useRef<string | null>(null);
   useEffect(() => {
     const tree = treeRef.current;
     if (!tree) return;
-    if (!selectedNode) { if (tree.selectedIds.size) tree.deselectAll(); return; }
+    if (!selectedNode) { revealedRef.current = null; if (tree.selectedIds.size) tree.deselectAll(); return; }
+    // Selected elsewhere (the viewport, the graph, a tab coming back): its row opened and scrolled to, even when the
+    // tree already holds it selected (a viewport click's set reaches the tree before the primary does).
+    if (revealedRef.current !== selectedNode) {
+      revealedRef.current = selectedNode;
+      void tree.scrollTo(selectedNode)?.catch(() => undefined);
+    }
     if (tree.selectedIds.has(selectedNode)) return;
     // The row may sit inside a collapsed subtree: scrollTo opens its parents and waits for it to exist,
     // since tree.get only resolves nodes that are currently visible.
@@ -345,6 +355,8 @@ export default function SceneInspector() {
     } finally {
       applyingSetRef.current = false;
     }
+    // The last one picked brought into view (a box select in the viewport, a Ctrl-click on a far-off node).
+    if (last) void tree.scrollTo(last)?.catch(() => undefined);
   }), [editorScene]);
 
   const selectNode = (id: string | null) => {
