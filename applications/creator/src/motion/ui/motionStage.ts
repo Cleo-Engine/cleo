@@ -1,4 +1,5 @@
 import {
+  TextureManager,
   AnimatedModel, DirectionalLight, Geometry, Loader, Material, Model, ModelNode, Node,
   type CleoEngine, type LightNode, type Scene,
 } from 'cleo';
@@ -17,6 +18,8 @@ export interface RiggingBuild {
   parts: RigPart[];
   /** The parse's materials, by a part's `materialIndex`. */
   materials: Material[];
+  /** The file's names for them, by the same index. */
+  materialNames?: (string | undefined)[];
   min: [number, number, number];
   max: [number, number, number];
   /** Once there is a skeleton: the skin, and each part's joint streams (4 indices and 4 weights per vertex). */
@@ -116,6 +119,13 @@ export class MotionStage {
   private attached: { node: ModelNode; joint: number; offset: mat4 }[] = [];
   /** Models this stage made for a character being rigged, released when they are replaced. */
   private owned: (Model | AnimatedModel)[] = [];
+  /**
+   * Every part of the character, with the material the file gave it and the file's name for that material: what a
+   * character's Material assets go on (`wear`).
+   */
+  public parts: { node: ModelNode; fileMaterial: Material; materialName?: string }[] = [];
+  /** The textures the character's own file registered: released with it. */
+  private ownTextures: string[] = [];
   /** The character's display scale: 0.01 for a model authored in centimetres, else 1 (see `load`). */
   public displayScale = 1;
   /** The character's face on the stage (it plays the motion's face curves; Face ▸ Live writes it each frame). */
@@ -189,15 +199,18 @@ export class MotionStage {
    * a held prop), which then follow the bone they hang from.
    */
   async load(source: string | File[] = MANNEQUIN_URL, slots?: SlotOverrides): Promise<MotionRig> {
+    const before = new Set(TextureManager.Instance.textures.keys());
     const loaded: RiggedPart[] = typeof source === 'string'
       ? await Loader.loadAnimatedModelsFromPath(source)
       : (await parseRigged(source)).models;
     this.clear();
+    this.ownTextures = [...TextureManager.Instance.textures.keys()].filter(id => !before.has(id));
     const skin = (loaded.find(l => (l.model as AnimatedModel).skin)?.model as AnimatedModel | undefined)?.skin;
     if (!skin) throw new Error('This model has no skeleton, so it cannot be posed: rig it first (in Rig mode), then add it again.');
     const root = new Node(PREFIX + 'character');
-    for (const { name, model, transform, bone } of loaded) {
+    for (const { name, model, transform, bone, materialName } of loaded) {
       const node = new ModelNode(name, model);
+      this.parts.push({ node, fileMaterial: model.material, ...(materialName ? { materialName } : {}) });
       if (transform) {
         node.setPosition(transform.translation as unknown as vec3);
         node.setQuaternion(transform.rotation as unknown as quat);
@@ -244,6 +257,8 @@ export class MotionStage {
         ? new AnimatedModel(geometry, material, build.skin!, build.joints![i].indices, build.joints![i].weights, [])
         : new Model(geometry, material);
       const node = new ModelNode(part.name, model);
+      const materialName = build.materialNames?.[part.materialIndex];
+      this.parts.push({ node, fileMaterial: material, ...(materialName ? { materialName } : {}) });
       root.addChild(node);
       this.owned.push(model);
       this.rigging.push({ node, model, geometry, part });
@@ -259,6 +274,47 @@ export class MotionStage {
     const pad = (k: number) => (hi[k] - lo[k]) * 1.1 + 0.2;
     this.bounds = { size: [pad(0), pad(1), pad(2)], floor: [(lo[0] + hi[0]) / 2, lo[1], (lo[2] + hi[2]) / 2] };
     return this.rig;
+  }
+
+  /**
+   * Dress the character: each part whose file material is named in `byName` wears that material (the same object
+   * for every part that names it, so an edit shows on all of them); the others wear the file's own again.
+   */
+  wear(byName: ReadonlyMap<string, Material>): void {
+    for (const p of this.parts) {
+      const model = p.node.model as Model | null;
+      if (!model) continue;
+      const want = (p.materialName ? byName.get(p.materialName) : undefined) ?? p.fileMaterial;
+      if (model.material !== want) model.material = want;
+    }
+  }
+
+  private swatch: { node: ModelNode; model: Model } | null = null;
+
+  /**
+   * A sphere beside the figure wearing `material` (null: none): what the Material tab edits when the material is not
+   * one the character wears. Returns its node.
+   */
+  showSwatch(material: Material | null): ModelNode | null {
+    if (!material) {
+      if (this.swatch) {
+        const gone = this.swatch;
+        this.world.removeNode(gone.node);
+        this.swatch = null;
+        requestAnimationFrame(() => requestAnimationFrame(() => gone.model.dispose()));
+      }
+      return null;
+    }
+    if (!this.swatch) {
+      const model = new Model(Geometry.Sphere(48, 0.25), material);
+      const node = new ModelNode(PREFIX + 'swatch', model);
+      this.world.addNode(node);
+      this.swatch = { node, model };
+    }
+    const b = this.bounds;
+    this.swatch.node.setPosition(b ? [b.floor[0] + b.size[0] / 2 + 0.35, b.floor[1] + 1.2, b.floor[2]] : [0.9, 1.2, 0]);
+    this.swatch.model.material = material;
+    return this.swatch.node;
   }
 
   /** The character's parts as nodes, by part (rigging only). */
@@ -346,11 +402,17 @@ export class MotionStage {
     this.root = null;
     this.models = [];
     this.attached = [];
+    this.parts = [];
+    const textures = this.ownTextures;
+    this.ownTextures = [];
     const gone = [...this.owned, ...this.rigging.flatMap(p => (p.heat ? [p.heat.model] : []))];
     this.owned = [];
     this.rigging = [];
     this.lastClip = null;
-    if (gone.length) requestAnimationFrame(() => requestAnimationFrame(() => { for (const m of gone) m.dispose(); }));
+    if (gone.length || textures.length) requestAnimationFrame(() => requestAnimationFrame(() => {
+      for (const m of gone) m.dispose();
+      for (const id of textures) TextureManager.Instance.removeTexture(id);
+    }));
   }
 
   /** The clip last shown, so models made after it (the heat twins) show it too. */
@@ -475,6 +537,7 @@ export class MotionStage {
   }
 
   dispose(): void {
+    this.showSwatch(null);
     cancelAnimationFrame(this.raf);
     this.clear();
     if (this.ground) this.world.removeNode(this.ground);

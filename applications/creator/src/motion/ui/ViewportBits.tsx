@@ -96,6 +96,18 @@ export function HipsPrompt({ choice, onChoose, onAlways, onClose }: {
   );
 }
 
+/** The Studio model a character was made from changed there: update it, or not now (asked again on its next change). */
+export function StudioChangedBar({ name, busy, onUpdate, onDismiss }: { name: string; busy: boolean; onUpdate: () => void; onDismiss: () => void }) {
+  return (
+    <div data-cleo-overlay className='absolute left-1/2 top-2 z-20 flex -translate-x-1/2 items-center gap-2 rounded-md border border-border bg-surface-raised/95 px-2 py-1 shadow-lg'>
+      <span className='text-ui-sm text-fg'>{name} changed in Studio.</span>
+      <Button size='sm' variant='primary' disabled={busy} onClick={onUpdate}
+              title='Write the model anew from Studio; its clips, materials and face are kept'>{busy ? 'Updating…' : 'Update'}</Button>
+      <Button size='sm' variant='ghost' disabled={busy} onClick={onDismiss} title='Keep it as it is; asked again when the model next changes'>Not now</Button>
+    </div>
+  );
+}
+
 /**
  * Files dropped on the viewport: a model becomes the character (to rig, if it is static), a video the reference
  * (core/creatorImports.ts). Only drags that carry files are taken; a pose dragged from the Library is left

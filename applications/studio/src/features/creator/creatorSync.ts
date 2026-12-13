@@ -40,7 +40,7 @@
 //
 // The work is serial, one asset at a time, and a newer revision of an asset replaces any queued one.
 
-import { Logger, Material, ModelNode, TextureManager, type Node } from 'cleo'
+import { Logger, Material, ModelNode, parseFaceWrinkles, STANDARD_FACE_ID, TextureManager, type FaceDef, type Node } from 'cleo'
 import {
   creatorChannel, getCreatorAsset, getCreatorFiles, getCreatorLinks, isAssetMessage, isProjectLinked, listCreatorAssets, receives,
   type CreatorAssetMeta, type CreatorFile, type CreatorLinkSettings, type CreatorMessage,
@@ -78,6 +78,12 @@ import { placeAssetsIn, relocateAssets } from '../../utils/vfsPlacements'
 import { CREATOR_LINKS_KEY as LINKS_KEY, ensureCreatorLinks, scheduleProjectDirectory } from './creatorProjects'
 
 /** The part of an FX sidecar's `outputs.decal` the sync reads: the files of each map. */
+/** What the character's face sync reads of its sidecar: the wrinkles (file names) and the Creator materials it wears. */
+interface CharacterSidecarFace {
+  face?: { wrinkles?: unknown }
+  materials?: Record<string, string>
+}
+
 interface DecalSidecar {
   atlas?: { color: string; normal: string; orm: string };
   still?: { color: string; normal: string; orm: string };
@@ -114,6 +120,15 @@ export interface CreatorSyncHost {
   removeRig?(id: string): void
   /** Add or replace a pose asset. */
   putPoseAsset(asset: PoseAsset): void
+  /** Add or replace a face asset. */
+  putFace?(face: FaceDef): void
+  /** Remove a face asset (what named it falls back to Automatic). */
+  removeFace?(id: string): void
+  /**
+   * Make `faceId` the default face of the rig's skeleton (null: none), unless it already has another: a face the
+   * project chose stays. `was`: the face this sync set before, replaced as if unset.
+   */
+  setRigFace?(rigId: string, faceId: string | null, was?: string): void
   removePoseAsset(id: string): void
   landscapeGeometries(): LandscapeGeometryAsset[]
   /** Add or replace a Landscape Geometry and rebase the landscapes that follow it. */
@@ -291,6 +306,7 @@ export class CreatorSync {
         case 'motion': next = await this.upsertMotion(meta, files); break
         case 'character': next = await this.upsertCharacter(meta, files, link); break
         case 'pose': next = await this.upsertPose(meta, files); break
+        case 'material': next = await this.upsertMaterial(meta, files, link); break
         case 'world': next = await this.upsertWorld(meta, files, link); break
         // A Motion Creator reference video stays in the Creator (it has no files to import, so it never gets here).
         case 'video': return
@@ -387,12 +403,16 @@ export class CreatorSync {
    * the instance keeps what the user changed on it, rematerialized over the new parent), worn by the nodes.
    */
   private wearCreatorMaterials(meta: CreatorAssetMeta, roots: Node[], modelId: string, partOf: (node: ModelNode) => string,
-                               prepare?: (mat: Material, part: string) => void, label: (part: string) => string = p => p) {
+                               prepare?: (mat: Material, part: string) => void, label: (part: string) => string = p => p,
+                               /** Parts that wear a Creator material asset (upsertMaterial) as their parent, not one made here. */
+                               given: ReadonlyMap<string, MaterialAsset> = new Map()) {
     const materials = new Map<string, MaterialAsset>()
     for (const root of roots) {
       for (const node of modelNodesOf(root)) {
         const part = partOf(node)
         if (materials.has(part)) continue
+        const own = given.get(part)
+        if (own) { materials.set(part, own); continue }
         const mat = (node.model as any)?.material
         if (!mat) continue
         prepare?.(mat, part)
@@ -403,7 +423,7 @@ export class CreatorSync {
           if (typeof texId === 'string' && texId) this.names.set(texId, `${meta.name} ${label(part)} ${SLOT_LABEL[slot] ?? slot}`)
       }
     }
-    for (const m of materials.values()) this.host.putMaterial(m)
+    for (const [part, m] of materials) if (!given.has(part)) this.host.putMaterial(m)
     const owner: MaterialInstanceOwner = { kind: 'model', id: modelId, name: meta.name }
     const instanceFolder = `${MATERIAL_INSTANCES_FOLDER}/${folderSafe(meta.name)}`
     const worn = new Map<string, MaterialAsset>()
@@ -432,6 +452,71 @@ export class CreatorSync {
       if (this.host.materials().some(m => m.id === inst) && !this.host.isUsed('material', inst, model)) this.host.removeMaterial(inst)
       if (!this.host.isUsed('material', id, new Set([...model, `material:${inst}`]))) this.host.removeMaterial(id)
     }
+  }
+
+  // --- material -----------------------------------------------------------------------------------
+
+  /**
+   * A Creator Material asset: `<stem>.material.json` = `{ version, material (serialized, texture slots empty), textures:
+   * { slot: { file, config } } }` beside its images. One read-only material at a fixed id (creatorIds.material(cid,
+   * 'mat')), its maps at creatorIds.texture(cid, file); a character that maps it wears this one (upsertCharacterModel).
+   */
+  private async upsertMaterial(meta: CreatorAssetMeta, files: CreatorFile[], prev: CreatorLink | undefined): Promise<CreatorLink | null> {
+    // A material the Creator made from THIS project's model (a character taken from it) is already here as it was.
+    if ((meta.sidecar?.output as { studioProject?: string } | undefined)?.studioProject === this.projectId) {
+      await this.dropTextures(prev?.textureIds ?? [])
+      return { kind: 'material', name: meta.name, revision: meta.revision, folder: creatorFolder('material', meta.name), materialIds: [], textureIds: [] }
+    }
+    const jsonFile = files.find(f => f.name.endsWith('.material.json'))
+    if (!jsonFile) return null
+    let doc: { material?: Record<string, unknown>; textures?: Record<string, { file: string; config?: Record<string, unknown> }> }
+    try { doc = JSON.parse(await jsonFile.blob.text()) }
+    catch (e) { Logger.warn(`Cleo Creator material "${meta.name}" could not be read: ${e}`, 'Creator'); return null }
+    if (!doc.material) return null
+    const slots: Record<string, string> = {}
+    const textureIds: string[] = []
+    for (const [slot, ref] of Object.entries(doc.textures ?? {})) {
+      const file = files.find(f => f.name === ref.file)
+      if (!file) continue
+      const id = creatorIds.texture(meta.id, ref.file)
+      if (!textureIds.includes(id)) {
+        await this.putTexture(id, file, { wrapping: 'repeat', ...(ref.config ?? {}) }, `${meta.name} ${ref.file.replace(/\.[a-z0-9]+$/i, '')}`)
+        textureIds.push(id)
+      }
+      slots[slot] = id
+    }
+    const material = Material.parse({ ...doc.material, textures: { ...((doc.material.textures as object) ?? {}), ...slots } } as any)
+    const id = creatorIds.material(meta.id, 'mat')
+    const existing = this.host.materials().find(m => m.id === id)
+    this.host.putMaterial(buildMaterialAsset(material, meta.name, existing?.thumbnail ?? '', id))
+    const stillUsed = this.host.referencedTextures(new Set([id]))
+    await this.dropTextures((prev?.textureIds ?? []).filter(t => !textureIds.includes(t) && !stillUsed.has(t)))
+    this.host.texturesChanged()
+    return { kind: 'material', name: meta.name, revision: meta.revision, folder: creatorFolder('material', meta.name), materialIds: [id], textureIds }
+  }
+
+  /**
+   * The project's copy of a Creator Material asset a character maps, synced now if it is not here yet (the two are
+   * separate assets, applied in any order); null when it is gone or this project does not receive it.
+   */
+  private async ensureCreatorMaterial(assetId: string): Promise<MaterialAsset | null> {
+    const id = creatorIds.material(assetId, 'mat')
+    const have = this.host.materials().find(m => m.id === id)
+    const link = this.links[assetId]
+    const meta = await getCreatorAsset(assetId)
+    if (!meta || meta.deleted || meta.kind !== 'material' || !this.receiving(assetId)) return have ?? null
+    if (have && isLinkCurrent(link, meta)) return have
+    const folder = this.applyingFolder
+    this.applyingFolder = creatorFolder('material', meta.name)
+    try {
+      const next = await this.upsertMaterial(meta, await getCreatorFiles(assetId), link)
+      if (!next) return have ?? null
+      this.links = { ...this.links, [assetId]: { ...next, syncVersion: syncVersionOf('material') } }
+      await this.saveLinks()
+    } finally {
+      this.applyingFolder = folder
+    }
+    return this.host.materials().find(m => m.id === id) ?? null
   }
 
   // --- fx -----------------------------------------------------------------------------------------
@@ -671,17 +756,34 @@ export class CreatorSync {
       else this.host.removePoseAsset(prev.poseAssetId)
     }
 
-    // A character rigged in the Creator brings its model too: the skinned .glb it wrote, on the clips' rig.
-    const modelOut = (meta.sidecar?.output as { model?: string } | undefined)?.model
-    const modelFile = modelOut ? files.find(f => f.name === modelOut) : undefined
-    const model = modelFile && rig ? await this.upsertCharacterModel(meta, modelFile, rig.id, prev) : null
+    // The character's model, on the clips' rig: the skinned .glb a character rigged in the Creator wrote, or the
+    // files an uploaded one came as (kept by the Creator, named by the sidecar), imported as Studio's Import does.
+    // Its parts wear the Creator materials the character maps (upsertMaterial), else ones made from the file.
+    const out = (meta.sidecar?.output ?? {}) as { model?: string; source?: string[]; materials?: Record<string, string>; studioSource?: { projectId?: string } }
+    // A character the Creator made from one of THIS project's models brings its clips back, never the model again.
+    const fromHere = out.studioSource?.projectId === this.projectId
+    const modelFile = !fromHere && out.model ? files.find(f => f.name === out.model) : undefined
+    const sourceFiles = !fromHere && !modelFile && out.source?.length ? await getCreatorFiles(meta.id, out.source) : []
+    const bundle = modelFile ? [modelFile] : sourceFiles
+    const modelKey = JSON.stringify([bundle.map(f => `${f.name}:${f.blob.size}`), out.materials ?? {}])
+    const keepModel = !!prev?.modelId && prev.modelKey === modelKey && (prev.syncVersion ?? 1) >= syncVersionOf('character')
+      && this.host.models().some(m => m.id === prev.modelId)
+    const model = bundle.length && rig && !keepModel ? await this.upsertCharacterModel(meta, bundle, rig.id, prev, out.materials ?? {}) : null
 
+    // Its wrinkles (the Creator's Face tab): the maps as textures, a face that is the Standard one with them, made the
+    // skeleton's default face (unless the project gave it another).
+    const face = await this.syncCharacterFace(meta, out as CharacterSidecarFace, rig?.id ?? null, prev)
+
+    const modelTextures = model?.textureIds ?? (keepModel ? (prev?.textureIds ?? []).filter(t => !prev?.faceTextureIds?.includes(t)) : [])
     const link: CreatorLink = {
       kind: 'character', name: meta.name, revision: meta.revision, folder: creatorFolder('character', meta.name),
       animationIds, ...(poseAssetId ? { poseAssetId } : {}),
-      ...(model ? { modelId: model.modelId, instanceIds: model.instanceIds } : {}),
+      ...(face.faceId ? { faceId: face.faceId, faceTextureIds: face.textureIds } : {}),
+      ...(model ? { modelId: model.modelId, instanceIds: model.instanceIds, modelKey }
+        : keepModel && prev ? { modelId: prev.modelId, instanceIds: prev.instanceIds, modelKey } : {}),
       ...(rig ? { rigId: rig.id } : {}),
-      materialIds: model?.materialIds ?? [], textureIds: model?.textureIds ?? [],
+      materialIds: model?.materialIds ?? (keepModel ? prev?.materialIds ?? [] : []),
+      textureIds: [...new Set([...modelTextures, ...face.textureIds])],
     }
     this.links = { ...this.links, [meta.id]: link }
     this.publishPins()
@@ -696,19 +798,68 @@ export class CreatorSync {
   }
 
   /**
+   * A character's wrinkles as Studio runs them: the wrinkle map and region mask the sidecar names (files of the
+   * character, public or kept with its upload) as textures, the face `creatorIds.face` = the Standard face plus them,
+   * over the normal map of the Creator material its `base` names. No wrinkles (or no skeleton): the face goes.
+   */
+  private async syncCharacterFace(meta: CreatorAssetMeta, out: CharacterSidecarFace, rigId: string | null, prev: CreatorLink | undefined):
+      Promise<{ faceId?: string; textureIds: string[] }> {
+    const w = parseFaceWrinkles(out.face?.wrinkles)
+    const faceId = creatorIds.face(meta.id)
+    const dropFace = async () => {
+      if (!prev?.faceId) return
+      if (prev.rigId) this.host.setRigFace?.(prev.rigId, null, prev.faceId)
+      this.host.removeFace?.(prev.faceId)
+      const stillUsed = this.host.referencedTextures(new Set())
+      await this.dropTextures((prev.faceTextureIds ?? []).filter(t => !stillUsed.has(t)))
+    }
+    if (!w || !rigId || !this.host.putFace) { await dropFace(); return { textureIds: [] } }
+    const ids = new Map<string, string>()
+    for (const f of await getCreatorFiles(meta.id, [w.normal, ...(w.mask ? [w.mask] : [])])) {
+      const id = creatorIds.texture(meta.id, `face_${f.name}`)
+      await this.putTexture(id, f, { colorSpace: 'linear', wrapping: 'repeat' }, `${meta.name} ${f.name === w.normal ? 'Wrinkles' : 'Wrinkle Regions'}`)
+      ids.set(f.name, id)
+    }
+    const normal = ids.get(w.normal)
+    if (!normal) { await dropFace(); return { textureIds: [] } }
+    const matId = w.base ? out.materials?.[w.base] : undefined
+    const worn = matId ? this.host.materials().find(m => m.id === creatorIds.material(matId, 'mat')) : undefined
+    const base = worn?.material?.textures?.normalMap as string | undefined
+    const mask = w.mask ? ids.get(w.mask) : undefined
+    this.host.putFace({
+      version: 2, id: faceId, name: `${meta.name} Face`, extends: STANDARD_FACE_ID, controls: {},
+      wrinkles: { normal, ...(mask ? { mask } : {}), ...(base ? { base } : {}), regions: w.regions, ...(w.strength !== undefined ? { strength: w.strength } : {}) },
+    })
+    if (prev?.rigId && prev.faceId && prev.rigId !== rigId) this.host.setRigFace?.(prev.rigId, null, prev.faceId)
+    this.host.setRigFace?.(rigId, faceId, faceId)
+    const textureIds = [...ids.values()]
+    const stillUsed = this.host.referencedTextures(new Set())
+    await this.dropTextures((prev?.faceTextureIds ?? []).filter(t => !textureIds.includes(t) && !stillUsed.has(t)))
+    this.host.texturesChanged()
+    return { faceId, textureIds }
+  }
+
+  /**
    * The model of a character rigged in the Creator: its .glb through the importer the Import button uses, a material
    * per material it names (each worn through the model's own instance), on `rigId`. The asset to commit, and its ids.
    */
-  private async upsertCharacterModel(meta: CreatorAssetMeta, file: CreatorFile, rigId: string, prev: CreatorLink | undefined) {
+  private async upsertCharacterModel(meta: CreatorAssetMeta, bundle: CreatorFile[], rigId: string, prev: CreatorLink | undefined,
+                                     mapped: Record<string, string> = {}) {
     const modelId = creatorIds.model(meta.id)
     const tm = TextureManager.Instance
     const before = new Set(tm.textures.keys())
-    const { root, materialNames } = await parseBundleToRoot([asFile(file)], meta.name)
+    const { root, materialNames } = await parseBundleToRoot(bundle.map(asFile), meta.name)
     this.fileParsedTextures(before)
     await awaitSubtreeTexturesReady(root)
+    // The Creator materials the character maps, synced first (they are assets of their own, in any order).
+    const creatorMaterials = new Map<string, MaterialAsset>()
+    for (const [name, assetId] of Object.entries(mapped)) {
+      const mat = await this.ensureCreatorMaterial(assetId)
+      if (mat) creatorMaterials.set(`mat_${name}`, mat)
+    }
     // Material ids carry a `mat_` part: a character's clips are `cr_<cid>_<clip>` too.
     const { materials, worn, instanceIds } = this.wearCreatorMaterials(meta, [root], modelId,
-      node => `mat_${materialNames?.get(node) ?? node.name ?? 'Part'}`, undefined, part => part.replace(/^mat_/, ''))
+      node => `mat_${materialNames?.get(node) ?? node.name ?? 'Part'}`, undefined, part => part.replace(/^mat_/, ''), creatorMaterials)
     const existing = this.host.models().find(m => m.id === modelId) ?? null
     const asset = flattenModelAsset(await buildModelAsset(root, [...worn.values()].map(m => m.id), existing?.thumbnail ?? '', modelId, [], undefined, existing))
     asset.name = meta.name
@@ -785,6 +936,7 @@ export class CreatorSync {
       if (link.poseAssetId) this.host.removePoseAsset(link.poseAssetId)
       if (link.landscapeGeometryId) this.host.removeLandscapeGeometry(link.landscapeGeometryId)
       if (link.terrainMaterialId) this.host.removeTerrainMaterial(link.terrainMaterialId)
+      if (link.faceId) { if (link.rigId) this.host.setRigFace?.(link.rigId, null, link.faceId); this.host.removeFace?.(link.faceId) }
       for (const m of link.instanceIds ?? []) this.host.removeMaterial(m)
       for (const m of link.materialIds) this.host.removeMaterial(m)
       await this.dropTextures(link.textureIds)

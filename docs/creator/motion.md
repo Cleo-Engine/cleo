@@ -560,6 +560,26 @@ blinks and looks only as the clip does.
   on one side.
 - **Sound** — the face video's sound while the motion plays.
 
+### Wrinkles
+
+A character's skin can crease as its face moves: a second normal map, with forehead lines, frown lines and crow's
+feet, faded in over the head's own where the face moves, region by region (see [Faces](../studio/faces.md)). The
+wrinkles belong to the character, not the motion: every motion played on it wrinkles, and Studio gets them with it,
+as a face that is the standard one plus these maps, the default face of its skeleton.
+
+| Field | Meaning |
+|---|---|
+| **Wrinkle map** | The wrinkled normal map, in the same layout as the head's own. One found among the files the character was added with (named like a wrinkle normal map) is used at once. |
+| **Upload map…** | Use an image file as the wrinkle map; **Upload regions…** does the same for the region mask. They are kept with the character. |
+| **Generate** | Make a wrinkle map from the character's face shapes: soft folds wherever a shape squeezes the skin, across the squeeze, over the head's own normal map. It also bakes the region mask, if there is none. Simpler than a painted map, but it needs nothing else. **Generate again** makes it anew. |
+| **Bake regions** | Make the region mask from the face shapes: each region where its controls move the skin. |
+| **Regions** | The region mask: red, green, blue and alpha each mark a region. None: one region everywhere. |
+| **Over** | The material whose normal map the wrinkles go over: the head's. **Any normal map** puts them on every part the face moves. A head without a normal map gets a flat one, so it can wrinkle. |
+| **Strength** | Scales how much each region creases, 0 to 2. |
+
+Under them, each region lists the face controls that crease it (`browInnerUp` lifts the forehead lines); **Add a
+control…** adds one, and its cross takes it away. A character without face shapes (the mannequin) cannot wrinkle.
+
 ### Export
 
 The face goes to Cleo Studio with the motion: **File ▸ Save as Asset…**, and its clip carries the curves (see
@@ -668,7 +688,7 @@ A field shown dim is inherited; the reset button beside one that is set inherits
 
 Any model can be posed: an `.fbx`, `.glb` or `.gltf` (with its `.bin` and textures when it has separate
 ones), or an `.obj` with its `.mtl` and textures, which is always static and so always rigged here. Drop it on the viewport, choose **Import a model…** in the toolbar's character list, or use
-**Assets ▸ + Add ▸ Character…**. It is stored in the shared library under `/Characters`. A rigged model is posed
+**Assets ▸ + Add ▸ Character…**; a [review](#adding-a-character) shows what it holds first. It is stored in the shared library under `/Characters`. A rigged model is posed
 at once; a static one (no mesh bound to a skeleton) opens in [Rig mode](#rig), which gives it one. Every part of the model shows: the skinned meshes with their material maps (an FBX's
 embedded textures included), and the parts that are not skinned, such as eyes, hair, armour or a held prop,
 which move with the bone they hang from. A model authored in centimetres is shown at a hundredth, so it stands
@@ -682,6 +702,50 @@ character has left the library plays on the mannequin.
 
 A character's poses are [library poses](#saved-poses) for it. (A character saved by an older Creator kept a
 pose list of its own: the first time it opens, each of those poses becomes a library pose.)
+
+### Adding a character
+
+A model is read first and shown in a review, as Studio reviews a model it imports; nothing is stored until **Add**.
+
+| Field | Meaning |
+|---|---|
+| **Name** | What the character is called here and in Studio. The file's name to start with. |
+| **Folder** | Where it goes under `/Characters`. A folder that does not exist yet is made. |
+| **Model** | What the file is: a rigged model (its bones, posed at once) or a static one (rigged here, in [Rig mode](#rig)), with its meshes, materials and face shapes. |
+| **Clips** | The clips the file carries. An unticked clip stays with the character but is not sent to Studio. |
+| **Materials** | The model's materials and the maps each one draws. A map the file names but the upload lacks is marked missing: **Select images…** adds it. |
+| **Make materials** | Make a [Material asset](#materials) of each of the model's materials, under `/Materials/<character>`: the character wears them, they can be edited here, and they go to Studio with it. On by default. |
+| **Wrinkles** | Wrinkle maps found among the files by their names (a wrinkle normal map, a wrinkle mask): the face creases with them. |
+
+### From a Studio project
+
+**Assets ▸ + Add ▸ From a Studio project…** makes a character of a model already in a linked Studio project, one
+downloaded from an asset source or imported there, without importing its files again. The linked projects (see
+[Studio projects](index.md#studio-projects)) are listed on the left, the picked one's models on the right, each with
+its picture, whether it is rigged, its face shapes, the clips Studio holds on its skeleton and where it came from.
+**Use** goes on to the same [review](#adding-a-character) as a file; a static model opens in [Rig mode](#rig).
+
+The model is written as one `.glb`, the character's own file from then on: its meshes, its skeleton (bone for bone,
+so its clips stay on the same skeleton in Studio), its face shapes and the clips Studio holds on that skeleton. Its
+materials become [Material assets](#materials) exactly as Studio has them.
+
+The character stays linked to the model. When the model changes in Studio, the viewport says so: **Update** writes
+it anew, keeping the character's clips (by name), the materials it wears and its face; **Not now** keeps it as it
+is until the model changes again. Its clips go back to the project it came from, but never its model or its
+materials, which that project already has.
+
+## Materials
+
+The **Material** tab dresses the character in Material assets (`/Materials` in the Assets explorer) and edits them
+with Studio's material editor. An edit shows at once on every part that wears the material, and is saved to its
+asset a moment after it stops; it reaches Studio with the character.
+
+| Section | What it does |
+|---|---|
+| **Character** | Each material the model's file names, and what its parts wear: *The file's own*, or a Material asset. **Make** turns the file's own into an asset and dresses the parts in it; **Edit** opens the one they wear below. |
+| **Material** | The Material asset being edited, picked here or opened from the Assets explorer. **New** makes one (PBR). A material no part of the character wears is edited on a sphere beside the figure. |
+
+**Assets ▸ + Add ▸ Material** makes a new material too; double-click one in the explorer to edit it here.
 
 ## Rig
 

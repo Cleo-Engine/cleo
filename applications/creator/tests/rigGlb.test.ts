@@ -140,7 +140,7 @@ describe('the rigged character as a .glb', () => {
   it('is named in the character’s sidecar for Studio', () => {
     const doc = { name: 'Old Statue', sourceFiles: ['statue.gltf'], clips: [], poses: [] };
     const rig = buildRig(buildRigSkin(bones).skin as any);
-    const files = exportCharacter(doc, rig, buildRigSkin(bones).skin as any, [], characterModelName(doc));
+    const files = exportCharacter(doc, rig, buildRigSkin(bones).skin as any, [], { model: characterModelName(doc) });
     const sidecar = JSON.parse(new TextDecoder().decode(files.find(f => f.name.endsWith('.character.json'))!.bytes));
     expect(characterModelName(doc)).toBe('Old_Statue.rigged.glb');
     expect(sidecar.output.model).toBe('Old_Statue.rigged.glb');

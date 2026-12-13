@@ -15,7 +15,7 @@ import { CREATOR_ROOT } from './creatorPins'
  * and draws its baked views; world 2: a Landscape Geometry and its landscape material). A link made by an older sync is re-applied once,
  * so a project upgrades without the asset being edited in the Creator again. Kinds not listed are at 1.
  */
-export const CREATOR_SYNC_VERSIONS: Partial<Record<CreatorAssetKind, number>> = { foliage: 2, fx: 2, world: 2 }
+export const CREATOR_SYNC_VERSIONS: Partial<Record<CreatorAssetKind, number>> = { foliage: 2, fx: 2, world: 2, character: 2 }
 
 /** The sync version this Studio applies a kind at. */
 export const syncVersionOf = (kind: CreatorAssetKind): number => CREATOR_SYNC_VERSIONS[kind] ?? 1
@@ -48,6 +48,15 @@ export interface CreatorLink {
   instanceIds?: string[]
   /** Every texture the sync registered for the asset (garbage-collected when a revision drops one). */
   textureIds: string[]
+  /**
+   * A Character's model as last imported: its source files and the materials its parts wear. The same key on a
+   * later revision (a clip renamed) keeps the model as it is rather than reading the source again.
+   */
+  modelKey?: string
+  /** A Character's face (its wrinkle maps over the Standard face), the default face of its skeleton. */
+  faceId?: string
+  /** Its wrinkle maps (also in `textureIds`). */
+  faceTextureIds?: string[]
   /** The sync version that made this link (absent = 1); see CREATOR_SYNC_VERSIONS. */
   syncVersion?: number
   /** The asset was deleted in the Creator while this project still used it: kept, marked removed. */
@@ -92,6 +101,8 @@ const KIND_FOLDER: Record<CreatorAssetKind, string> = {
   foliage: 'Foliage', fx: 'FX', world: 'World', motion: 'Motion', character: 'Characters', pose: 'Poses',
   // A Motion Creator reference clip: kept in the Creator only (no public files), never imported.
   video: 'Video',
+  // A material made in the Creator (a character's, or its own): a read-only Creator material and its textures.
+  material: 'Materials',
 }
 
 /** A name safe as one path segment. */
@@ -121,6 +132,8 @@ export const creatorIds = {
   pose: (cid: string) => `cr_${cid}`,
   /** That pose's id inside it -- fixed, because animator states hold a pose by id. */
   poseEntry: (cid: string) => `cr_${cid}_pose`,
+  /** A Character's face: the Standard face plus its wrinkle maps. */
+  face: (cid: string) => `cr_${cid}_face`,
   /** One material per mesh part ("Bark", "Leaves"), so a level that adds or drops a part cannot shift them. */
   material: (cid: string, part: string) => `cr_${cid}_${slug(part)}`,
   /**

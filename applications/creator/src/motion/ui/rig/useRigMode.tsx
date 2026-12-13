@@ -75,8 +75,8 @@ export interface RigMode {
   undo: { undo: () => void; redo: () => void; canUndo: boolean; canRedo: boolean; undoLabel?: string; redoLabel?: string };
   hotkeys: Record<string, () => void>;
   hint: string | null;
-  /** The character's private files with the weights file as it is now (in place of any older one). */
-  privateFiles: (base: ExportFile[]) => ExportFile[];
+  /** The private files Rig mode writes: the weights file as it is now, when there is one. */
+  privateFiles: () => ExportFile[];
   /** Bumped when the weights change without the rig document changing (a brush stroke): worth publishing. */
   weightsVersion: number;
   /** The character as a skinned .glb, as it is now (null: not bound yet, or the model not read). */
@@ -192,7 +192,7 @@ export function useRigMode(p: RigModeParams): RigMode {
     }
     loaded.current = { bake, source, rigSkin, active, skinned: !!(rigSkin && joints) };
     const r = s.loadRigging({
-      parts: bake.parts, materials: source.materials, min: bake.min, max: bake.max,
+      parts: bake.parts, materials: source.materials, materialNames: source.parse.parsed.materials.map(m => m.name), min: bake.min, max: bake.max,
       ...(rigSkin && joints ? { skin: rigSkin.skin, joints } : {}),
     });
     const reframe = shownBake.current !== `${p.subject}|${bake.key}`;
@@ -499,10 +499,10 @@ export function useRigMode(p: RigModeParams): RigMode {
     } catch (e) { toast.error(String((e as Error)?.message ?? e), { title: 'Could not write the model' }); }
   };
 
-  const privateFiles = (base: ExportFile[]): ExportFile[] => {
-    const kept = base.filter(f => f.name !== RIG_WEIGHTS_FILE);
+  /** The private files Rig mode writes: the weights, once there are any (the upload itself is kept as stored). */
+  const privateFiles = (): ExportFile[] => {
     const w = weightsRef.current;
-    return w && characterRef.current?.rig?.weights ? [...kept, { name: RIG_WEIGHTS_FILE, mime: 'application/octet-stream', bytes: encodeWeights(w) }] : kept;
+    return w && characterRef.current?.rig?.weights ? [{ name: RIG_WEIGHTS_FILE, mime: 'application/octet-stream', bytes: encodeWeights(w) }] : [];
   };
 
   return {

@@ -12,6 +12,7 @@
 import { creatorChannel } from './channel';
 import { applyLinkChange, emptyLinkSettings, type CreatorLinkSettings, type CreatorSettingKey, type LinkChange, type StudioProjectDirectory } from './links';
 import type { CreatorAssetKind, CreatorAssetMeta, CreatorFile } from './types';
+import { listStudioModels, readStudioModel, type StudioModelRecord, type StudioModelSummary } from './studioModels';
 
 export interface CreatorBackend {
   all(): Promise<CreatorAssetMeta[]>;
@@ -35,6 +36,13 @@ export interface CreatorBackend {
   initLinks(linked: string[]): Promise<CreatorLinkSettings>;
   /** Replace a settings record (Studio's project directory). */
   putSetting(key: CreatorSettingKey, value: unknown): Promise<void>;
+  /**
+   * A Studio project's models (all, or those of `ids`), read from Studio's own storage (studioModels.ts): what the
+   * backend can reach where it runs, so through the storage frame when the Creator is on a site of its own.
+   */
+  studioModels(projectId: string, ids?: string[]): Promise<StudioModelSummary[]>;
+  /** One model of a Studio project with its textures, linked materials and clips; null when it is not there. */
+  studioModel(projectId: string, modelId: string): Promise<StudioModelRecord | null>;
 }
 
 /** The meta with `name` in the public or private list (and out of the other). */
@@ -159,6 +167,8 @@ export const indexedDbBackend: CreatorBackend = {
     await done(tx);
     return stored;
   },
+  studioModels: (projectId, ids) => listStudioModels(projectId, ids),
+  studioModel: (projectId, modelId) => readStudioModel(projectId, modelId),
   async putSetting(key, value) {
     const db = await openCreatorDB();
     const tx = db.transaction(SETTINGS, 'readwrite');
@@ -199,6 +209,9 @@ export function memoryBackend(): CreatorBackend {
       return structuredClone(settings.get('links') as CreatorLinkSettings);
     },
     async putSetting(key, value) { settings.set(key, structuredClone(value)); },
+    // No Studio beside a Map.
+    async studioModels() { return []; },
+    async studioModel() { return null; },
   };
 }
 
@@ -241,6 +254,13 @@ export interface CreatorAssetInput {
   files: CreatorFile[];
   /** Files only the Creator reads back; replaces the previous private set. */
   privateFiles?: CreatorFile[];
+  /**
+   * Private files the asset already holds that stay as they are without being sent again (a character's uploaded
+   * originals, megabytes that never change after the import). A name the asset does not hold is ignored.
+   */
+  keepPrivateFiles?: string[];
+  /** The same for files Studio imports: ones the asset holds that stay, not sent again (a character's face maps). */
+  keepFiles?: string[];
   /** Of the files and the document; equal to the stored one -> nothing is written or announced. */
   contentHash: string;
   /** A new thumbnail; absent keeps the stored one. Never part of the hash. */
@@ -260,10 +280,14 @@ export async function putCreatorAsset(input: CreatorAssetInput): Promise<Creator
     return null;
   }
   const privateFiles = input.privateFiles ?? [];
+  const sent = new Set(privateFiles.map(f => f.name));
+  const kept = prev && !prev.deleted ? (input.keepPrivateFiles ?? []).filter(n => !sent.has(n) && prev.privateFileNames.includes(n)) : [];
+  const sentPublic = new Set(input.files.map(f => f.name));
+  const keptPublic = prev && !prev.deleted ? (input.keepFiles ?? []).filter(n => !sentPublic.has(n) && !sent.has(n) && prev.fileNames.includes(n)) : [];
   const meta: CreatorAssetMeta = {
     id: input.id, kind: input.kind, name: input.name, doc: input.doc,
     revision: (prev?.revision ?? 0) + 1, contentHash: input.contentHash, updatedAt: Date.now(),
-    sidecar: input.sidecar, fileNames: input.files.map(f => f.name), privateFileNames: privateFiles.map(f => f.name),
+    sidecar: input.sidecar, fileNames: [...input.files.map(f => f.name), ...keptPublic], privateFileNames: [...privateFiles.map(f => f.name), ...kept],
     ...(prev?.folder ? { folder: prev.folder } : {}),
     ...(input.thumbnail ?? prev?.thumbnail ? { thumbnail: input.thumbnail ?? prev?.thumbnail } : {}),
   };
@@ -364,6 +388,16 @@ export async function updateCreatorLinks(change: LinkChange): Promise<CreatorLin
 /** The first link settings (Studio's migration); changes nothing once any are stored. */
 export async function initCreatorLinks(linked: string[]): Promise<CreatorLinkSettings> {
   return current().initLinks(linked);
+}
+
+/** A linked Studio project's models (all, or those of `ids`), as the picker lists them (studioModels.ts). */
+export async function studioProjectModels(projectId: string, ids?: string[]): Promise<StudioModelSummary[]> {
+  return current().studioModels(projectId, ids);
+}
+
+/** One model of a Studio project, with what it needs to become a Character; null when it is not there. */
+export async function studioProjectModel(projectId: string, modelId: string): Promise<StudioModelRecord | null> {
+  return current().studioModel(projectId, modelId);
 }
 
 /** Studio's projects, as Studio last listed them; null before any Studio has. */

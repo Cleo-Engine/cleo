@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { MessageChannel } from 'node:worker_threads';
 import {
-  creatorChannel, getCreatorAsset, getCreatorFiles, getCreatorLinks, initCreatorLinks, listCreatorAssets, memoryBackend, putCreatorAsset,
+  creatorChannel, getCreatorAsset, studioProjectModel, studioProjectModels, getCreatorFiles, getCreatorLinks, initCreatorLinks, listCreatorAssets, memoryBackend, putCreatorAsset,
   putStudioDirectory, renameCreatorAsset, resetCreatorChannel, setCreatorBackend, setCreatorChannel, updateCreatorLinks,
   type CreatorBackend, type CreatorMessage,
 } from '../src/creatorLibrary';
@@ -101,6 +101,19 @@ describe('the Creator library through the storage frame', () => {
     pair.editorPosts({ type: 'delete', id: 'foliage_b', revision: 4 });
     await tick();
     expect(creatorHeard).toEqual([{ type: 'delete', id: 'foliage_b', revision: 4 }]);
+  });
+
+  it("reads a Studio project's models on Studio's side, blobs and all", async () => {
+    const summary = { id: 'm1', name: 'Hero', rigged: true, morphs: 2, parts: 1, clips: 0, stamp: 'abc' };
+    const asked: unknown[][] = [];
+    editorLibrary.studioModels = async (projectId, ids) => { asked.push([projectId, ids]); return [summary]; };
+    editorLibrary.studioModel = async (projectId, modelId) => (modelId === 'm1'
+      ? { summary, nodeJson: { name: 'Hero' }, textures: [{ id: 't', blob: new Blob(['px']), mime: 'image/png' }], materials: [], clips: [] } : null);
+    expect(await studioProjectModels('p1', ['m1'])).toEqual([summary]);
+    expect(asked).toEqual([['p1', ['m1']]]);
+    const rec = await studioProjectModel('p1', 'm1');
+    expect(await rec!.textures[0].blob.text()).toBe('px');
+    expect(await studioProjectModel('p1', 'gone')).toBeNull();
   });
 
   it("reads and changes Studio's link settings, and tells Studio's tabs", async () => {

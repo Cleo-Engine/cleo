@@ -159,6 +159,7 @@ import { KEYS, libKey, inputMapKey, projectSettingsKey } from "../utils/storageK
 import { ProjectSettings, DEFAULT_PROJECT_SETTINGS, parseProjectSettings, applyEngineRuntime, applyCollisionLayers, physicsBackendOverride, resolveGameName, twoDOf } from "./options/projectSettings";
 import { apply2DGrid, reset2DGrid, sceneArtPpu, view2DContext } from "./viewport/view2D";
 import { cursorZoomContext } from "./viewport/zoomPick";
+import StudioMaterialEditorHost from "./materials/StudioMaterialEditorHost";
 import { getTilemapBrush } from "./tilemap/tilemapBrushStore";
 import { frameAll } from "./viewport/frameNode";
 import { inferTemplateDimension } from "../utils/templateDimension";
@@ -6675,6 +6676,22 @@ export function EngineProvider(props: { children: React.ReactNode }) {
         if (exists) updatePoseAsset(asset.id, asset); else addPoseAsset(asset);
       },
       removePoseAsset: id => { poseAssetsRef.current = poseAssetsRef.current.filter(p => p.id !== id); removePoseAsset(id); },
+      putFace: face => {
+        if (!facesRef.current.some(f => f.id === face.id)) { addFace(face); return; }
+        facesRef.current = facesRef.current.map(f => (f.id === face.id ? face : f));
+        updateFace(face.id, face);
+      },
+      removeFace: id => removeFace(id),
+      setRigFace: (rigId, faceId, was) => {
+        const r = rigsRef.current.find(x => x.id === rigId);
+        if (!r) return;
+        const current = typeof r.face === 'string' ? r.face : null;
+        // A face the project chose for the skeleton stays; only none, or the one this sync set, is replaced.
+        if (current && current !== was) return;
+        if ((current ?? null) === faceId) return;
+        const { face: _old, ...rest } = r;
+        withoutDirty(() => updateRig(rigId, faceId ? { ...rest, face: faceId } : rest));
+      },
       linkAnimationToRig: (rigId, animationId) => withoutDirty(() => linkAnimationToRig(rigId, animationId)),
       isUsed: (kind, id, ignore) => {
         if (assetGraph.incoming(assetKey(kind, id)).some(e => !ignore?.has(e.from))) return true;
@@ -9436,6 +9453,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
         re-render from context at all. */}
     <EngineHostProvider value={engineHostValue}>
     <EventBusContext.Provider value={eventEmitter.current}>
+     <StudioMaterialEditorHost bus={eventEmitter.current}>
       <SelectionContext.Provider value={selectionValue}>
         <PlaybackContext.Provider value={playbackValue}>
          <DebugVisibilityContext.Provider value={debugVisibilityValue}>
@@ -9451,6 +9469,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
          </DebugVisibilityContext.Provider>
         </PlaybackContext.Provider>
       </SelectionContext.Provider>
+     </StudioMaterialEditorHost>
     </EventBusContext.Provider>
     </EngineHostProvider>
   </EngineContext.Provider>

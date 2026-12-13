@@ -33,15 +33,17 @@ import { openAssetProjects } from './settings/settingsStore';
 
 const ROOT: Record<CreatorAssetKind, string> = {
   foliage: '/Foliage', fx: '/FX', world: '/World', motion: '/Motion', character: '/Characters', pose: '/Poses', video: '/Video',
+  material: '/Materials',
 };
 const EXT: Record<CreatorAssetKind, string> = {
   foliage: '.foliage', fx: '.fx', world: '.world', motion: '.motion', character: '.character', pose: '.pose', video: '.video',
+  material: '.mat',
 };
 /**
  * The tool that opens each kind: a Character is the subject the Motion Creator animates, a Pose one of its
  * poses, a Video the reference the open motion is made against.
  */
-const TOOL_OF: Record<CreatorAssetKind, Tool> = { foliage: 'foliage', fx: 'fx', world: 'world', motion: 'motion', character: 'motion', pose: 'motion', video: 'motion' };
+const TOOL_OF: Record<CreatorAssetKind, Tool> = { foliage: 'foliage', fx: 'fx', world: 'world', motion: 'motion', character: 'motion', pose: 'motion', video: 'motion', material: 'motion' };
 const FOLDERS_KEY = 'cleo_creator_explorer_folders';
 const MODE_KEY = 'cleo_creator_explorer_mode';
 
@@ -69,6 +71,7 @@ const ICONS: Record<CreatorAssetKind | 'folder', string> = {
   character: glyph("<circle cx='12' cy='5' r='2.5'/><path d='M12 8v7'/><path d='M7 11h10'/><path d='M9 21l3-6 3 6'/>", C.geometry),
   pose: glyph("<circle cx='12' cy='4.5' r='2'/><path d='M12 7v7'/><path d='M12 9l-5-3'/><path d='M12 9l5 2'/><path d='M12 14l-4 7'/><path d='M12 14l3 3 2 4'/>", C.animation),
   video: glyph("<rect x='3' y='5' width='14' height='14' rx='2'/><path d='M17 10l4-2v8l-4-2'/><path d='M8 9v6l4-3z'/>", C.animation),
+  material: glyph("<circle cx='12' cy='12' r='9'/><path d='M12 3a9 9 0 0 0 0 18'/><circle cx='9' cy='9' r='1.4' fill='" + C.geometry + "' stroke='none'/>", C.geometry),
   folder: glyph("<path d='M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z'/>", ICON_FOLDER_HEX),
 };
 
@@ -245,8 +248,17 @@ export function AssetsPanel() {
   const addItems: AddMenuItem[] = [
     { label: 'Character…', title: 'Upload a model (.fbx, .glb, .gltf): a rigged one the Motion Creator animates at once, a static one it rigs first (Rig tab); its clips and rig sync to Studio',
       run: () => document.getElementById('creator-character-import')?.click() },
+    { label: 'From a Studio project…', title: 'A model already in a linked Studio project (downloaded from an asset source, imported there) as a character, without importing its files again; it stays linked and offers to update when the model changes in Studio',
+      run: () => void run(async () => (await import('../core/studioModelImport')).addStudioModel()) },
     { label: 'Video reference…', title: 'Upload a video (.mp4, .mov, .webm) to animate over in the Motion Creator: it plays with the motion, frame for frame',
       run: () => document.getElementById('creator-video-import')?.click() },
+    { label: 'Material', title: 'A new material (PBR) under /Materials: edited in the Motion Creator’s Material tab, worn by a character’s parts, synced to Studio',
+      run: () => void run(async () => {
+        const { newMaterialAsset } = await import('../motion/characterMaterials');
+        const id = await newMaterialAsset();
+        requestOpen('material', id);
+        return id;
+      }) },
   ];
 
   if (!ready) return <div className='w-full h-full flex items-center justify-center text-ui text-muted'>Loading the library…</div>;

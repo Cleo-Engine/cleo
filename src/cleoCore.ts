@@ -43,6 +43,8 @@ export { parseFaceDef, flattenFace, compileFace, createFaceOutput, FACE_DEFAULTS
 export type { FaceDef, FaceControlDef, FacePoseBind, FacePoseBone, FaceLookDef, FaceLifeDef, FaceOverride, CompiledFace, FaceOutput, FaceBoneDelta, FaceWrinklesDef } from "./animation/face/faceDef";
 export { controlOfMorph, controlsOfMorphs, faceFromMorphNames, faceBonesOf, faceFit, wordsOf, STANDARD_FACE_ID, STANDARD_COMPOSITES } from "./animation/face/faceAuto";
 export { FaceLibrary, faceLibrary } from "./animation/face/faceLibrary";
+export { wrinkleRegionMorphs, bakeWrinkleMask, generateWrinkleCreases, flatNormalPixels } from "./animation/face/wrinkleBake";
+export type { WrinkleBakeMesh, WrinkleRegionMorphs, WrinkleBakeOptions, WrinkleCreaseOptions } from "./animation/face/wrinkleBake";
 export { MOUTH_SHAPES, MOUTH_SHAPE_VISEMES, mouthFromCues, mouthAt, parseLineMouth, voiceKey } from "./animation/face/mouthShapes";
 export type { MouthShape, LineMouth } from "./animation/face/mouthShapes";
 export type { ModelGeometryHit } from "./core/scene/nodes/modelNode";

@@ -3,13 +3,18 @@ import { BoneIcon, Button, DocScope, HomeIcon, LinkIcon, SegmentedControl, Selec
 import { MoveIcon, RotateIcon } from '@cleo/app-kit/gizmo/GizmoModeControls';
 import { toast } from '@cleo/app-kit/feedback/toastStore';
 import { promptDialog } from '@cleo/app-kit/feedback/dialogStore';
-import { getCreatorAsset, listCreatorAssets, newCreatorAssetId, type CreatorAssetMeta, type CreatorFile } from '@cleo/app-kit/creatorLibrary';
+import { getCreatorAsset, listCreatorAssets, newCreatorAssetId, putCreatorFile, type CreatorAssetMeta, type CreatorFile } from '@cleo/app-kit/creatorLibrary';
 import type { vec3 } from 'gl-matrix';
 import { useCreatorEngine } from '../../app/CreatorEngine';
 import { creatorZoomContext } from '../../app/zoomPick';
 import { CreatorWorkspace, ViewportOverlay } from '../../app/workspace';
 import { downloadAll } from '../../core/download';
 import { useCreatorAsset, writeCreatorAsset } from '../../core/useCreatorAsset';
+import { subscribeOpen, takeOpen } from '../../core/creatorOpen';
+import { MaterialPanel } from './MaterialPanel';
+import { useCharacterMaterials } from './useCharacterMaterials';
+import { useCharacterWrinkles } from './useCharacterWrinkles';
+import { useStudioSource } from './useStudioSource';
 import { useStageCapture } from '../../core/stageCapture';
 import { useGeneration } from '../../core/useGeneration';
 import { addCharacterFiles, addVideoFile } from '../../core/creatorImports';
@@ -44,7 +49,7 @@ import { VideoMapPane, type PaneFrame } from './VideoMapPane';
 import { MapConnectors } from './MapConnectors';
 import { MapToolbar } from './MapToolbar';
 import { useMotionLinks } from './useMotionLinks';
-import { DropOutline, HintStrip, HipsPrompt, MotionStart, useViewportDrop } from './ViewportBits';
+import { DropOutline, HintStrip, HipsPrompt, MotionStart, StudioChangedBar, useViewportDrop } from './ViewportBits';
 import { MainViewBox, useStagePanes, type StagePanes } from './stagePanes';
 import { PaneFrames, PaneLayoutSelect } from '@cleo/app-kit/viewportPanes/ViewportPanes';
 import { useReferenceTools } from './useReferenceTools';
@@ -58,6 +63,7 @@ import { homeOrbit } from './homeView';
 import { RigCtx } from './rig/rigContext';
 import { RigPanel } from './rig/RigPanel';
 import { useRigMode } from './rig/useRigMode';
+import { RIG_WEIGHTS_FILE } from '../rig/rigDoc';
 import { useFaceSource } from './useFaceSource';
 
 // Motion Creator: a character animated like an action figure. Pick the character (the mannequin, or any
@@ -153,7 +159,8 @@ export function MotionWorkspace() {
   const orbit = useRef<ReturnType<typeof installOrbitCamera> | null>(null);
   const exportJob = useGeneration({ title: 'Exporting the motion', indeterminate: true });
   const [character, setCharacterState] = useState<CharacterDoc | null>(null);
-  const [charFiles, setCharFiles] = useState<File[] | null>(null);
+  /** The files of the character last restored from the library, with its id: shown only while it is the subject. */
+  const [charSource, setCharSource] = useState<{ id: string; files: File[] } | null>(null);
   const [sourceClip, setSourceClip] = useState<string | null>(null);
   const [sourceAnimations, setSourceAnimations] = useState<Animation[]>([]);
   const [keyId, setKeyId] = useState<string | null>(null);
@@ -163,9 +170,15 @@ export function MotionWorkspace() {
   const [libraryPick, setLibraryPick] = useState<string | null>(null);
   const focusPanelRef = useRef<((id: string) => void) | null>(null);
   const focusPanel = (id: string) => focusPanelRef.current?.(id);
+  /** Bumped whenever the stage shows a character anew: its parts are dressed in its Material assets again. */
+  const [dressTick, setDressTick] = useState(0);
+  /** The Material asset the Material tab edits. */
+  const [editingMaterial, setEditingMaterial] = useState<string | null>(null);
 
   const subject = doc.characterId ?? null;
   const ready = !!rig && rigSubject === subject;
+  // The subject's own files, never the ones of a character it replaced that is still on the stage.
+  const charFiles = charSource && charSource.id === subject ? charSource.files : null;
   useEffect(() => { const t = setTimeout(() => save(DOC_KEY, doc), 250); return () => clearTimeout(t); }, [doc]);
   useEffect(() => { save(STAGE_KEY, stageSettings); stageRef.current?.apply(stageSettings); }, [stageSettings]);
   const setView = (v: View) => {
@@ -204,6 +217,7 @@ export function MotionWorkspace() {
       setRigSubject(forSubject);
       setRig(r);
       setFrameTick(t => t + 1);
+      setDressTick(t => t + 1);
       shown.current = { kind: null, ref: null };
     }).catch(e => toast.error(String((e as Error)?.message ?? e), { title: charFiles ? 'Could not load the character' : 'Could not load the mannequin' }));
     return () => { alive = false; };
@@ -257,16 +271,16 @@ export function MotionWorkspace() {
   // Another motion opened: its history starts empty.
   useEffect(() => { history.clear(); setHistoryTick(x => x + 1); }, [asset.active?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const charBytes = useRef<ExportFile[]>([]);
-  const restoreCharacter = (files: CreatorFile[]) => {
-    charBytes.current = [];
-    void Promise.all(files.map(async f => {
-      const bytes = new Uint8Array(await f.blob.arrayBuffer());
-      charBytes.current.push({ name: f.name, mime: f.mime, bytes });
-      return new File([bytes as BlobPart], f.name, { type: f.mime });
-    })).then(list => setCharFiles(list));
+  // An opened character's files (its upload, and its weights once rigged here), as the subject's: set in one step with
+  // the id they belong to, and only while that character is still the one asked for.
+  const restoreCharacter = (files: CreatorFile[], id: string) => {
+    if ((docRef.current.characterId ?? null) !== id) return;
+    if (!files.length) toast.error('Its model is not in the library: add it again (Assets ▸ + Add ▸ Character…).', { title: 'Could not load the character' });
+    setCharSource({ id, files: files.map(f => new File([f.blob], f.name, { type: f.mime })) });
   };
-  const charAsset = useCreatorAsset<CharacterDoc | null>('character', character, d => setCharacterState(normaliseCharacter(d)), restoreCharacter, capture);
+  // The Assets explorer (or an import) opening a character makes it the subject, through the one path that loads it.
+  const charAsset = useCreatorAsset<CharacterDoc | null>('character', character, d => setCharacterState(normaliseCharacter(d)), restoreCharacter, capture,
+    { onExternalOpen: id => chooseSubject(id) });
   const setCharacter = (c: CharacterDoc) => setCharacterState(normaliseCharacter(c));
   // Rig mode: a character whose model came in static gets its skeleton and weights (rig/, ./rig/).
   const rigMode = useRigMode({
@@ -277,6 +291,7 @@ export function MotionWorkspace() {
       if (o && b) o.frame({ ...frameBox(b.size, 180, b.floor), pitch: 3 });
     },
     onLoaded: (r, forSubject, reframe) => {
+      setDressTick(t => t + 1);
       setSourceAnimations([]);
       setRigSubject(forSubject);
       setRig(r);
@@ -284,25 +299,58 @@ export function MotionWorkspace() {
       shown.current = { kind: null, ref: null };
     },
   });
-  /** Animate the mannequin (null) or a library Character. */
+  // The character's Material assets on its parts, and the Material tab's edits (useCharacterMaterials.ts).
+  const materials = useCharacterMaterials(stageRef, character, dressTick);
+  // Its wrinkles on the stage, and the Face tab's Wrinkles section (useCharacterWrinkles.ts).
+  const wrinkleSubject = character && charAsset.active?.id === subject ? subject : null;
+  const wrinkles = useCharacterWrinkles(stageRef, character, wrinkleSubject, charFiles, dressTick, materials.worn, c => setCharacter(c));
+  // A character made from a Studio model: updated from it when it changes there (useStudioSource.ts). The new file
+  // replaces the old one in the library and on the stage at once.
+  const studioSource = useStudioSource(character, wrinkleSubject, async (file, next) => {
+    const id = wrinkleSubject;
+    if (!id) return;
+    await putCreatorFile(id, { name: file.name, mime: file.type || 'model/gltf-binary', blob: file }, { private: true });
+    setCharSource(prev => (prev && prev.id === id ? { id, files: [...prev.files.filter(f => f.name !== file.name), file] } : prev));
+    setCharacter(next);
+  });
+  const assignMaterial = (materialName: string, assetId: string | null) => {
+    const c = characterRef.current;
+    if (!c) return;
+    const next = { ...(c.materials ?? {}) };
+    if (assetId) next[materialName] = assetId; else delete next[materialName];
+    setCharacter({ ...c, materials: next });
+  };
+  // A Material asset opened from the Assets explorer: the Material tab, on it.
+  useEffect(() => {
+    const take = () => {
+      const id = takeOpen('material');
+      if (!id) return;
+      setEditingMaterial(id);
+      focusPanel('material');
+    };
+    take();
+    return subscribeOpen(take);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  /** Animate the mannequin (null) or a library Character: the document says so, and the effect below loads it. */
   const chooseSubject = (id: string | null) => {
     const d = docRef.current;
+    if ((d.characterId ?? null) === id) return;
     setSourceClip(null);
     setMapping(false);
     if (viewRef.current === 'clip') setView('motion');
-    if (!id) { setCharacterState(null); setCharFiles(null); void charAsset.open(null); edit({ ...d, characterId: undefined }, 'Use the mannequin'); return; }
-    setCharFiles(null);
-    edit({ ...d, characterId: id }, 'Choose the character');
-    void charAsset.open(id);
+    edit({ ...d, characterId: id ?? undefined }, id ? 'Choose the character' : 'Use the mannequin');
   };
-  // A remembered character is re-opened (its files are not kept across reloads, only in the library).
-  useEffect(() => { if (doc.characterId) void charAsset.open(doc.characterId); }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  // A character opened from the Assets explorer (or just imported) becomes this motion's subject.
+  // The one place a subject is loaded: whatever set it (a reload, the character list, an import, the Assets explorer,
+  // a motion opened, an undo), its asset is opened and its files restored here.
+  const openedSubject = useRef<string | null | undefined>(undefined);
   useEffect(() => {
-    const id = charAsset.active?.id;
-    if (id && id !== doc.characterId) { setCharFiles(null); put({ ...doc, characterId: id }); }
+    if (openedSubject.current === subject) return;
+    openedSubject.current = subject;
+    if (!subject) { setCharacterState(null); setCharSource(null); }
+    void charAsset.open(subject);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [charAsset.active?.id]);
+  }, [subject]);
   // A motion made for a character that is no longer in the library plays on the mannequin.
   useEffect(() => {
     const id = doc.characterId;
@@ -316,35 +364,37 @@ export function MotionWorkspace() {
     return () => { alive = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [doc.characterId]);
-  // Its clips (and its mapping) follow every edit to Studio.
+  // Its clips (and its mapping) follow every edit to Studio: only the subject's, once its own files are loaded, never
+  // with what belongs to the character it replaced. Its upload is kept as stored, never sent again.
   useEffect(() => {
     const s = stageRef.current;
-    if (!character || !charAsset.active || !charFiles) return;
+    if (!character || !charAsset.active || charAsset.active.id !== subject || !charFiles) return;
+    const originals = charFiles.map(f => f.name).filter(n => n !== RIG_WEIGHTS_FILE);
     if (character.rig) {
-      // Rigged here: the document on every edit (how it stands, its bones), Studio's files once it is bound.
       // Rigged here: the document on every edit (how it stands, its bones), Studio's files once it is bound -- the
       // clips' skeleton, and the skinned model itself (made when the publish runs, rig/skinnedGlb.ts).
       const bound = character.rig.state === 'bound' && !!rig && !!s?.skin && ready;
-      const privateFiles = rigMode.privateFiles(charBytes.current);
-      if (!bound) { charAsset.publish({ from: character, files: [], privateFiles }); return; }
+      const privateFiles = rigMode.privateFiles();
+      if (!bound) { charAsset.publish({ from: character, files: wrinkles.files(), privateFiles, keepPrivateFiles: originals, keepFiles: wrinkles.keepFiles() }); return; }
       const skin = s!.skin, model = characterModelName(character), r = rig!;
       charAsset.publish({
-        from: character, files: [], privateFiles,
+        from: character, files: [], privateFiles, keepPrivateFiles: originals, keepFiles: wrinkles.keepFiles(),
         build: async () => {
           const glb = await rigMode.buildGlb();
           return {
-            files: [...exportCharacter(character, r, skin as any, [], glb ? model : undefined),
-                    ...(glb ? [{ name: model, mime: 'model/gltf-binary', bytes: glb }] : [])],
-            privateFiles: rigMode.privateFiles(charBytes.current),
+            files: [...exportCharacter(character, r, skin as any, [], glb ? { model } : {}),
+                    ...(glb ? [{ name: model, mime: 'model/gltf-binary', bytes: glb }] : []), ...wrinkles.files()],
+            privateFiles: rigMode.privateFiles(),
           };
         },
       });
       return;
     }
     if (!rig || !s?.skin || !ready) return;
-    charAsset.publish({ from: character, files: exportCharacter(character, rig, s.skin as any, sourceAnimations), privateFiles: charBytes.current });
+    charAsset.publish({ from: character, files: [...exportCharacter(character, rig, s.skin as any, sourceAnimations, { source: originals }), ...wrinkles.files()],
+                        keepPrivateFiles: originals, keepFiles: wrinkles.keepFiles() });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [character, rig, ready, rigMode.weightsVersion]);
+  }, [character, rig, ready, rigMode.weightsVersion, charSource, charAsset.active?.id, wrinkles.version]);
 
   // --- Show me the figure: the user names the joints the rig's names and shape did not give ---
   const [mapping, setMappingState] = useState(false);
@@ -947,6 +997,9 @@ export function MotionWorkspace() {
       </div>
     )}
     <MotionStart show={!!rig && untouched && !missing && view === 'motion' && !mapMode && !rigging} character={character?.name ?? null} video={reference.name ?? null} />
+    {studioSource.changed && character && (
+      <StudioChangedBar name={character.name} busy={studioSource.busy} onUpdate={() => void studioSource.update()} onDismiss={studioSource.dismiss} />
+    )}
     {hipsAsk && <HipsPrompt choice={hipsAsk.choice} onChoose={chooseFeet} onClose={hideHipsPrompt}
                             onAlways={c => setStageSettings({ ...stageSettingsRef.current, hipsFeet: c })} />}
     <HintStrip text={hipsAsk ? null : hint} />
@@ -1009,13 +1062,19 @@ export function MotionWorkspace() {
           // Each tab looks its titles up in its own section of the docs first (three tabs have an Advanced).
           { id: 'pose', title: 'Pose', render: () => <DocScope page='creator/motion' section='pose'><PosePanel /></DocScope> },
           { id: 'reference', title: 'Video', render: () => <DocScope page='creator/motion' section='video'><ReferencePanel /></DocScope> },
-          { id: 'face', title: 'Face', render: () => <DocScope page='creator/motion' section='face'><FacePanel /></DocScope> },
+          { id: 'face', title: 'Face', render: () => <DocScope page='creator/motion' section='face'><FacePanel wrinkles={wrinkles} /></DocScope> },
           { id: 'library', title: 'Library', render: () => <DocScope page='creator/motion' section='library'><LibraryPanel /></DocScope> },
           { id: 'motion', title: 'Feel', render: () => <DocScope page='creator/motion' section='feel'><FeelPanel /></DocScope> },
           { id: 'parts', title: 'Parts', render: () => <DocScope page='creator/motion' section='parts'><PartsPanel /></DocScope> },
           { id: 'rig', title: 'Rig', render: () => <DocScope page='creator/motion' section='rig'><RigPanel /></DocScope> },
+          { id: 'material', title: 'Material', render: () => (
+            <DocScope page='creator/motion' section='materials'>
+              <MaterialPanel stage={stageRef.current} character={character} assign={assignMaterial} materials={materials}
+                             editing={editingMaterial} setEditing={setEditingMaterial} bus={bus} dressTick={dressTick} />
+            </DocScope>
+          ) },
         ]}
-        layoutVersion={4}
+        layoutVersion={5}
         bottom={[{ id: 'motionTimeline', title: 'Timeline', render: () => <DocScope page='creator/motion' section='timeline'><TimelinePanel /></DocScope> }]}
         viewport={overlay} viewportRef={viewportRef} onFrame={frame}
         viewportSplit={mapMode && video ? {

@@ -33,6 +33,8 @@ export interface RiggedPart {
   transform?: { translation: number[]; rotation: number[]; scale: number[] };
   /** The bone an unskinned part hangs from, and its offset from that bone at rest. */
   bone?: { node: number; name?: string; offset: number[] };
+  /** The file's name for the part's material, where it names one (what a character's Material assets map). */
+  materialName?: string;
 }
 
 /** A parsed file and the material maps recovered for it. */

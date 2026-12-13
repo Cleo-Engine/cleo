@@ -23,6 +23,14 @@ vi.mock('../src/utils/modelImport', () => ({
 }))
 vi.mock('../src/utils/modelThumbnails', async orig => ({ ...(await orig() as object), awaitSubtreeTexturesReady: async () => {} }))
 
+// The Creator library, for the assets a character names (its Material assets, its kept upload): in memory.
+const library = new Map<string, { meta: CreatorAssetMeta; files: { name: string; mime: string; blob: Blob }[] }>()
+vi.mock('@cleo/app-kit/creatorLibrary', async orig => ({
+  ...(await orig() as object),
+  getCreatorAsset: async (id: string) => library.get(id)?.meta ?? null,
+  getCreatorFiles: async (id: string, names?: string[]) => (library.get(id)?.files ?? []).filter(f => !names || names.includes(f.name)),
+}))
+
 beforeAll(() => {
   let n = 0
   const constants: Record<string, number> = {
@@ -130,5 +138,131 @@ describe('a character rigged in the Creator', () => {
     expect(models).toHaveLength(0)
     expect(link.modelId).toBeUndefined()
     expect(link.materialIds).toEqual([])
+  })
+})
+
+describe('an uploaded character', () => {
+  const skinMaterial = (normal?: string) => ({
+    meta: {
+      id: 'material_skin', kind: 'material', name: 'Skin', doc: {}, revision: 1, contentHash: 'm1', updatedAt: 0,
+      fileNames: ['Skin.material.json', ...(normal ? [normal] : [])], privateFileNames: [],
+    } as unknown as CreatorAssetMeta,
+    files: [
+      { name: 'Skin.material.json', mime: 'application/json', blob: new Blob([JSON.stringify({
+        version: 1, material: Material.PBR({ baseColor: [0.9, 0.7, 0.6] }).serialize(),
+        textures: normal ? { normalMap: { file: normal, config: { colorSpace: 'linear' } } } : {},
+      })]) },
+      ...(normal ? [{ name: normal, mime: 'image/png', blob: new Blob([new Uint8Array(4)]) }] : []),
+    ],
+  })
+  const uploaded = (revision: number, output: Record<string, unknown>): CreatorAssetMeta => ({
+    id: 'char_u', kind: 'character', name: 'Hero', doc: {}, revision, contentHash: `u${revision}`, updatedAt: 0,
+    fileNames: ['Hero.anim.json', 'Hero.character.json'], privateFileNames: ['Hero.gltf'],
+    sidecar: { output: { anim: 'Hero.anim.json', clips: [], source: ['Hero.gltf'], ...output } } as any,
+  })
+  const heroFiles = [{ name: 'Hero.anim.json', mime: 'application/json', blob: new Blob([JSON.stringify({ clips: [], sourceSkin: skin, rigName: 'Hero' })]) }] as any
+  const withFaces = (host: any) => {
+    const faces: any[] = [], rigFaces: Record<string, string | null> = {}
+    host.putFace = (f: any) => { const i = faces.findIndex(x => x.id === f.id); if (i >= 0) faces[i] = f; else faces.push(f) }
+    host.removeFace = (id: string) => { const i = faces.findIndex(x => x.id === id); if (i >= 0) faces.splice(i, 1) }
+    host.setRigFace = (rigId: string, faceId: string | null, was?: string) => {
+      const current = rigFaces[rigId] ?? null
+      if (current && current !== was) return
+      rigFaces[rigId] = faceId
+    }
+    return { faces, rigFaces }
+  }
+
+  it('brings its model from the files it came as, wearing the Creator materials it maps', async () => {
+    parts = [{ name: 'Body', material: 'Skin' }, { name: 'Eyes', material: 'Eye' }]
+    library.clear()
+    library.set('material_skin', skinMaterial())
+    library.set('char_u', { meta: uploaded(1, {}), files: [{ name: 'Hero.gltf', mime: 'model/gltf+json', blob: new Blob(['{}']) }] })
+    const { host, materials, models } = harness(['rig_1'])
+    const sync = await syncWith(host)
+    sync.receiving = () => true
+    const link = await sync.upsertCharacter(uploaded(1, { materials: { Skin: 'material_skin' } }), heroFiles, undefined)
+    expect(models).toHaveLength(1)
+    expect(models[0]).toMatchObject({ id: 'cr_char_u', rigId: 'rig_1' })
+    // The Creator material came along as an asset of its own (synced now, ahead of its turn), named as in the Creator.
+    const creatorMat = materials.find(m => m.id === 'cr_material_skin_mat')!
+    expect(creatorMat.name).toBe('Skin')
+    expect(sync.links.material_skin).toMatchObject({ kind: 'material', materialIds: ['cr_material_skin_mat'] })
+    // The body wears an instance of it; the eyes, which map none, one of a material made from the file.
+    const worn = models[0].materialIds.map((id: string) => materials.find(m => m.id === id)!)
+    expect(worn.some((m: any) => m.instance?.parentMaterialId === 'cr_material_skin_mat')).toBe(true)
+    expect(worn.some((m: any) => m.instance?.parentMaterialId === 'cr_char_u_mat_eye')).toBe(true)
+    expect(link.modelKey).toBeTruthy()
+
+    // A revision that changes neither the files nor the materials keeps the model as it is.
+    let commits = 0
+    const commit = host.commitModel
+    host.commitModel = (m: any) => { commits++; commit(m) }
+    const again = await sync.upsertCharacter(uploaded(2, { materials: { Skin: 'material_skin' } }), heroFiles, { ...link, syncVersion: 2 })
+    expect(commits).toBe(0)
+    expect(again.modelId).toBe('cr_char_u')
+  })
+
+  it('made from one of this project\'s own models, brings its clips back but never the model or its materials', async () => {
+    parts = [{ name: 'Body', material: 'Skin' }]
+    library.clear()
+    library.set('material_skin', skinMaterial())
+    library.get('material_skin')!.meta.sidecar = { output: { studioProject: 'proj_here' } } as any
+    library.set('char_u', { meta: uploaded(1, {}), files: [{ name: 'Hero.gltf', mime: 'model/gltf+json', blob: new Blob(['{}']) }] })
+    const { host, materials, models } = harness(['rig_1'])
+    const sync = await syncWith(host)
+    sync.receiving = () => true
+    sync.projectId = 'proj_here'
+    const link = await sync.upsertCharacter(uploaded(1, { materials: { Skin: 'material_skin' }, studioSource: { projectId: 'proj_here', modelId: 'm1' } }), heroFiles, undefined)
+    expect(models).toHaveLength(0)
+    expect(link.modelId).toBeUndefined()
+    expect(link.rigId).toBe('rig_1')
+    // Its Material asset, made from this project's material, is not brought back either.
+    const mat = await sync.upsertMaterial(library.get('material_skin')!.meta, library.get('material_skin')!.files, undefined)
+    expect(mat).toMatchObject({ kind: 'material', materialIds: [] })
+    expect(materials.some(m => m.id === 'cr_material_skin_mat')).toBe(false)
+
+    // Another project gets the model as usual.
+    sync.projectId = 'proj_other'
+    const elsewhere = await sync.upsertCharacter(uploaded(2, { materials: { Skin: 'material_skin' }, studioSource: { projectId: 'proj_here', modelId: 'm1' } }), heroFiles, undefined)
+    expect(elsewhere.modelId).toBe('cr_char_u')
+  })
+
+  it('brings its wrinkles as a face over the Standard one, the skeleton\'s default; and takes it away again', async () => {
+    parts = [{ name: 'Head', material: 'Skin' }]
+    library.clear()
+    library.set('material_skin', skinMaterial('skin_n.png'))
+    const png = () => ({ mime: 'image/png', blob: new Blob([new Uint8Array(4)]) })
+    library.set('char_u', { meta: uploaded(1, {}), files: [{ name: 'Hero.gltf', mime: 'model/gltf+json', blob: new Blob(['{}']) },
+      { name: 'face.wrinkles.png', ...png() }, { name: 'face.regions.png', ...png() }] })
+    const { host } = harness(['rig_1'])
+    const { faces, rigFaces } = withFaces(host)
+    const sync = await syncWith(host)
+    sync.receiving = () => true
+    const wrinkles = { normal: 'face.wrinkles.png', mask: 'face.regions.png', base: 'Skin', regions: [['browInnerUp'], [], [], []], strength: 1.5 }
+    const link = await sync.upsertCharacter(uploaded(1, { materials: { Skin: 'material_skin' }, face: { wrinkles } }), heroFiles, undefined)
+    expect(faces).toHaveLength(1)
+    const face = faces[0]
+    expect(face).toMatchObject({ id: 'cr_char_u_face', extends: 'standard', controls: {} })
+    expect(face.wrinkles.normal).toBe('cr_char_u_face_face_wrinkles')
+    expect(face.wrinkles.mask).toBe('cr_char_u_face_face_regions')
+    // Over the normal map of the Creator material the head wears.
+    expect(face.wrinkles.base).toBe('cr_material_skin_skin_n')
+    expect(face.wrinkles.strength).toBe(1.5)
+    expect(rigFaces.rig_1).toBe('cr_char_u_face')
+    expect(link).toMatchObject({ faceId: 'cr_char_u_face' })
+    expect(link.textureIds).toEqual(expect.arrayContaining(['cr_char_u_face_face_wrinkles', 'cr_char_u_face_face_regions']))
+
+    // A face the project chose for the skeleton stays.
+    rigFaces.rig_1 = 'mine'
+    await sync.upsertCharacter(uploaded(2, { materials: { Skin: 'material_skin' }, face: { wrinkles } }), heroFiles, { ...link, syncVersion: 2 })
+    expect(rigFaces.rig_1).toBe('mine')
+    rigFaces.rig_1 = 'cr_char_u_face'
+
+    // Wrinkles taken off in the Creator: the face goes, and the skeleton has none again.
+    const off = await sync.upsertCharacter(uploaded(3, { materials: { Skin: 'material_skin' } }), heroFiles, { ...link, syncVersion: 2 })
+    expect(faces).toHaveLength(0)
+    expect(rigFaces.rig_1).toBeNull()
+    expect(off.faceId).toBeUndefined()
   })
 })

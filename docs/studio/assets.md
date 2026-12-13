@@ -228,8 +228,12 @@ as a [Landscape Geometry](terrain.md#landscape-geometry) and the landscape mater
 and mask textures. Drag any of them into a scene. They follow every change made in the Creator, live.
 
 Motion assets, Characters and Poses arrive the same way: as animations on their skeleton's rig in
-`/Creator/Motion` and `/Creator/Characters`, and as pose assets in `/Creator/Poses`. A character rigged in the
-Creator (its model came in without a skeleton) brings its model too, on that rig, ready to place and animate.
+`/Creator/Motion` and `/Creator/Characters`, and as pose assets in `/Creator/Poses`. A character brings its model
+too, on that rig, ready to place and animate: the files it was added to the Creator with, or the model the Creator
+rigged. Its parts wear the [Material assets](../creator/motion.md#materials) the Creator dresses it in (each a
+read-only material in `/Creator/Materials`, worn through the model's own instance), the rest materials made from
+its file. A character with [wrinkles](../creator/motion.md#wrinkles) brings them as a face: the standard face plus
+its wrinkle maps, made the default face of its skeleton unless the project already gave it one.
 
 **Creator** is a [root](#roots) of its own, and read-only: renaming, moving or deleting inside it is
 refused with a note, because the next sync would undo it. You can move a Creator asset out into the

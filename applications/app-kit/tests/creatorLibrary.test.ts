@@ -41,6 +41,30 @@ describe('Creator library', () => {
     expect((await getCreatorFiles('foliage_a', ['override/bark'])).length).toBe(1);
   });
 
+  it('keeps the private files a write names without sending them again, and drops the rest', async () => {
+    await putCreatorAsset(input({ privateFiles: [file('Hero.fbx', 'mesh'), file('Hero_diffuse.png', 'img'), file('weights', 'w1')] }));
+    // A later edit sends only what changed and keeps the uploaded originals by name; a name it never held is ignored.
+    const r2 = await putCreatorAsset(input({ contentHash: 'h2', privateFiles: [file('weights', 'w2')],
+                                            keepPrivateFiles: ['Hero.fbx', 'Hero_diffuse.png', 'never.png'] }));
+    expect(r2!.privateFileNames).toEqual(['weights', 'Hero.fbx', 'Hero_diffuse.png']);
+    const kept = await getCreatorFiles('foliage_a', ['Hero.fbx', 'Hero_diffuse.png', 'weights']);
+    expect(await Promise.all(kept.map(f => f.blob.text()))).toEqual(['mesh', 'img', 'w2']);
+    // Not kept and not sent: gone.
+    const r3 = await putCreatorAsset(input({ contentHash: 'h3', keepPrivateFiles: ['Hero.fbx'] }));
+    expect(r3!.privateFileNames).toEqual(['Hero.fbx']);
+    expect((await getCreatorFiles('foliage_a', ['Hero_diffuse.png', 'weights'])).length).toBe(0);
+  });
+
+  it('keeps the public files a write names the same way (written once, then kept by name)', async () => {
+    await putCreatorAsset(input({ files: [file('Hero.json', 'side'), file('face.wrinkles.png', 'map')] }));
+    const r2 = await putCreatorAsset(input({ contentHash: 'h2', files: [file('Hero.json', 'side2')], keepFiles: ['face.wrinkles.png', 'never.png'] }));
+    expect(r2!.fileNames).toEqual(['Hero.json', 'face.wrinkles.png']);
+    expect(await (await getCreatorFiles('foliage_a', ['face.wrinkles.png']))[0].blob.text()).toBe('map');
+    const r3 = await putCreatorAsset(input({ contentHash: 'h3', files: [file('Hero.json', 'side3')] }));
+    expect(r3!.fileNames).toEqual(['Hero.json']);
+    expect((await getCreatorFiles('foliage_a', ['face.wrinkles.png'])).length).toBe(0);
+  });
+
   it('renames and deletes with a tombstone', async () => {
     await putCreatorAsset(input());
     expect((await renameCreatorAsset('foliage_a', 'Tall pine'))!.revision).toBe(2);

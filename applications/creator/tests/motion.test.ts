@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { mat4, quat, vec3 } from 'gl-matrix';
 import { buildRig, modelPose } from '../src/motion/motionRig';
 import { bakeMotion, editorPoseBones, fkPose, gripFrom, limbTip, mirrorPose, poseFromClip, poseLocals, solvedPoseLocals } from '../src/motion/bakeMotion';
-import { exportCharacter, newCharacter, normaliseCharacter } from '../src/motion/character';
+import { exportCharacter, faceMapName, newCharacter, normaliseCharacter } from '../src/motion/character';
 import { exportMotion } from '../src/motion/exportMotion';
 import { parseRiggedDescriptors, riggedSkeleton } from '../src/core/riggedImport';
 import {
@@ -213,6 +213,37 @@ describe('poses from clips, and for Studio', () => {
     expect(files.map(f => f.name).sort()).toEqual(['Hero.anim.json', 'Hero.character.json']);
     expect(read('Hero.character.json').output.anim).toBe('Hero.anim.json');
     expect(normaliseCharacter(JSON.parse(JSON.stringify(c)))).toEqual(c);
+  });
+
+  it('names the model\'s source files and the Creator materials its parts wear, for Studio', () => {
+    const anims = [{ ...held, name: 'Idle' }] as any[];
+    const c = { ...newCharacter('Hero', ['hero.gltf', 'hero.bin'], anims), materials: { Skin: 'material_a' } };
+    const out = (files: { name: string; bytes: Uint8Array }[]) =>
+      JSON.parse(new TextDecoder().decode(files.find(f => f.name === 'Hero.character.json')!.bytes)).output;
+    const uploaded = out(exportCharacter(c, rig, skin() as any, anims, { source: ['hero.gltf', 'hero.bin'] }));
+    expect(uploaded.source).toEqual(['hero.gltf', 'hero.bin']);
+    expect(uploaded.model).toBeUndefined();
+    expect(uploaded.materials).toEqual({ Skin: 'material_a' });
+    // A model made here wins over the upload's files; no materials map, no key.
+    const rigged = out(exportCharacter({ ...c, materials: {} }, rig, skin() as any, [], { model: 'Hero.rigged.glb', source: ['hero.gltf'] }));
+    expect(rigged.model).toBe('Hero.rigged.glb');
+    expect(rigged.source).toBeUndefined();
+    expect(rigged.materials).toBeUndefined();
+  });
+
+  it('carries its wrinkles (by file name) to Studio, and names a face map apart from its uploaded files', () => {
+    const anims = [{ ...held, name: 'Idle' }] as any[];
+    const wrinkles = { normal: 'face.wrinkles.png', mask: 'head_wrinkle_mask.png', base: 'Skin', regions: [['browInnerUp'], [], [], []] };
+    const c = normaliseCharacter({ ...newCharacter('Hero', ['hero.glb', 'head_wrinkle_mask.png'], anims), face: { wrinkles } });
+    expect(c.face?.wrinkles).toEqual(wrinkles);
+    // Junk is dropped: no wrinkled map, no face.
+    expect(normaliseCharacter({ ...c, face: { wrinkles: { mask: 'x.png' } as any } }).face).toBeUndefined();
+    const files = exportCharacter(c, rig, skin() as any, anims, { source: ['hero.glb'] });
+    const out = JSON.parse(new TextDecoder().decode(files.find(f => f.name === 'Hero.character.json')!.bytes)).output;
+    expect(out.face).toEqual({ wrinkles });
+    expect(faceMapName('wrinkles.png', ['hero.glb'])).toBe('face.wrinkles.png');
+    expect(faceMapName('wrinkles.png', ['face.wrinkles.png'])).toBe('face.wrinkles (2).png');
+    expect(faceMapName('my map?.jpg', [])).toBe('face.my map_.jpg');
   });
 });
 

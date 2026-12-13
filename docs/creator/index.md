@@ -87,7 +87,7 @@ Every tool is laid out the same way, so what you learn in one carries to the oth
   then the tool's other tabs: Materials, LOD, Bake, Export, Parts.
 - **Bottom** — **Assets** and the **Console**, with the World's **Map** and the Motion's **Timeline** beside
   them. Assets is Studio's own asset explorer, browsing the [saved assets](#saved-assets) of every tool
-  under `/Foliage`, `/FX`, `/World`, `/Motion`, `/Characters` and `/Poses`: double-click one to open it in
+  under `/Foliage`, `/FX`, `/World`, `/Motion`, `/Characters`, `/Poses`, `/Video` and `/Materials`: double-click one to open it in
   its tool; rename, duplicate, move into folders or delete it there. **+ Add ▸ Character…**, or
   **Import** beside it, uploads a model as a [character](motion.md#characters) (a static one to [rig](motion.md#rig)); **Import** also takes
   a `.motion.json` (the Motion Creator's sidecar) as a new motion. The toolbar is the Editor's: the same

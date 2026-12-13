@@ -14,6 +14,8 @@ import { rateLabel } from '../reference/videoDoc';
 import { VIDEO_ACCEPT } from '../reference/videoImport';
 import { useMotion } from './motionContext';
 import { CameraRecorder } from './CameraRecorder';
+import { WrinklesFields } from '@cleo/app-kit/materials/editor/WrinklesFields';
+import type { CharacterWrinkles } from './useCharacterWrinkles';
 
 // The Face tab: the face's own video (apart from the body's, in the Video tab), shown beside the character's head;
 // the face read off it into face curves the motion's clip carries (`jawOpen`, `eyeBlinkLeft` ...), so the
@@ -22,15 +24,50 @@ import { CameraRecorder } from './CameraRecorder';
 
 type Rest = 'auto' | 'none' | 'frame';
 
-export function FacePanel() {
+export function FacePanel({ wrinkles }: { wrinkles?: CharacterWrinkles }) {
   return (
     <PanelBody>
       <FaceVideoSection />
       <FaceLiveSection />
       <FaceReadSection />
       <FaceShowSection />
+      {wrinkles && <FaceWrinklesSection w={wrinkles} />}
       <FaceExportSection />
     </PanelBody>
+  );
+}
+
+/**
+ * Face ▸ Wrinkles: the character's wrinkle maps (CharacterDoc.face), creasing its skin as the face moves. Picked from
+ * its files, uploaded, or made from its face shapes: the region mask baked, the creases generated.
+ */
+function FaceWrinklesSection({ w }: { w: CharacterWrinkles }) {
+  return (
+    <Collapsable title='Wrinkles' persistKey='cleo_creator_motion_face_wrinkles'>
+      {!w.canWrinkle ? (
+        <div className='text-ui-xs text-dim'>This character has no face shapes, so its face cannot wrinkle. A head with face shapes (morph targets) can.</div>
+      ) : (
+        <WrinklesFields wrinkles={w.wrinkles} onChange={w.set} images={w.images} over={w.over} doc='creator/motion#'
+                        actions={(
+                          <div className='flex flex-wrap items-center gap-1'>
+                            <FileButton size='sm' accept='image/*' disabled={w.busy} title='A wrinkled normal map, in the same layout as the head’s own'
+                                        onFiles={files => { if (files[0]) w.upload('normal', files[0]); }}>Upload map…</FileButton>
+                            {w.wrinkles && (
+                              <FileButton size='sm' accept='image/*' disabled={w.busy} title='A region mask: red, green, blue and alpha each mark a region'
+                                          onFiles={files => { if (files[0]) w.upload('mask', files[0]); }}>Upload regions…</FileButton>
+                            )}
+                            <Button size='sm' disabled={w.busy} onClick={() => void w.make('creases')}
+                                    title={w.wrinkles ? 'Make the wrinkled map again from the face shapes, in place of this one' : 'Make a wrinkled map from the face shapes: soft folds where they squeeze the skin'}>
+                              {w.wrinkles ? 'Generate again' : 'Generate'}
+                            </Button>
+                            {w.wrinkles && (
+                              <Button size='sm' disabled={w.busy} onClick={() => void w.make('regions')}
+                                      title='Bake the region mask from the face shapes: each region where its controls move the skin'>Bake regions</Button>
+                            )}
+                          </div>
+                        )} />
+      )}
+    </Collapsable>
   );
 }
 

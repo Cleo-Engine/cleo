@@ -32,6 +32,13 @@ export interface PublishInput<D> {
   /** Files only the Creator reads back (a user's texture overrides). */
   privateFiles?: ExportFile[];
   /**
+   * Private files the asset already holds that stay as they are, not sent again: a character's uploaded originals,
+   * which never change after the import (store.ts `keepPrivateFiles`).
+   */
+  keepPrivateFiles?: string[];
+  /** The same for files Studio imports (store.ts `keepFiles`): a character's face maps, written once. */
+  keepFiles?: string[];
+  /**
    * Files too heavy to make on every edit (a skinned model): made once, when the publish actually runs (after
    * the debounce), and used in place of `files` and `privateFiles`.
    */
@@ -87,15 +94,17 @@ function sidecarOf(files: ExportFile[]): Record<string, unknown> | null {
  * just changed, a migrated pose or variant).
  */
 export async function writeCreatorAsset(input: {
-  id: string; kind: CreatorAssetKind; name: string; doc: unknown; files: ExportFile[]; privateFiles?: ExportFile[]; thumbnail?: string;
+  id: string; kind: CreatorAssetKind; name: string; doc: unknown; files: ExportFile[]; privateFiles?: ExportFile[];
+  keepPrivateFiles?: string[]; keepFiles?: string[]; thumbnail?: string;
 }): Promise<CreatorAssetMeta | null> {
-  const { files, privateFiles = [] } = input;
+  const { files, privateFiles = [], keepPrivateFiles = [], keepFiles = [] } = input;
   const enc = new TextEncoder();
+  // A kept file counts by name: its bytes are the ones already stored, and they do not change.
   const contentHash = hashChunks([enc.encode(JSON.stringify(input.doc)), ...files.map(f => enc.encode(f.name)), ...files.map(f => f.bytes),
-                                  ...privateFiles.map(f => f.bytes)]);
+                                  ...privateFiles.map(f => f.bytes), ...keepPrivateFiles.map(n => enc.encode(`keep:${n}`)), ...keepFiles.map(n => enc.encode(`keep-file:${n}`))]);
   return putCreatorAsset({
     id: input.id, kind: input.kind, name: input.name, doc: input.doc, sidecar: sidecarOf(files),
-    files: files.map(toFile), privateFiles: privateFiles.map(toFile), contentHash, thumbnail: input.thumbnail,
+    files: files.map(toFile), privateFiles: privateFiles.map(toFile), keepPrivateFiles, keepFiles, contentHash, thumbnail: input.thumbnail,
   });
 }
 
@@ -108,10 +117,11 @@ export async function createCreatorAsset(kind: CreatorAssetKind, name: string, d
 
 /**
  * The mode's saved assets and the active one. `doc`/`setDoc` are the mode's document; `restore` hands
- * back an opened asset's private files (texture overrides) so the mode can re-apply them.
+ * back an opened asset's private files (texture overrides) so the mode can re-apply them -- every open, an empty list
+ * when it has none -- with the id they belong to. Only the latest open restores: one overtaken by another is dropped.
  */
 export function useCreatorAsset<D>(kind: CreatorAssetKind, doc: D, setDoc: (d: D) => void,
-                                   restore?: (files: CreatorFile[]) => void,
+                                   restore?: (files: CreatorFile[], id: string) => void,
                                    /** A small PNG data URL of the stage, for the Assets explorer's card. */
                                    capture?: () => Promise<string>,
                                    options: CreatorAssetOptions = {}): CreatorAssetState<D> {
@@ -177,7 +187,7 @@ export function useCreatorAsset<D>(kind: CreatorAssetKind, doc: D, setDoc: (d: D
       // on, or gone, while the thumbnail was taken).
       const written = await writeCreatorAsset({
         id: meta.id, kind, name: meta.name, doc: job.input.from, files: built?.files ?? job.input.files,
-        privateFiles: built ? built.privateFiles : job.input.privateFiles, thumbnail,
+        privateFiles: built ? built.privateFiles : job.input.privateFiles, keepPrivateFiles: job.input.keepPrivateFiles, keepFiles: job.input.keepFiles, thumbnail,
       });
       setSynced(written?.revision ?? meta.revision);
       if (written) optionsRef.current.onPublished?.(written);
@@ -193,6 +203,11 @@ export function useCreatorAsset<D>(kind: CreatorAssetKind, doc: D, setDoc: (d: D
   }, [activeId, flush]);
   // Leaving the mode (or the page) writes what is queued rather than dropping it.
   useEffect(() => () => { if (timer.current) { clearTimeout(timer.current); void flush(); } }, [flush]);
+  useEffect(() => {
+    const leave = () => { if (timer.current) { clearTimeout(timer.current); void flush(); } };
+    window.addEventListener('pagehide', leave);
+    return () => window.removeEventListener('pagehide', leave);
+  }, [flush]);
 
   // An asset the Assets explorer asked this tool to open: one waiting from before it mounted, or a later one.
   const openRef = useRef<(id: string | null) => Promise<void>>(async () => {});
@@ -223,14 +238,20 @@ export function useCreatorAsset<D>(kind: CreatorAssetKind, doc: D, setDoc: (d: D
     toast.success(`${name.trim()} is saved${await linkedCount() === 0 ? ': no Studio project is linked yet (Settings ▸ Studio projects)' : ' and syncs to Studio'}.`);
   };
 
+  // Each open takes a number; an open overtaken by a later one (two asked at once, a slow read) stops where it is.
+  const openSeq = useRef(0);
   const open = async (id: string | null) => {
+    const seq = ++openSeq.current;
     if (timer.current) { clearTimeout(timer.current); await flush(); }
+    if (seq !== openSeq.current) return;
     if (!id) { choose(null); return; }
     const meta = await getCreatorAsset(id);
-    if (!meta || meta.deleted) return;
+    if (seq !== openSeq.current || !meta || meta.deleted) return;
     choose(id);
     if (meta.doc) setDoc(meta.doc as D);
-    if (restore && meta.privateFileNames.length) restore(await getCreatorFiles(id, meta.privateFileNames));
+    if (!restore) return;
+    const files = meta.privateFileNames.length ? await getCreatorFiles(id, meta.privateFileNames) : [];
+    if (seq === openSeq.current) restore(files, id);
   };
 
   openRef.current = open;

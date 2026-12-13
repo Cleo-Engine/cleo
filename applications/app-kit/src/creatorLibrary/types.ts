@@ -6,9 +6,9 @@
 // it changes; Studio mirrors each asset into the /Creator folder of every LINKED project that receives it
 // (links.ts) and listens on the channel to follow edits live. See store.ts and channel.ts.
 
-export type CreatorAssetKind = 'foliage' | 'fx' | 'world' | 'motion' | 'character' | 'pose' | 'video';
+export type CreatorAssetKind = 'foliage' | 'fx' | 'world' | 'motion' | 'character' | 'pose' | 'video' | 'material';
 
-export const CREATOR_KINDS: readonly CreatorAssetKind[] = ['foliage', 'fx', 'world', 'motion', 'character', 'pose', 'video'];
+export const CREATOR_KINDS: readonly CreatorAssetKind[] = ['foliage', 'fx', 'world', 'motion', 'character', 'pose', 'video', 'material'];
 
 /** One file an asset carries: a .glb, a PNG, a sidecar JSON... */
 export interface CreatorFile {

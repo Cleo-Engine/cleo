@@ -8,8 +8,14 @@
 
 import { beginLoad } from '@cleo/app-kit/feedback/loadingStore';
 import { toast } from '@cleo/app-kit/feedback/toastStore';
+import { listCreatorAssets, newCreatorAssetId } from '@cleo/app-kit/creatorLibrary';
+import { makeCharacterMaterials } from '../motion/characterMaterials';
 import { classifyImport, isModelFile, type ImportKind } from './importKinds';
 import { importCharacter } from '../motion/characterImport';
+import { parseRiggedDescriptors, type RiggedParse } from './riggedImport';
+import { jobCard } from '@cleo/app-kit/feedback/jobCard';
+import { detectWrinkleMaps, reviewImport } from '../motion/import/importReview';
+import { askReview } from '../motion/import/reviewStore';
 import { importVideo } from '../motion/reference/videoImport';
 import { motionFromFile } from '../motion/motionDoc';
 import { createCreatorAsset } from './useCreatorAsset';
@@ -17,22 +23,28 @@ import { requestOpen } from './creatorOpen';
 
 export { IMPORT_ACCEPT, classifyImport, type ImportKind } from './importKinds';
 
+/** The folders under /Characters that hold a character, for the review to offer. */
+async function characterFolders(): Promise<string[]> {
+  const folders = new Set<string>();
+  for (const a of await listCreatorAssets()) if (a.kind === 'character' && !a.deleted && a.folder) folders.add(a.folder);
+  return [...folders].sort((a, b) => a.localeCompare(b));
+}
+
 /**
- * A model (with its .bin and textures): a Character in /Characters, opened in the Motion Creator -- to pose when
- * it is rigged, to rig (Rig mode) when it is static.
+ * A model (with its .bin and textures): read, reviewed (motion/import/CharacterImportReview.tsx: its name and folder,
+ * clips, materials, missing images), then a Character in /Characters, opened in the Motion Creator -- to pose when it
+ * is rigged, to rig (Rig mode) when it is static.
  */
 export async function addCharacterFiles(files: File[]): Promise<string | null> {
   if (!files.some(f => isModelFile(f.name))) { toast.info('Pick a .fbx, .glb or .gltf file (with its .bin and textures, if it has them).'); return null; }
   const model = files.find(f => isModelFile(f.name))!;
+  const upload = files.filter(f => !/\.json$/i.test(f.name));
   const load = beginLoad('Adding a character', [{ id: 'read', label: 'Reading the model' }], 'overlay', { showAfterMs: 120 });
   const step = load.step('read').start(model.name);
+  let parsed: RiggedParse;
   try {
-    const { id, name, clips, rigging } = await importCharacter(files.filter(f => !/\.json$/i.test(f.name)));
-    step.done(name);
-    if (rigging) toast.success(`${name} is in /Characters. It has no skeleton yet: the Rig tab gives it one, and its weights.`);
-    else toast.success(`${name} is in /Characters${clips ? ` with ${clips} clip${clips === 1 ? '' : 's'}` : ''}: pose it by its joints.`);
-    requestOpen('character', id);
-    return id;
+    parsed = await parseRiggedDescriptors(upload);
+    step.done(model.name);
   } catch (e) {
     const msg = String((e as Error)?.message ?? e);
     step.fail(msg);
@@ -42,6 +54,30 @@ export async function addCharacterFiles(files: File[]): Promise<string | null> {
     return null;
   } finally {
     load.finish();
+  }
+  const choice = await askReview(reviewImport(parsed.parsed, upload.map(f => f.name), model.name, parsed.recovered), await characterFolders());
+  if (!choice) return null;
+  // Storing a large upload takes a moment: its card in the progress popup.
+  const card = jobCard({ title: `Adding ${choice.name}`, indeterminate: true });
+  try {
+    const stored = [...upload, ...choice.extra];
+    // Its materials first, as Material assets made for it, so its first revision already names them.
+    const characterId = newCreatorAssetId('character');
+    const materials = choice.makeMaterials ? await makeCharacterMaterials(characterId, choice.name, parsed, stored) : undefined;
+    const { id, name, clips, rigging } = await importCharacter(stored, {
+      parsed, name: choice.name, folder: choice.folder, hiddenClips: choice.hiddenClips, id: characterId, materials,
+      // Wrinkle maps among the files (an image picked for a missing map counts too).
+      wrinkles: detectWrinkleMaps(stored.map(f => f.name)),
+    });
+    card.done();
+    const where = choice.folder ? `/Characters/${choice.folder}` : '/Characters';
+    if (rigging) toast.success(`${name} is in ${where}. It has no skeleton yet: the Rig tab gives it one, and its weights.`);
+    else toast.success(`${name} is in ${where}${clips ? ` with ${clips} clip${clips === 1 ? '' : 's'}` : ''}: pose it by its joints.`);
+    requestOpen('character', id);
+    return id;
+  } catch (e) {
+    card.failed(String((e as Error)?.message ?? e));
+    return null;
   }
 }
 

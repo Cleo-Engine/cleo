@@ -1,6 +1,7 @@
 // Inline SVG glyphs for the top menu bar, same idiom as sectionIcons / ModeSelector: 24 viewBox,
 // stroke = currentColor, so every icon takes the color of the button it sits in.
 import React from 'react';
+export { ImportIcon } from '@cleo/app-kit/materials/editor/materialIcons';
 
 const S = (props: React.SVGProps<SVGSVGElement>) => (
   <svg viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' strokeWidth='1.8' strokeLinecap='round' strokeLinejoin='round' {...props} />
@@ -8,8 +9,6 @@ const S = (props: React.SVGProps<SVGSVGElement>) => (
 
 // Floppy disk — save to local storage.
 export const SaveIcon = () => (<S><path d='M4 4h11l5 5v11a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1Z' /><path d='M8 4v5h7' /><rect x='8' y='14' width='8' height='7' /></S>);
-// Arrow down into a tray — bring a file in.
-export const ImportIcon = () => (<S><path d='M12 3v10' /><path d='M8 9.5l4 4 4-4' /><path d='M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3' /></S>);
 // Arrow up out of a tray — send a file out.
 export const ExportIcon = () => (<S><path d='M12 14V4' /><path d='M8 7.5l4-4 4 4' /><path d='M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3' /></S>);
 // Rocket — ship a build.

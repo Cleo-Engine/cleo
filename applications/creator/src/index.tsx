@@ -2,6 +2,8 @@ import ReactDOM from 'react-dom/client';
 import DialogHost from '@cleo/app-kit/feedback/DialogHost';
 import ToastStack from '@cleo/app-kit/feedback/ToastStack';
 import ProgressWindow from '@cleo/app-kit/feedback/ProgressWindow';
+import { CharacterImportReview } from './motion/import/CharacterImportReview';
+import { StudioModelPicker } from './app/StudioModelPicker';
 import LoadingScreen from '@cleo/app-kit/feedback/LoadingScreen';
 import { attachLogStore } from '@cleo/app-kit/feedback/logStore';
 import { DocsViewerHost } from '@cleo/app-kit/docs/viewer/DocsViewerHost';
@@ -23,6 +25,9 @@ if (root) void settleEditorLibrary().then(() => ReactDOM.createRoot(root).render
   <App />
   <LoadingScreen variant='fullscreen' subtitle='Creator' logo={LOGO} logoPixels={LOGO_PIXELS} clearGlass logoBuild />
   <DialogHost />
+  {/* A model's import review, before it becomes a Character (core/creatorImports.ts). */}
+  <CharacterImportReview />
+  <StudioModelPicker />
   <ToastStack />
   {/* Every mode's running jobs (bakes, exports, previews, clip reads), as Studio shows its own. */}
   <ProgressWindow />
