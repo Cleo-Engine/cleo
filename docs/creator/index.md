@@ -24,9 +24,10 @@ subdomains are one site. If the Editor's site cannot be reached, the Creator say
 Studio** and keeps what you save in its own browser storage.
 
 In development, run `npm run dev:all` at the repository root and go to `http://localhost:8080/creator/`: the
-Creator is served on the Editor's origin, under `/creator/`. `npm run creator:dev` still runs it alone, on port
-8081. `npm run studio:dev` and `npm run desktop:dev` start the Editor alone; to open the Creator from them, run
-`npm run creator:serve` alongside.
+Creator is served on the Editor's origin, under `/creator/`. `npm run desktop:dev` starts the Creator's server too,
+so the desktop window opens it from its menu (one already running on port 8081 is used instead). `npm run
+creator:dev` still runs it alone, on port 8081. `npm run studio:dev` starts the Editor alone; to open the Creator
+from it, run `npm run creator:serve` alongside.
 
 ## Menu bar
 
