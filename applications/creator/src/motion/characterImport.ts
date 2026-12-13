@@ -75,13 +75,16 @@ export async function importCharacter(files: File[], options: CharacterImportOpt
     }
     out = exportCharacter(doc, buildRig(skin as any), skin as any, animations, { source: files.map(f => f.name) });
   }
-  const privateFiles: ExportFile[] = await Promise.all(files.map(async f => ({ name: f.name, mime: f.type || 'application/octet-stream', bytes: new Uint8Array(await f.arrayBuffer()) })));
+  // The upload is stored as it came (the files themselves, no copy). A new asset needs no hash of its megabytes: its
+  // files are named in the hash by name and size, which is what tells one upload from another.
+  const privateFiles: CreatorFile[] = files.map(f => ({ name: f.name, mime: f.type || 'application/octet-stream', blob: f }));
   const id = options.id ?? newCreatorAssetId('character');
-  const docJson = new TextEncoder().encode(JSON.stringify(doc));
+  const enc = new TextEncoder();
+  const docJson = enc.encode(JSON.stringify(doc));
   await putCreatorAsset({
     id, kind: 'character', name, doc, sidecar: sidecarOf(out),
-    files: out.map(toFile), privateFiles: privateFiles.map(toFile),
-    contentHash: hashChunks([docJson, ...out.map(f => f.bytes), ...privateFiles.map(f => f.bytes)]),
+    files: out.map(toFile), privateFiles,
+    contentHash: hashChunks([docJson, ...out.map(f => f.bytes), ...files.map(f => enc.encode(`${f.name}:${f.size}`))]),
   });
   if (options.folder) await moveCreatorAsset(id, options.folder);
   return { id, name, clips: doc.clips.length, rigging };

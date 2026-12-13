@@ -9,9 +9,9 @@ import { Glyph as S } from './iconBase';
 
 // --- Structure -------------------------------------------------------------------------------------
 
-/** Empty node: a pivot. Axis ticks around a centre point, which is all a bare Node really is. */
+/** Empty node: an empty circle -- a place in the scene with nothing drawn at it. */
 export const EmptyIcon = () => (
-  <S><circle cx="12" cy="12" r="2.4" fill="currentColor" stroke="none" /><path d="M12 3v4M12 17v4M3 12h4M17 12h4" /></S>
+  <S><circle cx="12" cy="12" r="7.5" /></S>
 );
 /**
  * Template instance: a sheet stamped from the one behind it. The scene tree draws it in place of the

@@ -32,7 +32,6 @@ export function FacePanel({ wrinkles }: { wrinkles?: CharacterWrinkles }) {
       <FaceReadSection />
       <FaceShowSection />
       {wrinkles && <FaceWrinklesSection w={wrinkles} />}
-      <FaceExportSection />
     </PanelBody>
   );
 }
@@ -327,25 +326,6 @@ function FaceShowSection() {
       </div>
       <Toggle label='Sound' checked={stage.faceSound} title='The face video’s sound while the motion plays'
               onChange={v => setStage({ ...stage, faceSound: v })} />
-    </Collapsable>
-  );
-}
-
-/** Face ▸ Export: where the face goes. Studio gets it with the saved motion; a file takes the character with it. */
-function FaceExportSection() {
-  const { doc, rig, exportGlb, exporting } = useMotion();
-  const curves = doc.face?.curves.length ?? 0;
-  return (
-    <Collapsable title='Export' persistKey='cleo_creator_motion_face_export'>
-      <p className='text-ui-sm text-muted'>
-        {curves
-          ? `Saved as an asset, the motion reaches Studio with its face: in its own clip as well, named after the motion with “ face” added, for a face to play alone (${curves} curves).`
-          : 'No face on this motion yet: read one off a face video, or record one live.'}
-      </p>
-      <Button size='sm' disabled={!rig || exporting} onClick={exportGlb}
-              title='The character with this motion, its face included, as one .glb: opens in a 3D package, a viewer or Studio'>
-        Download animated character (.glb)
-      </Button>
     </Collapsable>
   );
 }

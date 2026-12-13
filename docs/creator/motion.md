@@ -580,13 +580,13 @@ as a face that is the standard one plus these maps, the default face of its skel
 Under them, each region lists the face controls that crease it (`browInnerUp` lifts the forehead lines); **Add a
 control…** adds one, and its cross takes it away. A character without face shapes (the mannequin) cannot wrinkle.
 
-### Export
+### Where the face goes
 
 The face goes to Cleo Studio with the motion: **File ▸ Save as Asset…**, and its clip carries the curves (see
 [In the Editor](#in-the-editor)). The face also arrives as a clip of its own, named after the motion with
 ` face` added, for a face to play alone.
 
-**Download animated character (.glb)** (also in **File**) writes the character with this motion as one `.glb`:
+**File ▸ Download animated character (.glb)** writes the character with this motion as one `.glb`:
 its meshes, materials and skeleton as its files have them, its morphs, and one animation that moves the bones
 and the face, the face as morph weights sampled at the motion's frame rate. It opens in a 3D package, a viewer
 or another engine, and Studio imports it as a model with its clip.
@@ -646,7 +646,7 @@ baked at: a common rate, the NTSC ones included (23.976, 29.97, 59.94), or any r
 **File ▸ Download .anim** writes `<name>.anim.json`, which holds the clip and the skeleton it was made on, and
 a `.motion.json` sidecar that regenerates it, both named after the project.
 **File ▸ Download animated character (.glb)** writes the character with the motion as one file (see
-[Export](#export)).
+[Where the face goes](#where-the-face-goes)).
 **Assets ▸ Import** reads a `.motion.json` back as a new motion, to edit it again.
 
 ### Advanced
@@ -706,6 +706,8 @@ pose list of its own: the first time it opens, each of those poses becomes a lib
 ### Adding a character
 
 A model is read first and shown in a review, as Studio reviews a model it imports; nothing is stored until **Add**.
+Its progress shows in the progress popup, as a Studio import's does: reading the model, waiting for you, making
+materials, saving to the library and loading it on the stage. The Creator stays in use meanwhile.
 
 | Field | Meaning |
 |---|---|

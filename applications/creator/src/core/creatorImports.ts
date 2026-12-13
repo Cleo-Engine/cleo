@@ -6,14 +6,14 @@
 // Each import ends by asking the Motion Creator to open what it made (core/creatorOpen.ts): a character
 // becomes the subject, a video the open motion's reference.
 
-import { beginLoad } from '@cleo/app-kit/feedback/loadingStore';
+import { jobCard } from '@cleo/app-kit/feedback/jobCard';
 import { toast } from '@cleo/app-kit/feedback/toastStore';
 import { listCreatorAssets, newCreatorAssetId } from '@cleo/app-kit/creatorLibrary';
 import { makeCharacterMaterials } from '../motion/characterMaterials';
 import { classifyImport, isModelFile, type ImportKind } from './importKinds';
 import { importCharacter } from '../motion/characterImport';
 import { parseRiggedDescriptors, type RiggedParse } from './riggedImport';
-import { jobCard } from '@cleo/app-kit/feedback/jobCard';
+import { importTask } from './importTask';
 import { detectWrinkleMaps, reviewImport } from '../motion/import/importReview';
 import { askReview } from '../motion/import/reviewStore';
 import { importVideo } from '../motion/reference/videoImport';
@@ -39,64 +39,69 @@ export async function addCharacterFiles(files: File[]): Promise<string | null> {
   if (!files.some(f => isModelFile(f.name))) { toast.info('Pick a .fbx, .glb or .gltf file (with its .bin and textures, if it has them).'); return null; }
   const model = files.find(f => isModelFile(f.name))!;
   const upload = files.filter(f => !/\.json$/i.test(f.name));
-  const load = beginLoad('Adding a character', [{ id: 'read', label: 'Reading the model' }], 'overlay', { showAfterMs: 120 });
-  const step = load.step('read').start(model.name);
+  // Its card in the progress popup, as Studio's model import: nothing covers the app while it runs.
+  const task = importTask(`Adding ${model.name}`);
+  task.begin('Reading the model', model.name);
   let parsed: RiggedParse;
   try {
     parsed = await parseRiggedDescriptors(upload);
-    step.done(model.name);
   } catch (e) {
     const msg = String((e as Error)?.message ?? e);
-    step.fail(msg);
     const hint = /\.gltf$/i.test(model.name) && !files.some(f => /\.bin$/i.test(f.name))
       ? ' A .gltf needs its .bin (and textures) dropped with it, or use a .glb.' : '';
+    task.failed(msg + hint);
     toast.error(msg + hint, { title: 'Could not add the character' });
     return null;
-  } finally {
-    load.finish();
   }
-  const choice = await askReview(reviewImport(parsed.parsed, upload.map(f => f.name), model.name, parsed.recovered), await characterFolders());
-  if (!choice) return null;
-  // Storing a large upload takes a moment: its card in the progress popup.
-  const card = jobCard({ title: `Adding ${choice.name}`, indeterminate: true });
+  const review = reviewImport(parsed.parsed, upload.map(f => f.name), model.name, parsed.recovered);
+  const meshes = `${review.meshes} mesh${review.meshes === 1 ? '' : 'es'}`;
+  task.done('Reading the model', review.rigged ? `${review.bones} bones, ${meshes}` : `${meshes}, to rig`);
+  task.begin('Waiting for you');
+  const choice = await askReview(review, await characterFolders());
+  if (!choice) { task.cancelled(); return null; }
   try {
     const stored = [...upload, ...choice.extra];
     // Its materials first, as Material assets made for it, so its first revision already names them.
     const characterId = newCreatorAssetId('character');
-    const materials = choice.makeMaterials ? await makeCharacterMaterials(characterId, choice.name, parsed, stored) : undefined;
+    let materials: Record<string, string> | undefined;
+    if (choice.makeMaterials && review.materials.length) {
+      task.begin('Making materials');
+      materials = await makeCharacterMaterials(characterId, choice.name, parsed, stored);
+      task.done('Making materials', `${Object.keys(materials).length} in /Materials`);
+    } else task.skip('Making materials', 'None made');
+    task.begin('Saving to the library');
     const { id, name, clips, rigging } = await importCharacter(stored, {
       parsed, name: choice.name, folder: choice.folder, hiddenClips: choice.hiddenClips, id: characterId, materials,
       // Wrinkle maps among the files (an image picked for a missing map counts too).
       wrinkles: detectWrinkleMaps(stored.map(f => f.name)),
     });
-    card.done();
     const where = choice.folder ? `/Characters/${choice.folder}` : '/Characters';
+    task.done('Saving to the library', where);
+    task.awaitStage(id);
     if (rigging) toast.success(`${name} is in ${where}. It has no skeleton yet: the Rig tab gives it one, and its weights.`);
     else toast.success(`${name} is in ${where}${clips ? ` with ${clips} clip${clips === 1 ? '' : 's'}` : ''}: pose it by its joints.`);
     requestOpen('character', id);
     return id;
   } catch (e) {
-    card.failed(String((e as Error)?.message ?? e));
+    task.failed(String((e as Error)?.message ?? e));
     return null;
   }
 }
 
 /** A video: a reference clip in /Video, linked to the open motion. */
 export async function addVideoFile(file: File): Promise<string | null> {
-  const load = beginLoad('Adding a reference video', [{ id: 'read', label: 'Reading the video' }], 'overlay', { showAfterMs: 120 });
-  const step = load.step('read').start(file.name);
+  // A card in the progress popup, not a screen over the app.
+  const card = jobCard({ title: `Adding ${file.name}`, indeterminate: true });
   try {
     const { id, name } = await importVideo(file);
-    step.done(name);
+    card.done(name);
     toast.success(`${name} is in /Video, over the viewport: scrub to a frame and pose the figure onto it.`);
     requestOpen('video', id);
     return id;
   } catch (e) {
-    step.fail(String((e as Error)?.message ?? e));
+    card.failed(String((e as Error)?.message ?? e));
     toast.error(String((e as Error)?.message ?? e), { title: 'Could not add the video' });
     return null;
-  } finally {
-    load.finish();
   }
 }
 

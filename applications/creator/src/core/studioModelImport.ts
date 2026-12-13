@@ -1,6 +1,5 @@
-import { beginLoad } from '@cleo/app-kit/feedback/loadingStore';
 import { toast } from '@cleo/app-kit/feedback/toastStore';
-import { jobCard } from '@cleo/app-kit/feedback/jobCard';
+import { importTask } from './importTask';
 import { listCreatorAssets, moveCreatorAsset, newCreatorAssetId, studioProjectModel, type StudioModelRecord } from '@cleo/app-kit/creatorLibrary';
 import { pickStudioModel } from '../app/studioModelPickStore';
 import { importCharacter } from '../motion/characterImport';
@@ -90,43 +89,49 @@ async function characterFolders(): Promise<string[]> {
 export async function addStudioModel(): Promise<string | null> {
   const pick = await pickStudioModel();
   if (!pick) return null;
-  const load = beginLoad('Adding a character', [{ id: 'read', label: 'Reading the model from Studio' }], 'overlay', { showAfterMs: 120 });
-  const step = load.step('read').start(pick.projectName);
+  // Its card in the progress popup, as an upload's (core/importTask.ts): nothing covers the app while it runs.
+  const task = importTask(`Adding a model from ${pick.projectName}`);
+  task.begin('Reading the model', pick.projectName);
   let made: Awaited<ReturnType<typeof studioModelFile>>;
   let rec: StudioModelRecord | null;
   try {
     rec = await studioProjectModel(pick.projectId, pick.modelId);
     if (!rec) throw new Error('The model is not in the project any more.');
     made = await studioModelFile(rec);
-    step.done(rec.summary.name);
   } catch (e) {
     const msg = String((e as Error)?.message ?? e);
-    step.fail(msg);
+    task.failed(msg);
     toast.error(msg, { title: 'Could not read the model from Studio' });
     return null;
-  } finally {
-    load.finish();
   }
   const { file, parsed, materials, textures } = made;
   const review = { ...reviewImport(parsed.parsed, [file.name], file.name, parsed.recovered), name: rec.summary.name };
+  task.done('Reading the model', rec.summary.name);
+  task.begin('Waiting for you');
   const choice = await askReview(review, await characterFolders());
-  if (!choice) return null;
-  const card = jobCard({ title: `Adding ${choice.name}`, indeterminate: true });
+  if (!choice) { task.cancelled(); return null; }
   try {
     const characterId = newCreatorAssetId('character');
-    const mapped = choice.makeMaterials ? await makeStudioMaterials(characterId, choice.name, pick.projectId, materials, textures) : undefined;
+    let mapped: Record<string, string> | undefined;
+    if (choice.makeMaterials && materials.length) {
+      task.begin('Making materials');
+      mapped = await makeStudioMaterials(characterId, choice.name, pick.projectId, materials, textures);
+      task.done('Making materials', `${Object.keys(mapped).length} in /Materials`);
+    } else task.skip('Making materials', 'None made');
+    task.begin('Saving to the library');
     const { id, name, clips, rigging } = await importCharacter([file], {
       parsed, name: choice.name, folder: choice.folder, hiddenClips: choice.hiddenClips, id: characterId, materials: mapped,
       studioSource: { projectId: pick.projectId, modelId: pick.modelId, stamp: rec.summary.stamp },
     });
-    card.done();
     const where = choice.folder ? `/Characters/${choice.folder}` : '/Characters';
+    task.done('Saving to the library', where);
+    task.awaitStage(id);
     if (rigging) toast.success(`${name} is in ${where}, from ${pick.projectName}. It has no skeleton yet: the Rig tab gives it one, and its weights.`);
     else toast.success(`${name} is in ${where}, from ${pick.projectName}${clips ? `, with ${clips} clip${clips === 1 ? '' : 's'}` : ''}: pose it by its joints.`);
     requestOpen('character', id);
     return id;
   } catch (e) {
-    card.failed(String((e as Error)?.message ?? e));
+    task.failed(String((e as Error)?.message ?? e));
     return null;
   }
 }

@@ -201,10 +201,13 @@ export function NameInput({ value, onCommit, validate, className, title, ...rest
 
 export interface SelectProps extends React.SelectHTMLAttributes<HTMLSelectElement> {}
 
-/** Styled native `<select>`. Pass `<option>`s as children. */
+/**
+ * Styled native `<select>`. Pass `<option>`s as children. It may shrink below its longest option (a long material or
+ * asset name), the chosen one then ending in an ellipsis, rather than push the controls beside it out of view.
+ */
 export function Select({ className, children, ...rest }: SelectProps) {
   return (
-    <select className={cn(controlClass, className)} {...rest}>
+    <select className={cn(controlClass, 'min-w-0 max-w-full text-ellipsis', className)} {...rest}>
       {children}
     </select>
   );

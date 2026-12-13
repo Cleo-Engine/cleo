@@ -1,4 +1,4 @@
-import { Loader, Material, TextureManager } from 'cleo';
+import { Loader, Material, TextureManager, type Texture } from 'cleo';
 import { getCreatorAsset, getCreatorFiles, moveCreatorAsset, type CreatorAssetMeta } from '@cleo/app-kit/creatorLibrary';
 import type { RiggedParse } from '../core/riggedImport';
 import { createCreatorAsset } from '../core/useCreatorAsset';
@@ -36,7 +36,9 @@ export async function makeCharacterMaterials(characterId: string, characterName:
   if (!used.size) return {};
   const tm = TextureManager.Instance;
   const before = new Set(tm.textures.keys());
-  const materials = Loader.assembleGltfMaterials(parse.parsed, files, undefined, parse.recovered);
+  // The maps are only read back as bytes, to be written out: never decoded nor uploaded (a 4K map would hold the
+  // page for a quarter of a second, for a texture thrown away below).
+  const materials = tm.bytesOnly(() => Loader.assembleGltfMaterials(parse.parsed, files, undefined, parse.recovered));
   await tm.whenLoaded();
   const out: Record<string, string> = {};
   const names = new Set<string>();
@@ -91,12 +93,49 @@ export async function loadMaterialAsset(assetId: string): Promise<{ material: Ma
     const id = stageTextureId(assetId, file);
     reads.push(f.blob.arrayBuffer().then(buf => {
       tm.removeTexture(id);
-      tm.addTextureFromBytes(new Uint8Array(buf), f.mime || 'image/png', { wrapping: 'repeat', ...(config as object) }, id);
+      const bytes = new Uint8Array(buf);
+      const cfg = { wrapping: 'repeat' as const, ...(config as object) };
+      // The same image already on the page (the file's own map this material was made from, another material
+      // drawing it): drawn from there rather than decoded and uploaded a second time.
+      const same = sameTextureOnPage(bytes, cfg);
+      if (same) tm.addTexture(same, id);
+      else tm.addTextureFromBytes(bytes, f.mime || 'image/png', cfg, id);
     }));
     return id;
   });
   await Promise.all(reads);
   return { material: Material.parse(serialized), meta };
+}
+
+/** Whether two byte arrays are equal (lengths first, then a few spots, then all of it). */
+export function sameBytes(a: Uint8Array, b: Uint8Array): boolean {
+  if (a === b) return true;
+  if (a.length !== b.length) return false;
+  const n = a.length;
+  for (const i of [0, n >> 2, n >> 1, (3 * n) >> 2, n - 1]) if (n && a[i] !== b[i]) return false;
+  // Four bytes at a time where both line up (a map is megabytes), the tail byte by byte.
+  let i = 0;
+  if (a.byteOffset % 4 === 0 && b.byteOffset % 4 === 0) {
+    const wa = new Uint32Array(a.buffer, a.byteOffset, n >> 2), wb = new Uint32Array(b.buffer, b.byteOffset, n >> 2);
+    for (let k = 0; k < wa.length; k++) if (wa[k] !== wb[k]) return false;
+    i = wa.length << 2;
+  }
+  for (; i < n; i++) if (a[i] !== b[i]) return false;
+  return true;
+}
+
+const SHARED_CONFIG_KEYS = ['wrapping', 'wrapU', 'wrapV', 'colorSpace', 'flipY', 'filter', 'magFilter', 'minFilter', 'mipMap', 'anisotropy'] as const;
+
+/** A texture on the page holding exactly these bytes, set up the same way, still drawable; null when none. */
+function sameTextureOnPage(bytes: Uint8Array, config: Record<string, unknown>): Texture | null {
+  for (const t of TextureManager.Instance.textures.values()) {
+    if (t.released) continue;
+    const src = t.source;
+    if (!src || !sameBytes(src.bytes, bytes)) continue;
+    const c = t.config as unknown as Record<string, unknown>;
+    if (SHARED_CONFIG_KEYS.every(k => (config[k] ?? undefined) === (c[k] ?? undefined) || config[k] === undefined)) return t;
+  }
+  return null;
 }
 
 /** The ids `loadMaterialAsset` gave an asset's maps (to release them). */

@@ -15,6 +15,7 @@ import { MaterialPanel } from './MaterialPanel';
 import { useCharacterMaterials } from './useCharacterMaterials';
 import { useCharacterWrinkles } from './useCharacterWrinkles';
 import { useStudioSource } from './useStudioSource';
+import { characterShown } from '../../core/importTask';
 import { useStageCapture } from '../../core/stageCapture';
 import { useGeneration } from '../../core/useGeneration';
 import { addCharacterFiles, addVideoFile } from '../../core/creatorImports';
@@ -219,7 +220,13 @@ export function MotionWorkspace() {
       setFrameTick(t => t + 1);
       setDressTick(t => t + 1);
       shown.current = { kind: null, ref: null };
-    }).catch(e => toast.error(String((e as Error)?.message ?? e), { title: charFiles ? 'Could not load the character' : 'Could not load the mannequin' }));
+      // An import waiting on its card for the character to show (core/importTask.ts).
+      if (forSubject) characterShown(forSubject);
+    }).catch(e => {
+      const msg = String((e as Error)?.message ?? e);
+      if (forSubject) characterShown(forSubject, msg);
+      toast.error(msg, { title: charFiles ? 'Could not load the character' : 'Could not load the mannequin' });
+    });
     return () => { alive = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [instance, scene, sun, charFiles, wantsCharacter]);
@@ -309,6 +316,7 @@ export function MotionWorkspace() {
       if (o && b) o.frame({ ...frameBox(b.size, 180, b.floor), pitch: 3 });
     },
     onLoaded: (r, forSubject, reframe) => {
+      if (forSubject) characterShown(forSubject);
       setDressTick(t => t + 1);
       setSourceAnimations([]);
       setRigSubject(forSubject);

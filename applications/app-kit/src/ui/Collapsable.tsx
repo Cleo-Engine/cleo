@@ -212,10 +212,13 @@ export default function Collapsable({ title, children, icon, iconClassName, icon
                 id={contentId}
                 ref={bodyRef}
                 aria-hidden={open ? undefined : true}
-                className='grid transition-[grid-template-rows] [[data-cleo-motion=off]_&]:transition-none'
+                // One column no wider than the section: an `auto` column would grow to its widest unbreakable content
+                // (a long material or texture name), and the panel would then hide what sits right of it. Held to
+                // the section's width, a long name ellipsises (its own `truncate`) instead.
+                className='grid grid-cols-[minmax(0,1fr)] transition-[grid-template-rows] [[data-cleo-motion=off]_&]:transition-none'
                 style={{ gridTemplateRows: open ? '1fr' : '0fr', transitionDuration: `${MOTION.ms}ms`, transitionTimingFunction: MOTION.easing }}
             >
-                <div className={cn('min-h-0 rounded-b-[5px]', clipped && 'overflow-hidden')}>
+                <div className={cn('min-h-0 min-w-0 rounded-b-[5px]', clipped && 'overflow-hidden')}>
                     <Depth.Provider value={depth + 1}>
                         <DocRegion entry={entry}>{built ? children : null}</DocRegion>
                     </Depth.Provider>
