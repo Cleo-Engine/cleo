@@ -36,6 +36,25 @@ path).
   (`Events.emit('game:Scored', 10)`, heard by `@onEvent('game:Scored')`) for the whole game. See
   [Events](events.md).
 
+## Start a game mode from a prefab
+
+A first-person or third-person player, a shooter, a kit of pickups and doors: when the project's Prefabs source is on,
+start from the prefab that fits and build on it, rather than writing a controller from nothing. The catalogue grows,
+so search it rather than guess an id.
+
+```text
+asset_search {"kind":"prefab","query":"third person"}
+asset_import {"source":{"from":"cleo-prefabs","id":"<an id the search listed>","kind":"prefab","place":true,"at":[0,0,0]}}
+engine_api   {"doc":"<the docs page the answer names>"}
+workspace    {"action":"openAsset","kind":"template","name":"<its player template>"}
+```
+
+The search says what each prefab places (a player through a Player Spawn, a copy, an autoload), its controls, the kits
+it brings and its docs page; the import installs it with those kits under `/Prefabs` and places it as one undo step. A
+scene whose Player Spawn already makes another player keeps it unless the call says `"place":"replace"`. Then change
+the prefab's own templates (they are the project's files now), or give your kinds of player variants of them, and keep
+new behaviour in scripts of your own beside them.
+
 ## Health and damage
 
 A `Health` child on anything that can be hurt: it keeps the hit points and says when they change. Whatever deals

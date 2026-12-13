@@ -9,9 +9,9 @@ import { committedVfs } from '../assets/VfsContext'
 import { withSourceCredentials } from '../assetSources/sourceAccounts'
 import type { SourceDragPayload } from '../assetSources/dragPayload'
 import type { AssetSource, SourcePrefabDetails } from '../assetSources/types'
-import type { BundleLibraries } from '../../utils/bundle'
 import { applyPrefabInstall, type InstallHost } from './applyInstall'
 import { installedPrefabs, installedTemplate } from './installed'
+import { projectPrefabLibraries as libraries } from './projectLibraries'
 import { planChangesNothing, planPrefabInstall, plannedIdOf, type InstallTarget, type PackToInstall, type PrefabInstallPlan } from './installPlan'
 import { compareVersions, placeableOf, primaryEntry, satisfiesRange, type PrefabPlacement } from './manifest'
 import { readPrefabPack, type PrefabPack } from './packFile'
@@ -37,37 +37,36 @@ export const OFFICIAL_SOURCE_ID = 'cleo-prefabs'
 /** The page id a prefab's own docs page is registered under, when Studio does not carry one for it. */
 export const userDocsPage = (prefabId: string) => `prefabs/user/${prefabId}`
 
-/** The project's libraries, as the planner reads them. */
-function libraries(): Partial<BundleLibraries> {
-  const d = committedVfs()?.depsRef.current
-  if (!d) return {}
-  return {
-    materials: d.materials, terrainMaterials: d.terrainMaterials, templates: d.templates, models: d.models, scripts: d.scripts,
-    animationFields: d.animationFields, animations: d.animations, rigs: d.rigs, tilesets: d.tilesets, aiBrains: d.aiBrains,
-    particleSystems: d.particleSystems, sequences: d.sequences, surfaces: d.surfaces, faces: d.faces, musicAssets: d.musicAssets,
-    dialogueAssets: d.dialogueAssets, landscapeGeometries: d.landscapeGeometries, spriteAnimAssets: d.spriteAnimAssets,
-    animControllers: d.animControllers, boneMasks: d.boneMasks, poseAssets: d.poseAssets, audioSources: d.audioSources,
-    soundSamples: d.soundSamples, images: d.images, textures: d.textures,
-  }
-}
-
 const isAbort = (e: unknown) => (e as Error)?.name === 'AbortError'
 
-export function usePrefabIngest(): (source: AssetSource, payload: SourceDragPayload) => Promise<PrefabIngestResult | null> {
+/** For a caller acting for the user (the AI agent): cancel with it, and hear why it failed instead of a null. */
+export interface PrefabIngestOptions {
+  readonly signal?: AbortSignal
+  readonly throwErrors?: boolean
+}
+
+export function usePrefabIngest(): (source: AssetSource, payload: SourceDragPayload, options?: PrefabIngestOptions) => Promise<PrefabIngestResult | null> {
   const engine = useCleoEngine()
   const ref = useRef(engine)
   ref.current = engine
 
-  return useCallback(async (source: AssetSource, payload: SourceDragPayload) => {
+  return useCallback(async (source: AssetSource, payload: SourceDragPayload, options: PrefabIngestOptions = {}) => {
     const abort = new AbortController()
+    if (options.signal?.aborted) abort.abort()
+    else options.signal?.addEventListener('abort', () => abort.abort(), { once: true })
     let details: SourcePrefabDetails | undefined
     try {
       details = (await source.details('prefab', payload.itemId, abort.signal)).prefab
     } catch (e) {
+      if (options.throwErrors) throw e
       toast.error(`The prefab "${payload.name}" could not be read from ${source.name}: ${(e as Error)?.message ?? e}`)
       return null
     }
-    if (!details) { toast.error(`${source.name} says nothing of the prefab "${payload.name}".`); return null }
+    if (!details) {
+      if (options.throwErrors) throw new Error(`${source.name} says nothing of the prefab "${payload.name}".`)
+      toast.error(`${source.name} says nothing of the prefab "${payload.name}".`)
+      return null
+    }
     const entryKey = payload.entry ?? details.entries.find(e => e.primary)?.key ?? details.entries[0]?.key
 
     // Already in the project at this version (or newer): placed again from the library.
@@ -91,7 +90,10 @@ export function usePrefabIngest(): (source: AssetSource, payload: SourceDragPayl
         confirmLabel: 'Install',
         tone: 'warning',
       })
-      if (!ok) return null
+      if (!ok) {
+        if (options.throwErrors) throw new Error(`The user declined to install ${payload.name}: it is not Cleo's, and its scripts are code.`)
+        return null
+      }
     }
 
     const task = startTask({
@@ -133,11 +135,13 @@ export function usePrefabIngest(): (source: AssetSource, payload: SourceDragPayl
       if (isAbort(e) || abort.signal.aborted) {
         task.setStep(0, { status: 'skipped', detail: 'Cancelled' })
         task.setStep(1, { status: 'skipped' })
+        if (options.throwErrors) throw e
         return null
       }
       const message = (e as Error)?.message ?? String(e)
       Logger.error(`Could not install "${payload.name}" from ${source.name}: ${message}`, 'Prefabs')
       task.setStep(1, { status: 'failed', error: message })
+      if (options.throwErrors) throw e
       toast.error(`The prefab "${payload.name}" could not be installed: ${message}`)
       return null
     } finally {

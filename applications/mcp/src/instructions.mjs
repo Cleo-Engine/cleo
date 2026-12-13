@@ -38,6 +38,6 @@ Engine conventions
 - Physics: a Collider node is the rigid body, its shapes collide, everything under it moves with it (mass 0 = static). A Character goes under a Collider holding its capsule (angularConstraints [0,0,0]). Move bodies by velocity, not setPosition; face a heading with setWorldYaw. A Trigger detects overlap; events fire on the Collider or Trigger. layer/mask filter collisions.
 - 2D scenes: units (16 art pixels each), XY plane, +Y up: camera2D, sprite/animatedSprite (assets:{tileset}), tilemap, body2D, characterBody2D, room2D, parallaxLayer; Trigger size/offset. No 3D meshes or lights. Tilemaps collide on layer 1. engine_api {"doc":"studio/tilemap-2d.md"}.
 - Animation one-shots play by action NAME (animator.playAction('Attack')); scripts never play clips directly.
-- Prefer existing templates and models (asset_list) to primitives. Nothing fitting? asset_search the project's asset sources, then asset_import source.
+- Prefer existing templates and models (asset_list) to primitives. Nothing fitting? asset_search the project's asset sources (prefabs: ready players and game modes to build on), then asset_import source.
 
 Look the API up with engine_api before writing a script, not whole doc files: {"query":"play animation action"}, {"symbol":"Animator.playAction"}, {"doc":"scripting/node-api.md#transform"}.`;

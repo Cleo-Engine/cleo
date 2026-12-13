@@ -102,6 +102,14 @@ card shows a download arrow. Dropping it updates the project:
 The easiest edits to keep through updates are the ones that do not touch the prefab's own files. Make a **variant** of
 its template, or a script that **extends** its script, in a folder of your own. Each prefab's docs page shows how.
 
+## Prefabs and the agent
+
+An AI agent working through the [agent link](ai-agent-link.md#asset-sources) starts a game mode from a prefab when one
+fits: it searches the Prefabs source (it sees what each prefab places, its controls, the kits it brings and its docs
+page, and which ones the project has), installs the one it picks with its kits, and places it as a drop of its card
+does. Placing is one step of Undo. The agent never points the scene's Player Spawn at a new player unless you asked
+for that; a prefab not made by Cleo still asks you before it installs, because its scripts are code.
+
 ## Prefab files
 
 A prefab travels as one `.cleoprefab` file: a ZIP holding the prefab's assets at the paths they install at, in the same

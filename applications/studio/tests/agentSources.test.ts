@@ -105,6 +105,7 @@ describe('which sources the agent sees', () => {
     expect(resolveSource('stonesrc').id).toBe('stone-src')
     expect(resolveSource('Stone Library').id).toBe('stone-src')
     expect(resolveSource('stone library').id).toBe('stone-src')
+    expect(resolveSource('library').id).toBe('stone-src')
     expect(() => resolveSource('elsewhere')).toThrow(/No asset source "elsewhere" is on.*stone-src \(Stone Library\)/)
   })
 })

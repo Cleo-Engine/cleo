@@ -101,7 +101,7 @@ export function useSourceIngest(): (payload: SourceDragPayload, options?: Ingest
       toast.warning(`"${payload.name}" comes from an asset source that is not on in this project (Project ▸ Addons).`)
       return null
     }
-    if (payload.kind === 'prefab') return ingestPrefab(source, payload)
+    if (payload.kind === 'prefab') return ingestPrefab(source, payload, { signal: options.signal, throwErrors: options.throwErrors })
     const reuse = await reused(payload)
     if (reuse) return reuse
 

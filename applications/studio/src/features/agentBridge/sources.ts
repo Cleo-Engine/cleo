@@ -8,6 +8,7 @@ import { addonById } from '../addons/registry'
 import { setSceneSky } from '../viewportPlacement'
 import { CancelledError, editScene, inSceneTab, ready, throwIfAborted, type BridgeHost, type CommandResult, type GetHost } from './bridgeHost'
 import { folderFor } from './placement'
+import { placeForAgent, prefabImportLines, prefabSearchLines, projectPrefabs } from './prefabs'
 
 // The asset-source addons, for the agent: asset_search finds models, materials, HDRI skies and prefabs in every source
 // whose addon the project has on (the registry holds only those: AddonHost registers a source when its addon starts),
@@ -35,6 +36,9 @@ export function resolveSource(from: string): AssetSource {
   const want = fold(String(from))
   const found = on.find(s => s.id === from) ?? on.find(s => fold(s.id) === want || fold(s.name) === want)
   if (found) return found
+  // A word of its name ("prefabs" for Cleo Prefabs), when that names only one.
+  const partial = want.length >= 3 ? on.filter(s => fold(s.id).includes(want) || fold(s.name).includes(want)) : []
+  if (partial.length === 1) return partial[0]
   throw new Error(`No asset source "${from}" is on in this project${on.length ? `: it has ${on.map(s => `${s.id} (${s.name})`).join(', ')}` : ''}. `
     + 'Source addons are turned on by the user in Project ▸ Addons.')
 }
@@ -136,6 +140,10 @@ export async function assetSearch(p: any, getHost: GetHost, signal?: AbortSignal
     ? Promise.reject(new Error('needs the desktop app: not reachable from this Studio'))
     : searchOne(source, k, query, offset, limit, signal)))
   throwIfAborted(signal)
+  // A prefab is chosen by what it places and how it plays, which only its details say (a catalogue source has them in
+  // memory; another's are read now, under the same time limit).
+  const prefabDetails = await detailsOfPrefabs(pairs.map(p => p.source), results, signal)
+  const installedPrefabs = prefabDetails.size ? projectPrefabs() : new Map()
 
   const blocks: string[] = []
   const shown: SourceItem[] = []
@@ -155,7 +163,9 @@ export async function assetSearch(p: any, getHost: GetHost, signal?: AbortSignal
       const tags = item.tags.length ? ` [${item.tags.slice(0, 5).join(', ')}]` : ''
       const licence = licenceText(item.license)
       const flag = item.license && licenseRestricts(item.license) ? ` (${licenseRestrictionSummary(item.license)})` : ''
-      return `  ${item.id}: ${item.name}${tags}${licence ? ` · ${licence}${flag}` : ''}${inProject(libs, item)}`
+      const head = `  ${item.id}: ${item.name}${tags}${licence ? ` · ${licence}${flag}` : ''}${inProject(libs, item)}`
+      const details = item.kind === 'prefab' ? prefabDetails.get(`${item.sourceId}:${item.id}`) : undefined
+      return details ? [head, ...prefabSearchLines(details, installedPrefabs).map(l => `      ${l}`)].join('\n') : head
     })
     blocks.push(`${head}${tail ? ` (${tail})` : ''}, from:"${source.id}":\n${lines.join('\n')}`)
   })
@@ -173,6 +183,29 @@ export async function assetSearch(p: any, getHost: GetHost, signal?: AbortSignal
     if (got.length) result.images = got.map(x => x.image)
   }
   return result
+}
+
+/** The details of every prefab the searches found, by `<sourceId>:<id>`; one that cannot be read is left out. */
+async function detailsOfPrefabs(sources: readonly AssetSource[], results: readonly PromiseSettledResult<{ items: readonly SourceItem[] }>[], signal?: AbortSignal) {
+  const wanted: { source: AssetSource; item: SourceItem }[] = []
+  results.forEach((r, i) => {
+    if (r.status !== 'fulfilled') return
+    for (const item of r.value.items) if (item.kind === 'prefab') wanted.push({ source: sources[i], item })
+  })
+  const out = new Map<string, SourceItemDetails>()
+  if (!wanted.length) return out
+  const ctl = new AbortController()
+  const stop = () => ctl.abort()
+  signal?.addEventListener('abort', stop, { once: true })
+  const timer = setTimeout(stop, SEARCH_TIMEOUT_MS)
+  try {
+    const got = await Promise.allSettled(wanted.map(w => w.source.details('prefab' as never, w.item.id, ctl.signal)))
+    got.forEach((g, i) => { if (g.status === 'fulfilled' && g.value.prefab) out.set(`${wanted[i].item.sourceId}:${wanted[i].item.id}`, g.value) })
+  } finally {
+    clearTimeout(timer)
+    signal?.removeEventListener('abort', stop)
+  }
+  return out
 }
 
 // --- import ------------------------------------------------------------------------------------------------------
@@ -208,6 +241,7 @@ export async function importFromSource(h: BridgeHost, getHost: GetHost, p: any, 
   if (!s.id) throw new Error(`Name the asset: source {from:"${source.id}", id}. asset_search finds ids.`)
   if (unreachable(source)) throw new Error(`${source.name} needs the desktop app: it cannot be reached from this Studio.`)
   if (s.sky && kind !== 'hdri') throw new Error('sky is for an hdri: it makes the download the scene\'s sky.')
+  if ((s.place !== undefined || s.entry !== undefined) && kind !== 'prefab') throw new Error('place and entry are for a prefab.')
   if (!h.ingest) throw new Error('Studio cannot download from asset sources here.')
   if (source.account && !(await sourceToken(source.id)))
     throw new Error(signInText(source))
@@ -229,7 +263,7 @@ export async function importFromSource(h: BridgeHost, getHost: GetHost, p: any, 
   let res: Awaited<ReturnType<NonNullable<BridgeHost['ingest']>>>
   try {
     res = await h.ingest(
-      { sourceId: source.id, kind, itemId: s.id, variant: variant.id, name: details.name },
+      { sourceId: source.id, kind, itemId: s.id, variant: variant.id, name: details.name, ...(s.entry ? { entry: String(s.entry) } : {}) },
       { ...folder, decision: kind === 'model' ? modelDecision(p) : undefined, signal, prompt: false, throwErrors: true },
     )
   } catch (e) {
@@ -241,11 +275,14 @@ export async function importFromSource(h: BridgeHost, getHost: GetHost, p: any, 
   if (!res) throw new Error('The download was cancelled in Studio, or made nothing (logs_read says why).')
 
   const by = details.authors.map(a => a.name).join(', ') || source.name
-  const licence = `Licence: ${licenceText(details.license) || 'see its page'} by ${by} (${details.pageUrl}); credited in the published game's CREDITS.txt.`
+  const licence = `Licence: ${licenceText(details.license) || 'see its page'} by ${by}${details.pageUrl ? ` (${details.pageUrl})` : ''}; credited in the published game's CREDITS.txt.`
   const verb = res.reused ? 'Already in the project' : 'Imported'
   if (res.kind === 'prefab') {
-    return { text: `${verb} from ${source.name}: prefab "${res.name}" under /Prefabs${res.place ? ` (its ${res.place.placement === 'spawn' ? 'player template, for a Player Spawn' : 'template'}: "${res.place.label}")` : ''}. `
-      + `${licence} Place it with scene_edit (a Player Spawn naming a player template, or a copy).` }
+    const templateName = (id: string) => getHost().engine.templates.find(t => t.id === id)?.name
+    const lines = prefabImportLines(details, res.prefabId, templateName)
+    if (s.place) lines.unshift(...await placeForAgent(getHost, res, { place: s.place, at: s.at }))
+    else if (res.place) lines.unshift(`not placed: source.place: true puts "${res.place.label}" in the scene (${res.place.placement === 'spawn' ? 'a Player Spawn making it' : res.place.placement === 'autoload' ? 'as an autoload' : 'a copy'})`)
+    return { text: `${verb} from ${source.name} (${res.reused ? 'the version the project has' : variant.id}): prefab "${res.name}" under /Prefabs.\n  ${lines.join('\n  ')}\n${licence}` }
   }
   const lines: string[] = []
   if (res.kind === 'model') {

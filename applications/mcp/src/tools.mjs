@@ -422,15 +422,17 @@ export function toolDefinitions(bridge, opts = {}) {
             + 'a model (.glb .gltf .fbx .obj; its folder as path brings its .bin and textures) as a model and its materials, no '
             + 'review window (normalize: metres, default 2; false keeps its size). From path (a file or folder here), url, or '
             + 'base64 {name, data}. source {from, id, kind}: download an asset_search result and import it (a source\'s model '
-            + 'normalizes to 2 m unless normalize says; sky: an hdri becomes the scene\'s sky; restricted: a non-commercial, '
-            + 'no-derivatives or editorial licence, only when the user asked). Not an undo step: asset_files delete removes an import.',
+            + 'normalizes to 2 m unless normalize says; sky: an hdri becomes the scene\'s sky; a prefab installs with its kits, and '
+            + 'place puts its entry (or `entry`) in the scene at `at`, "replace" re-pointing the Player Spawn; restricted: a '
+            + 'non-commercial, no-derivatives or editorial licence, only when the user asked). Not an undo step: asset_files delete removes an import.',
         inputSchema: {
             path: z.string().optional(),
             url: z.string().optional(),
             base64: z.strictObject({ name: z.string().min(1), data: z.string().min(1) }).optional(),
             source: z.strictObject({
                 from: z.string(), id: z.string(), kind: sourceKind.optional(), variant: z.string().optional(),
-                restricted: z.boolean().optional(), sky: z.boolean().optional(),
+                restricted: z.boolean().optional(), sky: z.boolean().optional(), entry: z.string().optional(),
+                place: z.union([z.boolean(), z.literal('replace')]).optional(), at: vec3.optional(),
             }).optional(),
             folder,
             name: z.string().optional().describe('A single model\'s name.'),
@@ -455,8 +457,8 @@ export function toolDefinitions(bridge, opts = {}) {
 
     relay('asset_search', 'asset.search', {
         title: 'Search asset sources',
-        description: 'Find models, materials, HDRI skies and prefabs in the asset-source addons the project has on, for '
-            + 'what the project lacks (asset_list first). No arguments: the sources, their kinds and sign-in. query (+ kind) '
+        description: 'Find models, materials, HDRI skies and prefabs (ready players, game modes and kits to build on, with '
+            + 'what they place, their controls and docs) in the asset-source addons the project has on, for what the project lacks (asset_list first). No arguments: the sources, their kinds and sign-in. query (+ kind) '
             + 'searches every source with that kind at once, or from: one; offset pages. Lists only licences a game may be '
             + 'sold with (restricted: true adds the rest, only when the user asked). thumbnails: previews, to judge a look. '
             + 'asset_import source {from, id, kind} brings one in.',
