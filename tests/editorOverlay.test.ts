@@ -97,7 +97,8 @@ describe('where the chrome passes draw', () => {
         expect(body).toContain("_beginOverlayPass('overlay.reference')");
         // At the far plane under LEQUAL against the scene's depth, which it never writes.
         expect(body).toMatch(/depthWriteEnabled: false, depthCompare: 'less-equal'/);
-        expect(body).toContain('this._view.preview');
+        // Only in the split viewport's main pane (FrameView.mainPane), never in another pane.
+        expect(body).toContain('this._view.mainPane');
         expect(body).not.toContain('_targets.scene.renderTarget');
         // Before the grid, so the grid and every helper and gizmo draw over it.
         const overlay = bodyOf('renderEditorOverlay');
