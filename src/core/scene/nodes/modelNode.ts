@@ -37,20 +37,28 @@ export interface ModelGeometryHit {
     submesh: number;
 }
 
-/** Per skin: where its mesh's raw vertices are DRAWN at rest, or null when that is where they sit. */
-const bindToModel = new WeakMap<Skin, mat4 | null>();
+/** Per skin, per joint: where its mesh's raw vertices are DRAWN at rest, or null when that is where they sit. */
+const bindToModel = new WeakMap<Skin, Map<number, mat4 | null>>();
 
 /**
- * The transform a skin applies to its mesh at rest: the first joint's rest global (its node transforms
- * multiplied down from the top of the hierarchy, as the animator accumulates them) times its inverse
- * bind matrix. Identity for most models; not for an export whose mesh sits in other units than its
- * skeleton -- a glTF converted from an FBX can keep centimetre vertices under a 0.01 armature node -- whose
- * raw vertex bounds would otherwise cull the drawn mesh from where it is not.
+ * The transform a skin applies to its mesh at rest through joint `jointIndex`: that joint's rest global (its node
+ * transforms multiplied down from the top of the hierarchy, as the animator accumulates them) times its inverse
+ * bind matrix. Identity for most models; not for an export whose mesh sits in other units than its skeleton -- a
+ * file converted between formats can keep centimetre vertices under a 0.01 armature node -- whose raw vertex
+ * bounds would otherwise cull the drawn mesh from where it is not.
+ *
+ * Every joint a vertex follows holds the same matrix at rest, but a joint none follows need not: pass the
+ * mesh's {@link AnimatedModel.restJoint}, never a fixed 0. A skeleton rooted at an unweighted joint with an
+ * identity inverse bind keeps the armature's 0.01 in joint 0's matrix, which measured the mesh a hundred times
+ * smaller than it is drawn.
  */
-export function skinRestTransform(skin: Skin | null | undefined): mat4 | null {
+export function skinRestTransform(skin: Skin | null | undefined, jointIndex = 0): mat4 | null {
     if (!skin?.joints.length) return null;
-    if (bindToModel.has(skin)) return bindToModel.get(skin)!;
-    const joint = skin.joints[0];
+    const joint = skin.joints[jointIndex] ?? skin.joints[0];
+    const key = skin.joints[jointIndex] ? jointIndex : 0;
+    let perJoint = bindToModel.get(skin);
+    if (!perJoint) bindToModel.set(skin, perJoint = new Map());
+    if (perJoint.has(key)) return perJoint.get(key)!;
     const chain: number[] = [];
     for (let n: number | undefined = joint.nodeIndex; n !== undefined && chain.length < 256; n = skin.nodeParents?.get(n)) chain.unshift(n);
     const m = mat4.create();
@@ -65,7 +73,7 @@ export function skinRestTransform(skin: Skin | null | undefined): mat4 | null {
     let valid = true;
     for (let i = 0; i < 16; i++) if (!Number.isFinite(m[i])) { valid = false; break; }
     const out = identity || !valid ? null : m;
-    bindToModel.set(skin, out);
+    perJoint.set(key, out);
     return out;
 }
 
@@ -409,7 +417,8 @@ export class ModelNode extends Node {
      * {@link skinRestTransform}).
      */
     private _boundsTransform(): mat4 {
-        const rest = this._model instanceof AnimatedModel ? skinRestTransform(this._model.skin) : null;
+        const model = this._model;
+        const rest = model instanceof AnimatedModel ? skinRestTransform(model.skin, model.restJoint) : null;
         return rest ? mat4.multiply(ModelNode._boundsScratch, this.worldTransform, rest) : this.worldTransform;
     }
 
@@ -464,12 +473,14 @@ export class ModelNode extends Node {
 
     /**
      * The transform the GPU carries this model's raw vertices by: the world matrix, and for a skinned model the
-     * skin's matrix as the animator holds it (the first joint's; at rest every joint holds the same one).
-     * Exact for a static model and for a skinned one at rest or unposed -- the pose a model tab shows -- and
-     * a rigid approximation of a posed one.
+     * skin's matrix as the animator holds it -- that of the joint carrying most of the mesh
+     * ({@link AnimatedModel.restJoint}; at rest every joint a vertex follows holds the same one, an unweighted
+     * root need not). Exact for a static model and for a skinned one at rest or unposed -- the pose a model tab
+     * shows -- and a rigid approximation of a posed one.
      */
     public drawnTransform(out: mat4 = mat4.create()): mat4 {
-        const bone = this._model instanceof AnimatedModel ? this._animator?.getFinalBoneMatrices()[0] : undefined;
+        const model = this._model;
+        const bone = model instanceof AnimatedModel ? this._animator?.getFinalBoneMatrices()[model.restJoint] : undefined;
         return bone ? mat4.multiply(out, this.worldTransform, bone) : mat4.copy(out, this.worldTransform);
     }
 

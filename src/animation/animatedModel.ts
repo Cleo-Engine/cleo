@@ -224,6 +224,8 @@ export class AnimatedModel {
     public morphDefaults: Record<string, number> = {};
 
     private _isAnimated: boolean = false;
+    /** {@link restJoint}, worked out on first use; -1 until then and after the weights change. */
+    private _restJoint = -1;
     
     constructor(
         geometry: Geometry,
@@ -717,6 +719,7 @@ export class AnimatedModel {
             throw new RangeError(`AnimatedModel.setJointWeights: ${count} vertices from ${firstVertex} do not fit`);
         this._jointIndices.set(jointIndices, firstVertex * 4);
         this._jointWeights.set(jointWeights, firstVertex * 4);
+        this._restJoint = -1;
         const packed = packBoneStreams(this._jointIndices, this._jointWeights, firstVertex, count);
         this._mesh.updateBoneData(firstVertex, packed.indices, packed.weights);
     }
@@ -753,6 +756,30 @@ export class AnimatedModel {
     public get skin(): Skin | null { return this._skin; }
     public get jointIndices(): Float32Array | null { return this._jointIndices; }
     public get jointWeights(): Float32Array | null { return this._jointWeights; }
+
+    /**
+     * The joint that carries the most of this mesh's vertex weight: the one whose skinning matrix stands for the
+     * whole mesh at rest (bounds, picking, the selection outline). Not simply joint 0: an exporter can root the
+     * skeleton at a joint no vertex follows, whose identity inverse bind leaves the armature's scale in its matrix
+     * (0.01 for a skeleton in centimetres) where every weighted joint cancels it. Ties go to the lower index; 0 when
+     * the mesh has no weights.
+     */
+    public get restJoint(): number {
+        if (this._restJoint >= 0) return this._restJoint;
+        const indices = this._jointIndices, weights = this._jointWeights;
+        let best = 0;
+        if (indices && weights && this._skin?.joints.length) {
+            const totals = new Float64Array(this._skin.joints.length);
+            const n = Math.min(indices.length, weights.length);
+            for (let i = 0; i < n; i++) {
+                const w = weights[i], j = indices[i];
+                if (w > 0 && j >= 0 && j < totals.length) totals[j] += w;
+            }
+            for (let j = 1; j < totals.length; j++) if (totals[j] > totals[best]) best = j;
+        }
+        this._restJoint = best;
+        return best;
+    }
     public get animations(): Animation[] { return this._animations; }
 
     /** This mesh's morphs, or null. Set to replace them; entries naming a vertex the mesh lacks are dropped. */
