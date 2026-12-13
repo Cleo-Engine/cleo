@@ -35,3 +35,7 @@ Assets/**/*.[wW][eE][bB][pP] (*)
 Assets/**/*.[wW][aA][vV] (*)
 Assets/**/*.[mM][pP]3 (*)
 Assets/**/*.[oO][gG][gG] (*)
+# Data files whose names say nothing of what they are (kept by npm run examples:publish):
+/Assets/Prefabs/Shooter\ Core/Models/blaster-a/colormap/Textures/Source/colormap.png\ (2)
+/Assets/Prefabs/Shooter\ Core/Models/target-large/colormap/Textures/Source/colormap.png\ (3)
+# (end of the named data files)
