@@ -8,6 +8,7 @@ import { Model } from '../graphics/model';
 import { Material, TerrainMaterial, TerrainFoliageRule, foliageRuleKey } from '../graphics/material';
 import { imageToArray } from '../graphics/imageLoad';
 import { Logger } from '../core/logger';
+import { deferParseWork } from '../core/scene/parseWork';
 import { authoring } from '../core/eventBus';
 import { FoliageLayer, MAX_INSTANCES, foliageDensityScale, foliageEffectiveCull } from './foliage';
 import { hash01, seededRandom } from '../core/math';
@@ -236,11 +237,15 @@ export class Terrain {
     /** The link as `serialize` last wrote it, by what it was computed from. */
     private _linkJson: { key: string; json: any } | null = null;
 
-    constructor(config: TerrainConfig = {}, material?: Material) {
+    /**
+     * `heights` is for {@link Terrain.deserialize}: the height grid, `resolution`² floats, decoded before building, so
+     * the chunks are built once from the real surface rather than flat and then rewritten.
+     */
+    constructor(config: TerrainConfig = {}, material?: Material, heights?: Float32Array) {
         this._cfg = resolveConfig(config);
         this._R = this._cfg.resolution;
         this._element = this._cfg.size / (this._R - 1);
-        this._heights = new Float32Array(this._R * this._R);
+        this._heights = heights && heights.length === this._R * this._R ? heights : new Float32Array(this._R * this._R);
         this._material = material ?? Material.Terrain({ baseColor: [0.38, 0.5, 0.28] }, { side: 'front' });
         // CPU only until the renderer's first sync: the mask texture and the layer arrays are allocated
         // there, so a Terrain built headless (tests, the publish pipeline) never touches the device.
@@ -367,41 +372,61 @@ export class Terrain {
             for (let c0 = 0; c0 < quads; c0 += step) {
                 const c1 = Math.min(c0 + step, quads);
                 const r1 = Math.min(r0 + step, quads);
-                const geometry = this._buildChunkGeometry(c0, r0, c1, r1);
                 const chunk: TerrainChunk = {
-                    model: new Model(geometry, this._material),
+                    model: new Model(new Geometry(), this._material),
                     c0, r0, c1, r1, dirty: false,
                     minY: 0, maxY: 0, lod: 0, lodSteps: null, lodStamp: -1,
                 };
-                this._updateChunkBounds(chunk);
+                // Building a chunk's geometry is most of what loading a large landscape costs: inside a scene's parse
+                // it is left for once the tree is built (a preloaded scene's, a few chunks a frame), the chunk empty
+                // until then; anywhere else, now. The terrain owns its chunks' models, so it may swap their geometry.
+                deferParseWork(() => {
+                    const geometry = this._allocChunkGeometry(c0, r0, c1, r1);
+                    chunk.model.setGeometry(geometry);
+                    this._fillChunkGeometry(chunk);
+                    this._updateChunkBounds(chunk);
+                });
                 this._chunks.push(chunk);
             }
         }
     }
 
-    /** Build a chunk geometry spanning global grid cols [c0..c1], rows [r0..r1] (vertices inclusive). */
-    private _buildChunkGeometry(c0: number, r0: number, c1: number, r1: number): Geometry {
-        const positions: [number, number, number][] = [];
-        const normals: [number, number, number][] = [];
-        const uvs: [number, number][] = [];
-        const tangents: [number, number, number][] = [];
-        const bitangents: [number, number, number][] = [];
-        const indices: number[] = [];
+    /**
+     * A chunk geometry spanning global grid cols [c0..c1], rows [r0..r1] (vertices inclusive): its flat typed arrays,
+     * allocated and empty. `_fillChunkGeometry` writes them. Typed arrays rather than one small array per vertex: on
+     * a large landscape those were millions, and flattening them (and collecting them) was most of the time a scene
+     * with one took to load.
+     */
+    private _allocChunkGeometry(c0: number, r0: number, c1: number, r1: number): Geometry {
+        const count = (c1 - c0 + 1) * (r1 - r0 + 1);
+        return new Geometry(new Float32Array(count * 3), new Float32Array(count * 3), new Float32Array(count * 2),
+            new Float32Array(count * 3), new Float32Array(count * 3), new Uint32Array((c1 - c0) * (r1 - r0) * 6));
+    }
+
+    /** Write a chunk's vertices (from the current heights) and triangles into the arrays `_allocChunkGeometry` made. */
+    private _fillChunkGeometry(chunk: TerrainChunk): void {
+        const g = chunk.model.geometry;
+        const { c0, r0, c1, r1 } = chunk;
         const half = this._cfg.size / 2, e = this._element, R = this._R;
         const cols = c1 - c0, rows = r1 - r0;
+        const positions = g.positions, normals = g.normals, uvs = g.uvs, tangents = g.tangents, bitangents = g.bitangents;
         const n: [number, number, number] = [0, 1, 0];
 
         // One vertex per height-grid point. A `density` multiplier used to subdivide this span so a
         // layer's height map could be evaluated between grid points and carried as real geometry; with
         // the bake gone the extra vertices carry no information a bilinear subdivision would not.
+        let v = 0;
         for (let j = 0; j <= rows; j++) {
             const gz = r0 + j;
-            for (let i = 0; i <= cols; i++) {
+            for (let i = 0; i <= cols; i++, v++) {
                 const gx = c0 + i;
-                positions.push([-half + gx * e, this._baseAt(gx, gz), -half + gz * e]);
+                const v3 = v * 3, v2 = v * 2;
+                positions[v3] = -half + gx * e;
+                positions[v3 + 1] = this._baseAt(gx, gz);
+                positions[v3 + 2] = -half + gz * e;
                 this._normalAt(gx, gz, n);
-                normals.push([n[0], n[1], n[2]]);
-                uvs.push([gx / (R - 1), gz / (R - 1)]);
+                normals[v3] = n[0]; normals[v3 + 1] = n[1]; normals[v3 + 2] = n[2];
+                uvs[v2] = gx / (R - 1); uvs[v2 + 1] = gz / (R - 1);
                 // UVs are axis-aligned (u -> +X, v -> +Z), so the tangent frame is constant. Must be
                 // supplied explicitly: Geometry._calculateTangents mis-aligns tangents on indexed meshes.
                 //
@@ -416,19 +441,23 @@ export class Terrain {
                 // Passing -Z makes the negation produce `B = +Z = dP/dv`, so the normal map finally
                 // agrees with the chart AND with the height field the bake displaces by. `parallaxFrame`
                 // is unaffected either way — it derives its own basis from `dpdx(fragPos)`.
-                tangents.push([1, 0, 0]);
-                bitangents.push([0, 0, -1]);
+                tangents[v3] = 1;
+                bitangents[v3 + 2] = -1;
             }
         }
         const stride = cols + 1;
+        const indices = g.indices;
+        let k = 0;
         for (let r = 0; r < rows; r++) {
             for (let c = 0; c < cols; c++) {
                 const tl = r * stride + c, tr = tl + 1;
                 const bl = (r + 1) * stride + c, br = bl + 1;
-                indices.push(tl, bl, tr, tr, bl, br);
+                indices[k++] = tl; indices[k++] = bl; indices[k++] = tr;
+                indices[k++] = tr; indices[k++] = bl; indices[k++] = br;
             }
         }
-        return new Geometry(positions, normals, uvs, tangents, bitangents, indices);
+        // Nothing should have measured it empty, but a cached box or sphere of zeros would cull the chunk for good.
+        g.invalidateBounds();
     }
 
 
@@ -1722,36 +1751,45 @@ export class Terrain {
         };
     }
 
+    /**
+     * The height grid a serialized landscape carries, `R`² floats, or null when it carries none (a flat one).
+     * `heightsU16` is the pre-decoded typed array the published-game loader supplies (inflated out of game.bin);
+     * `heights` the base64 form Studio saves.
+     */
+    private static _decodeHeights(json: any, R: number): Float32Array | null {
+        if (!json.heightsU16 && !json.heights) return null;
+        const heights = new Float32Array(R * R);
+        const bytes: Uint8Array | null = json.heights ? base64ToBytes(json.heights) : null;
+        if (json.heightsU16 || json.heightFormat === 'u16') {
+            const u16: Uint16Array = json.heightsU16
+                ? (json.heightsU16 instanceof Uint16Array
+                    ? json.heightsU16
+                    : new Uint16Array(json.heightsU16.buffer ?? json.heightsU16))
+                : new Uint16Array(bytes!.buffer, bytes!.byteOffset, Math.floor(bytes!.byteLength / 2));
+            const min = json.heightMin ?? 0, max = json.heightMax ?? 1;
+            const span = (max - min) || 1;
+            const n = Math.min(heights.length, u16.length);
+            for (let i = 0; i < n; i++) heights[i] = min + (u16[i] / 65535) * span;
+        } else {
+            // Legacy Float32 heights (scenes saved before the Uint16 format).
+            const floats = new Float32Array(bytes!.buffer, bytes!.byteOffset, Math.floor(bytes!.byteLength / 4));
+            heights.set(floats.subarray(0, heights.length));
+        }
+        return heights;
+    }
+
     public static deserialize(json: any, material?: Material): Terrain {
-        const terrain = new Terrain({
+        const config: TerrainConfig = {
             // `renderDensity` and `targetVertsPerTile` may be present in a blob saved while terrain
             // relief was geometry. They are ignored: the mesh is one vertex per height-grid point again.
             size: json.size, resolution: json.resolution, chunkQuads: json.chunkQuads,
             // The stack saves its own mask resolution; without it here the masks would be resampled to
             // the default on every load, losing a resolution chosen at Rebuild or by an import.
             maskResolution: json.maskResolution ?? json.layerStack?.maskRes,
-        }, material);
-        // `heightsU16` / `splatData` are pre-decoded typed arrays supplied by the published-game loader
-        // (which inflates them out of game.bin); `heights` / `splat` are the base64 form Studio saves.
-        if (json.heightsU16 || json.heights) {
-            const bytes: Uint8Array | null = json.heights ? base64ToBytes(json.heights) : null;
-            if (json.heightsU16 || json.heightFormat === 'u16') {
-                const u16: Uint16Array = json.heightsU16
-                    ? (json.heightsU16 instanceof Uint16Array
-                        ? json.heightsU16
-                        : new Uint16Array(json.heightsU16.buffer ?? json.heightsU16))
-                    : new Uint16Array(bytes!.buffer, bytes!.byteOffset, Math.floor(bytes!.byteLength / 2));
-                const min = json.heightMin ?? 0, max = json.heightMax ?? 1;
-                const span = (max - min) || 1;
-                const n = Math.min(terrain._heights.length, u16.length);
-                for (let i = 0; i < n; i++) terrain._heights[i] = min + (u16[i] / 65535) * span;
-            } else {
-                // Legacy Float32 heights (scenes saved before the Uint16 format).
-                const floats = new Float32Array(bytes!.buffer, bytes!.byteOffset, Math.floor(bytes!.byteLength / 4));
-                terrain._heights.set(floats.subarray(0, terrain._heights.length));
-            }
-            for (const ch of terrain._chunks) terrain._refreshChunkGeometry(ch);
-        }
+        };
+        // The heights first, so the chunks are built once, from them (see the constructor).
+        const R = resolveConfig(config).resolution;
+        const terrain = new Terrain(config, material, Terrain._decodeHeights(json, R) ?? undefined);
         if (json.foliageColliders)
             terrain.foliageColliders = { ...DEFAULT_FOLIAGE_COLLIDERS, ...json.foliageColliders };
         if (json.layerStack) {

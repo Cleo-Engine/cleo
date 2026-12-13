@@ -14,6 +14,9 @@ import { captureOutgoing } from "./save/session";
 import { seededRandom } from "./math";
 import type { NetEventTarget, SceneNet } from "./net/sceneNet";
 import { setEventTransportResolver } from "./events/broker";
+import { ScenePreloads, type LoadProgressListener, type PreparedScene } from "./scenePreload";
+
+export type { LoadProgressListener, PreparedScene } from "./scenePreload";
 
 // How an event sent `to` other machines finds its session: the scene of the node it is dispatched at (one process
 // may run a host and its peers, each with a scene of its own), or, for a broadcast, the engine's current scene.
@@ -27,25 +30,36 @@ setEventTransportResolver((target) => {
 /** Game.random's stream (see Game.seedRandom). Seeded from the clock until a game seeds it. */
 let randomStream: () => number = seededRandom((Date.now() ^ 0x5bd1e995) >>> 0);
 
-/** Progress of a scene load: 0..1, and a short name for the stage it is in. */
-export type LoadProgressListener = (fraction: number, stage: string) => void;
-
 export interface GameHost {
   /**
    * Switch the running game to another scene, by its name or id. Resolves once the new scene has
-   * STARTED; reports its stages through `onProgress` along the way.
+   * STARTED; reports its stages through `onProgress` along the way. With `prepared` (a scene this host built
+   * ahead of time with {@link prepareScene}), enter that instead of building it.
    */
-  loadScene(nameOrId: string, options?: { onProgress?: LoadProgressListener }): void | Promise<void>;
+  loadScene(nameOrId: string, options?: { onProgress?: LoadProgressListener; prepared?: PreparedScene }): void | Promise<void>;
   /** The currently running scene's name. */
   currentSceneName(): string;
   /** Every scene name available to load at runtime. */
   sceneNames(): string[];
+  /** The id of the scene `nameOrId` names, or null. A host that can preload has it. */
+  resolveScene?(nameOrId: string): string | null;
+  /**
+   * Build scene `id` without entering it (Game.preloadScene): read, unpacked, parsed and its meshes uploaded, not
+   * started and not on the engine. Resolves with it, or null when there is no such scene or `signal` aborted.
+   * Absent: the host cannot build ahead, and Game.preloadScene does nothing.
+   */
+  prepareScene?(id: string, options: { onProgress?: LoadProgressListener; signal: AbortSignal }): Promise<PreparedScene | null>;
 }
 
 let host: GameHost | null = null;
 
+/** The scenes built ahead of time (Game.preloadScene). */
+const preloads = new ScenePreloads();
+
 /** Install (or clear, with null) the active game host. Called by Studio play loop / the player. */
 export function setGameHost(h: GameHost | null): void {
+  // A scene built ahead of time belongs to the host that built it.
+  if (h !== host) preloads.release();
   host = h;
 }
 
@@ -78,8 +92,17 @@ export interface LoadSceneOptions {
    * Cover the switch with the game's loading screen, lifted once the new scene runs smoothly: Cleo's (the logo
    * filling with progress) unless the game restyled it or brought its own (`LoadingScreen`). `true`, or
    * `{ title }` to show under the heading in place of the game's name.
+   *
+   * A scene {@link Game.preloadScene} has ready is entered at once, with no screen whatever this says. One still being
+   * preloaded shows the screen until it is ready, unless this is `false`.
    */
   loadingScreen?: boolean | { title?: string };
+}
+
+/** What {@link Game.preloadScene} takes. */
+export interface PreloadSceneOptions {
+  /** The build's progress: 0..1 and the stage it is in. */
+  onProgress?: LoadProgressListener;
 }
 
 /**
@@ -95,25 +118,73 @@ export function loadSceneInternal(nameOrId: string, options: LoadSceneOptions, o
   return runLoad(h, nameOrId, options);
 }
 
+/** How much of a load's bar a preload still under way fills; entering the scene it built is the rest. */
+const PRELOAD_SHARE = 0.85;
+
+function notifyProgress(fraction: number, stage: string): void {
+  for (const listener of progressListeners) {
+    try { listener(fraction, stage); } catch { /* a listener's failure is not the load's */ }
+  }
+}
+
 async function runLoad(h: GameHost, nameOrId: string, options: LoadSceneOptions): Promise<void> {
-  const screen = options.loadingScreen;
+  const id = h.resolveScene?.(nameOrId) ?? null;
+  const pending = id ? preloads.entry(id) : undefined;
+
+  // Built ahead of time and still the scene the player would come back to: straight in, nothing to cover.
+  if (id && pending?.prepared) {
+    const prepared = preloads.take(id);
+    if (prepared) {
+      notifyProgress(0, 'Loading');
+      await h.loadScene(nameOrId, { prepared });
+      notifyProgress(1, '');
+      return;
+    }
+  }
+
+  // A preload still under way (or one the save session made stale) shows the screen, unless the call says not to.
+  const screen = options.loadingScreen ?? (pending ? true : undefined);
   const overlay = screen
     ? openScreen('scene', { title: typeof screen === 'object' ? screen.title : undefined, scene: nameOrId }, CleoEngine.instance?.viewport)
     : null;
   const report: LoadProgressListener = (fraction, stage) => {
     overlay?.update(fraction, stage);
-    for (const listener of progressListeners) {
-      try { listener(fraction, stage); } catch { /* a listener's failure is not the load's */ }
-    }
+    notifyProgress(fraction, stage);
   };
   report(0, 'Loading');
   try {
-    await h.loadScene(nameOrId, { onProgress: report });
+    let prepared: PreparedScene | null = null;
+    if (id && pending && !pending.prepared) {
+      // Wait for the build under way rather than starting another: its progress fills most of the bar.
+      report(pending.fraction * PRELOAD_SHARE, pending.stage || 'Loading');
+      const off = pending.onProgress((fraction, stage) => report(fraction * PRELOAD_SHARE, stage));
+      try { if (await pending.done) prepared = preloads.take(id); }
+      finally { off(); }
+    }
+    const from = prepared ? PRELOAD_SHARE : 0;
+    await h.loadScene(nameOrId, {
+      onProgress: (fraction, stage) => report(from + (1 - from) * fraction, stage),
+      ...(prepared ? { prepared } : {}),
+    });
     report(1, '');
     if (overlay) await whenFramesSmooth();
   } finally {
     void overlay?.close();
   }
+}
+
+/** The scene `nameOrId` names on `h` when it can be preloaded, logging why when it cannot. */
+function preloadTarget(h: GameHost, nameOrId: string): string | null {
+  if (!h.prepareScene || !h.resolveScene) return null;
+  const id = h.resolveScene(nameOrId);
+  if (!id) {
+    Logger.warn(`Game.preloadScene: no scene '${nameOrId}'.`, 'Script');
+    return null;
+  }
+  // Coming back into the scene being played rebuilds it from what the player leaves in it, which a copy built now
+  // cannot know: there is nothing to build ahead.
+  if (id === h.resolveScene(h.currentSceneName())) return null;
+  return id;
 }
 
 export const Game = {
@@ -143,6 +214,49 @@ export const Game = {
    */
   loadScene(nameOrId: string, options: LoadSceneOptions = {}): Promise<void> {
     return loadSceneInternal(nameOrId, options, { capture: true });
+  },
+  /**
+   * Build a scene now, while the player is still here, so that {@link loadScene} later enters it at once. Read,
+   * unpacked, built and put on the GPU; not started, so nothing in it runs, plays or collides until then. Call it
+   * when the player is heading that way: on entering the room before the door.
+   *
+   *   onTriggerEnter(other: Node) { if (other.isInGroup('player')) Game.preloadScene('Crypt') }
+   *
+   * Resolves true once it is ready, false if it could not be (no such scene, the one being played, preloading off).
+   * Asking again for a scene being built or built joins that build. {@link maxPreloadedScenes} (one by default) are
+   * held at once: asking for another lets the oldest go. Whatever both scenes place (a model, anywhere and at any
+   * transform) is read and uploaded once and shared.
+   *
+   * A scene the player left, or a save loaded, since it was preloaded is built again when it is entered, so it comes
+   * back as the player left it.
+   */
+  preloadScene(nameOrId: string, options: PreloadSceneOptions = {}): Promise<boolean> {
+    const h = requireHost();
+    const id = preloadTarget(h, nameOrId);
+    if (!id) return Promise.resolve(false);
+    const prepare = h.prepareScene!.bind(h);
+    return preloads.request(id, (onProgress, signal) => prepare(id, { onProgress, signal }), options.onProgress);
+  },
+  /** Whether {@link preloadScene} has scene `nameOrId` ready, so {@link loadScene} would enter it at once. */
+  isSceneReady(nameOrId: string): boolean {
+    const id = host?.resolveScene?.(nameOrId);
+    return !!id && preloads.isReady(id);
+  },
+  /** Let go of a preloaded scene (still being built, or ready), or, with no name, of every one. */
+  releasePreload(nameOrId?: string): void {
+    if (nameOrId === undefined) { preloads.release(); return; }
+    const id = host?.resolveScene?.(nameOrId);
+    if (id) preloads.release(id);
+  },
+  /**
+   * How many scenes {@link preloadScene} holds at once: 1 by default. Each holds its own meshes and baked data in
+   * memory beside the scene being played. 0 turns preloading off.
+   */
+  get maxPreloadedScenes(): number {
+    return preloads.max;
+  },
+  set maxPreloadedScenes(count: number) {
+    preloads.max = count;
   },
   /**
    * Listen to scene-load progress (0..1 and a stage name), for a loading UI of your own. Returns the

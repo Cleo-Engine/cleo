@@ -5,11 +5,11 @@
 // the NetSync dedicated host (applications/host), which runs the same game headless. One implementation, so the
 // host simulates exactly the scene the players see.
 
-import { Scene, Logger, GiBakeRegistry, registerTemplates, addScriptModuleSources, parseRuntimeScene, registerAssetTable } from 'cleo';
+import { Scene, Logger, GiBakeRegistry, registerTemplates, addScriptModuleSources, parseRuntimeScene, parseRuntimeSceneSliced, registerAssetTable, SharedGeometry, parseGeometry, nextFrame } from 'cleo';
 import type { PackManifest } from '../features/publish/pack';
 import type { GameSource } from './gameSource';
-import { inflateSceneGeometry, inflateTerrainData, inflateTilemapData, readChunkSet, collectSceneRefs, type GameHeader, type SceneRefs } from './unpack';
-import { attachSharedAnimations, attachTemplateAnimations } from './animations';
+import { inflateSceneGeometry, inflateTerrainData, inflateTilemapData, readChunkSet, collectSceneRefs, keySharedModels, type GameHeader, type SceneRefs } from './unpack';
+import { attachSharedAnimations, attachSharedAnimationSteps, attachTemplateAnimations } from './animations';
 
 /** Where a game's bytes are, and which geometry chunks have already been handed to the engine (see readChunkSet). */
 export interface GameContentSource {
@@ -57,34 +57,72 @@ export type SceneBuildStage = (fraction: number, name: string) => Promise<void>;
  * Build scene `id` as a Scene, parsed but not started: its JSON copied fresh (the manifest's stays refs only),
  * its geometry, terrain and tilemap chunks read and inflated, its GI captures registered, parsed through the save
  * session (a scene the player comes back to has its Saved nodes put back), and the shared clips retargeted onto
- * its characters. Returns null when the game has no such scene.
+ * its characters. Returns null when the game has no such scene, or when `signal` aborted before it was parsed.
+ *
+ * Its static models take their geometry by key (SharedGeometry): one another live scene has (the one being played,
+ * one built ahead of time) is neither read nor decoded again, and the models drawing it share one mesh.
  */
 export async function buildGameScene(
   at: GameContentSource, id: string, stage?: SceneBuildStage,
   /** A last edit to the inflated scene JSON before it is parsed (a NetSync peer making the host's bodies followers). */
   prepare?: (sceneJson: any) => void,
+  options: {
+    signal?: AbortSignal;
+    /**
+     * Build it a few milliseconds a frame (Scene.parseSliced), for a scene built while another plays
+     * (Game.preloadScene): `budgetMs` a slice, 4 by default.
+     */
+    sliced?: boolean | { budgetMs?: number };
+  } = {},
 ): Promise<{ scene: Scene; giBakeIds: string[] } | null> {
   const data = at.header.manifest as PackManifest & Record<string, any>;
   const entry = data.scenes?.[id];
   if (!entry) return null;
+  const { signal } = options;
   await stage?.(0.1, 'Loading scene data');
   const json = structuredClone(entry.scene);
-  const chunks = await readChunkSet(at.source, at.header, collectSceneRefs(json, data), at.claimed);
-  await stage?.(0.3, 'Unpacking models');
-  inflateSceneGeometry(json, chunks);
-  await stage?.(0.45, 'Unpacking terrain');
-  await inflateTerrainData(json, chunks);
-  await inflateTilemapData(json, chunks);
-  // This scene's GI captures, before its volumes parse: a volume loads its capture instead of capturing again.
-  for (const b of chunks.giBakes) GiBakeRegistry.set(b.id, b.bytes);
-  await stage?.(0.6, 'Building the scene');
-  prepare?.(json);
-  const scene = new Scene();
-  // Through the save session: a scene the player comes back to (or a loaded save's) has its Saved nodes
-  // and @save fields put back as it is built. Textures are already registered.
-  parseRuntimeScene(scene, { scene: json, textures: [] }, id, true);
-  // Shared clips are not in the serialized scene by design; retarget after parse, before start.
-  attachSharedAnimations(scene, data);
-  Logger.info(`scene "${entry.name}" nodes=${[...scene.nodes].length}`, 'Player');
-  return { scene, giBakeIds: chunks.giBakes.map(b => b.id) };
+  // Held for the whole build: a geometry found resident now stays so even if its other users go meanwhile.
+  const shared = SharedGeometry.hold(keySharedModels(json));
+  try {
+    const refs = collectSceneRefs(json, data, { resident: key => shared.resident(key) });
+    const chunks = await readChunkSet(at.source, at.header, refs, at.claimed);
+    if (signal?.aborted) return null;
+    await stage?.(0.3, 'Unpacking models');
+    inflateSceneGeometry(json, chunks, {
+      resident: key => shared.resident(key),
+      provide: (key, arrays) => shared.provide(key, () => parseGeometry(arrays)),
+    });
+    await stage?.(0.45, 'Unpacking terrain');
+    await inflateTerrainData(json, chunks);
+    await inflateTilemapData(json, chunks);
+    await stage?.(0.6, 'Building the scene');
+    if (signal?.aborted) return null;
+    // This scene's GI captures, before its volumes parse: a volume loads its capture instead of capturing again.
+    for (const b of chunks.giBakes) GiBakeRegistry.set(b.id, b.bytes);
+    prepare?.(json);
+    const scene = new Scene();
+    // Through the save session: a scene the player comes back to (or a loaded save's) has its Saved nodes
+    // and @save fields put back as it is built. Textures are already registered.
+    if (options.sliced) {
+      const budgetMs = typeof options.sliced === 'object' ? options.sliced.budgetMs : undefined;
+      if (!await parseRuntimeSceneSliced(scene, { scene: json, textures: [] }, id, true, { signal, budgetMs })) {
+        scene.dispose();
+        return null;
+      }
+      // Shared clips are not in the serialized scene by design; retarget after parse, before start. A model a frame.
+      for (const _ of attachSharedAnimationSteps(scene, data)) {
+        await nextFrame();
+        if (signal?.aborted) { scene.dispose(); return null; }
+      }
+    } else {
+      parseRuntimeScene(scene, { scene: json, textures: [] }, id, true);
+      // Shared clips are not in the serialized scene by design; retarget after parse, before start.
+      attachSharedAnimations(scene, data);
+    }
+    Logger.info(`scene "${entry.name}" nodes=${[...scene.nodes].length}`, 'Player');
+    return { scene, giBakeIds: chunks.giBakes.map(b => b.id) };
+  } finally {
+    // Parsed: every model that wanted a geometry holds it now. What none took goes.
+    shared.release();
+  }
 }

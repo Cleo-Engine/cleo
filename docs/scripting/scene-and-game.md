@@ -11,6 +11,10 @@ import { Game } from 'cleo'
 
 Game.loadScene(nameOrId: string, options?: { loadingScreen?: boolean | { title?: string } }): Promise<void>
 Game.onLoadProgress((fraction: number, stage: string) => void): () => void   // returns unsubscribe
+Game.preloadScene(nameOrId: string, options?: { onProgress?: (fraction, stage) => void }): Promise<boolean>
+Game.isSceneReady(nameOrId: string): boolean
+Game.releasePreload(nameOrId?: string): void
+Game.maxPreloadedScenes: number            // get and set: 1 by default, 0 turns preloading off
 Game.sceneName: string
 Game.sceneNames(): string[]
 
@@ -71,6 +75,66 @@ Game.loadScene('Crypt', { loadingScreen: { title: 'The Crypt' } })
 
 > A menu that turned the Gameplay input map off must turn it back on **before** `loadScene`. A scene
 > switch resets held keys, but keeps which maps are enabled.
+
+### Preloading the next scene
+
+`Game.preloadScene` builds a scene while the player is still in this one, so that `Game.loadScene` later
+enters it at once, with no loading screen. Call it when the player is heading that way: on entering the room
+before the door, not when the door opens.
+
+```ts
+// @/Game/Scripts/Preload Zone
+import { Node, TriggerNode, Game, type SceneName } from 'cleo'
+import { attribute } from 'cleo/decorators'
+
+/** Builds the scene behind the next door as the player walks into this room. */
+export default class PreloadZoneNode extends TriggerNode {
+  @attribute next: SceneName = ''
+
+  onTriggerEnter(other: Node) {
+    if (this.next && other.isInGroup('player')) Game.preloadScene(this.next)
+  }
+}
+```
+
+```ts
+// The door: whatever is left of the build happens while it opens.
+async open() {
+  this.playOpening()
+  await Game.preloadScene(this.next)
+  Game.loadScene(this.next, { loadingScreen: { title: 'The Crypt' } })
+}
+```
+
+A preloaded scene is read, built and put on the GPU, but not started: nothing in it runs, plays or collides
+until it is entered, and its `onStart` handlers run then, as for any load.
+
+The build is paced so the game keeps running smoothly: a few milliseconds each frame, a group of props or a
+batch of landscape chunks at a time. A single large object, such as a character with its rig, is still built
+in one step, so the build takes longer than a load behind the loading screen. Preload early, as the player
+walks into the room, not at the door.
+
+- **Ready:** `loadScene` enters it at once. No loading screen shows, whatever `loadingScreen` says.
+- **Still building:** `loadScene` shows the loading screen and waits for that build rather than starting
+  another. Pass `loadingScreen: false` to wait without the screen.
+- **Never preloaded:** `loadScene` loads as before.
+
+`Game.preloadScene` resolves `true` once the scene is ready. It resolves `false` for the scene being played,
+for an unknown name, or with preloading off. Asking again for a scene being built joins that build.
+
+One scene is held at a time by default: preloading another lets the first go. Raise `Game.maxPreloadedScenes`
+for a room with two exits. Each held scene keeps its own meshes and baked data in memory beside the one being
+played. `Game.releasePreload` lets go of a held scene early, for example when the player turns back.
+
+What the player leaves in a scene comes back as they left it (see [Saving and loading](save-game.md)). If
+the player leaves that scene, or a save loads, after the scene was preloaded, it is built again when entered,
+with the loading screen, so its saved state is up to date.
+
+**Shared assets.** A static model that two scenes both place is read and uploaded once and shared: the
+same rock, wall or crate, at any position, rotation or scale. This holds for every scene switch, preloaded
+or not, so a scene built from the current scene's assets loads close to instantly. Skinned models keep a
+copy each. Placements share their vertices, so a script that rewrites one model's geometry must first give
+it its own with `model.setGeometry(...)`.
 
 ## The scene
 

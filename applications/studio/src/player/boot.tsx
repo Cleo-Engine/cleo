@@ -1,5 +1,5 @@
-import { featureFactory, bringAutoloads, CleoEngine, PhysicsSystem, TextureManager, AudioManager, parseSoundSettings, setGameHost, setScriptProvider, setScriptModuleProvider, Logger, InputSystem, shaderStats, nextFrame, GiBakeRegistry, installShaderLibrary, shadersAreLibraryHandles, restrictFeatures, setAbsentFeatureNames, setSaveStore, beginSaveSessionFrom, createBridgeSaveStore, createIndexedDbSaveStore, registeredTemplates, precompileTemplateScripts, mountSpawnWarmup, particleCopiesOf, openScreen, setGameIdentity, setBaseScreenStyle, setScreenAssets, setImageResolver, setBaseStartCards, startCards, Splash, resolveScriptModule, addScriptModuleSources, loadPlayerPrefs, mountCaptions, faceLibrary, parseFaceDef } from 'cleo';
-import type { BackendKind, LoadProgressListener, SaveStore, SaveDocument, Scene, LoadingScreenStyle, SplashCard, FaceDef } from 'cleo';
+import { featureFactory, bringAutoloads, CleoEngine, PhysicsSystem, TextureManager, AudioManager, parseSoundSettings, setGameHost, setScriptProvider, setScriptModuleProvider, Logger, InputSystem, shaderStats, nextFrame, GiBakeRegistry, installShaderLibrary, shadersAreLibraryHandles, restrictFeatures, setAbsentFeatureNames, setSaveStore, beginSaveSessionFrom, createBridgeSaveStore, createIndexedDbSaveStore, registeredTemplates, precompileTemplateScripts, mountSpawnWarmup, particleCopiesOf, openScreen, setGameIdentity, setBaseScreenStyle, setScreenAssets, setImageResolver, setBaseStartCards, startCards, Splash, resolveScriptModule, addScriptModuleSources, loadPlayerPrefs, mountCaptions, faceLibrary, parseFaceDef, adoptResidentMeshes, uploadSceneMeshes } from 'cleo';
+import type { BackendKind, LoadProgressListener, SaveStore, SaveDocument, Scene, LoadingScreenStyle, SplashCard, FaceDef, PreparedScene } from 'cleo';
 import { CLEO_BRAND_FONT, CLEO_LOGO_FILES, type GamePageInfo } from 'cleo/core/screens/cleoPage';
 import { mountVirtualControls } from './virtualControls';
 import { collectUiTextureIds, type GameHeader } from './unpack';
@@ -350,6 +350,14 @@ export async function bootPlayer(options: PlayerBootOptions): Promise<PlayerHand
   const content = { source, header, claimed };
   const permanentBakes = await installGameContent(content);
   let sceneBakes: string[] = [];
+  /** The GI bakes of each scene built ahead of time (Game.preloadScene), kept until it is entered or let go. */
+  const preparedBakes = new Map<Scene, string[]>();
+  /** Delete those of `candidates` no scene alive uses: the running one, a template, or one built ahead. */
+  const dropUnusedBakes = (candidates: Iterable<string>): void => {
+    const live = new Set<string>([...permanentBakes, ...sceneBakes]);
+    for (const ids of preparedBakes.values()) for (const id of ids) live.add(id);
+    for (const bakeId of candidates) if (!live.has(bakeId)) GiBakeRegistry.delete(bakeId);
+  };
   // Template scripts compiled now rather than on their first spawn. Only a pack that kept its sources (Play in window)
   // has any: a published game's are functions already.
   precompileTemplateScripts(registeredTemplates().map(t => t.node));
@@ -400,10 +408,14 @@ export async function bootPlayer(options: PlayerBootOptions): Promise<PlayerHand
 
   // Async because terrain splat/height payloads are DEFLATE-compressed and DecompressionStream
   // has no synchronous form.
-  /** Build scene `id` and start it; with `hold`, leave it unstarted and return what starts it (a NetSync peer's). */
-  const startScene = async (id: string, onProgress?: LoadProgressListener, prepare?: (json: any) => void, hold?: boolean): Promise<(() => void) | void> => {
+  /**
+   * Build scene `id` and start it; with `hold`, leave it unstarted and return what starts it (a NetSync peer's). With
+   * `ready` (Game.preloadScene's, built by prepareScene below), enter that instead of building, and start it at once.
+   */
+  const startScene = async (id: string, onProgress?: LoadProgressListener, prepare?: (json: any) => void, hold?: boolean,
+                            ready?: PreparedScene): Promise<(() => void) | void> => {
     const entry = table[id];
-    if (!entry) { Logger.warn(`loadScene: no scene "${id}"`, 'Player'); return; }
+    if (!entry) { ready?.dispose(); Logger.warn(`loadScene: no scene "${id}"`, 'Player'); return; }
     currentId = id;
     // Each stage yields a frame so a loading screen's bar paints before the next one blocks.
     const stage = async (fraction: number, name: string) => {
@@ -414,7 +426,13 @@ export async function bootPlayer(options: PlayerBootOptions): Promise<PlayerHand
     // Read when the scene loads, so an unvisited scene's meshes are never touched. Into a fresh copy of its
     // JSON, every visit: the manifest's stays refs only, and what this one is inflated with goes with it once
     // the engine has parsed it (and with the engine's objects, once the scene is disposed).
-    const built = await buildGameScene(content, id, stage, json => { options.prepareScene?.(json); prepare?.(json); });
+    let built: { scene: Scene; giBakeIds: string[] } | null;
+    if (ready) {
+      built = { scene: ready.scene, giBakeIds: preparedBakes.get(ready.scene) ?? [] };
+      preparedBakes.delete(ready.scene);
+    } else {
+      built = await buildGameScene(content, id, stage, json => { options.prepareScene?.(json); prepare?.(json); });
+    }
     if (!built) return;
     const { scene } = built;
     // The scene's own look (exposure, shadows, post), as Studio shows it. A game published before
@@ -428,15 +446,18 @@ export async function bootPlayer(options: PlayerBootOptions): Promise<PlayerHand
     // Its string tables, in the language that best fits the player's own.
     if (!outgoing && data?.config?.strings)
       featureFactory<(tables: unknown, languages: readonly string[]) => void>('uiStrings')?.(data.config.strings, navigator.languages ?? [navigator.language]);
+    // What it shares with the scene being left takes the mesh that scene uploaded, before that scene goes: the
+    // models both place carry over instead of being uploaded again on the first frame.
+    adoptResidentMeshes(scene.root);
     engine.setScene(scene);
     // The scene we just replaced is gone for good: release its GPU meshes, terrain bodies and its
     // permanent SCENE_CHANGED subscription. Without this a game that switches scenes leaks a full set
     // every time.
     if (outgoing && outgoing !== scene) outgoing.dispose();
-    // The captures of the scene just left go with it, unless this one or a template uses them too.
-    const bakesNow = built.giBakeIds;
-    for (const bakeId of sceneBakes) if (!permanentBakes.has(bakeId) && !bakesNow.includes(bakeId)) GiBakeRegistry.delete(bakeId);
-    sceneBakes = bakesNow;
+    // The captures of the scene just left go with it, unless this one, a template or a scene built ahead uses them.
+    const left = sceneBakes;
+    sceneBakes = built.giBakeIds;
+    dropUnusedBakes(left);
     // The new scene needs the viewport before its first layout, or the HUD resolves against the
     // previous scene's box for one frame.
     const uiBox = document.getElementById('ui-root')?.getBoundingClientRect();
@@ -447,6 +468,15 @@ export async function bootPlayer(options: PlayerBootOptions): Promise<PlayerHand
     // no session yet to keep alive. Skipped, the compiles only moved to the first live frames, where the host's
     // silence watchdog closes a peer that stalls.
     const first = started++ === 0;
+    if (ready && !first && !hold) {
+      // Built ahead, its meshes up: the switch is what the player sees, so it starts now. No shader sweep, whose frames
+      // draw everything at every level of detail where the player is looking: the pipelines the game recorded were
+      // built at boot, and anything else builds as it is first drawn.
+      onProgress?.(0.9, 'Starting');
+      scene.start();
+      options.onSceneStarted?.(entry.name);
+      return;
+    }
     await prepareForStart(scene, first, onProgress);
     onProgress?.(0.9, 'Starting');
     if (hold) return () => { scene.start(); options.onSceneStarted?.(entry.name); };
@@ -456,18 +486,57 @@ export async function bootPlayer(options: PlayerBootOptions): Promise<PlayerHand
     options.onSceneStarted?.(entry.name);
   };
 
+  /**
+   * Build scene `id` without entering it (Game.preloadScene): read and parsed as startScene would, then its meshes
+   * uploaded a few milliseconds a frame, all while the running scene plays on.
+   */
+  const prepareScene = async (id: string, prep: { onProgress?: LoadProgressListener; signal: AbortSignal }): Promise<PreparedScene | null> => {
+    if (!table[id]) return null;
+    const { onProgress, signal } = prep;
+    const stage = async (fraction: number, name: string) => { onProgress?.(fraction * 0.7, name); await nextFrame(); };
+    // Sliced: a preload runs while the game plays, so no step of it may hold a frame up for long.
+    const built = await buildGameScene(content, id, stage, json => options.prepareScene?.(json), { signal, sliced: true });
+    if (!built) return null;
+    const { scene } = built;
+    preparedBakes.set(scene, built.giBakeIds);
+    let disposed = false;
+    const prepared: PreparedScene = {
+      id,
+      scene,
+      dispose: () => {
+        if (disposed) return;
+        disposed = true;
+        const bakes = preparedBakes.get(scene) ?? [];
+        preparedBakes.delete(scene);
+        scene.dispose();
+        dropUnusedBakes(bakes);
+      },
+    };
+    if (signal.aborted) { prepared.dispose(); return null; }
+    await uploadSceneMeshes(scene, {
+      signal,
+      onProgress: (done, total) => onProgress?.(0.7 + 0.3 * (total > 0 ? done / total : 1), 'Uploading models'),
+    });
+    if (signal.aborted) { prepared.dispose(); return null; }
+    return prepared;
+  };
+
   setGameHost({
-    loadScene: (nameOrId: string, loadOptions?: { onProgress?: LoadProgressListener }) => {
+    loadScene: (nameOrId: string, loadOptions?: { onProgress?: LoadProgressListener; prepared?: PreparedScene }) => {
       const id = resolve(nameOrId);
-      if (!id) { Logger.warn(`loadScene: unknown scene "${nameOrId}"`, 'Player'); return; }
+      const ready = loadOptions?.prepared;
+      if (!id) { ready?.dispose(); Logger.warn(`loadScene: unknown scene "${nameOrId}"`, 'Player'); return; }
       engine.physics.clear();
       // Held keys and in-flight gestures only — NOT the map. Un-binding the game between scenes would
       // leave the next one dead.
       engine.input.resetState();
-      return startScene(id, loadOptions?.onProgress).then(() => {}, fail);
+      if (ready && ready.id !== id) ready.dispose();
+      return startScene(id, loadOptions?.onProgress, undefined, undefined, ready?.id === id ? ready : undefined).then(() => {}, fail);
     },
     currentSceneName: () => table[currentId]?.name ?? '',
     sceneNames: () => Object.values(table).map(s => s.name),
+    resolveScene: (nameOrId: string) => resolve(nameOrId) ?? null,
+    prepareScene,
   });
 
   const scriptCount = Object.keys((window as any).CLEO_GAME_SCRIPTS || {}).length;

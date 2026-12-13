@@ -22,7 +22,9 @@ import { describeChange, logDirtyMark, logDirtyClear, logDirtySkip } from "../ut
 import { isEditorOwnedChange } from "../utils/editorOwned";
 import { ensureTranslatorFor, prepareSceneShaders, engineShaderProgress, ensureScenePrograms, sceneProgramSource, type CountedShaders, type SpawnableSource, type EffectSource } from "../utils/sceneShaders";
 import { setUITheme, setUIStrings, setUIHostLocale, resetScriptModules, addScriptModuleSources, nextFrame, ForceFieldNode, setMovieRender, engineEventBus, parseRuntimeScene, setSaveStore, resetSaveSession, beginSaveSessionFrom, particleCopiesOf, precompileTemplateScripts, effectsNamedIn } from "cleo";
-import type { SaveDocument, AnimationStateMachine } from "cleo";
+import type { SaveDocument, AnimationStateMachine, PreparedScene } from "cleo";
+import { SharedGeometry, adoptResidentMeshes, uploadSceneMeshes, parseRuntimeSceneSliced } from "cleo";
+import { keyPlayGeometry } from "../utils/playGeometryKeys";
 import { playSaveStore, type PlaySavesConfig } from "./saves/playSaves";
 import { dimensionLookPatch, overlayDimensionOf } from "../utils/sceneDimension";
 import { bringAutoloads, clearAutoloads, CleoEngine, Scene, InputSystem, DEFAULT_INPUT_MAP, parseInputMap, cloneInputMap, Model, Geometry, Material, TerrainMaterial, FOLIAGE_STARTER, Terrain, allTerrainFoliageRules, Node, ModelNode, CameraNode, AnimatedModel, TextureManager, AudioManager, Logger, Loader, buildBoneMapping, mappingReport, retargetAnimation, describeRetarget, setGameHost, registerTemplates, registerAssetTable, disposeModelSubtree, foliageRuleKey, assetGraph, assetKey, markEditorOwned, isEditorOwnedName, LandscapeNode, UIRootNode, isUINodeType } from "cleo";
@@ -8460,7 +8462,13 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     try { scene.dispose(); } catch (e) { Logger.error(`Failed to release the play scene: ${e}`, 'Studio'); }
   };
 
-  const buildPlayScene = async (): Promise<Scene> => {
+  /** How a play scene built while the game plays (Game.preloadScene) is built: a few milliseconds a frame. */
+  type PlaySceneSlicing = { signal: AbortSignal };
+
+  const buildPlayScene = async (): Promise<Scene> => (await buildPlaySceneCore())!;
+
+  /** buildPlayScene; with `sliced`, a few milliseconds a frame, and null once `sliced.signal` aborts. */
+  const buildPlaySceneCore = async (sliced?: PlaySceneSlicing): Promise<Scene | null> => {
     // useCache: true — textures already live in TextureManager for in-Studio play, so skip re-embedding.
     const json = await buildGameData({
       scene: editorSceneRef.current,
@@ -8489,7 +8497,12 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     addScriptModuleSources(json.modules);
     // Through the save session, keyed by the scene's id: coming back to it (or loading a save made in it)
     // puts its Saved nodes and @save fields back as it is built.
-    parseRuntimeScene(newScene, json, playEntrySceneIdRef.current || null, true);
+    if (sliced) {
+      if (!await parseRuntimeSceneSliced(newScene, json, playEntrySceneIdRef.current || null, true, { signal: sliced.signal })) {
+        newScene.dispose();
+        return null;
+      }
+    } else parseRuntimeScene(newScene, json, playEntrySceneIdRef.current || null, true);
     return newScene;
   };
 
@@ -8498,12 +8511,17 @@ export function EngineProvider(props: { children: React.ReactNode }) {
   // re-resolved against the current libraries, then parsed with its scripts compiled. Comes with the
   // scene's render settings: the entry scene's as Play found them, any other's as saved.
   const buildPlaySceneById = async (id: string, onProgress?: LoadProgressListener):
-      Promise<{ scene: Scene, render: Partial<RenderSettings> | null }> => {
+      Promise<{ scene: Scene, render: Partial<RenderSettings> | null }> => (await buildPlaySceneByIdCore(id, onProgress))!;
+
+  /** buildPlaySceneById; with `sliced`, a few milliseconds a frame, and null once `sliced.signal` aborts. */
+  const buildPlaySceneByIdCore = async (id: string, onProgress?: LoadProgressListener, sliced?: PlaySceneSlicing):
+      Promise<{ scene: Scene, render: Partial<RenderSettings> | null } | null> => {
     // Each stage yields a frame so a loading screen's bar paints before the next one blocks.
     const stage = async (fraction: number, name: string) => { onProgress?.(fraction, name); await nextFrame(); };
     if (id === playEntrySceneIdRef.current) {
       await stage(0.2, 'Building the scene');
-      return { scene: await buildPlayScene(), render: playRenderRef.current };
+      const entry = await buildPlaySceneCore(sliced);
+      return entry ? { scene: entry, render: playRenderRef.current } : null;
     }
     await stage(0.1, 'Reading the scene');
     const data = await loadSceneData(id);
@@ -8518,7 +8536,9 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     clone.scene = migrateScenePhysics(clone.scene, templatesRef.current);
     extractNodeState(clone.scene, maps);
     const tmp = new Scene();
-    tmp.parse({ scene: clone.scene, textures: [] }, true);
+    if (sliced) {
+      if (!await tmp.parseSliced({ scene: clone.scene, textures: [] }, true, { signal: sliced.signal })) { tmp.dispose(); return null; }
+    } else tmp.parse({ scene: clone.scene, textures: [] }, true);
     resyncScene(tmp, maps, currentLibs(), data.assetHashes, data.assetHashVersion, rebuiltCopies);
     await stage(0.5, 'Preparing scripts and models');
     const gd = await buildGameData({ scene: tmp, scripts: maps.scripts, scriptAssets: scriptAssetsRef.current, scriptPaths: scriptPathsRef.current, templates: templatesRef.current, materials: materialsRef.current, tilesets: tilesetsRef.current, models: modelsRef.current, animations: animationsRef.current, useCache: true });
@@ -8530,21 +8550,27 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     registerTemplates(gd.templates);
     registerAssetTable(gd.assets);
     addScriptModuleSources(gd.modules); // adds what is new; an already-evaluated module keeps its state
-    parseRuntimeScene(scene, gd, id, true); // gd injects scripts into nodes → compiled here
+    // gd injects scripts into nodes → compiled here
+    if (sliced) {
+      if (!await parseRuntimeSceneSliced(scene, gd, id, true, { signal: sliced.signal })) { scene.dispose(); return null; }
+    } else parseRuntimeScene(scene, gd, id, true);
     // From the project's record: a scene saved before the engine knew its dimension does not carry it.
     scene.dimension = dimensionOfScene(id);
     return { scene, render: data.config?.render ?? null };
   };
 
   // Runtime scene switch (Game.loadScene from a script). Swaps the engine's scene, resetting UI/physics/
-  // input for the new scene — the editor-play counterpart of the player's loadScene.
-  const playLoadScene = async (nameOrId: string, onProgress?: LoadProgressListener): Promise<void> => {
+  // input for the new scene — the editor-play counterpart of the player's loadScene. With `ready` (a scene
+  // preparePlayScene built ahead), enters that instead of building, and starts it at once.
+  const playLoadScene = async (nameOrId: string, onProgress?: LoadProgressListener, ready?: PreparedScene): Promise<void> => {
     const instance = instanceRef.current;
-    if (!instance || !startedRef.current) return;
-    const meta = projectMetaRef.current;
-    const target = meta?.scenes.find(s => s.id === nameOrId) ?? meta?.scenes.find(s => s.name === nameOrId);
-    if (!target) { Logger.warn(`loadScene: no scene "${nameOrId}"`, 'Studio'); return; }
-    const { scene, render } = await buildPlaySceneById(target.id, onProgress);
+    if (!instance || !startedRef.current) { ready?.dispose(); return; }
+    const target = playSceneEntry(nameOrId);
+    if (!target) { ready?.dispose(); Logger.warn(`loadScene: no scene "${nameOrId}"`, 'Studio'); return; }
+    if (ready && ready.id !== target.id) { ready.dispose(); ready = undefined; }
+    const { scene, render } = ready
+      ? { scene: ready.scene, render: (ready as PlayPreparedScene).render ?? null }
+      : await buildPlaySceneById(target.id, onProgress);
     onProgress?.(0.9, 'Starting');
     // A simulation keeps watching through the Studio camera across a runtime scene switch.
     if (isSimulatingRef.current) carryEditorCamera(instance.scene, scene);
@@ -8566,6 +8592,8 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     instance.isPaused = false;
     // The new play scene starts with no runtime debug helpers; rebuild them for it (isPlayMode is
     // already true, so the reconcile effect won't re-fire on its own).
+    // Static models by their geometry's content: what two live scenes both place is built and uploaded once.
+    keyPlayGeometry(json.scene);
     eventEmitter.current.emit('DEBUG_VISIBILITY_CHANGED');
     // Resolved once it has STARTED, which is what Game.loadScene promises its caller.
     await new Promise<void>(resolve => setTimeout(() => { instance.scene.start(); resolve(); }, 50));
@@ -8573,8 +8601,8 @@ export function EngineProvider(props: { children: React.ReactNode }) {
 
   const installGameHost = () => {
     setGameHost({
-      loadScene: (nameOrId: string, options?: { onProgress?: LoadProgressListener }) =>
-        playLoadScene(nameOrId, options?.onProgress),
+      loadScene: (nameOrId: string, options?: { onProgress?: LoadProgressListener; prepared?: PreparedScene }) =>
+        playLoadScene(nameOrId, options?.onProgress, options?.prepared),
       currentSceneName: () => projectMetaRef.current?.scenes.find(s => s.id === currentPlaySceneIdRef.current)?.name ?? '',
       sceneNames: () => (projectMetaRef.current?.scenes ?? []).map(s => s.name),
     });
@@ -8615,6 +8643,8 @@ export function EngineProvider(props: { children: React.ReactNode }) {
       to.addNode(cam);
     });
     to.setActiveCamera(cam);
+    // Static models by their geometry's content: what two live scenes both place is built and uploaded once.
+    keyPlayGeometry(gd.scene);
   };
   /** Bring the Studio camera home from whatever play scene Simulate left it in, and re-pin it. */
   const recallEditorCamera = (from: Scene | null | undefined) => {
@@ -8622,6 +8652,40 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     if (!editor) return;
     if (from && from !== editor) carryEditorCamera(from, editor);
     withoutDirty(() => ensureEditorCamera(editor));
+  };
+
+  /** The project's scene `nameOrId` names (its id or its name), if any. */
+  const playSceneEntry = (nameOrId: string) => {
+    const meta = projectMetaRef.current;
+    return meta?.scenes.find(s => s.id === nameOrId) ?? meta?.scenes.find(s => s.name === nameOrId);
+  };
+
+  /** A play scene built ahead of time (Game.preloadScene), with the render settings it is entered with. */
+  type PlayPreparedScene = PreparedScene & { render: Partial<RenderSettings> | null };
+
+  /**
+   * Build scene `id` without entering it (Game.preloadScene): as a switch would, then its meshes uploaded a few
+   * milliseconds a frame, while the running scene plays on.
+   */
+  const preparePlayScene = async (id: string, prep: { onProgress?: LoadProgressListener; signal: AbortSignal }): Promise<PreparedScene | null> => {
+    if (!playSceneEntry(id)) return null;
+    const { onProgress, signal } = prep;
+    const built = await buildPlaySceneByIdCore(id, (fraction, stage) => onProgress?.(fraction * 0.7, stage), { signal });
+    if (!built) return null;
+    const { scene, render } = built;
+    let disposed = false;
+    const prepared: PlayPreparedScene = {
+      id, scene, render,
+      dispose: () => { if (!disposed) { disposed = true; scene.dispose(); } },
+    };
+    // Play stopped while it built (Stop lets go of every preload, but not of a build still under way).
+    if (signal.aborted || !startedRef.current) { prepared.dispose(); return null; }
+    await uploadSceneMeshes(scene, {
+      signal,
+      onProgress: (done, total) => onProgress?.(0.7 + 0.3 * (total > 0 ? done / total : 1), 'Uploading models'),
+    });
+    if (signal.aborted || !startedRef.current) { prepared.dispose(); return null; }
+    return prepared;
   };
 
   const startPlay = () => startSession(false);
@@ -8645,6 +8709,8 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     // A scene not saved into the project's list yet still plays: it is the one on screen.
     const scenes = listed.some(s => s.id === openId) ? listed : [...listed, { id: openId, name: 'Scene' } as SceneMeta];
     // The game's name and version, which its loading screens show as the published game's would.
+    // What it shares with the scene being left takes the mesh that scene uploaded, before that scene goes.
+    adoptResidentMeshes(scene.root);
     const projectName = (await loadProjects().catch(() => [])).find(p => p.id === activeProjectId())?.name ?? '';
     const settings = projectSettingsRef.current;
     const game = { name: resolveGameName(settings, projectName) || 'Cleo Game', version: settings.identity.version, appId: '' };
@@ -8655,6 +8721,8 @@ export function EngineProvider(props: { children: React.ReactNode }) {
       liveDimension: dimensionOfScene(openId),
       settings: instance.renderer.getRenderSettings(),
       input: inputMap,
+    // Built ahead: the switch is what the player sees, so it starts now.
+    if (ready) { instance.scene.start(); return; }
       audio: audioSettings,
       projectSettings: settings,
       pipelines: instance.renderer.pipelineRecipes(),
@@ -8665,6 +8733,8 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     // The game window saves where in-Studio Play does (the project's Play saves), and may start from one.
     const playSaves: PlaySavesConfig = { namespace: activeProjectId(), ...(options.fromSlot ? { fromSlot: options.fromSlot } : {}) };
     data.config = { ...(data.config ?? {}), playSaves };
+      resolveScene: (nameOrId: string) => playSceneEntry(nameOrId)?.id ?? null,
+      prepareScene: preparePlayScene,
     return data;
   };
   const startMovieSession = () => new Promise<Scene | null>(resolve => { void startSession(false, resolve); });
@@ -8910,6 +8980,9 @@ export function EngineProvider(props: { children: React.ReactNode }) {
   const playingInBrowser = isPlayMode && !isSimulating && !getShellBridge();
   const blocksUnload = hasUnsavedWork || playingInBrowser;
   useEffect(() => {
+    // Every play scene is gone (setGameHost(null) let go of the preloaded ones): whatever geometry a script's
+    // removed-but-never-disposed model still held goes with them.
+    SharedGeometry.clear();
     if (!blocksUnload) return;
     const handler = (e: BeforeUnloadEvent) => {
       // Stand down for a reload Studio asked for: it has already put the same question in a dialog

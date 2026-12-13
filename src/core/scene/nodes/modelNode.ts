@@ -3,6 +3,7 @@ import { MorphState, MorphWeights } from "../../../animation/morphState";
 import { morphBoundsGrowth } from "../../../animation/morphTargets";
 import { AnimationMapping, AnimationStateMachine, Animator } from "../../../animation/animator";
 import { Model, submeshOfTriangle, type Submesh } from "../../../graphics/model";
+import type { Mesh } from "../../../graphics/mesh";
 import { drawRanges, rangeBounds } from "../../../graphics/modelSplit";
 import { ShaderManager } from "../../../graphics/systems/shaderManager";
 import { geometryAttributesFor } from '../../../graphics/rhi/vertexLayouts';
@@ -139,9 +140,14 @@ export class ModelNode extends Node {
 
         const geometry = this._model.geometry;
         this._vertexAttributes = attributes;
-        this._model.mesh.create(geometry.getData(attributes), geometry.vertexCount, geometry.indices);
-        // The lightmap uvs in a buffer of their own (Mesh.lightmapBuffer): read by the static G-buffer only.
-        this._model.mesh.setLightmapUVs(geometry.hasLightmapUVs ? geometry.lightmapUVs : null);
+        const upload = (mesh: Mesh) => {
+            mesh.create(geometry.getData(attributes), geometry.vertexCount, geometry.indices);
+            // The lightmap uvs in a buffer of their own (Mesh.lightmapBuffer): read by the static G-buffer only.
+            mesh.setLightmapUVs(geometry.hasLightmapUVs ? geometry.lightmapUVs : null);
+        };
+        // A shared geometry (SharedGeometry) is uploaded once per vertex layout, by the first model to draw it.
+        const model = this._model;
+        if (!(model instanceof Model && model.bindSharedMesh(attributes.join(','), upload))) upload(model.mesh);
         this._initialized = true;
         this._initializedType = this._model.material.type;
         this._initializedGeometry = this._model.geometryVersion;

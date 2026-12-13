@@ -3,7 +3,7 @@
 
 export { SaveGame, setSaveStore, getSaveStore } from './saveGame';
 export type { SaveOptions, LoadOptions, SaveStoreOptions } from './saveGame';
-export { parseRuntimeScene, resetSaveSession, beginSaveSessionFrom, captureOutgoing, sessionPlayTime } from './session';
+export { parseRuntimeScene, parseRuntimeSceneSliced, resetSaveSession, beginSaveSessionFrom, captureOutgoing, sessionPlayTime } from './session';
 export { captureScene } from './capture';
 export {
     createMemorySaveStore, createIndexedDbSaveStore, createBridgeSaveStore, createTextSaveStore, SAVES_CHANNEL,

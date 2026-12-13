@@ -3,6 +3,7 @@ import { Material } from './material';
 import { Geometry } from '../core/geometry';
 import type { ImportTransform } from './utils/gltfLoader';
 import { Logger } from '../core/logger';
+import { SharedGeometry } from './sharedGeometry';
 
 interface FromPathptions {
     filePaths: string[];
@@ -91,7 +92,13 @@ export class Model {
     private _geometry: Geometry;
     // Bumped on every swap; `ModelNode` compares it to decide whether the upload is still valid.
     private _geometryVersion: number = 0;
-    private readonly  _mesh: Mesh;
+    // Its own, or, for a model whose geometry is shared (`_sharedKey`), the mesh every model drawing that geometry in
+    // the same vertex layout uses (bindSharedMesh).
+    private _mesh: Mesh;
+    /** The key the geometry is shared under (SharedGeometry), or null when the geometry is this model's own. */
+    private _sharedKey: string | null = null;
+    /** The vertex layout of the shared mesh this model holds, or null when it holds none. */
+    private _sharedLayout: string | null = null;
     // One material per submesh; `material` is the get/set alias for `materials[0]`.
     private _materials: Material[];
     // Index ranges parallel to `_materials`, empty when the model is one whole-buffer draw. All parts
@@ -145,14 +152,23 @@ export class Model {
     }
 
     public static parse(data: any): Model {
-        const geometry = parseGeometry(data.geometry);
+        // A `geometryKey` (a host that knows two models draw the same geometry: SharedGeometry) takes the geometry
+        // every live model with that key uses, so a scene placing an asset another live scene has reads and uploads
+        // nothing. The arrays beside it, when the JSON carries them too, are what the first one is built from.
+        const key = typeof data.geometryKey === 'string' && data.geometryKey ? data.geometryKey : null;
+        const shared = key ? SharedGeometry.acquire(key, data.geometry ? () => parseGeometry(data.geometry) : undefined) : null;
+        if (key && !shared && !data.geometry)
+            Logger.error(`Model: geometry '${key}' is neither resident nor in the scene data; the model is drawn empty.`, 'Model');
+        const geometry = shared ?? parseGeometry(data.geometry ?? {});
 
         // Both shapes must read: `materials`/`submeshes` is the multi-material form, `material` the single one.
         const materials = Array.isArray(data.materials) && data.materials.length
             ? data.materials.map((m: any) => Material.parse(m))
             : [Material.parse(data.material)];
 
-        return new Model(geometry, materials, Array.isArray(data.submeshes) ? data.submeshes : []);
+        const model = new Model(geometry, materials, Array.isArray(data.submeshes) ? data.submeshes : []);
+        if (shared) model._sharedKey = key;
+        return model;
     }
 
     public serialize(): any {
@@ -171,6 +187,39 @@ export class Model {
     public get geometry(): Geometry { return this._geometry; }
     /** Identity of the current geometry, for `ModelNode`'s re-upload check. */
     public get geometryVersion(): number { return this._geometryVersion; }
+    /** The key this model's geometry is shared under (see SharedGeometry), or null when it is the model's own. */
+    public get sharedGeometryKey(): string | null { return this._sharedKey; }
+
+    /**
+     * For a model whose geometry is shared: draw with the mesh every model of that geometry uses in vertex layout
+     * `layout`, which `upload` fills the first time (no model had it in that layout yet). False, binding nothing, for
+     * a model whose geometry is its own. ModelNode.initializeModel calls it in place of uploading.
+     */
+    public bindSharedMesh(layout: string, upload: (mesh: Mesh) => void): boolean {
+        const key = this._sharedKey;
+        if (key === null) return false;
+        if (this._sharedLayout === layout) return true;
+        const mesh = SharedGeometry.acquireMesh(key, layout, () => { const m = new Mesh(); upload(m); return m; });
+        // Its own mesh was never uploaded (a shared model never draws with it), or it is another layout's.
+        if (this._sharedLayout !== null) SharedGeometry.releaseMesh(key, this._sharedLayout);
+        else this._mesh.dispose();
+        this._mesh = mesh;
+        this._sharedLayout = layout;
+        return true;
+    }
+
+    /** Let go of the shared geometry and mesh, leaving the model an empty mesh of its own. */
+    private _leaveShared(): void {
+        const key = this._sharedKey;
+        if (key === null) return;
+        if (this._sharedLayout !== null) {
+            SharedGeometry.releaseMesh(key, this._sharedLayout);
+            this._sharedLayout = null;
+            this._mesh = new Mesh();
+        }
+        this._sharedKey = null;
+        SharedGeometry.release(key);
+    }
 
 
     /**
@@ -190,6 +239,8 @@ export class Model {
      */
     public setGeometry(geometry: Geometry): void {
         if (this._geometry === geometry) return;
+        // A shared geometry is not this model's to swap: it takes a mesh of its own from here on.
+        this._leaveShared();
         this._geometry = geometry;
         this._geometryVersion++;
     }
@@ -204,8 +255,11 @@ export class Model {
      * deliberately NOT wired into `Node.removeChild`: re-parenting goes through that too, and foliage
      * prototypes and terrain chunks share meshes, so an over-eager call renders geometry invisible with
      * no error at all. Safe to call twice.
+     *
+     * A model whose geometry is shared lets go of it instead: the mesh is destroyed with the last model drawing it.
      */
     public dispose(): void {
+        this._leaveShared();
         this._mesh.dispose();
     }
 

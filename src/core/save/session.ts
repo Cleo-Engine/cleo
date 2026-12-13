@@ -99,6 +99,22 @@ export function captureOutgoing(sceneName?: string): void {
     catch (e) { Logger.error(`Save: could not record scene "${sceneName ?? scene.saveState.key}" before leaving it: ${(e as Error)?.message ?? e}`, 'Save'); }
 }
 
+/** The session, and its memory of the scene's key, each runtime scene was built from (see sceneMemoryIsCurrent). */
+const builtFrom = new WeakMap<Scene, { session: SaveSession; memory: SceneMemory | null }>();
+
+/**
+ * Whether `scene` was built from what the session remembers of it NOW. A scene built ahead of time (Game.preloadScene)
+ * took its key's memory as it was then: leaving that scene since, loading a save or starting a new game makes it a
+ * scene the player would not come back to, and it must be built again. True for a scene not built through the
+ * session.
+ */
+export function sceneMemoryIsCurrent(scene: Scene): boolean {
+    const from = builtFrom.get(scene);
+    if (!from) return true;
+    const key = scene.saveState.key;
+    return from.session === session && from.memory === (key ? session.scenes.get(key) ?? null : null);
+}
+
 /**
  * Parse `json` (a scene: `{ scene, textures }`) into `scene` the way a running game must: with the session's
  * memory for `sceneKey` written in before the parse and applied after it. Every host builds its runtime
@@ -108,15 +124,41 @@ export function captureOutgoing(sceneName?: string): void {
  * parse a fresh copy per visit).
  */
 export function parseRuntimeScene(scene: Scene, json: { scene: any; textures?: any }, sceneKey: string | null, useCache: boolean = false): void {
+    const prepared = beforeRuntimeParse(scene, json, sceneKey);
+    scene.parse(json, useCache);
+    afterRuntimeParse(scene, prepared);
+}
+
+/**
+ * {@link parseRuntimeScene} through Scene.parseSliced: a few milliseconds a frame, for a scene built while another
+ * plays (Game.preloadScene). Resolves false, the scene half built (dispose it), when `options.signal` aborts.
+ */
+export async function parseRuntimeSceneSliced(scene: Scene, json: { scene: any; textures?: any }, sceneKey: string | null,
+                                              useCache: boolean = false,
+                                              options: Parameters<Scene['parseSliced']>[2] = {}): Promise<boolean> {
+    const prepared = beforeRuntimeParse(scene, json, sceneKey);
+    if (!await scene.parseSliced(json, useCache, options)) return false;
+    afterRuntimeParse(scene, prepared);
+    return true;
+}
+
+type RuntimeParse = { mem: SceneMemory | null; index: ReturnType<typeof indexNodeJson> | null; plan: ReturnType<typeof patchSceneJson> | null };
+
+/** The session's memory for `sceneKey` written into `json` before the parse. */
+function beforeRuntimeParse(scene: Scene, json: { scene: any }, sceneKey: string | null): RuntimeParse {
     const st = scene.saveState;
     st.key = sceneKey;
     const mem = sceneKey ? session.scenes.get(sceneKey) ?? null : null;
     // The authored tree's index, taken BEFORE the patch prunes it: paths are authored paths.
     const index = mem && json?.scene ? indexNodeJson(json.scene) : null;
     const plan = mem && index ? patchSceneJson(mem, index) : null;
+    builtFrom.set(scene, { session, memory: mem });
+    return { mem, index, plan };
+}
 
-    scene.parse(json, useCache);
-
+/** And applied to the built scene after it. */
+function afterRuntimeParse(scene: Scene, { mem, index, plan }: RuntimeParse): void {
+    const st = scene.saveState;
     const root = scene.root;
     for (const node of st.participants) {
         const path = index ? (index.pathOf.get(index.byId.get(node.id)) ?? livePathOf(root, node)) : livePathOf(root, node);

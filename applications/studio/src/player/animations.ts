@@ -125,6 +125,14 @@ function resolveFor(
  * Returns immediately when the data carries no shared animations.
  */
 export function attachSharedAnimations(scene: Scene, data: PublishedAnimations): void {
+  for (const _ of attachSharedAnimationSteps(scene, data)) { /* all at once */ }
+}
+
+/**
+ * {@link attachSharedAnimations}, one step per model whose clips it retargets: what a scene built while another plays
+ * (Game.preloadScene) runs between frames.
+ */
+export function* attachSharedAnimationSteps(scene: Scene, data: PublishedAnimations): Generator<void, void, void> {
   const assets = data.animations;
   const byModel = data.modelAnimations;
   if (!assets?.length || !byModel) return;
@@ -147,6 +155,7 @@ export function attachSharedAnimations(scene: Scene, data: PublishedAnimations):
     if (!clips) {
       clips = resolveFor(modelId, model.skin as Skin, data, assetById);
       perModel.set(modelId, clips);
+      yield;
     }
     for (const clip of clips) model.addAnimation({ ...clip });
     attached++;

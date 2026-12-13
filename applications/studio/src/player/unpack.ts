@@ -210,11 +210,32 @@ export function unpackGameBin(buffer: ArrayBuffer): UnpackedGame {
   return { manifest, textures, sounds, giBakes, geometryFor, chunkBytes, chunkFloats };
 }
 
-function inflateModelJson(model: any, game: ChunkLookup): void {
+/**
+ * Geometry shared by key with every scene alive at once (the engine's SharedGeometry), as a scene build sees it:
+ * what is resident needs no reading, and what is read is handed over once per key rather than put in each model.
+ */
+export interface SharedGeometrySink {
+  /** Whether `key`'s geometry is resident already. */
+  resident(key: string): boolean;
+  /** The arrays read for `key`, for the first model that takes it. */
+  provide(key: string, geometry: GeometryArrays): void;
+}
+
+function inflateModelJson(model: any, game: ChunkLookup, shared?: SharedGeometrySink): void {
   if (!model || typeof model !== 'object') return;
   if (typeof model.geometryRef === 'string') {
-    const geometry = game.geometryFor(model.geometryRef);
-    if (geometry) model.geometry = geometry;
+    const key = typeof model.geometryKey === 'string' ? model.geometryKey : null;
+    if (key && shared) {
+      // Keyed (see keySharedModels): the model takes the geometry by key; read only when no live scene has it.
+      if (!shared.resident(key)) {
+        const geometry = game.geometryFor(model.geometryRef);
+        if (geometry) shared.provide(key, geometry);
+      }
+    } else {
+      const geometry = game.geometryFor(model.geometryRef);
+      if (geometry) model.geometry = geometry;
+      delete model.geometryKey;
+    }
     delete model.geometryRef;
   }
   // The skinned half — see internModelJson in publish/pack.ts, which the two must always mirror.
@@ -236,10 +257,38 @@ function inflateFoliageSource(src: any, game: ChunkLookup): void {
   for (const l of (src.lods ?? [])) for (const m of (l?.models ?? [])) inflateModelJson(m, game);
 }
 
-/** Replace every `model.geometryRef` in a scene tree with the arrays it points at, in place. */
-export function inflateSceneGeometry(node: any, game: ChunkLookup): void {
+/**
+ * Whether a model's JSON is a STATIC model's (Model, not AnimatedModel; ModelNode.parse decides the same way): the
+ * only kind whose geometry and mesh may be shared, having no per-placement state on its mesh.
+ */
+function isStaticModelJson(model: any): boolean {
+  return !!model && typeof model === 'object' && !model.skin && !model.animations && !model.jointIndices && !model.jointIndicesChunk;
+}
+
+/**
+ * Key the static models of a scene tree by their geometry (`model.geometryKey`, the game file's geometry id, which the
+ * packer dedupes by content), in place: models that draw the same geometry, in this scene or in any other alive at
+ * the same time, then share it. Returns the keys. Only Model nodes' own models: foliage, instanced and skinned models
+ * keep geometry of their own.
+ */
+export function keySharedModels(node: any, out: Set<string> = new Set()): Set<string> {
+  if (!node || typeof node !== 'object') return out;
+  const model = node.model;
+  if (node.type === 'model' && isStaticModelJson(model) && typeof model.geometryRef === 'string') {
+    model.geometryKey = model.geometryRef;
+    out.add(model.geometryRef);
+  }
+  for (const child of (node.children ?? [])) keySharedModels(child, out);
+  return out;
+}
+
+/**
+ * Replace every `model.geometryRef` in a scene tree with the arrays it points at, in place. With `shared`, a keyed
+ * model (keySharedModels) gets no arrays: its key's geometry goes to `shared` instead, once, when not resident.
+ */
+export function inflateSceneGeometry(node: any, game: ChunkLookup, shared?: SharedGeometrySink): void {
   if (!node || typeof node !== 'object') return;
-  inflateModelJson(node.model, game);
+  inflateModelJson(node.model, game, shared);
 
   const terrain = node.terrain;
   if (terrain) {
@@ -249,7 +298,7 @@ export function inflateSceneGeometry(node: any, game: ChunkLookup): void {
   // An Instanced Model's flattened model, interned by pack as a foliage source.
   inflateFoliageSource(node.instancedModel?.prototype, game);
 
-  for (const child of (node.children ?? [])) inflateSceneGeometry(child, game);
+  for (const child of (node.children ?? [])) inflateSceneGeometry(child, game, shared);
 }
 
 /**
@@ -333,9 +382,11 @@ function addRef(out: ChunkRef[], ref: unknown): void {
 }
 
 /** Mirrors inflateModelJson: the geometry a `geometryRef` names, and the skinned half's chunks. */
-function collectModel(model: any, manifest: PackManifest, out: ChunkRef[]): void {
+function collectModel(model: any, manifest: PackManifest, out: ChunkRef[], resident?: (key: string) => boolean): void {
   if (!model || typeof model !== 'object') return;
-  if (typeof model.geometryRef === 'string') {
+  // A keyed model whose geometry a live scene has already: nothing to read.
+  const skip = typeof model.geometryKey === 'string' && !!resident?.(model.geometryKey);
+  if (typeof model.geometryRef === 'string' && !skip) {
     const packed = manifest.geometries?.[model.geometryRef];
     if (packed) {
       for (const name of ATTRS) addRef(out, packed[name]);
@@ -358,12 +409,16 @@ function collectFoliageSource(src: any, manifest: PackManifest, out: ChunkRef[])
  * plus the GI bakes its volumes load. `data: false` leaves out the landscape and tilemap payloads (a
  * template is inflated for its geometry only, as boot always has).
  */
-export function collectSceneRefs(node: any, manifest: PackManifest, options: { data?: boolean } = {}): SceneRefs {
+export function collectSceneRefs(node: any, manifest: PackManifest, options: {
+  data?: boolean;
+  /** Whether a keyed model's geometry is resident (see SharedGeometrySink): its chunks are then left unread. */
+  resident?: (key: string) => boolean;
+} = {}): SceneRefs {
   const data = options.data !== false;
   const refs: SceneRefs = { chunks: [], giBakeIds: [] };
   const walk = (n: any) => {
     if (!n || typeof n !== 'object') return;
-    collectModel(n.model, manifest, refs.chunks);
+    collectModel(n.model, manifest, refs.chunks, options.resident);
     const terrain = n.terrain;
     if (terrain) {
       for (const f of (terrain.foliage ?? [])) collectFoliageSource(f, manifest, refs.chunks);

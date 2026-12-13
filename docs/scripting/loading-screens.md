@@ -20,7 +20,8 @@ There are three ways to change it, and they stack:
   compiling the shaders, the textures, then building the first scene.
 - **A scene switch's screen** covers the game's view while `Game.loadScene` runs with `loadingScreen` set (see
   [Scene and game](scene-and-game.md#the-game-facade)). A load's `title` shows under the heading, in place of the
-  game's name.
+  game's name. A scene `Game.preloadScene` has ready is entered with no screen. One still being preloaded shows
+  the screen until it is ready (see [Preloading the next scene](scene-and-game.md#preloading-the-next-scene)).
 
 Both are the same screen, so one style changes both. In Studio, Play in the viewport has no start-up, so it shows
 only the scene switches' screens; **Play in window** starts the way the published game does, splash and cards

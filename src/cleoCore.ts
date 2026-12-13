@@ -31,6 +31,7 @@ export { PROCESS_MODES } from "./core/scene/nodes/node";
 export { isEditorOnlyNode, markEditorOnly, isEditorOwnedNode, markEditorOwned, isEditorOwnedName, EDITOR_NODE_MARKERS } from "./core/scene/editorNodes";
 export type { NodeType } from "./core/scene/nodes/nodeType";
 export { ModelNode, disposeModelSubtree, setMorphs } from "./core/scene/nodes/modelNode";
+export { adoptResidentMeshes, uploadSceneMeshes } from "./core/scene/meshResidency";
 export { MorphState, MorphWeights, inBetweenGroups, isInBetweenName } from "./animation/morphState";
 export { MORPH_LOD } from "./graphics/render/morphs";
 export { parseCorrectives, turnAbout, correctiveWeight } from "./animation/correctives";
@@ -421,6 +422,7 @@ export type {
     RagdollProfile, RagdollPart, RagdollJoint, RagdollShape, RagdollJointType, RagdollLayout, RagdollLayoutPart,
 } from "./physics/ragdollProfile";
 export { Model, serializeGeometry, parseGeometry, submeshOfTriangle } from "./graphics/model";
+export { SharedGeometry, geometryContentKey, type SharedGeometryHold } from "./graphics/sharedGeometry";
 export type { Submesh } from "./graphics/model";
 export type { SelectedPart } from "./graphics/render/editorOverlays";
 export { AnimatedModel, morphOnlySkin, morphOnlyJoints, parseMorphDefaults, MORPH_ONLY_NODE } from "./animation/animatedModel";
@@ -672,7 +674,7 @@ export {
     CLEO_BRAND_FONT_FAMILY,
 } from "./core/screens/cleoLook";
 export type { ResolvedScreenLook, LookStyle } from "./core/screens/cleoLook";
-export type { GameHost, LoadProgressListener, LoadSceneOptions } from "./core/game";
+export type { GameHost, LoadProgressListener, LoadSceneOptions, PreloadSceneOptions, PreparedScene } from "./core/game";
 // Saving and loading game state: `SaveGame` for scripts; the store and runtime-scene parse for hosts.
 export * from "./core/save";
 export type { NodeSaveInfo } from "./core/scene/nodes/node";

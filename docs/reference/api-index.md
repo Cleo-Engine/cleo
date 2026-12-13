@@ -18,7 +18,7 @@ the same API your scripts are.
 | `CleoEngine` | The engine host: initialize, run, set the viewport and scene, pause. |
 | `Scene` | A node tree plus its systems. See [Scene and game](../scripting/scene-and-game.md). |
 | `InstantiateOptions` *(type)* | `{ parent?, name?, position?, rotation?, scale? }` for `scene.instantiate`. |
-| `Game`, `setGameHost`, `GameHost` *(type)* | The script-facing session facade: load a scene, pause, read time and gravity, read and update render settings. |
+| `Game`, `setGameHost`, `GameHost` *(type)* | The script-facing session facade: load or preload a scene, pause, read time and gravity, read and update render settings. |
 | `Camera` | The projection/view pair a `CameraNode` owns. |
 | `Geometry` | Mesh data and the primitive factories. |
 | `Node`, `NodeType` *(type)*, `MotionBlurMode` *(type)*, `SocketAttachment` *(type)* | The base node. `SocketAttachment` is what `node.attachToSocket` sets. |

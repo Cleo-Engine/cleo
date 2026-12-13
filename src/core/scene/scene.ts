@@ -37,6 +37,9 @@ import { SpriteNode } from "./nodes/spriteNode";
 import type { UINode } from "./nodes/ui/uiNode";
 import type { UIRootNode } from "./nodes/ui/uiRoot";
 import { parseNodeJson } from "./nodes/parseNodeJson";
+import { migrateLegacyPhysicsJson } from "./nodes/physicsLegacy";
+import { collectParseWork, nextParseFrame, type ParseJob } from "./parseWork";
+import { parseChild } from "./nodes/childParser";
 import { spawnScenePlayers } from "./nodes/playerSpawnNode";
 import { InputSystem } from "../../input/inputSystem";
 import { CharacterNode } from "./nodes/characterNode";
@@ -1688,15 +1691,114 @@ export class Scene {
     }
 
     public parse(json: any, useCache: boolean = false): void {
+        const newScene = this._beginParse(json);
+        // What node parses leave for once the tree is built (parseWork.ts), run right after it.
+        const jobs: ParseJob[] = [];
+        collectParseWork(jobs, () => Node.parse(newScene, json.scene));
+        for (const job of jobs) job();
+        this._endParse(json, useCache, newScene);
+    }
+
+    /**
+     * {@link parse}, a few milliseconds at a time (`budgetMs`, 4 by default), yielding a frame between: for a scene
+     * built while another plays (Game.preloadScene), which must never hold a frame up for long.
+     *
+     * The tree is parsed a subtree at a time, in order. A big plain group (a `node` with many descendants, no physics
+     * to migrate) is parsed on its own first and its children after, one by one, so one group of hundreds of props
+     * is not one long step; anything else (a model, a character, a collider) is parsed whole, as its parse may need
+     * its children. Then the work the nodes left for later (parseWork.ts: a landscape's chunks), likewise paced.
+     * The result is the scene {@link parse} builds.
+     *
+     * Resolves false, leaving the scene half built (dispose it), when `signal` aborts.
+     */
+    public async parseSliced(json: any, useCache: boolean = false, options: {
+        budgetMs?: number;
+        signal?: AbortSignal;
+        /** Resolves when the next slice may run. Default: the next animation frame. */
+        nextSlice?: () => Promise<void>;
+    } = {}): Promise<boolean> {
+        const budget = options.budgetMs ?? 4;
+        const signal = options.signal;
+        const nextSlice = options.nextSlice ?? nextParseFrame;
+        let sliceStart = performance.now();
+        /** Yield once this slice has used its budget. False once aborted. */
+        const pace = async (): Promise<boolean> => {
+            if (performance.now() - sliceStart >= budget) {
+                await nextSlice();
+                sliceStart = performance.now();
+            }
+            return !signal?.aborted;
+        };
+
+        const newScene = this._beginParse(json);
+        const jobs: ParseJob[] = [];
+        const rootJson = json.scene ?? {};
+        // The root is a plain node: parsed alone, its children after.
+        collectParseWork(jobs, () => Node.parse(newScene, { ...rootJson, children: [] }));
+        const root = newScene.getChildByName('root')[0] as Node | undefined;
+        if (!root) {
+            // Not a scene root (no node named 'root'): parsed whole, as parse would.
+            for (const child of [...newScene.children]) newScene.removeChild(child);
+            collectParseWork(jobs, () => Node.parse(newScene, rootJson));
+        } else {
+            const queue: { parent: Node; json: any }[] = (rootJson.children ?? []).map((c: any) => ({ parent: root, json: c }));
+            // Depth first, in order: a group's children come before its next sibling, as parse visits them.
+            while (queue.length) {
+                if (!await pace()) return false;
+                const { parent, json: child } = queue.shift()!;
+                if (Scene._parsesInParts(child)) {
+                    collectParseWork(jobs, () => parseChild(parent, { ...child, children: [] }));
+                    const group = parent.children[parent.children.length - 1];
+                    queue.unshift(...(child.children as any[]).map(c => ({ parent: group, json: c })));
+                } else {
+                    collectParseWork(jobs, () => parseChild(parent, child));
+                }
+            }
+        }
+        for (const job of jobs) {
+            if (!await pace()) return false;
+            job();
+        }
+        this._endParse(json, useCache, newScene);
+        return true;
+    }
+
+    /** Below this many nodes, a group is parsed whole by {@link parseSliced}. */
+    private static readonly SLICED_GROUP_NODES = 24;
+
+    /**
+     * Whether {@link parseSliced} may parse `json` on its own and its children after: a plain group (type `node`,
+     * no physics properties that migrate into other nodes, not a stand-in for a placed copy) big enough to be worth
+     * it. A plain node's parse needs nothing of its children: it attaches them as they come, then itself.
+     */
+    private static _parsesInParts(json: any): boolean {
+        if (!json || typeof json !== 'object' || !Array.isArray(json.children) || json.children.length === 0) return false;
+        if (json.type !== undefined && json.type !== 'node') return false;
+        if (json.instance || migrateLegacyPhysicsJson(json) !== json) return false;
+        let count = 0;
+        const stack: any[] = [json];
+        while (stack.length && count < Scene.SLICED_GROUP_NODES) {
+            const n = stack.pop();
+            count++;
+            if (Array.isArray(n?.children)) for (const c of n.children) stack.push(c);
+        }
+        return count >= Scene.SLICED_GROUP_NODES;
+    }
+
+    /** What every parse does before the tree: returns the holder the tree's root is parsed under. */
+    private _beginParse(json: any): Node {
         // The incoming tree replaces the old one wholesale, so a pin on a node of the outgoing tree is
         // stale. Hosts re-pin after parsing (Studio does so in ensureEditorCamera).
         this._pinnedCamera = null;
-        let newScene = new Node('root');
+        const newScene = new Node('root');
         newScene.scene = this;
         // Before the tree: a Trigger builds a 3D sensor or none (a 2D scene's are the 2D world's) as it parses.
         this.dimension = sceneDimensionOf(json.scene);
-        Node.parse(newScene, json.scene);
+        return newScene;
+    }
 
+    /** What every parse does once the tree is built under `newScene`. */
+    private _endParse(json: any, useCache: boolean, newScene: Node): void {
         // Absent means a pre-photometric save: recover the fill from the directional light that
         // used to carry it, and fall back to the default rather than to black.
         const ambient = json.scene?.ambientLight ?? legacyAmbientFromSceneJson(json);
