@@ -8,6 +8,18 @@ import { DEFAULT_SOUND_SETTINGS, parseSoundSettings } from "./soundSettings";
 import type { SoundSettings } from "./soundSettings";
 import { AudioRecorder, audioRecorder, setAudioRecorder } from "./movieAudio";
 import type { AudioLog } from "./movieAudio";
+import { audioNow } from "./sound";
+import { defaultAudioProjectSettings, parseAudioProjectSettings } from "./audioProjectSettings";
+import type { AudioProjectSettings } from "./audioProjectSettings";
+import { Environment } from "./environment";
+import { blendEnvironments, decayStep, environmentOf, ENVIRONMENT_SILENT } from "./reverbPresets";
+import type { EnvironmentParams } from "./reverbPresets";
+import type { Scene } from "../core/scene/scene";
+import { OneShots, type OneShotOptions } from "./oneShots";
+import { surfaceLibrary } from "./surfaces";
+import type { MusicPlayerHost } from "./music/musicPlayer";
+import { configureCaptions } from "./captionsApi";
+import { AudioClock } from "./audioClock";
 
 /**
  * The runtime registry of playable samples, and the audio stack's single entry point.
@@ -31,8 +43,47 @@ export class AudioManager {
     private readonly _listenerForward = vec3.fromValues(0, 0, -1);
     private readonly _listenerUp = vec3.fromValues(0, 1, 0);
     private _listenerSet = false;
+    /** The audio clock at the last {@link frame}, so several scenes driving it in one frame advance it once. */
+    private _lastFrame = -1;
+    /** Whether the game was paused at the last frame, and the voices that pause paused (sample id -> voice ids). */
+    private _gamePaused = false;
+    private readonly _pausedByGame = new Map<string, number[]>();
+    /** The place's reverb on the live context (environment.ts), made when first needed. */
+    private _environment: Environment | null = null;
+    /** Audio-clock time the environment fell silent (it leaves the graph a moment later), or -1. */
+    private _envSilentSince = -1;
+    /** The reverb the listener is in now (zones over the project default). */
+    private _place: EnvironmentParams = environmentOf({ preset: 'none' });
+    /** The snapshots zones lay over the mix now, by name, and at what weight. */
+    private _zoneOverlays = new Map<string, number>();
+    /** The environment last logged into a recording movie. */
+    private _recordedEnv: EnvironmentParams | null = null;
 
-    private constructor() { }
+    private constructor() {
+        // A bus added or removed can change where a sample's rack belongs: one on a missing bus plays on SFX until
+        // its bus exists, and one on a deleted bus moves to SFX.
+        this._mixer.onRoutesChanged(() => { for (const sound of this._sounds.values()) sound.rewire(); });
+        // Howler suspends the context 30 s after its last voice stops, counting only its own voices: music stems and
+        // stingers are buffer sources of their own, so a game whose only sound is music went silent half a minute in,
+        // its clock (and every beat and event on it) stopped with it.
+        Howler.autoSuspend = false;
+        // Howler's first Howl "unlocks" audio, and for old Mobile Safari it then throws its context away and makes a new
+        // one whenever the rate is not 44.1 kHz (howler.js `_unlockAudio`), which is every 48 kHz device (most PCs).
+        // Everything built on the old one (the mixer's buses, every rack, the clock) is then on a closed context, and
+        // the next sample's rack cannot connect to its bus ("cannot connect to an AudioNode belonging to a different
+        // audio context"); the unload also drops every Howl. Cleo keeps the one context for the whole session.
+        (Howler as unknown as { _mobileUnloaded: boolean })._mobileUnloaded = true;
+    }
+
+    private _clock: AudioClock | null = null;
+    /**
+     * The audio clock as heard (audioClock.ts): what context time is leaving the speakers now, and the context time
+     * heard at any `performance.now()` moment (an input event's `timeStamp`). What music events and musicTime run on,
+     * and what a script times a press against the music with.
+     */
+    public get clock(): AudioClock {
+        return this._clock ??= new AudioClock(() => (this.hasWebAudio ? Howler.ctx : null));
+    }
 
     public static get Instance(): AudioManager {
         if (!AudioManager._instance) AudioManager._instance = new AudioManager();
@@ -40,6 +91,94 @@ export class AudioManager {
     }
 
     public get mixer(): Mixer { return this._mixer; }
+
+    private _settings: AudioProjectSettings = defaultAudioProjectSettings();
+    /** The project's audio settings (audioProjectSettings.ts), as last {@link configure}d. */
+    public get settings(): AudioProjectSettings { return this._settings; }
+    /**
+     * Take the project's audio settings: its mixer and spatial budget. Studio calls it whenever they change; a published
+     * game once, before its first scene. Anything left out reads as the default.
+     */
+    public configure(raw: AudioProjectSettings | unknown): void {
+        this._settings = parseAudioProjectSettings(raw);
+        this._mixer.configure(this._settings.mixer);
+        // A published game's surfaces come with its audio settings (`config.audio.surfaces`); Studio keeps its own
+        // library and configures surfaceLibrary from it, so without a list only the default changes.
+        const surfaces = raw && typeof raw === 'object' ? (raw as { surfaces?: unknown }).surfaces : undefined;
+        if (Array.isArray(surfaces)) surfaceLibrary.configure(surfaces, this._settings.defaultSurface);
+        else surfaceLibrary.setDefault(this._settings.defaultSurface);
+        // The project's caption defaults; the player's own choice still wins (captionsApi.ts).
+        configureCaptions(this._settings.captions);
+    }
+
+    private readonly _oneShots = new OneShots(id => this._sounds.get(id));
+
+    /**
+     * Play a sample once where something happened (world space), or unplaced with `null`: a footstep, an impact. On
+     * the sample's own bus with its effects, at most a few of one sample at once (a new one takes the oldest's place).
+     * Returns the voice's id, or null when the sample is missing. See oneShots.ts.
+     */
+    public playAt(sampleId: string, position: ArrayLike<number> | null, options?: OneShotOptions): number | null {
+        return this._oneShots.play(sampleId, position, options);
+    }
+
+    /** Stop every one-shot {@link playAt} started. */
+    public stopOneShots(): void { this._oneShots.stopAll(); }
+
+    /** Decoded buffers by sample id (a music stem's), or the decode under way. */
+    private readonly _decoded = new Map<string, AudioBuffer | 'decoding' | 'failed'>();
+
+    /**
+     * A sample's decoded audio, for what plays it on its own sources (music): null until it has decoded, the decode
+     * started by the first ask. From the sample's kept bytes (Studio), else from howler's own decode (a published game
+     * keeps no bytes): a voice started and stopped in the same task, so nothing is heard.
+     */
+    public decodedBuffer(sampleId: string): AudioBuffer | null {
+        const got = this._decoded.get(sampleId);
+        if (got instanceof AudioBuffer) return got;
+        if (got) return null;
+        const sound = this._sounds.get(sampleId);
+        const ctx = Howler.ctx as AudioContext | undefined;
+        if (!sound || !ctx) return null;
+        this._decoded.set(sampleId, 'decoding');
+        const done = (buffer: AudioBuffer | null) => {
+            if (this._sounds.get(sampleId) !== sound) { this._decoded.delete(sampleId); return; }
+            this._decoded.set(sampleId, buffer ?? 'failed');
+        };
+        const source = sound.source;
+        if (source) {
+            ctx.decodeAudioData(source.bytes.slice().buffer as ArrayBuffer).then(done, () => done(null));
+        } else {
+            // A sample shipped without preload has not decoded yet: ask howler to now.
+            const howl = sound.howl as any;
+            if (typeof howl.state === 'function' && howl.state() === 'unloaded') howl.load();
+            sound.onLoad(() => {
+                const howl = sound.howl as any;
+                try {
+                    const voice = howl.play();
+                    howl.volume(0, voice);
+                    const buffer = howl._soundById?.(voice)?._node?.bufferSource?.buffer ?? null;
+                    howl.stop(voice);
+                    done(buffer instanceof AudioBuffer ? buffer : null);
+                } catch { done(null); }
+            });
+        }
+        return null;
+    }
+
+    /** What a MusicPlayer plays through: the live context, the samples' decoded audio and their racks. */
+    public musicHost(): MusicPlayerHost {
+        return {
+            ctx: () => (this.hasWebAudio ? Howler.ctx : null),
+            heard: () => this.clock.heardNow(),
+            buffer: id => this.decodedBuffer(id),
+            input: id => this._sounds.get(id)?.inputNode ?? null,
+            slice: (id, name) => {
+                const cut = this._sounds.get(id)?.slices.find(s => s.name === name);
+                return cut ? { start: cut.start, end: cut.end } : null;
+            },
+        };
+    }
     public get sounds(): Map<string, Sound> { return this._sounds; }
 
     /** Whether the browser gave howler a real Web Audio graph. False means no effects and no buses. */
@@ -66,6 +205,7 @@ export class AudioManager {
         try {
             const sound = new Sound(identifier, bytes, mime, settings ?? { ...DEFAULT_SOUND_SETTINGS }, this._mixer);
             this._sounds.set(identifier, sound);
+            this._decoded.delete(identifier);
             return identifier;
         } catch (err) {
             Logger.print('warn', ['Failed to create sound', identifier, err], 'Audio');
@@ -85,6 +225,7 @@ export class AudioManager {
         try {
             const sound = new Sound(identifier, blob, mime, settings ?? { ...DEFAULT_SOUND_SETTINGS }, this._mixer, { retainSource: false });
             this._sounds.set(identifier, sound);
+            this._decoded.delete(identifier);
             return identifier;
         } catch (err) {
             Logger.print('warn', ['Failed to create sound', identifier, err], 'Audio');
@@ -162,6 +303,7 @@ export class AudioManager {
         // owner, so removing it really does free it.
         sound.delete();
         this._sounds.delete(id);
+        this._decoded.delete(id);
     }
 
     /** Retune a registered sample. No-op for an unknown id, which is routine during a load. */
@@ -181,6 +323,8 @@ export class AudioManager {
      */
     /** Where the listener was last placed (the origin before the first frame). A Sound node steals its farthest voice by it. */
     public get listenerPosition(): Readonly<vec3> { return this._listenerPosition; }
+    /** Where the listener faces (world). */
+    public get listenerForward(): Readonly<vec3> { return this._listenerForward; }
 
     public setListener(position: vec3, forward: vec3, up: vec3): void {
         const moved = !this._listenerSet
@@ -200,6 +344,108 @@ export class AudioManager {
     }
 
     /**
+     * The audio pass's once-a-frame work, whether or not the scene has sound nodes (music, dialogue and the mixer's
+     * own motion run without any): voices on buses that pause with the game pause and resume with it. Called by every
+     * scene's audio pass; a second call in the same frame does nothing.
+     */
+    public frame(gamePaused: boolean, scene?: Scene | null): void {
+        const now = audioNow();
+        if (Math.abs(now - this._lastFrame) < 0.001) return;
+        const dt = this._lastFrame < 0 ? 0 : Math.min(0.25, Math.max(0, now - this._lastFrame));
+        this._lastFrame = now;
+        if (gamePaused !== this._gamePaused) {
+            this._gamePaused = gamePaused;
+            if (gamePaused) this._pauseWithGame(); else this._resumeWithGame();
+        }
+        this._updatePlace(scene ?? null, now);
+        this._mixer.frame(now, dt, this._mixer.config.ducking.some(r => r.enabled) ? this._voiceLevels() : undefined);
+    }
+
+    /** The reverb the listener hears now: the reverb zones that reach it over the project's default environment. */
+    public get place(): EnvironmentParams { return this._place; }
+
+    /**
+     * Blend the reverb zones at the listener over the project's environment, play it on the environment aux (taking the
+     * stage out of the graph once it has been silent a second, so a game with no reverb runs no convolver), lay the
+     * zones' snapshots over the mix at their weights, and log what changed into a recording movie.
+     */
+    private _updatePlace(scene: Scene | null, now: number): void {
+        const zones = scene ? scene.reverbZonesAt(this._listenerPosition) : [];
+        const place = blendEnvironments(environmentOf(this._settings.environment), zones.map(z => ({ params: z.zone.environment, weight: z.weight })));
+        this._place = place;
+
+        const overlays = new Map<string, number>();
+        for (const { zone, weight } of zones) if (zone.snapshot) overlays.set(zone.snapshot, Math.max(overlays.get(zone.snapshot) ?? 0, weight));
+        for (const [name, weight] of overlays) {
+            if (Math.abs((this._zoneOverlays.get(name) ?? 0) - weight) > 0.005) this._mixer.overlay(name, weight, 0.1);
+        }
+        for (const name of this._zoneOverlays.keys()) if (!overlays.has(name)) this._mixer.clearOverlay(name, 0.3);
+        this._zoneOverlays = overlays;
+
+        const audible = place.wet > ENVIRONMENT_SILENT;
+        this._recordEnvironment(audible ? place : null);
+        const graph = this._mixer.graph;
+        const bus = this._mixer.config.buses.find(b => b.role === 'environment');
+        if (!graph || !bus) return;
+        if (audible) {
+            this._envSilentSince = -1;
+            if (!this._environment) this._environment = new Environment(graph.context);
+            if (graph.bus(bus.id)?.environment?.input !== this._environment.input) graph.setEnvironmentStage(bus.id, this._environment.stage);
+            this._environment.setParams(place);
+        } else if (this._environment && graph.bus(bus.id)?.environment) {
+            this._environment.setParams({ ...place, wet: -80 });
+            if (this._envSilentSince < 0) this._envSilentSince = now;
+            else if (now - this._envSilentSince > 1) graph.setEnvironmentStage(bus.id, null);
+        }
+    }
+
+    /** Log the place into a recording movie when it changed enough to hear. */
+    private _recordEnvironment(place: EnvironmentParams | null): void {
+        const recorder = audioRecorder();
+        if (!recorder) return;
+        const last = this._recordedEnv;
+        if (!place && !last) return;
+        if (place && last && decayStep(place.decay) === decayStep(last.decay) && Math.abs(place.wet - last.wet) < 0.25
+            && Math.abs(place.preDelay - last.preDelay) < 0.002 && Math.abs(Math.log(place.damping / last.damping)) < 0.03) return;
+        this._recordedEnv = place ? { ...place } : null;
+        recorder.env(place);
+    }
+
+    /** Each bus's loudest sample voice now (linear, by the bus its sample names): what ducking rules trigger on. */
+    private _voiceLevels(): Map<string, number> {
+        const out = new Map<string, number>();
+        for (const sound of this._sounds.values()) {
+            const voices = sound.playingVoices();
+            if (voices.length === 0) continue;
+            let loudest = 0;
+            for (const voice of voices) loudest = Math.max(loudest, sound.voiceLevel(voice));
+            const bus = sound.settings.bus;
+            if (loudest > (out.get(bus) ?? 0)) out.set(bus, loudest);
+        }
+        return out;
+    }
+
+    private _pauseWithGame(): void {
+        const buses = this._mixer.pausingBuses();
+        if (buses.size === 0) return;
+        for (const [id, sound] of this._sounds) {
+            if (!buses.has(this._mixer.routeOf(sound.settings.bus))) continue;
+            const voices = sound.playingVoices();
+            if (voices.length === 0) continue;
+            for (const voice of voices) sound.pause(voice);
+            this._pausedByGame.set(id, voices);
+        }
+    }
+
+    private _resumeWithGame(): void {
+        for (const [id, voices] of this._pausedByGame) {
+            const sound = this._sounds.get(id);
+            if (sound) for (const voice of voices) sound.resume(voice);
+        }
+        this._pausedByGame.clear();
+    }
+
+    /**
      * Start recording a movie's sound (movieAudio.ts): from here every voice is virtual, timed by `clock`
      * (movie seconds), and logged instead of played; the live output is muted meanwhile. Voices already
      * sounding are stopped first, since the movie cannot account for them.
@@ -207,8 +453,11 @@ export class AudioManager {
     public beginRecording(clock: () => number): AudioRecorder {
         this.endRecording(0);
         this.stopAll();
-        const recorder = new AudioRecorder(clock, this._mixer.serialize() as AudioLog['buses'], Howler.volume());
+        const audible = this._place.wet > ENVIRONMENT_SILENT;
+        this._recordedEnv = audible ? { ...this._place } : null;
+        const recorder = new AudioRecorder(clock, this._mixer.liveConfig(), Howler.volume(), this._recordedEnv);
         setAudioRecorder(recorder);
+        this._mixer.beginRecording();
         // Seeded with where the listener already is: it only logs a move.
         if (this._listenerSet) recorder.listener(this._listenerPosition, this._listenerForward, this._listenerUp);
         Howler.mute(true);
@@ -230,6 +479,7 @@ export class AudioManager {
     /** Stop every voice of every sample. What leaving play mode calls. */
     public stopAll(): void {
         for (const sound of this._sounds.values()) sound.stop();
+        this._pausedByGame.clear();
     }
 
     /** Silence everything without stopping it — the tab lost focus, or Studio paused. */

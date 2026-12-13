@@ -31,7 +31,7 @@ export class ReactionBody {
     /**
      * The target's own spin, per part, in its parent's frame: the animation's, measured between this frame's pose and
      * the last (begin), so a muscle follows a swinging arm rather than trailing it; less as a behaviour blends the
-     * target away from the animation. Smoothed (SPIN_TAU) and scaled by `followSpin` (Euphoria's angVelScale): a
+     * target away from the animation. Smoothed (SPIN_TAU) and scaled by `followSpin`: a
      * frame difference of a pose with a fast layer in it is mostly that layer's jerk, and a muscle fed it as a velocity
      * passes it on as a wobble.
      */

@@ -55,6 +55,13 @@ type HistoryContextValue = {
    * covered only when `fn` pushed undo entries for them.
    */
   transaction: <T>(label: string, fn: (track: (node: Node) => Promise<void>) => Promise<T>, opts?: { atomic?: boolean }) => Promise<T>
+  /**
+   * The nodes as they are now become what their next edit is diffed against: call after changing them with recording
+   * off and pushing a step of your own (a multi-node gizmo drag, a drop to the ground). Otherwise the next inspector
+   * edit of one of them diffs against its state before, and undoing that edit would undo this change as well.
+   * Ancestors holding a baseline are refreshed too, since their snapshot holds these nodes.
+   */
+  rebaseline: (nodes: readonly Node[]) => void
 }
 
 const HistoryContext = createContext<HistoryContextValue | null>(null)
@@ -181,6 +188,8 @@ export function HistoryProvider({ children }: { children: React.ReactNode }) {
   // The interaction currently being collected into one snapshot step, and the timer that closes it.
   const openRef = useRef<{ tabId: string; nodeId: string; before: any; kind: string } | null>(null)
   const timerRef = useRef<number | null>(null)
+  // A gizmo or grip drag between its GIZMO_DRAG_START and GIZMO_DRAG_END: the idle close waits for the end.
+  const draggingRef = useRef(false)
   // The open programmatic transaction, if any: node id -> its before-image (null while being taken).
   const txRef = useRef<{ tracked: Map<string, any> } | null>(null)
   const activeTabRef = useRef(activeTabId)
@@ -239,13 +248,17 @@ export function HistoryProvider({ children }: { children: React.ReactNode }) {
         closeInteraction()
         openRef.current = { tabId: activeTabId, nodeId: node.id, before, kind: payload.kind }
       }
-      if (timerRef.current !== null) window.clearTimeout(timerRef.current)
-      timerRef.current = window.setTimeout(closeInteraction, INTERACTION_IDLE_MS)
+      if (timerRef.current !== null) { window.clearTimeout(timerRef.current); timerRef.current = null }
+      // Mid-drag, the drag's end closes the interaction, not a pause: holding still for half a second
+      // must not split one drag into two undo steps.
+      if (!draggingRef.current) timerRef.current = window.setTimeout(closeInteraction, INTERACTION_IDLE_MS)
     }
 
     // A gizmo drag is explicitly bracketed rather than left to the idle timer: the drag has a real start
-    // and end, and a mid-drag pause must not split it into two undo steps.
-    const onDragEnd = () => closeInteraction()
+    // and end, and a mid-drag pause must not split it into two undo steps. The start also closes whatever
+    // edit was still open, so a field typed just before the drag stays a step of its own.
+    const onDragStart = () => { closeInteraction(); draggingRef.current = true }
+    const onDragEnd = () => { draggingRef.current = false; closeInteraction() }
 
     // A landscape brush stroke records its OWN undo step (a region diff of heights and masks), so it is
     // never snapshot-diffed here. What it must still do is move the node's BASELINE forward: otherwise the
@@ -259,12 +272,15 @@ export function HistoryProvider({ children }: { children: React.ReactNode }) {
     }
 
     eventEmitter.on('SCENE_CHANGED', onChange)
+    eventEmitter.on('GIZMO_DRAG_START', onDragStart)
     eventEmitter.on('GIZMO_DRAG_END', onDragEnd)
     eventEmitter.on('TERRAIN_EDITED', onTerrainEdited)
     return () => {
       eventEmitter.off('SCENE_CHANGED', onChange)
+      eventEmitter.off('GIZMO_DRAG_START', onDragStart)
       eventEmitter.off('GIZMO_DRAG_END', onDragEnd)
       eventEmitter.off('TERRAIN_EDITED', onTerrainEdited)
+      draggingRef.current = false
     }
   }, [eventEmitter, activeTabId, isPlayMode, isDirtySuppressed, managerFor, closeInteraction])
 
@@ -345,6 +361,16 @@ export function HistoryProvider({ children }: { children: React.ReactNode }) {
     }
   }, [closeInteraction, managerFor, restore, snapshot])
 
+  const rebaseline = useCallback((nodes: readonly Node[]) => {
+    const due = new Set<Node>()
+    for (const node of nodes) for (let n: Node | null = node; n; n = n.parent) if (baselineRef.current.has(n.id)) due.add(n)
+    for (const node of due) {
+      if (!canSnapshot(node, sceneRef.current)) continue
+      const previous = baselineRef.current.get(node.id)
+      void snapshot(node, previous).then(json => { if (json) baselineRef.current.set(node.id, json) })
+    }
+  }, [snapshot])
+
   const value = useMemo<HistoryContextValue>(() => ({
     canUndo: active.canUndo,
     canRedo: active.canRedo,
@@ -358,7 +384,8 @@ export function HistoryProvider({ children }: { children: React.ReactNode }) {
     endBatch: () => active.endBatch(),
     silently: (fn) => active.silently(fn),
     transaction,
-  }), [active, closeInteraction, transaction, version])
+    rebaseline,
+  }), [active, closeInteraction, transaction, rebaseline, version])
 
   return <HistoryContext.Provider value={value}>{children}</HistoryContext.Provider>
 }

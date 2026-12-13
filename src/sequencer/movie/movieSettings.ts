@@ -1,4 +1,5 @@
 import type { RenderSettings } from '../../graphics/render/settingsTypes';
+import { fogTileToFit } from '../../core/math';
 
 /**
  * The render settings a movie draws with, from the project's own (renderer.getRenderSettings()).
@@ -73,5 +74,61 @@ export function movieRenderSettings(project: RenderSettings, quality: MovieQuali
     } else if (project.motionBlurEnabled) {
         out.motionBlurIntensity = Math.min(1, Math.max(0, quality.shutter));
     }
+    return out;
+}
+
+/** The engine's own ceilings for what a high-fidelity still raises past the cinematic floors (the setters' clamps). */
+export const MAX_STILL = {
+    ssaoSamples: 64,
+    ssrSteps: 128,
+    volumetricFogTileSize: 4,
+    volumetricFogSlices: 128,
+    weatherShelterResolution: 4096,
+    spotShadowResolution: 2048,
+    pointShadowResolution: 1024,
+    translucentShadowResolution: 2048,
+    particleLodDistanceScale: 4,
+    terrainLodDistanceScale: 4,
+} as const;
+
+/** Slices per row of the volumetric fog's atlas (render/volumetricFog.ts ATLAS_COLUMNS). */
+const FOG_ATLAS_COLUMNS = 8;
+
+export interface StillFrame {
+    width: number;
+    height: number;
+    /** The device's largest texture side (Renderer.maxMovieSize): the fog's atlas has to fit it. */
+    maxTexture: number;
+    samples: number;
+}
+
+/**
+ * The render settings of a HIGH-FIDELITY still (Studio's View ▸ High-Fidelity Screenshot): the movie's cinematic
+ * ones, then every cost-only setting at the engine's ceiling — the SSR march, the volumetric fog's grid (as fine
+ * as the device can hold at this size), the weather shelter, the spot, point and translucent shadow maps, particle
+ * and terrain detail out to four times as far, grass never thinned, and no light culled on a verdict a frame late.
+ * The LOOK is still the project's: which effects are on, exposure and grading, fog distance, the shadows' filter
+ * and softness, draw distances. The scene nodes' own quality (the clouds' march, the god rays, the
+ * fluid volumes) is raised at render time instead (render/nodeQuality.ts MAX_NODE_QUALITY), never written to them.
+ */
+export function maxStillSettings(project: RenderSettings, frame: StillFrame): Partial<RenderSettings> {
+    const out = movieRenderSettings(project, { samples: frame.samples, shutter: 0, cinematic: true });
+    const slices = MAX_STILL.volumetricFogSlices;
+    Object.assign(out, {
+        ssaoSamples: MAX_STILL.ssaoSamples,
+        ssrSteps: MAX_STILL.ssrSteps,
+        volumetricFogSlices: slices,
+        volumetricFogTileSize: fogTileToFit(MAX_STILL.volumetricFogTileSize, frame.width, frame.height, slices,
+                                            FOG_ATLAS_COLUMNS, frame.maxTexture),
+        weatherShelterResolution: MAX_STILL.weatherShelterResolution,
+        spotShadowResolution: MAX_STILL.spotShadowResolution,
+        pointShadowResolution: MAX_STILL.pointShadowResolution,
+        translucentShadowResolution: MAX_STILL.translucentShadowResolution,
+        particleLodDistanceScale: MAX_STILL.particleLodDistanceScale,
+        foliageDensityFalloff: 1,
+        terrainLodDistance1: (project.terrainLodDistance1 ?? 120) * MAX_STILL.terrainLodDistanceScale,
+        terrainLodDistance2: (project.terrainLodDistance2 ?? 300) * MAX_STILL.terrainLodDistanceScale,
+        lightOcclusionCulling: false,
+    } satisfies Partial<RenderSettings>);
     return out;
 }

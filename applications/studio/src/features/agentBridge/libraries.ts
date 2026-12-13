@@ -22,9 +22,17 @@ export const LIBRARIES: Record<string, (e: Engine) => LibraryItem[]> = {
   aiBrain: e => e.aiBrains.map(b => ({ id: b.id, name: b.name, note: b.kind })),
   particleSystem: e => e.particleSystems.map(s => ({ id: s.id, name: s.name })),
   sequence: e => e.sequences.map(s => ({ id: s.id, name: s.name, note: `${s.sequence.duration.toFixed(1)} s` })),
+  surface: e => e.surfaces.map(s => ({ id: s.id, name: s.name, note: [s.footsteps && 'footsteps', s.impacts && 'impacts'].filter(Boolean).join(', ') || 'silent' })),
+  music: e => e.musicAssets.map(m => ({ id: m.id, name: m.name, note: `${m.music.tempo} bpm, ${m.music.sections.length} section${m.music.sections.length === 1 ? '' : 's'}` })),
+  dialogue: e => e.dialogueAssets.map(d => ({ id: d.id, name: d.name, note: `${d.dialogue.lines.length} line${d.dialogue.lines.length === 1 ? '' : 's'}${d.dialogue.mode === 'random' ? ', barks' : ''}` })),
   sound: e => e.soundSamples.map(s => ({ id: s.id, name: s.name })),
   texture: e => e.textures.map(t => ({ id: t.id, name: t.name })),
   tileset: e => e.tilesets.map(t => ({ id: t.id, name: t.name })),
+  face: e => e.faces.map(f => {
+    const n = Object.keys(f.controls).length
+    return { id: f.id, name: f.name, note: `${n} control${n === 1 ? '' : 's'}${f.extends ? `, extends ${e.faces.find(x => x.id === f.extends)?.name ?? f.extends}` : ''}` }
+  }),
+  spriteAnim: e => e.spriteAnimAssets.map(a => ({ id: a.id, name: a.name, note: `${a.set.clips.length} clip${a.set.clips.length === 1 ? '' : 's'}${a.set.machine ? `, ${a.set.machine.states.length} states` : ''}` })),
 }
 
 /** Each kind's tab opener: Studio's own enter*Editor, focusing the tab when it is open already. */
@@ -41,7 +49,12 @@ export const OPENERS: Record<string, (e: Engine, id: string) => void> = {
   aiBrain: (e, id) => e.enterAiBrainEditor(id),
   particleSystem: (e, id) => e.enterParticleSystemEditor(id),
   sequence: (e, id) => e.enterSequenceEditor(id),
+  surface: (e, id) => { e.enterSurfaceEditor(id) },
+  music: (e, id) => { e.enterMusicEditor(id) },
+  dialogue: (e, id) => { e.enterDialogueEditor(id) },
   sound: (e, id) => e.enterSoundEditor(id),
   texture: (e, id) => e.enterTextureEditor(id),
   tileset: (e, id) => e.enterTilesetEditor(id),
+  spriteAnim: (e, id) => { e.enterSpriteAnimEditor(id) },
+  face: (e, id) => { e.enterFaceEditor(id) },
 }

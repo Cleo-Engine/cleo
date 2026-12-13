@@ -5,7 +5,7 @@ import { posePartTargets, type Limb, type ReactionBody } from './reactionBody';
 import type { BehaviourConfig, BehaviourId, ReactionSet } from './reactionSet';
 import type { Balancer } from './balancer';
 
-// The reflexes a reaction is made of (Euphoria's behaviours): each owns some of the body for a while and tells
+// The reflexes a reaction is made of (its behaviours): each owns some of the body for a while and tells
 // its muscles where to go and how hard — through the ReactionBody's targets, IK and tuning, by a weight the
 // controller fades in and out. They run in the order listed (later ones win where they overlap) while their
 // reaction state allows them and their own condition holds; every number is the set's (reactionSet.ts).
@@ -14,7 +14,7 @@ import type { Balancer } from './balancer';
 export type ReactionState = 'animated' | 'hitReact' | 'stagger' | 'falling' | 'tumble' | 'down' | 'getUp' | 'recover' | 'dead';
 
 /**
- * Where on the body a hit lands, for how it reacts (Euphoria's shot behaviours): the head snaps, the chest spins and
+ * Where on the body a hit lands, for how it reacts: the head snaps, the chest spins and
  * leans in pain, the gut folds, the back arches, an arm goes loose and the trunk turns with it, a leg gives.
  */
 export type HitZone = 'head' | 'chest' | 'gut' | 'back' | 'arm' | 'leg';
@@ -232,8 +232,8 @@ function envelope(age: number, rise: number, hold: number, fall: number): number
 }
 
 /**
- * How a hit reacts by where it landed (Euphoria's ShotHeadLook, ShockSpin, ShotInGuts, ShotFromBehind,
- * ShotInjuredArm and ShotInjuredLeg), on top of the weakness, snap, look and reach every hit has; and the pain lean
+ * How a hit reacts by where it landed (the head looks, the body spins from the shock, the gut folds, a hit from behind
+ * arches, an injured arm or leg gives), on top of the weakness, snap, look and reach every hit has; and the pain lean
  * (its conscious pain: the spine bowing over the wound, up in a fifth of a second, eased off over a second and a half).
  */
 function zoneReaction(ctx: ReactionContext, P: Record<string, number>, wound: ReactionWound, age: number, w: number): void {
@@ -331,7 +331,7 @@ function turningOff(ctx: ReactionContext): number {
 
 /**
  * Shoved, or its trunk turning fast, on its feet: the free arms go out to the sides to keep its balance, and circle
- * when it turns faster still (Euphoria's bodyBalance arms out and ArmsWindmill). A hand on a weapon stays there; a
+ * when it turns faster still (arms out, then windmilling). A hand on a weapon stays there; a
  * hand holding a wound holds it (hitReact composes after this).
  */
 const armsOut: ReactionBehaviour = {

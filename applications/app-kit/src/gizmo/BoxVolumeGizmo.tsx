@@ -3,6 +3,7 @@ import { mat4, vec3 } from 'gl-matrix';
 import { Raycaster, uiProjectToScreen, type CleoEngine, type Node } from 'cleo';
 import type { GizmoOverlayModel } from './gizmoDrag';
 import { snapSteps } from './gizmoDrag';
+import { FineCursor, beginAltGuard, endAltGuard, isFine, isSnap } from './gizmoKeys';
 import { closestPointOnAxisToRay } from './gizmoMath';
 import GizmoDragOverlay, { type GizmoOverlayHandle } from './GizmoDragOverlay';
 import type { GizmoBus } from './TransformGizmo';
@@ -63,6 +64,8 @@ interface VolumeDrag {
   pointerId: number;
   element: HTMLElement;
   cancelled: boolean;
+  /** The drag's own cursor: Ctrl moves it at a fraction of the pointer's speed (gizmoKeys). */
+  cursor: FineCursor;
 }
 
 /** The volume's colour: its selected wireframe's. */
@@ -164,6 +167,7 @@ export default function BoxVolumeGizmoView({ instance, bus: eventEmitter, node, 
     const drag = dragRef.current;
     if (!drag) return;
     dragRef.current = null;
+    endAltGuard();
     try { drag.element.releasePointerCapture(drag.pointerId); } catch { /* already released */ }
     if (!commit && !drag.cancelled) revertDrag(drag);
     // Closes the history interaction (one undo step), re-enables the camera, and swallows the release click.
@@ -191,22 +195,26 @@ export default function BoxVolumeGizmoView({ instance, bus: eventEmitter, node, 
       parentWorld: n.parent ? mat4.clone(n.parent.worldTransform) : null,
       anchor, dir, grab: hit.degenerate ? 0 : hit.s,
       pointerId: event.pointerId, element: event.currentTarget, cancelled: false,
+      cursor: new FineCursor(event.clientX, event.clientY),
     };
+    beginAltGuard();
     eventEmitter.emit('GIZMO_DRAG_START', { axis: 'volume', nodeId: n.id });
   };
 
   const moveDrag = (event: React.PointerEvent) => {
     const drag = dragRef.current;
     if (!drag || drag.cancelled || event.pointerId !== drag.pointerId) return;
-    const ray = rayAt(event.clientX, event.clientY);
+    const at = drag.cursor.moveTo(event.clientX, event.clientY, isFine(event));
+    const ray = rayAt(at.x, at.y);
     if (!ray) return;
     // Sighting straight down the handle's line leaves no answer; hold the last one rather than jump.
     const hit = closestPointOnAxisToRay(drag.anchor, drag.dir, ray.origin, ray.direction);
     if (hit.degenerate) return;
     const next = applyVolumeDrag(drag.beforeSize, drag.world, drag.worldScale, drag.parentWorld, drag.beforePosition,
       drag.handle, hit.s - drag.grab, {
-        symmetric: event.altKey,
-        snap: event.ctrlKey || event.metaKey ? snapSteps.translate : 0,
+        // The shared gizmo keys (gizmoKeys): Shift grows both sides about the centre, Alt snaps the size.
+        symmetric: event.shiftKey,
+        snap: isSnap(event) ? snapSteps.translate : 0,
         minSize: drag.target.minSize,
       });
     write(drag.node, drag.target, next.size, next.position);

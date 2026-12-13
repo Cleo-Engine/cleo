@@ -1,0 +1,139 @@
+{
+  "cleo": 1,
+  "guid": "9644b697d6628d9e7da79e8b6bfaed68",
+  "kind": "script",
+  "created": 1797011802466,
+  "record": {
+    "id": "9644b697d6628d9e7da79e8b6bfaed68",
+    "name": "Third Person Aim",
+    "baseType": "cameraRig",
+    "source": {
+      "$file": 1
+    },
+    "kind": "class",
+    "variables": [
+      {
+        "name": "aimAction",
+        "type": {
+          "kind": "name",
+          "name": "action"
+        },
+        "access": "public",
+        "default": "Aim",
+        "hidden": false,
+        "attribute": {
+          "tooltip": "The input action that aims."
+        }
+      },
+      {
+        "name": "hipDistance",
+        "type": {
+          "kind": "number"
+        },
+        "access": "public",
+        "default": 4,
+        "hidden": false,
+        "attribute": {
+          "tooltip": "How far behind the camera sits, not aiming, in metres."
+        }
+      },
+      {
+        "name": "aimDistance",
+        "type": {
+          "kind": "number"
+        },
+        "access": "public",
+        "default": 1.8,
+        "hidden": false,
+        "attribute": {
+          "tooltip": "How far behind, aiming."
+        }
+      },
+      {
+        "name": "hipShoulder",
+        "type": {
+          "kind": "number"
+        },
+        "access": "public",
+        "default": 0,
+        "hidden": false,
+        "attribute": {
+          "tooltip": "How far to the side the camera sits, not aiming, in metres. Negative is to the right."
+        }
+      },
+      {
+        "name": "aimShoulder",
+        "type": {
+          "kind": "number"
+        },
+        "access": "public",
+        "default": -0.55,
+        "hidden": false,
+        "attribute": {
+          "tooltip": "How far to the side, aiming."
+        }
+      },
+      {
+        "name": "aimWalkSpeed",
+        "type": {
+          "kind": "number"
+        },
+        "access": "public",
+        "default": 2.2,
+        "hidden": false,
+        "attribute": {
+          "tooltip": "How fast the Character moves while aiming, in metres a second."
+        }
+      },
+      {
+        "name": "easeTime",
+        "type": {
+          "kind": "number"
+        },
+        "access": "public",
+        "default": 0.15,
+        "hidden": false,
+        "attribute": {
+          "tooltip": "Seconds the camera takes to move between the two."
+        }
+      },
+      {
+        "name": "_tpaAim",
+        "type": {
+          "kind": "number"
+        },
+        "access": "private",
+        "default": 0,
+        "hidden": true
+      },
+      {
+        "name": "_tpaAiming",
+        "type": {
+          "kind": "boolean"
+        },
+        "access": "private",
+        "default": false,
+        "hidden": true
+      },
+      {
+        "name": "_tpaWalk",
+        "type": {
+          "kind": "number"
+        },
+        "access": "private",
+        "default": 0,
+        "hidden": true
+      },
+      {
+        "name": "_tpaFacing",
+        "type": {
+          "kind": "string"
+        },
+        "access": "private",
+        "default": "velocity",
+        "hidden": true
+      }
+    ],
+    "reflect": 3
+  }
+}

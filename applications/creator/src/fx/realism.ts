@@ -4,10 +4,10 @@
 //
 // The models, and where they come from:
 //   flicker        fuel pulsing at a frequency, for a candle's rhythm
-//   disturbance    block-noise velocity kicks in hot or smoky gas, re-seeded every interval (Houdini Pyro's
-//                  "disturbance"; EmberGen) -- breaks laminar sheets into tongues and billows
-//   flame          a reaction field: where fuel is burning NOW, decaying over `flameLifetime` (Pyro's
-//                  "flame"; Nguyen, Fedkiw & Jensen 2002) -- flames are thin sheets, not hot blobs
+//   disturbance    block-noise velocity kicks in hot or smoky gas, re-seeded every interval -- breaks laminar
+//                  sheets into tongues and billows
+//   flame          a reaction field: where fuel is burning NOW, decaying over `flameLifetime` (Nguyen, Fedkiw
+//                  & Jensen 2002) -- flames are thin sheets, not hot blobs
 //   blast          a pressure pulse at the emitter for the first 0.1 s: an explosion's shock bloom
 //   settling       dust falling through the air at its own speed
 

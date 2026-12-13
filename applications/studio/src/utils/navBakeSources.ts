@@ -1,9 +1,9 @@
-import { mat4, vec3 } from 'gl-matrix'
+import { mat4, quat, vec3 } from 'gl-matrix'
 import {
-  ColliderNode, LandscapeNode, Node, clipSoupToVolume, foliageNavObstacles, heightfieldSoup, isEditorOwnedName, mergeSoups,
-  navObstacleFor, navSourceForShape, tessellateSources,
+  ColliderNode, InstancedModelNode, LandscapeNode, Node, clipSoupToVolume, foliageNavObstacles, heightfieldSoup,
+  isEditorOwnedName, mergeSoups, navObstacleFor, navSourceForShape, tessellateSources,
 } from 'cleo'
-import type { NavObstacle, NavSource, TriangleSoup } from 'cleo'
+import type { FoliageLayer, NavObstacle, NavSource, TriangleSoup } from 'cleo'
 
 /**
  * Turning the scene the author is looking at into the triangle soup `bakeNavMesh` wants.
@@ -37,7 +37,8 @@ import type { NavObstacle, NavSource, TriangleSoup } from 'cleo'
  * good. A body can still be walked ON when it is not an obstacle.
  *
  * Collidable foliage (a forest's trunks) carves too, posed as `foliageColliderPose` poses its bodies --
- * but only instances inside the bake volume, since a terrain can carry a hundred thousand of them.
+ * but only instances inside the bake volume, since a terrain can carry a hundred thousand of them. So does
+ * an Instanced Model with a collision shape (a field of crates): its instances are a foliage layer too.
  */
 
 /**
@@ -74,25 +75,51 @@ export interface NavBakeGatherResult {
   obstacles: NavObstacle[]
 }
 
-/** A landscape's collidable foliage instances inside the volume (with a margin), as obstacles. */
-function foliageObstaclesOf(node: LandscapeNode, volume: mat4 | null): NavObstacle[] {
-  const out: NavObstacle[] = []
+/**
+ * Append one foliage layer's collidable instances inside the volume (with a margin) to `out`, as obstacles.
+ * One by one rather than spread: a layer can hold two hundred thousand, past what a call's arguments take.
+ *
+ * A layer placed whole with rotations of its own (an Instanced Model's) records yaw 0 for every instance:
+ * the heading is read off each one's rotation instead, as its twist about +Y. That is exact for any
+ * rotation that yaws first and then tilts about a horizontal axis, and the tilt itself is left out, as it
+ * is for a terrain's plants: an obstacle is a footprint standing upright.
+ */
+function layerObstacles(layer: FoliageLayer, volume: mat4 | null, out: NavObstacle[]): void {
+  if (!layer.collision) return
   const record = [0, 0, 0, 0, 0]
   const local = vec3.create()
-  for (const layer of node.terrain.foliage) {
-    if (!layer.collision) continue
-    const kept: number[] = []
-    for (let i = 0; i < layer.count; i++) {
-      if (!layer.instanceAt(i, record)) break
-      if (volume) {
-        vec3.transformMat4(local, vec3.set(local, record[0], record[1], record[2]), volume)
-        if (Math.abs(local[0]) > 0.55 || Math.abs(local[1]) > 0.55 || Math.abs(local[2]) > 0.55) continue
-      }
-      kept.push(...record)
+  const rotation = quat.create()
+  const explicit = layer.explicitRotations
+  const kept: number[] = []
+  for (let i = 0; i < layer.count; i++) {
+    if (!layer.instanceAt(i, record)) break
+    if (volume) {
+      vec3.transformMat4(local, vec3.set(local, record[0], record[1], record[2]), volume)
+      if (Math.abs(local[0]) > 0.55 || Math.abs(local[1]) > 0.55 || Math.abs(local[2]) > 0.55) continue
     }
-    out.push(...foliageNavObstacles(kept, layer.collision))
+    if (explicit) {
+      layer.instanceRotation(i, rotation)
+      record[3] = 2 * Math.atan2(rotation[1], rotation[3])
+    }
+    kept.push(...record)
   }
-  return out
+  for (const obstacle of foliageNavObstacles(kept, layer.collision)) out.push(obstacle)
+}
+
+/** A landscape's collidable foliage instances inside the volume, as obstacles. */
+function foliageObstacles(node: LandscapeNode, volume: mat4 | null, out: NavObstacle[]): void {
+  for (const layer of node.terrain.foliage) layerObstacles(layer, volume, out)
+}
+
+/**
+ * An Instanced Model's instances inside the volume, as obstacles, when it has a collision shape and is not
+ * flagged `navObstacle = false` (as a Collider can be). Its layer's records are already in world space,
+ * the node's own transform folded in, and stand where its physics bodies do.
+ */
+function instancedObstacles(node: InstancedModelNode, volume: mat4 | null, out: NavObstacle[]): void {
+  if (!node.collision || node.instanceCount === 0 || node.getVariable('navObstacle') === false) return
+  const layer = node.foliageLayer
+  if (layer) layerObstacles(layer, volume, out)
 }
 
 /**
@@ -148,9 +175,9 @@ export function gatherNavSoup(root: Node, options: NavBakeGatherOptions = {}): N
         if (contributed) colliders++
       }
 
-      if (node instanceof LandscapeNode && node.terrain.foliageColliders.enabled) {
-        obstacles.push(...foliageObstaclesOf(node, volume))
-      }
+      if (node instanceof LandscapeNode && node.terrain.foliageColliders.enabled) foliageObstacles(node, volume, obstacles)
+
+      if (node instanceof InstancedModelNode) instancedObstacles(node, volume, obstacles)
 
       if (includeTerrain && node instanceof LandscapeNode) {
         const terrain = node.terrain

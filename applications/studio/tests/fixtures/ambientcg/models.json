@@ -1,0 +1,304 @@
+{
+  "totalResults": 34,
+  "nextPageHttp": "https://ambientcg.com/api/v3/assets?type=3d-model&sort=popular&limit=2&offset=2&include=title%2Ctype%2Ctags%2Curl%2Cdownloads%2Cthumbnails%2Cdimensions%2Cmaps%2Ctechnique%2CreleaseDate%2CdownloadStatistics",
+  "currentPageHttp": "https://ambientcg.com/api/v3/assets?type=3d-model&sort=popular&limit=2&include=title%2Ctype%2Ctags%2Curl%2Cdownloads%2Cthumbnails%2Cdimensions%2Cmaps%2Ctechnique%2CreleaseDate%2CdownloadStatistics",
+  "previousPageHttp": null,
+  "assets": [
+    {
+      "id": "3DApple002",
+      "title": "3D Apple 002",
+      "type": "3d-model",
+      "tags": [
+        "2",
+        "3d",
+        "apple",
+        "food",
+        "fruit",
+        "red"
+      ],
+      "url": "https://ambientcg.com/a/3DApple002",
+      "downloads": [
+        {
+          "attributes": "LQ-1K-JPG",
+          "extension": "zip",
+          "url": "https://ambientcg.com/get?file=3DApple002_LQ-1K-JPG.zip",
+          "size": 4594762
+        },
+        {
+          "attributes": "LQ-2K-JPG",
+          "extension": "zip",
+          "url": "https://ambientcg.com/get?file=3DApple002_LQ-2K-JPG.zip",
+          "size": 11020029
+        },
+        {
+          "attributes": "LQ-4K-JPG",
+          "extension": "zip",
+          "url": "https://ambientcg.com/get?file=3DApple002_LQ-4K-JPG.zip",
+          "size": 29946693
+        },
+        {
+          "attributes": "LQ-1K-PNG",
+          "extension": "zip",
+          "url": "https://ambientcg.com/get?file=3DApple002_LQ-1K-PNG.zip",
+          "size": 8875502
+        },
+        {
+          "attributes": "LQ-2K-PNG",
+          "extension": "zip",
+          "url": "https://ambientcg.com/get?file=3DApple002_LQ-2K-PNG.zip",
+          "size": 27171356
+        },
+        {
+          "attributes": "LQ-4K-PNG",
+          "extension": "zip",
+          "url": "https://ambientcg.com/get?file=3DApple002_LQ-4K-PNG.zip",
+          "size": 27798384
+        },
+        {
+          "attributes": "SQ-1K-JPG",
+          "extension": "zip",
+          "url": "https://ambientcg.com/get?file=3DApple002_SQ-1K-JPG.zip",
+          "size": 6155864
+        },
+        {
+          "attributes": "SQ-2K-JPG",
+          "extension": "zip",
+          "url": "https://ambientcg.com/get?file=3DApple002_SQ-2K-JPG.zip",
+          "size": 11727435
+        },
+        {
+          "attributes": "SQ-4K-JPG",
+          "extension": "zip",
+          "url": "https://ambientcg.com/get?file=3DApple002_SQ-4K-JPG.zip",
+          "size": 27962528
+        },
+        {
+          "attributes": "SQ-1K-PNG",
+          "extension": "zip",
+          "url": "https://ambientcg.com/get?file=3DApple002_SQ-1K-PNG.zip",
+          "size": 9621630
+        },
+        {
+          "attributes": "SQ-2K-PNG",
+          "extension": "zip",
+          "url": "https://ambientcg.com/get?file=3DApple002_SQ-2K-PNG.zip",
+          "size": 24611366
+        },
+        {
+          "attributes": "SQ-4K-PNG",
+          "extension": "zip",
+          "url": "https://ambientcg.com/get?file=3DApple002_SQ-4K-PNG.zip",
+          "size": 25567838
+        },
+        {
+          "attributes": "HQ-1K-JPG",
+          "extension": "zip",
+          "url": "https://ambientcg.com/get?file=3DApple002_HQ-1K-JPG.zip",
+          "size": 27809271
+        },
+        {
+          "attributes": "HQ-2K-JPG",
+          "extension": "zip",
+          "url": "https://ambientcg.com/get?file=3DApple002_HQ-2K-JPG.zip",
+          "size": 34414594
+        },
+        {
+          "attributes": "HQ-4K-JPG",
+          "extension": "zip",
+          "url": "https://ambientcg.com/get?file=3DApple002_HQ-4K-JPG.zip",
+          "size": 53615729
+        },
+        {
+          "attributes": "HQ-1K-PNG",
+          "extension": "zip",
+          "url": "https://ambientcg.com/get?file=3DApple002_HQ-1K-PNG.zip",
+          "size": 32050633
+        },
+        {
+          "attributes": "HQ-2K-PNG",
+          "extension": "zip",
+          "url": "https://ambientcg.com/get?file=3DApple002_HQ-2K-PNG.zip",
+          "size": 50243768
+        },
+        {
+          "attributes": "HQ-4K-PNG",
+          "extension": "zip",
+          "url": "https://ambientcg.com/get?file=3DApple002_HQ-4K-PNG.zip",
+          "size": 50948228
+        }
+      ],
+      "thumbnails": {
+        "128-PNG": "https://acg-media.struffelproductions.com/file/ambientCG-Web/media/thumbnail/128-PNG/3DApple002.png",
+        "256-PNG": "https://acg-media.struffelproductions.com/file/ambientCG-Web/media/thumbnail/256-PNG/3DApple002.png",
+        "512-PNG": "https://acg-media.struffelproductions.com/file/ambientCG-Web/media/thumbnail/512-PNG/3DApple002.png",
+        "1024-PNG": "https://acg-media.struffelproductions.com/file/ambientCG-Web/media/thumbnail/1024-PNG/3DApple002.png"
+      },
+      "dimensions": {
+        "width": 0,
+        "height": 0,
+        "depth": 0
+      },
+      "maps": [
+        "color",
+        "normal",
+        "roughness",
+        "ambient-occlusion"
+      ],
+      "technique": "model-photogrammetry",
+      "releaseDate": "2024-09-25",
+      "downloadStatistics": {
+        "total": 19125,
+        "lastMonth": 2653,
+        "lastWeek": 631,
+        "lastDay": 105
+      }
+    },
+    {
+      "id": "3DTreeStump001",
+      "title": "3D Tree Stump 001",
+      "type": "3d-model",
+      "tags": [
+        "1",
+        "3d",
+        "stump",
+        "tree",
+        "wood"
+      ],
+      "url": "https://ambientcg.com/a/3DTreeStump001",
+      "downloads": [
+        {
+          "attributes": "LQ-1K-JPG",
+          "extension": "zip",
+          "url": "https://ambientcg.com/get?file=3DTreeStump001_LQ-1K-JPG.zip",
+          "size": 7439168
+        },
+        {
+          "attributes": "LQ-2K-JPG",
+          "extension": "zip",
+          "url": "https://ambientcg.com/get?file=3DTreeStump001_LQ-2K-JPG.zip",
+          "size": 20591524
+        },
+        {
+          "attributes": "LQ-4K-JPG",
+          "extension": "zip",
+          "url": "https://ambientcg.com/get?file=3DTreeStump001_LQ-4K-JPG.zip",
+          "size": 68360915
+        },
+        {
+          "attributes": "LQ-1K-PNG",
+          "extension": "zip",
+          "url": "https://ambientcg.com/get?file=3DTreeStump001_LQ-1K-PNG.zip",
+          "size": 12307375
+        },
+        {
+          "attributes": "LQ-2K-PNG",
+          "extension": "zip",
+          "url": "https://ambientcg.com/get?file=3DTreeStump001_LQ-2K-PNG.zip",
+          "size": 39065157
+        },
+        {
+          "attributes": "LQ-4K-PNG",
+          "extension": "zip",
+          "url": "https://ambientcg.com/get?file=3DTreeStump001_LQ-4K-PNG.zip",
+          "size": 70847704
+        },
+        {
+          "attributes": "SQ-1K-JPG",
+          "extension": "zip",
+          "url": "https://ambientcg.com/get?file=3DTreeStump001_SQ-1K-JPG.zip",
+          "size": 19859431
+        },
+        {
+          "attributes": "SQ-2K-JPG",
+          "extension": "zip",
+          "url": "https://ambientcg.com/get?file=3DTreeStump001_SQ-2K-JPG.zip",
+          "size": 37329329
+        },
+        {
+          "attributes": "SQ-4K-JPG",
+          "extension": "zip",
+          "url": "https://ambientcg.com/get?file=3DTreeStump001_SQ-4K-JPG.zip",
+          "size": 98332927
+        },
+        {
+          "attributes": "SQ-1K-PNG",
+          "extension": "zip",
+          "url": "https://ambientcg.com/get?file=3DTreeStump001_SQ-1K-PNG.zip",
+          "size": 27120185
+        },
+        {
+          "attributes": "SQ-2K-PNG",
+          "extension": "zip",
+          "url": "https://ambientcg.com/get?file=3DTreeStump001_SQ-2K-PNG.zip",
+          "size": 65563230
+        },
+        {
+          "attributes": "SQ-4K-PNG",
+          "extension": "zip",
+          "url": "https://ambientcg.com/get?file=3DTreeStump001_SQ-4K-PNG.zip",
+          "size": 102153196
+        },
+        {
+          "attributes": "HQ-1K-JPG",
+          "extension": "zip",
+          "url": "https://ambientcg.com/get?file=3DTreeStump001_HQ-1K-JPG.zip",
+          "size": 133134699
+        },
+        {
+          "attributes": "HQ-2K-JPG",
+          "extension": "zip",
+          "url": "https://ambientcg.com/get?file=3DTreeStump001_HQ-2K-JPG.zip",
+          "size": 153215422
+        },
+        {
+          "attributes": "HQ-4K-JPG",
+          "extension": "zip",
+          "url": "https://ambientcg.com/get?file=3DTreeStump001_HQ-4K-JPG.zip",
+          "size": 223587532
+        },
+        {
+          "attributes": "HQ-1K-PNG",
+          "extension": "zip",
+          "url": "https://ambientcg.com/get?file=3DTreeStump001_HQ-1K-PNG.zip",
+          "size": 140718589
+        },
+        {
+          "attributes": "HQ-2K-PNG",
+          "extension": "zip",
+          "url": "https://ambientcg.com/get?file=3DTreeStump001_HQ-2K-PNG.zip",
+          "size": 183029727
+        },
+        {
+          "attributes": "HQ-4K-PNG",
+          "extension": "zip",
+          "url": "https://ambientcg.com/get?file=3DTreeStump001_HQ-4K-PNG.zip",
+          "size": 226264249
+        }
+      ],
+      "thumbnails": {
+        "128-PNG": "https://acg-media.struffelproductions.com/file/ambientCG-Web/media/thumbnail/128-PNG/3DTreeStump001.png",
+        "256-PNG": "https://acg-media.struffelproductions.com/file/ambientCG-Web/media/thumbnail/256-PNG/3DTreeStump001.png",
+        "512-PNG": "https://acg-media.struffelproductions.com/file/ambientCG-Web/media/thumbnail/512-PNG/3DTreeStump001.png",
+        "1024-PNG": "https://acg-media.struffelproductions.com/file/ambientCG-Web/media/thumbnail/1024-PNG/3DTreeStump001.png"
+      },
+      "dimensions": {
+        "width": 0,
+        "height": 0,
+        "depth": 0
+      },
+      "maps": [
+        "color",
+        "normal",
+        "ambient-occlusion"
+      ],
+      "technique": "model-photogrammetry",
+      "releaseDate": "2021-08-08",
+      "downloadStatistics": {
+        "total": 36779,
+        "lastMonth": 3060,
+        "lastWeek": 607,
+        "lastDay": 76
+      }
+    }
+  ]
+}

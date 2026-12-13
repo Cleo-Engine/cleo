@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { useCleoEngine } from '../EngineContext'
 import { useHistory } from '../HistoryContext'
+import { useSourceIngest } from '../assetSources/useSourceIngest'
 import { APP_VERSION } from '../../version'
 import { agentBridge } from './bridgeClient'
 import { CONCURRENT_METHODS, projectInfo, runCommand, type BridgeHost } from './commands'
@@ -26,8 +27,9 @@ const CLAUDE_CODE_ADDON = 'claude-code'
 export default function AgentBridgeHost() {
   const engine = useCleoEngine()
   const history = useHistory()
-  const hostRef = useRef<BridgeHost>({ engine, history })
-  hostRef.current = { engine, history }
+  const ingest = useSourceIngest()
+  const hostRef = useRef<BridgeHost>({ engine, history, ingest })
+  hostRef.current = { engine, history, ingest }
   // Read when the link says hello: the Cleo Companion offers the terminal in its question only to a Studio whose
   // project has Claude Code on.
   const { projectSettings, projectSettingsReady } = engine

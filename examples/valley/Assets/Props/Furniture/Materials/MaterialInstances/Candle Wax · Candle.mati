@@ -1,0 +1,33 @@
+{
+  "id": "45d837817ca9983da7f3afe29e5da4d9",
+  "name": "Candle Wax · Candle",
+  "material": {
+    "type": "pbr",
+    "baseColor": [0.86, 0.8, 0.62],
+    "metallic": 0,
+    "roughness": 0.55,
+    "reflectance": 0.5,
+    "opacity": 1,
+    "emissiveFactor": [1, 0.6, 0.25],
+    "emissiveIntensity": 0.15,
+    "textures": {},
+    "config": {
+      "side": "front",
+      "wireframe": false,
+      "transparent": false,
+      "castShadow": false,
+      "probeable": true
+    }
+  },
+  "textureIds": [],
+  "thumbnail": "",
+  "instance": {
+    "parentMaterialId": "68dfe10a20a68783cb6756d99e5274de",
+    "overrides": {},
+    "owner": {
+      "kind": "model",
+      "id": "38d1c1636464f77dcc0f323c7bcdad5d",
+      "name": "Candle"
+    }
+  }
+}

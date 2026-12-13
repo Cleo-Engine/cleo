@@ -148,8 +148,9 @@ export class SpriteNode extends Node {
     protected _sizeQuad(out: mat4): mat4 {
         const sprite = this._sprite;
         const size = sprite.quadSize(this.currentTile, _quadSize);
-        const px = sprite.flipX ? 1 - sprite.pivot[0] : sprite.pivot[0];
-        const py = sprite.flipY ? 1 - sprite.pivot[1] : sprite.pivot[1];
+        const pivot = sprite.drawnPivot;
+        const px = sprite.flipX ? 1 - pivot[0] : pivot[0];
+        const py = sprite.flipY ? 1 - pivot[1] : pivot[1];
         if (size[0] !== 1 || size[1] !== 1 || px !== 0.5 || py !== 0.5) spriteQuadInto(out, size[0], size[1], px, py);
         return out;
     }
@@ -182,7 +183,8 @@ export class SpriteNode extends Node {
      */
     public getBoundingBox(): { min: vec3, max: vec3 } {
         const sprite = this._sprite;
-        if ((sprite.tileset?.pixelsPerUnit ?? 0) > 0 || sprite.pivot[0] !== 0.5 || sprite.pivot[1] !== 0.5) {
+        const pivot = sprite.drawnPivot;
+        if ((sprite.tileset?.pixelsPerUnit ?? 0) > 0 || pivot[0] !== 0.5 || pivot[1] !== 0.5) {
             const m = this._sizeQuad(mat4.copy(_boundsMatrix, this.worldTransform));
             const min = vec3.fromValues(Infinity, Infinity, Infinity), max = vec3.fromValues(-Infinity, -Infinity, -Infinity);
             for (let k = 0; k < 4; k++) {

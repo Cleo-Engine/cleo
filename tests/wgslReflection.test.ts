@@ -110,8 +110,8 @@ describe('the whole shader tree reflects cleanly', () => {
     const programs = ['screen.wgsl', 'present.wgsl', 'bloom.wgsl', 'composer.wgsl', 'ssil.wgsl',
                       'ssr.wgsl', 'ssrResolve.wgsl', 'ssrTemporal.wgsl',
                       'motionBlur.wgsl', 'deferredLighting.wgsl', 'grid.wgsl', 'chromaticAberration.wgsl',
-                      // Not fullscreen passes: the per-object velocity programs rasterize geometry and
-                      // bind no textures at all, so they exercise the uniform-block half on its own.
+                      // Not fullscreen passes: the per-object velocity programs rasterize geometry; the rigid one
+                      // binds no textures at all, the skinned ones only the per-object table their palettes live in.
                       'objectVelocity.wgsl', 'objectVelocitySkinned.wgsl', 'objectVelocityBasicSkinned.wgsl'];
 
     it('never reports a resource it could not classify', () => {
@@ -136,8 +136,10 @@ describe('the whole shader tree reflects cleanly', () => {
         // Declaring one beside it would be worse than redundant: an unreferenced binding is dropped
         // from the WebGPU auto-layout, so the engine would hand the pipeline one entry more than the
         // layout has and invalidate the whole command buffer. cloudUpsample.wgsl documents that trap
-        // at length; chunks/clusteredLights.wgsl is the case this list exists for.
-        const LOAD_ONLY = new Set(['u_lightData']);
+        // at length; chunks/clusteredLights.wgsl is the case this list exists for, and chunks/shadowTint.wgsl
+        // (Translucent Shadow's tint atlas, filtered by hand) the second, and chunks/objectData.wgsl (the per-object
+        // table a skinned velocity program reads its palettes from) the third.
+        const LOAD_ONLY = new Set(['u_lightData', 'u_shadowTintAtlas', 'u_objectData']);
         for (const program of programs) {
             const byName = new Map<string, Set<string>>();
             for (const r of findResources(compose(program))) {

@@ -12,7 +12,7 @@ import { clamp01, finiteOr } from "../../math";
  * has no base wind and pays nothing for it — the renderer only picks the wind shader variants while a
  * visible WindNode (or a Force Field that affects the wind) exists.
  *
- * The Ghost of Tsushima recipe: one authored vector (`direction`, `strength`) whose magnitude rides 2D
+ * The recipe (Rockenbeck, 2021): one authored vector (`direction`, `strength`) whose magnitude rides 2D
  * Perlin noise scrolled along it at `gustSpeed`, `gustScale` metres between crests, so gusts visibly
  * travel across a field; `gustiness` is how much of the air the gusts carry. A broader noise turns the
  * direction by up to `veer` degrees either way, so neighbouring meadows lean apart. Force Fields flagged

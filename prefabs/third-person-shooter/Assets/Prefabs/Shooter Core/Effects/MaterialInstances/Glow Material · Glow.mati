@@ -1,0 +1,49 @@
+{
+  "id": "cd80743e29896add24663a5148bb9520",
+  "name": "Glow Material · Glow",
+  "material": {
+    "type": "pbr",
+    "baseColor": [1, 0.8, 0.4],
+    "metallic": 0,
+    "roughness": 1,
+    "reflectance": 0.5,
+    "factorsScaleMaps": true,
+    "opacity": 1,
+    "alphaCutoff": 0,
+    "emissiveFactor": [1, 0.7, 0.3],
+    "emissiveIntensity": 0.06,
+    "displacementScale": 0.05,
+    "depthSpace": "world",
+    "invertHeight": false,
+    "clipSilhouette": false,
+    "textures": {},
+    "config": {
+      "side": "front",
+      "wireframe": false,
+      "transparent": false,
+      "castShadow": true,
+      "probeable": true
+    }
+  },
+  "textureIds": [],
+  "thumbnail": "",
+  "instance": {
+    "parentMaterialId": "cc07038c198df50616fdfc500513d3f4",
+    "overrides": {},
+    "owner": {
+      "kind": "node",
+      "id": "b12650d7-f025-449c-9da1-8643f56e440b",
+      "name": "Glow"
+    }
+  },
+  "prefab": {
+    "id": "cleo.shooter-core",
+    "name": "Shooter Core",
+    "version": "1.0.2",
+    "key": "cd80743e29896add24663a5148bb9520",
+    "path": "/Prefabs/Shooter Core/Effects/MaterialInstances/Glow Material · Glow.mati",
+    "hash": "c1a92a45",
+    "installed": "c1a92a45",
+    "sourceId": "cleo-prefabs"
+  }
+}

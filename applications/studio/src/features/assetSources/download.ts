@@ -14,6 +14,20 @@ export interface FetchWithProgressOptions {
   fetchFn?: Fetch
 }
 
+/** Rejects with an AbortError as soon as `signal` aborts, otherwise settles as `promise` does. */
+export function abortable<T>(promise: Promise<T>, signal?: AbortSignal): Promise<T> {
+  if (!signal) return promise
+  if (signal.aborted) return Promise.reject(new DOMException('Aborted', 'AbortError'))
+  return new Promise<T>((resolve, reject) => {
+    const onAbort = () => reject(new DOMException('Aborted', 'AbortError'))
+    signal.addEventListener('abort', onAbort, { once: true })
+    promise.then(
+      v => { signal.removeEventListener('abort', onAbort); resolve(v) },
+      e => { signal.removeEventListener('abort', onAbort); reject(e) },
+    )
+  })
+}
+
 /** Thrown for a download that failed, saying which file. */
 export class DownloadError extends Error {
   constructor(message: string, readonly url: string) { super(message); this.name = 'DownloadError' }

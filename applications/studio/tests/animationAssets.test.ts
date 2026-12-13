@@ -59,13 +59,18 @@ describe('storeSkin / loadSkin — the JSON round trip', () => {
 
 describe('clip fingerprints — what makes two clips "the same walk"', () => {
   it('ignores the NAME, which is the whole point', () => {
-    // The same Mixamo download is called "mixamo.com" in one import and "Walk" in the next. Those are
+    // The same download is called "mixamo.com" in one import and "Walk" in the next. Those are
     // exactly the copies worth collapsing, so matching on name would find nothing.
     expect(clipFingerprint(clipOf('mixamo.com'))).toBe(clipFingerprint(clipOf('Walk')));
   });
 
   it('separates clips whose keyframes differ', () => {
     expect(clipFingerprint(clipOf('a', 0))).not.toBe(clipFingerprint(clipOf('a', 0.5)));
+    // Clips of morph curves alone differ by their curves, and a clip without curves keeps its old print.
+    const faceA = { name: 'Blink', samplers: [], channels: [], curves: [{ name: 'blink', input: [0, 1], output: [0, 1], interpolation: 'LINEAR' as const }] }
+    const faceB = { ...faceA, curves: [{ ...faceA.curves[0], name: 'smile' }] }
+    expect(clipFingerprint(faceA as any)).not.toBe(clipFingerprint(faceB as any));
+    expect(clipFingerprint({ ...clipOf('a', 0), curves: [] } as any)).toBe(clipFingerprint(clipOf('a', 0)));
   });
 
   it('ignores channel ORDER, which two exporters can disagree on', () => {
@@ -122,6 +127,21 @@ describe('extractEmbeddedClips — the one-shot migration', () => {
     const r = extractEmbeddedClips([modelWith('a', [clipOf('Run', 2)])], [], skinnedModelJsonOf, assetWithoutEmbeddedClips);
     expect(r.animations[0].clips[0].name).toBe('Run');
     expect(r.animations[0].name).toBe('Run');
+  });
+
+  it('strips the clips out of every skinned sub-mesh, which the loader gave the same list', () => {
+    // A character with two materials imports as two skinned sub-meshes, each with the whole clip set: leaving the
+    // second one's made a 45 KB model 33 MB.
+    const clips = [clipOf('Run', 2), clipOf('Walk', 1)]
+    const sub = (n: string, list: StoredClip[]) => ({ id: n, name: n, type: 'model', children: [], model: { skin: { joints: [], nodeNames: [[0, 'Hips']] }, animations: list } })
+    const model = { id: 'm', name: 'm', nodeJson: { id: 'm-root', name: 'm', type: 'node', children: [sub('body', clips), sub('joints', clips), sub('extra', [clipOf('Wave', 1)])] } }
+    const r = extractEmbeddedClips([model], [], skinnedModelJsonOf, assetWithoutEmbeddedClips);
+    const [body, joints, extra] = r.models[0].nodeJson.children.map((c: any) => c.model.animations);
+    expect(body).toBeNull();
+    expect(joints).toBeNull();
+    // A sub-mesh with a clip the first did not have keeps its own: it was not lifted.
+    expect(extra?.map((c: StoredClip) => c.name)).toEqual(['Wave']);
+    expect(r.animations.map(a => a.name).sort()).toEqual(['Run', 'Walk']);
   });
 
   it('strips the clips out of the model and leaves a reference behind', () => {

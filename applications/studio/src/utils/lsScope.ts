@@ -15,6 +15,8 @@ export const LS_KEYS = {
   viewportPanes: 'cleo_viewport_panes_v1',
   /** Script breakpoints (features/scriptDebugger/breakpoints.ts). */
   scriptBreakpoints: 'cleo_script_breakpoints_v1',
+  /** The Studio camera's nine bookmarked views per scene or template (features/viewport/cameraBookmarks.ts). */
+  cameraBookmarks: 'cleo_camera_bookmarks_v1',
 } as const;
 
 /** The names above, for the migration that moves an existing install's keys under its Default Project. */

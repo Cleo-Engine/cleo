@@ -1,5 +1,6 @@
 import EventEmitter from '@cleo/app-kit/utils/eventEmitter';
-import { Logger, Node, Scene, ModelNode, CleoEngine, markEditorOwned } from 'cleo';
+import { Logger, Node, Scene, ModelNode, CleoEngine, markEditorOwned, FaceNode } from 'cleo';
+import { addPreviewFace } from '../face/faceAssets';
 import { cryptoRandomId } from '../../utils/ids';
 import { MaterialAsset } from '../../utils/materials';
 import { AnimationAsset } from '../../utils/animationAssets';
@@ -8,9 +9,8 @@ import {
   AnimationFieldAsset, buildAnimationFieldAsset, firstSkinnedModelNode, modelAssetIsSkinned,
   reembedFields, machineUsesField,
 } from '../../utils/animationFields';
-import { combineBounds } from '../../utils/modelThumbnails';
 import { createAssetEditScene } from '../demoScene/createAssetEditScene';
-import { createAnimationEditorScene } from '../demoScene/createAnimationEditorScene';
+import { createCharacterPreviewScene } from '../demoScene/createAnimationEditorScene';
 import { SCENE_TAB_ID } from '../engineContextTypes';
 import type { EditorTab } from '../engineContextTypes';
 import type { PoseAsset } from '../../utils/poseAssets';
@@ -99,6 +99,8 @@ export function useAnimationFieldEditor(deps: {
     // bottom-up, so every nested add fires while its parent is still detached and owned by nothing.
     withoutDirty(() =>
       instantiateModelAsset(model, holder, materialsRef.current, modelsRef.current, animationsRef.current));
+    // Its face, so face curves and the look show on the preview.
+    withoutDirty(() => addPreviewFace(holder, () => new FaceNode('Face')));
     scene.root.updateTransforms();
 
     const skinned = firstSkinnedModelNode(holder);
@@ -109,8 +111,7 @@ export function useAnimationFieldEditor(deps: {
     }
     // Frame the camera + shadow-catching ground around the model, exactly as the Animation Editor does.
     // The whole character, not its first skinned mesh: a body split into parts framed on one part alone.
-    const bounds = combineBounds(holder);
-    createAnimationEditorScene(scene, bounds.center, bounds.radius, { silently: withoutDirty, environment: false });
+    createCharacterPreviewScene(scene, holder, { silently: withoutDirty, environment: false });
     scene.start();
     skinned.animator?.showBindPose();
 

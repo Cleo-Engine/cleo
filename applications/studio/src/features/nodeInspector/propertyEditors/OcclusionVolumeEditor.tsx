@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { OcclusionVolumeNode } from 'cleo'
 import Collapsable from '@cleo/app-kit/ui/Collapsable'
-import { Hint } from '@cleo/app-kit/ui'
+import { Hint, ICON_CATEGORY_TEXT } from '@cleo/app-kit/ui'
 import { useCleoEngine } from '../../EngineContext'
 import { OcclusionVolumeIcon } from '../sectionIcons'
 import { DeclaredSection, useNodeTick } from '../../properties/DeclaredSections'
@@ -40,7 +40,7 @@ export default function OcclusionVolumeEditor(props: { node: OcclusionVolumeNode
     : `In sight: ${plural(status.inside)} inside, drawn as usual.`
 
   return (
-    <Collapsable title='Occlusion Volume' icon={<OcclusionVolumeIcon />} persistKey='occlusionVolumeEditor'>
+    <Collapsable title='Occlusion Volume' icon={<OcclusionVolumeIcon />} iconClassName={ICON_CATEGORY_TEXT.environment} persistKey='occlusionVolumeEditor'>
       <div className='w-full p-2 flex flex-col gap-2'>
         <DeclaredSection node={props.node} title='' />
         <Hint>{hint}</Hint>

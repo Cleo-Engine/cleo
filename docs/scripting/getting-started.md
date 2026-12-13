@@ -190,7 +190,8 @@ class sits on the node you just looked up.
 | `onThink(delta)` | Controllers only. Runs last in the control pass. |
 | `onDespawn()` | On `despawn()`, `remove()`, or a parent going away. |
 
-UI widgets add `onPress()`, `onValueChanged(value)` and `onSubmit(value)`.
+UI widgets add `onPress()`, `onValueChanged(value)` and `onSubmit(value)`, and send `ui:Pressed`,
+`ui:ValueChanged` and `ui:Submitted` events that a script higher up can listen for ([UI](ui.md#widget-events)).
 
 Every hook is exception-guarded: a throw is logged with the node's name and does not kill the
 frame. Full detail in [Lifecycle](lifecycle.md).

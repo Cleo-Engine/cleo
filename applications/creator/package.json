@@ -19,6 +19,7 @@
   "license": "MIT",
   "dependencies": {
     "@cleo/app-kit": "*",
+    "@mediapipe/tasks-vision": "0.10.35",
     "@xyflow/react": "^12.11.2",
     "cleo": "file:../../dist",
     "dockview-react": "^7.0.2",

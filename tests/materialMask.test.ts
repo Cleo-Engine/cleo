@@ -11,7 +11,7 @@ import { Material } from '../src/graphics/material';
  */
 
 const basic = (p: any = {}) => Material.Basic(p);
-const blinn = (p: any = {}) => Material.Default(p);
+const blinn = (p: any = {}) => Material.BlinnPhong(p);
 const pbr = (textures: any = {}, rest: any = {}) => Material.PBR({ textures, ...rest });
 const cel = (p: any = {}) => Material.Cel(p);
 

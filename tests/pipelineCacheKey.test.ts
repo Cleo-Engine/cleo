@@ -28,6 +28,16 @@ describe('the pipeline cache key', () => {
             .toBe('basic|none|1|triangle-list|false||cw|vs|rgba8unorm|src-alphaone-minus-src-alphaadd/oneone-minus-src-alphaadd|nc');
     });
 
+    it('adds the shader target count only when a pipeline sets it', () => {
+        // A custom deferred material writes three of the G-buffer's four targets (render/gBufferLayout.ts); its
+        // key says so. Every key without one — every recipe shipped before it existed — is spelled as before.
+        const args = ['customGeom:abc', 'back', 4, 'triangle-list', 'model', 'customGeom:abc', false, false,
+                      'rgba16float,rgba16float,rgba16float,rgba8unorm', null, depth, true] as const;
+        expect(keyOf(...args)).not.toContain('|st');
+        expect(keyOf(...args, undefined)).toBe(keyOf(...args));
+        expect(keyOf(...args, 3)).toBe(keyOf(...args) + '|st3');
+    });
+
     it('spells the shared depth constants exactly as the literals they replaced', () => {
         // The draw paths pass DEPTH_WRITE / DEPTH_TEST instead of a literal per draw (so the key memo hits);
         // a recipe recorded with the literal must still be found by the constant.

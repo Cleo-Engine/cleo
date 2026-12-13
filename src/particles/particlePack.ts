@@ -6,6 +6,7 @@
 // simulation step for the parts that move with the emitter (matrices, spawn window, gravity in local
 // space). GL-free, so both halves are unit tested.
 
+import { hasViews } from './particleViews';
 import { mat4 } from 'gl-matrix';
 import {
     LUT_ROW, bakeCurveChannel, bakeGradientRow, identityLut, type Curve, type Gradient,
@@ -13,7 +14,7 @@ import {
 import { activeModule, type EmitterDef } from './particleSystemAsset';
 import { validatedCustomCode } from './particleCustomCode';
 import { SIM_STRIP } from '../graphics/programVariants';
-import type { CollisionPlane, RenderSettings } from './particleModules';
+import { billboardAspect, type CollisionPlane, type RenderSettings } from './particleModules';
 import type { SimStep } from './particleRuntime';
 import { SPAWN_SOURCE_FLOATS } from './particleSources';
 import { DEG2RAD, finiteOr, transformDirectionTuple, transformPointTuple } from '../core/math';
@@ -263,7 +264,14 @@ export function packEmitter(def: EmitterDef, flat2D = false): PackedEmitter {
     draw.u_stretchRange = [render.stretchRange[0], render.stretchRange[1],
                            Math.max(0, finiteOr(render.streakShutter, 0)), Math.max(0, finiteOr(render.minPixelWidth, 0))];
     draw.alignment = [ALIGNMENT[render.alignment] ?? 0];
+    // A multi-view flipbook (particleViews.ts), drawn only by a camera-facing billboard: x 0 = one view.
+    const views = render.mode === 'billboard' && render.alignment === 'camera' && hasViews(render.views) ? render.views! : null;
+    draw.u_views = views
+        ? [Math.max(1, Math.round(views.ring)), (views.ring45 ? 1 : 0) | (views.top ? 2 : 0), (views.yaw * Math.PI) / 180, (views.randomYaw * Math.PI) / 180]
+        : [0, 0, 0, 0];
     draw.stretch = [render.stretch];
+    // Width over height of a billboard's quad (its tiles' shape); a multi-view one is square.
+    draw.aspect = [render.mode === 'billboard' && !views ? billboardAspect(render) : 1];
     frag.u_fragParams = [BLEND[render.blend] ?? 0, render.cutoff, render.softness, render.emissive];
 
     return {

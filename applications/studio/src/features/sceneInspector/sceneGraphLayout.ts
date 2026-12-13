@@ -10,7 +10,13 @@ export interface NodeDescription {
   type: string;
   visible: boolean;
   spawnOnStart: boolean;
+  /** Locked against viewport picking (utils/nodeLock.ts): its row shows the padlock. */
+  locked?: boolean;
   templateId?: string;
+  /** A placed copy whose children are editable (copyEditing.ts): they show, and take drops. */
+  editableChildren?: boolean;
+  /** Inside such a copy, a node its template made: it keeps its name and place. */
+  fromTemplate?: boolean;
   scriptId?: string;
   children: NodeDescription[];
 }

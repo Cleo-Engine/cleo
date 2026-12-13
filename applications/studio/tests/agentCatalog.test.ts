@@ -4,7 +4,8 @@ import path from 'node:path'
 import { ADD_ITEMS, ADD_CATEGORIES } from '../src/features/sceneInspector/addCatalog'
 import { LIBRARIES, OPENERS } from '../src/features/agentBridge/libraries'
 // The MCP server's own catalog: plain data, read here so it cannot drift from Studio's.
-import { ADD_TYPES, ALL_ADD_TYPES, ASSET_KINDS, EXPERIMENTAL_TYPES, TYPES_2D, addTypesText } from '../../mcp/src/catalog.mjs'
+import { ADD_TYPES, ALL_ADD_TYPES, ASSET_KINDS, EXPERIMENTAL_TYPES, LINK_KINDS, PROJECT_SECTIONS, TYPES_2D, WRITABLE_KINDS, addTypesText } from '../../mcp/src/catalog.mjs'
+import { CODECS, LINKS } from '../src/features/agentBridge/assetCodecs'
 import { experimentalFeatureOfAddItem } from '../src/features/projectFeatures/featureUi'
 
 // The agent's tools describe Studio's Add catalog and asset libraries in a module of their own
@@ -12,7 +13,7 @@ import { experimentalFeatureOfAddItem } from '../src/features/projectFeatures/fe
 // These tests are what keep that description true: a new add item or library fails here until the
 // server's catalog names it too.
 
-const UI = new Set(['uiLayout', 'uiCore', 'uiWidgets'])
+const UI = new Set(['uiLayout', 'uiCore', 'uiWidgets', 'uiPresets'])
 
 describe('the MCP catalog matches Studio', () => {
   it('names every Add-catalog id, and nothing else', () => {
@@ -42,6 +43,19 @@ describe('the MCP catalog matches Studio', () => {
   it('lists the asset kinds Studio serves and opens', () => {
     expect(Object.keys(LIBRARIES).sort()).toEqual([...ASSET_KINDS].sort())
     expect(Object.keys(OPENERS).sort()).toEqual([...ASSET_KINDS].sort())
+  })
+
+  it('names the kinds asset_write writes and the links a node takes as Studio has them', () => {
+    expect(Object.keys(CODECS).sort()).toEqual([...WRITABLE_KINDS].sort())
+    expect(Object.keys(LINKS).sort()).toEqual([...LINK_KINDS].sort())
+    // Every writable kind is a library asset_list lists and workspace opens.
+    for (const k of WRITABLE_KINDS) expect(ASSET_KINDS).toContain(k)
+    // project.ts reads Studio's publish window and options, so its table is read as text here.
+    const projectTs = fs.readFileSync(path.resolve(__dirname, '../src/features/agentBridge/project.ts'), 'utf8')
+    const start = projectTs.indexOf('export const SECTIONS')
+    const table = projectTs.slice(start, projectTs.indexOf('\n}\n', start))
+    const sections = [...table.matchAll(/^ {2}(\w+): /gm)].map(m => m[1])
+    expect(sections.sort()).toEqual([...PROJECT_SECTIONS].sort())
   })
 
   it('relays every tool to a method Studio answers', async () => {

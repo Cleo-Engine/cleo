@@ -20,12 +20,12 @@
         "variables": {
           "__materialId": {
             "type": "string",
-            "value": "cdb6fc2d2a5681a5267fabdda536519d",
+            "value": "29964330b5380d1a41afd085e3b7a6b0",
             "access": "public"
           },
           "__materialIds": {
             "type": "string",
-            "value": "[\"cdb6fc2d2a5681a5267fabdda536519d\",\"8ed0244cf1556e2201b3c3861c4190ac\"]",
+            "value": "[\"29964330b5380d1a41afd085e3b7a6b0\",\"3f7ccb60ccfaecc6aa347576e0401bd8\"]",
             "access": "public"
           }
         },
@@ -173,7 +173,7 @@
         "variables": {
           "__materialId": {
             "type": "string",
-            "value": "cdb6fc2d2a5681a5267fabdda536519d",
+            "value": "29964330b5380d1a41afd085e3b7a6b0",
             "access": "public"
           }
         },
@@ -255,8 +255,8 @@
     "potted_plant_01_leaves_nor_gl_1k.jpg"
   ],
   "materialIds": [
-    "cdb6fc2d2a5681a5267fabdda536519d",
-    "8ed0244cf1556e2201b3c3861c4190ac"
+    "29964330b5380d1a41afd085e3b7a6b0",
+    "3f7ccb60ccfaecc6aa347576e0401bd8"
   ],
   "thumbnail": "",
   "provenance": {

@@ -27,7 +27,8 @@
 //
 // A leaf: type-only imports, bar the event system (src/core/events), which imports nothing outside itself.
 import type { NetCallOptions, NetCallTarget, SceneNet } from '../net/sceneNet';
-import { ANIMATION_CHANNEL, CANCEL_EVENT, DEFAULT_CHANNEL, fireEvent, splitEventName } from '../events/hub';
+import { CANCEL_EVENT, DEFAULT_CHANNEL, fireEvent, splitEventName } from '../events/hub';
+import { ANY_EVENT } from '../events/emitter';
 import type { EventDestination } from '../events/broker';
 import type { Node } from '../scene/nodes/node';
 import type { ActionState } from '../../input/actionMap';
@@ -56,12 +57,13 @@ export type ActionWhen = 'started' | 'released' | 'performed' | 'changed';
 
 /** One decorated member, as the engine reads it back (see {@link membersOfNode}). */
 export type ScriptMember =
-    | { kind: 'child' | 'find'; field: string; name: string; optional: boolean }
+    | { kind: 'child' | 'find' | 'path'; field: string; name: string; optional: boolean; type?: NodeClass }
     | { kind: 'action'; method: string; action: string; when: ActionWhen }
     | { kind: 'event'; method: string; name: string; channel: string; once: boolean; priority: number; where?: EventWhereLiteral }
     | { kind: 'targetEvent'; method: string; name: string; channel: string; capture: boolean; once: boolean; priority: number; where?: EventWhereLiteral }
     | { kind: 'dispatch'; method: string; name: string; channel: string }
     | { kind: 'observable'; field: string; name: string; channel: string }
+    | { kind: 'bind'; field: string; path: string; prop: string; format: string }
     | { kind: 'animTrigger'; method: string; trigger: string }
     | { kind: 'animAction'; method: string; clip: string }
     | { kind: 'animParam'; field: string; param: string }
@@ -110,6 +112,15 @@ function record(label: string, context: DecoratorContextLike, entry: Recorded): 
     ownList<Recorded>(context.metadata, MEMBERS).push(entry);
 }
 
+/** A node class, as `@child('Lamp', LightNode)` names one: the found node must be one. */
+export type NodeClass<T extends Node = Node> = abstract new (...args: any[]) => T;
+
+function needType(label: string, value: unknown): NodeClass | undefined {
+    if (value === undefined) return undefined;
+    if (typeof value !== 'function') throw new TypeError(`${label}: the second argument is a node class, such as LightNode`);
+    return value as NodeClass;
+}
+
 function needName(label: string, value: unknown): string {
     if (typeof value !== 'string' || !value) throw new TypeError(`${label} needs a name`);
     return value;
@@ -144,10 +155,22 @@ export type MethodDecorator<Args extends unknown[] = []> =
  *
  * @param name The node's name, or a path of names separated by `/`. Written out, not a variable.
  */
-export function child(name: string): FieldDecorator<Node | null | undefined> {
+export function child(name: string): FieldDecorator<Node | null | undefined>;
+/**
+ * Fills the field with the nearest node called `name` under this one that is a `type`, as `@child('Name')` does, and
+ * types the field by the class: a node with the name but of another class is skipped, and reported if no other is.
+ *
+ * - `@child('Lamp', LightNode) lamp: LightNode` — the nearest Lamp that is a light
+ *
+ * @param name The node's name, or a path of names separated by `/` (the class applies to the last). Written out.
+ * @param type The node class the found node must be, such as `LightNode` or `UIButtonNode`.
+ */
+export function child<T extends Node>(name: string, type: NodeClass<T>): FieldDecorator<T | null | undefined>;
+export function child(name: string, type?: NodeClass): FieldDecorator<Node | null | undefined> {
     const target = needName('@child', name);
+    const cls = needType('@child', type);
     return function <This, V extends Node | null | undefined>(_value: undefined, context: ClassFieldDecoratorContext<This, V>): void {
-        record('@child', context, { kind: 'child', field: memberName('@child', context, 'field'), name: target });
+        record('@child', context, { kind: 'child', field: memberName('@child', context, 'field'), name: target, ...(cls ? { type: cls } : {}) });
     };
 }
 
@@ -159,10 +182,52 @@ export function child(name: string): FieldDecorator<Node | null | undefined> {
  *
  * @param name The node's name. Written out, not a variable.
  */
-export function find(name: string): FieldDecorator<Node | null | undefined> {
+export function find(name: string): FieldDecorator<Node | null | undefined>;
+/**
+ * Fills the field with the first node called `name` anywhere in the scene that is a `type`, and types the field by
+ * the class; a node with the name but of another class is skipped, and reported if no other is.
+ *
+ * - `@find('Pause Menu', UIRootNode) menu: UIRootNode` — the first Pause Menu that is a Canvas
+ *
+ * @param name The node's name. Written out, not a variable.
+ * @param type The node class the found node must be.
+ */
+export function find<T extends Node>(name: string, type: NodeClass<T>): FieldDecorator<T | null | undefined>;
+export function find(name: string, type?: NodeClass): FieldDecorator<Node | null | undefined> {
     const target = needName('@find', name);
+    const cls = needType('@find', type);
     return function <This, V extends Node | null | undefined>(_value: undefined, context: ClassFieldDecoratorContext<This, V>): void {
-        record('@find', context, { kind: 'find', field: memberName('@find', context, 'field'), name: target });
+        record('@find', context, { kind: 'find', field: memberName('@find', context, 'field'), name: target, ...(cls ? { type: cls } : {}) });
+    };
+}
+
+/**
+ * Fills the field with the node `path` leads to from this one (`getNode`), at the same moments and with the
+ * same rules as `@child`. Unlike `@child`, the path is exact and may leave this node's subtree: `..` steps up
+ * to the parent, and `Torch#1` is the second child named Torch. It is what Studio writes when a node is
+ * dragged into a script.
+ *
+ * - `@node('..') holder: Node` — the parent
+ * - `@node('../Gate/Lamp') private _lamp?: LightNode` — the Lamp under the parent's Gate
+ *
+ * @param path Node names joined by `/`, relative to this node. Written out, not a variable.
+ */
+export function node(path: string): FieldDecorator<Node | null | undefined>;
+/**
+ * Fills the field with the node `path` leads to from this one, as `@node(path)` does, when it is a `type`, and types
+ * the field by the class; a node of another class there is reported and left out.
+ *
+ * - `@node('../Gate/Lamp', LightNode) lamp: LightNode` — the Lamp under the parent's Gate, a light
+ *
+ * @param path Node names joined by `/`, relative to this node. Written out, not a variable.
+ * @param type The node class the node there must be.
+ */
+export function node<T extends Node>(path: string, type: NodeClass<T>): FieldDecorator<T | null | undefined>;
+export function node(path: string, type?: NodeClass): FieldDecorator<Node | null | undefined> {
+    const target = needName('@node', path);
+    const cls = needType('@node', type);
+    return function <This, V extends Node | null | undefined>(_value: undefined, context: ClassFieldDecoratorContext<This, V>): void {
+        record('@node', context, { kind: 'path', field: memberName('@node', context, 'field'), name: target, ...(cls ? { type: cls } : {}) });
     };
 }
 
@@ -211,11 +276,22 @@ export interface TargetListenerOptions extends EventListenerOptions {
     capture?: boolean;
 }
 
-function splitListened(label: string, name: string, options: EventListenerOptions | undefined, fallback: string): [channel: string, name: string] {
-    const qualified = needName(label, name);
+/**
+ * The channel and plain name of each name a listening decorator was given (one, or a list), each pair once. A
+ * whole channel (`'lights:*'`) takes in the other names of that channel in the same list: they would be heard twice.
+ */
+function splitAll(label: string, names: string | readonly string[], options: EventListenerOptions | undefined, fallback: string): [channel: string, name: string][] {
+    const list = typeof names === 'string' || names === undefined || names === null ? [needName(label, names)] : names;
+    if (!Array.isArray(list) || list.length === 0) throw new TypeError(`${label} needs an event name, or a list of them`);
     if (options !== undefined && (options === null || typeof options !== 'object'))
-        throw new TypeError(`${label}('${qualified}', options): options must be an object, such as { once: true }`);
-    return splitEventName(qualified, options?.channel ?? fallback);
+        throw new TypeError(`${label}('${list.join("', '")}', options): options must be an object, such as { once: true }`);
+    const pairs: [string, string][] = [];
+    for (const n of list) {
+        const [channel, event] = splitEventName(needName(label, n), options?.channel ?? fallback);
+        if (!pairs.some(([c, e]) => c === channel && (e === event || e === ANY_EVENT))) pairs.push([channel, event]);
+    }
+    // A whole channel listed after some of its names: drop those names.
+    return pairs.filter(([c, e]) => e === ANY_EVENT || !pairs.some(([c2, e2]) => c2 === c && e2 === ANY_EVENT));
 }
 
 function listenerFields(options: EventListenerOptions | undefined): { once: boolean; priority: number; where?: EventWhereLiteral } {
@@ -232,20 +308,24 @@ function listenerFields(options: EventListenerOptions | undefined): { once: bool
  *
  * Listens from the node's spawn until it despawns or is removed: no setup in `onStart`, no cleanup. The method is
  * called with the event's arguments. It also hears an event dispatched at a node, once that event has finished
- * bubbling; `Events.current.target` says which node.
+ * bubbling; `Events.current.target` says which node. A list hears each of its names; `'channel:*'` hears every
+ * event of the channel, and `Events.current.name` says which.
  *
  * - `@onEvent('PlayerDied') died(info) { … }` — for `GameEvents.emit('PlayerDied', info)` anywhere
  * - `@onEvent('combat:Hit') hit(target, damage) { … }` — on the combat channel
  * - `@onEvent('Died', { where: { team: 'red' }, once: true }) firstRed(info) { … }`
+ * - `@onEvent('lights:*') light(info) { … }` — everything on the lights channel
+ * - `@onEvent(['lights:Flash', 'fx:Flash']) flash(info) { … }` — either one
  *
  * @param name The event's name, as `GameEvents.emit` or `Events.emit` sends it; `'channel:Name'` for a channel
- * other than the game's.
+ * other than the game's, `'channel:*'` for all of a channel's events, or a list of names.
  * @param options `channel`, `once`, `priority`, and `where` (fields the first argument must have).
  */
-export function onEvent(name: string, options?: EventListenerOptions): MethodDecorator<any[]> {
-  const [channel, event] = splitListened('@onEvent', name, options, DEFAULT_CHANNEL);
+export function onEvent(name: string | readonly string[], options?: EventListenerOptions): MethodDecorator<any[]> {
+  const pairs = splitAll('@onEvent', name, options, DEFAULT_CHANNEL);
   return function <This>(_method: (this: This, ...args: any[]) => unknown, context: ClassMethodDecoratorContext<This>): void {
-    record('@onEvent', context, { kind: 'event', method: memberName('@onEvent', context, 'method'), name: event, channel, ...listenerFields(options) });
+    const method = memberName('@onEvent', context, 'method');
+    for (const [channel, event] of pairs) record('@onEvent', context, { kind: 'event', method, name: event, channel, ...listenerFields(options) });
   };
 }
 
@@ -261,39 +341,18 @@ export function onEvent(name: string, options?: EventListenerOptions): MethodDec
  * - `@eventListener('Shot') shot(result) { … }` — for `@eventDispatch('Shot')` on this node or beneath it
  * - `@eventListener('animation:footstep') step(info) { … }` — a clip marker from this character's animator
  * - `@eventListener('Damaged', { capture: true }) shield(hit) { … }` — before the node that was hit hears it
+ * - `@eventListener('animation:*') marker(info) { … }` — every animation event of this character
  *
- * @param name The event's name; `'channel:Name'` for a channel other than the game's.
+ * @param name The event's name; `'channel:Name'` for a channel other than the game's, `'channel:*'` for all of a
+ * channel's events, or a list of names.
  * @param options `channel`, `capture`, `once`, `priority`, and `where` (fields the first argument must have).
  */
-export function eventListener(name: string, options?: TargetListenerOptions): MethodDecorator<any[]> {
-  const [channel, event] = splitListened('@eventListener', name, options, DEFAULT_CHANNEL);
+export function eventListener(name: string | readonly string[], options?: TargetListenerOptions): MethodDecorator<any[]> {
+  const pairs = splitAll('@eventListener', name, options, DEFAULT_CHANNEL);
   return function <This>(_method: (this: This, ...args: any[]) => unknown, context: ClassMethodDecoratorContext<This>): void {
-    record('@eventListener', context, {
-      kind: 'targetEvent', method: memberName('@eventListener', context, 'method'), name: event, channel,
-      capture: !!options?.capture, ...listenerFields(options),
-    });
-  };
-}
-
-/**
- * Calls the method when this node's animator, or one beneath it (the character's model), reaches an event marker
- * on a clip, while the node is awake.
- *
- * The method gets what the marker fired with: `{ event, clip, state, layer, node, animator }`. No subscribing in
- * `onStart`, no unsubscribing in `onDespawn`: a pooled character that respawns hears each marker once.
- *
- * - `@onClipEvent('hit') land(info) { … }` — every clip's `hit` marker
- * - `@onClipEvent('footstep', 'Run') step(info) { … }` — only the Run clip's
- *
- * @param name The marker's name, as the clip's events track shows it.
- * @param clip Only this clip's marker. Empty (the default) for any clip.
- */
-export function onClipEvent(name: string, clip: string = ''): MethodDecorator<[info: any]> {
-  const [channel, event] = splitListened('@onClipEvent', name, undefined, ANIMATION_CHANNEL);
-  return function <This>(_method: (this: This, info: any) => unknown, context: ClassMethodDecoratorContext<This>): void {
-    record('@onClipEvent', context, {
-      kind: 'targetEvent', method: memberName('@onClipEvent', context, 'method'), name: event, channel,
-      capture: false, once: false, priority: 0, ...(clip ? { where: { clip } } : {}),
+    const method = memberName('@eventListener', context, 'method');
+    for (const [channel, event] of pairs) record('@eventListener', context, {
+      kind: 'targetEvent', method, name: event, channel, capture: !!options?.capture, ...listenerFields(options),
     });
   };
 }
@@ -341,6 +400,7 @@ export function eventDispatch(name: string | EventDispatchOptions, ...extras: un
     const options: EventDispatchOptions = typeof name === 'string' ? { name, args: extras } : name;
     if (!options || typeof options !== 'object') throw new TypeError(`@eventDispatch needs an event name, or { name, ... }`);
     const [channel, event] = splitEventName(needName('@eventDispatch', options.name), options.channel ?? DEFAULT_CHANNEL);
+    if (event === ANY_EVENT) throw new TypeError(`@eventDispatch('${options.name}'): '*' listens to every event of a channel, it cannot be sent`);
     const qualified = `${channel}:${event}`;
     const trailing = Array.isArray(options.args) ? options.args.slice() : [];
     const mode = options.mode ?? 'sync';
@@ -401,6 +461,7 @@ export const observable: ObservableDecorator = function observable(event?: unkno
         function <This, V>(_value: undefined, ctx: ClassFieldDecoratorContext<This, V>): void {
             const field = memberName('@observable', ctx, 'field');
             const [channel, plain] = splitEventName(name || `${field}Changed`, DEFAULT_CHANNEL);
+            if (plain === ANY_EVENT) throw new TypeError(`@observable('${name}'): '*' listens to every event of a channel, it cannot be sent`);
             record('@observable', ctx, { kind: 'observable', field, name: plain, channel });
         };
     // Bare `@observable`: called as the decorator itself, with the field's context.
@@ -411,6 +472,28 @@ export const observable: ObservableDecorator = function observable(event?: unkno
     if (event !== undefined && typeof event !== 'string') throw new TypeError(`@observable takes the event's name, or nothing`);
     return apply(event as string | undefined);
 } as ObservableDecorator;
+
+/**
+ * Writes the field's value into a property of the node `path` leads to (a UI element) whenever the field is set to a
+ * different value, and once as the node spawns: a HUD that shows a script's state without a line of update code.
+ *
+ * - `@bind('HUD/Health', 'value') hp = 100` — a progress bar's value
+ * - `@bind('HUD/Score', 'text', 'Score: {}') score = 0` — a text, `{}` standing for the value
+ * - `@bind('HUD/Warning', 'visible') danger = false`
+ *
+ * An array or object changed in place is not a new value: assign a new one, as with `@observable`.
+ *
+ * @param path Node names joined by `/`, relative to this node (as `@node` takes them). Written out, not a variable.
+ * @param property The property written: `'text'` (the default), `'value'`, `'visible'`, `'label'`, `'checked'`...
+ * @param format For a text: what is written, `{}` standing for the value (`'{} / 100'`).
+ */
+export function bind(path: string, property?: string, format?: string): FieldDecorator {
+    const target = needName('@bind', path);
+    if (property !== undefined && (typeof property !== 'string' || !property)) throw new TypeError('@bind: the property is a name, such as text or value');
+    return function <This, V>(_value: undefined, context: ClassFieldDecoratorContext<This, V>): void {
+        record('@bind', context, { kind: 'bind', field: memberName('@bind', context, 'field'), path: target, prop: property ?? 'text', format: format ?? '' });
+    };
+}
 
 /** How the animator decorators send their commands: down from the script's node, to every animator beneath it. */
 const DOWN = { down: true } as const;
@@ -876,10 +959,11 @@ function overrideKey(m: ScriptMember): string {
     return m.kind === 'action' ? `action:${m.method}:${m.action}:${m.when}`
         : m.kind === 'event' || m.kind === 'targetEvent' || m.kind === 'dispatch' ? `${m.kind}:${m.method}:${m.channel}:${m.name}`
         : m.kind === 'observable' ? `observable:${m.field}`
+        : m.kind === 'bind' ? `bind:${m.field}:${m.path}:${m.prop}`
         : m.kind === 'animParam' ? `animParam:${m.field}`
         : m.kind === 'animTrigger' || m.kind === 'animAction' ? `${m.kind}:${m.method}`
         : 'method' in m ? `${m.kind}:${m.method}:${'name' in m ? m.name : 'action' in m ? m.action : 'filter' in m ? m.filter : ''}`
-        : m.kind === 'child' || m.kind === 'find' ? `ref:${m.field}`
+        : m.kind === 'child' || m.kind === 'find' || m.kind === 'path' ? `ref:${m.field}`
         : `${m.kind}:${m.field}`;
 }
 
@@ -898,7 +982,7 @@ export function scriptMembersOf(Class: Function | null | undefined): readonly Sc
         if (!hasOwn(md, MEMBERS)) continue;
         const optional = new Set<string>(hasOwn(md, OPTIONAL) ? md[OPTIONAL] : []);
         for (const entry of md[MEMBERS] as Recorded[]) {
-            const member = (entry.kind === 'child' || entry.kind === 'find' || entry.kind === 'attribute'
+            const member = (entry.kind === 'child' || entry.kind === 'find' || entry.kind === 'path' || entry.kind === 'attribute'
                 ? { ...entry, optional: optional.has(entry.field) }
                 : entry) as ScriptMember;
             const key = overrideKey(member);

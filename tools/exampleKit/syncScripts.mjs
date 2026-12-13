@@ -19,8 +19,8 @@ import { ROOT } from './editorModules.mjs'
  * Load `parseScriptVariables` out of `applications/studio/src/utils/scripts.ts`.
  *
  * The module imports `Node` from the engine barrel — a value import that would drag in the renderer and
- * a GL context we do not have — and `cryptoRandomId` from a sibling. Neither is used by the reflector,
- * so both are stubbed; the property types it does use come from their own engine module. Sucrase emits CommonJS, which a tiny `require` shim then satisfies.
+ * a GL context we do not have — `cryptoRandomId` from a sibling, and the new-script stubs (scriptStubs.ts, which
+ * reads the engine's classes). None is used by the reflector, so all are stubbed; the property types it does use come from their own engine module. Sucrase emits CommonJS, which a tiny `require` shim then satisfies.
  */
 export function loadScriptReflector(root) {
   const file = path.join(root, 'applications', 'studio', 'src', 'utils', 'scripts.ts')
@@ -38,6 +38,7 @@ export function loadScriptReflector(root) {
   const stubs = {
     cleo: { Node: class {}, ...types.exports, storedValueFits: () => true },
     './ids': { cryptoRandomId: () => 'stub' },
+    './scriptStubs': { stubsBody: () => '', stubTypes: () => [] },
   }
   const module = { exports: {} }
   const require = (name) => {

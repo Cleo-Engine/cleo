@@ -1,0 +1,30 @@
+{
+  "cleo": 1,
+  "guid": "273a275951b3791012467387ee90d9be",
+  "kind": "script",
+  "created": 1797003378819,
+  "record": {
+    "id": "273a275951b3791012467387ee90d9be",
+    "name": "Lifetime",
+    "baseType": "node",
+    "source": {
+      "$file": 1
+    },
+    "kind": "class",
+    "variables": [
+      {
+        "name": "seconds",
+        "type": {
+          "kind": "number"
+        },
+        "access": "public",
+        "default": 0.1,
+        "hidden": false,
+        "attribute": {
+          "tooltip": "Seconds it lasts."
+        }
+      }
+    ],
+    "reflect": 3
+  }
+}

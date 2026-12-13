@@ -56,6 +56,7 @@ export class WeatherPasses {
         const camera = this._view.camera.position;
         const volumes = preview ? [] : gatherWeather(scene.weatherVolumes, camera);
         packWeather(volumes, this.pack);
+        this._view.weather = this.pack;
         this._snowColorOf(volumes);
         this._foliage.weatherHash = this.pack.count > 0 ? (this.pack.hash || 1) : 0;
         this._foliage.snowColor.splice(0, 4, ...this.snowColor);

@@ -20,6 +20,7 @@
 // problem disappears in the translation.
 
 #include "./chunks/fullscreen.wgsl"
+#include "./chunks/sunDiscBehindCloud.wgsl"
 
 const PI: f32 = 3.14159265359;
 const MAX_STEPS: i32 = 192;
@@ -102,6 +103,16 @@ struct CloudUniforms {
      * frame's buffers; 1 for the sky bake, whose cube stays absolute like every bake.
      */
     u_preExposure: f32,
+    /**
+     * The sky's per-pixel sun disc behind the clouds, which a cloud takes back where it hides it
+     * (chunks/sunDiscBehindCloud.wgsl). On is 1 where this pass composites over a sky drawn with it (full resolution, the sky
+     * bake); 0 at reduced resolution, where cloudUpsample does it per full-resolution pixel.
+     */
+    u_sunDiscOn: i32,
+    u_sunDiscCos: f32,
+    u_sunDiscHorizonY: f32,
+    u_sunDiscDir: vec3<f32>,
+    u_sunDiscRadiance: vec3<f32>,
 };
 @group(1) @binding(0) var<uniform> u_cloud: CloudUniforms;
 
@@ -461,8 +472,10 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
         haze = exp(-(depthSum / depthWeight) / u_cloud.u_hazeDistance);
     }
 
+    // The march gives up once 99% of the light is blocked: what is left behind it is as good as hidden.
+    let cover = select(1.0 - transmittance, 1.0, transmittance < 0.01);
     let fade = u_cloud.u_opacity * haze;
-    let alpha = (1.0 - transmittance) * fade;
+    let alpha = cover * fade;
     if (alpha <= 0.0) { return vec4<f32>(0.0); }
 
     // The scene buffer is LINEAR HDR, so output linear scattered radiance and let the single final
@@ -473,5 +486,13 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     // `scatteredLight` is ALREADY premultiplied: it is radiance reaching the eye, accumulated under the
     // view transmittance. It used to be multiplied by alpha a second time, which squared the coverage
     // and darkened every thin edge and wisp toward black.
-    return vec4<f32>(min(scatteredLight * (fade * u_cloud.u_preExposure), vec3<f32>(32768.0)), alpha);
+    var color = min(scatteredLight * (fade * u_cloud.u_preExposure), vec3<f32>(32768.0));
+    // The sun's disc behind this cloud: take back what the composite would let through of it beyond what the cloud
+    // should (chunks/sunDiscBehindCloud.wgsl). Clamped as the sky clamped it, so the result is never below zero.
+    if (u_cloud.u_sunDiscOn != 0) {
+        let disc = min(skySunDisc(rd, u_cloud.u_sunDiscDir, u_cloud.u_sunDiscCos, u_cloud.u_sunDiscHorizonY,
+                                  u_cloud.u_sunDiscRadiance) * u_cloud.u_preExposure, vec3<f32>(32768.0));
+        color -= disc * sunDiscExcess(alpha, transmittance, u_cloud.u_opacity);
+    }
+    return vec4<f32>(color, alpha);
 }

@@ -1,0 +1,39 @@
+{
+  "id": "807687883852158270e6627659516ac0",
+  "name": "Spark Material · Spark",
+  "material": {
+    "type": "pbr",
+    "baseColor": [1, 0.85, 0.5],
+    "metallic": 0,
+    "roughness": 1,
+    "reflectance": 0.5,
+    "factorsScaleMaps": true,
+    "opacity": 1,
+    "alphaCutoff": 0,
+    "emissiveFactor": [1, 0.6, 0.2],
+    "emissiveIntensity": 0.05,
+    "displacementScale": 0.05,
+    "depthSpace": "world",
+    "invertHeight": false,
+    "clipSilhouette": false,
+    "textures": {},
+    "config": {
+      "side": "front",
+      "wireframe": false,
+      "transparent": false,
+      "castShadow": true,
+      "probeable": true
+    }
+  },
+  "textureIds": [],
+  "thumbnail": "",
+  "instance": {
+    "parentMaterialId": "5ce479c1acf38f51353f27e2390a3095",
+    "overrides": {},
+    "owner": {
+      "kind": "node",
+      "id": "be6a3de4-69d6-449e-b2bb-32f766acf373",
+      "name": "Spark"
+    }
+  }
+}

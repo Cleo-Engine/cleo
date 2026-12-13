@@ -52,6 +52,12 @@ describe('renderStill', () => {
     expect(count(never.log.slice(0, never.log.indexOf('snap')), 'render')).toBe(40);
   });
 
+  it('settles at least `minRenders` before its samples, light settled or not', async () => {
+    const e = fakeEngine();
+    await renderStill(e, { samples: 2, minRenders: 48 });
+    expect(count(e.log.slice(0, e.log.indexOf('snap')), 'render')).toBe(48);
+  });
+
   it('one sample is the picture Play shows: no jitter of its own', async () => {
     const e = fakeEngine();
     await renderStill(e, { samples: 1 });

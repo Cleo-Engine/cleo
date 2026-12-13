@@ -4,7 +4,7 @@ import {
 } from 'cleo';
 import type { ExposureCurveKey, Preset } from 'cleo';
 import { useEngineHost } from '../engine/EngineHost';
-import { DocScope, Section, Slider, Toggle, Field, NumberInput, PresetMenu, SegmentedControl, Select, Hint, TexturePicker, cn, labelClass } from '../ui';
+import { DocScope, Section, Slider, Toggle, Field, NumberInput, PresetMenu, SegmentedControl, Select, Hint, TexturePicker, ColorInput, colorToHex, cn, labelClass } from '../ui';
 
 // The renderer's labels ("Foliage Density", "LOD1 Detail") are longer than the inspector's; at the shared
 // 12px they wrap in Field's default 70px column.
@@ -23,6 +23,7 @@ const CHANNELS: { key: string; label: string }[] = [
   { key: 'roughness', label: 'Roughness' },
   { key: 'emissive',  label: 'Emissive' },
   { key: 'ao',        label: 'AO' },
+  { key: 'extras',    label: 'Extras' },
   { key: 'depth',     label: 'Depth' },
   { key: 'ssao',      label: 'SSAO' },
   { key: 'ssil',      label: 'Indirect' },
@@ -30,6 +31,7 @@ const CHANNELS: { key: string; label: string }[] = [
   { key: 'ssrConfidence', label: 'Refl. Share' },
   { key: 'gi',        label: 'GI' },
   { key: 'giCoverage', label: 'GI Share' },
+  { key: 'bakedLight', label: 'Baked Light' },
   { key: 'shadow',    label: 'Shadow' },
   { key: 'cascades',  label: 'Cascades' },
   { key: 'bloom',     label: 'Bloom' },
@@ -83,11 +85,18 @@ const POINT_RES: { label: string; size: number }[] = [
   { label: '1K', size: 1024 },
 ];
 
+// Translucent Shadow's tint atlas: one layer per sun cascade or spot light that sees a see-through caster.
+const TINT_RES: { label: string; size: number }[] = [
+  { label: '512', size: 512 },
+  { label: '1K', size: 1024 },
+  { label: '2K', size: 2048 },
+];
+
 // The display transform. AgX is the default; ACES is what every scene authored before this control
 // existed was graded under, which is why it stays on the list rather than being replaced.
 const TONE_MAPPERS: { value: string; label: string; title: string }[] = [
   { value: 'agx',     label: 'AgX',     title: 'Rolls saturated highlights toward white instead of clipping them to a primary — the default' },
-  { value: 'agxPunchy', label: 'AgX Punchy', title: "AgX with more contrast and saturation (Blender's Punchy look), so a clear sky stays blue; middle grey stays where AgX puts it" },
+  { value: 'agxPunchy', label: 'AgX Punchy', title: "AgX with more contrast and saturation, so a clear sky stays blue; middle grey stays where AgX puts it" },
   { value: 'aces',    label: 'ACES',    title: 'The Narkowicz filmic fit; what this engine used before the curve was selectable' },
   { value: 'neutral', label: 'Neutral', title: 'Khronos PBR Neutral — leaves in-gamut albedo untouched, for asset and product viewing' },
   { value: 'none',    label: 'None',    title: 'Exposure and sRGB only, hard-clamped: what the buffer actually holds' },
@@ -129,6 +138,7 @@ export interface LeftOutRenderFeatures {
   ssil?: string;
   ssr?: string;
   gi?: string;
+  subsurface?: string;
 }
 
 /** A setting Studio still previews but a published game will not run. */
@@ -191,6 +201,7 @@ export default function RendererSettingsPanel({ leftOut = {} }: { leftOut?: Left
   const [precipDensity, setPrecipDensity] = useState<number>(() => renderer?.precipitationDensity ?? 1);
   const [toneMapper, setToneMapper] = useState<string>(() => renderer?.toneMapper ?? 'agx');
   const [pipeline2D, setPipeline2D] = useState<'flat' | 'full'>(() => renderer?.pipeline2D ?? 'flat');
+  const [ambient2D, setAmbient2D] = useState<[number, number, number]>(() => renderer?.ambient2D ?? [1, 1, 1]);
   const [lutId, setLutId] = useState<string | null>(() => renderer?.colorGradingLut ?? null);
   const [dofEnabled, setDofEnabled] = useState<boolean>(() => renderer?.dofEnabled ?? false);
   const [dofFocus, setDofFocus] = useState<number>(() => renderer?.dofFocusDistance ?? 10);
@@ -220,6 +231,8 @@ export default function RendererSettingsPanel({ leftOut = {} }: { leftOut?: Left
   const [ssrEnabled, setSsrEnabled] = useState<boolean>(() => renderer?.ssrEnabled ?? true);
   const [ssrResolution, setSsrResolution] = useState<number>(() => renderer?.ssrResolutionScale ?? 0.5);
   const [ssrSteps, setSsrSteps] = useState<number>(() => renderer?.ssrSteps ?? 32);
+  const [subsurfaceEnabled, setSubsurfaceEnabled] = useState<boolean>(() => renderer?.subsurfaceEnabled ?? true);
+  const [subsurfaceSamples, setSubsurfaceSamples] = useState<number>(() => renderer?.subsurfaceSamples ?? 7);
   const [ssrMaxRoughness, setSsrMaxRoughness] = useState<number>(() => renderer?.ssrMaxRoughness ?? 0.6);
   const [ssrMaxDistance, setSsrMaxDistance] = useState<number>(() => renderer?.ssrMaxDistance ?? 50);
   const [ssrThickness, setSsrThickness] = useState<number>(() => renderer?.ssrThickness ?? 0.3);
@@ -283,6 +296,9 @@ export default function RendererSettingsPanel({ leftOut = {} }: { leftOut?: Left
   const [spotShadowDist, setSpotShadowDist] = useState<number>(() => renderer?.spotShadowDistance ?? 100);
   const [spotShadowBias, setSpotShadowBias] = useState<number>(() => renderer?.spotShadowBias ?? 0);
   const [pointShadows, setPointShadows] = useState<boolean>(() => renderer?.pointShadowsEnabled ?? true);
+  const [tintShadows, setTintShadows] = useState<boolean>(() => renderer?.translucentShadowsEnabled ?? true);
+  const [tintShadowRes, setTintShadowRes] = useState<number>(() => renderer?.translucentShadowResolution ?? 1024);
+  const [tintCaustics, setTintCaustics] = useState<boolean>(() => renderer?.translucentShadowCaustics ?? true);
   const [pointShadowRes, setPointShadowRes] = useState<number>(() => renderer?.pointShadowResolution ?? 512);
   const [pointShadowDist, setPointShadowDist] = useState<number>(() => renderer?.pointShadowDistance ?? 50);
   const [pointShadowBias, setPointShadowBias] = useState<number>(() => renderer?.pointShadowBias ?? 0);
@@ -300,6 +316,7 @@ export default function RendererSettingsPanel({ leftOut = {} }: { leftOut?: Left
   const syncFromRenderer = useCallback(() => {
     if (!renderer) return;
     setPipeline2D(renderer.pipeline2D);
+    setAmbient2D(renderer.ambient2D);
     setDebugViewState(renderer.debugView);
     setDebugValidity(renderer.debugValidity);
     setEv100(renderer.ev100);
@@ -365,6 +382,8 @@ export default function RendererSettingsPanel({ leftOut = {} }: { leftOut?: Left
     setSsrEnabled(renderer.ssrEnabled);
     setSsrResolution(renderer.ssrResolutionScale);
     setSsrSteps(renderer.ssrSteps);
+    setSubsurfaceEnabled(renderer.subsurfaceEnabled);
+    setSubsurfaceSamples(renderer.subsurfaceSamples);
     setSsrMaxRoughness(renderer.ssrMaxRoughness);
     setSsrMaxDistance(renderer.ssrMaxDistance);
     setSsrThickness(renderer.ssrThickness);
@@ -428,6 +447,9 @@ export default function RendererSettingsPanel({ leftOut = {} }: { leftOut?: Left
     setSpotShadowDist(renderer.spotShadowDistance);
     setSpotShadowBias(renderer.spotShadowBias);
     setPointShadows(renderer.pointShadowsEnabled);
+    setTintShadows(renderer.translucentShadowsEnabled);
+    setTintShadowRes(renderer.translucentShadowResolution);
+    setTintCaustics(renderer.translucentShadowCaustics);
     setPointShadowRes(renderer.pointShadowResolution);
     setPointShadowDist(renderer.pointShadowDistance);
     setPointShadowBias(renderer.pointShadowBias);
@@ -500,6 +522,12 @@ export default function RendererSettingsPanel({ leftOut = {} }: { leftOut?: Left
               { value: 'full', label: 'Full 3D', title: 'The whole 3D frame under the 2D content: models, 3D lights, shadows and the sky draw too.' },
             ]}
           />
+        </div>
+        {/* The light lit sprites and lit tilemap layers take where no light reaches: white shows them as drawn. */}
+        <div className='flex items-center gap-1 my-1 text-ui'>
+          <span className={cn(labelClass, LABEL_W, 'shrink-0')}>Ambient</span>
+          <ColorInput color={colorToHex(ambient2D)}
+            onChange={(c) => { renderer.ambient2D = c; setAmbient2D(renderer.ambient2D); touch(); }} />
         </div>
       </div></Collapsable>
 
@@ -975,7 +1003,7 @@ export default function RendererSettingsPanel({ leftOut = {} }: { leftOut?: Left
           onChange={(v) => { renderer.spotShadowBias = v; setSpotShadowBias(v); touch(); }} />
       </Section>
 
-      <Section title='Point Shadows' className='mb-0'>
+      <Section title='Point Shadows'>
         <Toggle label='Enabled' checked={pointShadows} className='my-1'
           onChange={(c) => { renderer.pointShadowsEnabled = c; setPointShadows(c); touch(); }} />
         <div className='flex items-center gap-1 my-1 text-ui'>
@@ -993,6 +1021,21 @@ export default function RendererSettingsPanel({ leftOut = {} }: { leftOut?: Left
         <Slider label='Bias' value={pointShadowBias} min={0} max={0.02} step={0.0005}
           readout={(v) => v.toFixed(4)}
           onChange={(v) => { renderer.pointShadowBias = v; setPointShadowBias(v); touch(); }} />
+      </Section>
+
+      <Section title='Translucent Shadows' className='mb-0'>
+        <Toggle label='Enabled' checked={tintShadows} className='my-1'
+          onChange={(c) => { renderer.translucentShadowsEnabled = c; setTintShadows(c); touch(); }} />
+        <div className='flex items-center gap-1 my-1 text-ui'>
+          <span className={cn(labelClass, LABEL_W, 'shrink-0')}>Resolution</span>
+          <SegmentedControl
+            value={tintShadowRes}
+            onChange={(size) => { renderer.translucentShadowResolution = size; setTintShadowRes(renderer.translucentShadowResolution); touch(); }}
+            options={TINT_RES.map((r) => ({ value: r.size, label: r.label }))}
+          />
+        </div>
+        <Toggle label='Caustics' checked={tintCaustics} className='my-1'
+          onChange={(c) => { renderer.translucentShadowCaustics = c; setTintCaustics(c); touch(); }} />
       </Section>
       </div></Collapsable>
 
@@ -1076,6 +1119,19 @@ export default function RendererSettingsPanel({ leftOut = {} }: { leftOut?: Left
             ]}
           />
         </div>
+      </div></Collapsable>
+
+      {/* The Subsurface material extra's scattering on deferred surfaces: diffuse light carried under the skin. */}
+      <Collapsable title='Subsurface Scattering' persistKey='renderer.subsurface-scattering' defaultOpen={false}><div className='w-full p-2'>
+        <Toggle label='Enabled' checked={subsurfaceEnabled} className='my-1'
+          onChange={(c) => { renderer.subsurfaceEnabled = c; setSubsurfaceEnabled(c); touch(); }} />
+        <LeftOut feature={leftOut.subsurface} />
+        {subsurfaceEnabled && !renderer.subsurfaceSupported &&
+          <Hint>Disabled on this device: float render targets are unavailable, so the scattering cannot hold HDR
+            light. Subsurface materials scatter in their own shaders instead.</Hint>}
+        <Slider label='Samples' labelClassName={LABEL_W} value={subsurfaceSamples} min={2} max={16} step={1}
+          readout={(v) => v.toFixed(0)}
+          onChange={(v) => { renderer.subsurfaceSamples = v; setSubsurfaceSamples(renderer.subsurfaceSamples); touch(); }} />
       </div></Collapsable>
 
       <Collapsable title='Shading' persistKey='renderer.shading' defaultOpen={false}><div className='w-full p-2'>

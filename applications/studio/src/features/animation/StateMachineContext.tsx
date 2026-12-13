@@ -104,18 +104,30 @@ interface StateMachineContextValue {
   saveAsController: (name: string) => void
   /** Stop following the controller: the machine becomes this character's own. */
   detachController: () => void
+  /**
+   * The character this animator was opened from, by name: the one an own animator is written onto, and the one
+   * Detach would give a copy to. Null for a shared animator opened as an asset (previewed on any character).
+   */
+  sourceCharacterName: string | null
   selection: SMSelection
   setSelection: (s: SMSelection) => void
-  graphView: boolean
-  setGraphView: (v: boolean) => void
-  /** Run the applied machine (evaluating transitions each frame) instead of the transport's raw clip. */
+  /** Test: run the working copy (evaluating transitions each frame) instead of the transport's raw clip. */
   simulate: boolean
   setSimulate: (v: boolean) => void
+  /**
+   * A parameter's value set by hand for Test, or undefined while it is not set (a Linked one then follows its link).
+   * Kept here rather than only on the animator: Test re-applies the working copy on every edit, which clears the
+   * animator's values, and a value someone dialled in must not silently snap back.
+   */
+  testValue: (name: string) => number | boolean | undefined
+  /** Set a parameter for Test (null: unset it; a Linked parameter follows its link again). A trigger is fired. */
+  setTestValue: (name: string, value: number | boolean | null) => void
 
   apply: () => void
   paramOf: (name: string) => AnimationParameter | undefined
 
-  addParam: () => void
+  /** Add a parameter of `type` (Number by default) named `name` (made unique), or "paramN". */
+  addParam: (type?: AnimationParameterType, name?: string) => void
   setParam: (i: number, patch: Partial<AnimationParameter>) => void
   removeParam: (i: number) => void
   /** Replace the machine's Event Actions (what each named animation event does). */
@@ -127,7 +139,11 @@ interface StateMachineContextValue {
   /** An additive hit-reaction layer playing `fieldId` on every hit (reactionPresets.ts). */
   addHitLayer: (fieldId?: string) => void
 
-  addState: (pos?: { x: number; y: number }) => void
+  /**
+   * Add a state at `pos`: `clip` names the clip it plays and the state after it (a clip dropped on the graph);
+   * without one it is "State N" playing the first clip.
+   */
+  addState: (pos?: { x: number; y: number }, clip?: string) => void
   setState: (i: number, patch: Partial<AnimationState>) => void
   removeState: (i: number) => void
   stateIndex: (name: string) => number
@@ -308,7 +324,6 @@ export function StateMachineProvider({ children }: { children: ReactNode }) {
   // The active layer's view. A layer index past the end (one just removed) falls back to the base.
   const layerIdx = activeLayer > 0 && activeLayer <= (fullSm.layers?.length ?? 0) ? activeLayer : 0
   const sm = layerView(fullSm, layerIdx)
-  const [graphView, setGraphView] = useState(true)
   const [openGroupState, setOpenGroup] = useState<string | null>(null)
   // A group that is no longer there (removed, or on another layer) closes by itself.
   const openGroup = openGroupState && isGroupName(sm, openGroupState) ? openGroupState : null
@@ -504,8 +519,42 @@ export function StateMachineProvider({ children }: { children: ReactNode }) {
         target.animator.getStateMachine()?.clipOverrides)
     }
     target.animator.setStateMachine(clone(machine))
+    applyTestValues()
     force(x => x + 1)
   }
+
+  // Test's hand-set values (see testValue). A Linked one is an override on the animator, which survives a new machine;
+  // a Number or a Toggle is a value, which does not, so they are written again after every setStateMachine.
+  const testValuesRef = useRef(new Map<string, number | boolean>())
+  const [, bumpTestValues] = useState(0)
+  const applyTestValues = () => {
+    if (!target) return
+    for (const [name, v] of testValuesRef.current) {
+      const p = fullSm.parameters.find(x => x.name === name)
+      if (!p) continue
+      if (p.type === 'variable') target.animator.setParamOverride(name, v)
+      else if (p.type === 'float' && typeof v === 'number') target.animator.setFloat(name, v)
+      else if (p.type === 'bool' && typeof v === 'boolean') target.animator.setBool(name, v)
+    }
+  }
+  const testValue = (name: string) => testValuesRef.current.get(name)
+  const setTestValue = (name: string, value: number | boolean | null) => {
+    const p = fullSm.parameters.find(x => x.name === name)
+    if (!p || !target) return
+    if (p.type === 'trigger') { target.animator.setTrigger(name); return }
+    if (value === null) {
+      testValuesRef.current.delete(name)
+      if (p.type === 'variable') target.animator.setParamOverride(name, null)
+      else if (p.type === 'float') target.animator.setFloat(name, Number(p.default) || 0)
+      else if (p.type === 'bool') target.animator.setBool(name, !!p.default)
+    } else {
+      testValuesRef.current.set(name, value)
+      applyTestValues()
+    }
+    bumpTestValues(x => x + 1)
+  }
+  // Another character, another machine: nothing set by hand carries over.
+  useEffect(() => { testValuesRef.current.clear() }, [stateMachineTargetId])
   const setSimulateLive = (on: boolean) => {
     if (on) previewWorkingCopy()
     setSimulate(on)
@@ -528,11 +577,16 @@ export function StateMachineProvider({ children }: { children: ReactNode }) {
   const stateIndex = (name: string) => sm.states.findIndex(s => s.name === name)
 
   // ---- Parameters ----
-  const addParam = () => {
-    update(prev => ({
-      ...prev,
-      parameters: [...prev.parameters, { name: uniqueName('param', prev.parameters.map(p => p.name)), type: 'float', default: 0 }],
-    }), { label: 'Add parameter' })
+  const addParam = (type: AnimationParameterType = 'float', name?: string) => {
+    update(prev => {
+      const taken = prev.parameters.map(p => p.name)
+      const wanted = name?.trim()
+      const unique = wanted && !taken.includes(wanted) ? wanted : uniqueName(wanted || 'param', taken)
+      return {
+        ...prev,
+        parameters: [...prev.parameters, normalizeParam({ name: unique, type, default: type === 'bool' || type === 'trigger' ? false : 0 })],
+      }
+    }, { label: 'Add parameter' })
   }
   const setParam = (i: number, patch: Partial<AnimationParameter>) => {
     update(prev => {
@@ -600,17 +654,20 @@ export function StateMachineProvider({ children }: { children: ReactNode }) {
   }
 
   // ---- States ----
-  const addState = (pos?: { x: number; y: number }) => {
-    const name = uniqueName('State', takenNames(sm))
+  const addState = (pos?: { x: number; y: number }, clip?: string) => {
+    // A dropped clip names its state ("Walk", then "Walk2" beside a Walk already there); otherwise "State N".
+    const base = clip?.replace(/\s+/g, ' ').trim()
+    const taken = takenNames(sm)
+    const name = base && !taken.includes(base) ? base : uniqueName(base || 'State', taken)
     // Added while a group is open, it is one of that group's.
     const into = openGroup
     updateLayer(prev => {
       const next = {
         ...prev,
-        states: [...prev.states, { name, clipName: clips[0] ?? '', loop: true, speed: 1, isEntry: prev.states.length === 0, x: pos?.x, y: pos?.y }],
+        states: [...prev.states, { name, clipName: clip ?? clips[0] ?? '', loop: true, speed: 1, isEntry: prev.states.length === 0, x: pos?.x, y: pos?.y }],
       }
       return into ? moveToGroupIn(next, name, into) : next
-    }, { label: 'Add state' })
+    }, { label: clip ? `Add state ${name}` : 'Add state' })
     setSelection({ kind: 'state', name })
   }
   const setState = (i: number, patch: Partial<AnimationState>) => {
@@ -986,8 +1043,8 @@ export function StateMachineProvider({ children }: { children: ReactNode }) {
   const value: StateMachineContextValue = {
     target, hasBoneNames, clips, clipAssetId, modelId, adoptModel, accessVars, animationFields, fieldOf,
     sm, fullSm, activeLayer: layerIdx, setActiveLayer, addLayer, setLayer, removeLayer, addSlot, setSlot, removeSlot,
-    boneMasks, poseAssets, controller, saveAsController, detachController,
-    selection, setSelection, graphView, setGraphView, simulate, setSimulate: setSimulateLive,
+    boneMasks, poseAssets, controller, saveAsController, detachController, sourceCharacterName: sourceNode?.name ?? null,
+    selection, setSelection, simulate, setSimulate: setSimulateLive, testValue, setTestValue,
     apply, paramOf,
     addParam, setParam, removeParam, setEventActions, addTriggerParam, addKnockDown, addHitLayer,
     addState, setState, removeState, stateIndex, commitLayout, tidyView, setReroutes, deleteElements,

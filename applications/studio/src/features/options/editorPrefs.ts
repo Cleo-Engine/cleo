@@ -27,12 +27,38 @@ export interface EditorPrefs {
   cameraFlySpeed: number;
   /** Multiplies the Studio camera's mouse-look rate. */
   cameraLookSensitivity: number;
-  /** Ctrl-held gizmo snap steps. */
+  /** How much faster the Studio camera flies, pans and dollies while Shift is held. */
+  cameraBoost: number;
+  /**
+   * The wheel zooms to the point under the cursor, easing there, by a share of the distance to it (app-kit
+   * engine/cursorZoom.ts). Off: a fixed step straight ahead, and instant 2D steps.
+   */
+  cameraCursorZoom: boolean;
+  /** Alt-held gizmo snap steps. */
   snapTranslate: number;
   snapRotateDeg: number;
   snapScale: number;
+  /** The fraction of the pointer's motion a Ctrl-held (fine) gizmo drag uses. */
+  gizmoFineFactor: number;
+  /** Where the gizmo stands over several selected nodes: on the last one clicked, or at the middle of them all. */
+  gizmoPivot: 'active' | 'center';
+  /** The Move gizmo's centre handle drops what it drags onto the surface under the pointer. */
+  surfaceSnap: boolean;
+  /** 2D view: a moved node always lands on the grid's cells (the map's under the grid), not only while Alt is held. */
+  gridSnap2D: boolean;
+  /** 2D view: a moved node lands on whole art pixels (the scene's pixels per unit) when it is not snapping to cells. */
+  pixelSnap2D: boolean;
+  /**
+   * Options ▸ Studio ▸ Keyboard: the user's own chords for Studio's shortcuts (keymap/studioKeymap.ts), by action id;
+   * an empty string unbinds one. Only what differs from the defaults is kept.
+   */
+  keyBindings: Record<string, string>;
   /** Keep Options ▸ Engine ▸ Performance docked beside the viewport in Play (the lock on that page). */
   pinPerformanceInPlay: boolean;
+  /** Keep the Mixer docked under the viewport in Play (the lock in its toolbar). */
+  pinMixerInPlay: boolean;
+  /** The Mixer's meters (an analyser per bus while its tab is on screen). */
+  mixerMeters: boolean;
   /** Options ▸ Studio ▸ Scripts ▸ Debug scripts with. VS Code turns Cleo's own debugger off. */
   scriptDebugWith: ScriptDebugger;
   /** The local port VS Code attaches to (Attach to the Cleo game). */
@@ -47,6 +73,18 @@ export interface EditorPrefs {
    * (app-kit ui/motion.ts). Studio's own switch, on by default whatever the OS's reduce-motion setting says.
    */
   animateInterface: boolean;
+  /**
+   * UI mode's device frame (gameUi/uiFrame.ts): the screen a game's UI is laid out for while it is authored, by preset
+   * id, or `'viewport'` for the viewport panel itself.
+   */
+  uiFrame: string;
+  /** UI mode draws the frame's safe area (a phone's notch and home bar, a TV's overscan) over it. */
+  uiSafeArea: boolean;
+  /**
+   * The language game UI is shown in while it is authored, and Play starts in (Options ▸ Project ▸ Text): one of the
+   * project's, `pseudo` to test a layout against longer text, or empty for the default.
+   */
+  uiLocale: string;
 }
 
 export const DEFAULT_EDITOR_PREFS: EditorPrefs = {
@@ -54,20 +92,44 @@ export const DEFAULT_EDITOR_PREFS: EditorPrefs = {
   externalEditorCommand: 'code',
   cameraFlySpeed: 1,
   cameraLookSensitivity: 1,
+  cameraBoost: 4,
+  cameraCursorZoom: true,
   snapTranslate: 1,
   snapRotateDeg: 15,
   snapScale: 0.1,
+  gizmoFineFactor: 0.1,
+  gizmoPivot: 'active',
+  surfaceSnap: false,
+  gridSnap2D: false,
+  pixelSnap2D: true,
+  keyBindings: {},
   pinPerformanceInPlay: false,
+  pinMixerInPlay: false,
+  mixerMeters: true,
   scriptDebugWith: 'cleo',
   vscodeDebugPort: DEFAULT_VSCODE_DEBUG_PORT,
   releaseMouseKey: 'Escape',
   animateInterface: true,
+  uiFrame: 'viewport',
+  uiSafeArea: true,
+  uiLocale: '',
 };
 
 const KEY = 'cleo_studio_prefs_v1';
 const COMMAND = /^[\w.+-]+$/;   // the desktop side's SAFE_COMMAND
 /** A `KeyboardEvent.code`: letters and digits only (KeyW, Escape, Backquote, F1, Numpad0...). */
 const KEY_CODE = /^[A-Za-z][A-Za-z0-9]{1,24}$/;
+
+/** Chord strings by action id (`Ctrl+Shift+KeyC`, or '' for unbound); anything else is dropped. */
+const CHORD = /^((Ctrl|Shift|Alt)\+){0,3}[A-Za-z][A-Za-z0-9]{0,24}$/;
+function parseKeyBindings(raw: unknown): Record<string, string> {
+  const out: Record<string, string> = {};
+  if (!raw || typeof raw !== 'object') return out;
+  for (const [id, chord] of Object.entries(raw as Record<string, unknown>)) {
+    if (/^[A-Za-z]{1,40}$/.test(id) && typeof chord === 'string' && (chord === '' || CHORD.test(chord))) out[id] = chord;
+  }
+  return out;
+}
 
 /** A stored blob read tolerantly: unknown keys dropped, bad values back to the default. */
 export function parseEditorPrefs(raw: unknown): EditorPrefs {
@@ -81,15 +143,28 @@ export function parseEditorPrefs(raw: unknown): EditorPrefs {
       ? o.externalEditorCommand : d.externalEditorCommand,
     cameraFlySpeed: pos(o.cameraFlySpeed, d.cameraFlySpeed, 0.05, 50),
     cameraLookSensitivity: pos(o.cameraLookSensitivity, d.cameraLookSensitivity, 0.05, 10),
+    cameraBoost: pos(o.cameraBoost, d.cameraBoost, 1, 20),
+    cameraCursorZoom: o.cameraCursorZoom !== false,
     snapTranslate: pos(o.snapTranslate, d.snapTranslate),
     snapRotateDeg: pos(o.snapRotateDeg, d.snapRotateDeg, 0.1, 180),
     snapScale: pos(o.snapScale, d.snapScale),
+    gizmoFineFactor: pos(o.gizmoFineFactor, d.gizmoFineFactor, 0.01, 1),
+    gizmoPivot: o.gizmoPivot === 'center' ? 'center' : 'active',
+    surfaceSnap: o.surfaceSnap === true,
+    gridSnap2D: o.gridSnap2D === true,
+    pixelSnap2D: o.pixelSnap2D !== false,
+    keyBindings: parseKeyBindings(o.keyBindings),
     pinPerformanceInPlay: o.pinPerformanceInPlay === true,
+    pinMixerInPlay: o.pinMixerInPlay === true,
+    mixerMeters: o.mixerMeters !== false,
     scriptDebugWith: o.scriptDebugWith === 'vscode' ? 'vscode' : 'cleo',
     vscodeDebugPort: typeof o.vscodeDebugPort === 'number' && Number.isInteger(o.vscodeDebugPort) && o.vscodeDebugPort >= 1024 && o.vscodeDebugPort <= 65535
       ? o.vscodeDebugPort : d.vscodeDebugPort,
     releaseMouseKey: typeof o.releaseMouseKey === 'string' && KEY_CODE.test(o.releaseMouseKey) ? o.releaseMouseKey : d.releaseMouseKey,
     animateInterface: o.animateInterface !== false,
+    uiFrame: typeof o.uiFrame === 'string' && /^[A-Za-z0-9]{1,32}$/.test(o.uiFrame) ? o.uiFrame : d.uiFrame,
+    uiSafeArea: o.uiSafeArea !== false,
+    uiLocale: typeof o.uiLocale === 'string' && /^[A-Za-z0-9_-]{0,35}$/.test(o.uiLocale) ? o.uiLocale : d.uiLocale,
   };
 }
 

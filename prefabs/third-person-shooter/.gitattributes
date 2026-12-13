@@ -1,0 +1,52 @@
+# Cleo: text stays LF everywhere; binaries go through Git LFS (git lfs install, once per machine).
+* text=auto eol=lf
+*.cleo text eol=lf
+*.json text eol=lf
+*.meta text eol=lf
+*.ts text eol=lf
+*.mat text eol=lf
+*.mati text eol=lf
+*.tmat text eol=lf
+*.tpl text eol=lf
+*.model text eol=lf
+*.scene text eol=lf
+*.blendspace text eol=lf
+*.anim text eol=lf
+*.rig text eol=lf
+*.tileset text eol=lf
+*.brain text eol=lf
+*.animator text eol=lf
+*.mask text eol=lf
+*.pose text eol=lf
+*.vfx text eol=lf
+*.sequence text eol=lf
+*.surface text eol=lf
+*.music text eol=lf
+*.dialogue text eol=lf
+*.spriteanim text eol=lf
+*.landscape text eol=lf
+*.tex text eol=lf
+*.sound text eol=lf
+Blobs/** filter=lfs diff=lfs merge=lfs -text
+Baked/** filter=lfs diff=lfs merge=lfs -text
+Derived/** filter=lfs diff=lfs merge=lfs -text
+*.[pP][nN][gG] filter=lfs diff=lfs merge=lfs -text
+*.[jJ][pP][gG] filter=lfs diff=lfs merge=lfs -text
+*.[jJ][pP][eE][gG] filter=lfs diff=lfs merge=lfs -text
+*.[wW][eE][bB][pP] filter=lfs diff=lfs merge=lfs -text
+*.[gG][iI][fF] filter=lfs diff=lfs merge=lfs -text
+*.[bB][mM][pP] filter=lfs diff=lfs merge=lfs -text
+*.[tT][gG][aA] filter=lfs diff=lfs merge=lfs -text
+*.[tT][iI][fF][fF] filter=lfs diff=lfs merge=lfs -text
+*.[kK][tT][xX]2 filter=lfs diff=lfs merge=lfs -text
+*.[hH][dD][rR] filter=lfs diff=lfs merge=lfs -text
+*.[eE][xX][rR] filter=lfs diff=lfs merge=lfs -text
+*.[aA][vV][iI][fF] filter=lfs diff=lfs merge=lfs -text
+*.[wW][aA][vV] filter=lfs diff=lfs merge=lfs -text
+*.[mM][pP]3 filter=lfs diff=lfs merge=lfs -text
+*.[oO][gG][gG] filter=lfs diff=lfs merge=lfs -text
+*.[mM]4[aA] filter=lfs diff=lfs merge=lfs -text
+*.[fF][lL][aA][cC] filter=lfs diff=lfs merge=lfs -text
+*.[aA][aA][cC] filter=lfs diff=lfs merge=lfs -text
+*.[oO][pP][uU][sS] filter=lfs diff=lfs merge=lfs -text
+*.[wW][eE][bB][mM] filter=lfs diff=lfs merge=lfs -text

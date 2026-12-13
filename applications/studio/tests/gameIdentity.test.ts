@@ -92,9 +92,20 @@ describe('the game in game.bin', () => {
     const manifest = unpackGameBin(packGameBin(data(game)).buffer).manifest;
     expect(manifest.game).toEqual(game);
     expect(manifest.contract).toBe(PLAYER_CONTRACT);
-    // 59 is the loading screens and the startup script (whose screens show the name and version); the game's
-    // identity itself bumped nothing.
-    expect(PLAYER_CONTRACT).toBe(59);
+    // 59 was the loading screens and the startup script (whose screens show the name and version); 60 the project's
+    // mixer; 61 reverb zones and occlusion; 62 sound surfaces, footsteps and impacts; 63 music; 64 dialogue and captions; 65 node paths for scripts;
+    // 66 Collider 2D shapes and custom-shape tiles; 67 2D lighting (lit layers, the 2D ambient); 68 2D shadows (Light
+    // Occluder 2Ds, shadow intensity); 69 room camera zoom; 70 typed node lookups (node.find, a class on @child, @find,
+    // @node); 71 UI flex layout (Grid, Scroll, the layout block); 72 UI styles and the theme; 73 UI motion and data
+    // (List, animate, @bind); 74 UI text and reach (strings, rich text, Key Capture); 75 world UI
+    // drawn into the frame (depthComposite); 76 keyed Text with values (textParams); 77 a LOD group's impostor; 78 a
+    // particle flipbook baked from several views (render.views); 79 a billboard's aspect; 80 a compressed game.bin
+    // (layout version 2) and the imported-material switches; 81 baked occlusion maps; 82 baked lighting maps; 83 light probes captured
+    // with occlusion, their own shadows and the GI Volumes; 84 a piece of music's tempo and meter changes, its event tracks and the sound nodes' own channels;
+    // 85 a music section's loop bars; 86 Instanced Models and the Foliage & instancing feature chunk; 87 Joint nodes
+    // (the Joints feature chunk) and physical vehicle wheels; 88 morphs; 89 faces and lip sync; 90 face poses, corrective
+    // shapes, in-between shapes and wrinkle maps. The game's identity itself bumped nothing.
+    expect(PLAYER_CONTRACT).toBe(90);
   });
 
   it('is absent from a pack built without it (Play in window), and changes the content hash', () => {

@@ -25,12 +25,12 @@ export type EditorSessionsContextValue = Pick<EngineValue,
   | 'pendingRigPick' | 'resolveRigPick'
   | 'linkAnimationToRig' | 'unlinkAnimationFromRig' | 'ensureRigForModel' | 'editSharedClip' | 'setModelRig'
   // Model
-  | 'enterModelEditor' | 'adoptModelAsset' | 'resolveModelAssetId' | 'modelSession' | 'modelEditTargetId' | 'setActiveModelName' | 'saveModelPart'
+  | 'enterModelEditor' | 'adoptModelAsset' | 'resolveModelAssetId' | 'modelSession' | 'modelEditTargetId' | 'setActiveModelName' | 'saveModelParts' | 'deleteModelParts'
   | 'addModelLodFromAsset' | 'generateModelLods' | 'removeModelLod' | 'setModelLodDistance' | 'setModelCullDistance'
   | 'setActiveModelLevel' | 'importModelFiles' | 'pendingModelImport' | 'resolveModelImport'
   // Script
   | 'enterScriptEditor' | 'setScriptTabSource' | 'getScriptTabSource' | 'saveScriptSource'
-  | 'syncScriptPaths' | 'scriptPaths' | 'createScriptModule' | 'revertTemplateOverride'
+  | 'syncScriptPaths' | 'scriptPaths' | 'createScriptModule' | 'revertTemplateOverride' | 'assetLibs' | 'setCopyEditableChildren'
   | 'scriptAssetOf' | 'createScriptForNode' | 'attachScriptToNode' | 'detachScriptFromNode'
   // Animation field (blend space)
   | 'enterAnimationFieldEditor' | 'createAnimationFieldForModel' | 'saveAnimationField'
@@ -41,6 +41,11 @@ export type EditorSessionsContextValue = Pick<EngineValue,
   // AI brain (a behaviour machine or a goal graph, plus the fuzzy model it reads)
   | 'enterAiBrainEditor' | 'saveAiBrain' | 'editingAiBrainId'
   | 'extractBrainFromController' | 'linkBrainToController' | 'registerAiBrainApply'
+  | 'enterSurfaceEditor' | 'saveSurface' | 'editingSurfaceId' | 'registerSurfaceApply'
+  | 'enterFaceEditor' | 'saveFace' | 'editingFaceId' | 'registerFaceApply' | 'setFacePreviewModel' | 'facePreviewModelId'
+  | 'enterMusicEditor' | 'saveMusicAsset' | 'editingMusicId' | 'registerMusicApply' | 'linkMusicAssetToNode'
+  | 'enterDialogueEditor' | 'saveDialogueAsset' | 'editingDialogueId' | 'registerDialogueApply' | 'linkDialogueAssetToNode'
+  | 'enterSpriteAnimEditor' | 'saveSpriteAnimAsset' | 'editingSpriteAnimId' | 'registerSpriteAnimApply' | 'linkSpriteAnimAssetToNode'
   // Particle system (a `.vfx` effect: emitters and their module stacks, previewed on a ground plane)
   | 'enterParticleSystemEditor' | 'saveParticleSystem' | 'editingParticleSystemId'
   | 'linkParticleSystemToNode' | 'extractParticleSystemFromNode' | 'registerParticleSystemApply'

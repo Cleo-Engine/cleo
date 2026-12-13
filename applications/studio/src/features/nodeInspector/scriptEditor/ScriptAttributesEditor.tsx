@@ -5,7 +5,7 @@ import Collapsable from '@cleo/app-kit/ui/Collapsable'
 import { cn, labelClass, ACCESS_META } from '@cleo/app-kit/ui'
 import { SaveIcon, AttributesIcon, AttributeGroupIcon } from '../sectionIcons'
 import { upgradeScriptVar, type ScriptVarSchema } from '../../../utils/scripts'
-import { isOverridden, setFieldOverride } from '../../../utils/templateOverrides'
+import { isFieldChanged } from '../../../utils/copyReference'
 import { INSTANCE_LOCKED_TIP, setInstanceAttribute, settableOnInstance } from '../../../utils/instanceAttributes'
 import OverrideMark from '../OverrideMark'
 import { useVariantBase } from '../useVariantBase'
@@ -37,7 +37,7 @@ export default function ScriptAttributesEditor(props: {
   section?: string
   persistScope?: string
 }) {
-  const { eventEmitter, scriptAssetOf, revertTemplateOverride } = useCleoEngine()
+  const { eventEmitter, scriptAssetOf, revertTemplateOverride, assetLibs } = useCleoEngine()
   const asset = scriptAssetOf(props.node)
   const [values, setValues] = useState<Record<string, any>>({})
   // In a variant's tab: an inherited node's value differs from what its base holds = this variant's override.
@@ -72,7 +72,6 @@ export default function ScriptAttributesEditor(props: {
       if (!v || !setInstanceAttribute(props.node, v, value)) return
     } else {
       (props.node as any)[name] = value
-      if (props.overridable) setFieldOverride(props.node, name, value)
     }
     setValues(prev => ({ ...prev, [name]: value }))
     // Mark the scene dirty so the value persists (fan-out reads native fields at save/play time).
@@ -142,7 +141,7 @@ export default function ScriptAttributesEditor(props: {
               title={a.readonly ? 'Read-only: the script shows this value without letting it be edited' : undefined}>
               {renderValue(v)}
             </fieldset>}
-        {props.overridable && isOverridden(props.node, v.name) &&
+        {props.overridable && isFieldChanged(props.node, v.name, assetLibs()) &&
           <OverrideMark onRevert={() => revertTemplateOverride(props.node, v.name)} />}
         {!props.overridable && variantOverrides(v) &&
           <OverrideMark title={`Overridden in this variant. Click to take ${origin!.baseName}'s value.`}

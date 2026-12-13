@@ -51,6 +51,11 @@ const ID_FIELD: Partial<Record<TabKind, keyof EditorTab>> = {
   soundSample: 'soundId',
   particleSystem: 'particleSystemId',
   sequence: 'sequenceId',
+  surface: 'surfaceId',
+  music: 'musicId',
+  dialogue: 'dialogueId',
+  spriteAnim: 'spriteAnimId',
+  face: 'faceId',
 };
 
 /**
@@ -113,6 +118,18 @@ function sanitize(raw: any, sceneTabId: string): TabState | null {
     }
     if (!isRestorableTab(t)) continue;
     seen.add(t.id);
+    // A template tab's mode is Scene or UI; anything else (a hand-edited blob, a retired mode) opens it fresh.
+    if (t.templateMode !== undefined && (t.kind !== 'template' || (t.templateMode !== 'scene' && t.templateMode !== 'ui'))) {
+      const { templateMode: _dropped, ...rest } = t;
+      tabs.push(rest);
+      continue;
+    }
+    // A rig tab's view is the workspace's Overview or its Skeleton part; anything else opens it on the Skeleton.
+    if (t.rigView !== undefined && (t.kind !== 'rig' || (t.rigView !== 'overview' && t.rigView !== 'skeleton'))) {
+      const { rigView: _dropped, ...rest } = t;
+      tabs.push(rest);
+      continue;
+    }
     tabs.push(t);
   }
   if (!sceneTab) tabs.unshift({ id: sceneTabId, kind: 'scene', title: 'Scene' });

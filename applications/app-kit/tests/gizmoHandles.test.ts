@@ -6,13 +6,16 @@ import {
     placeHandles,
     tintHandles,
     thickenHandles,
+    wheelLook,
     AXIS_CSS_COLORS,
     CENTRE_CSS_COLOR,
     type GizmoHandle,
     type HandleSpec,
+    type WheelParts,
 } from '../src/gizmo/gizmoHandles';
 import { planeQuadGeometry, type GizmoFrame } from '../src/gizmo/gizmoPick';
 import { frameAxes } from '../src/gizmo/gizmoDrag';
+import { GizmoGeometry } from '../src/gizmo/GizmoGeometry';
 
 /**
  * Placement of the drawn handles.
@@ -106,29 +109,44 @@ describe('placementFor', () => {
         expect(place.scale).toBe(f.scale);
     });
 
-    it('rolls a rotation ring so its thick arc faces the viewer', () => {
-        // `GizmoGeometry.Ring` swells its tube toward local +X, and only the near half of a ring is
-        // pickable. If the roll ever stops tracking the camera the two disagree, and the rim that looks
-        // heaviest is one you cannot grab.
-        for (const axis of [0, 1, 2]) {
-            const spec = handleSpecs('rotation')[axis];
-            const f = frame({ toCamera: unit(0.3, 0.9, -0.4) });
-            const place = placementFor(spec, f);
-
-            const thick = vec3.transformQuat(vec3.create(), [1, 0, 0], place.quaternion);
-            // In the ring's own plane, and pointing the same way as the viewer does.
-            expect(vec3.dot(thick, f.axes[axis]), `axis ${axis} in plane`).toBeCloseTo(0, 4);
-            const inPlane = vec3.scaleAndAdd(vec3.create(), f.toCamera, f.axes[axis], -vec3.dot(f.toCamera, f.axes[axis]));
-            vec3.normalize(inPlane, inPlane);
-            expect(vec3.dot(thick, inPlane), `axis ${axis} toward camera`).toBeCloseTo(1, 4);
+    it('turns a wheel so its front quarter lies between the two axes on the viewer side', () => {
+        // The wheel's face is drawn on the quarter from local +X to +Z. Those must land on the other two axes, signed
+        // toward the camera, as the plane handles choose their quadrant: then every sector ends where the wheels cross.
+        const local = frameAxes('local', quat.fromEuler(quat.create(), 20, 35, -10));
+        for (const toCamera of [unit(0.3, 0.9, -0.4), unit(-1, 0.2, 0.6), unit(-0.5, -0.5, -0.7)]) {
+            const f = frame({ axes: local, toCamera });
+            for (const axis of [0, 1, 2]) {
+                const place = placementFor(handleSpecs('rotation')[axis], f);
+                const x = vec3.transformQuat(vec3.create(), [1, 0, 0], place.quaternion);
+                const y = vec3.transformQuat(vec3.create(), [0, 1, 0], place.quaternion);
+                const z = vec3.transformQuat(vec3.create(), [0, 0, 1], place.quaternion);
+                expect(vec3.dot(y, f.axes[axis]), `axis ${axis} up`).toBeCloseTo(1, 4);
+                for (const [name, v] of [['x', x], ['z', z]] as const) {
+                    // On one of the two other axes (|cos| 1), and on the viewer's side of it.
+                    const along = [0, 1, 2].filter(i => i !== axis).map(i => Math.abs(vec3.dot(v, f.axes[i])));
+                    expect(Math.max(...along), `axis ${axis} ${name} on an axis`).toBeCloseTo(1, 4);
+                    expect(vec3.dot(v, toCamera), `axis ${axis} ${name} toward camera`).toBeGreaterThanOrEqual(0);
+                }
+                expect(vec3.dot(x, z), `axis ${axis} x and z apart`).toBeCloseTo(0, 4);
+            }
         }
     });
 
-    it('still gives a ring a usable roll when the camera looks straight down its axis', () => {
+    it('keeps a wheel still while the viewer orbits within one octant', () => {
+        // The sectors jump between quarters like the plane handles; they never slide round with the view.
+        const spec = handleSpecs('rotation')[0];
+        const a = placementFor(spec, frame({ toCamera: unit(0.3, 0.9, 0.4) }));
+        const b = placementFor(spec, frame({ toCamera: unit(0.8, 0.2, 0.6) }));
+        expect(Array.from(b.quaternion).map(v => +v.toFixed(5))).toEqual(Array.from(a.quaternion).map(v => +v.toFixed(5)));
+        // ...and a different quarter once the view crosses one of the in-plane axes' planes.
+        const c = placementFor(spec, frame({ toCamera: unit(0.3, -0.9, 0.4) }));
+        expect(Array.from(c.quaternion).map(v => +v.toFixed(5))).not.toEqual(Array.from(a.quaternion).map(v => +v.toFixed(5)));
+    });
+
+    it('still gives a wheel a unit rotation when the camera looks straight down its axis', () => {
         const spec = handleSpecs('rotation')[1];
         const f = frame({ toCamera: vec3.fromValues(0, 1, 0) });
         const place = placementFor(spec, f);
-        // No in-plane direction exists, so any perpendicular will do — but it must stay a unit rotation.
         expect(quat.length(place.quaternion)).toBeCloseTo(1, 4);
         const thick = vec3.transformQuat(vec3.create(), [1, 0, 0], place.quaternion);
         expect(vec3.dot(thick, f.axes[1])).toBeCloseTo(0, 4);
@@ -184,6 +202,83 @@ describe('tintHandles', () => {
         const y = handles.find(h => h.spec.id === 'y')!;
         expect(colorOf(z)[2]).toBeGreaterThan(z.spec.color[2]);
         expect(colorOf(y)[1]).toBeLessThan(y.spec.color[1]);
+    });
+});
+
+describe('rotation wheels', () => {
+    // A wheel's face is drawn on the half facing the viewer and its back half as a thin ring; the active wheel (dragged,
+    // else hovered) is drawn whole, and the others fade.
+    const sideOn = 0.3;
+
+    it('draws a resting wheel seen side-on as a front band and a back ring', () => {
+        const look = wheelLook('x', null, null, sideOn);
+        expect(look.back).toBe(0);
+        expect(look.band).toBeGreaterThan(0);
+        expect(look.line).toBe(1);
+    });
+
+    it('fills in a wheel turned toward the viewer, either side', () => {
+        expect(wheelLook('y', null, null, 1).back).toBe(1);
+        expect(wheelLook('y', null, null, -1).back).toBe(1);
+        const between = wheelLook('y', null, null, 0.91).back;
+        expect(between).toBeGreaterThan(0);
+        expect(between).toBeLessThan(1);
+    });
+
+    it('draws the hovered wheel whole and stronger, and fades the others', () => {
+        const rest = wheelLook('x', null, null, sideOn);
+        const hovered = wheelLook('x', 'x', null, sideOn);
+        const other = wheelLook('y', 'x', null, sideOn);
+        expect(hovered.back).toBe(1);
+        expect(hovered.band).toBeGreaterThan(rest.band);
+        expect(other.band).toBeLessThan(rest.band);
+        expect(other.line).toBeLessThan(rest.line);
+        expect(other.back).toBe(0);
+    });
+
+    it('lets a drag outrank the hover, and fade the others further', () => {
+        const dragged = wheelLook('z', 'x', 'z', sideOn);
+        const hoveredDuringDrag = wheelLook('x', 'x', 'z', sideOn);
+        const otherOnHover = wheelLook('y', 'x', null, sideOn);
+        expect(dragged.back).toBe(1);
+        expect(hoveredDuringDrag.back).toBe(0);
+        expect(hoveredDuringDrag.band).toBeLessThan(otherOnHover.band);
+        expect(hoveredDuringDrag.line).toBeLessThan(otherOnHover.line);
+    });
+
+    it('paints the front band, the back band and the back ring from one look', () => {
+        const handles = stubHandles('rotation').map(withWheelParts);
+        // Looking down a diagonal: every wheel side-on enough to keep its back half a ring.
+        const f = frame({ toCamera: unit(1, 1, 1) });
+        tintHandles(handles, 'x', null, f);
+
+        const [x, y] = handles;
+        expect(opacityOf(x.material)).toBeCloseTo(wheelLook('x', 'x', null, 0).band);
+        expect(opacityOf(x.wheel!.back.material)).toBeCloseTo(opacityOf(x.material));
+        expect(opacityOf(x.wheel!.backRing.material)).toBe(0);
+
+        const look = wheelLook('y', 'x', null, vec3.dot(f.axes[1], f.toCamera));
+        expect(opacityOf(y.material)).toBeCloseTo(look.band);
+        expect(opacityOf(y.wheel!.rim.material)).toBeCloseTo(look.line);
+        expect(opacityOf(y.wheel!.back.material)).toBe(0);
+        expect(opacityOf(y.wheel!.backRim.material)).toBe(0);
+        expect(opacityOf(y.wheel!.backRing.material)).toBeCloseTo(look.line);
+    });
+
+    it('builds the front quarter between local +X and +Z, and the other three quarters around it', () => {
+        const points = (positions: ArrayLike<number>) => {
+            const out: [number, number][] = [];
+            for (let i = 0; i < positions.length; i += 3) out.push([positions[i], positions[i + 2]]);
+            return out;
+        };
+        const front = [0, Math.PI / 2] as const, rest = [Math.PI / 2, 2 * Math.PI] as const;
+        for (const g of [GizmoGeometry.Annulus(0.8, 1.04, 24, ...front), GizmoGeometry.WheelRims(0.8, 1.04, 0.008, ...front)])
+            for (const [x, z] of points(g.positions)) { expect(x).toBeGreaterThan(-0.02); expect(z).toBeGreaterThan(-0.02); }
+        // Nothing of the rest reaches inside the front quarter.
+        for (const g of [GizmoGeometry.Annulus(0.8, 1.04, 72, ...rest), GizmoGeometry.Ring(0.92, 1, 0.008, 1, 1, ...rest)])
+            for (const [x, z] of points(g.positions)) expect(Math.min(x, z)).toBeLessThan(0.02);
+        // The whole-circle defaults are untouched.
+        expect(Math.min(...points(GizmoGeometry.Annulus(0.8, 1.04).positions).map(p => p[0]))).toBeCloseTo(-1.04, 3);
     });
 });
 
@@ -249,6 +344,12 @@ describe('the shared palette', () => {
 });
 
 const colorOf = (h: GizmoHandle): number[] => h.material.properties.get('color');
+const opacityOf = (m: { properties: Map<string, unknown> }): number => m.properties.get('opacity') as number;
+/** A stubbed wheel's parts: just the materials `tintHandles` writes. */
+function withWheelParts(h: GizmoHandle): GizmoHandle {
+    const part = () => ({ node: {}, material: { properties: new Map<string, unknown>() } });
+    return { ...h, wheel: { rim: part(), back: part(), backRim: part(), backRing: part() } as unknown as WheelParts };
+}
 const shapeOf = (h: GizmoHandle): unknown => h.model.geometry;
 const uploadsOf = (h: GizmoHandle): number => (h.model as unknown as { uploads: number }).uploads;
 

@@ -2,6 +2,9 @@ import { mat4, vec3 } from 'gl-matrix';
 import type { Camera } from '../../core/camera';
 import type { Scene } from '../../core/scene/scene';
 import type { PaneCulling } from './viewLayout';
+import type { WeatherPack } from './weatherPack';
+import { ExtrasTable } from './extrasTable';
+import type { NodeQualityOverride } from './nodeQuality';
 
 /**
  * The renderer's per-frame view state, one object shared by reference between `Renderer` and the
@@ -24,6 +27,12 @@ export interface FrameView {
      * subsystem that keeps per-camera state checks this and leaves the editing view's state alone.
      */
     preview: boolean;
+    /**
+     * Whether the view being drawn is the split viewport's MAIN pane (render/viewLayout.ts `ViewPane.main`):
+     * the editing view unless another pane is flagged main, that pane while its preview renders. Always true
+     * unsplit. Only what belongs to one framing reads it (the reference backdrop).
+     */
+    mainPane: boolean;
     /**
      * While a preview renders, what of the editing view's culling it shows (render/viewLayout.ts
      * `PaneCulling`), or null. Visibility, foliage and the light grid read it; null outside a preview.
@@ -51,6 +60,11 @@ export interface FrameView {
      * its samples instead, and everything in the picture has to be sampled the same way.
      */
     movieJitter: [number, number] | null;
+    /**
+     * Raises of the quality settings that live on scene nodes (render/nodeQuality.ts: the clouds' march, the god
+     * rays, the fluid volumes), or null for the nodes' own. A high-fidelity still sets it for its renders.
+     */
+    nodeQuality: NodeQualityOverride | null;
     /**
      * The UNJITTERED view-projection: the culling frustum is built from it, and it is both sides of every
      * motion-vector subtraction, where a jitter on one side only would read as motion.
@@ -119,6 +133,23 @@ export interface FrameView {
      * fades or particles, the post chain's depth and sky effects left out.
      */
     flat2D: boolean;
+    /**
+     * The frame's Weather volumes, packed (render/weather.ts WeatherPasses.prepare), or null before the first
+     * frame. Read per draw by the material extras that follow the weather (MaterialBinder.applyExtrasDraw).
+     */
+    weather: WeatherPack | null;
+    /**
+     * The material lighting extras' table (render/extrasTable.ts): filled by the G-buffer draws, read by the
+     * deferred lighting pass. Lives as long as the renderer, so a material keeps its slot across frames.
+     */
+    readonly extrasTable: ExtrasTable;
+    /**
+     * True while a flat 2D frame lights its lit sprites and lit tilemap layers (render/frame2d.ts): the scene has
+     * one. Read by the 2D pass to draw them through their lit programs; false in every 3D frame.
+     */
+    lit2D: boolean;
+    /** The flat frame's ambient for lit 2D content, linear (RenderSettings.ambient2D): [1, 1, 1] is the art as drawn. */
+    readonly ambient2D: Float32Array;
 }
 
 /** A FrameView at its defaults. `camera` is assigned at the top of every frame, before any read. */
@@ -128,11 +159,13 @@ export function createFrameView(): FrameView {
         frameIndex: 0,
         capturing: false,
         preview: false,
+        mainPane: true,
         previewCulling: null,
         lodEye: vec3.create(),
         cubeFace: false,
         taaJitterActive: false,
         movieJitter: null,
+        nodeQuality: null,
         viewProj: mat4.create(),
         invViewProj: mat4.create(),
         invViewProjStable: mat4.create(),
@@ -148,6 +181,10 @@ export function createFrameView(): FrameView {
         hasPrevViewProj: false,
         scene: null,
         flat2D: false,
+        weather: null,
+        extrasTable: new ExtrasTable(),
+        lit2D: false,
+        ambient2D: new Float32Array([1, 1, 1]),
     };
 }
 

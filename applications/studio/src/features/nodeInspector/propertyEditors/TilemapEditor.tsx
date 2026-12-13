@@ -1,7 +1,7 @@
 import { TilemapNode } from 'cleo'
 import Collapsable from '@cleo/app-kit/ui/Collapsable'
 import { TilemapIcon } from '../../sceneInspector/nodeIcons'
-import { DocScope, PropertyRow, PropertyTable, Select } from '@cleo/app-kit/ui'
+import { DocScope, PropertyRow, PropertyTable, Select, ICON_CATEGORY_TEXT } from '@cleo/app-kit/ui'
 import { useCleoEngine } from '../../EngineContext'
 import DeclaredSections, { useNodeTick } from '../../properties/DeclaredSections'
 
@@ -16,7 +16,7 @@ export default function TilemapEditor(props: { node: TilemapNode }) {
 
   return (
     <DocScope page='studio/tilemap-2d'>
-    <Collapsable title='Tilemap' icon={<TilemapIcon />} persistKey='node.tilemap' defaultOpen>
+    <Collapsable title='Tilemap' icon={<TilemapIcon />} iconClassName={ICON_CATEGORY_TEXT.twoD} persistKey='node.tilemap' defaultOpen>
       <div className='w-full p-2'>
         <DeclaredSections node={props.node} />
         <PropertyTable columns={['45%', '55%']}>

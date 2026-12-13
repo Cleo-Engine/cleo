@@ -1,3 +1,5 @@
+import { zeroVertexBuffer } from './zeroVertexBuffer';
+import { MORPH_RESULT_STRIDE, MORPH_SLOT, PREV_MORPH_SLOT } from '../rhi/vertexLayouts';
 import { device } from '../rhi/deviceHandle';
 import { countFullscreenPass, frameStats, setViewportSize } from '../renderStats';
 import type { RenderPass } from '../gpuProfiler';
@@ -96,7 +98,13 @@ export class PassEncoder {
                                  clearValue?: [number, number, number, number],
                                  clearDepth: boolean = clear,
                                  /** Clear EVERY colour attachment to `clearValue`, not attachment 0 alone. */
-                                 clearAll: boolean = false): RenderPassEncoder {
+                                 clearAll: boolean = false,
+                                 /**
+                                  * Per attachment, a clear value that replaces the one chosen above whenever that
+                                  * attachment is cleared: the G-buffer's extras target clears to 0 ("no extras")
+                                  * however its colour targets clear (render/gBufferLayout.ts GBUFFER_CLEARS).
+                                  */
+                                 clearOverrides?: readonly ([number, number, number, number] | undefined)[]): RenderPassEncoder {
         this.encoder = this.acquireEncoder(label);
         // So `_pipelineFor` can read the formats it has to agree with. Same lifetime as the encoder.
         this.target = target;
@@ -115,7 +123,7 @@ export class PassEncoder {
         const colorAttachments = (clear && (!clearValue || clearAll))
             ? target.colorViews.map((_view, index) => ({
                 target: index, loadOp: 'clear' as const, storeOp: 'store' as const,
-                clearValue: clearValue ?? standingValue,
+                clearValue: clearOverrides?.[index] ?? clearValue ?? standingValue,
             }))
             : [{
                 target: 0,
@@ -261,6 +269,24 @@ export class PassEncoder {
         });
     }
 
+    /**
+     * Open a colour pass into one layer of a colour array cleared to `clear`, with no depth: a Translucent Shadow
+     * layer of the tint atlas (render/translucentShadows.ts). Counted, and closed, as a shadow layer
+     * ({@link endDepthPass}).
+     */
+    public beginColorLayerPass(target: RenderTarget, label: string,
+                               clear: [number, number, number, number]): RenderPassEncoder {
+        frameStats.shadowLayers++;
+        this._shadowDrawMark = frameStats.drawCalls;
+        this._shadowTriangleMark = frameStats.triangles;
+        this.encoder = this.acquireEncoder(label);
+        this.target = target;
+        return this.encoder.beginRenderPass(target, {
+            label,
+            colorAttachments: [{ target: 0, loadOp: 'clear', storeOp: 'store', clearValue: clear }],
+        });
+    }
+
     /** Close a pass opened by {@link beginDepthPass}, charging what it drew to the shadow counters. */
     public endDepthPass(pass: RenderPassEncoder): void {
         frameStats.shadowDraws += frameStats.drawCalls - this._shadowDrawMark;
@@ -316,6 +342,12 @@ export class PassEncoder {
             // unlit families. See boneLayouts.
             pass.setVertexBuffer(1, mesh.boneIndicesBuffer!);
             pass.setVertexBuffer(2, mesh.boneWeightsBuffer!);
+            // Every skinned program reads the morph results (slot 3; the velocity programs last frame's at 4):
+            // the mesh's own, or zeros. A pipeline that reads neither just ignores the slots.
+            const morphs = mesh.morphBuffer;
+            const zeros = morphs ? null : zeroVertexBuffer(mesh.vertexCount * MORPH_RESULT_STRIDE);
+            pass.setVertexBuffer(MORPH_SLOT, morphs ?? zeros!);
+            pass.setVertexBuffer(PREV_MORPH_SLOT, mesh.prevMorphBuffer ?? zeros!);
         }
         // A mesh with no index buffer records an ARRAY draw; `firstIndex`/`indexCount` become the
         // vertex range. Nothing to rasterize is not a draw: an empty mesh reaches here from a node added

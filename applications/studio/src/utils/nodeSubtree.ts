@@ -1,5 +1,6 @@
-import { parseNodeJson, collectNodeIds, regenerateNodeIds, remapNodeRefs as engineRemapNodeRefs, isEditorOwnedName } from 'cleo'
+import { parseNodeJson, collectNodeIds, remapNodeRefs as engineRemapNodeRefs, isEditorOwnedName } from 'cleo'
 import { cryptoRandomId } from './ids'
+import { assignCopyIds, assignFreshIds } from './copyIds'
 import { isBinaryPayload } from './binaryPayload'
 
 // Shared helpers for serialized node subtrees, used by both the Template and Model asset systems, so
@@ -36,6 +37,10 @@ export function collectTextureIds(obj: any, set: Set<string>): void {
   // typed array, millions of materialised string keys. See utils/binaryPayload.
   if (isBinaryPayload(obj)) return
   if (Array.isArray(obj)) { obj.forEach(o => collectTextureIds(o, set)); return }
+  // A foliage-style impostor (an Instanced Model's prototype, a foliage rule): its view atlas is a bare id beside the
+  // `textures` map that holds its normals.
+  if (obj.billboard && typeof obj.billboard === 'object' && typeof obj.billboard.textureId === 'string' && obj.billboard.textureId)
+    set.add(obj.billboard.textureId)
   for (const key of Object.keys(obj)) {
     const val = obj[key]
     if (isBinaryPayload(val)) continue
@@ -48,9 +53,21 @@ export function collectTextureIds(obj: any, set: Set<string>): void {
 }
 
 /**
- * Recursively assign fresh ids to a serialized subtree, filling `map` with oldId -> newId.
- * Passes Studio's own id factory so copied nodes keep the id shape Studio creates elsewhere.
+ * Recursively assign fresh ids to a serialized subtree, filling `map` with oldId -> newId, then re-point the node
+ * references inside it. Studio's own id factory gives every plain node the id shape Studio creates elsewhere; a
+ * placed copy found inside gets a fresh root id and the ids its rebuilds reproduce (copyIds.ts).
  */
 export function regenerateIds(nodeJson: any, map: Map<string, string>): void {
-  regenerateNodeIds(nodeJson, map, cryptoRandomId)
+  assignFreshIds(nodeJson, map, cryptoRandomId)
+  engineRemapNodeRefs(nodeJson, map)
+}
+
+/**
+ * Ids for a copy being built from its asset: the root takes `rootId` (a rebuild passes the copy's own id, so it keeps
+ * it) and every node below it the id derived from its place (copyIds.ts). References inside are re-pointed.
+ * `owner`/`basePath`: the copy the subtree is rebuilt inside of, and where in it.
+ */
+export function copyIds(nodeJson: any, rootId: string, map: Map<string, string>, owner?: string, basePath?: string): void {
+  assignCopyIds(nodeJson, rootId, map, owner, basePath)
+  engineRemapNodeRefs(nodeJson, map)
 }

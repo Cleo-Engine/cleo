@@ -38,6 +38,21 @@ describe('the examples Worker', () => {
     expect((await call('/valley-abcdef01.png')).headers.get('Cache-Control')).toContain('immutable');
   });
 
+  it('serves the prefabs release under /prefabs/, packs cached for good and the index never for long', async () => {
+    const fetch = upstream(200, 'pack', { 'Content-Length': '4' });
+    const res = await call('/prefabs/first-person-1.0.0-abcdef01.cleoprefab');
+    expect(fetch).toHaveBeenCalledWith('https://github.com/owner/repo/releases/download/prefabs/first-person-1.0.0-abcdef01.cleoprefab', expect.objectContaining({ redirect: 'follow' }));
+    expect(res.headers.get('Access-Control-Allow-Origin')).toBe('*');
+    expect(res.headers.get('Content-Type')).toBe('application/zip');
+    expect(res.headers.get('Cache-Control')).toContain('immutable');
+    upstream(200, '{}');
+    expect((await call('/prefabs/index.json')).headers.get('Cache-Control')).toBe('no-cache');
+    const refused = upstream(200);
+    for (const bad of ['/prefabs/', '/prefabs/../x.cleoprefab', '/prefabs/a/b.cleoprefab', '/prefabs/x.zip', '/prefabs/x.exe'])
+      expect((await call(bad)).status, bad).toBe(404);
+    expect(refused).not.toHaveBeenCalled();
+  });
+
   it('serves only release-asset names of the shapes the gallery reads', async () => {
     const fetch = upstream(200);
     for (const bad of ['/', '/../secrets', '/a/b.zip', '/x.exe', '/%2e%2e%2fx.zip', '/.hidden.zip', '/%E0%A4%A.zip'])

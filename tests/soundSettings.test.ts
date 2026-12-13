@@ -138,8 +138,12 @@ describe('clampSettings', () => {
         expect(clampSettings(base({ loopStart: 1, loopEnd: 4 })).loopEnd).toBe(4);
     });
 
-    it('falls back to a known bus', () => {
-        expect(clampSettings(base({ bus: 'reverb-send' as never })).bus).toBe('sfx');
+    it('keeps any well-formed bus id and falls back to sfx for a malformed one', () => {
+        // A project's own bus is kept even where the mixer lacks it: the mixer routes it to sfx until it exists.
+        expect(clampSettings(base({ bus: 'reverb-send' })).bus).toBe('reverb-send');
+        for (const bad of ['Reverb Send', '9lives', '', 'x'.repeat(40), 42]) {
+            expect(clampSettings(base({ bus: bad as never })).bus).toBe('sfx');
+        }
         for (const bus of BUS_IDS) expect(clampSettings(base({ bus })).bus).toBe(bus);
     });
 });

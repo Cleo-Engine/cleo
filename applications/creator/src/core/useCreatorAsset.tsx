@@ -1,25 +1,36 @@
 // Saved Creator assets: a mode's document with a name, kept in the shared Creator library
-// (app-kit creatorLibrary) that Studio mirrors into every project's /Creator folder.
+// (app-kit creatorLibrary) that Studio mirrors into each linked project's /Creator folder (Settings ▸ Studio projects).
 //
-// A mode works on "Scratch" (its working document, kept in localStorage as before) until **Save as asset**
-// names it. From then on every change re-publishes the asset's files, debounced, and Studio follows
-// within a second. Opening an asset (from the Assets explorer: the one place assets are listed, opened,
-// renamed, moved and deleted) loads its document as the working one; the toolbar's asset chip shows the
-// name, renames it, and goes back to Scratch, which stops publishing and keeps that document to go on from.
+// The modes (Foliage, FX, World, Motion) keep their projects as TABS (`options.tabs`, app/DocumentTabs.tsx): every
+// open project is a library asset, and one not saved yet is a DRAFT (`draft` on its meta) that no Studio project
+// receives and the Assets explorer does not list. Every change re-publishes the shown project, debounced, so a tab
+// reopens as it was; once **Save as Asset** names a draft, Studio follows it within a second. New starts a draft in
+// a tab of its own (from the mode's starts, or a copy), so one project never turns into another. Opening an asset
+// from the Assets explorer shows its tab. Closing a saved asset's tab leaves it in the library; an edited draft
+// asks to be saved or thrown away. The tabs are kept per mode in localStorage.
+//
+// Without tabs (a Character, the Pose library) the old way holds: one working document, "Scratch" until saved.
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  creatorChannel, getCreatorAsset, getCreatorFiles, hashChunks, listCreatorAssets, newCreatorAssetId,
-  putCreatorAsset, renameCreatorAsset, type CreatorAssetKind, type CreatorAssetMeta, type CreatorFile,
+  creatorChannel, deleteCreatorAsset, duplicateCreatorAsset, getCreatorAsset, getCreatorFiles, hashChunks, isAssetMessage, listCreatorAssets,
+  newCreatorAssetId, putCreatorAsset, renameCreatorAsset, saveCreatorDraft, type CreatorAssetKind, type CreatorAssetMeta, type CreatorFile,
 } from '@cleo/app-kit/creatorLibrary';
-import { promptDialog } from '@cleo/app-kit/feedback/dialogStore';
+import { choiceDialog, promptDialog } from '@cleo/app-kit/feedback/dialogStore';
+import { closeTab as closeTabState, draftName, emptyTabs, focusTab, keepExisting, markEdited, readTabs, type DocTabs } from './docTabs';
 import { toast } from '@cleo/app-kit/feedback/toastStore';
 import { cn } from '@cleo/app-kit/ui';
 import type { ExportFile } from './generator';
 import { subscribeOpen, takeOpen } from './creatorOpen';
+import { linkedCount, whereSavedAssetsGo } from '../app/settings/studioLinks';
 
 const PUBLISH_DEBOUNCE_MS = 800;
 const activeKey = (kind: CreatorAssetKind) => `cleo_creator_active_${kind}`;
+const tabsKey = (kind: CreatorAssetKind) => `cleo_creator_tabs_${kind}`;
+/** A mode's tabs as stored, or null. */
+function readStoredTabs(kind: CreatorAssetKind): DocTabs | null {
+  try { return readTabs(JSON.parse(localStorage.getItem(tabsKey(kind)) ?? 'null')); } catch { return null; }
+}
 /** What a mode's files are named after while it is on Scratch (Download). */
 export const SCRATCH_NAME = 'untitled';
 
@@ -30,28 +41,70 @@ export interface PublishInput<D> {
   files: ExportFile[];
   /** Files only the Creator reads back (a user's texture overrides). */
   privateFiles?: ExportFile[];
+  /**
+   * Private files the asset already holds that stay as they are, not sent again: a character's uploaded originals,
+   * which never change after the import (store.ts `keepPrivateFiles`).
+   */
+  keepPrivateFiles?: string[];
+  /** The same for files Studio imports (store.ts `keepFiles`): a character's face maps, written once. */
+  keepFiles?: string[];
+  /**
+   * Files too heavy to make on every edit (a skinned model): made once, when the publish actually runs (after
+   * the debounce), and used in place of `files` and `privateFiles`.
+   */
+  build?: () => Promise<{ files: ExportFile[]; privateFiles?: ExportFile[] }>;
 }
+
+/** A way to start a new project in a tab: File ▸ New, the tab strip's +. */
+export interface TabStart<D> {
+  id: string;
+  label: string;
+  /** Its heading in the menu ("Tree", "Presets"). */
+  group?: string;
+  description?: string;
+  /** The project's name (default: the label). */
+  name?: string;
+  make: () => D;
+}
+
+/** The start that copies the project shown (its document and its private files). */
+export const COPY_START = 'copy';
 
 export interface CreatorAssetState<D> {
   kind: CreatorAssetKind;
-  /** This mode's saved assets, by name. */
+  /** This mode's saved assets, by name (drafts left out). */
   assets: CreatorAssetMeta[];
   /** Whether `assets` has been read from the library yet. */
   loaded: boolean;
-  /** The asset being edited, or null on Scratch. */
+  /** The project shown: a saved asset, or (a mode with tabs) a draft; null on Scratch (a mode without). */
   active: CreatorAssetMeta | null;
-  /** The name files are written under: the active asset's, or `untitled` on Scratch. */
+  /** The project shown is a saved asset (linked Studio projects receive it), not a draft. */
+  shared: boolean;
+  /** The name files are written under: the project's, or `untitled` on Scratch. */
   name: string;
   /** The last revision written for the active asset (shown as "synced"). */
   syncedRevision: number | null;
   saveAs: () => Promise<void>;
+  /** Show an asset (in its tab, or a new one, in a mode with tabs); null: back to Scratch, or close the tab shown. */
   open: (id: string | null) => Promise<void>;
   rename: () => Promise<void>;
   /** Queue the active asset's files; written after a quiet spell. A no-op on Scratch. */
   publish: (input: PublishInput<D>) => void;
+  /** Whether the mode keeps its projects as tabs. */
+  tabbed: boolean;
+  /** The projects open as tabs, in order (drafts included); empty in a mode without tabs. */
+  tabs: CreatorAssetMeta[];
+  /** What a new tab can start from: the mode's starts, then a copy of the project shown. */
+  starts: TabStart<D>[];
+  newTab: (start: TabStart<D>) => Promise<void>;
+  /** Close a tab; an edited draft asks to save or discard first. */
+  closeTab: (id: string) => Promise<void>;
+  renameTab: (id: string) => Promise<void>;
+  /** A draft changed since it was made (closing it asks first). */
+  isEdited: (id: string) => boolean;
 }
 
-export interface CreatorAssetOptions {
+export interface CreatorAssetOptions<D = unknown> {
   /**
    * The Assets explorer asked to open an asset of this kind. Without it the asset is opened as the working
    * document; with it, the mode decides (the Motion Creator opens a Pose asset in its Pose view).
@@ -59,6 +112,12 @@ export interface CreatorAssetOptions {
   onExternalOpen?: (id: string) => void;
   /** An asset of this kind was written (after a publish). */
   onPublished?: (meta: CreatorAssetMeta) => void;
+  /**
+   * The mode's projects as tabs: each open project a library asset, an unsaved one a DRAFT (no Studio project
+   * receives it until Save as Asset). `starts`: what New offers (the first makes a fresh tab when the last closes);
+   * `noun`: names an untitled draft ("Untitled foliage").
+   */
+  tabs?: { starts: TabStart<D>[]; noun: string };
 }
 
 const toFile = (f: ExportFile): CreatorFile => ({ name: f.name, mime: f.mime, blob: new Blob([f.bytes as BlobPart], { type: f.mime }) });
@@ -81,65 +140,68 @@ function sidecarOf(files: ExportFile[]): Record<string, unknown> | null {
  * just changed, a migrated pose or variant).
  */
 export async function writeCreatorAsset(input: {
-  id: string; kind: CreatorAssetKind; name: string; doc: unknown; files: ExportFile[]; privateFiles?: ExportFile[]; thumbnail?: string;
+  id: string; kind: CreatorAssetKind; name: string; doc: unknown; files: ExportFile[]; privateFiles?: ExportFile[];
+  keepPrivateFiles?: string[]; keepFiles?: string[]; thumbnail?: string; draft?: boolean;
 }): Promise<CreatorAssetMeta | null> {
-  const { files, privateFiles = [] } = input;
+  const { files, privateFiles = [], keepPrivateFiles = [], keepFiles = [] } = input;
   const enc = new TextEncoder();
+  // A kept file counts by name: its bytes are the ones already stored, and they do not change.
   const contentHash = hashChunks([enc.encode(JSON.stringify(input.doc)), ...files.map(f => enc.encode(f.name)), ...files.map(f => f.bytes),
-                                  ...privateFiles.map(f => f.bytes)]);
+                                  ...privateFiles.map(f => f.bytes), ...keepPrivateFiles.map(n => enc.encode(`keep:${n}`)), ...keepFiles.map(n => enc.encode(`keep-file:${n}`))]);
   return putCreatorAsset({
     id: input.id, kind: input.kind, name: input.name, doc: input.doc, sidecar: sidecarOf(files),
-    files: files.map(toFile), privateFiles: privateFiles.map(toFile), contentHash, thumbnail: input.thumbnail,
+    files: files.map(toFile), privateFiles: privateFiles.map(toFile), keepPrivateFiles, keepFiles, contentHash, thumbnail: input.thumbnail,
+    ...(input.draft ? { draft: true } : {}),
   });
 }
 
-/** A new library asset (an id of its kind), written at once. */
-export async function createCreatorAsset(kind: CreatorAssetKind, name: string, doc: unknown, files: ExportFile[] = [], thumbnail?: string): Promise<string> {
+/** A new library asset (an id of its kind), written at once; `draft`: a tab's unsaved project (no Studio sees it). */
+export async function createCreatorAsset(kind: CreatorAssetKind, name: string, doc: unknown, files: ExportFile[] = [], thumbnail?: string,
+                                         draft = false): Promise<string> {
   const id = newCreatorAssetId(kind);
-  await writeCreatorAsset({ id, kind, name, doc, files, thumbnail });
+  await writeCreatorAsset({ id, kind, name, doc, files, thumbnail, draft });
   return id;
 }
 
 /**
  * The mode's saved assets and the active one. `doc`/`setDoc` are the mode's document; `restore` hands
- * back an opened asset's private files (texture overrides) so the mode can re-apply them.
+ * back an opened asset's private files (texture overrides) so the mode can re-apply them -- every open, an empty list
+ * when it has none -- with the id they belong to. Only the latest open restores: one overtaken by another is dropped.
  */
 export function useCreatorAsset<D>(kind: CreatorAssetKind, doc: D, setDoc: (d: D) => void,
-                                   restore?: (files: CreatorFile[]) => void,
+                                   restore?: (files: CreatorFile[], id: string) => void,
                                    /** A small PNG data URL of the stage, for the Assets explorer's card. */
                                    capture?: () => Promise<string>,
-                                   options: CreatorAssetOptions = {}): CreatorAssetState<D> {
+                                   options: CreatorAssetOptions<D> = {}): CreatorAssetState<D> {
   const captureRef = useRef(capture);
   captureRef.current = capture;
   const optionsRef = useRef(options);
   optionsRef.current = options;
-  const [assets, setAssets] = useState<CreatorAssetMeta[]>([]);
+  // Fixed for the hook's life: a mode keeps tabs or it does not.
+  const tabbed = useRef(!!options.tabs).current;
+  /** This kind's assets, drafts included. */
+  const [all, setAll] = useState<CreatorAssetMeta[]>([]);
+  const allRef = useRef(all);
   const [loaded, setLoaded] = useState(false);
-  const [activeId, setActiveId] = useState<string | null>(() => localStorage.getItem(activeKey(kind)));
+  const [tabs, setTabsState] = useState<DocTabs>(() => (tabbed ? readStoredTabs(kind) : null) ?? emptyTabs());
+  const tabsRef = useRef(tabs);
+  const setTabs = (t: DocTabs) => {
+    tabsRef.current = t;
+    setTabsState(t);
+    try { localStorage.setItem(tabsKey(kind), JSON.stringify(t)); } catch { /* quota */ }
+  };
+  const [activeId, setActiveId] = useState<string | null>(() => (tabbed ? tabs.active : localStorage.getItem(activeKey(kind))));
   const [syncedRevision, setSynced] = useState<number | null>(null);
   const docRef = useRef(doc);
   docRef.current = doc;
 
   const refresh = useCallback(async () => {
-    const all = (await listCreatorAssets()).filter(a => a.kind === kind && !a.deleted).sort((a, b) => a.name.localeCompare(b.name));
-    setAssets(all);
+    const list = (await listCreatorAssets()).filter(a => a.kind === kind && !a.deleted).sort((a, b) => a.name.localeCompare(b.name));
+    allRef.current = list;
+    setAll(list);
     setLoaded(true);
-    return all;
+    return list;
   }, [kind]);
-
-  useEffect(() => {
-    refresh().then(all => {
-      // The remembered asset is gone (deleted from another window): back to Scratch.
-      if (activeId && !all.some(a => a.id === activeId)) choose(null);
-    });
-    return creatorChannel().subscribe(msg => {
-      void refresh().then(all => {
-        // The asset being edited was deleted (in the Assets explorer, or another window): back to Scratch.
-        if (msg.type === 'delete' && msg.id === activeRef.current && !all.some(a => a.id === msg.id)) choose(null);
-      });
-    });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [refresh]);
 
   const activeRef = useRef(activeId);
   activeRef.current = activeId;
@@ -147,9 +209,10 @@ export function useCreatorAsset<D>(kind: CreatorAssetKind, doc: D, setDoc: (d: D
     setActiveId(id);
     activeRef.current = id;
     setSynced(null);
+    if (tabbed) { if (id) setTabs(focusTab(tabsRef.current, id)); return; }
     if (id) localStorage.setItem(activeKey(kind), id); else localStorage.removeItem(activeKey(kind));
   };
-  const active = assets.find(a => a.id === activeId) ?? null;
+  const active = all.find(a => a.id === activeId) ?? null;
 
   // --- publishing, debounced ---
   const pending = useRef<{ input: PublishInput<D>; id: string } | null>(null);
@@ -164,10 +227,13 @@ export function useCreatorAsset<D>(kind: CreatorAssetKind, doc: D, setDoc: (d: D
     let thumbnail: string | undefined;
     try { thumbnail = await captureRef.current?.() || undefined; } catch { /* a missing picture is fine */ }
     try {
+      // The heavy files, made now (once per publish, not per edit).
+      const built = job.input.build ? await job.input.build() : null;
       // The document the files were built from (the working one when the job was taken; it may have moved
       // on, or gone, while the thumbnail was taken).
       const written = await writeCreatorAsset({
-        id: meta.id, kind, name: meta.name, doc: job.input.from, files: job.input.files, privateFiles: job.input.privateFiles, thumbnail,
+        id: meta.id, kind, name: meta.name, doc: job.input.from, files: built?.files ?? job.input.files,
+        privateFiles: built ? built.privateFiles : job.input.privateFiles, keepPrivateFiles: job.input.keepPrivateFiles, keepFiles: job.input.keepFiles, thumbnail,
       });
       setSynced(written?.revision ?? meta.revision);
       if (written) optionsRef.current.onPublished?.(written);
@@ -175,14 +241,136 @@ export function useCreatorAsset<D>(kind: CreatorAssetKind, doc: D, setDoc: (d: D
       toast.error(String((e as Error)?.message ?? e), { title: 'Could not save the asset' });
     }
   }, [kind]);
+  const flushNow = async () => { if (timer.current) { clearTimeout(timer.current); await flush(); } };
+  // The document a tab showed first: a later publish of another one marks the tab edited.
+  const baseline = useRef<{ id: string; json: string } | null>(null);
   const publish = useCallback((input: PublishInput<D>) => {
     if (!activeId || input.from !== docRef.current) return;
+    if (tabbed && !tabsRef.current.edited.includes(activeId)) {
+      const json = JSON.stringify(input.from);
+      if (baseline.current?.id !== activeId) baseline.current = { id: activeId, json };
+      else if (baseline.current.json !== json) setTabs(markEdited(tabsRef.current, activeId));
+    }
     pending.current = { input, id: activeId };
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(() => { void flush(); }, PUBLISH_DEBOUNCE_MS);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeId, flush]);
   // Leaving the mode (or the page) writes what is queued rather than dropping it.
   useEffect(() => () => { if (timer.current) { clearTimeout(timer.current); void flush(); } }, [flush]);
+  useEffect(() => {
+    const leave = () => { if (timer.current) { clearTimeout(timer.current); void flush(); } };
+    window.addEventListener('pagehide', leave);
+    return () => window.removeEventListener('pagehide', leave);
+  }, [flush]);
+
+  // Each open takes a number; an open overtaken by a later one (two asked at once, a slow read) stops where it is.
+  const openSeq = useRef(0);
+  const open = async (id: string | null) => {
+    if (!id && tabbed) { if (activeRef.current) await closeTab(activeRef.current); return; }
+    const seq = ++openSeq.current;
+    await flushNow();
+    if (seq !== openSeq.current) return;
+    if (!id) { choose(null); return; }
+    const meta = await getCreatorAsset(id);
+    if (seq !== openSeq.current || !meta || meta.deleted) return;
+    baseline.current = null;
+    choose(id);
+    if (meta.doc) setDoc(meta.doc as D);
+    if (!restore) return;
+    const files = meta.privateFileNames.length ? await getCreatorFiles(id, meta.privateFileNames) : [];
+    if (seq === openSeq.current) restore(files, id);
+  };
+
+  // --- tabs ---
+  const untitled = () => draftName(`Untitled ${optionsRef.current.tabs?.noun ?? kind}`, allRef.current.map(a => a.name));
+  /** A draft of `doc`, written at once; its id. */
+  const makeDraft = (d: D, name: string) => createCreatorAsset(kind, name, d, [], undefined, true);
+  /** `id`'s tab gone: the neighbour shown, or a fresh draft when it was the last. */
+  const dropTab = async (id: string) => {
+    const wasActive = activeRef.current === id;
+    let t = closeTabState(tabsRef.current, id);
+    if (!t.open.length) {
+      const first = optionsRef.current.tabs?.starts[0];
+      const fresh = await makeDraft(first ? first.make() : docRef.current, first ? draftName(first.name ?? first.label, allRef.current.map(a => a.name)) : untitled());
+      t = focusTab(t, fresh);
+      await refresh();
+    }
+    setTabs(t);
+    if (wasActive || activeRef.current !== t.active) await open(t.active);
+  };
+  const closeTab = async (id: string) => {
+    const meta = allRef.current.find(a => a.id === id) ?? await getCreatorAsset(id);
+    let discard = false;
+    if (meta?.draft) {
+      if (tabsRef.current.edited.includes(id)) {
+        const choice = await choiceDialog({
+          title: `Close ${meta.name}?`,
+          message: 'It is a draft: no Studio project has it, and closing it throws it away. Save it as an asset to keep it.',
+          choices: [{ id: 'discard', label: 'Discard', tone: 'danger' }, { id: 'save', label: 'Save as Asset…' }],
+        });
+        if (!choice) return;
+        if (choice === 'save') {
+          if (activeRef.current !== id) await open(id);
+          await saveAs();
+          if ((await getCreatorAsset(id))?.draft) return;
+        } else discard = true;
+      } else discard = true;
+    }
+    if (activeRef.current === id) await flushNow();
+    await dropTab(id);
+    if (discard) await deleteCreatorAsset(id);
+    await refresh();
+  };
+  const newTab = async (start: TabStart<D>) => {
+    await flushNow();
+    const name = draftName(start.name ?? start.label, allRef.current.map(a => a.name));
+    let id: string | null = null;
+    if (start.id === COPY_START && activeRef.current) id = (await duplicateCreatorAsset(activeRef.current, name, { draft: true }))?.id ?? null;
+    else id = await makeDraft(start.make(), name);
+    if (!id) return;
+    await refresh();
+    await open(id);
+  };
+  const renameTab = async (id: string) => {
+    const meta = allRef.current.find(a => a.id === id);
+    if (!meta) return;
+    const name = await promptDialog({
+      title: meta.draft ? 'Rename draft' : 'Rename asset', defaultValue: meta.name, confirmLabel: 'Rename',
+      message: meta.draft ? undefined : 'The files it writes, and its copy in Studio, take the new name.',
+      validate: v => v.trim() ? null : 'Give it a name.',
+    });
+    if (name && name.trim() !== meta.name) { await renameCreatorAsset(id, name.trim()); await refresh(); }
+  };
+
+  // The library, read once and followed; a mode with tabs starts on them (made from today's single document the
+  // first time: the asset that was open, else Scratch as a draft, so nothing is lost).
+  useEffect(() => {
+    void (async () => {
+      const list = await refresh();
+      const exists = (id: string) => list.some(a => a.id === id);
+      if (!tabbed) { if (activeRef.current && !exists(activeRef.current)) choose(null); return; }
+      let t = keepExisting(tabsRef.current, exists);
+      if (!t.open.length) {
+        const legacy = localStorage.getItem(activeKey(kind));
+        t = focusTab(t, legacy && exists(legacy) ? legacy : await makeDraft(docRef.current, untitled()));
+        localStorage.removeItem(activeKey(kind));
+        await refresh();
+      }
+      setTabs(t);
+      await open(t.active);
+    })();
+    return creatorChannel().subscribe(msg => {
+      if (!isAssetMessage(msg)) return;
+      void refresh().then(list => {
+        if (msg.type !== 'delete' || list.some(a => a.id === msg.id)) return;
+        // Deleted (in the Assets explorer, or another window): its tab closes; without tabs, back to Scratch.
+        if (tabbed) { if (tabsRef.current.open.includes(msg.id)) void dropTab(msg.id); }
+        else if (msg.id === activeRef.current) choose(null);
+      });
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [refresh]);
 
   // An asset the Assets explorer asked this tool to open: one waiting from before it mounted, or a later one.
   const openRef = useRef<(id: string | null) => Promise<void>>(async () => {});
@@ -196,46 +384,47 @@ export function useCreatorAsset<D>(kind: CreatorAssetKind, doc: D, setDoc: (d: D
     take();
     return subscribeOpen(take);
   }, [kind]);
+  openRef.current = open;
 
-  const askName = (title: string, defaultValue: string) => promptDialog({
+  const askName = async (title: string, defaultValue: string) => promptDialog({
     title, defaultValue, confirmLabel: 'Save',
-    message: 'Saved assets appear in the Cleo Studio under /Creator in every project, and follow every change you make here.',
+    message: await whereSavedAssetsGo(),
     validate: v => v.trim() ? null : 'Give the asset a name.',
   });
 
   const saveAs = async () => {
-    const name = await askName('Save as asset', active ? `${active.name} copy` : '');
+    const shown = allRef.current.find(a => a.id === activeRef.current) ?? null;
+    // A draft becomes the asset: same tab, from now on received by the linked Studio projects.
+    if (tabbed && shown?.draft) {
+      const name = await askName('Save as asset', shown.name);
+      if (!name) return;
+      await flushNow();
+      await saveCreatorDraft(shown.id, name.trim());
+      await refresh();
+      setTabs(markEdited(tabsRef.current, shown.id, false));
+      toast.success(`${name.trim()} is saved${await linkedCount() === 0 ? ': no Studio project is linked yet (Settings ▸ Studio projects)' : ' and syncs to Studio'}.`);
+      return;
+    }
+    const name = await askName('Save as asset', shown ? `${shown.name} copy` : '');
     if (!name) return;
     // An empty first revision; the mode's next build publishes its files into it.
     const id = await createCreatorAsset(kind, name.trim(), docRef.current);
     await refresh();
-    choose(id);
-    toast.success(`${name.trim()} is saved and syncs to Studio.`);
+    if (tabbed) await open(id); else choose(id);
+    toast.success(`${name.trim()} is saved${await linkedCount() === 0 ? ': no Studio project is linked yet (Settings ▸ Studio projects)' : ' and syncs to Studio'}.`);
   };
 
-  const open = async (id: string | null) => {
-    if (timer.current) { clearTimeout(timer.current); await flush(); }
-    if (!id) { choose(null); return; }
-    const meta = await getCreatorAsset(id);
-    if (!meta || meta.deleted) return;
-    choose(id);
-    if (meta.doc) setDoc(meta.doc as D);
-    if (restore && meta.privateFileNames.length) restore(await getCreatorFiles(id, meta.privateFileNames));
+  const rename = async () => { if (active) await renameTab(active.id); };
+
+  const starts: TabStart<D>[] = tabbed
+    ? [...(options.tabs?.starts ?? []), ...(active ? [{ id: COPY_START, label: `Copy of ${active.name}`, group: 'This project', make: () => docRef.current }] : [])]
+    : [];
+  return {
+    kind, assets: all.filter(a => !a.draft), loaded, active, shared: !!active && !active.draft, name: active?.name ?? SCRATCH_NAME,
+    syncedRevision, saveAs, open, rename, publish,
+    tabbed, tabs: tabbed ? tabs.open.map(id => all.find(a => a.id === id)).filter((a): a is CreatorAssetMeta => !!a) : [],
+    starts, newTab, closeTab, renameTab, isEdited: id => tabs.edited.includes(id),
   };
-
-  openRef.current = open;
-
-  const rename = async () => {
-    if (!active) return;
-    const name = await promptDialog({
-      title: 'Rename asset', defaultValue: active.name, confirmLabel: 'Rename',
-      message: 'The files it writes, and its copy in Studio, take the new name.',
-      validate: v => v.trim() ? null : 'Give the asset a name.',
-    });
-    if (name && name.trim() !== active.name) { await renameCreatorAsset(active.id, name.trim()); await refresh(); }
-  };
-
-  return { kind, assets, loaded, active, name: active?.name ?? SCRATCH_NAME, syncedRevision, saveAs, open, rename, publish };
 }
 
 /**

@@ -813,7 +813,7 @@ describe.skipIf(!present)('the Dungeon example project', () => {
         expect(names).toContain('Souls_RunWithSword');
     });
 
-    it('fights with the imported Mixamo clips, each marked where its blade lands', () => {
+    it('fights with the imported motion-capture clips, each marked where its blade lands', () => {
         const byName = new Map(library('animations').map((a: any) => [a.name, a.clips[0]]));
         for (const name of ['Souls_Sword_L1', 'Souls_Sword_L2', 'Souls_Sword_L3', 'Souls_Sword_Heavy', 'Souls_GS_L1', 'Souls_GS_L2',
             'Souls_GS_Heavy', 'Souls_Enemy_Swing', 'Souls_Enemy_Sweep', 'Souls_Enemy_Overhead', 'Souls_Enemy_Thrust', 'Souls_Leap']) {

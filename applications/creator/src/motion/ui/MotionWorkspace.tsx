@@ -1,148 +1,195 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Button, Collapsable, LinkIcon, NumberInput, SegmentedControl, Select, Slider, Toggle } from '@cleo/app-kit/ui';
+import { BoneIcon, Button, DocScope, HomeIcon, LinkIcon, SegmentedControl, Select } from '@cleo/app-kit/ui';
+import { MoveIcon, RotateIcon } from '@cleo/app-kit/gizmo/GizmoModeControls';
 import { toast } from '@cleo/app-kit/feedback/toastStore';
-import { confirmDialog, promptDialog } from '@cleo/app-kit/feedback/dialogStore';
-import {
-  deleteCreatorAsset, getCreatorAsset, listCreatorAssets, newCreatorAssetId, renameCreatorAsset, type CreatorAssetMeta, type CreatorFile,
-} from '@cleo/app-kit/creatorLibrary';
+import { promptDialog } from '@cleo/app-kit/feedback/dialogStore';
+import { getCreatorAsset, listCreatorAssets, newCreatorAssetId, putCreatorFile, type CreatorAssetMeta, type CreatorFile } from '@cleo/app-kit/creatorLibrary';
+import type { vec3 } from 'gl-matrix';
 import { useCreatorEngine } from '../../app/CreatorEngine';
-import { CreatorWorkspace, ListRow, PanelBody, PanelHeader, ViewportOverlay } from '../../app/workspace';
+import { creatorZoomContext } from '../../app/zoomPick';
+import { CreatorWorkspace, ViewportOverlay } from '../../app/workspace';
 import { downloadAll } from '../../core/download';
 import { useCreatorAsset, writeCreatorAsset } from '../../core/useCreatorAsset';
-import { useStageCapture } from '../../core/stageCapture';
 import { subscribeOpen, takeOpen } from '../../core/creatorOpen';
+import { MaterialPanel } from './MaterialPanel';
+import { useCharacterMaterials } from './useCharacterMaterials';
+import { useCharacterWrinkles } from './useCharacterWrinkles';
+import { useStudioSource } from './useStudioSource';
+import { characterShown } from '../../core/importTask';
+import { useStageCapture } from '../../core/stageCapture';
 import { useGeneration } from '../../core/useGeneration';
+import { addCharacterFiles, addVideoFile } from '../../core/creatorImports';
+import { RIGGED_ACCEPT } from '../../core/riggedImport';
+import { VIDEO_ACCEPT } from '../reference/videoImport';
 import { frameBox, installOrbitCamera } from '../../fx/ui/fxPreview';
-import { bakeMotion, bakePose, gripFrom, limbTipFrame, mirrorPose, poseFromClip, solvedPoseLocals, type BakedClip } from '../bakeMotion';
-import { exportCharacter, normaliseCharacter, type CharacterDoc } from '../character';
+import { bakeMotion, bakePose, poseFromClip, type BakedClip } from '../bakeMotion';
+import { characterModelName, exportCharacter, normaliseCharacter, type CharacterDoc } from '../character';
 import type { ExportFile } from '../../core/generator';
 import type { Animation } from 'cleo/animation/animatedModel';
-import { exportMotion } from '../exportMotion';
-import {
-  DEFAULT_MOTION, FPS_PRESETS, LIMB_CHAINS, LIMB_LABELS, LIMB_MIRROR, LIMBS, motionDuration, newId, normaliseMotion, presetBlend, restPose,
-  type IkGoal, type Limb, type MotionDoc, type MotionKey, type MotionPose, type Vec3,
-} from '../motionDoc';
+import { exportMotion, fileStem } from '../exportMotion';
+import { writeAnimatedGlb } from '../export/animatedGlb';
+import { DEFAULT_MOTION, LIMB_CHAINS, motionDuration, normaliseMotion, type Limb, type MotionDoc, type MotionPose } from '../motionDoc';
 import { MotionTransport, motionClipTime, type TransportState } from '../reference/transport';
-import {
-  newReference, referenceSpan, showsVideoAt, timelineFrames, videoFrameAt, videoTimeOf, type FrameGrid, type MotionReference,
-} from '../reference/referenceDoc';
-import { importVideo } from '../reference/videoImport';
-import { normaliseVideoDoc, rateLabel } from '../reference/videoDoc';
-import { useReference } from './useReference';
-import { ReferencePanel } from './ReferencePanel';
-import { ReferenceOverlay } from './ReferenceOverlay';
-import { CalibrationOverlay } from './CalibrationOverlay';
-import { useReferenceBackdrop } from './referenceBackdrop';
-import type { Rect } from '../reference/gate';
-import { projectPoint, cameraBasis, videoFovOfView, viewportFov, type ReferenceCamera, type Vec2 } from '../reference/referenceCamera';
-import { defaultCalibration, solveCalibration, type CalibrationDoc } from '../reference/calibrate';
-import { analysisFrameAt, readAnalysis } from '../reference/cv/analysisView';
-import { followCrop } from '../reference/cv/signal';
-import { timelineTimeOf } from '../reference/referenceDoc';
-import { TrackOverlay } from './TrackOverlay';
-import { newTrack, plantFeet as plantFeetIn, withSeed, type TrackRole } from '../reference/tracks';
-import type { Extremity } from '../reference/cv/silhouette';
+import { referenceSpan, timelineFrames, videoTimeOf, showsVideoAt, type FrameGrid } from '../reference/referenceDoc';
 import { loadSavedPresets, type BlendPreset } from '../blendCurve';
-import { boneGroups, defaultParts } from '../parts';
-import {
-  exportPoseAsset, makePoseLocal, normalisePoseAsset, poseAssetDoc, poseFromAsset, poseLibrary, refreshPoseRefs, syncPoseAsset,
-  usesPoseAsset, withAssetPose, type PoseAssetDoc, type PoseLibraryEntry,
-} from '../poseAsset';
-import { MotionCtx, POSE_DRAG_TYPE, libraryDrag, useMotion, type MotionState, type View } from './motionContext';
+import { defaultParts } from '../parts';
+import { exportPoseAsset, poseAssetDoc, poseFromAsset, poseLibrary, refreshPoseRefs, usesPoseAsset, type PoseLibraryEntry } from '../poseAsset';
+import { MotionCtx, type MotionState, type View } from './motionContext';
 import { TimelinePanel } from './TimelinePanel';
 import { PartsPanel } from './PartsPanel';
-import { PoseGizmos } from './PoseGizmos';
-import { modelPose, type MotionRig } from '../motionRig';
-import { DEFAULT_MOTION_STAGE, MotionStage, type MotionStageSettings } from './motionStage';
+import { PoseGizmos, type PoseGizmoMode } from './PoseGizmos';
+import { PosePanel } from './PosePanel';
+import { LibraryPanel } from './LibraryPanel';
+import { FeelPanel } from './FeelPanel';
+import { ReferencePanel } from './ReferencePanel';
+import { FacePanel } from './FacePanel';
+import { FacePicture } from './FacePicture';
+import { PuppetLayer, pinnedHandles, type DragEnd, type PuppetScreen } from './PuppetLayer';
+import { TrackOverlay } from './TrackOverlay';
+import { VideoMapPane, type PaneFrame } from './VideoMapPane';
+import { MapConnectors } from './MapConnectors';
+import { MapToolbar } from './MapToolbar';
+import { useMotionLinks } from './useMotionLinks';
+import { DropOutline, HintStrip, HipsPrompt, MotionStart, StudioChangedBar, useViewportDrop } from './ViewportBits';
+import { MainViewBox, useStagePanes, type StagePanes } from './stagePanes';
+import { PaneFrames, PaneLayoutSelect } from '@cleo/app-kit/viewportPanes/ViewportPanes';
+import { useReferenceTools } from './useReferenceTools';
+import { MotionHistory, type HistorySide, type HistoryStep } from './motionHistory';
+import type { MotionRig } from '../motionRig';
+import { dragHips, puppetHandles, resetHandle, togglePin, type PuppetHandle } from '../puppet';
+import { frameTolerance, keyAt, keyBefore, poseAtTime, prepareEdit, stillClip, withPose } from '../playheadEdit';
+import { FIGURE_PICKS, FIGURE_PROMPTS, slotsFromPicks, type FigurePick } from '../humanoidDetect';
+import { DEFAULT_MOTION_STAGE, MANNEQUIN_URL, MotionStage, type MotionStageSettings } from './motionStage';
+import { homeOrbit } from './homeView';
+import { RigCtx } from './rig/rigContext';
+import { RigPanel } from './rig/RigPanel';
+import { useRigMode } from './rig/useRigMode';
+import { RIG_WEIGHTS_FILE } from '../rig/rigDoc';
+import { useFaceSource } from './useFaceSource';
 
-// Motion Creator: a character animated from a few key POSES. Pose the mannequin bone by bone (or plant a
-// hand or foot with IK and let the limb bend to it), mirror poses left to right, then lay the poses on a
-// timeline with a blend curve into each -- per body PART, if the arms should swing while the legs go
-// straight. The bake adds overlapping action and a little life, and the clip goes to Studio as an
-// ordinary `.anim` -- retargetable onto every humanoid there. (Clip events are not made here: Studio
-// sets them on the clip.)
+// Motion Creator: a character animated like an action figure. Pick the character (the mannequin, or any
+// rigged model dropped on the viewport), lay a reference video over the view if there is one, then move the
+// playhead to a frame and pull the figure's joints into the pose: every bone keeps its length, elbows and
+// knees bend the way they bend (puppet.ts), and the pose stays where it is let go -- as a KEY at that frame
+// (playheadEdit.ts). Between keys the Creator blends, with overlapping action and a little life, and the
+// result goes to Studio as an ordinary `.anim`, retargetable onto every humanoid there.
 //
-// Layout (app/workspace.tsx): the character's clips and the Poses on the left; Pose, Parts and Motion
-// (feel, clip) on the right; the Timeline (TimelinePanel.tsx) under the viewport, beside Assets and
-// Console. The viewport plays the whole motion, holds the selected pose while it is being edited, or plays
-// one of the character's own clips, with the skeleton drawn over it.
+// One view: the figure always shows the frame under the playhead -- a key's exact pose, the motion's blend
+// between keys, the whole motion while it plays (or, from the Library tab, one of the character's own clips).
+// Every edit is one undoable step (Ctrl+Z).
 //
-// Poses are the motion's own, or LIBRARY poses (poseAsset.ts: Pose assets in the shared library, per
-// subject) that the motion uses live: editing one edits the asset, and every motion on the subject that
-// uses it follows -- this one at once, the others re-baked and re-published as the asset is saved.
-//
-// A REFERENCE video (the Reference tab, reference/) plays with the motion: the transport (reference/
-// transport.ts) owns the playhead in the Pose and Motion views, the character is seeked to it every frame,
-// and the video shows the frame of the same moment -- over the 3D view, a frame at a time when stepping.
-//
-// The subject is the mannequin or a CHARACTER: a rigged model uploaded with Assets ▸ + Add ▸ Rigged
-// character… (motion/characterImport.ts). A character keeps its file's clips -- renamed, hidden or dropped
-// here, and synced to Studio as `.anim` assets -- which any frame of can start a pose (Pose from frame).
+// Layout (app/workspace.tsx): the viewport with the figure's handles over the video; the Pose, Video,
+// Library, Feel and Parts tabs on the right; the Timeline under the viewport beside Assets and Console.
 
 const DOC_KEY = 'cleo_creator_motion_doc_v1';
 const STAGE_KEY = 'cleo_creator_motion_stage_v1';
+const GIZMO_KEY = 'cleo_creator_motion_gizmo';
 const REBAKE_MS = 90;
+/** The timeline runs at least this long, and this far past the last key: room to scrub ahead and pose. */
+const MIN_TIMELINE = 2;
+const AHEAD = 1;
 
 function load<T>(key: string, fallback: T, read: (raw: unknown) => T): T {
   try { const raw = localStorage.getItem(key); if (raw) return read(JSON.parse(raw)); } catch { /* fall through */ }
   return fallback;
 }
 const save = (key: string, value: unknown) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* quota */ } };
+const clipLength = (c: BakedClip | null | undefined) => c?.samplers[0]?.input.at(-1) ?? 0;
 
 export function MotionWorkspace() {
   const { instance, scene, camera, sun, bus } = useCreatorEngine();
   const viewportRef = useRef<HTMLDivElement>(null);
+
+  // --- The document, and its undo history ---
   const [doc, setDocState] = useState<MotionDoc>(() => load(DOC_KEY, DEFAULT_MOTION, raw => normaliseMotion(raw as MotionDoc)));
   const docRef = useRef(doc);
   docRef.current = doc;
+  const historyRef = useRef<MotionHistory | null>(null);
+  const history = historyRef.current ??= new MotionHistory();
+  const [, setHistoryTick] = useState(0);
+  /** Replace the document without an undo step (a library refresh, a drag's frames after its first). */
+  const put = (d: MotionDoc) => { const n = normaliseMotion(d); docRef.current = n; setDocState(n); };
+  /** An edit: one undo step (a run under one `key` in quick succession is one step). */
+  const edit = (d: MotionDoc, label = 'Edit', key?: string) => {
+    history.record(docRef.current, label, key);
+    put(d);
+    setHistoryTick(x => x + 1);
+  };
+  // The clip's links ride along with a step that changed them (useMotionLinks); filled once the clip is open.
+  const linkSide = useRef<{ now: () => HistorySide | undefined; apply: (s: HistorySide) => void }>({ now: () => undefined, apply: () => {} });
+  const step = (s: HistoryStep | null) => {
+    if (!s) return;
+    put(s.doc);
+    if (s.side) linkSide.current.apply(s.side);
+    setHistoryTick(x => x + 1);
+  };
+  const undo = () => step(history.undoStep(docRef.current, linkSide.current.now()));
+  const redo = () => step(history.redoStep(docRef.current, linkSide.current.now()));
+
   const [stageSettings, setStageSettings] = useState<MotionStageSettings>(() => load(STAGE_KEY, DEFAULT_MOTION_STAGE, raw => ({ ...DEFAULT_MOTION_STAGE, ...(raw as object) })));
+  const stageSettingsRef = useRef(stageSettings);
+  stageSettingsRef.current = stageSettings;
   const [rig, setRig] = useState<MotionRig | null>(null);
+  const rigRef = useRef(rig);
+  rigRef.current = rig;
   /** The subject the loaded rig is of (null: the mannequin): nothing is written on another subject's skeleton. */
   const [rigSubject, setRigSubject] = useState<string | null | undefined>(undefined);
-  const [poseId, setPoseIdState] = useState(doc.poses[0].id);
-  const [libraryPoseId, setLibraryPoseId] = useState<string | null>(null);
-  const [bone, setBone] = useState<string | null>(null);
-  const [view, setView] = useState<View>('pose');
+  const [handleId, setHandleId] = useState<string | null>(null);
+  // The viewport's Move / Rotate switch: the gizmo on the picked joint, and what a handle drag does (pull, or turn).
+  const [gizmoMode, setGizmoModeState] = useState<PoseGizmoMode>(() => localStorage.getItem(GIZMO_KEY) === 'rotation' ? 'rotation' : 'position');
+  const setGizmoMode = (m: PoseGizmoMode) => { setGizmoModeState(m); localStorage.setItem(GIZMO_KEY, m); };
+  // Map mode: the figure beside its video, to link joints to points on the frame (useMotionLinks).
+  const [mapMode, setMapModeState] = useState(false);
+  const mapModeRef = useRef(mapMode);
+  mapModeRef.current = mapMode;
+  const [view, setViewState] = useState<View>('motion');
+  const viewRef = useRef(view);
+  viewRef.current = view;
   const [clip, setClip] = useState<BakedClip | null>(null);
+  const clipRef = useRef(clip);
+  clipRef.current = clip;
   const [time, setTime] = useState(0);
-  /** The clip view's play state (its clip runs on the animator); the other views play on the transport. */
-  const [playing, setPlaying] = useState(true);
+  const [clipTime, setClipTime] = useState(0);
   const transportRef = useRef<MotionTransport | null>(null);
-  const transport = transportRef.current ??= new MotionTransport();
+  // Paused on the first frame: the figure is there to be posed, not watched.
+  const transport = transportRef.current ??= (() => { const t = new MotionTransport(); t.pause(); return t; })();
   const readTransport = (): TransportState => ({ playing: transport.playing, rate: transport.rate, loop: transport.loop, range: transport.range });
   const [transportState, setTransportState] = useState<TransportState>(readTransport);
   useEffect(() => transport.subscribe(() => setTransportState(readTransport())), [transport]); // eslint-disable-line react-hooks/exhaustive-deps
   const stageRef = useRef<MotionStage | null>(null);
   const orbit = useRef<ReturnType<typeof installOrbitCamera> | null>(null);
-  const exportJob = useGeneration();
-  /** The Character's document and its uploaded files (null: the mannequin). */
+  const exportJob = useGeneration({ title: 'Exporting the motion', indeterminate: true });
   const [character, setCharacterState] = useState<CharacterDoc | null>(null);
-  const [charFiles, setCharFiles] = useState<File[] | null>(null);
+  /** The files of the character last restored from the library, with its id: shown only while it is the subject. */
+  const [charSource, setCharSource] = useState<{ id: string; files: File[] } | null>(null);
   const [sourceClip, setSourceClip] = useState<string | null>(null);
   const [sourceAnimations, setSourceAnimations] = useState<Animation[]>([]);
   const [keyId, setKeyId] = useState<string | null>(null);
   const [partId, setPartId] = useState<string | null>(null);
-  const [partsOpen, setPartsOpen] = useState(false);
+  const [, setPartsOpen] = useState(false);
   const [savedPresets, setSavedPresets] = useState<BlendPreset[]>(loadSavedPresets);
+  const [libraryPick, setLibraryPick] = useState<string | null>(null);
+  const focusPanelRef = useRef<((id: string) => void) | null>(null);
+  const focusPanel = (id: string) => focusPanelRef.current?.(id);
+  /** Bumped whenever the stage shows a character anew: its parts are dressed in its Material assets again. */
+  const [dressTick, setDressTick] = useState(0);
+  /** The Material asset the Material tab edits. */
+  const [editingMaterial, setEditingMaterial] = useState<string | null>(null);
 
-  const setDoc = (d: MotionDoc) => { const n = normaliseMotion(d); docRef.current = n; setDocState(n); };
-  const viewRef = useRef(view);
-  viewRef.current = view;
-  const stageSettingsRef = useRef(stageSettings);
-  stageSettingsRef.current = stageSettings;
-  /** The clip time the character was last seeked to in the Motion view (NaN: seek again). */
-  const seekedAt = useRef(NaN);
   const subject = doc.characterId ?? null;
   const ready = !!rig && rigSubject === subject;
+  // The subject's own files, never the ones of a character it replaced that is still on the stage.
+  const charFiles = charSource && charSource.id === subject ? charSource.files : null;
   useEffect(() => { const t = setTimeout(() => save(DOC_KEY, doc), 250); return () => clearTimeout(t); }, [doc]);
   useEffect(() => { save(STAGE_KEY, stageSettings); stageRef.current?.apply(stageSettings); }, [stageSettings]);
-  // The bone picked in the Pose tab is the one highlighted on the skeleton.
-  useEffect(() => { stageRef.current?.setSelectedBone(view === 'pose' ? bone : null); }, [bone, view, rig]);
-  // The selected pose survives edits; a deleted one falls back to the first.
-  useEffect(() => { if (!doc.poses.some(p => p.id === poseId)) setPoseIdState(doc.poses[0].id); }, [doc, poseId]);
-  const setPoseId = (id: string) => { setLibraryPoseId(null); setPoseIdState(id); };
+  const setView = (v: View) => {
+    setViewState(v);
+    viewRef.current = v;
+    shown.current = { kind: null, ref: null };
+    if (v === 'motion') setSourceClip(null);
+  };
 
-  // The stage, the character and the camera.
+  // --- The stage, the character and the camera ---
   useEffect(() => {
     if (!instance || !scene) return;
     const s = new MotionStage(instance, scene, sun);
@@ -151,72 +198,185 @@ export function MotionWorkspace() {
     return () => { s.dispose(); stageRef.current = null; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [instance, scene, sun]);
-  // The subject: the mannequin, or the opened Character's files. Waits for a remembered character's files
-  // rather than flashing the mannequin first.
   const wantsCharacter = !!doc.characterId;
+  const slotsKey = JSON.stringify(character?.slots ?? null);
+  const characterRef = useRef(character);
+  characterRef.current = character;
+  /** Bumped when what the stage shows is new enough to frame (a character loaded, a model stood up anew). */
+  const [frameTick, setFrameTick] = useState(0);
   useEffect(() => {
     const s = stageRef.current;
     if (!s || (wantsCharacter && !charFiles)) return;
+    // A character rigged here is shown by Rig mode (useRigMode), from its static model.
+    if (charFiles && characterRef.current?.rig) return;
     let alive = true;
     const forSubject = charFiles ? docRef.current.characterId ?? null : null;
     setRig(null);
-    s.load(charFiles ?? undefined).then(r => {
+    s.load(charFiles ?? undefined, charFiles ? character?.slots : undefined).then(r => {
       if (!alive) return;
       setSourceAnimations(s.sourceAnimations());
       setRigSubject(forSubject);
       setRig(r);
-    }).catch(e => toast.error(String((e as Error)?.message ?? e), { title: charFiles ? 'Could not load the character' : 'Could not load the mannequin' }));
+      setFrameTick(t => t + 1);
+      setDressTick(t => t + 1);
+      shown.current = { kind: null, ref: null };
+      // An import waiting on its card for the character to show (core/importTask.ts).
+      if (forSubject) characterShown(forSubject);
+    }).catch(e => {
+      const msg = String((e as Error)?.message ?? e);
+      if (forSubject) characterShown(forSubject, msg);
+      toast.error(msg, { title: charFiles ? 'Could not load the character' : 'Could not load the mannequin' });
+    });
     return () => { alive = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [instance, scene, sun, charFiles, wantsCharacter]);
+  // The bones the user showed by hand: the same skeleton, slotted again.
+  const lastSlots = useRef(slotsKey);
+  useEffect(() => {
+    if (lastSlots.current === slotsKey) return;
+    lastSlots.current = slotsKey;
+    const r = stageRef.current?.remap(character?.slots);
+    if (r) { setRig(r); setFrameTick(t => t + 1); shown.current = { kind: null, ref: null }; }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [slotsKey]);
+  const handles = useMemo(() => (rig ? puppetHandles(rig) : []), [rig]);
+
+  // Looking through the video's camera ends when the view is framed anew (set once the reference tools exist).
+  const leaveLookThrough = useRef<() => void>(() => {});
+  /** F / Frame: the figure framed from the side the view looks from now. */
+  // The split views (stagePanes.tsx), set below: Frame frames the view being edited.
+  const panesRef = useRef<StagePanes | null>(null);
   const frame = () => {
-    if (!orbit.current) return;
+    if (panesRef.current?.frameEditing()) return;
+    const o = orbit.current;
+    if (!o) return;
+    leaveLookThrough.current();
     const b = stageRef.current?.bounds;
-    orbit.current.frame(b ? frameBox(b.size, orbit.current.current().yaw, b.floor) : frameBox([1.26, 1.8, 1.26], orbit.current.current().yaw));
+    o.frame(b ? frameBox(b.size, o.current().yaw, b.floor) : frameBox([1.26, 1.8, 1.26], o.current().yaw));
+  };
+  /** Reset camera: back to the front view the stage opens with, the whole figure in it. */
+  const resetCamera = () => {
+    const o = orbit.current;
+    if (!o) return;
+    leaveLookThrough.current();
+    // Over the hips as the frame shows them: a figure that has walked off is framed where it is.
+    const r = rigRef.current, hips = r && r.hips >= 0 ? stageRef.current?.jointWorld().get(r.bones[r.hips].name) : undefined;
+    o.frame(homeOrbit(stageRef.current?.bounds, hips ? [hips[0], hips[2]] : null));
   };
   useEffect(() => {
-    if (!camera) return;
-    // From the front: the mannequin faces +Z.
-    orbit.current = installOrbitCamera(camera, frameBox([1.2, 1.8, 1.2], 200));
+    if (!camera || !instance || !scene) return;
+    // Only while it is the view being edited: a split's other pane navigates its own camera.
+    orbit.current = installOrbitCamera(camera, homeOrbit(), creatorZoomContext(instance, scene), () => !scene.activeCamera || scene.activeCamera === camera);
     return () => { orbit.current?.restore(); orbit.current = null; };
-  }, [camera]);
-  useEffect(() => { if (rig) frame(); }, [rig]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [camera, instance, scene]);
+  useEffect(() => { if (frameTick) frame(); }, [frameTick]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // --- The saved assets: the motion, its subject (a Character), and the library's poses ---
+  // --- The saved assets: the motion and its subject (a Character) ---
   const capture = useStageCapture();
-  const asset = useCreatorAsset<MotionDoc>('motion', doc, d => setDoc(normaliseMotion(d)), () => {}, capture);
-  const rigName = character?.name ?? 'Mannequin';
-
-  const charBytes = useRef<ExportFile[]>([]);
-  const restoreCharacter = (files: CreatorFile[]) => {
-    charBytes.current = [];
-    void Promise.all(files.map(async f => {
-      const bytes = new Uint8Array(await f.blob.arrayBuffer());
-      charBytes.current.push({ name: f.name, mime: f.mime, bytes });
-      return new File([bytes as BlobPart], f.name, { type: f.mime });
-    })).then(list => setCharFiles(list));
+  // A new tab: a new motion on the character shown, or on the mannequin (core/useCreatorAsset.tsx tabs).
+  const motionTabs = {
+    noun: 'motion',
+    starts: [
+      { id: 'motion', label: 'New motion', group: 'Motion', description: 'An empty motion on the character shown',
+        make: () => normaliseMotion({ ...DEFAULT_MOTION, characterId: docRef.current.characterId }) },
+      { id: 'mannequin', label: 'New motion on the mannequin', group: 'Motion', make: () => normaliseMotion({ ...DEFAULT_MOTION, characterId: undefined }) },
+    ],
   };
-  const charAsset = useCreatorAsset<CharacterDoc | null>('character', character, d => setCharacterState(normaliseCharacter(d)), restoreCharacter, capture);
+  const asset = useCreatorAsset<MotionDoc>('motion', doc, d => put(normaliseMotion(d)), () => {}, capture, { tabs: motionTabs });
+  const rigName = character?.name ?? 'Mannequin';
+  // Each tab keeps its own undo history while the page is open.
+  const histories = useRef(new Map<string, MotionHistory>());
+  useEffect(() => {
+    const id = asset.active?.id;
+    if (!id) return;
+    let h = histories.current.get(id);
+    if (!h) { h = new MotionHistory(); histories.current.set(id, h); }
+    if (historyRef.current === h) return;
+    historyRef.current = h;
+    setHistoryTick(x => x + 1);
+  }, [asset.active?.id]);
+
+  // An opened character's files (its upload, and its weights once rigged here), as the subject's: set in one step with
+  // the id they belong to, and only while that character is still the one asked for.
+  const restoreCharacter = (files: CreatorFile[], id: string) => {
+    if ((docRef.current.characterId ?? null) !== id) return;
+    if (!files.length) toast.error('Its model is not in the library: add it again (Assets ▸ + Add ▸ Character…).', { title: 'Could not load the character' });
+    setCharSource({ id, files: files.map(f => new File([f.blob], f.name, { type: f.mime })) });
+  };
+  // The Assets explorer (or an import) opening a character makes it the subject, through the one path that loads it.
+  const charAsset = useCreatorAsset<CharacterDoc | null>('character', character, d => setCharacterState(normaliseCharacter(d)), restoreCharacter, capture,
+    { onExternalOpen: id => chooseSubject(id) });
   const setCharacter = (c: CharacterDoc) => setCharacterState(normaliseCharacter(c));
-  /** Animate the mannequin (null) or a library Character. */
+  // Rig mode: a character whose model came in static gets its skeleton and weights (rig/, ./rig/).
+  const rigMode = useRigMode({
+    character, setCharacter: c => setCharacter(c), charFiles, subject, stageRef, focusPanel, instance, bus, viewportRef,
+    onActivate: () => { setMapMode(false); setMapping(false); },
+    frontView: () => {
+      const o = orbit.current, b = stageRef.current?.bounds;
+      if (o && b) o.frame({ ...frameBox(b.size, 180, b.floor), pitch: 3 });
+    },
+    onLoaded: (r, forSubject, reframe) => {
+      if (forSubject) characterShown(forSubject);
+      setDressTick(t => t + 1);
+      setSourceAnimations([]);
+      setRigSubject(forSubject);
+      setRig(r);
+      if (reframe) setFrameTick(t => t + 1);
+      shown.current = { kind: null, ref: null };
+    },
+  });
+  // The character's Material assets on its parts, and the Material tab's edits (useCharacterMaterials.ts).
+  const materials = useCharacterMaterials(stageRef, character, dressTick);
+  // Its wrinkles on the stage, and the Face tab's Wrinkles section (useCharacterWrinkles.ts).
+  const wrinkleSubject = character && charAsset.active?.id === subject ? subject : null;
+  const wrinkles = useCharacterWrinkles(stageRef, character, wrinkleSubject, charFiles, dressTick, materials.worn, c => setCharacter(c));
+  // A character made from a Studio model: updated from it when it changes there (useStudioSource.ts). The new file
+  // replaces the old one in the library and on the stage at once.
+  const studioSource = useStudioSource(character, wrinkleSubject, async (file, next) => {
+    const id = wrinkleSubject;
+    if (!id) return;
+    await putCreatorFile(id, { name: file.name, mime: file.type || 'model/gltf-binary', blob: file }, { private: true });
+    setCharSource(prev => (prev && prev.id === id ? { id, files: [...prev.files.filter(f => f.name !== file.name), file] } : prev));
+    setCharacter(next);
+  });
+  const assignMaterial = (materialName: string, assetId: string | null) => {
+    const c = characterRef.current;
+    if (!c) return;
+    const next = { ...(c.materials ?? {}) };
+    if (assetId) next[materialName] = assetId; else delete next[materialName];
+    setCharacter({ ...c, materials: next });
+  };
+  // A Material asset opened from the Assets explorer: the Material tab, on it.
+  useEffect(() => {
+    const take = () => {
+      const id = takeOpen('material');
+      if (!id) return;
+      setEditingMaterial(id);
+      focusPanel('material');
+    };
+    take();
+    return subscribeOpen(take);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  /** Animate the mannequin (null) or a library Character: the document says so, and the effect below loads it. */
   const chooseSubject = (id: string | null) => {
     const d = docRef.current;
+    if ((d.characterId ?? null) === id) return;
     setSourceClip(null);
-    setLibraryPoseId(null);
-    if (view === 'clip') setView('pose');
-    if (!id) { setCharacterState(null); setCharFiles(null); void charAsset.open(null); setDoc({ ...d, characterId: undefined }); return; }
-    setCharFiles(null);
-    setDoc({ ...d, characterId: id });
-    void charAsset.open(id);
+    setMapping(false);
+    if (viewRef.current === 'clip') setView('motion');
+    edit({ ...d, characterId: id ?? undefined }, id ? 'Choose the character' : 'Use the mannequin');
   };
-  // A remembered character is re-opened (its files are not kept across reloads, only in the library).
-  useEffect(() => { if (doc.characterId) void charAsset.open(doc.characterId); }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  // A character opened from the Assets explorer becomes this motion's subject.
+  // The one place a subject is loaded: whatever set it (a reload, the character list, an import, the Assets explorer,
+  // a motion opened, an undo), its asset is opened and its files restored here.
+  const openedSubject = useRef<string | null | undefined>(undefined);
   useEffect(() => {
-    const id = charAsset.active?.id;
-    if (id && id !== doc.characterId) { setCharFiles(null); setDoc({ ...doc, characterId: id }); }
+    if (openedSubject.current === subject) return;
+    openedSubject.current = subject;
+    if (!subject) { setCharacterState(null); setCharSource(null); }
+    void charAsset.open(subject);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [charAsset.active?.id]);
+  }, [subject]);
   // A motion made for a character that is no longer in the library plays on the mannequin.
   useEffect(() => {
     const id = doc.characterId;
@@ -230,22 +390,60 @@ export function MotionWorkspace() {
     return () => { alive = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [doc.characterId]);
-  // Its clips follow every edit to Studio.
+  // Its clips (and its mapping) follow every edit to Studio: only the subject's, once its own files are loaded, never
+  // with what belongs to the character it replaced. Its upload is kept as stored, never sent again.
   useEffect(() => {
     const s = stageRef.current;
-    if (!character || !charAsset.active || !rig || !s?.skin || !charFiles || !ready) return;
-    charAsset.publish({ from: character, files: exportCharacter(character, rig, s.skin as any, sourceAnimations), privateFiles: charBytes.current });
+    if (!character || !charAsset.active || charAsset.active.id !== subject || !charFiles) return;
+    const originals = charFiles.map(f => f.name).filter(n => n !== RIG_WEIGHTS_FILE);
+    if (character.rig) {
+      // Rigged here: the document on every edit (how it stands, its bones), Studio's files once it is bound -- the
+      // clips' skeleton, and the skinned model itself (made when the publish runs, rig/skinnedGlb.ts).
+      const bound = character.rig.state === 'bound' && !!rig && !!s?.skin && ready;
+      const privateFiles = rigMode.privateFiles();
+      if (!bound) { charAsset.publish({ from: character, files: wrinkles.files(), privateFiles, keepPrivateFiles: originals, keepFiles: wrinkles.keepFiles() }); return; }
+      const skin = s!.skin, model = characterModelName(character), r = rig!;
+      charAsset.publish({
+        from: character, files: [], privateFiles, keepPrivateFiles: originals, keepFiles: wrinkles.keepFiles(),
+        build: async () => {
+          const glb = await rigMode.buildGlb();
+          return {
+            files: [...exportCharacter(character, r, skin as any, [], glb ? { model } : {}),
+                    ...(glb ? [{ name: model, mime: 'model/gltf-binary', bytes: glb }] : []), ...wrinkles.files()],
+            privateFiles: rigMode.privateFiles(),
+          };
+        },
+      });
+      return;
+    }
+    if (!rig || !s?.skin || !ready) return;
+    charAsset.publish({ from: character, files: [...exportCharacter(character, rig, s.skin as any, sourceAnimations, { source: originals }), ...wrinkles.files()],
+                        keepPrivateFiles: originals, keepFiles: wrinkles.keepFiles() });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [character, rig, ready]);
+  }, [character, rig, ready, rigMode.weightsVersion, charSource, charAsset.active?.id, wrinkles.version]);
 
-  // --- Library poses ---
-  /** The pose asset being edited, as last changed here (ahead of the library until it is written). */
-  const [poseEdit, setPoseEdit] = useState<{ id: string; doc: PoseAssetDoc } | null>(null);
+  // --- Show me the figure: the user names the joints the rig's names and shape did not give ---
+  const [mapping, setMappingState] = useState(false);
+  const [picks, setPicks] = useState<Partial<Record<FigurePick, number>>>({});
+  const setMapping = (on: boolean) => { setMappingState(on); setPicks({}); };
+  const nextPick = FIGURE_PICKS.find(p => picks[p] === undefined);
+  const pickJoint = (bone: number) => {
+    if (!nextPick || !rig || !character) return;
+    const all = { ...picks, [nextPick]: bone };
+    const rest = FIGURE_PICKS.find(p => all[p] === undefined);
+    if (rest) { setPicks(all); return; }
+    const slots = slotsFromPicks(rig.bones, rig.restModel.pos, all as Record<FigurePick, number>);
+    setCharacter({ ...character, slots });
+    setMapping(false);
+    toast.success(`Got it: ${character.name}’s hips, head, hands and feet. Pose away.`);
+  };
+  const clearMapping = () => { if (character) { const { slots: _, ...rest } = character; setCharacter(rest); } };
+
+  // --- Library poses (Pose assets for this subject) ---
   /** Assets written here that the library listing has not caught up with yet. */
   const justMade = useRef(new Map<string, PoseLibraryEntry>());
-  const poseLib = useCreatorAsset<PoseAssetDoc | null>('pose', poseEdit?.doc ?? null, () => {}, undefined, capture, {
+  const poseLib = useCreatorAsset<null>('pose', null, () => {}, undefined, capture, {
     onExternalOpen: id => void openPoseAsset(id),
-    onPublished: meta => void republishDependents(meta),
   });
   const library = useMemo(() => {
     const lib = poseLibrary(poseLib.assets);
@@ -253,96 +451,22 @@ export function MotionWorkspace() {
     return lib;
   }, [poseLib.assets]);
   const libraryPoses = useMemo(() => [...library.values()].filter(e => (e.doc.characterId ?? null) === subject), [library, subject]);
-  const motionPose = doc.poses.find(p => p.id === poseId) ?? doc.poses[0];
-  /** The library asset the Pose tab edits: the library pose picked, or the one the selected motion pose uses. */
-  const editAssetId = libraryPoseId ?? motionPose.assetId ?? null;
-  const editEntry: PoseLibraryEntry | undefined = editAssetId
-    ? (poseEdit?.id === editAssetId ? { id: editAssetId, name: library.get(editAssetId)?.name ?? poseEdit.doc.name, doc: poseEdit.doc } : library.get(editAssetId))
-    : undefined;
-  const pose = useMemo<MotionPose>(() => (editEntry ? poseFromAsset(editEntry, libraryPoseId ? `asset:${editEntry.id}` : motionPose.id) : motionPose),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [editEntry?.id, editEntry?.name, editEntry?.doc, libraryPoseId, motionPose]);
-  // The asset being edited is the pose hook's active one, so its edits publish (and nothing else's do).
-  const openedPose = useRef<string | null | undefined>(undefined);
-  useEffect(() => {
-    if (editAssetId && poseEdit?.id !== editAssetId) { const e = library.get(editAssetId); if (e) setPoseEdit({ id: editAssetId, doc: e.doc }); }
-    if (!editAssetId && poseEdit) setPoseEdit(null);
-    if (openedPose.current !== editAssetId) { openedPose.current = editAssetId; void poseLib.open(editAssetId); }
-    // A library pose deleted while it was being edited: back to the motion's.
-    if (libraryPoseId && poseLib.loaded && !library.has(libraryPoseId)) setLibraryPoseId(null);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [editAssetId, library, poseLib.loaded]);
-  // The motion's linked poses follow the library (on open, and whenever it changes); a deleted asset's
-  // copy stays, as the motion's own pose.
+  // The motion's linked poses follow the library (on open, and whenever it changes); a deleted asset's copy stays.
   useEffect(() => {
     if (!poseLib.loaded) return;
-    const lib = new Map(library);
-    for (const [id, e] of justMade.current) if (!lib.has(id)) lib.set(id, e);
-    if (poseEdit && lib.has(poseEdit.id)) lib.set(poseEdit.id, { ...lib.get(poseEdit.id)!, doc: poseEdit.doc });
-    const next = refreshPoseRefs(doc, lib);
-    if (next !== doc) setDoc(next);
+    const next = refreshPoseRefs(docRef.current, library);
+    if (next !== docRef.current) put(next);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [library, poseLib.loaded, doc]);
-  // The pose asset being edited is written (with its files, on its subject's skeleton) as it changes.
-  useEffect(() => {
-    const skin = stageRef.current?.skin;
-    const active = poseLib.active;
-    if (!poseEdit || !rig || !skin || !ready || active?.id !== poseEdit.id || (poseEdit.doc.characterId ?? null) !== subject) return;
-    const d = { ...poseEdit.doc, name: active.name };
-    if (d.name !== poseEdit.doc.name) { setPoseEdit({ id: poseEdit.id, doc: d }); return; }
-    poseLib.publish({ from: poseEdit.doc, files: exportPoseAsset(poseEdit.doc, active.name, active.id, rig, skin as any, rigName) });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [poseEdit, rig, ready, poseLib.active?.id, poseLib.active?.name]);
-
-  /** The pose the Pose tab and the viewport edit (see `pose`): a linked one edits its asset. */
-  const setPose = (next: MotionPose) => {
-    const d = docRef.current;
-    if (editAssetId && editEntry) {
-      const asDoc = normalisePoseAsset({ ...editEntry.doc, pose: { bones: next.bones, ...(next.ik ? { ik: next.ik } : {}) } });
-      setPoseEdit({ id: editAssetId, doc: asDoc });
-      // The motion's copies follow now, for the preview and the bake, not after the library round trip.
-      const synced = syncPoseAsset(d, { ...editEntry, doc: asDoc });
-      if (synced !== d) setDoc(synced);
-      return;
-    }
-    setDoc({ ...d, poses: d.poses.map(p => (p.id === next.id ? next : p)) });
-  };
-
-  /** A motion pose becomes a library Pose asset (for this subject), and the motion uses it from there. */
-  const saveToLibrary = async (id: string) => {
-    const p = docRef.current.poses.find(x => x.id === id);
-    if (!p || p.assetId) return;
-    const name = await promptDialog({
-      title: 'Save to the library', defaultValue: p.name, confirmLabel: 'Save',
-      message: 'Every motion on this character can use it; editing it changes them all.',
-      validate: v => (v.trim() ? null : 'Give the pose a name.'),
-    });
-    if (!name?.trim()) return;
-    const assetId = newCreatorAssetId('pose');
-    const pd = poseAssetDoc(p, name.trim(), docRef.current.characterId);
-    const skin = stageRef.current?.skin;
-    const files = rig && skin && ready ? exportPoseAsset(pd, name.trim(), assetId, rig, skin as any, rigName) : [];
-    let thumbnail: string | undefined;
-    try { if (view === 'pose' && pose.id === id) thumbnail = await capture() || undefined; } catch { /* fine */ }
-    await writeCreatorAsset({ id: assetId, kind: 'pose', name: name.trim(), doc: pd, files, thumbnail });
-    justMade.current.set(assetId, { id: assetId, name: name.trim(), doc: pd });
-    const d = docRef.current;
-    setDoc({ ...d, poses: d.poses.map(x => (x.id === id ? { ...x, name: name.trim(), assetId } : x)) });
-    toast.success(`${name.trim()} is in the library (Assets ▸ /Poses).`);
-  };
-
-  /** The Assets explorer opened a Pose asset: its subject, and the Pose view on it. */
+  /** The Assets explorer opened a Pose asset: its subject, and the Library tab with it picked. */
   const openPoseAsset = async (id: string) => {
     const meta = await getCreatorAsset(id);
     if (!meta || meta.deleted) return;
-    const pd = { ...normalisePoseAsset(meta.doc), name: meta.name };
-    if ((pd.characterId ?? null) !== (docRef.current.characterId ?? null)) chooseSubject(pd.characterId ?? null);
-    const linked = docRef.current.poses.find(p => p.assetId === id);
-    if (linked) setPoseId(linked.id); else setLibraryPoseId(id);
-    setPoseEdit({ id, doc: pd });
-    setView('pose');
+    const cid = (meta.doc as { characterId?: string } | null)?.characterId ?? null;
+    if (cid !== (docRef.current.characterId ?? null)) chooseSubject(cid);
+    setLibraryPick(id);
+    focusPanel('library');
   };
-
   /**
    * A pose asset was written: the other motions on this subject that use it are re-baked and re-published
    * now (on the skeleton loaded here); motions on other subjects catch up when they are next opened.
@@ -364,7 +488,6 @@ export function MotionWorkspace() {
       } catch (e) { console.error(e); }
     }
   };
-
   // A character's old pose library (kept in its document) becomes Pose assets, once, on open.
   const migrated = useRef(new Set<string>());
   useEffect(() => {
@@ -390,35 +513,20 @@ export function MotionWorkspace() {
     const key = asset.active?.id ?? 'scratch';
     if (!rig || !ready || seededFor.current === key) return;
     seededFor.current = key;
-    if (!docRef.current.parts.length) setDoc({ ...docRef.current, parts: defaultParts(rig) });
+    if (!docRef.current.parts.length) put({ ...docRef.current, parts: defaultParts(rig) });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rig, ready, asset.active?.id]);
-  /** With the Parts tab showing, a joint clicked in the viewport joins the selected part, or leaves it. */
-  const toggleBoneInPart = (name: string) => {
-    const d = docRef.current;
-    const part = d.parts.find(p => p.id === partId) ?? d.parts[0];
-    if (!part) return;
-    const has = part.bones.includes(name);
-    setDoc({ ...d, parts: d.parts.map(p => (p.id === part.id
-      ? { ...p, bones: has ? p.bones.filter(b => b !== name) : [...p.bones, name] }
-      : has ? p : { ...p, bones: p.bones.filter(b => b !== name) })) });
-    setBone(name);
-  };
 
-  // Rebake on every edit: the selected pose held, or the whole motion playing.
+  // --- The bake: on every edit, the whole motion (played, published) ---
   useEffect(() => {
     if (!rig) return;
     const t = setTimeout(() => {
-      const stage = stageRef.current;
-      if (!stage) return;
       try {
         const motion = bakeMotion(rig, doc);
         setClip(motion);
-        if (view === 'pose') stage.show(bakePose(rig, pose), false, 0);
-        else if (view === 'clip') { if (sourceClip) stage.playSource(sourceClip); }
-        // The motion: the transport holds the playhead, so an edit re-bakes under it without starting over.
-        else { stage.show(motion, true, motionClipTime(transport.time, motion.samplers[0]?.input.at(-1) ?? 0, docRef.current.loop)); seekedAt.current = NaN; }
-        publish(motion, doc);
+        clipRef.current = motion;
+        const skin = stageRef.current?.skin;
+        if (asset.active && skin && ready) asset.publish({ from: doc, files: exportMotion(doc, motion, skin as any, rigName, asset.name) });
       } catch (e) {
         console.error(e);
         toast.error(String((e as Error)?.message ?? e), { title: 'Bake failed' });
@@ -426,21 +534,24 @@ export function MotionWorkspace() {
     }, REBAKE_MS);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [rig, doc, view, pose, sourceClip, asset.name]);
-  const clipRef = useRef(clip);
-  clipRef.current = clip;
-  function publish(motion: BakedClip, from: MotionDoc) {
-    const skin = stageRef.current?.skin;
-    if (!asset.active || !skin || !ready) return;
-    asset.publish({ from, files: exportMotion(from, motion, skin as any, rigName, asset.name) });
-  }
+  }, [rig, doc, asset.name]);
 
-  // --- The reference video and the transport ---
-  const reference = useReference(doc.reference?.videoId, stageSettings.refProxy);
-  const referenceRef = useRef(reference);
-  referenceRef.current = reference;
-  const clipEnd = clip?.samplers[0]?.input.at(-1) ?? motionDuration(doc);
-  const timelineEnd = Math.max(clipEnd, doc.reference ? referenceSpan(doc.reference).end : 0, 0.5);
+  // --- The transport, and the timeline's length ---
+  const tools = useReferenceTools({ instance, camera, doc, docRef, setDoc: edit, rig, stageRef, orbit, transport, clipRef, stageSettings, view, mapMode });
+  // Several views of the figure: not in Map mode, nor while looking through the video's camera.
+  const panes = useStagePanes({ instance, scene, camera, viewportRef, allowed: !mapMode && !tools.lookThrough, bounds: () => stageRef.current?.bounds });
+  panesRef.current = panes;
+  const { reference, referenceRef } = tools;
+  const face = useFaceSource(doc, docRef, edit, stageSettings.refProxy);
+  const faceRef = useRef(face);
+  faceRef.current = face;
+  leaveLookThrough.current = () => { if (tools.lookThrough) tools.setLookThrough(false); };
+  linkSide.current = {
+    now: () => (referenceRef.current.videoId ? { videoId: referenceRef.current.videoId, tracks: referenceRef.current.tracks } : undefined),
+    apply: side => { if (side.videoId === referenceRef.current.videoId) referenceRef.current.setTracks(side.tracks); },
+  };
+  const lastKey = motionDuration(doc);
+  const timelineEnd = Math.max(MIN_TIMELINE, lastKey + AHEAD, clipLength(clip), doc.reference ? referenceSpan(doc.reference).end : 0);
   const grid = useMemo<FrameGrid>(() => {
     const ref = doc.reference;
     if (ref && reference.timestamps && stageSettings.refSnap) {
@@ -451,265 +562,302 @@ export function MotionWorkspace() {
   }, [doc.reference, doc.fps, reference.timestamps, stageSettings.refSnap]);
   transport.grid = grid;
   transport.end = timelineEnd;
+  const tolerance = (d: MotionDoc) => frameTolerance(d, 'frames' in grid && reference.video ? 1 / Math.max(1, reference.video.fps * (d.reference?.speed ?? 1)) : undefined);
 
-  // Every frame, before the stage draws: the transport moves, the character follows it (Motion view), and
-  // the video shows the frame of the same moment (Pose and Motion views).
+  // --- What the figure shows, every frame ---
+  //   playing       the whole motion, seeked to the transport
+  //   on a key      that key's pose exactly
+  //   between keys  the still blend (no overlap or life): what posing there would start from
+  //   dragging      whatever the drag shows (showPoseNow)
+  const shown = useRef<{ kind: 'play' | 'pose' | 'still' | null; ref: unknown }>({ kind: null, ref: null });
+  const seekedAt = useRef(NaN);
+  const reseek = useRef(0);
+  const dragging = useRef(false);
   useEffect(() => {
     const stage = stageRef.current;
     if (!stage) return;
     stage.onTick = dt => {
-      const v = viewRef.current;
+      const v = viewRef.current, r = rigRef.current;
       if (v === 'motion') {
         transport.advance(dt);
-        const c = clipRef.current;
-        const ct = motionClipTime(transport.time, c?.samplers[0]?.input.at(-1) ?? 0, docRef.current.loop);
-        if (c && Math.abs(ct - seekedAt.current) > 1e-6) { stage.seek(ct); seekedAt.current = ct; }
+        if (r && !dragging.current && !rigMode.activeRef.current) {
+          const d = docRef.current, t = transport.time;
+          const show = (kind: 'play' | 'pose' | 'still', ref: unknown, c: BakedClip, loop: boolean) => {
+            if (shown.current.kind === kind && shown.current.ref === ref) return false;
+            stage.show(c, loop, 0);
+            shown.current = { kind, ref };
+            seekedAt.current = NaN;
+            // The animator's state machine re-enters a clip just put on it at its next update (from 0): seek
+            // again for a few frames, until it holds.
+            reseek.current = 3;
+            return true;
+          };
+          const seek = (c: BakedClip) => {
+            const ct = motionClipTime(t, clipLength(c), d.loop);
+            if (reseek.current > 0 || Math.abs(ct - seekedAt.current) > 1e-6) {
+              stage.seek(ct);
+              seekedAt.current = ct;
+              if (reseek.current > 0) reseek.current--;
+            }
+          };
+          if (transport.playing) {
+            const c = clipRef.current;
+            if (c) { show('play', c, c, true); seek(c); }
+          } else {
+            const k = keyAt(d, transport.snap(t), tolerance(d));
+            // A key's pose, held -- unless the motion carries a face, which only the motion's own bake plays.
+            const p = k && !d.face ? d.poses.find(x => x.id === k.poseId) : undefined;
+            if (p) show('pose', p, bakePose(r, p), false);
+            else {
+              const c = stillClip(r, d);
+              show('still', c, c, true);
+              seek(c);
+            }
+          }
+        }
       }
-      const ref = docRef.current.reference, player = referenceRef.current.player, st = stageSettingsRef.current;
+      // The video shows the frame of the same moment.
+      const st = stageSettingsRef.current;
+      // Face ▸ Live: the camera's face drives the character's, this frame (over what the motion's curves say).
+      const live = faceRef.current.live.face;
+      if (live?.active) {
+        const controls = stageRef.current?.faceNode?.controls;
+        if (controls) for (const [name, value] of live.processor.values) controls.set(name, value);
+      }
+      // The face video shows its frame of the same moment too (beside the head, FacePicture.tsx), with its sound.
+      const fref = docRef.current.faceReference, fplayer = faceRef.current.reference.player;
+      if (fplayer && fref) {
+        const ft = transport.time;
+        const fvt = v !== 'clip' && st.facePicture && showsVideoAt(fref, ft) ? videoTimeOf(fref, ft) : null;
+        const frate = v === 'motion' && transport.playing ? transport.rate * fref.speed : 0;
+        fplayer.show(fvt, frate);
+        fplayer.sound(fvt, frate, !st.faceSound);
+      }
+      const ref = docRef.current.reference, player = referenceRef.current.player;
       if (!player || !ref) return;
       const t = transport.time;
-      const vt = v !== 'clip' && st.refMode !== 'off' && showsVideoAt(ref, t) ? videoTimeOf(ref, t) : null;
+      const vt = v !== 'clip' && (st.refMode !== 'off' || mapModeRef.current) && showsVideoAt(ref, t) ? videoTimeOf(ref, t) : null;
       const rate = v === 'motion' && transport.playing ? transport.rate * ref.speed : 0;
       player.show(vt, rate);
       player.sound(vt, rate, !st.refSound);
     };
     return () => { stage.onTick = null; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rig, transport]);
-  // A change of view hands the character to that view's own clip; back in Motion it is seeked again.
-  useEffect(() => { seekedAt.current = NaN; }, [view]);
+  // Edits re-show the figure (a key's pose, the blend) on the next frame.
+  useEffect(() => { shown.current = { kind: null, ref: null }; }, [doc, rig]);
 
-  // The playhead, for the readouts.
+  // The playhead, for the readouts and the panels (the timeline reads it per frame).
   useEffect(() => {
-    const id = setInterval(() => { const s = stageRef.current; if (s) setTime(view === 'clip' ? s.time() : transport.time); }, 100);
+    const id = setInterval(() => {
+      setTime(transport.time);
+      if (viewRef.current === 'clip') setClipTime(stageRef.current?.time() ?? 0);
+    }, 100);
     return () => clearInterval(id);
-  }, [view, transport]);
-  const stageTime = useCallback(() => (viewRef.current === 'clip' ? stageRef.current?.time() ?? 0 : transport.time), [transport]);
+  }, [transport]);
+  const stageTime = useCallback(() => transport.time, [transport]);
   const scrub = (t: number) => {
-    if (view === 'clip') { setPlaying(false); stageRef.current?.seek(t); setTime(t); return; }
-    if (view === 'pose') setView('motion');
+    if (viewRef.current === 'clip') setView('motion');
     transport.pause();
     transport.seek(t);
     setTime(transport.time);
   };
-  const showSourceClip = (source: string) => { setSourceClip(source); setView('clip'); setPlaying(true); stageRef.current?.playSource(source); };
   const togglePlay = () => {
-    if (view === 'pose') { setView('motion'); transport.play(); return; }
-    if (view === 'clip') {
-      if (playing) stageRef.current?.pause(); else stageRef.current?.play();
-      setPlaying(!playing);
+    if (viewRef.current === 'clip') {
+      const s = stageRef.current;
+      if (s?.playing()) s.pause(); else s?.play();
       return;
     }
     transport.toggle();
   };
   const stepFrames = (n: number) => {
-    if (view === 'clip') { const s = stageRef.current; if (s) { setPlaying(false); s.seek(Math.max(0, s.time() + n / docRef.current.fps)); } return; }
+    if (viewRef.current === 'clip') setView('motion');
     transport.step(n);
     setTime(transport.time);
   };
-  const toStart = () => { if (view === 'clip') { stepFrames(-1e6); return; } transport.toStart(); setTime(transport.time); };
-  const toEnd = () => { if (view === 'clip') { stepFrames(1e6); return; } transport.toEnd(); setTime(transport.time); };
+  const toStart = () => { if (viewRef.current === 'clip') setView('motion'); transport.toStart(); setTime(transport.time); };
+  const toEnd = () => { if (viewRef.current === 'clip') setView('motion'); transport.toEnd(); setTime(transport.time); };
   /** J / K / L: play backwards (faster each press), stop, play forwards (faster each press). */
   const shuttle = (dir: -1 | 0 | 1) => {
-    if (view === 'clip') { togglePlay(); return; }
-    if (view === 'pose') setView('motion');
+    if (viewRef.current === 'clip') setView('motion');
     if (dir === 0) { transport.pause(); transport.setRate(1); return; }
     const r = transport.rate;
     transport.setRate(transport.playing && Math.sign(r) === dir ? r * 2 : dir);
     transport.play();
   };
 
-  const setReference = (r: MotionReference) => setDoc({ ...docRef.current, reference: r });
-  const linkVideo = async (source: File | string | null) => {
-    if (source === null) { const { reference: _, ...rest } = docRef.current; setDoc(rest); return; }
-    try {
-      let id: string, start: number, duration: number;
-      if (typeof source === 'string') {
-        if (docRef.current.reference?.videoId === source) return;
-        const meta = await getCreatorAsset(source);
-        const vd = meta && !meta.deleted ? normaliseVideoDoc(meta.doc) : null;
-        if (!vd) throw new Error('That clip is not in the library any more.');
-        ({ start, duration } = vd);
-        id = source;
-      } else {
-        const made = await importVideo(source);
-        id = made.id;
-        ({ start, duration } = made.doc);
-        toast.success(`${made.name} is in the library, under /Video.`);
-      }
-      setDoc({ ...docRef.current, reference: newReference(id, start, duration) });
-      transport.seek(0);
-    } catch (e) {
-      toast.error(String((e as Error)?.message ?? e), { title: 'Could not use the video' });
-    }
-  };
-  // --- Matching the stage camera to the video's ---
-  const [gateView, setGateView] = useState<{ gate: Rect | null; view: { w: number; h: number } }>({ gate: null, view: { w: 0, h: 0 } });
-  const gateRef = useRef(gateView);
-  gateRef.current = gateView;
-  const gateKey = gateView.gate ? `${gateView.gate.w.toFixed(1)}x${gateView.gate.h.toFixed(1)}@${gateView.view.w}x${gateView.view.h}` : '';
-  const [lookThrough, setLookThroughState] = useState(false);
-  const lookRef = useRef(lookThrough);
-  lookRef.current = lookThrough;
-  const [calibrating, setCalibrating] = useState<'off' | 'lines' | 'pins'>('off');
-  const [calibDraft, setCalibDraft] = useState<CalibrationDoc | null>(null);
-  const [placingPin, setPlacingPin] = useState<string | null>(null);
-  const video = reference.video;
-  const subjectHeight = rig ? rig.height * (stageRef.current?.displayScale ?? 1) : 1.75;
-  useEffect(() => { setCalibDraft(null); setPlacingPin(null); }, [doc.reference?.videoId]);
-  const calibration = doc.reference && video ? calibDraft ?? doc.reference.calib ?? defaultCalibration(video.width, video.height, subjectHeight) : null;
-  const solve = useMemo(() => (calibration && video ? solveCalibration(calibration, video.width, video.height) : null), [calibration, video]);
+  // --- The frame under the playhead ---
+  const snapped = transport.snap(time);
+  const frameKey = useMemo(() => keyAt(doc, snapped, tolerance(doc)) ?? null, [doc, snapped, grid]); // eslint-disable-line react-hooks/exhaustive-deps
+  const framePose = useMemo<MotionPose | null>(() => {
+    if (!rig) return null;
+    if (frameKey) return doc.poses.find(p => p.id === frameKey.poseId) ?? null;
+    try { return poseAtTime(rig, doc, snapped, 'Pose'); } catch { return null; }
+  }, [rig, doc, frameKey, snapped]);
 
-  /** The view framed through a reference camera: its place, its roll, the video's lens in this viewport's gate. */
-  const frameThrough = (cam: ReferenceCamera) => {
-    const o = orbit.current, gv = gateRef.current;
-    if (!o || !gv.gate || gv.view.h < 1) return;
-    o.frame({ target: [...cam.target], distance: cam.distance, pitch: cam.pitch, yaw: cam.yaw, roll: cam.roll, fov: viewportFov(cam.vfov, gv.gate.h, gv.view.h) });
-  };
-  useEffect(() => {
-    const cam = doc.reference?.camera;
-    if (lookThrough && cam) frameThrough(cam);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [lookThrough, doc.reference?.camera, gateKey]);
-  const setLookThrough = (on: boolean) => {
-    setLookThroughState(on);
-    if (!on) { const c = orbit.current?.current(); if (c) orbit.current!.frame({ ...c, roll: undefined, fov: undefined }); }
-  };
-  /** The view as a reference camera: the orbit, with the video's lens (from the view's when it has none). */
-  const viewCamera = (): ReferenceCamera | null => {
-    const o = orbit.current?.current(), gv = gateRef.current;
-    if (!o || !camera) return null;
-    const own = docRef.current.reference?.camera;
-    const vfov = lookRef.current && own ? own.vfov : gv.gate && gv.view.h > 0 ? videoFovOfView(camera.camera.fov, gv.gate.h, gv.view.h) : camera.camera.fov;
-    return { target: [...o.target] as Vec3, distance: o.distance, pitch: o.pitch, yaw: o.yaw, roll: o.roll ?? 0, vfov };
-  };
-  const setCamera = (c: ReferenceCamera) => {
-    const ref = docRef.current.reference;
-    if (ref) setDoc({ ...docRef.current, reference: { ...ref, camera: c } });
-  };
-  /**
-   * A calibration edit: solved at once (and shown through, when looking through); when the edit is done it
-   * is written, with the solved camera when the lines, origin or scale changed (not for a pin).
-   */
-  const setCalibration = (next: CalibrationDoc, done: boolean) => {
-    const ref = docRef.current.reference, v = referenceRef.current.video;
-    if (!ref || !v) return;
-    const res = solveCalibration(next, v.width, v.height);
-    const before = calibDraft ?? ref.calib ?? defaultCalibration(v.width, v.height, subjectHeight);
-    const lines = JSON.stringify({ ...next, pins: [] }) !== JSON.stringify({ ...before, pins: [] }) || !ref.camera;
-    if (res.ok && lines && lookRef.current) frameThrough(res.solve.camera);
-    if (!done) { setCalibDraft(next); return; }
-    setCalibDraft(null);
-    setDoc({ ...docRef.current, reference: { ...ref, calib: next, ...(res.ok && lines ? { camera: res.solve.camera } : {}) } });
-  };
-  const jointPositions = () => {
-    const out = new Map<string, Vec3>();
-    for (const [k, v] of stageRef.current?.jointWorld() ?? []) out.set(k, [v[0], v[1], v[2]]);
-    return out;
-  };
-  // Behind: the frames to the renderer's backdrop, the floor out of the way.
-  const behind = !!doc.reference && stageSettings.refMode === 'behind' && view !== 'clip';
-  useReferenceBackdrop(instance, reference.player, gateView.gate, gateView.view, behind, stageSettings.refFlip);
-  useEffect(() => { stageRef.current?.setFloorSuppressed(behind); }, [behind, rig]);
-
-  // --- The analysis ---
-  const analysisView = useMemo(() => (reference.analysis && video ? readAnalysis(reference.analysis, video.fps, stageSettings.refKeySensitivity) : null),
-    [reference.analysis, video, stageSettings.refKeySensitivity]);
-  const addKeysAtCandidates = () => {
-    const d = docRef.current, c = clipRef.current, ref = d.reference, a = referenceRef.current.analysis;
-    if (!rig || !c || !ref || !a || !analysisView) return;
-    const len = c.samplers[0]?.input.at(-1) ?? 0;
-    const poses = [...d.poses], keys = [...d.keys];
-    let added = 0;
-    for (const cand of analysisView.candidates) {
-      const v = a.times[cand.frame];
-      if (v < ref.in - 1e-6 || v > ref.out + 1e-6) continue;
-      const t = transport.snap(timelineTimeOf(ref, v));
-      if (t < 0 || keys.some(k => Math.abs(k.time - t) < 0.5 / Math.max(1, d.fps))) continue;
-      const p = poseFromClip(rig, c, motionClipTime(t, len, d.loop), `Frame ${cand.frame + 1}`);
-      poses.push(p);
-      keys.push({ id: newId(), poseId: p.id, time: t, ...presetBlend() });
-      added++;
-    }
-    if (!added) { toast.info('Every candidate already has a key.'); return; }
-    setDoc({ ...d, poses, keys });
-    toast.success(`${added} key${added === 1 ? '' : 's'} at the candidates: pose each against its frame.`);
-  };
-  // --- Tracking ---
-  const [showTracks, setShowTracks] = useState(false);
-  const [trackRole, setTrackRole] = useState<TrackRole>('footL');
-  const [placingTrack, setPlacingTrack] = useState(false);
-  const [suggestions, setSuggestions] = useState<Extremity[]>([]);
-  useEffect(() => { setSuggestions([]); setPlacingTrack(false); }, [doc.reference?.videoId]);
-  const suggestPoints = async () => {
-    const ref = docRef.current.reference, v = referenceRef.current.video, a = referenceRef.current.analysis;
-    if (!ref || !v) return;
-    const at = videoTimeOf(ref, transport.time);
-    // The shot the frame is in: between the cuts around it, when the clip has been analysed.
-    let shot: [number, number] = [v.start, v.start + v.duration];
-    if (a && analysisView) {
-      for (const c of analysisView.cuts) { const t = a.times[c]; if (t <= at) shot = [t, shot[1]]; else { shot = [shot[0], t]; break; } }
-    }
-    const found = await referenceRef.current.suggest(at, shot);
-    setSuggestions(found);
-    if (!found.length) toast.info('No moving subject on this frame: the suggestions need a still camera and something moving.');
-  };
-  const placeTrack = (frame: number, x: number, y: number) => {
-    const r = referenceRef.current;
-    r.setTracks({ ...r.tracks, tracks: [...r.tracks.tracks, newTrack(trackRole, frame, x, y)] });
-    setPlacingTrack(false);
-    setSuggestions(s => s.filter(p => Math.hypot(p.x - x, p.y - y) > 0.01));
-  };
-  const seedTrack = (id: string, frame: number, x: number, y: number) => {
-    const r = referenceRef.current;
-    r.setTracks({ ...r.tracks, tracks: r.tracks.tracks.map(t => (t.id === id ? withSeed(t, frame, x, y) : t)) });
-  };
-  const plantFeet = () => {
-    const d = docRef.current, ref = d.reference, v = referenceRef.current.video, stage = stageRef.current;
-    if (!ref?.camera || !v || !rig || !stage) { toast.info('Set up the reference camera first (Camera, Calibrate or Match pose).'); return; }
-    if (!referenceRef.current.tracks.result) { toast.info('Track the feet first.'); return; }
-    const foot = rig.bySlot.get('foot.L') ?? rig.bySlot.get('foot.R');
-    const footHeight = foot !== undefined ? rig.restModel.pos[foot][1] * stage.displayScale : 0.08;
-    const { doc: next, planted, inContact } = plantFeetIn(d, ref, ref.camera, { width: v.width, height: v.height, fps: v.fps }, referenceRef.current.tracks,
-      footHeight, w => { const m = stage.modelOf(w); return [m[0], m[1], m[2]]; });
-    if (!inContact) { toast.info('No key falls inside a foot’s contact: key the frames where a foot is planted.'); return; }
-    if (!planted) { toast.info('The tracked feet never reach the ground through this camera: check the camera, and that each foot track sits on the foot.'); return; }
-    setDoc(next);
-    toast.success(`${planted} foot goal${planted === 1 ? '' : 's'} planted where the tracked feet meet the ground.`);
-  };
-
-  /** The subject crop for the Over display (none while looking through, Behind or tracking: they need the whole frame). */
-  const cropMode = lookThrough || showTracks || stageSettings.refMode !== 'over' || !analysisView ? 'none' : stageSettings.refCrop;
-  const cropAt = useMemo(() => {
-    if (cropMode !== 'follow' || !analysisView?.followSize || !reference.analysis) return null;
-    const times = reference.analysis.times, size = analysisView.followSize;
-    return (v: number) => { const b = analysisView.boxes[analysisFrameAt(times, v)]; return b ? followCrop(b, size) : null; };
-  }, [cropMode, analysisView, reference.analysis]);
-  const boxAt = useMemo(() => {
-    if (!stageSettings.refShowBox || !analysisView || !reference.analysis) return null;
-    const times = reference.analysis.times;
-    return (v: number) => analysisView.boxes[analysisFrameAt(times, v)] ?? null;
-  }, [stageSettings.refShowBox, analysisView, reference.analysis]);
-
-  // A clip opened from the Assets explorer (or just added there) becomes this motion's reference.
-  useEffect(() => {
-    const take = () => { const id = takeOpen('video'); if (id) void live.current.linkVideo(id); };
-    take();
-    return subscribeOpen(take);
-  }, []);
-  const keyFromFrame = () => {
-    const d = docRef.current, c = clipRef.current;
-    if (!rig || !c) return;
+  // --- Editing the frame: one session per drag (or per button), one undo step ---
+  const session = useRef<{ before: MotionDoc; poseId: string } | null>(null);
+  /** Make the frame at the playhead editable (its key, or a key made there) and return its pose. */
+  const beginEdit = (label: string, key?: string): MotionPose | null => {
+    const r = rigRef.current;
+    if (!r) return null;
+    if (viewRef.current === 'clip') setView('motion');
+    if (transport.playing) transport.pause();
     const t = transport.snap(transport.time);
-    if (d.keys.some(k => Math.abs(k.time - t) < 0.5 / Math.max(1, d.fps))) { toast.info('There is a key at this frame already.'); return; }
-    const ref = d.reference, ts = referenceRef.current.timestamps;
-    const n = ref && ts ? videoFrameAt(ref, ts, t) : null;
-    const p = poseFromClip(rig, c, motionClipTime(t, c.samplers[0]?.input.at(-1) ?? 0, d.loop), n !== null ? `Frame ${n + 1}` : `At ${t.toFixed(2)} s`);
-    const key: MotionKey = { id: newId(), poseId: p.id, time: t, ...presetBlend() };
-    setDoc({ ...d, poses: [...d.poses, p], keys: [...d.keys, key] });
-    setKeyId(key.id);
-    setPoseId(p.id);
-    setView('pose');
+    transport.seek(t);
+    const before = docRef.current;
+    const target = prepareEdit(r, before, t, tolerance(before));
+    history.record(before, label, key);
+    setHistoryTick(x => x + 1);
+    if (target.doc !== before) put(target.doc);
+    if (target.detachedFrom) {
+      const name = library.get(target.detachedFrom)?.name ?? 'the library pose';
+      toast.info(`This frame now has its own copy of “${name}”; the library pose is unchanged (Library ▸ Update from this frame changes it).`);
+    }
+    session.current = { before, poseId: target.poseId };
+    setKeyId(target.keyId);
+    hideHipsPrompt();
+    return target.doc.poses.find(p => p.id === target.poseId) ?? null;
   };
+  const commitEdit = (pose: MotionPose) => {
+    const s = session.current;
+    if (!s) return;
+    put(withPose(docRef.current, { ...pose, id: s.poseId }));
+  };
+  const endEdit = (cancel: boolean) => {
+    const s = session.current;
+    session.current = null;
+    dragging.current = false;
+    shown.current = { kind: null, ref: null };
+    if (cancel && s) put(s.before);
+  };
+  /** A whole edit of the frame at once (a button, a key press, a slider step). */
+  const editFrame = (label: string, change: (p: MotionPose) => MotionPose, key?: string) => {
+    const p = beginEdit(label, key);
+    if (!p) return;
+    commitEdit(change(p));
+    endEdit(false);
+  };
+  const previewPose = (pose: MotionPose) => {
+    const r = rigRef.current;
+    dragging.current = true;
+    if (r) stageRef.current?.showPoseNow(r, pose);
+  };
+
+  // --- The hips: after a drag, were the feet meant to stay? ---
+  const [hipsAsk, setHipsAsk] = useState<{ start: MotionPose; target: vec3; poseId: string; choice: 'planted' | 'body' } | null>(null);
+  const hideHipsPrompt = () => setHipsAsk(null);
+  const onDragEnd = (end: DragEnd) => {
+    const poseId = session.current?.poseId;
+    endEdit(end.cancelled);
+    if (end.cancelled || end.handle.kind !== 'root' || !poseId || !rig) return;
+    const st = stageSettingsRef.current;
+    if (st.hipsFeet !== 'ask' || !st.keepLengths || st.chain > 0) return;
+    const free = (['footL', 'footR'] as Limb[]).some(l => !end.start.ik?.[l] && LIMB_CHAINS[l].every(s => rig.bySlot.has(s)));
+    if (free) setHipsAsk({ start: end.start, target: end.target, poseId, choice: 'planted' });
+  };
+  const chooseFeet = (choice: 'planted' | 'body') => {
+    const a = hipsAsk, r = rigRef.current;
+    if (!a || !r) return;
+    put(withPose(docRef.current, { ...dragHips(r, a.start, a.target, choice), id: a.poseId }));
+    setHipsAsk({ ...a, choice });
+  };
+
+  // --- Library poses on frames ---
+  const applyLibraryPose = (id: string) => {
+    const entry = library.get(id);
+    if (!entry) return;
+    editFrame(`Apply ${entry.name}`, p => poseFromAsset(entry, p.id));
+  };
+  const writePoseAsset = async (assetId: string, name: string, pose: MotionPose) => {
+    const skin = stageRef.current?.skin;
+    const pd = poseAssetDoc(pose, name, docRef.current.characterId);
+    const files = rig && skin && ready ? exportPoseAsset(pd, name, assetId, rig, skin as any, rigName) : [];
+    let thumbnail: string | undefined;
+    try { thumbnail = await capture() || undefined; } catch { /* fine */ }
+    const meta = await writeCreatorAsset({ id: assetId, kind: 'pose', name, doc: pd, files, thumbnail });
+    justMade.current.set(assetId, { id: assetId, name, doc: pd });
+    return meta;
+  };
+  const saveFrameToLibrary = async () => {
+    const p = framePose;
+    if (!p || !rig) return;
+    const name = await promptDialog({
+      title: 'Save to the library', defaultValue: p.name === 'Pose' ? `${rigName} pose` : p.name, confirmLabel: 'Save',
+      message: 'Every motion on this character can use it.', validate: v => (v.trim() ? null : 'Give the pose a name.'),
+    });
+    if (!name?.trim()) return;
+    const assetId = newCreatorAssetId('pose');
+    await writePoseAsset(assetId, name.trim(), p);
+    // The frame now uses it (linked).
+    editFrame('Save to the library', q => ({ ...q, name: name.trim(), assetId }));
+    toast.success(`${name.trim()} is in the library (Library tab, and Assets ▸ /Poses).`);
+  };
+  const updateLibraryPose = async (id: string) => {
+    const entry = library.get(id), p = framePose;
+    if (!entry || !p) return;
+    const meta = await writePoseAsset(id, entry.name, p);
+    editFrame(`Update ${entry.name}`, q => ({ ...q, name: entry.name, assetId: id }));
+    if (meta) void republishDependents(meta);
+    toast.success(`${entry.name} is the figure at this frame now, in every motion that uses it.`);
+  };
+
+  // --- A character's own clips (the Library tab) ---
+  const showSourceClip = (source: string) => { transport.pause(); mapModeRef.current = false; setMapModeState(false); setView('clip'); setSourceClip(source); stageRef.current?.playSource(source); };
+  const seekSourceClip = (t: number) => { const s = stageRef.current; if (!s) return; s.pause(); s.seek(t); setClipTime(t); };
+  const poseFromSourceClip = () => {
+    const a = sourceAnimations.find(x => x.name === sourceClip), r = rig;
+    if (!r || !a) return;
+    const at = stageRef.current?.time() ?? clipTime;
+    const name = `${character?.clips.find(c => c.source === sourceClip)?.name ?? sourceClip} @ ${at.toFixed(2)}s`;
+    setView('motion');
+    editFrame('Pose from the clip', p => ({ ...poseFromClip(r, a, at, name), id: p.id }));
+  };
+
+  /** A key at the playhead holding the figure as it is there. */
+  const keyFromFrame = () => {
+    const d = docRef.current;
+    if (keyAt(d, transport.snap(transport.time), tolerance(d))) { toast.info('There is a key at this frame already: drag the figure to change it.'); return; }
+    editFrame('Key this frame', p => p);
+  };
+
+  // --- Pins and resets from the keyboard and the viewport ---
+  const selected: PuppetHandle | null = handles.find(h => h.id === handleId) ?? null;
+  const togglePinSelected = () => {
+    const h = selected;
+    if (!h?.limb || h.kind !== 'tip' || !rig) { if (h) toast.info('Hands and feet can be pinned: pick one first.'); return; }
+    editFrame('Pin', p => togglePin(rig, p, h.limb!));
+  };
+  const resetFromViewport = (h: PuppetHandle) => {
+    const r = rig;
+    if (!r) return;
+    const d = docRef.current;
+    const prev = keyBefore(d, transport.snap(transport.time), tolerance(d));
+    const prevPose = prev ? d.poses.find(p => p.id === prev.poseId) ?? null : null;
+    setHandleId(h.id);
+    editFrame('Reset the joint', p => resetHandle(r, p, h, prevPose));
+  };
+
+  // --- Map mode: the figure beside its video, linked joint by joint, then fitted to it ---
+  const links = useMotionLinks({
+    rig, handles, handleId, setHandleId, reference, referenceRef, docRef, transport, tolerance, history,
+    onHistory: () => setHistoryTick(x => x + 1), editFrame, edit, framePose, stageRef, stageSettings,
+    setCamera: tools.setCamera, setLookThrough: tools.setLookThrough, viewCamera: tools.viewCamera, mapMode,
+  });
+  const setMapMode = (on: boolean) => {
+    if (on && !docRef.current.reference) { toast.info('Link a video first (the toolbar’s video list): Map mode puts the figure beside it.'); return; }
+    if (on) {
+      if (viewRef.current === 'clip') setView('motion');
+      setMapping(false);
+      if (rigMode.activeRef.current) rigMode.setActive(false);
+      tools.setCalibrating('off'); tools.setPlacingPin(null); tools.setPlacingTrack(false);
+    }
+    mapModeRef.current = on;
+    setMapModeState(on);
+  };
+  useEffect(() => { if (!doc.reference && mapModeRef.current) { mapModeRef.current = false; setMapModeState(false); } }, [doc.reference]);
+  const drawLines = useRef<((sc: PuppetScreen) => void) | null>(null);
+  const paneFrame = useRef<PaneFrame | null>(null);
 
   const onExport = async () => {
     const skin = stageRef.current?.skin;
@@ -719,78 +867,123 @@ export function MotionWorkspace() {
     await downloadAll(files);
     toast.success(`Exported ${files.map(f => f.name).join(', ')}.`);
   };
+  // The character's own files, for a file that carries it: one rigged here is written out first (its skinned
+  // .glb, nodes in the skin's order as the stage's), the mannequin is its bundled file.
+  const characterFiles = async (): Promise<File[]> => {
+    if (character?.rig) {
+      const glb = await rigMode.buildGlb();
+      if (!glb) throw new Error('The character has no skeleton yet: rig it first (in Rig mode).');
+      return [new File([glb as BlobPart], `${fileStem(character.name, 'character')}.glb`)];
+    }
+    if (charFiles) return charFiles;
+    const res = await fetch(MANNEQUIN_URL);
+    return [new File([await res.blob()], 'mannequin.gltf')];
+  };
+  const onExportGlb = async () => {
+    if (!rig || !stageRef.current?.skin) return;
+    const bytes = await exportJob.run(async () => writeAnimatedGlb({ files: await characterFiles(), clip: bakeMotion(rig, doc, asset.name), fps: doc.fps }));
+    if (!bytes) return;
+    const name = `${fileStem(asset.name)}.glb`;
+    await downloadAll([{ name, mime: 'model/gltf-binary', bytes }]);
+    toast.success(`Exported ${name}.`);
+  };
 
   // The context's callbacks read the latest state through this, so they can stay in a memoised value.
-  const actions = { setPose, saveToLibrary, setPoseId, scrub, togglePlay, stepFrames, toStart, toEnd, linkVideo, setReference, keyFromFrame,
-                    setLookThrough, viewCamera, setCamera, setCalibration, jointPositions, addKeysAtCandidates, suggestPoints, plantFeet };
+  const actions = {
+    edit, editFrame, scrub, togglePlay, stepFrames, toStart, toEnd, keyFromFrame, setView, applyLibraryPose,
+    saveFrameToLibrary, updateLibraryPose, setCharacter, showSourceClip, seekSourceClip, poseFromSourceClip, focusPanel, setMapping, clearMapping,
+    setMapMode, links, onExportGlb,
+  };
   const live = useRef(actions);
   live.current = actions;
+  const playing = view === 'clip' ? !!stageRef.current?.playing() : transportState.playing;
   const value = useMemo<MotionState>(() => ({
-    doc, setDoc, rig, poseId, setPoseId: id => live.current.setPoseId(id), libraryPoseId, setLibraryPoseId,
-    pose, setPose: p => live.current.setPose(p), libraryPoses, saveToLibrary: id => void live.current.saveToLibrary(id),
-    bone, setBone, view, setView, clip, time, scrub: t => live.current.scrub(t),
-    playing: view === 'clip' ? playing : transportState.playing, togglePlay: () => live.current.togglePlay(),
-    stageTime,
-    keyId, setKeyId, partId, setPartId, setPartsOpen, savedPresets, setSavedPresets,
-    character, setCharacter, sourceClip, showSourceClip, sourceAnimations,
+    doc, setDoc: (d, label, key) => live.current.edit(d, label, key), rig, handles, handleId, setHandleId, framePose, frameKey,
+    editFrame: (label, change, key) => live.current.editFrame(label, change, key),
+    libraryPoses, applyLibraryPose: id => live.current.applyLibraryPose(id), saveFrameToLibrary: () => void live.current.saveFrameToLibrary(),
+    updateLibraryPose: id => void live.current.updateLibraryPose(id), libraryPick, setLibraryPick,
+    view, setView: v => live.current.setView(v), clip, time, stageTime, scrub: t => live.current.scrub(t),
+    playing, togglePlay: () => live.current.togglePlay(),
     transport, transportState, stepFrames: n => live.current.stepFrames(n), toStart: () => live.current.toStart(), toEnd: () => live.current.toEnd(),
-    grid, timelineEnd, reference, linkVideo: src => live.current.linkVideo(src), setReference: r => live.current.setReference(r),
+    grid, timelineEnd, reference, face, exportGlb: () => void live.current.onExportGlb(), exporting: exportJob.status.running, linkVideo: tools.linkVideo, setReference: tools.setReference,
     keyFromFrame: () => live.current.keyFromFrame(), stage: stageSettings, setStage: setStageSettings,
-    gate: gateView.gate, viewSize: gateView.view, lookThrough, setLookThrough: on => live.current.setLookThrough(on),
-    viewCamera: () => live.current.viewCamera(), setCamera: c => live.current.setCamera(c),
-    calibrating, setCalibrating, calibration, setCalibration: (c, done) => live.current.setCalibration(c, done), solve,
-    placingPin, setPlacingPin, jointPositions: () => live.current.jointPositions(), subjectHeight,
-    analysisView, addKeysAtCandidates: () => live.current.addKeysAtCandidates(),
-    showTracks, setShowTracks, trackRole, setTrackRole, placingTrack, setPlacingTrack, suggestions,
-    suggestPoints: () => live.current.suggestPoints(), plantFeet: () => live.current.plantFeet(),
+    gate: tools.gate, viewSize: tools.viewSize, lookThrough: tools.lookThrough, setLookThrough: tools.setLookThrough,
+    viewCamera: tools.viewCamera, setCamera: tools.setCamera,
+    calibrating: tools.calibrating, setCalibrating: tools.setCalibrating, calibration: tools.calibration, setCalibration: tools.setCalibration, solve: tools.solve,
+    placingPin: tools.placingPin, setPlacingPin: tools.setPlacingPin, jointPositions: tools.jointPositions, subjectHeight: tools.subjectHeight,
+    analysisView: tools.analysisView, addKeysAtCandidates: tools.addKeysAtCandidates,
+    showTracks: tools.showTracks, setShowTracks: tools.setShowTracks, trackPart: tools.trackPart, setTrackPart: tools.setTrackPart,
+    linkLabel: part => live.current.links.linkLabel(part), setTrackPartOf: (id, part) => live.current.links.setTrackPartOf(id, part),
+    removeTrack: id => live.current.links.removeTrack(id), mapMode, setMapMode: on => live.current.setMapMode(on),
+    fitFrame: () => live.current.links.fitFrame(), fitKeys: () => live.current.links.fitKeys(), matchCameraFromLinks: () => live.current.links.matchCameraFromLinks(),
+    placingTrack: tools.placingTrack, setPlacingTrack: tools.setPlacingTrack, suggestions: tools.suggestions,
+    suggestPoints: tools.suggestPoints, plantFeet: tools.plantFeet,
+    keyId, setKeyId, partId, setPartId, setPartsOpen, savedPresets, setSavedPresets,
+    character, setCharacter: c => live.current.setCharacter(c), sourceClip, showSourceClip: src => live.current.showSourceClip(src), sourceAnimations,
+    clipTime, seekSourceClip: t => live.current.seekSourceClip(t), poseFromSourceClip: () => live.current.poseFromSourceClip(),
+    focusPanel: id => live.current.focusPanel(id),
+    missingSlots: character && rig ? rig.missing : [], mapping, setMapping: on => live.current.setMapping(on), clearMapping: () => live.current.clearMapping(),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }), [doc, rig, poseId, libraryPoseId, pose, libraryPoses, bone, view, clip, time, playing, keyId, partId, savedPresets, character, sourceClip, sourceAnimations,
-       transportState, grid, timelineEnd, reference, stageSettings, gateView, lookThrough, calibrating, calibration, solve, placingPin, subjectHeight,
-       analysisView, showTracks, trackRole, placingTrack, suggestions]);
+  }), [doc, rig, handles, handleId, framePose, frameKey, libraryPoses, libraryPick, view, clip, time, playing, transportState, grid, timelineEnd,
+       reference, face, exportJob.status.running, stageSettings, tools.gate, tools.viewSize, tools.lookThrough, tools.calibrating, tools.calibration, tools.solve, tools.placingPin,
+       tools.subjectHeight, tools.analysisView, tools.showTracks, tools.trackPart, tools.placingTrack, tools.suggestions,
+       keyId, partId, savedPresets, character, sourceClip, sourceAnimations, clipTime, mapping, mapMode]);
 
-  const duration = clip?.samplers[0]?.input.at(-1) ?? motionDuration(doc);
-  /** The pinned joints where the reference camera sees them now (video pixels). */
-  function projectedPins(): Map<string, Vec2> {
-    const out = new Map<string, Vec2>();
-    const cam = doc.reference?.camera;
-    if (!cam || !video) return out;
-    const b = cameraBasis(cam), world = jointPositions();
-    for (const p of calibration?.pins ?? []) {
-      const w = world.get(p.joint);
-      const pr = w && projectPoint(b, cam.vfov, video.width, video.height, w);
-      if (pr) out.set(p.joint, pr.px);
-    }
-    return out;
-  }
+  // --- The viewport ---
+  const filesOver = useViewportDrop(viewportRef);
+  const firstPose = doc.poses.find(p => p.id === doc.keys[0]?.poseId);
+  const untouched = doc.keys.length <= 1 && !Object.keys(firstPose?.bones ?? {}).length && !firstPose?.ik;
+  const rigging = rigMode.active;
+  const hint = rigging ? rigMode.hint
+    : !rig ? null
+    : mapping || mapMode ? null
+    : view === 'clip' ? `Playing ${character?.clips.find(c => c.source === sourceClip)?.name ?? 'a clip'} · Library ▸ Use this frame keeps a frame of it as a key`
+    : transportState.playing ? 'Playing · press a joint to stop here and pose this frame'
+    : !stageSettings.skeleton ? 'The handles are hidden: Stage ▸ Skeleton shows them'
+    : doc.reference && untouched ? 'Scrub to a frame of the video, then drag the figure’s joints onto the actor'
+    : gizmoMode === 'rotation' ? (selected
+      ? `${selected.label}: drag it to turn the bone above · the rings twist it · Alt-drag pulls it · double-click resets it`
+      : 'Rotate: drag a joint to turn the limb at the joint above · Alt-drag pulls it · W moves')
+    : selected?.kind === 'tip' ? `${selected.label}: drag it · Alt-drag turns it at the joint above · P pins it · double-click resets it`
+    : 'Drag a joint to pose · Alt-drag turns a limb at its joint · double-click resets · drag empty space to orbit';
+  // A skeleton made here as Custom is not a humanoid, and is not asked to be one.
+  const missing = !!character && !!rig && rig.missing.length > 0 && !rigging && character.rig?.template !== 'custom';
+  const puppetOptions = { limits: stageSettings.limits, hipsFeet: stageSettings.hipsFeet === 'body' ? 'body' as const : 'planted' as const,
+                          keepLengths: stageSettings.keepLengths, chain: stageSettings.chain };
+  const video = reference.video;
   const overlay = (<>
-    <ReferenceOverlay player={reference.player} visible={!!doc.reference && stageSettings.refMode === 'over' && view !== 'clip'}
-                      opacity={stageSettings.refOpacity} difference={stageSettings.refDifference} flip={stageSettings.refFlip}
-                      gate={stageSettings.refGate && !!doc.reference && stageSettings.refMode !== 'off' && view !== 'clip'}
-                      crop={cropMode === 'union' ? analysisView?.union : null} cropAt={cropAt} boxAt={boxAt}
-                      onGate={(gate, view) => setGateView({ gate, view })} />
-    {calibration && video && gateView.gate && calibrating !== 'off' && view !== 'clip' && (
-      <CalibrationOverlay gate={gateView.gate} videoW={video.width} videoH={video.height} calib={calibration}
-                          solve={solve?.ok ? solve.solve : null} show={{ lines: calibrating === 'lines', pins: calibrating === 'pins' }}
-                          projected={calibrating === 'pins' ? projectedPins() : undefined}
-                          placing={placingPin}
-                          onPlace={at => {
-                            if (!placingPin) return;
-                            setCalibration({ ...calibration, pins: [...calibration.pins.filter(p => p.joint !== placingPin), { joint: placingPin, at }] }, true);
-                            setPlacingPin(null);
-                          }}
-                          onChange={setCalibration} />
+    {/* What belongs to the stage camera's framing, in the main view only (stagePanes.tsx). */}
+    <MainViewBox>
+    {tools.overlays}
+    {/* The face video beside the head (Face ▸ Show), never behind the character. */}
+    <FacePicture stage={stageRef} camera={() => camera?.camera ?? null} player={face.reference.player}
+                 live={face.live.active ? face.live.face?.video ?? null : null}
+                 visible={stageSettings.facePicture && !mapMode && view === 'motion' && !rigging && (!!doc.faceReference || face.live.active)}
+                 size={stageSettings.facePictureSize} side={stageSettings.facePictureSide} />
+    {tools.showTracks && !mapMode && video && tools.gate && reference.timestamps && view !== 'clip' && (
+      <TrackOverlay gate={tools.gate} videoW={video.width} videoH={video.height} player={reference.player} timestamps={reference.timestamps}
+                    state={reference.tracks} placing={tools.placingTrack} placingLabel={`Click the ${links.linkLabel(tools.trackPart).toLowerCase()} on this frame`}
+                    suggestions={tools.suggestions} allLabels flip={stageSettings.refFlip && stageSettings.refMode === 'over'}
+                    labelOf={links.linkLabel} selected={links.selectedTrack}
+                    onPlace={(f, x, y) => { links.placeTrack(tools.trackPart, f, x, y); tools.setPlacingTrack(false); tools.dropSuggestion(x, y); }}
+                    onSeed={(id, f, x, y) => links.seedTrack(id, f, x, y)} onUnseed={links.unseed} onPick={links.pickTrack} />
     )}
-    {showTracks && video && gateView.gate && reference.timestamps && view !== 'clip' && (
-      <TrackOverlay gate={gateView.gate} videoW={video.width} videoH={video.height} player={reference.player} timestamps={reference.timestamps}
-                    state={reference.tracks} placing={placingTrack} suggestions={suggestions}
-                    onPlace={placeTrack} onSeed={seedTrack} />
-    )}
+    </MainViewBox>
+    <PaneFrames panes={panes} cornerTop='top-10' pane0Title='The main view: the stage camera. The video, looking through its camera, the calibration and the face picture are in this one' />
+    {rigMode.overlay}
+    <PuppetLayer instance={instance} bus={bus} viewportRef={viewportRef} stage={stageRef} rig={rig} handles={handles}
+                 visible={(stageSettings.skeleton || mapMode) && view === 'motion' && !rigging} details={stageSettings.details}
+                 rings={mapMode ? links.rings : undefined} onFrame={mapMode ? sc => drawLines.current?.(sc) : undefined}
+                 selected={handleId} setSelected={setHandleId}
+                 pinned={pinnedHandles(rig, handles, framePose)} playing={transportState.playing}
+                 options={puppetOptions} turn={gizmoMode === 'rotation'}
+                 onBegin={() => { const p = beginEdit('Pose'); if (p) dragging.current = true; return p; }}
+                 onPreview={previewPose} onCommit={commitEdit} onEnd={onDragEnd} onReset={resetFromViewport}
+                 mapping={mapping && nextPick ? { prompt: `${FIGURE_PROMPTS[nextPick]} (${FIGURE_PICKS.indexOf(nextPick) + 1} of ${FIGURE_PICKS.length} · Esc stops)`, onPick: pickJoint } : null} />
     <ViewportOverlay
       readout={rig && <>
-        {rigName} · {view === 'pose' ? `Pose “${pose.name}”`
-          : view === 'clip' ? `Clip “${character?.clips.find(c => c.source === sourceClip)?.name ?? sourceClip}” ${time.toFixed(2)} s`
-          : `Motion ${time.toFixed(2)} / ${Math.max(duration, timelineEnd).toFixed(2)} s`} · {doc.poses.length} poses · {doc.keys.length} keys · {rateLabel(doc.fps)} fps
-        {clip ? ` · ${clip.channels.length} channels` : ''}
+        {rigName} · {view === 'clip' ? `Clip “${character?.clips.find(c => c.source === sourceClip)?.name ?? sourceClip}” ${clipTime.toFixed(2)} s`
+          : `${time.toFixed(2)} s${frameKey ? ' · key' : ''}`} · {doc.keys.length} key{doc.keys.length === 1 ? '' : 's'}
       </>}
       stage={{
         toggles: [
@@ -801,364 +994,149 @@ export function MotionWorkspace() {
         sun: { yaw: stageSettings.sunYaw, elevation: stageSettings.sunElevation,
                onChange: (sunYaw, sunElevation) => setStageSettings({ ...stageSettings, sunYaw, sunElevation }) },
       }}
-      controls={view === 'pose' && <div className='flex items-center gap-2'>
-        <Toggle label='Keep lengths' checked={stageSettings.keepLengths} onChange={v => setStageSettings({ ...stageSettings, keepLengths: v })} />
-        <Select className='w-24' value={String(stageSettings.chain)} title='How many bones above a dragged joint bend to follow it'
-                onChange={e => setStageSettings({ ...stageSettings, chain: Number(e.target.value) })}>
-          <option value='0'>Chain: auto</option>
-          {[1, 2, 3, 4].map(n => <option key={n} value={n}>Chain: {n}</option>)}
-        </Select>
-      </div>}
+      controls={<>
+        <SegmentedControl<PoseGizmoMode>
+          joined size='sm'
+          options={[
+            { value: 'position', label: <MoveIcon />, title: 'Move (W): drag a joint to pull it; arrows on the picked joint' },
+            { value: 'rotation', label: <RotateIcon />, title: 'Rotate (E): drag a joint to turn the bone above it; rings on the picked joint' },
+          ]}
+          value={gizmoMode}
+          onChange={setGizmoMode} />
+        <Button size='sm' variant='ghost' className='bg-surface-raised/80 px-1.5' title='Reset the camera: the front view, framing the whole figure'
+                aria-label='Reset the camera' onClick={resetCamera}>
+          <span className='block h-3.5 w-3.5'><HomeIcon /></span>
+        </Button>
+        {!mapMode && !tools.lookThrough && <PaneLayoutSelect panes={panes} what='the figure' />}
+      </>}
       onFrame={frame} />
     <PoseGizmos instance={instance} scene={scene} bus={bus} viewportRef={viewportRef} stage={stageRef} rig={rig}
-                pose={pose} setPose={setPose} bone={bone} setBone={setBone}
-                posing={view === 'pose'} startPosing={() => setView('pose')} skeleton={stageSettings.skeleton}
-                options={{ chain: stageSettings.chain, keepLengths: stageSettings.keepLengths }}
-                onJointPick={partsOpen && doc.parts.length ? toggleBoneInPart : undefined} />
+                pose={view === 'motion' && !transportState.playing ? framePose : null}
+                handle={selected && stageSettings.skeleton && !mapping && !rigging ? selected : null}
+                mode={gizmoMode} options={puppetOptions}
+                onBegin={() => { const p = beginEdit(gizmoMode === 'rotation' ? 'Turn' : 'Pose'); if (p) dragging.current = true; return p; }}
+                onPreview={previewPose} onCommit={commitEdit} onEnd={endEdit} onMoveEnd={onDragEnd} />
+    {missing && !mapping && (
+      <div data-cleo-overlay className='absolute left-1/2 top-3 z-20 -translate-x-1/2 rounded-md border border-warning/40 bg-surface-raised/95 px-3 py-1.5 text-ui-sm text-fg shadow'>
+        Some of {character!.name}’s limbs were not found.{' '}
+        <button className='text-accent-fg underline' onClick={() => setMapping(true)}>Show me the figure</button> (six clicks) to plant hands and feet.
+      </div>
+    )}
+    <MotionStart show={!!rig && untouched && !missing && view === 'motion' && !mapMode && !rigging} character={character?.name ?? null} video={reference.name ?? null} />
+    {studioSource.changed && character && (
+      <StudioChangedBar name={character.name} busy={studioSource.busy} onUpdate={() => void studioSource.update()} onDismiss={studioSource.dismiss} />
+    )}
+    {hipsAsk && <HipsPrompt choice={hipsAsk.choice} onChoose={chooseFeet} onClose={hideHipsPrompt}
+                            onAlways={c => setStageSettings({ ...stageSettingsRef.current, hipsFeet: c })} />}
+    <HintStrip text={hipsAsk ? null : hint} />
+    <DropOutline show={filesOver} />
   </>);
 
+  // --- The toolbar: the character, the video ---
+  const charInput = useRef<HTMLInputElement>(null);
+  const videoInput = useRef<HTMLInputElement>(null);
+  const chooseCharacter = (value: string) => {
+    if (value === '__import') { charInput.current?.click(); return; }
+    chooseSubject(value || null);
+  };
+  const chooseVideo = (value: string) => {
+    if (value === '__import') { videoInput.current?.click(); return; }
+    void tools.linkVideo(value || null);
+  };
+
   return (
-    <MotionCtx.Provider value={value}>
+    <MotionCtx.Provider value={value}><RigCtx.Provider value={rigMode.value}>
       <CreatorWorkspace
         id='motion' page='creator/motion'
         assetState={asset}
         toolbar={<>
-          <Select className='w-40' value={doc.characterId ?? ''} title='The character to animate: the mannequin, or one added with Assets ▸ + Add ▸ Rigged character…'
-                  onChange={e => chooseSubject(e.target.value || null)}>
+          <Select className='w-44' value={doc.characterId ?? ''} title='The character to pose: the mannequin, or a model of yours (a static one is rigged in the Rig tab)'
+                  onChange={e => chooseCharacter(e.target.value)}>
             <option value=''>Mannequin</option>
             {charAsset.assets.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
+            <option value='__import'>Import a model…</option>
           </Select>
-          <SegmentedControl<View> size='sm' value={view === 'clip' ? 'motion' : view} onChange={v => { setView(v); setPlaying(true); }}
-                                  options={[{ value: 'pose', label: 'Pose', title: 'Hold the selected pose while you edit it' },
-                                            { value: 'motion', label: 'Motion', title: 'Play the whole motion (Space plays and pauses)' }]} />
+          <Select className='w-44' value={doc.reference?.videoId ?? ''} title='The reference video drawn over the viewport, to pose against'
+                  onChange={e => chooseVideo(e.target.value)}>
+            <option value=''>No video</option>
+            {reference.library.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
+            <option value='__import'>Import a video…</option>
+          </Select>
+          <Button size='sm' active={mapMode} disabled={!doc.reference} className='px-1.5' aria-label='Map mode'
+                  title={doc.reference ? 'Map the figure to the video (M): the figure and the frame side by side, to link its joints to points on the video, follow them through the clip and fit the figure to them'
+                    : 'Map the figure to a video (M): link a video first'}
+                  onClick={() => setMapMode(!mapMode)}>
+            <span className='block h-3.5 w-3.5'><LinkIcon /></span>
+          </Button>
+          <Button size='sm' active={rigMode.active} disabled={!rigMode.available} className='px-1.5' aria-label='Rig mode'
+                  title={rigMode.available ? 'Rig mode (B): stand the model up, give it a skeleton and bind it to the bones'
+                    : 'Rig mode (B): for a character whose model came in without a skeleton'}
+                  onClick={() => rigMode.setActive(!rigMode.active)}>
+            <span className='block h-3.5 w-3.5'><BoneIcon /></span>
+          </Button>
+          <input ref={charInput} className='hidden' type='file' multiple accept={RIGGED_ACCEPT}
+                 onChange={e => { const files = Array.from(e.target.files ?? []); e.target.value = ''; if (files.length) void addCharacterFiles(files); }} />
+          <input ref={videoInput} className='hidden' type='file' accept={VIDEO_ACCEPT}
+                 onChange={e => { const file = e.target.files?.[0]; e.target.value = ''; if (file) void addVideoFile(file); }} />
         </>}
-        toolbarStatus={!rig ? `Loading ${doc.characterId ? 'the character' : 'the mannequin'}…` : undefined}
+        toolbarStatus={rigMode.value.busy ? `${rigMode.value.busy}…` : !rig && !rigMode.available ? `Loading ${doc.characterId ? 'the character' : 'the mannequin'}…` : undefined}
         primaryAction={{ label: 'Download .anim', disabled: !rig || exportJob.status.running, onClick: onExport,
                          title: 'The baked clip with its skeleton (.anim.json) and a .motion.json sidecar, named after the asset' }}
-        left={{ id: 'poses', title: 'Poses', render: () => <PosesPanel /> }}
+        moreActions={[{ label: 'Download animated character (.glb)', disabled: !rig || exportJob.status.running, onClick: () => void onExportGlb(),
+                        title: 'The character with this motion, its face included, as one .glb: opens in a 3D package, a viewer or Studio' }]}
         right={[
-          { id: 'pose', title: 'Pose', render: () => <PosePanel /> },
-          { id: 'parts', title: 'Parts', render: () => <PartsPanel /> },
-          { id: 'motion', title: 'Motion', render: () => <MotionPanel /> },
-          { id: 'reference', title: 'Reference', render: () => <ReferencePanel /> },
+          // Each tab looks its titles up in its own section of the docs first (three tabs have an Advanced).
+          { id: 'pose', title: 'Pose', render: () => <DocScope page='creator/motion' section='pose'><PosePanel /></DocScope> },
+          { id: 'reference', title: 'Video', render: () => <DocScope page='creator/motion' section='video'><ReferencePanel /></DocScope> },
+          { id: 'face', title: 'Face', render: () => <DocScope page='creator/motion' section='face'><FacePanel wrinkles={wrinkles} /></DocScope> },
+          { id: 'library', title: 'Library', render: () => <DocScope page='creator/motion' section='library'><LibraryPanel /></DocScope> },
+          { id: 'motion', title: 'Feel', render: () => <DocScope page='creator/motion' section='feel'><FeelPanel /></DocScope> },
+          { id: 'parts', title: 'Parts', render: () => <DocScope page='creator/motion' section='parts'><PartsPanel /></DocScope> },
+          { id: 'rig', title: 'Rig', render: () => <DocScope page='creator/motion' section='rig'><RigPanel /></DocScope> },
+          { id: 'material', title: 'Material', render: () => (
+            <DocScope page='creator/motion' section='materials'>
+              <MaterialPanel stage={stageRef.current} character={character} assign={assignMaterial} materials={materials}
+                             editing={editingMaterial} setEditing={setEditingMaterial} bus={bus} dressTick={dressTick} />
+            </DocScope>
+          ) },
         ]}
-        layoutVersion={1}
-        bottom={[{ id: 'motionTimeline', title: 'Timeline', render: () => <TimelinePanel /> }]}
+        layoutVersion={5}
+        bottom={[{ id: 'motionTimeline', title: 'Timeline', render: () => <DocScope page='creator/motion' section='timeline'><TimelinePanel /></DocScope> }]}
         viewport={overlay} viewportRef={viewportRef} onFrame={frame}
-        hotkeys={{
+        viewportSplit={mapMode && video ? {
+          ratio: stageSettings.mapSplit,
+          onRatio: r => setStageSettings({ ...stageSettingsRef.current, mapSplit: r }),
+          beside: (
+            <DocScope page='creator/motion' section='map'>
+              <VideoMapPane player={reference.player} video={video} timestamps={reference.timestamps} state={reference.tracks}
+                            suggestions={tools.suggestions} proxyWidth={stageSettings.refProxy} labelOf={links.linkLabel}
+                            selectedTrack={links.selectedTrack} placing={links.placing}
+                            onPlace={(f, x, y) => { links.linkHere(f, x, y); tools.dropSuggestion(x, y); }}
+                            onSeed={(id, f, x, y) => links.seedTrack(id, f, x, y)} onUnseed={links.unseed} onPick={links.pickTrack}
+                            frameOut={paneFrame} prompt={links.prompt}
+                            toolbar={<MapToolbar busy={reference.tracking} canTrack={reference.tracks.tracks.length > 0 && !!reference.player}
+                                                 onTrack={() => void reference.trackAll()} onCancelTrack={reference.cancelTracking}
+                                                 onSuggest={() => void tools.suggestPoints()} onMatch={links.matchCameraFromLinks}
+                                                 lookThrough={tools.lookThrough} hasCamera={!!doc.reference?.camera}
+                                                 onLookThrough={on => tools.setLookThrough(on)} onFitFrame={links.fitFrame} onFitKeys={links.fitKeys}
+                                                 canUnlink={!!links.selectedTrack} onUnlink={links.unlinkSelected} />} />
+            </DocScope>
+          ),
+          over: <MapConnectors drawRef={drawLines} lines={links.lines} state={reference.tracks} player={reference.player} timestamps={reference.timestamps}
+                               video={video} leftRef={viewportRef} frame={paneFrame} selected={handleId} />,
+        } : null}
+        focusPanelRef={focusPanelRef}
+        undo={rigging ? rigMode.undo : { undo, redo, canUndo: history.canUndo, canRedo: history.canRedo, undoLabel: history.undoLabel, redoLabel: history.redoLabel }}
+        hotkeys={rigging ? rigMode.hotkeys : {
+          b: () => rigMode.setActive(true),
           ' ': togglePlay, ',': () => stepFrames(-1), '.': () => stepFrames(1), '<': () => stepFrames(-10), '>': () => stepFrames(10),
           arrowleft: () => stepFrames(-1), arrowright: () => stepFrames(1), home: toStart, end: toEnd,
           j: () => shuttle(-1), k: () => shuttle(0), l: () => shuttle(1),
           i: () => transport.markIn(), o: () => transport.markOut(),
-        }}
-        generation={{ status: exportJob.status, onCancel: exportJob.cancel }} />
-    </MotionCtx.Provider>
-  );
-}
-
-// --- Poses (left) -----------------------------------------------------------------------------------
-
-function PosesPanel() {
-  const { doc, setDoc, rig, poseId, setPoseId, libraryPoseId, setLibraryPoseId, setView, libraryPoses, saveToLibrary } = useMotion();
-  const selected = libraryPoseId ? null : doc.poses.find(p => p.id === poseId) ?? doc.poses[0];
-  const libSel = libraryPoseId ? libraryPoses.find(e => e.id === libraryPoseId) ?? null : null;
-  const add = (p: MotionPose) => { setDoc({ ...doc, poses: [...doc.poses, p] }); setPoseId(p.id); setView('pose'); };
-  const ask = (title: string, defaultValue: string) => promptDialog({ title, defaultValue, validate: v => (v.trim() ? null : 'Give it a name.') });
-  const rename = async () => {
-    if (!selected) return;
-    const name = await ask('Rename pose', selected.name);
-    if (!name?.trim()) return;
-    // A library pose is renamed in the library: every motion using it follows.
-    if (selected.assetId) { await renameCreatorAsset(selected.assetId, name.trim()); return; }
-    setDoc({ ...doc, poses: doc.poses.map(p => (p.id === selected.id ? { ...p, name: name.trim() } : p)) });
-  };
-  const remove = () => {
-    if (!selected || doc.poses.length <= 1) return;
-    setDoc({ ...doc, poses: doc.poses.filter(p => p.id !== selected.id), keys: doc.keys.filter(k => k.poseId !== selected.id) });
-  };
-  const usedBy = (id: string) => doc.keys.filter(k => k.poseId === id).length;
-  /** A copy of a pose that is the motion's own (a library pose's copy is detached). */
-  const ownCopy = (p: MotionPose, name: string): MotionPose => { const { assetId: _, ...rest } = structuredClone(p); return { ...rest, id: newId(), name }; };
-
-  const use = (e: PoseLibraryEntry) => { const r = withAssetPose(doc, e); setDoc(r.doc); setPoseId(r.poseId); setView('pose'); };
-  const renameLib = async (e: PoseLibraryEntry) => { const name = await ask('Rename library pose', e.name); if (name?.trim()) await renameCreatorAsset(e.id, name.trim()); };
-  const deleteLib = async (e: PoseLibraryEntry) => {
-    const ok = await confirmDialog({
-      title: `Delete ${e.name}?`, tone: 'danger', confirmLabel: 'Delete',
-      message: 'It leaves the library. Motions that use it keep their copy of it, as a pose of their own.',
-    });
-    if (ok) { await deleteCreatorAsset(e.id); setLibraryPoseId(null); }
-  };
-  const caption = (p: { bones: Record<string, unknown>; ik?: object }) => `${Object.keys(p.bones).length} bones${p.ik ? ` · IK ${Object.keys(p.ik).length}` : ''}`;
-
-  return (
-    <PanelBody>
-      <CharacterSection />
-      <Collapsable title='This motion' persistKey='cleo_creator_motion_poses'>
-        <div className='flex flex-col'>
-          {doc.poses.map(p => (
-            <div key={p.id} draggable onDragStart={e => { e.dataTransfer.setData(POSE_DRAG_TYPE, p.id); e.dataTransfer.effectAllowed = 'copy'; }}>
-              <ListRow selected={p.id === selected?.id} onClick={() => { setPoseId(p.id); setView('pose'); }}
-                       title={p.assetId ? 'From the library: editing it changes it in every motion that uses it · drag onto the Timeline' : 'Drag onto the Timeline to add a key with this pose'}
-                       caption={`${caption(p)} · ${usedBy(p.id)} keys${p.assetId ? ' · library' : ''}`}>
-                {p.assetId
-                  ? <span className='inline-flex items-center gap-1 min-w-0'><LinkIcon className='w-3 h-3 shrink-0 text-highlight' /><span className='truncate'>{p.name}</span></span>
-                  : p.name}
-              </ListRow>
-            </div>
-          ))}
-        </div>
-        <div className='flex flex-wrap gap-1 pt-2'>
-          <Button size='sm' title='A new pose at rest' onClick={() => add(restPose(`Pose ${doc.poses.length + 1}`))}>New</Button>
-          <Button size='sm' disabled={!selected} title='A copy of the selected pose, the motion’s own' onClick={() => selected && add(ownCopy(selected, `${selected.name} copy`))}>Duplicate</Button>
-          <Button size='sm' disabled={!selected || !rig} title='The selected pose, left and right swapped' onClick={() => rig && selected && add(mirrorPose(rig, selected))}>Mirror</Button>
-          <Button size='sm' disabled={!selected} onClick={() => void rename()}>Rename</Button>
-          <Button size='sm' variant='remove' disabled={!selected || doc.poses.length <= 1} title='Delete the pose from the motion, and the keys that use it' onClick={remove}>Delete</Button>
-          {selected && !selected.assetId && (
-            <Button size='sm' title='Keep the pose in the library: every motion on this character can use it' onClick={() => saveToLibrary(selected.id)}>Save to library</Button>
-          )}
-          {selected?.assetId && (
-            <Button size='sm' title='Stop following the library: the motion keeps this copy as its own' onClick={() => setDoc(makePoseLocal(doc, selected.id))}>Make local</Button>
-          )}
-        </div>
-      </Collapsable>
-      <Collapsable title='Library' persistKey='cleo_creator_motion_library_poses'>
-        <div className='flex flex-col'>
-          {libraryPoses.map(e => (
-            <div key={e.id} draggable onDragStart={ev => { ev.dataTransfer.setData(POSE_DRAG_TYPE, libraryDrag(e.id)); ev.dataTransfer.effectAllowed = 'copy'; }}>
-              <ListRow selected={e.id === libSel?.id} onClick={() => { setLibraryPoseId(e.id); setView('pose'); }}
-                       title='Edit it here · drag onto the Timeline to use it in this motion'
-                       caption={`${caption(e.doc.pose)}${doc.poses.some(p => p.assetId === e.id) ? ' · in this motion' : ''}`}>
-                {e.name}
-              </ListRow>
-            </div>
-          ))}
-        </div>
-        {libSel && (
-          <div className='flex flex-wrap gap-1 pt-2'>
-            <Button size='sm' title='Add it to this motion’s poses (linked: it follows the library)' onClick={() => use(libSel)}>Use in motion</Button>
-            <Button size='sm' onClick={() => void renameLib(libSel)}>Rename</Button>
-            <Button size='sm' variant='remove' onClick={() => void deleteLib(libSel)}>Delete</Button>
-          </div>
-        )}
-      </Collapsable>
-    </PanelBody>
-  );
-}
-
-// --- Pose (right) -----------------------------------------------------------------------------------
-
-function PosePanel() {
-  const { rig, pose, setPose, bone, setBone } = useMotion();
-  const [allBones, setAllBones] = useState(false);
-  if (!rig) return <PanelBody><span className='text-muted text-ui-sm'>Loading the skeleton…</span></PanelBody>;
-
-  const groups = boneGroups(rig);
-  const others = rig.bones.filter(b => b.joint && !groups.some(g => g.bones.includes(b.name))).map(b => b.name);
-  const short = (n: string) => n.replace(/^.*[:|]/, '');
-  const posed = (n: string) => !!pose.bones[n];
-  const selected = bone && rig.byName.has(bone) ? bone : null;
-  const entry = selected ? pose.bones[selected] ?? {} : {};
-  const rot = entry.rot ?? [0, 0, 0];
-  const isHips = selected !== null && rig.byName.get(selected) === rig.hips;
-  const move = entry.move ?? [0, 0, 0];
-  const range = rig.height * 0.5;
-  const setEntry = (next: { rot?: Vec3; move?: Vec3 }) => {
-    if (!selected) return;
-    const merged = { ...entry, ...next };
-    const zero = (v?: Vec3) => !v || v.every(x => Math.abs(x) < 1e-6);
-    const bones = { ...pose.bones };
-    if (zero(merged.rot) && zero(merged.move)) delete bones[selected];
-    else bones[selected] = { ...(zero(merged.rot) ? {} : { rot: merged.rot }), ...(zero(merged.move) ? {} : { move: merged.move }) };
-    setPose({ ...pose, bones });
-  };
-  const setIk = (limb: Limb, goal: IkGoal | null) => {
-    const ik = { ...(pose.ik ?? {}) };
-    if (goal) ik[limb] = goal; else delete ik[limb];
-    // Released: whatever gripped it lets go too.
-    if (!goal) for (const l of LIMBS) if (ik[l]?.grip?.follow === limb) { const { grip: _, ...rest } = ik[l]!; ik[l] = rest; }
-    setPose({ ...pose, ik: Object.keys(ik).length ? ik : undefined });
-  };
-  const plant = (limb: Limb) => { const f = limbTipFrame(rig, pose, limb); if (f) setIk(limb, { pos: f.pos }); };
-
-  const boneButton = (n: string) => (
-    <ListRow key={n} selected={n === selected} onClick={() => setBone(n)} caption={posed(n) ? 'posed' : undefined}>{short(n)}</ListRow>
-  );
-  return (
-    <PanelBody>
-      <PanelHeader kind={pose.assetId ? 'Library pose' : 'Pose'} name={pose.name} onReset={() => setPose({ ...pose, bones: {}, ik: undefined })} />
-      <Collapsable title='Bones' persistKey='cleo_creator_motion_bones'>
-        {groups.map(g => (
-          <div key={g.id} className='pb-1'>
-            <div className='text-ui-xs text-dim pt-1'>{g.title}</div>
-            {g.bones.map(boneButton)}
-          </div>
-        ))}
-        <Toggle label='Every bone' checked={allBones} onChange={setAllBones} />
-        {allBones && others.map(boneButton)}
-      </Collapsable>
-      <Collapsable title='Rotation' persistKey='cleo_creator_motion_rotation'>
-        {selected ? (<>
-          <div className='text-ui-sm pb-1'>{short(selected)}</div>
-          {(['X', 'Y', 'Z'] as const).map((axis, i) => (
-            <Slider key={axis} label={`${axis} (°)`} min={-180} max={180} step={0.5} readout value={rot[i]}
-                    onChange={v => { const r: Vec3 = [...rot]; r[i] = v; setEntry({ rot: r }); }} />
-          ))}
-          {isHips && (['X', 'Y', 'Z'] as const).map((axis, i) => (
-            <Slider key={`m${axis}`} label={`Move ${axis} (m)`} min={-range} max={range} step={0.005} readout value={move[i]}
-                    onChange={v => { const m: Vec3 = [...move]; m[i] = v; setEntry({ move: m }); }} />
-          ))}
-          <div className='flex gap-1 pt-1'>
-            <Button size='sm' onClick={() => setEntry({ rot: [0, 0, 0], move: [0, 0, 0] })}>Reset bone</Button>
-          </div>
-        </>) : <span className='text-muted text-ui-sm'>Pick a bone above, or a joint in the viewport.</span>}
-      </Collapsable>
-      <Collapsable title='IK' persistKey='cleo_creator_motion_ik'>
-        {LIMBS.map(limb => {
-          const goal = pose.ik?.[limb];
-          const other = LIMB_MIRROR[limb];
-          const isHand = limb === 'handL' || limb === 'handR';
-          const holdRot = (on: boolean) => {
-            if (!goal) return;
-            const { rot: _, ...rest } = goal;
-            setIk(limb, on ? { ...rest, rot: limbTipFrame(rig, pose, limb)?.rot ?? [0, 0, 0] } : rest);
-          };
-          const aim = (on: boolean) => {
-            if (!goal) return;
-            const { pole: _, ...rest } = goal;
-            if (!on) { setIk(limb, rest); return; }
-            // Start where the joint already points: out from the line between the limb's root and tip.
-            const [r, m, t] = LIMB_CHAINS[limb].map(slot => rig.bySlot.get(slot));
-            if (r === undefined || m === undefined || t === undefined) return;
-            const p = modelPose(rig.bones, solvedPoseLocals(rig, pose)).pos;
-            const out = [0, 1, 2].map(i => p[m][i] - (p[r][i] + p[t][i]) / 2);
-            const len = Math.hypot(out[0], out[1], out[2]) || 1;
-            const r3 = (v: number) => Math.round(v * 1000) / 1000;
-            setIk(limb, { ...rest, pole: [0, 1, 2].map(i => r3(p[m][i] + out[i] / len * 0.3)) as Vec3 });
-          };
-          const grip = (on: boolean) => {
-            if (!goal) return;
-            const { grip: _, ...rest } = goal;
-            if (!on) { setIk(limb, rest); return; }
-            // The other hand leads: planted where it is (with its turn held) if it was free.
-            let next = pose;
-            if (!pose.ik?.[other]) { const f = limbTipFrame(rig, pose, other); if (f) next = { ...pose, ik: { ...pose.ik, [other]: { pos: f.pos, rot: f.rot } } }; }
-            const g = gripFrom(rig, next, limb, other);
-            if (g) setPose({ ...next, ik: { ...next.ik, [limb]: { ...rest, grip: g } } });
-          };
-          return (
-            <div key={limb} className='pt-1'>
-              <div className='flex items-center gap-2'>
-                <span className='flex-1 text-ui-sm'>{LIMB_LABELS[limb]}</span>
-                {goal
-                  ? <Button size='sm' onClick={() => setIk(limb, null)}>Release</Button>
-                  : <Button size='sm' title='Plant the goal where the limb is now' onClick={() => plant(limb)}>Plant</Button>}
-              </div>
-              {goal && !goal.grip && (['X', 'Y', 'Z'] as const).map((axis, i) => (
-                <Slider key={axis} label={`${axis} (m)`} min={-rig.height} max={rig.height} step={0.005} readout value={goal.pos[i]}
-                        onChange={v => { const p: Vec3 = [...goal.pos]; p[i] = v; setIk(limb, { ...goal, pos: p }); }} />
-              ))}
-              {goal && !goal.grip && <Toggle label='Hold rotation' checked={!!goal.rot} onChange={holdRot} />}
-              {goal?.rot && !goal.grip && (['X', 'Y', 'Z'] as const).map((axis, i) => (
-                <Slider key={`r${axis}`} label={`Turn ${axis} (°)`} min={-180} max={180} step={0.5} readout value={goal.rot![i]}
-                        onChange={v => { const r: Vec3 = [...goal.rot!]; r[i] = v; setIk(limb, { ...goal, rot: r }); }} />
-              ))}
-              {goal && <Toggle label={isHand ? 'Point the elbow' : 'Point the knee'} checked={!!goal.pole} onChange={aim} />}
-              {goal?.pole && (['X', 'Y', 'Z'] as const).map((axis, i) => (
-                <Slider key={`p${axis}`} label={`${isHand ? 'Elbow' : 'Knee'} toward ${axis} (m)`} min={-rig.height} max={rig.height} step={0.005} readout value={goal.pole![i]}
-                        onChange={v => { const q: Vec3 = [...goal.pole!]; q[i] = v; setIk(limb, { ...goal, pole: q }); }} />
-              ))}
-              {goal && isHand && !pose.ik?.[other]?.grip && (
-                <Toggle label={`Grip with the ${LIMB_LABELS[other].toLowerCase()}`} checked={!!goal.grip} onChange={grip} />
-              )}
-              {goal?.grip && (['X', 'Y', 'Z'] as const).map((axis, i) => (
-                <Slider key={`g${axis}`} label={`Grip ${axis} (m)`} min={-0.4} max={0.4} step={0.0025} readout value={goal.grip!.offset[i]}
-                        onChange={v => { const o: Vec3 = [...goal.grip!.offset]; o[i] = v; setIk(limb, { ...goal, grip: { ...goal.grip!, offset: o } }); }} />
-              ))}
-            </div>
-          );
-        })}
-      </Collapsable>
-    </PanelBody>
-  );
-}
-
-// --- Motion (right) ---------------------------------------------------------------------------------
-
-function MotionPanel() {
-  const { doc, setDoc } = useMotion();
-  return (
-    <PanelBody>
-      <Collapsable title='Feel' persistKey='cleo_creator_motion_feel'>
-        <Slider label='Overlap (s / joint)' min={0} max={0.12} step={0.005} readout value={doc.overlap} onChange={v => setDoc({ ...doc, overlap: v })} />
-        <Slider label='Variation (°)' min={0} max={10} step={0.1} readout value={doc.variation} onChange={v => setDoc({ ...doc, variation: v })} />
-        <Slider label='Variation rate (Hz)' min={0.05} max={3} step={0.05} readout value={doc.variationRate} onChange={v => setDoc({ ...doc, variationRate: v })} />
-        <div className='flex items-center gap-2 pt-1'>
-          <span className='text-ui-sm text-muted'>Seed</span>
-          <NumberInput className='w-24' value={doc.seed} onChange={v => setDoc({ ...doc, seed: Math.max(0, Math.floor(v)) })} />
-        </div>
-      </Collapsable>
-      <Collapsable title='Clip' persistKey='cleo_creator_motion_clip'>
-        <div className='flex items-center gap-2'>
-          <span className='text-ui-sm text-muted'>Frames per second</span>
-          <Select className='w-24' value={FPS_PRESETS.includes(doc.fps) ? String(doc.fps) : ''} title='The rate the clip is baked at'
-                  onChange={e => { if (e.target.value) setDoc({ ...doc, fps: Number(e.target.value) }); }}>
-            {!FPS_PRESETS.includes(doc.fps) && <option value=''>{rateLabel(doc.fps)}</option>}
-            {FPS_PRESETS.map(f => <option key={f} value={f}>{rateLabel(f)}</option>)}
-          </Select>
-          <NumberInput className='w-20' value={doc.fps} step={1} title='Any rate from 10 to 240' onChange={v => setDoc({ ...doc, fps: v })} />
-        </div>
-        <Toggle label='Loop' checked={doc.loop} title='Bake the clip to loop: the last key should return to the first pose'
-                onChange={v => setDoc({ ...doc, loop: v })} />
-      </Collapsable>
-    </PanelBody>
-  );
-}
-
-// --- Character (left) ---------------------------------------------------------------------------------
-
-/** The Character's own clips: preview, rename, hide, delete, and a pose from any frame. */
-function CharacterSection() {
-  const { doc, setDoc, rig, setPoseId, setView, view, character, setCharacter, sourceClip, showSourceClip,
-          sourceAnimations, time, scrub } = useMotion();
-  if (!character) return null;
-  const clipLength = (source: string) => sourceAnimations.find(a => a.name === source)?.samplers.reduce((m, s) => Math.max(m, s.input[s.input.length - 1] ?? 0), 0) ?? 0;
-  const setClip = (id: string, patch: Partial<CharacterDoc['clips'][number]>) =>
-    setCharacter({ ...character, clips: character.clips.map(c => (c.id === id ? { ...c, ...patch } : c)) });
-  const rename = async (id: string, current: string) => {
-    const name = await promptDialog({ title: 'Rename clip', defaultValue: current });
-    if (name?.trim()) setClip(id, { name: name.trim() });
-  };
-  const fromFrame = () => {
-    const a = sourceAnimations.find(x => x.name === sourceClip);
-    if (!rig || !a) return;
-    const clipName = character.clips.find(c => c.source === sourceClip)?.name ?? sourceClip;
-    const p = poseFromClip(rig, a, time, `${clipName} @ ${time.toFixed(2)}s`);
-    setDoc({ ...doc, poses: [...doc.poses, p] });
-    setPoseId(p.id);
-    setView('pose');
-  };
-  const length = sourceClip ? clipLength(sourceClip) : 0;
-  return (
-    <Collapsable title='Clips' persistKey='cleo_creator_motion_character_clips'>
-      {character.clips.length === 0 && <span className='text-ui-xs text-dim'>The file has no clips.</span>}
-      {character.clips.map(c => (
-        <ListRow key={c.id} selected={view === 'clip' && sourceClip === c.source} onClick={() => showSourceClip(c.source)}
-                 caption={`${clipLength(c.source).toFixed(2)} s${c.hidden ? ' · hidden' : ''}${c.name !== c.source ? ` · ${c.source}` : ''}`}
-                 actions={<>
-                   <Button size='icon' variant='ghost' title={c.hidden ? 'Send this clip to Studio again' : 'Keep this clip out of Studio'}
-                           onClick={() => setClip(c.id, { hidden: !c.hidden })}>{c.hidden ? '◌' : '●'}</Button>
-                   <Button size='icon' variant='ghost' title='Rename' onClick={() => void rename(c.id, c.name)}>✎</Button>
-                   <Button size='icon' variant='remove' title='Delete the clip (the uploaded file keeps it)'
-                           onClick={() => setCharacter({ ...character, clips: character.clips.filter(x => x.id !== c.id) })}>✕</Button>
-                 </>}>
-          <span className={c.hidden ? 'text-dim' : undefined}>{c.name}</span>
-        </ListRow>
-      ))}
-      {view === 'clip' && sourceClip && (<>
-        <Slider label='Frame (s)' min={0} max={Math.max(0.01, length)} step={1 / 60} readout value={Math.min(time, length)} onChange={scrub} />
-        <Button size='sm' className='mt-1' disabled={!rig} title='The clip at this frame, as a new pose of the motion' onClick={fromFrame}>Pose from frame</Button>
-      </>)}
-    </Collapsable>
+          p: togglePinSelected,
+          w: () => setGizmoMode('position'), e: () => setGizmoMode('rotation'), m: () => setMapMode(!mapModeRef.current),
+          escape: () => { if (mapping) setMapping(false); else if (hipsAsk) hideHipsPrompt(); else if (mapModeRef.current && !handleId) setMapMode(false); else setHandleId(null); },
+        }} />
+    </RigCtx.Provider></MotionCtx.Provider>
   );
 }

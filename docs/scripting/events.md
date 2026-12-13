@@ -36,7 +36,9 @@ An event belongs to a **channel**, and only that channel's listeners hear it. Wr
 | `animation` | What animators fire: clip markers, `StateEnter`, `StateExit`, `ActionFinished`, `ClipFinished`, `TriggerStarted`, `TriggerEnded`. |
 | `animator` | Commands to animators, sent down from a node: `SetTrigger`, `SetParam`, `PlayAction` and the rest (see [Commanding the animator](#commanding-the-animator)). |
 | `engine` | The engine's own traffic: `SCENE_CHANGED`, `LOG`, `NODE_DIRTY` and the rest. `engineEventBus` is this channel. |
-| any other name | Made the first time it is used: `'ui:ScoreChanged'`, `'combat:Hit'`. |
+| `ui` | What game UI sends at its widgets and screens: `Pressed`, `ValueChanged`, `Submitted`, `Focused`, `Blurred`, `Cancel`, `ScreenOpened`, `ScreenClosed`, `Selected`, `Rebound` (see [UI → Widget events](ui.md#widget-events)). Delivered while the game is paused too. |
+| `music`, `dialogue` | What the Music and Dialogue nodes fire (see [Music, dialogue and clip events](#music-dialogue-and-clip-events)). Each node can name another channel. |
+| any other name | Made the first time it is used: `'combat:Hit'`, `'quest:Started'`. |
 
 ```ts
 Events.emit('combat:Hit', target, 10)       // the combat channel
@@ -44,7 +46,7 @@ Events.emit('combat:Hit', target, 10)       // the combat channel
 @onEvent('Hit') other() {}                   // does not: that is the game channel's Hit
 ```
 
-Only the first colon separates, so `'ui:menu:open'` is `menu:open` on `ui`.
+Only the first colon separates, so `'hud:menu:open'` is `menu:open` on `hud`.
 
 ## Who hears an event
 
@@ -79,6 +81,44 @@ shield(amount) {
 `Events.current` is the event whose listener is running: `target` (the node it was dispatched at),
 `currentTarget` (the node listening now), `phase`, `results` (what earlier listeners returned),
 `stopPropagation()` and `stopImmediatePropagation()`.
+
+## Listening to a whole channel, or several events
+
+A listener can hear every event on a channel. Write `'channel:*'`, and read the event's name from
+`Events.current.name`:
+
+```ts
+@onEvent('lights:*') light(info) {
+  if (Events.current.name === 'Flash') this.flash(info)
+  else this.dim(info)
+}
+```
+
+A listener can also hear several events, on one channel or on several. Give it a list:
+
+```ts
+@onEvent(['lights:Flash', 'fx:Flash']) flash(info) { … }
+@eventListener(['hits:Punch', 'hits:Kick']) struck(info) { … }
+const stop = Events.on(['Won', 'quest:Won'], info => { … })   // stop() ends both
+```
+
+Both work with every way to listen: `@onEvent`, `@eventListener`, `Events.on`, `Events.once`,
+`Events.off`, `this.listen`, `this.addEventListener` and `GameEvents.on`. In Studio's script editor, the
+completion list inside the quotes offers the events the scene fires, each channel's `channel:*` included (see
+[Scripting workflow](../studio/scripting-workflow.md)).
+
+- **Order.** A whole-channel listener hears an event at the same point as the event's own listeners,
+  ordered with them by `priority`. When the priorities are equal, the event's own listeners run first.
+- **The options are per name.** `once` hears each name once. `where` checks each event, as for one
+  name. A name that is in the list twice is heard once.
+- **A list that holds `'lights:*'` already hears every `lights` event.** Other `lights` names in the
+  same list are dropped, so no event is heard twice.
+- **`'*'` is never sent.** `Events.emit('lights:*')`, `@eventDispatch('lights:*')` and every other
+  way to send throw an error. Only the whole name `*` is special: `'a*b'` is an ordinary name.
+
+A route can forward a whole channel. `Events.route('lights:*', 'stage:*')` sends each `lights` event
+on to `stage` under its own name. `Events.route('lights:*', 'log:Light')` sends each one as `Light`.
+A channel can't be routed onto itself.
 
 ## Sync, async and deferred
 
@@ -125,6 +165,8 @@ Hears an event on its channel, sent from anywhere. The method is called with the
 @onEvent('Died', { where: { team: 'red' } }) redDied(info) { … }  // only when info.team is 'red'
 @onEvent('Died', { once: true }) firstBlood(info) { … }           // once per life of the node
 @onEvent('Hit', { channel: 'combat', priority: 10 }) early() { … } // before priority-0 listeners
+@onEvent('lights:*') light(info) { … }                             // every event on the lights channel
+@onEvent(['lights:Flash', 'fx:Flash']) flash(info) { … }           // either one
 ```
 
 ### `@eventListener(name, options?)`
@@ -177,26 +219,59 @@ The event is `<field>Changed` unless you name it.
 Only a new value counts. An array or object changed in place is the same value, so assign a new one:
 `this.items = [...this.items, item]`.
 
-### `@onClipEvent(name, clip?)`
+## Music, dialogue and clip events
 
-Hears an animation event marker on a clip, reached by this node's animator or by an animator beneath
-it (the character's model). See [Animation](animation.md#events).
+The nodes that play sound fire events at themselves, on a channel of their own. A script hears them with
+`@onEvent` and `@eventListener`, as it hears any other event:
+
+| Node | Channel | Events |
+|---|---|---|
+| Music | `music` | `Section` (each section as it starts), `Transition`, `Bar`, `Beat`, `Stinger`, `Loop`, `MusicStart`, `MusicEnd`; and each event of the music's event tracks, by its name, on its track's channel (see [Music → Event tracks and channels](../studio/music.md#event-tracks-and-channels)). Fired as the audio clock passes them. |
+| Dialogue | `dialogue` | `DialogueStart`, `Line` (each line as it starts), each line's own event, `LineEnd`, `DialogueEnd`. |
+| An animator | `animation` | Each clip marker by its own name, and the machine's events (see [Animation events](#animation-events)). |
+
+Each of these nodes has a **Channel** field. Give a node a channel of its own to keep its events apart
+from another's of the same kind. A radio's music on `radio` and the level's music on `music` never mix:
 
 ```ts
-@onClipEvent('footstep') step(info) { this.playFootstep(info.clip) }
-@onClipEvent('hit', 'Heavy Attack') heavyHit(info) { … }
+@onEvent('music:Beat') pulse() { this.flash() }                   // the level's music
+@onEvent('radio:*') radio(info) { this.dial.show(info.event) }     // everything the radio's music does
+@onEvent('dialogue:Line', { where: { speaker: 'Mara' } }) mara(info) { this.portrait.show('Mara') }
+@onEvent('music:Bar', { where: { section: 'Combat' } }) bar(info) { … }
 ```
+
+`@eventListener` hears only the music or dialogue that this node, or a node beneath it, plays:
+`@eventListener('music:Section')` on a radio hears only the radio's music.
+
+`where` narrows by any field of what the event carries:
+
+| Node | Each event carries |
+|---|---|
+| Music | `{ event, music, section, bar, beat, time, name, from, to, node }`; a track event adds `track`, `musicBeat`, `value`, `length` (beats) and `duration` (s) |
+| Dialogue | `{ event, dialogue, line, index, speaker, text, node }` |
+| A clip marker | `{ event, clip, state, layer, node, animator }` |
+
+A name an author writes can say a channel of its own, as an animation marker can: a dialogue line
+whose event is `fx:Reveal` fires `Reveal` on the `fx` channel.
+
+```ts
+@eventListener('animation:footstep') step(info) { this.playFootstep(info.clip) }
+@eventListener('animation:hit', { where: { clip: 'Heavy Attack' } }) heavyHit(info) { … }
+@onEvent('fx:Reveal') reveal() { this.door.open() }
+```
+
+See [Music](../studio/music.md) and [Dialogue](../studio/dialogue.md).
 
 ## Without decorators
 
 | Code | Does |
 |---|---|
 | `Events.emit / publish / emitAsync / emitParallel / post` | Send on a channel (`publish` returns the event, with its `results`). |
-| `Events.on(name, fn, options?)` | Listen. Returns the function that stops listening. Options: `once`, `priority`, `where`, `replay`. |
-| `Events.once / off / next / request / requestAsync` | The rest. |
+| `Events.on(name, fn, options?)` | Listen. Returns the function that stops listening. Options: `once`, `priority`, `where`, `replay`. `name` can be `'channel:*'`, or a list of names. |
+| `Events.once / off / next / request / requestAsync` | The rest. `once` and `off` take a list too. |
 | `Events.emitSticky(name, ...args)` | Send, and keep the arguments: a listener added later with `{ replay: true }` hears them at once. Use it for states such as "the level is loaded". |
 | `Events.send(name, args, { mode, to })` | Send with every option. |
-| `Events.route('animation:footstep', 'audio:step')` | Forward one channel's event to another, or to a function. |
+| `Events.route('animation:footstep', 'sfx:step')` | Forward one channel's event to another, or to a function. `'lights:*'` forwards a whole channel. |
 | `Events.channel('combat')` | A channel itself: the same methods, without the `channel:` prefix. |
 | `this.dispatchEvent(name, ...args)` | Dispatch at this node, now. `dispatchEventAsync` awaits the listeners. |
 | `this.sendEvent(name, args, options)` | Dispatch at this node with every option. |
@@ -344,6 +419,11 @@ against the engine before this event system:
 | A dispatch at a node 8 deep, with one listening ancestor | About 200 ns. A dispatch nobody listens to at any node costs the same as a broadcast. |
 | A frame of 2000 nodes, or of 200 animators | The same as before. |
 | Subscribing and unsubscribing 10,000 listeners | Faster than before. Removing a listener is O(1). |
+
+A whole-channel listener (`'lights:*'`) costs only the channel it is on, and the nodes it is on. A channel
+with none takes the same path as before, which was checked against the engine before whole-channel
+listeners. Listening to `'engine:*'` makes the engine build every one of its event payloads, so that
+one is costly.
 
 A dispatch allocates nothing of its own. The event object is made only if a listener reads
 `Events.current`, or if the caller asks for it back (`publish`, `dispatchEvent`). The results array

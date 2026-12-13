@@ -8,6 +8,11 @@ import {
   LightNode,
   LightProbeNode,
   ExposureVolumeNode,
+  ReverbZoneNode,
+  FootstepsNode,
+  FaceNode,
+  MusicNode,
+  DialogueNode,
   GIVolumeNode,
   DEFAULT_NEW_GI_PROBE_INSET,
   VolumetricFogNode,
@@ -42,10 +47,14 @@ import {
   UIButtonNode,
   UIStackNode,
   UISpacerNode,
+  UIGridNode,
+  UIScrollNode,
+  UIListNode,
   UIProgressBarNode,
   UISliderNode,
   UIToggleNode,
   UITextInputNode,
+  UIKeyCaptureNode,
   CharacterNode,
   ControllerNode,
   NavMeshNode,
@@ -60,40 +69,51 @@ import {
   ParallaxLayerNode,
   CharacterBody2DNode,
   Body2DNode,
+  LightOccluder2DNode,
   ColliderNode,
   TriggerNode,
   VehicleNode,
+  InstancedModelNode,
   LIGHT_UNIT,
   newLightOptions,
+  lightPresetsFor,
+  applyPreset,
+  JointNode,
 } from 'cleo'
 import type EventEmitter from '@cleo/app-kit/utils/eventEmitter'
 import {
-  CanvasIcon, WorldUIIcon, PanelIcon, StackIcon, SpacerIcon, TextIcon, ImageIcon,
-  ButtonIcon, ProgressIcon, SliderIcon, ToggleIcon, TextInputIcon,
+  CanvasIcon, WorldUIIcon, PanelIcon, StackIcon, SpacerIcon, GridIcon, ScrollIcon, ListIcon, TextIcon, ImageIcon,
+  ButtonIcon, ProgressIcon, SliderIcon, ToggleIcon, TextInputIcon, KeyCaptureIcon,
 } from './uiIcons'
 import {
-  CubeIcon, SphereIcon, CylinderIcon, CapsuleIcon, ConeIcon, TorusIcon, PyramidIcon,
-  QuadIcon, CircleIcon, TriangleIcon,
-  RampIcon, CornerRampIcon, StairsIcon, SpiralStairsIcon, ArchIcon, TubeIcon, HollowBoxIcon,
+  CubeIcon, RoundedCubeIcon, SphereIcon, GeodesicSphereIcon, HemisphereIcon, CylinderIcon, CapsuleIcon, ConeIcon,
+  FrustumIcon, TorusIcon, PyramidIcon, TriangularPrismIcon, HexagonalPrismIcon,
+  TetrahedronIcon, OctahedronIcon, DodecahedronIcon, IcosahedronIcon,
+  QuadIcon, CircleIcon, RingIcon, TriangleIcon,
+  RampIcon, CornerRampIcon, StairsIcon, SpiralStairsIcon, QuarterPipeIcon, ArchIcon, DoorwayIcon, WindowWallIcon,
+  CurvedWallIcon, ColumnIcon, TubeIcon, HollowBoxIcon, PipeBendIcon, LadderIcon, RailingIcon,
+  SpringIcon, TorusKnotIcon, GearIcon, StarIcon,
 } from './primitiveIcons'
 import {
   EmptyIcon, TriggerIcon, PlayerSpawnIcon, CameraIcon, CameraRigIcon, CharacterAddIcon, ControllerAddIcon,
-  DirectionalLightIcon, PointLightIcon, SpotlightIcon, AreaLightIcon, LightProbeIcon, ExposureVolumeIcon, GiVolumeIcon, VolumetricFogIcon,
+  DirectionalLightIcon, PointLightIcon, SpotlightIcon, AreaLightIcon, LightProbeIcon, ExposureVolumeIcon, ReverbZoneIcon, FootstepsIcon, FaceIcon, MusicIcon, DialogueIcon, GiVolumeIcon, VolumetricFogIcon,
   SpriteIcon, AnimatedSpriteIcon, TilemapIcon, NavMeshIcon,
   SkyboxIcon, SkyAtmosphereIcon, SkyLightIcon, CloudsIcon, LandscapeIcon, WindIcon, WeatherIcon,
-  SoundIcon, AmbientSoundIcon, DecalIcon, ParticlesIcon, ForceFieldIcon, WaterVolumeIcon, OcclusionVolumeIcon, ClothIcon, VehicleIcon,
-  SequenceIcon, Camera2DIcon, Room2DIcon, ParallaxLayerIcon, CharacterBody2DIcon, Collider2DIcon, ColliderIcon,
+  InstancedModelIcon, SoundIcon, AmbientSoundIcon, DecalIcon, ParticlesIcon, ForceFieldIcon, WaterVolumeIcon, OcclusionVolumeIcon, ClothIcon, VehicleIcon, JointIcon,
+  SequenceIcon, Camera2DIcon, Room2DIcon, ParallaxLayerIcon, CharacterBody2DIcon, Collider2DIcon, LightOccluder2DIcon, ColliderIcon,
 } from './nodeIcons'
 import { createLandscapeNode } from '../../utils/landscapeSlots'
+import { isLockedInCopy } from '../../utils/copyEditing'
 import { defaultDecalMaterial } from '../../utils/materials'
+import { DEFAULT_TWO_D_SETTINGS, type ProjectTwoDSettings } from '../options/projectSettings'
 
 // The catalog of addable node types, as data rather than closures inside AddNew: the same item is created
-// from the Add grid's click, a drop on the scene tree and a drop into the viewport, and the last two
+// from the Add palette's click, a drop on the scene tree and a drop into the viewport, and the last two
 // receive only the item's `id` through a DataTransfer.
 export const NEW_NODE_MIME = 'text/cleo-new-node';
 
 export type AddCategory = 'gameplay' | 'cameras' | 'lights' | 'audio' | 'sprites' | 'primitives' | 'complex'
-  | 'environment' | 'effects' | 'simulation' | 'uiLayout' | 'uiCore' | 'uiWidgets';
+  | 'environment' | 'effects' | 'simulation' | 'uiLayout' | 'uiCore' | 'uiWidgets' | 'uiPresets';
 
 // `doc` is the category's heading in the Add catalog docs, which is what its hover card shows. Literal
 // keys, so the docs coverage test can check each one resolves.
@@ -102,8 +122,9 @@ export const ADD_CATEGORIES: { value: AddCategory, label: string, doc: string }[
   { value: 'cameras', label: 'Cameras', doc: 'studio/scene-authoring#cameras' },
   { value: 'lights', label: 'Lights', doc: 'studio/scene-authoring#lights' },
   { value: 'audio', label: 'Audio', doc: 'studio/scene-authoring#audio' },
-  { value: 'sprites', label: 'Sprites', doc: 'studio/scene-authoring#sprites' },
-  // The values are internal; renaming one invalidates the stored cleo.addnew.category preference.
+  // 'sprites' is the 2D category (its value kept: the values are internal, and renaming one invalidates the
+  // stored cleo.addnew.category preference). In a 3D scene it holds the sprites and tilemaps 3D also draws.
+  { value: 'sprites', label: '2D', doc: 'studio/scene-authoring#2d' },
   { value: 'primitives', label: 'Primitive Geometries', doc: 'studio/scene-authoring#primitive-geometries' },
   { value: 'complex', label: 'Complex Geometries', doc: 'studio/scene-authoring#complex-geometries' },
   { value: 'environment', label: 'Environment', doc: 'studio/scene-authoring#environment' },
@@ -113,14 +134,95 @@ export const ADD_CATEGORIES: { value: AddCategory, label: string, doc: string }[
   { value: 'uiLayout', label: 'Layout', doc: 'studio/scene-authoring#ui--layout' },
   { value: 'uiCore', label: 'Elements', doc: 'studio/scene-authoring#ui--elements' },
   { value: 'uiWidgets', label: 'Widgets', doc: 'studio/scene-authoring#ui--widgets' },
+  { value: 'uiPresets', label: 'Presets', doc: 'studio/scene-authoring#ui--presets' },
 ];
 
-/** The three UI-only categories, hidden outside `ui` mode. */
-export const UI_CATEGORIES: readonly AddCategory[] = ['uiLayout', 'uiCore', 'uiWidgets'];
+/** The UI categories: the UI Elements palette's half (AddNew's `ui` scope). */
+export const UI_CATEGORIES: readonly AddCategory[] = ['uiLayout', 'uiCore', 'uiWidgets', 'uiPresets'];
 
 export interface AddContext {
   editorScene: Scene;
   eventEmitter: EventEmitter;
+  /** The view the node is added in, which decides how it is made (a sprite flat or facing the camera). Absent: the scene's own dimension. */
+  dimension?: AddDimension;
+  /** The project's 2D defaults (pixels per unit, sprite order) a 2D node is made with. Absent: Cleo's. */
+  twoD?: ProjectTwoDSettings;
+  /**
+   * The root of the document being edited: the scene's root, or a template tab's template root. A UI element added
+   * outside any root joins a Canvas under it, or a new Canvas made there. Absent: the scene's root.
+   */
+  treeRoot?: Node | null;
+  /** Whether placed template copies are locked here (copyLockApplies): a new element never joins a Canvas inside one. */
+  copiesLock?: boolean;
+}
+
+/** Which half of the Add catalog a menu offers: the scene's categories, the UI ones, or both. */
+export type AddMenuScope = 'scene' | 'ui' | 'both';
+
+/** The view an Add menu is for. A 2D view offers the 2D items and those both views share; a 3D one, all but the 2D ones. */
+export type AddDimension = '2D' | '3D';
+
+/** The dimension a node is made for: the view's, else the scene's. */
+export function addDimensionOf(ctx: Pick<AddContext, 'dimension' | 'editorScene'>): AddDimension {
+  return ctx.dimension ?? (ctx.editorScene?.dimension === '2D' ? '2D' : '3D');
+}
+
+/** How a new sprite faces: flat in a 2D scene's plane ('free'), toward the camera in a 3D one. */
+const spriteFacing = (ctx: AddContext): 'free' | 'spherical' => (addDimensionOf(ctx) === '2D' ? 'free' : 'spherical');
+
+/**
+ * A primitive or complex geometry's node: the shape with the default material (`Material.Default`, which is PBR),
+ * drawn on both sides when it is flat so it does not vanish when orbited past.
+ */
+const shapeNode = (name: string, geometry: Geometry, doubleSided = false): ModelNode =>
+  new ModelNode(name, new Model(geometry, Material.Default({}, doubleSided ? { side: 'double' } : undefined)));
+
+/** How far in front of the art a light added in a 2D view hangs (LightNode.height2D): a torch's pool a few tiles wide. */
+export const LIGHT_HEIGHT_2D = 1.5;
+
+/**
+ * A light as `ctx`'s view makes it: in 2D, the first of its 2D presets (a torch, the moon), and a point or spot light
+ * raised {@link LIGHT_HEIGHT_2D} off the art (placeAtViewCentre keeps the lift over the plane it lands on), and a
+ * directional one casting no shadows until asked to.
+ */
+function lightFor(ctx: AddContext, node: LightNode): LightNode {
+  if (addDimensionOf(ctx) !== '2D') return node;
+  const presets = lightPresetsFor(node.light, '2D');
+  if (presets !== lightPresetsFor(node.light)) applyPreset(node.light, presets, presets[0]);
+  if (node.type !== 'directional') node.height2D = LIGHT_HEIGHT_2D;
+  // A 2D sun's shadows reach across the whole view: off until asked for, as a point light's start.
+  else node.castShadows = false;
+  return node;
+}
+
+/** Whether `item` is offered in a `dimension` view (any view when none is given). */
+export function offeredIn(item: AddItem, dimension?: AddDimension): boolean {
+  return !dimension || !item.dimension || item.dimension === dimension;
+}
+
+/** The category `item` sits in, in a `dimension` view. */
+export function addItemCategory(item: AddItem, dimension?: AddDimension): AddCategory {
+  return dimension === '2D' && item.category2D ? item.category2D : item.category;
+}
+
+/**
+ * The Add catalog's categories for a menu, each with the items it offers: the UI categories for `ui`, the others
+ * for `scene`, all of them for `both`. Items `allowed` refuses (a feature the project leaves out) are dropped, and
+ * so is a category left with none.
+ */
+export function addMenuCategories(scope: AddMenuScope, allowed: (item: AddItem) => boolean = () => true,
+                                  dimension?: AddDimension): { category: (typeof ADD_CATEGORIES)[number]; items: AddItem[] }[] {
+  const categories = ADD_CATEGORIES.filter(c => scope === 'both' || UI_CATEGORIES.includes(c.value) === (scope === 'ui'));
+  // In a 2D view the 2D category leads: it is where most of a 2D scene comes from.
+  if (dimension === '2D') categories.sort((a, b) => Number(b.value === 'sprites') - Number(a.value === 'sprites'));
+  return categories
+    .map(category => ({ category, items: addItemsIn(category.value, allowed, dimension) }))
+    .filter(entry => entry.items.length > 0);
+}
+
+/** The items of `category` a menu for a `dimension` view offers (all views when none is given), that `allowed` keeps. */
+export function addItemsIn(category: AddCategory, allowed: (item: AddItem) => boolean = () => true, dimension?: AddDimension): AddItem[] {
+  return ADD_ITEMS.filter(i => addItemCategory(i, dimension) === category && offeredIn(i, dimension) && allowed(i));
 }
 
 export interface AddItem {
@@ -129,8 +231,14 @@ export interface AddItem {
   /** An inline SVG glyph. Components rather than image URLs so an icon tints with its cell's text colour. */
   icon: React.ComponentType;
   category: AddCategory;
+  /** Its category in a 2D view, when not `category` (a Trigger is a 2D scene's piece as much as a sensor). */
+  category2D?: AddCategory;
+  /** Offered only in a view of this dimension (a Collider 2D, a Landscape); absent, in both. */
+  dimension?: AddDimension;
   /** False for nodes a world position is meaningless for (sky, clouds) — a viewport drop won't place them. */
   placeable?: boolean;
+  /** Its docs entry, when it is not its label's row in its category's table (see {@link addItemDocKey}). */
+  doc?: string;
   /** Builds the node but does NOT parent it: the caller decides where it lands. */
   create(ctx: AddContext): Promise<Node>;
 }
@@ -157,7 +265,7 @@ export const ADD_ITEMS: AddItem[] = [
 
   // The reconciler adds the frustum gizmo (__debug__CameraModel) from the CameraNode itself.
   {
-    id: 'perspectiveCamera', label: 'Perspective', icon: CameraIcon, category: 'cameras',
+    id: 'perspectiveCamera', label: 'Perspective', icon: CameraIcon, category: 'cameras', dimension: '3D',
     create: async () => {
       const cameraNode = new CameraNode('camera', new Camera({ type: 'perspective' }));
       cameraNode.active = true;
@@ -165,25 +273,16 @@ export const ADD_ITEMS: AddItem[] = [
     },
   },
   {
-    id: 'orthographicCamera', label: 'Orthographic', icon: CameraIcon, category: 'cameras',
+    id: 'orthographicCamera', label: 'Orthographic', icon: CameraIcon, category: 'cameras', dimension: '3D',
     create: async () => {
       const cameraNode = new CameraNode('camera', new Camera({ type: 'orthographic' }));
       cameraNode.active = true;
       return cameraNode;
     },
   },
-  // The 2D game camera: orthographic, sized in art pixels, following a node through rooms.
-  {
-    id: 'camera2D', label: 'Camera 2D', icon: Camera2DIcon, category: 'cameras',
-    create: async () => {
-      const node = new Camera2DNode('camera 2D');
-      node.active = true;
-      return node;
-    },
-  },
   // Shipped with its camera child already attached: a rig with no camera does nothing.
   {
-    id: 'cameraRig', label: 'Camera Rig', icon: CameraRigIcon, category: 'cameras',
+    id: 'cameraRig', label: 'Camera Rig', icon: CameraRigIcon, category: 'cameras', dimension: '3D',
     create: async () => {
       const rig = new CameraRigNode('camera rig');
       const cameraNode = new CameraNode('camera', new Camera({ type: 'perspective' }));
@@ -200,7 +299,7 @@ export const ADD_ITEMS: AddItem[] = [
     // A Character authors no shape: it stands in a Collider holding its capsule, which is what physics
     // moves. Both come together, set up the way a walking character wants (mass 1, no friction, no
     // tipping; see docs/studio/physics.md#character-setup).
-    id: 'character', label: 'Character', icon: CharacterAddIcon, category: 'gameplay',
+    id: 'character', label: 'Character', icon: CharacterAddIcon, category: 'gameplay', dimension: '3D',
     create: async () => {
       const collider = new ColliderNode('character collider');
       collider.mass = 1;
@@ -235,12 +334,14 @@ export const ADD_ITEMS: AddItem[] = [
     // surfaces get baked. (The baked contours themselves are still world-space, so moving the node
     // afterwards cannot invalidate a path — it just makes the bake stale.)
     id: 'navMesh', label: 'Nav Mesh', icon: NavMeshIcon, category: 'gameplay',
-    create: async () => {
+    create: async (ctx) => {
       const node = new NavMeshNode('navigation');
       // A default box rather than the class default of unbounded. Parsing keeps unbounded so old
       // scenes are untouched, but a node you just added should show its volume and its cyan preview
       // immediately -- an "unbounded" default would make the whole feature a field nobody finds.
       node.size = [20, 10, 20];
+      // A 2D scene's navigates its platforms (a platform graph or an air grid), over a screen's worth.
+      if (ctx.editorScene?.dimension === '2D') { node.space = '2D'; node.size = [30, 17, 1]; }
       return node;
     },
   },
@@ -248,21 +349,22 @@ export const ADD_ITEMS: AddItem[] = [
   // Lights/probes get their editor icon (__editor__LightSprite / __editor__ProbeHelper) added
   // automatically by the reconciler, keyed off the node type.
   {
+    // In 2D, the moon over the whole picture: it shines into the screen as made (its forward), lighting lit art evenly.
     id: 'directionalLight', label: 'Directional', icon: DirectionalLightIcon, category: 'lights',
-    create: async () => new LightNode('directional light',
-      new DirectionalLight({ unit: LIGHT_UNIT, ...newLightOptions('directional') }), true),
+    create: async (ctx) => lightFor(ctx, new LightNode('directional light',
+      new DirectionalLight({ unit: LIGHT_UNIT, ...newLightOptions('directional') }), true)),
   },
   {
     id: 'pointLight', label: 'Point', icon: PointLightIcon, category: 'lights',
     // Photometric from the start, never the legacy `{}` (a ~9.4 million lm lamp).
-    create: async () => new LightNode('point light', new PointLight({ unit: LIGHT_UNIT, ...newLightOptions('point') })),
+    create: async (ctx) => lightFor(ctx, new LightNode('point light', new PointLight({ unit: LIGHT_UNIT, ...newLightOptions('point') }))),
   },
   {
     id: 'spotlight', label: 'Spotlight', icon: SpotlightIcon, category: 'lights',
-    create: async () => new LightNode('spot light', new Spotlight({ unit: LIGHT_UNIT, ...newLightOptions('spot') })),
+    create: async (ctx) => lightFor(ctx, new LightNode('spot light', new Spotlight({ unit: LIGHT_UNIT, ...newLightOptions('spot') }))),
   },
   {
-    id: 'areaLight', label: 'Area', icon: AreaLightIcon, category: 'lights',
+    id: 'areaLight', label: 'Area', icon: AreaLightIcon, category: 'lights', dimension: '3D',
     create: async () => {
       const node = new LightNode('area light', new AreaLight({ unit: LIGHT_UNIT, ...newLightOptions('area') }));
       // Facing down, as a ceiling panel does: it emits along its forward, and +pitch looks down.
@@ -271,112 +373,209 @@ export const ADD_ITEMS: AddItem[] = [
     },
   },
 
+  // Flat in a 2D scene's plane, turning with the node ('free'); facing the camera in a 3D one.
   {
-    id: 'sprite', label: 'Static', icon: SpriteIcon, category: 'sprites',
+    id: 'sprite', label: 'Sprite', icon: SpriteIcon, category: 'sprites',
     // No tileset yet: a fresh sprite draws nothing until one is assigned in the inspector.
-    create: async () => new SpriteNode('sprite', new Sprite(), 'spherical'),
+    create: async (ctx) => new SpriteNode('sprite', new Sprite(), spriteFacing(ctx)),
   },
   {
-    id: 'animatedSprite', label: 'Animated', icon: AnimatedSpriteIcon, category: 'sprites',
-    create: async () => new AnimatedSpriteNode('animated sprite', new Sprite(),
-      { frames: [], fps: 12, loop: true, constraints: 'spherical' }),
+    id: 'animatedSprite', label: 'Animated Sprite', icon: AnimatedSpriteIcon, category: 'sprites',
+    create: async (ctx) => new AnimatedSpriteNode('animated sprite', new Sprite(),
+      { frames: [], fps: 12, loop: true, constraints: spriteFacing(ctx) }),
   },
 
   // Primitives. Solids first, then the flat shapes, which are double-sided so they do not vanish when
-  // orbited past. Cube/Sphere/Cylinder keep their original geometry arguments and node scales; the later
-  // additions are authored at unit size with an identity transform.
+  // orbited past. Every one starts with the default material (Material.Default: PBR, roughness 0.5).
+  // Cube/Sphere/Cylinder keep their original geometry arguments and node scales; the later additions are
+  // authored at unit size with an identity transform.
   {
-    id: 'cube', label: 'Cube', icon: CubeIcon, category: 'primitives',
-    create: async () => new ModelNode('cube', new Model(Geometry.Cube(), Material.Default({}))),
+    id: 'cube', label: 'Cube', icon: CubeIcon, category: 'primitives', dimension: '3D',
+    create: async () => shapeNode('cube', Geometry.Cube()),
   },
   {
-    id: 'sphere', label: 'Sphere', icon: SphereIcon, category: 'primitives',
+    id: 'roundedCube', label: 'Rounded Cube', icon: RoundedCubeIcon, category: 'primitives', dimension: '3D',
+    create: async () => shapeNode('roundedCube', Geometry.RoundedCube(1, 1, 1, 0.1, 4)),
+  },
+  {
+    id: 'sphere', label: 'Sphere', icon: SphereIcon, category: 'primitives', dimension: '3D',
     create: async () => {
-      const sphereNode = new ModelNode('sphere', new Model(Geometry.Sphere(), Material.Default({})));
+      const sphereNode = shapeNode('sphere', Geometry.Sphere());
       sphereNode.setUniformScale(0.5);
       return sphereNode;
     },
   },
   {
-    id: 'capsule', label: 'Capsule', icon: CapsuleIcon, category: 'primitives',
-    // radius 0.25 + a 0.5 straight section = 1 unit tall overall (Capsule's height argument is the
-    // straight section only, matching Shape.Capsule).
-    create: async () => new ModelNode('capsule', new Model(Geometry.Capsule(24, 0.25, 0.5), Material.Default({}))),
+    // Near-equal triangles everywhere, where a UV sphere's crowd at its poles.
+    id: 'geodesicSphere', label: 'Geodesic Sphere', icon: GeodesicSphereIcon, category: 'primitives', dimension: '3D',
+    create: async () => shapeNode('geodesicSphere', Geometry.Icosphere(3, 0.5)),
   },
   {
-    id: 'cylinder', label: 'Cylinder', icon: CylinderIcon, category: 'primitives',
+    id: 'hemisphere', label: 'Hemisphere', icon: HemisphereIcon, category: 'primitives', dimension: '3D',
+    create: async () => shapeNode('hemisphere', Geometry.Hemisphere(32, 0.5)),
+  },
+  {
+    id: 'capsule', label: 'Capsule', icon: CapsuleIcon, category: 'primitives', dimension: '3D',
+    // radius 0.25 + a 0.5 straight section = 1 unit tall overall (Capsule's height argument is the
+    // straight section only, matching Shape.Capsule).
+    create: async () => shapeNode('capsule', Geometry.Capsule(24, 0.25, 0.5)),
+  },
+  {
+    id: 'cylinder', label: 'Cylinder', icon: CylinderIcon, category: 'primitives', dimension: '3D',
     create: async () => {
-      const cylinderNode = new ModelNode('cylinder', new Model(Geometry.Cylinder(16), Material.Default({})));
+      const cylinderNode = shapeNode('cylinder', Geometry.Cylinder(16));
       cylinderNode.setScale([0.5, 1, 0.5]);
       return cylinderNode;
     },
   },
   {
-    id: 'cone', label: 'Cone', icon: ConeIcon, category: 'primitives',
-    create: async () => new ModelNode('cone', new Model(Geometry.Cone(24, 0.5, 1), Material.Default({}))),
+    id: 'cone', label: 'Cone', icon: ConeIcon, category: 'primitives', dimension: '3D',
+    create: async () => shapeNode('cone', Geometry.Cone(24, 0.5, 1)),
   },
   {
-    id: 'torus', label: 'Torus', icon: TorusIcon, category: 'primitives',
-    create: async () => new ModelNode('torus', new Model(Geometry.Torus(32, 16, 0.35, 0.15), Material.Default({}))),
+    id: 'frustum', label: 'Frustum', icon: FrustumIcon, category: 'primitives', dimension: '3D',
+    create: async () => shapeNode('frustum', Geometry.Frustum(24, 0.25, 0.5, 1)),
   },
   {
-    id: 'pyramid', label: 'Pyramid', icon: PyramidIcon, category: 'primitives',
-    create: async () => new ModelNode('pyramid', new Model(Geometry.Pyramid(1, 1), Material.Default({}))),
+    id: 'torus', label: 'Torus', icon: TorusIcon, category: 'primitives', dimension: '3D',
+    create: async () => shapeNode('torus', Geometry.Torus(32, 16, 0.35, 0.15)),
   },
   {
-    id: 'quad', label: 'Quad', icon: QuadIcon, category: 'primitives',
-    create: async () => new ModelNode('quad', new Model(Geometry.Quad(), Material.Default({}, { side: 'double' }))),
+    id: 'pyramid', label: 'Pyramid', icon: PyramidIcon, category: 'primitives', dimension: '3D',
+    create: async () => shapeNode('pyramid', Geometry.Pyramid(1, 1)),
   },
   {
-    // A Quad with interior vertices. `Geometry.Plane` has existed and been documented for exactly this
-    // and had no caller at all, which meant the one primitive built to carry a height field was the one
-    // nobody could place. 16x16 gives 512 triangles, so it shades smoothly under per-vertex lighting.
-    id: 'plane', label: 'Plane', icon: QuadIcon, category: 'primitives',
-    create: async () => new ModelNode('plane', new Model(Geometry.Plane(2, 2, 16, 16), Material.Default({}, { side: 'double' }))),
+    // Sides 1 m long: a circumradius of 1/sqrt(3).
+    id: 'triangularPrism', label: 'Triangular Prism', icon: TriangularPrismIcon, category: 'primitives', dimension: '3D',
+    create: async () => shapeNode('triangularPrism', Geometry.Prism(3, 1 / Math.sqrt(3), 1)),
   },
   {
-    id: 'circle', label: 'Circle', icon: CircleIcon, category: 'primitives',
-    create: async () => new ModelNode('circle', new Model(Geometry.Circle(1, 32), Material.Default({}, { side: 'double' }))),
+    id: 'hexagonalPrism', label: 'Hexagonal Prism', icon: HexagonalPrismIcon, category: 'primitives', dimension: '3D',
+    create: async () => shapeNode('hexagonalPrism', Geometry.Prism(6, 0.5, 1)),
   },
   {
-    id: 'triangle', label: 'Triangle', icon: TriangleIcon, category: 'primitives',
-    create: async () => new ModelNode('triangle', new Model(Geometry.Triangle(), Material.Default({}, { side: 'double' }))),
-  },
-
-  // Complex geometries: parametric level-blockout pieces, authored at unit size with an identity transform
-  // as solid single-sided shells, so scaling the node is how one is fitted to a space. Bare ModelNodes:
-  // put one under a Collider and fit its shapes to make it solid.
-  {
-    id: 'ramp', label: 'Ramp', icon: RampIcon, category: 'complex',
-    create: async () => new ModelNode('ramp', new Model(Geometry.Ramp(1, 1, 1), Material.Default({}))),
+    id: 'tetrahedron', label: 'Tetrahedron', icon: TetrahedronIcon, category: 'primitives', dimension: '3D',
+    create: async () => shapeNode('tetrahedron', Geometry.Tetrahedron(0.5)),
   },
   {
-    id: 'cornerRamp', label: 'Corner Ramp', icon: CornerRampIcon, category: 'complex',
-    create: async () => new ModelNode('cornerRamp', new Model(Geometry.CornerRamp(1, 1, 1), Material.Default({}))),
+    id: 'octahedron', label: 'Octahedron', icon: OctahedronIcon, category: 'primitives', dimension: '3D',
+    create: async () => shapeNode('octahedron', Geometry.Octahedron(0.5)),
   },
   {
-    id: 'stairs', label: 'Stairs', icon: StairsIcon, category: 'complex',
-    create: async () => new ModelNode('stairs', new Model(Geometry.Stairs(8, 1, 1, 1), Material.Default({}))),
+    id: 'dodecahedron', label: 'Dodecahedron', icon: DodecahedronIcon, category: 'primitives', dimension: '3D',
+    create: async () => shapeNode('dodecahedron', Geometry.Dodecahedron(0.5)),
   },
   {
-    id: 'spiralStairs', label: 'Spiral Stairs', icon: SpiralStairsIcon, category: 'complex',
-    create: async () => new ModelNode('spiralStairs', new Model(Geometry.SpiralStairs(12, 0.12, 0.5, 1), Material.Default({}))),
+    id: 'icosahedron', label: 'Icosahedron', icon: IcosahedronIcon, category: 'primitives', dimension: '3D',
+    create: async () => shapeNode('icosahedron', Geometry.Icosahedron(0.5)),
   },
   {
-    id: 'arch', label: 'Arch', icon: ArchIcon, category: 'complex',
-    create: async () => new ModelNode('arch', new Model(Geometry.Arch(24, 0.5, 0.15, 0.3), Material.Default({}))),
+    id: 'quad', label: 'Quad', icon: QuadIcon, category: 'primitives', dimension: '3D',
+    create: async () => shapeNode('quad', Geometry.Quad(), true),
   },
   {
-    id: 'tube', label: 'Tube', icon: TubeIcon, category: 'complex',
-    create: async () => new ModelNode('tube', new Model(Geometry.Tube(32, 0.5, 0.35, 1), Material.Default({}))),
+    id: 'circle', label: 'Circle', icon: CircleIcon, category: 'primitives', dimension: '3D',
+    create: async () => shapeNode('circle', Geometry.Circle(1, 32), true),
   },
   {
-    id: 'hollowBox', label: 'Hollow Box', icon: HollowBoxIcon, category: 'complex',
-    create: async () => new ModelNode('hollowBox', new Model(Geometry.HollowBox(1, 1, 1, 0.1), Material.Default({}))),
+    id: 'ring', label: 'Ring', icon: RingIcon, category: 'primitives', dimension: '3D',
+    create: async () => shapeNode('ring', Geometry.Ring(1, 0.5, 32), true),
+  },
+  {
+    id: 'triangle', label: 'Triangle', icon: TriangleIcon, category: 'primitives', dimension: '3D',
+    create: async () => shapeNode('triangle', Geometry.Triangle(), true),
   },
 
+  // Many copies of one model, placed by hand and drawn instanced (features/instancedModels): made empty, its card
+  // picks the model and places the copies.
   {
-    id: 'skybox', label: 'Skybox', icon: SkyboxIcon, category: 'environment', placeable: false,
+    id: 'instancedModel', label: 'Instanced Model', icon: InstancedModelIcon, category: 'complex', dimension: '3D',
+    create: async () => new InstancedModelNode('Instanced Model'),
+  },
+
+  // Complex geometries: parametric level-blockout pieces and a few decorative shapes, authored at unit size
+  // with an identity transform as solid single-sided shells, so scaling the node is how one is fitted to a
+  // space. Bare ModelNodes: put one under a Collider and fit its shapes to make it solid.
+  {
+    id: 'ramp', label: 'Ramp', icon: RampIcon, category: 'complex', dimension: '3D',
+    create: async () => shapeNode('ramp', Geometry.Ramp(1, 1, 1)),
+  },
+  {
+    id: 'cornerRamp', label: 'Corner Ramp', icon: CornerRampIcon, category: 'complex', dimension: '3D',
+    create: async () => shapeNode('cornerRamp', Geometry.CornerRamp(1, 1, 1)),
+  },
+  {
+    id: 'stairs', label: 'Stairs', icon: StairsIcon, category: 'complex', dimension: '3D',
+    create: async () => shapeNode('stairs', Geometry.Stairs(8, 1, 1, 1)),
+  },
+  {
+    id: 'spiralStairs', label: 'Spiral Stairs', icon: SpiralStairsIcon, category: 'complex', dimension: '3D',
+    create: async () => shapeNode('spiralStairs', Geometry.SpiralStairs(12, 0.12, 0.5, 1)),
+  },
+  {
+    // 1 m wide and deep, 0.8 m tall: a 0.8 m curve under a 0.2 m deck.
+    id: 'quarterPipe', label: 'Quarter Pipe', icon: QuarterPipeIcon, category: 'complex', dimension: '3D',
+    create: async () => shapeNode('quarterPipe', Geometry.QuarterPipe(16, 1, 0.8, 0.2)),
+  },
+  {
+    id: 'arch', label: 'Arch', icon: ArchIcon, category: 'complex', dimension: '3D',
+    create: async () => shapeNode('arch', Geometry.Arch(24, 0.5, 0.15, 0.3)),
+  },
+  {
+    id: 'doorway', label: 'Doorway', icon: DoorwayIcon, category: 'complex', dimension: '3D',
+    create: async () => shapeNode('doorway', Geometry.Wall(1, 1, 0.1, { width: 0.4, height: 0.8, bottom: 0 })),
+  },
+  {
+    id: 'windowWall', label: 'Window Wall', icon: WindowWallIcon, category: 'complex', dimension: '3D',
+    create: async () => shapeNode('windowWall', Geometry.Wall(1, 1, 0.1, { width: 0.5, height: 0.4, bottom: 0.35 })),
+  },
+  {
+    id: 'curvedWall', label: 'Curved Wall', icon: CurvedWallIcon, category: 'complex', dimension: '3D',
+    create: async () => shapeNode('curvedWall', Geometry.CurvedWall(16, 1, 0.1, 1)),
+  },
+  {
+    id: 'column', label: 'Column', icon: ColumnIcon, category: 'complex', dimension: '3D',
+    create: async () => shapeNode('column', Geometry.Column(16, 0.15, 1, 0.1, 0.4)),
+  },
+  {
+    id: 'hollowBox', label: 'Hollow Box', icon: HollowBoxIcon, category: 'complex', dimension: '3D',
+    create: async () => shapeNode('hollowBox', Geometry.HollowBox(1, 1, 1, 0.1)),
+  },
+  {
+    id: 'tube', label: 'Tube', icon: TubeIcon, category: 'complex', dimension: '3D',
+    create: async () => shapeNode('tube', Geometry.Tube(32, 0.5, 0.35, 1)),
+  },
+  {
+    id: 'pipeBend', label: 'Pipe Bend', icon: PipeBendIcon, category: 'complex', dimension: '3D',
+    create: async () => shapeNode('pipeBend', Geometry.PipeBend(16, 16, 0.5, 0.15)),
+  },
+  {
+    id: 'ladder', label: 'Ladder', icon: LadderIcon, category: 'complex', dimension: '3D',
+    create: async () => shapeNode('ladder', Geometry.Ladder(6, 0.5, 1, 0.05, 0.05)),
+  },
+  {
+    id: 'railing', label: 'Railing', icon: RailingIcon, category: 'complex', dimension: '3D',
+    create: async () => shapeNode('railing', Geometry.Railing(3, 1, 1, 0.06, 0.06)),
+  },
+  {
+    id: 'spring', label: 'Spring', icon: SpringIcon, category: 'complex', dimension: '3D',
+    create: async () => shapeNode('spring', Geometry.Spring(4, 0.35, 0.05, 1)),
+  },
+  {
+    id: 'torusKnot', label: 'Torus Knot', icon: TorusKnotIcon, category: 'complex', dimension: '3D',
+    create: async () => shapeNode('torusKnot', Geometry.TorusKnot(128, 12, 0.35, 0.08)),
+  },
+  {
+    id: 'gear', label: 'Gear', icon: GearIcon, category: 'complex', dimension: '3D',
+    create: async () => shapeNode('gear', Geometry.Gear(12, 0.5, 0.4, 0.2, 0.1)),
+  },
+  {
+    id: 'star', label: 'Star', icon: StarIcon, category: 'complex', dimension: '3D',
+    create: async () => shapeNode('star', Geometry.Star(5, 0.5, 0.2, 0.2)),
+  },
+
+  {
+    id: 'skybox', label: 'Skybox', icon: SkyboxIcon, category: 'environment', dimension: '3D', placeable: false,
     create: async (ctx) => {
       removeExistingSky(ctx, 'skybox');
       const imgSrc = await import('../../images/null.png');
@@ -389,14 +588,14 @@ export const ADD_ITEMS: AddItem[] = [
     },
   },
   {
-    id: 'skyAtmosphere', label: 'Sky Atmosphere', icon: SkyAtmosphereIcon, category: 'environment', placeable: false,
+    id: 'skyAtmosphere', label: 'Sky Atmosphere', icon: SkyAtmosphereIcon, category: 'environment', dimension: '3D', placeable: false,
     create: async (ctx) => {
       removeExistingSky(ctx, 'skyAtmosphere');
       return new SkyAtmosphereNode('sky atmosphere');
     },
   },
   {
-    id: 'lightProbe', label: 'Light Probe', icon: LightProbeIcon, category: 'environment',
+    id: 'lightProbe', label: 'Light Probe', icon: LightProbeIcon, category: 'environment', dimension: '3D',
     // New probes get a bounded influence volume out of the box; probes from legacy scenes
     // deserialize size [0,0,0] = unbounded (whole scene).
     create: async () => new LightProbeNode('light probe', { size: [10, 10, 10] }),
@@ -405,20 +604,20 @@ export const ADD_ITEMS: AddItem[] = [
     // A region with its own exposure: while the camera is inside, its overrides replace the scene's
     // exposure settings (feathered at the faces). Placeable: it is a volume, like the probe. Starts
     // overriding nothing, so dropping one changes nothing until a field or preset is picked.
-    id: 'exposureVolume', label: 'Exposure Volume', icon: ExposureVolumeIcon, category: 'environment',
+    id: 'exposureVolume', label: 'Exposure Volume', icon: ExposureVolumeIcon, category: 'environment', dimension: '3D',
     create: async () => new ExposureVolumeNode('exposure volume', { size: [10, 10, 10] }),
   },
   {
     // A box of irradiance probes that light what is inside it with the light bounced off the scene round
     // them, relit as the sun and lights change. Placeable, sized with the box gizmo's face handles; starts
     // at 2 m spacing.
-    id: 'giVolume', label: 'GI Volume', icon: GiVolumeIcon, category: 'environment',
+    id: 'giVolume', label: 'GI Volume', icon: GiVolumeIcon, category: 'environment', dimension: '3D',
     create: async () => new GIVolumeNode('GI volume', { size: [10, 4, 10], probeCounts: [6, 3, 6], probeInset: DEFAULT_NEW_GI_PROBE_INSET }),
   },
   {
     // A bank of fog the sun, the torches and the sky light scatter into (the renderer's froxel fog).
     // Placeable, like the probe: a box centred on the node, adjusted with the box gizmo's face handles.
-    id: 'volumetricFog', label: 'Volumetric Fog', icon: VolumetricFogIcon, category: 'environment',
+    id: 'volumetricFog', label: 'Volumetric Fog', icon: VolumetricFogIcon, category: 'environment', dimension: '3D',
     create: async () => new VolumetricFogNode('volumetric fog', { size: [20, 6, 20] }),
   },
   {
@@ -428,7 +627,7 @@ export const ADD_ITEMS: AddItem[] = [
     //
     // Starts with a placeholder PBR material rather than none: a decal with no material projects plain
     // white, which reads as broken, and MaterialSlot's "Create Material" builds the asset from this one.
-    id: 'decal', label: 'Decal', icon: DecalIcon, category: 'effects',
+    id: 'decal', label: 'Decal', icon: DecalIcon, category: 'effects', dimension: '3D',
     create: async () => new DecalNode('decal', { size: [2, 1, 2], material: defaultDecalMaterial() }),
   },
   {
@@ -442,11 +641,11 @@ export const ADD_ITEMS: AddItem[] = [
     // An occlusion volume: what lies wholly inside the box is not rendered while the box cannot be seen
     // (graphics/occlusion/occlusionVolumes.ts). Fitted to a room's interior, inside its walls, it skips
     // the room's contents whenever you cannot see into it. Placeable: it is a volume.
-    id: 'occlusionVolume', label: 'Occlusion Volume', icon: OcclusionVolumeIcon, category: 'environment',
+    id: 'occlusionVolume', label: 'Occlusion Volume', icon: OcclusionVolumeIcon, category: 'environment', dimension: '3D',
     create: async () => new OcclusionVolumeNode('occlusion volume', [4, 3, 4]),
   },
   {
-    id: 'forceField', label: 'Force Field', icon: ForceFieldIcon, category: 'effects',
+    id: 'forceField', label: 'Force Field', icon: ForceFieldIcon, category: 'effects', dimension: '3D',
     create: async () => new ForceFieldNode('force field', { kind: 'vortex', shape: 'sphere' }),
   },
   // Two menu entries, ONE node class, exactly like the three lights above: ambient and spatial differ in
@@ -456,22 +655,52 @@ export const ADD_ITEMS: AddItem[] = [
     create: async () => new SoundNode('sound', { mode: 'spatial' }),
   },
   {
-    // Heard at a constant level wherever the listener is, so its world position means nothing and a
-    // viewport drop must not try to place it.
-    id: 'ambientSound', label: 'Ambient Sound', icon: AmbientSoundIcon, category: 'audio', placeable: false,
-    create: async () => new SoundNode('ambient sound', { mode: 'ambient' }),
+    // Heard unplaced, at a constant level, within its area: a box placed where it drops and sized with the box
+    // gizmo's face handles, like a reverb zone. Its Area card can make it the whole scene's (music, UI).
+    id: 'ambientSound', label: 'Ambient Sound', icon: AmbientSoundIcon, category: 'audio',
+    create: async () => new SoundNode('ambient sound', { mode: 'ambient', area: { size: [10, 4, 10], blendDistance: 2 } }),
+  },
+  {
+    // A place's reverb: while the listener is inside the box, the environment rings as the zone says. Placeable and
+    // sized with the box gizmo's face handles, like an exposure volume; starts as a room.
+    id: 'reverbZone', label: 'Reverb Zone', icon: ReverbZoneIcon, category: 'audio',
+    create: async () => new ReverbZoneNode('reverb zone', { size: [10, 4, 10], preset: 'room' }),
+  },
+  {
+    // A character's face: put under the character (its root), it drives the morphs and face bones of every model
+    // under it as one face, by name, and blinks and looks. Not placed: where it sits in the tree is what counts.
+    id: 'face', label: 'Face', icon: FaceIcon, category: 'gameplay', dimension: '3D', placeable: false,
+    create: async () => new FaceNode('Face'),
+  },
+  {
+    // Steps that sound like the ground: put under a character (at its feet), it plays the surface stood on at each
+    // `footstep` clip marker. Placed where it drops, like any node; it belongs inside a character.
+    id: 'footsteps', label: 'Footsteps', icon: FootstepsIcon, category: 'audio', dimension: '3D',
+    create: async () => new FootstepsNode('footsteps'),
+  },
+  {
+    // Adaptive music: plays a piece of music (a .music asset, picked in its card) on the audio clock, moving between sections on
+    // the beat or the bar. Not placed: it is heard everywhere, through its stems' buses.
+    id: 'music', label: 'Music', icon: MusicIcon, category: 'audio', placeable: false,
+    create: async () => new MusicNode('music'),
+  },
+  {
+    // Dialogue: plays a conversation (a .dialogue asset, picked in its card) a line at a time, each voice at its
+    // speaker's node, captioned. Placed where it drops: a spatial line without a speaker node comes from here.
+    id: 'dialogue', label: 'Dialogue', icon: DialogueIcon, category: 'audio',
+    create: async () => new DialogueNode('dialogue'),
   },
   {
     // Scene-wide, so unplaceable — unlike a light probe, which has a volume.
-    id: 'skyLight', label: 'Sky Light', icon: SkyLightIcon, category: 'lights', placeable: false,
+    id: 'skyLight', label: 'Sky Light', icon: SkyLightIcon, category: 'lights', dimension: '3D', placeable: false,
     create: async () => new SkyLightNode('sky light'),
   },
   {
-    id: 'volumetricClouds', label: 'Clouds', icon: CloudsIcon, category: 'environment', placeable: false,
+    id: 'volumetricClouds', label: 'Clouds', icon: CloudsIcon, category: 'environment', dimension: '3D', placeable: false,
     create: async () => new VolumetricCloudsNode('volumetric clouds'),
   },
   {
-    id: 'landscape', label: 'Landscape', icon: LandscapeIcon, category: 'environment', placeable: false,
+    id: 'landscape', label: 'Landscape', icon: LandscapeIcon, category: 'environment', dimension: '3D', placeable: false,
     // Not placeable: a terrain spans +/-size/2 around its own origin, so dropping one at an arbitrary
     // raycast point (possibly mid-air) is worse than putting it at 0.
     // Arrives with its ground slot, so the Layers panel opens on a slot list rather than an empty one.
@@ -481,17 +710,48 @@ export const ADD_ITEMS: AddItem[] = [
     id: 'tilemap', label: 'Tilemap', icon: TilemapIcon, category: 'sprites',
     // One default layer, or there is nothing to paint on and the layers panel opens empty. Unit cells:
     // they line up with the 2D camera's default extents, and a tileset's pixel size is world-independent.
-    create: async () => {
+    // In a 2D scene only 2D bodies walk on it, so it builds no 3D colliders, and its sprites order as the
+    // project's 2D settings say (a side view on top of the tiles, a top-down one by their feet).
+    create: async (ctx) => {
       const tilemap = new Tilemap({ kind: 'orthogonal', cellWidth: 1, cellHeight: 1 });
       tilemap.addLayer({ name: 'Ground' });
+      if (addDimensionOf(ctx) === '2D') {
+        tilemap.colliders3D = false;
+        tilemap.entitySort = (ctx.twoD ?? DEFAULT_TWO_D_SETTINGS).spriteOrder === 'topDown' ? 'y' : 'none';
+      }
       return new TilemapNode('tilemap', tilemap);
     },
   },
-
-  // A 2D character body (walk or fly locomotion, driven by a Controller). Its colliders and triggers are
-  // the Simulation category's.
+  // The 2D game camera: orthographic, sized in the project's art pixels, following a node through rooms.
   {
-    id: 'characterBody2D', label: 'Character Body 2D', icon: CharacterBody2DIcon, category: 'sprites',
+    id: 'camera2D', label: 'Camera 2D', icon: Camera2DIcon, category: 'sprites', dimension: '2D',
+    create: async (ctx) => {
+      const node = new Camera2DNode('camera 2D');
+      node.pixelsPerUnit = (ctx.twoD ?? DEFAULT_TWO_D_SETTINGS).pixelsPerUnit;
+      node.active = true;
+      return node;
+    },
+  },
+  // One screen of a 2D world, which a Camera 2D keeps its view inside: 30 x 17 units, a 480 x 270 view of
+  // 16 px tiles.
+  {
+    id: 'room2D', label: 'Room', icon: Room2DIcon, category: 'sprites', dimension: '2D',
+    create: async () => new Room2DNode('room', [30, 17]),
+  },
+  // A backdrop that moves with part of the camera's travel and tiles sideways. No image yet: one is
+  // assigned in the inspector, as a sprite's.
+  {
+    id: 'parallaxLayer', label: 'Parallax Layer', icon: ParallaxLayerIcon, category: 'sprites', dimension: '2D',
+    create: async () => {
+      const node = new ParallaxLayerNode('parallax layer', new Sprite({ sortingOrder: -10 }));
+      node.setPosition([0, 0, -1]);
+      return node;
+    },
+  },
+
+  // A 2D character body (walk or fly locomotion, driven by a Controller). The Collider 2D and the Trigger follow it.
+  {
+    id: 'characterBody2D', label: 'Character Body 2D', icon: CharacterBody2DIcon, category: 'sprites', dimension: '2D',
     create: async () => new CharacterBody2DNode('character body 2D'),
   },
 
@@ -499,7 +759,7 @@ export const ADD_ITEMS: AddItem[] = [
   {
     // A rigid body: a static 1 m box until it is given mass and its shapes are fitted. What goes under it
     // moves with it, so a crate's model is its child, and a Character stands in one holding its capsule.
-    id: 'collider', label: 'Collider', icon: ColliderIcon, category: 'simulation',
+    id: 'collider', label: 'Collider', icon: ColliderIcon, category: 'simulation', dimension: '3D',
     create: async () => {
       const collider = new ColliderNode('collider');
       collider.shapes = [{ type: 'box', width: 1, height: 1, depth: 1, offset: [0, 0, 0], rotation: [0, 0, 0] }];
@@ -508,13 +768,18 @@ export const ADD_ITEMS: AddItem[] = [
   },
   {
     // A 2D box collider: static, or falling with mass onto the tilemaps and other colliders.
-    id: 'body2D', label: 'Collider 2D', icon: Collider2DIcon, category: 'simulation',
+    id: 'body2D', label: 'Collider 2D', icon: Collider2DIcon, category: 'sprites', dimension: '2D',
     create: async () => new Body2DNode('collider 2D', [2, 0.5]),
+  },
+  {
+    // A shape that blocks 2D lights that Cast Shadows: a wall's, a pillar's, a ledge's outline (Collider 2D's shapes).
+    id: 'lightOccluder2D', label: 'Light Occluder 2D', icon: LightOccluder2DIcon, category: 'sprites', dimension: '2D',
+    create: async () => new LightOccluder2DNode('light occluder 2D', [2, 1]),
   },
   {
     // A sensor: a 1 m sphere in a 3D scene, a 1 x 1 box in a 2D one (the node is the same; the scene's
     // dimension decides which it acts as).
-    id: 'trigger', label: 'Trigger', icon: TriggerIcon, category: 'simulation',
+    id: 'trigger', label: 'Trigger', icon: TriggerIcon, category: 'simulation', category2D: 'sprites',
     create: async () => {
       const trigger = new TriggerNode('trigger');
       trigger.shapes = [{ type: 'sphere', radius: 1, offset: [0, 0, 0], rotation: [0, 0, 0] }];
@@ -525,7 +790,7 @@ export const ADD_ITEMS: AddItem[] = [
   {
     // One body of water: a lake to start with, its type (river, lake, ocean, pool) chosen in the inspector.
     // Everything dynamic in it floats by its mass, and a river joins other Water nodes by naming them.
-    id: 'waterVolume', label: 'Water Volume', icon: WaterVolumeIcon, category: 'simulation',
+    id: 'waterVolume', label: 'Water Volume', icon: WaterVolumeIcon, category: 'simulation', dimension: '3D',
     create: async () => {
       const water = new WaterVolumeNode('water', { waterType: 'lake' })
       water.applyPreset('lake')
@@ -534,19 +799,19 @@ export const ADD_ITEMS: AddItem[] = [
   },
   {
     // Scene-wide, so unplaceable. Plants only sway where their material asks for it.
-    id: 'wind', label: 'Wind', icon: WindIcon, category: 'simulation', placeable: false,
+    id: 'wind', label: 'Wind', icon: WindIcon, category: 'simulation', dimension: '3D', placeable: false,
     create: async () => new WindNode('wind'),
   },
   {
     // Placeable, like the fog: a box of rain or snow centred on the node, adjusted with the box gizmo's face
     // handles. The landscape and foliage materials inside it answer it.
-    id: 'weather', label: 'Weather', icon: WeatherIcon, category: 'simulation',
+    id: 'weather', label: 'Weather', icon: WeatherIcon, category: 'simulation', dimension: '3D',
     create: async () => new WeatherNode('weather', { size: [40, 20, 40] }),
   },
   {
     // A chassis to build on: a 1200 kg box Collider holding an empty Vehicle. No meshes, no wheels, no power:
     // wheels and the drive are added from the Vehicle's Properties, the meshes are yours (docs/studio/vehicles.md).
-    id: 'vehicle', label: 'Vehicle', icon: VehicleIcon, category: 'simulation',
+    id: 'vehicle', label: 'Vehicle', icon: VehicleIcon, category: 'simulation', dimension: '3D',
     create: async () => {
       const chassis = new ColliderNode('vehicle')
       chassis.mass = 1200
@@ -559,25 +824,15 @@ export const ADD_ITEMS: AddItem[] = [
     },
   },
   {
+    // A joint, put under the selected node's Collider (the body it moves): a Hinge to the world, its axis the node's
+    // +X, until its Type and Connected to say otherwise (docs/studio/joints.md).
+    id: 'joint', label: 'Joint', icon: JointIcon, category: 'simulation', dimension: '3D',
+    create: async () => new JointNode('joint'),
+  },
+  {
     // A banner held along its top edge. Under a character it becomes a cape (Ride On: Chest).
-    id: 'cloth', label: 'Cloth', icon: ClothIcon, category: 'simulation',
+    id: 'cloth', label: 'Cloth', icon: ClothIcon, category: 'simulation', dimension: '3D',
     create: async () => new ClothNode('cloth'),
-  },
-  // One screen of a 2D world, which a Camera 2D keeps its view inside: 30 x 17 units, a 480 x 270 view of
-  // 16 px tiles.
-  {
-    id: 'room2D', label: 'Room', icon: Room2DIcon, category: 'sprites',
-    create: async () => new Room2DNode('room', [30, 17]),
-  },
-  // A backdrop that moves with part of the camera's travel and tiles sideways. No image yet: one is
-  // assigned in the inspector, as a sprite's.
-  {
-    id: 'parallaxLayer', label: 'Parallax Layer', icon: ParallaxLayerIcon, category: 'sprites',
-    create: async () => {
-      const node = new ParallaxLayerNode('parallax layer', new Sprite({ sortingOrder: -10 }));
-      node.setPosition([0, 0, -1]);
-      return node;
-    },
   },
 
   // --- UI ---------------------------------------------------------------------------------------
@@ -607,6 +862,18 @@ export const ADD_ITEMS: AddItem[] = [
   {
     id: 'uiSpacer', label: 'Spacer', icon: SpacerIcon, category: 'uiLayout', placeable: false,
     create: async () => new UISpacerNode('spacer'),
+  },
+  {
+    id: 'uiGrid', label: 'Grid', icon: GridIcon, category: 'uiLayout', placeable: false,
+    create: async () => new UIGridNode('grid'),
+  },
+  {
+    id: 'uiScroll', label: 'Scroll', icon: ScrollIcon, category: 'uiLayout', placeable: false,
+    create: async () => new UIScrollNode('scroll'),
+  },
+  {
+    id: 'uiList', label: 'List', icon: ListIcon, category: 'uiLayout', placeable: false,
+    create: async () => new UIListNode('list'),
   },
 
   {
@@ -643,36 +910,189 @@ export const ADD_ITEMS: AddItem[] = [
     id: 'uiTextInput', label: 'Text Input', icon: TextInputIcon, category: 'uiWidgets', placeable: false,
     create: async () => new UITextInputNode('text input'),
   },
+  {
+    id: 'uiKeyCapture', label: 'Key Capture', icon: KeyCaptureIcon, category: 'uiWidgets', placeable: false,
+    create: async () => new UIKeyCaptureNode('key capture'),
+  },
+
+  // Presets: small trees of the pieces above, laid out and named, to start from rather than build.
+  {
+    id: 'uiMenu', label: 'Menu Screen', icon: CanvasIcon, category: 'uiPresets', placeable: false,
+    create: async () => menuScreenPreset(),
+  },
+  {
+    id: 'uiDialog', label: 'Dialog', icon: PanelIcon, category: 'uiPresets', placeable: false,
+    create: async () => dialogPreset(),
+  },
+  {
+    id: 'uiLabelSlider', label: 'Labelled Slider', icon: SliderIcon, category: 'uiPresets', placeable: false,
+    create: async () => labelledPreset('volume', 'Volume', new UISliderNode('slider')),
+  },
+  {
+    id: 'uiLabelToggle', label: 'Labelled Toggle', icon: ToggleIcon, category: 'uiPresets', placeable: false,
+    create: async () => labelledPreset('option', 'Option', new UIToggleNode('toggle')),
+  },
+  {
+    id: 'uiLabelBar', label: 'Labelled Bar', icon: ProgressIcon, category: 'uiPresets', placeable: false,
+    create: async () => labelledBarPreset(),
+  },
 ];
+
+const textOf = (name: string, text: string, size = 20): UITextNode => {
+  const t = new UITextNode(name)
+  t.text = text
+  t.fontSize = size
+  return t
+}
+
+const buttonOf = (name: string, label: string): UIButtonNode => {
+  const b = new UIButtonNode(name)
+  b.label = label
+  b.setRect(0, 0, 240, 48)
+  return b
+}
+
+/**
+ * A menu to open with `UI.screens.push`: a Canvas set up as a screen that pauses the game and closes on Cancel,
+ * hidden until pushed, holding a dimmed backdrop and a centred panel with a title and three buttons in a Column.
+ */
+export function menuScreenPreset(): UIRootNode {
+  const root = new UIRootNode('Menu', 'screen')
+  root.pausesGame = true
+  root.closeOnCancel = true
+  root.initialFocus = 'Resume'
+  root.visible = false
+  const backdrop = new UIPanelNode('Backdrop')
+  backdrop.stretch()
+  backdrop.tint = [0, 0, 0, 0.55]
+  const panel = new UIPanelNode('Panel')
+  panel.setAnchor(0.5, 0.5)
+  panel.setRect(-180, -170, 360, 340)
+  panel.borderRadius = 12
+  const column = new UIStackNode('Items', 'column')
+  column.stretch(24, 24, 24, 24)
+  column.gap = 16
+  column.align = 'stretch'
+  const title = textOf('Title', 'Paused', 32)
+  title.setRect(0, 0, 312, 48)
+  column.addChild(title)
+  for (const [name, label] of [['Resume', 'Resume'], ['Options', 'Options'], ['Quit', 'Quit']] as const) column.addChild(buttonOf(name, label))
+  panel.addChild(column)
+  root.addChild(backdrop)
+  root.addChild(panel)
+  return root
+}
+
+/** A centred panel with a message and an OK and a Cancel button in a Row. */
+export function dialogPreset(): UIPanelNode {
+  const panel = new UIPanelNode('Dialog')
+  panel.setAnchor(0.5, 0.5)
+  panel.setRect(-240, -110, 480, 220)
+  panel.borderRadius = 12
+  const message = textOf('Message', 'Are you sure?', 22)
+  message.anchorMin = [0, 0]
+  message.anchorMax = [1, 0]
+  message.offsetMin = [24, 24]
+  message.offsetMax = [-24, 120]
+  message.wrap = true
+  const row = new UIStackNode('Buttons', 'row')
+  row.anchorMin = [0, 1]
+  row.anchorMax = [1, 1]
+  row.offsetMin = [24, -72]
+  row.offsetMax = [-24, -24]
+  row.gap = 16
+  row.justify = 'end'
+  const ok = buttonOf('OK', 'OK')
+  ok.setRect(0, 0, 140, 48)
+  const cancel = buttonOf('Cancel', 'Cancel')
+  cancel.setRect(0, 0, 140, 48)
+  row.addChild(cancel)
+  row.addChild(ok)
+  panel.addChild(message)
+  panel.addChild(row)
+  return panel
+}
+
+/** A Row with a label on the left and a control filling the rest. */
+export function labelledPreset(name: string, label: string, control: UINode): UIStackNode {
+  const row = new UIStackNode(name, 'row')
+  row.setRect(0, 0, 420, 40)
+  row.gap = 12
+  row.align = 'center'
+  const text = textOf('Label', label, 18)
+  text.align = 'left'
+  text.setRect(0, 0, 140, 40)
+  control.setRect(0, 0, 268, 24)
+  row.addChild(text)
+  row.addChild(control)
+  return row
+}
+
+/** A progress bar with its label over it: health, stamina, a loading bar. */
+export function labelledBarPreset(): UIProgressBarNode {
+  const bar = new UIProgressBarNode('health')
+  bar.setRect(0, 0, 300, 28)
+  bar.value = 0.75
+  bar.borderRadius = 6
+  const label = textOf('Label', 'Health', 16)
+  label.stretch()
+  bar.addChild(label)
+  return bar
+}
+
+/**
+ * The docs entry an Add button's hover card shows: its label's row in its category's table under "The Add catalog"
+ * (docs/studio/scene-authoring.md), e.g. `studio/scene-authoring#lights::Point`. tests/docTooltips.test.ts checks
+ * every item's resolves.
+ */
+export function addItemDocKey(item: AddItem): string {
+  if (item.doc) return item.doc;
+  const category = ADD_CATEGORIES.find(c => c.value === item.category);
+  return `${category?.doc ?? 'studio/scene-authoring#the-add-catalog'}::${item.label}`;
+}
 
 export function findAddItem(id: string): AddItem | undefined {
   return ADD_ITEMS.find(item => item.id === id);
 }
 
+/** Whether `node` is `top` or below it. */
+function isUnder(node: Node, top: Node): boolean {
+  for (let n: Node | null = node; n; n = n.parent) if (n === top) return true;
+  return false;
+}
+
 /**
  * Where a UI element should actually be parented.
  * Only a {@link UIRootNode} subtree is resolved by the layout pass, so a UI item dropped outside one is
- * retargeted to the scene's first root, creating one if the scene has none. Applied inside `addItemTo` so
- * the Add-grid click and both drop paths inherit it.
+ * retargeted to the first screen Canvas of the document being edited, creating one if there is none. Applied inside
+ * `addItemTo` so the palette's click, the Add menus and both drop paths inherit it.
+ * Not a world-space Canvas (a health bar over a character), not one nested in other UI, not one inside a locked
+ * placed copy, and in a template tab only the template's own.
  * A root itself is exempt: nesting a Canvas under another Canvas is meaningful.
  */
-function resolveUIParent(item: AddItem, parent: Node, ctx: AddContext, created: Node): Node {
+export function resolveUIParent(parent: Node, ctx: AddContext, created: Node): Node {
   if (!(created instanceof UINode)) return parent;
   if (created instanceof UIRootNode) return parent;
   if (parent instanceof UINode) return parent;
 
-  const existing = ctx.editorScene.uiRoots.values().next().value;
-  if (existing) return existing;
+  const top = ctx.treeRoot ?? ctx.editorScene.root;
+  for (const root of ctx.editorScene.uiRoots) {
+    if (root.space !== 'screen' || !root.isTopLevelRoot || !isUnder(root, top)) continue;
+    if (ctx.copiesLock && isLockedInCopy(root)) continue;
+    return root;
+  }
 
   const root = new UIRootNode('UI', 'screen');
-  ctx.editorScene.root.addChild(root);
+  top.addChild(root);
   return root;
 }
 
 /** Create the item, parent it under `parent` and select it. Returns the new node. */
 export async function addItemTo(item: AddItem, parent: Node, ctx: AddContext): Promise<Node> {
   const node = await item.create(ctx);
-  resolveUIParent(item, parent, ctx, node).addChild(node); // Node.addChild emits SCENE_CHANGED itself
+  // A Joint moves the body of the Collider it is under: added to a node inside one, it goes under that Collider.
+  const target = node instanceof JointNode ? (parent.collider ?? parent) : resolveUIParent(parent, ctx, node);
+  target.addChild(node); // Node.addChild emits SCENE_CHANGED itself
   // A Character (a Vehicle) comes in its Collider: the Character (the Vehicle) is what you go on to set up.
   const setUp = node.character ?? node.children.find(c => c.nodeType === 'vehicle') ?? node;
   ctx.eventEmitter.emit('SELECT_NODE', setUp.id);

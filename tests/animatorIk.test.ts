@@ -696,7 +696,7 @@ describe('Animator — foot IK, both legs alike', () => {
         expect(kneeR[0]).toBeCloseTo(0.2, 5);
     });
 
-    it('drops the pelvis through a rotated non-joint wrapper above the hips (a Mixamo Armature)', () => {
+    it('drops the pelvis through a rotated non-joint wrapper above the hips (an exported Armature)', () => {
         // Armature: Z-up to Y-up (-90 deg about X). The hips undo the rotation, so the model-space pose is the
         // same skeleton as every other test. The drop used to be written in the WRAPPER's frame, which turned
         // "down" into "forward": the pelvis never lowered and the foot over the lower ground hung straight.

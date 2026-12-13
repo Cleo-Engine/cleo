@@ -11,7 +11,7 @@ import { setDevice } from '../src/graphics/rhi/deviceHandle';
  *
  * Worth its own file because a fourth shading model is the case every fallthrough in this codebase was
  * written against. `Material.serialize` ends in `else { type: 'blinn_phong', ... }` and `Material.parse`
- * ends in `else { Material.Default(...) }`, so a type with no branch of its own does not fail — it is
+ * ends in `else { Material.BlinnPhong(...) }`, so a type with no branch of its own does not fail — it is
  * silently REWRITTEN, dropping every property it had and stamping a different type into the saved file.
  * The `type` assertions below are the ones that catch that; the property assertions only catch typos.
  *
@@ -64,7 +64,7 @@ const FULL = {
 describe('a Cel material survives serialize -> parse', () => {
     it('comes back as cel, not as blinn_phong', () => {
         // THE assertion. Everything else in this file passes even when the serialize fallthrough has
-        // swallowed the material, because Material.Default happens to store several of the same keys.
+        // swallowed the material, because Material.BlinnPhong happens to store several of the same keys.
         const back = Material.parse(Material.Cel(FULL as any).serialize());
         expect(back.type).toBe('cel');
     });

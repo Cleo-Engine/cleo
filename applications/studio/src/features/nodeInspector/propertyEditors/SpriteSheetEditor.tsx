@@ -6,8 +6,9 @@ import TilesetSlot, { tilesetAssetOf } from './TilesetSlot';
 import SpriteAppearance from './SpriteAppearance';
 import SpriteClipsSection from './SpriteClipsSection';
 import TileGrid from '../../tileset/TileGrid';
+import { tileCount } from '../../../utils/tilesets';
 import { useCleoEngine } from '../../EngineContext';
-import { PropertyTable, PropertyRow, Field, Section, NumberInput, TextInput, Toggle, Select, Hint, Button, DocScope } from '@cleo/app-kit/ui';
+import { PropertyTable, PropertyRow, Field, Section, NumberInput, TextInput, Toggle, Select, Hint, Button, DocScope, ICON_CATEGORY_TEXT } from '@cleo/app-kit/ui';
 import { SpriteIcon } from '../sectionIcons';
 import { token } from '@cleo/app-kit/utils/cssTokens';
 
@@ -70,7 +71,7 @@ export default function SpriteSheetEditor() {
   // node only when it yields something usable.
   const applyFramesText = (text: string) => {
     setFramesText(text);
-    const max = asset ? asset.columns * asset.rows : Infinity;
+    const max = asset ? tileCount(asset) : Infinity;
     const parsed = text.split(',').map(t => parseInt(t.trim(), 10)).filter(n => !isNaN(n) && n >= 0 && n < max);
     node.frames = parsed;
     setFrames(parsed);
@@ -84,7 +85,7 @@ export default function SpriteSheetEditor() {
 
       <SpriteClipsSection node={node} />
 
-      <Collapsable title='Animated Sprite' icon={<SpriteIcon />} persistKey='animatedSprite'>
+      <Collapsable title='Animated Sprite' icon={<SpriteIcon />} iconClassName={ICON_CATEGORY_TEXT.twoD} persistKey='animatedSprite'>
         <div className='w-full p-2'>
           <Field label='Frames from'>
             <Select value={frameSource} onChange={(e) => {

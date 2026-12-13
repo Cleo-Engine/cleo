@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ColliderNode, TriggerNode, Node, PHYSICS_SURFACE_PRESETS, hullFromPositions, Logger } from 'cleo'
+import { ColliderNode, TriggerNode, Node, PHYSICS_SURFACE_PRESETS, Logger } from 'cleo'
 import type { HullQuality } from 'cleo'
 import { useCleoEngine } from '../../EngineContext';
 import type { ShapeDescription } from '../../engineContextTypes';
@@ -10,14 +10,15 @@ import {
   clampShape, convertShape, duplicateShape, fitShapeToPoints, indexAfterMove, moveShape, newRowKey, reconcileRowKeys,
   removeShapeAt, shapeRowTitle, tidyShape, type PrimitiveShapeType,
 } from './shapeListOps';
-import { collectHullPositions, hasFitMesh, hullSourceTree, meshBounds, meshPositions, shapeFitSource } from '../../../utils/editorHelpers';
+import { hasFitMesh, hullSourceTree, meshBounds, meshPositions, shapeFitSource } from '../../../utils/editorHelpers';
 import { hullSourcesFor, includedMeshes, type HullSourceEntry } from '../../../utils/hullSources';
+import { DEFAULT_HULL_QUALITY, buildConvexShape } from '../../../utils/hullShapes';
 import { HullMeshPicker, hullMeshCount } from './HullMeshPicker';
 import {
   COLLISION_SHAPE_FRAME, COLLISION_SHAPES_EDITED, remapCollisionShapeSelection, selectedCollisionShape,
   setCollisionShapeSelection, useCollisionShapeSelection, type CollisionChannel,
 } from '../../gizmo/collisionSelection';
-import { Field, Toggle, Button, PresetMenu, PropertyRow, PropertyTable, Section, Hint, SegmentedControl, DocScope, DocHover, useDocEntry, cn, labelClass } from '@cleo/app-kit/ui'
+import { Field, Toggle, Button, PresetMenu, PropertyRow, PropertyTable, Section, Hint, SegmentedControl, DocScope, DocHover, useDocEntry, cn, labelClass, ICON_CATEGORY_TEXT } from '@cleo/app-kit/ui'
 import { PhysicsIcon, ShapeIcon } from '../sectionIcons'
 import DeclaredSections from '../../properties/DeclaredSections'
 
@@ -151,19 +152,9 @@ function useShapeList(owner: ColliderNode | TriggerNode, channel: CollisionChann
     select(shapes.length);
   };
 
-  // Hull vertices are baked into the descriptor (and so into the scene) rather than rebuilt on load.
-  // They come back centred on their own centroid, which becomes the shape's starting offset. The meshes
-  // it is built from are kept with it (`sources`), so a new Definition rebuilds it from the same ones.
-  const buildHull = (quality: HullQuality, sources?: string[]): ShapeDescription | null => {
-    if (sources && sources.length === 0) return null;
-    const positions = collectHullPositions(source, owner, sources);
-    const hull = positions ? hullFromPositions(positions, quality) : null;
-    if (!hull) return null;
-    return {
-      type: 'convex', quality, vertices: hull.vertices, faces: hull.faces, offset: hull.center, rotation: [0, 0, 0], v: 5,
-      ...(sources ? { sources: [...sources] } : {}),
-    };
-  };
+  // See buildConvexShape: baked vertices round the hull's centroid, and the meshes it covers kept with it.
+  const buildHull = (quality: HullQuality, sources?: string[]): ShapeDescription | null =>
+    buildConvexShape(source, owner, quality, sources);
 
   return {
     shapes,
@@ -213,7 +204,7 @@ function useShapeList(owner: ColliderNode | TriggerNode, channel: CollisionChann
  * move or removal, so a field being typed into is never handed to the shape that slid into its place.
  */
 const ShapeTools = (api: ShapeListApi) => {
-  const [quality, setQuality] = useState<HullQuality>('medium');
+  const [quality, setQuality] = useState<HullQuality>(DEFAULT_HULL_QUALITY);
   const [degenerate, setDegenerate] = useState(false);
   // The meshes a new hull takes: all of them until some are unticked (so meshes added later are in too).
   const [picked, setPicked] = useState<ReadonlySet<string> | null>(null);
@@ -297,7 +288,7 @@ const ShapeTools = (api: ShapeListApi) => {
 
 /** A Collider: the rigid body, its layers, and its shapes. */
 export function ColliderEditor({ node }: { node: ColliderNode }) {
-  const { eventEmitter } = useCleoEngine();
+  const { eventEmitter, surfaces } = useCleoEngine();
   const changed = usePhysicsNode(node);
   const list = useShapeList(node, 'body', changed);
   const set = <K extends keyof ColliderNode>(key: K, value: ColliderNode[K]) => { node[key] = value; changed(); };
@@ -305,10 +296,16 @@ export function ColliderEditor({ node }: { node: ColliderNode }) {
 
   return (
     <DocScope page='studio/physics'>
-      <Collapsable title='Collider' icon={<PhysicsIcon />} badge={node.shapes.length || undefined} persistKey='node.collider' defaultOpen
+      <Collapsable title='Collider' icon={<PhysicsIcon />} iconClassName={ICON_CATEGORY_TEXT.physics} badge={node.shapes.length || undefined} persistKey='node.collider' defaultOpen
         right={<PresetMenu label='Surface' presets={PHYSICS_SURFACE_PRESETS}
           title='What the body is made of — friction and bounce only'
-          onApply={(p) => { Object.assign(node, p.options); changed(); }} />}>
+          onApply={(p) => {
+            Object.assign(node, p.options);
+            // A sound surface of the same name ("Wood", "Metal") comes with it, when the project has one.
+            const sound = surfaces.find(s => s.name.toLowerCase() === p.label.toLowerCase() || s.name.toLowerCase() === p.id.toLowerCase());
+            if (sound) node.surface = sound.id;
+            changed();
+          }} />}>
         <div className='w-full p-2'>
           {character
             ? <Hint className='mb-2'>The Character under it walks this body: give it a capsule, and freeze its rotation.</Hint>
@@ -341,7 +338,7 @@ export function TriggerEditor({ node }: { node: TriggerNode }) {
   // Documented as one node in both dimensions, on the physics page (a 2D trigger's box there too).
   return (
     <DocScope page='studio/physics'>
-      <Collapsable title='Trigger' icon={<ShapeIcon />} badge={!is2D && node.shapes.length || undefined} persistKey='node.trigger' defaultOpen>
+      <Collapsable title='Trigger' icon={<ShapeIcon />} iconClassName={ICON_CATEGORY_TEXT.physics} badge={!is2D && node.shapes.length || undefined} persistKey='node.trigger' defaultOpen>
         <div className='w-full p-2'>
           <DeclaredSections node={node} onChange={() => eventEmitter.emit('PHYSICS_CHANGED')} />
           {!is2D && <div className='mt-2'><ShapeTools {...list} /></div>}

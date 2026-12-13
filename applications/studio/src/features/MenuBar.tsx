@@ -1,6 +1,8 @@
-import { useEffect, useRef, useState } from "react";
-import { Logger, isDefaultInputMap } from "cleo";
-import { isDefaultProjectSettings, resolveAppId, resolveSaveFolder, publishGraphicsOf } from "./options/projectSettings";
+import { useEffect, useReducer, useRef, useState } from "react";
+import { GIZMO_HIDDEN_MODES } from './viewport/viewportClick';
+import type { EditorMode } from './engineContextTypes';
+import { Logger, isDefaultInputMap, isDefaultAudioProjectSettings } from "cleo";
+import { isDefaultProjectSettings, resolveAppId, resolveSaveFolder, publishGraphicsOf, twoDOf } from "./options/projectSettings";
 import { gameIconFiles, type GameIconFiles } from "./publish/gameIcons";
 import { splashFiles, type SplashFiles } from "./publish/splashFiles";
 import { useCleoEngine, KIND_LABEL } from "./EngineContext";
@@ -8,6 +10,7 @@ import { useVfs } from "./assets/VfsContext";
 import { buildMultiSceneGameData, PublishCanceledError } from "./publish/buildMultiSceneGameData";
 import { readBackendPreference } from '@cleo/app-kit/renderer/backendPreference';
 import { publishWeb, publishDesktop, isDesktop } from "./publish/publishClient";
+import { collectPublishedAssetIds, creditsText, sourceCredits } from "./assetSources/credits";
 import FolderStatusChip from "./projectFolder/FolderStatusChip";
 import { openFolderDialog, openProjectInCodeEditor, showProjectFolder } from "./projectFolder/folderActions";
 import { folderSession } from "./projectFolder/folderSession";
@@ -28,7 +31,19 @@ import ModeSelector from "./ModeSelector";
 import { UndoGlyph, RedoGlyph } from "./UndoButtons";
 import { useHistory } from "./HistoryContext";
 import { useSceneNodeActions } from "./sceneInspector/useSceneNodeActions";
-import { actionTargets } from "./sceneInspector/panelSelection";
+import { actionTargets, selectSet } from "./sceneInspector/panelSelection";
+import { canStepSelection, stepSelection } from "./sceneInspector/selectionHistory";
+import { chordLabel, matchesKey, useKeyBindings } from "./keymap/studioKeymap";
+import CommandPalette, { commandsFromMenu, type PaletteCommand } from "./commandPalette/CommandPalette";
+import { modeToolCommands } from "./commandPalette/modeToolCommands";
+import { ADD_CATEGORIES, ADD_ITEMS, addItemCategory, addItemTo, offeredIn } from "./sceneInspector/addCatalog";
+import { noteAdded } from "./sceneInspector/addPrefs";
+import { placeAtViewCentre } from "./viewportPlacement";
+import { useSelection } from "./SelectionContext";
+import { editorPrefsStore, useEditorPrefs } from "./options/editorPrefs";
+import { setOptionsPage } from "@cleo/app-kit/ui/OptionsShell";
+import { isTextEntryEvent } from "cleo";
+import { shortcutsFor } from './docs/shortcutSections';
 import { ACTIVE_TINT, AboutDialog, AppMenuBar, BookIcon, Button, LogoButton, MenuItem, ShortcutsDialog, UpdateButton, UpdateIcon, UpdateStatusLine, WhatsThisIcon, cn, type MenuSpec } from "@cleo/app-kit/ui";
 import { checkForUpdates, getUpdaterBridge, productVersion, setUpdatePanelOpen, useUpdaterState } from "@cleo/app-kit/platform/desktopUpdater";
 import { toast } from "@cleo/app-kit/feedback/toastStore";
@@ -40,9 +55,19 @@ import {
   SpinnerIcon, CheckIcon, AlertIcon, LayoutIcon, ReloadIcon,
   PlayGlyph, SimulateGlyph, PauseGlyph, StopGlyph, RestartGlyph, PlayWindowIcon, PlayEditorIcon,
   FrameIcon, DeleteIcon, KeyboardIcon, InfoIcon, WebIcon, DesktopIcon, InstallerIcon, FeaturesIcon, AddonsIcon,
+  SavedViewsIcon, ScreenshotIcon,
 } from "./topbarIcons";
+import {
+  SCREENSHOT_SIZES, screenshotBlocked, screenshotSizeFor, setScreenshotHeight, takeHighFidelityScreenshot,
+  useScreenshotHeight, useScreenshotRunning,
+} from "./viewport/highFidelityScreenshot";
+import { clearBookmarks, listBookmarks, recallView, saveView, subscribeBookmarks, viewScopeKey } from "./viewport/cameraBookmarks";
 import ProjectFeaturesModal from "./projectFeatures/ProjectFeaturesModal";
+import { featureOfAddItem, featureOfMode, useProjectFeatures } from "./projectFeatures/featureUi";
+import { copyLockApplies } from "../utils/copyEditing";
 import FeatureCheckModal from "./projectFeatures/FeatureCheckModal";
+import PublishSettingsModal from "./publish/PublishSettingsModal";
+import type { PublishTarget } from "./publish/publishChecks";
 import MultiplayerModal from "./playWindow/MultiplayerModal";
 import type { FeatureUsage } from "./publish/featureUsage";
 import { iconFor } from "./assets/assetKinds";
@@ -97,10 +122,33 @@ function Transport({ title, disabled, active, accent, activeClass, onClick, pair
 const LOGO = `${import.meta.env.BASE_URL}brand/logo.png`;
 
 export default function MenuBar() {
-  const { instance, editorScene, scripts, scriptAssets, startPlay, startSimulate, stopPlay, pausePlay, buildWindowPlayData, editorMode, saveActiveTab, saveAll, dirtyTabs, activeTab, savingState, eventEmitter: eventEmitter, sceneList, mainSceneId, openSceneId, materials, terrainMaterials, templates, models, animationFields, animations, rigs, tilesets, aiBrains, particleSystems, sequences, animControllers, boneMasks, poseAssets, audioSources, soundSamples, images, textures, sceneDimension, inputMap, scriptPaths, projectSettings, setProjectSettings, createScene, selectedNode, isPlayMode, isSceneReady } = useCleoEngine();
+  const { instance, editorScene, setEditorMode, scripts, scriptAssets, startPlay, startSimulate, stopPlay, pausePlay, buildWindowPlayData, editorMode, editingTemplate, saveActiveTab, saveAll, dirtyTabs, activeTab, savingState, eventEmitter: eventEmitter, sceneList, mainSceneId, openSceneId, materials, terrainMaterials, templates, models, animationFields, animations, rigs, tilesets, aiBrains, particleSystems, sequences, surfaces, faces, musicAssets, dialogueAssets, spriteAnimAssets, animControllers, boneMasks, poseAssets, audioSources, soundSamples, images, textures, sceneDimension, viewDimension, inputMap, audioSettings, scriptPaths, projectSettings, setProjectSettings, createScene, selectedNode, isPlayMode, isSceneReady } = useCleoEngine();
   const history = useHistory();
+  // What the project's features allow (Project ▸ Features): the palette offers no mode or node of one left out.
+  const features = useProjectFeatures();
   // View ▸ Frame Selected, and the F key (installed here, once).
-  const { canFrame, frameSelected } = useFrameSelected(true);
+  const { canFrame, frameSelected, canFrameAll, frameEverything } = useFrameSelected(true);
+  // View ▸ Saved Views: the camera views kept with Ctrl+1..9 for the open scene or template (viewport/cameraBookmarks).
+  const [, bumpViews] = useReducer((n: number) => n + 1, 0);
+  useEffect(() => subscribeBookmarks(bumpViews), []);
+  const viewScope = viewScopeKey(editingTemplate, activeTab.id, openSceneId);
+  const canViews = !!viewScope && !isPlayMode && (editorMode === 'scene' || editorMode === 'template');
+  const keptViews = viewScope ? listBookmarks(viewScope) : [];
+  // View ▸ High-Fidelity Screenshot (viewport/highFidelityScreenshot.ts): the pane being edited, at the size picked.
+  // Scene mode only: the scene tab's, or a template tab's ('template' is its Scene mode).
+  const screenshotHeight = useScreenshotHeight();
+  const screenshotRunning = useScreenshotRunning();
+  const screenshotMode = editorMode === 'scene' || editorMode === 'template';
+  const screenshotWhy = !screenshotMode ? 'Only in Scene mode'
+    : screenshotRunning ? 'A screenshot is being taken'
+    : screenshotBlocked({ engine: instance, scene: editorScene, isPlayMode });
+  const screenshotDims = (height: number) => screenshotSizeFor(instance, editorScene, height);
+  const shotSize = screenshotDims(screenshotHeight);
+  const takeScreenshot = () => {
+    if (!instance || !screenshotMode) return;
+    const sceneName = activeTab.kind === 'scene' ? sceneList.find(s => s.id === openSceneId)?.name ?? activeTab.title : activeTab.title;
+    void takeHighFidelityScreenshot({ engine: instance, scene: editorScene, name: sceneName, height: screenshotHeight, isPlayMode });
+  };
   // Edit's node rows (Duplicate, Copy, Paste, Group, Swap with parent), and their shortcuts away from the Scene panel
   // (which takes its own, on its own selection): in the viewport, or with nothing focused.
   const nodeActions = useSceneNodeActions();
@@ -108,12 +156,33 @@ export default function MenuBar() {
   nodeActionsRef.current = nodeActions;
   const selectedRef = useRef(selectedNode);
   selectedRef.current = selectedNode;
+  // The menus' shortcut labels follow Options ▸ Studio ▸ Keyboard.
+  useKeyBindings();
+  const { setGizmoMode, setGizmoSpace } = useSelection();
+  const prefs = useEditorPrefs();
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  /** Previous (-1) or next (+1) selection, skipping ones whose nodes are gone. */
+  const stepSelectionRef = useRef((_direction: -1 | 1) => {});
+  stepSelectionRef.current = (direction) => {
+    if (isPlayMode) return;
+    stepSelection(direction, id => !!editorScene?.getNodeById(id), entry => selectSet(eventEmitter, entry.ids, entry.primary));
+  };
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.defaultPrevented) return;
+      // The command palette answers anywhere but in a field (the code editor keeps its own).
+      if (!isTextEntryEvent(e) && matchesKey(e, 'commandPalette')) { e.preventDefault(); setPaletteOpen(true); return; }
       const active = document.activeElement as HTMLElement | null;
-      const free = !active || active === document.body || !!active.closest('[data-node-shortcuts]');
+      // A click in the viewport leaves the keyboard with its dock panel's focusable wrapper (dockview's render
+      // overlay), which holds the viewport's [data-node-shortcuts] root: that counts as the viewport.
+      const free = !active || active === document.body || !!active.closest('[data-node-shortcuts]')
+        || (active.classList.contains('dv-render-overlay') && !!active.querySelector('[data-node-shortcuts]'));
       if (!free) return;
+      if (!isTextEntryEvent(e) && (matchesKey(e, 'selectionBack') || matchesKey(e, 'selectionForward'))) {
+        e.preventDefault();
+        stepSelectionRef.current(matchesKey(e, 'selectionBack') ? -1 : 1);
+        return;
+      }
       nodeActionsRef.current.handleShortcut(e, actionTargets(selectedRef.current));
     };
     window.addEventListener('keydown', onKey);
@@ -145,7 +214,7 @@ export default function MenuBar() {
   const renderSettings = () => instance?.renderer.getRenderSettings();
   // Import/export/publish are project-level and stay tied to the scene: they act on the whole project, so a
   // library tab (template, (terrain-)material, mesh, script) has nothing for them to operate on.
-  const libEdit = editorMode === 'template' || editorMode === 'material' || editorMode === 'terrainMaterial'
+  const libEdit = editingTemplate || editorMode === 'material' || editorMode === 'terrainMaterial'
     || editorMode === 'model' || editorMode === 'script';
   const saving = savingState === 'saving';
   // Save targets whatever the active tab edits; Save All sweeps the rest. An animation tab has no asset —
@@ -188,9 +257,10 @@ export default function MenuBar() {
   const projectMeta = () => ({ version: 2 as const, mainSceneId, openSceneId, scenes: sceneList });
   // The input map travels only when it differs from the default — see BundleLibraries.inputMap.
   // The image and texture records travel too, so names, settings and pack specs survive (bundle.ts).
-  const libraries = () => ({ materials, terrainMaterials, templates, models, scripts: scriptAssets, animationFields, animations, rigs, tilesets, aiBrains, particleSystems, sequences, animControllers, boneMasks, poseAssets, audioSources, soundSamples, images, textures,
+  const libraries = () => ({ materials, terrainMaterials, templates, models, scripts: scriptAssets, animationFields, animations, rigs, tilesets, aiBrains, particleSystems, sequences, surfaces, faces, musicAssets, dialogueAssets, spriteAnimAssets, animControllers, boneMasks, poseAssets, audioSources, soundSamples, images, textures,
     inputMap: isDefaultInputMap(inputMap) ? null : inputMap,
-    projectSettings: isDefaultProjectSettings(projectSettings) ? null : projectSettings });
+    projectSettings: isDefaultProjectSettings(projectSettings) ? null : projectSettings,
+    audioSettings: isDefaultAudioProjectSettings(audioSettings) ? null : audioSettings });
 
   // Export the entire project — every scene, all asset libraries, the folder layout (VFS) and texture
   // payloads — as project.cleoproj.zip: a full, portable replica of the workspace. Assembled off-thread.
@@ -265,7 +335,7 @@ export default function MenuBar() {
   // (script obfuscation, asset packing, zipping), which runs in the project worker.
   const runPublish = async (
     title: string,
-    ship: (data: any, icons: GameIconFiles | null, splash: SplashFiles) => Promise<string>,
+    ship: (data: any, icons: GameIconFiles | null, splash: SplashFiles, onProgress: (detail: string) => void, credits: string) => Promise<string>,
   ) => {
     setPublishing(title);
     const task = startTask({ title, steps: ['Serializing scene', 'Building & writing files'] });
@@ -300,7 +370,7 @@ export default function MenuBar() {
           // the game itself needs no library, the copies ride inside the scenes. `sequences` does the same for
           // a closed scene's cinematics.
           libs: { materials, models, templates, terrainMaterials, scripts: scriptAssets, tilesets, aiBrains, animations, rigs,
-            animControllers, boneMasks, poseAssets, animationFields, particleSystems, sequences },
+            animControllers, boneMasks, poseAssets, animationFields, particleSystems, sequences, surfaces, faces, musicAssets, dialogueAssets, spriteAnimAssets },
           scriptAssets,
           // Script modules: each script's project path, so the build ships what the scripts import.
           scriptPaths,
@@ -308,6 +378,7 @@ export default function MenuBar() {
           settings: renderSettings(),
           // Written once at the top level of the build, never inside a scene: bindings are project-wide.
           input: inputMap,
+          audio: audioSettings,
           // Engine runtime + window options (Options ▸ Engine / Project ▸ General), into `config`.
           projectSettings,
           // What this session drew, so the published game can build those pipelines up front. The more of
@@ -341,7 +412,12 @@ export default function MenuBar() {
         // and version in Cleo's look, or the project's, and the images it shows.
         const splash = await splashFiles(projectSettings, game, textures);
         for (const warning of splash.warnings) Logger.warn(warning, 'Publish');
-        message = await ship(data, icon.files, splash.files);
+        // CREDITS.txt: who made the downloaded assets the built game names, and their licenses (assetSources/credits.ts).
+        // Read from the game data itself, before the packer turns it into game.bin.
+        const libs = { models, materials, textures };
+        const credits = creditsText(sourceCredits(libs, collectPublishedAssetIds(data, libs)), game);
+        // The build says what it is on (compressing textures can take a while the first time), under this step.
+        message = await ship(data, icon.files, splash.files, detail => task.setStep(1, { status: 'running', detail }), credits);
       } catch (e: any) {
         task.setStep(1, { status: 'failed', error: String(e?.message ?? e) });
         throw e;
@@ -360,16 +436,37 @@ export default function MenuBar() {
   // The game's name: Options ▸ Project ▸ Published game ▸ Title, else the project name. A native publish
   // saves into a folder of this name; the browser download is a slug of it.
   const gameName = projectSettings.publish.title.trim() || projectName.trim();
-  const onPublishWeb = () => runPublish('Publishing web build',
-    (data, icons, splash) => publishWeb(data, gameName || undefined, { icons, splash }));
-
-  const onPublishDesktop = (installer: boolean) =>
-    runPublish(installer ? 'Publishing desktop installer' : 'Publishing desktop build',
-      (data, icons, splash) => publishDesktop(data, {
-        installer, name: gameName || undefined, window: projectSettings.publish,
+  const publishTo = (target: PublishTarget) => target === 'web'
+    ? runPublish('Publishing web build',
+      (data, icons, splash, onProgress, credits) => publishWeb(data, gameName || undefined, { icons, splash, onProgress, credits }))
+    : runPublish(target === 'installer' ? 'Publishing desktop installer' : 'Publishing desktop build',
+      (data, icons, splash, onProgress, credits) => publishDesktop(data, {
+        installer: target === 'installer', name: gameName || undefined, window: projectSettings.publish,
         savesFolder: resolveSaveFolder(projectSettings, projectName),
         appId: data.game?.appId, version: data.game?.version,
-      }, { icons, splash }));
+      }, { icons, splash, onProgress, credits }));
+
+  // Every publish opens on its settings first (publish/PublishSettingsModal.tsx): the Published game options, checked,
+  // for the developer to accept or stop. Accepting builds from the NEXT render (publishGo), so the build reads the
+  // settings as the window left them (a title typed there names the game), not as they were when the menu was clicked.
+  const [publishAsk, setPublishAsk] = useState<PublishTarget | null>(null);
+  const [publishGo, setPublishGo] = useState<PublishTarget | null>(null);
+  useEffect(() => {
+    if (!publishGo) return;
+    setPublishGo(null);
+    void publishTo(publishGo);
+  }, [publishGo]); // eslint-disable-line react-hooks/exhaustive-deps -- this render's publishTo is the point
+  // The agent's project {section:"publish", build} opens the same window, for the user to accept or stop.
+  useEffect(() => {
+    const onAgent = (e: Event) => {
+      const target = (e as CustomEvent<{ target: PublishTarget }>).detail?.target;
+      if (target === 'web' || target === 'desktop' || target === 'installer') setPublishAsk(target);
+    };
+    window.addEventListener('cleo:agent-publish', onAgent);
+    return () => window.removeEventListener('cleo:agent-publish', onAgent);
+  }, []);
+  const onPublishWeb = () => setPublishAsk('web');
+  const onPublishDesktop = (installer: boolean) => setPublishAsk(installer ? 'installer' : 'desktop');
 
   // Play in window. The window opens inside this click (a web popup needs its user activation) and the
   // build follows; pressed while a window game runs, Play resumes it or brings its window forward.
@@ -450,8 +547,11 @@ export default function MenuBar() {
         { kind: 'item', label: `Save All${dirtyCount > 0 ? ` (${dirtyCount})` : ''}`, icon: <SaveIcon />, shortcut: 'Ctrl+Shift+S',
           title: 'Save every asset with unsaved changes', disabled: saving || dirtyCount === 0, onSelect: () => void saveAll() },
         { kind: 'separator' },
-        { kind: 'item', label: 'New Scene', icon: <img src={iconFor('scene')} className='h-3.5 w-3.5' alt='' draggable={false} />,
-          title: 'Create a new scene asset', disabled: !stopped, onSelect: () => void createScene() },
+        { kind: 'item', label: 'New 3D Scene', icon: <img src={iconFor('scene')} className='h-3.5 w-3.5' alt='' draggable={false} />,
+          title: 'Create a new 3D scene asset: a sun to light it, the free-fly view', disabled: !stopped, onSelect: () => void createScene(undefined, '3D') },
+        // A 2D project's scene: a Camera 2D at the project's pixels per unit, drawn as 2D from the first frame.
+        ...(features.isOn('world2d') ? [{ kind: 'item' as const, label: 'New 2D Scene', icon: <img src={iconFor('scene')} className='h-3.5 w-3.5' alt='' draggable={false} />,
+          title: "Create a new 2D scene asset: a Camera 2D at the project's pixels per unit, the 2D view", disabled: !stopped, onSelect: () => void createScene(undefined, '2D') }] : []),
       ],
     },
     {
@@ -463,17 +563,65 @@ export default function MenuBar() {
         { kind: 'separator' },
         ...nodeActions.editMenuEntries(),
         { kind: 'separator' },
-        { kind: 'item', label: 'Delete', icon: <DeleteIcon />, shortcut: 'Del', title: 'Delete the selected node',
+        { kind: 'item', label: 'Delete', icon: <DeleteIcon />, shortcut: chordLabel('delete'), title: 'Delete the selected node',
           disabled: !selectedNode || isPlayMode, onSelect: () => eventEmitter.emit('DELETE_SELECTED') },
+        { kind: 'separator' },
+        { kind: 'item', label: 'Previous Selection', shortcut: chordLabel('selectionBack'), title: 'Select again what was selected before',
+          disabled: isPlayMode || !canStepSelection(-1), onSelect: () => stepSelectionRef.current(-1) },
+        { kind: 'item', label: 'Next Selection', shortcut: chordLabel('selectionForward'), title: 'Forward again, after Previous Selection',
+          disabled: isPlayMode || !canStepSelection(1), onSelect: () => stepSelectionRef.current(1) },
       ],
     },
     {
       id: 'view', label: 'View', items: [
-        { kind: 'item', label: 'Frame Selected', icon: <FrameIcon />, shortcut: 'F',
+        { kind: 'item', label: 'Command Palette…', shortcut: chordLabel('commandPalette'),
+          title: 'Find any command, action or node to add by typing part of its name', onSelect: () => setPaletteOpen(true) },
+        { kind: 'separator' },
+        { kind: 'item', label: 'Frame Selected', icon: <FrameIcon />, shortcut: chordLabel('frame'),
           title: 'Bring the selected node to the middle of the view being edited, keeping the camera\'s direction',
           disabled: !canFrame, onSelect: frameSelected },
+        { kind: 'item', label: 'Frame All', icon: <FrameIcon />, shortcut: chordLabel('frameAll'),
+          title: 'Bring everything in the scene into the view being edited, keeping the camera\'s direction',
+          disabled: !canFrameAll, onSelect: frameEverything },
+        { kind: 'submenu', label: 'Saved Views', icon: <SavedViewsIcon />, disabled: !canViews,
+          title: canViews ? 'The Studio camera views kept for this scene or template' : 'Open a scene or template, and stop playing',
+          items: [
+            ...(keptViews.length
+              ? keptViews.map(n => ({
+                kind: 'item' as const, label: `View ${n}`, shortcut: String(n),
+                title: `Glide the Studio camera to view ${n}`, onSelect: () => { recallView(instance, viewScope, n); },
+              }))
+              : [{ kind: 'item' as const, label: 'No saved views', disabled: true,
+                title: 'Ctrl+1..9 in the viewport keeps the camera\'s view under that digit', onSelect: () => {} }]),
+            { kind: 'separator' as const },
+            { kind: 'submenu' as const, label: 'Save Current View', title: 'Keep the Studio camera\'s view under a digit',
+              items: [1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => ({
+                kind: 'item' as const, label: `View ${n}`, shortcut: `Ctrl+${n}`, checked: keptViews.includes(n),
+                title: keptViews.includes(n) ? `Keep this view as view ${n}, in place of the one kept there` : `Keep this view as view ${n}`,
+                onSelect: () => { saveView(instance, viewScope, n); },
+              })) },
+            { kind: 'item' as const, label: 'Clear Saved Views', danger: true, disabled: !keptViews.length,
+              title: 'Forget every view kept for this scene or template',
+              onSelect: () => { if (viewScope) clearBookmarks(viewScope); } },
+          ] },
         { kind: 'separator' },
-        { kind: 'item', label: 'Reset Layout', icon: <LayoutIcon />, title: 'Restore the default panel layout',
+        { kind: 'item', label: `High-Fidelity Screenshot (${shotSize.width} × ${shotSize.height})`, icon: <ScreenshotIcon />,
+          title: screenshotWhy ?? 'Render the view being edited at the highest quality the renderer has, every effect at its most rays and steps, and save it as a PNG',
+          disabled: !!screenshotWhy, onSelect: takeScreenshot },
+        { kind: 'submenu', label: 'Screenshot Size', icon: <ScreenshotIcon />, disabled: !screenshotMode,
+          title: screenshotMode ? "How large High-Fidelity Screenshot renders, in the view's own shape" : 'Only in Scene mode',
+          items: SCREENSHOT_SIZES.map(s => {
+            const dims = screenshotDims(s.height);
+            return {
+              kind: 'item' as const, label: `${s.label} (${dims.width} × ${dims.height})`, checked: s.height === screenshotHeight,
+              disabled: !dims.fits,
+              title: dims.fits ? `Take screenshots at ${dims.width} × ${dims.height}` : 'Larger than this GPU can render in one picture',
+              onSelect: () => setScreenshotHeight(s.height),
+            };
+          }) },
+        { kind: 'separator' },
+        { kind: 'item', label: 'Reset Layout', icon: <LayoutIcon />,
+          title: 'Restore the default panel layout of the mode being edited. Every other mode keeps its own',
           disabled: !stopped, onSelect: () => eventEmitter.emit('RESET_DOCK_LAYOUT') },
         // The desktop app has no Ctrl+R (app-kit/desktop/main.js): a stray press threw the page away. A browser
         // has its own reload, so the item is the desktop's.
@@ -538,6 +686,77 @@ export default function MenuBar() {
     },
   ];
 
+  /** What the command palette offers, built as it opens: the menus, the selection's actions, the Add catalog, switches. */
+  const paletteCommands = (): PaletteCommand[] => {
+    const out: PaletteCommand[] = [];
+    for (const m of menus) out.push(...commandsFromMenu(m.label, m.items));
+    // The selected node first: it is the one the menu's rows act on alone (and what Align lines the others up with).
+    const targets = actionTargets(selectedNode);
+    const ordered = selectedNode ? [selectedNode, ...targets.filter(id => id !== selectedNode)] : targets;
+    if (ordered.length && !isPlayMode) out.push(...commandsFromMenu('Selection', nodeActions.nodeEntries(ordered)));
+    const editing = !isPlayMode && (editorMode === 'scene' || editorMode === 'template');
+    const root = nodeActions.treeRoot;
+    if (editing && root && editorScene) {
+      const selected = selectedNode ? editorScene.getNodeById(selectedNode) : null;
+      const parent = selected ?? root;
+      // What the Add palette offers in this view: no 3D-only node in the 2D view, nor 2D-only in the 3D one.
+      for (const item of ADD_ITEMS) {
+        if (!features.isOn(featureOfAddItem(item.id)) || !offeredIn(item, viewDimension)) continue;
+        const category = ADD_CATEGORIES.find(c => c.value === addItemCategory(item, viewDimension))?.label ?? 'Add';
+        out.push({
+          id: `add/${item.id}`, label: item.label, path: `Add ▸ ${category}`,
+          title: `A new ${item.label} under "${parent === root ? 'the root' : parent.name}"`,
+          run: () => {
+            void addItemTo(item, parent, { editorScene, eventEmitter, treeRoot: root, copiesLock: copyLockApplies(editorMode, editingTemplate),
+                                           dimension: viewDimension, twoD: twoDOf(projectSettings) })
+              .then(node => { noteAdded(item.id); if (parent === root) placeAtViewCentre(node, parent, item); })
+              .catch(err => console.error(err));
+          },
+        });
+      }
+    }
+    const gizmo = 'Gizmo';
+    // Only where the viewport shows the gizmo's toolbar: in UI, landscape or options mode they would act on nothing.
+    if (!GIZMO_HIDDEN_MODES.includes(editorMode)) out.push(
+      { id: 'g/move', label: 'Move', path: gizmo, shortcut: chordLabel('gizmoMove'), run: () => setGizmoMode('position') },
+      { id: 'g/rotate', label: 'Rotate', path: gizmo, shortcut: chordLabel('gizmoRotate'), run: () => setGizmoMode('rotation') },
+      { id: 'g/scale', label: 'Scale', path: gizmo, shortcut: chordLabel('gizmoScale'), run: () => setGizmoMode('scale') },
+      { id: 'g/world', label: 'World axes', path: gizmo, run: () => setGizmoSpace('world') },
+      { id: 'g/local', label: "The node's own axes", path: gizmo, run: () => setGizmoSpace('local') },
+      { id: 'g/pivot', label: prefs.gizmoPivot === 'center' ? 'Pivot on the last node clicked' : 'Pivot at the middle of the selection',
+        path: gizmo, run: () => editorPrefsStore.set({ gizmoPivot: prefs.gizmoPivot === 'center' ? 'active' : 'center' }) },
+      { id: 'g/surface', label: prefs.surfaceSnap ? 'Surface snap off' : 'Surface snap on', path: gizmo,
+        title: "The Move gizmo's centre drops what it drags onto the surface under the pointer",
+        run: () => editorPrefsStore.set({ surfaceSnap: !prefs.surfaceSnap }) },
+    );
+    if (activeTab.kind === 'scene' && !isPlayMode) {
+      // The same modes the mode selector offers: Landscape or Tilemap by the scene's dimension, and none whose feature
+      // the project leaves out.
+      const modes: [EditorMode, string][] = [['scene', 'Scene'], sceneDimension === '2D' ? ['tilemap', 'Tilemap'] : ['landscape', 'Landscape'], ['ui', 'UI'], ['options', 'Options']];
+      for (const [mode, label] of modes) {
+        if (!features.isOn(featureOfMode(mode))) continue;
+        out.push({ id: `mode/${mode}`, label, path: 'Mode', run: () => setEditorMode(mode) });
+      }
+      // Tilemap's or Landscape's tools, while that mode is open.
+      out.push(...modeToolCommands(editorMode));
+      out.push({ id: 'opt/keyboard', label: 'Keyboard shortcuts', path: 'Options ▸ Studio',
+        title: 'Change the keys of Studio\'s shortcuts', run: () => {
+          setOptionsPage('editor', 'keyboard');
+          setEditorMode('options');
+          // Once Options' panels are up: its Studio tab, on the Keyboard page.
+          window.setTimeout(() => eventEmitter.emit('FOCUS_DOCK_PANEL', 'optionsEditor'), 300);
+        } });
+    }
+    if (activeTab.kind === 'template' && !isPlayMode) {
+      // A template tab's own modes, as its mode selector offers them.
+      const modes: [EditorMode, string][] = [['scene', 'Scene'], ['ui', 'UI']];
+      for (const [mode, label] of modes) {
+        if (features.isOn(featureOfMode(mode))) out.push({ id: `mode/${mode}`, label, path: 'Mode', run: () => setEditorMode(mode) });
+      }
+    }
+    return out;
+  };
+
   return (
     <Topbar>
       <div className='flex items-center gap-1 h-full px-1.5 min-w-0'>
@@ -547,6 +766,7 @@ export default function MenuBar() {
                     onClick={() => setShowProjects(true)} />
         {showProjects && <ProjectsModal onClose={() => setShowProjects(false)} />}
         <AppMenuBar menus={menus} />
+        {paletteOpen && <CommandPalette commands={paletteCommands()} onClose={() => setPaletteOpen(false)} />}
         {/* Read by Project ▸ Import Project…: a file picker needs an input to open. */}
         <input ref={importInput} className="hidden" type='file' accept='.zip' id='load-project-file' name='file' onChange={(e) => { onImport(e.target.files); e.currentTarget.value = ''; }} />
         {status && (
@@ -588,10 +808,13 @@ export default function MenuBar() {
         )}
         {showFeatures && <ProjectFeaturesModal onClose={() => setShowFeatures(false)} />}
         {showAddons && <AddonsModal onClose={() => setShowAddons(false)} />}
+        {publishAsk && <PublishSettingsModal target={publishAsk}
+          onAnswer={ok => { const target = publishAsk; setPublishAsk(null); if (ok) setPublishGo(target); }} />}
         {featureCheck && <FeatureCheckModal uses={featureCheck.uses} onAnswer={featureCheck.answer} />}
         {showMultiplayer && <MultiplayerModal onClose={() => setShowMultiplayer(false)} build={buildWindowPlayData} size={windowSize} />}
         {helpDialog === 'shortcuts' && (
-          <ShortcutsDialog page='studio/interface' anchor='keyboard-shortcuts' onClose={() => setHelpDialog(null)} />
+          // What is open decides the tables: the tab's or mode's own keys first, then those that work everywhere.
+          <ShortcutsDialog {...shortcutsFor(editorMode)} onClose={() => setHelpDialog(null)} />
         )}
         {helpDialog === 'about' && (
           <AboutDialog appName='Cleo Engine' version={VERSION_LABEL} logo={LOGO}

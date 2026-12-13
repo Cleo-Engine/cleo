@@ -11,7 +11,7 @@ A single toolbar row:
 |---|---|
 | **+ Add ▾** | Material, Landscape Material, Template, Script, Tileset, **AI Brain (Machine)**, **AI Brain (Goals)**, **Particle System**, **Sequence**, **Animator**, Sound, Animation, Scene, Folder. The menu opens upward, over the viewport. |
 | **Import** | Picks models, textures and sounds from disk and imports them, as dropping them on the panel does. Reads **Importing…** while it works. |
-| **Creator** | Opens Cleo Creator in its own window. Assets you save there appear here under `/Creator`, in every project, and follow your edits. See [Creator assets](#creator-assets). |
+| **Creator** | Opens Cleo Creator in its own window. Assets you save there appear here under `/Creator` while the project is linked to the Creator, and follow your edits; a broken link on the button means it is not. See [Creator assets](#creator-assets). |
 | **Search** | Filters by name. |
 | **Audit** | Flags assets a library holds but the explorer is not showing, and orphan entries pointing at deleted assets. Carries a warning badge when either exists. |
 | **Reference graph** | One asset in the middle, what uses it on the left and what it uses on the right, each followed one level, two, or all the way. Its badge counts references that point at an asset that no longer exists — the opposite question to **Audit**. |
@@ -20,7 +20,8 @@ A single toolbar row:
 
 Drop OS files on the panel to import them. Drop a **scene node** on it to save that node as a
 template. Right-click empty space for **New folder**, or a template for **Create Variant** (a template
-that inherits it — see [Template variants](scene-authoring.md#template-variants)).
+that inherits it — see [Template variants](scene-authoring.md#template-variants)). Right-click any asset or folder,
+or a selection of them, for **Duplicate** (Ctrl+D): see [Operations](#operations).
 
 Folders are yours to arrange: assets name each other by id, so moving or renaming one breaks nothing. Scripts are
 the one kind that name each other by path (`import { lerp } from '@/Shared/Math'`), so moving or renaming a
@@ -47,32 +48,40 @@ Downloads in **Poly Haven** can still be renamed and deleted where they are.
 In **Split** view, or when the panel is too narrow for the folder tree, a root picker in the toolbar switches
 between them. Search covers the root you are browsing.
 
-## The 19 kinds
+## The kinds
 
 | Kind | Ext | Created by | Edited in | Used by |
 |---|---|---|---|---|
 | **Image** | real | Import / drop / model import | *no editor* — raw bytes, filed under `Source/`, hidden while a texture is made from it | backs Textures |
 | **Texture** | `.tex` | Derived automatically from whatever registers as a texture | [Texture mode](#textures) | material slots, tileset atlases, LUTs, lens dirt |
-| **Material** | `.mat` | **+ Add**, or model import | [Material mode](models-and-materials.md#the-material-editor) | model nodes |
+| **Material** | `.mat` | **+ Add**, or model import | [Material mode](models-and-materials.md#the-material-editor) | model nodes, through their instances |
+| **Material Instance** | `.mati` | Linking a material to a model, **Create Instance** on a material, or model import | [Material mode](models-and-materials.md#material-instances), or **Edit here** in the model's material slot | model nodes |
 | **Landscape Material** | `.tmat` | **+ Add** | Landscape Material mode | a landscape — each has exactly one, and its slots are the surfaces you paint |
+| **Landscape Geometry** | `.landscape` | **Save geometry as asset** on a landscape, or [Cleo Creator ▸ World](../creator/world.md) | *no editor*: sculpt and paint a landscape that follows it, then **Save edits to asset** | dropped in a scene as a landscape, which follows it ([Landscape Geometry](terrain.md#landscape-geometry)) |
 | **Template** | `.tpl` | **+ Add**, or dragging a scene node onto this panel | Template mode | placed instances, runtime spawning |
 | **Model** | `.model` | Model import, or adopting a node subtree | Model mode | placed in scenes |
-| **Scene** | `.scene` | **+ Add** | The scene tab | one is the main scene |
+| **Scene** | `.scene` | **+ Add ▸ 3D Scene** or **2D Scene** | The scene tab | one is the main scene |
 | **Script** | `.script` | **+ Add** | [Script mode](scripting-workflow.md) | attached to nodes |
 | **Animation** | `.anim` | **+ Add** (pick a `.fbx`/`.glb`/`.gltf`), or [Cleo Creator](../creator/motion.md) | The [clip player](animation.md#the-clip-player) — clips stay in source-rig space | rig clip lists, state machines |
 | **Rig** | `.rig` | Model or animation import — one per distinct skeleton | [Rig mode](animation.md): clips, retargeting, IK, sockets, bone masks, poses | models built on that skeleton |
 | **Animator** | `.animator` | **+ Add**, the workspace's **Animator ▾ → + New Animator**, or **Share…** in the Animator | [Character Animation workspace](animation.md#shared-animators), previewed on a character on its skeleton | characters' **Animator** row (their Skeleton section) |
 | **Bone Mask** | `.mask` | The rig editor's **Bone Masks** tab | Rig mode, **Bone Masks** tab | controller layers and action slots |
-| **Pose Asset** | `.pose` | [Cleo Creator ▸ Motion](../creator/motion.md#poses), synced into `/Creator/Poses` | Rig mode, **Poses** section | controller pose states |
+| **Pose Asset** | `.pose` | [Cleo Creator ▸ Motion](../creator/motion.md#saved-poses), synced into `/Creator/Poses` | Rig mode, **Poses** section | controller pose states |
 | **Blend Space** | `.blendspace` | The workspace's **Blend Spaces ▾ → + New Blend Space** | The Character Animation workspace | a state in an animator |
 | **AI Brain** | `.brain` | **+ Add ▸ AI Brain (Machine \| Goals)** | [AI Brain mode](ai-brains.md) | linked from a Controller |
 | **Particle System** | `.vfx` | **+ Add ▸ Particle System**, or **Create asset from this effect** on a Particle System node | [Particle System mode](modes.md) | linked from a Particle System node, which embeds a copy |
+| **Dialogue** | `.dialogue` | **+ Add ▸ Dialogue**, or the pencil on a Dialogue node | Its tab: the lines, each voice with its timed caption | linked from a Dialogue node, which embeds a copy |
+| **Music** | `.music` | **+ Add ▸ Music**, or the pencil on a Music node | Its tab: the music's arrangement, heard as you shape it | linked from a Music node, which embeds a copy |
+| **Surface** | `.surface` | **+ Add ▸ Surface** | Its tab: the footstep and impact sounds, heard on pads | named by id from colliders, landscape surfaces, water and Footsteps nodes |
 | **Sequence** | `.sequence` | **+ Add ▸ Sequence**, or **Edit in Sequencer** on a Sequence node | [Sequencer mode](sequencer.md#sequencer-mode), over the open scene | linked from a Sequence node, which embeds a copy |
-| **Tileset** | `.tileset` | **+ Add** (pick an atlas) | Tileset mode | tilemap layers, sprites |
+| **Sprite Animation** | `.spriteanim` | **+ Add ▸ Sprite Animation**, or the pencil (or save button) in an Animated Sprite's **Clips** | [Its tab](sprite-animation.md): clips on a frame strip, the state machine on a graph | linked from an Animated Sprite, which embeds a copy and shows its tileset |
+| **Tileset** | `.tileset` | **+ Add** (pick an atlas), or importing an image as a sprite or a sheet in the 2D view | Tileset mode | tilemap layers, sprites |
 | **Audio source** | real | Import / drop | *no editor* | backs Sound samples |
 | **Sound sample** | `.sound` | **+ Add**, or derived | [Sound mode](audio.md) | sound nodes |
 
-Extensions in full are in [File formats](../reference/file-formats.md).
+Extensions in full are in [File formats](../reference/file-formats.md). Each kind's icon is coloured by its category,
+the same colour as the nodes that use it: audio pink, the environment blue, models and materials mint (see
+[Icon colours](scene-authoring.md#icon-colours)).
 
 > **Make bone masks and pose assets from the rig editor.** Both are edited inside the rig editor of
 > the skeleton they belong to, and double-clicking one opens that rig on the tab that edits it, with
@@ -83,18 +92,28 @@ Extensions in full are in [File formats](../reference/file-formats.md).
 
 Every kind supports rename, delete and duplicate; the details differ.
 
-**Rename** sets the asset's name and re-applies its extension, so a rename can never reclassify an
-asset.
+**Rename** (right-click, or F2 on the selected asset or folder) asks for the new name, sets it and re-applies the
+asset's extension, so a rename can never reclassify an asset.
 
-**Delete** confirms with a consequence line saying what will actually happen — for example, deleting
+**Delete** (right-click, or the Delete key on the selection) asks first, naming what goes; a folder goes with
+everything in it. An asset something still uses is asked about again with a consequence line saying what will
+actually happen — for example, deleting
 a brain says *"controllers keep the brain they copied, but stop tracking this asset"*. An animation
 controller works the same way: characters keep the machine they copied, and so does a particle
 system: nodes keep playing the effect they copied. A bone mask or a pose does
 not — a layer whose mask is deleted stops affecting anything, and a state holding a deleted pose
 holds nothing.
 
-**Duplicate** copies the record. Textures and sound samples share the underlying bytes with their
-original (two textures with different sampling over one image); images and audio sources copy the
+**Duplicate** (right-click, or Ctrl+D in the explorer) copies the record and puts the copy beside the original,
+named with the first free number: **Rock.mat** becomes **Rock (2).mat**, a copy of **Rock (2)** becomes **Rock (3)**.
+A selection duplicates every asset in it; a folder duplicates whole, as **Props (2)** with a copy of everything
+inside. A copy of something in **Poly Haven** or **Creator** lands in the folder you are browsing, or the game's root,
+since nothing is made inside those roots. A scene copies with fresh node ids. Copy then Paste does the same into
+another folder.
+
+A copy is the original's twin, not a deep copy: it uses the same assets the original does. A duplicated model wears
+the same materials, a duplicated material reads the same textures. Textures and sound samples share the underlying
+bytes with their original (two textures with different sampling over one image); images and audio sources copy the
 bytes.
 
 **Thumbnails** are generated for materials, terrain materials and models — the kinds that have
@@ -181,6 +200,9 @@ to acquire either.
 | A texture | A texture slot | Assigns it |
 | A script | A node in the tree | Attaches it |
 | A tileset | A sprite node's slot | Assigns it |
+| A tileset | The viewport | Places a sprite of its first tile: flat in the 2D view, facing the camera in the 3D one |
+| A texture | The 2D view | Places a sprite of the whole image, through a tileset cutting it whole (made at the scene's pixels per unit if there is none) |
+| Image files from the desktop | The 2D view, or the Assets panel in the 2D view | Asks what each becomes (texture, sprite, sheet), then makes it; on the view, places the sprites. See [Importing images](tilemap-2d.md#importing-images) |
 | A brain | A Controller's Brain slot | Links it |
 | A particle system | A Particle System node's **Effect** slot | Copies the effect onto the node and links it |
 | A sequence | The viewport | Adds a Sequence node playing it |
@@ -197,14 +219,21 @@ this script attached to".
 
 ## Creator assets
 
-Assets saved in [Cleo Creator](../creator/index.md#saved-assets) appear in every project under
-`/Creator/<Foliage|FX|World>/<name>`: a Foliage asset as a model with its LOD levels, materials,
-textures and impostor; an FX asset as a particle system and its flipbook textures; a World as its
-heightmap and mask textures (apply the heightmap with **Import heightmap ▸ From Creator** on a
-landscape). They follow every change made in the Creator, live.
+Assets saved in [Cleo Creator](../creator/index.md#saved-assets) appear in each project linked to it (its
+[Settings ▸ Studio projects](../creator/index.md#studio-projects), or
+[Options ▸ Project ▸ General ▸ Cleo Creator](options.md#general)) under `/Creator/<Foliage|FX|World>/<name>`: a Foliage asset as a model with its LOD levels, materials,
+textures and impostor, wearing its own [instance](models-and-materials.md#material-instances) of each material; an
+FX asset as a particle system and its flipbook textures, lit by its six-way maps and drawing its baked views; a World
+as a [Landscape Geometry](terrain.md#landscape-geometry) and the landscape material of its surfaces, with its heightmap
+and mask textures. Drag any of them into a scene. They follow every change made in the Creator, live.
 
 Motion assets, Characters and Poses arrive the same way: as animations on their skeleton's rig in
-`/Creator/Motion` and `/Creator/Characters`, and as pose assets in `/Creator/Poses`.
+`/Creator/Motion` and `/Creator/Characters`, and as pose assets in `/Creator/Poses`. A character brings its model
+too, on that rig, ready to place and animate: the files it was added to the Creator with, or the model the Creator
+rigged. Its parts wear the [Material assets](../creator/motion.md#materials) the Creator dresses it in (each a
+read-only material in `/Creator/Materials`, worn through the model's own instance), the rest materials made from
+its file. A character with [wrinkles](../creator/motion.md#wrinkles) brings them as a face: the standard face plus
+its wrinkle maps, made the default face of its skeleton unless the project already gave it one.
 
 **Creator** is a [root](#roots) of its own, and read-only: renaming, moving or deleting inside it is
 refused with a note, because the next sync would undo it. You can move a Creator asset out into the
@@ -214,6 +243,12 @@ longer changes. The one exception is a clip's [events](animation.md#events-on-th
 does not author them, so they are placed in Studio and kept across every sync. When an asset is
 deleted in the Creator, a project that uses it keeps it (in `/Creator/Removed`, unless you moved it
 out); otherwise it is removed.
+
+**Linking.** New projects are not linked. Right-click the `/Creator` folder for **Receive Creator Assets**, or
+**Stop Receiving Creator Assets…** on a linked one. A project that stops receiving them -- unlinked, or left out
+of an asset's own list in the Creator -- keeps its Creator assets as they are: frozen, still read-only (a
+material says so above its editor), neither updated nor removed. Linking it again brings them up to date,
+deletions included.
 
 ## Storage
 

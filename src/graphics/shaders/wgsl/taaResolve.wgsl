@@ -136,7 +136,7 @@ fn historyTap(p: vec2<f32>) -> vec3<f32> {
  * re-filtered every frame it survives, so under a moving camera the accumulated image keeps getting
  * softer for as long as the motion lasts. Catmull-Rom is a sharp, nearly interpolating cubic, and
  * with the four corner taps dropped (their weights are tiny) it costs five bilinear fetches instead
- * of sixteen point ones — Jimenez's "Filmic SMAA" trick, the one UE and most shipping TAAs use.
+ * of sixteen point ones — Jimenez's "Filmic SMAA" trick, the one most shipping TAAs use.
  *
  * Its negative lobes can overshoot below zero at a hard edge, which is why the result is floored:
  * the variance clip after this would pull it back anyway, but the clip runs in tonemapped space and

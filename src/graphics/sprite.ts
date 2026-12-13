@@ -25,6 +25,8 @@ export interface SpriteOptions {
     exposureWeight?: number;
     softness?: number;
     lit?: boolean;
+    /** How much 2D shadows darken a lit sprite, 0..1 (default 1; 0 takes none). See `shadowIntensity`. */
+    shadowIntensity?: number;
     /** Burn with a light: the NAME of a point or spot light near the sprite (see `followLight`). */
     followLight?: string | null;
     /** How much of the followed light's flicker the sprite takes, 0..1 (default 1). */
@@ -74,6 +76,7 @@ export class Sprite {
   private _exposureWeight: number;
   private _softness: number;
   private _lit: boolean;
+  private _shadowIntensity: number;
   private _followLight: string | null;
   private _followAmount: number;
   private _sortingOrder: number;
@@ -92,6 +95,7 @@ export class Sprite {
       this._exposureWeight = unitOr1(options?.exposureWeight);
       this._softness = softnessOf(options?.softness);
       this._lit = options?.lit === true;
+      this._shadowIntensity = unitOr1(options?.shadowIntensity);
       this._followLight = typeof options?.followLight === 'string' && options.followLight ? options.followLight : null;
       this._followAmount = unitOr1(options?.followAmount);
       this._sortingOrder = orderOf(options?.sortingOrder);
@@ -224,6 +228,13 @@ export class Sprite {
    */
   public get pivot(): [number, number] { return this._pivot; }
   public set pivot(value: [number, number]) { this._pivot = pivotOf(value); }
+  /**
+   * The pivot a playing clip or frame stands the image on (AnimatedSpriteNode), drawn over {@link pivot} while it
+   * plays; null for the sprite's own. Never saved: a save mid-animation keeps the sprite's own pivot.
+   */
+  public framePivot: [number, number] | null = null;
+  /** The pivot the image is drawn about this instant: the playing frame's, else the sprite's own. */
+  public get drawnPivot(): [number, number] { return this.framePivot ?? this._pivot; }
   /** Mirror the image left to right, about the pivot: a character facing the other way. */
   public get flipX(): boolean { return this._flipX; }
   public set flipX(value: boolean) { this._flipX = value === true; }
@@ -254,6 +265,21 @@ export class Sprite {
    */
   public get lit(): boolean { return this._lit; }
   public set lit(value: boolean) { this._lit = value === true; }
+
+  /**
+   * How much the shadows of Light Occluder 2Ds darken a lit sprite in a 2D scene, 0..1 (default 1): at 1 a sprite
+   * no light reaches shows its fill (the 2D ambient), at 0.5 half the blocked light still reaches it, at 0 it takes
+   * no shadows at all.
+   */
+  public get shadowIntensity(): number { return this._shadowIntensity; }
+  public set shadowIntensity(value: number) { this._shadowIntensity = unitOr1(value); }
+
+  /** Whether the sprite takes 2D shadows at all ({@link shadowIntensity} above 0). Turning it on gives it 1. */
+  public get receivesShadows(): boolean { return this._shadowIntensity > 0; }
+  public set receivesShadows(value: boolean) {
+      if (value === true) { if (this._shadowIntensity <= 0) this._shadowIntensity = 1; }
+      else this._shadowIntensity = 0;
+  }
 
   /**
    * The material this sprite DRAWS with: the private Basic one, or for a lit sprite its private lit one,
@@ -326,6 +352,7 @@ export class Sprite {
           ...(this._exposureWeight < 1 ? { exposureWeight: this._exposureWeight } : {}),
           ...(this._softness > 0 ? { softness: this._softness } : {}),
           ...(this._lit ? { lit: true } : {}),
+          ...(this._shadowIntensity < 1 ? { shadowIntensity: this._shadowIntensity } : {}),
           ...(this._followLight ? { followLight: this._followLight, ...(this._followAmount < 1 ? { followAmount: this._followAmount } : {}) } : {}),
           ...(this._sortingOrder !== 0 ? { sortingOrder: this._sortingOrder } : {}),
           ...(this._pivot[0] !== 0.5 || this._pivot[1] !== 0.5 ? { pivot: [this._pivot[0], this._pivot[1]] } : {}),
@@ -348,6 +375,7 @@ export class Sprite {
           exposureWeight: data?.exposureWeight,
           softness: data?.softness,
           lit: data?.lit === true,
+          shadowIntensity: data?.shadowIntensity,
           followLight: data?.followLight ?? null,
           followAmount: data?.followAmount,
           sortingOrder: data?.sortingOrder,

@@ -31,15 +31,20 @@ After that the two halves are independent, and you can read either first:
 | [Models and materials](studio/models-and-materials.md) | Importing meshes, retargeting animation, LODs, the material editor, textures |
 | [Physics](studio/physics.md) | Rigid bodies, triggers, colliders, convex hulls, ragdolls |
 | [Reactions](studio/reactions.md) | Reactive ragdolls: how characters take hits, stagger, fall, protect themselves and get up; the test bench |
-| [Vehicles](studio/vehicles.md) | Cars on virtual wheels: engine, gearbox, suspension, tyres, on every backend |
+| [Vehicles](studio/vehicles.md) | Cars on virtual or physical wheels: engine, gearbox, suspension, tyres, on every backend |
+| [Joints](studio/joints.md) | Hinges, sliders, ropes, springs and wheels joining bodies to each other or to the world |
 | [Animation](studio/animation.md) | Clips, state machines and controllers, layers and bone masks, poses, action slots, blend spaces, foot IK, sockets, events, root motion |
 | [AI brains](studio/ai-brains.md) | The `.brain` asset and the Behaviour / Goals / Fuzzy canvases |
 | [AI agents](studio/ai-agents.md) | The Controller node, perception, steering, navmesh baking |
 | [Terrain](studio/terrain.md) | Landscapes, sculpting, painting, foliage |
 | [Tilemaps and 2D](studio/tilemap-2d.md) | 2D scenes, tilesets, tile painting, sprites |
+| [Sprite animation](studio/sprite-animation.md) | A 2D character's clips and the state machine that picks them |
 | [UI](studio/ui.md) | Screen and world canvases, anchors, widgets, touch controls |
 | [Input](studio/input.md) | Action maps, bindings, processors, rebinding |
 | [Audio](studio/audio.md) | Sound samples, emitters, buses, effects |
+| [Dialogue and captions](studio/dialogue.md) | Lines, voices and captions |
+| [Music](studio/music.md) | Adaptive music that moves with the play |
+| [Surfaces](studio/surfaces.md) | Footsteps and impacts by what things are made of |
 | [Rendering](studio/rendering.md) | Every render setting, debug channels, the performance HUD |
 | [Scripting workflow](studio/scripting-workflow.md) | Script assets, the code editor, editing in VS Code |
 | [Debugging scripts](studio/debugging.md) | Script errors that link to their line; breakpoints, stepping and variables for a game playing in a window |
@@ -49,7 +54,11 @@ After that the two halves are independent, and you can read either first:
 | [Project features](studio/project-features.md) | Which engine features a project's games ship: presets for 2D, 3D and more |
 | [Addons](studio/addons.md) | Editor addons a project turns on, such as Claude Code and Poly Haven |
 | [Asset sources](studio/asset-sources.md) | Online asset libraries in a dock tab: drag a model, material or sky onto the scene to download, import and place it |
+| [ambientCG](studio/ambientcg.md) | The ambientCG addon: free CC0 materials, HDRI skies and models, in the desktop app |
 | [Poly Haven](studio/poly-haven.md) | The Poly Haven addon: free CC0 models, materials and HDRI skies |
+| [Prefabs](studio/prefabs.md) | The Cleo Prefabs addon: ready-made players, shooters and kits to drag into a scene and play |
+| [Sketchfab](studio/sketchfab.md) | The Sketchfab addon: downloadable models, each under its own license, with your API token |
+| [Writing an addon](studio/writing-addons.md) | For developers: an addon's folder, the addon API and the asset-source contract |
 
 ## The scripting guide
 
@@ -88,9 +97,22 @@ After that the two halves are independent, and you can read either first:
 | [File formats](reference/file-formats.md) | Asset extensions, project bundles, published builds |
 | [Physics threading](reference/physics-threading.md) | The physics step on the main thread or in a Web Worker, and measurements |
 | [Physics backends](reference/physics-backends.md) | The layer physics runs behind (Jolt by default, Rapier, cannon-es), and how a backend is added |
-| [Reactive ragdolls](reference/reactive-ragdolls.md) | How reactions work, the systems they are modelled on (Euphoria, PuppetMaster) and where the code is |
+| [Reactive ragdolls](reference/reactive-ragdolls.md) | How reactions work, the systems they are modelled on and where the code is |
 | [Hosting an online game](reference/netsync-hosting.md) | Dedicated hosts, the allocator and gateway, where to run them, every host setting |
 | [Glossary](reference/glossary.md) | Terms used throughout |
+
+## Prefabs
+
+Ready-made gameplay from Studio's [Prefabs](studio/prefabs.md) tab, each page packed with its prefab as its docs.
+
+| Prefab | What it gives you |
+|---|---|
+| [First Person](prefabs/first-person.md) | A first-person player that walks, sprints, jumps, crouches and uses things |
+| [First Person Shooter](prefabs/first-person-shooter.md) | First Person with a rifle and a pistol, aiming, recoil and a HUD |
+| [Third Person](prefabs/third-person.md) | An animated mannequin with an orbiting camera |
+| [Third Person Shooter](prefabs/third-person-shooter.md) | Third Person with a pistol and an over-the-shoulder aim |
+| [Gameplay Core](prefabs/gameplay-core.md) | The kit the players share: interactables, the interactor, health |
+| [Shooter Core](prefabs/shooter-core.md) | The kit the shooters share: weapons, targets, the HUD and a game manager |
 
 ## Worked examples
 
@@ -100,10 +122,10 @@ something moving. They are written against real, working scenes:
 - [Third-person strafe character](scripting/third-person-character.md) — a complete character: camera-relative
   movement, a blend-space locomotion set, turn-in-place, and the physics setup that makes it feel
   right. Includes measured numbers for friction, collider shape and grounding.
-- [Dungeon](../examples/dungeon/docs/SOULS_DEMO.md) — the souls-like example game: stamina combat, rolls,
+- [Dungeon](../examples/dungeon/docs/SOULS_DEMO.md) — the action RPG example game: stamina combat, rolls,
   lock-on, bonfires, levers, breakables and ragdolls on a 2 km landscape with foliage, water and a
   second scene behind a skull cave, plus a guide to swapping in final assets. Its
-  [feature matrix](../examples/dungeon/docs/SOULS_FEATURE_MATRIX.md) maps which engine and souls-like
+  [feature matrix](../examples/dungeon/docs/SOULS_FEATURE_MATRIX.md) maps which engine and action RPG
   features it uses and which are missing.
 
 ## A note on what these docs are

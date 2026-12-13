@@ -324,10 +324,11 @@ sound, a hit frame or a particle burst stays in sync with the animation rather t
 The simplest way to hear one is a decorator on the character's script:
 
 ```ts
-import { onClipEvent } from 'cleo/decorators'
+import { eventListener } from 'cleo/decorators'
 
-@onClipEvent('footstep') step(info) { this.playFootstep() }          // any clip's footstep marker
-@onClipEvent('hit', 'Heavy Attack') heavyHit(info) { this.land(2) }  // only that clip's
+@eventListener('animation:footstep') step(info) { this.playFootstep() }   // any clip's footstep marker
+@eventListener('animation:hit', { where: { clip: 'Heavy Attack' } })      // only that clip's
+heavyHit(info) { this.land(2) }
 ```
 
 The animator dispatches each marker at its model node on the `animation` channel, and the marker
@@ -336,7 +337,7 @@ no other character's. `info` is `{ event, clip, state, layer, node, animator }`.
 
 Like every decorator, it listens only while the node is awake. There is no subscribing in `onStart`
 and no unsubscribing in `onDespawn`, and a pooled character that respawns hears each marker once.
-`@eventListener('animation:hit')` is the same with more options, and `@onEvent('animation:footstep')`
+`@eventListener('animation:*')` hears every marker of the character, and `@onEvent('animation:footstep')`
 hears every character's footsteps: a footstep sound system on its own node, for example. The
 animator also sends `StateEnter`, `StateExit` and `ActionFinished` on that channel, at the frame's
 event flush. [Events](events.md#animation-events) has the table.
@@ -359,7 +360,7 @@ stop()      // unsubscribe
 `onAnimationEvent` is a method on the ANIMATOR, not a node lifecycle hook — there is no
 `onAnimationEvent()` alongside `onStart`/`onUpdate`. It also has no automatic cleanup, unlike
 `this.after` and the decorators: keep the returned function and call it from `onDespawn`, or a node
-that respawns will hold two listeners and do everything twice. Prefer `@onClipEvent`.
+that respawns will hold two listeners and do everything twice. Prefer `@eventListener('animation:…')`.
 
 Marker times are in CLIP seconds, so a state playing at `speed: 1.5` fires the marker at
 `time / 1.5` wall-clock seconds. A marker beyond a state's `exitTime` is never reached at all.
@@ -617,6 +618,99 @@ offset.
 
 Followers are moved in the scene's late pass — after every animator has posed, before camera rigs —
 so a held item never trails the hand by a frame.
+
+## Morphs
+
+A model's [morphs](../studio/models-and-materials.md#morphs) are weighted by **name**. What is drawn is,
+from the bottom up: the model's default, the morph curves its clips play, a value the script (or the
+inspector) holds, and this frame's value.
+
+```ts
+get morphNames(): readonly string[]                   // ModelNode
+setMorph(name: string, weight: number | null): void   // hold until cleared; null lets go
+getMorph(name: string): number                        // what is drawn
+clearMorph(name?: string): void                       // let go of one, or of all
+get morphs(): Map<string, number>                     // set = this frame only (what a Sequencer track writes)
+```
+
+```ts
+const face = this.findNode('Head') as ModelNode
+face.setMorph('mouthSmileLeft', 0.8)      // held over the animation
+face.morphs.set('jawOpen', level)         // this frame: call every frame to drive it
+face.setMorph('mouthSmileLeft', null)     // back to the animation
+```
+
+A character's head, teeth and lashes are often separate models: `setMorphs(root, name, weight)` holds
+a value on every model under a node, and returns how many have the morph. Reading the curves a clip
+plays, without the rest:
+
+```ts
+getCurveValue(name: string): number | undefined      // Animator, the last pose's value
+get curveValues(): ReadonlyMap<string, number>
+```
+
+## Face
+
+A character's face is moved by **controls** (`happy`, `jawOpen`, `viseme_aa`, `blink`, a face's own), and its
+[Face node](../studio/faces.md#the-face-node) turns them into the morphs and bones of every model it drives, by
+name. `node.face` is the face a node is part of: the Face node's that drives it (one under the node or under any of
+its ancestors), else the first one under it; null when there is none.
+
+```ts
+face.set(control: string, weight: number, fade = 0.15): void    // move to weight (0..1) over fade s, and keep it there
+face.get(control: string): number                               // what the script set it to, now
+face.clear(control?: string, fade = 0.15): void                 // let go of one control, or of all
+face.hold(control: string, weight: number | null): void         // what this placement holds it at (saved); null: let go
+face.held: ReadonlyMap<string, number>
+face.play(clip: string, { fade, weight, loop, speed }?): boolean  // a clip's control curves, over the animation
+face.stop(clip?: string, fade = 0.2): void
+face.playing: string[]
+face.blink(): void                                              // blink now
+face.lookAt(target: Node | [x, y, z] | null): void              // look at a node or a world point; null: ahead
+face.life: { blink: boolean; eyes: boolean }                    // the blinking and the eye darts
+face.asset: string                                              // the face used; set an id (or null: Automatic) to swap it
+face.controls: string[]                                         // the controls the face binds
+face.has(control: string): boolean
+face.valueOf(control: string): number                           // this frame's value, everything mixed
+face.setSpeech(visemes: Map<string, number> | null): void       // what the mouth says now (lip sync); null: done
+```
+
+```ts
+const face = this.node.face
+face?.set('happy', 1, 0.4)       // smile, fading in over 0.4 s
+face?.lookAt(player)             // the head turns part of the way, the eyes the rest
+face?.play('Laugh')              // a clip of control curves the character has
+face?.clear('happy')
+```
+
+Each frame the controls are mixed in layers, each over the one before:
+
+1. the control curves of the clips the character's animators play (curves that are not controls are shared with
+   every model of the character as morph curves);
+2. face clips (`face.play`), over the animation;
+3. held controls, then what scripts set, added;
+4. speech, over the mouth and jaw (lip sync);
+5. blinks and the look, added, held back by the overrides of what else is on;
+6. a Sequencer track's value for the frame (`controls.<name>` on the Face node), over everything.
+
+Values stay within 0..1. Blinks, eye darts and looks run in the game only; everything else shows in Studio too. A
+look turns the head bone by the face's **Follow** and the eyes the rest, after the animation and foot placement,
+and lets go when the face looks ahead again. The face is taken to look along its model's +Z at rest.
+
+The turning is the animator's `setBoneTurns`, and a face's poses are its `setBoneOffsets`, which a script can use
+for bones of its own:
+
+```ts
+animator.setBoneTurns(turns: { node: number; turn: quat }[] | null): void          // model-space turns, parents first
+animator.setBoneOffsets(offsets: Map<number, { rotation; translation }> | null)    // local deltas, over the layers, under IK
+animator.getUnturnedJointModelMatrix(jointIndex: number): mat4 | null             // a joint before the turns
+```
+
+Each takes skeleton node indices and lets go with `null`. A skeleton nothing animates poses once when they change.
+A face drives these itself: on a character with a Face node, its turns and offsets replace yours.
+
+Faces are data too: `faceLibrary` holds the game's faces by id (`resolve(id, morphNames)` gives one ready to
+evaluate), and `parseFaceDef`, `compileFace` and `faceFromMorphNames` read, compile and make them.
 
 ## Bone matrices
 

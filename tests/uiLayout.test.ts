@@ -2,8 +2,66 @@ import { describe, it, expect } from 'vitest';
 import { mat4, vec3 } from 'gl-matrix';
 import {
     UIRect, setRect, solveRect, rootScale, projectToScreen, worldUIScale,
-    intersectRect, rectOffscreen, stackLayout, edgeClamp, quadHomography,
+    intersectRect, rectOffscreen, stackLayout, edgeClamp, quadHomography, flexLayout, gridLayout,
+    type FlexItem, type FlexSlot,
 } from '../src/core/uiLayout';
+
+const item = (basis: number, more: Partial<FlexItem> = {}): FlexItem => ({
+    basis, grow: 0, shrink: 1, min: 0, max: 0, cross: 20, crossMin: 0, crossMax: 0,
+    marginStart: 0, marginEnd: 0, marginCrossStart: 0, marginCrossEnd: 0, alignSelf: 'auto', ...more,
+});
+
+describe('flexLayout', () => {
+    const slots: FlexSlot[] = [];
+    it('grows into the free space by weight, within a max', () => {
+        flexLayout(slots, [item(100, { grow: 1 }), item(100, { grow: 3, max: 150 }), item(100)], 500, 40, 0, 'start', 'stretch', false, false);
+        // The second hits its max at 150, and what it could not take goes to the first.
+        expect(slots.map(s => s.mainSize)).toEqual([250, 150, 100]);
+        expect(slots.map(s => s.main)).toEqual([0, 250, 400]);
+        expect(slots[0].crossSize).toBe(40);
+    });
+
+    it('shrinks an overflow by basis, never under a min', () => {
+        flexLayout(slots, [item(200), item(200, { min: 180 })], 300, 40, 0, 'start', 'start', false, false);
+        expect(slots.map(s => s.mainSize)).toEqual([120, 180]);
+        expect(slots[0].crossSize).toBe(20);
+    });
+
+    it('keeps margins outside the size and justifies what is left', () => {
+        flexLayout(slots, [item(50, { marginStart: 10, marginEnd: 10 }), item(50)], 300, 40, 10, 'end', 'center', false, false, 10);
+        // Used 130 of 300: everything moves 170 along.
+        expect(slots.map(s => s.main)).toEqual([180, 250]);
+        expect(slots[1].cross).toBe(10);
+    });
+
+    it('wraps onto lines as tall as their tallest item, and reports the extent a hugging box takes', () => {
+        const extent = flexLayout(slots, [item(60), item(60, { cross: 30 }), item(60)], 130, Infinity, 10, 'start', 'start', true, false, 5);
+        expect(slots.map(s => [s.main, s.cross])).toEqual([[0, 0], [70, 0], [0, 35]]);
+        expect(extent).toEqual({ main: 130, cross: 55 });
+    });
+
+    it('measures the natural size with no width to fill', () => {
+        const extent = flexLayout(slots, [item(40, { grow: 1 }), item(60)], Infinity, Infinity, 8, 'start', 'stretch', false, false);
+        expect(extent.main).toBe(108);
+        expect(slots.map(s => s.mainSize)).toEqual([40, 60]);
+    });
+
+    it('lays out last first when reversed', () => {
+        flexLayout(slots, [item(10), item(20)], 100, 10, 0, 'start', 'start', false, true);
+        expect(slots.map(s => s.main)).toEqual([20, 0]);
+    });
+});
+
+describe('gridLayout', () => {
+    it('fits as many columns as the width takes, row by row', () => {
+        const cells: { x: number; y: number }[] = [];
+        const g = gridLayout(cells, 5, 340, 0, 100, 50, 10, 20);
+        expect(g.columns).toBe(3);
+        expect(cells[3]).toEqual({ x: 0, y: 70 });
+        expect(g.height).toBe(120);
+        expect(gridLayout(cells, 3, 1000, 2, 10, 10, 0, 0).columns).toBe(2);
+    });
+});
 
 const rect = (x: number, y: number, w: number, h: number): UIRect => ({ x, y, width: w, height: h });
 const out = (): UIRect => ({ x: 0, y: 0, width: 0, height: 0 });

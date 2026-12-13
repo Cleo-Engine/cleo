@@ -8,13 +8,13 @@ existing saves — which is why some names look dated.
 
 ```ts
 type NodeType =
-  | 'node' | 'model' | 'light' | 'lightProbe' | 'skybox' | 'camera' | 'sprite' | 'animatedSprite'
+  | 'node' | 'model' | 'instancedModel' | 'light' | 'lightProbe' | 'skybox' | 'camera' | 'sprite' | 'animatedSprite'
   | 'landscape' | 'tilemap' | 'volumetricClouds' | 'skyAtmosphere' | 'skyLight' | 'wind' | 'weather' | 'lodGroup'
   | 'cameraRig' | 'sound' | 'character' | 'controller' | 'navMesh' | 'decal'
   | 'particleSystem' | 'forceField' | 'waterVolume' | 'occlusionVolume' | 'exposureVolume' | 'volumetricFog'
-  | 'fluidVolume' | 'cloth' | 'giVolume' | 'sequence'
-  | 'camera2D' | 'room2D' | 'parallaxLayer' | 'characterBody2D' | 'body2D' | 'area2D'
-  | 'collider' | 'trigger' | 'vehicle' | 'wheel' | 'playerSpawn'
+  | 'fluidVolume' | 'cloth' | 'giVolume' | 'reverbZone' | 'footsteps' | 'music' | 'dialogue' | 'sequence'
+  | 'camera2D' | 'room2D' | 'parallaxLayer' | 'lightOccluder2D' | 'characterBody2D' | 'body2D' | 'area2D'
+  | 'collider' | 'trigger' | 'vehicle' | 'wheel' | 'joint' | 'playerSpawn'
   | 'uiRoot' | 'uiPanel' | 'uiText' | 'uiImage' | 'uiButton' | 'uiStack' | 'uiSpacer'
   | 'uiProgressBar' | 'uiSlider' | 'uiToggle' | 'uiTextInput';
 ```
@@ -48,6 +48,8 @@ groundProbeDistance: number ; motionSmoothing: number
 simulationMode: 'project' | 'always' | 'custom' ; simulationRange: number ; canSleep: boolean
 layer: number ; mask: number     // layer: one bit; mask -1 = every layer
 shapes: ColliderShape[]          // in the node's own units, scaled by its world scale
+surface: string | null           // a sound surface's id (audio/surfaces.ts): what a step on it and a hit sound like
+impactSounds: boolean            // moving, it plays its surface's impact when it strikes something (default true)
 get body: RigidBody | null       // built when the scene runs, never while authoring
 physicsEnabled: boolean          // runtime only: false takes the body out of the world for now
 ```
@@ -82,6 +84,7 @@ Feature `vehicles`. See [Vehicles](../studio/vehicles.md).
 
 ```ts
 drivetrain: 'none' | 'engine' | 'motors'           // 'drive' before 2026-11-19, still read
+wheelMode: 'virtual' | 'physical'                   // physical: each wheel a body on a joint
 parked: boolean                                      // brakes on, nothing drives it
 maxTorque: number ; minRpm: number ; maxRpm: number ; clutchStrength: number
 gearRatios: number[] ; reverseRatio: number ; finalDrive: number
@@ -114,6 +117,33 @@ suspensionFrequency: number ; suspensionDamping: number
 steerAngle: number               // degrees; 0 does not steer
 driven: boolean ; brakeTorque: number ; handBrakeTorque: number   // driven: the Engine drive
 motorTorque: number ; motorTopSpeed: number                         // the Motors drive; top speed in m/s at the rim
+mass: number                     // kg, with physical wheels
+```
+
+### JointNode — `'joint'`
+
+A joint holding the body of the Collider it is under (A) to another Collider's (`connectedId`) or to the world. Where
+it is when the scene starts is the joint; its +X the main axis, +Y the second. Feature `joints`. See
+[Joints](../studio/joints.md).
+
+```ts
+jointType: 'fixed' | 'hinge' | 'slider' | 'ball' | 'coneTwist' | 'distance' | 'wheel' | 'sixDof'
+connectedId: string | null       // the node whose Collider is B; null: the world
+collideConnected: boolean ; enabled: boolean ; channel: string     // channel: '' = 'joint'
+limited: boolean ; minAngle: number ; maxAngle: number             // hinge, degrees
+minPosition: number ; maxPosition: number                          // slider, metres
+swingLimit: number ; twistLimit: number                            // cone-twist, degrees
+minLength: number ; maxLength: number ; otherEnd: [x, y, z]        // distance (otherEnd in its own frame)
+axisModes: ('locked' | 'free' | 'limited')[] ; axisMin: number[] ; axisMax: number[]   // 6-DOF
+springFrequency: number ; springDamping: number                    // soft sliding limits
+suspensionTravel: number ; suspensionFrequency: number ; suspensionDamping: number ; sprungMass: number ; steerAngle: number   // wheel
+motorMode: 'off' | 'speed' | 'position' ; motorTarget: number ; motorMaxForce: number
+motorFrequency: number ; motorDamping: number ; motorAxis: number ; friction: number
+breakForce: number ; breakTorque: number                           // N, N·m; 0 never
+get angle: number ; get displacement: number ; get speed: number ; get force: number ; get torque: number
+get broken: boolean ; get joint: PhysicsJoint | null ; get connected: Node | null
+positionOf(axis): number ; setMotorTarget(v): void ; setSteer(degrees): void
+rebuild(): void ; reconnect(): void
 ```
 
 Full API: [Node API](../scripting/node-api.md), [Lifecycle](../scripting/lifecycle.md),
@@ -161,6 +191,43 @@ updateLod(camPos: vec3): void
 
 > LOD switching uses an internal `_lodVisible` flag, **not** the `visible` property. A script that
 > sets `visible` on a LOD child fights the LOD system.
+
+---
+
+### InstancedModelNode — `'instancedModel'`
+
+Many copies of one model, placed by hand and drawn GPU-instanced through the foliage renderer, with the model's LOD
+levels and impostor. The node holds the model flattened (`prototype`, made by Studio from a Model asset, so a game
+needs no model library) and a list of instances: each a position, a rotation and an even scale in the node's own
+space, about the model's pivot (where a placed copy of it would stand). Moving the node moves them all. Part of the
+**Foliage & instancing** feature, which a landscape's foliage draws through too.
+
+```ts
+modelId: string                          // the Model asset it was made from (Studio's link)
+get prototype: InstancedModelPrototype | null
+setPrototype(p: InstancedModelPrototype | null): void   // the instances stay where they are
+castShadows: boolean = true
+cullDistance: number = 0                 // metres; 0 = never culled. drawDistance is the same value
+collision: FoliageCollision | null       // one box, cylinder or sphere for every instance
+colliderRadius: number = 40              // past 256 instances, only those this near the camera collide
+
+get instanceCount: number
+getInstance(i: number): { position: vec3; rotation: quat; scale: number } | null
+setInstance(i: number, position: ArrayLike<number>, rotation?: ArrayLike<number>, scale?: number): void
+addInstance(position: ArrayLike<number>, rotation?: ArrayLike<number>, scale?: number): number
+removeInstance(i: number): void          // the ones after it move down one
+clearInstances(): void
+getRecords(): Float32Array               // stride 8: x, y, z, qx, qy, qz, qw, scale
+setRecords(records: ArrayLike<number>): void
+instancesNear(worldPoint: ArrayLike<number>, radius: number): number[]
+instanceFrame(i: number, out: mat4): boolean        // where it stands in the world (its pivot)
+instanceWorldMatrix(i: number, out: mat4): boolean  // what its prototype is drawn with
+instanceOfBody(body: PhysicsBody): number           // the instance a raycast's or overlap's body stands for, or -1
+```
+
+A ray from `Raycaster.raycast` (and a script's mouse pick) hits an instance, not the node's bounds, and its hit
+carries `instance`. Instances are meant to stand still: moving the node re-places every instance that frame, and a
+moving Instanced Model smears under TAA and motion blur.
 
 ---
 
@@ -360,7 +427,15 @@ get/set castShadows: boolean
 get/set bake: boolean      // captured into the light probes (default true); off = live only
 bakeSnapshot(): LightBakeSnapshot   // what a probe's bake of it depends on (probeBakeState.ts)
 get/set index: number      // record slot; -1 once past MAX_LIGHTS (1024)
+get/set height2D: number   // in a 2D scene: how far in front of the art it hangs (its position's Z)
 ```
+
+In a 2D scene's flat frame a light lights only lit sprites and lit tilemap layers (`TilemapLayerConfig.lit`), at the
+frame's fixed light exposure (`FLAT_2D_LIGHT_SCALE`, EV100 1) over `RenderSettings.ambient2D`; baking does not
+apply, and `castShadows` casts 2D shadows: the [LightOccluder2DNode](#lightoccluder2dnode--lightoccluder2d)s block the
+light, through the frame's occluder edges (`render/occluders2D.ts`), darkening lit tiles and sprites by their
+`shadowIntensity` (`TileMeta.shadowIntensity`, `Sprite.shadowIntensity`). `POINT_LIGHT_PRESETS_2D` and `DIRECTIONAL_LIGHT_PRESETS_2D` (`lightPresetsFor(light, '2D')`) are the 2D
+presets. See [2D lighting](../studio/tilemap-2d.md#2d-lighting).
 
 `probeBakeStaleness(probes, lights)` (core/scene/probeBakeState.ts) lists the baked probes whose bake no
 longer matches the lights set to bake that reach them, and what changed (`moved`, `turned`, `colour`,
@@ -397,6 +472,8 @@ resolution: number ; mode: 'baked' | 'realtime' ; updateFrequency: number
 intensity: number ; size: vec3 ; blendDistance: number
 affectsLighting: boolean ; affectsReflections: boolean   // both true by default
 boxProjection: boolean                 // parallax-correct the reflections against the box (bounded)
+captureShadows: boolean ; captureOcclusion: boolean ; captureIndirect: boolean
+                                       // what lights the capture; true by default, each a relight
 get bounded: boolean ; get invVolumeMatrix: mat4 ; get volumeBlend: number
 probeWeight(p: vec3): number
 distanceToVolume(p: vec3): number      // 0 inside the box (or unbounded)
@@ -414,8 +491,15 @@ get shStale: boolean ; setIrradianceSH(sh: Float32Array): void
 
 Probes saved before volumes existed deserialize as unbounded.
 
-A capture is shadowed by the key light through a map of its own, fit round the probe
-(`ShadowPasses.renderProbeShadows`), and lit only by the lights whose `bake` is on. One probe job runs at
+A capture is lit only by the lights whose `bake` is on. With `captureShadows` it is shadowed by the key
+light through a map of its own, fit round the probe (`ShadowPasses.renderProbeShadows`), and by the spot
+and point lights that reach the probe through a small atlas of its own (`renderProbePunctualShadows`,
+nearest first, up to four of each), whatever the main camera sees. With `captureOcclusion` (and the view's
+SSAO on) each face is traced for ambient occlusion (`SsilPasses.probeOcclusion`). With `captureIndirect`
+the GI Volumes are resolved on each face (`GiSystem.resolveProbeFace`) and claim the sky and ambient fill
+there as they do on screen; the probe relights when the light of the volumes in its box changes
+(`GiSystem.lightSignature`, `probeGiReach`), once they have settled (`GiSystem.lightSettled`) or every five
+seconds while they keep changing (`probesToRelightForGi`). One probe job runs at
 a time (`nextProbeJob`: never baked, then a reflection lost to a regrown atlas, then a bake asked for, then
 a relight, then a realtime refresh, nearest first).
 
@@ -688,7 +772,7 @@ Raymarched clouds. Option groups: **shape** (`coverage`, `density`, `cloudType`,
 
 ### DecalNode — `'decal'`
 
-A decal volume, the way Unreal's DecalActor and HDRP's Decal Projector work: an oriented box that
+A decal volume: an oriented box that
 projects a material onto every surface inside it. A decal has no geometry of its own. It takes the
 shape of whatever it overlaps, so a scorch mark wraps over a kerb and a painted line follows the
 terrain.
@@ -708,7 +792,7 @@ where it lies inside the box **and** faces the projector.
 | `sortOrder` | `0` | Integer. Where decals overlap, higher lands on top. Ties break by id, never by distance. |
 | `angleFade` | `0.3` | Fade on surfaces turned away from the projector: the weight is `smoothstep(0, angleFade, dot(N, boxY))`, where `boxY` is the box's own +Y axis. `0` disables the test, and the decal then lands on walls and back faces inside the box too. |
 | `depthFade` | `0.2` | Feather toward the box's top and bottom faces, as a fraction of its half-height. `0` is a hard cut. |
-| `affects` | all `true` | `{ albedo, normal, surface, emissive }`. `surface` is roughness, metallic and AO under **one** coverage, as in Unreal's DBufferC. |
+| `affects` | all `true` | `{ albedo, normal, surface, emissive }`. `surface` is roughness, metallic and AO under **one** coverage. |
 | `receivers` | `'all'` | `'terrain'` keeps the decal off everything but landscapes. Either way it keeps off a surface whose material has `receiveDecals: false`. See below. |
 | `pattern` | `'material'` | `'radial'` draws the procedural gradient in `radial` instead of the material. |
 | `radial` | see below | The gradient's parameters. The setter accepts a `Partial`. |
@@ -791,8 +875,8 @@ will do.
 
 > **Known limits.**
 >
-> - **No surface decals on forward-shaded surfaces.** Blinn-Phong (`Material.Default`, which every
->   Add-catalog primitive starts with), Cel and forward custom materials are lit straight into the
+> - **No surface decals on forward-shaded surfaces.** Blinn-Phong (`Material.BlinnPhong`; the
+>   Add-catalog primitives start with PBR, `Material.Default`, and take them), Cel and forward custom materials are lit straight into the
 >   image after the G-buffer is resolved, so there is nothing for the decal to write into. They
 >   still receive the emissive route. Unlit Basic surfaces are skipped by the surface route as
 >   well: zero albedo is how the G-buffer marks a pixel unlit, and a decal giving it albedo would
@@ -876,6 +960,7 @@ followOffset: [number, number] ; deadzone: [number, number]
 damping: number ; lookAhead: number
 confineToRooms: boolean ; roomTransitionSeconds: number
 get room: Room2DNode | null ; get inRoomTransition: boolean
+get viewZoom: number ; get inZoomTransition: boolean   // the zoom on screen: `zoom`, or a room's (never written to `zoom`)
 get layout: { scale, virtualWidth, virtualHeight }   // the last frame's fit
 shake(amplitude: number, seconds?: number, frequency?: number): void
 snapToTarget(): void                        // jump to the target, no damping or slide (after a respawn)
@@ -908,11 +993,35 @@ onMove2D(dt, substep): boolean | void              // a script's moves, every ph
 
 ```ts
 size: [number, number] ; kind: 'solid' | 'oneWay' ; enabled: boolean
-mass: number ; gravityScale: number        // mass > 0: it falls and lands
+shape: 'box' | 'circle' | 'capsule' | 'polygon'
+radius: number                             // a circle's
+points: number[]                           // a polygon's corners [x0, y0, x1, y1, ...], its own units (its hull is met)
+mass: number ; gravityScale: number        // mass > 0 on a box: it falls and lands
 layer: number ; mask: number               // tilemaps are on layer 1
-velocity2D: [number, number] ; grounded: boolean ; get isDynamic: boolean
+velocity2D: [number, number] ; grounded: boolean ; get isDynamic: boolean ; get isShaped: boolean
+outline(out?): number[]                    // the shape's corners in its own units, counter-clockwise
+worldOutline(): { verts, count, version }  // turned, scaled and moved with the node
 bounds(out?): [minX, minY, maxX, maxY]
 ```
+
+A box stands square to the world, sized by `size`; a circle, capsule (12-sided, flat on top) or polygon turns and
+scales with its node, and only a box falls. The shape fields and methods are `Shape2DNode`'s, which it shares with the
+Light Occluder 2D.
+
+### LightOccluder2DNode — `'lightOccluder2D'`
+
+```ts
+size, shape, radius, points               // a Shape2DNode: the Collider 2D's shapes
+insideLit: boolean                        // default true: the shadow starts at its far side, its own area is lit
+enabled: boolean
+outline(out?) ; worldOutline() ; bounds(out?)
+worldPolygon(out?): number[]              // world corners, counter-clockwise (a box: its bounds)
+```
+
+A shape that blocks 2D lights that Cast Shadows in the flat 2D frame (`scene.lightOccluders2D`): each such light
+tests the edges of the occluders within its range, per pixel. An occluder holding a light does not block it; hidden or
+not `enabled`, it blocks nothing. It draws nothing in the game. Feature `world2d`. See
+[2D shadows](../studio/tilemap-2d.md#2d-shadows).
 
 A 2D trigger is a [TriggerNode](#triggernode--trigger) in a 2D scene.
 
@@ -921,6 +1030,10 @@ A 2D trigger is a [TriggerNode](#triggernode--trigger) in a 2D scene.
 ```ts
 size: [number, number]          // the whole rectangle, world units, centred on the node
 zone: string                    // a free label
+cameraZoomEnabled: boolean      // the camera takes cameraZoom while the followed node is in the room
+cameraZoom: number              // as Camera2DNode.zoom (at least 0.05)
+cameraZoomEasing: 'instant' | 'linear' | 'easeIn' | 'easeOut' | 'easeInOut'   // how the zoom changes, in and out
+cameraZoomSeconds: number       // how long it takes
 bounds(out?): [minX, minY, maxX, maxY]
 contains(x: number, y: number): boolean
 ```
@@ -950,20 +1063,102 @@ speed: number ; paused: boolean
 ### SoundNode — `'sound'`
 
 ```ts
-play(options?: { offset?: number; restart?: boolean; vary?: boolean }): void
+play(options?: { offset?: number; restart?: boolean; vary?: boolean; slice?: string; volume?: number }): void
+audition(options?): void        // play whatever the scene's sound setting, heard from up close (an editor's preview)
 stop(): void ; pause(): void ; resume(): void          // every voice
 fadeTo(volume: number, seconds: number): void
 get isPlaying: boolean ; get activeVoices: number
-syncSpatial(): void
+get level: number               // 0..1, how loud it is where the listener is (its loudest voice through its falloff or area)
+get listenerDistance: number    // metres
+get occluded: number            // 0 clear, 1 blocked, as the last occlusion test found
+areaWeightAt(p: vec3): number   // ambient: 0..1, how much of it is heard at a point (1 for the whole scene, or spatial)
+get areaWeight: number          // ambient: 0..1, how much of it the listener hears now (eased toward areaWeightAt)
+get bounded: boolean            // ambient within an area (not the whole scene)
+syncSpatial(): void ; syncArea(): void                 // run by the scene's audio pass
 ```
 
 Properties: `mode` (`'ambient' | 'spatial'`), `sampleId`, `volume`, `loopMode`
 (`'inherit' | 'on' | 'off'`), `playOnStart`, `spatial`, plus the shortcuts `distanceModel`,
 `refDistance`, `maxDistance`, `rolloffFactor`. Overlap: `voices` (1..32; 1 restarts), `whenFull`
 (`'oldest' | 'quietest' | 'farthest' | 'skip'`), `voicesStayPut`, `pitchVariation` (semitones),
-`volumeVariation`, `retrigger` (seconds).
+`volumeVariation`, `retrigger` (seconds). Occlusion (spatial only): `occlusion`, `occlusionLayers` (a collision
+layer mask), `occludedCutoff` (Hz), `occludedVolume` (dB); the scene's audio pass tests it with a ray from the
+listener within the frame's ray budget and eases its voices to the result. Area (ambient only): `wholeScene`,
+`areaSize` (full extents under the node transform, min 0.01), `areaBlendDistance`; saved as
+`area: { size, blendDistance, wholeScene? }`, and a Sound node saved without `area` is the whole scene's.
 
-> `play()` is a silent no-op when `scene.soundsEnabled === false`.
+> `play()` is a silent no-op when `scene.soundsEnabled === false`; `audition()` is not.
+
+### ReverbZoneNode — `'reverbZone'`
+
+A box with a sound of its own: while the LISTENER is inside, the place's reverb (the environment aux) becomes the
+zone's, blended in by `weightAt(listener)` over `blendDistance` at the faces, and its mixer snapshot is laid over the
+mix at that weight. Overlapping zones apply lowest `priority` first, each blended over the result so far (the larger
+box first at equal priority), over the project's environment (`AudioProjectSettings.environment`).
+
+```ts
+size: [number, number, number]       // full extents, before the node transform; min 0.01
+blendDistance: number ; priority: number ; enabled: boolean
+preset: string                       // REVERB_PRESETS id ('room', 'hall', 'corridor', 'cave', 'cathedral', 'forest',
+                                     // 'underwater', 'none') or 'custom'; picking a preset copies its params
+decay: number ; preDelay: number     // seconds; setting any param makes the zone 'custom'
+damping: number                      // Hz
+wet: number                          // dB
+snapshot: string                     // a mixer snapshot by name or id, '' for none
+get environment: EnvironmentParams   // what it plays
+weightAt(p: vec3): number            // 0..1, 0 when disabled
+```
+
+### DialogueNode — `'dialogue'`
+
+Dialogue (audio/dialogue): plays its lines (`dialogue`, an embedded copy; `dialogueId` the `.dialogue` asset) one at a
+time — each voice a one-shot at its speaker's node (by name) or this node, its caption following the voice's segments —
+or, in random mode, one bark a play. Fires DialogueStart, Line, each line's event, LineEnd, DialogueEnd at itself on
+its channel (`dialogue` unless `channel` names another; a line's event can name one itself, `'fx:Reveal'`).
+
+```ts
+dialogue: DialogueData ; dialogueId: string | null ; dialogueName: string
+playOnStart: boolean ; spatial: boolean ; captions: boolean ; volume: number
+channel: string ; get eventChannel: string   // as typed; the one it fires on ('dialogue' when channel names none)
+play(from?: string | number) ; playLine(which) ; skip() ; stop(announce?) ; audition(from?)
+get isPlaying ; get finished ; get currentLine: DialogueLine | null
+frame(gamePaused)               // run by the scene's audio pass
+```
+
+### MusicNode — `'music'`
+
+Adaptive music (audio/music): plays its music (`music`, an embedded copy; `musicId` the `.music` asset it came from) on
+the audio clock, each stem a buffer source into its sample's rack, and fires its events at itself on its channel
+(`music` unless `channel` names another).
+
+```ts
+music: MusicData ; musicId: string | null ; musicName: string
+playOnStart: boolean ; volume: number ; intensity: number ; pausesWithGame: boolean
+channel: string ; get eventChannel: string   // as typed; the one it fires on ('music' when channel names none)
+play(section?) ; audition(section?) ; stop(fade?) ; pause() ; resume()
+goTo(section, { at?: 'now' | 'beat' | 'bar' | 'end', fade? }) ; stinger(name): boolean ; setLayer(stem, dB, seconds?)
+get isPlaying ; get isPaused ; get section: string ; get bar: number ; get beat: number ; get sectionTime: number
+get heardTime ; get musicTime ; get musicBeat ; get beatPhase   // on the audio clock as heard
+timeline(from?, to?): MusicSpan[] ; timeOfPress(press): number ; offBeat(press): number | null
+frame(gamePaused)               // run by the scene's audio pass
+```
+
+### FootstepsNode — `'footsteps'`
+
+Steps that sound like the ground: listens at its parent for the character's clip marker (`event`, `footstep` by
+default; counted, so the animator fires it) and plays the footstep of the surface under it (a ray down, through
+`resolveSurfaceId`: water, the collider stood on, the landscape, the default) as loud as the pace.
+
+```ts
+event: string ; fallbackSurface: string | null ; enabled: boolean
+volume: number ; quietVolume: number    // 0..1: every step's level, and a step's at a standstill
+fullSpeed: number ; rayLength: number   // m/s for full level; metres below it the ground is looked for
+step(options?: FootstepOptions): SurfaceData | null
+get lastSurface: SurfaceData | null ; get measuredSpeed: number
+```
+
+`scene.reverbZonesAt(p)` lists the zones reaching a point with their weights, in the order they apply;
+`AudioManager.Instance.place` is the reverb the listener hears now.
 
 ### ParticleSystemNode — `'particleSystem'`
 
@@ -1037,6 +1232,9 @@ velocity there (the current with `currents`, plus the waves' orbits), for the wa
 floats rides the waves that are drawn (they share a clock in Play, `physics/water/waterClock.ts`). Where
 two Water nodes overlap, each sample is in one of them. Character bodies are skipped unless `affectCharacters`.
 
+`soundSurface` (a sound surface's id, or null) is what a step more than 3 cm deep in it and a hit in it sound like
+(audio/surfaces.ts).
+
 The surface carries a swell (`waveAmplitude`, `waveFrequency`) and up to forty sharp-crested waves (afl_ext's
 exp(sin) waves, MIT) shaped by `windSpeed` over `fetch` metres of open water (0: the body's own), the longest
 travelling toward `waveDirection` degrees, scaled by `waveScale`, the short ones crowded onto the long ones'
@@ -1075,8 +1273,8 @@ and `splashTemplate`, when set, is instantiated at the surface where something e
 
 ## UI
 
-Eleven types. Screen-space UI **ignores `Node.position` / `rotation` / `scale` entirely** — layout
-is an anchor pair plus two offsets, as in Unity's `RectTransform`. Only a world-space `UIRootNode`
+Fifteen types. Screen-space UI **ignores `Node.position` / `rotation` / `scale` entirely** — layout
+is an anchor pair plus two offsets. Only a world-space `UIRootNode`
 uses the node transform. UI is also the only node family that persists `visible`.
 
 Authored properties shared by every UI node: `anchorMin`, `anchorMax`, `offsetMin`, `offsetMax`,
@@ -1086,21 +1284,45 @@ Authored properties shared by every UI node: `anchorMin`, `anchorMax`, `offsetMi
 
 Resolved, read-only, and **live objects rewritten in place**: `rect`, `localRect`, `screenRect`,
 `clipRect`, `resolvedOpacity`, `resolvedVisible`, `onScreen`, `layoutVersion`, `revision`,
-`measuredContentSize`, `uiChildren`.
+`measuredContentSize`, `uiChildren`. While the game runs, `hovered` and `held` say whether the pointer
+is over an interactive element and pressed down on it.
+
+Focus, on every UI node: `focusMode: 'auto' | 'always' | 'never'` and the named neighbours `focusUp`,
+`focusDown`, `focusLeft`, `focusRight`, `focusNext`, `focusPrevious` (authored); `acceptsFocus`, `focused`,
+`focusVisible` (read-only); `focus()`, `blur()`, `moveFocus(direction)`, `activate()` (what Submit does to the
+focused element: a button presses, a toggle flips, a text field starts editing). Sends `ui:Focused`,
+`ui:Blurred` and `ui:Cancel`. The screen stack itself is `UI.screens` (`push`, `pop`, `remove`, `clear`, `has`,
+`top`, `list`), and `UI.focused` is the element holding the focus: see
+[UI → Screens](../scripting/ui.md#screens). `UI.scale` is the player's UI size.
+
+In a Column, Row or Grid, on every UI node: `grow`, `shrink`, `basis` (`-1`: its own size), `minSize`, `maxSize`,
+`margin`, `alignSelf: 'auto' | 'start' | 'center' | 'end' | 'stretch'`, `ignoreLayout`; `preferredSize` (read-only)
+is the size it asks for. `visible` is the element's own flag: hiding a panel leaves its children's flags as they were,
+and `resolvedVisible` says what shows.
+
+Looks, on every UI node: `gradientColor`, `gradientAngle`, `cornerRadii`, `shadowColor`, `shadowOffset`, `shadowBlur`,
+`shadowSpread`; `style` (a theme style's name), `styleOverrides`, `isStyleOverridden(key)`, `resetStyleOverride(key?)`,
+`look(state?)`, `lookState`, `effectivePadding`, `effectiveBorderWidth`, `styleBehaviour`; `animate(target, seconds?,
+easing?)`, `stopAnimations(land?)`, `animating`. A styled value's getter
+reads what shows. The theme itself: `setUITheme`, `uiTheme`, `resolveUIStyle`, `uiStyleNames`.
 
 | Type | `nodeType` | Own API |
 |---|---|---|
-| `UIRootNode` | `uiRoot` | `space: 'screen' \| 'world'`, `referenceResolution = [1920, 1080]`, `scaleMode: 'constantPixel' \| 'scaleWithScreen' \| 'constantPhysical'`, `matchWidthOrHeight`, `referenceDpr`; world-space: `uiTargetId`, `referenceDistance`, `minScale`, `maxScale`, `billboard`, `clampToScreen`, `hideBehindCamera`; readouts `scaleFactor`, `origin`, `offscreen`, `edgeAngleDeg`, `planeMatrix` |
+| `UIRootNode` | `uiRoot` | `space: 'screen' \| 'world'`, `referenceResolution = [1920, 1080]`, `scaleMode: 'constantPixel' \| 'scaleWithScreen' \| 'constantPhysical'`, `matchWidthOrHeight`, `referenceDpr`; world-space: `uiTargetId`, `referenceDistance`, `minScale`, `maxScale`, `billboard`, `clampToScreen`, `hideBehindCamera`, `depthComposite` (drawn into the frame, hidden by what is in front; readouts `wantsComposite`, `composited`); readouts `scaleFactor`, `origin`, `offscreen`, `edgeAngleDeg`, `planeMatrix`; focus: `focusWrap`; `respectSafeArea`; screen stack: `pausesGame`, `blocksGameInput`, `freesCursor`, `blocksBelow`, `closeOnCancel`, `initialFocus`, readouts `screenOptions`, `screenOrder` (0 when not open), `blocksPointer`; sends `ui:ScreenOpened`, `ui:ScreenClosed` |
 | `UIPanelNode` | `uiPanel` | A rectangle. Container and background. |
-| `UIStackNode` | `uiStack` | `direction: 'row' \| 'column'`, `gap`, `justify`, `align: 'start' \| 'center' \| 'end' \| 'stretch'`, `reverse` |
+| `UIStackNode` | `uiStack` | `direction: 'row' \| 'column'`, `gap`, `justify`, `align: 'start' \| 'center' \| 'end' \| 'stretch'`, `reverse`, `wrap` |
 | `UISpacerNode` | `uiSpacer` | `flex` |
-| `UITextNode` | `uiText` | `text`, `fontSize`, `fontFamily`, `fontWeight`, `align`, `vAlign`, `wrap`, `lineHeight`, `letterSpacing` (em) |
-| `UIImageNode` | `uiImage` | `textureId`, `fit: 'fill' \| 'contain' \| 'cover' \| 'tile'`, `uvRect` |
-| `UIButtonNode` | `uiButton` | `label`, `disabled`, `hoverTint`, `pressedTint`, `disabledTint`; handler **`onPress()`**; `press()` |
+| `UIGridNode` | `uiGrid` | `columns` (`0`: as many as fit), `cellSize`, `spacing` |
+| `UIListNode` | `uiList` | a Scroll: `itemTemplate`, `direction`, `gap`; `setItems(items, bind?)`, `items`, `entries`, `entryAt(i)`, `selectedIndex`, `select(i)`; sends `ui:Selected` |
+| `UIScrollNode` | `uiScroll` | `vertical`, `horizontal`; `scroll` (runtime), `scrollBy(dx, dy)`, `scrollIntoView(node)`, readouts `maxScroll`, `contentSize` |
+| `UITextNode` | `uiText` | `text`, `fontSize`, `fontFamily`, `fontWeight`, `align`, `vAlign`, `wrap`, `lineHeight`, `letterSpacing` (em); `textKey` (a key of the project's strings) and `displayText` (what shows); `richText`; `overflow` (`'visible'`, `'clip'`, `'ellipsis'`), `maxLines`, `shrinkToFit`, `minFontSize`; `announce` (a live region) |
+| `UIImageNode` | `uiImage` | `textureId`, `fit: 'fill' \| 'contain' \| 'cover' \| 'tile'`, `uvRect` (the region shown), `slice` (nine-slice borders) |
+| `UIButtonNode` | `uiButton` | `label`, `disabled`, `disabledTint`, `hoverTint` and `pressedTint` (laid over `tint` while hovered or held); handler **`onPress()`**; `press()`; sends `ui:Pressed` |
 | `UIProgressBarNode` | `uiProgressBar` | `min`, `max`, `value`, `fillTint`, `direction: 'ltr' \| 'rtl' \| 'btt' \| 'ttb'`, `smoothing`, `get fraction` |
-| `UISliderNode` | `uiSlider` | `min`, `max`, `step`, `value`, `fillTint`, `handleTint`, `vertical`, `get fraction`; handler **`onValueChanged(value)`**; `setValueFromFraction(f)` |
-| `UIToggleNode` | `uiToggle` | `checked`, `label`, `onTint`, `offTint`; handler **`onValueChanged(checked)`**; `toggle()` |
-| `UITextInputNode` | `uiTextInput` | `value`, `placeholder`, `maxLength`, `password`, `readOnly`, `fontSize`; handlers **`onValueChanged(value)`**, **`onSubmit(value)`**; `setValueFromInput(next)`, `submit()` |
+| `UISliderNode` | `uiSlider` | `min`, `max`, `step`, `value`, `fillTint`, `handleTint`, `vertical`, `get fraction`; handler **`onValueChanged(value)`**; `setValueFromFraction(f)`, `nudge(steps)` (what Navigate left/right does while it holds the focus); sends `ui:ValueChanged` |
+| `UIToggleNode` | `uiToggle` | `checked`, `label`, `onTint`, `offTint`; handler **`onValueChanged(checked)`**; `toggle()`; sends `ui:ValueChanged` |
+| `UIKeyCaptureNode` | `uiKeyCapture` | `action`, `part`, `device` (`'keyboard'`, `'gamepad'`), `slot`, `prompt`, `fontSize`; `binding`, `displayText`, `capturing`; `capture()` (resolves whether it bound), `cancel()`; sends `ui:Rebound` |
+| `UITextInputNode` | `uiTextInput` | `value`, `placeholder`, `maxLength`, `password`, `readOnly`, `fontSize`; handlers **`onValueChanged(value)`**, **`onSubmit(value)`**; `setValueFromInput(next)`, `submit()`; `editing`, `setEditing(on)` (while editing, the keys type rather than navigate); sends `ui:ValueChanged`, `ui:Submitted` |
 
 > Assigning `value` on a slider or toggle **does not** fire `onValueChanged` — only user input
 > does. That is what stops a script that mirrors a value into a widget from re-entering itself.

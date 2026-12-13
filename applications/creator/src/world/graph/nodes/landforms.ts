@@ -37,6 +37,30 @@ export const LAYER_SCHEMAS: Record<LayerKind, GenericParamSpec[]> = {
   plateau: [f('radius', 'Radius', 0.01, 0.8, 0.005), f('level', 'Level', -0.5, 1.5, 0.005), f('falloff', 'Edge', 0.002, 0.3, 0.001, 'Small values make a cliff.')],
   terrace: [i('steps', 'Steps', 1, 64), f('sharpness', 'Sharpness', 0, 1, 0.01), f('minHeight', 'From height', -0.5, 1.5, 0.005), f('maxHeight', 'To height', -0.5, 1.5, 0.005)],
   crater: [f('radius', 'Radius', 0.01, 0.6, 0.005), f('depth', 'Depth', 0, 1, 0.005), f('rim', 'Rim', 0, 0.5, 0.005)],
+  volcano: [
+    f('radius', 'Radius', 0.02, 1, 0.005), f('height', 'Height', 0, 2, 0.01), f('sharpness', 'Flank curve', 0.3, 4, 0.05, 'Above 1, concave flanks (a stratovolcano); below, a broad shield.'),
+    f('crater', 'Caldera', 0, 0.6, 0.005, 'Caldera radius, a share of the volcano\'s.'), f('craterDepth', 'Caldera depth', 0, 1, 0.01, 'How far below the rim the caldera floor lies, a share of the height.'),
+    f('gullies', 'Gullies', 0, 1, 0.01, 'Radial gullies down the flanks.'), i('seed', 'Seed offset', 0, 9999),
+  ],
+  mesa: [
+    f('radius', 'Radius', 0.01, 0.8, 0.005), f('height', 'Height', 0, 1.5, 0.005), f('falloff', 'Slope', 0.002, 0.3, 0.001, 'Width of the slope from the cliff top to the ground: small makes a sheer cliff.'),
+    i('steps', 'Ledges', 0, 12, 'Rock bands that break the slope into ledges (0 none).'), f('irregularity', 'Irregularity', 0, 0.5, 0.005, 'How far the edge wanders, a share of the radius.'), i('seed', 'Seed offset', 0, 9999),
+  ],
+  canyon: [
+    f('width', 'Width', 0.005, 0.5, 0.005, 'Rim to rim.'), f('floor', 'Floor', 0, 0.9, 0.01, 'Floor width, a share of the width.'),
+    f('depth', 'Depth', 0, 1, 0.005), i('steps', 'Ledges', 0, 12, 'Ledges in the walls (0 smooth).'),
+  ],
+  dunes: [
+    f('direction', 'Wind toward', -180, 180, 1, 'Where the wind blows: the steep lee faces this way (0 is +X, 90 is +Z).', '°'),
+    f('wavelength', 'Spacing', 0.005, 0.3, 0.001, 'Crest to crest, map units.'), f('height', 'Height', 0, 0.3, 0.001),
+    f('asymmetry', 'Asymmetry', 0.05, 0.95, 0.01, 'Where the crest sits: higher gives a long windward slope and a short steep lee.'),
+    f('irregularity', 'Irregularity', 0, 1, 0.01, 'How much the crests bend and break into arcs.'), i('seed', 'Seed offset', 0, 9999),
+  ],
+  island: [
+    f('radius', 'Radius', 0.05, 0.7, 0.005, 'Where the coast lies.'), f('height', 'Height', 0, 1.5, 0.005, 'How far the land rises inland, above the ground already there.'),
+    f('shore', 'Shore', 0.002, 0.3, 0.001, 'Width of the beach and the drop to the sea floor.'), f('irregularity', 'Irregularity', 0, 0.5, 0.005, 'How far the coastline wanders, a share of the radius.'),
+    f('seaFloor', 'Sea floor', -1, 0.5, 0.005), i('seed', 'Seed offset', 0, 9999),
+  ],
   coast: [
     f('direction', 'Sea direction', -180, 180, 1, 'Where the sea lies: 0 is +X, 90 is +Z.', '°'),
     f('shoreline', 'Shoreline', 0, 1, 0.005), f('beach', 'Beach width', 0, 0.3, 0.001), f('beachHeight', 'Beach height', 0, 0.2, 0.001),
@@ -55,6 +79,11 @@ const DESCRIPTIONS: Record<LayerKind, string> = {
   terrace: 'Steps the heights inside a band into terraces.',
   crater: 'A bowl with a raised rim.',
   coast: 'Sinks one side of the map under the sea, with a beach at the shoreline.',
+  volcano: 'A volcanic cone with a caldera at its summit and gullies down its flanks. Drag its centre on the Map.',
+  mesa: 'A flat-topped table with a cliff edge and ledged slopes.',
+  canyon: 'A flat-floored gorge with stepped walls, cut along a spline.',
+  dunes: 'A field of wind-built sand dunes: long windward slopes, short steep lees.',
+  island: 'Sinks everything outside an irregular coastline under the sea and lifts the land inside it.',
 };
 
 /** Node type of a landform kind ('noise' is taken by nothing, but reads better as a blend). */
@@ -75,9 +104,10 @@ export const LANDFORM_NODES: NodeType[] = (Object.keys(LAYER_SCHEMAS) as LayerKi
   category: 'landform',
   description: DESCRIPTIONS[kind],
   icon: kind,
-  inputs: [{ id: 'height', label: 'Height', type: 'height' }],
+  inputs: [{ id: 'height', label: 'Height', type: 'height' }, { id: 'mask', label: 'Mask', type: 'mask', optional: true }],
   outputs: [{ id: 'height', label: 'Height', type: 'height' }, { id: 'change', label: 'Change', type: 'mask' }],
   schema: [STRENGTH_SPEC, ...LAYER_SCHEMAS[kind]],
+  passthrough: 'height',
   defaults: () => {
     const { id: _id, name: _name, enabled: _enabled, kind: _kind, ...rest } = LAYER_DEFAULTS[kind]() as WorldLayer & Record<string, unknown>;
     return rest;
@@ -87,6 +117,13 @@ export const LANDFORM_NODES: NodeType[] = (Object.keys(LAYER_SCHEMAS) as LayerKi
     const below = inputs.height?.h;
     const h = below ? below.slice() : new Float32Array(res * res);
     applyLayer(h, { resolution: res, seed: env.seed }, nodeLayer(kind, node.id, node.name, params));
+    // Through a mask, only where it says: what it would have done, faded by the mask. Unconnected: untouched.
+    const mask = inputs.mask?.h;
+    if (mask) for (let k = 0; k < h.length; k++) {
+      const m = Math.min(1, Math.max(0, mask[k]));
+      const b = below ? below[k] : 0;
+      h[k] = b + (h[k] - b) * m;
+    }
     // Where it changed the ground, 0..1 of its largest change: a mask to steer what follows.
     const change = new Float32Array(h.length);
     let max = 0;

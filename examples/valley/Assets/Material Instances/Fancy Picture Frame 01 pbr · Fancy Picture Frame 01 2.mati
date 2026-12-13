@@ -1,0 +1,47 @@
+{
+  "id": "feec019f44a1cba3dfb372b7fd537a66",
+  "name": "Fancy Picture Frame 01 pbr · Fancy Picture Frame 01 2",
+  "material": {
+    "type": "pbr",
+    "baseColor": [1, 1, 1],
+    "metallic": 0,
+    "roughness": 1,
+    "reflectance": 0.5,
+    "opacity": 1,
+    "alphaCutoff": 0,
+    "emissiveFactor": [0, 0, 0],
+    "emissiveIntensity": 1,
+    "displacementScale": 0.05,
+    "depthSpace": "world",
+    "invertHeight": false,
+    "clipSilhouette": false,
+    "textures": {
+      "baseColorTexture": "fancy_picture_frame_01_canvas_diff_1k.jpg",
+      "metallicMap": "fancy_picture_frame_01_canvas_rough_1k.jpg",
+      "roughnessMap": "fancy_picture_frame_01_canvas_rough_1k.jpg",
+      "normalMap": "fancy_picture_frame_01_canvas_nor_gl_1k.jpg"
+    },
+    "config": {
+      "side": "double",
+      "wireframe": false,
+      "transparent": false,
+      "castShadow": true,
+      "probeable": true
+    }
+  },
+  "textureIds": [
+    "fancy_picture_frame_01_canvas_diff_1k.jpg",
+    "fancy_picture_frame_01_canvas_rough_1k.jpg",
+    "fancy_picture_frame_01_canvas_nor_gl_1k.jpg"
+  ],
+  "thumbnail": "",
+  "instance": {
+    "parentMaterialId": "7e46f86df7ebc877185606afab1f67f4",
+    "overrides": {},
+    "owner": {
+      "kind": "model",
+      "id": "c60af93808215b8975d638e9f2696381",
+      "name": "Fancy Picture Frame 01"
+    }
+  }
+}

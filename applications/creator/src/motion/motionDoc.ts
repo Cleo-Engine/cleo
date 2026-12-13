@@ -12,6 +12,7 @@
 import { quat } from 'gl-matrix';
 import { builtinPreset, cloneCurve, DEFAULT_BLEND_PRESET, normaliseCurve, type BlendCurve } from './blendCurve';
 import { normaliseReference, type MotionReference } from './reference/referenceDoc';
+import { normaliseMotionFace, type MotionFace } from './face/faceCapture';
 
 export type Limb = 'footL' | 'footR' | 'handL' | 'handR';
 export const LIMBS: Limb[] = ['footL', 'footR', 'handL', 'handR'];
@@ -138,6 +139,13 @@ export interface MotionDoc {
   characterId?: string;
   /** A video the motion is made against (reference/referenceDoc.ts); absent: none. */
   reference?: MotionReference;
+  /**
+   * The face's own video (the Face tab): the clip the face is read from, or filmed live, and how its time lines up
+   * with the motion's, apart from the body's `reference`. Absent: none.
+   */
+  faceReference?: MotionReference;
+  /** The face read from the face video, as control curves the clip carries (face/faceCapture.ts); absent: none. */
+  face?: MotionFace;
 }
 
 /** The bake rates offered, the NTSC ones as cameras write them. */
@@ -155,11 +163,12 @@ export function restPose(name = 'Rest'): MotionPose {
   return { id: newId(), name, bones: {} };
 }
 
+/** A new motion: the figure at rest on the first frame. Posing it at a later frame makes the next key. */
 export const DEFAULT_MOTION: MotionDoc = (() => {
   const rest = restPose('Rest');
   return {
     name: 'motion', seed: 1, poses: [rest],
-    keys: [{ id: newId(), poseId: rest.id, time: 0, ...presetBlend() }, { id: newId(), poseId: rest.id, time: 1, ...presetBlend() }],
+    keys: [{ id: newId(), poseId: rest.id, time: 0, ...presetBlend() }],
     parts: [],
     fps: 30, overlap: 0.02, variation: 0, variationRate: 0.6, loop: false,
   };
@@ -263,6 +272,13 @@ export function normaliseMotion(raw: Partial<MotionDoc> | null | undefined): Mot
     .sort((a, b) => a.time - b.time);
   if (!keys.length) keys.push({ id: newId(), poseId: poses[0].id, time: 0, ...presetBlend() });
   const reference = normaliseReference(d.reference);
+  const face = normaliseMotionFace(d.face);
+  // A face read before the face had a video of its own was read from the body's: that clip, at its timing.
+  let faceReference = normaliseReference(d.faceReference);
+  if (!faceReference && face && reference && face.videoId === reference.videoId) {
+    const { camera: _c, calib: _k, ...timing } = reference;
+    faceReference = timing;
+  }
   return {
     name: typeof d.name === 'string' && d.name.trim() ? d.name : 'motion',
     seed: Math.floor(num(d.seed, 0, 0x7fffffff, 1)),
@@ -274,6 +290,8 @@ export function normaliseMotion(raw: Partial<MotionDoc> | null | undefined): Mot
     loop: !!d.loop,
     ...(typeof d.characterId === 'string' && d.characterId ? { characterId: d.characterId } : {}),
     ...(reference ? { reference } : {}),
+    ...(faceReference ? { faceReference } : {}),
+    ...(face?.curves.length ? { face } : {}),
   };
 }
 

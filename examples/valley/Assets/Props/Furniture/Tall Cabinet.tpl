@@ -20,7 +20,7 @@
         "variables": {
           "__materialId": {
             "type": "string",
-            "value": "3eece9105c90a94058423e548b61354f",
+            "value": "b3e64eb8c1114e14539b033bc40863b4",
             "access": "public"
           }
         },

@@ -76,6 +76,8 @@ export function estimateAssetBytes(asset: { nodeJson?: any; thumbnail?: string }
     if (model && typeof model === 'object') {
       out.geometry += bytesOf(model.geometry, seen)
       out.joints += bytesOf(model.jointIndices, seen) + bytesOf(model.jointWeights, seen) + bytesOf(model.skin, seen)
+      // A mesh's morphs are per-vertex deformation data, like its joint weights.
+      out.joints += bytesOf(model.morphs, seen)
       out.clips += bytesOf(model.animations, seen)
     }
     // Everything on the node that is not the model subtree already counted above.
@@ -85,7 +87,7 @@ export function estimateAssetBytes(asset: { nodeJson?: any; thumbnail?: string }
     }
     if (model && typeof model === 'object')
       for (const key of Object.keys(model)) {
-        if (key === 'geometry' || key === 'jointIndices' || key === 'jointWeights' || key === 'skin' || key === 'animations') continue
+        if (key === 'geometry' || key === 'jointIndices' || key === 'jointWeights' || key === 'skin' || key === 'animations' || key === 'morphs') continue
         out.other += bytesOf(model[key], seen)
       }
     for (const child of json.children ?? []) walk(child)

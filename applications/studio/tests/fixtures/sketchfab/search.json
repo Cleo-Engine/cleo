@@ -1,0 +1,376 @@
+{
+  "cursors": {
+    "next": "3",
+    "previous": null
+  },
+  "next": "https://api.sketchfab.com/v3/search?archives_flavours=true&count=3&cursor=3&downloadable=true&q=wooden+chair&type=models",
+  "previous": null,
+  "results": [
+    {
+      "uri": "https://api.sketchfab.com/v3/models/87aef8adf8bd4f3a9d0e2aabc912ee3d",
+      "uid": "87aef8adf8bd4f3a9d0e2aabc912ee3d",
+      "name": "Wooden writing desk with props",
+      "staffpickedAt": "2023-11-06T12:34:32.705991",
+      "viewCount": 20381,
+      "likeCount": 607,
+      "animationCount": 1,
+      "viewerUrl": "https://sketchfab.com/3d-models/none-87aef8adf8bd4f3a9d0e2aabc912ee3d",
+      "embedUrl": "https://sketchfab.com/models/87aef8adf8bd4f3a9d0e2aabc912ee3d/embed",
+      "commentCount": 6,
+      "isDownloadable": true,
+      "publishedAt": "2023-11-02T02:32:04.373022",
+      "tags": [
+        {
+          "name": "candlestick",
+          "slug": "candlestick",
+          "uri": "https://api.sketchfab.com/v3/tags/candlestick"
+        },
+        {
+          "name": "props",
+          "slug": "props",
+          "uri": "https://api.sketchfab.com/v3/tags/props"
+        },
+        {
+          "name": "diary",
+          "slug": "diary",
+          "uri": "https://api.sketchfab.com/v3/tags/diary"
+        },
+        {
+          "name": "wooden-desk",
+          "slug": "wooden-desk",
+          "uri": "https://api.sketchfab.com/v3/tags/wooden-desk"
+        }
+      ],
+      "categories": [
+        {
+          "name": "furniture-home"
+        }
+      ],
+      "thumbnails": {
+        "images": [
+          {
+            "uid": "5b4f26e1c7f34ffa9f9b7b89f41be673",
+            "size": 5085,
+            "width": 256,
+            "url": "https://media.sketchfab.com/models/87aef8adf8bd4f3a9d0e2aabc912ee3d/thumbnails/8bdf10940e2a409689851906964f5d36/62250c1b4e1841768b881b5adefaa417.jpeg",
+            "height": 144
+          },
+          {
+            "uid": "c4713151b5a3438db54a0ba42237466a",
+            "size": 22698,
+            "width": 720,
+            "url": "https://media.sketchfab.com/models/87aef8adf8bd4f3a9d0e2aabc912ee3d/thumbnails/8bdf10940e2a409689851906964f5d36/ce1b1d0d2148446ca10fde75488df117.jpeg",
+            "height": 405
+          }
+        ]
+      },
+      "user": {
+        "username": "shuvalov.di",
+        "displayName": "shuvalov.di",
+        "profileUrl": "https://sketchfab.com/shuvalov.di",
+        "account": "basic",
+        "uid": "1317f63b984544ddb8b4ff5e62ae8860"
+      },
+      "description": "A simple scene with a wooden writing desk and some objects on it, as well as a chair standing next to it)\n__________\nModeling - Blender, texturing - Substance P",
+      "faceCount": 49184,
+      "createdAt": "2023-10-31T02:31:28.603235",
+      "vertexCount": 25204,
+      "isAgeRestricted": false,
+      "archives": {
+        "glb": [
+          {
+            "textureCount": 20,
+            "size": 113180128,
+            "type": "glb",
+            "textureMaxResolution": 4096,
+            "faceCount": 49184,
+            "vertexCount": 29550
+          },
+          {
+            "textureCount": 20,
+            "size": 16725324,
+            "type": "glb",
+            "textureMaxResolution": 1024,
+            "faceCount": 49184,
+            "vertexCount": 29550
+          }
+        ],
+        "gltf": [
+          {
+            "textureCount": 20,
+            "size": 111873643,
+            "type": "gltf",
+            "textureMaxResolution": 4096,
+            "faceCount": 49184,
+            "vertexCount": 29550
+          }
+        ],
+        "source": [
+          {
+            "textureCount": null,
+            "size": 162938367,
+            "type": "source",
+            "textureMaxResolution": null,
+            "faceCount": null,
+            "vertexCount": null
+          }
+        ],
+        "usdz": [
+          {
+            "textureCount": null,
+            "size": 3289763,
+            "type": "usdz",
+            "textureMaxResolution": null,
+            "faceCount": null,
+            "vertexCount": null
+          }
+        ]
+      },
+      "license": {
+        "uid": "b9ddc40b93e34cdca1fc152f39b9f375",
+        "label": "CC Attribution-ShareAlike"
+      }
+    },
+    {
+      "uri": "https://api.sketchfab.com/v3/models/f49ef941f78b47d4b401a4191d0d7fdc",
+      "uid": "f49ef941f78b47d4b401a4191d0d7fdc",
+      "name": "Wooden Chair - 9MB",
+      "staffpickedAt": null,
+      "viewCount": 2779,
+      "likeCount": 188,
+      "animationCount": 0,
+      "viewerUrl": "https://sketchfab.com/3d-models/none-f49ef941f78b47d4b401a4191d0d7fdc",
+      "embedUrl": "https://sketchfab.com/models/f49ef941f78b47d4b401a4191d0d7fdc/embed",
+      "commentCount": 0,
+      "isDownloadable": true,
+      "publishedAt": "2024-07-07T10:40:52.054830",
+      "tags": [
+        {
+          "name": "wooden",
+          "slug": "wooden",
+          "uri": "https://api.sketchfab.com/v3/tags/wooden"
+        },
+        {
+          "name": "chair",
+          "slug": "chair",
+          "uri": "https://api.sketchfab.com/v3/tags/chair"
+        }
+      ],
+      "categories": [
+        {
+          "name": "architecture"
+        },
+        {
+          "name": "art-abstract"
+        }
+      ],
+      "thumbnails": {
+        "images": [
+          {
+            "uid": "08251cc23f78433ea9fa11290fc91325",
+            "size": 8000,
+            "width": 256,
+            "url": "https://media.sketchfab.com/models/f49ef941f78b47d4b401a4191d0d7fdc/thumbnails/34aadfe3bad2466394f3aa81327ac249/cfac795531f244ddafe45554af9a7e99.jpeg",
+            "height": 144
+          },
+          {
+            "uid": "67ce50f98eed4d6b9d96dc69906560ca",
+            "size": 35788,
+            "width": 720,
+            "url": "https://media.sketchfab.com/models/f49ef941f78b47d4b401a4191d0d7fdc/thumbnails/34aadfe3bad2466394f3aa81327ac249/6ccdceb48c1e40c19eec6e0c468624df.jpeg",
+            "height": 405
+          }
+        ]
+      },
+      "user": {
+        "username": "ahmagh2e",
+        "displayName": "Mehdi Shahsavan",
+        "profileUrl": "https://sketchfab.com/ahmagh2e",
+        "account": "basic",
+        "uid": "73d81967384b423cb9b298dc4612e70c"
+      },
+      "description": "Wooden\nchair",
+      "faceCount": 73302,
+      "createdAt": "2024-07-07T10:29:51.249725",
+      "vertexCount": 37497,
+      "isAgeRestricted": false,
+      "archives": {
+        "glb": [
+          {
+            "textureCount": 2,
+            "size": 10640860,
+            "type": "glb",
+            "textureMaxResolution": 2048,
+            "faceCount": 73302,
+            "vertexCount": 56595
+          },
+          {
+            "textureCount": 2,
+            "size": 4756024,
+            "type": "glb",
+            "textureMaxResolution": 1024,
+            "faceCount": 73302,
+            "vertexCount": 56595
+          }
+        ],
+        "gltf": [
+          {
+            "textureCount": 2,
+            "size": 8758914,
+            "type": "gltf",
+            "textureMaxResolution": 2048,
+            "faceCount": 73302,
+            "vertexCount": 56595
+          }
+        ],
+        "source": [
+          {
+            "textureCount": null,
+            "size": 9848588,
+            "type": "source",
+            "textureMaxResolution": null,
+            "faceCount": null,
+            "vertexCount": null
+          }
+        ],
+        "usdz": [
+          {
+            "textureCount": null,
+            "size": 2421970,
+            "type": "usdz",
+            "textureMaxResolution": null,
+            "faceCount": null,
+            "vertexCount": null
+          }
+        ]
+      },
+      "license": {
+        "uid": "322a749bcfa841b29dff1e8a1bb74b0b",
+        "label": "CC Attribution"
+      }
+    },
+    {
+      "uri": "https://api.sketchfab.com/v3/models/2fea1f718c14460882014d80b4b64ccd",
+      "uid": "2fea1f718c14460882014d80b4b64ccd",
+      "name": "wooden bench Wooden chair- 15MB",
+      "staffpickedAt": null,
+      "viewCount": 4105,
+      "likeCount": 211,
+      "animationCount": 0,
+      "viewerUrl": "https://sketchfab.com/3d-models/none-2fea1f718c14460882014d80b4b64ccd",
+      "embedUrl": "https://sketchfab.com/models/2fea1f718c14460882014d80b4b64ccd/embed",
+      "commentCount": 0,
+      "isDownloadable": true,
+      "publishedAt": "2024-04-28T23:50:38.211971",
+      "tags": [
+        {
+          "name": "wooden",
+          "slug": "wooden",
+          "uri": "https://api.sketchfab.com/v3/tags/wooden"
+        },
+        {
+          "name": "bench",
+          "slug": "bench",
+          "uri": "https://api.sketchfab.com/v3/tags/bench"
+        },
+        {
+          "name": "chair",
+          "slug": "chair",
+          "uri": "https://api.sketchfab.com/v3/tags/chair"
+        }
+      ],
+      "categories": [
+        {
+          "name": "architecture"
+        },
+        {
+          "name": "art-abstract"
+        }
+      ],
+      "thumbnails": {
+        "images": [
+          {
+            "uid": "dceb183a7984437fb75b5e0bdf3b93e3",
+            "size": 8358,
+            "width": 256,
+            "url": "https://media.sketchfab.com/models/2fea1f718c14460882014d80b4b64ccd/thumbnails/1dd0b26e0a9c413094151439390100c9/536c3993e1414676adf6cd7d60561b39.jpeg",
+            "height": 144
+          },
+          {
+            "uid": "c3d13bb3e40345cf80fd4bf872047bd3",
+            "size": 52067,
+            "width": 720,
+            "url": "https://media.sketchfab.com/models/2fea1f718c14460882014d80b4b64ccd/thumbnails/1dd0b26e0a9c413094151439390100c9/c3ceb9dd139c4581ad052badaa9fb7f0.jpeg",
+            "height": 405
+          }
+        ]
+      },
+      "user": {
+        "username": "ahmagh2e",
+        "displayName": "Mehdi Shahsavan",
+        "profileUrl": "https://sketchfab.com/ahmagh2e",
+        "account": "basic",
+        "uid": "73d81967384b423cb9b298dc4612e70c"
+      },
+      "description": "wooden bench\nWooden chair",
+      "faceCount": 3668,
+      "createdAt": "2024-04-28T23:41:45.707493",
+      "vertexCount": 1904,
+      "isAgeRestricted": false,
+      "archives": {
+        "glb": [
+          {
+            "textureCount": 3,
+            "size": 16871260,
+            "type": "glb",
+            "textureMaxResolution": 2048,
+            "faceCount": 3668,
+            "vertexCount": 3164
+          },
+          {
+            "textureCount": 3,
+            "size": 4750624,
+            "type": "glb",
+            "textureMaxResolution": 1024,
+            "faceCount": 3668,
+            "vertexCount": 3164
+          }
+        ],
+        "gltf": [
+          {
+            "textureCount": 3,
+            "size": 16757939,
+            "type": "gltf",
+            "textureMaxResolution": 2048,
+            "faceCount": 3668,
+            "vertexCount": 3164
+          }
+        ],
+        "source": [
+          {
+            "textureCount": null,
+            "size": 16382333,
+            "type": "source",
+            "textureMaxResolution": null,
+            "faceCount": null,
+            "vertexCount": null
+          }
+        ],
+        "usdz": [
+          {
+            "textureCount": null,
+            "size": 10109591,
+            "type": "usdz",
+            "textureMaxResolution": null,
+            "faceCount": null,
+            "vertexCount": null
+          }
+        ]
+      },
+      "license": {
+        "uid": "322a749bcfa841b29dff1e8a1bb74b0b",
+        "label": "CC Attribution"
+      }
+    }
+  ]
+}

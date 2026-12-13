@@ -5,6 +5,7 @@ import { DEFAULT_FX, FX_SCHEMA, normaliseFx, type FxParams } from '../src/fx/fxP
 import { BAKE_PRESETS } from '../src/fx/fxPresets';
 import { exportFx, generateFx, litFrom } from '../src/fx/generateFx';
 import { bakeFireLut, renderTile, viewBasis } from '../src/fx/volumeRender';
+import { planViewAtlas } from '../src/fx/flipbook';
 
 // The research pass: physical fire colour, the Nguyen temperature model, chromatic extinction, and the
 // Bake tab's extra outputs (six-way lightmaps, motion vectors, emission).
@@ -124,6 +125,55 @@ describe('bake outputs', () => {
   it('bakes only the colour flipbook by default', async () => {
     const out = await generateFx(small({ frames: 1, warmup: 0, loopBlend: 0, tileSize: 64 }));
     expect(Object.keys(out.outputs)).toEqual(['color']);
+  });
+});
+
+describe('multi-view bakes', () => {
+  const views = (p: Partial<FxParams> = {}) =>
+    small({ frames: 2, warmup: 1, loopBlend: 0, tileSize: 64, viewRing: 4, viewTop: true, emitterPosition: [0.3, 0.4, 0.1], ...p });
+
+  it('pack every view of every frame, view after view, and play a view\'s frames in the sidecar', async () => {
+    const p = views();
+    const out = await generateFx(p);
+    expect(out.views).toMatchObject({ count: 5, framesPerView: 2, set: { ring: 4, ring45: false, top: true, yaw: 0 } });
+    expect(out.frames).toHaveLength(10);
+    expect(out.layout.columns * out.layout.rows).toBeGreaterThanOrEqual(10);
+    const files = await exportFx(out, p, 'plume');
+    const meta = JSON.parse(new TextDecoder().decode(files.find(f => f.name === 'plume.json')!.bytes));
+    expect(meta.output.frames).toBe(2);
+    expect(meta.output.particleFlipbook.frames).toBe(2);
+    expect(meta.output.views).toMatchObject({ ring: 4, ring45: false, top: true, yaw: 0, count: 5, framesPerView: 2, order: 'view-major' });
+  });
+
+  it('render view 0 exactly as a one-view bake of the same camera and framing', async () => {
+    const p = views({ view: 'side' });
+    const out = await generateFx(p);
+    const dims = fluidDims(normaliseFx(p));
+    // The shared framing: the widest of the views, which every view of the bake keeps.
+    const half = Math.max(...[[90, 0], [180, 0], [270, 0], [0, 0], [90, 90]].map(([yaw, pitch]) => viewBasis(dims, 'angle', yaw, 1, pitch).half));
+    const one = await generateFx(small({ frames: 2, warmup: 1, loopBlend: 0, tileSize: 64, emitterPosition: [0.3, 0.4, 0.1], view: 'side', viewHalf: half }));
+    expect(out.frames[0]).toEqual(one.frames[0]);
+    expect(out.frames[1]).toEqual(one.frames[1]);
+    // The top view is another picture of the same frame.
+    expect(out.frames[8]).not.toEqual(out.frames[0]);
+  });
+
+  it('lower the tile size until the views fit one atlas, and refuse what cannot fit', () => {
+    expect(planViewAtlas(1, 32, 128)).toMatchObject({ tile: 128, reduced: false });
+    const nine = planViewAtlas(9, 64, 512)!;
+    expect(Math.max(nine.layout.width, nine.layout.height)).toBeLessThanOrEqual(4096);
+    expect(nine.reduced).toBe(true);
+    // The most the Bake tab allows (17 views of 256 frames) fits at 64 px; only more could not.
+    expect(planViewAtlas(17, 256, 512)).toMatchObject({ tile: 64 });
+    expect(planViewAtlas(100, 256, 512)).toBeNull();
+  });
+
+  it('are gas only, square, and never start from the top', () => {
+    const liquid = normaliseFx({ ...DEFAULT_FX, medium: 'liquid', viewRing: 8, viewTop: true } as FxParams);
+    expect([liquid.viewRing, liquid.viewTop]).toEqual([1, false]);
+    const gas = normaliseFx({ ...DEFAULT_FX, viewRing: 4, tileAspect: 'tall', view: 'top' } as FxParams);
+    expect([gas.tileAspect, gas.view]).toEqual(['square', 'front']);
+    expect(normaliseFx({ ...DEFAULT_FX, viewRing: 3 } as FxParams).viewRing).toBe(1);
   });
 });
 

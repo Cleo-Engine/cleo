@@ -47,13 +47,37 @@ contextBridge.exposeInMainWorld('cleoDesktop', {
   // Movie output (the Sequencer's Render Movie): a save dialog and a file written at byte offsets, or a folder of
   // numbered frames. Paths come only from the dialogs in movieFiles.js.
   movie: {
-    pickFile: (suggestedName, extension) => ipcRenderer.invoke('movie:pick-file', suggestedName, extension),
+    pickFile: (suggestedName, extension, purpose) => ipcRenderer.invoke('movie:pick-file', suggestedName, extension, purpose),
     pickFolder: () => ipcRenderer.invoke('movie:pick-folder'),
     open: (target, name) => ipcRenderer.invoke('movie:open', target, name),
     write: (handle, position, data) => ipcRenderer.invoke('movie:write', handle, position, data),
     close: (handle, abort) => ipcRenderer.invoke('movie:close', handle, !!abort),
     writeFile: (dir, name, data) => ipcRenderer.invoke('movie:write-file', dir, name, data),
     setBackgroundThrottling: (allowed) => ipcRenderer.invoke('movie:background-throttling', !!allowed),
+  },
+
+  // The tokens Studio signs in to asset sources with (Sketchfab's API token), kept encrypted for this computer's
+  // user by the main process (sourceTokens.js), never in a project. `set` answers `{ ok, persistent }`: ok false
+  // and persistent false where the system keeps no encrypted secrets, and Studio holds the token for the session.
+  sourceTokens: {
+    get: (id) => ipcRenderer.invoke('source-tokens:get', id),
+    set: (id, token) => ipcRenderer.invoke('source-tokens:set', id, token),
+    clear: (id) => ipcRenderer.invoke('source-tokens:clear', id),
+    persistent: () => ipcRenderer.invoke('source-tokens:persistent'),
+  },
+
+  // Fetches for addons from servers a page cannot read (no CORS headers: ambientCG), made by the main process
+  // (sourceFetch.js) on the hosts the addons declared, https only, never a private address. `start` answers the
+  // status and headers; the body follows as `onEvent` chunks, then end or error. Returns an unsubscribe.
+  sourceFetch: {
+    allow: (hosts) => ipcRenderer.invoke('source-fetch:allow', hosts),
+    start: (id, url, headers) => ipcRenderer.invoke('source-fetch:start', id, url, headers),
+    abort: (id) => ipcRenderer.invoke('source-fetch:abort', id),
+    onEvent: (listener) => {
+      const handler = (_event, message) => listener(message);
+      ipcRenderer.on('source-fetch:event', handler);
+      return () => ipcRenderer.removeListener('source-fetch:event', handler);
+    },
   },
 
   // Play in window: the game in a window -- and a renderer process -- of its own, which the main process

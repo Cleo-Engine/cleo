@@ -1,8 +1,10 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { CleoEngine } from 'cleo';
+import { AudioManager, CleoEngine } from 'cleo';
 import type { Scene, SceneChange, UINode } from 'cleo';
-import { UIBinding, UIRegistry, syncUI } from './uiSync';
-import { isUI } from './uiTypes';
+import { UIBinding, UIRegistry, syncUI, type UIEditorView } from './uiSync';
+import { GAME_UI_FONT, isUI } from './uiTypes';
+import { clearCompositeCaptures } from './uiComposite';
+import { changeTouchesUI } from './uiChanges';
 
 /**
  * The game UI, rendered as DOM over the WebGL canvas.
@@ -25,14 +27,24 @@ export interface UILayerProps {
     interactive: boolean;
     /**
      * Editor hook: called when an element is clicked while not interactive. Its presence is also what
-     * makes every element clickable for selection.
+     * makes every element clickable for selection. `mods` says whether Ctrl/Cmd (toggle) or Shift (add) was held.
      */
-    onSelect?: (nodeId: string | null) => void;
+    onSelect?: (nodeId: string | null, mods?: UISelectMods) => void;
     /** Editor hook: ids that must be shown even when hidden — the selection and its ancestors. */
     forceVisibleIds?: ReadonlySet<string>;
     /** Editor hook: the currently selected node, outlined. */
     selectedId?: string | null;
+    /**
+     * Editor hook: preview the pointer while authoring. Interactive elements light up and press as in the game, and a
+     * click neither selects nor presses: no handler runs.
+     */
+    preview?: boolean;
+    /** Editor hook: what Studio hides, locks or forces while authoring (uiSync.ts). */
+    editorView?: UIEditorView | null;
 }
+
+/** The modifier keys of a selecting click. */
+export interface UISelectMods { toggle: boolean; add: boolean }
 
 /** Base style every UI box starts from. Everything else is written by the sync pass. */
 const BOX_STYLE: React.CSSProperties = {
@@ -44,13 +56,14 @@ const BOX_STYLE: React.CSSProperties = {
 };
 
 /** One UI node's element, plus its children. Registers itself in the binding registry for the sync pass. */
-function UIElementView({ node, registry, onSelect, interactive, selectedId, forceVisibleIds }: {
+function UIElementView({ node, registry, onSelect, interactive, selectedId, forceVisibleIds, preview }: {
     node: UINode;
     registry: UIRegistry;
-    onSelect?: (nodeId: string | null) => void;
+    onSelect?: (nodeId: string | null, mods?: UISelectMods) => void;
     interactive: boolean;
     selectedId?: string | null;
     forceVisibleIds?: ReadonlySet<string>;
+    preview?: boolean;
 }) {
     const boxRef = useRef<HTMLDivElement | null>(null);
     const labelRef = useRef<HTMLSpanElement | null>(null);
@@ -83,19 +96,58 @@ function UIElementView({ node, registry, onSelect, interactive, selectedId, forc
 
     // stopPropagation so the click lands on the innermost element, not every ancestor in turn.
     const handleClick = useCallback((e: React.MouseEvent) => {
+        if (preview && !interactive) { e.stopPropagation(); e.preventDefault(); return; }
         if (onSelect && !interactive) {
             e.stopPropagation();
             e.preventDefault();
-            onSelect(node.id);
+            onSelect(node.id, { toggle: e.ctrlKey || e.metaKey, add: e.shiftKey });
             return;
         }
         if (!interactive) return;
         if (isUI(node, 'uiButton')) { e.stopPropagation(); node.press(); }
         else if (isUI(node, 'uiToggle')) { e.stopPropagation(); node.toggle(); }
-    }, [node, onSelect, interactive]);
+        else if (isUI(node, 'uiKeyCapture')) { e.stopPropagation(); node.activate(); }
+    }, [node, onSelect, interactive, preview]);
+
+    // Where the pointer is, for a button's hover and pressed colours: reported to the node, which owns the state.
+    // While the game runs, and in Studio's preview of the pointer; otherwise a click selects. Enter and leave do not
+    // bubble, so each element hears its own.
+    const pointing = interactive || (!!preview && node.interactive);
+    /** Its style's sound for a moment (the pointer reaching it, a press), in the game only. */
+    const sound = useCallback((moment: 'hover' | 'press') => {
+        if (!interactive || !node.interactive || (node as { disabled?: boolean }).disabled) return;
+        const id = node.styleBehaviour.sounds[moment];
+        if (id) AudioManager.Instance.playAt(id, null);
+    }, [node, interactive]);
+    const handlePointerEnter = useCallback(() => {
+        if (pointing) { node.setPointerState(true, node.held); sound('hover'); }
+    }, [node, pointing, sound]);
+    const handlePointerLeave = useCallback(() => {
+        if (pointing) node.setPointerState(false, false);
+    }, [node, pointing]);
+    const handlePointerUp = useCallback(() => {
+        if (pointing) node.setPointerState(node.hovered, false);
+    }, [node, pointing]);
+
+    // A Scroll scrolls under the wheel while the game runs: the page's pixels into the Canvas's reference units. An
+    // inner Scroll at its end lets the wheel on to the one round it.
+    const handleWheel = useCallback((e: React.WheelEvent) => {
+        if (!interactive || !(isUI(node, 'uiScroll') || isUI(node, 'uiList'))) return;
+        let k = 1;
+        for (let n: any = node.parent; n; n = n.parent) if (isUI(n, 'uiRoot')) { k = n.scaleFactor > 0 ? n.scaleFactor : 1; break; }
+        const before = [...node.scroll];
+        node.scrollBy(e.deltaX / k, e.deltaY / k);
+        if (node.scroll[0] !== before[0] || node.scroll[1] !== before[1]) e.stopPropagation();
+    }, [node, interactive]);
 
     // Pointer capture keeps a slider drag tracking when the cursor leaves the thin track.
     const handlePointerDown = useCallback((e: React.PointerEvent) => {
+        // Held only on the innermost element the press landed in: pointerdown bubbles, and the panel a button
+        // sits in is not being pressed.
+        if (pointing && e.button === 0 && (e.target as Element).closest?.('[data-ui-id]') === e.currentTarget) {
+            node.setPointerState(true, true);
+            sound('press');
+        }
         if (!interactive || !(isUI(node, 'uiSlider'))) return;
         e.stopPropagation();
         const el = e.currentTarget as HTMLElement;
@@ -116,7 +168,7 @@ function UIElementView({ node, registry, onSelect, interactive, selectedId, forc
         };
         el.addEventListener('pointermove', move);
         el.addEventListener('pointerup', up);
-    }, [node, interactive]);
+    }, [node, interactive, pointing, sound]);
 
     const editorOutline: React.CSSProperties = selected
         ? { outline: '1px solid #fff', outlineOffset: 0 }
@@ -132,7 +184,7 @@ function UIElementView({ node, registry, onSelect, interactive, selectedId, forc
 
     const children = node.uiChildren.map(child => (
         <UIElementView key={child.id} node={child} registry={registry} onSelect={onSelect}
-            interactive={interactive} selectedId={selectedId} forceVisibleIds={forceVisibleIds} />
+            interactive={interactive} selectedId={selectedId} forceVisibleIds={forceVisibleIds} preview={preview} />
     ));
 
     const common = {
@@ -141,12 +193,16 @@ function UIElementView({ node, registry, onSelect, interactive, selectedId, forc
         style: { ...BOX_STYLE, ...editorOutline, ...forceStyle },
         onClick: handleClick,
         onPointerDown: handlePointerDown,
+        onPointerUp: handlePointerUp,
+        onPointerEnter: handlePointerEnter,
+        onPointerLeave: handlePointerLeave,
+        onWheel: handleWheel,
     } as any;
 
     if (isUI(node, 'uiImage'))
         return <div {...common}><img ref={imageRef} alt='' draggable={false} />{children}</div>;
 
-    if (isUI(node, 'uiText') || isUI(node, 'uiButton'))
+    if (isUI(node, 'uiText') || isUI(node, 'uiButton') || isUI(node, 'uiKeyCapture'))
         return <div {...common}><span ref={labelRef} />{children}</div>;
 
     if (isUI(node, 'uiToggle'))
@@ -160,8 +216,17 @@ function UIElementView({ node, registry, onSelect, interactive, selectedId, forc
             <div {...common}>
                 <input
                     ref={inputRef}
+                    // Out of the page's Tab order: the focus model moves Tab through the menu instead.
+                    tabIndex={-1}
                     onChange={e => interactive && node.setValueFromInput(e.target.value)}
-                    onKeyDown={e => { if (interactive && e.key === 'Enter') node.submit(); }}
+                    onFocus={() => { if (interactive) node.setEditing(true); }}
+                    onBlur={() => { if (interactive) node.setEditing(false); }}
+                    onKeyDown={e => {
+                        if (!interactive) return;
+                        // Enter commits; in a navigated menu it also hands the keys back, so the arrows move on.
+                        if (e.key === 'Enter') { node.submit(); if (node.focused) node.setEditing(false); }
+                        else if (e.key === 'Escape') node.setEditing(false);
+                    }}
                     // The engine owns the value; React must not also control it, or the caret jumps.
                     defaultValue={node.value}
                 />
@@ -183,20 +248,20 @@ function UIElementView({ node, registry, onSelect, interactive, selectedId, forc
  */
 const sceneSerials = new WeakMap<Scene, number>();
 let nextSceneSerial = 1;
-function sceneSerial(scene: Scene | null): number {
+function sceneSerial(scene: Scene | null | undefined): number {
     if (!scene) return 0;
     let serial = sceneSerials.get(scene);
     if (serial === undefined) { serial = nextSceneSerial++; sceneSerials.set(scene, serial); }
     return serial;
 }
 
-/** The scene's top-level UI roots (a nested root is already rendered by its parent's subtree walk). */
+/**
+ * The scene's top-level UI roots. A screen root nested in other UI is rendered by its parent's subtree walk;
+ * a world root is always rendered here, wherever it sits in the tree.
+ */
 function topLevelRoots(scene: Scene | null): UINode[] {
     if (!scene) return [];
-    return Array.from(scene.uiRoots).filter(root => {
-        for (let p = root.parent; p; p = p.parent) if (isUI(p, 'uiRoot')) return false;
-        return true;
-    });
+    return Array.from(scene.uiRoots).filter(root => root.isTopLevelRoot);
 }
 
 /**
@@ -205,24 +270,31 @@ function topLevelRoots(scene: Scene | null): UINode[] {
  * V8 gives every closure made in one call the same scope — inline, it kept whatever scene UILayer's FIRST
  * render saw for the rest of the session.
  */
-function useSyncLoop(registry: UIRegistry, interactive: boolean, editorPick: boolean): void {
+function useSyncLoop(registry: UIRegistry, interactive: boolean, editorPick: boolean, view: React.MutableRefObject<UIEditorView | null>): void {
     useEffect(() => {
         let raf = 0;
         let forceNext = true;
         const tick = () => {
-            syncUI(registry, interactive, forceNext, editorPick);
+            syncUI(registry, interactive, forceNext, editorPick, view.current);
             forceNext = false;
             raf = requestAnimationFrame(tick);
         };
         raf = requestAnimationFrame(tick);
-        return () => cancelAnimationFrame(raf);
-    }, [registry, interactive, editorPick]);
+        return () => {
+            cancelAnimationFrame(raf);
+            // The game's layer going (Play stopping): the world panels it drew into the frame go with it.
+            if (interactive) clearCompositeCaptures();
+        };
+    }, [registry, interactive, editorPick, view]);
 }
 
-export default function UILayer({ getScene, interactive, onSelect, forceVisibleIds, selectedId }: UILayerProps) {
+export default function UILayer({ getScene, interactive, onSelect, forceVisibleIds, selectedId, preview, editorView = null }: UILayerProps) {
     const registry = useMemo<UIRegistry>(() => new Map(), []);
-    // Editor picking: clicks select instead of activating, and every element becomes hit-testable.
-    const editorPick = !!onSelect && !interactive;
+    // Editor picking: clicks select instead of activating, and every element becomes hit-testable. Not while the pointer
+    // is previewed: then only what the game would hear is hit.
+    const editorPick = !!onSelect && !interactive && !preview;
+    const viewRef = useRef<UIEditorView | null>(editorView);
+    viewRef.current = editorView;
     // Bumped to force React to rebuild the element tree; the actual tree is read from the scene.
     const [structureTick, setStructureTick] = useState(0);
 
@@ -232,14 +304,17 @@ export default function UILayer({ getScene, interactive, onSelect, forceVisibleI
     const serial = sceneSerial(getScene());
     const roots = topLevelRoots(getScene());
     const rootsKey = roots.map(root => root.id).join('|');
+    // The serial this render drew, for the change filter below: a number, so the listener holds no scene.
+    const renderedSerial = useRef(serial);
+    renderedSerial.current = serial;
 
-    // Structure only: a transform or component change must not re-render here, or the imperative sync
-    // is pointless.
+    // Structure only, and only what reaches the UI (uiChanges.ts): a transform or component change, or a
+    // projectile spawned in Play, must not re-render here, or the imperative sync is pointless.
     useEffect(() => {
         // One re-render per frame at most, however many nodes a frame adds or removes.
         let frame = 0;
         const onChanged = (e?: SceneChange) => {
-            if (e && e.kind !== 'structure' && e.kind !== 'visibility' && e.kind !== 'name') return;
+            if (!changeTouchesUI(e, renderedSerial.current, sceneSerial)) return;
             if (frame) return;
             frame = requestAnimationFrame(() => { frame = 0; setStructureTick(t => t + 1); });
         };
@@ -247,26 +322,43 @@ export default function UILayer({ getScene, interactive, onSelect, forceVisibleI
         return () => { cancelAnimationFrame(frame); CleoEngine.eventEmitter.off('SCENE_CHANGED', onChanged); };
     }, []);
 
-    useSyncLoop(registry, interactive, editorPick);
+    useSyncLoop(registry, interactive, editorPick, viewRef);
 
-    // A structural change produces elements with no styles; force one full write immediately.
-    useEffect(() => { syncUI(registry, interactive, true, editorPick); }, [structureTick, registry, interactive, editorPick, serial, rootsKey]);
+    // A structural change produces elements with no styles; force one full write immediately. So does a change of what
+    // Studio hides, locks or forces.
+    useEffect(() => { syncUI(registry, interactive, true, editorPick, viewRef.current); },
+        [structureTick, registry, interactive, editorPick, serial, rootsKey, editorView?.version, preview]);
+
+    // Tab and Shift+Tab inside a navigated menu move its focus, and stay in it: the page's own Tab order would leave
+    // the game for whatever else the page holds.
+    const handleKeyDown = useCallback((e: React.KeyboardEvent) => {
+        if (!interactive || e.key !== 'Tab' || e.altKey || e.ctrlKey || e.metaKey) return;
+        const id = (e.target as Element).closest?.('[data-ui-id]')?.getAttribute('data-ui-id');
+        const node = id ? registry.get(id)?.node : undefined;
+        if (!node?.focused) return;
+        e.preventDefault();
+        node.moveFocus(e.shiftKey ? 'previous' : 'next');
+    }, [interactive, registry]);
 
     return (
         <div
             data-cleo-overlay
+            data-cleo-ui-layer
+            onKeyDown={handleKeyDown}
             style={{
                 position: 'absolute', inset: 0, overflow: 'hidden',
-                // Click-through while playing; hittable in Studio so empty space clears the selection.
-                pointerEvents: editorPick ? 'auto' : 'none',
+                // The text every element inherits, set here so it is the same wherever the layer is mounted.
+                fontFamily: GAME_UI_FONT.family, fontSize: `${GAME_UI_FONT.size}px`, lineHeight: GAME_UI_FONT.lineHeight,
+                // Click-through always: in Studio the elements take their own clicks, and empty space reaches the
+                // viewport, whose camera moves there and whose click clears the selection.
+                pointerEvents: 'none',
             }}
-            onClick={editorPick ? () => onSelect!(null) : undefined}
         >
             {/* Keyed by scene too: a new scene's root with an old one's id must mount afresh, not update the old
                 element, whose previous fiber would keep the old node (and its scene) a render longer. */}
             {roots.map(root => (
                 <UIElementView key={`${serial}:${root.id}`} node={root} registry={registry} onSelect={onSelect}
-                    interactive={interactive} selectedId={selectedId} forceVisibleIds={forceVisibleIds} />
+                    interactive={interactive} selectedId={selectedId} forceVisibleIds={forceVisibleIds} preview={preview} />
             ))}
         </div>
     );

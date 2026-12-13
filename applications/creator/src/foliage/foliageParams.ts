@@ -165,9 +165,11 @@ export const DEFAULT_ROCK: RockParams = {
 // --- Tree ----------------------------------------------------------------------------------------
 
 export type CrownShape = 'conical' | 'spherical' | 'hemispherical' | 'cylindrical' | 'tapered' | 'flame' | 'inverse' | 'tendFlame';
-export type LeafKind = 'broadleaf' | 'needles' | 'none';
+export type LeafKind = 'broadleaf' | 'needles' | 'palm' | 'none';
 export type LeafShape = 'ovate' | 'elliptic' | 'lanceolate' | 'round' | 'lobed';
-export type BarkPattern = 'furrowed' | 'plated' | 'smooth' | 'papery';
+/** A palm frond: feather (pinnate, a coconut's) or fan (palmate, a Washingtonia's). */
+export type FrondStyle = 'feather' | 'fan';
+export type BarkPattern = 'furrowed' | 'plated' | 'smooth' | 'papery' | 'ringed';
 
 export type LeafFoldShape = 'v' | 'cupped';
 
@@ -189,6 +191,10 @@ export interface TreeParams {
   branchWobble: number;
   /** Whether the trunk splits once into two leaders (a deciduous habit). */
   trunkSplit: number;
+  /** Degrees the trunk leans from its base, curving back up toward the sky as it rises (a coconut palm's sweep). */
+  trunkLean: number;
+  /** The trunk's radius at its top, as a share of its base: 0.08 tapers like a broadleaf's, 0.7 a palm's column. */
+  trunkTaper: number;
   // Crown
   crownShape: CrownShape;
   /** Number of branch levels below the trunk. */
@@ -210,6 +216,8 @@ export interface TreeParams {
   // Leaves
   leafKind: LeafKind;
   leafShape: LeafShape;
+  /** Palm fronds: feather or fan. */
+  frondStyle: FrondStyle;
   /** Leaf cards per end branch. */
   leavesPerBranch: number;
   /** Card size in metres (a card is a sprig of several leaves). */
@@ -223,7 +231,7 @@ export interface TreeParams {
   leafFold: number;
   /** 0..1: each card curls along its length (LOD 0). */
   leafCurl: number;
-  /** Rows along a card on LOD 0 (1..4): every row folds, twists and waves on its own. */
+  /** Rows along a card on LOD 0 (1..8): every row folds, twists and waves on its own. */
   leafSegments: number;
   /** V: a crease along the midrib; cupped: rounded across. */
   leafFoldShape: LeafFoldShape;
@@ -285,7 +293,7 @@ export interface TreeParams {
 }
 
 export const DEFAULT_TREE: TreeParams = {
-  height: 9, trunkRadius: 0.24, baseSize: 0.28, flare: 0.5, gnarliness: 0.25, trunkSplit: 0,
+  height: 9, trunkRadius: 0.24, baseSize: 0.28, flare: 0.5, gnarliness: 0.25, trunkSplit: 0, trunkLean: 0, trunkTaper: 0.08,
   barkBumps: 0.35, barkBumpScale: 0.35, branchWobble: 0.3,
   crownShape: 'tendFlame', levels: 2, rotate: 137.5, attractionUp: 0.25, ratio: 0.55,
   branches1: 26, length1: 0.42, angle1: 52, curve1: 18,
@@ -294,7 +302,7 @@ export const DEFAULT_TREE: TreeParams = {
   gnarl1: 1, wobble1: 0.4, bumps1: 0.4, kinks1: 0.25,
   gnarl2: 1, wobble2: 0.5, bumps2: 0.35, kinks2: 0.3,
   gnarl3: 1, wobble3: 0.5, bumps3: 0.3, kinks3: 0.3,
-  leafKind: 'broadleaf', leafShape: 'ovate', leavesPerBranch: 9, leafSize: 0.55, leafSizeVariance: 0.25, leafStart: 0.25,
+  leafKind: 'broadleaf', leafShape: 'ovate', frondStyle: 'feather', leavesPerBranch: 9, leafSize: 0.55, leafSizeVariance: 0.25, leafStart: 0.25,
   leafNormalBend: 0.6, leafFold: 0.45, leafCurl: 0.25,
   leafSegments: 3, leafFoldShape: 'v', leafTwist: 0.3, leafWave: 0.25, leafJitter: 0.5, leafColor: [0.12, 0.26, 0.05, 1], leafColorVariation: 0.3, autumn: 0,
   leafTranslucency: 0.5, leafTranslucencyColor: [0.66, 0.72, 0.14, 1], leafTranslucencyBlend: 0.35, leafRoughness: 0.7,
@@ -346,6 +354,8 @@ export interface BushParams {
   // Leaves
   leafKind: LeafKind;
   leafShape: LeafShape;
+  /** Palm fronds: feather or fan. */
+  frondStyle: FrondStyle;
   leavesPerBranch: number;
   leafSize: number;
   leafSizeVariance: number;
@@ -416,7 +426,7 @@ export const DEFAULT_BUSH: BushParams = {
   gnarl1: 1, wobble1: 0.4, bumps1: 0.3, kinks1: 0.3,
   gnarl2: 1, wobble2: 0.5, bumps2: 0.3, kinks2: 0.3,
   gnarl3: 1, wobble3: 0.5, bumps3: 0.25, kinks3: 0.3,
-  leafKind: 'broadleaf', leafShape: 'elliptic', leavesPerBranch: 6, leafSize: 0.36, leafSizeVariance: 0.25, leafStart: 0.15,
+  leafKind: 'broadleaf', leafShape: 'elliptic', frondStyle: 'feather', leavesPerBranch: 6, leafSize: 0.36, leafSizeVariance: 0.25, leafStart: 0.15,
   leafNormalBend: 0.7, leafFold: 0.45, leafCurl: 0.2,
   leafSegments: 2, leafFoldShape: 'v', leafTwist: 0.3, leafWave: 0.2, leafJitter: 0.5, leafColor: [0.1, 0.22, 0.05, 1], leafColorVariation: 0.3, autumn: 0,
   leafTranslucency: 0.45, leafTranslucencyColor: [0.66, 0.72, 0.14, 1], leafTranslucencyBlend: 0.35, leafRoughness: 0.7,
@@ -468,6 +478,8 @@ const pow2 = (v: unknown, fallback: number) => {
  * forced ascending. The clamps are also the guard against a pasted document that would build a
  * million-triangle tree.
  */
+const LEAF_KINDS: readonly LeafKind[] = ['broadleaf', 'needles', 'palm', 'none'];
+
 export function normaliseFoliage(raw: Partial<FoliageDoc> | null | undefined): FoliageDoc {
   const d = raw ?? {};
   const kind: FoliageKind = d.kind === 'grass' || d.kind === 'rock' || d.kind === 'tree' || d.kind === 'bush' ? d.kind : DEFAULT_DOC.kind;
@@ -536,7 +548,11 @@ export function normaliseFoliage(raw: Partial<FoliageDoc> | null | undefined): F
     (t as any)[`bumps${n}`] = clamp((t as any)[`bumps${n}`], 0, 1, (DEFAULT_TREE as any)[`bumps${n}`]);
     (t as any)[`kinks${n}`] = clamp((t as any)[`kinks${n}`], 0, 1, (DEFAULT_TREE as any)[`kinks${n}`]);
   }
-  t.leafSegments = int(t.leafSegments, 1, 4, DEFAULT_TREE.leafSegments);
+  t.leafSegments = int(t.leafSegments, 1, 8, DEFAULT_TREE.leafSegments);
+  t.leafKind = LEAF_KINDS.includes(t.leafKind) ? t.leafKind : DEFAULT_TREE.leafKind;
+  t.frondStyle = t.frondStyle === 'fan' ? 'fan' : 'feather';
+  t.trunkLean = clamp(t.trunkLean, 0, 80, DEFAULT_TREE.trunkLean);
+  t.trunkTaper = clamp(t.trunkTaper, 0.02, 1, DEFAULT_TREE.trunkTaper);
   t.leafFoldShape = t.leafFoldShape === 'cupped' ? 'cupped' : 'v';
   t.leafTwist = clamp(t.leafTwist, 0, 1, DEFAULT_TREE.leafTwist);
   t.leafWave = clamp(t.leafWave, 0, 1, DEFAULT_TREE.leafWave);
@@ -581,7 +597,9 @@ export function normaliseFoliage(raw: Partial<FoliageDoc> | null | undefined): F
     (b as any)[`bumps${n}`] = clamp((b as any)[`bumps${n}`], 0, 1, (DEFAULT_BUSH as any)[`bumps${n}`]);
     (b as any)[`kinks${n}`] = clamp((b as any)[`kinks${n}`], 0, 1, (DEFAULT_BUSH as any)[`kinks${n}`]);
   }
-  b.leafSegments = int(b.leafSegments, 1, 4, DEFAULT_BUSH.leafSegments);
+  b.leafSegments = int(b.leafSegments, 1, 8, DEFAULT_BUSH.leafSegments);
+  b.leafKind = LEAF_KINDS.includes(b.leafKind) ? b.leafKind : DEFAULT_BUSH.leafKind;
+  b.frondStyle = b.frondStyle === 'fan' ? 'fan' : 'feather';
   b.interactBend = clamp(b.interactBend, 0, 1, DEFAULT_BUSH.interactBend);
   b.interactRecovery = clamp(b.interactRecovery, 0.1, 10, DEFAULT_BUSH.interactRecovery);
   b.variationHue = clamp(b.variationHue, 0, 0.5, DEFAULT_BUSH.variationHue);
@@ -707,15 +725,15 @@ const CROWN_SHAPES = enumOf<CrownShape>([
 /** Leaves and the leaf and bark textures: the same fields on a tree and a bush. */
 const PLANT_LOOK: FoliageGroup[] = [
   { title: 'Leaves', specs: [
-    { key: 'leafKind', label: 'Leaf kind', kind: 'enum', options: enumOf<LeafKind>([['broadleaf', 'Broadleaf'], ['needles', 'Needles'], ['none', 'None']]) },
+    { key: 'leafKind', label: 'Leaf kind', kind: 'enum', options: enumOf<LeafKind>([['broadleaf', 'Broadleaf'], ['needles', 'Needles'], ['palm', 'Palm fronds'], ['none', 'None']]) },
     { key: 'leavesPerBranch', label: 'Cards per branch', kind: 'int', min: 0, max: 60, when: p => p.leafKind !== 'none' },
-    { key: 'leafSize', label: 'Card size', kind: 'float', min: 0.05, max: 3, step: 0.01, unit: 'm', when: p => p.leafKind !== 'none' },
+    { key: 'leafSize', label: 'Card size', kind: 'float', min: 0.05, max: 8, step: 0.01, unit: 'm', when: p => p.leafKind !== 'none' },
     { key: 'leafSizeVariance', label: 'Size variance', kind: 'float', min: 0, max: 0.9, step: 0.01, when: p => p.leafKind !== 'none' },
     { key: 'leafStart', label: 'Leaf start', kind: 'float', min: 0, max: 0.95, step: 0.01, when: p => p.leafKind !== 'none' },
     { key: 'leafNormalBend', label: 'Normal bend', kind: 'float', min: 0, max: 1, step: 0.01, when: p => p.leafKind !== 'none' },
     { key: 'leafFold', label: 'Fold', kind: 'float', min: 0, max: 1, step: 0.01, when: p => p.leafKind !== 'none' },
     { key: 'leafCurl', label: 'Curl', kind: 'float', min: 0, max: 1, step: 0.01, when: p => p.leafKind !== 'none' },
-    { key: 'leafSegments', label: 'Segments', kind: 'int', min: 1, max: 4, when: p => p.leafKind !== 'none' },
+    { key: 'leafSegments', label: 'Segments', kind: 'int', min: 1, max: 8, when: p => p.leafKind !== 'none' },
     { key: 'leafFoldShape', label: 'Fold shape', kind: 'enum', options: enumOf<LeafFoldShape>([['v', 'V crease'], ['cupped', 'Cupped']]), when: p => p.leafKind !== 'none' },
     { key: 'leafTwist', label: 'Twist', kind: 'float', min: 0, max: 1, step: 0.01, when: p => p.leafKind !== 'none' },
     { key: 'leafWave', label: 'Wave', kind: 'float', min: 0, max: 1, step: 0.01, when: p => p.leafKind !== 'none' },
@@ -724,13 +742,15 @@ const PLANT_LOOK: FoliageGroup[] = [
   { title: 'Leaf texture', side: 'material', material: 'leaves', specs: [
     { key: 'leafShape', label: 'Leaf shape', kind: 'enum', when: p => p.leafKind === 'broadleaf', options: enumOf<LeafShape>([
       ['ovate', 'Ovate'], ['elliptic', 'Elliptic'], ['lanceolate', 'Lanceolate'], ['round', 'Round'], ['lobed', 'Lobed']]) },
+    { key: 'frondStyle', label: 'Frond style', kind: 'enum', when: p => p.leafKind === 'palm', options: enumOf<FrondStyle>([
+      ['feather', 'Feather (coconut)'], ['fan', 'Fan (Washingtonia)']]) },
     { key: 'leafColor', label: 'Leaf colour', kind: 'color' },
     { key: 'leafColorVariation', label: 'Colour variation', kind: 'float', min: 0, max: 1, step: 0.01 },
     { key: 'autumn', label: 'Autumn', kind: 'float', min: 0, max: 1, step: 0.01, when: p => p.leafKind === 'broadleaf' },
   ] },
   { title: 'Bark texture', side: 'material', material: 'bark', specs: [
     { key: 'barkPattern', label: 'Pattern', kind: 'enum', options: enumOf<BarkPattern>([
-      ['furrowed', 'Furrowed'], ['plated', 'Plated'], ['smooth', 'Smooth'], ['papery', 'Papery (birch)']]) },
+      ['furrowed', 'Furrowed'], ['plated', 'Plated'], ['smooth', 'Smooth'], ['papery', 'Papery (birch)'], ['ringed', 'Ringed (palm)']]) },
     { key: 'barkColor', label: 'Bark colour', kind: 'color' },
     { key: 'barkScale', label: 'Bark scale', kind: 'float', min: 0.1, max: 6, step: 0.05, unit: 'm' },
   ] },
@@ -747,6 +767,8 @@ export const TREE_SCHEMA: FoliageGroup[] = [
     { key: 'barkBumps', label: 'Bumps', kind: 'float', min: 0, max: 1, step: 0.01 },
     { key: 'barkBumpScale', label: 'Bump size', kind: 'float', min: 0.02, max: 5, step: 0.01, unit: 'm' },
     { key: 'trunkSplit', label: 'Trunk split', kind: 'float', min: 0, max: 0.9, step: 0.01, hint: 'Where the trunk forks into two leaders, as a fraction of the height; 0 never.' },
+    { key: 'trunkLean', label: 'Lean', kind: 'float', min: 0, max: 80, step: 1, unit: '°', hint: 'How far the trunk leans from its base; it curves back up toward the sky as it rises.' },
+    { key: 'trunkTaper', label: 'Taper', kind: 'float', min: 0.02, max: 1, step: 0.01, hint: 'The radius at the top, as a share of the base: low for a broadleaf, high for a palm.' },
   ] },
   { title: 'Crown', specs: [
     { key: 'crownShape', label: 'Crown shape', kind: 'enum', options: CROWN_SHAPES },

@@ -11,6 +11,7 @@ import { lightFlickerClock } from './lightFlicker';
 import { Mesh } from './mesh';
 import type { ShaderProgram, ShaderProgramDescriptor } from './rhi/shaderProgram';
 import { Framebuffer } from './framebuffer';
+import { createGBuffer } from './render/gBufferLayout';
 import { LayeredDepthFramebuffer } from './layeredDepthFramebuffer';
 import { RenderGraphBuilder } from './renderGraph/graph';
 import type { CompiledGraph, ResourceId } from './renderGraph/graph';
@@ -44,6 +45,7 @@ import { TERRAIN_LAYER_TEXTURE_SIZES, DEFAULT_TERRAIN_LAYER_TEXTURE_SIZE } from 
 
 import { ScreenProgram } from './render/programs';
 import { createFrameView, type FrameView } from './render/frameView';
+import type { NodeQualityOverride } from './render/nodeQuality';
 import { FrameTargets } from './render/frameTargets';
 import { PassEncoder } from './render/passEncoder';
 import { PipelineCache, type PipelineReflection } from './render/pipelineCache';
@@ -68,13 +70,17 @@ import { Sprite2DPasses } from './render/sprites2d';
 import type { FoliagePasses } from './render/foliage';
 import { WindClock } from './render/windClock';
 import { ShadowPasses } from './render/shadows';
+import { tintResolutionOf } from './render/translucentShadows';
 import { Visibility } from './render/visibility';
 import { SsilPasses } from './render/ssil';
 import { SsrPasses } from './render/ssr';
+import { SubsurfacePasses } from './render/subsurface';
+import { clampSubsurfaceSamples } from './subsurface';
 import { SceneRadianceCopy } from './render/sceneRadiance';
 import { ssrStepCount } from './ssrSettings';
 import { LightingPasses } from './render/lighting';
 import type { VolumetricFogPasses } from './render/volumetricFog';
+import { TransparentFogPasses } from './render/transparentFog';
 import { WeatherPasses } from './render/weather';
 import { snowForLandscape } from './render/weatherPack';
 import type { VolumetricFogNode } from '../core/scene/nodes/volumetricFogNode';
@@ -82,11 +88,13 @@ import type { WeatherNode } from '../core/scene/nodes/weatherNode';
 import { SkyPasses } from './render/sky';
 import { ModelDraw } from './render/modelDraw';
 import { ObjectTable } from './objectTable';
+import { MorphPasses } from './render/morphs';
+import { WrinkleMaps } from './systems/wrinkleMaps';
 import { GeometryPass } from './render/geometryPass';
 import { ForwardPass } from './render/forwardPass';
 import { Frame2DPasses } from './render/frame2d';
 import type { Camera2DNode } from '../core/scene/nodes/camera2DNode';
-import { EditorOverlays } from './render/editorOverlays';
+import { EditorOverlays, gridHoverOf, gridShapeOf, type SelectedPart } from './render/editorOverlays';
 import { DebugViews } from './render/debugViews';
 import { Capture } from './render/capture';
 import { MovieCapture } from './render/movieCapture';
@@ -97,7 +105,7 @@ import { RenderStats } from './render/stats';
 import type { RenderSubsystems } from './render/subsystems';
 import { ProgramRegistry } from './render/programRegistry';
 import { renderNow, renderClockOverridden } from './render/renderClock';
-import { anyPaneCulling, isSplitLayout, paneRects, paneViewport, type PaneCulling, type PaneRect, type ViewLayout } from './render/viewLayout';
+import { anyPaneCulling, isSplitLayout, mainPaneOf, paneRects, paneViewport, type PaneCulling, type PaneRect, type ViewLayout } from './render/viewLayout';
 import type { RenderPassEncoder } from './rhi/device';
 export { QUALITY_TIERS, RENDER_2D_DEFAULTS, RENDER_3D_DEFAULTS } from './render/settingsTypes';
 export type { DebugView, OcclusionMode, QualityPreset, ToneMapper, RenderSettings, QualityTier, TaaHistoryFilter, FxaaQuality, SkeletonOverlay, Pipeline2D, ReferenceBackdrop } from './render/settingsTypes';
@@ -108,6 +116,8 @@ import { createDevice } from './rhi/createDevice';
 // failure and chunk-load failure the same observable event.
 import { setDevice, device } from './rhi/deviceHandle';
 import { jitterMatrix } from './utils/taaJitter';
+import { collectFoliageLayers } from './render/foliageLayers';
+import type { FoliageLayer } from '../terrain/foliage';
 import { isCamera2D } from "../core/scene/nodes/nodeType";
 
 /** What {@link Renderer.prepareShaders} waited for. */
@@ -279,6 +289,8 @@ export class Renderer {
     private readonly _particlePasses: ParticleSubsystem;
     /** Froxel volumetric fog for VolumetricFogNode volumes (render/volumetricFog.ts). */
     private readonly _fog: FogSubsystem;
+    /** The fog the transparents and particles are seen through (render/transparentFog.ts). */
+    private readonly _transparentFog: TransparentFogPasses;
     private readonly _weather: WeatherPasses;
     /** Sprites, tilemap chunks and the Y-sorted 2D pass (render/sprites2d.ts). */
     private readonly _sprites: Sprite2DPasses;
@@ -292,6 +304,8 @@ export class Renderer {
     private readonly _ssil: SsilPasses;
     /** Screen-space reflections: trace, ray-sharing resolve, temporal accumulation (render/ssr.ts). */
     private readonly _ssr: SsrPasses;
+    /** The Subsurface extra's screen-space scattering: its source, blur and composite (render/subsurface.ts). */
+    private readonly _subsurface: SubsurfacePasses;
     /** Last frame's lit opaque image, which SSIL bounces and SSR reflects (render/sceneRadiance.ts). */
     private readonly _radiance: SceneRadianceCopy;
     /** The frame's lights: key light, clustered light grid, cloud grade, forward uploads, deferred lighting (render/lighting.ts). */
@@ -302,6 +316,9 @@ export class Renderer {
     private readonly _modelDraw: ModelDraw;
     /** The per-object table (graphics/objectTable.ts). Allocates its texture on first use. */
     private readonly _objects = new ObjectTable();
+    /** Morphs: each frame's weights summed into the meshes' morph result buffers, before anything draws (render/morphs.ts). */
+    private readonly _morphs = new MorphPasses();
+    private readonly _wrinkles = new WrinkleMaps();
     /** The deferred geometry pass: G-buffer membership, the opaque draw sort, instanced groups (render/geometryPass.ts). */
     private readonly _geometry: GeometryPass;
     /** Forward drawing: the deferred overlay, the forward pipeline's scene, queues and the per-model draw (render/forwardPass.ts). */
@@ -310,6 +327,8 @@ export class Renderer {
     private readonly _frame2D: Frame2DPasses;
     /** How a 2D scene is drawn (RenderSettings.pipeline2D). */
     private _pipeline2D: Pipeline2D = 'flat';
+    /** The 2D ambient, as authored (RenderSettings.ambient2D). */
+    private _ambient2D: [number, number, number] = [1, 1, 1];
     /** Editor chrome: the overlay layer, grid, helpers, gizmos, skeleton overlay and selection mask (render/editorOverlays.ts). */
     private readonly _overlays: EditorOverlays;
     /** The debug channels: G-buffer, lighting and shadow views, overdraw heat map, validity overlay (render/debugViews.ts). */
@@ -349,6 +368,12 @@ export class Renderer {
      */
     private _postProcessingAllowed: boolean = true;
     private _selectedNodeId: string | null = null;
+    /** Every node Studio has selected, the primary (`_selectedNodeId`) among them: all are outlined and kept from culling. */
+    private _selectedNodeIds: ReadonlySet<string> = new Set();
+    /** The selection as parts (setSelectedParts), or null when it is plain nodes. */
+    private _selectedParts: { parts: readonly SelectedPart[]; primary: SelectedPart | null } | null = null;
+    /** The part under Studio's pointer (setHoveredPart). */
+    private _hoveredPart: SelectedPart | null = null;
 
     // Per-pass kill switches for the profiler's A/B bisection, for when GPU timer queries are
     // unavailable. Editor tooling only; a published build never flips these.
@@ -391,6 +416,8 @@ export class Renderer {
     private _deferred: boolean;
 
     private _terrainLayerTextureSize: number = DEFAULT_TERRAIN_LAYER_TEXTURE_SIZE;
+    /** Scratch for the foliage layers `_ensurePackedTextures` syncs (render/foliageLayers.ts). */
+    private readonly _foliageLayerScratch: FoliageLayer[] = [];
 
     constructor(config: RendererConfig) {
         this._config = config;
@@ -418,10 +445,17 @@ export class Renderer {
         this._bindGroups = new BindGroupCache({
             // The frame's cascades, or a light-probe capture's own map while one is being baked.
             shadowCascades: () => this._shadows.cascadeTexture,
-            spotShadows: () => this._shadows.spotShadowFBO.texture,
-            pointShadows: () => this._shadows.pointShadowFBO.texture,
+            // The camera's spot and point atlases, or a light-probe capture's own while it reads them.
+            spotShadows: () => this._shadows.spotShadowTexture,
+            pointShadows: () => this._shadows.pointShadowTexture,
             lightGrid: () => this._lighting.activeLightGrid.texture,
             weatherShelter: () => this._shadows.shelterFBO.texture,
+            bakedOcclusion: () => this._gi.occlusionTexture,
+            bakedLighting: () => this._gi.bakedLightingTexture,
+            occluders2D: () => this._lighting.occluders2D.texture,
+            fogVolume: () => this._transparentFog.texture,
+            // Translucent Shadow's tint atlas (render/translucentShadows.ts), or its 1x1 white stand-in.
+            shadowTint: () => this._shadows.tint.bindable(),
         }, this._targets);
         this._fullscreen = new FullscreenPasses(this._pipelines, this._bindGroups);
         this._materials = new MaterialBinder({
@@ -485,6 +519,10 @@ export class Renderer {
             get thumbnailMode() { return renderer._thumbnailMode; },
         }, this._view, this._targets, this._passes, this._bindGroups, this._fullscreen, this._projection, this._subsystems)
             ?? createNullFog();
+        this._transparentFog = new TransparentFogPasses({
+            get renderHeight() { return renderer._renderHeight; },
+            get renderWidth() { return renderer._renderWidth; },
+        }, this._view, this._passes, this._bindGroups, this._fullscreen);
         this._sprites = new Sprite2DPasses({
             get viewCssHeight() { return renderer._viewCssHeight; },
             get thumbnailMode() { return renderer._thumbnailMode; },
@@ -502,6 +540,7 @@ export class Renderer {
         this._weather = new WeatherPasses(this._view, this._projection, this._shadows, this._foliage);
         this._visibility = new Visibility({
             get selectedNodeId() { return renderer._selectedNodeId; },
+            get selectedNodeIds() { return renderer._selectedNodeIds; },
             get thumbnailMode() { return renderer._thumbnailMode; },
         }, this._view, this._targets, this._passes, this._pipelines, this._bindGroups, this._projection, this._subsystems);
         this._radiance = new SceneRadianceCopy({
@@ -521,6 +560,9 @@ export class Renderer {
             get renderHeight() { return renderer._renderHeight; },
             get renderWidth() { return renderer._renderWidth; },
         }, this._view, this._targets, this._passes, this._pipelines, this._bindGroups, this._projection, this._radiance, this._fullscreen);
+        this._subsurface = new SubsurfacePasses({
+            get jitteredCameraProj() { return renderer._jitteredCameraProj; },
+        }, this._view, this._targets, this._passes, this._fullscreen, this._subsystems);
         this._lighting = new LightingPasses({
             get renderHeight() { return renderer._renderHeight; },
             get renderWidth() { return renderer._renderWidth; },
@@ -540,21 +582,28 @@ export class Renderer {
             get renderHeight() { return renderer._renderHeight; },
             get renderWidth() { return renderer._renderWidth; },
             get selectedNodeId() { return renderer._selectedNodeId; },
+            get selectedNodeIds() { return renderer._selectedNodeIds; },
             get thumbnailMode() { return renderer._thumbnailMode; },
             meterScene: () => renderer._meterScene(),
             renderVolumetricFog: (scene: Scene) => {
                 // Not in a preview pane: the froxels ping-pong a history the editing view owns.
-                if (!renderer._view.preview && renderer._passes.beginPass('volumetricFog')) renderer._fog.render(scene);
+                if (!renderer._view.preview && renderer._passes.beginPass('volumetricFog')) return renderer._fog.render(scene);
+                return false;
             },
+            frameFroxels: () => renderer._fog.frameFroxels,
         }, this._view, this._targets, this._passes, this._pipelines, this._bindGroups, this._materials, this._projection, this._temporal, this._clouds, this._decals, this._fluids, this._particlePasses, this._sprites, this._visibility, this._radiance, this._lighting, this._sky, this._modelDraw, this._subsystems);
         this._overlays = new EditorOverlays({
             get thumbnailMode() { return renderer._thumbnailMode; },
             get selectedNodeId() { return renderer._selectedNodeId; },
+            get selectedNodeIds() { return renderer._selectedNodeIds; },
+            get selectedParts() { return renderer._selectedParts; },
+            get hoveredPart() { return renderer._hoveredPart; },
             get gi() { return renderer._gi; },
         }, this._view, this._targets, this._passes, this._pipelines, this._bindGroups, this._materials, this._projection, this._post, this._decals, this._sprites, this._fullscreen, this._modelDraw, this._subsystems);
         this._frame2D = new Frame2DPasses({
             get thumbnailMode() { return renderer._thumbnailMode; },
             get selectedNodeId() { return renderer._selectedNodeId; },
+            get selectedNodeIds() { return renderer._selectedNodeIds; },
             get clearColor() { return renderer.clearColor; },
         }, this._view, this._targets, this._passes, this._fullscreen, this._projection, this._lighting, this._shadows, this._decals, this._sprites, this._overlays);
         this._debugViews = new DebugViews({
@@ -604,6 +653,8 @@ export class Renderer {
             gi: this._gi,
             foliage: this._foliage,
             wind: this._wind,
+            transparentFog: this._transparentFog,
+            subsurface: this._subsurface,
             water: featureFactory<(...a: ConstructorParameters<typeof WaterPasses>) => WaterPasses>(RENDER_FACTORY.water)?.({
                 get renderHeight() { return renderer._renderHeight; },
                 get renderWidth() { return renderer._renderWidth; },
@@ -685,7 +736,7 @@ export class Renderer {
         this._shadows.pointStaticFBO = new LayeredDepthFramebuffer();
         this._shadows.spotStaticFBO = new LayeredDepthFramebuffer();
         this._shadows.shelterFBO = new LayeredDepthFramebuffer();
-        this._targets.gBuffer = new Framebuffer({ colorAttachments: 3, colorTextureOptions: { mipMap: false, precision: 'high' } });
+        this._targets.gBuffer = createGBuffer();
         // Bloom carries linear HDR (bright pixels can far exceed 1.0), so both the bright buffer and the
         // ping-pong blur targets are float — an RGBA8 bloom would clamp and defeat the HDR bright-pass.
         for (let i = 0; i < PostEffects.BLOOM_MIP_COUNT; i++)
@@ -932,12 +983,17 @@ export class Renderer {
             this._resizeBuffers(this._renderWidth, this._renderHeight);
         }
         this._passes.beginScreenFrame(this._panesLive && this._layout ? this._paneRects[this._layout.primary] : null);
+        // The editing view is the main pane unless another pane is flagged main (ViewPane.main).
+        this._view.mainPane = !(this._panesLive && this._layout) || mainPaneOf(this._layout) === this._layout.primary;
         // A 2D game camera sizes its projection from the screen, in art pixels: fitted before either frame
         // builds its matrices from it.
         const active = scene.activeCamera;
         if (isCamera2D(active)) active.fitView(this._renderWidth, this._renderHeight);
         if (this._view.flat2D && !flat) this.invalidateTemporalHistory();
         this._view.flat2D = flat;
+        // Lit 2D content is the flat frame's alone (render/frame2d.ts decides, per frame).
+        this._view.lit2D = false;
+        if (flat) for (let i = 0; i < 3; i++) this._view.ambient2D[i] = Math.pow(this._ambient2D[i], 2.2);
         // A sweep frame culls nothing, so every material the scene can draw asks for its pipeline. What the scene
         // can spawn steps first, so its particle systems have something to simulate and draw.
         const culling = this._visibility.frustumCulling;
@@ -1115,8 +1171,17 @@ export class Renderer {
             ['indirect light', wants('ssil'), () => this._ssil.prefetchPipelines(prefetch)],
             ['scene radiance', wants('ssr', 'ssil'), () => this._radiance.prefetchPipelines(prefetch)],
             ['volumetric fog', true, () => this._fog.prefetchPipelines(prefetch, scene)],
+            // The same fogs, baked again for the transparents seen through them.
+            ['transparent fog', true, () => {
+                if (scene.volumetricFogs.size > 0 || scene.precipitation.haze || scene.skyAtmosphere?.fogEnabled)
+                    this._transparentFog.prefetchPipelines(prefetch);
+            }],
             ['clouds', true, () => this._clouds.prefetchPipelines(prefetch, scene)],
             ['auto exposure', wants('autoExposure'), () => this._autoExposure.prefetchPipelines(prefetch)],
+            // Not script-switchable: what a scene with a Subsurface material runs the first frame it is on screen.
+            ['subsurface scattering', true, () => {
+                if (SubsurfacePasses.sceneUses(scene)) this._subsurface.prefetchPipelines(prefetch);
+            }],
             ['shadow filter', wants('shadowFilter'), () => {
                 if (!this._programs.variants) return;
                 const other: ShadowFilter = this._programs.filter() === 1 ? 0 : 1;
@@ -1173,6 +1238,8 @@ export class Renderer {
         // Combine each material's separate metallic/roughness/occlusion (and specular/reflectivity) maps
         // into the single packed texture the shaders sample. Before any pass binds a material.
         this._passes.scope('prepare.textures');
+        // Wrinkled faces first: a model's material copy is made there, and must be packed like any other this frame.
+        this._wrinkles.update(scene.modelsExceptTerrain, this._view.frameIndex);
         this._ensurePackedTextures(scene);
 
         this._passes.scope('prepare.view');
@@ -1200,6 +1267,8 @@ export class Renderer {
         mat4.multiply(this._view.viewProj, proj, view);
         this._visibility.frustum.setFromViewProjection(this._view.viewProj);
         if (!this._thumbnailMode) this._visibility.stampAnimationView(scene);
+        // Before the shadows: every pass this frame draws the same morphed vertices.
+        this._morphs.update(scene);
 
         // The matrix actually RASTERIZED this frame, and its inverse. Every pass that unprojects the
         // depth buffer wants this one: the depth was written through the jittered projection, so the
@@ -1264,6 +1333,10 @@ export class Renderer {
         // Re-bake the sky atmosphere cubemap when the sun moves (before IBL, so probes capture the sky).
         // The key light first: the cloud-sky bake below lights its clouds with it.
         this._lighting.updateKeyLight(scene);
+        // The Translucent Shadow atlas sized for this frame from the last one's demand -- before anything binds
+        // the frame's lighting (the IBL and GI below do), since a reallocation destroys the texture those hold.
+        // A fresh atlas holds nothing: every cascade redraws, so the staggered ones draw their tint layers too.
+        if (this._shadows.tint.prepare()) this._shadows.requestFullUpdate();
         this._passes.scope('sky.bake');
         this._sky.updateSkyAtmosphere(scene);
         this._sky.updateCloudSky(scene);
@@ -1557,27 +1630,26 @@ export class Renderer {
             node.terrain.syncPackedLayers(this._view.frameIndex, this._terrainLayerTextureSize,
                 snow?.snowMaterial ? { material: snow.snowMaterial, metresPerRepeat: snow.snowTiling } : null);
         }
-        // Foliage prototypes are not scene models, so they were never synced: a foliage tree never got
-        // its ORM pack, nor its cutout's edge-padded colour. Every level of every mesh layer, so a LOD
-        // switch never meets an unbaked material.
-        for (const node of scene.landscapes)
-            for (const layer of node.terrain.foliage) {
-                if (layer.kind !== 'mesh') continue;
-                for (const level of layer.levels)
-                    for (const model of level.models)
-                        for (const mat of model.materials) { packer.sync(mat, this._view.frameIndex); this._ensurePanoramaCubes(mat); }
-            }
+        // Foliage prototypes (a landscape's plants, an Instanced Model's props) are not scene models, so they were
+        // never synced: a foliage tree never got its ORM pack, nor its cutout's edge-padded colour. Every level of
+        // every mesh layer, so a LOD switch never meets an unbaked material.
+        const foliageLayers = collectFoliageLayers(scene, this._foliageLayerScratch);
+        for (const layer of foliageLayers) {
+            if (layer.kind !== 'mesh') continue;
+            for (const level of layer.levels)
+                for (const model of level.models)
+                    for (const mat of model.materials) { packer.sync(mat, this._view.frameIndex); this._ensurePanoramaCubes(mat); }
+        }
         // Billboard cards and baked impostors are bound by texture, not material, so their edge padding
         // is requested here, where no pass is open. Their alpha IS the cutout (0.5 in the shader), and
         // the background a capture leaves under it is black: unpadded, every mip averages that black
         // into the card's edge — the dark rim that made distant impostors look cut out with scissors.
-        for (const node of scene.landscapes)
-            for (const layer of node.terrain.foliage) {
-                const card = layer.kind === 'billboard' ? layer.textureId : layer.billboardModel ? layer.billboardTextureId : null;
-                // Not an octahedral atlas: the baker already dilated every frame inside its own tile, and
-                // padding the whole sheet would bleed each view into its neighbours.
-                if (card && card !== 'Null' && !layer.billboardOctahedral) packer.ensureDilated(card, 0.5, this._view.frameIndex);
-            }
+        for (const layer of foliageLayers) {
+            const card = layer.kind === 'billboard' ? layer.textureId : layer.billboardModel ? layer.billboardTextureId : null;
+            // Not an octahedral atlas: the baker already dilated every frame inside its own tile, and
+            // padding the whole sheet would bleed each view into its neighbours.
+            if (card && card !== 'Null' && !layer.billboardOctahedral) packer.ensureDilated(card, 0.5, this._view.frameIndex);
+        }
         // Decals sample the same packed ORM map a mesh wearing their material would.
         for (const decal of scene.decals) if (decal.material) packer.sync(decal.material, this._view.frameIndex);
         packer.sweep(this._view.frameIndex);
@@ -1640,6 +1712,16 @@ export class Renderer {
         this._passes.scope('lighting');
         this._lighting.deferredLightingPass(scene, shadowLight);
         this._stats.checkGLErrors('deferredLighting');
+        // 2a. The Subsurface extra's screen-space scattering, over the lit image before anything forward draws on
+        //     it: only when the lighting pass handed it the Subsurface pixels' diffuse light (render/subsurface.ts).
+        if (this._subsurface.activeThisFrame) {
+            if (this._passes.beginPass('subsurface')) {
+                this._subsurface.apply();
+                this._stats.checkGLErrors('subsurface');
+            }
+            this._subsurface.activeThisFrame = false;
+            this._passes.scope('lighting');
+        }
         // 3. Forward passes (skybox, transparent, sprites, outlines, gizmos) into the scene FBO.
         this._forward.renderForwardOverlay(scene, shadowLight);
         this._stats.checkGLErrors('forwardOverlay');
@@ -1668,6 +1750,7 @@ export class Renderer {
         this._clouds.cloudHistory.invalidate();
         this._temporal.taaHistory.invalidate();
         this._fluids.fluidHistory.invalidate();
+        this._fluids.invalidateBatches();
         this._ssil.ssilHistoryFrame = -1;
         this._ssr.invalidate();
         this._radiance.invalidate();
@@ -1697,6 +1780,13 @@ export class Renderer {
 
     /** True between {@link beginMovie} and {@link endMovie}. */
     public get movieActive(): boolean { return this._movie.active; }
+    /**
+     * Raises of the quality settings that live on scene nodes (render/nodeQuality.ts: the clouds' march, the god
+     * rays, the fluid volumes), read at render time so the nodes are never edited; null for their own. A
+     * high-fidelity still (captureStill, quality 'max') sets it for its renders and puts it back.
+     */
+    public get nodeQuality(): NodeQualityOverride | null { return this._view.nodeQuality; }
+    public set nodeQuality(o: NodeQualityOverride | null) { this._view.nodeQuality = o; }
 
     /**
      * Start drawing a movie: every frame at `width` x `height` into a target of its own (the canvas is
@@ -1858,7 +1948,7 @@ export class Renderer {
     public setViewLayout(layout: ViewLayout | null): void {
         const next = isSplitLayout(layout)
             ? { ...layout, panes: layout.panes.map(p => ({
-                camera: p.camera, realtime: p.realtime, ...(p.culling ? { culling: { ...p.culling } } : {}),
+                camera: p.camera, realtime: p.realtime, ...(p.culling ? { culling: { ...p.culling } } : {}), ...(p.main ? { main: true } : {}),
             })) }
             : null;
         // The culling view's ghost meshes are only kept while some pane shows it.
@@ -1999,7 +2089,7 @@ export class Renderer {
             // editing view's under its own recorded draws, and a buffer grown here would be destroyed
             // while those draws still reference it.
             this._passes.flushFrameEncoder(true);
-            this._withPreviewState(camera, target, layout.panes[i].culling ?? null,
+            this._withPreviewState(camera, target, layout.panes[i].culling ?? null, i === mainPaneOf(layout),
                 () => this._renderPreviewView(scene, shadowLight));
             this._paneHasImage[i] = true;
             this._paneDrawnAt[i] = now;
@@ -2030,9 +2120,9 @@ export class Renderer {
      * Swap the frame view to a preview camera for `body`, and back, with everything it must not keep.
      * `culling` is what of the editing view's culling the preview shows (FrameView.previewCulling).
      */
-    private _withPreviewState(camera: Camera, target: Framebuffer, culling: PaneCulling | null, body: () => void): void {
+    private _withPreviewState(camera: Camera, target: Framebuffer, culling: PaneCulling | null, main: boolean, body: () => void): void {
         const view = this._view, saved = this._previewSaved;
-        const editingCamera = view.camera;
+        const editingCamera = view.camera, editingMain = view.mainPane;
         const hadPrev = view.hasPrevViewProj, jitter = view.taaJitterActive;
         mat4.copy(saved.viewProj, view.viewProj);
         mat4.copy(saved.invViewProj, view.invViewProj);
@@ -2040,6 +2130,7 @@ export class Renderer {
         mat4.copy(saved.jitteredCam, this._jitteredCameraProj);
         mat4.copy(saved.jitteredView, this._jitteredViewProj);
         view.preview = true;
+        view.mainPane = main;
         view.previewCulling = anyPaneCulling(culling) ? culling : null;
         view.camera = camera;
         view.hasPrevViewProj = false;
@@ -2049,6 +2140,7 @@ export class Renderer {
             body();
         } finally {
             view.preview = false;
+            view.mainPane = editingMain;
             view.previewCulling = null;
             view.camera = editingCamera;
             view.hasPrevViewProj = hadPrev;
@@ -2334,9 +2426,56 @@ export class Renderer {
      */
     public get device(): Device { return device; }
 
+    /** One selected node, or none: {@link setSelectedNodes} with that node alone. */
     public setSelectedNode(nodeId: string | null): void {
-        this._selectedNodeId = nodeId;
+        this.setSelectedNodes(nodeId ? [nodeId] : [], nodeId);
     }
+
+    /**
+     * The nodes Studio has selected. Each is outlined (with everything under it) and exempt from culling, like a
+     * single selection; `primary`, the one the inspector and gizmo act on, is outlined brighter than the rest.
+     * `primary` defaults to the last id, and is added to the set when missing from it.
+     */
+    public setSelectedNodes(nodeIds: readonly string[], primary?: string | null): void {
+        const main = primary === undefined ? (nodeIds.length ? nodeIds[nodeIds.length - 1] : null) : primary;
+        const ids = new Set(nodeIds);
+        if (main) ids.add(main);
+        this._selectedNodeId = main;
+        this._selectedNodeIds = ids;
+        this._selectedParts = null;
+    }
+
+    /**
+     * Parts of models Studio has selected (a model tab's Parts): each outlined as {@link setSelectedNodes} would
+     * outline its node, except that a part listing `submeshes` is outlined in those sub-meshes (index ranges)
+     * of that model alone. `primary` is outlined brighter, and may be one sub-mesh of a model whose others are
+     * selected too. The parts' nodes are the selected nodes, so they stay exempt from culling.
+     */
+    public setSelectedParts(parts: readonly SelectedPart[], primary?: SelectedPart | null): void {
+        const main = primary === undefined ? (parts.length ? parts[parts.length - 1] : null) : primary;
+        const same = (a: SelectedPart, b: SelectedPart) => a.nodeId === b.nodeId && (a.submeshes ?? []).join(',') === (b.submeshes ?? []).join(',');
+        const list = main && !parts.some(p => same(p, main)) ? [...parts, main] : [...parts];
+        this._selectedNodeId = main?.nodeId ?? null;
+        this._selectedNodeIds = new Set(list.map(p => p.nodeId));
+        this._selectedParts = list.length ? { parts: list, primary: main } : null;
+    }
+
+    /** The selected parts (see {@link setSelectedParts}), or null when the selection is plain nodes. */
+    public get selectedParts(): { parts: readonly SelectedPart[]; primary: SelectedPart | null } | null { return this._selectedParts; }
+
+    /**
+     * The part under Studio's pointer, outlined thin with a faint fill (the part a click would select), or null.
+     * Kept apart from the selection: setting one never changes the other.
+     */
+    public setHoveredPart(part: SelectedPart | null): void {
+        this._hoveredPart = part;
+    }
+
+    /** The hovered part (see {@link setHoveredPart}). */
+    public get hoveredPart(): SelectedPart | null { return this._hoveredPart; }
+
+    /** The selected nodes (see {@link setSelectedNodes}). */
+    public get selectedNodeIds(): ReadonlySet<string> { return this._selectedNodeIds; }
 
     /**
      * Studio's viewport icon (SpriteNode.editorIcon) under a point of the view `camera` last drew, in CSS pixels
@@ -2388,6 +2527,40 @@ export class Renderer {
     /** Orient the grid: 'xz' = ground plane (3D perspective), 'xy' = front plane (2D orthographic). */
     public setGridPlane(plane: 'xz' | 'xy'): void {
         this._overlays.gridPlane = plane === 'xy' ? 1 : 0;
+    }
+
+    /**
+     * Space the grid: its primary `cell` (per in-plane axis, starting at `origin`), the `fine` step it shows close up
+     * and the `coarse` one far out, and the cells' `kind`: square (the default), isometric diamonds, or hexagons laid
+     * as a tilemap lays them (`hexOrientation`, `hexOffset`, `hexSide`: cellMath's GridSpec). No argument puts back the
+     * default 1 unit squares, 0.1 fine and 10 coarse; Studio's 2D view spaces it by the active tilemap's cells and the
+     * art pixel.
+     */
+    public setGridSpacing(spacing?: {
+        cell: [number, number]; origin?: [number, number]; fine?: [number, number]; coarse?: [number, number];
+        kind?: 'orthogonal' | 'isometric' | 'hexagonal'; hexOrientation?: 'pointy' | 'flat';
+        hexOffset?: 'odd-r' | 'even-r' | 'odd-q' | 'even-q'; hexSide?: number;
+    }): void {
+        const o = this._overlays;
+        if (!spacing) { o.gridCell = [1, 1, 0, 0]; o.gridFine = [0.1, 0.1, 10, 10]; o.gridShape = [0, 0, 0, 0]; return; }
+        const pos = (v: number, d: number) => (Number.isFinite(v) && v > 0 ? v : d);
+        const cx = pos(spacing.cell[0], 1), cy = pos(spacing.cell[1], 1);
+        const org = spacing.origin ?? [0, 0];
+        o.gridCell = [cx, cy, Number.isFinite(org[0]) ? org[0] : 0, Number.isFinite(org[1]) ? org[1] : 0];
+        const fine = spacing.fine ?? [cx / 10, cy / 10];
+        const coarse = spacing.coarse ?? [cx * 10, cy * 10];
+        o.gridFine = [pos(fine[0], cx / 10), pos(fine[1], cy / 10), pos(coarse[0], cx * 10), pos(coarse[1], cy * 10)];
+        o.gridShape = gridShapeOf(spacing, cx, cy);
+    }
+
+    /**
+     * Tilemap mode's hover glow on the grid: the cells within `radiusCells` of the cell centred at `point` glow in
+     * `color` (rgb, a: strength), fading out by the distance in cells. Null turns it off.
+     */
+    public setGridHover(point: [number, number] | null, radiusCells: number = 3, color?: [number, number, number, number]): void {
+        const o = this._overlays;
+        o.gridHover = gridHoverOf(point, radiusCells);
+        if (point && color) o.gridHoverColor = [color[0], color[1], color[2], color[3]];
     }
 
     private _applyPostProcessing(scene: Scene): void {
@@ -2896,6 +3069,18 @@ export class Renderer {
     public get pipeline2D(): Pipeline2D { return this._pipeline2D; }
     public set pipeline2D(mode: Pipeline2D) { this._pipeline2D = mode === 'full' ? 'full' : 'flat'; }
 
+    /**
+     * What a 2D scene's lit sprites and lit tilemap layers take where no light reaches (RenderSettings.ambient2D): a
+     * colour, white showing them as drawn. A copy; a Sequencer property track keys it as a vector.
+     */
+    public get ambient2D(): [number, number, number] { return [this._ambient2D[0], this._ambient2D[1], this._ambient2D[2]]; }
+    public set ambient2D(c: ArrayLike<number>) {
+        for (let i = 0; i < 3; i++) {
+            const v = Number(c?.[i]);
+            this._ambient2D[i] = Number.isFinite(v) ? Math.max(0, v) : 1;
+        }
+    }
+
     public get toneMapper(): ToneMapper { return this._post.toneMapper; }
     public set toneMapper(m: ToneMapper) { this._post.toneMapper = m; }
 
@@ -3127,6 +3312,23 @@ export class Renderer {
     public get ssrThickness(): number { return this._ssr.ssrThickness; }
     public set ssrThickness(v: number) { this._ssr.ssrThickness = clampFinite(v, 0.01, 10, 0.3); }
 
+    /** See {@link RenderSettings.subsurfaceEnabled}. A quality-tier field. */
+    public get subsurfaceEnabled(): boolean { return this._subsurface.subsurfaceEnabled; }
+    public set subsurfaceEnabled(enabled: boolean) { this._subsurface.subsurfaceEnabled = !!enabled; }
+    /**
+     * False once the float-format guard has fired: the device cannot hold the scattering's light, and Subsurface
+     * materials scatter in their own shaders. Read-only, a property of the device, as {@link ssrSupported}.
+     */
+    public get subsurfaceSupported(): boolean { return this._subsurface.supported; }
+    /** See {@link RenderSettings.subsurfaceSamples}. A quality-tier field. */
+    public get subsurfaceSamples(): number { return this._subsurface.subsurfaceSamples; }
+    public set subsurfaceSamples(samples: number) {
+        const n = clampSubsurfaceSamples(samples);
+        if (n === this._subsurface.subsurfaceSamples) return;
+        this._subsurface.subsurfaceSamples = n;
+        this._quality = 'custom';
+    }
+
     /** See {@link RenderSettings.specularOcclusionEnabled}. */
     public get specularOcclusionEnabled(): boolean { return this._lighting.specularOcclusionEnabled; }
     public set specularOcclusionEnabled(on: boolean) { this._lighting.specularOcclusionEnabled = on; }
@@ -3338,6 +3540,8 @@ export class Renderer {
         this._particlePasses.precipitationDensity = t.precipitationDensity;
         this._ssr.ssrResolutionScale = t.ssrResolutionScale;
         this._ssr.ssrSteps = t.ssrSteps;
+        this._subsurface.subsurfaceEnabled = t.subsurfaceEnabled;
+        this._subsurface.subsurfaceSamples = t.subsurfaceSamples;
         this._temporal.motionBlurEnabled = t.motionBlurEnabled;
         if (this._temporal.taaEnabled !== t.taaEnabled) {
             this._temporal.taaEnabled = t.taaEnabled;
@@ -3488,6 +3692,25 @@ export class Renderer {
     /** How many spot lights can cast at once; extra casters go unshadowed rather than stealing a map. */
     public get maxSpotShadows(): number { return ShadowPasses.MAX_SPOT_SHADOWS; }
 
+    /**
+     * Translucent Shadow (graphics/translucentShadow.ts): materials with that option let light through their
+     * shadow from the sun and spot lights. Off, they cast the plain shadow and the tint atlas is let go.
+     */
+    public get translucentShadowsEnabled(): boolean { return this._shadows.tint.enabled; }
+    public set translucentShadowsEnabled(v: boolean) {
+        if (this._shadows.tint.enabled === v) return;
+        this._shadows.tint.enabled = v;
+        this._shadows.requestFullUpdate();
+    }
+
+    /** Texels on a side of one tint-atlas layer: 512, 1024 or 2048. Applied from the next frame. */
+    public get translucentShadowResolution(): number { return this._shadows.tint.resolution; }
+    public set translucentShadowResolution(size: number) { this._shadows.tint.resolution = tintResolutionOf(size); }
+
+    /** Whether a refracting solid's translucent shadow focuses its light into caustics. */
+    public get translucentShadowCaustics(): boolean { return this._shadows.tint.caustics; }
+    public set translucentShadowCaustics(v: boolean) { this._shadows.tint.caustics = v; }
+
     public get pointShadowsEnabled(): boolean { return this._shadows.pointShadowsEnabled; }
     public set pointShadowsEnabled(v: boolean) {
         if (this._shadows.pointShadowsEnabled === v) return;
@@ -3596,6 +3819,9 @@ export class Renderer {
             pointShadowResolution: this._shadows.pointShadowResolution,
             pointShadowDistance: this._shadows.pointShadowDistance,
             pointShadowBias: this._shadows.pointShadowBias,
+            translucentShadowsEnabled: this._shadows.tint.enabled,
+            translucentShadowResolution: this._shadows.tint.resolution,
+            translucentShadowCaustics: this._shadows.tint.caustics,
             bloomEnabled: this._post.bloomIntensity > 0,
             clearColor: this.clearColor,
             // The AUTHORED value. Serializing `_view.exposure` saved whatever the meter was at when the
@@ -3630,6 +3856,7 @@ export class Renderer {
             saturation: this._post.saturation,
             toneMapper: this._post.toneMapper,
             pipeline2D: this._pipeline2D,
+            ambient2D: this.ambient2D,
             colorGradingLut: this._post.colorGradingLut,
             colorGradingIntensity: this._post.colorGradingIntensity,
             ssaoEnabled: this._ssil.ssaoEnabled,
@@ -3675,6 +3902,8 @@ export class Renderer {
             ssrMaxRoughness: this._ssr.ssrMaxRoughness,
             ssrMaxDistance: this._ssr.ssrMaxDistance,
             ssrThickness: this._ssr.ssrThickness,
+            subsurfaceEnabled: this._subsurface.subsurfaceEnabled,
+            subsurfaceSamples: this._subsurface.subsurfaceSamples,
             motionBlurEnabled: this._temporal.motionBlurEnabled,
             motionBlurIntensity: this._temporal.motionBlurIntensity,
             motionBlurSamples: this._temporal.motionBlurSamples,
@@ -3750,6 +3979,9 @@ export class Renderer {
         if (s.pointShadowResolution !== undefined) this.pointShadowResolution = s.pointShadowResolution;
         if (s.pointShadowDistance !== undefined) this.pointShadowDistance = s.pointShadowDistance;
         if (s.pointShadowBias !== undefined) this.pointShadowBias = s.pointShadowBias;
+        if (s.translucentShadowsEnabled !== undefined) this.translucentShadowsEnabled = s.translucentShadowsEnabled;
+        if (s.translucentShadowResolution !== undefined) this.translucentShadowResolution = s.translucentShadowResolution;
+        if (s.translucentShadowCaustics !== undefined) this.translucentShadowCaustics = s.translucentShadowCaustics;
         if (s.ssaoSamples !== undefined) this.ssaoSamples = s.ssaoSamples;
         if (s.ssaoResolutionScale !== undefined) this.ssaoResolutionScale = s.ssaoResolutionScale;
         if (s.clearColor) this.clearColor = s.clearColor;
@@ -3791,6 +4023,8 @@ export class Renderer {
         // `config.render` blob rather than a patch.
         this.toneMapper = s.toneMapper ?? 'agx';
         if (s.pipeline2D !== undefined) this.pipeline2D = s.pipeline2D;
+        // Unconditional, as the tone mapper: a blob from before the setting means white, not the last scene's.
+        this.ambient2D = s.ambient2D ?? [1, 1, 1];
         if (s.colorGradingLut !== undefined) this.colorGradingLut = s.colorGradingLut;
         if (s.colorGradingIntensity !== undefined) this.colorGradingIntensity = s.colorGradingIntensity;
         if (s.ssaoEnabled !== undefined) this.ssaoEnabled = s.ssaoEnabled;
@@ -3839,6 +4073,8 @@ export class Renderer {
         if (s.ssrMaxRoughness !== undefined) this.ssrMaxRoughness = s.ssrMaxRoughness;
         if (s.ssrMaxDistance !== undefined) this.ssrMaxDistance = s.ssrMaxDistance;
         if (s.ssrThickness !== undefined) this.ssrThickness = s.ssrThickness;
+        if (s.subsurfaceEnabled !== undefined) this.subsurfaceEnabled = s.subsurfaceEnabled;
+        if (s.subsurfaceSamples !== undefined) this.subsurfaceSamples = s.subsurfaceSamples;
         if (s.motionBlurEnabled !== undefined) this.motionBlurEnabled = s.motionBlurEnabled;
         if (s.motionBlurIntensity !== undefined) this.motionBlurIntensity = s.motionBlurIntensity;
         if (s.motionBlurSamples !== undefined) this.motionBlurSamples = s.motionBlurSamples;
@@ -3912,7 +4148,9 @@ export class Renderer {
         }
         // Not load-only: copyExternalImageToTexture (how a canvas or video frame uploads) needs the
         // render-attachment usage on its destination as well as copy-dst.
-        this._backdropTexture ??= new Texture({ mipMap: false, wrapping: 'clamp' });
+        // Kept as the frame arrives, its top row first (TextureConfig.flipY's inverted sense: no flip on upload),
+        // which is the orientation the backdrop shader samples: v = 0 at the picture's top, on both backends.
+        this._backdropTexture ??= new Texture({ mipMap: false, wrapping: 'clamp', flipY: true });
         if (backdrop.version !== this._backdropVersion) {
             this._backdropTexture.uploadSource(backdrop.source, backdrop.width, backdrop.height);
             this._backdropVersion = backdrop.version;

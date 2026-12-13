@@ -7,7 +7,7 @@ import { BASE_CLASS, buildScriptAsset, getScriptIdOf, type ScriptAsset, applyScr
 import { buildScriptGraphCtx, deriveBaseType, moduleIdOfVfsPath } from '../../utils/scriptGraph'
 import { agentBridge } from './bridgeClient'
 import {
-  CancelledError, byName, editScene, notFound, readScene, ready, refIn, sleep, vec,
+  CancelledError, byName, editScene, inSceneTab, notFound, readScene, ready, refIn, sleep, vec,
   type BridgeHost, type CommandResult, type GetHost,
 } from './bridgeHost'
 import { NodeRefError, isHiddenNode, nodePath, userChildren, walkUserNodes } from './nodeRefs'
@@ -15,17 +15,26 @@ import { elide, inspectorRows, outline, round, settableProps, simpleValue } from
 import { subtreeBounds } from './capture'
 import { formatLogs, logCursor, readLogs } from './agentLogs'
 import { typecheckScript, warmTypecheck } from './scriptCheck'
-import { describeMaterial, formatMaterial, materialKind, upsertMaterial } from './materials'
+import { describeMaterial, formatMaterial, linkMaterialForAgent, materialKind, upsertInstance, upsertMaterial } from './materials'
+import { filedNote } from './placement'
+import type { MaterialAsset } from '../../utils/materials'
 import { takeCapture, withCapture } from './shots'
 import { normalizeShape, sceneEdit, scriptsMapStep } from './sceneEdit'
 import { playControl } from './play'
+import { gameUi } from './gameUi'
 import { workspace } from './workspace'
 import { LIBRARIES } from './libraries'
 import { statusData } from './status'
 import { applyTextEdits } from './textEdits'
 import { enginePack } from './engineFiles'
 import { assetFiles, assetTree } from './assetFiles'
+import { assetRead, assetWrite } from './assetWrite'
+import { scriptWrite } from './scriptWrite'
+import { project } from './project'
+import { worldEdit } from './worldEdit'
+import { assetImport } from './imports'
 import { playerSpawnStatus } from '../../utils/playerSpawnStatus'
+import { describeLayer } from './tilemapLayers'
 
 // The Studio side of every MCP tool (applications/mcp/src/tools.mjs names the methods). The bigger
 // commands live beside this file (sceneEdit.ts, play.ts, workspace.ts, materials.ts, shots.ts); this is the
@@ -41,7 +50,7 @@ type Command = (params: any, getHost: GetHost, signal?: AbortSignal) => Promise<
  * as they arrive instead of queueing them behind changes (bridgeClient.ts dispatch), so an agent's look at
  * the scene never waits on a capture, a Play run or a cold type check.
  */
-export const CONCURRENT_METHODS = ['status', 'scene.tree', 'node.get', 'asset.list', 'logs.read', 'script.read', 'engine.files'] as const
+export const CONCURRENT_METHODS = ['status', 'scene.tree', 'node.get', 'asset.list', 'asset.read', 'logs.read', 'engine.files'] as const
 
 // --- reading nodes ---------------------------------------------------------------------------------------
 
@@ -55,6 +64,13 @@ function flagsFor(h: BridgeHost, withs: ReadonlySet<string>) {
     else if (scripts.has(n.id)) out.push('script=(inline)')
     // A collider's type is in the outline already; whether it falls is not.
     if (n instanceof cleo.ColliderNode || n instanceof cleo.Body2DNode) out.push(n.mass > 0 ? `mass=${n.mass}` : 'static')
+    if (n instanceof cleo.Body2DNode && n.shape !== 'box') out.push(`shape=${n.shape}`)
+    // A light occluder's outline, and whether what it covers is in its shadow or off altogether.
+    if (n instanceof cleo.LightOccluder2DNode) {
+      if (n.shape !== 'box') out.push(`shape=${n.shape}`)
+      if (!n.insideLit) out.push('dark inside')
+      if (!n.enabled) out.push('off')
+    }
     const tid = n.getVariable(TEMPLATE_ID_VAR)
     if (typeof tid === 'string') out.push(`template=${templates.find(t => t.id === tid)?.name ?? '?'}`)
     const mid = n.getVariable(MODEL_ID_VAR)
@@ -113,14 +129,19 @@ function nodeAssets(h: BridgeHost, node: Node): Record<string, unknown> | null {
   const mid = node.getVariable(MODEL_ID_VAR)
   if (typeof mid === 'string') out.model = e.models.find(m => m.id === mid)?.name ?? mid
   if (node instanceof cleo.SpriteNode) out.tileset = node.tileset ? (e.tilesets.find(t => t.id === node.tileset!.id)?.name ?? node.tileset.id) : null
+  if (node instanceof cleo.AnimatedSpriteNode && node.animationSetId)
+    out.spriteAnim = e.spriteAnimAssets.find(a => a.id === node.animationSetId)?.name ?? node.animationSetId
   if (node instanceof cleo.AnimatedSpriteNode && node.clipNames.length)
     out.clips = { names: node.clipNames, playing: node.clip, state: node.state }
   if (node instanceof cleo.SequenceNode)
     out.sequence = { name: node.sequenceId ? (e.sequences.find(q => q.id === node.sequenceId)?.name ?? node.sequenceId) : '(embedded copy)', duration: round(node.sequence?.duration ?? 0, 2) }
   if (node instanceof cleo.ParticleSystemNode)
     out.particleSystem = node.particleSystemId ? (e.particleSystems.find(q => q.id === node.particleSystemId)?.name ?? node.particleSystemId) : '(embedded copy)'
+  // The face a Face node uses (Automatic: the one its models link), and the face a placed model's morphs follow.
+  if (node instanceof cleo.FaceNode) out.face = node.asset ? (e.faces.find(f => f.id === node.asset)?.name ?? node.asset) : 'Automatic'
+  else if (node.faceAsset) out.face = e.faces.find(f => f.id === node.faceAsset)?.name ?? node.faceAsset
   if (node instanceof cleo.TilemapNode)
-    out.layers = node.tilemap.layers.map(l => ({ name: l.cfg.name, tileset: l.cfg.tilesetId ? (e.tilesets.find(t => t.id === l.cfg.tilesetId)?.name ?? l.cfg.tilesetId) : null }))
+    out.layers = node.tilemap.layers.map(l => describeLayer(l, id => e.tilesets.find(t => t.id === id)?.name))
   return Object.keys(out).length ? out : null
 }
 
@@ -151,7 +172,7 @@ async function describeNode(h: BridgeHost, node: Node, fields: ReadonlySet<strin
   if (fields.has('material')) {
     const matId = getMaterialIdOf(node)
     const asset = matId ? h.engine.materials.find(m => m.id === matId) : undefined
-    data.material = asset ? describeMaterial(asset, h.engine.textures) : (matId ?? null)
+    data.material = asset ? describeMaterial(asset, h.engine.textures, h.engine.materials) : (matId ?? null)
   }
   if (fields.has('assets')) { const a = nodeAssets(h, node); if (a) data.assets = a }
   if (fields.has('variables')) {
@@ -169,101 +190,6 @@ async function describeNode(h: BridgeHost, node: Node, fields: ReadonlySet<strin
 
 // --- scripts ---------------------------------------------------------------------------------------------
 
-async function scriptWrite(p: any, getHost: GetHost): Promise<CommandResult> {
-  const h = ready(getHost)
-  const name = String(p.name).trim()
-  const lib = h.engine.scriptAssets
-  const existing = byName(lib, name)
-  if (p.source && p.edits) throw new Error('Give source (the whole script) or edits (replacements), not both.')
-  if (!p.source && !p.edits) throw new Error('script_write needs source, or edits to patch an existing script.')
-  if (p.edits && !existing) throw notFound('script to patch', name, lib)
-  const source = p.edits ? applyTextEdits(existing!.source, p.edits) : String(p.source)
-  const pathOf = (id: string) => {
-    const vfsPath = h.engine.scriptPaths.get(id)
-    return vfsPath ? moduleIdOfVfsPath(vfsPath) : undefined
-  }
-  // Attaching changes the scene, so where it would land is checked before anything is saved.
-  const scene = p.attach?.length ? editScene(h) : null
-
-  // The runtime's own compile: syntax and the module shapes it supports, exactly as Play will run it.
-  let compileError: string | null = null
-  try { compileScript(source, { path: existing ? pathOf(existing.id) : `/${name}` }) } catch (err) { compileError = err instanceof Error ? err.message : String(err) }
-
-  const graph = buildScriptGraphCtx(h.engine.scriptPaths, lib)
-  const label = `${existing ? 'Edit' : 'New'} script ${existing?.name ?? name}`
-  let asset!: ScriptAsset
-  const attached: string[] = []
-  const attachErrors: string[] = []
-  // One undo step: the asset (created, or its source changed) under the attachments it serves.
-  await h.history.transaction(label, async track => {
-    if (existing) {
-      const before = existing.source
-      // saveScriptSource re-derives the asset (and the scripts that extend it) and re-seeds every node using it.
-      h.engine.saveScriptSource(existing.id, source)
-      const derived = deriveBaseType(source, pathOf(existing.id), graph)
-      asset = buildScriptAsset(existing.name, existing.baseType === 'node' && derived !== 'node' ? derived : existing.baseType, source, existing.id)
-      h.history.pushFirst({
-        label,
-        undo: () => getHost().engine.saveScriptSource(existing.id, before),
-        redo: () => getHost().engine.saveScriptSource(existing.id, source),
-      })
-    } else {
-      asset = buildScriptAsset(name, deriveBaseType(source, undefined, graph), source)
-      const made = asset
-      h.engine.addScriptAsset(made)
-      h.history.pushFirst({
-        label,
-        undo: () => getHost().engine.removeScriptAsset(made.id),
-        redo: () => getHost().engine.addScriptAsset(made),
-      })
-    }
-    for (const ref of p.attach ?? []) {
-      try {
-        const node = refIn(h, scene!, ref)
-        await track(node)
-        const record = scriptsMapStep(h, node.id, label)
-        const previous = getScriptIdOf(node)
-        if (previous && previous !== asset.id) unlinkScript(node, lib.find(a => a.id === previous), h.engine.scripts)
-        const ok = applyScriptAsset(node, asset, h.engine.scripts)
-        record()
-        if (!ok) { attachErrors.push(`${ref}: a ${node.nodeType} node cannot take a script that extends ${asset.baseType}`); continue }
-        h.engine.eventEmitter.emit('SCENE_CHANGED', { kind: 'script', node })
-        attached.push(nodePath(node, scene!.root))
-      } catch (err) { attachErrors.push(`${ref}: ${err instanceof Error ? err.message : String(err)}`) }
-    }
-  })
-
-  let typeReport = 'Type check: skipped.'
-  if (p.check !== false && !compileError) {
-    try {
-      const library = existing ? lib.map(a => a.id === asset.id ? asset : a) : [...lib, asset]
-      const moduleId = pathOf(asset.id) ?? `/${asset.name}`
-      const diags = await Promise.race([
-        typecheckScript(source, moduleId, library, pathOf),
-        sleep(45000).then(() => { throw new Error('the type checker did not answer within 45 s') }),
-      ])
-      const errors = diags.filter(d => d.severity === 'error')
-      typeReport = diags.length
-        ? `Type check: ${errors.length} error(s), ${diags.length - errors.length} warning(s). Fix them and call script_write again:\n`
-          + diags.slice(0, 30).map(d => `  ${d.line}:${d.column} TS${d.code} ${d.severity}: ${d.message}`).join('\n')
-        : 'Type check: no errors.'
-    } catch (err) {
-      typeReport = `Type check unavailable (${err instanceof Error ? err.message : String(err)}); the runtime compile passed.`
-    }
-  }
-
-  const fields = asset.variables.filter(v => !v.hidden)
-  const lines = [
-    `${existing ? (p.edits ? `Patched (${p.edits.length} edit${p.edits.length === 1 ? '' : 's'})` : 'Updated') : 'Created'} script "${asset.name}" `
-      + `(${asset.kind === 'module' ? 'module' : `class extends ${BASE_CLASS[asset.baseType] ?? asset.baseType}, attaches to ${asset.baseType === 'node' ? 'any node' : `${asset.baseType} nodes`}`}). One undo step.`,
-    fields.length ? `Public fields (per-node inspector values): ${fields.map(v => `${v.name}: ${v.type} = ${JSON.stringify(v.default)}`).join('; ')}` : 'No public fields.',
-    compileError ? `Runtime compile FAILED: ${compileError}` : 'Runtime compile: ok.',
-    typeReport,
-  ]
-  if (attached.length) lines.push(`Attached to: ${attached.join(', ')}.`)
-  if (attachErrors.length) lines.push(`Not attached: ${attachErrors.join('; ')}`)
-  return { text: lines.join('\n'), isError: !!compileError || attachErrors.length > 0 }
-}
 
 // --- commands ------------------------------------------------------------------------------------------
 
@@ -318,44 +244,44 @@ const commands: Record<string, Command> = {
 
   'script.write': scriptWrite,
 
-  async 'script.read'(p, getHost) {
-    const h = ready(getHost)
-    const asset = byName(h.engine.scriptAssets, p.name)
-    if (!asset) throw notFound('script', p.name, h.engine.scriptAssets)
-    const scene = h.engine.mainScene
-    const users: string[] = []
-    walkUserNodes(scene.root, n => { if (getScriptIdOf(n) === asset.id) users.push(nodePath(n, scene.root)) })
-    const fields = asset.variables.filter(v => !v.hidden).map(v => `${v.name}: ${typeof v.type === 'string' ? v.type : cleo.propertyTypeLabel(v.type)} = ${JSON.stringify(v.default)}`)
-    return {
-      text: `Script "${asset.name}" (${asset.kind === 'module' ? 'module' : `extends ${BASE_CLASS[asset.baseType] ?? asset.baseType}`}), path ${h.engine.scriptPaths.get(asset.id) ?? '(not in a folder)'}\n`
-        + `Fields: ${fields.join('; ') || 'none'}\nUsed by (open scene): ${users.join(', ') || 'none'}\n\n${asset.source}`,
-    }
-  },
+  // Any asset as data (scripts' source, materials, pieces of music, brains...), and the data-backed kinds written: assetWrite.ts.
+  'asset.read': assetRead,
+  'asset.write': assetWrite,
+  // The project's settings by section (input actions, layers, physics, audio, render, UI theme...): project.ts.
+  project,
+  // Tiles, landscape sculpting and painting, and the world's bakes: worldEdit.ts.
+  'world.edit': worldEdit,
+  // Files, URLs and asset sources into the project: imports.ts.
+  'asset.import': assetImport,
 
   async 'material.write'(p, getHost, signal) {
     const h = ready(getHost)
     // Assigning changes the scene; the library change alone may happen from any tab.
     const scene = p.assignTo?.length ? editScene(h) : null
     const label = `Material ${p.name}`
-    let res!: ReturnType<typeof upsertMaterial>
+    let res!: { asset: MaterialAsset; created: boolean; retyped?: boolean }
     const assigned: string[] = []
+    const { name: _n, assignTo: _a, capture: _c, folder: _f, instanceOf: _i, ...spec } = p
     await h.history.transaction(label, async track => {
-      res = upsertMaterial(h, getHost, p.name, p, { label })
+      res = p.instanceOf
+        ? upsertInstance(h, getHost, p.name, p.instanceOf, spec, { label, folder: p.folder })
+        : upsertMaterial(h, getHost, p.name, spec, { label, folder: p.folder })
       for (const ref of p.assignTo ?? []) {
         const node = refIn(h, scene!, ref)
         await track(node)
-        if (!applyMaterialAsset(node, res.asset)) throw new Error(`"${node.name}" cannot take material "${res.asset.name}".`)
+        linkMaterialForAgent(h, getHost, node, res.asset, label, inSceneTab(h))
         h.engine.eventEmitter.emit('SCENE_CHANGED', { kind: 'material', node })
         assigned.push(nodePath(node, scene!.root))
       }
     }, { atomic: true })
     h.engine.eventEmitter.emit('TEXTURES_CHANGED')
     const kind = materialKind(res.asset.material)
+    const filed = res.created ? `, ${await filedNote('material', res.asset.id)}` : ''
     return withCapture({
-      text: `${res.created ? 'Created' : 'Updated'} material "${res.asset.name}" (${kind}${res.retyped ? `, was another type: its colour was kept` : ''}); `
+      text: `${res.created ? 'Created' : 'Updated'} material ${p.instanceOf ? 'instance ' : ''}"${res.asset.name}" (${kind}${p.instanceOf ? `, an instance of "${p.instanceOf}"` : ''}${res.retyped ? `, was another type: its colour was kept` : ''})${filed}; `
         + `${res.created ? '' : 'every node using it shows the change; '}one undo step.`
         + (assigned.length ? ` Assigned to ${assigned.join(', ')}.` : '')
-        + `\n${formatMaterial(describeMaterial(res.asset, h.engine.textures))}`,
+        + `\n${formatMaterial(describeMaterial(res.asset, h.engine.textures, h.engine.materials))}`,
     }, p.capture, getHost, undefined, signal)
   },
 
@@ -390,6 +316,8 @@ const commands: Record<string, Command> = {
   },
 
   'play.control': playControl,
+
+  'game.ui': gameUi,
 
   workspace,
 

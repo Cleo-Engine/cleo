@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { ParticleSystemNode } from 'cleo'
 import Collapsable from '@cleo/app-kit/ui/Collapsable'
-import { Button, DocScope, Hint, NumberInput, PropertyTable } from '@cleo/app-kit/ui'
+import { Button, DocScope, Hint, NumberInput, PropertyTable, ICON_CATEGORY_TEXT } from '@cleo/app-kit/ui'
 import { ParticlesIcon } from '../sectionIcons'
 import FollowLightRows from './FollowLightRows'
 import { DeclaredSection } from '../../properties/DeclaredSections'
@@ -28,7 +28,7 @@ export default function ParticleSystemEditor(props: { node: ParticleSystemNode }
   // Documented with the particle editor ("In a scene"), next to the asset this node plays.
   return (
     <DocScope page='studio/particles' section='in-a-scene'>
-    <Collapsable title='Particle System' doc='studio/particles#in-a-scene' icon={<ParticlesIcon />} persistKey='particleSystemEditor'>
+    <Collapsable title='Particle System' doc='studio/particles#in-a-scene' icon={<ParticlesIcon />} iconClassName={ICON_CATEGORY_TEXT.effects} persistKey='particleSystemEditor'>
       <div className='p-2 flex flex-col gap-2'>
         <ParticleSystemSlot node={props.node} onChange={() => force(x => x + 1)} />
 

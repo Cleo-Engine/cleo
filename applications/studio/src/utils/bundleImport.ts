@@ -1,9 +1,9 @@
-import { Logger, parseInputMap } from 'cleo'
+import { Logger, parseInputMap, parseAudioProjectSettings } from 'cleo'
 import { idbGet, idbSet, idbDelete, idbKeysByPrefix } from '@cleo/app-kit/utils/idb'
 import { readModelLibrary, replaceModelLibrary, appendModelLibrary } from './modelStore'
 import { VfsIndex, EMPTY_VFS, withAncestors, repairVfs } from './vfs'
 import { ProjectMeta } from './sceneStorage'
-import { inputMapKey, libKey, metaKey, projectSettingsKey, sceneKey, scenePrefix, vfsKey } from './storageKeys'
+import { audioSettingsKey, inputMapKey, libKey, metaKey, projectSettingsKey, sceneKey, scenePrefix, vfsKey } from './storageKeys'
 import { parseProjectSettings } from '../features/options/projectSettings'
 import { getAllTextures, putTextures, deleteTextures, StoredTexture } from './textureStore'
 import { getAllAudio, putAudio, deleteAudio, StoredAudio } from './audioStore'
@@ -80,7 +80,7 @@ async function writeBundleReplace(bundle: BundleData, pid: string): Promise<void
     ['materials', libs.materials], ['terrainMaterials', libs.terrainMaterials], ['templates', libs.templates],
     ['scripts', libs.scripts ?? []], ['animationFields', libs.animationFields ?? []], ['animations', libs.animations ?? []],
     ['rigs', libs.rigs ?? []], ['tilesets', libs.tilesets ?? []], ['aiBrains', libs.aiBrains ?? []],
-    ['particleSystems', libs.particleSystems ?? []], ['sequences', libs.sequences ?? []], ['animControllers', libs.animControllers ?? []],
+    ['particleSystems', libs.particleSystems ?? []], ['sequences', libs.sequences ?? []], ['surfaces', libs.surfaces ?? []], ['faces', libs.faces ?? []], ['musicAssets', libs.musicAssets ?? []], ['dialogueAssets', libs.dialogueAssets ?? []], ['spriteAnimAssets', libs.spriteAnimAssets ?? []], ['landscapeGeometries', libs.landscapeGeometries ?? []], ['animControllers', libs.animControllers ?? []],
     ['boneMasks', libs.boneMasks ?? []], ['poseAssets', libs.poseAssets ?? []],
     ['audioSources', libs.audioSources ?? []], ['soundSamples', libs.soundSamples ?? []],
   ]
@@ -129,6 +129,9 @@ async function writeBundleReplace(bundle: BundleData, pid: string): Promise<void
     // Engine/publish options: same rule (a replace must not inherit the previous project's options).
     if (bundle.libraries.projectSettings) await idbSet(projectSettingsKey(pid), parseProjectSettings(bundle.libraries.projectSettings))
     else await idbDelete(projectSettingsKey(pid))
+    // The mixer and audio options: same rule.
+    if (bundle.libraries.audioSettings) await idbSet(audioSettingsKey(pid), parseAudioProjectSettings(bundle.libraries.audioSettings))
+    else await idbDelete(audioSettingsKey(pid))
   } else {
     // Asset pack: keep local scenes/meta; swap the asset entries of the VFS, keep local scene entries.
     const localVfs = (await idbGet<VfsIndex>(vfsKey(pid))) ?? EMPTY_VFS
@@ -185,7 +188,7 @@ export async function applyBundleAsNewProject(
 
 /** Read the local state a merge needs to detect id/path/name collisions. */
 async function readLocalState(): Promise<LocalState> {
-  const [materials, terrainMaterials, templates, models, scripts, animationFields, animations, rigs, tilesets, aiBrains, animControllers, boneMasks, poseAssets, vfs, meta, storedTex, audioSources, soundSamples, storedAudio, particleSystems, sequences] = await Promise.all([
+  const [materials, terrainMaterials, templates, models, scripts, animationFields, animations, rigs, tilesets, aiBrains, animControllers, boneMasks, poseAssets, vfs, meta, storedTex, audioSources, soundSamples, storedAudio, particleSystems, sequences, surfaces, musicAssets, dialogueAssets, spriteAnimAssets, landscapeGeometries, faces] = await Promise.all([
     idbGet<any[]>(libKey('materials')),
     idbGet<any[]>(libKey('terrainMaterials')),
     idbGet<any[]>(libKey('templates')),
@@ -207,6 +210,12 @@ async function readLocalState(): Promise<LocalState> {
     getAllAudio(),
     idbGet<any[]>(libKey('particleSystems')),
     idbGet<any[]>(libKey('sequences')),
+    idbGet<any[]>(libKey('surfaces')),
+    idbGet<any[]>(libKey('musicAssets')),
+    idbGet<any[]>(libKey('dialogueAssets')),
+    idbGet<any[]>(libKey('spriteAnimAssets')),
+    idbGet<any[]>(libKey('landscapeGeometries')),
+    idbGet<any[]>(libKey('faces')),
   ])
   const textures = new Map<string, { size: number; mime: string }>()
   for (const t of storedTex) textures.set(t.id, { size: t.blob.size, mime: t.mime })
@@ -225,6 +234,12 @@ async function readLocalState(): Promise<LocalState> {
     aiBrainIds: new Set((aiBrains ?? []).map(b => b.id)),
     particleSystemIds: new Set((particleSystems ?? []).map(p => p.id)),
     sequenceIds: new Set((sequences ?? []).map(q => q.id)),
+    surfaceIds: new Set((surfaces ?? []).map(s => s.id)),
+    faceIds: new Set((faces ?? []).map(f => f.id)),
+    musicIds: new Set((musicAssets ?? []).map(m => m.id)),
+    dialogueIds: new Set((dialogueAssets ?? []).map(d => d.id)),
+    spriteAnimIds: new Set((spriteAnimAssets ?? []).map(a => a.id)),
+    landscapeGeometryIds: new Set((landscapeGeometries ?? []).map(g => g.id)),
     animControllerIds: new Set((animControllers ?? []).map(c => c.id)),
     boneMaskIds: new Set((boneMasks ?? []).map(m => m.id)),
     poseAssetIds: new Set((poseAssets ?? []).map(p => p.id)),
@@ -266,7 +281,7 @@ async function writeBundleMerge(bundle: BundleData): Promise<void> {
     ['materials', plan.materials], ['terrainMaterials', plan.terrainMaterials], ['templates', plan.templates],
     ['scripts', plan.scripts], ['animationFields', plan.animationFields], ['animations', plan.animations],
     ['rigs', plan.rigs], ['tilesets', plan.tilesets], ['aiBrains', plan.aiBrains],
-    ['particleSystems', plan.particleSystems], ['sequences', plan.sequences], ['animControllers', plan.animControllers],
+    ['particleSystems', plan.particleSystems], ['sequences', plan.sequences], ['surfaces', plan.surfaces], ['faces', plan.faces], ['musicAssets', plan.musicAssets], ['dialogueAssets', plan.dialogueAssets], ['spriteAnimAssets', plan.spriteAnimAssets], ['landscapeGeometries', plan.landscapeGeometries], ['animControllers', plan.animControllers],
     ['boneMasks', plan.boneMasks], ['poseAssets', plan.poseAssets],
     ['audioSources', plan.audioSources], ['soundSamples', plan.soundSamples],
   ]

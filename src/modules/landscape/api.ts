@@ -16,12 +16,5 @@ export type { HeightImage, HeightImportOptions } from "../../terrain/heightmapIO
 export { decodePngChannels, weightsToOverAlphas, weightPlanesToAlphaPlanes, readWorldManifest, weightPlanesFromImages, resamplePlane } from "../../terrain/splatmapIO";
 export type { DecodedPng, WorldManifest, WorldManifestLayer } from "../../terrain/splatmapIO";
 export type { TerrainConfig, SculptBrush, SculptMode, TerrainLayer, PaintBrush, TerrainChunk, TerrainLodSettings, FoliageGenerateResult } from "../../terrain/terrain";
-export { FoliageLayer, crossQuadGeometry, MAX_INSTANCES, FOLIAGE_DRAW_TRIANGLE_BUDGET, foliageEffectiveCull, foliageLodBands, foliageDensityScale, FOLIAGE_DENSITY_STEPS } from "../../terrain/foliage";
-export type { FoliageKind, FoliageParams } from "../../terrain/foliage";
-export { FoliageInteraction, gatherFoliageInteractors, MAX_INTERACT_STAMPS, INTERACT_RANGE, type FoliageInteractor } from "../../graphics/foliageInteraction";
-export { bakeOctahedralImpostor, rgbaSampler, impostorSphere } from "../../terrain/octahedralBake";
-export type { OctahedralBakePart, OctahedralBakeOptions, OctahedralBakeResult } from "../../terrain/octahedralBake";
-export { parseOctahedralInfo, OCTA_DEFAULT_FRAMES } from "../../terrain/octahedralImpostor";
-export type { OctahedralImpostorInfo } from "../../terrain/octahedralImpostor";
-export { FoliageColliderField, DEFAULT_FOLIAGE_COLLIDERS } from "../../terrain/foliageColliders";
-export type { FoliageColliderSettings } from "../../terrain/foliageColliders";
+// The foliage layers, impostors, interaction and colliders a landscape's plants use belong to Foliage & instancing
+// (src/modules/instancing/api.ts), which a landscape depends on.

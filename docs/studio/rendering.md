@@ -30,14 +30,15 @@ How a 2D scene draws. Saved with the scene; a 3D scene ignores it.
 | Field | What it does |
 |---|---|
 | **Pipeline** | **Flat 2D** (the default): the [flat 2D frame](tilemap-2d.md#the-2d-frame) — tiles, sprites and particles in one sorted pass, then the post chain at an exposure of 1, with none of the 3D passes. **Full 3D**: the whole 3D frame under the 2D content, for a 2.5D scene that mixes models, 3D lights and a sky into its sprites. |
+| **Ambient** | The light [lit sprites and lit tilemap layers](tilemap-2d.md#2d-lighting) take where no light reaches them, as a colour: white (the default) shows them as drawn, a dark blue makes a night that the scene's lights cut into. The flat 2D frame only. |
 
 ### Channels
 
 Blit one internal buffer instead of the final composite. This is the fastest way to answer "why does
 this look wrong":
 
-**Final, Lit Scene, Albedo, Metallic, Normal, Roughness, Emissive, AO, Depth, SSAO, Indirect,
-Reflections, Refl. Share, GI, GI Share, Shadow, Cascades, Bloom, Bloom Mask, Velocity, TAA History,
+**Final, Lit Scene, Albedo, Metallic, Normal, Roughness, Emissive, AO, Extras, Depth, SSAO, Indirect,
+Reflections, Refl. Share, GI, GI Share, Baked Light, Shadow, Cascades, Bloom, Bloom Mask, Velocity, TAA History,
 Overdraw.**
 
 ![Final, Albedo, Normal and Cascades on the same view of the Valley](../media/debug-views.jpg)
@@ -49,8 +50,9 @@ it is multiplied by each surface's colour.
 |---|---|
 | A material that lights oddly | **Normal** — a normal map imported as sRGB is obvious here. |
 | Something too shiny or too flat | **Metallic**, **Roughness** |
+| A material whose Subsurface, Clearcoat, Anisotropy or Iridescence does not show | **Extras** — black means the surface carries no lighting extras; each material with some gets a colour of its own. |
 | A reflection that is missing or in the wrong place | **Reflections**, **Refl. Share** |
-| A room too bright or too dark, or light leaking through a wall | **GI**, **GI Share** |
+| A room too bright or too dark, or light leaking through a wall | **GI**, **GI Share**, **Baked Light** |
 | Shadows in the wrong place | **Shadow**, **Cascades** |
 | Bloom on the wrong things | **Bloom Mask** |
 | Ghosting or smearing | **Velocity**, **TAA History** |
@@ -116,7 +118,7 @@ camera is inside it.
 **Light intensity vs exposure.** A light keeps one value for the whole game — the sun its lux, a torch
 its lumens — and never needs scaling for the time of day or the room it is in. Auto exposure is the
 eye: at noon it meters near EV 15 and a 1,000 lm torch is lost in the sun; at midnight or underground
-it opens up to EV 3–5 and the same torch carries the scene. This is how Frostbite, Unreal and HDRP
+it opens up to EV 3–5 and the same torch carries the scene. This is how physically based renderers
 treat light. The artistic control is in the exposure, not the lights: the EV range, the
 **Compensation**, and the **Compensation curve**. Glows that should read the same everywhere (runes,
 magic, UI in the world) take less of the exposure through their **Exposure weight** (materials,
@@ -147,8 +149,8 @@ fusion, as Ghost of Tsushima and Wronski describe it) into a map of how far each
 smooth across a region and stops at its edges, so detail inside each is untouched and no halo rings a
 silhouette. On from the High quality tier.
 
-**Compensation curve** — extra compensation, in stops, keyed on the metered scene EV100 (Unreal's
-exposure compensation curve), added to Compensation. Between keys it is linear; past the first and last
+**Compensation curve** — extra compensation, in stops, keyed on the metered scene EV100, added to
+Compensation. Between keys it is linear; past the first and last
 key it holds. A fully adapted eye lifts a moonlit night or a torch-lit crypt to a grey day; a negative
 key at the dark end (say −2 stops at EV −2, rising to 0 by EV 12) keeps a night a night without touching
 a single light. The *Day–Night Cycle* and *Cave / Dungeon* exposure presets carry one. It is edited
@@ -159,7 +161,7 @@ scene is metered at now.
 
 The tone map is the curve that turns linear HDR into a displayable image, and it is the single
 biggest lever here. *AgX* rolls a saturated highlight toward white instead of clipping it to a
-primary; *AgX Punchy* is AgX with Blender's Punchy look (Filament's `AgxLook::PUNCHY`): more contrast,
+primary; *AgX Punchy* is AgX with a punchy look: more contrast,
 and saturated colour kept rich where plain AgX drains it toward grey — a clear sky stays blue instead of
 turning steel-grey — with middle grey held where AgX puts it, so switching between the two keeps the
 exposure; *ACES* is the older filmic fit every scene was graded under before the curve was
@@ -258,6 +260,13 @@ integrated from the camera outward, so a surface behind fog is dimmed by it and 
 glows. **Temporal** blends each cell with the last frame's, which smooths it at a little lag; a light that
 flickers is followed faster. The quality tier sets the grid (finer on Ultra, off on Low). Nothing runs in
 a scene with no fog volume.
+
+Transparent surfaces and particles are fogged at their own depth, by this fog, the sky's height fog and the
+water's fog when the camera is under water, so glass, smoke and sparks fade into the fog like the walls
+around them. The fogs are baked once a frame into a small grid for them, coarser than the screen, so fog
+on a transparent surface is a little softer than on the opaque one behind it. Smoke-and-fire volumes
+(Fluid Volume nodes) are drawn in depth order with the transparent surfaces: glass in front of a smoke
+volume covers it, glass behind it is seen through it.
 
 A particle system's **Fog Glow** (lumens) lights the fog only: a fire lighting its own smoke and the mist
 round it without a light that every surface pays for. It takes the colour and the flicker of the light the
@@ -443,6 +452,20 @@ these off too.
 
 A two-sided area light takes a cube from its centre, against the same cap.
 
+#### Translucent shadows
+
+How materials with **Translucent shadow** cast: light gets through their shadow from the sun and spot
+lights, lighter by their opacity, coloured by their translucency and refraction tint, and focused into
+caustics by a refracting solid (see [Translucent shadows](models-and-materials.md#translucent-shadows)).
+Each sun cascade or spot light that sees such a material takes a layer of the tint atlas, up to 8; a
+scene without one allocates nothing.
+
+| Setting | Note |
+|---|---|
+| **Enabled** | Off, those materials cast the plain black shadow, and the atlas is let go. |
+| **Resolution** | One tint layer, 512 to 2K: 12 MB at 1K, 48 MB at 2K (its colour and the depth the caustics land on). Sharper caustics and coloured edges at the higher ones. |
+| **Caustics** | Whether a refracting solid focuses the light it lets through. Off, it tints the light straight through. |
+
 ### Ambient occlusion and indirect light
 
 One screen-space pass (deferred path only) gives both. Nearby geometry darkens the ambient light it
@@ -489,6 +512,53 @@ what glows across the patch (a lamp's fixture, a screen) and its colour, so a sm
 the share of the view it fills instead of all of one ray or none. Bakes saved before this (format version 1)
 still load; the volume's inspector marks them outdated, and capturing and saving again brings them up to date.
 
+#### Baked occlusion maps
+
+A GI Volume can also bake **occlusion maps**: ambient occlusion per texel for the static models in its box
+([GI Volume ▸ Baked maps](node-inspector.md#gi-volume)). Each map is traced against every static triangle
+round it, the landscape included, so it sees what is off screen and what the probes' metre-wide grid misses:
+the floor under a table, the foot of a wall, the seams of a stone floor. It multiplies the surface's own
+ambient occlusion, so it darkens the probes' light, the ambient, the sky and the screen-space bounce, and never
+direct light or emission. Nothing in it depends on the light, so it stays right as the sun moves.
+
+The **AO** debug channel shows it. It applies to opaque PBR models drawn in the G-buffer. Forward-only
+materials (Blinn-Phong, cel, custom, transparent), skinned models, instanced foliage and grass take none in this
+version. A model straddling two volumes takes the first volume's map.
+
+#### Baked indirect lighting
+
+For a scene whose lighting stays as it is (an interior lit by lamps, a level at a fixed time of day), a GI
+Volume can also bake each static model's **indirect light**: turn on **Bake indirect lighting**
+([GI Volume ▸ Baked maps](node-inspector.md#gi-volume)) and bake. Every texel of a lighting map casts rays into
+the scene, and what they meet is lit exactly as the volume's probes light what their own rays meet (the sun with
+its shadow, the probes' bounce, the sky, the area lights), so a baked surface and a moving character beside it are
+lit by the same light. The light the lamps throw off the walls beside them comes as **photons** instead: shot from
+each baked point and spot light, lit where they strike by the same lamp code, bounced once and gathered where they
+land. A lamp's bounce comes mostly off the small patch of wall right beside it, which rays from far away seldom
+strike, so photons keep it even where rays alone would speckle. Where the probes' metre-wide grid blurs, the baked
+light does not: no light leaking through a thin wall, darker corners, a red carpet tinting the wall beside it.
+Direct light stays real-time.
+
+A lighting map's texel is four occlusion texels on a side (2.5 texels a metre at the default density): indirect
+light changes slowly, and the occlusion maps carry the fine contact shading. It is kept in a G-buffer channel and
+used in the place of the volume's probes, with the surface's albedo, occlusion and the screen-space shading
+applied to it as to the probes' light; an **Additive** volume's goes on top of the ambient and the sky as its
+probes' does. The **Baked Light** debug channel shows it (before each surface's colour, on the same grey card as
+**GI**, so the two compare); a model without baked light shows black there, or its own glow.
+
+Glowing (emissive) materials light the bake only with **Glowing surfaces light** on. Off by default, as a glow is
+usually drawn to look lit (a candle, a screen) with the scene's lamps doing the lighting: at face value a
+candle's flame lights its table brighter than the lamp beside it. On, they send photons too.
+
+Baked light is right only for the light it was baked with. When a baked lamp moves, changes or goes out, or the
+sun turns or dims, those models drop it at once and the probes light them, and the volume's line in the
+inspector says so; bake again (the occlusion is kept when nothing it covers changed) or put the light back.
+It applies to opaque PBR models drawn in the G-buffer, like the occlusion; a material that glows or has lighting
+extras (subsurface, clearcoat, anisotropy, iridescence) keeps the probes' light, as does a model too small for a
+4 x 4 lighting map. The rays see each material's mean colour rather than the texel they strike. A model's own
+lightmap uvs whose charts lie closer than a lighting texel can bleed light between them; uvs Cleo makes are
+spaced for it.
+
 The **GI** debug channel shows the volumes' light as it falls on a mid-grey surface, and
 **GI Share** how much of each pixel they lit (white) rather than the light probes and the sky (black). A
 volume whose probes are still being captured shows grey in GI Share, filling in as they arrive. An
@@ -526,6 +596,20 @@ pond does. The **Reflections** channel shows the reflected
 light, and **Refl. Share** how much of each pixel's reflection the screen supplied (white) rather than
 the environment (black).
 
+### Subsurface scattering
+
+Materials with the [Subsurface](models-and-materials.md#subsurface) extra carry light under their surface:
+after the lighting, each such pixel's diffuse light is spread over the surface around it, as far as the
+material's Radius says and the red furthest on skin, so shadow edges, the line between lit and unlit and
+fine normal-map detail soften the way they do on skin, wax or marble. Reflections and highlights are not
+spread, and the light never crosses onto another object. On from the Medium preset up; deferred PBR
+surfaces only. A frame with no Subsurface material on screen runs none of it.
+
+| Setting | What it does |
+|---|---|
+| **Enabled** | The whole pass. Off, Subsurface materials take the cheaper approximation in their own shader, as transparent ones always do. |
+| **Samples** | Taps on each side of a pixel, across and then down. More keeps a wide scatter smooth up close; the cost is per Subsurface pixel. |
+
 ### Shading
 
 Three corrections to how the specular lobe behaves, all on by default. They act where a highlight is
@@ -539,7 +623,10 @@ doing.
   flickering as they move. MSAA cannot fix that, because the aliasing is in the shading rather than
   the coverage. It also adds back the bumps a normal map's far mips average away (Toksvig): a mip
   texel's normal comes back shorter than unit length, and that loss goes into the roughness, so rock
-  across a valley stays as rough as it is up close. PBR and terrain only.
+  across a valley stays as rough as it is up close. Only what a far mip averaged away counts: a map
+  seen up close adds nothing, and the few steps 8-bit and JPEG maps round every texel by are not read
+  as bumps, so a mirror's normal map never breaks its reflection into sharp and blurred patches.
+  PBR and terrain only.
 - **Horizon occlusion** — drops indirect specular where the reflection ray points into the surface.
   This is the fix for the wet-looking rim on strongly normal-mapped surfaces at glancing angles.
 

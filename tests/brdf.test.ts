@@ -7,15 +7,15 @@ import { describe, it, expect } from 'vitest';
  * `src/graphics/shaders/wgsl/chunks/pbrLighting.wgsl`. It exists for ONE reason: the denominator is the
  * single easiest thing in the whole BRDF to get wrong, and getting it wrong is invisible in code review.
  *
- * Filament's documentation gives `energyCompensation = 1.0 + f0 * (1.0 / dfg.y - 1.0)`. Copying that
- * line verbatim would have been a disaster here, because Filament's `dfg.y` is a dedicated channel
+ * The widely published form is `energyCompensation = 1.0 + f0 * (1.0 / dfg.y - 1.0)`. Copying that
+ * line verbatim would have been a disaster here, because that `dfg.y` is a dedicated channel
  * holding the white-furnace directional albedo `integral(D * V * NoL)`, while this engine's DFG — both
  * the baked LUT in `brdf.wgsl` and Karis' analytic fit — is the Schlick SPLIT-SUM pair, where the same
  * quantity is `A + B`. The tests below are what make that difference visible: with `A + B` the
  * compensation is a well-behaved 1.0 to 2.22; with `B` alone it reaches four times ten to the seventh.
  */
 
-/** Karis, "Physically Based Shading on Mobile" (UE4). Returns (A, B) with `Fr = f0 * A + B`. */
+/** Karis, "Physically Based Shading on Mobile". Returns (A, B) with `Fr = f0 * A + B`. */
 function envBRDFApprox(NoV: number, roughness: number): [number, number] {
     const c0 = [-1, -0.0275, -0.572, 0.022];
     const c1 = [1, 0.0425, 1.04, -0.04];
@@ -103,7 +103,7 @@ describe('energy compensation', () => {
 
     it('would explode if the denominator were the bias term alone', () => {
         // The regression guard, stated as the bug it prevents. If someone "fixes" this to match
-        // Filament's documented line without also changing what the LUT stores, this is what happens.
+        // the published line without also changing what the LUT stores, this is what happens.
         const [, B] = envBRDFApprox(1.0, 1.0);
         const wrong = 1 + 1.0 * (1 / Math.max(B, 1e-9) - 1);
         expect(wrong).toBeGreaterThan(1e6);

@@ -51,8 +51,8 @@ const GRID: i32 = 16;
 /** Histogram resolution. 96 bins over a 30-stop window is 0.31 stops per bin. */
 const BINS: i32 = 96;
 /**
- * Fraction of the frame discarded from each end before averaging — Unreal's `AutoExposureLowPercent`
- * and `HighPercent`, whose defaults are the same 10 and 90.
+ * Fraction of the frame discarded from each end before averaging: everything below the 10th percentile
+ * and above the 90th.
  *
  * This is the difference between exposure that settles and exposure that hunts. A flat average over the
  * whole frame lets the extremes drag it: a patch of bright sky pulls the exposure down and darkens

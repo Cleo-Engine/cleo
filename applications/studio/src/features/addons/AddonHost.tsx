@@ -5,6 +5,7 @@ import { activeProjectId } from '../../utils/projectScope'
 import { addonById } from './registry'
 import { activeAddons } from './dependencies'
 import { registerAssetSource } from '../assetSources/registry'
+import { createAddonFetch } from './addonFetch'
 import type { AddonContributions, AddonModule, AddonPanelProps, AddonSlotName } from './types'
 
 // Runs the project's addons (Project ▸ Addons): loads each one it turns on, activates it, and lays its
@@ -50,6 +51,8 @@ export function AddonHost({ children }: { children: ReactNode }) {
             projectId: activeProjectId(),
             get settings() { return settingsRef.current[id] },
             saveSettings: next => setProjectSettings(prev => ({ ...prev, addons: { ...prev.addons, settings: { ...prev.addons.settings, [id]: next } } })),
+            // Its declared hosts through the desktop app (AddonManifest.network), anything else as plain fetch.
+            fetch: createAddonFetch(manifest),
           })
           // Turned off (or the project closed) while it was activating: stop it again at once.
           if (!wanted.current.has(id)) {

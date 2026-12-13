@@ -41,7 +41,7 @@ export const CHARACTER_PRESETS: CharacterPreset[] = definePresets(BASE, [
     ['platformer', 'Platformer', 'Snappy jumps with generous coyote time and buffering, and near-full air control.',
         { walkSpeed: 2.5, runSpeed: 7, jumpSpeed: 6, turnSpeed: 1440, directionSmoothing: 0.04, acceleration: 40,
           airControl: 0.95, coyoteSeconds: 0.15, jumpBufferSeconds: 0.2, jumpLockoutSeconds: 0.1, facingMode: 'velocity' }],
-    ['souls', 'Souls-like', 'Deliberate and committed: ramps up, turns heavily, barely steers once it has jumped.',
+    ['souls', 'Deliberate', 'Deliberate and committed: ramps up, turns heavily, barely steers once it has jumped.',
         { walkSpeed: 1.6, runSpeed: 5, jumpSpeed: 3.5, turnSpeed: 360, directionSmoothing: 0.18,
           acceleration: 10, airControl: 0.15, coyoteSeconds: 0.08, jumpBufferSeconds: 0.12, facingMode: 'velocity' }],
     ['realistic', 'Realistic / Weighty', 'Human momentum: slow to get going and to turn, committed to a jump once airborne.',

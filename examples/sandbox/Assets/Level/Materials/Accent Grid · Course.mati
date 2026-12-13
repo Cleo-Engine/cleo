@@ -1,0 +1,40 @@
+{
+  "id": "8d952113b0701494f1166b5907b64ef7",
+  "name": "Accent Grid · Course",
+  "material": {
+    "type": "pbr",
+    "baseColor": [0.42, 0.55, 0.75],
+    "metallic": 0,
+    "roughness": 0.9,
+    "opacity": 1,
+    "emissiveFactor": [0, 0, 0],
+    "textures": {
+      "baseColorTexture": "d4a96a210b1af85c70925ceced937cb7"
+    },
+    "config": {
+      "side": "front",
+      "wireframe": false,
+      "transparent": false,
+      "castShadow": true,
+      "probeable": true
+    },
+    "uvProjection": "box",
+    "uvSpace": "world",
+    "uvWorldSize": 1
+  },
+  "textureIds": [
+    "d4a96a210b1af85c70925ceced937cb7"
+  ],
+  "thumbnail": "",
+  "instance": {
+    "parentMaterialId": "bd04219ff7f65ac980d1e5e2d9ed3bf0",
+    "overrides": {
+      "baseColor": [0.42, 0.55, 0.75]
+    },
+    "owner": {
+      "kind": "template",
+      "id": "2983e4a9e16d64eec0b55da45504c9f3",
+      "name": "Course"
+    }
+  }
+}

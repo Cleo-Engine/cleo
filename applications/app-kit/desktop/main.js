@@ -1,4 +1,4 @@
-const { app, BrowserWindow, Menu, ipcMain, dialog, protocol, net, shell, screen, utilityProcess, session } = require('electron');
+const { app, BrowserWindow, Menu, ipcMain, dialog, protocol, net, shell, screen, utilityProcess, session, safeStorage } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
@@ -10,6 +10,8 @@ const {
 const projectFolder = require('./projectFolder');
 const controlPipe = require('./controlPipe');
 const movieFiles = require('./movieFiles');
+const sourceTokens = require('./sourceTokens');
+const sourceFetch = require('./sourceFetch');
 const playWindow = require('./playWindow');
 const devHostProcess = require('./devHostProcess');
 const agentCompanion = require('./agentCompanion');
@@ -21,6 +23,11 @@ const { createDialogFolders } = require('./dialogFolders');
 const { ensureDxcompiler } = require('./dxcompiler');
 
 const isDev = process.env.CLEO_DEV === '1';
+
+// HTML-in-Canvas (`<canvas layoutsubtree>`, `drawElementImage`): a movie's frames and an agent's screenshots draw the
+// game UI the page shows into the captured frame (studio gameUi/uiElementCapture.ts). Chromium ships it behind this
+// switch until Electron 46; it only adds the API, so nothing else on the page changes.
+app.commandLine.appendSwitch('enable-blink-features', 'CanvasDrawElement');
 
 // --- The data folder ----------------------------------------------------------------------------
 //
@@ -103,19 +110,23 @@ function editorRoot() {
 // which send no CORS headers, and so cannot be read by a page on another origin -- are no obstacle. (The web
 // Studio goes through the examples Worker instead.)
 
-const EXAMPLES_RELEASE = `https://github.com/${desktopUpdater.REPO.owner}/${desktopUpdater.REPO.repo}/releases/download/examples/`;
+// Cleo's prefabs (the Prefabs tab, src/addons/cleoPrefabs) come the same way, from the rolling `prefabs` release
+// (tools/prefabs/release.mjs), under `prefabs/`.
+
+const RELEASES = `https://github.com/${desktopUpdater.REPO.owner}/${desktopUpdater.REPO.repo}/releases/download/`;
 const EXAMPLE_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
 const EXAMPLE_TYPES = { '.json': 'application/json', '.zip': 'application/zip', '.png': 'image/png' };
+const PREFAB_TYPES = { '.json': 'application/json', '.cleoprefab': 'application/zip', '.png': 'image/png' };
 
 /** `examples/<name>`, from the release: a 404 for a name the release does not hold, a 502 when it cannot be reached. */
-async function exampleFromRelease(name) {
-  const type = EXAMPLE_TYPES[path.extname(name).toLowerCase()];
+async function exampleFromRelease(name, release = 'examples', types = EXAMPLE_TYPES) {
+  const type = types[path.extname(name).toLowerCase()];
   if (!EXAMPLE_NAME.test(name) || !type) return new Response('Not found', { status: 404 });
   let res;
   try {
-    res = await net.fetch(EXAMPLES_RELEASE + name, { redirect: 'follow' });
+    res = await net.fetch(`${RELEASES}${release}/${name}`, { redirect: 'follow' });
   } catch (e) {
-    return new Response(`The examples could not be reached: ${e?.message ?? e}`, { status: 502 });
+    return new Response(`The ${release} could not be reached: ${e?.message ?? e}`, { status: 502 });
   }
   if (!res.ok) return new Response('Not found', { status: res.status === 404 ? 404 : 502 });
   const headers = new Headers({ 'Content-Type': type, 'Cache-Control': name === 'index.json' ? 'no-cache' : 'max-age=31536000, immutable' });
@@ -131,6 +142,8 @@ function registerAppProtocol() {
     if (!pathname || pathname === '/') pathname = '/index.html';
     // The gallery's examples, from the release (an unpackaged run serves whatever the local build has).
     else if (app.isPackaged && pathname.startsWith('/examples/')) return isolated(await exampleFromRelease(pathname.slice('/examples/'.length)));
+    // The Prefabs tab's catalogue and packs, from theirs.
+    else if (app.isPackaged && pathname.startsWith('/prefabs/')) return isolated(await exampleFromRelease(pathname.slice('/prefabs/'.length), 'prefabs', PREFAB_TYPES));
     // The Creator's page, however it is linked.
     else if (pathname === '/creator' || pathname === '/creator/') pathname = '/creator/index.html';
     // Resolve within root and block path traversal outside it.
@@ -227,6 +240,13 @@ function installAppMenu() {
 const appOrigin = () => isDev ? new URL(HOSTED_APP.devUrl).origin : APP_ORIGIN;
 
 /**
+ * A URL's scheme and host, the way the app compares origins. Not `URL.origin`: Node's URL knows nothing of the
+ * schemes registered with Electron, so an app:// URL has an opaque origin, "null", which matched nothing and left
+ * the built app's Creator button doing nothing at all.
+ */
+const originOf = (u) => `${u.protocol}//${u.host}`;
+
+/**
  * window.open from a window: a page of the app's own origin (the Creator at /creator/, or Studio from
  * the Creator) opens as another app window that keeps the shell's preload and isolation; anything else
  * is a link and goes to the system browser.
@@ -235,7 +255,7 @@ function openCreatorWindows(win) {
   win.webContents.setWindowOpenHandler(({ url }) => {
     let parsed;
     try { parsed = new URL(url); } catch { return { action: 'deny' }; }
-    if (parsed.origin === appOrigin()) {
+    if (originOf(parsed) === appOrigin()) {
       return {
         action: 'allow',
         overrideBrowserWindowOptions: windowControls.withFrame({
@@ -502,6 +522,20 @@ async function writeWebFiles(dir, files) {
     await fsp.mkdir(path.dirname(target), { recursive: true });
     await fsp.writeFile(target, bytes);
   }
+  // Who made the downloaded assets the game ships, and under which license (Studio's assetSources/credits.ts).
+  const credits = creditsText(files.credits);
+  if (credits) await fsp.writeFile(path.join(dir, CREDITS_FILE), credits, 'utf-8');
+}
+
+/** The credits' file beside index.html (and, in an installed game, beside its executable). */
+const CREDITS_FILE = 'CREDITS.txt';
+const CREDITS_MAX_BYTES = 1024 * 1024;
+
+/** The credits a publish writes, or null: plain text under a megabyte. Checked: it arrives over IPC. */
+function creditsText(text) {
+  if (typeof text !== 'string' || !text.trim()) return null;
+  if (Buffer.byteLength(text, 'utf-8') > CREDITS_MAX_BYTES || text.includes('\0')) throw new Error('Refusing credits that are not plain text');
+  return text;
 }
 
 /** Where a splash image may go: cleo/ or splash/, one plain name, an image type's extension. */
@@ -580,7 +614,11 @@ ipcMain.handle('publish:web', async (event, files, options) => {
       '  Cross-Origin-Opener-Policy: same-origin\n' +
       '  Cross-Origin-Embedder-Policy: credentialless\n' +
       'Netlify and Cloudflare Pages read them from the _headers file in this folder. Without them the\n' +
-      'game runs all the same.\n',
+      'game runs all the same.\n' +
+      (creditsText(files.credits)
+        ? '\nCREDITS.txt names who made the downloaded assets the game uses and their licenses. Keep it with\n' +
+          'the game wherever it is hosted: those licenses ask that players can read it.\n'
+        : ''),
       'utf-8',
     );
     return { ok: true, path: dir };
@@ -653,6 +691,7 @@ ipcMain.handle('publish:desktop', async (event, files, options) => {
         const hasIcon = (file) => fs.existsSync(path.join(stage, file));
         const winIcon = hasIcon('icon.ico') ? path.join(stage, 'icon.ico') : undefined;
         const pngIcon = hasIcon('icon.png') ? path.join(stage, 'icon.png') : undefined;
+        const hasCredits = hasIcon(CREDITS_FILE);
         await builder.build({
           projectDir: stage,
           // Nothing is uploaded from here: the publish block below exists so electron-builder writes the update
@@ -668,6 +707,8 @@ ipcMain.handle('publish:desktop', async (event, files, options) => {
             // A plain file beside app.asar, not an entry inside it: gameProtocol.js reads byte ranges of it, which
             // a file inside the archive does not reliably give.
             asarUnpack: ['game.bin'],
+            // The credits beside the installed executable, where a player can open them (not only inside app.asar).
+            ...(hasCredits ? { extraFiles: [{ from: CREDITS_FILE, to: CREDITS_FILE }] } : {}),
             // Windows: a wizard, not one-click — the player picks the install folder, then which shortcuts
             // to create (installer.nsh). electron-builder creates both; the page's choice prunes them.
             nsis: {
@@ -712,6 +753,8 @@ ipcMain.handle('publish:desktop', async (event, files, options) => {
       if (!setup) return { ok: false, error: 'Installer packaging produced no installer.' };
       await fsp.mkdir(dir, { recursive: true });
       for (const f of artifacts) await fsp.copyFile(path.join(outDir, f), path.join(dir, f));
+      // And beside the installer, for wherever it is offered from.
+      if (fs.existsSync(path.join(stage, CREDITS_FILE))) await fsp.copyFile(path.join(stage, CREDITS_FILE), path.join(dir, CREDITS_FILE));
       return { ok: true, path: path.join(dir, setup) };
     } finally {
       if (installer) await fsp.rm(stage, { recursive: true, force: true }).catch(() => {});
@@ -758,6 +801,15 @@ projectFolder.registerIpc({
 // Studio's Render Movie streams its file (or folder of frames) through here; see movieFiles.js.
 
 movieFiles.registerIpc({ ipcMain, BrowserWindow, dialog, pickDirectory, app, folders: dialogFolders });
+
+// --- Asset source tokens IPC -------------------------------------------------------------------
+//
+// The tokens Studio signs in to asset sources with (Sketchfab), encrypted per user on this computer; see
+// sourceTokens.js.
+
+sourceTokens.registerIpc({ ipcMain, app, safeStorage, appOrigin });
+// Addons' requests to servers a page cannot read (no CORS: ambientCG), naming Cleo as Poly Haven's terms ask of all.
+sourceFetch.registerIpc({ ipcMain, appOrigin, userAgent: `CleoEngine/${app.getVersion()} (+https://cleoengine.com)` });
 
 // --- Window controls IPC -----------------------------------------------------------------------
 //

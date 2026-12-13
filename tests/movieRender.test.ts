@@ -3,7 +3,7 @@ import {
     frameRateOf, frameTimestampUs, frameDurationUs, sampleTime, sampleJitter, frameCountFor, shutterFromAngle, frameStart,
 } from '../src/sequencer/movie/movieTiming';
 import { renderMovie, type MovieEngine, type MovieFrame } from '../src/sequencer/movie/renderMovie';
-import { movieRenderSettings } from '../src/sequencer/movie/movieSettings';
+import { maxStillSettings, movieRenderSettings } from '../src/sequencer/movie/movieSettings';
 import type { RenderSettings } from '../src/graphics/render/settingsTypes';
 
 // A movie render's whole promise is that wall time cannot reach the file: frames and samples are taken at
@@ -213,5 +213,55 @@ describe('movieRenderSettings', () => {
         const one = movieRenderSettings(project, { samples: 1, shutter: 0.25, cinematic: false });
         expect(one.taaEnabled).toBe(true);
         expect(one.motionBlurIntensity).toBe(0.25);
+    });
+});
+
+describe('maxStillSettings (a high-fidelity still)', () => {
+    const project = {
+        quality: 'high', renderScale: 0.75, ssaoEnabled: false, ssrEnabled: true, ssaoSamples: 24, ssrSteps: 32,
+        volumetricFogEnabled: true, volumetricFogTileSize: 16, volumetricFogSlices: 64, volumetricFogDistance: 90,
+        toneMapper: 'agx', exposureCompensation: 0.5, taaEnabled: true, shadowFilterMode: 0, shadowFilterRadius: 3,
+        spotShadowResolution: 512, pointShadowResolution: 256, terrainLodDistance1: 100, terrainLodDistance2: 250,
+        foliageDensityFalloff: 0.75, foliageCullDistance: 300,
+    } as unknown as RenderSettings;
+    const frame = { width: 3840, height: 2160, maxTexture: 8192, samples: 64 };
+
+    it('puts every cost-only setting at its ceiling on top of the cinematic ones', () => {
+        const s = maxStillSettings(project, frame);
+        expect(s.quality).toBe('ultra');
+        expect(s.renderScale).toBe(1);
+        expect(s.ssrSteps).toBe(128);
+        expect(s.ssaoSamples).toBe(64);
+        expect(s.volumetricFogSlices).toBe(128);
+        expect(s.weatherShelterResolution).toBe(4096);
+        expect([s.spotShadowResolution, s.pointShadowResolution, s.translucentShadowResolution]).toEqual([2048, 1024, 2048]);
+        expect(s.particleLodDistanceScale).toBe(4);
+        expect(s.foliageDensityFalloff).toBe(1);
+        expect([s.terrainLodDistance1, s.terrainLodDistance2]).toEqual([400, 1000]);
+        expect(s.lightOcclusionCulling).toBe(false);
+        expect([s.taaEnabled, s.fxaaEnabled, s.motionBlurEnabled]).toEqual([false, false, false]);
+    });
+
+    it('keeps the look: what is on, the curve, the fog\'s reach and the shadows\' filter', () => {
+        const s = maxStillSettings(project, frame);
+        expect(s.ssaoEnabled).toBe(false);
+        expect(s.ssrEnabled).toBe(true);
+        expect(s.volumetricFogEnabled).toBe(true);
+        expect(s.volumetricFogDistance).toBe(90);
+        expect(s.toneMapper).toBe('agx');
+        expect(s.exposureCompensation).toBe(0.5);
+        expect([s.shadowFilterMode, s.shadowFilterRadius]).toEqual([0, 3]);
+        expect(s.foliageCullDistance).toBe(300);
+    });
+
+    it('makes the fog\'s grid only as fine as the device can hold at the still\'s size', () => {
+        const fits = (s: Partial<RenderSettings>, w: number, h: number, max: number) =>
+            Math.ceil(w / s.volumetricFogTileSize!) * 8 <= max && Math.ceil(h / s.volumetricFogTileSize!) * (s.volumetricFogSlices! / 8) <= max;
+        expect(maxStillSettings(project, { ...frame, width: 1920, height: 1080 }).volumetricFogTileSize).toBe(4);
+        for (const [w, h, max] of [[3840, 2160, 8192], [7680, 4320, 8192], [7680, 4320, 16384], [3840, 2160, 4096]]) {
+            const s = maxStillSettings(project, { ...frame, width: w, height: h, maxTexture: max });
+            expect(fits(s, w, h, max)).toBe(true);
+            expect(fits({ ...s, volumetricFogTileSize: s.volumetricFogTileSize! - 1 }, w, h, max) && s.volumetricFogTileSize! > 4).toBe(false);
+        }
     });
 });

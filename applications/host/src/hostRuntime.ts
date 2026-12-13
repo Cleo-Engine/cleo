@@ -6,7 +6,7 @@
 // touch controls, the window title, the shader library. What the host does that the player does not: it owns
 // time (FixedTicker, deadline-driven), keeps per-tick timings, and never waits on a frame.
 
-import { CleoEngine, GiBakeRegistry, Logger, InputSystem, restrictFeatures, setAbsentFeatureNames, setGameHost, setSaveStore, createMemorySaveStore, setScriptProvider, setScriptModuleProvider, resetScriptModules } from 'cleo';
+import { bringAutoloads, CleoEngine, GiBakeRegistry, Logger, InputSystem, restrictFeatures, setAbsentFeatureNames, setGameHost, setSaveStore, createMemorySaveStore, setScriptProvider, setScriptModuleProvider, resetScriptModules } from 'cleo';
 import type { Scene } from 'cleo';
 import { FixedTicker, realScheduler, type Scheduler } from '../../../src/netsync';
 import { bufferSource } from '../../studio/src/player/gameSource';
@@ -241,6 +241,9 @@ export class HostRuntime {
         if (!built) throw new Error(`The game has no scene "${id}".`);
         this._currentId = id;
         const outgoing = this.engine.scene;
+        // The game's autoloads: made in its first scene, carried alive into every one after (before the one left goes).
+        const autoloads = (this._content.header.manifest as any).config?.autoloads;
+        bringAutoloads(built.scene, outgoing ?? null, Array.isArray(autoloads) ? autoloads : []);
         this.engine.setScene(built.scene);
         if (outgoing && outgoing !== built.scene) outgoing.dispose();
         // The GI captures of the scene just left go with it, unless the new one or a template uses them too.

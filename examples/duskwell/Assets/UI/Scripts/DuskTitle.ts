@@ -1,46 +1,40 @@
-import { Game, Input, Logger, Node, SaveGame, UIButtonNode, UIRootNode, UITextNode } from 'cleo'
-import type { ActionName } from 'cleo'
-import { attribute } from 'cleo/decorators'
+import { Logger, SaveGame, UI, UIRootNode } from 'cleo'
+import type { UINode } from 'cleo'
+import { attribute, child, eventListener, onAction } from 'cleo/decorators'
 
 /**
  * Duskwell -- the title screen. Attach to the `Title` screen-space UI Root, authored hidden:
  *
  *   Backdrop
  *     Card
- *       Heading     "Duskwell"                              uiText
- *       Continue    loads the last checkpoint's save        uiButton
- *       New Game    starts again from the beginning         uiButton
- *       Hint        the keys (the on-screen buttons on a    uiText
- *                   touch screen)
+ *       Items         a Column
+ *         Heading     "Duskwell"
+ *         Continue    loads the last checkpoint's save
+ *         New Game    starts again from the beginning
+ *         Hint        the shortcuts, as key caps: the keys, a pad's buttons, or the on-screen buttons on a
+ *                     touch screen, whichever the player plays with
  *
  * It shows only when there is a save to go back to and this session did not come from one: a first game
  * goes straight in, and so does one the title already let through (the `started` global, kept in every
- * save). While it shows the game is paused. Jump picks Continue and Dash picks New Game, or click or tap.
- *
- * It listens in a LATE UPDATE, which runs every frame paused or not: no node's onUpdate runs while paused.
+ * save). It opens as a screen (UI.screens) that pauses the game and frees the cursor, and keeps the game's
+ * input and the on-screen controls on: Jump picks Continue and Dash picks New Game, or click or tap, or the
+ * arrows and Enter. Its words are the project's strings and its look the theme's styles.
  */
 export default class DuskTitle extends UIRootNode {
   /** The slot Continue loads: the one the checkpoints save to. */
   @attribute
   public slot: string = 'auto'
+  /** Seconds the card takes to come in. */
   @attribute
-  public continueAction: ActionName = 'Jump'
-  @attribute
-  public newGameAction: ActionName = 'Dash'
-  @attribute
-  public isOpen: boolean = false
+  public openSeconds: number = 0.35
 
-  private _stopListening: (() => void) | null = null
+  @child('Backdrop/Card')
+  private _card?: UINode
+
+  /** Whether it is open: on the screen stack. */
+  public get isOpen(): boolean { return UI.screens.has(this) }
 
   async onStart() {
-    this.visible = false
-    this.isOpen = false
-    const resume = this._find('Continue') as UIButtonNode
-    if (resume) resume.onPress = () => this._continue()
-    const fresh = this._find('New Game') as UIButtonNode
-    if (fresh) fresh.onPress = () => this._newGame()
-    this._stopListening = this.scene?.addLateUpdate(() => this._listen()) ?? null
-
     // Loaded (Continue, or the editor's Play from save), already past this screen, or nowhere to save to.
     if (!SaveGame.available || SaveGame.loadedFrom || SaveGame.has('started')) return
     let saved = false
@@ -49,55 +43,43 @@ export default class DuskTitle extends UIRootNode {
     this.open()
   }
 
-  onDespawn() {
-    this._stopListening?.()
-    this._stopListening = null
-  }
-
   public open(): void {
-    this.isOpen = true
-    this.visible = true
-    // A touch screen has no Space or Shift: name the on-screen buttons, which carry the actions' names.
-    if (Input.hasTouchScreen) {
-      const hint = this._find('Hint') as UITextNode
-      if (hint) hint.text = `${this.continueAction}  Continue   ·   ${this.newGameAction}  New game`
+    // Jump and Dash are the Gameplay map's, and the on-screen buttons that press them sit under the title:
+    // both stay on. A screen's script runs while the game is paused, so the shortcuts below are heard.
+    UI.screens.push(this, { pausesGame: true, freesCursor: true, blocksGameInput: false, blocksBelow: false })
+    // The card rises into place as it fades in.
+    const card = this._card
+    if (card) {
+      card.stopAnimations(true)
+      const min: [number, number] = [card.offsetMin[0], card.offsetMin[1]]
+      const max: [number, number] = [card.offsetMax[0], card.offsetMax[1]]
+      card.offsetMin = [min[0], min[1] + 24]
+      card.offsetMax = [max[0], max[1] + 24]
+      card.opacity = 0
+      card.animate({ opacity: 1, offsetMin: min, offsetMax: max }, this.openSeconds, 'easeOutCubic')
     }
-    Game.pause()
-    Input.releaseMouse()
   }
 
   public close(): void {
-    if (!this.isOpen) return
-    this.isOpen = false
-    this.visible = false
-    Game.resume()
+    UI.screens.remove(this)
   }
 
-  private _listen(): void {
-    if (!this.isOpen) return
-    if (Input.started(this.continueAction)) this._continue()
-    else if (Input.started(this.newGameAction)) this._newGame()
-  }
-
+  @eventListener('ui:Pressed', { where: { name: 'Continue' } })
+  @onAction('Jump')
   private _continue(): void {
+    if (!this.isOpen) return
     this.close()
     SaveGame.load(this.slot, { loadingScreen: { title: 'Duskwell' } })
       .catch(e => Logger.warn(`Continue: ${e?.message ?? e}`, 'Script'))
   }
 
+  @eventListener('ui:Pressed', { where: { name: 'New Game' } })
+  @onAction('Dash')
   private _newGame(): void {
+    if (!this.isOpen) return
     // The lamps, pickups and moves of the last game stay in its save (slot `auto`) until a lamp saves over it.
     SaveGame.newGame()
     SaveGame.set('started', true)
     this.close()
-  }
-
-  private _find(name: string, under: Node = this): Node {
-    for (const child of under.children) {
-      if (child.name === name) return child
-      const deeper = this._find(name, child)
-      if (deeper) return deeper
-    }
-    return null
   }
 }

@@ -9,23 +9,29 @@ import { customPipelineReflection, customShaderReady } from '../systems/customSh
 import type { Texture } from '../texture';
 import type { FrameView } from './frameView';
 import type { PassEncoder } from './passEncoder';
-import type { PipelineCache, PipelineMemo, PipelineReflection } from './pipelineCache';
+import { DEPTH_TEST, DEPTH_WRITE, type PipelineCache, type PipelineMemo, type PipelineReflection } from './pipelineCache';
 import type { BindGroupCache } from './bindGroups';
 import type { MaterialBinder } from './materialBinder';
 import type { ViewProjection } from './viewProjection';
 import { ShaderManager } from '../systems/shaderManager';
 import type { ObjectTable } from '../objectTable';
-import { dissolveOf } from '../objectData';
+import { dissolveOf, MAX_SKIN_JOINTS, PALETTE_BONES } from '../objectData';
+import { GBUFFER_SURFACE_TARGETS } from './gBufferLayout';
+import { drawsBackFacesFirst } from '../materialExtras';
+import { LIGHTMAP_UV_ATTRIBUTE } from '../rhi/vertexLayouts';
+import { BakedOcclusion } from '../bake/occlusionAssignments';
+import { device } from '../rhi/deviceHandle';
+import { BufferUsage } from '../rhi/types';
+import type { Buffer as GpuBuffer } from '../rhi/resources';
 
 /**
  * Which of `beginModel`'s per-draw names a program declares. A program that reads the per-object table
- * has none of them, and writing them anyway cost a route lookup each — and, for a skinned draw, copying
- * the whole bone palette into a scratch the program never reads. Resolved once per program.
+ * has none of them, and writing them anyway cost a route lookup each. Resolved once per program. (Bone
+ * palettes are never a uniform: every skinned program reads its palette from the table.)
  */
 interface ModelProgramProfile {
     readonly model: boolean;
     readonly uv: boolean;
-    readonly bones: boolean;
     readonly dissolve: boolean;
     readonly camHolePivot: boolean;
 }
@@ -42,7 +48,7 @@ function identityPalette(count: number): Float32Array {
  * frame's lighting. Persistent per call site and updated per draw, so a draw allocates nothing.
  */
 export interface MaterialDrawState {
-    /** Colour attachments of the pass: 3 for the G-buffer, 1 otherwise. */
+    /** Colour attachments of the pass: GBUFFER_TARGETS for the G-buffer, 1 otherwise. */
     targets: number;
     /** A shared constant (DEPTH_WRITE, DEPTH_TEST): the pipeline memo compares it by identity. */
     depthStencil: DepthStencilState;
@@ -60,6 +66,12 @@ export interface MaterialDrawState {
     /** The reflection cube group 0 carries (forward only), or null. */
     envCube: Texture | null;
     readonly memo: PipelineMemo;
+    /**
+     * Which faces of a Back-faces-first material (graphics/materialExtras.ts) this draw takes: `back`, its far
+     * side alone (and nothing of the node's other materials), `front` its near side, `both` as it is. Absent:
+     * `both`. A material without the extra draws as it is in `front` and `both`, not at all in `back`.
+     */
+    faces?: 'both' | 'back' | 'front';
 }
 
 /**
@@ -84,28 +96,51 @@ export class ModelDraw {
      */
     public rowForNode(node: ModelNode): number {
         const palette = this._paletteOf(node);
-        return this._objects.rowFor(node, node.worldTransform, dissolveOf(node.effectiveFade), this._materials.holeOptIn(node), palette);
+        return this._objects.rowFor(node, node.worldTransform, dissolveOf(node.effectiveFade), this._materials.holeOptIn(node), palette,
+                                    1, 1, 0, 0, BakedOcclusion.get(node));
     }
 
     /** A skinned node's bone palette in the table (its first texel), 0 for a static one. */
     private _paletteOf(node: ModelNode): number {
         if (!(node.model instanceof AnimatedModel)) return 0;
-        return this._objects.palette(node, this._bonesOf(node));
+        const bones = this._bonesOf(node);
+        return this._objects.palette(node, bones, this._boneCount);
     }
 
     /**
-     * The skinning palette a draw of `node` uses: this frame's pose in `boneMatrixScratch`, or the identity
-     * palette for an animated model with no animator. Exactly what {@link uploadBoneMatrices} sends.
+     * The skinning palette a draw of `node` uses: this frame's pose in the bone scratch, as many matrices as
+     * the skeleton has ({@link _boneCount}), or the identity palette for an animated model with no animator.
      */
     private _bonesOf(node: ModelNode): Float32Array {
         const animatedModel = node.model as AnimatedModel;
-        if (!animatedModel.hasSkin || !node.animator) return this.boneIdentityScratch;
+        if (!animatedModel.hasSkin || !node.animator) { this._boneCount = PALETTE_BONES; return this._boneIdentity; }
         const boneMatrices = node.animator.getFinalBoneMatrices();
-        const scratch = this.boneMatrixScratch;
-        const n = Math.min(100, boneMatrices.length);
+        const n = Math.min(MAX_SKIN_JOINTS, boneMatrices.length);
+        if (this._boneScratch.length < n * 16) this._boneScratch = new Float32Array(n * 16);
+        const scratch = this._boneScratch;
         for (let i = 0; i < n; i++) scratch.set(boneMatrices[i], i * 16);
+        this._boneCount = n;
         return scratch;
     }
+
+    /**
+     * A skinned velocity draw's two palettes in the per-object table, uploaded, with the table's group bound to
+     * `pipeline` (call it after `setPipeline`): this frame's pose, and `previous` — last frame's skinning matrices
+     * (render/temporal.ts keeps them, and is their palette's owner), or null (or no bones) when there is no
+     * history, and this frame's pose stands in. The
+     * texels they start at, as `u_palettes` takes them; the array is reused.
+     */
+    public bindVelocityPalettes(pass: RenderPassEncoder, pipeline: RenderPipeline, node: ModelNode,
+                                previous: { readonly bones: Float32Array | null; readonly boneCount: number } | null): readonly number[] {
+        const current = this._paletteOf(node);
+        const before = previous?.bones ? this._objects.palette(previous, previous.bones, previous.boneCount) : current;
+        this._objects.flush();
+        pass.setBindGroup(2, this._bindGroups.objectDataGroup(pipeline, this._objects.texture));
+        this._velocityPalettes[0] = current;
+        this._velocityPalettes[1] = before;
+        return this._velocityPalettes;
+    }
+    private readonly _velocityPalettes = [0, 0];
 
     /** Append every node's record, then upload them in one go — before a pass records its draws. */
     public prepareRows(nodes: Iterable<ModelNode>): void {
@@ -116,7 +151,8 @@ export class ModelDraw {
     /** `node`'s record, appended if needed but NOT uploaded — see {@link flushRows}. */
     public ensureRow(node: ModelNode): number {
         const palette = this._paletteOf(node);
-        return this._objects.ensure(node, node.worldTransform, dissolveOf(node.effectiveFade), this._materials.holeOptIn(node), palette);
+        return this._objects.ensure(node, node.worldTransform, dissolveOf(node.effectiveFade), this._materials.holeOptIn(node), palette,
+                                    1, 1, 0, 0, BakedOcclusion.get(node));
     }
 
     /** Upload the records {@link ensureRow} appended. */
@@ -133,9 +169,44 @@ export class ModelDraw {
      * that declares the table. The record first: appending one may replace the table texture.
      */
     private _bindObjectData(pass: RenderPassEncoder, pipeline: RenderPipeline, node: ModelNode): void {
+        this._bindLightmapUvs(pass, pipeline, node);
         if (!this._bindGroups.declaresObjectData(pipeline)) return;
         this._firstInstance = this.rowForNode(node);
         pass.setBindGroup(2, this._bindGroups.objectDataGroup(pipeline, this._objects.texture));
+    }
+
+    /**
+     * Slot 1 of a pipeline that reads lightmap uvs (the static G-buffer, rhi/vertexLayouts.ts LIGHTMAP_UV_ATTRIBUTE):
+     * the mesh's own, or a buffer of zeros for a mesh with none (its record says it has no map, so they are never
+     * read for anything). Every draw through such a pipeline must have the slot filled.
+     */
+    private _bindLightmapUvs(pass: RenderPassEncoder, pipeline: RenderPipeline, node: ModelNode): void {
+        const layout = pipeline.vertexLayouts[1];
+        if (!layout || layout.attributes[0]?.name !== LIGHTMAP_UV_ATTRIBUTE) return;
+        const mesh = node.model.mesh;
+        pass.setVertexBuffer(1, mesh.lightmapBuffer ?? this._zeroLightmapUvs(mesh.vertexCount));
+    }
+
+    private _zeroUvs: GpuBuffer | null = null;
+    private _zeroUvVertices = 0;
+    /** Outgrown zero buffers, kept a while: draws recorded earlier this frame still read them until it submits. */
+    private readonly _retiredZeroUvs: GpuBuffer[] = [];
+
+    /** One buffer of zeros, at least `vertices` lightmap uvs long, shared by every mesh without its own. */
+    private _zeroLightmapUvs(vertices: number): GpuBuffer {
+        if (!this._zeroUvs || vertices > this._zeroUvVertices) {
+            // A NEW buffer, never the old one reallocated: a reallocation destroys the old buffer at once, and the
+            // draws this frame recorded with it would then submit a destroyed buffer.
+            const count = Math.max(65536, vertices, this._zeroUvVertices * 2);
+            const fresh = device.reallocateBuffer(
+                device.createBuffer({ label: 'zeroLightmapUVs', size: 0, usage: BufferUsage.VERTEX | BufferUsage.COPY_DST }),
+                new Float32Array(count * 2));
+            if (this._zeroUvs) this._retiredZeroUvs.push(this._zeroUvs);
+            while (this._retiredZeroUvs.length > 3) this._retiredZeroUvs.shift()!.destroy();
+            this._zeroUvs = fresh;
+            this._zeroUvVertices = count;
+        }
+        return this._zeroUvs;
     }
 
     // The draw `_bindMaterial` serves, set by `drawMaterials` around its submesh loop: one callback bound
@@ -153,10 +224,12 @@ export class ModelDraw {
     private static readonly _UV_OFFSET = [0, 0];
     private static readonly _UV_SCALE = [1, 1];
 
-    // Reused scratch to avoid per-frame allocations
-    public boneMatrixScratch: Float32Array = new Float32Array(100 * 16);
-    /** Preallocated identity bone matrices, uploaded for an animated model that has no animator. */
-    public readonly boneIdentityScratch: Float32Array = identityPalette(100);
+    /** A skinned draw's pose, as many matrices as its skeleton has: grows to the largest seen. */
+    private _boneScratch: Float32Array = new Float32Array(PALETTE_BONES * 16);
+    /** Matrices in the palette {@link _bonesOf} last returned. */
+    private _boneCount = PALETTE_BONES;
+    /** Identity bone matrices, the palette of an animated model that has no animator. */
+    private readonly _boneIdentity: Float32Array = identityPalette(PALETTE_BONES);
 
     // Object -> stable id (for grouping identical mesh+material into instanced draws)
     private _objIds: WeakMap<object, number> = new WeakMap();
@@ -198,6 +271,8 @@ export class ModelDraw {
         }
         const submeshes = model.submeshes;
         for (let i = 0; i < submeshes.length; i++) {
+            // A part Studio hid in a model tab (ModelNode.hiddenSubmeshes).
+            if (node.isSubmeshHidden(i)) continue;
             // `materials` is parallel to `submeshes` by construction, but indexing it unguarded turns any
             // future disagreement into a mid-frame TypeError rather than a wrong colour. Slot 0 always exists.
             const mat = model.materials[i] ?? model.materials[0];
@@ -237,7 +312,6 @@ export class ModelDraw {
         }
         this._materials.setDissolve(node.effectiveFade, declares.dissolve);
         this._materials.setCameraHole(this._materials.holeOptIn(node), declares.camHolePivot);
-        if (animated && declares.bones) this.uploadBoneMatrices(shaderType, node);
         return animated;
     }
 
@@ -249,7 +323,6 @@ export class ModelDraw {
             profile = {
                 model: program.hasUniform('u_model'),
                 uv: program.hasUniform('u_uvOffset') || program.hasUniform('u_uvScale'),
-                bones: program.hasUniform('u_boneMatrices'),
                 dissolve: program.hasUniform('u_dissolve'),
                 camHolePivot: program.hasUniform('u_camHolePivot'),
             };
@@ -330,6 +403,10 @@ export class ModelDraw {
                 depthStencil: state.depthStencil,
                 blend: state.blend,
                 targets: state.targets,
+                // A deferred one writes the three surface targets and not the extras one: see
+                // GeometryPass._customFirst and render/gBufferLayout.ts.
+                shaderTargets: state.customMode === 'deferred' && state.targets > GBUFFER_SURFACE_TARGETS
+                    ? GBUFFER_SURFACE_TARGETS : undefined,
                 topology,
                 vertex: animated ? 'model+skin' : 'model',
                 // `material.type` even when the mesh is SKINNED: `initializeModel` packs every mesh
@@ -344,14 +421,24 @@ export class ModelDraw {
             return true;
         }
         if (!reflection) return false;
+        // Back faces first: the far side in one draw, the near side in the next (render/forwardPass.ts).
+        let cullMode = ModelDraw.cullFor(mat.config.side);
+        const faces = state.faces ?? 'both';
+        if (faces !== 'both') {
+            if (drawsBackFacesFirst(mat)) cullMode = ModelDraw.cullFor(faces === 'back' ? 'back' : 'front');
+            else if (faces === 'back') return false;
+        }
         // A material's first pipeline on WebGPU is built off the main thread (PipelineCache.getOrDefer): its
         // shader compiles as the pipeline is made, which for the big PBR programs takes seconds. Until then
         // this range is not drawn: the object shows up a moment late instead of the window freezing.
         const pipeline = this._pipelines.memoizedOrDefer(state.memo, mat, shaderType, reflection, {
-            cullMode: ModelDraw.cullFor(mat.config.side),
+            cullMode,
             // Depth writes follow the CALLER's state, not the material's, and come in rather than from
             // GLState — the descriptor must be a pure function of its arguments or the cache key is wrong.
-            depthStencil: state.depthStencil,
+            // The one exception is the material's own `depthWrite` (graphics/material.ts): a transparent surface
+            // that occludes like an opaque one in the transparent queue. Shared constants, so the memo's
+            // identity compare still holds.
+            depthStencil: ModelDraw.depthFor(state.depthStencil, mat),
             blend: state.blend,
             targets: state.targets,
             topology,
@@ -361,10 +448,19 @@ export class ModelDraw {
         if (!pipeline) return false;
         pass.setPipeline(pipeline);
         this._materials.applyProperties(mat);
+        this._materials.applyExtrasDraw(mat, node);
         pass.setBindGroup(0, this._bindGroups.materialGroup(pipeline, mat, state.envCube));
         this._bindFrameLighting(pass, pipeline, state);
         this._bindObjectData(pass, pipeline, node);
         return true;
+    }
+
+    /**
+     * The depth state `mat` draws with under the caller's `depth`: the transparent queue's test-only state becomes a
+     * writing one for a transparent material with `config.depthWrite`. Everything else is the caller's.
+     */
+    public static depthFor(depth: DepthStencilState | undefined, mat: Material): DepthStencilState | undefined {
+        return depth === DEPTH_TEST && mat.config.transparent === true && mat.config.depthWrite === true ? DEPTH_WRITE : depth;
     }
 
     /**
@@ -384,22 +480,5 @@ export class ModelDraw {
         let id = this._objIds.get(obj);
         if (id === undefined) { id = this._objIdCounter++; this._objIds.set(obj, id); }
         return id;
-    }
-
-    /**
-     * Upload the skinning palette. By NAME, never a cached location: `getUniformLocation` returns null
-     * for a std140 block member, which is indistinguishable from "this shader has no bones".
-     */
-    public uploadBoneMatrices(shaderType: string, node: ModelNode): void {
-        const animatedModel = node.model as AnimatedModel;
-        if (animatedModel.hasSkin && node.animator) {
-            const boneMatrices = node.animator.getFinalBoneMatrices();
-            const scratch = this.boneMatrixScratch;
-            const n = Math.min(100, boneMatrices.length);
-            for (let i = 0; i < n; i++) scratch.set(boneMatrices[i], i * 16);
-            this._shaderManager.setUniform('u_boneMatrices', scratch.subarray(0, 100 * 16));
-        } else {
-            this._shaderManager.setUniform('u_boneMatrices', this.boneIdentityScratch);
-        }
     }
 }

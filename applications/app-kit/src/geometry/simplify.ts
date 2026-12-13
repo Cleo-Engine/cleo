@@ -34,6 +34,8 @@ export interface SimplifyBuffers {
     tangents: Float32Array;
     bitangents: Float32Array;
     indices: Uint32Array;
+    /** The lightmap uv set (stride 2), carried like `uvs`. Absent or empty when the mesh has none. */
+    lightmapUVs?: Float32Array;
     /** Absent or a single range = one whole-buffer draw. */
     submeshes?: SimplifyRange[];
 }
@@ -511,6 +513,8 @@ export function simplify(input: SimplifyBuffers, targetRatio: number): SimplifyB
     const hasUvs = input.uvs.length > 0;
     const hasTangents = input.tangents.length > 0;
     const hasBitangents = input.bitangents.length > 0;
+    const inLightmap = input.lightmapUVs ?? new Float32Array(0);
+    const hasLightmap = inLightmap.length > 0;
 
     const remap = new Int32Array(vertexCount).fill(-1);
     const kept: number[] = [];
@@ -537,6 +541,8 @@ export function simplify(input: SimplifyBuffers, targetRatio: number): SimplifyB
     const uvs = hasUvs ? new Float32Array(outCount * 2) : new Float32Array(0);
     const tangents = hasTangents ? new Float32Array(outCount * 3) : new Float32Array(0);
     const bitangents = hasBitangents ? new Float32Array(outCount * 3) : new Float32Array(0);
+    // Carried like the uvs, so a lower level reads the same lightmap charts as the level it came from.
+    const lightmapUVs = hasLightmap ? new Float32Array(outCount * 2) : new Float32Array(0);
 
     for (let i = 0; i < outCount; i++) {
         const v = kept[i];
@@ -565,12 +571,17 @@ export function simplify(input: SimplifyBuffers, targetRatio: number): SimplifyB
             bitangents[i * 3 + 1] = input.bitangents[v * 3 + 1];
             bitangents[i * 3 + 2] = input.bitangents[v * 3 + 2];
         }
+        if (hasLightmap && v * 2 + 1 < inLightmap.length) {
+            lightmapUVs[i * 2] = inLightmap[v * 2];
+            lightmapUVs[i * 2 + 1] = inLightmap[v * 2 + 1];
+        }
     }
 
     return {
         positions, normals, uvs, tangents, bitangents,
         indices: Uint32Array.from(outIndices),
         submeshes: outRanges,
+        ...(hasLightmap ? { lightmapUVs } : {}),
     };
 }
 

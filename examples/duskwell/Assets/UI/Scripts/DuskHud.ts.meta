@@ -13,27 +13,59 @@
     "kind": "class",
     "variables": [
       {
-        "name": "playerName",
+        "name": "noticeSeconds",
         "type": {
-          "kind": "string"
+          "kind": "number"
         },
         "access": "public",
-        "default": "Player",
+        "default": 3,
         "hidden": false,
-        "attribute": {}
+        "attribute": {
+          "tooltip": "Seconds a message stays on screen; the next one replaces it sooner."
+        }
       },
       {
-        "name": "_player",
+        "name": "noticeFadeSeconds",
+        "type": {
+          "kind": "number"
+        },
+        "access": "public",
+        "default": 0.25,
+        "hidden": false,
+        "attribute": {
+          "tooltip": "Seconds a message takes to fade in, and out."
+        }
+      },
+      {
+        "name": "pauseMenu",
         "type": {
           "kind": "node",
-          "className": "Node"
+          "className": "DuskPause",
+          "script": true
         },
-        "access": "private",
+        "access": "public",
         "default": null,
-        "hidden": true
+        "hidden": false,
+        "attribute": {
+          "tooltip": "The menu the Pause button opens."
+        }
       },
       {
         "name": "_health",
+        "type": {
+          "kind": "node",
+          "className": "UIListNode"
+        },
+        "access": "private",
+        "default": null,
+        "hidden": true,
+        "ref": {
+          "kind": "child",
+          "name": "Status/Health"
+        }
+      },
+      {
+        "name": "_count",
         "type": {
           "kind": "node",
           "className": "UITextNode"
@@ -43,21 +75,21 @@
         "hidden": true,
         "ref": {
           "kind": "child",
-          "name": "Health"
+          "name": "Status/Diamonds/Count"
         }
       },
       {
         "name": "_diamonds",
         "type": {
           "kind": "node",
-          "className": "UITextNode"
+          "className": "UINode"
         },
         "access": "private",
         "default": null,
         "hidden": true,
         "ref": {
           "kind": "child",
-          "name": "Diamonds"
+          "name": "Status/Diamonds"
         }
       },
       {
@@ -73,6 +105,29 @@
           "kind": "child",
           "name": "Notice"
         }
+      },
+      {
+        "name": "_pause",
+        "type": {
+          "kind": "node",
+          "className": "UINode"
+        },
+        "access": "private",
+        "default": null,
+        "hidden": true,
+        "ref": {
+          "kind": "child",
+          "name": "Pause"
+        }
+      },
+      {
+        "name": "_maxHealth",
+        "type": {
+          "kind": "number"
+        },
+        "access": "private",
+        "default": 0,
+        "hidden": true
       }
     ],
     "reflect": 3

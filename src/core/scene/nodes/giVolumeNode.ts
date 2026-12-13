@@ -12,8 +12,8 @@ import { boxBlendFractions, boxInverseMatrix, boxWeight, boxWorldBounds } from "
  * rasterizing the STATIC scene, and only captured again when that geometry changes. The light is then put
  * back on those hits at runtime — the sun with its shadow, the lights set to bake, the sky, the emissives,
  * and the volume's own previous result for the bounces after the first — so a time of day, a torch or a
- * lamp switched off needs no re-bake (the Far Cry 3 "deferred radiance transfer" practice, in the DDGI
- * probe format Overwatch 2 ships: an octahedral irradiance and a visibility map per probe, the visibility
+ * lamp switched off needs no re-bake (deferred radiance transfer, stored in the DDGI probe format: an
+ * octahedral irradiance and a visibility map per probe, the visibility
  * keeping a probe on the far side of a wall from lighting this side).
  *
  * The box is `size` (full extents, local units) centred on the node and carried by its world transform.
@@ -52,6 +52,64 @@ export const MAX_GI_PROBE_INSET = 0.5;
 export const DEFAULT_NEW_GI_PROBE_INSET = 0.5;
 export const MAX_GI_RAY_DISTANCE = 2000;
 
+/**
+ * A GI Volume's baked maps (graphics/bake/, render/gi/occlusionMaps.ts), for the static models in its box, in their
+ * lightmap uvs: ambient occlusion per texel, multiplied into what the deferred pass shades indirect light with --
+ * independent of the light, so it holds as the sun moves -- and, opted into, the INDIRECT LIGHT per texel, baked
+ * from the volume's relit probes for the light the scene had then and used in their place while that light holds.
+ */
+export interface OcclusionMapSettings {
+    /** Off keeps the bake but applies none of it. */
+    enabled: boolean;
+    /** Texels a metre of surface. */
+    density: number;
+    /** How far, in metres, an occluder still darkens. */
+    distance: number;
+    /** Rays per texel: 64, 128 or 256. */
+    samples: number;
+    /** The saved bake (a `.cgao` in the bake store), or null: none baked. */
+    bakeId: string | null;
+    /** A bake also bakes the indirect light (opt-in: it holds only while the scene's light stays as baked). */
+    indirect: boolean;
+    /** Off keeps the baked light but applies none of it: the probes light as before. */
+    indirectEnabled: boolean;
+    /** Rays per lighting texel: 64, 144 or 256. */
+    indirectRays: number;
+    /**
+     * Glowing (emissive) surfaces light the baked texels too. Off by default: a glowing material is usually drawn to
+     * look lit -- a candle, a screen -- with the scene's lamps doing the lighting, and the probes take in little of a
+     * small one; on, a candle lights the table it stands on as bright as it glows.
+     */
+    indirectEmissive: boolean;
+}
+
+/** What a lighting texel's rays can be (squares: they are stratified on a grid). */
+export const INDIRECT_RAY_CHOICES = [64, 144, 256] as const;
+
+/** A new volume's occlusion settings: what a volume saved without any reads as. */
+export const DEFAULT_OCCLUSION_MAPS: Readonly<OcclusionMapSettings> = {
+    enabled: true, density: 10, distance: 1.5, samples: 128, bakeId: null, indirect: false, indirectEnabled: true, indirectRays: 64,
+    indirectEmissive: false,
+};
+
+/** `json` read as occlusion settings, every field checked and defaulted. */
+export function parseOcclusionMaps(json: any): OcclusionMapSettings {
+    const d = DEFAULT_OCCLUSION_MAPS;
+    const num = (v: unknown, fallback: number, min: number, max: number) =>
+        typeof v === 'number' && Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : fallback;
+    return {
+        enabled: typeof json?.enabled === 'boolean' ? json.enabled : d.enabled,
+        density: num(json?.density, d.density, 1, 64),
+        distance: num(json?.distance, d.distance, 0.05, 20),
+        samples: [64, 128, 256].includes(json?.samples) ? json.samples : d.samples,
+        bakeId: typeof json?.bakeId === 'string' && json.bakeId.length > 0 ? json.bakeId : null,
+        indirect: typeof json?.indirect === 'boolean' ? json.indirect : d.indirect,
+        indirectEnabled: typeof json?.indirectEnabled === 'boolean' ? json.indirectEnabled : d.indirectEnabled,
+        indirectRays: (INDIRECT_RAY_CHOICES as readonly number[]).includes(json?.indirectRays) ? json.indirectRays : d.indirectRays,
+        indirectEmissive: typeof json?.indirectEmissive === 'boolean' ? json.indirectEmissive : d.indirectEmissive,
+    };
+}
+
 export interface GiVolumeOptions {
     size?: [number, number, number];
     probeCounts?: [number, number, number];
@@ -68,6 +126,7 @@ export interface GiVolumeOptions {
     additive?: boolean;
     enabled?: boolean;
     bakeId?: string | null;
+    occlusion?: Partial<OcclusionMapSettings>;
 }
 
 export class GIVolumeNode extends Node {
@@ -95,6 +154,8 @@ export class GIVolumeNode extends Node {
     public enabled: boolean;
     /** The saved capture this volume loads (a node-owned bake asset), or null: captured at runtime. */
     public bakeId: string | null;
+    /** The baked occlusion maps of the static models in the box (see {@link OcclusionMapSettings}). */
+    public occlusion: OcclusionMapSettings;
     /** True once the static geometry the capture saw has changed (or nothing was captured yet). */
     private _captureRequested = true;
     private readonly _invScratch = mat4.create();
@@ -123,6 +184,7 @@ export class GIVolumeNode extends Node {
         this.additive = options.additive ?? false;
         this.enabled = options.enabled ?? true;
         this.bakeId = typeof options.bakeId === 'string' && options.bakeId.length > 0 ? options.bakeId : null;
+        this.occlusion = parseOcclusionMaps(options.occlusion);
     }
 
     // --- The grid (changing it invalidates the capture) ---
@@ -309,6 +371,8 @@ export class GIVolumeNode extends Node {
                 includeGrass: this.includeGrass, blendDistance: this._blendDistance, intensity: this._intensity,
                 normalBias: this._normalBias, viewBias: this._viewBias, multiBounce: this.multiBounce, additive: this.additive,
                 enabled: this.enabled, bakeId: this.bakeId,
+                // Only when it differs from a new volume's, so a volume saved before keeps its bytes.
+                ...(sameOcclusion(this.occlusion, DEFAULT_OCCLUSION_MAPS) ? {} : { occlusion: { ...this.occlusion } }),
             },
         };
     }
@@ -317,4 +381,10 @@ export class GIVolumeNode extends Node {
         const node = new GIVolumeNode(json.name, json.giVolume ?? {}, json.id);
         Node.finishParse(node, parent, json);
     }
+}
+
+function sameOcclusion(a: OcclusionMapSettings, b: Readonly<OcclusionMapSettings>): boolean {
+    return a.enabled === b.enabled && a.density === b.density && a.distance === b.distance && a.samples === b.samples && a.bakeId === b.bakeId
+        && a.indirect === b.indirect && a.indirectEnabled === b.indirectEnabled && a.indirectRays === b.indirectRays
+        && a.indirectEmissive === b.indirectEmissive;
 }

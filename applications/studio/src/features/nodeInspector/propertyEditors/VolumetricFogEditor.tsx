@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { VOLUMETRIC_FOG_PRESETS, VolumetricFogNode, type VolumetricFogPreset } from 'cleo'
 import Collapsable from '@cleo/app-kit/ui/Collapsable'
-import { Hint, PresetMenu } from '@cleo/app-kit/ui'
+import { Hint, PresetMenu, ICON_CATEGORY_TEXT } from '@cleo/app-kit/ui'
 import { useCleoEngine } from '../../EngineContext'
 import { VolumetricFogIcon } from '../sectionIcons'
 import DeclaredSections from '../../properties/DeclaredSections'
@@ -34,7 +34,7 @@ export default function VolumetricFogEditor(props: { node: VolumetricFogNode }) 
   }, [renderer, props.node])
 
   return (
-    <Collapsable title='Volumetric Fog' icon={<VolumetricFogIcon />} persistKey='volumetricFogEditor'
+    <Collapsable title='Volumetric Fog' icon={<VolumetricFogIcon />} iconClassName={ICON_CATEGORY_TEXT.environment} persistKey='volumetricFogEditor'
       right={<PresetMenu presets={VOLUMETRIC_FOG_PRESETS} onApply={applyPreset} title='Fog looks — the medium, not the box' />}>
       <div className='w-full p-2 flex flex-col gap-2'>
         {status && <Hint>{status}</Hint>}

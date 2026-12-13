@@ -21,6 +21,8 @@ import type { SsrPasses } from './ssr';
 import { ShaderManager } from '../systems/shaderManager';
 import type { FullscreenPasses } from './fullscreenPasses';
 import type { FoliageSubsystem } from './featureSubsystems';
+import { collectFoliageLayers } from './foliageLayers';
+import type { FoliageLayer } from '../../terrain/foliage';
 
 /** What DebugViews reads from the renderer that owns it: its own state, not another subsystem's. */
 export interface DebugViewsHost {
@@ -119,33 +121,30 @@ export class DebugViews {
             this._passes.recordDraw(pass, node.model.mesh, 0, 0);
         }
 
-        // Terrain foliage, which never was in `scene.models`: the batches `FoliagePasses._prepareFoliage` packed for
+        // Foliage (a landscape's, an Instanced Model's), which never was in `scene.models`: the batches `FoliagePasses._prepareFoliage` packed for
         // this frame's colour pass, every level and the impostor, counted the same way.
         this._shaderManager.bind('overdrawInstanced');
         this._shaderManager.setUniform('u_increment', 1 / DebugViews.OVERDRAW_MAX);
         mat4.multiply(this._overdrawViewProj, this._projection.rasterProjection(this._view.camera.projectionMatrix),
                       this._view.camera.viewMatrix);
         this._shaderManager.setUniform('u_lightSpace', this._overdrawViewProj);
-        for (const landscape of scene.landscapes) {
-            if (!landscape.visible) continue;
-            for (const layer of landscape.terrain.foliage) {
-                const billboardBucket = layer.levels.length;
-                for (let slot = 0; slot <= billboardBucket; slot++) {
-                    const chunks = this._foliage.colourChunks(layer, slot);
-                    if (!chunks || !layer.buckets[slot]?.length) continue;
-                    const models = slot === billboardBucket
-                        ? (layer.billboardModel ? [layer.billboardModel] : [])
-                        : layer.levels[slot].models;
-                    for (const model of models) {
-                        const pipeline = this._pipelines.get('overdrawInstanced', OverdrawInstancedProgram, {
-                            blend: DebugViews._OVERDRAW_BLEND, depthStencil: depthAlways,
-                            cullMode: 'none', vertex: 'model+instance', builtFor: 'blinn_phongGeometry',
-                        });
-                        pass.setPipeline(pipeline);
-                        for (const batch of chunks) {
-                            if (batch.count === 0 || !batch.buffer) continue;
-                            this._foliage.recordFoliageDraw(pass, model.mesh, batch.buffer, batch.count, batch);
-                        }
+        for (const layer of collectFoliageLayers(scene, this._foliageLayers)) {
+            const billboardBucket = layer.levels.length;
+            for (let slot = 0; slot <= billboardBucket; slot++) {
+                const chunks = this._foliage.colourChunks(layer, slot);
+                if (!chunks || !layer.buckets[slot]?.length) continue;
+                const models = slot === billboardBucket
+                    ? (layer.billboardModel ? [layer.billboardModel] : [])
+                    : layer.levels[slot].models;
+                for (const model of models) {
+                    const pipeline = this._pipelines.get('overdrawInstanced', OverdrawInstancedProgram, {
+                        blend: DebugViews._OVERDRAW_BLEND, depthStencil: depthAlways,
+                        cullMode: 'none', vertex: 'model+instance', builtFor: 'blinn_phongGeometry',
+                    });
+                    pass.setPipeline(pipeline);
+                    for (const batch of chunks) {
+                        if (batch.count === 0 || !batch.buffer) continue;
+                        this._foliage.recordFoliageDraw(pass, model.mesh, batch.buffer, batch.count, batch);
                     }
                 }
             }
@@ -155,6 +154,7 @@ export class DebugViews {
     }
 
     private readonly _overdrawViewProj = mat4.create();
+    private readonly _foliageLayers: FoliageLayer[] = [];
 
     /**
      * Blit one cascade layer's depth to the screen (the 'shadow' debug channel). The array is a
@@ -182,7 +182,8 @@ export class DebugViews {
             return;
         }
 
-        // mode: 0 passthrough RGB · 1 normal remap · 2 alpha->grayscale · 3 depth · 4 red->grayscale · 8 signed metallic · 9 black
+        // mode: 0 passthrough RGB · 1 normal remap · 2 alpha->grayscale · 3 depth · 4 red->grayscale · 8 signed metallic · 9 black · 10 extras
+        //       · 11 |rgb| through the image's curve
         let tex: Texture;
         let mode = 0;
         switch (this.debugView) {
@@ -194,6 +195,8 @@ export class DebugViews {
             case 'roughness': tex = this._targets.gBuffer.colors[1];    mode = 2; break;
             case 'emissive':  tex = this._targets.gBuffer.colors[2];    mode = 0; break;
             case 'ao':        tex = this._targets.gBuffer.colors[2];    mode = 2; break;
+            // The material lighting extras each pixel carries (render/gBufferLayout.ts): a hue per material.
+            case 'extras':    tex = this._targets.gBuffer.colors[3];    mode = 10; break;
             // Mode 3 reads its own `texture_depth_2d` binding rather than this one — a depth texture
             // cannot satisfy a colour sampler on WebGPU. The colour slot still needs SOMETHING valid.
             case 'depth':     tex = this._targets.gBuffer.colors[0];    mode = 3; break;
@@ -226,6 +229,10 @@ export class DebugViews {
                 else { tex = gi; mode = this.debugView === 'gi' ? 6 : 2; }
                 break;
             }
+            // A GI Volume's baked light where a texel wears it (chunks/bakedLighting.wgsl: the emissive channel, an
+            // additive volume's stored negative), on the GI channel's grey card so the two compare; a glowing
+            // surface shows its own glow, as in Emissive.
+            case 'bakedLight': tex = this._targets.gBuffer.colors[2]; mode = 11; break;
             case 'bloom':     tex = this._post.bloomMips[0].colors[0];  mode = 6; break;
             // The bloom-eligibility mask itself: the scene buffer's ALPHA, as greyscale. White blooms,
             // black cannot. Exists because "bloom does nothing" is otherwise indistinguishable between
@@ -258,7 +265,9 @@ export class DebugViews {
         // here on purpose — a debug channel is a picture of a BUFFER, and a grade would misreport it.
         this._shaderManager.setUniform('u_toneMapper', this._post.toneMapperId());
         // Used by the tonemapped channels; the GI channel's light lands on an 18% grey card.
-        this._shaderManager.setUniform('u_exposure', displayExposure(this._view) * (this.debugView === 'gi' ? 0.18 : 1));
+        // The baked light is stored absolute (the deferred pass pre-exposes it), the GI's pre-exposed.
+        const card = this.debugView === 'gi' ? 0.18 : this.debugView === 'bakedLight' ? 0.18 * this._view.preExposure : 1;
+        this._shaderManager.setUniform('u_exposure', displayExposure(this._view) * card);
         // The depth attachment rides along on every channel, because WebGPU requires every binding the
         // shader declares to be present and only mode 3 actually reads it.
         this._passes.drawFullscreenAndEnd(pass);

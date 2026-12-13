@@ -25,6 +25,8 @@ export interface PointerSample {
     x: number;
     y: number;
     phase: 'down' | 'move' | 'up' | 'cancel';
+    /** When it happened, ms on the `performance.now()` clock (the event's own `timeStamp`). Absent: unknown. */
+    time?: number;
 }
 
 /** A pointer currently down, and what has happened to it since. */

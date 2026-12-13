@@ -1,7 +1,8 @@
 # Patterns
 
 Recipes assembled from the shipped example game, and a consolidated list of the mistakes that cost
-the most time.
+the most time. For mechanics laid out across specialised scripts, base classes and templates, see the
+[Cookbook](cookbook.md).
 
 ---
 

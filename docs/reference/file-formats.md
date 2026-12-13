@@ -18,6 +18,7 @@ Two kinds keep the real extension of the file their bytes arrived as; every othe
 | `texture` | `.tex` | An image **plus sampling settings**. |
 | `soundSample` | `.sound` | An audio source plus loop points, fades, bus and effects. |
 | `material` | `.mat` | |
+| `material` (instance) | `.mati` | A material record whose `instance` is `{ parentMaterialId, overrides, owner? }`: `overrides` maps dotted keys of the serialized material (`roughness`, `textures.normalMap`, `config.side`) to the instance's values, `null` for a slot it cleared. Its `material` is the parent with the overrides laid over it, so every reader treats it as a material. A parent's `lockedKeys` lists the keys its instances cannot change. |
 | `terrainMaterial` | `.tmat` | |
 | `template` | `.tpl` | A prefab. |
 | `model` | `.model` | |
@@ -29,10 +30,16 @@ Two kinds keep the real extension of the file their bytes arrived as; every othe
 | `tileset` | `.tileset` | |
 | `aiBrain` | `.brain` | A behaviour machine or a goal graph (both halves are stored; the unused one is empty), plus the fuzzy model both read. Copied into every Controller linked to it. |
 | `particleSystem` | `.vfx` | Emitters, each a module stack plus a renderer, plus `bounds` and `lod` (`{ enabled, levels: [{ distance, spawnScale, stepScale }], cullDistance, scaleBursts }`); each emitter's `maxLod` is the coarsest level it spawns at (99 = all). A `collision` module's `bodies: true` collides with physics bodies (absent = off). Embedded by value into Particle System nodes. |
+| `dialogue` | `.dialogue` | `{ id, name, dialogue }`: `mode` (`sequence` or `random`), `gap` (s), `speakers` (`{ id, name, color, node }`), `lines` (`{ id, speaker, text, sampleId, slice, segments: [{ start, end, text }], event, hold, mouth? }`). `mouth` is the line's baked lip sync, `{ shapes, times, voice?, words? }`: `shapes` a string of mouth shapes (`A`-`H`, `X` at rest), `shapes[i]` from `times[i]` to `times[i + 1]` seconds into the voice, and the voice (`sampleId`, or `sampleId#slice`) and words it was baked from. Embedded by value into Dialogue nodes, which record `dialogueId`. |
+| `landscapeGeometry` | `.landscape` | `{ id, name, revision, contentHash, thumbnail?, defaultMaterialId?, provenance?, terrain }`: `terrain` holds a landscape save's shape fields (`size`, `resolution`, 16-bit `heights` over `heightMin`..`heightMax`, and a `layerStack` whose `slotChannels` name each paint-only slot's mask), no material and no foliage. A landscape that follows it saves `terrain.link` = `{ landscapeGeometryId, revision, maskRes, maskSlots, heightDelta?, maskDelta? }`: its own edits as sparse 16-bit tiles of differences. A published game drops the link. |
+| `spriteAnim` | `.spriteanim` | `{ id, name, tilesetId, set, parameters?, layout? }`: `set` is a sprite animation set (`{ id, name, clips, defaultClip, machine? }`; a clip is `{ name, frames: [{ tile, duration?, events?, hitboxes?: [{ area, rect? }], pivot? }], fps, loop, speed?, pivot?, next? }`, the machine `{ entry, states: [{ name, clip, speed? }], transitions: [{ from, to, condition?, exitTime? }] }`, `'*'` any). `tilesetId`, `parameters` (`{ name, type }`) and `layout` (state name to graph position) are Studio's. The set is embedded by value into Animated Sprites (`animationSet`), which record `animationSetId`. |
+| `music` | `.music` | `{ id, name, music }`: adaptive music — `tempo`, `beatsPerBar`, `offset` (s), `start`, `stems` (`{ id, name, sampleId, volume, intensity? }`), `sections` (`{ id, name, startBar, bars, loop, next }`, and when a loop goes round only part of the section, `loopFrom` and `loopTo`: its bars, 1 its first, both inclusive), `transitions` (`{ from, to, at, fade }`, `'*'` any), `stingers` (`{ name, sampleId, slice, at, volume }`); written only when there are some: `tempoChanges` (`{ beat, bpm }`, beat from 0 at bar 1 beat 1), `meterChanges` (`{ bar, beatsPerBar }`), `eventTracks` (`{ id, name, channel, events: { beat, name, length?, value? }[] }`, `channel` `''` for the Music node's, events in time order). An older file's `markers` (`{ name, bar, beat }`) read as a `Markers` track. Embedded by value into Music nodes, which record `musicId`. |
+| `surface` | `.surface` | `{ id, name, footsteps?, impacts?, impactMinSpeed, impactFullSpeed, color? }`: a sound surface; `footsteps` and `impacts` are `{ sampleId, slice, volume (dB), pitchVariation (st), volumeVariation }`. Named by id from a collider (`collider.surface`), a landscape material (`groundSoundSurface`, a slot's `soundSurface`), water (`waterVolume.soundSurface`) and Footsteps (`footsteps.fallbackSurface`); never embedded. |
+| `face` | `.face` | `{ version: 2, id, name, extends?, controls, custom?, look?, life?, speech? }`: a face — how one kind of head makes the face controls. `controls` maps a control name to `{ morphs?: [[name, weight]], controls?: [[control, weight]], poses?: [{ bones, weight, ref? }], response?: curve, overrides?: { blink?, look?, mouth? }, region? }`; `custom` lists its own controls (`{ name, region, mirror? }`); `look` is `{ gaze?, follow?, bones?, limits? }`, `life` `{ blink?, every?, eyes? }`, `speech` `{ mouthBlend? }`. Named by id from a Face node (`face.asset`), a model (`faceAsset`), a skeleton (`face`) and another face (`extends`); never embedded. See [Faces](../studio/faces.md). |
 | `sequence` | `.sequence` | `{ id, name, sequence }`: a cinematic timeline (`version`, `duration`, `fps`, `clock`, `loop`, `slots`, `tracks`, `markers`; a slot's `nodeId` is the node it was authored against, `path` its fallback). Embedded by value into Sequence nodes, which record `sequenceId`. |
 | `animController` | `.animator` | A shared animator: parameters, states, layers, action slots. (`.controller` still opens.) |
 | `boneMask` | `.mask` | Per-bone weights, by bone name, on one rig. |
-| `pose` | `.pose` | Named static poses of one rig. |
+| `pose` | `.pose` | Named static poses of one rig (bones), or a face's poses (face control values, `controls`; no rig, `faceId` naming the face). |
 
 The extension is everything after the **last** dot. Renaming an asset keeps its kind — the
 extension is re-applied, not re-read.
@@ -60,12 +67,64 @@ Two bundle kinds exist: `'project'` (carries `mainSceneId`, `openSceneId`, `scen
 `projectName`) and `'assetpack'`.
 
 Each asset library is one JSON file under `libraries/`. Five came after v1.1.2.4:
-`animControllers.json`, `boneMasks.json`, `poseAssets.json`, `particleSystems.json` and `sequences.json`. All
+`animControllers.json`, `boneMasks.json`, `poseAssets.json`, `particleSystems.json`, `sequences.json`, `surfaces.json`, `musicAssets.json`, `dialogueAssets.json` and `spriteAnimAssets.json`. All
 five are optional on read, so a bundle written before they existed imports as a project with none.
 
 Audio sources and sound samples are carried **explicitly** rather than re-derived, because loop
 points, fades, bus assignment and effect racks cannot be recovered from a `.wav`. Images and
 textures *are* re-derived on import.
+
+Three project-wide settings travel beside the libraries, each only when it differs from the defaults:
+`inputMap.json` (input bindings), `projectSettings.json` (Options) and `audioSettings.json` (the mixer and
+the spatial budget, see [Project audio settings](#project-audio-settings--projectsettingsaudiojson)).
+
+## Project audio settings — `ProjectSettings/audio.json`
+
+The project's mixer and audio options, written only once they differ from the defaults (a project without the
+file has the four built-in buses at 0 dB, a **Voice** bus, the **Environment** aux and voice ducking music).
+
+```json
+{
+  "mixer": {
+    "buses": [
+      { "id": "master", "name": "Master", "color": "", "kind": "bus", "output": "", "volume": 0, "muted": false,
+        "effects": [], "sends": [], "pausesWithGame": false },
+      { "id": "ambience", "name": "Ambience", "color": "#4fa3a0", "kind": "bus", "output": "sfx", "volume": -6,
+        "muted": false, "effects": [{ "id": "eq-1", "kind": "eq", "enabled": true, "low": -3, "lowFrequency": 200,
+        "mid": 0, "midFrequency": 1000, "midQ": 0.7, "high": 0, "highFrequency": 5000 }],
+        "sends": [{ "to": "environment", "level": -6, "pre": false }], "pausesWithGame": true }
+    ],
+    "ducking": [{ "id": "voice-music", "enabled": true, "trigger": "voice", "target": "music", "amount": -9,
+                  "threshold": -40, "attack": 0.08, "hold": 0.25, "release": 0.6 }],
+    "snapshots": [{ "id": "combat", "name": "Combat", "fade": 1, "values": { "bus.music.volume": 3 } }]
+  },
+  "spatial": { "maxHrtfVoices": 24, "occlusionRaysPerFrame": 8 },
+  "environment": { "preset": "custom", "params": { "decay": 1.4, "preDelay": 0.02, "damping": 6000, "wet": -14 } },
+  "defaultSurface": "b1f0…",
+  "captions": { "enabled": true, "sfx": true, "size": "medium", "background": 0.6, "speakerNames": true, "maxLines": 3 }
+}
+```
+
+- A bus `id` is lower case, starts with a letter and is at most 32 characters; it never changes (renaming a bus
+  changes its `name`). `master`, `music`, `sfx` and `ui` always exist.
+- `volume` and send `level` are in dB, -80 (silence) to +12. `output` names the bus it feeds; every chain ends at
+  `master`, and an output that would loop or that names no bus reads as `master`.
+- `kind: "aux"` is a return fed only by sends; a send can only go to an aux, and one that would close a loop is
+  dropped. At most one aux has `role: "environment"` (the place's reverb).
+- Every bus insert carries an `id`, which a snapshot names it by (`bus.<id>.fx.<insertId>.<param>`).
+- A sample on a bus the mixer does not have plays on `sfx`, with a warning.
+
+- `environment` is the place's reverb where no reverb zone reaches the listener: a `preset` (`none`, `room`, `hall`,
+  `corridor`, `cave`, `cathedral`, `forest`, `underwater`) or `custom` with `params` (decay and pre-delay in seconds,
+  damping in Hz, wet in dB).
+
+- `defaultSurface` is the [surface](../studio/surfaces.md) (an id) wherever nothing names one.
+- `captions` is how captions start for a new player (each player's own choice is kept in their save storage, slot
+  `player-prefs`, which no save menu lists).
+
+A published game gets `mixer`, `spatial` and `environment` as `config.audio.mixer`, `config.audio.spatial` and
+`config.audio.environment`; and, whenever the project has surfaces, every surface as `config.audio.surfaces` with
+`config.audio.defaultSurface`. Whenever the project has faces, every face as `config.faces`, each pose binding's bones taken from its pose.
 
 Importing offers three outcomes: **New project**, **Replace**, or **Merge**. Merge re-mints
 colliding ids and remaps the references that point at them.
@@ -81,6 +140,12 @@ The link ids ride alongside for Studio, and are ignored at runtime.
 | Any node | `socketAttachment` | `{ target: 'parent' \| <node id>, socket }`. Omitted when not attached. |
 | A model's `skin` | `sockets` | `[{ name, bone, offset?: { t?, r?, s? } }]` — `bone` is a bone **name**; the offset is in the bone's frame. Omitted when empty. |
 | A clip | `events` | `[{ time, name }]`, in clip seconds. |
+| A clip | `curves` | `[{ name, input, output, interpolation }]`: morph weights by morph name, times in clip seconds. Omitted when none. |
+| A model | `morphs` | `{ names, offsets, vertices, deltas, normalDeltas? }`: per morph, the vertices it moves and their position (and normal) deltas, in the bind pose. Omitted without morphs. |
+| A model | `morphDefaults` | `{ name: weight }`, the weights its morphs rest at. Omitted when all are 0. |
+| Any node | `faceAsset` | A face asset's id: the face a placed model's morphs follow (Studio links it from the model asset, else its skeleton's default). A Face node set to Automatic uses the first one among the models it drives. Omitted without one. |
+| `face` | `face` | `{ asset?, blink?, eyeMovement?, held? }`: a Face node — the face asset it uses (absent: Automatic), its say over blinking and eye darts (absent: the face's), and the controls this placement holds (`{ control: weight }`, 0..1). |
+| A model node | `morphOverrides` | `{ name: weight }`, this placement's held values. Omitted when none. |
 | `stateMachine` | `layers` | `[{ name, states, transitions, weight?, weightParam?, blend?, maskId?, mask? }]`. `mask` maps bone name to weight; absent means whole body. |
 | `stateMachine` | `slots` | `[{ name, afterLayer?, blend?, maskId?, mask? }]`. |
 | `stateMachine` | `controllerId`, `clipOverrides` | The controller it was resolved from, and this character's clip swaps (name → name). |
@@ -95,7 +160,8 @@ machine and reads unchanged.
 
 What **Publish** writes alongside `index.html` and `game.js`.
 
-- Magic `CLEOPAK1`, `PACK_VERSION = 1`.
+- Magic `CLEOPAK1`, then the layout version: `PACK_VERSION = 1` (uncompressed: Play in window, tests, tools) or
+  `PACK_VERSION_COMPRESSED = 2` (what a publish writes).
 - A 4-byte-aligned chunk blob with a JSON manifest.
 - Every chunk sits at a 4-byte-aligned offset, so a typed array maps straight onto the bytes read, with no parse
   step.
@@ -103,7 +169,49 @@ What **Publish** writes alongside `index.html` and `game.js`.
   each texture and sound once, a scene's chunks when that scene loads. A scene's chunks are named by the refs in
   its own JSON (`geometryRef`, `*Chunk`, `giVolume.bakeId`), so the manifest carries no per-scene index.
 
-`PACK_VERSION` governs the **container layout** and stays at 1 so old bundles keep loading.
+`PACK_VERSION` governs the **container layout**. A player reads both versions, so games published as version 1
+keep loading.
+
+**Version 2** is version 1 compressed losslessly, so the reader ends with what version 1 carries:
+
+- The manifest is DEFLATEd (zlib).
+- The bulk payloads that rode inside it as number arrays and data URLs move into one chunk, the manifest's
+  `payloads`. This covers animation samplers, skins, foliage instances and asset thumbnails of 64 bytes or more,
+  each at an 8-byte boundary. In the JSON, a payload marker stands in for each one: `$f32`, `$f64`, `$idx`, `$b64`
+  or `$url`, the same markers a project bundle uses, with the payload's offset and length inside that chunk. The
+  player reads the chunk with the manifest, puts every payload back and drops `payloads`.
+- A chunk reference can say how its bytes were compressed: `{ o, l, c, u, s }`. Here `l` is the stored length, `u`
+  the decoded length, and `s` the element size of a meshopt codec. `c` is one of:
+  - `z`: DEFLATE.
+  - `mi`: meshoptimizer's index-sequence codec, then DEFLATE.
+  - `mv`: meshoptimizer's vertex codec, then DEFLATE.
+
+  A reference without `c` is stored as it is. Textures, sounds and GI bakes always are, because the player reads
+  them by range straight into a `Blob`.
+- A texture may be `image/webp`: a PNG re-encoded losslessly, and only when it decodes to the same pixels.
+
+A mesh's geometry may carry `lightmapUVs`, its lightmap uv set (2 floats a vertex), packed like the other
+attributes. A GI Volume's `occlusion` names its baked occlusion maps by `bakeId`, a `.cgao` in the `giBakes`
+chunks beside its probe bake:
+
+- `'CGAO'`, a version, flags, and a JSON header: page size and count, the settings, an entry per receiver
+  (node id, signature, page and rectangle, the unwrap it needs) and the unwraps.
+- The pages follow, one byte a texel, and each unwrap's vertex map, indices and lightmap uvs, deflated together.
+- A receiver whose signature no longer matches (its world matrix, its vertex and index counts, its lightmap uvs)
+  is outdated and wears no map. Player contract 81.
+- Version 2 adds baked LIGHTING (a volume's `occlusion.indirect`): the header's `lighting` (page size, the
+  occlusion page size over 4; page count; rays; the light it was baked with: sun direction and intensity, sky L0
+  and a signature of the baked lights; whether the volume was additive, for reference) and each lit entry's `light` (its page and
+  position; its size is the occlusion rectangle's over 4). The lighting pages follow the occlusion pages, three
+  binary16 values a texel (E/pi, linear, absolute). The light applies only while the scene's still matches what it
+  was baked with. A bake without lighting is written as version 1. Player contract 82.
+
+An Instanced Model (`instancedModel`) carries its model flattened under `instancedModel.prototype`: `models` (one
+mesh per material of its first level), `lods` (`{ models, distance }`), `billboard` (its impostor), `pivot` and
+`sourceHash`. Its meshes are interned like a model's, so two Instanced Models of one model share them, and a placed
+copy of the same model too. Its `instancedModel.instances` are base64 float32, eight floats an instance (position,
+rotation quaternion, scale, in the node's space), moved into the `payloads` chunk like foliage instances. It belongs
+to the `instancing` feature, whose chunk a game loads before Landscape's. Player contract 86.
 
 ### Player contract
 
@@ -146,7 +254,12 @@ manifest contract is newer than itself.
 | **27** | Area lights (`lightType: 'area'`; `light.shape/width/height/twoSided`), GI volume probe insets (`giVolume.probeInset`), GI bakes of format 2 (each ray's emissive and albedo averaged over its patch; format 1 still loads) *(a v26 player throws on the unknown light type and stops loading the scene)* |
 | 28–57 | Listed, one sentence each, in `applications/studio/src/features/publish/playerContract.json`'s `_comment` |
 | 58 | "Possess" became "control": controllers write `controlledId`, the aim source `'controlled'`, Characters and Character Body 2Ds `driveWithoutController`, the Sequencer a `control` track; and `PlayerSpawnNode` (`playerSpawn.templateId`) *(a v57 player finds no `possessedId`, so every controller drives nothing, and loads a Player Spawn as a plain node: no player)* |
-| **59** | Loading screens and intro cards (the `LoadingScreen` and `Splash` script APIs, Cleo's splash with the game's name and version), the project's splash settings (manifest `splash`, `window.CLEO_GAME_INFO`, `cleo/logo.png`) and its startup script (manifest `startupScript`, a module run before anything loads) *(a v58 player has no `LoadingScreen` or `Splash`, so a script that restyles its loading screen stops with a TypeError on import, the startup script never runs, and the game starts behind the old spinner with no cards)* |
+| 59 | Loading screens and intro cards (the `LoadingScreen` and `Splash` script APIs, Cleo's splash with the game's name and version), the project's splash settings (manifest `splash`, `window.CLEO_GAME_INFO`, `cleo/logo.png`) and its startup script (manifest `startupScript`, a module run before anything loads) *(a v58 player has no `LoadingScreen` or `Splash`, so a script that restyles its loading screen stops with a TypeError on import, the startup script never runs, and the game starts behind the old spinner with no cards)* |
+| 60 | The project's mixer (`config.audio.mixer`: buses of the project's own, nested and with sends, each with inserts and a fader; ducking rules; snapshots; master as a bus before the output volume) and the spatial budget (`config.audio.spatial`), and the 3-band `eq` insert *(a v59 player knows only the four fixed buses: every sound on a bus of the project's own plays unmixed on SFX, and an EQ is dropped from every rack)* |
+| 61 | `ReverbZoneNode` (`reverbZone`), the project's environment (`config.audio.environment`) on the environment aux, a Sound node's occlusion (`occlusion`, `occlusionLayers`, `occludedCutoff`, `occludedVolume`) with the HRTF budget, and an ambient Sound node's area (`area`) *(a v60 player loads every reverb zone as a plain node, so caves and halls sound like the open air, never muffles a sound behind a wall, and plays every ambient sound over the whole scene)* |
+| 62 | Sound surfaces (`config.audio.surfaces`, `config.audio.defaultSurface`), `FootstepsNode` (`footsteps`), a collider's `surface` and `impactSounds`, water's and a landscape material's sound surfaces, and impact sounds *(a v61 player has no surfaces: it loads every Footsteps node as a plain node, so characters walk in silence, and nothing knocks when it falls)* |
+| 63 | `MusicNode` (`music`: adaptive music, an embedded piece of music) and the `audio` event channel *(a v62 player loads every Music node as a plain node: the game plays no music, and no `@onMusicEvent` ever fires)* |
+| **64** | `DialogueNode` (`dialogue`), captions (`config.audio.captions`, a sample's `caption`, the player's choice in save slot `player-prefs`) *(a v63 player loads every Dialogue node as a plain node: nothing is said, and no caption ever shows)* |
 
 ### What a build strips
 

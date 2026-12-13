@@ -12,10 +12,18 @@
   "rows": 1,
   "overdrive": 2.6,
   "pixelsPerUnit": 16,
-  "tiles": {},
+  "tiles": {
+    "0": {
+      "animation": {
+        "frames": [0, 1, 2, 3],
+        "fps": 8
+      }
+    }
+  },
   "terrains": [],
   "variantSets": [],
   "textureIds": [
     "torch.png"
-  ]
+  ],
+  "thumbnail": ""
 }

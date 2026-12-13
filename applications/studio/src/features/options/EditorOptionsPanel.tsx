@@ -10,29 +10,22 @@ import { desktopDebugPort } from '../playWindow/desktopPlay'
 import { useVsCodeDebug } from '../scriptDebugger/vscodeAttach'
 import { launchConfiguration } from '../projectFolder/scaffold'
 import { showProjectFolder } from '../projectFolder/folderActions'
-import { OptionsPageBody, OptionsShell, OPTION_LABEL, useOptionsPage } from '@cleo/app-kit/ui/OptionsShell'
+import { OptionsPageBody, OPTION_LABEL } from '@cleo/app-kit/ui/OptionsShell'
+import { OptionsDock } from '@cleo/app-kit/layout/OptionsDock'
+import KeyboardOptions from './KeyboardOptions'
 
 // Options ▸ Studio: how Studio behaves for YOU, on this machine, in every project. Nothing here
 // travels with a project or reaches a published game.
 
-type Page = 'scripts' | 'viewport' | 'interface'
-
-export default function EditorOptionsPanel() {
-  const [page, setPage] = useOptionsPage<Page>('editor', 'scripts')
+/** `active`: whether the panel is on screen (its dock tab selected). Its sections are docked inside it (OptionsDock). */
+export default function EditorOptionsPanel({ active = true }: { active?: boolean } = {}) {
   return (
-    <OptionsShell
-      page={page}
-      onPage={setPage}
-      pages={[
-        { value: 'scripts', label: 'Scripts', doc: 'studio/options#scripts' },
-        { value: 'viewport', label: 'Viewport', doc: 'studio/options#viewport' },
-        { value: 'interface', label: 'Interface', doc: 'studio/options#interface' },
-      ]}
-    >
-      {page === 'scripts' && <ScriptOptions />}
-      {page === 'viewport' && <ViewportOptions />}
-      {page === 'interface' && <InterfaceOptions />}
-    </OptionsShell>
+    <OptionsDock panel='editor' visible={active} sections={[
+      { value: 'scripts', label: 'Scripts', doc: 'studio/options#scripts', render: () => <ScriptOptions /> },
+      { value: 'viewport', label: 'Viewport', doc: 'studio/options#viewport', render: () => <ViewportOptions /> },
+      { value: 'keyboard', label: 'Keyboard', doc: 'studio/options#keyboard', render: () => <KeyboardOptions /> },
+      { value: 'interface', label: 'Interface', doc: 'studio/options#interface', render: () => <InterfaceOptions /> },
+    ]} />
   )
 }
 
@@ -264,6 +257,16 @@ function ViewportOptions() {
           title='Multiplies how fast the camera turns with the mouse.'
           value={prefs.cameraLookSensitivity} onChange={v => editorPrefsStore.set({ cameraLookSensitivity: v })}
           readout={multiplier} />
+        <Slider label='Shift speed-up' labelClassName={OPTION_LABEL} min={1} max={20} step={0.5}
+          title='How much faster the camera flies, pans and zooms while Shift is held.'
+          value={prefs.cameraBoost} onChange={v => editorPrefsStore.set({ cameraBoost: v })}
+          readout={multiplier} />
+        <Field label='Zoom to the cursor' labelClassName={OPTION_LABEL}>
+          <span className='flex flex-1'
+            title='The wheel zooms toward what the pointer is over, easing there, by a share of the distance to it: a small thing close by is approached, never flown past. Off: the wheel steps the camera straight ahead.'>
+            <Toggle checked={prefs.cameraCursorZoom} onChange={v => editorPrefsStore.set({ cameraCursorZoom: v })} />
+          </span>
+        </Field>
       </Section>
 
       <Section title='Gizmo snapping'>
@@ -281,13 +284,22 @@ function ViewportOptions() {
         </Field>
       </Section>
 
+      <Section title='Fine drag'>
+        <Slider label='Speed' labelClassName={OPTION_LABEL} min={0.02} max={0.5} step={0.01}
+          title='How much of the pointer’s motion a gizmo drag uses while Ctrl is held.'
+          value={prefs.gizmoFineFactor} onChange={v => editorPrefsStore.set({ gizmoFineFactor: v })}
+          readout={multiplier} />
+      </Section>
+
       <Section title='Play'>
         <ReleaseMouseKeyField />
       </Section>
 
       <Button size='sm' variant='ghost' onClick={() => editorPrefsStore.set({
-        cameraFlySpeed: d.cameraFlySpeed, cameraLookSensitivity: d.cameraLookSensitivity,
+        cameraFlySpeed: d.cameraFlySpeed, cameraLookSensitivity: d.cameraLookSensitivity, cameraBoost: d.cameraBoost,
+        cameraCursorZoom: d.cameraCursorZoom,
         snapTranslate: d.snapTranslate, snapRotateDeg: d.snapRotateDeg, snapScale: d.snapScale,
+        gizmoFineFactor: d.gizmoFineFactor,
         releaseMouseKey: d.releaseMouseKey,
       })}>
         Reset viewport options

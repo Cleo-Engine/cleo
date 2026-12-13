@@ -3,6 +3,7 @@
 // asset tooling and the engine's runtime instantiation share one implementation.
 
 import { v4 as uuidv4 } from 'uuid';
+import { rewriteNodeTreeRefs } from './nodeRefs';
 
 /**
  * Deep-copy a serialized subtree, preserving typed arrays.
@@ -28,40 +29,16 @@ export function collectNodeIds(json: any, out: string[] = []): string[] {
 }
 
 /**
- * Fields that store ANOTHER node's id and so must be rewritten alongside it.
- *
- * `controlledId` is the one whose absence would be hardest to diagnose: every spawned enemy's controller
- * would point at the FIRST enemy, so a crowd of NPCs would move as a single body. `possessedId` is its old
- * spelling (see controlLegacy.ts): the remap runs on saved JSON before it is parsed, so an old template still
- * names its character by that key here.
- */
-const NODE_REF_KEYS = ['followId', 'lookAtId', 'cameraNodeId', 'uiTargetId', 'focusTargetId',
-                       'controlledId', 'possessedId', 'aimSourceId', 'navMeshId'];
-
-/**
- * Rewrite node-reference fields (CameraRigNode's follow/lookAt/camera pins) through an id map.
+ * Rewrite every node reference in a serialized subtree through an id map (the fields are listed in nodeRefs.ts).
  * References to nodes OUTSIDE the copied subtree are left alone: those mean "follow the player already
  * in the scene", which must survive an instantiation.
+ *
+ * Missing one is hard to diagnose. Without `controlledId`, every spawned enemy's controller pointed at the FIRST
+ * enemy, so a crowd of NPCs moved as a single body; without the `ui` payload's anchor, every spawned enemy's floating
+ * health bar pointed at the template's anchor id, which is in no scene, and sat at the enemy's feet.
  */
 export function remapNodeRefs(json: any, map: Map<string, string>): void {
-    for (const key of NODE_REF_KEYS) {
-        const value = json?.[key];
-        if (typeof value === 'string' && map.has(value)) json[key] = map.get(value);
-    }
-    // A UI root serializes its world anchor INSIDE its `ui` payload. Missed, every spawned enemy's floating
-    // health bar pointed at the template's anchor id, which is in no scene, and sat at the enemy's feet.
-    const ui = json?.ui;
-    if (ui && typeof ui.uiTargetId === 'string' && map.has(ui.uiTargetId)) ui.uiTargetId = map.get(ui.uiTargetId);
-    // A sequence player maps its slots to node ids in a `bindings` object. A copied cinematic must drive the
-    // copies of its actors, not the originals.
-    const bindings = json?.type === 'sequence' ? json.bindings : null;
-    if (bindings && typeof bindings === 'object')
-        for (const slot of Object.keys(bindings))
-            if (typeof bindings[slot] === 'string' && map.has(bindings[slot])) bindings[slot] = map.get(bindings[slot]);
-    if (Array.isArray(json?.collisionIgnoreIds))
-        json.collisionIgnoreIds = json.collisionIgnoreIds.map((id: any) =>
-            typeof id === 'string' && map.has(id) ? map.get(id) : id);
-    if (Array.isArray(json?.children)) json.children.forEach((c: any) => remapNodeRefs(c, map));
+    rewriteNodeTreeRefs(json, id => map.get(id) ?? id);
 }
 
 function assignIds(json: any, map: Map<string, string>, newId: (oldId: string) => string): void {

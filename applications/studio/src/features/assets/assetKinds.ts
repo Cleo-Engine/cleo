@@ -1,4 +1,5 @@
 import { TextureManager, AudioManager, CleoEngine, Logger } from 'cleo'
+import { ICON_CATEGORY_HEX, ICON_FOLDER_HEX, type IconCategory } from '@cleo/app-kit/ui/iconCategories'
 import type { MaterialAsset } from '../../utils/materials'
 import type { TerrainMaterialAsset } from '../../utils/terrainMaterials'
 import type { Template } from '../../utils/templates'
@@ -14,6 +15,12 @@ import type { BoneMaskAsset } from '../../utils/boneMasks'
 import type { PoseAsset } from '../../utils/poseAssets'
 import type { ParticleSystemAsset } from '../../utils/particleSystems'
 import type { SequenceAsset } from '../../utils/sequenceAssets'
+import type { SurfaceAsset } from '../../utils/surfaces'
+import type { MusicAsset } from '../../utils/musicAssets'
+import type { DialogueAsset } from '../../utils/dialogueAssets'
+import { LANDSCAPE_GEOMETRY_DRAG_MIME, type LandscapeGeometryAsset } from '../../utils/landscapeGeometry'
+import { SPRITE_ANIM_DRAG_MIME, type SpriteAnimAsset } from '../../utils/spriteAnimAssets'
+import { FACE_DRAG_MIME, type FaceAsset } from '../../utils/faces'
 import { renderParticleSystemThumbnail } from '../../utils/particleThumbnails'
 import type { SceneMeta } from '../../utils/sceneStorage'
 import {
@@ -22,6 +29,7 @@ import {
 import { cryptoRandomId } from '../../utils/ids'
 import { deleteTextures, putTextures } from '../../utils/textureStore'
 import { AssetKind, AUDIO_EXTS, KIND_EXT, KIND_LABEL } from '../../utils/vfs'
+import { MATERIAL_INSTANCE_EXT } from '../../utils/materialInstances'
 import type { ImageAsset } from '../../utils/images'
 import { toTextureConfig } from '../../utils/textureAssets'
 import type { TextureAsset } from '../../utils/textureAssets'
@@ -57,6 +65,12 @@ export type AssetDeps = {
   soundSamples: SoundSampleAsset[]
   particleSystems: ParticleSystemAsset[]
   sequences: SequenceAsset[]
+  surfaces: SurfaceAsset[]
+  musicAssets: MusicAsset[]
+  dialogueAssets: DialogueAsset[]
+  spriteAnimAssets: SpriteAnimAsset[]
+  landscapeGeometries: LandscapeGeometryAsset[]
+  faces: FaceAsset[]
   scenes: SceneMeta[]
 
   addMaterial: (m: MaterialAsset) => void
@@ -116,10 +130,28 @@ export type AssetDeps = {
   addSequence: (q: SequenceAsset) => void
   updateSequence: (id: string, q: SequenceAsset) => void
   removeSequence: (id: string) => void
+  addSurface: (s: SurfaceAsset) => void
+  updateSurface: (id: string, s: SurfaceAsset) => void
+  removeSurface: (id: string) => void
+  addMusicAsset: (m: MusicAsset) => void
+  updateMusicAsset: (id: string, m: MusicAsset) => void
+  removeMusicAsset: (id: string) => void
+  addDialogueAsset: (d: DialogueAsset) => void
+  updateDialogueAsset: (id: string, d: DialogueAsset) => void
+  removeDialogueAsset: (id: string) => void
+  addSpriteAnimAsset: (a: SpriteAnimAsset) => void
+  updateSpriteAnimAsset: (id: string, a: SpriteAnimAsset) => void
+  removeSpriteAnimAsset: (id: string) => void
+  addFace: (f: FaceAsset) => void
+  updateFace: (id: string, f: FaceAsset) => void
+  removeFace: (id: string) => void
+  addLandscapeGeometry: (g: LandscapeGeometryAsset) => void
+  updateLandscapeGeometry: (id: string, g: LandscapeGeometryAsset) => void
+  removeLandscapeGeometry: (id: string) => void
   createScene: (name?: string) => Promise<string>
   renameScene: (sceneId: string, name: string) => void
   deleteScene: (sceneId: string) => Promise<string | null>
-  duplicateScene: (sceneId: string) => Promise<string | null>
+  duplicateScene: (sceneId: string, opts?: { folder?: string }) => Promise<string | null>
   openScene: (sceneId: string) => Promise<boolean>
   setMainScene: (sceneId: string) => void
 
@@ -132,18 +164,23 @@ export type AssetDeps = {
   enterAnimationFieldEditor: (id?: string) => void
   enterTilesetEditor: (id?: string) => void
   enterAiBrainEditor: (id?: string) => void
-  enterRigEditor: (id?: string) => void
+  enterRigEditor: (id?: string, adoptTabId?: string, view?: 'overview' | 'skeleton') => void
   openAnimController: (id: string) => void
   enterClipEditor: (id?: string) => void
   enterTextureEditor: (id?: string) => void
   enterSoundEditor: (id?: string) => void
   enterParticleSystemEditor: (id?: string) => void
   enterSequenceEditor: (id?: string) => void
+  enterSurfaceEditor: (id?: string) => void
+  enterMusicEditor: (id?: string) => void
+  enterDialogueEditor: (id?: string) => void
+  enterSpriteAnimEditor: (id?: string) => void
+  enterFaceEditor: (id?: string) => void
 
   emit: (event: string, payload?: any) => void
 }
 
-type AnyAsset = MaterialAsset | TerrainMaterialAsset | Template | ModelAsset | ScriptAsset | AnimationFieldAsset | AnimationAsset | RigAsset | TilesetAsset | AiBrainAsset | AnimControllerAsset | BoneMaskAsset | PoseAsset | SceneMeta | ImageAsset | TextureAsset | AudioSourceAsset | SoundSampleAsset | ParticleSystemAsset | SequenceAsset
+type AnyAsset = MaterialAsset | TerrainMaterialAsset | Template | ModelAsset | ScriptAsset | AnimationFieldAsset | AnimationAsset | RigAsset | TilesetAsset | AiBrainAsset | AnimControllerAsset | BoneMaskAsset | PoseAsset | SceneMeta | ImageAsset | TextureAsset | AudioSourceAsset | SoundSampleAsset | ParticleSystemAsset | SequenceAsset | SurfaceAsset | MusicAsset | DialogueAsset | SpriteAnimAsset | LandscapeGeometryAsset | FaceAsset
 
 /** The asset record behind an entry, or undefined. Every kind has one now, textures included. */
 export function findAsset(kind: AssetKind, id: string, deps: AssetDeps): AnyAsset | undefined {
@@ -168,6 +205,12 @@ export function findAsset(kind: AssetKind, id: string, deps: AssetDeps): AnyAsse
     case 'soundSample': return deps.soundSamples.find(s => s.id === id)
     case 'particleSystem': return deps.particleSystems.find(p => p.id === id)
     case 'sequence': return deps.sequences.find(q => q.id === id)
+    case 'surface': return deps.surfaces.find(s => s.id === id)
+    case 'music': return deps.musicAssets.find(m => m.id === id)
+    case 'dialogue': return deps.dialogueAssets.find(d => d.id === id)
+    case 'spriteAnim': return deps.spriteAnimAssets.find(a => a.id === id)
+    case 'face': return deps.faces.find(f => f.id === id)
+    case 'landscapeGeometry': return deps.landscapeGeometries.find(g => g.id === id)
   }
 }
 
@@ -332,6 +375,37 @@ export function renameAsset(kind: AssetKind, id: string, stem: string, deps: Ass
       if (a) deps.updateSoundSample(id, { ...a, name: stem })
       break
     }
+    case 'surface': {
+      const a = deps.surfaces.find(s => s.id === id)
+      if (a) deps.updateSurface(id, { ...a, name: stem })
+      break
+    }
+    case 'face': {
+      const a = deps.faces.find(f => f.id === id)
+      if (a) deps.updateFace(id, { ...a, name: stem })
+      break
+    }
+    case 'music': {
+      const a = deps.musicAssets.find(m => m.id === id)
+      if (a) deps.updateMusicAsset(id, { ...a, name: stem })
+      break
+    }
+    case 'dialogue': {
+      const a = deps.dialogueAssets.find(d => d.id === id)
+      if (a) deps.updateDialogueAsset(id, { ...a, name: stem })
+      break
+    }
+    case 'landscapeGeometry': {
+      const a = deps.landscapeGeometries.find(g => g.id === id)
+      if (a) deps.updateLandscapeGeometry(id, { ...a, name: stem })
+      break
+    }
+    // The set keeps its own name too (what a sprite's embedded copy shows): both follow.
+    case 'spriteAnim': {
+      const a = deps.spriteAnimAssets.find(x => x.id === id)
+      if (a) deps.updateSpriteAnimAsset(id, { ...a, name: stem, set: { ...a.set, name: stem } })
+      break
+    }
     case 'sequence': {
       const a = deps.sequences.find(q => q.id === id)
       if (a) deps.updateSequence(id, { ...a, name: stem, sequence: { ...a.sequence, name: stem } })
@@ -363,6 +437,12 @@ export function deleteAsset(kind: AssetKind, id: string, deps: AssetDeps): void 
     case 'pose': deps.removePoseAsset(id); break
     case 'particleSystem': deps.removeParticleSystem(id); break
     case 'sequence': deps.removeSequence(id); break
+    case 'surface': deps.removeSurface(id); break
+    case 'face': deps.removeFace(id); break
+    case 'music': deps.removeMusicAsset(id); break
+    case 'dialogue': deps.removeDialogueAsset(id); break
+    case 'spriteAnim': deps.removeSpriteAnimAsset(id); break
+    case 'landscapeGeometry': deps.removeLandscapeGeometry(id); break
     case 'scene': {
       void deps.deleteScene(id)
       break
@@ -427,6 +507,15 @@ function readsImage(texture: TextureAsset, imageId: string): boolean {
 }
 
 /**
+ * A deep copy of an asset to duplicate: without the stamp of the prefab it came from, as the copy is the project's own
+ * (an update of the prefab is no business of it).
+ */
+function copyOf<T extends object>(a: T): T {
+  const { prefab: _stamp, ...rest } = deepClone(a) as T & { prefab?: unknown }
+  return rest as T
+}
+
+/**
  * Deep-clone an asset under a new id and name. Returns the new asset id, or null if it couldn't be cloned.
  * A mesh's `materialIds` are intentionally NOT cloned — the copy shares the originals' material assets.
  */
@@ -436,13 +525,13 @@ export function duplicateAsset(kind: AssetKind, id: string, stem: string, deps: 
     case 'material': {
       const a = deps.materials.find(m => m.id === id)
       if (!a) return null
-      deps.addMaterial({ ...deepClone(a), id: newId, name: stem })
+      deps.addMaterial({ ...copyOf(a), id: newId, name: stem })
       return newId
     }
     case 'terrainMaterial': {
       const a = deps.terrainMaterials.find(m => m.id === id)
       if (!a) return null
-      deps.addTerrainMaterial({ ...deepClone(a), id: newId, name: stem })
+      deps.addTerrainMaterial({ ...copyOf(a), id: newId, name: stem })
       return newId
     }
     case 'template': {
@@ -454,36 +543,36 @@ export function duplicateAsset(kind: AssetKind, id: string, stem: string, deps: 
         // a verbatim copy would share ids with the original, and the published script table keys on them.
         const diff = deepClone(a.variant.diff)
         diff.nodes[''] = { ...(diff.nodes[''] ?? {}), merge: { ...(diff.nodes['']?.merge ?? {}), name: stem } }
-        deps.addTemplate({ ...a, id: newId, name: stem, ...materializeVariant(base, newId, diff), variant: { baseTemplateId: base.id, diff } })
+        deps.addTemplate({ ...copyOf(a), id: newId, name: stem, ...materializeVariant(base, newId, diff), variant: { baseTemplateId: base.id, diff } })
         return newId
       }
-      deps.addTemplate({ ...deepClone(a), id: newId, name: stem })
+      deps.addTemplate({ ...copyOf(a), id: newId, name: stem })
       return newId
     }
     case 'model': {
       const a = deps.models.find(m => m.id === id)
       if (!a) return null
-      deps.addModel({ ...deepClone(a), id: newId, name: stem, materialIds: [...(a.materialIds ?? [])] })
+      deps.addModel({ ...copyOf(a), id: newId, name: stem, materialIds: [...(a.materialIds ?? [])] })
       return newId
     }
     case 'script': {
       const a = deps.scripts.find(s => s.id === id)
       if (!a) return null
-      deps.addScriptAsset({ ...deepClone(a), id: newId, name: stem })
+      deps.addScriptAsset({ ...copyOf(a), id: newId, name: stem })
       return newId
     }
     case 'animationField': {
       const a = deps.animationFields.find(f => f.id === id)
       if (!a) return null
       // modelId is deliberately carried over: a duplicated field blends the same character's clips.
-      deps.addAnimationField({ ...deepClone(a), id: newId, name: stem })
+      deps.addAnimationField({ ...copyOf(a), id: newId, name: stem })
       return newId
     }
     case 'animation': {
       const a = deps.animations.find(x => x.id === id)
       if (!a) return null
       // The copy keeps the same source skin and clips, so it retargets exactly like the original.
-      deps.addAnimation({ ...deepClone(a), id: newId, name: stem })
+      deps.addAnimation({ ...copyOf(a), id: newId, name: stem })
       return newId
     }
     case 'rig': {
@@ -491,21 +580,21 @@ export function duplicateAsset(kind: AssetKind, id: string, stem: string, deps: 
       if (!a) return null
       // A real copy of the skeleton. Nothing is re-pointed at it: the original's models and animations keep
       // naming the original, which is what makes this a safe way to fork a rig before editing it.
-      deps.addRig({ ...deepClone(a), id: newId, name: stem })
+      deps.addRig({ ...copyOf(a), id: newId, name: stem })
       return newId
     }
     case 'tileset': {
       const a = deps.tilesets.find(t => t.id === id)
       if (!a) return null
       // textureId carries over: a duplicated tileset re-slices the same atlas.
-      deps.addTileset({ ...deepClone(a), id: newId, name: stem })
+      deps.addTileset({ ...copyOf(a), id: newId, name: stem })
       return newId
     }
     case 'aiBrain': {
       const a = deps.aiBrains.find(b => b.id === id)
       if (!a) return null
       // The copy keeps the original's kind, so it opens on the same canvas.
-      deps.addAiBrain({ ...deepClone(a), id: newId, name: stem })
+      deps.addAiBrain({ ...copyOf(a), id: newId, name: stem })
       return newId
     }
     // The three animation-authoring records: plain JSON, so a deep clone is a complete copy. rigId carries
@@ -513,26 +602,65 @@ export function duplicateAsset(kind: AssetKind, id: string, stem: string, deps: 
     case 'animController': {
       const a = deps.animControllers.find(c => c.id === id)
       if (!a) return null
-      deps.addAnimController({ ...deepClone(a), id: newId, name: stem })
+      deps.addAnimController({ ...copyOf(a), id: newId, name: stem })
       return newId
     }
     case 'boneMask': {
       const a = deps.boneMasks.find(m => m.id === id)
       if (!a) return null
-      deps.addBoneMask({ ...deepClone(a), id: newId, name: stem })
+      deps.addBoneMask({ ...copyOf(a), id: newId, name: stem })
       return newId
     }
     case 'pose': {
       const a = deps.poseAssets.find(p => p.id === id)
       if (!a) return null
-      deps.addPoseAsset({ ...deepClone(a), id: newId, name: stem })
+      deps.addPoseAsset({ ...copyOf(a), id: newId, name: stem })
+      return newId
+    }
+    case 'surface': {
+      const a = deps.surfaces.find(s => s.id === id)
+      if (!a) return null
+      deps.addSurface({ ...copyOf(a), id: newId, name: stem })
+      return newId
+    }
+    case 'face': {
+      const a = deps.faces.find(f => f.id === id)
+      if (!a) return null
+      deps.addFace({ ...copyOf(a), id: newId, name: stem })
+      return newId
+    }
+    case 'music': {
+      const a = deps.musicAssets.find(m => m.id === id)
+      if (!a) return null
+      deps.addMusicAsset({ ...copyOf(a), id: newId, name: stem })
+      return newId
+    }
+    case 'dialogue': {
+      const a = deps.dialogueAssets.find(d => d.id === id)
+      if (!a) return null
+      deps.addDialogueAsset({ ...copyOf(a), id: newId, name: stem })
+      return newId
+    }
+    // A copy is the project's own: a Creator world's copy no longer follows the Creator.
+    case 'landscapeGeometry': {
+      const a = deps.landscapeGeometries.find(g => g.id === id)
+      if (!a) return null
+      const { provenance: _from, ...rest } = copyOf(a)
+      deps.addLandscapeGeometry({ ...rest, id: newId, name: stem, revision: 1 })
+      return newId
+    }
+    case 'spriteAnim': {
+      const a = deps.spriteAnimAssets.find(x => x.id === id)
+      if (!a) return null
+      const copy = copyOf(a)
+      deps.addSpriteAnimAsset({ ...copy, id: newId, name: stem, set: { ...copy.set, id: newId, name: stem } })
       return newId
     }
     case 'sequence': {
       const a = deps.sequences.find(q => q.id === id)
       if (!a) return null
       // Slot bindings (`nodeId`) carry over: the copy animates the same nodes until it is edited.
-      deps.addSequence({ ...deepClone(a), id: newId, name: stem, sequence: { ...deepClone(a.sequence), name: stem } })
+      deps.addSequence({ ...copyOf(a), id: newId, name: stem, sequence: { ...deepClone(a.sequence), name: stem } })
       return newId
     }
     case 'particleSystem': {
@@ -540,7 +668,7 @@ export function duplicateAsset(kind: AssetKind, id: string, stem: string, deps: 
       if (!a) return null
       // Emitter ids carry over unchanged: they only have to be unique WITHIN a system, and the copy is
       // its own system. Texture and model references carry over too — the copy draws the same sprites.
-      deps.addParticleSystem({ ...deepClone(a), id: newId, name: stem })
+      deps.addParticleSystem({ ...copyOf(a), id: newId, name: stem })
       return newId
     }
     case 'scene': {
@@ -557,7 +685,7 @@ export function duplicateAsset(kind: AssetKind, id: string, stem: string, deps: 
 
       // NO BYTES ARE COPIED. The duplicate shares the original's image and differs only in its settings —
       // which is the whole point of splitting them: one rock.png tiling on a wall and clamped on a decal.
-      deps.addTextureAsset({ ...deepClone(a), id: texId, name: stem, textureIds: [texId, ...a.textureIds.slice(1)] })
+      deps.addTextureAsset({ ...copyOf(a), id: texId, name: stem, textureIds: [texId, ...a.textureIds.slice(1)] })
 
       // Register the copy so it is assignable immediately, reusing the source texture's own retained
       // bytes rather than re-encoding the decoded image through a canvas.
@@ -578,7 +706,7 @@ export function duplicateAsset(kind: AssetKind, id: string, stem: string, deps: 
         mime: bytes.mime,
         config: undefined,
       }])
-      deps.addImage({ ...deepClone(a), id: newId, name: stem, created: Date.now() })
+      deps.addImage({ ...copyOf(a), id: newId, name: stem, created: Date.now() })
       return newId
     }
     case 'soundSample': {
@@ -590,7 +718,7 @@ export function duplicateAsset(kind: AssetKind, id: string, stem: string, deps: 
 
       // NO BYTES ARE COPIED. The duplicate shares the original's audio and differs only in its settings —
       // which is the whole point of the split: one impact.wav dry on a footstep and drenched in a cave.
-      deps.addSoundSample({ ...deepClone(a), id: soundId, name: stem, soundIds: [soundId] })
+      deps.addSoundSample({ ...copyOf(a), id: soundId, name: stem, soundIds: [soundId] })
 
       // Register the copy so it is playable immediately, reusing the original's retained bytes.
       const bytes = am.getSource(id)
@@ -609,7 +737,7 @@ export function duplicateAsset(kind: AssetKind, id: string, stem: string, deps: 
         blob: new Blob([bytes.bytes as unknown as BlobPart], { type: bytes.mime }),
         mime: bytes.mime,
       }])
-      deps.addAudioSource({ ...deepClone(a), id: newId, name: stem, created: Date.now() })
+      deps.addAudioSource({ ...copyOf(a), id: newId, name: stem, created: Date.now() })
       return newId
     }
   }
@@ -684,6 +812,18 @@ export async function regenerateThumbnail(
     case 'soundSample':
     // A sequence is a timeline over a scene it does not own: its card shows the kind glyph.
     case 'sequence':
+    // A surface is two sound choices: its card shows the kind glyph.
+    case 'surface':
+    // A face is controls bound by name, with no head of its own to draw: its card shows the kind glyph.
+    case 'face':
+    // A piece of music is stems on a clock: its card shows the kind glyph.
+    case 'music':
+    // A dialogue is lines of text and voices: its card shows the kind glyph.
+    case 'dialogue':
+    // A sprite animation is clips over a tileset: its card shows the kind glyph.
+    case 'spriteAnim':
+    // A landscape's shape carries its own shaded relief, drawn from its heights when it is made.
+    case 'landscapeGeometry':
       return false
   }
 }
@@ -707,6 +847,13 @@ export function openAsset(kind: AssetKind, id: string, deps: AssetDeps): boolean
     case 'soundSample': deps.enterSoundEditor(id); return true
     case 'particleSystem': deps.enterParticleSystemEditor(id); return true
     case 'sequence': deps.enterSequenceEditor(id); return true
+    case 'surface': deps.enterSurfaceEditor(id); return true
+    case 'face': deps.enterFaceEditor(id); return true
+    case 'music': deps.enterMusicEditor(id); return true
+    case 'dialogue': deps.enterDialogueEditor(id); return true
+    case 'spriteAnim': deps.enterSpriteAnimEditor(id); return true
+    // No editor of its own: it is placed by dragging it into a scene, and edited there (Save edits to asset).
+    case 'landscapeGeometry': return false
     // Raw bytes have nothing to author, so an image opens the preview pane instead. What makes an image
     // usable — wrap, filters, mipmaps — belongs to a texture, and that is what has an editor.
     case 'image': return false
@@ -721,11 +868,14 @@ export function openAsset(kind: AssetKind, id: string, deps: AssetDeps): boolean
       const asset = kind === 'boneMask'
         ? deps.boneMasks.find(m => m.id === id)
         : deps.poseAssets.find(p => p.id === id)
+      // A face's poses (control values, no skeleton) open with the face they were made for.
+      const faceId = kind === 'pose' ? (asset as { faceId?: string } | undefined)?.faceId : undefined
+      if (!asset?.rigId && faceId && deps.faces.some(f => f.id === faceId)) { deps.enterFaceEditor(faceId); return true }
       if (!asset?.rigId) {
         Logger.warn(`${KIND_LABEL[kind]} "${asset?.name ?? id}" has no rig to open it in`, 'Studio')
         return false
       }
-      deps.enterRigEditor(asset.rigId)
+      deps.enterRigEditor(asset.rigId, undefined, 'skeleton')
       deps.emit('FOCUS_RIG_ASSET', { kind, id })
       return true
     }
@@ -738,7 +888,7 @@ export function openAsset(kind: AssetKind, id: string, deps: AssetDeps): boolean
 /** What deleting this asset does to the things still referencing it — shown in the confirm dialog. */
 export function deleteConsequence(kind: AssetKind): string {
   switch (kind) {
-    case 'material': return 'nodes using it fall back to a basic material'
+    case 'material': return 'nodes using it fall back to a basic material; instances of it keep their look as plain materials'
     case 'terrainMaterial': return 'terrain layers painted with it are cleared'
     case 'template': return 'placed instances are unlinked and become normal nodes; variants based on it keep their content as standalone templates'
     case 'model': return 'placed copies stay in the scene'
@@ -757,6 +907,15 @@ export function deleteConsequence(kind: AssetKind): string {
     case 'particleSystem': return 'particle systems keep the effect they copied, but stop tracking this asset'
     // Embedded like an effect: a Sequence node keeps the timeline it copied and goes on playing it.
     case 'sequence': return 'sequence nodes keep the timeline they copied, but stop tracking this asset'
+    // Named by id, never copied: what named it falls back to the default surface.
+    case 'surface': return 'colliders, landscape surfaces and water that name it fall back to the default surface'
+    // Named by id, never copied, like a surface: what named it falls back to Automatic.
+    case 'face': return 'Face nodes, models and skeletons that name it fall back to Automatic'
+    // Embedded like a sequence: a Music node keeps the music it copied and goes on playing it.
+    case 'music': return 'music nodes keep the music they copied, but stop tracking this asset'
+    case 'dialogue': return 'dialogue nodes keep the lines they copied, but stop tracking this asset'
+    case 'spriteAnim': return 'animated sprites keep the clips they copied, but stop tracking this asset'
+    case 'landscapeGeometry': return 'landscapes made from it keep their shape, but stop tracking this asset'
     case 'scene': return 'the project switches to another scene'
     case 'texture': return 'materials and tilesets using it show no texture'
     case 'image': return 'textures sourcing it lose their pixels'
@@ -783,6 +942,12 @@ export function dragPayload(kind: AssetKind, assetId: string): [string, string][
     case 'pose': return [['text/cleo-pose', assetId]]
     case 'particleSystem': return [['text/cleo-particle-system', assetId]]
     case 'sequence': return [['text/cleo-sequence', assetId]]
+    case 'surface': return [['text/cleo-surface', assetId]]
+    case 'face': return [[FACE_DRAG_MIME, assetId]]
+    case 'music': return [['text/cleo-music', assetId]]
+    case 'dialogue': return [['text/cleo-dialogue', assetId]]
+    case 'spriteAnim': return [[SPRITE_ANIM_DRAG_MIME, assetId]]
+    case 'landscapeGeometry': return [[LANDSCAPE_GEOMETRY_DRAG_MIME, assetId]]
     case 'scene': return [['text/cleo-scene', assetId], ['text/plain', assetId]]
     // Deliberately NOT the texture payload: dropping raw bytes into a material slot must not appear to
     // work, because a slot needs a texture's sampling, not just an image.
@@ -807,7 +972,7 @@ export function labelOf(kind: AssetKind): string {
 // Icons. Inlined as data URIs: the SVAR default fetches one SVG per card from its CDN.
 // ---------------------------------------------------------------------------------------------------
 
-// Line icons in the stroke style of filemanager.css's chrome glyphs, tinted per kind.
+// Line icons in the stroke style of filemanager.css's chrome glyphs, tinted by their kind's category (ASSET_CATEGORY).
 //
 // Kept as PARTS rather than finished data URIs because the glyph body is reused at two sizes: whole, as
 // the icon, and shrunk into the corner of a folder (see `folderIconFor`).
@@ -824,46 +989,85 @@ function svg({ stroke, body }: Glyph): string {
   return dataUri(`${SVG_HEAD} stroke="${stroke}" ${SVG_STROKE}>${body}</svg>`)
 }
 
+/**
+ * Every asset kind's category (app-kit ui/iconCategories.ts), shared with the node icons: a kind's icon is drawn in
+ * its category's colour, so a Sound node in the scene tree and the sound in the Assets panel are the same pink. A
+ * Record over the union, so a new kind cannot be added without one.
+ */
+export const ASSET_CATEGORY: Record<AssetKind, IconCategory> = {
+  audioSource: 'audio', soundSample: 'audio', music: 'audio', dialogue: 'audio', surface: 'audio',
+  landscapeGeometry: 'environment', terrainMaterial: 'environment',
+  model: 'geometry', material: 'geometry', texture: 'geometry', image: 'geometry',
+  particleSystem: 'effects',
+  script: 'gameplay', aiBrain: 'gameplay',
+  sequence: 'cinematics',
+  animation: 'animation', animationField: 'animation', animController: 'animation', rig: 'animation',
+  boneMask: 'animation', pose: 'animation', face: 'animation',
+  tileset: 'twoD', spriteAnim: 'twoD',
+  scene: 'template', template: 'template',
+}
+
+/**
+ * A kind's glyph in its category's colour: the line, and every fill and accent at its own opacity, all one hue (the
+ * shape and the opacities tell kinds apart within a category). A data URI cannot read a CSS variable, so the colour
+ * is the palette's hex (ICON_CATEGORY_HEX), not the --cat-* token.
+ */
+function glyph(category: IconCategory, body: (color: string) => string): Glyph {
+  const c = ICON_CATEGORY_HEX[category]
+  return { stroke: c, body: body(c) }
+}
+
 const GLYPHS: Record<AssetKind | 'folder', Glyph> = {
-  folder: { stroke: '#8f8fff', body: `<path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z" fill="#8f8fff" fill-opacity=".16"/>` },
-  material: { stroke: '#6f9fe8', body: `<circle cx="12" cy="12" r="8.5" fill="#326acc" fill-opacity=".2"/><path d="M7.5 9.5a5 5 0 0 1 4-2.9"/>` },
-  terrainMaterial: { stroke: '#5cbf5c', body: `<path d="M2 19 8.5 8l4 5.6L15 10l7 9z" fill="#2c7a2c" fill-opacity=".2"/>` },
-  template: { stroke: '#b08fef', body: `<rect x="4" y="4" width="16" height="16" rx="2.5" fill="#7a4fd4" fill-opacity=".18"/><path d="M8 10.5h8M8 14.5h5"/>` },
-  model: { stroke: '#4fc3d5', body: `<path d="M12 2.5 20.5 7v10L12 21.5 3.5 17V7z" fill="#1f7f8f" fill-opacity=".18"/><path d="M3.5 7 12 11.5 20.5 7M12 11.5v10"/>` },
-  scene: { stroke: '#f2b84b', body: `<path d="M4 19V5h16v14z" fill="#7f5a10" fill-opacity=".18"/><path d="M7 15l3-3 2 2 3-4 2 2"/>` },
-  script: { stroke: '#e0794b', body: `<rect x="4" y="3" width="16" height="18" rx="2" fill="#8f4a26" fill-opacity=".18"/><path d="M10 9 8 12l2 3M14 9l2 3-2 3"/>` },
+  folder: { stroke: ICON_FOLDER_HEX, body: `<path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z" fill="${ICON_FOLDER_HEX}" fill-opacity=".16"/>` },
+  material: glyph('geometry', c => `<circle cx="12" cy="12" r="8.5" fill="${c}" fill-opacity=".2"/><path d="M7.5 9.5a5 5 0 0 1 4-2.9"/>`),
+  terrainMaterial: glyph('environment', c => `<path d="M2 19 8.5 8l4 5.6L15 10l7 9z" fill="${c}" fill-opacity=".2"/>`),
+  template: glyph('template', c => `<rect x="4" y="4" width="16" height="16" rx="2.5" fill="${c}" fill-opacity=".18"/><path d="M8 10.5h8M8 14.5h5"/>`),
+  model: glyph('geometry', c => `<path d="M12 2.5 20.5 7v10L12 21.5 3.5 17V7z" fill="${c}" fill-opacity=".18"/><path d="M3.5 7 12 11.5 20.5 7M12 11.5v10"/>`),
+  scene: glyph('template', c => `<path d="M4 19V5h16v14z" fill="${c}" fill-opacity=".18"/><path d="M7 15l3-3 2 2 3-4 2 2"/>`),
+  script: glyph('gameplay', c => `<rect x="4" y="3" width="16" height="18" rx="2" fill="${c}" fill-opacity=".18"/><path d="M10 9 8 12l2 3M14 9l2 3-2 3"/>`),
   // A blend space: two axes with sample points scattered across them.
-  animationField: { stroke: '#d47ab8', body: `<rect x="3.5" y="3.5" width="17" height="17" rx="2" fill="#8f3a70" fill-opacity=".18"/><path d="M3.5 16.5h17M8 20.5v-17" stroke-opacity=".5"/><circle cx="8" cy="16.5" r="1.5"/><circle cx="13" cy="10" r="1.5"/><circle cx="18" cy="7" r="1.5"/>` },
+  animationField: glyph('animation', c => `<rect x="3.5" y="3.5" width="17" height="17" rx="2" fill="${c}" fill-opacity=".18"/><path d="M3.5 16.5h17M8 20.5v-17" stroke-opacity=".5"/><circle cx="8" cy="16.5" r="1.5"/><circle cx="13" cy="10" r="1.5"/><circle cx="18" cy="7" r="1.5"/>`),
   // A clip: a keyframe track, with its keys marked on it.
-  animation: { stroke: '#e8c14f', body: `<rect x="3.5" y="6" width="17" height="12" rx="2" fill="#8f7018" fill-opacity=".18"/><path d="M3.5 12h17" stroke-opacity=".5"/><path d="M7 12V8.5M12 12v-2M17 12v-4" stroke-opacity=".7"/><circle cx="7" cy="8.5" r="1.4"/><circle cx="12" cy="10" r="1.4"/><circle cx="17" cy="8.5" r="1.4"/>` },
-  // A skeleton: two bones meeting at a joint, with the joints picked out. Deliberately a different hue
-  // from `animation`'s amber — a rig and the clips that play on it sit side by side in the explorer.
-  rig: { stroke: '#c9b28a', body: `<path d="M7 4.5 12 11l5-6.5" stroke-opacity=".85"/><path d="M12 11v5.5" stroke-opacity=".85"/><circle cx="7" cy="4.5" r="1.8" fill="#8a7350" fill-opacity=".5"/><circle cx="17" cy="4.5" r="1.8" fill="#8a7350" fill-opacity=".5"/><circle cx="12" cy="11" r="2.2" fill="#c9b28a" fill-opacity=".45"/><circle cx="12" cy="18.5" r="1.8" fill="#8a7350" fill-opacity=".5"/>` },
-  // A sliced atlas: the grid, with one cell picked out.
+  animation: glyph('animation', c => `<rect x="3.5" y="6" width="17" height="12" rx="2" fill="${c}" fill-opacity=".18"/><path d="M3.5 12h17" stroke-opacity=".5"/><path d="M7 12V8.5M12 12v-2M17 12v-4" stroke-opacity=".7"/><circle cx="7" cy="8.5" r="1.4"/><circle cx="12" cy="10" r="1.4"/><circle cx="17" cy="8.5" r="1.4"/>`),
+  // A skeleton: two bones meeting at a joint, with the joints picked out.
+  rig: glyph('animation', c => `<path d="M7 4.5 12 11l5-6.5" stroke-opacity=".85"/><path d="M12 11v5.5" stroke-opacity=".85"/><circle cx="7" cy="4.5" r="1.8" fill="${c}" fill-opacity=".5"/><circle cx="17" cy="4.5" r="1.8" fill="${c}" fill-opacity=".5"/><circle cx="12" cy="11" r="2.2" fill="${c}" fill-opacity=".45"/><circle cx="12" cy="18.5" r="1.8" fill="${c}" fill-opacity=".5"/>`),
   // Two linked nodes with a decision branching out of them: a state machine and a goal tree read as the
   // same shape at 24px, which is right — one asset holds either.
-  aiBrain: { stroke: '#c89ae0', body: `<circle cx="6" cy="6.5" r="3" fill="#8a5bb0" fill-opacity=".25"/><circle cx="18" cy="6.5" r="3" fill="#8a5bb0" fill-opacity=".25"/><circle cx="12" cy="18" r="3" fill="#c89ae0" fill-opacity=".45"/><path d="M8.2 8.6 10.6 15.6M15.8 8.6 13.4 15.6M9 6.5h6" stroke-opacity=".75"/>` },
-  // A state machine: three states and the transitions between them, in the animation family's pink.
-  animController: { stroke: '#e08fb8', body: `<rect x="2.5" y="4" width="7" height="5" rx="1.5" fill="#8f3a70" fill-opacity=".25"/><rect x="14.5" y="4" width="7" height="5" rx="1.5" fill="#8f3a70" fill-opacity=".25"/><rect x="8.5" y="15" width="7" height="5" rx="1.5" fill="#e08fb8" fill-opacity=".4"/><path d="M9.5 6.5h5M7 9l3.5 6M17 9l-3.5 6" stroke-opacity=".75"/>` },
-  // A bone over a half-weighted body: the mask's weights, in the rig family's tan.
-  boneMask: { stroke: '#c9b28a', body: `<circle cx="12" cy="12" r="8.5" stroke-opacity=".5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="#c9b28a" fill-opacity=".4" stroke="none"/><path d="M8 8l8 8" stroke-opacity=".9"/><circle cx="8" cy="8" r="1.6"/><circle cx="16" cy="16" r="1.6"/>` },
+  aiBrain: glyph('gameplay', c => `<circle cx="6" cy="6.5" r="3" fill="${c}" fill-opacity=".25"/><circle cx="18" cy="6.5" r="3" fill="${c}" fill-opacity=".25"/><circle cx="12" cy="18" r="3" fill="${c}" fill-opacity=".45"/><path d="M8.2 8.6 10.6 15.6M15.8 8.6 13.4 15.6M9 6.5h6" stroke-opacity=".75"/>`),
+  // A state machine: three states and the transitions between them.
+  animController: glyph('animation', c => `<rect x="2.5" y="4" width="7" height="5" rx="1.5" fill="${c}" fill-opacity=".25"/><rect x="14.5" y="4" width="7" height="5" rx="1.5" fill="${c}" fill-opacity=".25"/><rect x="8.5" y="15" width="7" height="5" rx="1.5" fill="${c}" fill-opacity=".4"/><path d="M9.5 6.5h5M7 9l3.5 6M17 9l-3.5 6" stroke-opacity=".75"/>`),
+  // A bone over a half-weighted body: the mask's weights.
+  boneMask: glyph('animation', c => `<circle cx="12" cy="12" r="8.5" stroke-opacity=".5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="${c}" fill-opacity=".4" stroke="none"/><path d="M8 8l8 8" stroke-opacity=".9"/><circle cx="8" cy="8" r="1.6"/><circle cx="16" cy="16" r="1.6"/>`),
   // A posed figure: a joint chain frozen mid-gesture.
-  pose: { stroke: '#c9b28a', body: `<circle cx="12" cy="4.5" r="2" fill="#8a7350" fill-opacity=".5"/><path d="M12 6.5v7M12 9l-5-2.5M12 9l4.5 3.5M12 13.5l-4 6.5M12 13.5l4 6" stroke-opacity=".85"/>` },
-  // Sparks rising from one point — the scene tree's ParticlesIcon, in a warm ember tint.
-  particleSystem: { stroke: '#f0a35a', body: `<circle cx="12" cy="19.5" r="1.6" fill="#f0a35a" stroke="none"/><circle cx="7" cy="11" r="1.5"/><circle cx="12" cy="7" r="1.9" fill="#a8541c" fill-opacity=".35"/><circle cx="17" cy="10.5" r="1.4"/><circle cx="9.5" cy="4" r="0.9" fill="#f0a35a" stroke="none"/><circle cx="15.5" cy="4.5" r="1" fill="#f0a35a" stroke="none"/><path d="M12 17.5 7.8 12.6M12 17.5V9.2M12 17.5l4.3-5.5" stroke-dasharray="1.6 1.6" stroke-opacity=".75"/>` },
+  pose: glyph('animation', c => `<circle cx="12" cy="4.5" r="2" fill="${c}" fill-opacity=".5"/><path d="M12 6.5v7M12 9l-5-2.5M12 9l4.5 3.5M12 13.5l-4 6.5M12 13.5l4 6" stroke-opacity=".85"/>`),
+  // Sparks rising from one point — the scene tree's ParticlesIcon.
+  particleSystem: glyph('effects', c => `<circle cx="12" cy="19.5" r="1.6" fill="${c}" stroke="none"/><circle cx="7" cy="11" r="1.5"/><circle cx="12" cy="7" r="1.9" fill="${c}" fill-opacity=".35"/><circle cx="17" cy="10.5" r="1.4"/><circle cx="9.5" cy="4" r="0.9" fill="${c}" stroke="none"/><circle cx="15.5" cy="4.5" r="1" fill="${c}" stroke="none"/><path d="M12 17.5 7.8 12.6M12 17.5V9.2M12 17.5l4.3-5.5" stroke-dasharray="1.6 1.6" stroke-opacity=".75"/>`),
   // A sequence: a film strip, the cinematic laid out over time.
-  sequence: { stroke: '#f5a95c', body: `<rect x="3" y="5" width="18" height="14" rx="2" fill="#b4621f" fill-opacity=".2"/><path d="M3 9h18M3 15h18M7.5 5v4M12 5v4M16.5 5v4M7.5 15v4M12 15v4M16.5 15v4"/>` },
-  tileset: { stroke: '#7ec8a9', body: `<rect x="3.5" y="3.5" width="17" height="17" rx="2" fill="#2f7a63" fill-opacity=".2"/><path d="M9 3.5v17M14.5 3.5v17M3.5 9h17M3.5 14.5h17" stroke-opacity=".55"/><rect x="9" y="9" width="5.5" height="5.5" fill="#7ec8a9" fill-opacity=".45" stroke="none"/>` },
+  sequence: glyph('cinematics', c => `<rect x="3" y="5" width="18" height="14" rx="2" fill="${c}" fill-opacity=".2"/><path d="M3 9h18M3 15h18M7.5 5v4M12 5v4M16.5 5v4M7.5 15v4M12 15v4M16.5 15v4"/>`),
+  // A sprite animation: three frames of a strip, the figure in them stepping forward.
+  spriteAnim: glyph('twoD', c => `<rect x="2.5" y="5.5" width="6" height="13" rx="1" fill="${c}" fill-opacity=".25"/><rect x="9" y="5.5" width="6" height="13" rx="1" fill="${c}" fill-opacity=".25"/><rect x="15.5" y="5.5" width="6" height="13" rx="1" fill="${c}" fill-opacity=".25"/><path d="M5.5 9v6M12 9l-1 6M12 12l1.5 3M18.5 9l-1.5 6M18.5 12l2 3" stroke-opacity=".85"/>`),
+  // A landscape's shape: ridges over a grid of ground, the mesh a landscape material is laid on.
+  landscapeGeometry: glyph('environment', c => `<path d="M2 17.5 7.5 9l3.5 4.5L14.5 7 22 17.5z" fill="${c}" fill-opacity=".25"/><path d="M2 20.5h20M5 17.5l-1 3M9.5 17.5l-.5 3M14.5 17.5l.5 3M19 17.5l1 3" stroke-opacity=".55"/>`),
+  // A dialogue: two speech bubbles, one answering the other.
+  dialogue: glyph('audio', c => `<path d="M3.5 5.5h10a1.5 1.5 0 0 1 1.5 1.5v5a1.5 1.5 0 0 1-1.5 1.5H8l-3 2.5v-2.5H3.5A1.5 1.5 0 0 1 2 12V7a1.5 1.5 0 0 1 1.5-1.5z" fill="${c}" fill-opacity=".3"/><path d="M17 9.5h3a1.5 1.5 0 0 1 1.5 1.5v5a1.5 1.5 0 0 1-1.5 1.5h-1v2.5l-3-2.5h-4.5a1.5 1.5 0 0 1-1.5-1.5v-1" stroke-opacity=".8"/><path d="M5.5 9.5h6" stroke-opacity=".7"/>`),
+  // A piece of music: two notes on a stave, its sections laid along it.
+  music: glyph('audio', c => `<rect x="3" y="15.5" width="18" height="4" rx="1" fill="${c}" fill-opacity=".3"/><path d="M10 13.5V5l8-1.5V12"/><circle cx="8.2" cy="13.6" r="1.9" fill="${c}" fill-opacity=".45"/><circle cx="16.2" cy="12.1" r="1.9" fill="${c}" fill-opacity=".45"/><path d="M9 15.5v4M15 15.5v4" stroke-opacity=".6"/>`),
+  // A surface: the ground, a footprint on it and the sound it makes.
+  surface: glyph('audio', c => `<rect x="3" y="16" width="18" height="4.5" rx="1" fill="${c}" fill-opacity=".35"/><path d="M8.5 5.5c1.7 0 2.6 1.7 2.6 3.7s-.9 3.3-2.6 3.3-2.6-1.4-2.6-3.3.9-3.7 2.6-3.7z" fill="${c}" fill-opacity=".3"/><path d="M14.5 7.6a3.2 3.2 0 0 1 0 3.8M17.2 6a5.8 5.8 0 0 1 0 7" stroke-opacity=".8"/>`),
+  // A face: the outline of a head, its eyes and its mouth.
+  face: glyph('animation', c => `<ellipse cx="12" cy="12" rx="7.5" ry="9" fill="${c}" fill-opacity=".2"/><circle cx="9.2" cy="10" r="1.2" fill="${c}" stroke="none"/><circle cx="14.8" cy="10" r="1.2" fill="${c}" stroke="none"/><path d="M9 14.8a3.6 3.6 0 0 0 6 0" stroke-opacity=".85"/>`),
+  // A sliced atlas: the grid, with one cell picked out.
+  tileset: glyph('twoD', c => `<rect x="3.5" y="3.5" width="17" height="17" rx="2" fill="${c}" fill-opacity=".2"/><path d="M9 3.5v17M14.5 3.5v17M3.5 9h17M3.5 14.5h17" stroke-opacity=".55"/><rect x="9" y="9" width="5.5" height="5.5" fill="${c}" fill-opacity=".45" stroke="none"/>`),
   // A raw picture: the photo frame, unadorned. Kept as the old texture glyph so an existing project's
   // image cards look like the texture cards they were.
-  image: { stroke: '#9aa4b2', body: `<rect x="3" y="4.5" width="18" height="15" rx="2" fill="#4a4a55" fill-opacity=".3"/><circle cx="8.5" cy="9.5" r="1.6" stroke="#ffd27a"/><path d="M4 17.5l5-5.5 3.5 4 3-2.5 4.5 4"/>` },
+  image: glyph('geometry', c => `<rect x="3" y="4.5" width="18" height="15" rx="2" fill="${c}" fill-opacity=".3"/><circle cx="8.5" cy="9.5" r="1.6" stroke="${c}"/><path d="M4 17.5l5-5.5 3.5 4 3-2.5 4.5 4"/>`),
   // A raw waveform: the file itself, with nothing authored about it. The audio twin of `image`.
-  audioSource: { stroke: '#9aa4b2', body: `<rect x="3" y="4.5" width="18" height="15" rx="2" fill="#4a4a55" fill-opacity=".3"/><path d="M3.5 12h1.5M7 8.5v7M10 6v12M13 9v6M16 7v10M19 10.5v3M20.5 12H21" stroke-opacity=".95"/>` },
+  audioSource: glyph('audio', c => `<rect x="3" y="4.5" width="18" height="15" rx="2" fill="${c}" fill-opacity=".3"/><path d="M3.5 12h1.5M7 8.5v7M10 6v12M13 9v6M16 7v10M19 10.5v3M20.5 12H21" stroke-opacity=".95"/>`),
   // The same waveform with a speaker in front of it — a sample is audio plus how it is played. The audio
-  // twin of `texture`, tinted to match it.
-  soundSample: { stroke: '#7fb2d9', body: `<rect x="3" y="4.5" width="18" height="15" rx="2" fill="#2f5d80" fill-opacity=".35"/><path d="M6 10v4M9 7.5v9M15 8.5v7M18 10.5v3" stroke-opacity=".55"/><path d="M11.5 9.5 13.6 7.8v8.4l-2.1-1.7h-1.2v-5z" fill="#7fb2d9" fill-opacity=".45"/><path d="M16.2 9.6a3.4 3.4 0 0 1 0 4.8" stroke="#ffd27a"/>` },
+  // twin of `texture`.
+  soundSample: glyph('audio', c => `<rect x="3" y="4.5" width="18" height="15" rx="2" fill="${c}" fill-opacity=".35"/><path d="M6 10v4M9 7.5v9M15 8.5v7M18 10.5v3" stroke-opacity=".55"/><path d="M11.5 9.5 13.6 7.8v8.4l-2.1-1.7h-1.2v-5z" fill="${c}" fill-opacity=".45"/><path d="M16.2 9.6a3.4 3.4 0 0 1 0 4.8" stroke="${c}"/>`),
   // The same frame with a sampling grid over it — a texture is an image plus how it is read.
-  texture: { stroke: '#7fb2d9', body: `<rect x="3" y="4.5" width="18" height="15" rx="2" fill="#2f5d80" fill-opacity=".35"/><path d="M9 4.5v15M15 4.5v15M3 9.5h18M3 14.5h18" stroke-opacity=".45"/><circle cx="7" cy="8" r="1.2" stroke="#ffd27a"/><path d="M3.5 17l4-4 3 3.2 2.5-2 4.5 4" stroke-opacity=".9"/>` },
+  texture: glyph('geometry', c => `<rect x="3" y="4.5" width="18" height="15" rx="2" fill="${c}" fill-opacity=".35"/><path d="M9 4.5v15M15 4.5v15M3 9.5h18M3 14.5h18" stroke-opacity=".45"/><circle cx="7" cy="8" r="1.2" stroke="${c}"/><path d="M3.5 17l4-4 3 3.2 2.5-2 4.5 4" stroke-opacity=".9"/>`),
 }
 
 const ICONS = Object.fromEntries(
@@ -873,6 +1077,21 @@ const ICONS = Object.fromEntries(
 /** Icon URL for a file-manager entry, by kind (or 'folder'). */
 export function iconFor(kind: AssetKind | 'folder'): string {
   return ICONS[kind]
+}
+
+// A material instance (utils/materialInstances.ts): a material sphere in front of the faded one it comes from.
+const MATERIAL_INSTANCE_GLYPH: Glyph = glyph('geometry', c =>
+  `<circle cx="9" cy="9" r="6.5" stroke-opacity=".45"/><circle cx="14.5" cy="14.5" r="7" fill="${c}" fill-opacity=".25"/><path d="M10.8 12.6a4 4 0 0 1 3.1-2.4"/>`)
+const MATERIAL_INSTANCE_ICON = svg(MATERIAL_INSTANCE_GLYPH)
+
+/** Icon URL for an asset at `path`: its kind's, except a material instance (`.mati`), which has its own. */
+export function iconForPath(kind: AssetKind, path: string): string {
+  return kind === 'material' && path.toLowerCase().endsWith(MATERIAL_INSTANCE_EXT) ? MATERIAL_INSTANCE_ICON : ICONS[kind]
+}
+
+/** The icon of a material instance, for the Studio's own controls (the material slot, the add menus). */
+export function materialInstanceIcon(): string {
+  return MATERIAL_INSTANCE_ICON
 }
 
 /**
@@ -934,6 +1153,8 @@ export function badgeStyles(): string {
 
   const kinds = (Object.keys(KIND_EXT) as (keyof typeof KIND_EXT)[])
     .map(kind => rule(KIND_EXT[kind], ICONS[kind]))
+  // A material instance is a material under its own extension (`$=".mat"` does not match it).
+  kinds.push(rule(MATERIAL_INSTANCE_EXT, MATERIAL_INSTANCE_ICON))
   // The byte kinds keep their real extensions, so each needs one rule per format the importer accepts.
   const images = IMAGE_EXTS.map(ext => rule(ext, ICONS.image))
   const audio = AUDIO_EXTS.map(ext => rule(ext, ICONS.audioSource))

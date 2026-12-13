@@ -3,7 +3,7 @@
  *
  * A sequence is a set of TRACKS laid out on one timeline (seconds). A track drives one thing — a bound node's
  * path, a property, the active camera — through SECTIONS: spans of time that own their keys, so moving a
- * section moves its animation with it (the video-editor model; Unreal's Sequencer works the same way).
+ * section moves its animation with it (the video-editor model).
  * Sections on one track may overlap; the later one fades over the earlier by its ease-in.
  *
  * Nodes are never named in a track. A track names a SLOT ("Camera", "Time of Day"), and the `SequenceNode`

@@ -556,7 +556,7 @@ fn depthWorldPosAt(t: vec2<i32>, d: f32) -> vec3<f32> {
     return w.xyz / w.w;
 }
 
-// Screen-space collision against last frame's opaque depth — Niagara's "Scene Depth" mode. Particles
+// Screen-space collision against last frame's opaque depth. Particles
 // off screen, or further behind the visible surface than `thickness`, pass through: depth cannot know
 // what is behind what it shows.
 fn collideDepth(pos: vec3<f32>, vel: vec3<f32>, radius: f32) -> Contact {

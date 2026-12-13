@@ -1,0 +1,68 @@
+{
+  "id": "ad9bd3ca6abbc891887dc3615527b387",
+  "name": "colormap",
+  "material": {
+    "type": "pbr",
+    "baseColor": [1, 1, 1],
+    "metallic": 0,
+    "roughness": 1,
+    "reflectance": 0.5,
+    "factorsScaleMaps": true,
+    "opacity": 1,
+    "alphaCutoff": 0,
+    "emissiveFactor": [0, 0, 0],
+    "emissiveIntensity": 1,
+    "displacementScale": 0.05,
+    "depthSpace": "world",
+    "invertHeight": false,
+    "clipSilhouette": false,
+    "textures": {
+      "baseColorTexture": "colormap.png"
+    },
+    "config": {
+      "side": "double",
+      "wireframe": false,
+      "transparent": false,
+      "castShadow": true,
+      "probeable": true
+    }
+  },
+  "textureIds": [
+    "colormap.png"
+  ],
+  "thumbnail": "",
+  "provenance": {
+    "sourceId": "cleo-prefabs",
+    "sourceName": "Shooter Core",
+    "kind": "prefab",
+    "assetId": "cleo.shooter-core/kenney-blaster-kit",
+    "name": "Blaster Kit",
+    "variant": "1.0.0",
+    "pageUrl": "https://kenney.nl/assets/blaster-kit",
+    "license": {
+      "id": "CC0-1.0",
+      "name": "CC0 1.0 Universal",
+      "url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "attributionRequired": false,
+      "commercialUse": true
+    },
+    "authors": [
+      {
+        "name": "Kenney",
+        "url": "https://kenney.nl"
+      }
+    ],
+    "downloadedAt": 1797004396580,
+    "part": "kenney-blaster-kit"
+  },
+  "prefab": {
+    "id": "cleo.shooter-core",
+    "name": "Shooter Core",
+    "version": "1.0.0",
+    "key": "ad9bd3ca6abbc891887dc3615527b387",
+    "path": "/Prefabs/Shooter Core/Models/blaster-d/colormap/colormap.mat",
+    "hash": "9452afd1",
+    "installed": "9452afd1",
+    "sourceId": "cleo-prefabs"
+  }
+}

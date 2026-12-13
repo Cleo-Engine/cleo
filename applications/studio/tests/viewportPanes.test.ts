@@ -90,9 +90,10 @@ describe('sanitizePaneState', () => {
 
 describe('panesAllowed', () => {
   const base = { editorMode: 'scene', isPlayMode: false, viewDimension: '3D' as const, isSceneReady: true };
-  it('splits only the scene mode, viewed in 3D, outside Play, once loaded', () => {
+  it('splits only the Scene and Landscape modes, viewed in 3D, outside Play, once loaded', () => {
     expect(panesAllowed(base)).toBe(true);
-    for (const editorMode of ['landscape', 'tilemap', 'ui', 'options', 'sequence', 'template', 'material', 'model'])
+    expect(panesAllowed({ ...base, editorMode: 'landscape' })).toBe(true);
+    for (const editorMode of ['tilemap', 'ui', 'options', 'sequence', 'template', 'material', 'model'])
       expect(panesAllowed({ ...base, editorMode })).toBe(false);
     expect(panesAllowed({ ...base, isPlayMode: true })).toBe(false);
     expect(panesAllowed({ ...base, viewDimension: '2D' })).toBe(false);

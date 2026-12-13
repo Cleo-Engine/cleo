@@ -1,0 +1,64 @@
+{
+  "cleo": 1,
+  "guid": "e9daa7fd0733c566f7bb7405d441c865",
+  "kind": "script",
+  "created": 1797003940620,
+  "record": {
+    "id": "e9daa7fd0733c566f7bb7405d441c865",
+    "name": "Interactable",
+    "baseType": "node",
+    "source": {
+      "$file": 1
+    },
+    "kind": "class",
+    "variables": [
+      {
+        "name": "prompt",
+        "type": {
+          "kind": "string"
+        },
+        "access": "public",
+        "default": "Use",
+        "hidden": false,
+        "attribute": {
+          "tooltip": "What the HUD says using it does ('Open', 'Read'). Empty: no prompt, and it cannot be used."
+        }
+      },
+      {
+        "name": "range",
+        "type": {
+          "kind": "number"
+        },
+        "access": "public",
+        "default": 2.5,
+        "hidden": false,
+        "attribute": {
+          "tooltip": "How close the player must be, in metres."
+        }
+      },
+      {
+        "name": "enabled",
+        "type": {
+          "kind": "boolean"
+        },
+        "access": "public",
+        "default": true,
+        "hidden": false,
+        "attribute": {
+          "tooltip": "Off: it shows no prompt and cannot be used."
+        }
+      }
+    ],
+    "reflect": 3,
+    "prefab": {
+      "id": "cleo.gameplay-core",
+      "name": "Gameplay Core",
+      "version": "1.0.0",
+      "key": "e9daa7fd0733c566f7bb7405d441c865",
+      "path": "/Prefabs/Gameplay Core/Interaction/Scripts/Interactable.script",
+      "hash": "24e92e75",
+      "installed": "24e92e75",
+      "sourceId": "cleo-prefabs"
+    }
+  }
+}

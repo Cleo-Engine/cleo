@@ -219,11 +219,13 @@ export class PhysicsWorkerCore {
         let s = 0;
         for (const [key, fraction] of this._submerged) { submerged[s++] = Math.floor(key / 1048576); submerged[s++] = key % 1048576; submerged[s++] = fraction; }
         const vehicles = this._replica.reportVehicles?.();
+        const joints = this._replica.reportJoints?.();
         return {
             kind: 'snapshot', epoch: msg.epoch, seq: msg.seq, dt: msg.dt, time: world.time,
             bodies, bodyCount, contacts, contactCount: count,
             events: Int32Array.from(this._events), submerged, stats,
             ...(vehicles ? { vehicles } : {}),
+            ...(joints ? { joints } : {}),
         };
     }
 
@@ -236,6 +238,7 @@ export class PhysicsWorkerCore {
     public static transfers(s: Snapshot): ArrayBuffer[] {
         const buffers = [s.bodies.buffer, s.contacts.buffer, s.events.buffer, s.submerged.buffer] as ArrayBuffer[];
         if (s.vehicles) buffers.push(s.vehicles.buffer as ArrayBuffer);
+        if (s.joints) buffers.push(s.joints.buffer as ArrayBuffer);
         return buffers;
     }
 

@@ -14,6 +14,10 @@
 import { terraceHeight } from 'cleo/terrain/sculpt';
 import { fractal, gradientNoise, warp, type FractalType, type Noise2 } from './noise';
 import { closest, polyline, type Point2, type Polyline } from './spline';
+import {
+  canyonCut, dunesAt, islandAt, landformNoise, mesaAt, volcanoAt,
+  type CanyonParams, type DunesParams, type IslandParams, type MesaParams, type VolcanoParams,
+} from './landforms2';
 
 export type BlendOp = 'add' | 'subtract' | 'max' | 'min' | 'multiply' | 'replace';
 
@@ -138,9 +142,17 @@ export interface CoastLayer extends LayerBase {
   seed: number;
 }
 
+/** The parametric landforms of landforms2.ts. */
+export interface VolcanoLayer extends LayerBase, VolcanoParams { kind: 'volcano' }
+export interface MesaLayer extends LayerBase, MesaParams { kind: 'mesa' }
+export interface CanyonLayer extends LayerBase, CanyonParams { kind: 'canyon' }
+export interface DunesLayer extends LayerBase, DunesParams { kind: 'dunes' }
+export interface IslandLayer extends LayerBase, IslandParams { kind: 'island' }
+
 export type WorldLayer =
   | NoiseLayer | MountainLayer | RidgeLayer | ValleyLayer | RiverLayer | RoadLayer
-  | PlateauLayer | TerraceLayer | CraterLayer | CoastLayer;
+  | PlateauLayer | TerraceLayer | CraterLayer | CoastLayer
+  | VolcanoLayer | MesaLayer | CanyonLayer | DunesLayer | IslandLayer;
 
 export type LayerKind = WorldLayer['kind'];
 
@@ -313,6 +325,47 @@ export function applyLayer(h: Float32Array, grid: Grid, layer: WorldLayer): void
       }
       return;
     }
+    case 'volcano': {
+      const n = landformNoise(grid.seed, layer.seed, 404);
+      const [cx, cy] = layer.center;
+      forFootprint(res, cx - layer.radius, cy - layer.radius, cx + layer.radius, cy + layer.radius, (i, x, y) => {
+        const v = volcanoAt(layer, n, x, y);
+        if (v !== 0) h[i] = blend('add', h[i], v, s);
+      });
+      return;
+    }
+    case 'mesa': {
+      const n = landformNoise(grid.seed, layer.seed, 505);
+      const [cx, cy] = layer.center;
+      const reach = layer.radius * (1 + layer.irregularity) + layer.falloff;
+      forFootprint(res, cx - reach, cy - reach, cx + reach, cy + reach, (i, x, y) => {
+        const v = mesaAt(layer, n, x, y);
+        if (v !== 0) h[i] = blend('add', h[i], v, s);
+      });
+      return;
+    }
+    case 'canyon': {
+      const line = splineOf(layer.points);
+      if (!line) return;
+      forLine(res, line, layer.width * 0.5, (i, d) => { h[i] = blend('subtract', h[i], canyonCut(layer, d), s); });
+      return;
+    }
+    case 'dunes': {
+      const n = landformNoise(grid.seed, layer.seed, 606);
+      for (let r = 0; r < res; r++) for (let c = 0; c < res; c++) {
+        const i = r * res + c;
+        h[i] = blend('add', h[i], dunesAt(layer, n, coord(c, res), coord(r, res)), s);
+      }
+      return;
+    }
+    case 'island': {
+      const n = landformNoise(grid.seed, layer.seed, 707);
+      for (let r = 0; r < res; r++) for (let c = 0; c < res; c++) {
+        const i = r * res + c;
+        h[i] = blend('replace', h[i], islandAt(layer, n, coord(c, res), coord(r, res), h[i]), s);
+      }
+      return;
+    }
   }
 }
 
@@ -385,6 +438,7 @@ export function sampleBilinear(h: Float32Array, res: number, x: number, y: numbe
 export const LAYER_LABELS: Record<LayerKind, string> = {
   noise: 'Noise', mountain: 'Mountain', ridge: 'Ridge', valley: 'Valley', river: 'River', road: 'Road',
   plateau: 'Plateau / cliff', terrace: 'Terraces', crater: 'Crater / lake', coast: 'Coast / beach',
+  volcano: 'Volcano', mesa: 'Mesa', canyon: 'Canyon', dunes: 'Dunes', island: 'Island',
 };
 
 /** Each kind's defaults, centred on the map (id and name are the caller's to replace). */
@@ -399,6 +453,11 @@ export const LAYER_DEFAULTS: { [K in LayerKind]: () => Extract<WorldLayer, { kin
   terrace: () => ({ ...base('terrace'), kind: 'terrace', steps: 8, sharpness: 0.6, minHeight: 0.2, maxHeight: 0.8 }),
   crater: () => ({ ...base('crater'), kind: 'crater', center: [0.3, 0.7], radius: 0.08, depth: 0.12, rim: 0.04 }),
   coast: () => ({ ...base('coast'), kind: 'coast', direction: 90, shoreline: 0.8, beach: 0.04, beachHeight: 0.015, seaLevel: 0.1, shelfDepth: 0.08, irregularity: 0.04, seed: 3 }),
+  volcano: () => ({ ...base('volcano'), kind: 'volcano', center: [0.5, 0.5], radius: 0.3, height: 0.7, sharpness: 1.6, crater: 0.12, craterDepth: 0.25, gullies: 0.5, seed: 4 }),
+  mesa: () => ({ ...base('mesa'), kind: 'mesa', center: [0.5, 0.5], radius: 0.15, height: 0.3, falloff: 0.03, steps: 3, irregularity: 0.15, seed: 5 }),
+  canyon: () => ({ ...base('canyon'), kind: 'canyon', points: [[0.1, 0.4], [0.4, 0.5], [0.6, 0.45], [0.9, 0.6]], width: 0.12, floor: 0.25, depth: 0.25, steps: 4 }),
+  dunes: () => ({ ...base('dunes'), kind: 'dunes', direction: 30, wavelength: 0.06, height: 0.04, asymmetry: 0.7, irregularity: 0.5, seed: 6 }),
+  island: () => ({ ...base('island'), kind: 'island', center: [0.5, 0.5], radius: 0.36, height: 0.3, shore: 0.05, irregularity: 0.25, seaFloor: -0.05, seed: 7 }),
 };
 
 function base(kind: LayerKind): LayerBase {

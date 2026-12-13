@@ -5,6 +5,7 @@ import { skeletonTopology, SkeletonTopology } from './skeletonTopology';
 import { humanoidRigOf, localBindRotation, localRestTranslation } from './animationRetarget';
 import { Logger } from '../core/logger';
 import { bakeClipCubicSplines } from './samplerBake';
+import { animationEndTime, timeScaleCurves, trimCurve } from './curveNodes';
 import { keyIndexAt, sampleQuat, sampleVec3 } from './samplerSample';
 import { mirrorQuat, quatAngle, reflectVec3 } from '../core/math';
 
@@ -115,9 +116,8 @@ const AXIS_INDEX: Record<MirrorAxis, number> = { x: 0, y: 1, z: 2 };
 
 /** The clip's length: the largest time any sampler reaches. Mirrors `Animator._getAnimationDuration`. */
 export function clipDuration(clip: Animation): number {
-    let max = 0;
-    for (const s of clip.samplers) if (s.input.length) max = Math.max(max, s.input[s.input.length - 1]);
-    return max;
+    // The named curves (morph weights) count too: a clip of a face alone has no sampler.
+    return animationEndTime(clip);
 }
 
 // ---------------------------------------------------------------------------
@@ -143,7 +143,7 @@ function topoOf(skin: Skin, given?: SkeletonTopology): SkeletonTopology {
  * accumulating `nodeTransforms` from the root down.
  *
  * The IBM is preferred because it is the authoritative bind — `nodeTransforms` can legitimately hold
- * frame 0 rather than the bind pose (the Mixamo case `skinWithIBM` in the retarget tests encodes), and
+ * frame 0 rather than the bind pose (the case `skinWithIBM` in the retarget tests encodes), and
  * mirroring against frame 0 would fold the first frame's pose into every other one.
  */
 const modelBindCache = new WeakMap<Skin, Map<number, mat4>>();
@@ -302,8 +302,8 @@ function mirrorFrameOf(skin: Skin, src: number, dst: number, topo: SkeletonTopol
  * the bone's parent maps to the partner's parent, which is what makes a humanoid chain work at all.
  *
  * That gives the familiar shortcut: negate two quaternion components and one translation component. It is
- * correct ONLY when the two bones' bind frames are themselves exact mirror images. Mixamo rigs very nearly
- * are; Rigify, Unreal and hand-authored FBX rigs routinely are not, because of per-side bone roll. On
+ * correct ONLY when the two bones' bind frames are themselves exact mirror images. Some generated rigs very
+ * nearly are; production and hand-authored FBX rigs routinely are not, because of per-side bone roll. On
  * those, copying the left curve onto the right starts the limb from a different rest and the whole arm
  * sits twisted — the same failure `retargetAnimation`'s bind-delta correction exists to fix.
  *
@@ -482,7 +482,7 @@ export function rootParentRotation(skin: Skin, rootNode: number, topo?: Skeleton
 
 /**
  * The uniform SCALE of the joints above `rootNode`, in the model node's local space -- what turns the
- * root bone's channel units into model units. A Mixamo rig keeps its bones in centimetres under an
+ * root bone's channel units into model units. A rig exported in centimetres keeps its bones in them under an
  * `Armature` node scaled 0.01, so a root clip's 100-unit step is ONE metre; read raw, root motion threw
  * the character a hundred times as far as the clip moves. Same chain as {@link rootParentRotation}.
  */
@@ -835,7 +835,8 @@ export function trimClip(clip: Animation, start: number, end: number, rebase = t
         channels.push({ samplerIndex: samplers.length, targetNodeIndex: ch.targetNodeIndex, targetPath: ch.targetPath });
         samplers.push({ input, output, interpolation: src.interpolation });
     }
-    return withChannels(clip, samplers, channels);
+    const trimmed = withChannels(clip, samplers, channels);
+    return clip.curves ? { ...trimmed, curves: clip.curves.map(c => trimCurve(c, a, b, shift)) } : trimmed;
 }
 
 /**
@@ -847,7 +848,7 @@ export function trimClip(clip: Animation, start: number, end: number, rebase = t
 export function timeScaleClip(clip: Animation, scale: number): Animation {
     if (!(scale > EPS) || Math.abs(scale - 1) < EPS) return clip;
     const samplers = clip.samplers.map(s => ({ input: s.input.map(t => t * scale), output: s.output.slice(), interpolation: s.interpolation }));
-    return { ...clip, samplers, channels: clip.channels.map(c => ({ ...c })) };
+    return { ...clip, samplers, channels: clip.channels.map(c => ({ ...c })), ...(clip.curves ? { curves: timeScaleCurves(clip.curves, scale) } : {}) };
 }
 
 // ---------------------------------------------------------------------------

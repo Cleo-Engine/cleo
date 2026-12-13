@@ -6,7 +6,8 @@
 //  - keys in their ORIGINAL order — `hashAsset` (utils/assetHash.ts) is key-order sensitive, and an asset
 //    must hash the same after a trip through a file;
 //  - every value means what `JSON.stringify` makes of it (undefined and functions dropped, NaN/Infinity ->
-//    null, `toJSON` honoured), checked by the property `JSON.stringify(JSON.parse(text)) === JSON.stringify(x)`.
+//    null, `toJSON` honoured), checked by the property `JSON.stringify(JSON.parse(text)) === JSON.stringify(x)`,
+//    except a typed array, which is written as the array of its numbers rather than an object of indices.
 //
 // Pure; runs in the worker.
 
@@ -16,7 +17,9 @@ const isFlatLeaf = (v: unknown): boolean => v === null || typeof v === 'number' 
 export function toJsonText(value: unknown): string {
   // Normalising through JSON first gives `JSON.stringify`'s exact semantics for free (toJSON, dropped
   // undefined, NaN -> null, a Map -> {}), so the printer below only ever sees plain JSON values.
-  const plain = JSON.parse(JSON.stringify(value) ?? 'null')
+  // A typed array the payload packer left in place (one it does not know the key of: inside a copy's diff, say)
+  // is written as the numbers it holds; JSON.stringify alone would make an object of indices out of it.
+  const plain = JSON.parse(JSON.stringify(value, (_key, v) => ArrayBuffer.isView(v) && !(v instanceof DataView) ? Array.from(v as unknown as ArrayLike<number>) : v) ?? 'null')
   const out: string[] = []
   write(plain, '', out)
   out.push('\n')

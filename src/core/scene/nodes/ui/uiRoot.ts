@@ -1,8 +1,27 @@
-import { clamp } from "../../../math";
-import { UIRect, UIScaleMode, UISpace, copyRect, edgeClamp, projectToScreen, quadHomography, rectsEqual, rootScale, setRect, worldUIScale } from "../../../uiLayout";
+import { clamp, quadFromCornersInto, unprojectScreenInto } from "../../../math";
+import { UIRect, UIScaleMode, UISpace, copyRect, edgeClamp, projectToScreen, quadHomography, rectOffscreen, rectsEqual, rootScale, setRect, worldUIScale } from "../../../uiLayout";
 import { mat4, vec3 } from "gl-matrix";
 import { Node } from "../node";
 import { UINode, emptyRect, numTuple } from "./uiNode";
+import { SCREEN_DEFAULTS, type UIScreenOptions } from "./uiScreens";
+import { createComposite, disposeComposite, type UIComposite } from "./uiComposite";
+
+/**
+ * What the screen keeps out of a game's way, left, top, right and bottom, in CSS pixels: a phone's notch and home bar,
+ * a TV's overscan. The page hosting the game reports it (the published player reads the browser's safe-area insets;
+ * Studio's UI mode, its device frame's); a screen Canvas with `respectSafeArea` lays out inside it.
+ */
+const safeArea: [number, number, number, number] = [0, 0, 0, 0];
+export function setUISafeArea(left: number, top: number, right: number, bottom: number): void {
+    safeArea[0] = Math.max(0, left || 0); safeArea[1] = Math.max(0, top || 0);
+    safeArea[2] = Math.max(0, right || 0); safeArea[3] = Math.max(0, bottom || 0);
+}
+export function uiSafeArea(): readonly [number, number, number, number] { return safeArea; }
+
+/** The player's UI scale (an accessibility setting, `UI.scale`): every screen Canvas's scale times it. */
+let globalScale = 1;
+export function setUIScale(scale: number): void { globalScale = Number.isFinite(scale) && scale > 0 ? Math.min(4, Math.max(0.25, scale)) : 1; }
+export function uiScaleSetting(): number { return globalScale; }
 
 /**
  * The UI root: the bridge between the scene and a screen (or world) rectangle.
@@ -23,6 +42,21 @@ export class UIRootNode extends UINode {
     private _billboard: boolean = true;
     private _clampToScreen: boolean = false;
     private _hideBehindCamera: boolean = true;
+    private _depthComposite: boolean = false;
+    /** Its picture in the frame, while the page draws it there (see {@link depthComposite}). Never saved. */
+    private _composite: UIComposite | null = null;
+    private _focusWrap: boolean = false;
+    private _respectSafeArea: boolean = false;
+    // How it behaves open as a screen (UI.screens.push): see UIScreenOptions.
+    private _pausesGame: boolean = SCREEN_DEFAULTS.pausesGame;
+    private _blocksGameInput: boolean = SCREEN_DEFAULTS.blocksGameInput;
+    private _freesCursor: boolean = SCREEN_DEFAULTS.freesCursor;
+    private _blocksBelow: boolean = SCREEN_DEFAULTS.blocksBelow;
+    private _closeOnCancel: boolean = SCREEN_DEFAULTS.closeOnCancel;
+    private _initialFocus: string = SCREEN_DEFAULTS.initialFocus;
+    // Its place in the screen stack, set by the stack: never saved.
+    private _screenOrder: number = 0;
+    private _blocksPointer: boolean = false;
 
     /** Root scale applied by the DOM as a single `transform: scale()`. */
     private _scaleFactor: number = 1;
@@ -35,6 +69,10 @@ export class UIRootNode extends UINode {
     private _prevOriginX: number = NaN;
     private _prevOriginY: number = NaN;
     private _prevScaleFactor: number = NaN;
+    private _prevPlaneMatrix: number[] | null = null;
+    /** Scratch rects for the on-screen test, reused so the solve allocates nothing per frame. */
+    private readonly _drawnBounds: UIRect = emptyRect();
+    private readonly _viewportBounds: UIRect = emptyRect();
 
     constructor(name: string = 'UI', space: UISpace = 'screen', id?: string) {
         super(name, 'uiRoot', id);
@@ -68,12 +106,97 @@ export class UIRootNode extends UINode {
     public set minScale(v: number) { const p = this._minScale; this._minScale = Math.max(0, v); this._touch(); this._notifyChange('component', 'minScale', p, this._minScale); }
     public get maxScale(): number { return this._maxScale; }
     public set maxScale(v: number) { const p = this._maxScale; this._maxScale = Math.max(0, v); this._touch(); this._notifyChange('component', 'maxScale', p, this._maxScale); }
+    /**
+     * Whether the arrow keys and pad wrap round inside this root's menu: Down from the last button comes back to the
+     * first. Off, the focus stays at the edge. Tab always wraps.
+     */
+    public get focusWrap(): boolean { return this._focusWrap; }
+    public set focusWrap(v: boolean) { const p = this._focusWrap; this._focusWrap = !!v; this._touch(); this._notifyChange('component', 'focusWrap', p, this._focusWrap); }
+    /** A screen Canvas lays out inside the screen's safe area (a phone's notch, a TV's overscan), not under it. */
+    public get respectSafeArea(): boolean { return this._respectSafeArea; }
+    public set respectSafeArea(v: boolean) { const p = this._respectSafeArea; this._respectSafeArea = !!v; this._touch(); this._notifyChange('component', 'respectSafeArea', p, this._respectSafeArea); }
+    /** Opened as a screen, it pauses the game until it closes (UI.screens.push). */
+    public get pausesGame(): boolean { return this._pausesGame; }
+    public set pausesGame(v: boolean) { const p = this._pausesGame; this._pausesGame = !!v; this._touch(); this._notifyChange('component', 'pausesGame', p, this._pausesGame); }
+    /** Opened as a screen, it turns the game's own input maps off (all but `UI`) until it closes. */
+    public get blocksGameInput(): boolean { return this._blocksGameInput; }
+    public set blocksGameInput(v: boolean) { const p = this._blocksGameInput; this._blocksGameInput = !!v; this._touch(); this._notifyChange('component', 'blocksGameInput', p, this._blocksGameInput); }
+    /** Opened as a screen, it frees the mouse until it closes, then captures it again if it was. */
+    public get freesCursor(): boolean { return this._freesCursor; }
+    public set freesCursor(v: boolean) { const p = this._freesCursor; this._freesCursor = !!v; this._touch(); this._notifyChange('component', 'freesCursor', p, this._freesCursor); }
+    /** Opened as a screen, it takes every click over it (nothing below is clicked) and hides the touch controls. */
+    public get blocksBelow(): boolean { return this._blocksBelow; }
+    public set blocksBelow(v: boolean) { const p = this._blocksBelow; this._blocksBelow = !!v; this._touch(); this._notifyChange('component', 'blocksBelow', p, this._blocksBelow); }
+    /** Opened as a screen, the UI map's Cancel closes it, unless a `ui:Cancel` listener cancels the event. */
+    public get closeOnCancel(): boolean { return this._closeOnCancel; }
+    public set closeOnCancel(v: boolean) { const p = this._closeOnCancel; this._closeOnCancel = !!v; this._touch(); this._notifyChange('component', 'closeOnCancel', p, this._closeOnCancel); }
+    /** Opened as a screen, the element (by name) that takes the focus; empty: the first one that can. */
+    public get initialFocus(): string { return this._initialFocus; }
+    public set initialFocus(v: string) { const p = this._initialFocus; this._initialFocus = String(v ?? '').trim(); this._touch(); this._notifyChange('component', 'initialFocus', p, this._initialFocus); }
+
+    /** Its screen settings, as UI.screens.push reads them. */
+    public get screenOptions(): Required<UIScreenOptions> {
+        return {
+            pausesGame: this._pausesGame, blocksGameInput: this._blocksGameInput, freesCursor: this._freesCursor,
+            blocksBelow: this._blocksBelow, closeOnCancel: this._closeOnCancel, initialFocus: this._initialFocus,
+        };
+    }
+
+    /** Its place in the open screens, 1 at the bottom; 0 while it is not open as a screen. The DOM draws higher on top. */
+    public get screenOrder(): number { return this._screenOrder; }
+    /** Open as a screen that takes every click over it: its whole rect takes the pointer, so nothing below is clicked. */
+    public get blocksPointer(): boolean { return this._blocksPointer; }
+
+    /** @internal Set by the screen stack only (src/modules/gameUi/screens.ts). */
+    public _setScreenState(order: number, blocksPointer: boolean): void {
+        if (order === this._screenOrder && blocksPointer === this._blocksPointer) return;
+        this._screenOrder = order;
+        this._blocksPointer = blocksPointer;
+        this._touch();
+    }
+
     public get billboard(): boolean { return this._billboard; }
     public set billboard(v: boolean) { const p = this._billboard; this._billboard = v; this._touch(); this._notifyChange('component', 'billboard', p, v); }
     public get clampToScreen(): boolean { return this._clampToScreen; }
     public set clampToScreen(v: boolean) { const p = this._clampToScreen; this._clampToScreen = v; this._touch(); this._notifyChange('component', 'clampToScreen', p, v); }
     public get hideBehindCamera(): boolean { return this._hideBehindCamera; }
     public set hideBehindCamera(v: boolean) { const p = this._hideBehindCamera; this._hideBehindCamera = v; this._touch(); this._notifyChange('component', 'hideBehindCamera', p, v); }
+
+    /**
+     * World UI: drawn INTO the frame while the game runs, so what stands in front of it hides it (a nameplate behind a
+     * wall), rather than over everything. Needs a page that can draw its own elements (Chromium's HTML-in-Canvas: the
+     * desktop app turns it on); elsewhere, and with Clamp to screen, it draws over the frame as before. In Studio's
+     * editor it is drawn over the view, to select and edit.
+     */
+    public get depthComposite(): boolean { return this._depthComposite; }
+    public set depthComposite(v: boolean) {
+        const p = this._depthComposite;
+        this._depthComposite = !!v;
+        if (!this.wantsComposite) this._endComposite();
+        this._touch();
+        this._notifyChange('component', 'depthComposite', p, this._depthComposite);
+    }
+    /** It asks to be drawn into the frame: world space, {@link depthComposite} on, not clamped to the screen. */
+    public get wantsComposite(): boolean { return this._space === 'world' && this._depthComposite && !this._clampToScreen; }
+    /** It is drawn into the frame now: the page drew its picture, which the frame shows in its place. */
+    public get composited(): boolean { return this._composite !== null; }
+
+    /**
+     * @internal The UI layer's picture of this panel (its elements drawn into a canvas): shown in the frame from now on,
+     * in place of the elements, which the layer keeps on the page unseen for the pointer and the focus.
+     */
+    public _uploadComposite(source: TexImageSource, width: number, height: number): void {
+        if (!this.wantsComposite || !this._scene || width <= 0 || height <= 0) return;
+        this._composite ??= createComposite(this);
+        this._composite.texture.uploadSource(source, width, height);
+    }
+
+    /** @internal Draw over the frame again: the page stopped drawing it, or the panel no longer asks to be drawn in. */
+    public _endComposite(): void {
+        if (!this._composite) return;
+        disposeComposite(this._composite);
+        this._composite = null;
+    }
 
     /** The scale the DOM layer applies to this root's element. */
     public get scaleFactor(): number { return this._scaleFactor; }
@@ -99,8 +222,77 @@ export class UIRootNode extends UINode {
     public get planeMatrix(): number[] | null { return this._planeMatrix; }
 
     /**
-     * Resolve this root and its whole subtree. Called by the scene's UI pass, not by {@link solveUI}: a
-     * root's rect comes from the viewport or a projection, never from a parent rect.
+     * World roots, and screen roots with no root above them, are solved by the scene's pass through
+     * {@link solveRoot}. A screen root nested in other UI is solved by its parent's walk instead: it fills
+     * the parent's rect and inherits the parent's scale, so its own scale mode does not apply.
+     */
+    public get isTopLevelRoot(): boolean {
+        if (this._space === 'world') return true;
+        for (let n = this.parent; n; n = n.parent) if (n instanceof UIRootNode) return false;
+        return true;
+    }
+
+    /** @internal A nested screen root fills its parent; it has no anchors of its own to solve. */
+    protected _solveOwnRect(parentRect: UIRect): void {
+        copyRect(this._rect, parentRect);
+    }
+
+    public solveUI(
+        parentRect: UIRect,
+        parentClip: UIRect,
+        parentOpacity: number,
+        parentVisible: boolean,
+        parentOnScreen: boolean,
+        origin: { x: number, y: number },
+        scale: number,
+    ): void {
+        super.solveUI(parentRect, parentClip, parentOpacity, parentVisible, parentOnScreen, origin, scale);
+        this._adoptParentSpace(scale);
+    }
+
+    public solveUIAt(
+        rect: UIRect,
+        containerRect: UIRect,
+        parentClip: UIRect,
+        parentOpacity: number,
+        parentVisible: boolean,
+        parentOnScreen: boolean,
+        origin: { x: number, y: number },
+        scale: number,
+    ): void {
+        super.solveUIAt(rect, containerRect, parentClip, parentOpacity, parentVisible, parentOnScreen, origin, scale);
+        this._adoptParentSpace(scale);
+    }
+
+    public solveUIInSlot(
+        slot: UIRect,
+        stackRect: UIRect,
+        parentClip: UIRect,
+        parentOpacity: number,
+        parentVisible: boolean,
+        parentOnScreen: boolean,
+        origin: { x: number, y: number },
+        scale: number,
+        horizontal: boolean,
+        align: 'start' | 'center' | 'end' | 'stretch',
+    ): void {
+        super.solveUIInSlot(slot, stackRect, parentClip, parentOpacity, parentVisible, parentOnScreen,
+            origin, scale, horizontal, align);
+        this._adoptParentSpace(scale);
+    }
+
+    /** A nested root's readouts describe where its parent's walk put it. */
+    private _adoptParentSpace(scale: number): void {
+        this._scaleFactor = scale;
+        this._origin.x = this._screenRect.x;
+        this._origin.y = this._screenRect.y;
+        this._planeMatrix = null;
+        this._offscreen = false;
+    }
+
+    /**
+     * Resolve this root and its whole subtree. Called by the scene's UI pass for a top-level root (see
+     * {@link isTopLevelRoot}): its rect comes from the viewport or a projection, never from a parent rect.
      *
      * @param viewProj `projection * view` for the active camera, or null when there is no camera — world
      *                 roots then do not resolve.
@@ -134,29 +326,37 @@ export class UIRootNode extends UINode {
         if (!rectsEqual(this._prevRootRect, this._rect)
             || this._origin.x !== this._prevOriginX
             || this._origin.y !== this._prevOriginY
-            || this._scaleFactor !== this._prevScaleFactor) {
+            || this._scaleFactor !== this._prevScaleFactor
+            || !samePlane(this._planeMatrix, this._prevPlaneMatrix)) {
             this._layoutVersion++;
         }
         this._prevOriginX = this._origin.x;
         this._prevOriginY = this._origin.y;
         this._prevScaleFactor = this._scaleFactor;
+        // quadHomography returns a fresh array each frame, so the comparison above is by value.
+        this._prevPlaneMatrix = this._planeMatrix;
 
+        if (this._composite) this._placeComposite(viewProj, viewportWidth, viewportHeight);
         this._solveChildren(this._origin, this._scaleFactor);
     }
 
     private _solveScreenRoot(viewportWidth: number, viewportHeight: number, dpr: number): void {
+        // Inside the safe area when asked: the rect is what is left of the viewport, its origin the area's corner.
+        const [l, t, r, b] = this._respectSafeArea ? safeArea : NO_INSETS;
+        const width = Math.max(0, viewportWidth - l - r), height = Math.max(0, viewportHeight - t - b);
         this._scaleFactor = rootScale(
-            this._scaleMode, viewportWidth, viewportHeight,
+            this._scaleMode, width, height,
             this._referenceResolution[0], this._referenceResolution[1],
-            this._matchWidthOrHeight, dpr, this._referenceDpr);
+            this._matchWidthOrHeight, dpr, this._referenceDpr) * globalScale;
 
         // The root's rect is the viewport expressed in reference units, so every descendant lays out in
         // those units and the DOM applies one scale at the top.
         const s = this._scaleFactor > 0 ? this._scaleFactor : 1;
-        setRect(this._rect, 0, 0, viewportWidth / s, viewportHeight / s);
-        this._origin.x = 0;
-        this._origin.y = 0;
-        this._onScreen = true;
+        setRect(this._rect, 0, 0, width / s, height / s);
+        this._origin.x = l;
+        this._origin.y = t;
+        // A collapsed host (a hidden panel, a minimised window) shows nothing.
+        this._onScreen = viewportWidth > 0 && viewportHeight > 0;
     }
 
     private _solveWorldRoot(
@@ -209,8 +409,16 @@ export class UIRootNode extends UINode {
         // A clamped label stays ON screen even when the anchor is behind the camera, so hideBehindCamera
         // does not apply to one.
         this._onScreen = p.inFront || this._clampToScreen || !this._hideBehindCamera;
+        setRect(this._viewportBounds, 0, 0, viewportWidth, viewportHeight);
 
-        if (!this._billboard) this._solvePlaneMatrix(viewProj, viewportWidth, viewportHeight);
+        if (!this._billboard) { this._solvePlaneMatrix(viewProj, viewportWidth, viewportHeight); return; }
+
+        // Off the edge of the viewport: nothing of it is drawn. A clamped label is pinned inside, so it
+        // never is.
+        if (this._onScreen && !this._clampToScreen) {
+            setRect(this._drawnBounds, ox, oy, w, h);
+            if (rectOffscreen(this._drawnBounds, this._viewportBounds)) this._onScreen = false;
+        }
     }
 
     /**
@@ -241,9 +449,58 @@ export class UIRootNode extends UINode {
 
         this._planeMatrix = quadHomography(corners, w, h);
         // A quad with a corner behind the camera has no valid 2D image; treat it as offscreen.
-        if (!this._planeMatrix) this._onScreen = false;
+        if (!this._planeMatrix) { this._onScreen = false; return; }
+
+        // The drawn quad is the projected corners' bounds; all of it past an edge shows nothing.
+        let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+        for (const c of corners) {
+            if (!c) continue;
+            if (c[0] < minX) minX = c[0];
+            if (c[0] > maxX) maxX = c[0];
+            if (c[1] < minY) minY = c[1];
+            if (c[1] > maxY) maxY = c[1];
+        }
+        setRect(this._drawnBounds, minX, minY, maxX - minX, maxY - minY);
+        if (rectOffscreen(this._drawnBounds, this._viewportBounds)) this._onScreen = false;
     }
 
+    /**
+     * Lay the composite's quad over exactly what the panel shows: a flat panel on its own plane in the world; a
+     * billboard over its rectangle on the screen, at the depth of the point it labels, so the world in front of that
+     * point hides it.
+     */
+    private _placeComposite(viewProj: mat4 | null, viewportWidth: number, viewportHeight: number): void {
+        const composite = this._composite!;
+        const sprite = composite.sprite;
+        const show = !!viewProj && this._visible && this._onScreen && this._scaleFactor > 0 && this.wantsComposite;
+        if (show) {
+            const w = this._rect.width, h = this._rect.height;
+            if (!this._billboard) {
+                const world = this.worldTransform;
+                const s = this._referenceDistance > 0 ? 1 / this._referenceDistance : 1;
+                const corner = (cx: number, cy: number, out: vec3) =>
+                    vec3.transformMat4(out, vec3.set(out, (cx - this._pivot[0] * w) * s, -(cy - this._pivot[1] * h) * s, 0), world);
+                quadFromCornersInto(sprite.quad, corner(0, 0, _tl), corner(w, 0, _tr), corner(0, h, _bl));
+            } else {
+                const anchorNode = this._uiTargetId ? this._scene?.getNodeById(this._uiTargetId) ?? null : null;
+                const p = anchorNode ? anchorNode.worldPosition : this.worldPosition;
+                const cz = viewProj![2] * p[0] + viewProj![6] * p[1] + viewProj![10] * p[2] + viewProj![14];
+                const cw = viewProj![3] * p[0] + viewProj![7] * p[1] + viewProj![11] * p[2] + viewProj![15];
+                const ndcZ = cz / cw;
+                const sw = w * this._scaleFactor, sh = h * this._scaleFactor;
+                const ox = this._origin.x, oy = this._origin.y;
+                mat4.invert(_invViewProj, viewProj!);
+                const ok = unprojectScreenInto(_tl, _invViewProj, ox, oy, ndcZ, viewportWidth, viewportHeight)
+                    && unprojectScreenInto(_tr, _invViewProj, ox + sw, oy, ndcZ, viewportWidth, viewportHeight)
+                    && unprojectScreenInto(_bl, _invViewProj, ox, oy + sh, ndcZ, viewportWidth, viewportHeight);
+                if (ok) quadFromCornersInto(sprite.quad, _tl, _tr, _bl);
+            }
+            sprite.opacity = clamp(this._opacity, 0, 1);
+        }
+        if (sprite.visible !== show) sprite.visible = show;
+    }
+
+    /** @internal */
     protected _serializeUIPayload(): any {
         return {
             space: this._space,
@@ -258,9 +515,23 @@ export class UIRootNode extends UINode {
             billboard: this._billboard,
             clampToScreen: this._clampToScreen,
             hideBehindCamera: this._hideBehindCamera,
+            ...(this._depthComposite ? { depthComposite: true } : {}),
+            ...(this._focusWrap ? { focusWrap: true } : {}),
+            ...(this._respectSafeArea ? { respectSafeArea: true } : {}),
+            ...this._serializeScreen(),
         };
     }
 
+    /** The `screen` block: only what differs from the defaults, so a HUD carries nothing. */
+    private _serializeScreen(): { screen?: UIScreenOptions } {
+        const screen: Record<string, unknown> = {};
+        const own = this.screenOptions;
+        for (const key of Object.keys(SCREEN_DEFAULTS) as (keyof UIScreenOptions)[])
+            if (own[key] !== SCREEN_DEFAULTS[key]) screen[key] = own[key];
+        return Object.keys(screen).length > 0 ? { screen: screen as UIScreenOptions } : {};
+    }
+
+    /** @internal */
     protected _parsePayload(ui: any): void {
         if (ui.space === 'world' || ui.space === 'screen') this._space = ui.space;
         this._referenceResolution = numTuple(ui.referenceResolution, this._referenceResolution);
@@ -275,9 +546,33 @@ export class UIRootNode extends UINode {
         if (typeof ui.billboard === 'boolean') this._billboard = ui.billboard;
         if (typeof ui.clampToScreen === 'boolean') this._clampToScreen = ui.clampToScreen;
         if (typeof ui.hideBehindCamera === 'boolean') this._hideBehindCamera = ui.hideBehindCamera;
+        this._depthComposite = ui.depthComposite === true;
+        this._focusWrap = ui.focusWrap === true;
+        this._respectSafeArea = ui.respectSafeArea === true;
+        const screen = ui.screen && typeof ui.screen === 'object' ? ui.screen : {};
+        const flag = (v: unknown, fallback: boolean) => typeof v === 'boolean' ? v : fallback;
+        this._pausesGame = flag(screen.pausesGame, SCREEN_DEFAULTS.pausesGame);
+        this._blocksGameInput = flag(screen.blocksGameInput, SCREEN_DEFAULTS.blocksGameInput);
+        this._freesCursor = flag(screen.freesCursor, SCREEN_DEFAULTS.freesCursor);
+        this._blocksBelow = flag(screen.blocksBelow, SCREEN_DEFAULTS.blocksBelow);
+        this._closeOnCancel = flag(screen.closeOnCancel, SCREEN_DEFAULTS.closeOnCancel);
+        this._initialFocus = typeof screen.initialFocus === 'string' ? screen.initialFocus.trim() : SCREEN_DEFAULTS.initialFocus;
     }
 
     public static parse(parent: Node, json: any): void {
         UINode._parseUI(new UIRootNode(json.name, 'screen', json.id), parent, json);
     }
+}
+
+const NO_INSETS: readonly [number, number, number, number] = [0, 0, 0, 0];
+/** Scratch for placing a composite: reused, so the solve allocates nothing per frame. */
+const _tl = vec3.create(), _tr = vec3.create(), _bl = vec3.create();
+const _invViewProj = mat4.create();
+
+/** Whether two plane matrices place the quad identically (both absent counts as the same). */
+function samePlane(a: number[] | null, b: number[] | null): boolean {
+    if (a === b) return true;
+    if (!a || !b || a.length !== b.length) return false;
+    for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
+    return true;
 }

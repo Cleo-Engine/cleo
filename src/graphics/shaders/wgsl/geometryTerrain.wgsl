@@ -13,6 +13,8 @@ struct GBuffer {
     @location(0) albedoMetallic: vec4<f32>,    // rgb = albedo, a = metallic
     @location(1) normalRoughness: vec4<f32>,   // rg = oct normal, b = reflectance, a = roughness
     @location(2) emissiveAO: vec4<f32>,        // rgb = emissive, a = ambient occlusion
+    // The material's lighting extras (render/gBufferLayout.ts): r = extras-table slot / 255, 0 = none.
+    @location(3) gExtras: vec4<f32>,
 };
 
 @fragment
@@ -23,6 +25,7 @@ fn fs_main(in: VertexOutput) -> GBuffer {
     applyTerrainWeather(&surface, in.fragPos, tbn);
 
     var out: GBuffer;
+    out.gExtras = vec4<f32>(0.0);
     // No height-field self-shadow to fold in any more: it belonged to the parallax march, which the layer
     // stack retired (it was already switched off by TERRAIN_RELIEF_ENABLED).
     out.albedoMetallic = vec4<f32>(surface.albedo, surface.metallic);

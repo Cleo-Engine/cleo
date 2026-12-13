@@ -22,12 +22,20 @@ interface MonacoPalette {
   string: string;
   number: string;
   comment: string;
-  func: string;
   type: string;
   operator: string;
   variable: string;
   /** `@attribute`, `@onAction(...)`: the script decorators (the `annotation` token, monacoSetup.ts). */
   decorator: string;
+  /** Semantic colours (semanticTokens.ts): what the engine declares apart from what the script does. */
+  semantic: {
+    engineType: string;
+    ownType: string;
+    engineFunc: string;
+    ownFunc: string;
+    /** An engine property, enum member or constant: `this.position`, `Game`. */
+    engineValue: string;
+  };
 }
 
 function darkPalette(): MonacoPalette {
@@ -60,12 +68,14 @@ function darkPalette(): MonacoPalette {
     string: 'e3a869',
     number: '9980ff',
     comment: hex('--text-dim'),
-    func: hex('--warning'),
     type: '4ec9b0',
     operator: hex('--text-muted'),
     variable: hex('--text'),
     // A rose of its own: apart from the indigo keywords, violet numbers and amber functions.
     decorator: 'e48fc7',
+    // Engine names take the strong hues (teal types, amber calls, cyan values); the script's own the
+    // quieter ones Dark+ gives every name, so a glance tells `this.position` from `this.speed`.
+    semantic: { engineType: '4ec9b0', ownType: 'a6da95', engineFunc: hex('--warning'), ownFunc: 'dcdcaa', engineValue: '66d9ef' },
   };
 }
 
@@ -98,11 +108,11 @@ function lightPalette(): MonacoPalette {
     string: 'a24a12',
     number: '5b21b6',
     comment: '6b7280',
-    func: '8a6d00',
     type: '0f766e',
     operator: '6b7280',
     variable: '1f2430',
     decorator: 'b3307a',
+    semantic: { engineType: '0f766e', ownType: '3a7d1c', engineFunc: '9a6700', ownFunc: '795e26', engineValue: '0369a1' },
   };
 }
 
@@ -121,10 +131,41 @@ function toThemeData(p: MonacoPalette, base: 'vs' | 'vs-dark'): Monaco.editor.IS
       { token: 'type.identifier', foreground: p.type },
       { token: 'delimiter', foreground: p.operator },
       { token: 'operator', foreground: p.operator },
-      { token: 'function', foreground: p.func },
       { token: 'annotation', foreground: p.decorator },
+      ...semanticRules(p),
     ],
   };
+}
+
+/**
+ * Rules for the semantic token types (cleoTsAnalysis.ts TOKEN_TYPES). Monaco matches `type.modifier…` against
+ * them by dotted prefix, `engine` being the first modifier, so `method.engine.static` finds `method.engine`.
+ * Every type gets a rule: an unmatched semantic token would fall to the editor's plain foreground, not the
+ * grammar's colour.
+ */
+function semanticRules(p: MonacoPalette): Monaco.editor.ITokenThemeRule[] {
+  const s = p.semantic;
+  const rules: Monaco.editor.ITokenThemeRule[] = [];
+  for (const t of ['class', 'interface', 'enum', 'type', 'namespace']) {
+    rules.push({ token: t, foreground: s.ownType }, { token: `${t}.engine`, foreground: s.engineType });
+  }
+  rules.push(
+    { token: 'typeParameter', foreground: s.ownType, fontStyle: 'italic' },
+    { token: 'function', foreground: s.ownFunc },
+    { token: 'function.engine', foreground: s.engineFunc },
+    { token: 'method', foreground: s.ownFunc },
+    { token: 'method.engine', foreground: s.engineFunc },
+    // A handler the engine calls (onStart, onUpdate): its call colour, bold, wherever it is written.
+    { token: 'lifecycle', foreground: s.engineFunc, fontStyle: 'bold' },
+    { token: 'property', foreground: p.variable },
+    { token: 'property.engine', foreground: s.engineValue },
+    { token: 'enumMember', foreground: s.engineValue },
+    { token: 'variable', foreground: p.variable },
+    { token: 'variable.engine', foreground: s.engineValue },
+    { token: 'parameter', foreground: p.variable, fontStyle: 'italic' },
+    { token: 'decorator', foreground: p.decorator },
+  );
+  return rules;
 }
 
 let defined = false;

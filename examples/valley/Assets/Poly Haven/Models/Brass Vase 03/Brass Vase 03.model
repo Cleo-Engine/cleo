@@ -12,7 +12,7 @@
     "variables": {
       "__materialId": {
         "type": "string",
-        "value": "0a55a9956a618786e05f28d1976f9edd",
+        "value": "8a78b2ae4249451fd3dcb6d846627b17",
         "access": "public"
       }
     },
@@ -87,7 +87,7 @@
     "brass_vase_03_nor_gl_1k.jpg"
   ],
   "materialIds": [
-    "0a55a9956a618786e05f28d1976f9edd"
+    "8a78b2ae4249451fd3dcb6d846627b17"
   ],
   "thumbnail": "",
   "provenance": {

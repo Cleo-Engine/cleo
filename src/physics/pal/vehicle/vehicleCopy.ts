@@ -1,4 +1,4 @@
-import type { BodyHandle, Out } from '../types';
+import type { BodyHandle, JointHandle, Out } from '../types';
 import type { NormalizedVehicle, VehicleHandle, VehicleInput, VehicleRecord } from './vehicleDesc';
 import { VH_WHEELS, vehicleStateSize } from './vehicleState';
 
@@ -12,7 +12,8 @@ export interface CopiedVehicles {
     vehicleRecords(): IterableIterator<[number, VehicleRecord]>;
     /** The input last set on a vehicle. */
     vehicleInputOf(v: VehicleHandle): VehicleInput;
-    createVehicleFromRecord(chassis: BodyHandle, vehicle: NormalizedVehicle): VehicleHandle;
+    /** `wheels`: physical wheels' bodies and joints (VehicleDesc.wheelBodies), in this world. */
+    createVehicleFromRecord(chassis: BodyHandle, vehicle: NormalizedVehicle, wheels?: { bodies: readonly BodyHandle[]; joints: readonly JointHandle[] }): VehicleHandle;
     destroyVehicle(v: VehicleHandle): void;
     setVehicleInput(v: VehicleHandle, input: VehicleInput): void;
     readVehicle(v: VehicleHandle, out: Out): void;
@@ -46,7 +47,8 @@ export function copyState(state: readonly number[], out: Out): void {
 /** A frame's vehicle changes, in a mirror's diff. */
 export interface VehicleChanges {
     removes: number[];
-    adds: { id: number; chassis: number; vehicle: NormalizedVehicle }[];
+    /** `wheels`: physical wheels, their bodies by slot and their joints by the main thread's handle. */
+    adds: { id: number; chassis: number; vehicle: NormalizedVehicle; wheels?: { bodies: number[]; joints: number[] } }[];
     /** Every vehicle's input: [id, forward, right, brake, handBrake] per vehicle. */
     inputs: Float64Array;
 }
@@ -65,8 +67,15 @@ export class VehicleMirror {
         for (const [id, record] of this._world.vehicleRecords()) {
             const slot = this._slotOf(record.chassis);
             if (slot === undefined) continue;
+            // Physical wheels go with their bodies (and their joints, which go once both bodies have slots).
+            let wheels: { bodies: number[]; joints: number[] } | undefined;
+            if (record.wheels) {
+                const bodies = record.wheels.bodies.map(h => this._slotOf(h));
+                if (bodies.some(b => b === undefined)) continue;
+                wheels = { bodies: bodies as number[], joints: record.wheels.joints.map(j => j as number) };
+            }
             live.add(id);
-            if (!this._sent.has(id)) { this._sent.add(id); adds.push({ id, chassis: slot, vehicle: record.vehicle }); }
+            if (!this._sent.has(id)) { this._sent.add(id); adds.push({ id, chassis: slot, vehicle: record.vehicle, ...(wheels ? { wheels } : {}) }); }
             const input = this._world.vehicleInputOf(id as VehicleHandle);
             inputs.push(id, input.forward, input.right, input.brake, input.handBrake);
         }
@@ -96,9 +105,11 @@ export class VehicleReplica {
     private readonly _handles = new Map<number, VehicleHandle>();
     private _row: number[] = [];
 
-    constructor(private readonly _world: CopiedVehicles, private readonly _handleOf: (slot: number) => BodyHandle | undefined) {}
+    /** `jointOf`: a joint the main thread named, in this copy (physical wheels' joints). */
+    constructor(private readonly _world: CopiedVehicles, private readonly _handleOf: (slot: number) => BodyHandle | undefined,
+                private readonly _jointOf: (id: number) => JointHandle | undefined = () => undefined) {}
 
-    /** After the bodies are received. */
+    /** After the bodies (and the joints) are received. */
     public receive(changes: VehicleChanges | undefined): void {
         if (!changes) return;
         for (const id of changes.removes) {
@@ -107,7 +118,14 @@ export class VehicleReplica {
         }
         for (const add of changes.adds) {
             const chassis = this._handleOf(add.chassis);
-            if (chassis !== undefined) this._handles.set(add.id, this._world.createVehicleFromRecord(chassis, add.vehicle));
+            if (chassis === undefined) continue;
+            let wheels: { bodies: BodyHandle[]; joints: JointHandle[] } | undefined;
+            if (add.wheels) {
+                const bodies = add.wheels.bodies.map(s => this._handleOf(s)), joints = add.wheels.joints.map(j => this._jointOf(j));
+                if (bodies.some(b => b === undefined) || joints.some(j => j === undefined)) continue;
+                wheels = { bodies: bodies as BodyHandle[], joints: joints as JointHandle[] };
+            }
+            this._handles.set(add.id, this._world.createVehicleFromRecord(chassis, add.vehicle, wheels));
         }
         const inputs = changes.inputs;
         for (let o = 0; o < inputs.length; o += INPUT_ROW) {

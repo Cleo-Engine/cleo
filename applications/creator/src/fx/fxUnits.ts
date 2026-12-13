@@ -54,7 +54,7 @@ export const FX_UNITS: Readonly<Record<string, FxUnit>> = {
   smokeDissipation: 'rate', velocityDamping: 'rate',
   // Simulation and flipbook (a frame is a stretch of simulated time; the counts are counts)
   frameTime: 'time', substeps: 'none', pressureIterations: 'none', warmup: 'none', frames: 'none', tileSize: 'none',
-  yaw: 'none', loopBlend: 'none', edgeFade: 'none', motionScale: 'none',
+  yaw: 'none', viewRing: 'none', loopBlend: 'none', edgeFade: 'none', motionScale: 'none',
   // Look
   smokeColor: 'none', absorption: 'none', blackbodyMin: 'none', blackbodyMax: 'none', emission: 'none', emissionRange: 'none',
   lightYaw: 'none', lightElevation: 'none', ambient: 'none', anisotropy: 'none', scatterOctaves: 'none', fireGlow: 'none',

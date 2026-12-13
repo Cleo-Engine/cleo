@@ -22,9 +22,8 @@ reference is the **Cloth** entry in `docs/studio/node-inspector.md` and `ClothNo
 | **Small Steps** XPBD (Macklin et al. 2019) | Many substeps with one constraint iteration each | Converges stiffer and damps less than many iterations of one big step, for the same cost | Several broadphase and collision passes per frame |
 | Projective Dynamics (Bouaziz et al. 2014) | Local/global alternation with a prefactored global matrix | Fast once factored, and robust | Refactor on topology change; needs a linear-algebra core |
 
-**Current practice for game cloth is XPBD with substeps.** That covers Unreal's Chaos Cloth (PBD/XPBD
-with long-range attachment), NVIDIA NvCloth and its successors, Unity's Magica Cloth 2, and most in-house
-solvers.
+**Current practice for game cloth is XPBD with substeps.** Most production cloth solvers, commercial and
+in-house, are PBD/XPBD, often with long-range attachment.
 
 ### 1.2 Constraints that matter for game cloth
 
@@ -39,15 +38,15 @@ solvers.
   capes: without it, a heavy cloth hanging from a moving pin stretches like rubber, because the pin's
   pull cannot travel to the hem in a few iterations.
 - **Max-distance and backstop (skinned cloth).** Each simulated vertex may stray at most a painted
-  distance from its skinned position, and never behind a backstop sphere. This is how Chaos Cloth and
-  Magica keep a skirt from clipping through the legs without exact body collision.
+  distance from its skinned position, and never behind a backstop sphere. This is how production cloth
+  keeps a skirt from clipping through the legs without exact body collision.
 - **Self-collision.** Expensive, and usually skipped for capes and flags. Used selectively for long
   skirts.
 
 ### 1.3 Collision
 
 - **Proxies, not meshes.**
-  - Capsules and spheres on the skeleton (Chaos, NvCloth, Magica).
+  - Capsules and spheres on the skeleton.
   - Occasionally tapered capsules, convex hulls, or a body signed distance field (SDF).
 - **Collision is a position projection** to the proxy's surface plus a thickness, followed by a
   tangential velocity damping for friction.
@@ -82,7 +81,7 @@ solvers.
 
 | Need | What exists | Where |
 |---|---|---|
-| Skinned pose | GPU linear-blend skinning. The animator's final bone matrices are available on the CPU | `chunks/skinnedVertex.wgsl`; `Animator.getFinalBoneMatrices()`; `Renderer._uploadBoneMatrices` |
+| Skinned pose | GPU linear-blend skinning. The animator's final bone matrices are available on the CPU | `chunks/skinnedVertex.wgsl`; `Animator.getFinalBoneMatrices()`; the palette in the per-object table (`ObjectTable.palette`) |
 | CPU skinning | **None.** No CPU path skins a vertex today | Phase 2 needs one for pinned or blended vertices |
 | Rewriting a mesh's vertices each frame | `Mesh.updateVertexData` (a fixed-size `writeBuffer`; terrain sculpting uses it) | `src/graphics/mesh.ts` |
 | Compute writing a vertex buffer | A `STORAGE \| VERTEX` buffer written by compute and read as instance data | `src/graphics/foliageGpuCulling.ts` |
@@ -241,4 +240,3 @@ Phase 3, the GPU solver, waits until a scene needs dozens of cloths.
 - Bouaziz et al., *Projective Dynamics*, SIGGRAPH 2014.
 - Macklin, Müller & Chentanez, *XPBD: Position-Based Simulation of Compliant Constrained Dynamics*, MIG 2016.
 - Macklin, Storey, Lu, Terdiman, Chentanez, Jeschke & Müller, *Small Steps in Physics Simulation*, SCA 2019.
-- Unreal Engine *Chaos Cloth* documentation; NVIDIA *NvCloth*; Magica Soft *Magica Cloth 2*.

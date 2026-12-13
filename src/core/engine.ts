@@ -89,8 +89,8 @@ interface CleoConfig {
  * Game time and wall-clock time diverge across a tab-out, GC pause or breakpoint — a `this.after(5, ...)`
  * spanning a 30s tab-out fires ~5s AFTER the tab returns. Physics advances by exactly this delta as well
  * (PhysicsSystem.update, in substeps of at most 1/60 s), so the simulation and the scripts never
- * disagree about how much time passed; that is why the cap is 0.1 s and not Unity's 0.333 s — a third
- * of a second in one frame is twenty physics substeps of work.
+ * disagree about how much time passed; that is why the cap is 0.1 s and not a third of a second — that
+ * much in one frame is twenty physics substeps of work.
  */
 const MAX_DELTA = 0.1;
 
@@ -517,7 +517,11 @@ export class CleoEngine {
   /** The action-mapping input system: `engine.input.pressed('Jump')`, map enable/disable, rebinding. */
   public get input(): InputSystem { return InputSystem.instance; }
   public get isPaused(): boolean { return this._paused; }
-  public set isPaused(paused: boolean) { this._paused = paused; }
+  public set isPaused(paused: boolean) {
+    // Resuming is a menu closing: a click on the game may take the cursor again (Input.releaseMouse held it).
+    if (this._paused && !paused) InputSystem.instance.endCursorHold();
+    this._paused = paused;
+  }
   public get physics(): PhysicsSystem { return this._physicsSystem; }
   /** Navigation: which navmesh answers a path query, and what those queries cost. */
   public get ai(): AISystem { return this._aiSystem; }

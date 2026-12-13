@@ -18,22 +18,47 @@
 import {
     DEFAULT_INPUT_MAP, IDLE_STATE, cloneInputMap, idleState, parseInputMap,
 } from "./actionMap";
-import type { ActionState, InputActionMap, InputMap } from "./actionMap";
-import { GAMEPAD_AXES, GAMEPAD_BUTTONS } from "./inputSources";
+import type { ActionState, CompositePart, InputAction, InputActionMap, InputBinding, InputMap } from "./actionMap";
+import { GAMEPAD_AXES, GAMEPAD_BUTTONS, sourceKey } from "./inputSources";
 import type { BindingSource, DeviceKind, MouseButton } from "./inputSources";
 import { DeviceSampler } from "./deviceSampler";
 import { GamepadSampler } from "./gamepadSampler";
-import { createResolveState, resolveFrame } from "./resolveActions";
+import { createResolveState, resolveFrame, sourceHeld } from "./resolveActions";
 // eventBus is a dependency-free leaf, so importing it here closes no cycle.
 import { authoring, engineEventBus } from "../core/eventBus";
-import type { ActionChange, DeviceSnapshot, ResolveState } from "./resolveActions";
+import type { ActionChange, DeviceSnapshot, InputEdge, InputPress, ResolveState } from "./resolveActions";
 import type { VirtualReading } from "./virtualControls";
+
+const NO_PRESSES: ReadonlyMap<string, readonly InputPress[]> = new Map();
+const EMPTY_PRESSES: readonly InputPress[] = [];
+const EMPTY_EDGES: readonly InputEdge[] = [];
 
 /** Called when an action changes phase. Returns nothing; throwing is the caller's problem to guard. */
 export type ActionListener = (state: ActionState, action: string, map: string) => void;
 
 /** Cancels a subscription. Returned by `onAction` so a caller never has to keep the function around. */
 export type Unsubscribe = () => void;
+
+/**
+ * Which of an action's bindings a rebind or a binding label means: those of one composite part (`up`, `left`...;
+ * absent: the bindings without one, or every binding of an action that has no parts), of one device family
+ * (`keyboard` takes keys and mouse buttons, `gamepad` a pad's buttons and sticks; absent: any), and the `slot`-th of
+ * those (0, the first).
+ */
+export interface BindingSlot {
+    part?: CompositePart;
+    device?: 'keyboard' | 'gamepad';
+    slot?: number;
+}
+
+/** The family a source is rebound within: a keyboard key never replaces a pad's button. */
+export function bindingFamily(source: BindingSource): 'keyboard' | 'gamepad' | 'other' {
+    switch (source.device) {
+        case 'key': case 'mouse': return 'keyboard';
+        case 'gamepad': case 'gamepadAxis': return 'gamepad';
+        default: return 'other';
+    }
+}
 
 /** What a rebind capture accepts. Return false to keep listening — how a device filter is expressed. */
 export type RebindFilter = (source: BindingSource) => boolean;
@@ -57,6 +82,9 @@ export class InputSystem {
     private _resolveState: ResolveState = createResolveState();
     private _states = new Map<string, ActionState>();
     private _changed: ActionChange[] = [];
+    private _presses: ReadonlyMap<string, readonly InputPress[]> = NO_PRESSES;
+    private _edges: readonly InputEdge[] = EMPTY_EDGES;
+    private _frameTime = 0;
 
     /** Subscribers keyed by bare or qualified action name, plus `*` for "every action". */
     private readonly _listeners = new Map<string, Set<ActionListener>>();
@@ -75,6 +103,12 @@ export class InputSystem {
     private readonly _virtualDriven = new Set<string>();
     /** Whether the game reads an action an on-screen control drives: see {@link virtualControlsInUse}. */
     private _virtualInUse = false;
+    /** An open screen hides the on-screen controls (UI.screens, `blocksBelow`). */
+    private _virtualHidden = false;
+    /** Sources held when a menu opened or closed ({@link consumeHeld}), by source key: they read nothing until let go. */
+    private readonly _consumed = new Map<string, BindingSource>();
+    /** The last frame's device reading, which {@link consumeHeld} asks what is held. */
+    private _lastSnapshot: DeviceSnapshot | null = null;
     /** The box the overlay last laid the on-screen controls out in, kept to lay them out again when they go live. */
     private _virtualBox: { width: number; height: number } | null = null;
 
@@ -107,6 +141,8 @@ export class InputSystem {
      */
     public setMap(raw: unknown): void {
         this._map = parseInputMap(raw);
+        this._authored = null;
+        this._bindingsVersion++;
         // A project load starts from the authored enable state, not from whatever the last project's
         // play session left behind.
         this._known.clear();
@@ -116,6 +152,83 @@ export class InputSystem {
     }
 
     public get map(): InputMap { return this._map; }
+
+    /** The map {@link setMap} installed, before any {@link rebind}: what {@link resetBindings} returns to. */
+    private _authored: InputMap | null = null;
+    private _bindingsVersion = 1;
+
+    /** Moves whenever a binding may have changed (a map installed, a rebind, a reset): what a key prompt redraws on. */
+    public get bindingsVersion(): number { return this._bindingsVersion; }
+
+    /** The action `name` (bare, or `Map/Action`): in the first enabled map that has it, else in any. */
+    public findAction(name: string, map: InputMap = this._map): { map: InputActionMap; action: InputAction } | null {
+        const slash = name.indexOf('/');
+        const mapName = slash >= 0 ? name.slice(0, slash) : null;
+        const actionName = slash >= 0 ? name.slice(slash + 1) : name;
+        let fallback: { map: InputActionMap; action: InputAction } | null = null;
+        for (const m of map.maps) {
+            if (mapName !== null && m.name !== mapName) continue;
+            const action = m.actions.find(a => a.name === actionName);
+            if (!action) continue;
+            if (this._enabled.has(m.name)) return { map: m, action };
+            fallback ??= { map: m, action };
+        }
+        return fallback;
+    }
+
+    /** The bindings of `action` a {@link BindingSlot} picks, in order. */
+    private static _slotBindings(action: InputAction, which: BindingSlot): InputBinding[] {
+        const hasParts = action.bindings.some(b => b.part);
+        return action.bindings.filter(b =>
+            (which.part ? b.part === which.part : !hasParts || !b.part)
+            && (!which.device || bindingFamily(b.source) === which.device));
+    }
+
+    /** The source bound to action `name` in the slot `which` picks, or null: what a controls menu shows. */
+    public bindingFor(name: string, which: BindingSlot = {}): BindingSource | null {
+        const found = this.findAction(name);
+        if (!found) return null;
+        return InputSystem._slotBindings(found.action, which)[which.slot ?? 0]?.source ?? null;
+    }
+
+    /**
+     * Bind `source` to action `name` in place of the binding `which` picks (one of the same device family as
+     * `source` unless `which.device` says), or as a new binding when there is none: the game's "press a key" row.
+     * Every map keeps its enabled state and every held input is kept, unlike {@link setMap}. Returns false when no
+     * action has that name. A rebind lasts until the map is installed again or {@link resetBindings}; a game that keeps
+     * its player's bindings saves `Input.map` and gives it back.
+     */
+    public rebind(name: string, source: BindingSource, which: BindingSlot = {}): boolean {
+        const next = cloneInputMap(this._map);
+        const found = this.findAction(name, next);
+        if (!found) return false;
+        const family = bindingFamily(source);
+        const slot = { ...which, device: which.device ?? (family === 'other' ? undefined : family) };
+        const target = InputSystem._slotBindings(found.action, slot)[slot.slot ?? 0];
+        if (target) target.source = source;
+        else {
+            const ids = new Set(found.action.bindings.map(b => b.id));
+            let n = found.action.bindings.length;
+            while (ids.has(`${found.action.name}-${n}`)) n++;
+            found.action.bindings.push({ id: `${found.action.name}-${n}`, source, ...(which.part ? { part: which.part } : {}) });
+        }
+        this._authored ??= this._map;
+        this._map = next;
+        this._bindingsVersion++;
+        this._mapsChanged();
+        engineEventBus.emit('INPUT_MAP_CHANGED');
+        return true;
+    }
+
+    /** Undo every {@link rebind} since the map was installed: a controls menu's "Reset to defaults". */
+    public resetBindings(): void {
+        if (!this._authored) return;
+        this._map = this._authored;
+        this._authored = null;
+        this._bindingsVersion++;
+        this._mapsChanged();
+        engineEventBus.emit('INPUT_MAP_CHANGED');
+    }
 
     /**
      * Install host-owned maps that sit alongside the project's — Studio's camera controls. Replaces
@@ -155,6 +268,8 @@ export class InputSystem {
 
     public enableMap(name: string): void {
         this._enabled.add(name);
+        // A map coming back on is a menu closing: clicking the game may take the cursor again.
+        this._device.cursorHeld = false;
         this._mapsChanged();
     }
 
@@ -216,15 +331,37 @@ export class InputSystem {
      * which `Scene.update` already handles.
      */
     public beginFrame(dt: number): void {
-        const snapshot: DeviceSnapshot = { ...this._device.sample(dt), gamepads: this._gamepads.poll() };
+        const now = typeof performance !== 'undefined' ? performance.now() : 0;
+        this._frameTime = now;
+        const sampled = this._device.sample(dt);
+        const gamepads = this._gamepads.poll(now);
+        const padEdges = this._gamepads.edges;
+        // Pad edges join the DOM ones in time order; a frame with neither keeps the sampler's shared empty list.
+        const edges = padEdges.length === 0 ? sampled.edges
+            : sampled.edges.length === 0 ? padEdges
+            : [...sampled.edges, ...padEdges].sort((a, b) => a.time - b.time);
+        const snapshot: DeviceSnapshot = { ...sampled, gamepads, edges };
+        this._edges = edges;
 
-        if (this._rebindResolve) { this._captureRebind(snapshot); return; }
+        if (this._rebindResolve) {
+            this._captureRebind(snapshot);
+            // Nothing resolves while a capture listens, so nothing changed: what changed on the last real frame must
+            // not be delivered again on every frame of the capture.
+            this._changed = [];
+            this._presses = NO_PRESSES;
+            return;
+        }
+
+        this._lastSnapshot = snapshot;
+        if (this._consumed.size > 0)
+            for (const [key, source] of this._consumed) if (!sourceHeld(source, snapshot)) this._consumed.delete(key);
 
         const result = resolveFrame(this._allMaps, this.muted ? InputSystem._NO_MAPS : this._enabled,
-                                    snapshot, this._resolveState, dt);
+                                    snapshot, this._resolveState, dt, this._consumed);
         this._states = result.states;
         this._changed = result.changed;
         this._resolveState = result.next;
+        this._presses = result.presses;
 
         for (const change of this._changed) this._dispatch(change);
         // Gated exactly as the property-level SCENE_CHANGED kinds are: a published game must not pay an
@@ -241,6 +378,30 @@ export class InputSystem {
 
     /** Every action that changed phase this frame. What `Scene.update` drains into node `onAction`s. */
     public get changedThisFrame(): readonly ActionChange[] { return this._changed; }
+
+    /**
+     * When this frame's input was read, ms on the `performance.now()` clock: the moment {@link beginFrame} ran.
+     * Every press this frame happened at or before it.
+     */
+    public get frameTime(): number { return this._frameTime; }
+
+    /**
+     * Every button-like device edge this frame (keys, mouse buttons, pad buttons, on-screen buttons), timestamped
+     * and in time order, whatever the action maps say: what a "press anything" prompt or a calibration listens to.
+     * Read even while a map is disabled or a screen blocks game input.
+     */
+    public get edgesThisFrame(): readonly InputEdge[] { return this._edges; }
+
+    /**
+     * An action's presses and releases this frame, each dated to the moment the device reported it rather than to
+     * the frame, in time order: by bare name (first enabled map wins) or `Map/Action`. Several in one frame when the
+     * player is quick, or when two keys bound to the action go down together; empty on most frames. Only
+     * button-like bindings (keys, mouse buttons, pad buttons, on-screen buttons) report them.
+     */
+    public presses(action: string): readonly InputPress[] {
+        if (!this._asked.has(action)) this.noteAsked(action);
+        return this._presses.get(action) ?? EMPTY_PRESSES;
+    }
 
     private _dispatch(change: ActionChange): void {
         this._notify(change.action, change);
@@ -336,13 +497,40 @@ export class InputSystem {
      */
     public get virtualControlsInUse(): boolean { return this._virtualInUse; }
 
+    /**
+     * Hide the on-screen controls whatever the game reads, or let them show again: an open menu screen that takes
+     * every touch hides them, so a stick drawn under it moves nothing and swallows no tap.
+     */
+    public setVirtualControlsHidden(hidden: boolean): void {
+        if (hidden === this._virtualHidden) return;
+        this._virtualHidden = hidden;
+        this._refreshVirtualInUse();
+    }
+
+    /**
+     * Make every button held right now (a key, a mouse or pad button, an on-screen button) read as up until it is let
+     * go: the click on Resume that closes a menu must not also fire the gun the mouse button is bound to, and the
+     * Enter that opens one must not press its first button. Takes effect from the next frame.
+     */
+    public consumeHeld(): void {
+        const snapshot = this._lastSnapshot;
+        if (!snapshot) return;
+        for (const map of this._allMaps)
+            for (const action of map.actions)
+                for (const binding of action.bindings) {
+                    const key = sourceKey(binding.source);
+                    if (!this._consumed.has(key) && sourceHeld(binding.source, snapshot)) this._consumed.set(key, binding.source);
+                }
+    }
+
     private _drivesVirtual(action: string): boolean {
         return action === '*' ? this._virtualDriven.size > 0 : this._virtualDriven.has(action);
     }
 
     private _refreshVirtualInUse(): void {
         let live = false;
-        for (const action of this._asked) if (this._drivesVirtual(action)) { live = true; break; }
+        if (!this._virtualHidden)
+            for (const action of this._asked) if (this._drivesVirtual(action)) { live = true; break; }
         if (live !== this._virtualInUse) this._setVirtualInUse(live);
     }
 
@@ -397,8 +585,11 @@ export class InputSystem {
     /** Everything the snapshot says is active right now, as bindable sources. Order is priority. */
     private static _candidateSources(snapshot: DeviceSnapshot): BindingSource[] {
         const out: BindingSource[] = [];
+        // Held, or tapped since the last frame: a quick tap is still the key the player pressed.
         for (const code of snapshot.keys) out.push({ device: 'key', code });
+        for (const code of snapshot.keysPressed) if (!snapshot.keys.has(code)) out.push({ device: 'key', code });
         for (const button of snapshot.mouseButtons) out.push({ device: 'mouse', button });
+        for (const button of snapshot.mousePressed) if (!snapshot.mouseButtons.has(button)) out.push({ device: 'mouse', button });
 
         for (let player = 0; player < snapshot.gamepads.length; player++) {
             const pad = snapshot.gamepads[player];
@@ -444,8 +635,19 @@ export class InputSystem {
     /** Whether the game holds the whole keyboard from the browser right now (fullscreen, pointer locked). */
     public get isKeyboardLocked(): boolean { return this._device.isKeyboardLocked; }
 
-    public requestPointerLock(): void { this._device.requestPointerLock(); }
+    public requestPointerLock(): void { this._device.cursorHeld = false; this._device.requestPointerLock(); }
     public releasePointerLock(): void { this._device.releasePointerLock(); }
+
+    /**
+     * Let the cursor go and keep it free: a click on the canvas does not take it back while the game holds it,
+     * until {@link requestPointerLock}, {@link enableMap}, {@link endCursorHold} or a state reset. What a
+     * script's `Input.releaseMouse()` does, so a menu's backdrop click cannot hide the cursor under the menu.
+     */
+    public holdCursorFree(): void { this._device.cursorHeld = true; this._device.releasePointerLock(); }
+    /** End {@link holdCursorFree}: the engine calls it when a paused game resumes. */
+    public endCursorHold(): void { this._device.cursorHeld = false; }
+    /** Whether the game is holding the cursor free (see {@link holdCursorFree}). */
+    public get isCursorHeld(): boolean { return this._device.cursorHeld; }
     public get isPointerLocked(): boolean { return this._device.isPointerLocked; }
 
     /** The device snapshot of this frame — what `Input.mouse` reads. */
@@ -501,6 +703,10 @@ export class InputSystem {
         this._resolveState = createResolveState();
         this._states = new Map();
         this._changed = [];
+        this._presses = NO_PRESSES;
+        this._edges = EMPTY_EDGES;
+        this._consumed.clear();
+        this._lastSnapshot = null;
         this._asked.clear();
         for (const [action, listeners] of this._listeners) if (listeners.size > 0) this._asked.add(action);
         this._refreshVirtualInUse();

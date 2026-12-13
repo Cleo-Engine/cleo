@@ -12,7 +12,7 @@
     "variables": {
       "__materialId": {
         "type": "string",
-        "value": "c707fad5c4ea5c18e4314a62c316e56c",
+        "value": "a1871b80c82b2bac2d3a686a39a4fd16",
         "access": "public"
       }
     },
@@ -87,7 +87,7 @@
     "coast_rocks_05_nor_gl_1k.jpg"
   ],
   "materialIds": [
-    "c707fad5c4ea5c18e4314a62c316e56c"
+    "a1871b80c82b2bac2d3a686a39a4fd16"
   ],
   "thumbnail": "",
   "provenance": {

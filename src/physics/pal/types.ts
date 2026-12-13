@@ -129,6 +129,11 @@ export interface BodyDesc {
     /** Surface. A pair combines friction as MIN and restitution as MAX. Default 0.3 and 0. */
     friction?: number;
     restitution?: number;
+    /**
+     * How its friction combines with another's: the smaller (`'min'`, the default), or the larger (`'max'`: a tyre,
+     * whose own grip is what holds it to a road of any surface).
+     */
+    frictionCombine?: 'min' | 'max';
     /** Collision layers this body is in, and the ones it collides with (bit masks). Default 1 and -1. */
     group?: number;
     mask?: number;
@@ -167,11 +172,81 @@ export interface BodyDesc {
 }
 
 /**
+ * Where a joint sits on one of its bodies: a point and an orientation in the body's frame, measured from its node
+ * ORIGIN. The joint's main axis is the frame's X (a hinge's axis, a slider's rail, a wheel's axle, a twist), its
+ * second the frame's Y (where a hinge reads zero, a wheel's suspension and steering axis).
+ */
+export interface JointFrame {
+    position: V3;
+    rotation: Q4;
+}
+
+/**
+ * A spring on a joint axis: as stiff as `frequency` (Hz) says, damped by `damping` (ratio; 1 = critical). Sized for
+ * `mass` (kg, or kg·m² on a turning axis) when given, as stiffness k = m·ω² and damping c = 2ζ·m·ω; otherwise for the
+ * joint's own effective mass along that axis, so the same numbers feel the same on a light body and a heavy one.
+ */
+export interface JointSpring {
+    frequency: number;
+    damping: number;
+    mass?: number;
+}
+
+/**
+ * A motor on one joint axis. `velocity`: holds the axis at `target` m/s or rad/s with at most `maxForce` (N, or N·m
+ * on a turning axis): a wheel's drive, a brake (target 0). `position`: pulls the axis toward `target` (m or rad) with
+ * a spring (see JointSpring), at most `maxForce`: a servo, a suspension's spring toward its rest.
+ */
+export type JointMotor =
+    | { mode: 'off' }
+    | { mode: 'velocity'; target: number; maxForce: number }
+    | { mode: 'position'; target: number; frequency: number; damping: number; mass?: number; maxForce: number };
+
+/** How a joint axis moves: held (`locked`), free, or free within [min, max] (`limited`). */
+export type JointAxisMode = 'locked' | 'free' | 'limited';
+
+/**
+ * One of a six-axis joint's axes, A measured relative to B in B's joint frame (see JointAxisIndex): its motion,
+ * its range, a motor, and friction (N or N·m resisting motion while its motor is off).
+ */
+export interface JointAxis {
+    mode: JointAxisMode;
+    /** `limited`: the range, metres or radians (a swing's limit is symmetric: its larger magnitude). */
+    min?: number;
+    max?: number;
+    /** `limited`, a sliding axis only: the limits are soft, springing back like this past them. */
+    spring?: JointSpring;
+    motor?: JointMotor;
+    friction?: number;
+    /**
+     * `locked` only: held at this value instead of 0, and settable while the joint lives (PhysicsWorld.setJointOffset):
+     * a wheel's steering. An axis made without one cannot be moved later.
+     */
+    offset?: number;
+}
+
+/**
+ * The six axes of a six-axis joint: three sliding along the X, Y, Z of B's joint frame, then the twist about A's
+ * X and the swing about B's Y and Z (swing-twist, as Jolt measures it: A's frame = B's · swing · twist).
+ */
+export const JointAxisIndex = { LinearX: 0, LinearY: 1, LinearZ: 2, Twist: 3, SwingY: 4, SwingZ: 5 } as const;
+
+/** The joint kinds a world can make (PhysicsCapabilities.jointKinds). */
+export type JointKind = JointDesc['kind'];
+
+/**
  * A joint between two bodies. Anchors are in each body's frame, measured from its node ORIGIN. `maxForce`
  * caps the joint's impulse (where a backend can, see capabilities); `collideConnected` lets the two
  * bodies collide with each other (default false).
+ *
+ * The first four kinds are the original joints, kept exactly as they were (ragdolls are built of them). The kinds
+ * after them — `sixDof` and `distance` — are the general joints: framed, with limits, springs, motors, friction and
+ * breaking, the second body optional (null: the static world), read back with PhysicsWorld.readJoint.
  */
-export type JointDesc = {
+export type JointDesc = JointDescV1 | JointDescV2;
+
+/** The original joints (ragdolls, a vehicle's hitch): A and B both bodies, no breaking, no readback. */
+export type JointDescV1 = {
     a: BodyHandle; b: BodyHandle; maxForce?: number; collideConnected?: boolean;
     /**
      * Solver iterations for the island this joint is in, when the world's count is too few for it (a ragdoll's
@@ -216,6 +291,46 @@ export type JointDesc = {
         twistMin?: number; twistMax?: number;
     }
 );
+
+/** What every general joint takes. */
+export interface JointDescCommon {
+    a: BodyHandle;
+    /** The body A is joined to, or null: the static world (B's frame is then in world space). */
+    b: BodyHandle | null;
+    collideConnected?: boolean;
+    /** Solver iterations for its island, where `capabilities.islandIterations` (see JointDescV1). */
+    iterations?: number;
+    /**
+     * N: the joint breaks (lets go for good, PhysicsWorld.readJoint says so) once the force holding it together passes
+     * this. 0 or absent: never. Motors and friction are not counted.
+     */
+    breakForce?: number;
+    /** N·m: as `breakForce`, for the torque holding it. */
+    breakTorque?: number;
+    /** Keep its force and torque readable (readJoint) when a copy steps it elsewhere (the physics worker). */
+    report?: boolean;
+}
+
+/**
+ * The general joints.
+ *
+ * `sixDof`: every other kind of joint is one of these, by its axes — a hinge has only its twist free (or limited),
+ * a slider only its X, a ball its three turning axes, a cone-twist a limited twist and swing, a fixed joint none,
+ * a wheel a limited, sprung Y, a free spinning twist and a steered swing about Y. `swing` says how a limited swing
+ * is bounded: a cone (Y and Z limits the axes of an ellipse) or a pyramid (each on its own, steering).
+ *
+ * `distance`: the anchors kept between `min` and `max` apart (a rope: 0..length; a rod: min = max), soft when
+ * given a spring.
+ */
+export type JointDescV2 = JointDescCommon & (
+    | { kind: 'sixDof'; frameA: JointFrame; frameB: JointFrame; axes: readonly JointAxis[]; swing?: 'cone' | 'pyramid' }
+    | { kind: 'distance'; anchorA: V3; anchorB: V3; min: number; max: number; spring?: JointSpring }
+);
+
+/** Whether a desc is one of the general joints (JointDescV2). */
+export function isJointV2(desc: JointDesc): desc is JointDescV2 {
+    return desc.kind === 'sixDof' || desc.kind === 'distance';
+}
 
 /**
  * A joint's muscle: an angular spring that turns body A toward a target rotation relative to body B

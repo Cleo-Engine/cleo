@@ -1,14 +1,15 @@
 import { describe, it, expect } from 'vitest';
 import { AudioRecorder, buildAudioSchedule, keyValueAt, type RecordedSound } from '../src/audio/movieAudio';
-import { DEFAULT_SOUND_SETTINGS, BUS_IDS } from '../src/audio/soundSettings';
-import type { BusId, SoundSettings } from '../src/audio/soundSettings';
+import { DEFAULT_SOUND_SETTINGS } from '../src/audio/soundSettings';
+import type { SoundSettings } from '../src/audio/soundSettings';
+import { defaultMixerConfig } from '../src/audio/mixerConfig';
 
 // A movie's sound is recorded as what was asked of the audio stack, against the movie's own clock, then
 // mixed offline. The virtual voices must answer position and playing from that clock (the sequencer's
 // audio track corrects drift against it), and the schedule must turn the log back into pieces and
 // automation that play the same thing.
 
-const buses = Object.fromEntries(BUS_IDS.map(b => [b, { gain: 1, muted: false }])) as Record<BusId, { gain: number; muted: boolean }>;
+const mixer = defaultMixerConfig();
 
 function sound(id: string, duration: number, settings: Partial<SoundSettings> = {}): RecordedSound {
     return { id, duration, settings: { ...DEFAULT_SOUND_SETTINGS, ...settings }, source: { bytes: new Uint8Array([1, 2, 3]), mime: 'audio/wav' } };
@@ -16,7 +17,7 @@ function sound(id: string, duration: number, settings: Partial<SoundSettings> = 
 
 function recorder() {
     const clock = { t: 0 };
-    return { clock, rec: new AudioRecorder(() => clock.t, buses, 0.8) };
+    return { clock, rec: new AudioRecorder(() => clock.t, mixer, 0.8) };
 }
 
 describe('virtual voices', () => {
@@ -137,5 +138,56 @@ describe('the schedule', () => {
         const plan = buildAudioSchedule(rec.finish(5)).voices[0];
         expect(plan.spatial).not.toBeNull();
         expect(keyValueAt(plan.position[0], 0.5, 0)).toBeCloseTo(5, 9);
+    });
+});
+
+describe('the mixer in a movie', () => {
+    it('starts every parameter at the mixer the recording began with, before any op', () => {
+        const clock = { t: 0 };
+        const config = defaultMixerConfig();
+        config.buses.find(b => b.id === 'music')!.volume = -6;
+        config.buses.find(b => b.id === 'ui')!.muted = true;
+        const rec = new AudioRecorder(() => clock.t, config, 1);
+        const schedule = buildAudioSchedule(rec.finish(5, 1));
+        expect(keyValueAt(schedule.params['level:music'], -0.5, 1)).toBeCloseTo(0.501, 3);
+        expect(keyValueAt(schedule.params['level:ui'], 3, 1)).toBe(0);
+        expect(keyValueAt(schedule.params['level:master'], 3, 0)).toBe(1);
+        expect(keyValueAt(schedule.params['send:sfx:environment'], 3, 0)).toBe(1);
+    });
+
+    it('approaches a moved parameter as the live setTargetAtTime does', () => {
+        const { clock, rec } = recorder();
+        clock.t = 1;
+        rec.param('level:music', 0, 0.5);
+        clock.t = 2;
+        rec.param('level:music', 1);
+        const keys = buildAudioSchedule(rec.finish(5)).params['level:music'];
+        expect(keyValueAt(keys, 0.5, 0)).toBe(1);
+        expect(keyValueAt(keys, 1.5, 0)).toBeCloseTo(Math.exp(-1), 9);
+        expect(keyValueAt(keys, 2, 0)).toBe(1);
+    });
+
+    it('orders the log by time, keeping the order of what was asked at the same moment', () => {
+        const { clock, rec } = recorder();
+        const s = sound('a', 20);
+        clock.t = 2;
+        rec.param('level:sfx', 0.5);
+        rec.play(s);
+        clock.t = 1;
+        rec.param('level:music', 0.25);
+        const log = rec.finish(5);
+        expect(log.ops.map(op => op.op)).toEqual(['param', 'param', 'play']);
+        expect(log.ops.map(op => op.t)).toEqual([1, 2, 2]);
+    });
+
+    it('lists only the voices still sounding', () => {
+        const { clock, rec } = recorder();
+        const s = sound('a', 2);
+        const a = rec.play(s);
+        const b = rec.play(s);
+        rec.pause(s, b);
+        expect(rec.playingVoicesOf(s)).toEqual([a]);
+        clock.t = 3;
+        expect(rec.playingVoicesOf(s)).toEqual([]);
     });
 });

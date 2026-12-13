@@ -15,4 +15,6 @@ struct VertexOutput {
     @location(0) uv: vec2<f32>,
     // Despawn dissolve (x = how far gone, y = dither phase); zero keeps everything. See dissolveKeeps.
     @location(1) dissolve: vec2<f32>,
+    // World position: where a transparent draw's fog is read (chunks/transparentFog.wgsl).
+    @location(2) worldPos: vec3<f32>,
 };

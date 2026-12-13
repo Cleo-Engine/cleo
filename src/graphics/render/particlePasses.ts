@@ -240,6 +240,9 @@ export class ParticlePasses {
             preExposure: this._view.preExposure,
             // As the forward path picks a mesh's reflection: the probe containing it, else the sky. Never
             // during a probe capture, which would reflect the probe being captured.
+            // The fog they are seen through (render/transparentFog.ts): the scene's pass only, never the 2D one or a capture.
+            fog: perPixel && !this._host.thumbnailMode && !this._view.capturing && !this._view.flat2D && this._sys.transparentFog.active
+                ? { texture: this._sys.transparentFog.texture, apply: () => this._sys.transparentFog.upload(true) } : undefined,
             environment: this._view.capturing ? undefined : position => {
                 const probe = scene.probeForPoint(position, true);
                 const probeCube = probe ? probe.envMap : null;

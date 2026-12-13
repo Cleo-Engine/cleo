@@ -1,0 +1,36 @@
+{
+  "id": "cleo.first-person-shooter",
+  "version": "1.0.0",
+  "name": "First Person Shooter",
+  "summary": "First Person with guns: a rifle and a pistol, aiming down the sights, recoil, reloads and a HUD.",
+  "category": "player",
+  "tags": ["first person", "shooter", "fps", "player", "weapon", "gun"],
+  "author": { "name": "Cleo", "url": "https://cleoengine.com" },
+  "license": {
+    "id": "CC0-1.0", "name": "CC0 1.0 Universal", "url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "attributionRequired": false, "commercialUse": true
+  },
+  "folder": "First Person Shooter",
+  "minStudio": "1.2.3",
+  "order": 2,
+  "docsPage": "prefabs/first-person-shooter",
+  "entries": [
+    { "template": "FPS Player", "label": "First Person Shooter Player", "summary": "Dropped as a Player Spawn: you start there, armed.", "placement": "spawn", "primary": true }
+  ],
+  "companions": [
+    { "template": "Target Dummy", "placement": "copy", "why": "Something to shoot: drag a few into the level. Shot down, one stands up again." },
+    { "template": "Shooter Game Manager", "placement": "copy", "why": "Drag it in once: it respawns the player when it dies and counts what it knocks down." }
+  ],
+  "controls": [
+    { "action": "Move", "does": "Walk" },
+    { "action": "Look", "does": "Look around" },
+    { "action": "Sprint", "does": "Run while held" },
+    { "action": "Jump", "does": "Jump" },
+    { "action": "Crouch", "does": "Crouch while held" },
+    { "action": "Interact", "does": "Use what the HUD names" },
+    { "action": "Fire", "does": "Shoot" },
+    { "action": "Aim", "does": "Aim down the sights" },
+    { "action": "Reload", "does": "Reload the weapon in hand" },
+    { "action": "Switch Weapon", "does": "The next weapon" }
+  ]
+}

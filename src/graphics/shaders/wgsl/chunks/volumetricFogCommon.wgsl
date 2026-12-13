@@ -13,6 +13,11 @@
 //              the energy-conserving step `S (1 - e^{-sigma d}) / sigma` (Hillaire 2015). rgb = light
 //              scattered toward the camera, a = transmittance.
 //   apply      one fragment per pixel: the integrated froxel at the pixel's depth, as `colour * T + S`.
+//
+// The atlas layout and its sampling are chunks/froxelAtlas.wgsl, shared with the transparents' fog
+// (render/transparentFog.ts), which reads this fog's integrated atlas.
+
+#include "./froxelAtlas.wgsl"
 
 struct FogUniforms {
     u_invViewProj: mat4x4<f32>,     // clip -> world, the frame's (as skyFog.wgsl reconstructs)
@@ -58,7 +63,7 @@ fn fogSliceDepth(z: f32) -> f32 {
 
 /** The slice coordinate of view depth `d` (inverse of fogSliceDepth). */
 fn fogDepthSlice(d: f32) -> f32 {
-    return log(max(d, u_fogv.u_near) / u_fogv.u_near) / log(u_fogv.u_far / u_fogv.u_near) * u_fogv.u_grid.z;
+    return froxelSliceOf(d, u_fogv.u_near, u_fogv.u_far, u_fogv.u_grid.z);
 }
 
 /** The world point at screen `uv` and clip depth `depth` (as skyFog.wgsl). */
@@ -97,18 +102,5 @@ fn fogAtlasTexel(x: i32, y: i32, slice: i32) -> vec2<i32> {
  * two slices. Explicit LOD, so it is legal anywhere.
  */
 fn fogSampleAtlas(atlas: texture_2d<f32>, smp: sampler, uv: vec2<f32>, z: f32) -> vec4<f32> {
-    let n = u_fogv.u_grid.z;
-    let zc = clamp(z - 0.5, 0.0, n - 1.0);
-    let s0 = floor(zc);
-    let s1 = min(s0 + 1.0, n - 1.0);
-    let f = zc - s0;
-    let size = vec2<f32>(textureDimensions(atlas, 0));
-    let grid = u_fogv.u_grid.xy;
-    let local = clamp(uv * grid, vec2<f32>(0.5), grid - 0.5);
-    let cols = u_fogv.u_grid.w;
-    let t0 = vec2<f32>(s0 % cols, floor(s0 / cols)) * grid;
-    let t1 = vec2<f32>(s1 % cols, floor(s1 / cols)) * grid;
-    let a = textureSampleLevel(atlas, smp, (t0 + local) / size, 0.0);
-    let b = textureSampleLevel(atlas, smp, (t1 + local) / size, 0.0);
-    return mix(a, b, f);
+    return froxelSampleAtlas(atlas, smp, uv, z, u_fogv.u_grid);
 }

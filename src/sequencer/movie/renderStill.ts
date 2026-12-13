@@ -1,7 +1,8 @@
 import type { CleoEngine } from '../../core/engine';
 import type { CameraNode } from '../../core/scene/nodes/cameraNode';
 import { setRenderClock } from '../../graphics/render/renderClock';
-import { movieRenderSettings } from './movieSettings';
+import { MAX_NODE_QUALITY } from '../../graphics/render/nodeQuality';
+import { maxStillSettings, movieRenderSettings } from './movieSettings';
 import { sampleJitter } from './movieTiming';
 import type { MovieEngine } from './renderMovie';
 
@@ -18,7 +19,9 @@ import type { MovieEngine } from './renderMovie';
  *
  * Full detail because it is a movie's settings (movieSettings.ts, cinematic): the Ultra tier, every resolution
  * scale at 1, raised sample counts and shadow maps, and with two samples or more the frame averaged over jittered
- * samples instead of TAA. The look (exposure, grading, fog, which effects are on) stays the project's.
+ * samples instead of TAA. The look (exposure, grading, fog, which effects are on) stays the project's. Quality
+ * 'max' (Studio's View ▸ High-Fidelity Screenshot) goes further: every cost-only setting at the engine's ceiling
+ * (maxStillSettings) and the scene nodes' own marches raised for the capture (render/nodeQuality.ts).
  *
  *   const rgba = await captureStill(engine, { width: 1920, height: 1080, camera });
  */
@@ -42,6 +45,11 @@ export interface StillOptions {
     samples?: number;
     /** Most renders the warm-up spends settling the light (default 600). */
     settleCap?: number;
+    /**
+     * Fewest warm-up renders (default 3, what the exposure meter needs). More lets the effects that accumulate over
+     * frames (the volumetric fog's history, the screen-space bounce) converge before the samples are taken.
+     */
+    minRenders?: number;
     signal?: AbortSignal;
     onProgress?: (progress: StillProgress) => void;
 }
@@ -58,7 +66,8 @@ export class StillCancelledError extends Error {
  */
 export async function renderStill(engine: StillEngine, options: StillOptions = {}): Promise<Uint8Array> {
     const samples = Math.max(1, Math.floor(options.samples ?? 16));
-    const cap = Math.max(3, Math.floor(options.settleCap ?? 600));
+    const least = Math.max(3, Math.floor(options.minRenders ?? 3));
+    const cap = Math.max(least, Math.floor(options.settleCap ?? 600));
     const { signal, onProgress } = options;
     const check = () => { if (signal?.aborted) throw new StillCancelledError(); };
     let renders = 0;
@@ -66,7 +75,7 @@ export async function renderStill(engine: StillEngine, options: StillOptions = {
     check();
     await engine.whenAssetsReady();
     engine.setSample(0, 1, null);
-    while (renders < 3 || (!engine.lightingSettled && renders < cap)) {
+    while (renders < least || (!engine.lightingSettled && renders < cap)) {
         check();
         engine.render();
         renders++;
@@ -100,6 +109,12 @@ export interface CaptureStillOptions extends StillOptions {
     camera?: CameraNode | null;
     /** Raise every cost-only quality setting for the capture (movieRenderSettings' cinematic). Default true. */
     cinematic?: boolean;
+    /**
+     * 'max': every cost-only setting at the engine's ceiling (maxStillSettings) and the scene nodes' own quality
+     * raised for the capture (render/nodeQuality.ts MAX_NODE_QUALITY), the look still the project's. Otherwise
+     * `cinematic` decides.
+     */
+    quality?: 'cinematic' | 'max';
 }
 
 /** A yield to the event loop that a hidden page does not throttle (timers there wait a second). */
@@ -133,6 +148,7 @@ export async function captureStill(engine: CleoEngine, options: CaptureStillOpti
     const metering = renderer.exposureMeteringAllowed;
     const post = renderer.postProcessingAllowed;
     const detached = engine.loopDetached;
+    const nodeQuality = renderer.nodeQuality;
     const frozen = performance.now();
 
     // First, since it is what can refuse (a frame larger than the GPU draws): nothing else is changed yet.
@@ -143,7 +159,12 @@ export async function captureStill(engine: CleoEngine, options: CaptureStillOpti
         renderer.debugView = 'final';
         renderer.setExposureMeteringAllowed(true);
         renderer.setPostProcessingAllowed(true);
-        renderer.applyRenderSettings(movieRenderSettings(settings, { samples, shutter: 0, cinematic: options.cinematic !== false }));
+        if (options.quality === 'max') {
+            renderer.applyRenderSettings(maxStillSettings(settings, { width: options.width, height: options.height, maxTexture: renderer.maxMovieSize, samples }));
+            renderer.nodeQuality = MAX_NODE_QUALITY;
+        } else {
+            renderer.applyRenderSettings(movieRenderSettings(settings, { samples, shutter: 0, cinematic: options.cinematic !== false }));
+        }
         // A camera that is not the active one has not been updated by the frame loop: its matrices are stale.
         scene.root.updateTransforms();
         camera.update(0, 0);
@@ -164,6 +185,7 @@ export async function captureStill(engine: CleoEngine, options: CaptureStillOpti
         };
         return await renderStill(still, { ...options, samples });
     } finally {
+        renderer.nodeQuality = nodeQuality;
         renderer.applyRenderSettings(settings);
         renderer.debugView = debugView;
         renderer.setExposureMeteringAllowed(metering);

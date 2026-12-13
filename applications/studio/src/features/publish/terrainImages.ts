@@ -24,6 +24,9 @@ export async function compressTerrainData(node: any): Promise<void> {
 
   const terrain = node.terrain
   if (terrain) {
+    // A landscape's link to the Landscape Geometry it follows is authoring data: the game plays the heights and masks
+    // saved beside it, and never needs the asset or the difference.
+    delete terrain.link
     try {
       if (typeof terrain.heights === 'string') {
         const raw = base64ToBytes(terrain.heights)

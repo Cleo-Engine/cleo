@@ -1,5 +1,6 @@
 import { assetPartPath, BundleAssetIndex, BundleData, BundleManifest, BundleTexture, BundleTextureIndexRow, BUNDLE_PATHS } from './bundle';
 import { inflateBundleAssets, packBundleAssets } from './bundleAssets';
+import { holdsCopyLinks } from './copyLinkMark';
 
 // The one place that knows the on-disk bundle layout — which filenames exist, which are optional, how
 // scenes are enumerated, which legacy spellings still resolve. A bundle arrives either as a .zip or as a
@@ -36,7 +37,8 @@ export interface ReadBundleResult {
 export async function readBundle(src: BundleSource): Promise<ReadBundleResult> {
   const manifest = (await src.json(BUNDLE_PATHS.manifest)) as BundleManifest | null;
   const format = manifest?.formatVersion;
-  if (!manifest || (format !== 1 && format !== 2)) throw new Error('Unrecognized or unsupported bundle');
+  // 3: format 2 whose scenes may keep placed copies as their links (templateInstances.ts).
+  if (!manifest || (format !== 1 && format !== 2 && format !== 3)) throw new Error('Unrecognized or unsupported bundle');
 
   const libraries = {
     materials: (await src.json(`${BUNDLE_PATHS.librariesDir}materials.json`)) ?? [],
@@ -56,6 +58,13 @@ export async function readBundle(src: BundleSource): Promise<ReadBundleResult> {
     // Absent in a bundle written before particle systems existed.
     particleSystems: (await src.json(`${BUNDLE_PATHS.librariesDir}particleSystems.json`)) ?? [],
     sequences: (await src.json(`${BUNDLE_PATHS.librariesDir}sequences.json`)) ?? [],
+    surfaces: (await src.json(`${BUNDLE_PATHS.librariesDir}surfaces.json`)) ?? [],
+    // Absent in a bundle written before faces were assets, or with none.
+    faces: (await src.json(`${BUNDLE_PATHS.librariesDir}faces.json`)) ?? [],
+    musicAssets: (await src.json(`${BUNDLE_PATHS.librariesDir}musicAssets.json`)) ?? [],
+    dialogueAssets: (await src.json(`${BUNDLE_PATHS.librariesDir}dialogueAssets.json`)) ?? [],
+    landscapeGeometries: (await src.json(`${BUNDLE_PATHS.librariesDir}landscapeGeometries.json`)) ?? [],
+    spriteAnimAssets: (await src.json(`${BUNDLE_PATHS.librariesDir}spriteAnimAssets.json`)) ?? [],
     // Absent in a bundle written before controllers, bone masks and pose assets existed.
     animControllers: (await src.json(`${BUNDLE_PATHS.librariesDir}animControllers.json`)) ?? [],
     boneMasks: (await src.json(`${BUNDLE_PATHS.librariesDir}boneMasks.json`)) ?? [],
@@ -67,6 +76,8 @@ export async function readBundle(src: BundleSource): Promise<ReadBundleResult> {
     inputMap: (await src.json(`${BUNDLE_PATHS.librariesDir}inputMap.json`)) ?? null,
     // Absent when the project runs on the default engine/publish options.
     projectSettings: (await src.json(`${BUNDLE_PATHS.librariesDir}projectSettings.json`)) ?? null,
+    // Absent when the project's audio runs on the defaults (and in a bundle from before the mixer).
+    audioSettings: (await src.json(`${BUNDLE_PATHS.librariesDir}audioSettings.json`)) ?? null,
   } as BundleData['libraries'];
   // Absent in a bundle written before project folders (the importer then derives them from the payloads):
   // left out of the object rather than set to undefined, so the libraries look exactly as they always did.
@@ -86,7 +97,7 @@ export async function readBundle(src: BundleSource): Promise<ReadBundleResult> {
   // The fixed JSON entries are already read by the time the total is known (the libraries, the image and
   // texture records, the input map and the settings); report against the full set or the progress bar
   // jumps backwards.
-  const total = 17 + scenePaths.length + (format === 2 ? 2 : texIndex.length);
+  const total = 17 + scenePaths.length + (format === 1 ? texIndex.length : 2);
   let done = 17;
   src.onEntry?.(done, total);
 
@@ -98,7 +109,8 @@ export async function readBundle(src: BundleSource): Promise<ReadBundleResult> {
     src.onEntry?.(++done, total);
   }
 
-  if (format === 2) {
+  // Format 3 is format 2 whose scenes may keep placed copies as links: the same assets.bin.
+  if (format === 2 || format === 3) {
     const bundle: BundleData = { manifest, scenes, libraries, vfs, textures: [], audio: [] };
     const index = (await src.json(BUNDLE_PATHS.assetsIndex)) as BundleAssetIndex | null;
     src.onEntry?.(++done, total);
@@ -157,13 +169,16 @@ export interface BundleEntry {
 }
 
 /**
- * Lay a gathered bundle out as archive entries (format 2).
+ * Lay a gathered bundle out as archive entries (format 2; 3 when a scene keeps placed copies as their links, which a
+ * Cleo that reads only whole copies must refuse rather than show empty).
  * MUTATES `bundle` — packBundleAssets replaces every payload with a marker. Safe in the worker, which
  * holds its own structured-clone copy. Must stay beside readBundle: they are one filename contract.
  */
 export async function bundleEntries(bundle: BundleData): Promise<BundleEntry[]> {
   const { blob, index } = await packBundleAssets(bundle);
-  const { manifest, scenes, libraries, vfs } = bundle;
+  const { scenes, libraries, vfs } = bundle;
+  const links = Object.values(scenes ?? {}).some(data => holdsCopyLinks((data as any)?.scene));
+  const manifest = links ? { ...bundle.manifest, formatVersion: 3 } : bundle.manifest;
 
   const json = (path: string, data: any): BundleEntry => ({ path, data: JSON.stringify(data), text: true });
 
@@ -182,6 +197,11 @@ export async function bundleEntries(bundle: BundleData): Promise<BundleEntry[]> 
     json(`${BUNDLE_PATHS.librariesDir}aiBrains.json`, libraries.aiBrains ?? []),
     json(`${BUNDLE_PATHS.librariesDir}particleSystems.json`, libraries.particleSystems ?? []),
     json(`${BUNDLE_PATHS.librariesDir}sequences.json`, libraries.sequences ?? []),
+    json(`${BUNDLE_PATHS.librariesDir}surfaces.json`, libraries.surfaces ?? []),
+    json(`${BUNDLE_PATHS.librariesDir}musicAssets.json`, libraries.musicAssets ?? []),
+    json(`${BUNDLE_PATHS.librariesDir}dialogueAssets.json`, libraries.dialogueAssets ?? []),
+    json(`${BUNDLE_PATHS.librariesDir}landscapeGeometries.json`, libraries.landscapeGeometries ?? []),
+    json(`${BUNDLE_PATHS.librariesDir}spriteAnimAssets.json`, libraries.spriteAnimAssets ?? []),
     json(`${BUNDLE_PATHS.librariesDir}animControllers.json`, libraries.animControllers ?? []),
     json(`${BUNDLE_PATHS.librariesDir}boneMasks.json`, libraries.boneMasks ?? []),
     json(`${BUNDLE_PATHS.librariesDir}poseAssets.json`, libraries.poseAssets ?? []),
@@ -192,6 +212,9 @@ export async function bundleEntries(bundle: BundleData): Promise<BundleEntry[]> 
   // identical to what it was before input maps travelled.
   if (libraries.inputMap) entries.push(json(`${BUNDLE_PATHS.librariesDir}inputMap.json`, libraries.inputMap));
   if (libraries.projectSettings) entries.push(json(`${BUNDLE_PATHS.librariesDir}projectSettings.json`, libraries.projectSettings));
+  if (libraries.audioSettings) entries.push(json(`${BUNDLE_PATHS.librariesDir}audioSettings.json`, libraries.audioSettings));
+  // Faces only when there are some, so a project without any exports exactly what it did before faces were assets.
+  if (libraries.faces?.length) entries.push(json(`${BUNDLE_PATHS.librariesDir}faces.json`, libraries.faces));
   // Only when carried, so a bundle without the records stays exactly what it was.
   if (libraries.images) entries.push(json(`${BUNDLE_PATHS.librariesDir}images.json`, libraries.images));
   if (libraries.textures) entries.push(json(`${BUNDLE_PATHS.librariesDir}textures.json`, libraries.textures));

@@ -24,6 +24,25 @@ export function atlasLayout(frames: number, tileWidth: number, tileHeight = tile
   return { columns, rows, tile: tileWidth, tileWidth, tileHeight, width: columns * tileWidth, height: rows * tileHeight };
 }
 
+/** The side a multi-view atlas is kept within by lowering its tile size; and the most it may ever be (WebGPU's default limit). */
+export const VIEW_ATLAS_SIDE = 4096;
+export const VIEW_ATLAS_MAX = 8192;
+
+/**
+ * A multi-view bake's atlas: `views` x `frames` square tiles of `tileSize`, the tile halved (to 64 px at the least)
+ * until the atlas fits {@link VIEW_ATLAS_SIDE}. Null when even 64 px tiles exceed {@link VIEW_ATLAS_MAX}: too many
+ * frames or views for one texture.
+ */
+export function planViewAtlas(views: number, frames: number, tileSize: number): { tile: number; layout: AtlasLayout; reduced: boolean } | null {
+  let tile = Math.max(1, Math.round(tileSize));
+  for (;;) {
+    const layout = atlasLayout(views * frames, tile);
+    const side = Math.max(layout.width, layout.height);
+    if (side <= VIEW_ATLAS_SIDE || tile <= 64) return side <= VIEW_ATLAS_MAX ? { tile, layout, reduced: tile < tileSize } : null;
+    tile = Math.max(64, Math.floor(tile / 2));
+  }
+}
+
 /** Top-left pixel of frame `i`. */
 export function tileOrigin(layout: AtlasLayout, i: number): [number, number] {
   return [(i % layout.columns) * layout.tileWidth, Math.floor(i / layout.columns) * layout.tileHeight];

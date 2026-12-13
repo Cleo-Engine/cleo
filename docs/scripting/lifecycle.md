@@ -22,6 +22,7 @@ onAnimationFinished(clip: string): void           // a once-clip ended (sprite a
 onDespawn(): void
 onSave(): unknown                                 // what a save keeps of this node (see Saving and loading)
 onRestore(data: unknown): void                    // a save or the scene's memory restored this node
+onReload(): void                                  // its script was saved while the game runs (hot reload)
 ```
 
 `onRoomEnter` / `onRoomExit` come from a [Camera 2D](../studio/tilemap-2d.md#2d-cameras-and-rooms): when the
@@ -34,9 +35,9 @@ and the frame continues. An `async` hook's rejection is caught too.
 
 ## Order at scene start
 
-1. `onConstruct` on **every** node, dormant ones included. A script's `@child` and `@find` fields are
+1. `onConstruct` on **every** node, dormant ones included. A script's `@child`, `@find` and `@node` fields are
    filled just before it (and again before `onStart`, for what was spawned in between): see
-   [Decorators](decorators.md#finding-nodes-child-and-find).
+   [Decorators](decorators.md#finding-nodes-child-find-and-node).
 2. `onRestore(data)` on every node a save or the scene's memory restored, dormant ones included.
 3. `onSpawn` on every awake node.
 4. `onStart` on every awake node.
@@ -220,17 +221,31 @@ Some things deliberately keep working while paused so a pause menu can function:
 solves, and a UI button still responds. A progress bar's smoothing freezes, because it advances in
 `update`.
 
-A paused game runs no `onUpdate`, so a pause menu cannot listen for the key that closes it there.
-Listen in a late update instead, which runs every frame, paused or not:
+### Process mode: what runs while paused
+
+Each node has a **process mode** (`node.processMode`, the **While paused** row in Studio's Node Information) that
+decides whether it runs (its `onUpdate`, its actions and `@onHold`/`@onTap`, its `after`/`every` timers and
+`@every`, a controller's brain) while the game plays and while it is paused:
+
+| Mode | Studio says | Runs |
+|---|---|---|
+| `'inherit'` | As its parent | as the node above it does (the default; a scene's root runs as `'pausable'`) |
+| `'pausable'` | Stops | while the game plays, not while paused |
+| `'whenPaused'` | Only runs while paused | only while paused: a pause menu |
+| `'always'` | Keeps running | either way: a menu that also opens the pause, a clock, a music director |
+| `'disabled'` | Never runs | never |
+
+A timer on a node that does not run waits, without counting down. Physics, despawn fades and deferred events stop
+while paused whatever a node's mode. `node.effectiveProcessMode` is the mode it runs by.
 
 ```ts
-onStart() {
-  this._stop = this.scene.addLateUpdate(() => {
-    if (Input.started('Pause')) Game.togglePause()
-  })
+export default class PauseMenuNode extends UIPanelNode {
+  onStart() { this.processMode = 'always' }        // or set it in Studio
+  @onAction('Pause') toggle() { Game.togglePause(); this.visible = Game.isPaused }
 }
-onDespawn() { this._stop?.() }
 ```
+
+A late update (`this.scene.addLateUpdate`) also runs every frame, paused or not.
 
 ## Time scale and hit-stop
 
@@ -264,6 +279,34 @@ Some things keep real time on purpose, so the game stays responsive through a hi
 
 `Game.effectiveTimeScale` is the scale the last frame ran at (the time scale times any slow motion),
 and `Game.unscaledDelta` its real delta. A late update gets both deltas: `(delta, unscaledDelta)`.
+
+## Hot reload
+
+Saving a script while the game runs puts the new version on every node running it, at once and without a
+restart. This works in Play, in a window started with **Play in window**, and when the script is saved from
+VS Code. Each node keeps what it has:
+
+- **Fields** keep their values. Fields the new version adds get their defaults, and nothing is reset.
+- **The node** neither spawns nor starts again. `onStart` and `onSpawn` do not run, and what `onStart`
+  subscribed with `this.listen` stays subscribed.
+- **Methods and hooks** are the new version's from the next call. A method the new version dropped is gone.
+- **Decorators** (`@onEvent`, `@every`, `@onAction`, `@onHold`...) are bound again from the new version, and an
+  `@every` timer starts its count over.
+- **Copies spawned later** from a template run the new version, and so do the scenes the game loads after.
+
+`onReload()` runs on each node once its new version is on it. Use it to redo what `onStart` set up from
+fields the new version reads differently:
+
+```ts
+onReload() {
+  this.speed = Math.max(this.speed, 2)   // a value the new version needs, on nodes already running
+}
+```
+
+A changed **module** (a helper, or a base class other scripts extend) is evaluated again, and so are the
+modules and scripts that import it. Its top-level variables start over. A script that does not compile is
+reported in the Console, and its nodes keep running the version they had. A script in the old form
+(`this.onUpdate = ...`, not a class) takes a change only on Restart.
 
 ## See also
 

@@ -3,6 +3,9 @@
 #if CLEO_FOLIAGE
 #include "./foliageSurface.wgsl"
 #endif
+#if CLEO_EXTRAS
+#include "./materialExtras.wgsl"
+#endif
 // The PBR G-buffer fragment stage, shared by the plain, skinned and instanced geometry programs.
 //
 // It uses VertexOutput and tbnOf() without including chunks/modelVarying.wgsl itself: whichever
@@ -24,6 +27,10 @@
 @group(0) @binding(9) var u_material_displacementMap_sampler: sampler;
 @group(0) @binding(10) var u_material_maskMap_texture: texture_2d<f32>;
 @group(0) @binding(11) var u_material_maskMap_sampler: sampler;
+#if CLEO_LIGHTMAP_UV
+#include "./bakedOcclusion.wgsl"
+#include "./bakedLighting.wgsl"
+#endif
 
 struct PBRMaterial {
     baseColor: vec3<f32>,
@@ -79,6 +86,8 @@ struct PBRMaterial {
     hasMetallicMap: i32,
     hasRoughnessMap: i32,
     hasOcclusionMap: i32,
+    /** A specular level map, packed into the ORM texture's ALPHA: it multiplies `reflectance`. */
+    hasSpecularMap: i32,
     hasNormalMap: i32,
     hasEmissiveMap: i32,
     /**
@@ -205,6 +214,14 @@ struct PBRMaterial {
      * foliage draw.
      */
     foliageSnow: vec4<f32>,
+    /** glTF's rule for the scalars and their maps (Material.PBR `factorsScaleMaps`). Must match the forward twin. */
+    factorsScaleMaps: i32,
+    /**
+     * Whether a GI Volume's baked LIGHT is taken (chunks/bakedLighting.wgsl): renderer state, 0 while a capture
+     * draws (a probe must not see baked light and give it back as emission). Written beside `viewPos`.
+     */
+    bakedLighting: i32,
+#include "./materialExtrasMembers.wgsl"
 };
 @group(1) @binding(1) var<uniform> u_material: PBRMaterial;
 
@@ -218,6 +235,8 @@ struct GBuffer {
     @location(0) gAlbedoMetallic: vec4<f32>,    // rgb = albedo, a = metallic
     @location(1) gNormalRoughness: vec4<f32>,   // rg = oct normal, b = reflectance, a = roughness
     @location(2) gEmissiveAO: vec4<f32>,        // rgb = emissive, a = ambient occlusion
+    // The material's lighting extras (render/gBufferLayout.ts): r = extras-table slot / 255, 0 = none.
+    @location(3) gExtras: vec4<f32>,
 #if CLEO_POM
     // The parallax hit's depth (see parallaxDepth), so lighting, SSAO and every later depth test see
     // the relief rather than the polygon. `pom` variants only — it disables early-Z for the draw.
@@ -230,6 +249,8 @@ struct GBuffer {
  * one): the spread a far mip averaged out of the bumps, which `normalMapRoughness` folds into the lobe.
  */
 var<private> cleoNormalMapLength: f32 = 1.0;
+/** How far into its mips that texel was read (normalMapMipWeight): 0 up close, where nothing is added. */
+var<private> cleoNormalMapMip: f32 = 0.0;
 
 /**
  * The shading normal, flipped for a BACK face.
@@ -258,8 +279,12 @@ fn getNormal(in: VertexOutput, front: bool, su: SurfaceUv, uv: vec2<f32>) -> vec
                                   uv, ddx, ddy).rgb;
         n = n * 2.0 - 1.0;
         // Its length before normalising: what a far mip averaged away (see normalMapRoughness).
-        if (su.mode == UV_MESH) { cleoNormalMapLength = length(n); }
-        n = normalize(n);
+        if (su.mode == UV_MESH) {
+            cleoNormalMapLength = length(n);
+            cleoNormalMapMip = normalMapMipWeight(ddx, ddy, vec2<f32>(textureDimensions(u_material_normalMap_texture, 0)));
+        }
+        // An 8-bit map's flat (127 or 128) read as flat: see normalMapDeadZone.
+        n = normalize(normalMapDeadZone(n));
         N = normalize(tbn * n);
         // Never let a degenerate frame (or map texel) make the normal NaN: see safeNormalize.
         N = select(tbn[2], N, dot(N, N) > 1e-12);
@@ -396,6 +421,10 @@ fn fs_main(in: VertexOutput, @builtin(front_facing) front: bool) -> GBuffer {
     // The camera see-through hole (chunks/cameraHole.wgsl): off unless this draw opted in.
     if (!cameraHoleKeeps(in.camHole, in.camHoleParams, in.position.xy)) { discard; }
 #endif
+#if CLEO_EXTRAS
+    // Dissolve (chunks/materialExtras.wgsl): its discard with the others, before any further work.
+    let extrasEdge = extrasDissolve(in.objPos);
+#endif
 
     var albedo = u_material.baseColor;
     if (u_material.hasBaseColorTexture != 0) {
@@ -422,6 +451,7 @@ fn fs_main(in: VertexOutput, @builtin(front_facing) front: bool) -> GBuffer {
     // Named `out` like the colour path's result, so naga allocates the same identifiers and the vertex
     // stage stays byte-identical to the base program's (tests/shaderVariants.test.ts).
     var out: GBuffer;
+    out.gExtras = vec4<f32>(0.0);
     if (u_material.alphaCutoff < -1e30) {
         out.gAlbedoMetallic = sampleSurface(u_material_ormTexture_texture, u_material_ormTexture_sampler, su, uv)
             + sampleSurface(u_material_emissiveMap_texture, u_material_emissiveMap_sampler, su, uv)
@@ -433,12 +463,21 @@ fn fs_main(in: VertexOutput, @builtin(front_facing) front: bool) -> GBuffer {
     var metallic = u_material.metallic;
     var roughness = u_material.roughness;
     var ao = 1.0;
-    if (u_material.hasMetallicMap != 0 || u_material.hasRoughnessMap != 0 || u_material.hasOcclusionMap != 0) {
-        let orm = sampleSurface(u_material_ormTexture_texture, u_material_ormTexture_sampler, su, uv).rgb;
+    var specularLevel = 1.0;
+    if (u_material.hasMetallicMap != 0 || u_material.hasRoughnessMap != 0 || u_material.hasOcclusionMap != 0
+        || u_material.hasSpecularMap != 0) {
+        let orm = sampleSurface(u_material_ormTexture_texture, u_material_ormTexture_sampler, su, uv);
+        // glTF: a factor scales its map (factorsScaleMaps); without it the map replaces the factor.
+        let scaled = u_material.factorsScaleMaps != 0;
         if (u_material.hasOcclusionMap != 0) { ao = orm.r; }
-        if (u_material.hasRoughnessMap != 0) { roughness = orm.g; }
-        if (u_material.hasMetallicMap != 0) { metallic = orm.b; }
+        if (u_material.hasRoughnessMap != 0) { roughness = select(orm.g, roughness * orm.g, scaled); }
+        if (u_material.hasMetallicMap != 0) { metallic = select(orm.b, metallic * orm.b, scaled); }
+        if (u_material.hasSpecularMap != 0) { specularLevel = orm.a; }
     }
+#if CLEO_LIGHTMAP_UV
+    // The object's baked occlusion (a GI Volume's bake), on top of the material's own.
+    ao *= bakedOcclusionAt(in.lightmapUv);
+#endif
 
     var emissive = u_material.emissiveFactor * u_material.emissiveIntensity;
     if (u_material.hasEmissiveMap != 0) {
@@ -452,8 +491,28 @@ fn fs_main(in: VertexOutput, @builtin(front_facing) front: bool) -> GBuffer {
     var foliageTranslucency = saturate(u_material.translucency);
     foliageShade(&albedo, &roughness, &foliageTranslucency, N, in.fragPos, in.foliage, in.foliageWeather);
 #endif
+    var reflectance = u_material.reflectance * specularLevel;
+#if CLEO_EXTRAS
+    // The SURFACE extras (chunks/materialExtras.wgsl), before the surface is written: wet, then covered,
+    // then the extras' own light.
+    let extrasV = normalize(u_material.viewPos - in.fragPos);
+    let wet = extrasWetness();
+    albedo *= extrasWetDarkening(wet);
+    roughness = mix(roughness, 0.06, wet);
+    reflectance = mix(reflectance, 0.35, wet);   // water's F0 of 0.02, as a reflectance
+    let cover = extrasCover(N, in.fragPos);
+    albedo = mix(albedo, u_material.coverColor, cover);
+    roughness = mix(roughness, u_material.coverRoughness, cover);
+    metallic = mix(metallic, 0.0, cover);
+    reflectance = mix(reflectance, 0.5, cover);
+    let extrasGlow = extrasEmission(N, extrasV, extrasEdge);
+#endif
+#if CLEO_EXTRAS
+    emissive += extrasGlow;
+#endif
 
     var out: GBuffer;
+    out.gExtras = vec4<f32>(0.0);
     // The parallax self-shadow is folded into ALBEDO - an approximation the G-buffer forces. There is
     // no spare channel, and AO is not a substitute: deferredLighting spends AO on the INDIRECT terms
     // only, so a sun shadow routed through it would never darken the sun.
@@ -487,18 +546,49 @@ fn fs_main(in: VertexOutput, @builtin(front_facing) front: bool) -> GBuffer {
     // rim of blur around every object. Here the derivative is taken across one triangle's own normal.
     let octN = octEncode(N);
     // A translucent texel carries its transmission tint where reflectance goes (chunks/translucencyTint.wgsl).
-    let reflectanceOrTint = select(u_material.reflectance, packTranslucencyTint(u_material.translucencyTint), translucency > 0.0);
+    let reflectanceOrTint = select(reflectance, packTranslucencyTint(u_material.translucencyTint), translucency > 0.0);
 #if CLEO_LEAN
     // No geometric specular AA on the lean foliage path: it takes two more derivative pairs per fragment,
     // and foliage is rough enough that its specular barely aliases.
     out.gNormalRoughness = vec4<f32>(octN.x, octN.y, reflectanceOrTint, roughness);
 #else
     // The normal map's own mips first (what a far texel averaged out of the bumps), then the geometry's.
-    let mapRoughness = normalMapRoughness(roughness, cleoNormalMapLength, 1.0, u_material.specularAA);
+    let mapRoughness = normalMapRoughness(roughness, cleoNormalMapLength, 1.0, cleoNormalMapMip, u_material.specularAA);
     out.gNormalRoughness = vec4<f32>(octN.x, octN.y, reflectanceOrTint,
                                      filterSpecularRoughness(mapRoughness, N, u_material.specularAA));
 #endif
     out.gEmissiveAO = vec4<f32>(emissive, ao);
+#if CLEO_EXTRAS
+    // The LIGHTING extras, for the deferred pass (render/gBufferLayout.ts `gExtras`): the material's slot in the
+    // frame's extras table (render/extrasTable.ts), and the values that vary across the surface.
+    if ((u_material.extrasMask & 15) != 0 && u_material.extrasSlot > 0.0) {
+        var exAngle = 0.0;
+        if ((u_material.extrasMask & 4) != 0) {
+            // The stretch direction as an angle in a pair built from the normal the deferred pass will decode:
+            // the stored normal, through the target's own half-float rounding.
+            let exStored = octDecode(unpack2x16float(pack2x16float(octN)));
+            let exPair = extrasNormalBasis(exStored);
+            let exTbn = tbnOf(in);
+            let exFrame = extrasTangentFrame(exStored, exTbn[0], exTbn[1],
+                                             extrasAnisoDirection(uv, u_material.anisoRotation, u_material.anisoRadial != 0));
+            // A direction and its opposite stretch alike: fold to half a turn, 0..1.
+            var exA = atan2(dot(exFrame[0], exPair[1]), dot(exFrame[0], exPair[0]));
+            if (exA < 0.0) { exA += 3.14159265; }
+            exAngle = clamp(exA / 3.14159265, 0.0, 1.0);
+        }
+        out.gExtras = vec4<f32>(u_material.extrasSlot, clamp(u_material.sssThickness, 0.0, 1.0), exAngle,
+                                clamp(u_material.coatAmount, 0.0, 1.0) * select(0.0, 1.0, (u_material.extrasMask & 2) != 0));
+    }
+#endif
+#if CLEO_LIGHTMAP_UV
+    // The object's baked light (a GI Volume's lighting bake), where the material glows nothing: in the emissive
+    // channel, flagged by bit 7 of the extras slot, for the deferred pass to take as the volumes' claim.
+    if (u_material.bakedLighting != 0 && in.bakedLightUv.z > 0.5 && dot(emissive, emissive) <= 0.0) {
+        let bakedLight = bakedLightAt(in.bakedLightUv);
+        out.gEmissiveAO = vec4<f32>(bakedLight.rgb, ao);
+        out.gExtras.r = out.gExtras.r + 128.0 / 255.0;
+    }
+#endif
 #if CLEO_POM
     out.depth = pomDepth;
 #endif

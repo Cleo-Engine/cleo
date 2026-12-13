@@ -7,11 +7,11 @@ import { Sprite } from '../src/graphics/sprite';
 import { packEmitter } from '../src/particles/particlePack';
 import { defaultRenderSettings, moduleDefinition } from '../src/particles/particleModules';
 
-// The pieces the Valley's knight and its effects lean on: Sketchfab's numbered bone names matching a
-// Mixamo rig, a sprite's soft fade surviving a save, and a circle emitter's orbit reaching the shader.
+// The pieces the Valley's knight and its effects lean on: a converter's numbered bone names matching an
+// unnumbered rig, a sprite's soft fade surviving a save, and a circle emitter's orbit reaching the shader.
 
 describe('numbered bone names', () => {
-    it('strip a Sketchfab node number under a namespace', () => {
+    it('strip a node number a converter appended under a namespace', () => {
         expect(normalizeBoneName('mixamorig:Hips_01')).toBe(normalizeBoneName('mixamorig1:Hips'));
         expect(normalizeBoneName('mixamorig:LeftHandRing3_00')).toBe('lefthandring3');
         expect(normalizeBoneName('mixamorig:Spine2_04')).toBe('spine2');
@@ -65,7 +65,7 @@ describe('orbiting circle spawn', () => {
 
 describe('retarget from a root hips onto a child hips', () => {
     // The mannequin's hips is its ROOT joint, posed under a Z-up armature (the hips' own rest turns it back
-    // upright); the knight's is a CHILD of Sketchfab's `_rootJoint`, under a Y-up chain. The two bones'
+    // upright); the knight's is a CHILD of the converter's `_rootJoint`, under a Y-up chain. The two bones'
     // local rests differ by the armature's quarter turn, and comparing them as if their parents agreed laid
     // the knight flat on its back.
     type N = { name: string; parent: number; r?: number[]; t?: number[]; joint?: boolean };

@@ -18,7 +18,9 @@ import { missingFor, type MissingSourceGroup } from '../assetSources/repair'
 import { externalRootOf } from '../../utils/assetRoots'
 import { serializeAll } from '@cleo/app-kit/assets/fileManagerRoots'
 import { runUpload } from './uploadRouter'
-import { badgeStyles, folderIconFor, iconFor, thumbnailOf } from './assetKinds'
+import { useImageImport } from '../sprites/useImageImport'
+import { useAudioImport } from '../sound/useAudioImport'
+import { badgeStyles, folderIconFor, iconFor, iconForPath, thumbnailOf } from './assetKinds'
 import MissingAssetsPopover from './MissingAssetsPopover'
 import ProbeBakePopover from './ProbeBakePopover'
 import { useProbeBakeConsole, useProbeBakeStatus } from '../../utils/probeBake'
@@ -27,11 +29,15 @@ import { useAssetGraph } from './AssetGraphContext'
 import { ancestorsOf, buildFileManagerData, dirOf, extOf, indexByAsset, kindOfExt, findMissingFromExplorer, findOrphanEntries, type AssetKind } from '../../utils/vfs'
 import { readDroppedEntries } from '../../utils/importGrouping'
 import { buildTemplateFromNode } from '../../utils/templates'
+import { isMaterialInstance } from '../../utils/materialInstances'
 import { buildControllerAsset } from '../../utils/animationControllers'
 import { hoveredScriptStore } from '../sceneInspector/hoveredScriptStore'
-import { Button } from '@cleo/app-kit/ui'
-import { AddMenu, ImportButton, type AddMenuItem } from '@cleo/app-kit/assets/AssetToolbar'
+import { Button, cn, hintClass } from '@cleo/app-kit/ui'
+import { AddMenu, ImportButton, TOOLBAR_ICON, type AddMenuItem } from '@cleo/app-kit/assets/AssetToolbar'
 import CreatorButton from './CreatorButton'
+import { useCreatorProjectLink } from '../creator/useCreatorLink'
+import { CREATOR_ROOT } from '../creator/creatorPins'
+import { PLACE_INSTANCED_MODEL } from '../instancedModels/placeInstanced'
 import { useProjectName } from '../projects/useProjectName'
 
 /** What the toolbar's Import button takes: models, textures and sounds. */
@@ -46,6 +52,15 @@ const IMPORT_ACCEPT = '.obj,.mtl,.gltf,.glb,.fbx,.bin,.png,.jpg,.jpeg,.bmp,.tga,
 // The per-kind card badges. Generated from the icon and extension tables rather than written into
 // filemanager.css, so they cannot drift from the icons they mirror — see `badgeStyles`.
 installBadgeStyles()
+
+/** The count in the corner of a toolbar audit button: what it found that needs a look. */
+function CountBadge({ count }: { count: number }) {
+  return (
+    <span className='absolute -top-[2px] -right-[2px] min-w-[12px] h-[12px] px-[3px] inline-flex items-center justify-center rounded-full bg-warning text-ui-2xs font-bold leading-none text-bg pointer-events-none'>
+      {count > 99 ? '99+' : count}
+    </span>
+  )
+}
 
 /**
  * `active` is false while the Logger tab is selected: both bottom panels are `renderer: 'always'`, so this
@@ -67,19 +82,27 @@ export default function AssetsExplorer({ active = true }: { active?: boolean }) 
 function AssetsExplorerHost({ active }: { active: boolean }) {
   const {
     enterMaterialEditor, enterFoliageMaterialEditor, enterTerrainMaterialEditor, enterTemplateEditor, enterScriptEditor, createScriptModule, createTilesetFromImage, importAnimationFiles,
-    enterAiBrainEditor, enterParticleSystemEditor, enterSequenceEditor, addAnimController,
+    enterAiBrainEditor, enterParticleSystemEditor, enterSequenceEditor, enterSurfaceEditor, enterFaceEditor, enterMusicEditor, enterDialogueEditor, enterSpriteAnimEditor, addAnimController,
     importModelFiles, addTemplate, createScene, editorScene, scripts, eventEmitter, scriptAssets,
+    createMaterialInstance, viewDimension,
   } = useCleoEngine()
-  const { vfs, libs, pathIndexRef, folderKindsRef, landingFolderRef, depsRef, externalRoots, externalRootsRef } = useVfs()
+  // In the 2D view an image is asked about (texture, sprite or sheet) on its way in, as a model is.
+  const importImages = useImageImport()
+  const importAudio = useAudioImport()
+  const { vfs, libs, pathIndexRef, folderKindsRef, landingFolderRef, explorerPathRef, depsRef, externalRoots, externalRootsRef } = useVfs()
   const features = useProjectFeatures()
   // The tree's root reads "<project> Files" rather than SVAR's "My files".
   const projectName = useProjectName()
+  // Whether this project receives Cleo Creator's assets: switched from the Creator root's menu too.
+  const creatorLink = useCreatorProjectLink()
+  const creatorLinkRef = useRef(creatorLink)
+  creatorLinkRef.current = creatorLink
 
   const wrapperRef = useRef<HTMLDivElement>(null)
   const vfsRef = useRef(vfs)
   vfsRef.current = vfs
 
-  const { init, apiRef } = useFileManagerBridge()
+  const { init, apiRef, duplicate } = useFileManagerBridge()
   useDragOutPatch(wrapperRef, vfsRef, pathIndexRef, apiRef, externalRootsRef)
   // An asset-source card dropped here is downloaded and imported into the folder it is dropped on.
   const ensureSourceAsset = useSourceIngest()
@@ -127,9 +150,16 @@ function AssetsExplorerHost({ active }: { active: boolean }) {
   // file manager's live store — the two can disagree, and which one dropped the asset is the useful part.
   const [missingOpen, setMissingOpen] = useState(false)
   const missingMenuRef = useRef<HTMLDivElement>(null)
-  const missing = useMemo(() => {
-    const treeIds = new Set(apiRef.current ? serializeAll(apiRef.current).map(e => e.id) : [])
-    return findMissingFromExplorer(vfs, libs, treeIds.size ? treeIds : undefined)
+  // Counted a frame after the index changes: the store sync pushes a change into the tree in an effect, and counting
+  // before it (in render) reported every asset an import had just moved (its textures, sorted into their materials'
+  // folders) as missing until something else changed.
+  const [missing, setMissing] = useState<ReturnType<typeof findMissingFromExplorer>>([])
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => {
+      const treeIds = new Set(apiRef.current ? serializeAll(apiRef.current).map(e => e.id) : [])
+      setMissing(findMissingFromExplorer(vfs, libs, treeIds.size ? treeIds : undefined))
+    })
+    return () => cancelAnimationFrame(frame)
   }, [vfs, libs, apiRef, missingOpen])
 
   // The opposite direction: entries pointing at an asset that does not exist. They keep their path
@@ -157,6 +187,8 @@ function AssetsExplorerHost({ active }: { active: boolean }) {
       await runUpload(files, {
         importModelFiles,
         emit: (event: string) => eventEmitter.emit(event as any),
+        importImages: viewDimension === '2D' ? importImages : undefined,
+        importAudio,
       })
     } catch (err) {
       Logger.error('Import failed: ' + err, 'Studio')
@@ -164,7 +196,7 @@ function AssetsExplorerHost({ active }: { active: boolean }) {
       importingRef.current = false
       setImporting(false)
     }
-  }, [importModelFiles, eventEmitter])
+  }, [importModelFiles, eventEmitter, viewDimension, importImages, importAudio])
 
   const onPick = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files ? Array.from(e.target.files) : []
@@ -183,7 +215,7 @@ function AssetsExplorerHost({ active }: { active: boolean }) {
     const hint = (kind: 'file' | 'node' | 'source' | null) => {
       el.classList.toggle('is-file-drag', kind === 'file' || kind === 'source')
       el.classList.toggle('is-node-drag', kind === 'node')
-      if (kind === 'file') el.setAttribute('data-drop-hint', 'Drop models, folders or images to import')
+      if (kind === 'file') el.setAttribute('data-drop-hint', 'Drop models, folders, images or sounds to import')
       else if (kind === 'source') el.setAttribute('data-drop-hint', 'Drop to download and import, here or into a folder')
       else if (kind === 'node') el.setAttribute('data-drop-hint', 'Drop to save this node as a template')
       else el.removeAttribute('data-drop-hint')
@@ -332,7 +364,7 @@ function AssetsExplorerHost({ active }: { active: boolean }) {
       return only ? folderIconFor(only) : iconFor('folder')
     }
     const entry = pathIndexRef.current.get(file.id)
-    return iconFor(entry ? entry.kind : kindOfExt(extOf(file.id)))
+    return iconForPath(entry ? entry.kind : kindOfExt(extOf(file.id)), file.id)
   }, [pathIndexRef, folderKindsRef])
 
   /** The folder the active panel shows, read live from the store. */
@@ -374,6 +406,12 @@ function AssetsExplorerHost({ active }: { active: boolean }) {
 
   // The template a "Create Variant" click applies to: the item the menu was opened on.
   const menuTemplateRef = useRef<string | null>(null)
+  // The model a "Place as Instanced Model" click places (features/instancedModels/placeInstanced.ts).
+  const menuModelRef = useRef<string | null>(null)
+  // The material a "Create Instance" or "Open Parent Material" click applies to (materialInstances.ts).
+  const menuMaterialRef = useRef<{ id: string; parentId: string | null } | null>(null)
+  // What a "Duplicate" click copies: the item the menu was opened on, or the whole selection.
+  const menuDuplicateRef = useRef<string[]>([])
   const menuOptions = useCallback((mode: TContextMenuType, item?: { id: string }): IFileMenuOption[] => {
     // Paste lands in the folder right-clicked, else the one browsed: never into Poly Haven or Creator.
     const pasteTarget = mode === 'folder' && item ? item.id : browsedFolder()
@@ -382,30 +420,70 @@ function AssetsExplorerHost({ active }: { active: boolean }) {
     // Right-clicking empty space offers folder creation. The id is custom, so SVAR's performAction ignores
     // it — the capture-phase click listener below runs it.
     if (mode === 'body') return closed ? options : [{ id: 'cleo-new-folder', icon: 'wxi-folder', text: 'New folder' }, ...options]
+    // The Creator root links the project to Cleo Creator, or unlinks it (its assets then stay as they are).
+    if (mode === 'folder' && item?.id === CREATOR_ROOT && creatorLinkRef.current.linked !== null) {
+      const linked = creatorLinkRef.current.linked
+      return [linked
+        ? { id: 'cleo-creator-unlink', icon: 'wxi-cleo-unlink', text: 'Stop Receiving Creator Assets…' }
+        : { id: 'cleo-creator-link', icon: 'wxi-cleo-link', text: 'Receive Creator Assets' }, ...options]
+    }
     // A template offers a variant of itself: a new template that inherits it and records only its changes.
     // Only an item's own menu sets the target: SVAR also asks for the 'add' menu while this one is open,
     // and clearing the ref then made the click a no-op.
     if (mode !== 'file' && mode !== 'folder' && mode !== 'multiselect') return options
     const entry = mode === 'file' && item ? pathIndexRef.current.get(item.id) : undefined
     menuTemplateRef.current = entry?.kind === 'template' ? entry.assetId : null
+    menuModelRef.current = entry?.kind === 'model' ? entry.assetId : null
+    const material = entry?.kind === 'material' ? depsRef.current.materials.find(m => m.id === entry.assetId) : undefined
+    menuMaterialRef.current = material ? { id: material.id, parentId: isMaterialInstance(material) ? material.instance.parentMaterialId : null } : null
     // Something downloaded whose images are gone offers to download them again.
     menuRepairRef.current = item && mode !== 'multiselect' ? missingUnder(item.id, mode === 'folder') : []
+    // Duplicate copies what was right-clicked, or the selection; never a root (Poly Haven, Creator, the game's).
+    const state = apiRef.current?.getState()
+    menuDuplicateRef.current = mode === 'multiselect'
+      ? [...(state?.panels?.[state.activePanel ?? 0]?.selected ?? [])]
+      : item ? [item.id] : []
+    const duplicable = menuDuplicateRef.current.some(p => p !== '/' && !externalRootsRef.current.includes(p))
     const extra: IFileMenuOption[] = []
     if (menuTemplateRef.current) extra.push({ id: 'cleo-create-variant', icon: 'wxi-plus', text: 'Create Variant' })
+    // A model can go down as an instance: into the selected Instanced Model of it, or a new one (Alt-drop does the same).
+    if (menuModelRef.current) extra.push({ id: 'cleo-place-instanced', icon: 'wxi-plus', text: 'Place as Instanced Model' })
+    // A material offers an instance of itself (in the MaterialInstances folder beside it); an instance, the material
+    // it comes from.
+    if (menuMaterialRef.current && !menuMaterialRef.current.parentId) extra.push({ id: 'cleo-create-instance', icon: 'wxi-plus', text: 'Create Instance' })
+    if (menuMaterialRef.current?.parentId) extra.push({ id: 'cleo-open-parent', icon: 'wxi-folder', text: 'Open Parent Material' })
     if (menuRepairRef.current.length) {
       const n = menuRepairRef.current.reduce((sum, g) => sum + g.textures.length, 0)
       extra.push({ id: 'cleo-download-missing', icon: 'wxi-download', text: `Download ${n} missing file${n === 1 ? '' : 's'} again` })
     }
+    // Beside SVAR's Copy. Its Ctrl+D is what makes SVAR's hotkey fire at all (as a download, which
+    // useFileManagerBridge turns into Duplicate).
+    if (duplicable) {
+      const at = options.findIndex(o => o.id === 'copy')
+      const item: IFileMenuOption = { id: 'cleo-duplicate', icon: 'wxi-cleo-duplicate', text: 'Duplicate', hotkey: 'Ctrl+D' }
+      if (at >= 0) options.splice(at, 0, item)
+      else options.unshift(item)
+    }
     return extra.length ? [...extra, ...options] : options
-  }, [pathIndexRef, missingUnder, browsedFolder, externalRootsRef])
+  }, [pathIndexRef, missingUnder, browsedFolder, externalRootsRef, depsRef, apiRef])
 
   // SVAR's performAction is a closed switch over built-in action ids, so a custom option's click runs
   // through the shared view's document-level catch (AssetExplorer `menuActions`).
   const menuActions = useMemo(() => ({
     'cleo-new-folder': () => { newFolder() },
+    'cleo-creator-link': () => { void creatorLinkRef.current.setLinked(true) },
+    'cleo-creator-unlink': () => { void creatorLinkRef.current.setLinked(false) },
     'cleo-create-variant': () => { if (menuTemplateRef.current) depsRef.current.createTemplateVariant(menuTemplateRef.current) },
+    'cleo-place-instanced': () => { if (menuModelRef.current) eventEmitter.emit(PLACE_INSTANCED_MODEL, menuModelRef.current) },
+    'cleo-create-instance': () => {
+      const target = menuMaterialRef.current
+      const made = target && !target.parentId ? createMaterialInstance(target.id) : null
+      if (made) enterMaterialEditor(made.id)
+    },
+    'cleo-open-parent': () => { const parentId = menuMaterialRef.current?.parentId; if (parentId) enterMaterialEditor(parentId) },
     'cleo-download-missing': () => { const groups = menuRepairRef.current; if (groups.length) void repairSource(groups) },
-  }), [newFolder, depsRef, repairSource])
+    'cleo-duplicate': () => { if (menuDuplicateRef.current.length) duplicate(menuDuplicateRef.current) },
+  }), [newFolder, depsRef, repairSource, createMaterialInstance, enterMaterialEditor, duplicate, eventEmitter])
 
   // The explorer's entire chrome is ONE 28px row; every saved pixel goes to the card area below, which at
   // a 30vh bottom bar has only ~130px for a full card row.
@@ -429,20 +507,33 @@ function AssetsExplorerHost({ active }: { active: boolean }) {
     { label: 'Particle System', icon: <img src={iconFor('particleSystem')} className='w-3.5 h-3.5' alt='' draggable={false} />, run: () => enterParticleSystemEditor(), title: 'Create a GPU particle effect: emitters, their module stacks and renderers' },
     // Opened at once in its Sequencer tab, over the open scene: the first change to a node there keys it.
     { label: 'Sequence', icon: <img src={iconFor('sequence')} className='w-3.5 h-3.5' alt='' draggable={false} />, run: () => enterSequenceEditor(), title: 'Create a cinematic timeline, opened in Sequencer mode over the open scene' },
+    // What a footstep on it and a hit against it sound like: colliders, a landscape's surfaces and water name one.
+    { label: 'Surface', icon: <img src={iconFor('surface')} className='w-3.5 h-3.5' alt='' draggable={false} />, run: () => { enterSurfaceEditor() }, title: 'Create a sound surface: the footsteps and impacts of a material (wood, stone, grass, water)' },
+    // Music: stems on one clock: sections, moves on the beat or the bar, stingers and markers. Opened at once.
+    { label: 'Music', icon: <img src={iconFor('music')} className='w-3.5 h-3.5' alt='' draggable={false} />, run: () => { enterMusicEditor() }, title: 'Create adaptive music: stems, sections that move on the beat or the bar, stingers and markers' },
+    // A conversation or a set of barks: lines with their speakers, captions and voices. Opened at once.
+    { label: 'Dialogue', icon: <img src={iconFor('dialogue')} className='w-3.5 h-3.5' alt='' draggable={false} />, run: () => { enterDialogueEditor() }, title: 'Create dialogue: lines with speakers, captions timed over their voices, and events' },
+    // A 2D character's frame clips and the state machine that picks between them. Opened at once, on its tileset.
+    { label: 'Sprite Animation', icon: <img src={iconFor('spriteAnim')} className='w-3.5 h-3.5' alt='' draggable={false} />, run: () => { enterSpriteAnimEditor() }, title: 'Create a sprite animation: frame clips from a tileset and the state machine an Animated Sprite plays them by' },
     // The three animation-authoring kinds are created empty and rig-less, straight into the library; the
     // reconcile files them under the landing folder like any asset created outside the explorer.
     { label: 'Animator', icon: <img src={iconFor('animController')} className='w-3.5 h-3.5' alt='' draggable={false} />, run: () => addAnimController(buildControllerAsset('New Animator')), title: 'Create a shareable animator: the graph that decides which clip a character plays' },
+    // A face: how one kind of head makes the face controls (its morphs, bone poses and other controls), named by id by
+    // the Face nodes, models and skeletons that use it. Opened at once, empty.
+    { label: 'Face', icon: <img src={iconFor('face')} className='w-3.5 h-3.5' alt='' draggable={false} />, run: () => { enterFaceEditor() }, title: 'Create a face: the face controls a kind of head has, made from its morphs and bone poses' },
     // No Bone Mask / Pose Asset entries: both are subsets of ONE skeleton, so they are created in that
     // rig's editor (Bone Masks / Poses sections), where they get their rig and a bone tree to edit against.
-    { label: 'Sound', icon: <img src={iconFor('soundSample')} className='w-3.5 h-3.5' alt='' draggable={false} />, run: () => document.getElementById('sound-import')?.click(), title: 'Import an audio file as a sound sample' },
+    { label: 'Sound', icon: <img src={iconFor('soundSample')} className='w-3.5 h-3.5' alt='' draggable={false} />, run: () => document.getElementById('sound-import')?.click(), title: 'Import an audio file: a sound effect, a UI sound, music or a voice line, asked as it comes in' },
     { label: 'Animation', icon: <img src={iconFor('animation')} className='w-3.5 h-3.5' alt='' draggable={false} />, run: () => document.getElementById('animation-clip-import')?.click(), title: 'Import animation clips from a .fbx/.glb/.gltf and pick the character they belong to' },
-    { label: 'Scene', icon: <img src={iconFor('scene')} className='w-3.5 h-3.5' alt='' draggable={false} />, run: () => { void createScene() }, title: 'Create a new scene asset' },
+    { label: '3D Scene', icon: <img src={iconFor('scene')} className='w-3.5 h-3.5' alt='' draggable={false} />, run: () => { void createScene(undefined, '3D') }, title: 'Create a new 3D scene asset: a sun to light it, the free-fly view' },
+    { label: '2D Scene', icon: <img src={iconFor('scene')} className='w-3.5 h-3.5' alt='' draggable={false} />, run: () => { void createScene(undefined, '2D') }, title: "Create a new 2D scene asset: a Camera 2D at the project's pixels per unit, the 2D view" },
     { label: 'Folder', icon: <img src={iconFor('folder')} className='w-3.5 h-3.5' alt='' draggable={false} />, run: newFolder, title: 'Create a folder in the current directory' },
   ] as AddMenuItem[]).filter(item => features.isOn(featureOfNewAsset(item.label)))
   return (<>
     <AssetExplorer
       rootLabel={`${projectName || 'Project'} Files`}
       roots={externalRoots}
+      pathRef={explorerPathRef}
       data={buildFileManagerData(vfs, libs)}
       apiRef={apiRef}
       init={init}
@@ -488,7 +579,7 @@ function AssetsExplorerHost({ active }: { active: boolean }) {
 
       </>}
       toolbarEnd={<>
-        <span className='ml-auto min-w-0 truncate text-ui-sm text-dim hidden xl:inline'>
+        <span className={cn(hintClass, 'ml-auto min-w-0 truncate hidden xl:inline')}>
           Drag assets into the viewport or onto a slot · drop files here to import
         </span>
 
@@ -500,20 +591,16 @@ function AssetsExplorerHost({ active }: { active: boolean }) {
             variant='ghost'
             size='icon'
             active={missingOpen}
-            className={`shrink-0 w-[24px] h-[20px] p-0 ${!missingOpen && audited ? 'text-warning' : ''}`}
+            className={cn(TOOLBAR_ICON, !missingOpen && audited > 0 && 'text-warning')}
             onClick={() => setMissingOpen(v => !v)}
             title={audited
               ? `${audited} asset${audited === 1 ? '' : 's'} are out of step between your libraries and the explorer`
               : 'Check for assets missing from the explorer'}>
-            <svg className='w-3.5 h-3.5' viewBox='0 0 24 24' fill='none' stroke='currentColor' strokeWidth='2' strokeLinecap='round' strokeLinejoin='round'>
+            <svg className='w-3.5 h-3.5' viewBox='0 0 24 24' fill='none' stroke='currentColor' strokeWidth='1.8' strokeLinecap='round' strokeLinejoin='round'>
               <circle cx='11' cy='11' r='7' /><path d='M20 20l-3.5-3.5' /><path d='M11 8v3.5M11 14.5h.01' />
             </svg>
           </Button>
-          {audited > 0 && !missingOpen && (
-            <span className='absolute -top-[2px] -right-[2px] min-w-[12px] h-[12px] px-[3px] inline-flex items-center justify-center rounded-full bg-warning text-ui-2xs font-bold leading-none text-bg pointer-events-none'>
-              {audited > 99 ? '99+' : audited}
-            </span>
-          )}
+          {audited > 0 && !missingOpen && <CountBadge count={audited} />}
           {missingOpen && (
             <MissingAssetsPopover missing={missing} orphans={orphans} onClose={() => setMissingOpen(false)} />
           )}
@@ -528,18 +615,14 @@ function AssetsExplorerHost({ active }: { active: boolean }) {
               variant='ghost'
               size='icon'
               active={probeBakeOpen}
-              className={`shrink-0 w-[24px] h-[20px] p-0 ${!probeBakeOpen ? 'text-warning' : ''}`}
+              className={cn(TOOLBAR_ICON, !probeBakeOpen && 'text-warning')}
               onClick={() => setProbeBakeOpen(v => !v)}
               title={`${probeBake.stale.length} light probe${probeBake.stale.length === 1 ? ' is' : 's are'} out of date with the lights they baked`}>
-              <svg className='w-3.5 h-3.5' viewBox='0 0 24 24' fill='none' stroke='currentColor' strokeWidth='2' strokeLinecap='round' strokeLinejoin='round'>
+              <svg className='w-3.5 h-3.5' viewBox='0 0 24 24' fill='none' stroke='currentColor' strokeWidth='1.8' strokeLinecap='round' strokeLinejoin='round'>
                 <circle cx='12' cy='12' r='4' /><path d='M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4' />
               </svg>
             </Button>
-            {!probeBakeOpen && (
-              <span className='absolute -top-[2px] -right-[2px] min-w-[12px] h-[12px] px-[3px] inline-flex items-center justify-center rounded-full bg-warning text-ui-2xs font-bold leading-none text-bg pointer-events-none'>
-                {probeBake.stale.length > 99 ? '99+' : probeBake.stale.length}
-              </span>
-            )}
+            {!probeBakeOpen && <CountBadge count={probeBake.stale.length} />}
             {probeBakeOpen && (
               <ProbeBakePopover stale={probeBake.stale}
                 onSelect={(id) => eventEmitter.emit('SELECT_NODE', id)}
@@ -555,20 +638,16 @@ function AssetsExplorerHost({ active }: { active: boolean }) {
           variant='ghost'
           size='icon'
           active={graphOpen}
-          className={`shrink-0 relative w-[24px] h-[20px] p-0 ${!graphOpen && dangling.length ? 'text-warning' : ''}`}
+          className={cn(TOOLBAR_ICON, 'relative', !graphOpen && dangling.length > 0 && 'text-warning')}
           onClick={() => setGraphOpen(true)}
           title={dangling.length
             ? `${dangling.length} reference${dangling.length === 1 ? '' : 's'} point at an asset that no longer exists`
             : 'Open the asset reference graph'}>
-          <svg className='w-3.5 h-3.5' viewBox='0 0 24 24' fill='none' stroke='currentColor' strokeWidth='2' strokeLinecap='round' strokeLinejoin='round'>
+          <svg className='w-3.5 h-3.5' viewBox='0 0 24 24' fill='none' stroke='currentColor' strokeWidth='1.8' strokeLinecap='round' strokeLinejoin='round'>
             <circle cx='5' cy='6' r='2.5' /><circle cx='5' cy='18' r='2.5' /><circle cx='19' cy='12' r='2.5' />
             <path d='M7.3 7.3 16.7 11M7.3 16.7 16.7 13' />
           </svg>
-          {dangling.length > 0 && !graphOpen && (
-            <span className='absolute -top-[2px] -right-[2px] min-w-[12px] h-[12px] px-[3px] inline-flex items-center justify-center rounded-full bg-warning text-ui-2xs font-bold leading-none text-bg pointer-events-none'>
-              {dangling.length > 99 ? '99+' : dangling.length}
-            </span>
-          )}
+          {dangling.length > 0 && !graphOpen && <CountBadge count={dangling.length} />}
         </Button>
 
       </>}

@@ -3,9 +3,16 @@ import { deepClone } from '@cleo/app-kit/utils/deepClone'
 import { TEMPLATE_ID_VAR, templateInstanceRootOf } from './templates'
 import { declaredRow, exposedKeys } from './exposedProperties'
 
-// Per-instance OVERRIDES of a placed template: what a placement changed on top of its template, so a
-// rebuild from the template (an edit to it, a resync on open, a publish) reproduces the placement
-// instead of resetting it.
+// Per-instance OVERRIDES of a placed template, as copies saved BEFORE links recorded them: what a placement changed on
+// top of its template, so a rebuild from the template (an edit to it, a resync on open, a publish) reproduces the
+// placement instead of resetting it.
+//
+// Studio no longer writes this record. A copy now keeps no record of its changes at all: a scene stores it as its
+// link, one diff against its template worked out when it is saved (templateInstances.ts), a template save rebuilds
+// open copies from their links (copyCapture.ts), and the inspector compares with the template placed fresh to tell a
+// copy's own values (copyReference.ts). The record is still read: a copy stored whole by an older Studio carries one,
+// and the resync replays it when such a copy is rebuilt from a changed template. Its name paths are the ones links
+// use too (`pathOf`, `nodeAtPath`).
 //
 // Stored as JSON in one variable on the instance root, keyed by each node's NAME PATH below that root
 // ('' is the root itself). Name paths survive a rebuild, ids do not: every rebuild regenerates them.

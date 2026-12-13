@@ -1,14 +1,17 @@
 import { useEffect, useRef, useState } from 'react'
 import { useCleoEngine } from '../EngineContext'
 import { useAnimationField } from './AnimationFieldContext'
-import { Button, NumberInput, Slider } from '@cleo/app-kit/ui'
+import { Button, NumberInput, PauseIcon, PlayIcon, RestartIcon, Slider } from '@cleo/app-kit/ui'
+import { useTransportKeys } from '../animation/transportKeys'
+import { reframePreview } from '../demoScene/createAnimationEditorScene'
+import { FrameCharacterIcon } from '../animation/groupIcons'
 
 // The Animation Field editor's transport, docked under the plot inside the "Blend Space" bottom tab:
 // play/scrub plus axis sliders that move the probe. The field tab's scene is paused
 // (animationsEnabled = false), so this drives the target animator itself via requestAnimationFrame.
 
 export default function AnimationFieldPlayer() {
-  const { editorMode, closeTab, activeTabId } = useCleoEngine()
+  const { editorMode, editorScene } = useCleoEngine()
   const { field, target, probe, setProbe, weights } = useAnimationField()
 
   const [playing, setPlaying] = useState(false)
@@ -38,6 +41,20 @@ export default function AnimationFieldPlayer() {
     return () => cancelAnimationFrame(raf)
   }, [])
 
+  // The blend plays as soon as a blend space opens: the character beside the plot shows the mix at the probe.
+  const startedRef = useRef<string | null>(null)
+  useEffect(() => {
+    if (editorMode !== 'animationField' || !target || !field || startedRef.current === field.id) return
+    startedRef.current = field.id
+    target.animator.play()
+    lastRef.current = performance.now()
+    setPlaying(true)
+  }, [editorMode, target, field?.id])
+
+  // Space and F, as over every part's character (transportKeys.ts).
+  const keysRef = useRef<{ toggle?: () => void; frame?: () => void }>({})
+  useTransportKeys({ toggle: () => keysRef.current.toggle?.(), frame: () => keysRef.current.frame?.() }, editorMode === 'animationField')
+
   if (editorMode !== 'animationField' || !field) return null
 
   const animator = target?.animator ?? null
@@ -52,21 +69,28 @@ export default function AnimationFieldPlayer() {
     setPlaying(true)
   }
   const onPause = () => { animator?.pause(); setPlaying(false) }
-  const onStop = () => {
+  const onRestart = () => {
     if (!animator) return
-    animator.stop()
     animator.seek(0)
-    setPlaying(false)
+    animator.play()
+    lastRef.current = performance.now()
+    setPlaying(true)
   }
+  const frame = () => { reframePreview(editorScene, target?.node) }
+  keysRef.current = { toggle: playing ? onPause : onPlay, frame }
+  const icon = (node: React.ReactNode) => <span className='block h-3.5 w-3.5'>{node}</span>
 
   return (
     <div className='flex shrink-0 flex-col gap-2 border-t border-border bg-surface-raised px-3 py-2'>
 
       {/* Wraps rather than holding a minimum width: the bottom strip can be dragged narrow. */}
       <div className='flex flex-wrap items-center gap-2 text-ui text-fg'>
-        <Button title='Play the blend' onClick={onPlay} disabled={playing || !animator}>▶</Button>
-        <Button title='Pause' onClick={onPause} disabled={!playing}>❚❚</Button>
-        <Button title='Rewind to the start of the cycle' onClick={onStop} disabled={!animator}>■</Button>
+        <div className='flex items-center'>
+          <Button size='icon' variant='ghost' title={playing ? 'Pause (Space)' : 'Play the blend (Space)'} disabled={!animator}
+            onClick={playing ? onPause : onPlay}>{icon(playing ? <PauseIcon /> : <PlayIcon />)}</Button>
+          <Button size='icon' variant='ghost' title='Back to the start of the cycle' disabled={!animator} onClick={onRestart}>{icon(<RestartIcon />)}</Button>
+          <Button size='icon' variant='ghost' title='Frame the character (F)' disabled={!target} onClick={frame}>{icon(<FrameCharacterIcon />)}</Button>
+        </div>
 
         <label className='flex items-center gap-1' title='Playback speed'>
           speed
@@ -101,8 +125,6 @@ export default function AnimationFieldPlayer() {
             ))}
         </div>
 
-        <Button className='ml-auto shrink-0' title='Close the Blend Space tab'
-          onClick={() => closeTab(activeTabId)}>Close</Button>
       </div>
 
       <AxisSlider

@@ -1,0 +1,24 @@
+{
+  "id": "cleo.gameplay-core",
+  "version": "1.0.0",
+  "name": "Gameplay Core",
+  "summary": "The kit Cleo's players share: interactables, the interactor that uses them, health, and the HUD prompt.",
+  "category": "kit",
+  "tags": ["kit", "interact", "health", "hud"],
+  "author": { "name": "Cleo", "url": "https://cleoengine.com" },
+  "license": {
+    "id": "CC0-1.0", "name": "CC0 1.0 Universal", "url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "attributionRequired": false, "commercialUse": true
+  },
+  "folder": "Gameplay Core",
+  "minStudio": "1.2.3",
+  "order": 50,
+  "docsPage": "prefabs/gameplay-core",
+  "entries": [
+    { "template": "Note", "label": "Note", "summary": "A sign that shows its text when the player uses it.", "placement": "copy", "primary": true },
+    { "template": "Interact Prompt", "label": "Interact Prompt", "summary": "The HUD lines an Interactor writes to.", "placement": "copy" }
+  ],
+  "include": ["/Prefabs/Gameplay Core"],
+  "actions": ["Interact"],
+  "controls": [{ "action": "Interact", "does": "Use what the HUD names" }]
+}

@@ -4,8 +4,10 @@
 // this is the Creator's main-thread copy of the two routes, built from the same engine pieces:
 //
 //   .glb / .gltf   read directly (GLTFLoader descriptors, then Loader.assembleGltfModels)
+//   .obj           converted to glTF2 by assimp too (with its .mtl and textures): never rigged, so always a model to
+//                  rig here; the maps assimp's glTF export drops (a bump map) are read back from assimp's own scene.
 //   .fbx           converted to glTF2 by assimp first. A binary FBX's embedded images are taken out of the
-//                  copy assimp gets -- it copies its input into WASM a byte at a time, so a 120 MB Mixamo
+//                  copy assimp gets -- it copies its input into WASM a byte at a time, so a 120 MB
 //                  character with its textures inside takes minutes, without them seconds -- and bound back
 //                  onto the converted glTF's image references by name; the material maps assimp's glTF
 //                  export drops (normal, specular, ambient) are read back from the FBX's own records.
@@ -16,8 +18,13 @@
 import { GLTFLoader, Loader, convertToGltf2FromFiles, type AnimatedModel, type Model } from 'cleo';
 import type { GltfParseResult } from 'cleo/graphics/utils/gltfLoader';
 import { bindEmbeddedImages, decodeDataUriImages, readFbxSource, slotsFromFbx } from 'cleo/graphics/utils/fbxEmbedded';
-import type { AssimpTextureSlots } from 'cleo/graphics/utils/assimpLoader';
+import { readAssimpMaterials, type AssimpTextureSlots } from 'cleo/graphics/utils/assimpLoader';
+import { applyFbxMorphs, readFbxBlendShapes } from 'cleo/graphics/utils/fbxBlendShapes';
+import { completeMorphNormals } from 'cleo/animation/morphImport';
 import type { Animation, Skin } from 'cleo/animation/animatedModel';
+import { isModelFile } from './importKinds';
+
+export { RIGGED_ACCEPT, isModelFile } from './importKinds';
 
 export interface RiggedPart {
   name: string;
@@ -26,6 +33,8 @@ export interface RiggedPart {
   transform?: { translation: number[]; rotation: number[]; scale: number[] };
   /** The bone an unskinned part hangs from, and its offset from that bone at rest. */
   bone?: { node: number; name?: string; offset: number[] };
+  /** The file's name for the part's material, where it names one (what a character's Material assets map). */
+  materialName?: string;
 }
 
 /** A parsed file and the material maps recovered for it. */
@@ -38,14 +47,9 @@ export interface RiggedModel {
   /** Every mesh: the skinned ones first. */
   models: RiggedPart[];
   skin: Skin;
-  /** Every clip the file carries (a Mixamo character's is often a two-key bind-pose stub). */
+  /** Every clip the file carries (an unanimated character's is often a two-key bind-pose stub). */
   animations: Animation[];
 }
-
-/** The files a rigged import reads: one model file and what it references. */
-export const RIGGED_ACCEPT = '.fbx,.glb,.gltf,.bin,.png,.jpg,.jpeg,.tga';
-
-export const isModelFile = (name: string) => /\.(fbx|glb|gltf)$/i.test(name);
 
 /**
  * The file read into glTF descriptors: meshes, skins and clips, with no GPU objects made yet. Enough to
@@ -53,18 +57,43 @@ export const isModelFile = (name: string) => /\.(fbx|glb|gltf)$/i.test(name);
  */
 export async function parseRiggedDescriptors(files: File[]): Promise<RiggedParse> {
   const main = files.find(f => isModelFile(f.name));
-  if (!main) throw new Error('Pick a .fbx, .glb or .gltf file (with its .bin and textures, if it has them).');
+  if (!main) throw new Error('Pick a .fbx, .glb, .gltf or .obj file (with its .bin, .mtl and textures, if it has them).');
+  // The materials as the file wrote them ride along: a model rigged here is written back out with them.
+  const opts = { keepMaterialJson: true };
   if (/\.(glb|gltf)$/i.test(main.name)) {
-    const parsed = await new GLTFLoader().parseDescriptorsFromFiles(files, true);
+    try {
+      const parsed = await new GLTFLoader().parseDescriptorsFromFiles(files, true, opts);
+      decodeDataUriImages(parsed);
+      return { parsed };
+    } catch (e) {
+      // A .glb the reader refuses (Draco-compressed, say) goes the way an .fbx does, as Studio's import does.
+      if (!/\.glb$/i.test(main.name)) throw e;
+    }
+  }
+  if (/\.obj$/i.test(main.name)) {
+    const converted = await convertToGltf2FromFiles(files);
+    const parsed = await new GLTFLoader().parseDescriptorsFromFiles([...converted, ...files], true, opts);
+    // assimp's own reading of the materials, by name, onto the parse's material slots.
+    const { slots, materials } = await readAssimpMaterials(files);
+    const recovered = (parsed.materialJson ?? []).map(json => {
+      const i = materials.findIndex(m => m.name === (json as { name?: string } | null)?.name);
+      return i >= 0 ? slots[i] ?? {} : {};
+    });
     decodeDataUriImages(parsed);
-    return { parsed };
+    return { parsed, recovered };
   }
   // Studio's import worker does the same (applications/studio/src/workers/importJobs.ts).
   const fbx = await readFbxSource(files);
   const forAssimp = fbx?.stripped ? files.map(f => (f === fbx.file ? new File([fbx.stripped as BlobPart], f.name) : f)) : files;
   const converted = await convertToGltf2FromFiles(forAssimp);
   // The originals stay in the list, after the converted files, for textures referenced by name.
-  const parsed = await new GLTFLoader().parseDescriptorsFromFiles([...converted, ...files], true);
+  const parsed = await new GLTFLoader().parseDescriptorsFromFiles([...converted, ...files], true, opts);
+  // The conversion keeps neither the morphs' names, default weights and animation nor their right deltas: read
+  // them from the FBX itself, so a character's face has its shapes by name (and Reference ▸ Face plays on it).
+  const shapes = fbx && parsed.meshes.some(m => m.morph) ? await readFbxBlendShapes(fbx.bytes) : null;
+  if (shapes) applyFbxMorphs(parsed, shapes);
+  // Their normals' change too (the file has none), so a deformed face is lit as it is shaped.
+  for (const m of parsed.meshes) if (m.morph && m.geometry.indices) m.morph = { ...m.morph, targets: completeMorphNormals({ positions: m.geometry.positions, indices: m.geometry.indices }, m.morph.targets) };
   let recovered: AssimpTextureSlots[] | undefined;
   if (fbx) {
     recovered = slotsFromFbx(fbx.info, parsed);
@@ -73,6 +102,14 @@ export async function parseRiggedDescriptors(files: File[]): Promise<RiggedParse
   }
   decodeDataUriImages(parsed);
   return { parsed, recovered };
+}
+
+/**
+ * Whether any mesh of the file is skinned. A file can carry an armature no mesh is bound to: that is still a
+ * static model, to rig here.
+ */
+export function hasSkinnedMesh({ parsed }: RiggedParse): boolean {
+  return parsed.meshes.some(m => !!m.jointIndices && !!m.jointWeights);
 }
 
 /** The skeleton and clips of a parsed file, or an error naming the file when it has no skeleton. */

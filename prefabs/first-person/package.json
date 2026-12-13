@@ -1,0 +1,18 @@
+{
+  "name": "first-person",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit -p .",
+    "watch": "tsc --noEmit -p . --watch --preserveWatchOutput",
+    "play": "node .cleo/sdk/cleo/bin/cleo.mjs play",
+    "debug": "node .cleo/sdk/cleo/bin/cleo.mjs play --debug",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "devDependencies": {
+    "cleo": "file:.cleo/sdk/cleo",
+    "typescript": "~5.6.3",
+    "vitest": "^3.2.4"
+  }
+}

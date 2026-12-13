@@ -3,6 +3,7 @@ import type { BindGroup, RenderPipeline } from '../rhi/resources';
 import { Texture } from '../texture';
 import { TextureManager } from '../systems/textureManager';
 import { DILATED_BASE_SLOT } from '../systems/texturePacker';
+import { WRINKLED_NORMAL_SLOT } from '../systems/wrinkleMaps';
 import type { Material, CustomMaterial } from '../material';
 import type { FrameTargets } from './frameTargets';
 
@@ -14,6 +15,27 @@ export const SCENE_DEPTH_FIELD = 'u_sceneDepth';
  * sampled per plant in the vertex stage), not a material map. The landscape reads the same map from group 3.
  */
 export const WEATHER_SHELTER_FIELD = 'u_weatherShelter';
+
+/**
+ * A forward or particle program's group-0 slot for the fog its transparent draws are seen through
+ * (chunks/transparentFog.wgsl, render/transparentFog.ts): the frame's, not a material map.
+ */
+export const FOG_VOLUME_FIELD = 'u_fogVolume';
+
+/**
+ * A forward program's group-0 slot for the scene's colour snapshot a refracting transparent draw reads
+ * (chunks/materialExtrasTransparency.wgsl, render/transparentPlan.ts): the frame's, not a material map.
+ */
+export const SCENE_COLOR_FIELD = 'u_sceneColor';
+
+/**
+ * The static G-buffer's group-0 slot for the scene's baked occlusion maps (chunks/bakedOcclusion.wgsl, a GI
+ * Volume's bake): the frame's texture array, not a material map.
+ */
+export const BAKED_OCCLUSION_FIELD = 'u_bakedOcclusion';
+
+/** Beside it, the scene's baked LIGHTING maps (chunks/bakedLighting.wgsl): the frame's texture array too. */
+export const BAKED_LIGHTING_FIELD = 'u_bakedLighting';
 
 /** One owner's last bind group for a pipeline and group index. See `BindGroupCache._lastGroups`. */
 interface LastGroup {
@@ -34,6 +56,10 @@ interface LightingFacts {
     readonly lightGrid: boolean;
     /** The weather's shelter map (chunks/terrainWeather.wgsl), binding 8. */
     readonly weather: boolean;
+    /** The flat 2D frame's occluder edges (chunks/shadow2D.wgsl), binding 10. */
+    readonly occluders2D: boolean;
+    /** The Translucent Shadow tint atlas (chunks/shadowTint.wgsl), binding 7. */
+    readonly shadowTint: boolean;
     readonly bindings: ReadonlySet<number>;
 }
 
@@ -45,6 +71,16 @@ export interface BindGroupHost {
     lightGrid(): Texture;
     /** The weather's shelter map (render/shadows.ts `renderShelter`), or its 1x1 fallback. */
     weatherShelter(): Texture;
+    /** The flat 2D frame's occluder edges (render/occluders2D.ts): an empty row in a frame that has none. */
+    occluders2D(): Texture;
+    /** The fog the transparents are seen through (render/transparentFog.ts), or its fallback. */
+    fogVolume(): Texture;
+    /** The Translucent Shadow tint atlas (render/translucentShadows.ts), or its 1x1 white fallback. */
+    shadowTint(): Texture;
+    /** The baked occlusion maps' texture array (render/gi/occlusionMaps.ts), or null for the 1-layer fallback. */
+    bakedOcclusion(): Texture | null;
+    /** The baked lighting maps' texture array (render/gi/occlusionMaps.ts), or null for the 1-layer fallback. */
+    bakedLighting(): Texture | null;
 }
 
 /**
@@ -263,9 +299,16 @@ export class BindGroupCache {
             if (field === SCENE_DEPTH_FIELD) { textures.push(this._targets.sceneDepth.depth); continue; }
             // The weather's shelter map is the frame's too.
             if (field === WEATHER_SHELTER_FIELD) { textures.push(this._host.weatherShelter()); continue; }
+            // So is the fog a transparent draw is seen through, and the scene snapshot a refracting one reads.
+            if (field === FOG_VOLUME_FIELD) { textures.push(this._host.fogVolume()); continue; }
+            if (field === SCENE_COLOR_FIELD) { textures.push(this._targets.refraction?.colors[0] ?? this.fallbackTexture); continue; }
+            if (field === BAKED_OCCLUSION_FIELD) { textures.push(this._host.bakedOcclusion() ?? this.fallbackFor('texture_2d_array')); continue; }
+            if (field === BAKED_LIGHTING_FIELD) { textures.push(this._host.bakedLighting() ?? this.fallbackFor('texture_2d_array')); continue; }
             // A cutout's edge-padded base colour stands in for the authored one (TexturePacker
             // `_syncDilation`); until it is baked, or once it is swept, the authored map draws.
-            const dilated = field === 'baseColorTexture' ? material.textures.get(DILATED_BASE_SLOT) : undefined;
+            // A wrinkled model's own normal map (systems/wrinkleMaps.ts) stands in for the authored one the same way.
+            const dilated = field === 'baseColorTexture' ? material.textures.get(DILATED_BASE_SLOT)
+                : field === 'normalMap' ? material.textures.get(WRINKLED_NORMAL_SLOT) : undefined;
             const dilatedTexture = dilated ? TextureManager.Instance.getTexture(dilated) : null;
             const id = material.textures.get(field);
             const texture = dilatedTexture ?? (id ? TextureManager.Instance.getTexture(id) : null);
@@ -289,6 +332,10 @@ export class BindGroupCache {
             bindings.push(resource.binding);
             if (resource.glslName === SCENE_DEPTH_FIELD) { textures.push(this._targets.sceneDepth.depth); continue; }
             if (resource.glslName === WEATHER_SHELTER_FIELD) { textures.push(this._host.weatherShelter()); continue; }
+            if (resource.glslName === FOG_VOLUME_FIELD) { textures.push(this._host.fogVolume()); continue; }
+            if (resource.glslName === SCENE_COLOR_FIELD) { textures.push(this._targets.refraction?.colors[0] ?? this.fallbackTexture); continue; }
+            if (resource.glslName === BAKED_OCCLUSION_FIELD) { textures.push(this._host.bakedOcclusion() ?? this.fallbackFor(resource.type)); continue; }
+            if (resource.glslName === BAKED_LIGHTING_FIELD) { textures.push(this._host.bakedLighting() ?? this.fallbackFor(resource.type)); continue; }
             textures.push(resource.glslName === 'u_envMap' ? this.fallbackCube : this.fallbackFor(resource.type));
         }
         return this.textureGroup(pipeline, 0, textures, bindings);
@@ -410,7 +457,8 @@ export class BindGroupCache {
     /** Does this program declare group 3 at all, in any part? */
     public declaresFrameLighting(pipeline: RenderPipeline): boolean {
         const facts = this._factsOf(pipeline);
-        return facts.shadows || facts.spotShadows || facts.pointShadows || facts.lightGrid || facts.weather;
+        return facts.shadows || facts.spotShadows || facts.pointShadows || facts.lightGrid || facts.weather || facts.occluders2D
+            || facts.shadowTint;
     }
 
     /**
@@ -431,6 +479,8 @@ export class BindGroupCache {
                 pointShadows: group3.some(r => r.glslName === 'u_pointShadows'),
                 lightGrid: group3.some(r => r.glslName === 'u_lightData'),
                 weather: group3.some(r => r.glslName === 'u_weatherShelter'),
+                occluders2D: group3.some(r => r.glslName === 'u_occluders2D'),
+                shadowTint: group3.some(r => r.glslName === 'u_shadowTintAtlas'),
                 bindings: new Set(group3.map(r => r.binding)),
             };
             this._lightingFacts.set(pipeline, facts);
@@ -474,8 +524,13 @@ export class BindGroupCache {
         }
         // One texture and no sampler beside it — the light data is only ever `textureLoad`ed.
         if (facts.lightGrid && declared.has(6)) { textures.push(this._host.lightGrid()); bindings.push(6); }
+        // The Translucent Shadow tint atlas, also only `textureLoad`ed (chunks/shadowTint.wgsl). With the
+        // cascades or without the punctual maps alike: its table says which layers it holds.
+        if (facts.shadowTint && declared.has(7)) { textures.push(this._host.shadowTint()); bindings.push(7); }
         // The weather's shelter map, after the light grid (chunks/terrainWeather.wgsl).
         if (facts.weather && declared.has(8)) { textures.push(this._host.weatherShelter()); bindings.push(8); }
+        // The 2D occluder edges, last (chunks/shadow2D.wgsl): the lit tile and lit sprite programs, 3D frames included.
+        if (facts.occluders2D && declared.has(10)) { textures.push(this._host.occluders2D()); bindings.push(10); }
         return this.textureGroup(pipeline, 3, textures, bindings, pipeline);
     }
 }

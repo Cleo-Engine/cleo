@@ -19,8 +19,12 @@ test('every tool loads up front, and execute_js asks for no per-call approval', 
 
 test('the whole catalog stays within budget', () => {
     const total = defs.reduce((n, d) => n + size(d), 0);
-    assert.ok(total < 26_000, `catalog: ${total} characters`);
-    assert.ok(size(tool('scene_edit')) < 7_500, `scene_edit: ${size(tool('scene_edit'))} characters`);
+    // Raised with the game UI tools: game_ui (27,000) and the UI presets and nodes in scene_edit's type list (28,000).
+    // scene_edit's own raised again (7,700 -> 8,000) with the 23 primitive and complex geometries in its type list.
+    // 0.8 (asset_read/asset_write, project, asset_import, world_edit, folders, batches): 37,500, with scene_edit's
+    // type list cut to a brief one so that it shrinks.
+    assert.ok(total < 37_500, `catalog: ${total} characters`);
+    assert.ok(size(tool('scene_edit')) < 8_000, `scene_edit: ${size(tool('scene_edit'))} characters`);
     // Claude Code cuts up-front descriptions at 4,096 characters.
     for (const d of defs) assert.ok(d.config.description.length < 4096, d.name);
 });
@@ -34,6 +38,7 @@ test('scene_edit takes every op Studio runs, with create taking the update field
     });
     assert.equal(parsed.ops[0].material.baseColor[0], 1);
     assert.ok(schema(tool('scene_edit')).safeParse({ ops: [{ op: 'update', node: '@selected', material: 'Red', assets: { tileset: 'Hero' } }], capture: true }).success);
+    assert.ok(schema(tool('scene_edit')).safeParse({ ops: [{ op: 'update', node: 'Map', layers: [{ layer: 'Ground', lit: true }, { add: 'Detail', tileset: 'Ruins' }] }] }).success);
 });
 
 test('an op passes unknown fields through, so Studio names them; every other input is strict', () => {
@@ -54,6 +59,16 @@ test('play_control takes input and watch, and its timeout covers the input', () 
     assert.equal(play.safeParse({ action: 'play', input: [{ at: 0, keys: 'W' }] }).success, false);
     assert.ok(runLengthSeconds(args) >= 3.5);
     assert.equal(runLengthSeconds({ action: 'run' }), 1.5);
+});
+
+test('game_ui reads, presses and navigates, with steps named rather than keys', () => {
+    const ui = schema(tool('game_ui'));
+    assert.ok(ui.safeParse({ action: 'tree', root: '/Pause Menu' }).success);
+    assert.ok(ui.safeParse({ action: 'press', node: '/Pause Menu/Volume', value: 0.5 }).success);
+    assert.ok(ui.safeParse({ action: 'press', node: 'Name', value: 'Ada', submit: true }).success);
+    assert.ok(ui.safeParse({ action: 'navigate', steps: ['down', 'down', 'submit'] }).success);
+    assert.equal(ui.safeParse({ action: 'navigate', steps: ['ArrowDown'] }).success, false);
+    assert.equal(ui.safeParse({ action: 'click', node: 'Play' }).success, false);
 });
 
 test('the catalog module lists every add type once, grouped, with the 2D ones among them', () => {

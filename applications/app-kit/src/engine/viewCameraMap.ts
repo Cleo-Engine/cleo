@@ -59,6 +59,17 @@ export const EDITOR_CAMERA_MAP: InputActionMap = {
         { id: 'pan:y', source: { device: 'pointer', axis: 'deltaY' }, part: 'y', modifiers: [{ device: 'mouse', button: 'right' }] },
       ],
     },
+    // Middle-drag: an action of its own, because what it does depends on the view. It pans, as in most 3D tools,
+    // except where the left button is taken by a brush (Landscape mode), where it turns the view instead
+    // (ViewCameraPrefs.middleLooks).
+    {
+      name: 'MiddleDrag',
+      kind: 'vector',
+      bindings: [
+        { id: 'middle:x', source: { device: 'pointer', axis: 'deltaX' }, part: 'x', modifiers: [{ device: 'mouse', button: 'middle' }] },
+        { id: 'middle:y', source: { device: 'pointer', axis: 'deltaY' }, part: 'y', modifiers: [{ device: 'mouse', button: 'middle' }] },
+      ],
+    },
     // 2D pans with EITHER button, so the ortho view needs no separate chord. Two bindings per axis
     // rather than one with two modifiers: a modifier list is an AND, and this is an OR.
     {
@@ -69,6 +80,19 @@ export const EDITOR_CAMERA_MAP: InputActionMap = {
         { id: 'pan2d:ly', source: { device: 'pointer', axis: 'deltaY' }, part: 'y', modifiers: [{ device: 'mouse', button: 'left' }] },
         { id: 'pan2d:rx', source: { device: 'pointer', axis: 'deltaX' }, part: 'x', modifiers: [{ device: 'mouse', button: 'right' }] },
         { id: 'pan2d:ry', source: { device: 'pointer', axis: 'deltaY' }, part: 'y', modifiers: [{ device: 'mouse', button: 'right' }] },
+        // And the middle button, which keeps panning where the left one paints (Tilemap mode).
+        { id: 'pan2d:mx', source: { device: 'pointer', axis: 'deltaX' }, part: 'x', modifiers: [{ device: 'mouse', button: 'middle' }] },
+        { id: 'pan2d:my', source: { device: 'pointer', axis: 'deltaY' }, part: 'y', modifiers: [{ device: 'mouse', button: 'middle' }] },
+      ],
+    },
+    // Shift held: the camera moves faster (ViewCameraPrefs.boost). A button of its own rather than a modifier on
+    // each binding, so it boosts fly, pan and the wheel alike without doubling every chord.
+    {
+      name: 'Boost',
+      kind: 'button',
+      bindings: [
+        { id: 'boost:shiftLeft', source: { device: 'key', code: 'ShiftLeft' } },
+        { id: 'boost:shiftRight', source: { device: 'key', code: 'ShiftRight' } },
       ],
     },
     // The wheel needs no modifier — but it does need the pointer to be over the viewport, which used to

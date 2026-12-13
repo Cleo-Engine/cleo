@@ -51,7 +51,7 @@ export class ChannelEmitter<Events extends Record<string, any>> extends TypedEmi
 
     /** Whether anything listens to `event`. Ask before building an expensive payload. */
     public hasListeners<K extends keyof Events>(event: K): boolean {
-        return this.channel.listeners.count(event as string) > 0;
+        return this.channel.listeners.reach(event as string) > 0;
     }
 
     public override removeAllListeners<K extends keyof Events>(event?: K): this {

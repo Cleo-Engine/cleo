@@ -24,6 +24,7 @@ import type { ViewProjection } from './viewProjection';
 import { ShaderManager } from '../systems/shaderManager';
 import { ModelDraw } from './modelDraw';
 import type { RenderSubsystems } from './subsystems';
+import { GBUFFER_SURFACE_TARGETS } from './gBufferLayout';
 
 /** What DecalPasses reads from the renderer that owns it: its own state, not another subsystem's. */
 export interface DecalPassesHost {
@@ -96,7 +97,7 @@ export class DecalPasses {
      * - SURFACE: written into the DBuffer before lighting and resolved into the G-buffer, so a decal is
      *   lit exactly like the surface under it. Deferred pipeline only: the forward one has no G-buffer.
      * - EMISSIVE: added to the lit image after the opaque depth snapshot, which is what lets it reach
-     *   forward-shaded receivers (the Default material among them) as well as deferred ones.
+     *   forward-shaded receivers (Blinn-Phong among them) as well as deferred ones.
      * - OVERLAY: editor-only decals — the landscape brush — as unlit chrome in the overlay layer.
      *
      * Each list is ordered by `sortOrder`, then id. Premultiplied "over" does not commute, so the order
@@ -296,13 +297,13 @@ export class DecalPasses {
                 }
             } else {
                 this._shaderManager.setUniform('u_model', node.worldTransform);
-                if (skinned) modelDraw.uploadBoneMatrices(program, node);
             }
             // The submeshes that opt out, or the whole buffer when it has none.
             if (!model.hasSubmeshes) this._passes.recordDraw(pass, model.mesh, 0, 0, -1, row);
             else {
                 const materials = model.materials, submeshes = model.submeshes;
                 for (let i = 0; i < submeshes.length; i++) {
+                    if (node.isSubmeshHidden(i)) continue;   // a part Studio hid
                     const m = materials[i] ?? materials[0];
                     if (m.config.receiveDecals === false && !m.config.transparent)
                         this._passes.recordDraw(pass, model.mesh, submeshes[i].start, submeshes[i].count, -1, row);
@@ -337,7 +338,7 @@ export class DecalPasses {
     }
 
     /**
-     * Surface decals: Unreal's DBuffer path, and the reason there is one.
+     * Surface decals: the DBuffer path, and the reason there is one.
      *
      * The G-buffer cannot be blended into directly. Its normal is octahedral-packed — a lerp of two
      * encodings is not the encoding of a lerp — and metallic, roughness and AO live in ALPHA channels,
@@ -353,7 +354,7 @@ export class DecalPasses {
     public surfaceDecalPass(): void {
         const w = this._host.renderWidth, h = this._host.renderHeight;
         const gBuffer = this._targets.gBuffer;
-        // RGBA8 — Unreal's DBuffer precision. Every value written is a premultiplied 0..1 quantity.
+        // RGBA8: every value written is a premultiplied 0..1 quantity.
         const dbuffer = this.dBufferFBO = this.decalTarget(this.dBufferFBO, () => new Framebuffer({
             colorAttachments: 3, colorTextureOptions: { mipMap: false }, depth: false }));
         // The G-buffer's OWN options, so the copy takes the same format and the same rgba8 fallback.
@@ -376,8 +377,12 @@ export class DecalPasses {
             target: dbuffer.renderTarget,
         }));
         // `_pipelines.fullscreen`'s vertex setup, with three targets.
+        // Over the three SURFACE targets alone (render/gBufferLayout.ts): a decal changes a surface's colour and
+        // normal, never its lighting extras, so `gExtras` is left as the geometry pass wrote it.
+        const surfaceTarget = gBuffer.renderTargetFor(GBUFFER_SURFACE_TARGETS);
         const resolvePipeline = this._pipelines.getOrDefer('decalResolve', DecalResolveProgram,
-                                                           { vertex: 'model', builtFor: 'decalResolve', targets: 3, target: gBuffer.renderTarget });
+                                                           { vertex: 'model', builtFor: 'decalResolve', targets: GBUFFER_SURFACE_TARGETS,
+                                                             target: surfaceTarget });
         if (!resolvePipeline || surfacePipelines.every(p => !p)) return;
 
         const pass = this._passes.beginFullscreenPass(dbuffer.renderTarget, 'decals', true, [0, 0, 0, 1], false, true);
@@ -401,11 +406,11 @@ export class DecalPasses {
         this._passes.endFullscreenPass(pass);
 
         // A pass cannot sample what it writes, and the resolve writes the G-buffer.
-        this._passes.copyColors(gBuffer.colors, copy.colors, w, h);
+        this._passes.copyColors(gBuffer.colors.slice(0, GBUFFER_SURFACE_TARGETS), copy.colors, w, h);
 
         // Never binds `_targets.gBuffer.depth`: it is attached to this pass. The shader tells untouched pixels
         // apart by the DBuffer's alphas instead, and discards them.
-        const resolve = this._passes.beginFullscreenPass(gBuffer.renderTarget, 'decals.resolve', false, undefined, false);
+        const resolve = this._passes.beginFullscreenPass(surfaceTarget, 'decals.resolve', false, undefined, false);
         this._shaderManager.bind('decalResolve');
         resolve.setPipeline(resolvePipeline);
         resolve.setBindGroup(0, this._bindGroups.textureGroup(resolvePipeline, 0, [
@@ -417,9 +422,9 @@ export class DecalPasses {
     }
 
     /**
-     * Emissive decals: additive light on the lit image, after the opaque depth snapshot — Unreal draws
-     * decal emissive in its own post-lighting pass the same way. The snapshot holds forward opaques
-     * too, so this is the one decal output that reaches the Default and Cel materials.
+     * Emissive decals: additive light on the lit image, after the opaque depth snapshot, in a post-lighting
+     * pass of their own. The snapshot holds forward opaques too, so this is the one decal output that
+     * reaches the Blinn-Phong and Cel materials.
      */
     public emissiveDecalPass(): void {
         const pass = this._passes.beginFullscreenPass(this._targets.scene.renderTarget, 'decals.emissive', false, undefined, false);

@@ -1,7 +1,7 @@
 import { VolumetricCloudsNode, VOLUMETRIC_CLOUDS_PRESETS, type VolumetricCloudsPreset } from 'cleo'
 import Collapsable from '@cleo/app-kit/ui/Collapsable'
 import { useEventBus } from '../../EventBusContext'
-import { Button, Hint, PresetMenu } from '@cleo/app-kit/ui'
+import { Button, Hint, PresetMenu, ICON_CATEGORY_TEXT } from '@cleo/app-kit/ui'
 import { cloudBakeWarning, formatBakeAge, useCloudBakeStatus } from '../../../utils/cloudBake'
 import { CloudsIcon } from '../sectionIcons'
 import { DeclaredSection, useNodeTick } from '../../properties/DeclaredSections'
@@ -27,7 +27,7 @@ export default function VolumetricCloudsEditor(props: { node: VolumetricCloudsNo
   const sceneWind = n.scene?.wind ?? null
 
   return (
-    <Collapsable title='Volumetric Clouds' icon={<CloudsIcon />} persistKey='volumetricClouds'
+    <Collapsable title='Volumetric Clouds' icon={<CloudsIcon />} iconClassName={ICON_CATEGORY_TEXT.environment} persistKey='volumetricClouds'
       right={<PresetMenu presets={VOLUMETRIC_CLOUDS_PRESETS} onApply={applyPreset} title='Cloud presets' />}>
       <div className='w-full p-2'>
         <DeclaredSection node={n} title='' />

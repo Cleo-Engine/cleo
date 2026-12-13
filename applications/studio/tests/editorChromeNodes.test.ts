@@ -20,6 +20,8 @@ const LANDSCAPE_BRUSH = read('landscape/LandscapeBrush.tsx')
 // the contracts below follow it there, and the component is held to disposing it.
 const BRUSH_CURSOR = read('landscape/brushCursor.ts')
 const TILEMAP_BRUSH = read('tilemap/TilemapBrush.tsx')
+// The tilemap's cursor and selection outline are LineOverlays (tileOverlay.ts), held to the same contracts.
+const TILE_OVERLAY = read('tilemap/tileOverlay.ts')
 
 const scenes: Scene[] = []
 const newScene = () => { const s = new Scene(); scenes.push(s); return s }
@@ -27,10 +29,10 @@ afterEach(() => { while (scenes.length) scenes.pop()!.dispose() })
 
 describe.each([
   ['LandscapeBrush', BRUSH_CURSOR, '__editor__terrainBrush'],
-  ['TilemapBrush', TILEMAP_BRUSH, '__editor__tilemapCursor'],
+  ['TilemapBrush', TILE_OVERLAY, '__editor__tilemapCursor'],
 ])('the %s cursor', (_label, source, cursorName) => {
   it('is named as editor chrome', () => {
-    expect(source).toContain(`'${cursorName}'`)
+    expect(source === TILE_OVERLAY ? TILEMAP_BRUSH : source).toContain(`'${cursorName}'`)
     expect(isEditorOwnedName(cursorName)).toBe(true)
   })
 
@@ -54,6 +56,11 @@ describe.each([
   })
 
   it('removes the cursor on unmount', () => {
+    if (source === TILE_OVERLAY) {
+      expect(source).toMatch(/dispose\(\): void \{[\s\S]{0,300}?withoutDirty\(\(\) => editorScene\.removeNode\(/)
+      expect(TILEMAP_BRUSH).toMatch(/useEffect\(\(\) => \{\s*if \(!editorScene\) return;?[\s\S]{0,300}?return \(\) => \{[\s\S]{0,200}?\.dispose\(\);/)
+      return
+    }
     if (source === BRUSH_CURSOR) {
       // dispose() removes it under withoutDirty, and the brush component disposes it when its scene effect
       // is torn down — on unmount, and when the scene changes under it.
@@ -92,15 +99,18 @@ describe('a landscape stroke', () => {
 
 describe('the tilemap stroke', () => {
   it('still records its hand-built undo step and marks the tab dirty — those are real edits', () => {
-    expect(TILEMAP_BRUSH).toMatch(/push\(\{\s*label: stroke\.label,/)
-    expect(TILEMAP_BRUSH).toContain("eventEmitter.emit('SCENE_CHANGED')")
+    // The brush hands its finished stroke to Tilemap mode's edits (useTilemapEdit), which push the step
+    // (tilemapHistory) and tell Studio.
+    expect(TILEMAP_BRUSH).toMatch(/recordRef\.current\(/)
+    expect(read('tilemap/tilemapHistory.ts')).toMatch(/push\(\{\s*label: opts\.label,/)
+    expect(read('tilemap/useTilemapEdit.ts')).toContain("eventEmitter.emit('SCENE_CHANGED')")
   })
 
   it('re-uploads the cursor in the layout its mesh was packed with', () => {
     // The Basic material packs position + uv (20 bytes a vertex); a fixed position/normal/uv list wrote
     // 32, which WebGPU rejects as a write past the end of the buffer on every hover.
-    expect(code(TILEMAP_BRUSH)).toMatch(/updateVertexData\(geometry\.getData\(\[\.\.\.cursor\.vertexAttributes\]\)\)/)
-    expect(code(TILEMAP_BRUSH)).not.toMatch(/getData\(\[\s*'/)
+    expect(code(TILE_OVERLAY)).toMatch(/updateVertexData\(geometry\.getData\(\[\.\.\.node\.vertexAttributes\]\)\)/)
+    expect(code(TILE_OVERLAY)).not.toMatch(/getData\(\[\s*'/)
   })
 })
 

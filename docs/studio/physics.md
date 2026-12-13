@@ -29,6 +29,8 @@ one Collider holding its wall boxes.
 | **Simulation** | How far from the camera the body keeps simulating before it freezes in place: **Project range** (the range in Options ▸ Engine ▸ Runtime), **Always** (never frozen) or **Custom range** (its own, in metres). See [Simulation range](#simulation-range). |
 | **Range** | With **Custom range**: metres from the camera past which this body freezes. `0` is unlimited. |
 | **Sleep when resting** | Sleeps once the body stops moving, until it is hit, pushed or a script sets its velocity. Off by default. A body sleeps together with every moving body it touches, so a stack of crates goes to sleep as one once the whole stack has settled. |
+| **Surface** | What it is made of, for sound: the [surface](surfaces.md) a footstep on it and a hit against it play. None: the project's default. Applying a **Surface** preset (Wood, Metal…) picks the sound surface of the same name when there is one. |
+| **Impact sounds** | Moving: it plays its surface's impact sound when it strikes something, as loud as it struck (see [Impacts](surfaces.md#impacts)). On by default. |
 | **Layer** | The collision layer it is on, one of the project's 16. Default: **Default**. A camera rig decides by it whether the body blocks its boom or is seen through, and foot IK which layers its feet land on. See [Layers](#layers). |
 | **Collides with** | The layers it collides with. Default: all. |
 | **Linear constraints** | Per-axis toggles. |
@@ -171,8 +173,16 @@ overlaps something. A disabled trigger disappears on the frame it is switched of
 
 A Collider and a 3D Trigger take a list of shapes; each has its own offset and rotation, in the node's
 own space. **Add** puts a box, sphere, capsule, cylinder or plane on the list, fitted to the meshes
-under the node, and **Add Convex Hull** fits one to them at the chosen **Hull Definition**. A Trigger
-with no mesh under it fits the node it is under.
+under the node, and **Add Convex Hull** fits one to them at the chosen **Hull Definition**, Very High to start
+with. A Trigger with no mesh under it fits the node it is under.
+
+**From the models themselves:** select one or more models in the Scene panel or the viewport and right-click
+them. Under a Collider, **Add convex hull** puts one hull covering just those models into that Collider (their
+names become the hull's **Meshes**). Under none, **Group under collider and add convex hull** puts a new static
+Collider where the first of them stands, moves them under it where they stood, and gives it a hull of them. Both
+are at Very High definition and one undo step each, and select the Collider. The rows show only when every
+selected node is a model; models under two different Colliders, or a Collider inside a placed template, are
+refused, and the row's tooltip says why.
 
 **Meshes** — which of the meshes under the node a convex hull is built from, as a tree of their nodes with a
 checkbox each; shown when there is more than one. Ticking a node ticks everything under it, and a node with only
@@ -218,12 +228,14 @@ orange, the node's other shapes fade, and the viewport edits the shape instead o
   box, the radius of a sphere in every direction, and the radius and length of a capsule or cylinder.
   Dragging one moves that face alone. The opposite face stays put and the offset follows. A readout
   shows the size in metres as you drag. A handle on a face turned away from you is drawn faded.
-  - Hold **Alt** to grow both sides at once about the centre.
-  - Hold **Ctrl** to snap the size to the translate step set in Options ▸ Studio ▸ Viewport.
+  - Hold **Shift** to grow both sides at once about the centre.
+  - Hold **Alt** to snap the size to the translate step set in Options ▸ Studio ▸ Viewport.
+  - Hold **Ctrl** for a fine drag: the handle moves at a fraction of the pointer's speed.
 - **Move (W)** and **Rotate (E)** drive the shape's **Offset** and **Rotation** with the usual gizmo,
   whose local axes are now the shape's own. The node's own gizmo is hidden meanwhile.
 - **Escape** during a drag puts the shape back as it was. With no drag, Escape, clicking elsewhere, or
   selecting any node goes back to editing the node.
+- **Delete** in the viewport deletes the selected shape (not the node).
 
 **Double-click a shape** in the viewport, or **right-click its dot**, to select it and open its menu:
 
@@ -423,7 +435,8 @@ Neither needs setting up here.
 - A **landscape** registers its heightfield directly with the physics world, with **no owning node**.
   That is what makes `hit.node === null` the cheapest terrain test there is.
 - A **tilemap** merges its solid tiles into as few boxes as possible, so a hand-painted floor becomes
-  a handful of colliders rather than hundreds.
+  a handful of colliders rather than hundreds. In a 2D scene the 2D physics reads the painted tiles
+  themselves instead, shapes and all: see [Collision](tilemap-2d.md#collision).
 - **Foliage** colliders are pooled and created near the camera rather than for every instance.
 - Terrain contacts only ever look at the cells a body overlaps, and a cell whose height range the body
   cannot reach is skipped before anything is built. Rays walk only the cells the segment crosses.

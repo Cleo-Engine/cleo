@@ -15,7 +15,7 @@ const on = (r: Record<string, unknown>) => AREAS.filter((a: string) => r[a]);
 describe('affected: which areas a change touches', () => {
   it('an engine change turns on every app and every example', () => {
     const r = affected(['src/graphics/renderer.ts']);
-    expect(on(r)).toEqual(['engine', 'appkit', 'studio', 'creator', 'examples']);
+    expect(on(r)).toEqual(['engine', 'appkit', 'studio', 'creator', 'examples', 'prefabs']);
     expect(r.exampleSlugs).toBe('all');
     expect(r.any).toBe(true);
   });
@@ -87,6 +87,13 @@ describe('affected: which areas a change touches', () => {
     expect(affected(['newthing/x.ts']).engine).toBe(true);
   });
 
+  it('a prefab, its tools, its docs page or Studio\'s packer ships the prefabs', () => {
+    expect(on(affected(['prefabs/first-person/Assets/Prefabs/First Person/FP Player.tpl']))).toEqual(['prefabs']);
+    expect(on(affected(['tools/prefabs/pack.ts']))).toEqual(['prefabs']);
+    expect(on(affected(['docs/prefabs/first-person.md']))).toEqual(['studio', 'prefabs']);
+    expect(on(affected(['applications/studio/src/features/prefabs/pack.ts']))).toEqual(['studio', 'prefabs']);
+  });
+
   it('takes Windows separators and a leading ./', () => {
     expect(on(affected(['applications\\creator\\src\\a.ts', './applications/creator/b.ts']))).toEqual(['creator']);
   });
@@ -94,7 +101,7 @@ describe('affected: which areas a change touches', () => {
   it('writes one GITHUB_OUTPUT line per area, then any and the example slugs', () => {
     expect(outputLines(affected(['examples/duskwell/a', 'examples/sandbox/b']))).toEqual([
       'engine=false', 'appkit=false', 'studio=false', 'creator=false', 'examples=true', 'companion=false', 'worker=false',
-      'any=true', 'example_slugs=duskwell sandbox',
+      'prefabs=false', 'any=true', 'example_slugs=duskwell sandbox',
     ]);
     expect(outputLines(everything()).at(-1)).toBe('example_slugs=all');
   });

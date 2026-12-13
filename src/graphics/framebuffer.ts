@@ -7,6 +7,11 @@ interface FrameBufferOptions {
     usage?: 'color' | 'depth';
     colorAttachments?: number;
     colorTextureOptions?: TextureConfig;
+    /**
+     * Per-attachment overrides of `colorTextureOptions`, by index: an attachment with an entry here takes
+     * that config instead (the G-buffer's 8-bit extras target beside its three half-float ones).
+     */
+    colorAttachmentOptions?: readonly (TextureConfig | undefined)[];
     /** Allocate a depth attachment. Default true; set false for depth-test-off fullscreen targets. */
     depth?: boolean;
 }
@@ -29,6 +34,7 @@ export class Framebuffer {
             usage: options?.usage || 'color',
             colorAttachments: options?.colorAttachments || 1,
             colorTextureOptions: options?.colorTextureOptions || undefined,
+            colorAttachmentOptions: options?.colorAttachmentOptions,
             depth: options?.depth !== false
         };
         this._colors = [];
@@ -48,7 +54,7 @@ export class Framebuffer {
         // `usage: 'depth'` means depth and nothing else — no colour attachments at all.
         if (this._options.usage === 'color') {
             for (let i = 0; i < (this._options.colorAttachments as number); i++) {
-                const color = new Texture(this._options.colorTextureOptions);
+                const color = new Texture(this._options.colorAttachmentOptions?.[i] ?? this._options.colorTextureOptions);
                 color.create(null, width, height);
                 this._colors.push(color);
             }
@@ -80,6 +86,19 @@ export class Framebuffer {
         return device.createRenderTarget({
             label: 'framebuffer',
             colorViews: this._colors.map(c => c.attachmentView),
+            depthView: this._depth ? this._depth.attachmentView : undefined,
+        });
+    }
+
+    /**
+     * This framebuffer's first `colorCount` colour attachments and its depth, as a render target of their own:
+     * a pass that rewrites only some of the targets (the decal resolve over the G-buffer's surface targets)
+     * leaves the rest as they were. Deduped by the device like {@link renderTarget}.
+     */
+    public renderTargetFor(colorCount: number): RenderTarget {
+        return device.createRenderTarget({
+            label: 'framebuffer',
+            colorViews: this._colors.slice(0, colorCount).map(c => c.attachmentView),
             depthView: this._depth ? this._depth.attachmentView : undefined,
         });
     }

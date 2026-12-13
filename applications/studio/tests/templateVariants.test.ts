@@ -121,6 +121,25 @@ describe('materializeVariant', () => {
     expect(m.textureIds).toEqual(['tex-a'])
   })
 
+  it('re-keys every kind of in-template reference: a socket, a hitch, a variable binding (the engine\'s list)', () => {
+    const base = weaponBase()
+    base.nodeJson.children.push(
+      { id: 'w-trail', name: 'Trailer', type: 'vehicle', hitchTarget: 'w-mesh', children: [] },
+      { id: 'w-gem', name: 'Gem', type: 'node', socketAttachment: { target: 'w-mesh', socket: 'tip' }, children: [] },
+      { id: 'w-anim', name: 'Anim', type: 'model', stateMachine: { parameters: [
+        { name: 'hp', type: 'variable', default: 0, variable: { nodeRef: 'w-root', varName: 'hp', varType: 'number' } },
+      ] }, children: [] },
+    )
+    const variant = createVariant(base, 'Sword', 'tpl-sword')
+    const map = jsonPathMap(variant.nodeJson)
+    const id = (path: string) => map.get(path)!.node.id
+    expect(map.get('Trailer')!.node.hitchTarget).toBe(id('Mesh'))
+    expect(map.get('Gem')!.node.socketAttachment.target).toBe(id('Mesh'))
+    expect(map.get('Anim')!.node.stateMachine.parameters[0].variable.nodeRef).toBe(id(''))
+    // Unchanged references diff as nothing, though every id differs from the base's.
+    expect(diffTemplate(base, variant).nodes).toEqual({ '': { merge: { name: 'Sword' } } })
+  })
+
   it('reproduces an edited candidate exactly (round trip)', () => {
     const variant = createVariant(weaponBase(), 'Sword', 'tpl-sword')
     const edited = editable(variant as VariantSource)

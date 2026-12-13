@@ -277,6 +277,140 @@
           ]
         }
       ]
+    },
+    {
+      "name": "UI",
+      "enabled": true,
+      "actions": [
+        {
+          "name": "Navigate",
+          "kind": "vector",
+          "bindings": [
+            {
+              "id": "nav:up",
+              "source": {
+                "device": "key",
+                "code": "ArrowUp"
+              },
+              "part": "up"
+            },
+            {
+              "id": "nav:down",
+              "source": {
+                "device": "key",
+                "code": "ArrowDown"
+              },
+              "part": "down"
+            },
+            {
+              "id": "nav:left",
+              "source": {
+                "device": "key",
+                "code": "ArrowLeft"
+              },
+              "part": "left"
+            },
+            {
+              "id": "nav:right",
+              "source": {
+                "device": "key",
+                "code": "ArrowRight"
+              },
+              "part": "right"
+            },
+            {
+              "id": "nav:padX",
+              "source": {
+                "device": "gamepadAxis",
+                "axis": "leftStickX"
+              },
+              "part": "x",
+              "processors": [
+                {
+                  "kind": "deadzone",
+                  "min": 0.5,
+                  "max": 0.95
+                }
+              ]
+            },
+            {
+              "id": "nav:padY",
+              "source": {
+                "device": "gamepadAxis",
+                "axis": "leftStickY"
+              },
+              "part": "y",
+              "processors": [
+                {
+                  "kind": "deadzone",
+                  "min": 0.5,
+                  "max": 0.95
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Submit",
+          "kind": "button",
+          "bindings": [
+            {
+              "id": "submit:enter",
+              "source": {
+                "device": "key",
+                "code": "Enter"
+              }
+            },
+            {
+              "id": "submit:pad",
+              "source": {
+                "device": "gamepad",
+                "button": "a"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Cancel",
+          "kind": "button",
+          "bindings": [
+            {
+              "id": "cancel:escape",
+              "source": {
+                "device": "key",
+                "code": "Escape"
+              }
+            },
+            {
+              "id": "cancel:pad",
+              "source": {
+                "device": "gamepad",
+                "button": "b"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Pause",
+          "kind": "button",
+          "bindings": [
+            {
+              "id": "pause:escape",
+              "source": {
+                "device": "key",
+                "code": "Escape"
+              }
+            },
+            {
+              "id": "pause:pad",
+              "source": {
+                "device": "gamepad",
+                "button": "start"
+              }
+            }
+          ]
+        }
+      ]
     }
   ],
   "virtualControls": [

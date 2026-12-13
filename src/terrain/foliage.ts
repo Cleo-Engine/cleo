@@ -63,14 +63,17 @@ export function foliageCullLimitSq(maxD2: number, wasVisible: boolean, hysteresi
  * start at ~8x the model's diameter: a 10 m pine's LOD1 began at 80 m and its impostor at 320 m, so
  * only LOD0 ever drew and every tree vanished at 65 m without becoming its impostor.
  *
- * Grass (billboard layers) keeps the scene distance. 0 or less = unlimited.
+ * Grass (billboard layers) keeps the scene distance. A PLACED layer (an Instanced Model's props, see
+ * `FoliageLayer.placed`) with no cull of its own is drawn as far as a model is: never culled by distance.
+ * 0 or less = unlimited.
  */
 export function foliageEffectiveCull(
     layer: { kind: FoliageKind; cullDistance: number; levels: readonly { distance: number }[];
-             billboardModel: unknown; billboardDistance: number },
+             billboardModel: unknown; billboardDistance: number; placed?: boolean },
     sceneDistance: number,
 ): number {
     if (layer.cullDistance > 0) return layer.cullDistance;
+    if (layer.placed) return 0;
     if (!(sceneDistance > 0)) return 0;
     if (layer.kind !== 'mesh') return sceneDistance;
     let lastBand = 0;
@@ -582,6 +585,13 @@ export class FoliageLayer {
     /** Hide instances beyond this camera distance; 0 = use the renderer's global foliage cull distance. */
     public cullDistance = 0;
     /**
+     * Hand-placed props (an Instanced Model, core/scene/nodes/instancedModelNode.ts) rather than scattered plants.
+     * They draw and cast as a model does: no distance cull unless `cullDistance` sets one, shadows past the
+     * foliage shadow distance, every cell at once rather than a few per frame, and a GI capture never takes
+     * them for grass.
+     */
+    public placed = false;
+    /**
      * Runtime thinning, 0..1: the share of every cell's instances drawn, cast and collided with, on top of
      * the distance thinning ({@link foliageDensityScale}). A prefix of each cell's instances, which
      * `_rebuild` orders by a hash of where they stand, so any share of them is spread evenly over the cell
@@ -615,6 +625,12 @@ export class FoliageLayer {
 
     // Compact instance data, stride 5: [x, y, z, yaw, scale].
     private _instances: number[] = [];
+    /**
+     * Each instance's own rotation (stride 4, a quaternion), parallel to `_instances`, when the layer was
+     * given its placement whole by {@link setPlacements}; null otherwise, when `orientation` derives it. Any
+     * other change to the instances (scatter, erase, push, replace) drops it, since it could no longer line up.
+     */
+    private _rotations: Float32Array | null = null;
     public count = 0;
     public version = 0;
 
@@ -887,7 +903,7 @@ export class FoliageLayer {
      * would select past the end. `_rebuild` got this for free by allocating fresh cells.
      */
     private _refreshExtents(): void {
-        const extent = this._instanceExtent();
+        const extent = this._instanceExtent() * this._extentFactor();
         const buckets = this.levels.length + (this.billboardModel ? 1 : 0);
         for (const c of this.cells) {
             let minX = Infinity, minY = Infinity, minZ = Infinity;
@@ -914,6 +930,8 @@ export class FoliageLayer {
      * away with it.
      */
     private _rerollScales(): void {
+        // A placement given whole (setPlacements) keeps its own scales: re-rolling them would move what was placed.
+        if (this._rotations) { this._refreshExtents(); return; }
         const { minScale, maxScale } = this.params;
         for (let i = 0; i < this._instances.length; i += 5)
             this._instances[i + 4] = minScale + Math.random() * (maxScale - minScale);
@@ -929,6 +947,7 @@ export class FoliageLayer {
         const out = other._instances.slice();
         for (let i = 0; i < out.length; i += 5) out[i + 4] = minScale + Math.random() * (maxScale - minScale);
         this._instances = out;
+        this._rotations = null;
         this._dirty = false;
         this._rebuild();
     }
@@ -942,6 +961,7 @@ export class FoliageLayer {
         yaw ??= Math.random() * Math.PI * 2;
         scale ??= this.params.minScale + Math.random() * (this.params.maxScale - this.params.minScale);
         this._instances.push(x, y, z, yaw, scale);
+        this._rotations = null;
         this._dirty = true;
         return true;
     }
@@ -960,6 +980,7 @@ export class FoliageLayer {
         this._dirty = false;
         if (this._instances.length === 0) return;
         this._instances = [];
+        this._rotations = null;
         this._rebuild();
     }
 
@@ -980,6 +1001,7 @@ export class FoliageLayer {
         this._retiredMeshes = [];
         this.cells = [];
         this._instances = [];
+        this._rotations = null;
         this._dirty = false;
         this.count = 0;
         this.initialized = false;
@@ -1003,7 +1025,7 @@ export class FoliageLayer {
             this._instances.push(x, y, z, yaw, scale);
             added++;
         }
-        if (added > 0) { this._rebuild(); return true; }
+        if (added > 0) { this._rotations = null; this._rebuild(); return true; }
         return false;
     }
 
@@ -1019,6 +1041,7 @@ export class FoliageLayer {
         }
         if (removed === 0) return false;
         this._instances = kept;
+        this._rotations = null;
         this._rebuild();
         return true;
     }
@@ -1097,8 +1120,39 @@ export class FoliageLayer {
         const out = new Array<number>(n);
         for (let i = 0; i < n; i++) out[i] = records[i];
         this._instances = out;
+        this._rotations = null;
         this._dirty = false;
         this._rebuild();
+    }
+
+    /**
+     * Replace every instance with a placement given whole: `records` (stride 5, [x, y, z, yaw, scale] in world
+     * space; yaw only orders the cells, see `_hashOrder`) and each one's own rotation in `rotations` (stride 4, a
+     * quaternion), which the layer then draws instead of deriving one from `orientation`. Hand-placed props (an
+     * Instanced Model) stand at any angle. The scale range in `params` follows the placement, so the cells are
+     * padded for the largest instance. Rebuilds once; past MAX_INSTANCES dropped.
+     */
+    public setPlacements(records: ArrayLike<number>, rotations: ArrayLike<number>): void {
+        const n = Math.min(Math.floor(records.length / 5), Math.floor(rotations.length / 4), MAX_INSTANCES);
+        const out = new Array<number>(n * 5);
+        for (let i = 0; i < n * 5; i++) out[i] = records[i];
+        const rot = new Float32Array(n * 4);
+        for (let i = 0; i < n * 4; i++) rot[i] = rotations[i];
+        let lo = Infinity, hi = 0;
+        for (let i = 0; i < n; i++) { const s = out[i * 5 + 4]; if (s < lo) lo = s; if (s > hi) hi = s; }
+        if (n > 0) { this.params.minScale = lo; this.params.maxScale = hi; }
+        this._instances = out;
+        this._rotations = rot;
+        this._dirty = false;
+        this._rebuild();
+    }
+
+    /** Whether the instances carry their own rotations ({@link setPlacements}). */
+    public get explicitRotations(): boolean { return this._rotations !== null; }
+
+    /** The rotation instance `index` is drawn with, into `out`. */
+    public instanceRotation(index: number, out: quat): quat {
+        return this._instanceRotation(out, index, index * 5);
     }
 
     /** The prototype's own box at scale 1 (LOD0's models together; a card's unit cross quad). */
@@ -1195,6 +1249,11 @@ export class FoliageLayer {
 
     /** The rotation of instance `i` (record at `b`) into `out`, per `orientation`. */
     private _instanceRotation(out: quat, i: number, b: number): quat {
+        const rot = this._rotations;
+        if (rot) {
+            const r = i * 4;
+            return quat.set(out, rot[r], rot[r + 1], rot[r + 2], rot[r + 3]);
+        }
         const x = this._instances[b], z = this._instances[b + 2], yaw = this._instances[b + 3];
         quat.setAxisAngle(out, [0, 1, 0], yaw);
         if (this.orientation === 'normal' && this._normalSampler) {
@@ -1237,6 +1296,15 @@ export class FoliageLayer {
         return out;
     }
 
+    /**
+     * How far an instance can reach from its base, as a multiple of the prototype's largest coordinate: an
+     * upright one no further; one tilted to the ground by the diagonal; one turned freely by the cube's.
+     */
+    private _extentFactor(): number {
+        if (this._rotations) return Math.sqrt(3);
+        return this.orientation === 'up' ? 1 : Math.SQRT2;
+    }
+
     private _rebuild(): void {
         this.count = this._instances.length / 5;
 
@@ -1256,7 +1324,7 @@ export class FoliageLayer {
 
         // A tilted instance can reach further from its base along any axis than an upright one: pad the
         // cell bounds by the diagonal, or culling clips rocks lying on their side.
-        const extent = this._instanceExtent() * (this.orientation === 'up' ? 1 : Math.SQRT2);
+        const extent = this._instanceExtent() * this._extentFactor();
         const cells: FoliageCell[] = [];
         for (const placed of buckets.values()) {
             // Each cell's instances in the order of a hash of where they stand, not the order they were

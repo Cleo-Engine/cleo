@@ -1,12 +1,18 @@
 import { Geometry } from "../../core/geometry";
-import { Material, applyFoliageSurface, applyInteraction, applyWind, setFoliage, type FoliageSurfaceConfig, type InteractionConfig, type WindConfig } from "../material";
+import { Material, type FoliageSurfaceConfig, type InteractionConfig, type WindConfig } from "../material";
+import { extrasOfGltfExtensions, type ExtraId, type ExtraValue } from "../materialExtras";
 import { TextureManager } from "../systems/textureManager";
-import { AnimatedModel, Skin, Animation, AnimationSampler, AnimationChannel } from "../../animation/animatedModel";
+import { AnimatedModel, Skin, Animation, AnimationSampler, AnimationChannel, AnimationCurve, morphOnlyJoints, morphOnlySkin } from "../../animation/animatedModel";
 import { bakeClipCubicSplines } from "../../animation/samplerBake";
+import { strongestInfluences } from "../../animation/jointInfluences";
+import { mirrorMorphTargetsX, morphTargetsFromDense, uniqueMorphNames, type MorphTargets } from "../../animation/morphTargets";
 import { Logger } from "../../core/logger";
 import { mat4, quat, vec3 } from "gl-matrix";
+import { decomposeTRS } from "../../core/math";
 import { collapseFbxPivots } from "./fbxPivots";
 import { MeshoptDecoder } from "meshoptimizer/decoder";
+import { applyImportRules, headerFacts, type ImportNote, type MaterialSource } from "./importMaterialRules";
+import { materialFromDescriptor } from "./materialFromDescriptor";
 
 // GLTF Types based on the specification
 interface GLTFAsset {
@@ -58,6 +64,15 @@ interface GLTFAccessor {
     max?: number[];
     min?: number[];
     normalized?: boolean;
+    /**
+     * Only some elements stored: `values` replace the listed `indices` of the base (the bufferView's data, or
+     * zeros when there is none). How exporters write morph targets, which move a few vertices of many.
+     */
+    sparse?: {
+        count: number;
+        indices: { bufferView: number; byteOffset?: number; componentType: number };
+        values: { bufferView: number; byteOffset?: number };
+    };
 }
 
 interface GLTFMaterial {
@@ -92,6 +107,23 @@ interface GLTFMaterial {
          * optional texture and colour factor are not read: the transmission colour is the base colour.
          */
         KHR_materials_diffuse_transmission?: { diffuseTransmissionFactor?: number };
+        /** Read into the material EXTRAS (graphics/materialExtras.ts `extrasOfGltfExtensions`); textures are not. */
+        KHR_materials_clearcoat?: { clearcoatFactor?: number; clearcoatRoughnessFactor?: number };
+        KHR_materials_anisotropy?: { anisotropyStrength?: number; anisotropyRotation?: number };
+        KHR_materials_iridescence?: { iridescenceFactor?: number; iridescenceIor?: number;
+                                      iridescenceThicknessMinimum?: number; iridescenceThicknessMaximum?: number };
+        /** Read into Refraction (`extrasOfGltfExtensions`); the textures by utils/importMaterialRules.ts. */
+        KHR_materials_transmission?: { transmissionFactor?: number; transmissionTexture?: GLTFTextureInfo };
+        KHR_materials_volume?: { thicknessFactor?: number; thicknessTexture?: GLTFTextureInfo;
+                                 attenuationDistance?: number; attenuationColor?: number[] };
+        KHR_materials_ior?: { ior?: number };
+        KHR_materials_dispersion?: { dispersion?: number };
+        KHR_materials_specular?: { specularFactor?: number; specularTexture?: GLTFTextureInfo;
+                                   specularColorFactor?: number[]; specularColorTexture?: GLTFTextureInfo };
+        KHR_materials_unlit?: Record<string, never>;
+        KHR_materials_pbrSpecularGlossiness?: { diffuseFactor?: number[]; diffuseTexture?: GLTFTextureInfo;
+                                                specularFactor?: number[]; glossinessFactor?: number;
+                                                specularGlossinessTexture?: GLTFTextureInfo };
     };
     /**
      * Engine settings glTF has no field for, written by Cleo's own exporters (the Creator's Foliage
@@ -153,6 +185,8 @@ interface GLTFImage {
     uri?: string;
     mimeType?: string;
     bufferView?: number;
+    /** The authoring tool's name for it: an exporter may write `<colour>-<alpha>` for an image it merged. */
+    name?: string;
 }
 
 interface GLTFMesh {
@@ -162,14 +196,25 @@ interface GLTFMesh {
             POSITION?: number;
             NORMAL?: number;
             TEXCOORD_0?: number;
+            /** A second uv set: by convention a lightmap's (the second UV map exporters write). */
+            TEXCOORD_1?: number;
             TANGENT?: number;
             JOINTS_0?: number;
             WEIGHTS_0?: number;
+            /** A second four influences a vertex: a face's or a hand's (src/animation/jointInfluences.ts). */
+            JOINTS_1?: number;
+            WEIGHTS_1?: number;
         };
         indices?: number;
         material?: number;
         mode?: number;
+        /** Morph targets: per morph, accessors of the deltas it adds. */
+        targets?: { POSITION?: number; NORMAL?: number; TANGENT?: number }[];
     }[];
+    /** The morphs' default weights (a node's own `weights` override them). */
+    weights?: number[];
+    /** `targetNames`: the morphs' names, the convention most exporters write. */
+    extras?: { targetNames?: unknown[] };
 }
 
 interface GLTFSkin {
@@ -261,7 +306,8 @@ export type ImportTransform = {
  * references the main thread resolves against `TextureManager`.
  */
 export type GltfImageSource =
-    | { kind: 'bytes'; bytes: Uint8Array; mime: string }
+    /** `name`: a texture id to register it under (a map baked at import, utils/importMaterials.ts). */
+    | { kind: 'bytes'; bytes: Uint8Array; mime: string; name?: string }
     | { kind: 'dataUri'; uri: string }
     | { kind: 'file'; fileName: string }
     | { kind: 'path'; uri: string }
@@ -292,13 +338,52 @@ export interface GltfMaterialDescriptor {
     interaction?: InteractionConfig;
     /** A FOLIAGE material (`extras.cleo.materialType: 'foliage'`): its surface settings, else undefined. */
     foliage?: FoliageSurfaceConfig;
+    /** The material extras its standard extensions describe (clearcoat, anisotropy, iridescence), by extra. */
+    materialExtras?: Partial<Record<ExtraId, Record<string, ExtraValue>>>;
+    /**
+     * What the source file said, raw, for the import rules (utils/importMaterialRules.ts), which refine the fields
+     * above from it: the alpha mode, the transmission, specular, spec/gloss and unlit extensions and their textures.
+     * Absent on a descriptor no rules will see.
+     */
+    source?: MaterialSource;
+    // ---- Set by the import rules; absent (off, or the factory's default) otherwise. ----
+    /** The shading model: Basic for KHR_materials_unlit. PBR when absent. */
+    shading?: 'pbr' | 'basic';
+    /** Dielectric specular level (Material.PBR `reflectance`); 0.5 when absent. */
+    reflectance?: number;
+    /** glTF's rule: the metallic/roughness factors scale their map (Material.PBR `factorsScaleMaps`). */
+    factorsScaleMaps?: boolean;
+    /** Config switches (graphics/material.ts `MaterialConfig`). */
+    alphaFromTexture?: boolean;
+    opacityFromMask?: boolean;
+    depthWrite?: boolean;
+    translucentShadow?: boolean;
     textures: {
         baseColorTexture?: number;
         metallicRoughnessTexture?: number;
         normalMap?: number;
         occlusionMap?: number;
         emissiveMap?: number;
+        /** A cutout or opacity map (red): recovered, or baked from a transmission texture. */
+        mask?: number;
+        /** A specular level map (red), baked from KHR_materials_specular. */
+        specularMap?: number;
+        /** Separate metallic / roughness maps (red), from an OBJ's map_Pm / map_Pr. */
+        metallicMap?: number;
+        roughnessMap?: number;
     };
+}
+
+/** One node that draws a mesh, as getMeshInstances walks the scene. */
+interface MeshInstance {
+    meshIndex: number;
+    name?: string;
+    transform?: ImportTransform;
+    mirror?: boolean;
+    skinIndex?: number;
+    bone?: { node: number; name?: string; offset: number[] };
+    /** The node's own morph weights, which override the mesh's. */
+    weights?: number[];
 }
 
 export interface GltfGeometryDescriptor {
@@ -309,6 +394,8 @@ export interface GltfGeometryDescriptor {
     /** Built from `TANGENT.w`, the authored handedness. Empty when the file supplies no tangents. */
     bitangents: Float32Array;
     indices: Uint32Array;
+    /** `TEXCOORD_1`, the file's lightmap uv set (V flipped like the uvs). Absent when the file has none. */
+    lightmapUVs?: Float32Array;
 }
 
 export interface GltfMeshDescriptor {
@@ -326,6 +413,8 @@ export interface GltfMeshDescriptor {
     jointIndices?: Float32Array;
     jointWeights?: Float32Array;
     skinIndex?: number;
+    /** The primitive's morphs and their default weights by name; animated mode only. */
+    morph?: { targets: MorphTargets; defaults: Record<string, number> };
 }
 
 /** Everything a glTF yields that needs no GL context. See `GLTFLoader.parseDescriptorsFromFiles`. */
@@ -333,6 +422,10 @@ export interface GltfParseResult {
     meshes: GltfMeshDescriptor[];
     materials: GltfMaterialDescriptor[];
     images: GltfImageSource[];
+    /** Each image's authored name (`images[i].name` in the file), where it has one. Parallel to `images`. */
+    imageNames?: (string | undefined)[];
+    /** What the import rules changed, material by material, and why (utils/importMaterialRules.ts). */
+    notes?: ImportNote[];
     skins: (Skin | undefined)[];
     animations: Animation[];
     /**
@@ -342,6 +435,43 @@ export interface GltfParseResult {
      * was inside the model all along is never reported missing. Set by the importer, not this reader.
      */
     embedded?: { name: string; bytes: Uint8Array; mime: string }[];
+    /**
+     * Only with `keepMaterialJson`: the file's own glTF material behind each `materials` slot, deep-copied
+     * (null for the default material a primitive without one gets). For a writer that re-emits the file's
+     * materials as authored rather than through the descriptor, which keeps only what the engine reads.
+     */
+    materialJson?: (Record<string, unknown> | null)[];
+    /**
+     * Only with `keepMaterialJson`: for each glTF texture index those material JSONs reference (core slots
+     * and extensions alike), its index into `images`. Sparse.
+     */
+    textureImages?: (number | undefined)[];
+}
+
+/**
+ * A mesh mirrored in its own X: every position, normal, tangent and bitangent with X negated, and every triangle
+ * wound the other way round so its front still faces out. Where a mirrored glTF node's mirror goes (see
+ * `getMeshInstances`), since a node's negative scale would draw the mesh inside out. New arrays throughout: the
+ * accessor data can be a view onto a buffer other primitives and instances share.
+ */
+export function mirrorGeometryX(g: GltfGeometryDescriptor): GltfGeometryDescriptor {
+    const flipX = (src: Float32Array): Float32Array => {
+        const out = new Float32Array(src);
+        for (let i = 0; i < out.length; i += 3) out[i] = -out[i];
+        return out;
+    };
+    const indices = new Uint32Array(g.indices);
+    for (let i = 0; i + 2 < indices.length; i += 3) {
+        const b = indices[i + 1];
+        indices[i + 1] = indices[i + 2];
+        indices[i + 2] = b;
+    }
+    return {
+        ...g,
+        positions: flipX(g.positions), normals: flipX(g.normals),
+        tangents: flipX(g.tangents), bitangents: flipX(g.bitangents),
+        indices,
+    };
 }
 
 export class GLTFLoader {
@@ -359,6 +489,9 @@ export class GLTFLoader {
     private textureIdCache = new Map<string, string | undefined>();
     // Descriptor-mode state: images described once each, keyed the same way textureIdCache is.
     private imageSources: GltfImageSource[] = [];
+    private imageNames: (string | undefined)[] = [];
+    /** The glTF image behind each entry of `imageSources`, for the eager path to load it by. */
+    private imageRefs: GLTFImage[] = [];
     private imageIndexCache = new Map<string, number>();
 
     async loadFromPath(filePath: string): Promise<{name: string, geometry: Geometry, material: Material, transform?: ImportTransform}[]> {
@@ -592,6 +725,18 @@ export class GLTFLoader {
      * tangents and uvs as (normalized) 8/16-bit integers, and core glTF already allows that for
      * weights and animation outputs. Normalized values map to [0,1] / [-1,1] per the spec.
      */
+    /**
+     * A skinned primitive's bone influences, four a vertex: JOINTS_0/WEIGHTS_0, and with JOINTS_1/WEIGHTS_1 the
+     * four strongest of the eight, renormalized (src/animation/jointInfluences.ts).
+     */
+    private jointInfluences(attributes: { JOINTS_0?: number; WEIGHTS_0?: number; JOINTS_1?: number; WEIGHTS_1?: number }):
+                            { jointIndices: Float32Array; jointWeights: Float32Array } {
+        const second = attributes.JOINTS_1 !== undefined && attributes.WEIGHTS_1 !== undefined;
+        return strongestInfluences(
+            this.getAccessorData(attributes.JOINTS_0!), this.getFloatAccessor(attributes.WEIGHTS_0!),
+            second ? this.getAccessorData(attributes.JOINTS_1!) : null, second ? this.getFloatAccessor(attributes.WEIGHTS_1!) : null);
+    }
+
     private getFloatAccessor(accessorIndex: number): Float32Array {
         const data = this.getAccessorData(accessorIndex);
         if (data instanceof Float32Array) return data;
@@ -613,32 +758,52 @@ export class GLTFLoader {
 
     private getAccessorData(accessorIndex: number): Float32Array | Uint16Array | Uint32Array {
         const accessor = this.gltf.accessors![accessorIndex];
-        const bufferView = this.gltf.bufferViews![accessor.bufferView!];
+        const typeSize = TYPE_SIZE[accessor.type as keyof typeof TYPE_SIZE];
+        // No bufferView: the base is all zeros (the spec's rule, and the usual shape of a sparse morph target).
+        const out = accessor.bufferView !== undefined
+            ? this.readView(accessor.bufferView, accessor.byteOffset || 0, accessor.componentType, typeSize, accessor.count)
+            : this.typedOf(accessor.componentType, new ArrayBuffer(accessor.count * typeSize * this.getComponentSize(accessor.componentType)));
+        const sparse = accessor.sparse;
+        if (sparse && sparse.count > 0) {
+            const at = this.readView(sparse.indices.bufferView, sparse.indices.byteOffset || 0, sparse.indices.componentType, 1, sparse.count);
+            const values = this.readView(sparse.values.bufferView, sparse.values.byteOffset || 0, accessor.componentType, typeSize, sparse.count);
+            for (let i = 0; i < sparse.count; i++) {
+                const e = at[i];
+                if (e >= accessor.count) continue;
+                for (let c = 0; c < typeSize; c++) out[e * typeSize + c] = values[i * typeSize + c];
+            }
+        }
+        return out;
+    }
+
+    /** `count` elements of `typeSize` components from a bufferView, as a fresh tightly packed typed array. */
+    private readView(viewIndex: number, offset: number, componentType: number, typeSize: number, count: number): Float32Array | Uint16Array | Uint32Array {
+        const bufferView = this.gltf.bufferViews![viewIndex];
         const buffer = this.buffers[bufferView.buffer];
 
-        const byteOffset = (bufferView.byteOffset || 0) + (accessor.byteOffset || 0);
-        const componentSize = this.getComponentSize(accessor.componentType);
-        const typeSize = TYPE_SIZE[accessor.type as keyof typeof TYPE_SIZE];
+        const byteOffset = (bufferView.byteOffset || 0) + offset;
+        const componentSize = this.getComponentSize(componentType);
         const elementSize = componentSize * typeSize;
-        const elementCount = accessor.count;
         const stride = bufferView.byteStride || elementSize;
 
         let arrayBuffer: ArrayBuffer;
         if (stride === elementSize) {
-            arrayBuffer = buffer.slice(byteOffset, byteOffset + elementCount * elementSize);
+            arrayBuffer = buffer.slice(byteOffset, byteOffset + count * elementSize);
         } else {
             // Interleaved view: gather each element out of its stride into a tightly packed copy.
             const src = new Uint8Array(buffer);
-            const packed = new Uint8Array(elementCount * elementSize);
-            for (let i = 0; i < elementCount; i++) {
+            const packed = new Uint8Array(count * elementSize);
+            for (let i = 0; i < count; i++) {
                 const from = byteOffset + i * stride;
                 packed.set(src.subarray(from, from + elementSize), i * elementSize);
             }
             arrayBuffer = packed.buffer;
         }
+        return this.typedOf(componentType, arrayBuffer);
+    }
 
-        // Return appropriate typed array based on component type
-        switch (accessor.componentType) {
+    private typedOf(componentType: number, arrayBuffer: ArrayBuffer): Float32Array | Uint16Array | Uint32Array {
+        switch (componentType) {
             case COMPONENT_TYPE.FLOAT:
                 return new Float32Array(arrayBuffer);
             case COMPONENT_TYPE.UNSIGNED_SHORT:
@@ -652,8 +817,41 @@ export class GLTFLoader {
             case COMPONENT_TYPE.SHORT:
                 return new Int16Array(arrayBuffer) as any;
             default:
-                throw new Error(`Unsupported component type: ${accessor.componentType}`);
+                throw new Error(`Unsupported component type: ${componentType}`);
         }
+    }
+
+    /**
+     * The morph names of mesh `meshIndex`, one per morph target: `extras.targetNames` where the file has them,
+     * else `<mesh>_<k>` (so a mesh's primitives agree with each other, and with its `weights` curves).
+     */
+    private morphNamesOf(meshIndex: number): string[] {
+        const mesh = this.gltf.meshes?.[meshIndex];
+        if (!mesh) return [];
+        let count = 0;
+        for (const p of mesh.primitives) count = Math.max(count, p.targets?.length ?? 0);
+        const authored = Array.isArray(mesh.extras?.targetNames) ? mesh.extras!.targetNames! : [];
+        const base = mesh.name || `Mesh${meshIndex}`;
+        return uniqueMorphNames(Array.from({ length: count }, (_, k) => {
+            const n = authored[k];
+            return typeof n === 'string' && n ? n : `${base}_${k}`;
+        }));
+    }
+
+    /** A primitive's morphs (deltas read, sparse or not) and their default weights by name. */
+    private describeMorphs(primitive: GLTFMesh['primitives'][number], meshIndex: number, nodeWeights: number[] | undefined,
+                           mirror: boolean | undefined, vertexCount: number): GltfMeshDescriptor['morph'] {
+        const targets = primitive.targets;
+        if (!targets?.length || vertexCount === 0) return undefined;
+        const names = this.morphNamesOf(meshIndex).slice(0, targets.length);
+        const positions = targets.map(t => (t.POSITION !== undefined ? this.getFloatAccessor(t.POSITION) : null));
+        const normals = targets.map(t => (t.NORMAL !== undefined ? this.getFloatAccessor(t.NORMAL) : null));
+        let morphs = morphTargetsFromDense(names, positions, normals.some(n => !!n) ? normals : null, vertexCount);
+        if (mirror) morphs = mirrorMorphTargetsX(morphs);
+        const weights = nodeWeights ?? this.gltf.meshes?.[meshIndex]?.weights ?? [];
+        const defaults: Record<string, number> = {};
+        weights.forEach((w, k) => { if (k < morphs.names.length && typeof w === 'number' && Number.isFinite(w) && w !== 0) defaults[morphs.names[k]] = w; });
+        return { targets: morphs, defaults };
     }
 
     private getComponentSize(componentType: number): number {
@@ -734,6 +932,8 @@ export class GLTFLoader {
 
         const index = this.imageSources.length;
         this.imageSources.push(this.describeImage(image));
+        this.imageNames.push(image.name);
+        this.imageRefs.push(image);
         this.imageIndexCache.set(cacheKey, index);
         return index;
     }
@@ -774,9 +974,43 @@ export class GLTFLoader {
             wind: windOf(gltfMaterial),
             interaction: interactionOf(gltfMaterial),
             foliage: foliageOf(gltfMaterial),
+            materialExtras: extrasOfGltfExtensions(gltfMaterial.extensions),
             textures,
             name: gltfMaterial.name,
+            source: this.describeMaterialSource(gltfMaterial),
         };
+    }
+
+    /** The raw inputs the import rules read (utils/importMaterialRules.ts `MaterialSource`), texture refs as image indices. */
+    private describeMaterialSource(m: GLTFMaterial): MaterialSource {
+        const ext = m.extensions ?? {};
+        const num = (v: unknown, d: number) => typeof v === 'number' && Number.isFinite(v) ? v : d;
+        const rgb = (v: unknown, d: number[]): [number, number, number] =>
+            Array.isArray(v) && v.length >= 3 ? [num(v[0], d[0]), num(v[1], d[1]), num(v[2], d[2])] : [d[0], d[1], d[2]];
+        const image = (info?: GLTFTextureInfo) => info ? this.imageIndexFor(info.index) : undefined;
+        const alphaMode = m.alphaMode === 'BLEND' || m.alphaMode === 'MASK' ? m.alphaMode : 'OPAQUE';
+        const out: MaterialSource = {
+            alphaMode,
+            opacityFactor: num(m.pbrMetallicRoughness?.baseColorFactor?.[3], 1),
+            metallicFactor: num(m.pbrMetallicRoughness?.metallicFactor, 1),
+        };
+        const t = ext.KHR_materials_transmission;
+        if (t) out.transmission = { factor: num(t.transmissionFactor, 0), texture: image(t.transmissionTexture) };
+        const vol = ext.KHR_materials_volume;
+        if (vol) out.volume = { thickness: num(vol.thicknessFactor, 0), thicknessTexture: image(vol.thicknessTexture) };
+        if (ext.KHR_materials_ior) out.ior = num(ext.KHR_materials_ior.ior, 1.5);
+        const sp = ext.KHR_materials_specular;
+        if (sp) out.specular = { factor: num(sp.specularFactor, 1), texture: image(sp.specularTexture),
+                                 color: rgb(sp.specularColorFactor, [1, 1, 1]), colorTexture: image(sp.specularColorTexture) };
+        if (ext.KHR_materials_unlit) out.unlit = true;
+        const sg = ext.KHR_materials_pbrSpecularGlossiness;
+        if (sg) {
+            const df = Array.isArray(sg.diffuseFactor) && sg.diffuseFactor.length >= 4 ? sg.diffuseFactor.map(v => num(v, 1)) : [1, 1, 1, 1];
+            out.specGloss = { diffuse: [df[0], df[1], df[2], df[3]], diffuseTexture: image(sg.diffuseTexture),
+                              specular: rgb(sg.specularFactor, [1, 1, 1]), glossiness: num(sg.glossinessFactor, 1),
+                              specularGlossinessTexture: image(sg.specularGlossinessTexture) };
+        }
+        return out;
     }
 
     /** Vertex attributes as flat typed arrays — the shape `Geometry` adopts without copying. */
@@ -791,7 +1025,7 @@ export class GLTFLoader {
         return undefined;
     }
 
-    private describeGeometry(primitive: GLTFMesh['primitives'][0]): GltfGeometryDescriptor {
+    private describeGeometry(primitive: GLTFMesh['primitives'][0], mirror = false): GltfGeometryDescriptor {
         const empty = new Float32Array(0);
         let positions: Float32Array = empty, normals: Float32Array = empty;
         let uvs: Float32Array = empty, tangents: Float32Array = empty, bitangents: Float32Array = empty;
@@ -815,6 +1049,11 @@ export class GLTFLoader {
                 uvs[i] = ox + cos * u + sin * v;
                 uvs[i + 1] = 1.0 - (oy - sin * u + cos * v);
             }
+        } else if (positions.length) {
+            // No uv set: zeros, one pair a vertex. A lit material's vertex buffer is laid out with a uv
+            // (rhi/vertexLayouts.ts), and Geometry.getData leaves an absent attribute out of the interleave,
+            // so a mesh without one was read at the wrong stride and drew as a fan of spikes.
+            uvs = new Float32Array((positions.length / 3) * 2);
         }
 
         // glTF tangents are vec4: xyz plus a HANDEDNESS in w, with `bitangent = cross(N, T) * w`.
@@ -856,20 +1095,35 @@ export class GLTFLoader {
             for (let i = 0; i < count; i++) indices[i] = i;
         }
 
-        return { positions, normals, uvs, tangents, bitangents, indices };
+        // A second uv set, read as the lightmap's (Geometry.lightmapUVs): V flipped like the first, no texture
+        // transform (that belongs to a material's textures, not to a lightmap).
+        let lightmapUVs: Float32Array | undefined;
+        if (primitive.attributes.TEXCOORD_1 !== undefined) {
+            const src = this.getFloatAccessor(primitive.attributes.TEXCOORD_1);
+            if (src.length === (positions.length / 3) * 2) {
+                lightmapUVs = new Float32Array(src.length);
+                for (let i = 0; i < src.length; i += 2) { lightmapUVs[i] = src[i]; lightmapUVs[i + 1] = 1.0 - src[i + 1]; }
+            }
+        }
+
+        const g: GltfGeometryDescriptor = { positions, normals, uvs, tangents, bitangents, indices, ...(lightmapUVs ? { lightmapUVs } : {}) };
+        return mirror ? mirrorGeometryX(g) : g;
     }
 
     /**
      * Parse uploaded glTF files into plain data. Pure — no DOM, no WebGL — so it is safe in a worker;
      * pair with `Loader.assembleGltfModels`. `animated` adds skins, clips and joint bindings.
      */
-    public async parseDescriptorsFromFiles(files: File[], animated: boolean): Promise<GltfParseResult> {
+    public async parseDescriptorsFromFiles(files: File[], animated: boolean,
+                                           opts?: { keepMaterialJson?: boolean }): Promise<GltfParseResult> {
         await this.readFromFiles(files);
-        return this.buildDescriptors(animated);
+        return this.buildDescriptors(animated, opts?.keepMaterialJson === true);
     }
 
-    private buildDescriptors(animated: boolean): GltfParseResult {
+    private buildDescriptors(animated: boolean, keepMaterialJson = false): GltfParseResult {
         this.imageSources = [];
+        this.imageNames = [];
+        this.imageRefs = [];
         this.imageIndexCache = new Map();
 
         const materials: GltfMaterialDescriptor[] = [];
@@ -893,6 +1147,8 @@ export class GLTFLoader {
         }
 
         const meshes: GltfMeshDescriptor[] = [];
+        // The file's one stand-in skeleton for meshes with morphs and no skin, made when first needed.
+        let standIn = -1;
         if (this.gltf.meshes) {
             for (const instance of this.getMeshInstances()) {
                 const mesh = this.gltf.meshes[instance.meshIndex];
@@ -900,25 +1156,35 @@ export class GLTFLoader {
                 for (const primitive of mesh.primitives) {
                     const descriptor: GltfMeshDescriptor = {
                         name: instance.name || mesh.name || (animated ? 'AnimatedMesh' : 'Mesh'),
-                        geometry: this.describeGeometry(primitive),
+                        geometry: this.describeGeometry(primitive, instance.mirror),
                         materialIndex: materialSlot(primitive.material),
                         transform: instance.transform,
                         ...(instance.bone ? { bone: instance.bone } : {}),
                     };
 
                     if (animated && primitive.attributes.JOINTS_0 !== undefined && primitive.attributes.WEIGHTS_0 !== undefined) {
-                        const jointData = this.getAccessorData(primitive.attributes.JOINTS_0);
-                        // Joint indices ride in a Float32Array (that is what the skinned shader binds),
-                        // so integer accessor types are widened and float ones floored.
-                        const jointIndices = new Float32Array(jointData.length);
-                        for (let i = 0; i < jointData.length; i++)
-                            jointIndices[i] = jointData instanceof Float32Array ? Math.floor(jointData[i]) : jointData[i];
-
-                        descriptor.jointIndices = jointIndices;
-                        descriptor.jointWeights = this.getFloatAccessor(primitive.attributes.WEIGHTS_0);
+                        // Joint indices ride in a Float32Array (that is what the skinned shader binds); a vertex
+                        // given eight influences keeps its four strongest.
+                        const influences = this.jointInfluences(primitive.attributes);
+                        descriptor.jointIndices = influences.jointIndices;
+                        descriptor.jointWeights = influences.jointWeights;
                         // Skins are referenced by the node that instantiates the mesh; fall back to the
                         // first skin when the node does not say.
                         descriptor.skinIndex = instance.skinIndex !== undefined ? instance.skinIndex : 0;
+                    }
+                    if (animated) {
+                        const morph = this.describeMorphs(primitive, instance.meshIndex, instance.weights, instance.mirror,
+                            descriptor.geometry.positions.length / 3);
+                        if (morph) descriptor.morph = morph;
+                        // A mesh with morphs and no skin gets a stand-in one, so it draws and animates like
+                        // every animated model (its node transform still places it).
+                        if (morph && !descriptor.jointIndices) {
+                            if (standIn < 0) { standIn = skins.length; skins.push(morphOnlySkin()); }
+                            const joints = morphOnlyJoints(descriptor.geometry.positions.length / 3);
+                            descriptor.jointIndices = joints.jointIndices;
+                            descriptor.jointWeights = joints.jointWeights;
+                            descriptor.skinIndex = standIn;
+                        }
                     }
 
                     meshes.push(descriptor);
@@ -926,7 +1192,36 @@ export class GLTFLoader {
             }
         }
 
-        return { meshes, materials, images: this.imageSources, skins: skins.map(s => s ?? undefined), animations };
+        const kept = keepMaterialJson ? this.materialJsonOf(materialIndexByGltfIndex, materials.length) : null;
+        return { meshes, materials, images: this.imageSources, imageNames: this.imageNames,
+                 skins: skins.map(s => s ?? undefined), animations, ...(kept ?? {}) };
+    }
+
+    // The raw material JSON per descriptor slot, and the image behind every texture those JSONs name (a
+    // `*Texture: { index }` anywhere inside, extensions included). Images reached only this way join
+    // `imageSources` like any other, so a writer finds their bytes there.
+    private materialJsonOf(slots: Map<number, number>, count: number):
+            { materialJson: (Record<string, unknown> | null)[]; textureImages: (number | undefined)[] } {
+        const materialJson: (Record<string, unknown> | null)[] = new Array(count).fill(null);
+        const textureImages: (number | undefined)[] = [];
+        const visit = (value: unknown): void => {
+            if (Array.isArray(value)) { value.forEach(visit); return; }
+            if (!value || typeof value !== 'object') return;
+            for (const [key, inner] of Object.entries(value as Record<string, unknown>)) {
+                const index = (inner as { index?: unknown } | null)?.index;
+                if (key.endsWith('Texture') && typeof index === 'number' && !(index in textureImages))
+                    textureImages[index] = this.imageIndexFor(index);
+                visit(inner);
+            }
+        };
+        for (const [gltfIndex, slot] of slots) {
+            const source = gltfIndex >= 0 ? this.gltf.materials?.[gltfIndex] : undefined;
+            if (!source) continue;
+            const copy = JSON.parse(JSON.stringify(source)) as Record<string, unknown>;
+            materialJson[slot] = copy;
+            visit(copy);
+        }
+        return { materialJson, textureImages };
     }
 
     // Fold assimp's FBX pivots away across every skin and clip at once — the node graph is one shared
@@ -961,7 +1256,12 @@ export class GLTFLoader {
         for (const m of result.meshes) {
             add(m.geometry.positions); add(m.geometry.normals); add(m.geometry.uvs);
             add(m.geometry.tangents); add(m.geometry.bitangents); add(m.geometry.indices);
+            add(m.geometry.lightmapUVs);
             add(m.jointIndices); add(m.jointWeights);
+            if (m.morph) {
+                add(m.morph.targets.offsets); add(m.morph.targets.vertices);
+                add(m.morph.targets.deltas); add(m.morph.targets.normalDeltas ?? undefined);
+            }
         }
         for (const img of result.images) if (img.kind === 'bytes') add(img.bytes);
         for (const img of result.embedded ?? []) add(img.bytes);
@@ -1022,8 +1322,8 @@ export class GLTFLoader {
 
     // One entry per scene-node -> mesh reference with the node's world TRS, so a multi-part file places
     // as authored. Falls back to one identity instance per mesh when no node references any.
-    private getMeshInstances(): { meshIndex: number; name?: string; transform?: ImportTransform; skinIndex?: number; bone?: { node: number; name?: string; offset: number[] } }[] {
-        const instances: { meshIndex: number; name?: string; transform?: ImportTransform; skinIndex?: number; bone?: { node: number; name?: string; offset: number[] } }[] = [];
+    private getMeshInstances(): MeshInstance[] {
+        const instances: MeshInstance[] = [];
         const nodes = this.gltf.nodes;
         const jointNodes = new Set<number>();
         for (const skin of this.gltf.skins ?? []) for (const j of skin?.joints ?? []) jointNodes.add(j);
@@ -1050,10 +1350,18 @@ export class GLTFLoader {
                 }
                 const world = mat4.multiply(mat4.create(), parentWorld, local);
                 if (node.mesh !== undefined) {
+                    // decomposeTRS, not mat4.getRotation/getScaling: those report every scale positive, so a
+                    // MIRRORED node (negative determinant, a building flipped with a -1 scale) came
+                    // out as some unrelated rotation of the unmirrored mesh.
                     const t = vec3.create(), r = quat.create(), s = vec3.create();
-                    mat4.getTranslation(t, world);
-                    mat4.getRotation(r, world);
-                    mat4.getScaling(s, world);
+                    decomposeTRS(world, t, r, s);
+                    // A node renders with its winding as authored (the renderer never flips the front face for a
+                    // negative scale), so the mirror goes into the mesh instead: its vertices are flipped in X
+                    // (mirrorGeometryX), the transform keeps a positive scale, and world * F is what the flipped
+                    // vertices need to land where the file put them. Skinned meshes ignore the node transform.
+                    const mirror = node.skin === undefined && s[0] < 0;
+                    if (mirror) s[0] = -s[0];
+                    const placed = mirror ? mat4.scale(mat4.create(), world, [-1, 1, 1]) : world;
                     instances.push({
                         meshIndex: node.mesh,
                         name: typeof node.name === 'string' && node.name ? node.name : undefined,
@@ -1063,9 +1371,11 @@ export class GLTFLoader {
                             rotation: [r[0], r[1], r[2], r[3]],
                             scale: [s[0], s[1], s[2]],
                         } : undefined,
+                        ...(mirror ? { mirror: true } : {}),
+                        ...(Array.isArray(node.weights) ? { weights: node.weights } : {}),
                         skinIndex: node.skin,
                         ...(node.skin === undefined && bone ? {
-                            bone: { node: bone.node, name: nodes[bone.node]?.name, offset: Array.from(mat4.multiply(mat4.create(), mat4.invert(mat4.create(), bone.world) ?? mat4.create(), world)) },
+                            bone: { node: bone.node, name: nodes[bone.node]?.name, offset: Array.from(mat4.multiply(mat4.create(), mat4.invert(mat4.create(), bone.world) ?? mat4.create(), placed)) },
                         } : {}),
                     });
                 }
@@ -1089,7 +1399,7 @@ export class GLTFLoader {
             const mesh = this.gltf.meshes[instance.meshIndex];
             if (!mesh) continue;
             for (const primitive of mesh.primitives) {
-                const geometry = await this.createGeometry(primitive);
+                const geometry = await this.createGeometry(primitive, instance.mirror);
                 const material = await this.createMaterial(primitive.material);
 
                 result.push({
@@ -1105,9 +1415,9 @@ export class GLTFLoader {
     }
 
     // Eager-path geometry, delegating to `describeGeometry` so attribute decoding has one implementation.
-    private async createGeometry(primitive: GLTFMesh['primitives'][0]): Promise<Geometry> {
-        const g = this.describeGeometry(primitive);
-        return new Geometry(g.positions, g.normals, g.uvs, g.tangents, g.bitangents, g.indices);
+    private async createGeometry(primitive: GLTFMesh['primitives'][0], mirror = false): Promise<Geometry> {
+        const g = this.describeGeometry(primitive, mirror);
+        return new Geometry(g.positions, g.normals, g.uvs, g.tangents, g.bitangents, g.indices).setLightmapUVs(g.lightmapUVs);
     }
 
     private async createMaterial(materialIndex?: number): Promise<Material> {
@@ -1118,50 +1428,29 @@ export class GLTFLoader {
         const cached = this.materialCache.get(materialIndex);
         if (cached) return cached;
 
-        const gltfMaterial = this.gltf.materials[materialIndex];
-        const pbr = gltfMaterial.pbrMetallicRoughness;
-
-        const baseColor: [number, number, number] = pbr?.baseColorFactor ?
-            [pbr.baseColorFactor[0], pbr.baseColorFactor[1], pbr.baseColorFactor[2]] :
-            [1, 1, 1];
-
-        const emissiveFactor: [number, number, number] = gltfMaterial.emissiveFactor ?
-            [gltfMaterial.emissiveFactor[0], gltfMaterial.emissiveFactor[1], gltfMaterial.emissiveFactor[2]] :
-            [0, 0, 0];
-
-        // glTF is a PBR format, so load the whole metallic-roughness set rather than a Blinn-Phong subset.
-        const textures: any = {};
-        if (pbr?.baseColorTexture) textures.baseColorTexture = this.loadTexture(pbr.baseColorTexture.index);
-        if (pbr?.metallicRoughnessTexture) textures.metallicRoughnessTexture = this.loadTexture(pbr.metallicRoughnessTexture.index);
-        if (gltfMaterial.normalTexture) textures.normalMap = this.loadTexture(gltfMaterial.normalTexture.index);
-        if (gltfMaterial.occlusionTexture) textures.occlusionMap = this.loadTexture(gltfMaterial.occlusionTexture.index);
-        if (gltfMaterial.emissiveTexture) textures.emissiveMap = this.loadTexture(gltfMaterial.emissiveTexture.index);
-
-        const material = Material.PBR({
-            baseColor,
-            metallic: pbr?.metallicFactor === undefined ? 1.0 : pbr.metallicFactor,
-            roughness: pbr?.roughnessFactor === undefined ? 1.0 : pbr.roughnessFactor,
-            opacity: pbr?.baseColorFactor ? pbr.baseColorFactor[3] : 1.0,
-            // See describeMaterial: MASK is a cutout, not transparency.
-            alphaCutoff: gltfMaterial.alphaMode === 'MASK' ? (gltfMaterial.alphaCutoff ?? 0.5) : 0,
-            translucency: translucencyOf(gltfMaterial),
-            translucencyTint: translucencyTintOf(gltfMaterial),
-            emissiveFactor,
-            emissiveIntensity:
-                gltfMaterial.extensions?.KHR_materials_emissive_strength?.emissiveStrength ?? 1,
-            textures
-        }, {
-            side: gltfMaterial.doubleSided ? 'double' : 'front',
-            transparent: gltfMaterial.alphaMode === 'BLEND',
-        });
-        const wind = windOf(gltfMaterial);
-        if (wind) applyWind(material, wind);
-        const interaction = interactionOf(gltfMaterial);
-        if (interaction) applyInteraction(material, interaction);
-        const foliage = foliageOf(gltfMaterial);
-        if (foliage) { setFoliage(material, true); applyFoliageSurface(material, foliage); }
+        // The descriptor path's material, through the same import rules (on what the images' headers say: nothing
+        // decodes here) and the same builder, so a model loaded at runtime matches one imported in Studio.
+        const d = this.describeMaterial(materialIndex);
+        const parsed: GltfParseResult = { meshes: [], materials: [d], images: this.imageSources, imageNames: this.imageNames,
+                                          skins: [], animations: [] };
+        applyImportRules(parsed, headerFacts(parsed), { route: 'gltf' });
+        const textures: Record<string, string | undefined> = {};
+        for (const [slot, index] of Object.entries(d.textures) as [string, number | undefined][])
+            if (index !== undefined) textures[slot] = this.textureForImage(index);
+        const material = materialFromDescriptor(d, textures);
         this.materialCache.set(materialIndex, material);
         return material;
+    }
+
+    /** The texture id of `imageSources[index]`, loaded once per underlying image (as `loadTexture`). */
+    private textureForImage(index: number): string | undefined {
+        const image = this.imageRefs[index];
+        if (!image) return undefined;
+        const cacheKey = image.uri !== undefined ? `uri:${image.uri}` : `bv:${image.bufferView}`;
+        if (this.textureIdCache.has(cacheKey)) return this.textureIdCache.get(cacheKey);
+        const id = this.resolveTexture(image);
+        this.textureIdCache.set(cacheKey, id);
+        return id;
     }
 
     // Parse meshes with their animation and skinning data.
@@ -1171,6 +1460,7 @@ export class GLTFLoader {
         if (!this.gltf.meshes) return result;
 
         // Parse all skins first
+        let standIn: Skin | undefined;
         const skins: (Skin | null)[] = [];
         if (this.gltf.skins) {
             for (const gltfSkin of this.gltf.skins) {
@@ -1194,7 +1484,7 @@ export class GLTFLoader {
             if (!mesh) continue;
 
             for (const primitive of mesh.primitives) {
-                const geometry = await this.createGeometry(primitive);
+                const geometry = await this.createGeometry(primitive, instance.mirror);
                 const material = await this.createMaterial(primitive.material);
                 
                 // Extract skinning data if present
@@ -1204,29 +1494,8 @@ export class GLTFLoader {
                 
                 // Check if this mesh has skinning attributes
                 if (primitive.attributes.JOINTS_0 !== undefined && primitive.attributes.WEIGHTS_0 !== undefined) {
-                    // Load joint indices (keep as original integer type, don't convert to Float32Array)
-                    const jointData = this.getAccessorData(primitive.attributes.JOINTS_0);
-                    
-                    // Convert to Float32Array only if it's not already a typed array of integers
-                    if (jointData instanceof Float32Array) {
-                        // If it's already float32, convert to integers
-                        jointIndices = new Float32Array(jointData.length);
-                        for (let i = 0; i < jointData.length; i++) {
-                            jointIndices[i] = Math.floor(jointData[i]);
-                        }
-                    } else if (jointData instanceof Uint16Array || jointData instanceof Uint32Array) {
-                        // Convert integer arrays to Float32Array with proper integer values
-                        jointIndices = new Float32Array(jointData.length);
-                        for (let i = 0; i < jointData.length; i++) {
-                            jointIndices[i] = jointData[i];
-                        }
-                    } else {
-                        jointIndices = new Float32Array(jointData);
-                    }
-                    
-                    // Load joint weights
-                    const weightData = this.getFloatAccessor(primitive.attributes.WEIGHTS_0);
-                    jointWeights = weightData;
+                    // As the descriptor path: a Float32Array of ids, a vertex's four strongest influences.
+                    ({ jointIndices, jointWeights } = this.jointInfluences(primitive.attributes));
                     
                     // Skins are referenced by the glTF node that instantiates the mesh; use that
                     // node's skin when known, otherwise fall back to the first available skin.
@@ -1236,6 +1505,12 @@ export class GLTFLoader {
                     }
                 }
                 
+                const morph = this.describeMorphs(primitive, instance.meshIndex, instance.weights, instance.mirror, geometry.vertexCount);
+                if (morph && !jointIndices) {
+                    standIn ??= morphOnlySkin();
+                    skin = standIn;
+                    ({ jointIndices, jointWeights } = morphOnlyJoints(geometry.vertexCount));
+                }
                 const animatedModel = new AnimatedModel(
                     geometry,
                     material,
@@ -1244,6 +1519,7 @@ export class GLTFLoader {
                     jointWeights,
                     animations
                 );
+                if (morph) { animatedModel.morphTargets = morph.targets; animatedModel.morphDefaults = morph.defaults; }
                 
                 result.push({
                     name: instance.name || mesh.name || 'AnimatedMesh',
@@ -1382,10 +1658,52 @@ export class GLTFLoader {
         }
         
         // CUBICSPLINE keys carry tangents; resolve them now so every consumer reads one value per key.
-        return bakeClipCubicSplines({
+        const baked = bakeClipCubicSplines({
             name: gltfAnim.name || 'Animation',
             samplers,
             channels
         });
+        return this.weightsToCurves(baked);
+    }
+
+    /**
+     * A clip's `weights` channels as named curves (Animation.curves): one per morph, named like the morphs of the
+     * mesh the channel's node draws, so the clip plays on any mesh whose morphs share the names. The channels and
+     * the samplers only they used are removed. A morph animated twice (two nodes drawing one mesh) keeps the first.
+     */
+    private weightsToCurves(clip: Animation): Animation {
+        if (!clip.channels.some(c => c.targetPath === 'weights')) return clip;
+        const curves: AnimationCurve[] = [];
+        const named = new Set<string>();
+        for (const ch of clip.channels) {
+            if (ch.targetPath !== 'weights') continue;
+            const meshIndex = this.gltf.nodes?.[ch.targetNodeIndex]?.mesh;
+            const sampler = clip.samplers[ch.samplerIndex];
+            if (typeof meshIndex !== 'number' || !sampler || !sampler.input.length) continue;
+            const names = this.morphNamesOf(meshIndex);
+            const keys = sampler.input.length;
+            const stride = Math.round(sampler.output.length / keys);
+            if (!names.length || stride < 1) continue;
+            for (let k = 0; k < Math.min(stride, names.length); k++) {
+                if (named.has(names[k])) continue;
+                named.add(names[k]);
+                curves.push({
+                    name: names[k],
+                    input: sampler.input.slice(),
+                    output: Array.from({ length: keys }, (_, i) => sampler.output[i * stride + k] ?? 0),
+                    interpolation: sampler.interpolation === 'STEP' ? 'STEP' : 'LINEAR',
+                });
+            }
+        }
+        // Keep only the samplers the remaining channels use, renumbered.
+        const kept = clip.channels.filter(c => c.targetPath !== 'weights');
+        const remap = new Map<number, number>();
+        const samplers: AnimationSampler[] = [];
+        const channels = kept.map(c => {
+            let index = remap.get(c.samplerIndex);
+            if (index === undefined) { index = samplers.length; remap.set(c.samplerIndex, index); samplers.push(clip.samplers[c.samplerIndex]); }
+            return { ...c, samplerIndex: index };
+        });
+        return { ...clip, samplers, channels, ...(curves.length ? { curves } : {}) };
     }
 }

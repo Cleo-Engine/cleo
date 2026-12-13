@@ -6,6 +6,7 @@ import { loadProject, ProjectPrefs } from './projectStorage';
 import { cryptoRandomId } from './ids';
 import { folderStoreListener } from './folderStoreEvents';
 import { metaKey, sceneKey, scenePrefix } from './storageKeys';
+import { dropRetiredGiBakes } from './giBakeStore';
 
 // Multi-scene project storage: a small meta record (scene list, which scene is main, which was last open)
 // plus one kv blob per scene. One key per scene, never a single array — a scene blob embeds full vertex
@@ -45,6 +46,18 @@ export interface SceneRefs {
   particleSystemIds?: string[];
   /** SequenceNode links (`sequenceId`). Added at SCENE_REFS_VERSION 4. */
   sequenceIds?: string[];
+  /** Sound surface links (colliders, water, Footsteps, landscape surfaces). Added at SCENE_REFS_VERSION 7. */
+  surfaceIds?: string[];
+  /** Face links (placed models' `faceAsset`, Face nodes' assets). Added at SCENE_REFS_VERSION 12. */
+  faceIds?: string[];
+  /** Music node links (`musicId`). Added at SCENE_REFS_VERSION 8. */
+  musicIds?: string[];
+  /** Dialogue node links (`dialogueId`). Added at SCENE_REFS_VERSION 9. */
+  dialogueIds?: string[];
+  /** Landscape links to Landscape Geometry assets (`terrain.link.landscapeGeometryId`). Added at SCENE_REFS_VERSION 11. */
+  landscapeGeometryIds?: string[];
+  /** Animated Sprite links (`animationSetId`). Added at SCENE_REFS_VERSION 10. */
+  spriteAnimIds?: string[];
   /**
    * The templates Player Spawns make (`playerSpawn.templateId`). Added at SCENE_REFS_VERSION 6. Apart from
    * `templateIds`, which lists PLACED templates: a template only a spawn names is still unplaced, so the shader
@@ -122,6 +135,8 @@ export async function saveSceneData(id: string, data: SceneAssetData): Promise<v
   // writes is caught at the next open (features/projectFolder/folderSink.ts).
   folderStoreListener()?.sceneSaved?.(id, data);
   await saveToStorage(sceneKey(id), data);
+  // The bakes a re-bake replaced, now that the scene on disk names the new ones (utils/giBakeStore.ts).
+  await dropRetiredGiBakes(data).catch(() => {});
 }
 
 export async function deleteSceneData(id: string): Promise<void> {

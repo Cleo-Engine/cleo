@@ -9,6 +9,7 @@ import { AnimatedModel } from '../../../animation/animatedModel';
 import type { Scene } from '../../../core/scene/scene';
 import { Logger } from '../../../core/logger';
 import { Framebuffer } from '../../framebuffer';
+import { createGBuffer } from '../gBufferLayout';
 import type { Mesh } from '../../mesh';
 import { device } from '../../rhi/deviceHandle';
 import { DEFAULT_BLEND, OVERLAY_BLEND, type BlendState } from '../../rhi/types';
@@ -19,6 +20,7 @@ import { ShaderManager } from '../../systems/shaderManager';
 import {
     GiReduceProgram, GiVisibilityProgram, GiRadianceProgram, GiIntegrateProgram, GiResolveProgram,
     GiAmbientCubeProgram, GiRescaleProgram, GiProbeOverlayProgram, GiStateStampProgram,
+    LightmapRadianceProgram, LightmapReduceProgram,
 } from '../programs';
 import type { BindGroupCache } from '../bindGroups';
 import type { FrameView } from '../frameView';
@@ -46,7 +48,9 @@ import {
     unpackGiBake, type GiBake, GI_BAKE_VERSION,
 } from './giBakeFormat';
 import { GiBakeRegistry } from './giBakeRegistry';
+import { OcclusionMaps, type OcclusionStatus } from './occlusionMaps';
 import { renderNow } from '../renderClock';
+import { decodeRGBE } from '../../shProject';
 import {
     GiSweepState, hashNumbers, isLightJump, nearestUncaptured, needsRelight, needsShadowRender,
     planRelightFrame, type GiLightInputs,
@@ -98,6 +102,37 @@ const MULTIPLY_BLEND: BlendState = {
     alpha: { srcFactor: 'zero', dstFactor: 'one', operation: 'add' },
 };
 
+/** Width of a lighting gather's hit textures: ray g of a batch sits at (g % width, g / width). */
+const LIGHTMAP_HIT_WIDTH = 1024;
+/** Rays a lighting gather lights in one frame (its hit textures' rows x {@link LIGHTMAP_HIT_WIDTH}). */
+const LIGHTMAP_BATCH_RAYS = 1024 * 1024;
+/** Width of a lighting gather's per-texel result: texel t of a batch sits at (t % width, t / width). */
+const LIGHTMAP_OUT_WIDTH = 256;
+
+/** The rays a Studio lighting bake cast (bake/lightmapGather.ts), concatenated over its receivers. */
+export interface LightmapGatherInput {
+    /** Rays a texel (every texel the same). */
+    rays: number;
+    /** Texels in all: `position` holds `texels * rays * 4` floats, `a`, `b`, `c` as many bytes. */
+    texels: number;
+    position: Float32Array;
+    a: Uint8Array;
+    b: Uint8Array;
+    c: Uint8Array;
+}
+
+interface LightmapJob extends LightmapGatherInput {
+    node: GIVolumeNode;
+    /** Whether the hits take the point and spot lights (false: a bake's photons carry their first bounce). */
+    punctualLights: boolean;
+    /** E/pi a texel (rgb), absolute: what the promise resolves to. */
+    out: Float32Array;
+    next: number;
+    busy: boolean;
+    resolve: (value: Float32Array | null) => void;
+    reject: (error: Error) => void;
+}
+
 /** The destination's colour kept, the source's alpha written (giStateStamp.wgsl). */
 const ALPHA_ONLY_BLEND: BlendState = {
     color: { srcFactor: 'zero', dstFactor: 'one', operation: 'add' },
@@ -143,6 +178,11 @@ interface VolumeGpu {
     loading: boolean;
     /** An inflated bake to apply at the next update (uploads belong inside a frame). */
     pendingBake: GiBake | null;
+    /**
+     * Bumped (from the system's epoch, so a rebuilt volume never repeats a number) whenever the volume's light
+     * changes: a sweep ended, a bake landed. What a light probe lit by the volumes (`lightSignature`) watches.
+     */
+    lightVersion: number;
     /** A saved bake whose signature has not matched the scene yet (see `_recheckBakes`). */
     bakeCheck: { bytes: Uint8Array; signature: [number, number]; packed: boolean; version: number; until: number; next: number; late: boolean } | null;
 }
@@ -181,6 +221,10 @@ export class GiSystem {
     private _classifying = 0;
     private _batch: CaptureBatch | null = null;
     private _target: Framebuffer | null = null;
+    /** A light-probe face's resolve (`resolveProbeFace`), the face's size. */
+    private _probeTarget: Framebuffer | null = null;
+    /** The last `VolumeGpu.lightVersion` handed out. */
+    private _lightEpoch = 0;
     private _scale = 0;
     private _lastLight: GiLightInputs | null = null;
     private readonly _camera = new Camera({ type: 'perspective', fov: 90, near: 0.05, far: 50 });
@@ -216,7 +260,7 @@ export class GiSystem {
      */
     public readonly debug = { ignoreBakes: false, reduceSubSamples: 0 };
     /** Counters for tests and the harness. */
-    public readonly stats = { capturedProbes: 0, captureDraws: 0, relitProbes: 0, sweeps: 0, shadowDraws: 0, resolves: 0, loadedBakes: 0, rescales: 0 };
+    public readonly stats = { capturedProbes: 0, captureDraws: 0, relitProbes: 0, sweeps: 0, shadowDraws: 0, resolves: 0, probeResolves: 0, loadedBakes: 0, rescales: 0 };
 
     constructor(private readonly _host: GiSystemHost,
                 private readonly _view: FrameView,
@@ -232,6 +276,21 @@ export class GiSystem {
 
     /** The apply's result: rgb the claimed irradiance (E/pi, the frame's scale), a the share claimed. */
     public get texture(): Texture | null { return this.producedThisFrame && this._target ? this._target.colors[0] : null; }
+
+    /** The volumes' baked occlusion maps (render/gi/occlusionMaps.ts). */
+    private readonly _occlusion = new OcclusionMaps();
+
+    /** The baked occlusion maps' texture array, or null when no volume has a bake loaded. */
+    public get occlusionTexture(): Texture | null { return this._occlusion?.texture ?? null; }
+
+    /** The baked lighting maps' texture array (rgba16f, E/pi), or null when no loaded bake has lighting. */
+    public get bakedLightingTexture(): Texture | null { return this._occlusion?.lightTexture ?? null; }
+
+    /** The light the scene has now, as a lighting bake records it (bake/occlusionBakeFormat.ts BakedLightInputs). */
+    public lightInputs(scene: Scene): GiLightInputs { return this._lightInputs(scene); }
+
+    /** What `volume`'s occlusion bake did (receivers wearing it, outdated ones, pages), or null with none loaded. */
+    public occlusionStatus(volume: GIVolumeNode): OcclusionStatus | null { return this._occlusion?.status.get(volume) ?? null; }
     public get targetWidth(): number { return this._target?.width ?? 0; }
     public get targetHeight(): number { return this._target?.height ?? 0; }
 
@@ -256,6 +315,9 @@ export class GiSystem {
 
     /** Capture and relight: called once a frame, at its start (before any pass), as the probe bakes are. */
     public update(scene: Scene): void {
+        // The occlusion maps hold whether or not the volumes' light is on: they are the surfaces' own.
+        // Their baked light holds only for the light it was baked with: checked against the scene's every frame.
+        if (!this._view.capturing && device.capabilities) this._occlusion.update(scene, this._lightInputs(scene), this.sunThreshold);
         if (!this.enabled || this._view.capturing || !device.capabilities || !this.supported) return;
         this._sync(scene);
         if (this._volumes.size === 0) return;
@@ -269,6 +331,7 @@ export class GiSystem {
             // The states the capture just classified, before the relight's bounce looks them up.
             this._uploadProbeData();
             this._relightStep(scene);
+            this._lightmapStep(scene);
             this._readbackStep();
         } catch (e) {
             Logger.warn(`GI update failed: ${(e as Error)?.message ?? e}`, 'Renderer');
@@ -299,23 +362,81 @@ export class GiSystem {
         this._target ??= new Framebuffer({ colorAttachments: 1, colorTextureOptions: { precision: 'high', mipMap: false }, depth: false });
         if (this._target.width !== w || this._target.height !== h) this._target.create(w, h);
 
-        const pass = this._passes.beginFullscreenPass(this._target.renderTarget, 'gi', true, [0, 0, 0, 0], false);
-        const g = this._targets.gBuffer;
-        const pipeline = this._fullscreen.bind(pass, 'giResolve', GiResolveProgram, [g.colors[1], g.depth]);
-        pass.setBindGroup(2, this._atlasGroup(pipeline));
-        this._shaderManager.bind('giResolve');
         const invVP = mat4.multiply(this._invScratch, cam.projectionMatrix, cam.viewMatrix);
         mat4.invert(invVP, invVP);
-        this._shaderManager.setUniform('u_invViewProj', this._projection.uvConsuming(this._invScratch, invVP));
-        this._shaderManager.setUniform('u_viewPos', cam.position);
-        this._shaderManager.setUniform('u_sizes', [this._host.renderWidth, this._host.renderHeight, w, h]);
+        this._resolveInto(this._target, this._targets.gBuffer, this._projection.uvConsuming(this._invScratch, invVP),
+                          cam.position, list, this._host.renderWidth, this._host.renderHeight);
+        this.producedThisFrame = true;
+        this.stats.resolves++;
+        return true;
+    }
+
+    /**
+     * The apply for one face of a light probe's capture (render/probeBaker.ts): every lit volume the face can see a
+     * point of, resolved over the face's G-buffer into a texture the face's size, which the probe's relight reads as
+     * the deferred pass reads `texture` (LightingPasses.relightProbeFace). `invViewProj` is the face's own, raw: its
+     * G-buffer was drawn with the cube face's Y inversion, which cancels the uv flip `resolve` takes. Null when no
+     * volume is lit in view of it (or GI is off). Called inside the capture state (pre-exposure 1), with last frame's
+     * light: GI relights after the probes, at the start of the frame. Never touches the frame's own result.
+     */
+    public resolveProbeFace(gBuffer: Framebuffer, invViewProj: mat4, viewPos: ArrayLike<number>,
+                            inView: (min: ArrayLike<number>, max: ArrayLike<number>) => boolean): Texture | null {
+        if (!this.enabled || !this._irradiance || this._volumes.size === 0 || !this.supported) return null;
+        const lit = this._litNodes;
+        lit.length = 0;
+        for (const [node, v] of this._volumes) if (v.states.includes(GI_PROBE_ACTIVE)) lit.push(node);
+        const list = orderGiVolumes(lit, viewPos, inView);
+        if (list.length === 0) return null;
+        const size = gBuffer.width;
+        this._probeTarget ??= new Framebuffer({ colorAttachments: 1, colorTextureOptions: { precision: 'high', mipMap: false }, depth: false });
+        if (this._probeTarget.width !== size || this._probeTarget.height !== size) this._probeTarget.create(size, size);
+        this._resolveInto(this._probeTarget, gBuffer, invViewProj, viewPos, list, size, size);
+        this.stats.probeResolves++;
+        return this._probeTarget.colors[0];
+    }
+
+    /**
+     * The volumes' light as a light probe within `reach` metres of `p` sees it: a hash of every volume in reach, on
+     * or off, and its `lightVersion`. Changes when one of them finishes a relight, loads a bake, appears or goes;
+     * render/probeJobs.ts `probesToRelightForGi` relights the probes lit by them when it does. 0 with GI off.
+     */
+    public lightSignature(p: ArrayLike<number>, reach: number): number {
+        if (!this.enabled || !this.supported) return 0;
+        let h = 0x811c9dc5;
+        const mix = (x: number) => { h = Math.imul(h ^ (x | 0), 0x01000193) >>> 0; };
+        for (const [node, v] of this._volumes) {
+            if (node.distanceToVolume(p as vec3) > reach) continue;
+            for (let i = 0; i < node.id.length; i++) mix(node.id.charCodeAt(i));
+            mix(node.enabled ? 1 : 2);
+            mix(v.lightVersion);
+        }
+        return h || 1;
+    }
+
+    /** Whether every volume within `reach` metres of `p` has finished relighting (none sweeping or waiting to). */
+    public lightSettled(p: ArrayLike<number>, reach: number): boolean {
+        for (const [node, v] of this._volumes) {
+            if (node.distanceToVolume(p as vec3) > reach) continue;
+            if (!v.sweep.idle) return false;
+        }
+        return true;
+    }
+
+    /** The resolve pass: `list`'s volumes over `gBuffer` (normal and depth) into `target`. */
+    private _resolveInto(target: Framebuffer, gBuffer: Framebuffer, invViewProj: mat4, viewPos: ArrayLike<number>,
+                         list: readonly GIVolumeNode[], sourceWidth: number, sourceHeight: number): void {
+        const w = target.width, h = target.height;
+        const pass = this._passes.beginFullscreenPass(target.renderTarget, 'gi', true, [0, 0, 0, 0], false);
+        const pipeline = this._fullscreen.bind(pass, 'giResolve', GiResolveProgram, [gBuffer.colors[1], gBuffer.depth]);
+        pass.setBindGroup(2, this._atlasGroup(pipeline));
+        this._shaderManager.bind('giResolve');
+        this._shaderManager.setUniform('u_invViewProj', invViewProj);
+        this._shaderManager.setUniform('u_viewPos', viewPos);
+        this._shaderManager.setUniform('u_sizes', [sourceWidth, sourceHeight, w, h]);
         this._uploadVolumes(list, this._view.preExposure / this._scaleOrOne());
         this._passes.setViewport(w, h);
         this._passes.drawFullscreenAndEnd(pass);
         this._passes.setViewport(this._host.renderWidth, this._host.renderHeight);
-        this.producedThisFrame = true;
-        this.stats.resolves++;
-        return true;
     }
 
     // --- Studio's probe overlay ----------------------------------------------------------------------
@@ -365,6 +486,7 @@ export class GiSystem {
      * released (another project opened). The next scene's volumes are set up from scratch on its first frame.
      */
     public releaseAll(): void {
+        this._occlusion?.releaseAll();
         for (const v of this._volumes.values()) this._release(v);
         this._volumes.clear();
         this._batch = null;
@@ -437,6 +559,11 @@ export class GiSystem {
         for (const key of keys) sig.addString(key);
         // The ground within reach, by its heights on a 2 m grid (to the millimetre): a sculpt anywhere the
         // rays could land makes the bake stale, and nothing else about the landscape does.
+        // Hand-placed props (Instanced Models), by where each one stands: moving one is a change the capture saw.
+        for (const node of scene.instancedModels ?? []) {
+            if (!node.authoredVisible) continue;
+            sig.addString(node.id).addNumbers(node.worldTransform).addNumber(node.placementChecksum());
+        }
         for (const land of scene.landscapes) {
             if (!land.authoredVisible) continue;
             sig.addNumbers(land.worldTransform);
@@ -588,6 +715,7 @@ export class GiSystem {
         v.visibilityDirty = [0, v.probes - 1];
         this._updateVisibility(v);
         v.sweep.request('reset');
+        v.lightVersion = ++this._lightEpoch;
         this.stats.loadedBakes++;
     }
 
@@ -630,6 +758,172 @@ export class GiSystem {
         }));
     }
 
+    // --- Baked lighting maps (Studio's bake) ------------------------------------------------------------
+
+    private readonly _lightmapJobs: LightmapJob[] = [];
+    private _lightmapGpu: { hits: Framebuffer; position: Texture; radiance: Framebuffer; out: Framebuffer } | null = null;
+
+    /**
+     * Light the rays a lighting bake cast (bake/lightmapGather.ts) as `node`'s probes light theirs
+     * (chunks/giHitLight.wgsl), for the light the scene has now, and average each texel's: resolves to E/pi a texel
+     * (rgb, absolute -- the store scale divided out). Runs a batch a frame once the volume is lit and settled:
+     * captured, relit for this light, its sun map current. Null when the volume goes away first.
+     */
+    public gatherLightmap(node: GIVolumeNode, input: LightmapGatherInput, options: { punctualLights?: boolean } = {}): Promise<Float32Array | null> {
+        if (!this.enabled || !this.supported) return Promise.reject(new Error('GI is off'));
+        return new Promise((resolve, reject) => {
+            this._lightmapJobs.push({ ...input, node, out: new Float32Array(input.texels * 3), next: 0, busy: false, resolve, reject,
+                                      punctualLights: options.punctualLights !== false });
+        });
+    }
+
+    /** Drop `node`'s waiting gathers (a cancelled bake): they resolve null. */
+    public cancelLightmapGathers(node: GIVolumeNode): void {
+        for (let i = this._lightmapJobs.length - 1; i >= 0; i--) {
+            const job = this._lightmapJobs[i];
+            if (job.node !== node) continue;
+            this._lightmapJobs.splice(i, 1);
+            job.resolve(null);
+        }
+    }
+
+    /** Whether `v` is lit for the light the scene has now and nothing about it is moving. */
+    private _settled(v: VolumeGpu): boolean {
+        const now = this._lastLight;
+        if (!now || !v.lit || needsRelight(v.lit, now) || !v.sweep.idle) return false;
+        if (v.loading || v.pendingBake || v.bakeCheck || this._batch?.volume === v) return false;
+        if (!v.states.some(s => s === GI_PROBE_ACTIVE) || v.states.some(s => s === GI_PROBE_UNCAPTURED || s === GI_PROBE_PENDING)) return false;
+        if (now.sunDir && (!v.shadow.ready || needsShadowRender(v.shadow.lightDir, now.sunDir, this.sunThreshold))) return false;
+        return true;
+    }
+
+    /** One batch of the first waiting gather, when its volume has settled. */
+    private _lightmapStep(scene: Scene): void {
+        const job = this._lightmapJobs[0];
+        if (!job || job.busy || !this._irradiance || !this._layout) return;
+        const v = this._volumes.get(job.node);
+        if (!v) {
+            this._lightmapJobs.shift();
+            job.resolve(null);
+            return;
+        }
+        if (!this._settled(v)) return;
+        const rays = Math.max(1, job.rays);
+        const perBatch = Math.max(1, Math.floor(LIGHTMAP_BATCH_RAYS / rays));
+        const count = Math.min(perBatch, job.texels - job.next);
+        if (count <= 0) { this._lightmapJobs.shift(); job.resolve(job.out); return; }
+        const gpu = this._ensureLightmapGpu(Math.ceil(perBatch / LIGHTMAP_OUT_WIDTH));
+        const rows = LIGHTMAP_BATCH_RAYS / LIGHTMAP_HIT_WIDTH;
+        // The batch's rays, in the hit textures' rows; what is past them is last batch's, and never averaged.
+        const first = job.next * rays, total = count * rays;
+        const sliceRows = Math.ceil(total / LIGHTMAP_HIT_WIDTH);
+        const pad = (src: Float32Array | Uint8Array, kind: 'f' | 'b') => {
+            const n = sliceRows * LIGHTMAP_HIT_WIDTH * 4;
+            const out = kind === 'f' ? new Float32Array(n) : new Uint8Array(n);
+            out.set(src.subarray(first * 4, (first + total) * 4));
+            return out;
+        };
+        device.writeTexture(gpu.position.rhiTexture, pad(job.position, 'f'), LIGHTMAP_HIT_WIDTH, sliceRows);
+        device.writeTexture(gpu.hits.colors[0].rhiTexture, pad(job.a, 'b'), LIGHTMAP_HIT_WIDTH, sliceRows);
+        device.writeTexture(gpu.hits.colors[1].rhiTexture, pad(job.b, 'b'), LIGHTMAP_HIT_WIDTH, sliceRows);
+        device.writeTexture(gpu.hits.colors[2].rhiTexture, pad(job.c, 'b'), LIGHTMAP_HIT_WIDTH, sliceRows);
+        void rows;
+
+        const k = this._scaleOrOne();
+        const cam = this._view.camera.position;
+        const prevPre = this._view.preExposure, prevDraw = this._view.drawPreExposure;
+        this._view.preExposure = k;
+        this._view.drawPreExposure = k;
+        this._view.capturing = true;
+        this._shadows.shadowsSuppressed = true;
+        this._lighting.beginBakeLights(scene, this._lighting.giBakeLightGrid);
+        try {
+            const lit = [...this._volumes.values()].filter(o => o.states.some(s => s === GI_PROBE_ACTIVE)).map(o => o.node);
+            const ordered = orderGiVolumes(lit, cam);
+            this._shadows.activateProbeShadows(v.shadow);
+            const pass = this._passes.beginFullscreenPass(gpu.radiance.renderTarget, 'lightmapRadiance', false, undefined, false);
+            const pipeline = this._fullscreen.bind(pass, 'lightmapRadiance', LightmapRadianceProgram,
+                [gpu.position, gpu.hits.colors[0], gpu.hits.colors[1], gpu.hits.colors[2]]);
+            pass.setBindGroup(2, this._atlasGroup(pipeline));
+            pass.setBindGroup(3, this._bindGroups.frameLightingGroup(pipeline));
+            this._hitLighting('lightmapRadiance', scene, v, this.multiBounce && v.node.multiBounce, ordered, !job.punctualLights);
+            this._shaderManager.setUniform('u_first', 0);
+            this._shaderManager.setUniform('u_count', 0);
+            this._passes.setViewport(gpu.radiance.width, gpu.radiance.height);
+            this._passes.drawFullscreenAndEnd(pass);
+            this._shadows.endProbeShadows();
+
+            const reduce = this._passes.beginFullscreenPass(gpu.out.renderTarget, 'lightmapReduce', false, undefined, false);
+            this._fullscreen.bind(reduce, 'lightmapReduce', LightmapReduceProgram, [gpu.radiance.colors[0]]);
+            this._shaderManager.bind('lightmapReduce');
+            this._shaderManager.setUniform('u_rays', rays);
+            this._shaderManager.setUniform('u_texels', count);
+            this._shaderManager.setUniform('u_hitWidth', LIGHTMAP_HIT_WIDTH);
+            this._shaderManager.setUniform('u_outWidth', LIGHTMAP_OUT_WIDTH);
+            this._passes.setViewport(gpu.out.width, gpu.out.height);
+            this._passes.drawFullscreenAndEnd(reduce);
+        } finally {
+            this._lighting.endBakeLights();
+            this._shadows.shadowsSuppressed = false;
+            this._shadows.endProbeShadows();
+            this._view.capturing = false;
+            this._view.preExposure = prevPre;
+            this._view.drawPreExposure = prevDraw;
+            this._passes.setViewport(this._host.renderWidth, this._host.renderHeight);
+        }
+
+        job.busy = true;
+        const start = job.next;
+        const outRows = Math.ceil(count / LIGHTMAP_OUT_WIDTH);
+        this._passes.flushFrameEncoder(true);
+        device.readPixels(gpu.out.colors[0].attachmentView, 0, 0, LIGHTMAP_OUT_WIDTH, outRows).then(bytes => {
+            const rgb = [0, 0, 0];
+            for (let t = 0; t < count; t++) {
+                decodeRGBE(bytes[t * 4], bytes[t * 4 + 1], bytes[t * 4 + 2], bytes[t * 4 + 3], rgb);
+                const o = (start + t) * 3;
+                job.out[o] = rgb[0] / k; job.out[o + 1] = rgb[1] / k; job.out[o + 2] = rgb[2] / k;
+            }
+            job.next = start + count;
+            job.busy = false;
+            if (job.next >= job.texels) {
+                const i = this._lightmapJobs.indexOf(job);
+                if (i >= 0) this._lightmapJobs.splice(i, 1);
+                job.resolve(job.out);
+            }
+        }, (e: unknown) => {
+            const i = this._lightmapJobs.indexOf(job);
+            if (i >= 0) this._lightmapJobs.splice(i, 1);
+            job.reject(e instanceof Error ? e : new Error(String(e)));
+        });
+    }
+
+    /** The gather's textures: hits for {@link LIGHTMAP_BATCH_RAYS} rays, and a result `outRows` rows tall. */
+    private _ensureLightmapGpu(outRows: number) {
+        const rows = LIGHTMAP_BATCH_RAYS / LIGHTMAP_HIT_WIDTH;
+        const nearest = { mipMap: false, minFilter: 'nearest', magFilter: 'nearest', wrapping: 'clamp' } as const;
+        if (!this._lightmapGpu) {
+            const hits = new Framebuffer({ colorAttachments: 3, depth: false, colorTextureOptions: { precision: 'low', ...nearest } });
+            hits.create(LIGHTMAP_HIT_WIDTH, rows);
+            const position = new Texture({ format: 'rgba32float', loadOnly: true, mipMapFilter: 'nearest', ...nearest });
+            position.create(null, LIGHTMAP_HIT_WIDTH, rows);
+            const radiance = new Framebuffer({ colorAttachments: 1, depth: false, colorTextureOptions: { precision: 'high', ...nearest } });
+            radiance.create(LIGHTMAP_HIT_WIDTH, rows);
+            const out = new Framebuffer({ colorAttachments: 1, depth: false, colorTextureOptions: { precision: 'low', ...nearest } });
+            out.create(LIGHTMAP_OUT_WIDTH, Math.max(1, outRows));
+            this._lightmapGpu = { hits, position, radiance, out };
+        }
+        const gpu = this._lightmapGpu;
+        if (gpu.out.height !== Math.max(1, outRows)) gpu.out.create(LIGHTMAP_OUT_WIDTH, Math.max(1, outRows));
+        return gpu;
+    }
+
+    private _releaseLightmapGpu(): void {
+        const gpu = this._lightmapGpu;
+        if (!gpu) return;
+        gpu.hits.destroy(); gpu.position.delete(); gpu.radiance.destroy(); gpu.out.destroy();
+        this._lightmapGpu = null;
+    }
+
     private _build(node: GIVolumeNode, key: string): VolumeGpu {
         const counts = [...node.probeCounts] as [number, number, number];
         const probes = counts[0] * counts[1] * counts[2];
@@ -664,7 +958,7 @@ export class GiSystem {
             node, key, counts, rays, side, probes, base: 0, hit, radiance,
             states, positions, sweep, shadow: new ProbeShadowMap(), lit: null,
             visibilityDirty: null, gridToWorld, worldToGrid, ambient, ambientDirty: false, ambientValid: false, cubes, cpu,
-            loading: false, pendingBake: null, bakeCheck: null,
+            loading: false, pendingBake: null, bakeCheck: null, lightVersion: ++this._lightEpoch,
         };
     }
 
@@ -883,12 +1177,13 @@ export class GiSystem {
     }
 
     /**
-     * The landscape's plants into the face just drawn (trees and bushes; grass only when the volume asks):
+     * The landscape's plants and the Instanced Models' props into the face just drawn (trees and bushes; grass only
+     * when the volume asks):
      * packed into this face's own buffers before its pass opens, depth-tested against what is already there.
      */
     private _drawFoliage(scene: Scene, v: VolumeGpu, slot: number, face: number, S: number): void {
         const foliage = this._sys.foliage;
-        if (!foliage || scene.landscapes.size === 0) return;
+        if (!foliage || (scene.landscapes.size === 0 && (scene.instancedModels?.size ?? 0) === 0)) return;
         const index = slot * 6 + face;
         if (!foliage.prepareCapture(scene, index, this._camera.position, this._frustum, v.node.maxRayDistance, v.node.includeGrass)) return;
         const pass = this._passes.beginFullscreenPass(this._capture!.renderTarget, 'giCapture', false, undefined, false);
@@ -942,11 +1237,11 @@ export class GiSystem {
         if (this._capture && this._captureSide === S) return;
         this._capture?.destroy();
         this._captureBack?.destroy();
-        // The frame G-buffer's own layout (three rgba16f targets and depth), so the frame's geometry
-        // pipelines draw into it unchanged — the back-face atlas too, for the same pipelines.
-        this._capture = new Framebuffer({ colorAttachments: 3, colorTextureOptions: { mipMap: false, precision: 'high' } });
+        // The frame G-buffer's own layout (render/gBufferLayout.ts), so the frame's geometry pipelines draw
+        // into it unchanged — the back-face atlas too, for the same pipelines.
+        this._capture = createGBuffer();
         this._capture.create(6 * S, GI_CAPTURE_SLOTS * S);
-        this._captureBack = new Framebuffer({ colorAttachments: 3, colorTextureOptions: { mipMap: false, precision: 'high' } });
+        this._captureBack = createGBuffer();
         this._captureBack.create(6 * S, GI_CAPTURE_SLOTS * S);
         this._captureSide = S;
     }
@@ -1185,7 +1480,7 @@ export class GiSystem {
         this._view.drawPreExposure = k;
         this._view.capturing = true;
         this._shadows.shadowsSuppressed = true;
-        this._lighting.beginBakeLights(scene);
+        this._lighting.beginBakeLights(scene, this._lighting.giBakeLightGrid);
         try {
             const ordered = orderGiVolumes(vols.map(v => v.node), cam);
             for (const b of batches) {
@@ -1194,7 +1489,7 @@ export class GiSystem {
                 this._radiance(scene, v, b.first, b.count, b.bounce, ordered);
                 this._integrate(v, b.first, b.count, b.hysteresis);
                 this.stats.relitProbes += b.count;
-                if (b.endsSweep) { this.stats.sweeps++; v.ambientDirty = true; }
+                if (b.endsSweep) { this.stats.sweeps++; v.ambientDirty = true; v.lightVersion = ++this._lightEpoch; }
             }
         } finally {
             this._lighting.endBakeLights();
@@ -1213,23 +1508,31 @@ export class GiSystem {
         const pipeline = this._fullscreen.bind(pass, 'giRadiance', GiRadianceProgram, [v.hit.colors[0], v.hit.colors[1], v.hit.colors[2]]);
         pass.setBindGroup(2, this._atlasGroup(pipeline));
         pass.setBindGroup(3, this._bindGroups.frameLightingGroup(pipeline));
-        this._lighting.uploadSceneLighting('giRadiance', scene, true);
-        this._shadows.uploadShadowUniforms('giRadiance');
-        this._shaderManager.setUniform('u_gridToWorld', v.gridToWorld);
-        this._shaderManager.setUniform('u_counts', [v.counts[0], v.counts[1], v.counts[2], v.base]);
+        this._hitLighting('giRadiance', scene, v, bounce, ordered);
         this._shaderManager.setUniform('u_first', first);
         this._shaderManager.setUniform('u_count', count);
+        this._passes.setViewport(v.radiance.width, v.radiance.height);
+        this._passes.drawFullscreenAndEnd(pass);
+        this._shadows.endProbeShadows();
+    }
+
+    /**
+     * What chunks/giHitLight.wgsl reads, for `program` (bound) lighting `v`'s hits: the scene's baked light, the
+     * volume's sun map and baked lights, and every volume for the bounce.
+     */
+    private _hitLighting(program: string, scene: Scene, v: VolumeGpu, bounce: boolean, ordered: GIVolumeNode[], areaOnly = false): void {
+        this._lighting.uploadSceneLighting(program, scene, true);
+        this._shadows.uploadShadowUniforms(program);
+        this._shaderManager.setUniform('u_gridToWorld', v.gridToWorld);
+        this._shaderManager.setUniform('u_counts', [v.counts[0], v.counts[1], v.counts[2], v.base]);
         this._shaderManager.setUniform('u_raySide', v.side);
         this._shaderManager.setUniform('u_maxRayDistance', v.node.maxRayDistance);
         this._shaderManager.setUniform('u_bounce', bounce ? 1 : 0);
         this._shaderManager.setUniform('u_ownVolume', Math.min(ordered.indexOf(v.node), MAX_GI_VOLUMES - 1));
-        const lights = this._lightIndices(scene, v);
+        const lights = this._lightIndices(scene, v, areaOnly);
         this._shaderManager.setUniform('u_lightIndex', lights);
         this._shaderManager.setUniform('u_lightCount', lights.count);
         this._uploadVolumes(ordered, 1);
-        this._passes.setViewport(v.radiance.width, v.radiance.height);
-        this._passes.drawFullscreenAndEnd(pass);
-        this._shadows.endProbeShadows();
     }
 
     private _integrate(v: VolumeGpu, first: number, count: number, hysteresis: number): void {
@@ -1256,14 +1559,14 @@ export class GiSystem {
      * smaller volume nested in it — a torch in a room lights the room's volume, not the street's.
      * Indices into the bake grid (the lights' order in `scene.lights`, directional ones skipped).
      */
-    private _lightIndices(scene: Scene, v: VolumeGpu): number[] & { count: number } {
+    private _lightIndices(scene: Scene, v: VolumeGpu, areaOnly = false): number[] & { count: number } {
         const out = new Array(32).fill(0) as number[] & { count: number };
         let n = 0, index = 0;
         const box = v.node.getBoundingBox();
         for (const node of scene.lights) {
             if (node.type === 'directional' || node.index < 0) continue;
             const i = index++;
-            if (!node.bake || n >= 32) continue;
+            if (!node.bake || n >= 32 || (areaOnly && node.type !== 'area')) continue;
             const p = node.worldPosition;
             const range = (node.light as any).range ?? 0;
             if (p[0] + range < box.min[0] || p[0] - range > box.max[0] || p[1] + range < box.min[1] || p[1] - range > box.max[1]
@@ -1452,6 +1755,8 @@ export class GiSystem {
         this._capture?.destroy(); this._capture = null;
         this._captureBack?.destroy(); this._captureBack = null;
         this._target?.destroy(); this._target = null;
+        this._releaseLightmapGpu();
+        for (const job of this._lightmapJobs.splice(0)) job.resolve(null);
     }
 }
 

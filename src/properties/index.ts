@@ -16,6 +16,7 @@ import './sprites';
 import './effects';
 import './gameplay';
 import './physics';
+import './joints';
 import './ui';
 import './transform';
 

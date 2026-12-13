@@ -41,6 +41,18 @@ export class LandscapeNode extends Node {
     }
 
     public get terrain(): Terrain { return this._terrain; }
+
+    /**
+     * What the ground is made of at a world point, for sound: the sound surface (a `.surface` asset's id) of the
+     * surface that dominates there. Null off the landscape, or where its material names none.
+     */
+    public surfaceAt(p: ArrayLike<number>): string | null {
+        const t = this._terrain;
+        const half = t.size / 2;
+        const x = p[0] - t.origin[0], z = p[2] - t.origin[2];
+        if (!(x >= -half && x <= half && z >= -half && z <= half)) return null;
+        return t.soundSurfaceAt(x, z);
+    }
     /** The generated chunk nodes, one per terrain chunk, in `terrain.chunks` order. */
     public get chunkNodes(): readonly ModelNode[] { return this._chunkNodes; }
 

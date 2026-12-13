@@ -1,182 +1,253 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Node, UINode, UIRootNode } from 'cleo';
+import { beginAltGuard, endAltGuard, isSnap } from '@cleo/app-kit/gizmo/gizmoKeys';
 import { useCleoEngine } from '../EngineContext';
+import { copyLockApplies, isLockedInCopy } from '../../utils/copyEditing';
+import { actionTargets, subscribePanelSelection } from '../sceneInspector/panelSelection';
+import { GRIPS, resizable, solveUIDrag, type Grip, type UIDrag } from './uiDragSolve';
+import { guidesOf, measureBetween, touchedGuides, unionBox, type Box, type Measure } from './uiSelectionOps';
+import { UI_ELEMENT_SELECTOR } from './uiPick';
 
 /**
- * Direct manipulation for the selected UI element: drag to move, eight grips to resize.
- *
- * Everything is a delta on `offsetMin` / `offsetMax`. The solve is
- *
- *     minX = parent.x + anchorMin.x * parent.width + offsetMin.x
- *
- * and anchors, parent rect and root scale are fixed for the duration of a drag, so a change in an edge's
- * position IS the change in its offset on pinned and stretched axes alike.
+ * Direct manipulation of the selected UI elements: drag to move, eight grips to resize one, and a box round several
+ * that moves them together. The arithmetic is in uiDragSolve.ts and uiSelectionOps.ts. Alt snaps edges and centres to
+ * the parent's and to the siblings', drawing the guides it lands on, as Alt snaps the 3D gizmo; a plain drag is free.
+ * Holding Alt without a drag measures: the gaps from the selection to the element under the cursor, or to its parent.
+ * A drag is bracketed by GIZMO_DRAG_START and GIZMO_DRAG_END, so it undoes in one step however long it pauses.
  */
-
-/** Which edges a grip moves. `null` on an axis means "leave it alone". */
-type Grip = { key: string; x: 'min' | 'max' | null; y: 'min' | 'max' | null; cursor: string };
-
-const GRIPS: Grip[] = [
-    { key: 'nw', x: 'min', y: 'min', cursor: 'nwse-resize' },
-    { key: 'n', x: null, y: 'min', cursor: 'ns-resize' },
-    { key: 'ne', x: 'max', y: 'min', cursor: 'nesw-resize' },
-    { key: 'w', x: 'min', y: null, cursor: 'ew-resize' },
-    { key: 'e', x: 'max', y: null, cursor: 'ew-resize' },
-    { key: 'sw', x: 'min', y: 'max', cursor: 'nesw-resize' },
-    { key: 's', x: null, y: 'max', cursor: 'ns-resize' },
-    { key: 'se', x: 'max', y: 'max', cursor: 'nwse-resize' },
-];
-
-/** Screen pixels within which a dragged edge snaps to a guide. */
-const SNAP_PX = 6;
 
 const GRIP_SIZE = 8;
 
 /** The root that owns this element's coordinate space, and therefore its scale. */
-function rootOf(node: UINode): UIRootNode | null {
+export function rootOf(node: Node): UIRootNode | null {
     for (let n: Node | null = node; n; n = n.parent) if (n instanceof UIRootNode) return n as UIRootNode;
     return null;
 }
 
-/** Snap `value` to the nearest guide within `tolerance`, else return it unchanged. */
-function snap(value: number, guides: number[], tolerance: number): number {
-    let best = value;
-    let bestDist = tolerance;
-    for (const g of guides) {
-        const d = Math.abs(value - g);
-        if (d < bestDist) { bestDist = d; best = g; }
-    }
-    return best;
+const boxOf = (r: { x: number; y: number; width: number; height: number }): Box => ({ x: r.x, y: r.y, width: r.width, height: r.height });
+
+interface Drag extends UIDrag {
+    lastX: number;
+    lastY: number;
+    /** Every element the drag moves, with its offsets at the start (one for a grip drag). */
+    moved: { node: UINode; min: [number, number]; max: [number, number] }[];
+    /** Reference units to the tools' pixels, on each axis: x = ox + rx * k. */
+    ox: number;
+    oy: number;
+    k: number;
+    /** The guides' extent on screen, for drawing them across the root. */
+    extent: Box;
 }
 
-export default function UIEditorTools() {
-    const { editorScene, eventEmitter, selectedNode } = useCleoEngine();
+export default function UIEditorTools({ viewScale = 1 }: { viewScale?: number }) {
+    const { editorScene, eventEmitter, selectedNode, editorMode, editingTemplate } = useCleoEngine();
     const [, setTick] = useState(0);
-    const dragRef = useRef<{
-        grip: Grip | null;
-        startX: number;
-        startY: number;
-        offsetMin: [number, number];
-        offsetMax: [number, number];
-        scale: number;
-        guidesX: number[];
-        guidesY: number[];
-        rectX: number;
-        rectY: number;
-        rectW: number;
-        rectH: number;
-    } | null>(null);
+    const dragRef = useRef<Drag | null>(null);
+    const [guides, setGuides] = useState<{ x: number[]; y: number[]; extent: Box } | null>(null);
+    const [measure, setMeasure] = useState<{ lines: Measure[]; k: number } | null>(null);
 
-    const node = selectedNode ? editorScene?.getNodeById(selectedNode) : null;
-    // Roots are excluded: a screen root is the viewport, a world root keeps the ordinary 3D gizmo.
-    const target = node instanceof UINode && !(node instanceof UIRootNode) ? node : null;
+    // The selection set changes without a SELECT_NODE when the primary stays.
+    useEffect(() => subscribePanelSelection(() => setTick(t => t + 1)), []);
+
+    const movable = (n: Node | null | undefined): n is UINode =>
+        n instanceof UINode && !(n instanceof UIRootNode)
+        && !(copyLockApplies(editorMode, editingTemplate) && isLockedInCopy(n));
+    // Roots are excluded: a screen root is the viewport, a world root keeps the ordinary 3D gizmo. So is the inside of a
+    // placed template copy, which is its template's to change (the inspector shows it read-only). An element under
+    // another selected one moves with it.
+    const picked = actionTargets(selectedNode).map(id => editorScene?.getNodeById(id)).filter(movable);
+    const targets = picked.filter(n => !picked.some(o => o !== n && n.isDescendantOf(o)));
+    const primary = targets.find(t => t.id === selectedNode) ?? targets[targets.length - 1] ?? null;
+    const single = targets.length === 1 ? targets[0] : null;
+    // Grips only on an element they can resize: one fitting its content takes its size from it.
+    const sized = single && resizable(single) ? single : null;
+    const targetKey = targets.map(t => t.id).join('|');
 
     // The handles read `screenRect`, which the layout pass rewrites every frame.
     useEffect(() => {
-        if (!target) return;
+        if (!targets.length) return;
         let raf = 0;
         let lastKey = '';
         const tick = () => {
-            // Re-render only when the rect actually moved: an unconditional setState here re-renders
-            // every frame for the whole session.
-            const r = target.screenRect;
-            const key = `${r.x},${r.y},${r.width},${r.height}`;
+            // Re-render only when a rect actually moved: an unconditional setState here re-renders every frame.
+            const key = targets.map(t => { const r = t.screenRect; return `${r.x},${r.y},${r.width},${r.height}`; }).join(';');
             if (key !== lastKey) { lastKey = key; setTick(t => t + 1); }
             raf = requestAnimationFrame(tick);
         };
         raf = requestAnimationFrame(tick);
         return () => cancelAnimationFrame(raf);
-    }, [target]);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [targetKey]);
 
     const onPointerDown = useCallback((e: React.PointerEvent, grip: Grip | null) => {
-        if (!target) return;
+        if (!primary || !targets.length) return;
         e.stopPropagation();
         e.preventDefault();
 
-        const root = rootOf(target);
-        const scale = root && root.scaleFactor > 0 ? root.scaleFactor : 1;
-        const parent = target.parent instanceof UINode ? target.parent : null;
+        const root = rootOf(primary);
+        const rootScale = root && root.scaleFactor > 0 ? root.scaleFactor : 1;
+        // Screen pixels per reference unit: the root's scale, times the frame's on screen.
+        const scale = rootScale * viewScale;
+        const parent = primary.parent instanceof UINode ? primary.parent : null;
         const pr = parent ? parent.rect : root ? root.rect : { x: 0, y: 0, width: 0, height: 0 };
+        // One element is resized by its grips; several move as one box, the union of their rects. The guides are the
+        // parent's edges and centre and those of the siblings that do not move.
+        if (grip && !sized) grip = null;
+        const moving = grip && single ? [single] : targets;
+        const box = unionBox(moving.map(t => boxOf(t.rect)))!;
+        const still = (parent ? parent.uiChildren : []).filter(c => !moving.includes(c) && c.resolvedVisible);
+        const lines = guidesOf([boxOf(pr), ...still.map(c => boxOf(c.rect))]);
+        const k = rootScale;
+        const sr = primary.screenRect;
+        const rr = root ? root.screenRect : sr;
 
         dragRef.current = {
-            grip,
+            grip: grip && single ? grip : null,
             startX: e.clientX,
             startY: e.clientY,
-            offsetMin: [...target.offsetMin] as [number, number],
-            offsetMax: [...target.offsetMax] as [number, number],
+            lastX: e.clientX,
+            lastY: e.clientY,
+            // A grip drag solves the element's own offsets; a body drag solves a move, applied to each element.
+            offsetMin: grip && single ? [...single.offsetMin] as [number, number] : [0, 0],
+            offsetMax: grip && single ? [...single.offsetMax] as [number, number] : [0, 0],
             scale,
-            // Guides live in the same absolute reference space as the rects.
-            guidesX: [pr.x, pr.x + pr.width / 2, pr.x + pr.width],
-            guidesY: [pr.y, pr.y + pr.height / 2, pr.y + pr.height],
-            rectX: target.rect.x,
-            rectY: target.rect.y,
-            rectW: target.rect.width,
-            rectH: target.rect.height,
+            guidesX: lines.x,
+            guidesY: lines.y,
+            rectX: box.x,
+            rectY: box.y,
+            rectW: box.width,
+            rectH: box.height,
+            moved: moving.map(node => ({ node, min: [...node.offsetMin] as [number, number], max: [...node.offsetMax] as [number, number] })),
+            ox: sr.x - primary.rect.x * k,
+            oy: sr.y - primary.rect.y * k,
+            k,
+            extent: boxOf(rr),
         };
 
         (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-    }, [target]);
+        // Alt is the snap key, so keep it from handing the keyboard to the browser's menu on Windows.
+        beginAltGuard();
+        setMeasure(null);
+        // The drag's start: HistoryContext keeps the edit open until the end, whatever pauses it.
+        eventEmitter.emit('GIZMO_DRAG_START', { axis: grip?.key ?? 'move', nodeId: primary.id });
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [targetKey, primary, single, sized, eventEmitter, viewScale]);
+
+    /** Apply the drag for the pointer at (x, y), snapping while Alt is held, and show what it snapped to. */
+    const apply = useCallback((x: number, y: number, snap: boolean) => {
+        const drag = dragRef.current;
+        if (!drag) return;
+        drag.lastX = x;
+        drag.lastY = y;
+        const { offsetMin, offsetMax } = solveUIDrag(drag, x, y, snap);
+        if (drag.grip) {
+            const node = drag.moved[0].node;
+            node.offsetMin = offsetMin;
+            node.offsetMax = offsetMax;
+        } else {
+            for (const m of drag.moved) {
+                m.node.offsetMin = [m.min[0] + offsetMin[0], m.min[1] + offsetMin[1]];
+                m.node.offsetMax = [m.max[0] + offsetMin[0], m.max[1] + offsetMin[1]];
+            }
+        }
+        if (!snap) { setGuides(null); return; }
+        // Where the moved box is now, in reference units, and the guides its edges and centre sit on.
+        const dx0 = drag.grip ? 0 : offsetMin[0], dy0 = drag.grip ? 0 : offsetMin[1];
+        const moved: Box = drag.grip
+            ? {
+                x: drag.rectX + (offsetMin[0] - drag.offsetMin[0]), y: drag.rectY + (offsetMin[1] - drag.offsetMin[1]),
+                width: drag.rectW + (offsetMax[0] - drag.offsetMax[0]) - (offsetMin[0] - drag.offsetMin[0]),
+                height: drag.rectH + (offsetMax[1] - drag.offsetMax[1]) - (offsetMin[1] - drag.offsetMin[1]),
+            }
+            : { x: drag.rectX + dx0, y: drag.rectY + dy0, width: drag.rectW, height: drag.rectH };
+        const hit = touchedGuides(moved, { x: drag.guidesX, y: drag.guidesY });
+        setGuides({ x: hit.x.map(g => drag.ox + g * drag.k), y: hit.y.map(g => drag.oy + g * drag.k), extent: drag.extent });
+    }, []);
 
     const onPointerMove = useCallback((e: React.PointerEvent) => {
-        const drag = dragRef.current;
-        if (!drag || !target) return;
+        if (!dragRef.current) return;
         e.stopPropagation();
+        apply(e.clientX, e.clientY, isSnap(e));
+    }, [apply]);
 
-        // Screen pixels to reference units. Everything below is in reference units.
-        let dx = (e.clientX - drag.startX) / drag.scale;
-        let dy = (e.clientY - drag.startY) / drag.scale;
-        const tol = e.altKey ? 0 : SNAP_PX / drag.scale;
-
-        const { grip } = drag;
-        const min: [number, number] = [...drag.offsetMin] as [number, number];
-        const max: [number, number] = [...drag.offsetMax] as [number, number];
-
-        if (!grip) {
-            // Body drag: snap whichever edge lands on a guide first, then move both by the same amount.
-            const left = snap(drag.rectX + dx, drag.guidesX, tol);
-            const right = snap(drag.rectX + drag.rectW + dx, drag.guidesX, tol);
-            dx = Math.abs(left - (drag.rectX + dx)) <= Math.abs(right - (drag.rectX + drag.rectW + dx))
-                ? left - drag.rectX
-                : right - (drag.rectX + drag.rectW);
-
-            const top = snap(drag.rectY + dy, drag.guidesY, tol);
-            const bottom = snap(drag.rectY + drag.rectH + dy, drag.guidesY, tol);
-            dy = Math.abs(top - (drag.rectY + dy)) <= Math.abs(bottom - (drag.rectY + drag.rectH + dy))
-                ? top - drag.rectY
-                : bottom - (drag.rectY + drag.rectH);
-
-            min[0] += dx; max[0] += dx;
-            min[1] += dy; max[1] += dy;
-        } else {
-            if (grip.x === 'min') min[0] += snap(drag.rectX + dx, drag.guidesX, tol) - drag.rectX;
-            if (grip.x === 'max') max[0] += snap(drag.rectX + drag.rectW + dx, drag.guidesX, tol) - (drag.rectX + drag.rectW);
-            if (grip.y === 'min') min[1] += snap(drag.rectY + dy, drag.guidesY, tol) - drag.rectY;
-            if (grip.y === 'max') max[1] += snap(drag.rectY + drag.rectH + dy, drag.guidesY, tol) - (drag.rectY + drag.rectH);
-        }
-
-        target.offsetMin = min;
-        target.offsetMax = max;
-    }, [target]);
+    /** End a drag: once, whether the pointer came up, was cancelled, or the tools went away mid-drag. */
+    const finish = useCallback(() => {
+        const drag = dragRef.current;
+        if (!drag) return;
+        dragRef.current = null;
+        setGuides(null);
+        endAltGuard();
+        // HistoryContext brackets a drag on this event, so the whole drag undoes in one step.
+        eventEmitter.emit('GIZMO_DRAG_END', { axis: null, nodeId: drag.moved[0]?.node.id ?? null });
+    }, [eventEmitter]);
 
     const onPointerUp = useCallback((e: React.PointerEvent) => {
         if (!dragRef.current) return;
-        dragRef.current = null;
         try { (e.currentTarget as HTMLElement).releasePointerCapture(e.pointerId); } catch { /* already gone */ }
-        // HistoryContext brackets a drag on this event, so the whole drag undoes in one step.
-        eventEmitter.emit('GIZMO_DRAG_END', { axis: null, nodeId: target?.id ?? null });
-    }, [eventEmitter, target]);
+        finish();
+    }, [finish]);
 
-    if (!target) return null;
+    // Pressing or letting go of Alt mid-drag snaps or frees the element where the pointer is, as on the 3D gizmo. With
+    // no drag, Alt held measures from the selection to what the pointer is over.
+    const pointer = useRef<{ x: number; y: number } | null>(null);
+    useEffect(() => {
+        const measureAt = (alt: boolean) => {
+            const p = pointer.current;
+            if (!alt || !primary || dragRef.current || !p) { setMeasure(null); return; }
+            const hit = document.elementFromPoint(p.x, p.y)?.closest(UI_ELEMENT_SELECTOR)?.getAttribute('data-ui-id');
+            const over = hit ? editorScene?.getNodeById(hit) : null;
+            const other = over instanceof UINode && over !== primary && !primary.isDescendantOf(over) ? over
+                : primary.parent instanceof UINode ? primary.parent : null;
+            if (!other) { setMeasure(null); return; }
+            const root = rootOf(primary);
+            const k = (root && root.scaleFactor > 0 ? root.scaleFactor : 1);
+            setMeasure({ lines: measureBetween(boxOf(primary.screenRect), boxOf(other.screenRect)), k });
+        };
+        const onKey = (e: KeyboardEvent) => {
+            if (e.key !== 'Alt') return;
+            const drag = dragRef.current;
+            if (drag) apply(drag.lastX, drag.lastY, isSnap(e));
+            else measureAt(e.type === 'keydown');
+        };
+        const onMove = (e: PointerEvent) => {
+            pointer.current = { x: e.clientX, y: e.clientY };
+            if (e.altKey && !dragRef.current) measureAt(true);
+            else if (!e.altKey) setMeasure(m => m ? null : m);
+        };
+        window.addEventListener('keydown', onKey);
+        window.addEventListener('keyup', onKey);
+        window.addEventListener('pointermove', onMove);
+        return () => {
+            window.removeEventListener('keydown', onKey);
+            window.removeEventListener('keyup', onKey);
+            window.removeEventListener('pointermove', onMove);
+        };
+    }, [apply, primary, editorScene]);
 
-    const rect = target.screenRect;
-    const half = GRIP_SIZE / 2;
+    // Unmounted mid-drag (the mode changed, the node went away): the drag still ends, or the history would wait on it.
+    useEffect(() => () => finish(), [finish]);
+
+    if (!targets.length) return null;
+
+    const line = 1 / viewScale;
+    const gripSize = GRIP_SIZE / viewScale;
+    const half = gripSize / 2;
+    const group = single ? null : unionBox(targets.map(t => boxOf(t.screenRect)));
+    const frame = single ? boxOf(single.screenRect) : group!;
 
     return (
         <div data-cleo-overlay className='absolute inset-0 pointer-events-none'>
+            {/* Each selected element of a group, outlined; the box round them all is what moves. */}
+            {!single && targets.map(t => {
+                const r = t.screenRect;
+                return <div key={t.id} className='absolute outline outline-node-ui/70'
+                    style={{ left: r.x, top: r.y, width: r.width, height: r.height, outlineWidth: line }} />;
+            })}
             <div
-                className='absolute outline outline-1 outline-node-ui'
+                className='absolute outline outline-node-ui'
                 style={{
-                    left: rect.x, top: rect.y, width: rect.width, height: rect.height,
+                    left: frame.x, top: frame.y, width: frame.width, height: frame.height, outlineWidth: line,
+                    outlineStyle: single ? 'solid' : 'dashed',
                     // Only the frame is hittable, so a click on empty space reaches the UI layer below.
                     pointerEvents: 'auto',
                     cursor: 'move',
@@ -186,7 +257,8 @@ export default function UIEditorTools() {
                 onPointerUp={onPointerUp}
                 onPointerCancel={onPointerUp}
             />
-            {GRIPS.map(grip => {
+            {sized && GRIPS.map(grip => {
+                const rect = sized.screenRect;
                 const gx = grip.x === 'min' ? rect.x : grip.x === 'max' ? rect.x + rect.width : rect.x + rect.width / 2;
                 const gy = grip.y === 'min' ? rect.y : grip.y === 'max' ? rect.y + rect.height : rect.y + rect.height / 2;
                 return (
@@ -194,7 +266,7 @@ export default function UIEditorTools() {
                         key={grip.key}
                         className='absolute rounded-[1px] border border-fg bg-node-ui'
                         style={{
-                            left: gx - half, top: gy - half, width: GRIP_SIZE, height: GRIP_SIZE,
+                            left: gx - half, top: gy - half, width: gripSize, height: gripSize, borderWidth: line,
                             pointerEvents: 'auto', cursor: grip.cursor,
                         }}
                         onPointerDown={e => onPointerDown(e, grip)}
@@ -202,6 +274,27 @@ export default function UIEditorTools() {
                         onPointerUp={onPointerUp}
                         onPointerCancel={onPointerUp}
                     />
+                );
+            })}
+            {/* The guides an Alt drag landed on, across the root. */}
+            {guides && guides.x.map(x => <div key={`gx${x}`} data-ui-guide className='absolute bg-accent'
+                style={{ left: x - line / 2, top: guides.extent.y, width: line, height: guides.extent.height }} />)}
+            {guides && guides.y.map(y => <div key={`gy${y}`} data-ui-guide className='absolute bg-accent'
+                style={{ top: y - line / 2, left: guides.extent.x, height: line, width: guides.extent.width }} />)}
+            {/* Alt held: the gaps to what the pointer is over, in the UI's reference pixels. */}
+            {measure && measure.lines.map((m, i) => {
+                const horizontal = m.y1 === m.y2;
+                return (
+                    <div key={`m${i}`} data-ui-measure>
+                        <div className='absolute bg-warning'
+                            style={horizontal
+                                ? { left: Math.min(m.x1, m.x2), top: m.y1 - line / 2, width: Math.abs(m.x2 - m.x1), height: line }
+                                : { left: m.x1 - line / 2, top: Math.min(m.y1, m.y2), width: line, height: Math.abs(m.y2 - m.y1) }} />
+                        <div className='absolute rounded-sm bg-warning px-1 text-ui-2xs text-bg tabular-nums whitespace-nowrap'
+                            style={{ left: (m.x1 + m.x2) / 2, top: (m.y1 + m.y2) / 2, transform: `translate(-50%, -50%) scale(${line})` }}>
+                            {Math.round(m.length / measure.k)}
+                        </div>
+                    </div>
                 );
             })}
         </div>

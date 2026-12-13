@@ -1,4 +1,5 @@
 import { loadImage } from "../imageLoad";
+import { isTga, tgaToPng } from '../utils/tga';
 import { CubemapFaces, Texture, TextureConfig } from "../texture";
 import { parseBase64DataUri } from "../../core/base64";
 import { Logger } from "../../core/logger";
@@ -8,14 +9,27 @@ import { v4 as uuidv4 } from 'uuid';
  * Decode an encoded image through a blob: URL into an `HTMLImageElement` (never an ImageBitmap: see
  * addTextureFromBytes). The URL comes back with it, owned by the caller; revoked here only on failure.
  */
-function decodeBlob(blob: Blob): Promise<{ image: HTMLImageElement; url: string }> {
-    const url = URL.createObjectURL(blob);
-    return new Promise((resolve, reject) => {
-        const image = new Image();
-        image.onload = () => resolve({ image, url });
-        image.onerror = () => { URL.revokeObjectURL(url); reject(new Error('the image did not decode')); };
+/**
+ * Load `url` into `image` with its pixels decoded before anything uploads it: once loaded, `decode()` does the
+ * decoding off the main thread, where a plain `onload` leaves it to the upload itself (texImage2D decodes a 4K map
+ * synchronously, a few hundred milliseconds the page is frozen for). Where `decode()` is missing or refuses (an
+ * older browser, a detached document) the load alone resolves it.
+ */
+function loadDecoded(image: HTMLImageElement, url: string): Promise<void> {
+    return new Promise<void>((resolve, reject) => {
+        image.onload = () => {
+            if (typeof image.decode !== 'function') { resolve(); return; }
+            image.decode().then(() => resolve(), () => resolve());
+        };
+        image.onerror = () => reject(new Error('the image did not decode'));
         image.src = url;
     });
+}
+
+function decodeBlob(blob: Blob): Promise<{ image: HTMLImageElement; url: string }> {
+    const url = URL.createObjectURL(blob);
+    const image = new Image();
+    return loadDecoded(image, url).then(() => ({ image, url }), e => { URL.revokeObjectURL(url); throw e; });
 }
 
 /**
@@ -41,6 +55,10 @@ export class TextureManager {
     private _imageRevision = 0;
     /** Textures registered from a File whose bytes are still being read, by id. See {@link isAwaitingBytes}. */
     private _awaitingBytes = new Map<string, Texture>();
+    /** Inside {@link bytesOnly}: how deep. */
+    private _bytesOnlyDepth = 0;
+    /** Textures registered for their bytes alone: never decoded, never uploaded. */
+    private readonly _bytesOnly = new WeakSet<Texture>();
 
     private constructor() {
         this._textures = new Map<string, Texture>();
@@ -216,6 +234,7 @@ export class TextureManager {
 
         const identifier = id || uuidv4();
         const texture = new Texture(config);
+        if (this._bytesOnlyDepth) this._bytesOnly.add(texture);
 
         // Register immediately so callers get a usable id synchronously; the image decodes async.
         this._textures.set(identifier, texture);
@@ -226,7 +245,20 @@ export class TextureManager {
 
     /** Decode compressed bytes into an already-registered texture, retaining them for serialization. */
     private _decodeInto(texture: Texture, identifier: string, bytes: Uint8Array, mime: string): void {
+        // No browser decodes a TGA: it becomes a PNG first, and the texture keeps the PNG (utils/tga.ts).
+        if (isTga(bytes, mime)) {
+            this._beginLoad();
+            void tgaToPng(bytes).then(png => {
+                if (this._textures.get(identifier) !== texture) return;   // removed or replaced meanwhile
+                if (png) this._decodeInto(texture, identifier, png, 'image/png');
+                else { Logger.warn('Could not read a TGA texture', 'Texture'); this._textures.delete(identifier); }
+            }, () => { Logger.warn('Could not read a TGA texture', 'Texture'); this._textures.delete(identifier); })
+                .finally(() => this._endLoad());
+            return;
+        }
         texture.setSource(bytes, mime);
+        // Registered only for its bytes (bytesOnly): what a reader asks of it is there; nothing draws it.
+        if (this._bytesOnly.has(texture)) return;
 
         // Cast: a Uint8Array is a valid BlobPart at runtime, but lib.dom's type is narrower.
         const blob = new Blob([bytes as unknown as BlobPart], { type: mime });
@@ -243,7 +275,7 @@ export class TextureManager {
 
         const image = new Image();
         this._beginLoad();
-        image.onload = () => {
+        const upload = () => {
             if (image.width > 0 && image.height > 0) {
                 texture.create(image, image.width, image.height);
                 this._imageRevision++;
@@ -252,8 +284,7 @@ export class TextureManager {
             }
             this._endLoad();
         };
-        image.onerror = () => { drop('Failed to decode texture bytes'); this._endLoad(); };
-        image.src = url;
+        loadDecoded(image, url).then(upload, () => { drop('Failed to decode texture bytes'); this._endLoad(); });
     }
 
     /**
@@ -328,6 +359,7 @@ export class TextureManager {
 
         const identifier = id || uuidv4();
         const texture = new Texture(config);
+        if (this._bytesOnlyDepth) this._bytesOnly.add(texture);
 
         // Register SYNCHRONOUSLY: `awaitTexturesReady` reads an unknown id as "nothing to wait for", so
         // a late registration lets an import serialize before the texture has decoded.
@@ -494,6 +526,17 @@ export class TextureManager {
             positiveZ: base64Images[4],
             negativeZ: base64Images[5]
         }
+    }
+
+    /**
+     * Run `fn` with the textures it registers from bytes or files kept for their BYTES alone: {@link getSource} has
+     * them (once read), but they are never decoded nor put on the GPU. For textures made only to be written out
+     * again -- a model's materials saved as files -- which would otherwise cost a full upload each (a 4K map holds
+     * the page for a quarter of a second) and be thrown away. Remove them when done.
+     */
+    public bytesOnly<T>(fn: () => T): T {
+        this._bytesOnlyDepth++;
+        try { return fn(); } finally { this._bytesOnlyDepth--; }
     }
 
     public removeTexture(id: string): void {

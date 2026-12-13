@@ -2,7 +2,7 @@
 // Wheels. Documented on the physics page (docs/studio/physics.md) and the vehicles page (docs/studio/vehicles.md).
 // A body's shapes, a vehicle's wheel list and its live readout stay the cards' own.
 
-import { CollisionLayer, CollisionMask, Vec2, Vec3 } from '../core/scripting/fieldTypes';
+import { CollisionLayer, CollisionMask, SurfaceName, Vec2, Vec3 } from '../core/scripting/fieldTypes';
 import { Choice, ListOf } from '../core/properties/types';
 import { Node } from '../core/scene/nodes/node';
 import { ColliderNode } from '../core/scene/nodes/colliderNode';
@@ -29,7 +29,10 @@ declareProperties(ColliderNode, 'Collider', [
         { key: 'simulationMode', label: 'Simulation', type: Choice(['project', 'always', 'custom'], ['Project range', 'Always', 'Custom range']) },
         { key: 'simulationRange', label: 'Range (m)', type: Number, min: 0, step: 5, when: n => n.simulationMode === 'custom',
           set: (n, v) => { n.simulationRange = Math.max(0, Number(v)); } },
-        { key: 'canSleep', label: 'Sleep when resting', type: Boolean },
+        { key: 'canSleep', label: 'Sleep when resting', type: Boolean, divider: true },
+        // What it is made of, for sound: footsteps on it, and the knock when it strikes something (audio/surfaces.ts).
+        { key: 'surface', label: 'Surface', type: SurfaceName, divider: true },
+        { key: 'impactSounds', label: 'Impact sounds', type: Boolean, when: n => n.mass > 0 },
     ] },
 ], { kind: 'physics', docs: 'studio/physics' });
 
@@ -81,6 +84,7 @@ const engine = (n: VehicleNode) => n.drivetrain === 'engine';
 declareProperties(VehicleNode, 'Vehicle', [
     { title: 'Drive', props: vehicle([
         { key: 'drivetrain', label: 'Power', type: Choice(['none', 'engine', 'motors'], ['None', 'Engine', 'Motors']) },
+        { key: 'wheelMode', label: 'Wheels', type: Choice(['virtual', 'physical'], ['Virtual', 'Physical']) },
     ]) },
     { title: 'Driving', props: vehicle([
         { key: 'playerInput', label: 'Player input', type: Boolean },
@@ -110,7 +114,7 @@ declareProperties(VehicleNode, 'Vehicle', [
     { title: 'Handling', props: vehicle([
         { key: 'antiRoll', label: 'Anti-roll', type: Number, min: 0, max: 20000, step: 100, readout: whole },
         { key: 'maxPitchRoll', label: 'Max pitch / roll', type: Number, min: 5, max: 180, step: 1, readout: whole },
-        { key: 'cast', label: 'Wheel cast', type: Choice(['ray', 'sphere', 'cylinder'], ['Ray', 'Sphere', 'Cylinder']) },
+        { key: 'cast', label: 'Wheel cast', type: Choice(['ray', 'sphere', 'cylinder'], ['Ray', 'Sphere', 'Cylinder']), when: n => n.wheelMode === 'virtual' },
     ]) },
     { title: 'Lean', props: vehicle([
         { key: 'lean', label: 'Lean into turns', type: Boolean },
@@ -129,6 +133,7 @@ declareProperties(WheelNode, 'Wheel', [
         { key: 'radius', type: Number, min: 0.05, max: 2, step: 0.01 },
         { key: 'width', type: Number, min: 0.02, max: 1, step: 0.01 },
         { key: 'grip', type: Number, min: 0.1, max: 2, step: 0.01 },
+        { key: 'mass', type: Number, min: 1, max: 500, step: 1, readout: whole, when: n => vehicleOf(n)?.wheelMode === 'physical' },
     ]) },
     { title: 'Suspension', props: wheel([
         { key: 'suspensionTravel', label: 'Travel', type: Number, min: 0, max: 1, step: 0.01 },

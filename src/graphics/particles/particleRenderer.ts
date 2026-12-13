@@ -167,6 +167,12 @@ export interface ParticleDrawFrame {
      * same systems through another camera and must leave both as the editing view set them.
      */
     measure?: boolean;
+    /**
+     * The fog the particles are seen through (render/transparentFog.ts, chunks/transparentFog.wgsl): its atlas,
+     * and `apply`, which uploads its uniforms into the bound draw program. Absent: no fog (a 2D pass, a
+     * thumbnail), and the particles draw as they are.
+     */
+    fog?: { texture: Texture; apply: () => void };
 }
 
 /** A node's tint, its colour divided by the part of the exposure it does not take (alpha untouched). */
@@ -335,6 +341,9 @@ function pipelineId(p: RenderPipeline | ComputePipeline): number {
     return id;
 }
 
+
+/** `u_views` of an emitter drawn as one view (particles/particleViews.ts). */
+const NO_VIEWS = [0, 0, 0, 0];
 export class ParticleRenderer {
     private readonly _systems = new Map<ParticleSystemNode, SystemGpu>();
     private readonly _meshes = new Map<string, MeshGpu>();
@@ -1322,8 +1331,9 @@ export class ParticleRenderer {
                     const normalTex = sixWay ? sixWayPos! : normalMap ?? this._whiteTexture;
                     const ormTex = sixWay ? sixWayNeg! : ormMap ?? this._whiteTexture;
                     const envTex = env?.cube ?? this._cubeFallback;
+                    const fogTex = frame.fog?.texture ?? this._whiteTexture;
                     frame.pass.setBindGroup(0, emitter.group(
-                        `d0:${pipelineId(pipeline)}:${emitter.current}:${idOf(spriteTex)}:${idOf(depth)}:${idOf(orderTex)}:${idOf(normalTex)}:${idOf(ormTex)}:${idOf(envTex)}`,
+                        `d0:${pipelineId(pipeline)}:${emitter.current}:${idOf(spriteTex)}:${idOf(depth)}:${idOf(orderTex)}:${idOf(normalTex)}:${idOf(ormTex)}:${idOf(envTex)}:${idOf(fogTex)}`,
                         () => device.createBindGroup({
                             label: 'particleDraw',
                             layout: pipeline.layoutForGroup(0)!,
@@ -1336,6 +1346,7 @@ export class ParticleRenderer {
                                 { binding: 10, textureView: normalTex.sampledView },
                                 { binding: 12, textureView: ormTex.sampledView },
                                 { binding: 14, textureView: envTex.sampledView },
+                                { binding: 16, textureView: fogTex.sampledView },
                             ],
                         })));
 
@@ -1359,7 +1370,8 @@ export class ParticleRenderer {
                     shaders.setUniform('u_flipbook2', packed.draw.u_flipbook2);
                     shaders.setUniform('u_speedRange', packed.draw.u_speedRange);
                     shaders.setUniform('u_stretchRange', packed.draw.u_stretchRange);
-                    shaders.setUniform('u_viewport', [frame.width, frame.height, 0, 0]);
+                    shaders.setUniform('u_viewport', [frame.width, frame.height, packed.draw.aspect?.[0] ?? 1, 0]);
+                    shaders.setUniform('u_views', packed.draw.u_views ?? NO_VIEWS);
                     shaders.setUniform('u_fragParams', packed.frag.u_fragParams);
                     shaders.setUniform('u_depthParams', [frame.near, frame.far, frame.orthographic ? 1 : 0, frame.depth ? 1 : 0]);
                     shaders.setUniform('u_fragMask', [sprite ? 1 : 0, render.lit ? 1 : 0, 1 / frame.width, 1 / frame.height]);
@@ -1380,6 +1392,9 @@ export class ParticleRenderer {
                     shaders.setUniform('u_surface', [roughness, metallic, render.normalStrength ?? 1, flags]);
                     shaders.setUniform('u_viewPos', [frame.cameraPosition[0], frame.cameraPosition[1], frame.cameraPosition[2],
                                                      env ? (env.linear ? 2 : 1) : 0]);
+                    // The fog in front of it, or none (chunks/transparentFog.wgsl reads w 0 as "no fog").
+                    if (frame.fog) frame.fog.apply();
+                    else shaders.setUniform('u_tfogCamera', [0, 0, 0, 0]);
                     if (mesh) {
                         frame.pass.setVertexBuffer(0, mesh.vertices);
                         frame.pass.setIndexBuffer(mesh.indices, 'uint32');

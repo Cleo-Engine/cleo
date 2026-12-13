@@ -203,7 +203,7 @@ function generate(doc: FoliageDoc, overrides: Overrides): FoliageModel {
   };
 }
 
-type PlantLook = Pick<TreeParams, 'barkTextureSize' | 'barkPattern' | 'barkColor' | 'barkRoughness' | 'leafKind' | 'leafTextureSize' | 'leafShape'
+type PlantLook = Pick<TreeParams, 'barkTextureSize' | 'barkPattern' | 'barkColor' | 'barkRoughness' | 'leafKind' | 'leafTextureSize' | 'leafShape' | 'frondStyle'
   | 'leafColor' | 'leafColorVariation' | 'autumn' | 'leafRoughness' | 'leafTranslucency' | 'leafTranslucencyColor' | 'leafTranslucencyBlend' | 'windStrength' | 'windStiffness' | 'windFlutter' | 'interactBend' | 'interactRecovery'
   | 'variationHue' | 'variationValue' | 'variationDry' | 'wetResponse' | 'snowCover' | 'weightDroop' | 'rippleSheen'
   | 'leafFlip' | 'leafUndersideColor'>;
@@ -215,7 +215,7 @@ function surfaceOf(p: Pick<PlantLook, 'variationHue' | 'variationValue' | 'varia
 }
 
 /** How deep the generated bark's cavities occlude: deep in plated and furrowed bark, shallow in smooth skin. */
-const BARK_AO = { plated: 0.6, furrowed: 0.65, smooth: 0.25, papery: 0.3 } as const;
+const BARK_AO = { plated: 0.6, furrowed: 0.65, smooth: 0.25, papery: 0.3, ringed: 0.45 } as const;
 
 /** A tree's or a bush's bark and leaf materials and textures. */
 function plantLook(seed: number, p: PlantLook, barkMetallic: number,
@@ -246,18 +246,18 @@ function plantLook(seed: number, p: PlantLook, barkMetallic: number,
   };
   if (p.leafKind !== 'none') {
     const atlas = {
-      seed, size: p.leafTextureSize, kind: p.leafKind, shape: p.leafShape, color: p.leafColor,
+      seed, size: p.leafTextureSize, kind: p.leafKind, shape: p.leafShape, frond: p.frondStyle, color: p.leafColor,
       variation: p.leafColorVariation, autumn: p.leafKind === 'broadleaf' ? p.autumn : 0,
     };
     const generated = cached(JSON.stringify(['leaves', atlas]), () => leafTextures(atlas));
     textures.leaves = sized('leaves', p.leafTextureSize) ?? generated.albedo;
     textures.leavesNormal = sized('leavesNormal', p.leafTextureSize) ?? generated.normal;
-    materials.leaves = { name: p.leafKind === 'needles' ? 'Needles' : 'Leaves', baseColor: WHITE, roughness: p.leafRoughness, baseColorTexture: 'leaves', normalTexture: 'leavesNormal', alphaCutoff: 0.5,
+    materials.leaves = { name: p.leafKind === 'needles' ? 'Needles' : p.leafKind === 'palm' ? 'Fronds' : 'Leaves', baseColor: WHITE, roughness: p.leafRoughness, baseColorTexture: 'leaves', normalTexture: 'leavesNormal', alphaCutoff: 0.5,
                          doubleSided: true, translucency: p.leafTranslucency,
                          translucencyTint: [p.leafTranslucencyColor[0], p.leafTranslucencyColor[1], p.leafTranslucencyColor[2], p.leafTranslucencyBlend],
                          wind: { windStrength: p.windStrength, windStiffness: p.windStiffness, windRole: 'leaves', windFlutter: p.windFlutter }, interaction,
-                         // Needles do not flip over; broad leaves show their paler backs in gusts.
-                         foliage: { ...foliage, leafFlip: p.leafKind === 'broadleaf' ? p.leafFlip : 0,
+                         // Needles do not flip over; broad leaves and palm fronds show their paler backs in gusts.
+                         foliage: { ...foliage, leafFlip: p.leafKind === 'broadleaf' || p.leafKind === 'palm' ? p.leafFlip : 0,
                                     undersideColor: p.leafUndersideColor.slice(0, 3) as [number, number, number] } };
   }
   return { materials, textures };
@@ -271,7 +271,8 @@ export interface FoliageSummary {
   kind: FoliageKind;
   name: string;
   levels: { distance: number; triangles: number; vertices: number; parts: number }[];
-  materials: MaterialSpec[];
+  /** Each material with the mesh parts (glTF node names) that draw it, so a reader can tell which part wears which. */
+  materials: (MaterialSpec & { parts: string[] })[];
   cullDistance: number;
   impostor: FoliageModel['impostor'];
   collider: FoliageModel['collider'];
@@ -283,9 +284,18 @@ export function summarize(model: FoliageModel): FoliageSummary {
   return {
     kind: model.kind, name: model.name,
     levels: model.levels.map((l, i) => ({ distance: l.distance, ...stats[i] })),
-    materials: Object.values(model.materials).filter((m): m is MaterialSpec => !!m),
+    materials: (Object.entries(model.materials) as [MaterialKey, MaterialSpec | undefined][])
+      .filter((e): e is [MaterialKey, MaterialSpec] => !!e[1])
+      .map(([key, m]) => ({ ...m, parts: partsOf(model, key) })),
     cullDistance: model.cullDistance, impostor: model.impostor, collider: model.collider, bounds: model.bounds,
   };
+}
+
+/** The names of the mesh parts drawn with material `key`, over every level, in first-seen order. */
+function partsOf(model: FoliageModel, key: MaterialKey): string[] {
+  const out: string[] = [];
+  for (const level of model.levels) for (const part of level.parts) if (part.material === key && !out.includes(part.name)) out.push(part.name);
+  return out;
 }
 
 /** Each level's triangles and vertices. */

@@ -25,36 +25,30 @@
         }
       },
       {
-        "name": "continueAction",
+        "name": "openSeconds",
         "type": {
-          "kind": "name",
-          "name": "action"
+          "kind": "number"
         },
         "access": "public",
-        "default": "Jump",
+        "default": 0.35,
         "hidden": false,
-        "attribute": {}
+        "attribute": {
+          "tooltip": "Seconds the card takes to come in."
+        }
       },
       {
-        "name": "newGameAction",
+        "name": "_card",
         "type": {
-          "kind": "name",
-          "name": "action"
+          "kind": "node",
+          "className": "UINode"
         },
-        "access": "public",
-        "default": "Dash",
-        "hidden": false,
-        "attribute": {}
-      },
-      {
-        "name": "isOpen",
-        "type": {
-          "kind": "boolean"
-        },
-        "access": "public",
-        "default": false,
-        "hidden": false,
-        "attribute": {}
+        "access": "private",
+        "default": null,
+        "hidden": true,
+        "ref": {
+          "kind": "child",
+          "name": "Backdrop/Card"
+        }
       }
     ],
     "reflect": 3

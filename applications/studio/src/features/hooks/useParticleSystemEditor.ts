@@ -77,7 +77,7 @@ export function useParticleSystemEditor(deps: {
     const sink = 0.01;
     const ground = new ModelNode('__editor__ground',
       new Model(Geometry.Cube(GROUND_SIZE, thickness, GROUND_SIZE),
-        Material.Default({ diffuse: [0.32, 0.33, 0.38] }, { castShadow: false })));
+        Material.PBR({ baseColor: [0.32, 0.33, 0.38], roughness: 0.9 }, { castShadow: false })));
     ground.setPosition([0, -thickness / 2 - sink, 0]);
     scene.addNode(ground);
 

@@ -14,6 +14,8 @@ import type { GiSubsystem } from './featureSubsystems';
 import type { WindClock } from './windClock';
 import type { WaterSubsystem } from './featureSubsystems';
 import type { FoliageSubsystem } from './featureSubsystems';
+import type { TransparentFogPasses } from './transparentFog';
+import type { SubsurfacePasses } from './subsurface';
 
 /**
  * The renderer's subsystems, for the ones that reach each other while drawing. Filled once, at the end of
@@ -45,4 +47,8 @@ export interface RenderSubsystems {
     readonly wind: WindClock;
     /** Water nodes' surfaces (render/water.ts), or the stand-in. */
     readonly water: WaterSubsystem;
+    /** The fog the transparents and particles are seen through (render/transparentFog.ts). */
+    readonly transparentFog: TransparentFogPasses;
+    /** The Subsurface extra's screen-space scattering, whose source the lighting pass writes (render/subsurface.ts). */
+    readonly subsurface: SubsurfacePasses;
 }

@@ -34,12 +34,13 @@ function variableKeys(source: string): Set<string> {
 /**
  * Keys `remapDeep` rewrites that `assetEdges` deliberately does not read, each with the reason.
  *
- * Both are MIRROR arrays whose entries duplicate a reference the record already states properly —
+ * The first two are MIRROR arrays whose entries duplicate a reference the record already states properly —
  * `soundIds[0]` is the sound sample's own id, `audioIds[0]` repeats `source.audioId`. The merge has to
  * rewrite them because they are stored and shipped; the graph must not read them, or every sound sample
- * would reference itself and every audio file would gain a duplicate edge.
+ * would reference itself and every audio file would gain a duplicate edge. `animationSet` is an Animated
+ * Sprite's EMBEDDED copy of a sprite animation, whose `id` repeats the `animationSetId` link beside it.
  */
-const NOT_REFERENCES = new Set(['audioIds', 'soundIds'])
+const NOT_REFERENCES = new Set(['audioIds', 'soundIds', 'animationSet'])
 
 /**
  * Keys `assetEdges` reads that `remapDeep` deliberately does not rewrite.

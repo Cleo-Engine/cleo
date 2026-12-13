@@ -63,7 +63,8 @@ describe('reconcileSoundAssets', () => {
   });
 
   it('repairs hostile live settings instead of storing them', () => {
-    const out = reconcileSoundAssets([live({ settings: { volume: 99, bus: 'nope' } })], [], []);
+    // A malformed bus id ('nope' would be a well-formed one: a project's own bus, kept and routed by the mixer).
+    const out = reconcileSoundAssets([live({ settings: { volume: 99, bus: 'Not a bus!' } })], [], []);
     expect(out.samples[0].settings.volume).toBe(1);
     expect(out.samples[0].settings.bus).toBe(DEFAULT_SOUND_SETTINGS.bus);
   });

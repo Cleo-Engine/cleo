@@ -20,7 +20,7 @@
         "variables": {
           "__materialId": {
             "type": "string",
-            "value": "b2704674062deaf2fb59a07c90af8d5b",
+            "value": "17672f412dc19f5d9daf414017c524fe",
             "access": "public"
           }
         },
@@ -90,7 +90,7 @@
         "variables": {
           "__materialId": {
             "type": "string",
-            "value": "ccfaae4ee803d8334ab47937d6b2e93b",
+            "value": "b3eb224b14d0b98f9f260d732bbac545",
             "access": "public"
           }
         },
@@ -160,7 +160,7 @@
         "variables": {
           "__materialId": {
             "type": "string",
-            "value": "e98843920a15179a37f7089442d3ff5f",
+            "value": "bdfd53e416a46e33d90e286a48ea4b89",
             "access": "public"
           }
         },
@@ -235,9 +235,9 @@
     "a4593868f3aaa4401b30c6972a99e8df"
   ],
   "materialIds": [
-    "b2704674062deaf2fb59a07c90af8d5b",
-    "ccfaae4ee803d8334ab47937d6b2e93b",
-    "e98843920a15179a37f7089442d3ff5f"
+    "17672f412dc19f5d9daf414017c524fe",
+    "b3eb224b14d0b98f9f260d732bbac545",
+    "bdfd53e416a46e33d90e286a48ea4b89"
   ],
   "thumbnail": "",
   "lods": [
@@ -263,7 +263,7 @@
             "variables": {
               "__lodMaterialId": {
                 "type": "string",
-                "value": "b2704674062deaf2fb59a07c90af8d5b",
+                "value": "17672f412dc19f5d9daf414017c524fe",
                 "access": "public"
               },
               "__lodLevel": {
@@ -338,7 +338,7 @@
             "variables": {
               "__lodMaterialId": {
                 "type": "string",
-                "value": "ccfaae4ee803d8334ab47937d6b2e93b",
+                "value": "b3eb224b14d0b98f9f260d732bbac545",
                 "access": "public"
               },
               "__lodLevel": {
@@ -412,7 +412,7 @@
             "variables": {
               "__lodMaterialId": {
                 "type": "string",
-                "value": "e98843920a15179a37f7089442d3ff5f",
+                "value": "bdfd53e416a46e33d90e286a48ea4b89",
                 "access": "public"
               },
               "__lodLevel": {
@@ -504,7 +504,7 @@
             "variables": {
               "__lodMaterialId": {
                 "type": "string",
-                "value": "b2704674062deaf2fb59a07c90af8d5b",
+                "value": "17672f412dc19f5d9daf414017c524fe",
                 "access": "public"
               },
               "__lodLevel": {
@@ -579,7 +579,7 @@
             "variables": {
               "__lodMaterialId": {
                 "type": "string",
-                "value": "ccfaae4ee803d8334ab47937d6b2e93b",
+                "value": "b3eb224b14d0b98f9f260d732bbac545",
                 "access": "public"
               },
               "__lodLevel": {
@@ -653,7 +653,7 @@
             "variables": {
               "__lodMaterialId": {
                 "type": "string",
-                "value": "e98843920a15179a37f7089442d3ff5f",
+                "value": "bdfd53e416a46e33d90e286a48ea4b89",
                 "access": "public"
               },
               "__lodLevel": {

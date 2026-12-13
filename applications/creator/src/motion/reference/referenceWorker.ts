@@ -12,7 +12,7 @@ import { ALL_FORMATS, AudioSampleSink, BlobSource, CanvasSink, EncodedPacketSink
 import { isVariableRate } from './videoDoc';
 import type { AudioPeaks, ThumbStrip } from './referenceCache';
 import { runAnalysisJob, type AnalysisJob } from './cv/analysisJob';
-import { runExtremitiesJob, runTrackJob, type ExtremitiesJob, type TrackJob } from './cv/trackJob';
+import { dropTrackFrames, runExtremitiesJob, runTrackJob, type ExtremitiesJob, type TrackJob } from './cv/trackJob';
 
 export type ReferenceJob =
   | { job: 'timestamps' }
@@ -32,6 +32,8 @@ export type ReferenceWorkerOut =
 
 /** What a job sees: the clip's input and track, progress, and whether it was cancelled. */
 export interface JobContext {
+  /** The clip's key (its library id): what is kept between its jobs is kept under it. */
+  key: string;
   input: Input<BlobSource>;
   track: InputVideoTrack;
   progress(done: number, total: number): void;
@@ -47,7 +49,7 @@ function inputFor(key: string, blob: Blob): Input<BlobSource> {
   if (had) return had;
   const input = new Input({ source: new BlobSource(blob), formats: ALL_FORMATS });
   inputs.set(key, input);
-  while (inputs.size > 2) { const [k, old] = inputs.entries().next().value!; old.dispose(); inputs.delete(k); }
+  while (inputs.size > 2) { const [k, old] = inputs.entries().next().value!; old.dispose(); inputs.delete(k); dropTrackFrames(k); }
   return input;
 }
 
@@ -113,7 +115,7 @@ self.onmessage = async (e: MessageEvent<ReferenceWorkerIn>) => {
     const track = await input.getPrimaryVideoTrack();
     if (!track) throw new Error('The clip has no video track.');
     const ctx: JobContext = {
-      input, track,
+      key: msg.key, input, track,
       progress: (done, total) => post({ id, type: 'progress', done, total }),
       cancelled: () => cancelled.has(id),
     };

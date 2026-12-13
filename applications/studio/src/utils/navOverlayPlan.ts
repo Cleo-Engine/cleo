@@ -112,6 +112,9 @@ export function planNavOverlays(
   navMesh: NavMeshNode, soup: TriangleSoup, isSelected: boolean, obstacles: readonly NavObstacle[] = [],
 ): NavOverlayPlan {
   if (!isSelected) return EMPTY_PLAN
+  // A 2D one bakes from the 2D collision world: its box, and no 3D walkable surface to paint (its baked graph is
+  // the eye menu's to draw).
+  if (navMesh.space === '2D') return { box: navMesh.bounded ? boundedBox(navMesh) : null, preview: null, previewSkipped: null }
 
   const box = navMesh.bounded ? boundedBox(navMesh) : unboundedBox(soup)
 

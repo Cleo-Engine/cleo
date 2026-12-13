@@ -192,6 +192,20 @@
         "access": "private",
         "default": 0,
         "hidden": true
+      },
+      {
+        "name": "_target",
+        "type": {
+          "kind": "node",
+          "className": "Node"
+        },
+        "access": "private",
+        "default": null,
+        "hidden": true,
+        "ref": {
+          "kind": "node",
+          "name": "../Camera Target"
+        }
       }
     ],
     "reflect": 3

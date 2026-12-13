@@ -17,11 +17,37 @@ export type { SpawnWarmup } from "./core/scene/spawnWarmup";
 export type { NodeTemplate } from "./core/scene/templates";
 export { parseNodeJson } from "./core/scene/nodes/parseNodeJson";
 export { cloneNodeJson, collectNodeIds, remapNodeRefs, regenerateNodeIds } from "./core/scene/nodeJson";
+export { NODE_REF_KEYS, rewriteNodeJsonRefs, rewriteNodeTreeRefs, nodeJsonRefs, rewriteLiveNodeRefs } from "./core/scene/nodeRefs";
+export type { NodeRefRewrite } from "./core/scene/nodeRefs";
+export { drivenNodeJsonKeys } from "./core/scene/drivenFields";
+export { bringAutoloads, clearAutoloads, hasAutoloads, autoloadNode, autoloadNodes } from "./core/scene/autoloads";
+export { hotReloadScripts } from "./core/scripting/hotReload";
+export { scriptInfoOf } from "./core/scene/nodes/nodeScripting";
+export type { ScriptInfo } from "./core/scene/nodes/nodeScripting";
+export type { ScriptReload, HotReloadResult } from "./core/scripting/hotReload";
 export { Node } from "./core/scene/nodes/node";
-export type { MotionBlurMode, SocketAttachment } from "./core/scene/nodes/node";
+export type { MotionBlurMode, SocketAttachment, ProcessMode } from "./core/scene/nodes/node";
+export { PROCESS_MODES } from "./core/scene/nodes/node";
 export { isEditorOnlyNode, markEditorOnly, isEditorOwnedNode, markEditorOwned, isEditorOwnedName, EDITOR_NODE_MARKERS } from "./core/scene/editorNodes";
 export type { NodeType } from "./core/scene/nodes/nodeType";
-export { ModelNode, disposeModelSubtree } from "./core/scene/nodes/modelNode";
+export { ModelNode, disposeModelSubtree, setMorphs } from "./core/scene/nodes/modelNode";
+export { MorphState, MorphWeights, inBetweenGroups, isInBetweenName } from "./animation/morphState";
+export { MORPH_LOD } from "./graphics/render/morphs";
+export { parseCorrectives, turnAbout, correctiveWeight } from "./animation/correctives";
+export type { MorphCorrective } from "./animation/correctives";
+export { FaceController } from "./animation/faceController";
+export type { FacePlayOptions, FaceScopeReport } from "./animation/faceController";
+export { FACE_CHANNELS, VISEMES, VISEME_CONTROLS, EXPRESSION_CONTROLS, BLINK_CONTROLS, LOOK_CONTROLS, EYE_CONTROLS, FACE_CONTROL_GROUPS, FACE_REGIONS, BUILTIN_FACE_CONTROLS, faceControlInfo, isControlName } from "./animation/face/faceControls";
+export type { FaceRegion, FaceGroup, FaceControlInfo, FaceCustomControl } from "./animation/face/faceControls";
+export { parseFaceDef, flattenFace, compileFace, createFaceOutput, FACE_DEFAULTS, DEFAULT_WRINKLE_REGIONS, parseFaceWrinkles, wrinkleWeights } from "./animation/face/faceDef";
+export type { FaceDef, FaceControlDef, FacePoseBind, FacePoseBone, FaceLookDef, FaceLifeDef, FaceOverride, CompiledFace, FaceOutput, FaceBoneDelta, FaceWrinklesDef } from "./animation/face/faceDef";
+export { controlOfMorph, controlsOfMorphs, faceFromMorphNames, faceBonesOf, faceFit, wordsOf, STANDARD_FACE_ID, STANDARD_COMPOSITES } from "./animation/face/faceAuto";
+export { FaceLibrary, faceLibrary } from "./animation/face/faceLibrary";
+export { wrinkleRegionMorphs, bakeWrinkleMask, generateWrinkleCreases, flatNormalPixels } from "./animation/face/wrinkleBake";
+export type { WrinkleBakeMesh, WrinkleRegionMorphs, WrinkleBakeOptions, WrinkleCreaseOptions } from "./animation/face/wrinkleBake";
+export { MOUTH_SHAPES, MOUTH_SHAPE_VISEMES, mouthFromCues, mouthAt, parseLineMouth, voiceKey } from "./animation/face/mouthShapes";
+export type { MouthShape, LineMouth } from "./animation/face/mouthShapes";
+export type { ModelGeometryHit } from "./core/scene/nodes/modelNode";
 // Device entry points. Exported so an embedder — or a test that has to construct a Model, which
 // allocates GPU buffers in its constructor — can stand up a context without reaching into src/.
 export { setGLContext } from "./graphics/rhi/webgl2/glContext";
@@ -34,7 +60,7 @@ export { CameraRigNode } from "./core/scene/nodes/cameraRigNode";
 export { CharacterNode } from "./core/scene/nodes/characterNode";
 export { ControllerNode, CONTROL_SOURCES, AIM_SOURCES, BRAIN_KINDS } from "./core/scene/nodes/controllerNode";
 export type { AnyCharacter, Controllable } from "./core/scene/nodes/controllerNode";
-export { isVehicle } from "./core/scene/nodes/nodeType";
+export { isVehicle, isJoint } from "./core/scene/nodes/nodeType";
 export type { BrainKind } from "./core/scene/nodes/controllerNode";
 export type { ControlSource, AimSource, BlackboardValue } from "./core/scene/nodes/controllerNode";
 export type { FollowSpace, AimMode } from "./core/scene/nodes/cameraRigNode";
@@ -67,7 +93,8 @@ export type {
 } from "./physics2d/locomotion2d";
 export { stepBody2D, MAX_SUBSTEP_2D } from "./physics2d/body2d";
 export type { Body2DSim, Body2DStepHook } from "./physics2d/body2d";
-export { TILE_NONE, TILE_SOLID, TILE_ONE_WAY, TILE_SLOPE } from "./physics2d/types";
+export { TILE_NONE, TILE_SOLID, TILE_ONE_WAY, TILE_SLOPE, TILE_SHAPE } from "./physics2d/types";
+export type { ConvexShape2D, Ground2D } from "./physics2d/types";
 export type { RayHit2D } from "./physics2d/collide2d";
 export { LightNode } from "./core/scene/nodes/lightNode";
 export type { LightType, LightBakeSnapshot } from "./core/scene/nodes/lightNode";
@@ -76,6 +103,41 @@ export { probeBakeStaleness, lightBakeChanges, describeLightChanges } from "./co
 export type { StaleProbe, StaleLight, LightBakeChange } from "./core/scene/probeBakeState";
 export { GiBakeRegistry, newGiBakeId } from "./graphics/render/gi/giBakeRegistry";
 export { ExposureVolumeNode, EXPOSURE_OVERRIDE_KEYS, MIN_EXPOSURE_VOLUME_SIZE } from "./core/scene/nodes/exposureVolumeNode";
+export { ReverbZoneNode, MIN_REVERB_ZONE_SIZE, REVERB_ZONE_PRESETS } from "./core/scene/nodes/reverbZoneNode";
+export type { ReverbZoneOptions } from "./core/scene/nodes/reverbZoneNode";
+export { FootstepsNode } from "./core/scene/nodes/footstepsNode";
+export { FaceNode, FaceControlValues } from "./core/scene/nodes/faceNode";
+export type { FaceNodeOptions } from "./core/scene/nodes/faceNode";
+export type { FootstepsOptions } from "./core/scene/nodes/footstepsNode";
+export { MusicNode } from "./core/scene/nodes/musicNode";
+export { DialogueNode } from "./core/scene/nodes/dialogueNode";
+export type { DialogueNodeOptions } from "./core/scene/nodes/dialogueNode";
+// Dialogue and captions.
+export { parseDialogue, defaultDialogue, dialogueSampleIds, dialoguePartId, dialogueLine, nextSpeakerColor } from "./audio/dialogue/dialogueData";
+export type { DialogueData, DialogueLine, DialogueSpeaker, DialogueSegment } from "./audio/dialogue/dialogueData";
+export { captionAt, lineDuration, splitBySentence } from "./audio/dialogue/dialogueTimeline";
+export { captionStore, CaptionStore, parseCaptionSettings, captionText, captionDirection, DEFAULT_CAPTION_SETTINGS, CAPTION_SIZES } from "./audio/captions";
+export type { CaptionSettings, CaptionEntry, CaptionShowOptions, CaptionSize, CaptionDirection } from "./audio/captions";
+export { Captions, configureCaptions } from "./audio/captionsApi";
+export { mountCaptions } from "./core/screens/captionsOverlay";
+export { loadPlayerPrefs, playerPref, setPlayerPref, hasPlayerPref, onPlayerPrefs, resetPlayerPrefs, PLAYER_PREFS_SLOT } from "./core/save/playerPrefs";
+export type { MusicNodeOptions } from "./core/scene/nodes/musicNode";
+// Music: the music data, its clock and the player (a MusicNode plays one; Studio previews one).
+export { parseMusic, defaultMusic, musicSampleIds, musicPartId, MUSIC_QUANTIZE, MAX_EVENT_TRACKS, MAX_TRACK_EVENTS } from "./audio/music/musicData";
+export type {
+    MusicData, MusicStem, MusicSection, MusicTransition, MusicStinger, MusicQuantize,
+    MusicTempoChange, MusicMeterChange, MusicEventTrack, MusicTrackEvent,
+} from "./audio/music/musicData";
+export { tempoMap } from "./audio/music/tempoMap";
+export type { TempoMap, TempoSource } from "./audio/music/tempoMap";
+export { beatSeconds as musicBeatSeconds, barSeconds as musicBarSeconds, sectionStart, sectionLength, sectionNamed, firstSection, barBeatAt, transitionFor, untilBoundary, crossings as musicCrossings, trackCrossings as musicTrackCrossings, eventTrackTimes, loopRange as musicLoopRange } from "./audio/music/musicTime";
+export { MusicPlayer, MUSIC_LEAD } from "./audio/music/musicPlayer";
+export type { MusicPlayerHost, MusicSpan } from "./audio/music/musicPlayer";
+// The audio clock as heard: context time leaving the speakers, mapped onto performance.now() (input, frames).
+export { AudioClock } from "./audio/audioClock";
+export type { AudioClockContext } from "./audio/audioClock";
+export { MUSIC_CHANNEL, DIALOGUE_CHANNEL, MUSIC_EVENTS, DIALOGUE_EVENTS, eventChannelOr, fireAudioEvent } from "./audio/audioEvents";
+export type { MusicEventInfo, MusicEventName, DialogueEventInfo, DialogueEventName } from "./audio/audioEvents";
 export type { ExposureOverrides } from "./core/scene/nodes/exposureVolumeNode";
 export type { SkinnedClothData } from "./physics/cloth/skinnedClothData";
 export { parseSkinnedCloth } from "./physics/cloth/skinnedClothData";
@@ -88,6 +150,11 @@ export { WIND_PRESETS, type WindPreset } from "./core/scene/nodes/windPresets";
 export { WEATHER_PRESETS, type WeatherPreset } from "./core/scene/nodes/weatherPresets";
 export { SKY_ATMOSPHERE_PRESETS, type SkyAtmospherePreset } from "./core/scene/nodes/skyAtmospherePresets";
 export { CAMERA_RIG_PRESETS, type CameraRigPreset, type CameraRigPresetOptions } from "./core/scene/nodes/cameraRigPresets";
+export {
+    CHARACTER_BODY_2D_PRESETS, CAMERA_2D_PRESETS, BODY_2D_PRESETS,
+    type CharacterBody2DPreset, type CharacterBody2DPresetOptions, type Camera2DPreset, type Camera2DPresetOptions,
+    type Body2DPreset, type Body2DPresetOptions,
+} from "./core/scene/nodes/presets2D";
 export { CHARACTER_PRESETS, type CharacterPreset, type CharacterPresetOptions } from "./core/scene/nodes/characterPresets";
 export {
     PERCEPTION_PRESETS, FLOCKING_PRESETS, type PerceptionPreset, type FlockingPreset, type FlockingPresetOptions,
@@ -99,6 +166,7 @@ export {
 } from "./graphics/renderPresets";
 export {
     DIRECTIONAL_LIGHT_PRESETS, POINT_LIGHT_PRESETS, SPOT_LIGHT_PRESETS, AREA_LIGHT_PRESETS, lightPresetsFor,
+    POINT_LIGHT_PRESETS_2D, DIRECTIONAL_LIGHT_PRESETS_2D,
     spotEquivalentLumens, newLightOptions,
     type LightPreset, type LightPresetOptions,
 } from "./graphics/lightPresets";
@@ -108,7 +176,7 @@ export { SkyAtmosphereNode, DEFAULT_MOON_LUX } from "./core/scene/nodes/skyAtmos
 export type { SkyAtmosphereOptions } from "./core/scene/nodes/skyAtmosphereNode";
 export { SkyLightNode, DEFAULT_NIGHT_AMBIENT } from "./core/scene/nodes/skyLightNode";
 export { WindNode, WIND_DEFAULTS, type WindOptions } from "./core/scene/nodes/windNode";
-// The wind as a vector field (Ghost of Tsushima's): one function on the CPU and in chunks/windField.wgsl.
+// The wind as a vector field (Rockenbeck, 2021): one function on the CPU and in chunks/windField.wgsl.
 export {
     sampleWindField, sampleSceneWind, packWindSources, windGustAt, windVeerAt,
     createWindSample, WindFieldSnapshot, windFieldClock, advanceGustTravel,
@@ -120,23 +188,62 @@ export { OcclusionBuffer } from "./graphics/occlusion/occlusionBuffer";
 export { TerrainOccluder } from "./graphics/occlusion/terrainOccluder";
 export type { SkyLightOptions } from "./core/scene/nodes/skyLightNode";
 export { CameraNode } from "./core/scene/nodes/cameraNode";
-export { SoundNode } from "./core/scene/nodes/soundNode";
-export type { SoundMode, SoundNodeOptions, LoopMode, WhenFull, SoundPlayOptions } from "./core/scene/nodes/soundNode";
+export { SoundNode, MIN_SOUND_AREA_SIZE, RANDOM_SLICE } from "./core/scene/nodes/soundNode";
+export type { SoundMode, SoundNodeOptions, SoundAreaOptions, LoopMode, WhenFull, SoundPlayOptions } from "./core/scene/nodes/soundNode";
 // The audio stack. `AudioManager` is the registry a SoundNode resolves its sample through, and the same
 // shape as TextureManager on purpose — Studio's asset reconciler, byte store and packer are written
 // against that surface.
 export { AudioManager } from "./audio/audioManager";
 export { Sound } from "./audio/sound";
 export { EffectRack } from "./audio/effectRack";
-export { Mixer } from "./audio/buses";
+export { Mixer, tauOf } from "./audio/buses";
+export type { MeterReading } from "./audio/buses";
+export { Audio } from "./audio/audioApi";
+// Surfaces: what things are made of, for footsteps and impacts. Importing impacts installs its body hook.
 export {
-    BUS_IDS, EFFECT_KINDS, DISTANCE_MODELS, DEFAULT_SOUND_SETTINGS, DEFAULT_SPATIAL_SETTINGS,
-    defaultEffect, normalizeEffect, normalizeEffects, clampSettings, parseSoundSettings,
-    parseSpatialSettings, rackShapeOf, attenuationAt, normalizeSlices, sliceNamed,
+    surfaceLibrary, SurfaceLibrary, parseSurface, parseSoundChoice, soundChoice, surfaceSampleIds, impactLevel, stepLevel,
+    resolveSurfaceId, DEFAULT_IMPACT_MIN_SPEED, DEFAULT_IMPACT_FULL_SPEED, SURFACE_WATER_DEPTH,
+} from "./audio/surfaces";
+export type { SurfaceData, SoundChoice } from "./audio/surfaces";
+export { Surfaces, playFootstep, playImpact } from "./audio/footsteps";
+export type { FootstepOptions } from "./audio/footsteps";
+export { ImpactGate, soundImpact, IMPACT_COOLDOWN, IMPACTS_PER_FRAME } from "./audio/impacts";
+export { OneShots, ONE_SHOTS_PER_SAMPLE, ONE_SHOT_SPATIAL } from "./audio/oneShots";
+export type { OneShotOptions } from "./audio/oneShots";
+export {
+    BUS_IDS, BUS_ID_PATTERN, EFFECT_KINDS, EFFECT_ID_PATTERN, EQ_GAIN_LIMIT, DISTANCE_MODELS, DEFAULT_SOUND_SETTINGS,
+    DEFAULT_SPATIAL_SETTINGS, defaultEffect, normalizeEffect, normalizeEffects, clampSettings, parseSoundSettings,
+    parseSpatialSettings, rackShapeOf, attenuationAt, normalizeSlices, sliceNamed, isBusId,
 } from "./audio/soundSettings";
 export type {
-    BusId, SoundEffect, EffectKind, SoundSettings, SpatialSettings, DistanceModel, FilterKind, Oversample, SoundSlice,
+    BusId, BuiltinBusId, SoundEffect, EffectKind, SoundSettings, SpatialSettings, DistanceModel, FilterKind, Oversample,
+    SoundSlice,
 } from "./audio/soundSettings";
+// The project's mixer as data (mixerConfig.ts), its graph (mixerGraph.ts), and the project's audio settings file.
+export {
+    defaultMixerConfig, parseMixerConfig, defaultBus, defaultBusName, isBuiltinBus, withEffectIds, dbToGain, gainToDb,
+    busOf, chainOf, downstreamOf, soloMuted, mixerShapeOf, mixerParamValues, VOLUME_MIN_DB, VOLUME_MAX_DB,
+    ENVIRONMENT_BUS, routeOf as mixerRouteOf,
+} from "./audio/mixerConfig";
+export type { MixerConfig, BusConfig, BusSend, BusKind, BusRole, DuckRule, SnapshotConfig, SnapshotValue } from "./audio/mixerConfig";
+export { MixerGraph, moveParam, DEZIPPER_TAU } from "./audio/mixerGraph";
+export {
+    defaultAudioProjectSettings, parseAudioProjectSettings, isDefaultAudioProjectSettings, DEFAULT_SPATIAL_BUDGET,
+} from "./audio/audioProjectSettings";
+export type { AudioProjectSettings, SpatialBudget } from "./audio/audioProjectSettings";
+export { buildImpulse, seededRandom } from "./audio/impulse";
+export { Ducker, duckEnvelope } from "./audio/ducking";
+export {
+    REVERB_PRESETS, ENVIRONMENT_NONE, ENVIRONMENT_SILENT, reverbPreset, parseEnvironmentParams, parseEnvironmentSetting,
+    environmentOf, blendEnvironments, decayStep, stepDecay,
+} from "./audio/reverbPresets";
+export type { EnvironmentParams, EnvironmentSetting, ReverbPreset } from "./audio/reverbPresets";
+export { Environment } from "./audio/environment";
+export { SnapshotMixer, blendValue, weightedValue } from "./audio/snapshots";
+export {
+    EFFECT_LABELS, EFFECT_PARAMS, biquadCoefficients, biquadGainDb, effectResponseDb, compressorOutputDb,
+} from "./audio/effectParams";
+export type { EffectParamSpec, BiquadType } from "./audio/effectParams";
 export { SpriteNode } from "./core/scene/nodes/spriteNode";
 export { AnimatedSpriteNode } from "./core/scene/nodes/animatedSpriteNode";
 export type { SpriteFrameSource } from "./core/scene/nodes/animatedSpriteNode";
@@ -210,7 +317,8 @@ export type { NavAgent2D, Follow2DState, Follow2DOut, LegResult } from "./ai/nav
 export { HistoryManager } from "./core/history";
 export type { HistoryEntry, HistoryOptions } from "./core/history";
 export { Mesh } from "./graphics/mesh";
-export { applyUvMapping, uvConfigOf, applyWind, windConfigOf, applyInteraction, interactionConfigOf, type InteractionConfig, applyFoliageSurface, foliageSurfaceOf, foliageSurfaceJson, FOLIAGE_STARTER, isFoliageMaterial, setFoliage, type FoliageSurfaceConfig, emissiveExposureWeightOf, setEmissiveExposureWeight, type WindConfig } from "./graphics/material";
+export { applyUvMapping, uvConfigOf, applyWind, windConfigOf, applyInteraction, interactionConfigOf, type InteractionConfig, applyFoliageSurface, foliageSurfaceOf, foliageSurfaceJson, FOLIAGE_STARTER, isFoliageMaterial, setFoliage, type FoliageSurfaceConfig, emissiveExposureWeightOf, setEmissiveExposureWeight, type WindConfig, setMaterialExtra, applyMaterialExtras } from "./graphics/material";
+export { EXTRAS, EXTRA_BITS, LIGHTING_EXTRAS_MASK, TRANSPARENCY_EXTRAS_MASK, extraSpec, extrasFor, extraFieldsFor, extrasShadingOf, extrasMaskOf, activeExtrasMask, isExtraOn, isExtraActive, hasExtras, hasLightingExtras, dissolves, refracts, refractionBlurs, drawsBackFacesFirst, applyExtra, extraValues, applyExtraPreset, extrasJson, parseExtras, extraPropertyKeys, extrasOfGltfExtensions, type ExtraId, type ExtraGroup, type ExtraSpec, type ExtraField, type ExtraFieldKind, type ExtraValue, type ExtrasShading } from "./graphics/materialExtras";
 export type { UvConfig, UvProjection, UvSpace } from "./graphics/material";
 export { Material, TerrainMaterial, CustomMaterial, WaterMaterial, FOLIAGE_DENSITY_UNIT, DEFAULT_FOLIAGE_DENSITY, FOLIAGE_ORIENTATIONS, migrateFoliageRule, foliageRuleKey, newTerrainSlotId, legacyHeightBlendToRule, setTerrainSurfaceFrom, shallowCloneTerrainMaterial, terrainFoliageRules, allTerrainFoliageRules, type TerrainFoliageScope } from "./graphics/material";
 export { DEFAULT_WATER_LOOK, WATER_LOOK_PRESETS, normaliseWaterLook, type WaterLook, type WaterLookPreset } from "./water/waterLook";
@@ -229,7 +337,7 @@ export type { TextureConfig, WrapMode } from "./graphics/texture";
 // Merging an importer's per-material sub-meshes into one mesh with one submesh per material.
 export { mergeModels, mergeBlocker } from "./graphics/modelMerge";
 export type { MergePart } from "./graphics/modelMerge";
-export { extractSubmesh, withoutSubmesh, compactRanges, drawRanges } from "./graphics/modelSplit";
+export { extractSubmesh, withoutSubmesh, extractSubmeshes, withoutSubmeshes, compactRanges, drawRanges, rangeBounds } from "./graphics/modelSplit";
 export type { CompactedRanges } from "./graphics/modelSplit";
 // The action-mapping input system. `inputSources` is the device vocabulary a binding names, `actionMap`
 // the serializable model plus its tolerant readers, and the rest the pure math the resolver runs on —
@@ -269,13 +377,15 @@ export { createDeviceSnapshot, createResolveState, resolveFrame } from "./input/
 export { DeviceSampler, hasTouchScreen } from "./input/deviceSampler";
 export { isTextEntryEvent, isTextEntryTarget } from "./input/textEntry";
 export { GamepadSampler } from "./input/gamepadSampler";
-export { InputSystem } from "./input/inputSystem";
-export type { ActionListener, RebindFilter, Unsubscribe } from "./input/inputSystem";
+export { InputSystem, bindingFamily } from "./input/inputSystem";
+export type { ActionListener, BindingSlot, RebindFilter, Unsubscribe } from "./input/inputSystem";
 export { Input } from "./input/inputApi";
 export type { MouseApi, MousePickOptions, MousePhysicsPickOptions } from "./input/mouseApi";
 export type {
-    ActionChange, DeviceSnapshot, GamepadReading, PointerReading, ResolveResult, ResolveState,
+    ActionChange, DeviceSnapshot, GamepadReading, InputEdge, InputPress, PointerReading, ResolveResult, ResolveState,
 } from "./input/resolveActions";
+export { eventTime } from "./input/deviceSampler";
+export type { VirtualEdge } from "./input/virtualControls";
 export { TextureManager } from "./graphics/systems/textureManager";
 // Channel packing: metallic/roughness/occlusion (and specular/reflectivity) source maps combined into
 // one texture before the shaders sample them. `isDerivedTextureId` identifies the results, which are
@@ -287,7 +397,7 @@ export type { TriggerOptions, TriggerContact } from "./physics/body";
 export type { TriggerOverlap } from "./physics/triggerOverlaps";
 export { Ragdoll, RAGDOLL_DEFAULTS } from "./physics/ragdoll";
 export type { RagdollOptions, RagdollPartInfo, RagdollRegion, RagdollPartHit } from "./physics/ragdoll";
-// Reactions: reactive (powered) ragdolls, Euphoria-style (physics/reactive/).
+// Reactions: reactive (powered) ragdolls (physics/reactive/).
 export { ReactionController } from "./physics/reactive/reactionController";
 export type { ReactionHit, ReactionEventInfo, ModelReactionConfig, ReactionState, ReactionWound, HitZone } from "./physics/reactive/reactionController";
 export { REACTION_VALUES } from "./animation/reactionLink";
@@ -310,10 +420,12 @@ export {
 export type {
     RagdollProfile, RagdollPart, RagdollJoint, RagdollShape, RagdollJointType, RagdollLayout, RagdollLayoutPart,
 } from "./physics/ragdollProfile";
-export { Model, serializeGeometry } from "./graphics/model";
+export { Model, serializeGeometry, parseGeometry, submeshOfTriangle } from "./graphics/model";
 export type { Submesh } from "./graphics/model";
-export { AnimatedModel } from "./animation/animatedModel";
-export type { Skin, SkinSocket, Joint, Animation, AnimationSampler, AnimationChannel } from "./animation/animatedModel";
+export type { SelectedPart } from "./graphics/render/editorOverlays";
+export { AnimatedModel, morphOnlySkin, morphOnlyJoints, parseMorphDefaults, MORPH_ONLY_NODE } from "./animation/animatedModel";
+export type { Skin, SkinSocket, Joint, Animation, AnimationSampler, AnimationChannel, AnimationCurve } from "./animation/animatedModel";
+export * from "./animation/morphTargets";
 export { socketNames, socketJoint, socketModelMatrix, socketOffsetMatrix, IMPLICIT_SOCKETS } from "./animation/sockets";
 export { resolveSocketOwner } from "./core/scene/socketFollow";
 export { remapAnimationToSkin, buildBoneMapping, applyManualMapping, mappingReport, retargetAnimation, retargetSegments, describeRetarget, humanoidRigOf } from "./animation/animationRetarget";
@@ -396,7 +508,7 @@ export type {
 export { Sprite, gridTileset, legacySheetTileset, remapLegacyFrame, isInlineTilesetId, INLINE_TILESET_PREFIX } from "./graphics/sprite";
 export type { SpriteOptions, SpriteSide, SpriteBlend } from "./graphics/sprite";
 export { DirectionalLight, PointLight, Spotlight, AreaLight, AREA_LIGHT_SHAPES, DEFAULT_AREA_LUMENS, DEFAULT_AREA_WIDTH,
-         DEFAULT_AREA_HEIGHT, MIN_AREA_LIGHT_SIZE, LIGHT_UNIT, REFERENCE_ILLUMINANCE, DEFAULT_DIRECTIONAL_LUX,
+         DEFAULT_AREA_HEIGHT, MIN_AREA_LIGHT_SIZE, LIGHT_UNIT, REFERENCE_ILLUMINANCE, FLAT_2D_LIGHT_SCALE, FLAT_2D_LIGHT_EV100, DEFAULT_DIRECTIONAL_LUX,
          DEFAULT_LUMENS, DEFAULT_RANGE, DEFAULT_SOURCE_RADIUS, DEFAULT_ANGULAR_RADIUS,
          DEFAULT_SCENE_AMBIENT_LUX, MAX_LIGHTS, legacyRange,
          distanceAttenuation, legacyAmbientFromSceneJson, exposureCurveStops } from "./graphics/lighting";
@@ -417,6 +529,10 @@ export type { CameraProbeLayers } from "./physics/cameraRayFilter";
 export { migrateCameraLayersTree, legacyFoliageCollisionLayer } from "./core/scene/nodes/cameraLayersLegacy";
 export type { CameraLayersMigration } from "./core/scene/nodes/cameraLayersLegacy";
 export type { ColliderPart, PartShape, ConvexHull, ColliderGeometry, ColliderDesc, ShapeDesc, JointHandle, PhysicsBackendKind } from "./physics/pal/types";
+export type { JointFrame, JointSpring, JointMotor, JointAxis, JointAxisMode, JointKind, JointDescV2, JointDescCommon } from "./physics/pal/types";
+export { JointAxisIndex } from "./physics/pal/types";
+export { PhysicsJoint } from "./physics/joint";
+export type { PhysicsJointSpec } from "./physics/joint";
 export { PHYSICS_BACKENDS, DEFAULT_PHYSICS_BACKEND, FALLBACK_PHYSICS_BACKEND, resolvePhysicsBackendRequest } from "./physics/pal/backendSelect";
 export type { PhysicsBackendRequest } from "./physics/pal/backendSelect";
 export { describePhysicsCapabilities } from "./physics/pal/capabilities";
@@ -442,7 +558,7 @@ export { programModules } from "./graphics/render/programs";
 export { installShaderLibrary, shadersAreLibraryHandles } from "./graphics/shaderLibrary";
 // The optional features' registry: a published game's player installs the ones it was built with.
 export {
-    installFeature, installFeatures, restrictFeatures, setAbsentFeatureNames, isFeatureInstalled, featureApiNames,
+    installFeature, installFeatures, restrictFeatures, setAbsentFeatureNames, isFeatureInstalled, featureApiNames, featureFactory,
     type FeatureModule, type FeatureRegistrar,
 } from "./core/features/registry";
 export type { ShaderLibrary, ShaderLibraryEntry, ShaderModuleData } from "./graphics/shaderLibrary";
@@ -472,6 +588,8 @@ export { TERRAIN_LAYER_TEXTURE_SIZES, DEFAULT_TERRAIN_LAYER_TEXTURE_SIZE } from 
 // Where a plant's collider sits on it: shared with the navmesh bake (AI), so it stays with the engine.
 export { foliageColliderPose } from "./terrain/foliageColliderPose";
 export { Tileset, MAX_TILESET_OVERDRIVE } from "./graphics/tilemap/tileset";
+export { generateNormalMap, DEFAULT_NORMAL_MAP_OPTIONS } from "./graphics/tilemap/normalMapGen";
+export type { NormalMapOptions } from "./graphics/tilemap/normalMapGen";
 export type { TilesetConfig, TileMeta, TileAnimation, TerrainSet, VariantSet, WangKind } from "./graphics/tilemap/tileset";
 export { Raycaster } from "./core/raycaster";
 export type { Ray, RaycastHit } from "./core/raycaster";
@@ -499,6 +617,7 @@ export {
     SOUNDS_GROUP, ownedSoundsGroup,
     Color, ColorAlpha, Vec2, Vec3, Vec4, CollisionLayer, CollisionMask,
     ClipName, SoundName, SocketName, TemplateName, NodeName, TriggerName, SpriteClipName, ActionName, SceneName, LayerName, ParamName, SliceName,
+    SurfaceName,
 } from "./core/scripting/fieldTypes";
 export type { ProjectTriggers, ProjectActions } from "./core/scripting/fieldTypes";
 export {
@@ -521,7 +640,7 @@ export { GameEvents } from "./core/scripting/scriptEvents";
 // The event system (src/core/events, docs/scripting/events.md): channels on a hub, sync / async / deferred, events at nodes.
 export {
     Events, EventChannel, CleoEvent, Emitter, Subject, ValueSubject, ChannelEmitter,
-    DEFAULT_CHANNEL, ANIMATION_CHANNEL, ENGINE_CHANNEL, getChannel, allChannels, splitEventName, flushAllChannels,
+    DEFAULT_CHANNEL, ANIMATION_CHANNEL, ENGINE_CHANNEL, UI_CHANNEL, getChannel, allChannels, splitEventName, flushAllChannels,
     resetScriptChannels, hasScriptListeners, sendEvent, receiveRemoteEvent, setEventTransportResolver, setEventErrorReporter,
     addTargetListener, removeTargetListener, hasTargetListener, dispatchAt,
 } from "./core/events";

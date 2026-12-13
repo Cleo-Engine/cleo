@@ -1,0 +1,44 @@
+{
+  "id": "cleo.shooter-core",
+  "version": "1.0.2",
+  "name": "Shooter Core",
+  "summary": "The kit Cleo's shooters share: a Weapon base class, a rifle and a pistol, effects, a target dummy, a HUD and a game manager.",
+  "category": "kit",
+  "tags": ["kit", "shooter", "weapon", "gun", "target", "hud"],
+  "author": { "name": "Cleo", "url": "https://cleoengine.com" },
+  "license": {
+    "id": "CC0-1.0", "name": "CC0 1.0 Universal", "url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "attributionRequired": false, "commercialUse": true
+  },
+  "folder": "Shooter Core",
+  "minStudio": "1.2.3",
+  "order": 51,
+  "docsPage": "prefabs/shooter-core",
+  "entries": [
+    { "template": "Target Dummy", "label": "Target Dummy", "summary": "Something to shoot: it falls back and stands up again.", "placement": "copy", "primary": true },
+    { "template": "Shooter Game Manager", "label": "Shooter Game Manager", "summary": "Respawns the player and counts what it knocks down.", "placement": "copy" },
+    { "template": "Rifle", "label": "Rifle", "placement": "copy" },
+    { "template": "Pistol", "label": "Pistol", "placement": "copy" },
+    { "template": "Shooter HUD", "label": "Shooter HUD", "placement": "copy" }
+  ],
+  "include": ["/Prefabs/Shooter Core"],
+  "actions": ["Fire", "Aim", "Reload", "Switch Weapon"],
+  "controls": [
+    { "action": "Fire", "does": "Shoot" },
+    { "action": "Aim", "does": "Aim down the sights, or over the shoulder" },
+    { "action": "Reload", "does": "Reload the weapon in hand" },
+    { "action": "Switch Weapon", "does": "The next weapon" }
+  ],
+  "credits": [
+    {
+      "id": "kenney-blaster-kit", "title": "Blaster Kit",
+      "authors": [{ "name": "Kenney", "url": "https://kenney.nl" }],
+      "license": {
+        "id": "CC0-1.0", "name": "CC0 1.0 Universal", "url": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "attributionRequired": false, "commercialUse": true
+      },
+      "url": "https://kenney.nl/assets/blaster-kit",
+      "assets": ["/Prefabs/Shooter Core/Models"]
+    }
+  ]
+}

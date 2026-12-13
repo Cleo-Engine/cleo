@@ -8,12 +8,15 @@ interface Request {
   job: ProjectJob;
 }
 
+// A job's progress goes back as { id, progress } messages before its reply (workerClient.ts).
+
+
 const ctx: any = self;
 
 ctx.onmessage = async (event: MessageEvent<Request>) => {
   const { id, job } = event.data;
   try {
-    const { result, transfer } = await runJob(job);
+    const { result, transfer } = await runJob(job, detail => ctx.postMessage({ id, progress: detail }));
     ctx.postMessage({ id, ok: true, result }, transfer);
   } catch (e: any) {
     ctx.postMessage({ id, ok: false, error: String(e?.message ?? e) });

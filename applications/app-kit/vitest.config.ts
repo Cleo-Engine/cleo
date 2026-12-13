@@ -17,12 +17,18 @@ export default mergeConfig(engineConfig, defineConfig({
             // with their tests from Studio's list.
             include: [
                 'src/feedback/dialogStore.ts',
+                'src/feedback/jobCard.ts',
                 'src/feedback/loadQueue.ts',
+                'src/feedback/pixelBuild.ts',
                 'src/feedback/toastStore.ts',
+                'src/engine/cursorZoom.ts',
+                'src/engine/scaleBarMath.ts',
                 'src/gizmo/gizmoDrag.ts',
                 'src/gizmo/gizmoHandles.ts',
                 'src/gizmo/gizmoPick.ts',
                 'src/gizmo/gizmoMath.ts',
+                'src/layout/dockDrops.ts',
+                'src/layout/optionsDockModel.ts',
                 'src/timeline/timelineMath.ts',
             ],
             thresholds: { statements: 90, functions: 90, lines: 90, branches: 78, perFile: false },

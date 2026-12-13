@@ -1,10 +1,16 @@
 import type { Collider, ColliderDesc as RColliderDesc, EventQueue, ImpulseJoint, RigidBody, World } from '@dimforge/rapier3d-compat';
 import type { PhysicsCapabilities } from '../capabilities';
-import { PhysicsEventKind } from '../types';
+import { PhysicsEventKind, isJointV2 } from '../types';
 import type {
-    BodyDesc, BodyHandle, BodyPin, BodyType, ColliderDesc, ColliderPart, JointDesc, JointDrive, JointHandle, MassProperties, Out,
+    BodyDesc, BodyHandle, BodyPin, BodyType, ColliderDesc, ColliderPart, JointDesc, JointDrive, JointHandle, JointMotor, MassProperties, Out,
     RayHit, RayOptions, ShapeDesc, StepProfile, V3,
 } from '../types';
+import { normalizeJoint, type JointRecordV2 } from '../joint/jointDesc';
+import { JOINT_BROKEN, JOINT_STATE_SIZE, JS_POSITION, JointState, checkBreak, writeLoads } from '../joint/jointState';
+import { measureJoint } from '../joint/jointMeasure';
+import { jointAxisMasses, sizeJointSprings } from '../joint/jointMass';
+import type { ReplicaJoints } from '../joint/jointCopy';
+import { buildJointV2, hasSoftLimits, setHeld, setMotor, softStep } from './rapierJoints';
 import { DriveSolver } from '../drive/driveSolver';
 import { driveRecord } from '../drive/driveRecords';
 import type { DescribedWorld } from '../copy/describedWorld';
@@ -14,6 +20,7 @@ import { rapier } from './load';
 import { RapierVehicle } from './rapierVehicle';
 import { copyState, landState, type VehicleEntry } from '../vehicle/vehicleCopy';
 import { normalizeVehicle, type NormalizedVehicle, type VehicleDesc, type VehicleHandle, type VehicleInput, type VehicleRecord } from '../vehicle/vehicleDesc';
+import { JointedVehicle, type JointedWheels } from '../vehicle/jointedVehicle';
 
 // The Rapier backend (@dimforge/rapier3d-compat, see docs/reference/physics-backends.md for what its spike
 // found). Every layer convention holds as on cannon:
@@ -30,6 +37,10 @@ import { normalizeVehicle, type NormalizedVehicle, type VehicleDesc, type Vehicl
 const DEFAULT_FRICTION = 0.3;
 const DEFAULT_RESTITUTION = 0;
 const LAYER_BITS = 0xFFFF;
+/** Rapier turns a body by at most π/4 a step: a jointed body is kept below this much (radians a step). */
+const SPIN_PER_STEP = 0.6;
+/** The most Rapier steps one substep is cut into for a fast-spinning jointed body (4: 140 rad/s at 60 Hz). */
+const MAX_SPIN_SPLIT = 4;
 
 export const RAPIER_CAPABILITIES: PhysicsCapabilities = {
     backend: 'rapier',
@@ -38,6 +49,9 @@ export const RAPIER_CAPABILITIES: PhysicsCapabilities = {
     fractionalAxisFactors: false,
     jointMaxForce: false,
     coneLimit: 'approximate',
+    jointKinds: ['fixed', 'ball', 'hinge', 'coneTwist', 'sixDof', 'distance'],
+    // rapier.js reads back no joint impulse: estimated from the bodies' momentum (RapierWorld._estimateLoads).
+    jointForces: 'estimated',
     manualSleep: true,
     profilePhases: ['broadphase', 'narrowphase', 'solve'],
     threadable: true,
@@ -67,13 +81,24 @@ function dampingRate(d: number): number {
  * bodies' poses are then: the frames a fixed or cone-twist joint measured from the poses it was made in are
  * kept, not measured again.
  */
-export type RapierJointRecord = { a: BodyHandle; b: BodyHandle; collideConnected: boolean; iterations?: number } & (
+export type RapierJointRecord = ({ a: BodyHandle; b: BodyHandle; collideConnected: boolean; iterations?: number } & (
     /** A's origin and frame, seen from B. */
     | { kind: 'fixed'; anchorB: number[]; frameB: number[] }
     | { kind: 'ball'; anchorA: number[]; anchorB: number[] }
     | { kind: 'hinge'; anchorA: number[]; anchorB: number[]; axisA: number[]; axisB: number[] }
     | { kind: 'cone'; anchorA: number[]; anchorB: number[]; frameA: number[]; frameB: number[]; twist: number; cone: number }
-);
+))
+    /** A general joint (JointDescV2): B null for one to the world. */
+    | { kind: 'v2'; a: BodyHandle; b: BodyHandle | null; collideConnected: boolean; iterations?: number; v2: JointRecordV2 };
+
+/** A general joint's runtime here: its state, and which bound each soft limit pulls to (rapierJoints.softStep). */
+interface RapierV2 {
+    state: JointState;
+    pulling: number[];
+    soft: boolean;
+    /** The impulse on A [3] and the angular impulse [3] the last estimate found (_estimateLoads). */
+    impulse: number[];
+}
 
 interface Entry {
     readonly handle: BodyHandle;
@@ -104,7 +129,7 @@ interface Entry {
     written: number[] | null;
 }
 
-export class RapierWorld implements DescribedWorld<RapierJointRecord> {
+export class RapierWorld implements DescribedWorld<RapierJointRecord>, ReplicaJoints {
     public readonly backend = 'rapier' as const;
     public readonly capabilities = RAPIER_CAPABILITIES;
     public onPreSubstep: ((dt: number) => void) | null = null;
@@ -123,9 +148,15 @@ export class RapierWorld implements DescribedWorld<RapierJointRecord> {
     private _bodyList: BodyHandle[] | null = null;
     /** Rapier collider handle → the body handle it belongs to. */
     private readonly _owner = new Map<number, BodyHandle>();
-    private readonly _joints = new Map<number, { joint: ImpulseJoint; record: RapierJointRecord }>();
+    /** Joints; a general joint's `joint` is null while it holds nothing (off, broken, a body disabled). */
+    private readonly _joints = new Map<number, { joint: ImpulseJoint | null; record: RapierJointRecord; v2?: RapierV2 }>();
+    /** What a joint to the world is joined to: a fixed body without colliders, made with the world. */
+    private _anchor: RigidBody;
+    /** Measured joints' bodies' velocities and applied forces before the step (_estimateLoads). */
+    private readonly _before = new Map<Entry, number[]>();
+    private readonly _state = new Array(JOINT_STATE_SIZE).fill(0);
     public readonly drives = new DriveSolver();
-    private readonly _vehicles = new Map<number, VehicleEntry<RapierVehicle>>();
+    private readonly _vehicles = new Map<number, VehicleEntry<RapierVehicle | JointedVehicle>>();
     private _nextVehicle = 1;
     /** Queued events: [kind, a, b] per event. */
     private _events: number[] = [];
@@ -151,6 +182,7 @@ export class RapierWorld implements DescribedWorld<RapierJointRecord> {
         const R = rapier();
         this._raw = new R.World({ x: gravity[0], y: gravity[1], z: gravity[2] });
         this._queue = new R.EventQueue(true);
+        this._anchor = this._raw.createRigidBody(R.RigidBodyDesc.fixed());
     }
 
     /** The Rapier world, for this backend's own worker copy. */
@@ -228,6 +260,8 @@ export class RapierWorld implements DescribedWorld<RapierJointRecord> {
         e.body.setEnabled(enabled);
         if (enabled) { this._order.push(h); this._bodyList = null; }
         else { this._removeFromOrder(h); this._forget(h); }
+        // A general joint on a body out of the world holds nothing until it is back.
+        for (const j of this._joints.values()) if (j.v2 && (j.record.a === h || j.record.b === h)) this._syncV2(j);
         this._dirty = true;
     }
 
@@ -372,6 +406,16 @@ export class RapierWorld implements DescribedWorld<RapierJointRecord> {
     // ---- joints ----
 
     public createJoint(desc: JointDesc): JointHandle {
+        if (isJointV2(desc)) {
+            this._entry(desc.a);
+            if (desc.b !== null) this._entry(desc.b);
+            const iterations = desc.iterations && desc.iterations > 0 ? Math.round(desc.iterations) : undefined;
+            const v2 = normalizeJoint(desc);
+            sizeJointSprings(v2, jointAxisMasses(this, v2, desc.a, desc.b));
+            return this.createJointFromRecord({
+                kind: 'v2', a: desc.a, b: desc.b, collideConnected: !!desc.collideConnected, ...(iterations ? { iterations } : {}), v2,
+            });
+        }
         const a = this._entry(desc.a).body, b = this._entry(desc.b).body;
         const v = (x: V3) => [x[0], x[1], x[2]];
         const collideConnected = !!desc.collideConnected;
@@ -415,6 +459,14 @@ export class RapierWorld implements DescribedWorld<RapierJointRecord> {
 
     /** Build a joint from its record (createJoint's, or a copy's with its own body handles). */
     public createJointFromRecord(record: RapierJointRecord): JointHandle {
+        if (record.kind === 'v2') {
+            const state = new JointState(record.v2, record.a, record.b, record.collideConnected);
+            const entry = { joint: null, record, v2: { state, pulling: [0, 0, 0, 0, 0, 0], soft: hasSoftLimits(record.v2), impulse: [0, 0, 0, 0, 0, 0] } };
+            const id = this._nextJoint++;
+            this._joints.set(id, entry);
+            this._syncV2(entry);
+            return id as JointHandle;
+        }
         const R = rapier();
         const a = this._entry(record.a).body, b = this._entry(record.b).body;
         const v = (x: number[]) => ({ x: x[0], y: x[1], z: x[2] });
@@ -443,10 +495,7 @@ export class RapierWorld implements DescribedWorld<RapierJointRecord> {
         }
         joint.setContactsEnabled(record.collideConnected);
         // Its bodies solved with more iterations than the world's (the most any of their joints asks).
-        if (record.iterations) {
-            const extra = Math.max(0, record.iterations - this._raw.numSolverIterations);
-            for (const body of [a, b]) if (body.additionalSolverIterations() < extra) body.setAdditionalSolverIterations(extra);
-        }
+        this._iterate(record.iterations, [a, b]);
         const id = this._nextJoint++;
         this._joints.set(id, { joint, record });
         return id as JointHandle;
@@ -455,16 +504,235 @@ export class RapierWorld implements DescribedWorld<RapierJointRecord> {
     public destroyJoint(j: JointHandle): void {
         const entry = this._joints.get(j);
         if (!entry) return;
-        if (entry.joint.isValid()) this._raw.removeImpulseJoint(entry.joint, true);
+        if (entry.joint?.isValid()) this._raw.removeImpulseJoint(entry.joint, true);
         this._joints.delete(j);
         this.drives.setDrive(j, null, null);
     }
+
+    /** Its bodies solved with more iterations than the world's (the most any of their joints asks). */
+    private _iterate(iterations: number | undefined, bodies: RigidBody[]): void {
+        if (!iterations) return;
+        const extra = Math.max(0, iterations - this._raw.numSolverIterations);
+        for (const body of bodies) if (body.additionalSolverIterations() < extra) body.setAdditionalSolverIterations(extra);
+    }
+
+    // ---- general joints ----
+
+    /** Make or drop a general joint's Rapier joint as it should be now: there while on, unbroken, both bodies in. */
+    private _syncV2(entry: { joint: ImpulseJoint | null; record: RapierJointRecord; v2?: RapierV2 }): void {
+        const v2 = entry.v2!, record = entry.record, s = v2.state;
+        const a = this._entries.get(record.a), b = record.b === null ? null : this._entries.get(record.b);
+        const want = s.active && !!a?.enabled && (record.b === null || !!b?.enabled);
+        if (want && !entry.joint) {
+            const body1 = b ? b.body : this._anchor;
+            entry.joint = buildJointV2(rapier(), this._raw, body1, a!.body, s.record, s);
+            this._iterate(record.iterations, b ? [a!.body, b.body] : [a!.body]);
+            v2.pulling.fill(0);
+        } else if (!want && entry.joint) {
+            if (entry.joint.isValid()) this._raw.removeImpulseJoint(entry.joint, true);
+            entry.joint = null;
+            s.force = s.torque = 0;
+        }
+    }
+
+    private _v2(j: JointHandle): { joint: ImpulseJoint | null; record: RapierJointRecord; v2?: RapierV2 } | undefined {
+        const entry = this._joints.get(j);
+        return entry?.v2 ? entry : undefined;
+    }
+
+    public setJointEnabled(j: JointHandle, enabled: boolean): void {
+        const entry = this._v2(j);
+        if (entry && entry.v2!.state.setEnabled(enabled)) this._syncV2(entry);
+    }
+
+    public setJointMotor(j: JointHandle, axis: number, motor: JointMotor): void {
+        const entry = this._v2(j), v2 = entry?.v2;
+        if (!entry || !v2 || !v2.state.setMotor(axis, motor)) return;
+        // A soft limit pulling the axis back keeps it until the axis is inside again.
+        if (entry.joint && !v2.pulling[axis]) setMotor(entry.joint, axis, v2.state.motors[axis], v2.state.record.axes[axis].friction);
+        this._wake(entry);
+    }
+
+    public setJointOffset(j: JointHandle, axis: number, value: number): void {
+        const entry = this._v2(j), v2 = entry?.v2;
+        if (!entry || !v2 || !v2.state.setOffset(axis, value)) return;
+        if (entry.joint) setHeld(entry.joint, v2.state.record, v2.state.offsets);
+        this._wake(entry);
+    }
+
+    private _wake(entry: { record: RapierJointRecord }): void {
+        const a = this._entries.get(entry.record.a);
+        if (a?.enabled && a.type === 'dynamic' && a.body.isSleeping()) a.body.wakeUp();
+    }
+
+    public readJoint(j: JointHandle, out: Out): void {
+        const entry = this._v2(j);
+        if (!entry) throw new Error(`physics: no general joint ${j} in this world`);
+        const s = entry.v2!.state;
+        measureJoint(this, s.record, s.a, s.b, s.offsets, out);
+        writeLoads(s, out);
+    }
+
+    public *jointStates(): IterableIterator<[number, JointState]> {
+        for (const [id, j] of this._joints) if (j.v2) yield [id, j.v2.state];
+    }
+
+    public landJoint(j: JointHandle, flags: number, force: number, torque: number): void {
+        const entry = this._v2(j);
+        if (!entry) return;
+        const s = entry.v2!.state;
+        s.force = force;
+        s.torque = torque;
+        s.landed = true;
+        if (flags & JOINT_BROKEN && !s.broken) { s.broken = true; s.version++; this._syncV2(entry); }
+    }
+
+    public breakJoint(j: JointHandle): void {
+        const entry = this._v2(j);
+        if (!entry || entry.v2!.state.broken) return;
+        entry.v2!.state.broken = true;
+        this._syncV2(entry);
+    }
+
+    /** Before a substep: soft limits pull back what passed them; measured joints' bodies are noted as they move now. */
+    private _beforeStepJoints(): void {
+        this._before.clear();
+        for (const entry of this._joints.values()) {
+            const v2 = entry.v2;
+            if (!v2 || !entry.joint) continue;
+            if (v2.soft) {
+                measureJoint(this, v2.state.record, v2.state.a, v2.state.b, v2.state.offsets, this._state);
+                softStep(entry.joint, v2.state.record, v2.state, this._state.slice(JS_POSITION, JS_POSITION + 6), v2.pulling);
+            }
+            if (!v2.state.record.report) continue;
+            for (const h of [entry.record.a, entry.record.b]) {
+                const e = h === null ? undefined : this._entries.get(h);
+                if (!e || e.type !== 'dynamic' || this._before.has(e)) continue;
+                const v = e.body.linvel(), w = e.body.angvel(), f = e.body.userForce(), t = e.body.userTorque();
+                this._before.set(e, [v.x, v.y, v.z, w.x, w.y, w.z, f.x, f.y, f.z, t.x, t.y, t.z]);
+            }
+        }
+    }
+
+    /** After a substep: each measured joint's loads (estimated), and the ones they break. */
+    private _afterStepJoints(dt: number): void {
+        if (!(dt > 0)) return;
+        // Leaf joints first: a body with one joint and no other gives that joint's load exactly; a joint whose bodies
+        // carry others takes off what those were found to push with.
+        const joints: { entry: { joint: ImpulseJoint | null; record: RapierJointRecord; v2?: RapierV2 }; on: Entry; count: number }[] = [];
+        const count = new Map<number, number>();
+        for (const entry of this._joints.values()) {
+            if (!entry.joint) continue;
+            count.set(entry.record.a, (count.get(entry.record.a) ?? 0) + 1);
+            if (entry.record.b !== null) count.set(entry.record.b, (count.get(entry.record.b) ?? 0) + 1);
+        }
+        for (const entry of this._joints.values()) {
+            const v2 = entry.v2;
+            if (!v2) continue;
+            v2.state.landed = false;
+            if (!entry.joint || !v2.state.record.report) { v2.state.force = v2.state.torque = 0; continue; }
+            const a = this._entries.get(entry.record.a), b = entry.record.b === null ? undefined : this._entries.get(entry.record.b);
+            const ca = a?.type === 'dynamic' ? count.get(entry.record.a) ?? 0 : Infinity;
+            const cb = b?.type === 'dynamic' ? count.get(entry.record.b!) ?? 0 : Infinity;
+            const on = ca <= cb ? a : b;
+            if (!on || !Number.isFinite(Math.min(ca, cb))) { v2.state.force = v2.state.torque = 0; continue; }
+            joints.push({ entry, on, count: Math.min(ca, cb) });
+        }
+        joints.sort((x, y) => x.count - y.count);
+        const done = new Set<RapierV2>();
+        for (const { entry, on } of joints) {
+            const v2 = entry.v2!;
+            this._estimateLoads(entry.record, v2, on, dt, done);
+            done.add(v2);
+            if (checkBreak(v2.state)) this._syncV2(entry);
+        }
+    }
+
+    /**
+     * One joint's load from one of its bodies (`on`): what moved it over the substep that gravity, the forces applied
+     * to it, its contacts and its other joints (those already estimated) do not account for. Smoothed over substeps.
+     */
+    private _estimateLoads(record: RapierJointRecord, v2: RapierV2, on: Entry, dt: number, done: Set<RapierV2>): void {
+        const before = this._before.get(on);
+        if (!before) return;
+        const body = on.body, m = body.mass(), g = this._raw.gravity;
+        const v = body.linvel(), w = body.angvel(), com = body.worldCom();
+        const ld = body.linearDamping(), ad = body.angularDamping();
+        // Linear: m·Δv − (m·g + F)·dt, damping's share given back.
+        let jx = m * (v.x - before[0]) - (m * g.x + before[6]) * dt + m * ld * dt * v.x;
+        let jy = m * (v.y - before[1]) - (m * g.y + before[7]) * dt + m * ld * dt * v.y;
+        let jz = m * (v.z - before[2]) - (m * g.z + before[8]) * dt + m * ld * dt * v.z;
+        // Angular, about the centre of mass: I_world·Δω − τ·dt.
+        const I = body.effectiveAngularInertia().elements;
+        const dwx = w.x - before[3], dwy = w.y - before[4], dwz = w.z - before[5];
+        let lx = I[0] * dwx + I[1] * dwy + I[2] * dwz - before[9] * dt + ad * dt * (I[0] * w.x + I[1] * w.y + I[2] * w.z);
+        let ly = I[1] * dwx + I[3] * dwy + I[4] * dwz - before[10] * dt + ad * dt * (I[1] * w.x + I[3] * w.y + I[4] * w.z);
+        let lz = I[2] * dwx + I[4] * dwy + I[5] * dwz - before[11] * dt + ad * dt * (I[2] * w.x + I[4] * w.y + I[5] * w.z);
+        // Contacts: each point's normal impulse, pushing this body away from the other.
+        for (const c of on.colliders) {
+            this._raw.contactPairsWith(c, other => {
+                this._raw.contactPair(c, other, (manifold, flipped) => {
+                    const n = manifold.normal(), s = flipped ? 1 : -1;
+                    const ct = c.translation(), cq = c.rotation();
+                    for (let i = 0; i < manifold.numContacts(); i++) {
+                        const lambda = manifold.contactImpulse(i);
+                        if (!lambda) continue;
+                        const ix = s * n.x * lambda, iy = s * n.y * lambda, iz = s * n.z * lambda;
+                        const lp = (flipped ? manifold.localContactPoint2(i) : manifold.localContactPoint1(i)) ?? { x: 0, y: 0, z: 0 };
+                        const p = rotate([cq.x, cq.y, cq.z, cq.w], lp.x, lp.y, lp.z, [0, 0, 0]);
+                        const rx = ct.x + p[0] - com.x, ry = ct.y + p[1] - com.y, rz = ct.z + p[2] - com.z;
+                        jx -= ix; jy -= iy; jz -= iz;
+                        lx -= ry * iz - rz * iy; ly -= rz * ix - rx * iz; lz -= rx * iy - ry * ix;
+                    }
+                });
+            });
+        }
+        // The other joints on this body already estimated.
+        for (const other of this._joints.values()) {
+            const o = other.v2;
+            if (!o || o === v2 || !done.has(o)) continue;
+            const sign = other.record.a === on.handle ? 1 : other.record.b === on.handle ? -1 : 0;
+            if (!sign) continue;
+            jx -= sign * o.impulse[0]; jy -= sign * o.impulse[1]; jz -= sign * o.impulse[2];
+            lx -= sign * o.impulse[3]; ly -= sign * o.impulse[4]; lz -= sign * o.impulse[5];
+        }
+        // What is left is this joint's, through its point on A: the torque beyond the lever of its force.
+        measureJointPoint(this, v2.state, this._point);
+        const rx = this._point[0] - com.x, ry = this._point[1] - com.y, rz = this._point[2] - com.z;
+        lx -= ry * jz - rz * jy; ly -= rz * jx - rx * jz; lz -= rx * jy - ry * jx;
+        const sign = record.a === on.handle ? 1 : -1;
+        const imp = v2.impulse;
+        imp[0] = sign * jx; imp[1] = sign * jy; imp[2] = sign * jz;
+        imp[3] = sign * lx; imp[4] = sign * ly; imp[5] = sign * lz;
+        const force = Math.hypot(jx, jy, jz) / dt, torque = Math.hypot(lx, ly, lz) / dt;
+        const s = v2.state;
+        s.force = 0.5 * (s.force + force);
+        s.torque = 0.5 * (s.torque + torque);
+    }
+
+    private readonly _point = [0, 0, 0];
+
+    /** How many Rapier steps a substep of `dt` takes: enough that no body in a general joint turns past SPIN_PER_STEP in one. */
+    private _spinSplit(dt: number): number {
+        let fastest = 0;
+        for (const entry of this._joints.values()) {
+            if (!entry.v2 || !entry.joint) continue;
+            for (const h of [entry.record.a, entry.record.b]) {
+                const e = h === null ? undefined : this._entries.get(h);
+                if (!e || e.type !== 'dynamic') continue;
+                const a = e.body.angvel();
+                fastest = Math.max(fastest, Math.hypot(a.x, a.y, a.z));
+            }
+        }
+        return Math.min(MAX_SPIN_SPLIT, Math.max(1, Math.ceil(fastest * dt / SPIN_PER_STEP)));
+    }
+
 
     // ---- drives ----
 
     public setJointDrive(j: JointHandle, drive: JointDrive | null, subtree?: readonly BodyHandle[], chain?: readonly BodyHandle[]): void {
         const r = this._joints.get(j)?.record;
-        const record = !drive || !r || r.kind === 'fixed' ? null
+        const record = !drive || !r || r.kind === 'fixed' || r.kind === 'v2' ? null
             : driveRecord(r.a, r.b, r.kind === 'hinge' ? 'hinge' : 'swing', r.anchorB, r.kind === 'hinge' ? r.axisB : null, subtree, chain);
         this.drives.setDrive(j, record, record ? drive : null, this);
     }
@@ -492,13 +760,19 @@ export class RapierWorld implements DescribedWorld<RapierJointRecord> {
     // ---- vehicles ----
 
     public createVehicle(desc: VehicleDesc): VehicleHandle {
-        return this.createVehicleFromRecord(desc.chassis, normalizeVehicle(desc));
+        const wheels = desc.wheelBodies && desc.wheelJoints ? { bodies: [...desc.wheelBodies], joints: [...desc.wheelJoints] } : undefined;
+        return this.createVehicleFromRecord(desc.chassis, normalizeVehicle(desc), wheels);
     }
 
     /** Build a vehicle from its normalised description (createVehicle's, or a copy's on its own chassis). */
-    public createVehicleFromRecord(chassis: BodyHandle, vehicle: NormalizedVehicle): VehicleHandle {
+    public createVehicleFromRecord(chassis: BodyHandle, vehicle: NormalizedVehicle, wheels?: JointedWheels): VehicleHandle {
         const e = this._entry(chassis);
         if (e.type !== 'dynamic') throw new Error("physics: a vehicle's chassis must be a dynamic body");
+        if (wheels) {
+            const id = this._nextVehicle++;
+            this._vehicles.set(id, { input: { forward: 0, right: 0, brake: 0, handBrake: 0 }, landed: null, vehicle: new JointedVehicle(this, chassis, vehicle, wheels), chassis });
+            return id as VehicleHandle;
+        }
         const groups = groupsOf(e.group, e.mask);
         const skip = (collider: Collider): boolean => {
             const owner = this._owner.get(collider.handle);
@@ -514,7 +788,7 @@ export class RapierWorld implements DescribedWorld<RapierJointRecord> {
     public destroyVehicle(v: VehicleHandle): void {
         const entry = this._vehicles.get(v);
         if (!entry) return;
-        entry.vehicle.dispose();
+        if (!(entry.vehicle instanceof JointedVehicle)) entry.vehicle.dispose();
         this._vehicles.delete(v);
     }
 
@@ -535,10 +809,12 @@ export class RapierWorld implements DescribedWorld<RapierJointRecord> {
 
     /** The vehicles, with what they were built from (for the worker's copy). */
     public *vehicleRecords(): IterableIterator<[number, VehicleRecord]> {
-        for (const [id, v] of this._vehicles) yield [id, { chassis: v.chassis, vehicle: v.vehicle.vehicle }];
+        for (const [id, v] of this._vehicles) {
+            yield [id, { chassis: v.chassis, vehicle: v.vehicle.vehicle, ...(v.vehicle instanceof JointedVehicle ? { wheels: v.vehicle.wheels } : {}) }];
+        }
     }
 
-    private _vehicle(v: VehicleHandle): VehicleEntry<RapierVehicle> {
+    private _vehicle(v: VehicleHandle): VehicleEntry<RapierVehicle | JointedVehicle> {
         const entry = this._vehicles.get(v);
         if (!entry) throw new Error(`physics: no vehicle ${v} in this world`);
         return entry;
@@ -555,13 +831,21 @@ export class RapierWorld implements DescribedWorld<RapierJointRecord> {
             this._syncQueries();
             for (const e of this._vehicles.values()) {
                 e.landed = null;
-                if (this._entries.get(e.chassis)?.enabled) e.vehicle.update(dt);
+                if (!this._entries.get(e.chassis)?.enabled) continue;
+                if (e.vehicle instanceof JointedVehicle) e.vehicle.preStep(dt); else e.vehicle.update(dt);
             }
         }
+        if (this._joints.size) this._beforeStepJoints();
         const w = this._raw;
-        w.timestep = dt;
         w.profilerEnabled = this.profile;
-        w.step(this._queue);
+        // Rapier turns a body at most a quarter turn a step (47 rad/s at 60 Hz): a jointed body spinning faster than
+        // that (a physical wheel at speed, a flywheel on a motor) has the step cut into shorter ones, as many as its
+        // spin needs, up to MAX_SPIN_SPLIT.
+        const split = this._joints.size ? this._spinSplit(dt) : 1;
+        w.timestep = dt / split;
+        for (let i = 0; i < split; i++) w.step(this._queue);
+        if (this._joints.size) this._afterStepJoints(dt);
+        for (const e of this._vehicles.values()) if (e.vehicle instanceof JointedVehicle) e.vehicle.postStep(dt);
         this._drainCollisions();
         for (const e of this._forced) { e.body.resetForces(false); e.body.resetTorques(false); }
         this._forced.clear();
@@ -657,6 +941,8 @@ export class RapierWorld implements DescribedWorld<RapierJointRecord> {
         this._raw.free();
         this._raw = new R.World({ x: g.x, y: g.y, z: g.z });
         this._raw.numSolverIterations = iterations;
+        this._anchor = this._raw.createRigidBody(R.RigidBodyDesc.fixed());
+        this._before.clear();
         this._entries.clear();
         this._order.length = 0;
         this._bodyList = null;
@@ -827,7 +1113,7 @@ export class RapierWorld implements DescribedWorld<RapierJointRecord> {
             built.desc
                 .setTranslation(o[0] + inner[0], o[1] + inner[1], o[2] + inner[2])
                 .setRotation({ x: r[0], y: r[1], z: r[2], w: r[3] })
-                .setFriction(e.friction).setFrictionCombineRule(R.CoefficientCombineRule.Min)
+                .setFriction(e.friction).setFrictionCombineRule(e.desc.frictionCombine === 'max' ? R.CoefficientCombineRule.Max : R.CoefficientCombineRule.Min)
                 .setRestitution(e.restitution).setRestitutionCombineRule(R.CoefficientCombineRule.Max)
                 .setSensor(e.sensor)
                 .setCollisionGroups(groups).setSolverGroups(solver)
@@ -1026,4 +1312,13 @@ function colliderDescFor(shape: ShapeDesc): { desc: RColliderDesc; inner: V3 } |
         }
         case 'plane': return at(new R.ColliderDesc(new R.HalfSpace({ x: 0, y: 1, z: 0 })));
     }
+}
+
+/** Where a joint's frame on A is in the world now, into `out` (3). */
+function measureJointPoint(world: RapierWorld, s: JointState, out: number[]): void {
+    const pose = [0, 0, 0, 0, 0, 0, 1];
+    world.getTransform(s.a, pose);
+    const p = s.record.frameA.position;
+    rotate([pose[3], pose[4], pose[5], pose[6]], p[0], p[1], p[2], out);
+    out[0] += pose[0]; out[1] += pose[1]; out[2] += pose[2];
 }

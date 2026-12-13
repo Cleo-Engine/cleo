@@ -35,6 +35,21 @@ export class Mesh {
     // Index format per LOD level, parallel to _lodCounts and aliasing level 0 like _lodBuffers does.
     private _lodFormats: IndexFormat[] = [];
     private _lod: number = 0;
+    /**
+     * The geometry's lightmap uv set (Geometry.lightmapUVs) in a vertex buffer of its own, for the one program
+     * that reads it (the static G-buffer, `a_texCoord1`); null when the geometry has none. Its own buffer, not
+     * part of the interleaved vertex, so no other program's stride moves.
+     */
+    private _lightmapBuffer: GpuBuffer | null = null;
+    /**
+     * The morph results (render/morphs.ts): two buffers, 24 bytes a vertex (position delta, normal delta), this
+     * frame's and last frame's — the velocity pass reads both, so a talking mouth streaks rather than smears. Null
+     * for a mesh with no morphs drawn (its draws read a shared buffer of zeros instead).
+     */
+    private _morphBuffers: [GpuBuffer, GpuBuffer] | null = null;
+    private _morphCurrent = 0;
+    /** Last frame's result is this frame's (nothing written since). */
+    private _morphHeld = true;
 
     constructor() {
         // COPY_DST because terrain sculpting rewrites the geometry in place through updateVertexData.
@@ -102,7 +117,7 @@ export class Mesh {
     public createAnimated(
         vertices: VertexData,
         vertex_count: number,
-        boneIndices: VertexData,
+        boneIndices: VertexData | Int32Array,
         boneWeights: VertexData,
         indices: IndexData | null = null
     ): Mesh {
@@ -139,6 +154,24 @@ export class Mesh {
     }
 
     /**
+     * Re-upload the bone streams of whole vertices from `firstVertex` on, in place: `boneIndices` and
+     * `boneWeights` hold 4 values per vertex, already packed the way `createAnimated` takes them
+     * (`packBoneStreams`). For skin weights edited live — a weight brush — where rebuilding the model per
+     * stroke would cost a full re-upload of every attribute.
+     */
+    public updateBoneData(firstVertex: number, boneIndices: Int32Array, boneWeights: Float32Array): void {
+        if (!this._isAnimated || !this._boneIndicesBuffer || !this._boneWeightsBuffer)
+            throw new Error('Mesh.updateBoneData: not a skinned mesh');
+        const count = boneIndices.length / 4;
+        if (boneWeights.length !== boneIndices.length || !Number.isInteger(count) || !Number.isInteger(firstVertex)
+            || firstVertex < 0 || firstVertex + count > this._vertexCount)
+            throw new RangeError(`Mesh.updateBoneData: ${count} vertices from ${firstVertex} do not fit ${this._vertexCount}`);
+        if (!count) return;
+        device.writeBuffer(this._boneIndicesBuffer, firstVertex * 16, boneIndices);
+        device.writeBuffer(this._boneWeightsBuffer, firstVertex * 16, boneWeights);
+    }
+
+    /**
      * Upload coarser index sets over this mesh's existing vertex buffer, for terrain LOD. Level 0 stays
      * the base index buffer; `levels[i]` becomes level i+1, replacing any previous set.
      */
@@ -164,7 +197,65 @@ export class Mesh {
      * Release every GPU object this mesh owns — vertex, index, bone and LOD buffers. Idempotent, and
      * required: dropping the last JS reference frees nothing.
      */
+    /** Upload (or drop, with null) the lightmap uv buffer: two floats a vertex. See {@link lightmapBuffer}. */
+    public setLightmapUVs(uvs: Float32Array | null): void {
+        if (!uvs || uvs.length === 0) {
+            this._lightmapBuffer?.destroy();
+            this._lightmapBuffer = null;
+            return;
+        }
+        this._lightmapBuffer ??= device.createBuffer({ label: 'mesh.lightmapUVs', size: 0, usage: BufferUsage.VERTEX | BufferUsage.COPY_DST });
+        this._lightmapBuffer = device.reallocateBuffer(this._lightmapBuffer, uvs);
+    }
+
+    /** The lightmap uv buffer, or null when the geometry has no lightmap uv set. */
+    public get lightmapBuffer(): GpuBuffer | null { return this._lightmapBuffer; }
+
+    /**
+     * The buffer the next morph result goes into: the one NOT drawn this frame, so draws already recorded with
+     * the current one keep reading it. Allocated (zeroed, `bytes` long) on first use.
+     */
+    public morphWriteBuffer(bytes: number): GpuBuffer {
+        if (!this._morphBuffers) {
+            const make = () => device.reallocateBuffer(
+                device.createBuffer({ label: 'mesh.morphs', size: 0, usage: BufferUsage.VERTEX | BufferUsage.COPY_DST }),
+                new Uint8Array(bytes));
+            this._morphBuffers = [make(), make()];
+            this._morphCurrent = 0;
+            this._morphHeld = true;
+        }
+        return this._morphBuffers[1 - this._morphCurrent];
+    }
+
+    /** The buffer {@link morphWriteBuffer} gave is written: it is this frame's now, the other last frame's. */
+    public commitMorphs(): void {
+        if (!this._morphBuffers) return;
+        this._morphCurrent = 1 - this._morphCurrent;
+        this._morphHeld = false;
+    }
+
+    /** Nothing new this frame: last frame's result is this frame's too (no motion for the velocity pass). */
+    public holdMorphs(): void { this._morphHeld = true; }
+
+    /** This frame's morph result, or null for a mesh with none drawn. */
+    public get morphBuffer(): GpuBuffer | null { return this._morphBuffers ? this._morphBuffers[this._morphCurrent] : null; }
+    /** Last frame's morph result (this frame's when nothing changed), or null. */
+    public get prevMorphBuffer(): GpuBuffer | null {
+        if (!this._morphBuffers) return null;
+        return this._morphBuffers[this._morphHeld ? this._morphCurrent : 1 - this._morphCurrent];
+    }
+
+    /** Release the morph results; the mesh draws with zeros again. */
+    public dropMorphBuffers(): void {
+        if (!this._morphBuffers) return;
+        this._morphBuffers[0].destroy();
+        this._morphBuffers[1].destroy();
+        this._morphBuffers = null;
+    }
+
     public dispose(): void {
+        this.dropMorphBuffers();
+        if (this._lightmapBuffer) { this._lightmapBuffer.destroy(); this._lightmapBuffer = null; }
         // Start at 1: `_lodBuffers[0] === _indexBuffer`, an aliasing other code relies on.
         for (let i = 1; i < this._lodBuffers.length; i++) this._lodBuffers[i].destroy();
         this._lodBuffers = [];

@@ -38,12 +38,18 @@ export interface PropertyDeclaration<N = any> {
     multiline?: boolean;
     /** How a slider shows its number (a moon phase as New / Crescent / …); two decimals by default. */
     readout?: (value: number) => string;
+    /** Where a slider's values sit: `log` gives each doubling the same travel (a frequency, a distance). */
+    scale?: 'linear' | 'log';
+    /** Show and type the number in these terms ("2.5 kHz", "250 ms", "+3 st", "40 %"); over `readout`. */
+    unit?: 'db' | 'hz' | 's' | 'st' | '%' | 'ratio';
+    /** The number is a linear gain (1 = full) shown and typed in dB, on a fader's taper. */
+    display?: 'db';
     /** Shown only while this holds (a spot light's cone, an area light's shape). */
     when?: (node: N) => boolean;
     /** How to read and write it, when it is not a plain property at `key`. */
     get?: (node: N) => unknown;
     set?: (node: N, value: unknown) => void;
-    /** A thin rule under the row, ending a group of rows. */
+    /** The row ends a group of rows: the inspector leaves a little space under it. */
     divider?: boolean;
     /** For a node property: which nodes it may name (not the node itself, nor what is under it, for a rig). */
     accepts?: (node: N, candidate: any) => boolean;

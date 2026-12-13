@@ -62,15 +62,60 @@ function marches(m: any): boolean {
     return m?.type === 'pbr' && !!m.textures?.displacementMap && m.uvProjection !== 'triplanar';
 }
 
+/**
+ * The serialized form of `usesExtras` (programVariants.ts): a material EXTRA switched on (graphics/materialExtras.ts
+ * writes `extras.<id>.on`). Foliage is not one: it has variants of its own.
+ */
+function hasExtrasJson(m: any): boolean {
+    const extras = m?.extras;
+    if (!extras || typeof extras !== 'object') return false;
+    return Object.keys(extras).some(id => id !== 'foliage' && extras[id]?.on === true);
+}
+
+/** The transparency extras (graphics/materialExtras.ts): forward only, never in the G-buffer. */
+const TRANSPARENCY_EXTRAS = new Set(['refraction', 'depthFade', 'fresnelOpacity', 'distanceFade', 'backFacesFirst']);
+
+/** Whether a serialized material has an extra its G-buffer program draws: any but Foliage and the transparency ones. */
+function geometryExtrasJson(m: any): boolean {
+    const extras = m?.extras;
+    if (!extras || typeof extras !== 'object') return false;
+    return Object.keys(extras).some(id => id !== 'foliage' && !TRANSPARENCY_EXTRAS.has(id) && extras[id]?.on === true);
+}
+
+/** Whether a serialized material has a LIGHTING extra: the deferred lighting pass then draws its extras variant. */
+function litExtrasJson(m: any): boolean {
+    const extras = m?.extras;
+    return !!extras && ['subsurface', 'clearcoat', 'anisotropy', 'iridescence'].some(id => extras[id]?.on === true);
+}
+
+/** Whether a serialized material dissolves (its shadow then draws through the cutout program). */
+function dissolvesJson(m: any): boolean {
+    return m?.extras?.dissolve?.on === true;
+}
+
+/**
+ * Whether a serialized material casts a Translucent Shadow (graphics/translucentShadow.ts), and whether a
+ * refracting solid's caustics come with it: lit, Transparent, Refraction on with a Thickness above 0.
+ */
+function translucentShadowJson(m: any): { casts: boolean; lens: boolean } {
+    const casts = m?.config?.translucentShadow === true && m?.config?.castShadow !== false;
+    const r = m?.extras?.refraction;
+    const lens = casts && m?.config?.transparent === true && r?.on === true && (r.refractThickness ?? 0.05) > 0;
+    return { casts, lens };
+}
+
 /** Add the programs one serialized model can draw with: forward and G-buffer, static or skinned. */
 function addModel(model: any, use: ProgramUsage, shadows: boolean): void {
     const skinned = !!model?.skin;
     const mats = materialsOf(model);
     const pom = mats.some(marches) ? 'Pom' : '';
+    // One submesh with an extra puts the whole model on the extras variants, as usesExtras does at draw time.
+    const extras = mats.some(hasExtrasJson) ? 'Extras' : '';
+    const geometryExtras = mats.some(geometryExtrasJson) ? 'Extras' : '';
     const add = (n: string) => use.names.add(n);
     for (const m of mats) {
         const type: string = typeof m?.type === 'string' ? m.type : 'pbr';
-        const cutout = (m?.alphaCutoff ?? 0) > 0 || !!m?.textures?.maskMap;
+        const cutout = (m?.alphaCutoff ?? 0) > 0 || !!m?.textures?.maskMap || dissolvesJson(m);
         if (m?.terrainMaterial || type === 'terrain') { add('terrain'); add('terrainGeometry'); continue; }
         if (m?.customMaterial || type.startsWith('custom')) {
             // Compiled at runtime from its own source; the stand-ins it falls back to are the PBR pair.
@@ -82,6 +127,17 @@ function addModel(model: any, use: ProgramUsage, shadows: boolean): void {
         // Forward (transparent, cel, blinn-phong, the forward path, probe captures) and deferred both:
         // which one a material takes depends on runtime state the JSON does not pin down.
         add(base + (skinned ? 'Skinned' : '') + (base === 'pbr' ? pom : ''));
+        // The extras variants, beside the plain ones: Studio and a running game switch extras on and off.
+        // Basic's are forward only (its transparency extras); a lit model's G-buffer twin only for the others.
+        if (extras) {
+            add(base + (skinned ? 'Skinned' : '') + (base === 'pbr' ? pom : '') + extras);
+            if (base === 'pbr' && geometryExtras) add(`pbrGeometry${skinned ? 'Skinned' : ''}${pom}${geometryExtras}`);
+            if (base === 'pbr' && litExtrasJson(m)) add('deferredLightingExtras');
+            // Subsurface's screen-space scattering (render/subsurface.ts): the lighting variant that hands it the
+            // diffuse light, and its two blurs. Whatever the render settings say: a script can switch it on.
+            if (base === 'pbr' && m?.extras?.subsurface?.on === true)
+                for (const n of ['deferredLightingSubsurface', 'subsurfaceBlur', 'subsurfaceComposite']) add(n);
+        }
         if (base === 'pbr' || base === 'blinn_phong' || base === 'basic') {
             add(`${base}Geometry${skinned ? 'Skinned' : ''}${base === 'pbr' ? pom : ''}`);
             if (!skinned && base !== 'basic') add(`${base}GeometryInstanced${base === 'pbr' ? pom : ''}`);
@@ -96,6 +152,12 @@ function addModel(model: any, use: ProgramUsage, shadows: boolean): void {
             if (base === 'basic') add(cutout ? (skinned ? 'shadowMapBasicSkinnedCutout' : 'shadowMapBasicCutout') : skinned ? 'shadowMapSkinned' : 'shadowMap');
             else add(cutout ? (skinned ? 'shadowMapSkinnedCutout' : 'shadowMapCutout') : skinned ? 'shadowMapSkinned' : 'shadowMap');
             if (!skinned) add(cutout ? 'shadowMapInstancedCutout' : 'shadowMapInstanced');
+            const tint = translucentShadowJson(m);
+            if (tint.casts) {
+                add(base === 'basic' ? (skinned ? 'translucentShadowBasicSkinned' : 'translucentShadowBasic')
+                    : skinned ? 'translucentShadowSkinned' : 'translucentShadow');
+                if (tint.lens && base !== 'basic') add(skinned ? 'shadowCausticSkinned' : 'shadowCaustic');
+            }
         }
         add(skinned ? (base === 'basic' ? 'objectVelocityBasicSkinned' : 'objectVelocitySkinned') : 'objectVelocity');
     }
@@ -123,6 +185,19 @@ function addParticles(payload: any, use: ProgramUsage): void {
     });
 }
 
+/** What a foliage layer draws through: a landscape's plants and an Instanced Model's props alike. */
+const FOLIAGE_PROGRAMS = ['foliageBillboardInstanced', 'foliageImpostorInstanced', 'blinn_phongGeometryInstanced',
+    'pbrGeometryInstanced', 'pbrGeometryInstancedLean', 'shadowMapInstanced', 'shadowMapInstancedCutout',
+    'shadowMapImpostorInstanced',
+    // Foliage materials on its foliage layers (Material.Foliage): with or without wind,
+    // they draw through the foliage variants (variation, weather, interaction).
+    'pbrGeometryInstancedFoliage', 'pbrGeometryInstancedLeanFoliage',
+    'shadowMapInstancedFoliage', 'shadowMapInstancedCutoutFoliage',
+    // Blinn-Phong and Cel foliage (the Foliage extra on those shading models); Cel draws
+    // forward. A landscape's prototypes' materials are not in the scene JSON, so these come with any
+    // foliage owner.
+    'blinn_phongGeometryInstancedFoliage', 'celInstanced', 'celInstancedFoliage'];
+
 /**
  * Accumulate what one serialized subtree uses — a scene root or a template node. `shadows`: whether any
  * light in the game casts them (a scene's lights decide for its models; pass true when unsure).
@@ -144,13 +219,12 @@ export function usageFromSceneJson(node: any, use: ProgramUsage, shadows = true)
             break;
         }
         case 'landscape':
-            for (const n of ['terrain', 'terrainGeometry', 'foliageBillboardInstanced', 'foliageImpostorInstanced', 'blinn_phongGeometryInstanced',
-                             'pbrGeometryInstanced', 'pbrGeometryInstancedLean', 'shadowMapInstanced', 'shadowMapInstancedCutout',
-                             'shadowMapImpostorInstanced',
-                             // Foliage materials on its foliage layers (Material.Foliage): with or without wind,
-                             // they draw through the foliage variants (variation, weather, interaction).
-                             'pbrGeometryInstancedFoliage', 'pbrGeometryInstancedLeanFoliage',
-                             'shadowMapInstancedFoliage', 'shadowMapInstancedCutoutFoliage']) add(n);
+            add('terrain'); add('terrainGeometry');
+            for (const n of FOLIAGE_PROGRAMS) add(n);
+            break;
+        // Its props draw through the same foliage passes as a landscape's plants (render/foliage.ts).
+        case 'instancedModel':
+            for (const n of FOLIAGE_PROGRAMS) add(n);
             break;
         // The far cards' wind: built only for a game that has a Wind node, or a Force Field that moves the
         // air (local wind sways the cards on its own).
@@ -161,7 +235,11 @@ export function usageFromSceneJson(node: any, use: ProgramUsage, shadows = true)
             if (node.forceField?.affectsWind === true)
                 for (const n of ['foliageBillboardInstancedWind', 'shadowMapInstancedCutoutWind']) add(n);
             break;
-        case 'tilemap': add('tilemap'); break;
+        case 'tilemap':
+            add('tilemap');
+            // A lit layer takes the 2D scene's lights through its own program (TilemapLayerConfig.lit).
+            if ((node.tilemap?.layers ?? []).some((l: any) => l?.lit === true)) add('tilemapLit');
+            break;
         // A pixel-perfect 2D camera draws its frame at art resolution and scales it up (render/frame2d.ts).
         case 'camera2D': if (node.camera2D?.pixelPerfect !== false) add('pixelUpscale'); break;
         case 'parallaxLayer': add('sprite'); break;
@@ -172,14 +250,16 @@ export function usageFromSceneJson(node: any, use: ProgramUsage, shadows = true)
             for (const look of SPRAY_LOOKS) addParticles({ system: sprayLookSystem(look) }, use);
             break;
         case 'fluidVolume': add('fluidVolume'); add('fluidVolumeResolve'); add('fluidVolumeComposite'); break;
-        case 'volumetricFog': add('volumetricFogInject'); add('volumetricFogIntegrate'); add('volumetricFogApply'); break;
+        case 'volumetricFog': add('volumetricFogInject'); add('volumetricFogIntegrate'); add('volumetricFogApply');
+            // Baked again for the transparents and particles seen through it (render/transparentFog.ts).
+            add('transparentFogBuild'); break;
         case 'volumetricClouds':
             for (const n of ['volumetricClouds', 'cloudNoiseBake', 'cloudTemporalResolve', 'cloudUpsample']) add(n);
             break;
         case 'skyAtmosphere': {
             add('skyAtmosphere'); add('skyProject');
             const a = node.atmosphere ?? {};
-            if (a.fogEnabled !== false) add('skyFog');
+            if (a.fogEnabled !== false) { add('skyFog'); add('transparentFogBuild'); }
             if (a.godRaysEnabled !== false) add('godRays');
             break;
         }
@@ -199,7 +279,9 @@ export function usageFromSceneJson(node: any, use: ProgramUsage, shadows = true)
                 addParticles({ system: precipitationSystem(kind, style, { wind: [0, 0], density: 1, prewarm: true }) }, use);
             }
             // Rain thickens the air into sheets: the rig's haze is a fog volume (PrecipitationRig.haze).
-            if (kinds.includes('rain')) { add('volumetricFogInject'); add('volumetricFogIntegrate'); add('volumetricFogApply'); }
+            if (kinds.includes('rain')) {
+                add('volumetricFogInject'); add('volumetricFogIntegrate'); add('volumetricFogApply'); add('transparentFogBuild');
+            }
             break;
         }
     }

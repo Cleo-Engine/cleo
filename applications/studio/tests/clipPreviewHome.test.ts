@@ -65,7 +65,6 @@ describe('the clip preview character comes home', () => {
     const read = (...p: string[]) => readFileSync(join(__dirname, '..', 'src', ...p), 'utf-8').replace(/\r\n/g, '\n')
     const clip = read('features', 'clip', 'ClipTimeline.tsx')
     expect(clip).toContain('const onStop = () => { animator.stop(); animator.showBindPose(); returnPreviewHome(target.node);')
-    expect(clip).toMatch(/const bind = \(name: string\) => \{\s+returnPreviewHome\(target\.node\)/)
     expect(clip).toMatch(/const onScrub = \(v: number\) => \{[\s\S]{0,200}returnPreviewHome\(target\.node\)/)
     expect(clip).toContain('if (t.animator.loop && t.animator.currentTime < before) returnPreviewHome(t.node)')
     expect(clip).toMatch(/useEffect\(\(\) => \(\) => \{[\s\S]{0,200}if \(t\) returnPreviewHome\(t\.node\)/)

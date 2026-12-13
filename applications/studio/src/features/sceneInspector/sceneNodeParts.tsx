@@ -3,59 +3,90 @@ import { isUINodeType } from 'cleo';
 import { useCleoEngine } from '../EngineContext'
 import { SkyIcon } from '../nodeInspector/sectionIcons'
 import {
-  CameraIcon, CameraRigIcon, CharacterAddIcon, ControllerAddIcon, NavMeshIcon, ModelIcon, LightIcon, LightProbeIcon, ExposureVolumeIcon, GiVolumeIcon, VolumetricFogIcon, SkyboxIcon, SkyLightIcon, CloudsIcon, WindIcon, WeatherIcon,
-  SpriteIcon, AnimatedSpriteIcon, TilemapIcon, LandscapeIcon, VisibleIcon, HiddenIcon, SoundIcon, DecalIcon, ParticlesIcon, ForceFieldIcon, WaterVolumeIcon, FluidVolumeIcon, OcclusionVolumeIcon, ClothIcon, VehicleIcon, WheelIcon,
-  SequenceIcon, Camera2DIcon, Room2DIcon, ParallaxLayerIcon, CharacterBody2DIcon, Collider2DIcon, ColliderIcon, TriggerIcon, PlayerSpawnIcon,
-  TemplateIcon,
+  CameraIcon, CameraRigIcon, CharacterAddIcon, ControllerAddIcon, NavMeshIcon, ModelIcon, InstancedModelIcon, LightIcon, LightProbeIcon, ExposureVolumeIcon, ReverbZoneIcon, FootstepsIcon, FaceIcon, MusicIcon, DialogueIcon, GiVolumeIcon, VolumetricFogIcon, SkyboxIcon, SkyLightIcon, CloudsIcon, WindIcon, WeatherIcon,
+  SpriteIcon, AnimatedSpriteIcon, TilemapIcon, LandscapeIcon, VisibleIcon, HiddenIcon, SoundIcon, DecalIcon, ParticlesIcon, ForceFieldIcon, WaterVolumeIcon, FluidVolumeIcon, OcclusionVolumeIcon, ClothIcon, VehicleIcon, WheelIcon, JointIcon,
+  SequenceIcon, Camera2DIcon, Room2DIcon, ParallaxLayerIcon, CharacterBody2DIcon, Collider2DIcon, LightOccluder2DIcon, ColliderIcon, TriggerIcon, PlayerSpawnIcon,
+  TemplateIcon, EmptyIcon, GroupIcon, SceneRootIcon,
 } from './nodeIcons'
 import { nodeTypeLabel } from './nodeTypeCatalog'
+import { nodeCategoryOf } from './nodeCategories'
+import { useLightTint } from './lightTints'
+import { ICON_CATEGORY_TEXT } from '@cleo/app-kit/ui'
 import { Glyph } from './iconBase';
 import { UI_ICONS } from './uiIcons';
 import { hoveredScriptStore, useHoveredScript } from './hoveredScriptStore';
 import type { NodeDescription } from './sceneGraphLayout';
+import { LockIcon } from './menuIcons';
+import { useHistory } from '../HistoryContext';
+import { LOCK_VAR, setLocked } from '../../utils/nodeLock';
 
 // What a scene-tree row and a Graph view card have in common: the type glyph, the row's own buttons and
 // the inline rename field. One implementation, so the two views cannot drift apart.
 
 /** Glyph per node type, as a table rather than a chain of per-type conditionals in the row. */
 const TYPE_ICONS: Record<string, () => JSX.Element> = {
-  camera: CameraIcon, cameraRig: CameraRigIcon, model: ModelIcon,
+  // A plain node (Add ▸ Empty): the empty circle, so a row of one lines up with the rest.
+  node: EmptyIcon,
+  camera: CameraIcon, cameraRig: CameraRigIcon, model: ModelIcon, instancedModel: InstancedModelIcon,
   character: CharacterAddIcon, controller: ControllerAddIcon, navMesh: NavMeshIcon,
   sprite: SpriteIcon, animatedSprite: AnimatedSpriteIcon, tilemap: TilemapIcon,
   light: LightIcon, lightProbe: LightProbeIcon, exposureVolume: ExposureVolumeIcon, giVolume: GiVolumeIcon, volumetricFog: VolumetricFogIcon, decal: DecalIcon,
   skybox: SkyboxIcon, volumetricClouds: CloudsIcon, skyAtmosphere: SkyIcon, skyLight: SkyLightIcon, wind: WindIcon, weather: WeatherIcon,
   landscape: LandscapeIcon,
   // One glyph for both modes: the tree shows what a node IS, and ambient vs spatial is a property of it.
-  sound: SoundIcon,
-  particleSystem: ParticlesIcon, forceField: ForceFieldIcon, cloth: ClothIcon, vehicle: VehicleIcon, wheel: WheelIcon, waterVolume: WaterVolumeIcon, fluidVolume: FluidVolumeIcon, occlusionVolume: OcclusionVolumeIcon,
+  sound: SoundIcon, reverbZone: ReverbZoneIcon, footsteps: FootstepsIcon, face: FaceIcon, music: MusicIcon, dialogue: DialogueIcon,
+  particleSystem: ParticlesIcon, forceField: ForceFieldIcon, cloth: ClothIcon, vehicle: VehicleIcon, wheel: WheelIcon, joint: JointIcon, waterVolume: WaterVolumeIcon, fluidVolume: FluidVolumeIcon, occlusionVolume: OcclusionVolumeIcon,
   sequence: SequenceIcon,
   camera2D: Camera2DIcon, room2D: Room2DIcon, parallaxLayer: ParallaxLayerIcon,
-  characterBody2D: CharacterBody2DIcon, body2D: Collider2DIcon,
+  characterBody2D: CharacterBody2DIcon, body2D: Collider2DIcon, lightOccluder2D: LightOccluder2DIcon,
   collider: ColliderIcon, trigger: TriggerIcon, playerSpawn: PlayerSpawnIcon,
 };
 
-/** The glyph a node type is drawn with, UI elements included; undefined for a type with none (a plain node). */
+/** The glyph a node type is drawn with, UI elements included; undefined for a type with none. */
 export const typeIconFor = (type: string): (() => JSX.Element) | undefined =>
   isUINodeType(type) ? UI_ICONS[type] : TYPE_ICONS[type];
 
 /**
- * The glyph at the head of a tree row or a Graph view card. A template instance's root shows the template
- * glyph, not its own type's (a Player placed as a Collider is a Player, not a Collider), and the tooltip names
- * the template and what its root is.
+ * What a plain node is doing in the tree, which its type alone does not say: the root everything hangs from, a group
+ * gathering other nodes (one with children), or an empty marker (none).
  */
-export function NodeTypeGlyph({ type, templateId, className = 'align-middle' }: { type: string; templateId?: string; className?: string }) {
+export type PlainNodeRole = 'root' | 'group' | 'empty';
+
+/** A plain node's role from where it sits: the tree's top, or whether it has children. */
+export const plainNodeRole = (isTop: boolean, childCount: number): PlainNodeRole => (isTop ? 'root' : childCount > 0 ? 'group' : 'empty');
+
+const ROLE_ICONS: Record<PlainNodeRole, () => JSX.Element> = { root: SceneRootIcon, group: GroupIcon, empty: EmptyIcon };
+const ROLE_TITLES: Partial<Record<PlainNodeRole, string>> = { root: 'The root: everything in it hangs from here', group: 'A group: an empty node holding others, which move with it' };
+
+/**
+ * The glyph at the head of a tree row or a Graph view card, in its category's colour (nodeCategories.ts). A template
+ * instance's root shows the template glyph, not its own type's (a Player placed as a Collider is a Player, not a
+ * Collider), in the templates' colour, and the tooltip names the template and what its root is. A light's glyph takes
+ * the light's own colour (`nodeId`, through lightTints.tsx); `tint` (a CSS colour) wins over both.
+ */
+export function NodeTypeGlyph({ type, templateId, nodeId, tint: tintProp, className = 'align-middle', role }: {
+  type: string; templateId?: string; nodeId?: string; tint?: string; className?: string
+  /** For a plain node (`node`): the root, a group, or an empty one (plainNodeRole). */
+  role?: PlainNodeRole
+}) {
   const { templates } = useCleoEngine()
-  const box = `inline-flex w-4 h-4 mr-1.5 items-center justify-center ${className}`
+  // A light's own colour, from the LightTintsProvider over the tree (none over the live game tree).
+  const lightTint = useLightTint(nodeId)
+  const tint = tintProp ?? (templateId ? undefined : lightTint)
+  const category = templateId ? 'template' : nodeCategoryOf(type)
+  const box = `inline-flex w-4 h-4 mr-1.5 items-center justify-center ${tint ? '' : ICON_CATEGORY_TEXT[category]} ${className}`
+  const style = tint ? { color: tint } : undefined
   if (templateId) {
     const name = templates.find(t => t.id === templateId)?.name
     return (
-      <span className={box} title={`Template instance${name ? `: ${name}` : ''} (${nodeTypeLabel(type)} root)`}>
+      <span className={box} style={style} title={`Template instance${name ? `: ${name}` : ''} (${nodeTypeLabel(type)} root)`}>
         <TemplateIcon />
       </span>
     )
   }
-  const TypeIcon = typeIconFor(type)
-  return TypeIcon ? <span className={box}><TypeIcon /></span> : null
+  const TypeIcon = type === 'node' && role ? ROLE_ICONS[role] : typeIconFor(type)
+  const title = type === 'node' && role ? ROLE_TITLES[role] : undefined
+  return TypeIcon ? <span className={box} style={style} title={title}><TypeIcon /></span> : null
 }
 
 export const PenIcon = () => (
@@ -83,6 +114,17 @@ export const GraphViewIcon = () => (
   </Glyph>
 );
 
+/** The Game tree toggle: a window with a hierarchy in it, i.e. the tree of the game running in a window. */
+export const GameTreeIcon = () => (
+  <Glyph>
+    <rect x="2.5" y="3.5" width="19" height="17" rx="2" />
+    <path d="M2.5 7.5h19" />
+    <path d="M7 11v6M7 13.5h4.5M7 17h4.5" />
+    <circle cx="14" cy="13.5" r="1.3" />
+    <circle cx="14" cy="17" r="1.3" />
+  </Glyph>
+);
+
 /** Disclosure arrow: one rotating chevron rather than two glyphs. */
 export const Chevron = ({ open }: { open: boolean }) => (
   <svg viewBox="0 0 24 24" width="9" height="9" fill="none" stroke="currentColor" strokeWidth="3.2"
@@ -99,12 +141,21 @@ export const Chevron = ({ open }: { open: boolean }) => (
  */
 export function NodeControls({ data }: { data: NodeDescription }) {
   // The inspected scene: the running simulation while Simulating, the edited scene otherwise.
-  const { inspectedScene: editorScene, isPlayMode, enterTemplateEditor, enterScriptEditor } = useCleoEngine();
+  const { inspectedScene: editorScene, isPlayMode, enterTemplateEditor, enterScriptEditor, eventEmitter } = useCleoEngine();
   const hoveredScript = useHoveredScript();
   // A template-instance row shows no script glyph: its script is authored in the template, reached through
   // the edit-template button. Elsewhere the glyph is highlighted while its script is the one hovered anywhere.
   const showScript = !!data.scriptId && !data.templateId;
   const scriptHot = !!data.scriptId && data.scriptId === hoveredScript;
+
+  const history = useHistory();
+  // The padlock: shown while the node is locked against viewport picking; a click unlocks it (one undo step).
+  const unlock = (event: React.MouseEvent) => {
+    event.stopPropagation();
+    if (isPlayMode) return;
+    const target = editorScene?.getNodeById(data.id);
+    if (target) setLocked([target], false, history, editorScene, node => eventEmitter.emit('SCENE_CHANGED', { kind: 'variable', node, prop: LOCK_VAR }));
+  };
 
   const toggleVisibility = (event: React.MouseEvent) => {
     event.stopPropagation();
@@ -132,6 +183,15 @@ export function NodeControls({ data }: { data: NodeDescription }) {
           onClick={(e) => { e.stopPropagation(); enterTemplateEditor(data.templateId); }}
           className='inline-flex items-center justify-center w-4 h-4 text-muted hover:text-highlight transition-colors'>
           <PenIcon />
+        </button>
+      }
+      { data.locked &&
+        <button
+          type='button'
+          title='Locked: the viewport picks what is behind it. Click to unlock'
+          onClick={unlock}
+          className='inline-flex items-center justify-center w-4 h-4 text-muted hover:text-highlight transition-colors'>
+          <LockIcon />
         </button>
       }
       {/* A button rather than the <img onClick> this used to be: it is a control, so it should be

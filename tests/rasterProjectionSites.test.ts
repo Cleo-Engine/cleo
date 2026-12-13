@@ -68,7 +68,12 @@ describe('the camera projection reaches every pass through one wrapper', () => {
             'beginModel',
             '_drawSky',               // the horizon aliases harder than anything else in a scene
             'foliagePass',
+            // A landscape's Cel plants (FoliagePasses.forwardFoliagePass): drawn forward right after the opaque
+            // forward queue, before the resolve, like the G-buffer plants they stand among.
+            'forwardFoliagePass',
             '_drawOctahedralImpostors',   // the foliage pass's impostor bucket, inside it
+            // Placed LOD groups past their impostor distance (FoliagePasses), drawn at the head of the foliage pass.
+            '_drawLodImpostors',
             // A GI Volume capture face's plants (FoliagePasses.drawCapture): drawn while `_view.capturing`,
             // which the wrapper answers with the unjittered projection, as every capture draw.
             'drawCapture',
@@ -130,10 +135,12 @@ describe('the camera projection reaches every pass through one wrapper', () => {
         expect([...callers('clipProjection').keys()].sort()).toEqual([
             'convolveCubeFaces',      // _captureProj
             '_drawImpostorShadows',   // lightSpace
+            '_drawLodImpostorShadows', // lightSpace (placed LOD groups' impostors)
             'foliageShadowPass',      // lightSpace
             'rasterProjection',       // the wrapper's own two returns
             '_renderAtmosphereFaces', // _captureProj (the sky bake and the cloud-sky bake)
             '_renderShadowCasters',   // lightSpace
+            '_drawTintLayer',         // lightSpace (Translucent Shadow's tint layers)
         ].sort());
     });
 

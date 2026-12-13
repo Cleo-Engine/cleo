@@ -1,5 +1,5 @@
 import type { AnimationCompatibility, BoneMapping, HullQuality, Skin } from "cleo";
-import type { UnresolvedTexture } from "../utils/modelImport";
+import type { MaterialImportNote, UnresolvedTexture } from "../utils/modelImport";
 import type { PartInfo, PartGroup } from "../utils/submeshGroups";
 import type { ModelLodDef } from "../utils/models";
 import type { AssetKind } from "../utils/vfs";
@@ -29,6 +29,8 @@ export type PendingModelImportView = {
   normalizeByDefault?: boolean;
   /** Where the files were downloaded from, when an asset source sent them (features/assetSources). */
   provenance?: AssetProvenance;
+  /** What the import rules made of each material, and why (graphics/utils/importMaterialRules.ts). */
+  materialNotes?: MaterialImportNote[];
 };
 
 /** What an import is told about the files beyond the files themselves (an asset source's download). */
@@ -40,10 +42,16 @@ export type ModelImportOptions = {
   /** Whether the review modal's "Normalize size" starts on (default on). */
   normalizeByDefault?: boolean;
   /**
-   * The asset-explorer folder the import's models, materials and textures first appear in, in place of the one
-   * being browsed (utils/vfsPlacements.ts).
+   * The model's own asset-explorer folder, laid out by utils/importLayout.ts (a folder per material, Shared), in
+   * place of a new one named after the model inside the folder being browsed. An import of several models makes a
+   * folder for each inside it.
    */
   folder?: string;
+  /**
+   * The review modal's answer given up front (the agent's asset_import): the import runs without the modal, as if
+   * these were chosen in it. Absent, the modal asks.
+   */
+  decision?: Partial<Pick<ModelImportDecision, 'normalize' | 'targetSize' | 'separate' | 'merge' | 'center'>>;
 };
 
 /** What an import made: the model assets and material assets it added to the library, in order. */
@@ -63,6 +71,12 @@ export type ModelImportDecision = {
    * `separate`. Merged, a character is one node with one Animator instead of several over one skeleton.
    */
   merge: boolean;
+  /**
+   * Centre the model on the origin: the middle of everything it draws, all its parts moved together. Off,
+   * only a model the file places away from the origin is moved (recenterIfOffOrigin). Separate and grouped
+   * assets are each centred on their own parts either way.
+   */
+  center?: boolean;
   /**
    * How to partition the sub-meshes into assets when `separate` and `merge` are BOTH on: one asset per
    * group, each group merged into a single mesh. Indices address the REVIEW-TIME sub-mesh order, so the
@@ -113,7 +127,7 @@ export type { ShapeDescription } from '@cleo/app-kit/gizmo/shapeDescription';
 export const EDITOR_CLEAR_COLOR: [number, number, number, number] = [0.68, 0.80, 0.90, 1.0];
 export const LEGACY_CLEAR_COLOR = [0.65, 0.65, 0.71];
 
-export type EditorMode = 'scene' | 'landscape' | 'tilemap' | 'ui' | 'template' | 'options' | 'material' | 'terrainMaterial' | 'stateMachine' | 'animation' | 'animationField' | 'model' | 'script' | 'tileset' | 'texture' | 'soundSample' | 'aiBrain' | 'rig' | 'particleSystem' | 'sequence';
+export type EditorMode = 'scene' | 'landscape' | 'tilemap' | 'ui' | 'template' | 'options' | 'material' | 'terrainMaterial' | 'stateMachine' | 'animation' | 'animationField' | 'model' | 'script' | 'tileset' | 'texture' | 'soundSample' | 'aiBrain' | 'rig' | 'animOverview' | 'particleSystem' | 'sequence' | 'surface' | 'music' | 'dialogue' | 'spriteAnim' | 'face';
 
 /**
  * Whether a mode paints the 3D viewport, or replaces it with a full-panel editor of its own; the
@@ -131,7 +145,7 @@ export const MODE_RENDERS_VIEWPORT: Record<EditorMode, boolean> = {
   options: true,
   material: true,        // preview sphere
   terrainMaterial: true, // preview sphere
-  stateMachine: true,    // except in Graph view — see `hideForGraph`
+  stateMachine: true,    // the character, beside the graph's own dock panel (animGraph)
   animation: true,       // the clip player plays the clip on a character of its rig
   animationField: true,  // the blend-space plot is translucent over the 3D preview
   model: true,
@@ -139,10 +153,16 @@ export const MODE_RENDERS_VIEWPORT: Record<EditorMode, boolean> = {
   tileset: false,        // TilesetTabView fills the panel
   aiBrain: false,        // the brain's graph canvas fills the panel, like the script and tileset editors
   rig: true,             // a skeleton has no mesh, so the viewport shows a model built on it
+  animOverview: true,    // the rig tab's Overview: the same preview character, playing
   texture: false,        // TextureTabView fills the panel
   soundSample: false,    // SoundTabView fills the panel
   particleSystem: true,  // the effect plays in a staging scene over a ground plane
   sequence: true,        // the open scene itself, previewed at the playhead
+  surface: false,        // two sound choices on a page: no viewport
+  music: false,          // the music's arrangement fills the panel
+  dialogue: false,       // the lines and the selected one's voice fill the panel
+  spriteAnim: false,     // the preview, frames and state graph fill the panel
+  face: true,            // a character the face is tried on
 };
 
 /**
@@ -166,6 +186,7 @@ export const MODE_SHOWS_SCENE_HELPERS: Record<EditorMode, boolean> = {
   animation: false,
   animationField: false,
   rig: false,
+  animOverview: false,
   script: false,
   tileset: false,
   aiBrain: false,
@@ -173,6 +194,11 @@ export const MODE_SHOWS_SCENE_HELPERS: Record<EditorMode, boolean> = {
   soundSample: false,
   particleSystem: false, // a staging scene: its lights and ground are Studio's
   sequence: true,        // the open scene, authored: its lights and cameras are what gets keyed
+  surface: false,
+  music: false,
+  dialogue: false,
+  spriteAnim: false,
+  face: false,
 };
 
 /**
@@ -193,9 +219,10 @@ export const MODE_SKELETON_OWNER: Record<EditorMode, boolean> = {
   material: false,
   terrainMaterial: false,
   stateMachine: true,
-  animation: true,
-  animationField: true,
+  animation: false,     // the Clips part shows the character; the Skeletons overlay decides its bones
+  animationField: false, // likewise the blend space
   rig: true,
+  animOverview: false,  // the Overview shows the character, not its bones: the Skeletons overlay decides
   model: false,
   script: false,
   tileset: false,
@@ -204,6 +231,11 @@ export const MODE_SKELETON_OWNER: Record<EditorMode, boolean> = {
   soundSample: false,
   particleSystem: false,
   sequence: false,
+  surface: false,
+  music: false,
+  dialogue: false,
+  spriteAnim: false,
+  face: false,
 };
 // The gizmo types live with the gizmo math in the app-kit; re-exported so editor code keeps one import.
 export type { GizmoMode, GizmoSpace } from '@cleo/app-kit/gizmo/types';
@@ -212,7 +244,7 @@ export type SavingState = 'idle' | 'saving' | 'saved' | 'error';
 // Browser-style editor tabs. `editorMode` is derived from the active tab (see EngineProvider). The scene
 // tab hosts the open scene asset; the library tabs each own a live edit session (a throwaway Scene in
 // tabRuntimeRef), except 'script' and 'tileset', which own no 3D scene and get no tabRuntimeRef entry.
-export type TabKind = 'scene' | 'template' | 'material' | 'terrainMaterial' | 'stateMachine' | 'animation' | 'animationField' | 'model' | 'script' | 'tileset' | 'texture' | 'soundSample' | 'aiBrain' | 'rig' | 'particleSystem' | 'sequence';
+export type TabKind = 'scene' | 'template' | 'material' | 'terrainMaterial' | 'stateMachine' | 'animation' | 'animationField' | 'model' | 'script' | 'tileset' | 'texture' | 'soundSample' | 'aiBrain' | 'rig' | 'particleSystem' | 'sequence' | 'surface' | 'music' | 'dialogue' | 'spriteAnim' | 'face';
 
 /**
  * The Studio mode a library tab puts Studio into. Exhaustive, like `MODE_RENDERS_VIEWPORT` above — a
@@ -238,7 +270,49 @@ export const TAB_EDITOR_MODE: Record<Exclude<TabKind, 'scene'>, EditorMode> = {
   soundSample: 'soundSample',
   particleSystem: 'particleSystem',
   sequence: 'sequence',
+  surface: 'surface',
+  music: 'music',
+  dialogue: 'dialogue',
+  spriteAnim: 'spriteAnim',
+  face: 'face',
 };
+
+/**
+ * The modes a template tab switches between: Scene (its subtree in the viewport, the `'template'` mode) and UI
+ * (the scene tab's UI mode, on the template's own UI).
+ */
+export type TemplateMode = 'scene' | 'ui';
+
+/**
+ * The views a rig tab switches between: the Character Animation workspace's Overview (what the character has, what
+ * it still needs, the way into each part: the `'animOverview'` mode) and its Skeleton part (the bones, sockets,
+ * foot placement, ragdoll: the `'rig'` mode). One tab and one preview character for both. Absent means Skeleton,
+ * which is what every rig tab was before the Overview.
+ */
+export type RigView = 'overview' | 'skeleton';
+
+/**
+ * The mode Studio is in for `tab`: the scene tab's sub-mode (`mainMode`), a template tab's own mode (its UI mode is
+ * the scene tab's `'ui'`, its Scene mode `'template'`), or the one mode every other tab kind has.
+ */
+export function editorModeOf(tab: Pick<EditorTab, 'kind' | 'templateMode' | 'rigView'>, mainMode: EditorMode): EditorMode {
+  if (tab.kind === 'scene') return mainMode;
+  if (tab.kind === 'template' && tab.templateMode === 'ui') return 'ui';
+  if (tab.kind === 'rig' && tab.rigView === 'overview') return 'animOverview';
+  return TAB_EDITOR_MODE[tab.kind];
+}
+
+/** What a mode asked of a rig tab sets it to: the Overview, the Skeleton part, or null for any other mode. */
+export function rigViewFor(mode: EditorMode): RigView | null {
+  if (mode === 'animOverview') return 'overview';
+  return mode === 'rig' ? 'skeleton' : null;
+}
+
+/** What a mode asked of a template tab sets it to: UI, or Scene (asked as `'scene'` or `'template'`); null for any other. */
+export function templateModeFor(mode: EditorMode): TemplateMode | null {
+  if (mode === 'ui') return 'ui';
+  return mode === 'scene' || mode === 'template' ? 'scene' : null;
+}
 
 /**
  * Whether a tab's contents may drive AUTO-EXPOSURE. Exhaustive, like `MODE_RENDERS_VIEWPORT` above — a
@@ -273,6 +347,11 @@ export const TAB_METERS_EXPOSURE: Record<TabKind, boolean> = {
   // A Sequencer tab shows the open scene itself (it has no session scene of its own), and what it keys —
   // lights, the hour, exposure — must be judged at the scene's own exposure.
   sequence: true,
+  surface: false,        // no viewport at all
+  music: false,          // no viewport at all
+  dialogue: false,       // no viewport at all
+  spriteAnim: false,
+  face: false,           // no viewport at all
 };
 
 /**
@@ -324,6 +403,11 @@ export const TAB_RUNS_POST_PROCESSING: Record<TabKind, boolean> = {
   particleSystem: true,
   // The open scene, wearing its own look: a cinematic is judged as it will play.
   sequence: true,
+  surface: false,
+  music: false,
+  dialogue: false,
+  spriteAnim: false,
+  face: false,
 };
 
 /**
@@ -357,6 +441,11 @@ export const TAB_ASSET_KIND: Record<TabKind, AssetKind | null> = {
   rig: 'rig',
   particleSystem: 'particleSystem',
   sequence: 'sequence',
+  surface: 'surface',
+  music: 'music',
+  dialogue: 'dialogue',
+  spriteAnim: 'spriteAnim',
+  face: 'face',
 };
 
 /**
@@ -384,6 +473,11 @@ export const KIND_LABEL: Record<TabKind, string> = {
   soundSample: 'Sound',
   particleSystem: 'Particle System',
   sequence: 'Sequence',
+  surface: 'Surface',
+  music: 'Music',
+  dialogue: 'Dialogue',
+  spriteAnim: 'Sprite animation',
+  face: 'Face',
 };
 
 // Reactive per-mesh-tab edit state (the tab's Scene itself lives in tabRuntimeRef). levelIds[i] is the
@@ -402,11 +496,32 @@ export type ModelEditSession = {
   /** Any level contains a skinned model — LOD/cull authoring is disabled (static-only v1). */
   skinned: boolean;
 };
+
+/** Runs a model-tab edit as ONE undo step of the tab's history (HistoryContext.transaction). */
+export type PartRecorder = (label: string, run: () => Promise<void>) => Promise<void>;
+
+/** How the model tab saves parts as new models (saveModelParts). */
+export type SaveModelPartsOptions = {
+  /** The new model's name (one model of every part); absent: named after the parts. */
+  name?: string;
+  /** One model per part, each named after its part. */
+  perPart?: boolean;
+  /** Also take the parts out of the open model. */
+  extract?: boolean;
+  /** Open the (first) new model in a tab of its own. */
+  open?: boolean;
+  /** Records the extract as one undo step. */
+  record?: PartRecorder;
+};
 export interface EditorTab {
   id: string;
   kind: TabKind;
   title: string;
   templateId?: string | null; // template tabs: source template id, null = unsaved new template
+  /** Template tabs: Scene or UI mode (`editorModeOf`), chosen when it opens and kept with the tab. */
+  templateMode?: TemplateMode;
+  /** Rig tabs: the workspace's Overview or its Skeleton part (`editorModeOf`); absent is the Skeleton part. */
+  rigView?: RigView;
   materialId?: string | null; // material tabs: source material asset id, null = unsaved new material
   terrainMaterialId?: string | null; // terrain-material tabs: source terrain-material asset id
   stateMachineSourceId?: string | null; // state-machine tabs: id of the original skinned node in the main scene
@@ -414,6 +529,11 @@ export interface EditorTab {
   animationId?: string | null; // clip tabs: the edited `.anim` asset id
   modelId?: string | null; // mesh tabs: the previewed mesh asset id
   scriptId?: string | null; // script tabs: the edited script asset id
+  /**
+   * Script tabs: the tab the script was opened from, whose tree the Scene panel beside the editor shows — a
+   * template tab, or the scene tab. A closed or missing one is the scene tab (scriptHost.ts).
+   */
+  scriptHostTabId?: string | null;
   animationFieldId?: string | null; // animation-field tabs: the edited field asset id
   tilesetId?: string | null; // tileset tabs: the edited tileset asset id
   aiBrainId?: string | null; // aiBrain tabs: the edited AI brain asset id
@@ -427,6 +547,16 @@ export interface EditorTab {
    */
   sequenceId?: string | null;
   sequenceContextNodeId?: string | null;
+  /** Surface tabs: the edited `.surface` asset id. */
+  surfaceId?: string | null;
+  /** Music tabs: the edited `.music` asset id. */
+  musicId?: string | null;
+  /** Dialogue tabs: the edited `.dialogue` asset id. */
+  dialogueId?: string | null;
+  /** Sprite animation tabs: the edited `.spriteanim` asset id. */
+  spriteAnimId?: string | null;
+  /** Face tabs: the edited `.face` asset id. */
+  faceId?: string | null;
   /**
    * Animator tabs: the skeleton whose Character Animation workspace this tab belongs to. Stamped when the
    * tab opens, since a character's machine reaches its skeleton only through a live node. Clip tabs carry it
@@ -444,23 +574,3 @@ export type TerrainBrushState = {
   activeLandscapeId: string | null;
 };
 
-export type TilemapTool =
-  | 'brush' | 'eraser' | 'rect' | 'bucket' | 'stamp' | 'eyedropper' | 'randomize' | 'autotile';
-
-/**
- * The tilemap painting state, shared between the floating tool card, the palette panel and the viewport
- * brush. Held in a ref: the brush reads it from pointer handlers that register once.
- */
-export type TilemapBrushState = {
-  tool: TilemapTool;
-  /** Id of the tilemap node being painted (set by the inspector; falls back to the first in the scene). */
-  activeTilemapId: string | null;
-  activeLayer: number;
-  /** The palette selection as a rectangle — a single tile for the brush, a block for the stamp. */
-  stamp: { w: number; h: number; tiles: number[] };
-  /** Orientation applied to every tile this brush places. */
-  orient: { flipX: boolean; flipY: boolean; rot90: boolean };
-  /** Variant set the randomize tool draws from, and terrain set the auto-tile tool resolves against. */
-  variantSetId: number | null;
-  terrainId: number | null;
-};

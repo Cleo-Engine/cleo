@@ -1,13 +1,14 @@
 import React from 'react';
 import { Button } from '../ui/Button';
 import { cn } from '../ui/cn';
+import { useRowMarks } from '../ui/rowMarks';
 
 // A PBR material's texture slots, and how one is drawn -- shared by Studio's material inspector and
 // Cleo Creator's Materials tab, so both list the same slots, in the same order, under the same names,
 // in the same tiles. What fills a slot stays each app's own (Studio's texture library, the Creator's
 // generated or uploaded images).
 
-export type PbrTextureSlot = 'baseColor' | 'metallic' | 'roughness' | 'normal' | 'occlusion' | 'emissive' | 'height';
+export type PbrTextureSlot = 'baseColor' | 'metallic' | 'roughness' | 'normal' | 'occlusion' | 'specular' | 'emissive' | 'height';
 
 /**
  * The slots in inspector order. `key` is the engine Material.PBR texture name. Metallic, Roughness and
@@ -20,6 +21,8 @@ export const PBR_TEXTURE_SLOTS: { id: PbrTextureSlot; label: string; key: string
   { id: 'roughness', label: 'Roughness', key: 'roughnessMap' },
   { id: 'normal', label: 'Normal', key: 'normalMap' },
   { id: 'occlusion', label: 'Occlusion', key: 'occlusionMap' },
+  // The dielectric specular level (red): packed with the three above, it multiplies Reflectance.
+  { id: 'specular', label: 'Specular', key: 'specularMap' },
   { id: 'emissive', label: 'Emissive', key: 'emissiveMap' },
   { id: 'height', label: 'Height', key: 'displacementMap' },
 ];
@@ -31,14 +34,20 @@ export function TextureSlotGrid({ children }: { children: React.ReactNode }) {
   return <div className='flex flex-wrap gap-3'>{children}</div>;
 }
 
-/** One slot: its name over the tile, and an optional caption under it. */
-export function TextureSlotFrame({ label, caption, title, children }: {
-  label: string; caption?: React.ReactNode; title?: string; children: React.ReactNode;
+/**
+ * One slot: its name over the tile, and an optional caption under it. `marks`: what the slot sets, for a row-marks
+ * provider (ui/rowMarks.tsx) -- its mark sits beside the name, and the tile is disabled when the provider says so.
+ */
+export function TextureSlotFrame({ label, caption, title, children, marks }: {
+  label: string; caption?: React.ReactNode; title?: string; children: React.ReactNode; marks?: string | readonly string[];
 }) {
+  const ctx = useRowMarks();
+  const keys = marks === undefined ? [] : typeof marks === 'string' ? [marks] : marks;
+  const off = !!ctx && keys.length > 0 && ctx.disabled(keys);
   return (
     <div className='flex flex-col items-center gap-1' title={title}>
-      <span className='text-ui-xs text-muted'>{label}</span>
-      {children}
+      <span className='flex items-center gap-1 text-ui-xs text-muted'>{label}{ctx && keys.length > 0 && ctx.render(keys)}</span>
+      {off ? <fieldset disabled className='opacity-60'>{children}</fieldset> : children}
       {caption !== undefined && <span className='max-w-[96px] truncate text-center text-ui-2xs text-dim'>{caption}</span>}
     </div>
   );

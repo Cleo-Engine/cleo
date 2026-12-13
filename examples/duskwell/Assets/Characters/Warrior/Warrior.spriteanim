@@ -1,0 +1,441 @@
+{
+  "id": "f1df93edd952b7979dd22aa2704aca33",
+  "name": "Warrior",
+  "tilesetId": "9a8bc653fa28cf67cc2b78a1cb5eeb6f",
+  "set": {
+    "id": "f1df93edd952b7979dd22aa2704aca33",
+    "name": "Warrior",
+    "clips": [
+      {
+        "name": "idle",
+        "frames": [
+          {
+            "tile": 0
+          },
+          {
+            "tile": 1
+          },
+          {
+            "tile": 2
+          },
+          {
+            "tile": 3
+          },
+          {
+            "tile": 4
+          },
+          {
+            "tile": 5
+          },
+          {
+            "tile": 6
+          },
+          {
+            "tile": 7
+          },
+          {
+            "tile": 8
+          },
+          {
+            "tile": 9
+          }
+        ],
+        "fps": 10,
+        "loop": "loop"
+      },
+      {
+        "name": "run",
+        "frames": [
+          {
+            "tile": 10
+          },
+          {
+            "tile": 11
+          },
+          {
+            "tile": 12,
+            "events": [
+              "step"
+            ]
+          },
+          {
+            "tile": 13
+          },
+          {
+            "tile": 14
+          },
+          {
+            "tile": 15,
+            "events": [
+              "step"
+            ]
+          }
+        ],
+        "fps": 12,
+        "loop": "loop"
+      },
+      {
+        "name": "jump",
+        "frames": [
+          {
+            "tile": 16
+          },
+          {
+            "tile": 17
+          }
+        ],
+        "fps": 8,
+        "loop": "once"
+      },
+      {
+        "name": "fall",
+        "frames": [
+          {
+            "tile": 18
+          },
+          {
+            "tile": 19
+          }
+        ],
+        "fps": 8,
+        "loop": "loop"
+      },
+      {
+        "name": "attack1",
+        "frames": [
+          {
+            "tile": 20
+          },
+          {
+            "tile": 21
+          },
+          {
+            "tile": 22,
+            "events": [
+              "swing"
+            ],
+            "hitboxes": [
+              {
+                "area": "Sword",
+                "rect": [1.6, 1.3, 2.8, 2]
+              }
+            ]
+          },
+          {
+            "tile": 23
+          }
+        ],
+        "fps": 14,
+        "loop": "once"
+      },
+      {
+        "name": "attack2",
+        "frames": [
+          {
+            "tile": 24
+          },
+          {
+            "tile": 25
+          },
+          {
+            "tile": 26,
+            "events": [
+              "swing"
+            ],
+            "hitboxes": [
+              {
+                "area": "Sword",
+                "rect": [1.6, 1.3, 2.8, 2]
+              }
+            ]
+          },
+          {
+            "tile": 27
+          }
+        ],
+        "fps": 14,
+        "loop": "once"
+      },
+      {
+        "name": "attack3",
+        "frames": [
+          {
+            "tile": 28
+          },
+          {
+            "tile": 29
+          },
+          {
+            "tile": 30
+          },
+          {
+            "tile": 31,
+            "events": [
+              "swing"
+            ],
+            "hitboxes": [
+              {
+                "area": "Sword",
+                "rect": [1.9, 1.9, 3.6, 3.4]
+              }
+            ]
+          },
+          {
+            "tile": 32
+          }
+        ],
+        "fps": 12,
+        "loop": "once"
+      },
+      {
+        "name": "hurt",
+        "frames": [
+          {
+            "tile": 33
+          },
+          {
+            "tile": 34
+          },
+          {
+            "tile": 35
+          }
+        ],
+        "fps": 12,
+        "loop": "once"
+      },
+      {
+        "name": "death",
+        "frames": [
+          {
+            "tile": 36
+          },
+          {
+            "tile": 37
+          },
+          {
+            "tile": 38
+          },
+          {
+            "tile": 39
+          },
+          {
+            "tile": 40
+          },
+          {
+            "tile": 41
+          },
+          {
+            "tile": 42
+          },
+          {
+            "tile": 43
+          },
+          {
+            "tile": 44
+          }
+        ],
+        "fps": 10,
+        "loop": "once"
+      }
+    ],
+    "defaultClip": "idle",
+    "machine": {
+      "entry": "idle",
+      "states": [
+        {
+          "name": "idle",
+          "clip": "idle"
+        },
+        {
+          "name": "run",
+          "clip": "run"
+        },
+        {
+          "name": "jump",
+          "clip": "jump"
+        },
+        {
+          "name": "fall",
+          "clip": "fall"
+        },
+        {
+          "name": "attack1",
+          "clip": "attack1"
+        },
+        {
+          "name": "attack2",
+          "clip": "attack2"
+        },
+        {
+          "name": "attack3",
+          "clip": "attack3"
+        },
+        {
+          "name": "hurt",
+          "clip": "hurt"
+        },
+        {
+          "name": "death",
+          "clip": "death"
+        }
+      ],
+      "transitions": [
+        {
+          "from": "idle",
+          "to": "run",
+          "condition": {
+            "op": "and",
+            "children": [
+              {
+                "param": "grounded",
+                "op": "true"
+              },
+              {
+                "param": "speedX",
+                "op": "gt",
+                "value": 0.6,
+                "hysteresis": 0.4
+              }
+            ]
+          }
+        },
+        {
+          "from": "run",
+          "to": "idle",
+          "condition": {
+            "param": "speedX",
+            "op": "lt",
+            "value": 0.6,
+            "hysteresis": 0.4
+          }
+        },
+        {
+          "from": "idle",
+          "to": "jump",
+          "condition": {
+            "op": "and",
+            "children": [
+              {
+                "param": "grounded",
+                "op": "false"
+              },
+              {
+                "param": "velocityY",
+                "op": "gt",
+                "value": 0
+              }
+            ]
+          }
+        },
+        {
+          "from": "run",
+          "to": "jump",
+          "condition": {
+            "op": "and",
+            "children": [
+              {
+                "param": "grounded",
+                "op": "false"
+              },
+              {
+                "param": "velocityY",
+                "op": "gt",
+                "value": 0
+              }
+            ]
+          }
+        },
+        {
+          "from": "idle",
+          "to": "fall",
+          "condition": {
+            "op": "and",
+            "children": [
+              {
+                "param": "grounded",
+                "op": "false"
+              },
+              {
+                "param": "velocityY",
+                "op": "lt",
+                "value": -0.5
+              }
+            ]
+          }
+        },
+        {
+          "from": "run",
+          "to": "fall",
+          "condition": {
+            "op": "and",
+            "children": [
+              {
+                "param": "grounded",
+                "op": "false"
+              },
+              {
+                "param": "velocityY",
+                "op": "lt",
+                "value": -0.5
+              }
+            ]
+          }
+        },
+        {
+          "from": "jump",
+          "to": "fall",
+          "condition": {
+            "op": "and",
+            "children": [
+              {
+                "param": "grounded",
+                "op": "false"
+              },
+              {
+                "param": "velocityY",
+                "op": "lt",
+                "value": -0.5
+              }
+            ]
+          }
+        },
+        {
+          "from": "jump",
+          "to": "idle",
+          "condition": {
+            "param": "landed",
+            "op": "trigger"
+          }
+        },
+        {
+          "from": "fall",
+          "to": "idle",
+          "condition": {
+            "param": "grounded",
+            "op": "true"
+          }
+        },
+        {
+          "from": "attack1",
+          "to": "idle",
+          "exitTime": 1
+        },
+        {
+          "from": "attack2",
+          "to": "idle",
+          "exitTime": 1
+        },
+        {
+          "from": "attack3",
+          "to": "idle",
+          "exitTime": 1
+        },
+        {
+          "from": "hurt",
+          "to": "idle",
+          "exitTime": 1
+        }
+      ]
+    }
+  }
+}

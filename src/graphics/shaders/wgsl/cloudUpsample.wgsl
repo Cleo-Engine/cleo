@@ -29,6 +29,7 @@
 // combination of premultiplied samples is still a valid premultiplied sample.
 
 #include "./chunks/fullscreen.wgsl"
+#include "./chunks/sunDiscBehindCloud.wgsl"
 
 // Binding 1 is deliberately EMPTY. The cloud buffer is only ever read with `textureLoad`, which takes
 // no sampler, so a `sampler` declared beside it is never referenced — and an unreferenced binding is
@@ -48,8 +49,28 @@ struct CloudUpsampleUniforms {
     u_cloudResolution: vec2<f32>,
     u_slabBottom: f32,     // cloud layer's lower altitude, world space
     u_slabTop: f32,        // cloud layer's upper altitude
+    u_preExposure: f32,
+    u_opacity: f32,        // the clouds' opacity, which the transmittance is read back through
+    /**
+     * The sky's per-pixel sun disc behind the clouds, which a cloud takes back where it hides it
+     * (chunks/sunDiscBehindCloud.wgsl). Taken back here, per full-resolution pixel: done on the reduced-resolution
+     * cloud buffer, the bilinear upsample smeared it into a ring round the sun.
+     */
+    u_sunDiscOn: i32,
+    u_sunDiscCos: f32,
+    u_sunDiscHorizonY: f32,
+    u_sunDiscDir: vec3<f32>,
+    u_sunDiscRadiance: vec3<f32>,
 };
 @group(1) @binding(0) var<uniform> u_up: CloudUpsampleUniforms;
+
+/** The world direction of the view ray through `uv`. */
+fn viewRay(uv: vec2<f32>) -> vec3<f32> {
+    let ndc = uv * 2.0 - 1.0;
+    let nW = u_up.u_invViewProj * vec4<f32>(ndc, -1.0, 1.0);
+    let fW = u_up.u_invViewProj * vec4<f32>(ndc, 1.0, 1.0);
+    return normalize(fW.xyz / fW.w - nW.xyz / nW.w);
+}
 
 /** Distance from the camera to solid geometry at `uv`, or "infinite" where the background shows. */
 fn geometryDistance(uv: vec2<f32>) -> f32 {
@@ -68,11 +89,7 @@ fn geometryDistance(uv: vec2<f32>) -> f32 {
  * sitting INSIDE the layer still has cloud in front of it and must not be erased.
  */
 fn reachesSlab(uv: vec2<f32>) -> bool {
-    let ndc = uv * 2.0 - 1.0;
-    let nW = u_up.u_invViewProj * vec4<f32>(ndc, -1.0, 1.0);
-    let fW = u_up.u_invViewProj * vec4<f32>(ndc, 1.0, 1.0);
-    let ro = nW.xyz / nW.w;
-    let rd = normalize(fW.xyz / fW.w - ro);
+    let rd = viewRay(uv);
 
     var tEnter: f32;
     var tExit: f32;
@@ -129,5 +146,14 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
 
     // Every contributing texel was occluded even though this pixel is not: nothing honest to show.
     if (weightSum <= 0.0) { return vec4<f32>(0.0); }
-    return sum / weightSum;
+    let cloud = sum / weightSum;
+    // The sun's disc behind the cloud, taken back per full-resolution pixel (chunks/sunDiscBehindCloud.wgsl). The
+    // buffer keeps only coverage, so the transmittance is read back from it as if there were no haze.
+    if (u_up.u_sunDiscOn != 0 && cloud.a > 0.0) {
+        let transmittance = clamp(1.0 - cloud.a / max(u_up.u_opacity, 1e-4), 0.0, 1.0);
+        let disc = min(skySunDisc(viewRay(in.uv), u_up.u_sunDiscDir, u_up.u_sunDiscCos, u_up.u_sunDiscHorizonY,
+                                  u_up.u_sunDiscRadiance) * u_up.u_preExposure, vec3<f32>(32768.0));
+        return vec4<f32>(cloud.rgb - disc * sunDiscExcess(cloud.a, transmittance, u_up.u_opacity), cloud.a);
+    }
+    return cloud;
 }

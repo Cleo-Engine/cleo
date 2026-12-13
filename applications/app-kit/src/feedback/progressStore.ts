@@ -1,5 +1,5 @@
 import { clamp } from '../utils/math';
-// Studio's shared progress store: one place every long operation reports to, rendered by
+// The shared progress store (Studio's and the Creator's): one place every long operation reports to, rendered by
 // ProgressWindow. Lives outside React because producers are not all components.
 //
 // The snapshot must stay immutable and be replaced only on a real change: `useSyncExternalStore`

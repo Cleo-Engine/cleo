@@ -1,14 +1,17 @@
+import { pickOcclusionTests, type OcclusionCandidate } from "../../audio/occlusion";
+import { audioNow } from "../../audio/sound";
 import { CleoEngine } from "../engine";
 import type { FoliageInteractor } from "../../graphics/foliageInteraction";
 import { Texture } from "../../graphics/texture";
 import { TextureManager } from "../../graphics/systems/textureManager";
-import { Node } from "./nodes/node";
+import { Node, type ProcessMode } from "./nodes/node";
 import { ModelNode, disposeModelSubtree } from "./nodes/modelNode";
 import { LodGroupNode } from "./nodes/lodGroupNode";
 import { CameraRigNode } from "./nodes/cameraRigNode";
 import { SoundNode } from "./nodes/soundNode";
 import { AudioManager } from "../../audio/audioManager";
 import type { LandscapeNode } from "./nodes/landscapeNode";
+import type { InstancedModelNode } from "./nodes/instancedModelNode";
 import type { TilemapNode } from "./nodes/tilemapNode";
 import { LightNode } from "./nodes/lightNode";
 import { LightProbeNode } from "./nodes/lightProbeNode";
@@ -62,14 +65,18 @@ import { followSocket, resolveSocketOwner } from "./socketFollow";
 import { createNullPrecipitation, type ScenePrecipitation } from "./scenePrecipitation";
 import { createNullWaterSpray, type SceneWaterSpray } from "./sceneWaterSpray";
 import type { SequenceNode } from "./nodes/sequenceNode";
+import type { ReverbZoneNode } from "./nodes/reverbZoneNode";
+import type { MusicNode } from "./nodes/musicNode";
+import type { DialogueNode } from "./nodes/dialogueNode";
 import type { Camera2DNode } from "./nodes/camera2DNode";
 import type { Room2DNode } from "./nodes/room2DNode";
+import type { LightOccluder2DNode } from "./nodes/lightOccluder2DNode";
 import type { CharacterBody2DNode } from "./nodes/characterBody2DNode";
 import type { Body2DNode } from "./nodes/body2DNode";
 import type { TriggerNode } from "./nodes/triggerNode";
 import type { World2D } from "../../physics2d/world2d";
 import { K } from "./sceneKinds";
-import { featureFactory, featureNodeKinds, onFeaturesChanged } from "../features/registry";
+import { featureFactory, featureNodeKinds, featuresVersion, onFeaturesChanged } from "../features/registry";
 
 /** Object-space up, rotated by the camera's world orientation to give the audio listener its up axis. */
 const UP_AXIS: vec3 = vec3.fromValues(0, 1, 0);
@@ -277,6 +284,7 @@ export class Scene {
     private _modelsExceptTerrain: Set<ModelNode>;
     private _sprites: Set<SpriteNode>;
     private _landscapes: Set<LandscapeNode>;
+    private _instancedModels: Set<InstancedModelNode> = new Set();
     private _tilemaps: Set<TilemapNode> = new Set();
     private _lodGroups: Set<LodGroupNode> = new Set();
     private _drawDistanceNodes: Set<Node> = new Set();
@@ -297,9 +305,15 @@ export class Scene {
     private _particleSystems: Set<ParticleSystemNode> = new Set();
     // Sequence players, found by node type (not by the `kindsOf` mask, whose 31 bits are all taken).
     private _sequences: Set<SequenceNode> = new Set();
+    /** Reverb zones, kept by `nodeType` (the kind mask is full): see reverbZonesAt. */
+    private _reverbZones: Set<ReverbZoneNode> = new Set();
+    private _musics: Set<MusicNode> = new Set();
+    private _dialogues: Set<DialogueNode> = new Set();
     // The 2D cameras (a CameraNode kind, told apart by node type) and the rooms they confine to, likewise.
     private _cameras2D: Set<Camera2DNode> = new Set();
     private _rooms2D: Set<Room2DNode> = new Set();
+    // The shapes that block 2D lights (the 2D frame's shadows), likewise.
+    private _lightOccluders2D: Set<LightOccluder2DNode> = new Set();
     // The 2D physics' bodies, colliders and areas, by node type too; and the world that moves them.
     private _bodies2D: Set<CharacterBody2DNode> = new Set();
     private _colliders2D: Set<Body2DNode> = new Set();
@@ -345,11 +359,16 @@ export class Scene {
     private _ambientLight: vec3 = vec3.fromValues(DEFAULT_SCENE_AMBIENT_LUX, DEFAULT_SCENE_AMBIENT_LUX,
                                                   DEFAULT_SCENE_AMBIENT_LUX);
     private _dirty: boolean = true;
+    // Spawned nodes by group (Node.groups), built when first asked for and dropped on any change.
+    private _groupIndex: Map<string, Node[]> | null = null;
+    // Whether any node has a processMode of its own: without one, the frame runs on `paused` alone.
+    private _hasProcessModes = false;
     private _hasStarted: boolean = false;
     // When false, ModelNode animators are NOT driven by scene.update (skinned meshes hold their bind
     // pose). Studio sets it false on editing scenes; default true is normal playback.
     private _animationsEnabled: boolean = true;
     private _soundsEnabled: boolean = true;
+    private _physics2DEnabled: boolean = true;
     // When false, Node.spawnOnStart is ignored and every node starts spawned. Studio sets it false on
     // editing scenes: spawnOnStart is a RUNTIME rule, honoured only in Play mode and a published game.
     private _spawnRulesEnabled: boolean = true;
@@ -368,8 +387,7 @@ export class Scene {
 
     /**
      * Whether particle systems simulate while Studio is AUTHORING this scene (play mode and a
-     * published game always simulate). The viewport's "Preview particles" toggle; on by default, like
-     * Niagara's realtime viewport.
+     * published game always simulate). The viewport's "Preview particles" toggle; on by default.
      */
     public particlePreview: boolean = true;
 
@@ -563,9 +581,15 @@ export class Scene {
         // Voices outlive the scene that started them — a Howl is owned by the AudioManager, not here —
         // so a scene torn down mid-play would otherwise keep sounding over the next one.
         for (const sound of this.sounds) sound.stop();
+        // Music is no Howl: its stems are buffer sources scheduled ahead on the shared context, and a looping section's
+        // has no end. Nothing else stops them once the scene is dropped (a Stop releases the play scene this way, with no
+        // despawn), so they would play on under the next scene, a looping one forever. A dialogue's voice and caption too.
+        for (const music of this.musics) music.dispose();
+        for (const dialogue of this.dialogues) dialogue.stop(false);
 
         for (const landscape of this.landscapes) landscape.terrain.dispose();
         for (const tilemap of this.tilemaps) tilemap.tilemap.dispose();
+        for (const node of this.instancedModels) { node.disposeColliders(); node.disposeLayer(); }
 
         // The VBO/IBO/VAO behind every model are driver objects the GC cannot reach. Safe on a play
         // scene: it re-parsed its own geometry, and Model.dispose touches only the mesh, never the
@@ -638,6 +662,14 @@ export class Scene {
     }
 
     /**
+     * When false, the 2D physics never moves this scene's bodies. A third of the same set: Studio's authoring scenes
+     * turn it off, so a frame run while the editor's own switches change (a Play stopping, a project opening) cannot
+     * drop a 2D character a little off where it was placed, to be saved there.
+     */
+    public get physics2DEnabled(): boolean { return this._physics2DEnabled; }
+    public set physics2DEnabled(value: boolean) { this._physics2DEnabled = value; }
+
+    /**
      * When false, `Node.spawnOnStart` is ignored and every node starts spawned — set false on editing
      * scenes. True (the default) for Play mode and published games.
      */
@@ -672,7 +704,15 @@ export class Scene {
      */
     private _removeForGood(node: Node): void {
         this.removeNode(node);
-        if (!CleoEngine.authoringMode) disposeModelSubtree(node);
+        if (!CleoEngine.authoringMode) {
+            disposeModelSubtree(node);
+            // An Instanced Model's prototype meshes and instance buffers (its colliders go with the next physics step).
+            const free = (n: Node): void => {
+                if (n.nodeType === 'instancedModel') (n as InstancedModelNode).disposeLayer();
+                for (const child of n.children) free(child);
+            };
+            free(node);
+        }
     }
 
     /**
@@ -687,7 +727,7 @@ export class Scene {
      *
      * @param nameOrId Template name (what you called it in Studio) or its id.
      * @param options  Parent/name/transform overrides for the new root.
-     * @param prepare  @internal A last edit to the copy's JSON before it is parsed (the save system's restore).
+     * @param prepare  The engine's own: a last edit to the copy's JSON before it is parsed (the save system's restore).
      * @returns The new node, or `null` if there is no such template — which is also logged.
      */
     public instantiate(nameOrId: string, options: InstantiateOptions = {}, prepare?: (json: any) => void): Node | null {
@@ -783,11 +823,31 @@ export class Scene {
             this._root.updateTransforms();
             sceneStats.transformMs = performance.now() - transformStart;
 
-            if (this._hasStarted && !paused) {
+            // What runs this frame (Node.processMode). With no node holding a mode of its own, that is everything
+            // while the game plays and nothing while it is paused, as it always was; otherwise each node's mode
+            // decides, read once per node per frame.
+            const started = this._hasStarted;
+            // The node lists brought up to date first (the loop below would anyway): they say whether any mode is set.
+            if (this._dirty) this._breadthFirstTraversal();
+            const modes = started && this._hasProcessModes ? new Map<Node, boolean>() : null;
+            const runs = (node: Node): boolean => {
+                if (!modes) return started && !paused;
+                let run = modes.get(node);
+                if (run === undefined) {
+                    const mode = node.effectiveProcessMode;
+                    run = mode === 'always' || (mode === 'pausable' ? !paused : mode === 'whenPaused' ? paused : false);
+                    modes.set(node, run);
+                }
+                return run;
+            };
+            // Whether anything may run at all this frame: everything while playing, the nodes with a mode while paused.
+            const live = started && (!paused || !!modes);
+
+            if (live) {
                 const timerStart = performance.now();
-                this._updateTimers(delta);
+                this._updateTimers(delta, modes ? runs : null);
                 // Copied: a finished dissolve despawns its node, which unregisters it mid-iteration.
-                if (this._fadingNodes.size > 0)
+                if (!paused && this._fadingNodes.size > 0)
                     for (const node of Array.from(this._fadingNodes)) node.advanceFade(delta);
                 sceneStats.timerMs = performance.now() - timerStart;
             }
@@ -800,9 +860,10 @@ export class Scene {
             // you are laying out a level. Perception costs a raycast per candidate in the cone, and
             // paying that on every frame of every open tab -- for senses nothing is reading while
             // nothing moves -- is the one part of this that would be felt.
-            if (this._hasStarted && !paused && !CleoEngine.authoringMode) {
+            if (live && !CleoEngine.authoringMode) {
                 const perceptionStart = performance.now();
                 for (const controller of this.controllers) {
+                    if (!runs(controller)) continue;
                     try { controller.perceive(delta); }
                     catch (error) { logScriptError(`Error in perceive for controller ${controller.name}`, error, 'Script'); }
                 }
@@ -816,11 +877,12 @@ export class Scene {
             //
             // It also means the aim rig is steered before the character reads it, so a strafe matches
             // THIS frame's camera rather than the previous frame's.
-            if (this._hasStarted && !paused) {
+            if (live) {
                 const controlStart = performance.now();
                 this._pathsLeft = this.aiDetail.pathsPerFrame ?? Infinity;
                 this._pathsTaken = 0;
                 for (const controller of this.controllers) {
+                    if (!runs(controller)) continue;
                     // Guarded per controller, like dispatchActions: one bad brain must not take the frame.
                     try { controller.think(delta); }
                     catch (error) { logScriptError(`Error in think for controller ${controller.name}`, error, 'Script'); }
@@ -835,11 +897,17 @@ export class Scene {
             if (this._sequences.size > 0 || this._dirty) {
                 const sequences = this.sequences;
                 if (sequences.size > 0) {
-                    const running = this._hasStarted && !paused;
                     const editing = CleoEngine.authoringMode;
                     authoring.derived++;
                     try {
                         for (const sequence of sequences) {
+                            // A sequence plays by its process mode as any node does: one under a pause menu set to
+                            // Always (its intro, a looping background) keeps playing while the game is paused.
+                            let running = this._hasStarted && !paused;
+                            if (this._hasStarted && this._hasProcessModes) {
+                                const mode = sequence.effectiveProcessMode;
+                                running = mode === 'always' || (mode === 'pausable' ? !paused : mode === 'whenPaused' ? paused : false);
+                            }
                             try { sequence.advanceSequence(delta, unscaledDelta, running, editing); }
                             catch (error) { logScriptError(`Error in sequence ${sequence.name}`, error, 'Script'); }
                         }
@@ -857,14 +925,14 @@ export class Scene {
             // Actions that changed phase this frame, delivered to every node that overrides onAction
             // immediately BEFORE that node's onUpdate, so a handler and the same frame's poll agree.
             // Empty on almost every frame, so the cost is one length check per node loop.
-            const actions = this._hasStarted && !paused ? InputSystem.instance.changedThisFrame : EMPTY_ACTIONS;
+            const actions = live ? InputSystem.instance.changedThisFrame : EMPTY_ACTIONS;
             // Everything the loop writes is the scene ticking, not an author's edit (see authoring.derived):
             // a script turning a windmill's sails in Studio marked the scene unsaved every frame.
             authoring.derived++;
             try {
             // `@onHold` / `@onTap`: before the nodes update, so they see the frame's presses; only while playing.
-            if (this._hasStarted && !paused && this.inputRouted.size > 0)
-                for (const node of [...this.inputRouted]) runTimedInput(node, actions, delta);
+            if (live && this.inputRouted.size > 0)
+                for (const node of [...this.inputRouted]) if (runs(node)) runTimedInput(node, actions, delta);
             for (const node of this.nodes) {
                 if (!assignedLightIndices && node instanceof LightNode) {
                     this._asignLightIndices();
@@ -876,7 +944,7 @@ export class Scene {
                     continue;
                 }
 
-                if (this._hasStarted && !paused) {
+                if (live && runs(node)) {
                     if (actions.length > 0) dispatchActions(node, actions);
                     node.update(delta, time);
                 }
@@ -905,7 +973,7 @@ export class Scene {
             // and 2D colliders, and 2D triggers report who came and went. Only while the game plays.
             // A game built without the 2D physics feature has no world to step (`physics2D` is null).
             const world2D = (this._bodies2D.size > 0 || this._areas2D.size > 0 || this._colliders2D.size > 0)
-                && this._hasStarted && !paused && !CleoEngine.authoringMode ? this.physics2D : null;
+                && this._hasStarted && !paused && !CleoEngine.authoringMode && this._physics2DEnabled ? this.physics2D : null;
             if (world2D) {
                 const physicsStart = performance.now();
                 authoring.derived++;
@@ -1009,9 +1077,12 @@ export class Scene {
                 finally { authoring.derived--; }
             }
 
-            this._updateAudio();
+            this._updateAudio(this._hasStarted && paused && !CleoEngine.authoringMode);
 
             this._solveUI();
+            // Game UI's screens and focus, on this frame's layout: the menu being navigated hears the UI map, paused or
+            // not. Also with no UI left: a scene loaded from inside a menu gets back what the menu took (the screens').
+            if (this._hasStarted && !CleoEngine.authoringMode) this._stepUIFrame(unscaledDelta);
 
             // The engine channel's deferred events (NODE_DIRTY): every frame, in Studio and while paused, once
             // everything has moved and before the frame is drawn.
@@ -1081,20 +1152,84 @@ export class Scene {
      * pushed in the same pass so both ends of every spatial relationship are sampled at one instant —
      * split across two passes, a fast pan smears the stereo image.
      */
-    private _updateAudio(): void {
-        if (!this._soundsEnabled) return;
-        const sounds = this.sounds;
-        if (sounds.size === 0) return;
-
+    private _updateAudio(gamePaused: boolean): void {
+        // The listener first: the reverb zones, the environment and occlusion are all worked out from where it is.
+        // The camera looks down its own +Z (see CameraNode.update, which aims `eye` that way), and its up axis is the
+        // Y column of its world orientation.
         const camera = this.activeCamera;
-        if (camera) {
-            // The camera looks down its own +Z (see CameraNode.update, which aims `eye` that way), and
-            // its up axis is the Y column of its world orientation.
+        if (this._soundsEnabled && camera) {
             const up = vec3.transformQuat(this._listenerUp, UP_AXIS, camera.worldQuaternion);
             AudioManager.Instance.setListener(camera.worldPosition, camera.worldForward, up);
         }
+        // Always, sound nodes or not, and in Studio's authoring scene too (a sample previewed there still ducks music):
+        // the mixer, the environment, music and dialogue have work of their own every frame.
+        AudioManager.Instance.frame(gamePaused && this._soundsEnabled, this);
+        if (!this._soundsEnabled) return;
+        // Music keeps its own clock: its sections, beats and events, sound nodes or not.
+        for (const music of this.musics) music.frame(gamePaused);
+        for (const dialogue of this.dialogues) dialogue.frame(gamePaused);
+        const sounds = this.sounds;
+        if (sounds.size === 0) return;
 
-        for (const sound of sounds) sound.syncSpatial();
+        for (const sound of sounds) {
+            sound.syncSpatial();
+            if (sound.bounded) sound.syncArea();
+        }
+        this._spatialBudget(sounds);
+        this._occlusionPass(sounds);
+    }
+
+    private readonly _spatialScratch: { node: SoundNode; voice: number; distance: number }[] = [];
+
+    /**
+     * HRTF panning for the nearest spatial voices only (`spatial.maxHrtfVoices`); the rest pan with equal power, which
+     * costs far less and is hard to tell apart for a sound in the distance.
+     */
+    private _spatialBudget(sounds: Set<SoundNode>): void {
+        const budget = AudioManager.Instance.settings.spatial.maxHrtfVoices;
+        const all = this._spatialScratch;
+        all.length = 0;
+        for (const sound of sounds) sound.spatialVoices(all);
+        if (all.length > budget) all.sort((a, b) => a.distance - b.distance);
+        for (let i = 0; i < all.length; i++) all[i].node.setVoiceHrtf(all[i].voice, i < budget);
+        all.length = 0;
+    }
+
+    /**
+     * Test the occluding emitters this frame's ray budget allows (`spatial.occlusionRaysPerFrame`, occlusion.ts): a ray
+     * from the listener to each, through what stands still (moving bodies, the emitter's own prop and characters do
+     * not block), on the layers it names.
+     */
+    private _occlusionPass(sounds: Set<SoundNode>): void {
+        const physics = this.physics;
+        if (!physics) return;
+        let any = false;
+        for (const sound of sounds) if (sound.wantsOcclusionTest) { any = true; break; }
+        if (!any) return;
+        const candidates: OcclusionCandidate[] = [];
+        const byId = new Map<string, SoundNode>();
+        for (const sound of sounds) {
+            if (!sound.wantsOcclusionTest) continue;
+            const distance = sound.listenerDistance;
+            candidates.push({ id: sound.id, distance, audible: distance <= sound.maxDistance, lastTest: sound.occlusionTestedAt });
+            byId.set(sound.id, sound);
+        }
+        const now = audioNow();
+        const listener = AudioManager.Instance.listenerPosition as vec3;
+        for (const id of pickOcclusionTests(candidates, now, AudioManager.Instance.settings.spatial.occlusionRaysPerFrame)) {
+            const emitter = byId.get(id)!;
+            const hit = physics.raycast(listener, emitter.worldPosition, {
+                layerMask: emitter.occlusionLayers,
+                groundOnly: true,
+                reject: owner => {
+                    if (!owner) return false;
+                    for (let n: Node | null = emitter; n; n = n.parent) if (n === owner) return true;
+                    for (let n: Node | null = owner; n; n = n.parent) if (n.nodeType === 'character' || n.nodeType === 'vehicle') return true;
+                    return false;
+                },
+            });
+            emitter.setOccluded(!!hit, now);
+        }
     }
 
     /**
@@ -1108,7 +1243,8 @@ export class Scene {
      */
     private _solveUI(): void {
         const roots = this.uiRoots;
-        if (roots.size === 0) return;
+        // The node count is read by the Performance panel; a scene whose UI went away has none.
+        if (roots.size === 0) { sceneStats.uiNodes = 0; return; }
 
         const uiStart = performance.now();
         const { width, height, dpr } = this._uiViewport;
@@ -1131,8 +1267,9 @@ export class Scene {
         CleoEngine.authoringMode = false;
         try {
             for (const root of roots) {
-                // A nested root is resolved by its own iteration here, not by its parent's subtree walk, so
-                // its rect always comes from the viewport or its projection, never from an enclosing rect.
+                // A screen root nested in other UI is solved by its parent's walk, inside the parent's rect;
+                // solving it here as well would place it twice. World roots are always solved here.
+                if (!root.isTopLevelRoot) continue;
                 root.solveRoot(width, height, dpr, viewProj, orthographic, orthoVerticalExtent);
             }
         } finally {
@@ -1141,6 +1278,20 @@ export class Scene {
 
         sceneStats.uiNodes = this._uiNodes.size;
         sceneStats.uiMs = performance.now() - uiStart;
+    }
+
+    /** The Game UI feature's per-frame step (focus and navigation), looked up again only when the features change. */
+    private _uiFrameHook: ((scene: Scene, unscaledDelta: number) => void) | null = null;
+    private _uiFrameHookVersion = -1;
+
+    private _stepUIFrame(unscaledDelta: number): void {
+        if (this._uiFrameHookVersion !== featuresVersion()) {
+            this._uiFrameHookVersion = featuresVersion();
+            this._uiFrameHook = featureFactory<(scene: Scene, unscaledDelta: number) => void>('uiFrame') ?? null;
+        }
+        if (!this._uiFrameHook) return;
+        try { this._uiFrameHook(this, unscaledDelta); }
+        catch (e) { logScriptError(`Error in the game UI's focus`, e, 'Runtime'); }
     }
 
     /**
@@ -1166,6 +1317,78 @@ export class Scene {
      */
     public get stats(): SceneStats { return sceneStats; }
 
+    /** @internal A node's groups changed (Node.addToGroup and kin): the index is built again when next asked for. */
+    public _invalidateGroups(): void { this._groupIndex = null; }
+
+    /** @internal A node took a processMode of its own (Node.processMode). */
+    public _noteProcessMode(mode: ProcessMode): void { if (mode !== 'inherit') this._hasProcessModes = true; }
+
+    private _groupsNow(): Map<string, Node[]> {
+        if (this._groupIndex && !this._dirty) return this._groupIndex;
+        const index = new Map<string, Node[]>();
+        // `nodes` first: it rebuilds the spawned set (and drops the index) when the tree changed.
+        for (const node of this.nodes)
+            for (const group of node.groups) {
+                const list = index.get(group);
+                if (list) list.push(node);
+                else index.set(group, [node]);
+            }
+        this._groupIndex = index;
+        return index;
+    }
+
+    /**
+     * The spawned nodes in group `name` (see Node.groups), in tree order: a fresh array, safe to change. A dormant node
+     * is left out, as it is from every other list of the scene's.
+     *
+     *   for (const enemy of this.scene.nodesInGroup('enemies')) enemy.despawn()
+     */
+    public nodesInGroup(name: string): Node[] {
+        return [...(this._groupsNow().get(String(name ?? '').trim()) ?? [])];
+    }
+
+    /** The first spawned node in group `name`, in tree order, or undefined. */
+    public firstInGroup(name: string): Node | undefined {
+        return this._groupsNow().get(String(name ?? '').trim())?.[0];
+    }
+
+    /**
+     * Call `method` on every spawned node in group `name` that has it, with `args`. A node without the method is
+     * skipped; one that throws is reported and the rest still run. Returns how many were called.
+     *
+     *   this.scene.callGroup('guards', 'alert', this.worldPosition)
+     */
+    public callGroup(name: string, method: string, ...args: unknown[]): number {
+        let called = 0;
+        for (const node of this.nodesInGroup(name)) {
+            const fn = (node as unknown as Record<string, unknown>)[method];
+            if (typeof fn !== 'function') continue;
+            called++;
+            try { fn.apply(node, args); }
+            catch (e) { logScriptError(`Error in ${method} on node ${node.name} (group '${name}')`, e, 'Script'); }
+        }
+        return called;
+    }
+
+    /**
+     * @internal Move `node` and its subtree, alive, from this scene into `to` (an autoload carried across a scene
+     * switch, autoloads.ts): it neither despawns here nor starts again there, and its pending timers and its input
+     * routing go with it. Call before this scene is disposed.
+     */
+    public _carryNodeTo(node: Node, to: Scene): void {
+        const subtree = new Set<Node>();
+        const walk = (n: Node) => { subtree.add(n); for (const c of n.children) walk(c); };
+        walk(node);
+        const timers = this._timers.filter(t => subtree.has(t.node));
+        if (timers.length) this._timers = this._timers.filter(t => !subtree.has(t.node));
+        const routed = [...subtree].filter(n => this.inputRouted.delete(n));
+        // A re-parent, not a removal: no despawn, no cancelled timers, no released script life.
+        node.parent?.removeChild(node, true);
+        to.root.addChild(node);
+        to._timers.push(...timers);
+        for (const n of routed) to.inputRouted.add(n);
+    }
+
     /** Backs `this.after(seconds, cb)`. Returns a function that cancels this one timer. */
     public scheduleAfter(node: Node, seconds: number, cb: () => void): () => void {
         const timer: ScheduledTimer = { node, remaining: Math.max(0, seconds), interval: null, cb, cancelled: false };
@@ -1188,12 +1411,14 @@ export class Scene {
             if (timer.node === node) timer.cancelled = true;
     }
 
-    private _updateTimers(delta: number): void {
+    private _updateTimers(delta: number, runs: ((node: Node) => boolean) | null = null): void {
         if (this._timers.length === 0) return;
 
         const surviving: ScheduledTimer[] = [];
         for (const timer of this._timers) {
             if (timer.cancelled) continue;
+            // A timer waits, without counting down, while its node does not run (see Node.processMode).
+            if (runs && !runs(timer.node)) { surviving.push(timer); continue; }
 
             timer.remaining -= delta;
             if (timer.remaining > 0) { surviving.push(timer); continue; }
@@ -1240,6 +1465,10 @@ export class Scene {
         this._nodes = active;
         this._dormant = dormant;
         this._dirty = false;
+        this._groupIndex = null;
+        let modes = false;
+        for (const node of visited) if (node.processMode !== 'inherit') { modes = true; break; }
+        this._hasProcessModes = modes;
 
         this._filterByType(visited);
     }
@@ -1259,6 +1488,7 @@ export class Scene {
         this._modelsExceptTerrain = new Set();
         this._sprites = new Set();
         this._landscapes = new Set();
+        this._instancedModels = new Set();
         this._tilemaps = new Set();
         this._lodGroups = new Set();
         this._drawDistanceNodes = new Set();
@@ -1273,8 +1503,12 @@ export class Scene {
         this._skinnedCloths = new Set();
         this._particleSystems = new Set();
         this._sequences = new Set();
+        this._reverbZones = new Set();
+        this._musics = new Set();
+        this._dialogues = new Set();
         this._cameras2D = new Set();
         this._rooms2D = new Set();
+        this._lightOccluders2D = new Set();
         this._bodies2D = new Set();
         this._colliders2D = new Set();
         this._areas2D = new Set();
@@ -1300,11 +1534,17 @@ export class Scene {
             // x every node, on every structural change: each spawned effect and each removal).
             const kinds = kindsOf(node.constructor as Function);
             if (kinds === 0 && node.nodeType === 'sequence') { this._sequences.add(node as SequenceNode); continue; }
+            if (kinds === 0 && node.nodeType === 'reverbZone') { this._reverbZones.add(node as ReverbZoneNode); continue; }
+            if (kinds === 0 && node.nodeType === 'music') { this._musics.add(node as MusicNode); continue; }
+            if (kinds === 0 && node.nodeType === 'dialogue') { this._dialogues.add(node as DialogueNode); continue; }
             if (kinds === 0 && node.nodeType === 'room2D') { this._rooms2D.add(node as Room2DNode); continue; }
+            if (kinds === 0 && node.nodeType === 'lightOccluder2D') { this._lightOccluders2D.add(node as LightOccluder2DNode); continue; }
             if (kinds === 0 && node.nodeType === 'characterBody2D') { this._bodies2D.add(node as CharacterBody2DNode); continue; }
             if (kinds === 0 && node.nodeType === 'body2D') { this._colliders2D.add(node as Body2DNode); continue; }
             // Not `continue`d: a trigger can ride a socket (a hitbox in a hand) like any other node.
             if (kinds === 0 && node.nodeType === 'trigger' && this.dimension === '2D') this._areas2D.add(node as TriggerNode);
+            // Nor an Instanced Model, which can ride one too.
+            if (kinds === 0 && node.nodeType === 'instancedModel') this._instancedModels.add(node as InstancedModelNode);
             if (kinds === 0 && !node.socketAttachment && !(node.drawDistance > 0)) continue;
             if (kinds & K.LIGHT)
                 this._lights.add(node as LightNode);
@@ -1576,6 +1816,48 @@ export class Scene {
     /** The camera claimed with {@link setActiveCamera}, or null when the default scan picks one. */
     public get pinnedCamera(): CameraNode | null { return this._pinnedCamera; }
 
+    /** Every reverb zone in the scene. */
+    public get reverbZones(): Set<ReverbZoneNode> {
+        if (this._dirty)
+            this._breadthFirstTraversal();
+        return this._reverbZones;
+    }
+
+    /**
+     * The reverb zones that reach a world point (the listener), with their weights, in the order they apply: lowest
+     * priority first, and at equal priority the larger box first, so the more specific one wins.
+     */
+    public reverbZonesAt(position: vec3): { zone: ReverbZoneNode, weight: number }[] {
+        const out: { zone: ReverbZoneNode, weight: number }[] = [];
+        for (const zone of this.reverbZones) {
+            const weight = zone.weightAt(position);
+            if (weight > 0) out.push({ zone, weight });
+        }
+        if (out.length > 1) out.sort((a, b) => (a.zone.priority - b.zone.priority) || (b.zone.worldVolume - a.zone.worldVolume));
+        return out;
+    }
+
+    /** Every DialogueNode in the scene. */
+    public get dialogues(): Set<DialogueNode> {
+        if (this._dirty)
+            this._breadthFirstTraversal();
+        return this._dialogues;
+    }
+
+    /** Every MusicNode in the scene. */
+    public get musics(): Set<MusicNode> {
+        if (this._dirty)
+            this._breadthFirstTraversal();
+        return this._musics;
+    }
+
+    /** Every Instanced Model ({@link InstancedModelNode}) in the scene: hand-placed props drawn as foliage. */
+    public get instancedModels(): Set<InstancedModelNode> {
+        if (this._dirty)
+            this._breadthFirstTraversal();
+        return this._instancedModels;
+    }
+
     /** Every {@link SequenceNode} in the scene. */
     public get sequences(): Set<SequenceNode> {
         if (this._dirty)
@@ -1602,6 +1884,13 @@ export class Scene {
         if (this._dirty)
             this._breadthFirstTraversal();
         return this._rooms2D;
+    }
+
+    /** Every Light Occluder 2D ({@link LightOccluder2DNode}) in the scene: what blocks 2D lights that Cast Shadows. */
+    public get lightOccluders2D(): Set<LightOccluder2DNode> {
+        if (this._dirty)
+            this._breadthFirstTraversal();
+        return this._lightOccluders2D;
     }
 
     /** Every 2D character body ({@link CharacterBody2DNode}) in the scene. */

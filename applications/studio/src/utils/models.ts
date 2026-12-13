@@ -1,11 +1,12 @@
-import { Node, ModelNode, AnimatedModel, Logger, TextureManager, mergeBlocker, mergeModels, isEditorOwnedName, extractSubmesh, withoutSubmesh, decomposeTRS } from 'cleo'
-import { mat4, quat, vec3 } from 'gl-matrix'
+import { Node, ModelNode, AnimatedModel, Logger, TextureManager, mergeBlocker, mergeModels, isEditorOwnedName, extractSubmeshes, withoutSubmeshes, decomposeTRS } from 'cleo'
+import { mat3, mat4, quat, vec3 } from 'gl-matrix'
 import { cryptoRandomId } from './ids'
-import { parseByType, stripDebug, collectTextureIds, regenerateIds } from './nodeSubtree'
+import { parseByType, stripDebug, collectTextureIds, copyIds } from './nodeSubtree'
 import { resolveMaterialRefs, applyMaterialAsset, applyMaterialAssets, serializedVar, getMaterialIdsOf, MATERIAL_ID_VAR, MATERIAL_IDS_VAR, LOD_MATERIAL_ID_VAR, LOD_MATERIAL_IDS_VAR, LOD_LEVEL_VAR, MaterialAsset } from './materials'
 import { skinnedModelJsonOf as skinnedJson, flattenModelAsset, nodeJsonTrs, modelTransformDelta, carryModelAssetFields } from './modelClips'
 import type { AnimationAsset } from './animationAssets'
 import type { AssetProvenance } from '../features/assetSources/types'
+import type { PrefabStamp } from '../features/prefabs/manifest'
 import { applyModelAnimations, modelAnimationIds } from './animationResolve'
 import { deepClone } from '@cleo/app-kit/utils/deepClone'
 
@@ -309,6 +310,8 @@ export type ModelAsset = {
    * this one again instead of downloading it twice.
    */
   provenance?: AssetProvenance
+  /** Present when a prefab installed it (features/prefabs): which prefab, which of its assets, and its hashes. */
+  prefab?: PrefabStamp
 }
 
 /**
@@ -402,6 +405,7 @@ export {
   skinnedModelJsonOf, skinnedModelJsonsOf, assetWithClipAdded, assetWithClipRenamed, assetWithClipRemoved,
   assetWithClipRootMotion, assetWithBoneNames, assetClipNames, assetWithIkRig, assetIkRig,
   assetWithSockets, assetSockets, assetWithRagdollProfile, assetRagdollProfile, assetWithReactionSets, assetReactionSets,
+  assetWithCorrectives, assetCorrectives,
   flattenModelJson, flattenModelAsset, assetWithoutEmbeddedClips,
   carryModelAssetFields, MODEL_ASSET_PRESERVED_KEYS,
 } from './modelClips'
@@ -512,6 +516,16 @@ export const LOD_CULL_MARGIN = 1.6
  * ladder retires every level beyond it instead of extending the view.
  */
 export const DEFAULT_IMPOSTOR_DISTANCE = 60
+
+/**
+ * A model asset's impostor as a placed LOD group carries it (core LodGroupNode `impostor`), or null when it has none
+ * or it is incomplete. The atlas was captured in the model's own space, which is the group's level-0 subtree.
+ */
+export function lodImpostorOf(asset: Pick<ModelAsset, 'impostor'>): { distance: number; textureId: string; normalId: string; info: unknown } | null {
+  const imp = asset.impostor
+  if (!imp?.textureId || !imp.normalId || !imp.octahedral || !(imp.distance > 0)) return null
+  return { distance: imp.distance, textureId: imp.textureId, normalId: imp.normalId, info: imp.octahedral }
+}
 
 /** Every texture id a model asset references, whichever format it was saved in. */
 export function modelAssetTextureIds(asset: ModelAsset): string[] {
@@ -692,7 +706,7 @@ function sameTransform(a: Node, b: Node): boolean {
 /**
  * Bring an imported model whose file places it far from the origin back to it — the import modal's plain
  * and merge-only paths, which (unlike separate/grouped) used to keep the file's layout verbatim. A
- * Sketchfab export routinely bakes its scene placement into the root matrix: a 20 m pine sat 365 m below
+ * downloaded model routinely bakes its scene placement into the root matrix: a 20 m pine sat 365 m below
  * and 367 m away, so its model tab and every placement showed nothing.
  *
  * Only when the origin lies OUTSIDE the bounds: a model authored around its own pivot (a character
@@ -715,6 +729,57 @@ export function recenterIfOffOrigin(root: Node, children: Node[]): boolean {
   if (inside) return false
 
   recenterGroupOnBounds(root, children, root.scale)
+  return true
+}
+
+/**
+ * The box around every vertex of `models` as they are drawn, in world space: a skinned model through its
+ * skeleton's rest pose ({@link ModelNode.drawnTransform}). The box of the parts' convex hull, so a part's
+ * bounding-sphere slack (a skinned one's is 1.75 times its mesh) never pulls the middle aside. Null when they
+ * have no vertices.
+ */
+export function drawnVertexBox(models: readonly ModelNode[]): { min: vec3; max: vec3 } | null {
+  const min = vec3.fromValues(Infinity, Infinity, Infinity), max = vec3.fromValues(-Infinity, -Infinity, -Infinity)
+  const m = mat4.create(), p = vec3.create()
+  for (const model of models) {
+    const positions = model.model.geometry.positions
+    model.drawnTransform(m)
+    for (let i = 0; i + 2 < positions.length; i += 3) {
+      vec3.set(p, positions[i], positions[i + 1], positions[i + 2])
+      vec3.transformMat4(p, p, m)
+      vec3.min(min, min, p)
+      vec3.max(max, max, p)
+    }
+  }
+  return Number.isFinite(min[0]) && Number.isFinite(max[0]) ? { min, max } : null
+}
+
+/**
+ * Move an import so the middle of everything it draws sits on the origin: the import modal's "Centre on the
+ * origin", for a one-part model and for a model of several parts alike (the parts move together, so their
+ * layout survives). Unlike {@link recenterIfOffOrigin} it moves a model whose origin already lies inside it (a
+ * character standing on its feet is centred on its middle). Each part moves by the same WORLD offset, brought
+ * into its parent's space, so a part under a rotated or scaled parent moves as far as the rest. Returns false
+ * when there was nothing to measure.
+ */
+export function centerOnOrigin(root: Node, children: readonly ModelNode[]): boolean {
+  root.updateTransforms()
+  const box = drawnVertexBox(children)
+  if (!box) return false
+  const offset = vec3.fromValues(-(box.min[0] + box.max[0]) / 2, -(box.min[1] + box.max[1]) / 2, -(box.min[2] + box.max[2]) / 2)
+  // A part under another listed part moves with it already.
+  const listed = new Set<Node>(children)
+  const linear = mat3.create(), local = vec3.create(), inverse = mat4.create()
+  for (const child of children) {
+    let nested = false
+    for (let a = child.parent; a; a = a.parent) if (listed.has(a)) { nested = true; break }
+    if (nested) continue
+    vec3.copy(local, offset)
+    if (child.parent && mat4.invert(inverse, child.parent.worldTransform)) vec3.transformMat3(local, local, mat3.fromMat4(linear, inverse))
+    const at = child.position
+    child.setPosition([at[0] + local[0], at[1] + local[1], at[2] + local[2]])
+  }
+  root.updateTransforms()
   return true
 }
 
@@ -870,17 +935,29 @@ export async function groupSubModels(
  *  Assets with LOD levels or a cull distance instantiate as a LodGroupNode wrapping one child subtree
  *  per level (level 0 = the base nodeJson); plain assets keep the original single-subtree shape.
  *  `materials` re-resolves the subtree's __materialId links against the library — see resolveMaterialRefs. */
-export function instantiateModelAsset(asset: ModelAsset, parent: Node, materials?: MaterialAsset[], models?: ModelAsset[], animations?: AnimationAsset[]): string {
+/**
+ * Where a placed model's ids come from (copyIds.ts): `rootId` for its root (a rebuild passes the copy's own id), and
+ * for the nodes below it the copy that owns them — the model itself, or the template copy a model rebuilt inside one
+ * belongs to (`owner`, with the model's path in it as `basePath`).
+ */
+export interface ModelCopyIds { rootId: string; owner?: string; basePath?: string }
+
+export function instantiateModelAsset(asset: ModelAsset, parent: Node, materials?: MaterialAsset[], models?: ModelAsset[], animations?: AnimationAsset[], ids?: ModelCopyIds): string {
   // LOD levels are references, so the library is needed to resolve them. `resolvedLods` drops a dangling
   // level together with its distance so the two arrays stay aligned.
   const lods = resolvedLods(asset, models)
-  const clone = (lods.length || (asset.cullDistance ?? 0) > 0)
+  const impostor = lodImpostorOf(asset)
+  const wrapped = !!(lods.length || (asset.cullDistance ?? 0) > 0 || impostor)
+  const clone = wrapped
     ? {
         id: cryptoRandomId(),
         name: asset.name,
         type: 'lodGroup',
         distances: [0, ...lods.map(l => l.distance)],
         cullDistance: asset.cullDistance ?? 0,
+        // The model's own impostor (Cleo Creator bakes one for its trees): past its distance the copy draws it
+        // instead of any level, as a foliage rule's plants do.
+        ...(impostor ? { impostor } : {}),
         children: [
           deepClone(asset.nodeJson),
           ...lods.map(l => deepClone(l.nodeJson)),
@@ -890,7 +967,7 @@ export function instantiateModelAsset(asset: ModelAsset, parent: Node, materials
 
   if (materials) resolveMaterialRefs(clone, materials)
   const idMap = new Map<string, string>()
-  regenerateIds(clone, idMap)
+  copyIds(clone, ids?.rootId ?? cryptoRandomId(), idMap, ids?.owner, ids?.basePath)
 
   // Tag the instance root; this persists via the node's serialized `variables`.
   clone.variables = { ...(clone.variables || {}), [MODEL_ID_VAR]: { type: 'string', value: asset.id } }
@@ -898,7 +975,7 @@ export function instantiateModelAsset(asset: ModelAsset, parent: Node, materials
   // Record the asset's own root transform so a later edit to it applies as a delta (applyModelTransformDelta).
   // A LOD-wrapped instance must NOT get a baseline: the asset root sits inside the identity wrapper as
   // child 0, so a transform edit already arrives through the child and recording one here would double it.
-  if (!(lods.length || (asset.cullDistance ?? 0) > 0))
+  if (!wrapped)
     clone.variables[MODEL_BASE_TRS_VAR] = { type: 'string', value: JSON.stringify(nodeJsonTrs(asset.nodeJson)) }
 
   // Restore any embedded textures not already present.
@@ -922,7 +999,7 @@ export function instantiateModelAsset(asset: ModelAsset, parent: Node, materials
 // Parts of a model, saved on their own (the model tab's Parts section)
 // =====================================================================================================
 
-/** One piece of a model the Parts section can pick: a mesh node, or one material range of a merged one. */
+/** One piece of a model the Parts panel can pick: a mesh node, or one material range of a merged one. */
 export interface ModelPart {
   nodeId: string
   /** A material sub-mesh of a merged mesh node; absent = the whole node. */
@@ -930,17 +1007,18 @@ export interface ModelPart {
 }
 
 /**
- * A mesh node's serialized form with ONE of its material sub-meshes kept (`'only'`) or removed
- * (`'without'`). The geometry is compacted to what the kept ranges use (engine `extractSubmesh` /
- * `withoutSubmesh`), and the per-sub-mesh material links follow, so the result is a node like any other.
- * `'only'` drops the node's children: they hang off the whole mesh, not off one material of it.
+ * A mesh node's serialized form with some of its material sub-meshes kept (`'only'`) or removed
+ * (`'without'`). The geometry is compacted to what the kept ranges use (engine `extractSubmeshes` /
+ * `withoutSubmeshes`), and the per-sub-mesh material links follow, so the result is a node like any other.
+ * `'only'` drops the node's children: they hang off the whole mesh, not off some materials of it.
  */
-export async function submeshNodeJson(node: ModelNode, submesh: number, mode: 'only' | 'without'): Promise<any> {
+export async function submeshNodeJson(node: ModelNode, submeshes: number | readonly number[], mode: 'only' | 'without'): Promise<any> {
+  const picked = typeof submeshes === 'number' ? [submeshes] : [...new Set(submeshes)].sort((a, b) => a - b)
   const json = await node.serialize()
-  const model = mode === 'only' ? extractSubmesh(node.model, submesh) : withoutSubmesh(node.model, submesh)
+  const model = mode === 'only' ? extractSubmeshes(node.model, picked) : withoutSubmeshes(node.model, picked)
   json.model = model.serialize()
   const ids = getMaterialIdsOf(node)
-  const kept = mode === 'only' ? [ids[submesh]] : ids.filter((_, i) => i !== submesh)
+  const kept = mode === 'only' ? picked.map(i => ids[i]) : ids.filter((_, i) => !picked.includes(i))
   const vars = { ...(json.variables ?? {}) }
   const access = vars[MATERIAL_ID_VAR]?.access
   delete vars[MATERIAL_IDS_VAR]
@@ -952,46 +1030,58 @@ export async function submeshNodeJson(node: ModelNode, submesh: number, mode: 'o
   return json
 }
 
-/**
- * A new model asset made of one part of `source` — a mesh node of the open model, or one material
- * sub-mesh of it. The part keeps the orientation and size it has IN the model (its transform relative to
- * `frame`, the model root's parent, so the root's own rotation/scale are baked in) and is re-centred on
- * its own bounds, so it drops where the user points. A skinned part keeps the source's rig and clips
- * (`rigId`/`animationIds` carried from `source`); LOD levels and cull distance are the source's and stay.
- */
-export async function buildPartAsset(source: ModelAsset, part: Node, frame: Node | null, submesh: number | undefined,
-                                     name: string): Promise<ModelAsset> {
-  const json = submesh === undefined ? await part.serialize() : await submeshNodeJson(part as ModelNode, submesh, 'only')
-  // Its links back to the source are not the new asset's.
-  if (json.variables) delete json.variables[MODEL_ID_VAR]
-  const holder = new Node(name)
-  parseByType(holder, json)
-  const child = holder.children[holder.children.length - 1]
-  if (!child) throw new Error('the part produced no node')
+/** One node of a part save: the whole node (with what is under it), or only those material sub-meshes of it. */
+export interface PartEntry { node: Node; submeshes: readonly number[] | null }
 
-  // Where the part sits inside the model, as one transform: everything from the model's frame down.
-  const rel = mat4.create()
-  if (frame) {
-    const inv = mat4.invert(mat4.create(), frame.worldTransform)
-    if (inv) mat4.multiply(rel, inv, part.worldTransform)
-    else mat4.copy(rel, part.worldTransform)
-  } else mat4.copy(rel, part.worldTransform)
-  const t = vec3.create(), r = quat.create(), sc = vec3.create()
-  decomposeTRS(rel, t, r, sc)
-  child.setPosition([t[0], t[1], t[2]])
-  child.setQuaternion(r)
-  child.setScale([sc[0], sc[1], sc[2]])
-  recenterOnBounds(holder, child, [1, 1, 1])
+/**
+ * A new model asset made of parts of `source`: mesh nodes of the open model (each with what is under it), or some
+ * material sub-meshes of one (`submeshes`). Each part keeps the orientation, size and place it has IN the model (its
+ * transform relative to `frame`, the model root's parent, so the root's own rotation/scale are baked in), and the
+ * whole is re-centred on its bounds, so it drops where the user points; several parts keep their layout. A skinned
+ * part keeps the source's rig and clips (carried from `source`). LOD levels and cull distance are the source's own
+ * and are not carried.
+ */
+export async function buildPartsAsset(source: ModelAsset, entries: readonly PartEntry[], frame: Node | null,
+                                      name: string): Promise<ModelAsset> {
+  if (!entries.length) throw new Error('no part to save')
+  const holder = new Node(name)
+  const children: Node[] = []
+  const frameInverse = frame ? mat4.invert(mat4.create(), frame.worldTransform) : null
+  for (const { node, submeshes } of entries) {
+    const json = !submeshes ? await node.serialize() : await submeshNodeJson(node as ModelNode, submeshes, 'only')
+    // Its links back to the source are not the new asset's.
+    if (json.variables) delete json.variables[MODEL_ID_VAR]
+    parseByType(holder, json)
+    const child = holder.children[holder.children.length - 1]
+    if (!child || children.includes(child)) throw new Error('the part produced no node')
+    children.push(child)
+
+    // Where the part sits inside the model, as one transform: everything from the model's frame down.
+    const rel = frameInverse ? mat4.multiply(mat4.create(), frameInverse, node.worldTransform) : mat4.clone(node.worldTransform)
+    const t = vec3.create(), r = quat.create(), sc = vec3.create()
+    decomposeTRS(rel, t, r, sc)
+    child.setPosition([t[0], t[1], t[2]])
+    child.setQuaternion(r)
+    child.setScale([sc[0], sc[1], sc[2]])
+  }
+  if (children.length === 1) recenterOnBounds(holder, children[0], [1, 1, 1])
+  else recenterGroupOnBounds(holder, children, [1, 1, 1])
 
   const materialIds = new Set<string>()
   const collect = (n: Node) => { for (const id of getMaterialIdsOf(n)) if (id) materialIds.add(id); n.children.forEach(collect) }
-  collect(child)
+  children.forEach(collect)
   const asset = flattenModelAsset(await buildModelAsset(holder, [...materialIds], '', undefined, undefined, undefined, source))
   asset.name = name
   delete (asset as any).lods
   delete (asset as any).cullDistance
   delete (asset as any).lodSource
   return asset
+}
+
+/** {@link buildPartsAsset} for one part: a mesh node, or one material sub-mesh of it. */
+export async function buildPartAsset(source: ModelAsset, part: Node, frame: Node | null, submesh: number | undefined,
+                                     name: string): Promise<ModelAsset> {
+  return buildPartsAsset(source, [{ node: part, submeshes: submesh === undefined ? null : [submesh] }], frame, name)
 }
 
 /** `base`, or `base 2`, `base 3`… — the first name no model in `taken` has. */

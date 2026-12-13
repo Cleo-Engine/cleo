@@ -2,6 +2,18 @@
 #include "./shIrradiance.wgsl"
 #include "./areaLights.wgsl"
 #include "./translucencyTint.wgsl"
+#include "./transparentFog.wgsl"
+// Translucent Shadow: the colour the sun and spot lights take on through see-through casters.
+#include "./shadowTint.wgsl"
+#if CLEO_EXTRAS
+#include "./materialExtras.wgsl"
+#include "./materialExtrasLighting.wgsl"
+#include "./materialExtrasTransparency.wgsl"
+#endif
+#if CLEO_EXTRAS
+// The Subsurface extra's sun shadow, as wide as the material scatters (needs chunks/shadows.wgsl, included before).
+#include "./subsurfaceShadow.wgsl"
+#endif
 // Forward PBR (metallic-roughness) shading, shared by the plain and skinned programs.
 //
 // Computes the same Cook-Torrance result as deferredLighting.wgsl from the same light structures — the
@@ -32,6 +44,15 @@ const MAX_REFLECTION_LOD: f32 = 4.0;
 @group(0) @binding(11) var u_material_displacementMap_sampler: sampler;
 @group(0) @binding(12) var u_material_maskMap_texture: texture_2d<f32>;
 @group(0) @binding(13) var u_material_maskMap_sampler: sampler;
+// The fog a transparent draw is seen through (chunks/transparentFog.wgsl, render/transparentFog.ts): the frame's.
+@group(0) @binding(14) var u_fogVolume_texture: texture_2d<f32>;
+@group(0) @binding(15) var u_fogVolume_sampler: sampler;
+// What a refracting transparent draw sees through itself (chunks/materialExtrasTransparency.wgsl): the scene's
+// colour snapshot (render/transparentPlan.ts) and the opaque depth copy. The frame's, not material maps.
+@group(0) @binding(16) var u_sceneColor_texture: texture_2d<f32>;
+@group(0) @binding(17) var u_sceneColor_sampler: sampler;
+@group(0) @binding(18) var u_sceneDepth_texture: texture_depth_2d;
+@group(0) @binding(19) var u_sceneDepth_sampler: sampler;
 
 struct PBRMaterial {
     baseColor: vec3<f32>,       // fallback if no baseColorTexture
@@ -64,6 +85,8 @@ struct PBRMaterial {
     hasMetallicMap: i32,
     hasRoughnessMap: i32,
     hasOcclusionMap: i32,
+    /** A specular level map, packed into the ORM texture's ALPHA: it multiplies `reflectance`. */
+    hasSpecularMap: i32,
     hasNormalMap: i32,
     hasEmissiveMap: i32,
     /**
@@ -156,6 +179,18 @@ struct PBRMaterial {
     uvSpace: i32,
     uvWorldSize: f32,
     uvBlend: f32,
+    /**
+     * glTF's rule for the scalars and their maps: 1, a bound map is MULTIPLIED by its scalar (metallic x B,
+     * roughness x G); 0, it replaces it, the rule older materials were made under (Material.PBR `factorsScaleMaps`).
+     * Must match the G-buffer twin.
+     */
+    factorsScaleMaps: i32,
+    /**
+     * Which textures join a TRANSPARENT surface's coverage: 1 the base colour's alpha, 2 the mask's red as an
+     * opacity map (graphics/materialCoverage.ts). Written by MaterialBinder, 0 on every opaque draw.
+     */
+    coverageMaps: i32,
+#include "./materialExtrasMembers.wgsl"
 };
 @group(1) @binding(1) var<uniform> u_material: PBRMaterial;
 
@@ -199,6 +234,18 @@ struct ForwardLighting {
  * one): the spread a far mip averaged out of the bumps, which `normalMapRoughness` folds into the lobe.
  */
 var<private> cleoNormalMapLength: f32 = 1.0;
+/** How far into its mips that texel was read (normalMapMipWeight): 0 up close, where nothing is added. */
+var<private> cleoNormalMapMip: f32 = 0.0;
+
+#if CLEO_EXTRAS
+/** The environment along `xDir` at roughness `xRough`, decoded and pre-exposed as the plain reflection below. */
+fn extrasEnvSample(xDir: vec3<f32>, xRough: f32) -> vec3<f32> {
+    let xC = textureSampleLevel(u_envMap_texture, u_envMap_sampler, xDir, xRough * MAX_REFLECTION_LOD).rgb;
+    var xE = toLinear(xC);
+    if (u_lighting.u_envMapLinear != 0) { xE = xC; }
+    return xE * u_lighting.u_preExposure;
+}
+#endif
 
 /** The shading normal, flipped for a BACK face — see chunks/pbrGBuffer.wgsl. */
 fn getNormal(in: VertexOutput, front: bool, su: SurfaceUv, uv: vec2<f32>) -> vec3<f32> {
@@ -214,8 +261,12 @@ fn getNormal(in: VertexOutput, front: bool, su: SurfaceUv, uv: vec2<f32>) -> vec
                                   uv, ddx, ddy).rgb;
         n = n * 2.0 - 1.0;
         // Its length before normalising: what a far mip averaged away (see normalMapRoughness).
-        if (su.mode == UV_MESH) { cleoNormalMapLength = length(n); }
-        n = normalize(n);
+        if (su.mode == UV_MESH) {
+            cleoNormalMapLength = length(n);
+            cleoNormalMapMip = normalMapMipWeight(ddx, ddy, vec2<f32>(textureDimensions(u_material_normalMap_texture, 0)));
+        }
+        // An 8-bit map's flat (127 or 128) read as flat: see normalMapDeadZone.
+        n = normalize(normalMapDeadZone(n));
         N = normalize(tbn * n);
         // Never let a degenerate frame (or map texel) make the normal NaN: see safeNormalize.
         N = select(tbn[2], N, dot(N, N) > 1e-12);
@@ -342,47 +393,96 @@ fn fs_main(in: VertexOutput, @builtin(front_facing) front: bool) -> @location(0)
     // the maps come apart.
     // The mask cutout, before the base-colour fetch: a discarded fragment writes no G-buffer at all.
     // Explicit gradients from the UN-offset uv, like every other fetch below.
-    if (u_material.hasMaskMap != 0 && u_material.alphaCutoff > 0.0) {
-        let mask = cutoutAlpha(sampleSurface(u_material_maskMap_texture, u_material_maskMap_sampler, su, uv).r,
-                               su.dx0, su.dy0, textureDimensions(u_material_maskMap_texture, 0));
-        if (mask < u_material.alphaCutoff) { discard; }
+    // One mask fetch for both of its uses: a cutout, or a transparent surface's opacity map (coverageMaps bit 2), which
+    // does not cut -- the base alpha cuts then. One fetch, not two: the program is big enough that a second inlined
+    // sampleSurface costs Direct3D's compiler seconds under WebGL2.
+    var maskValue = 1.0;
+    let maskIsOpacity = (u_material.coverageMaps & 2) != 0;
+    if (u_material.hasMaskMap != 0 && (u_material.alphaCutoff > 0.0 || maskIsOpacity)) {
+        maskValue = sampleSurface(u_material_maskMap_texture, u_material_maskMap_sampler, su, uv).r;
+        if (!maskIsOpacity && u_material.alphaCutoff > 0.0
+            && cutoutAlpha(maskValue, su.dx0, su.dy0, textureDimensions(u_material_maskMap_texture, 0)) < u_material.alphaCutoff) { discard; }
     }
+#if CLEO_EXTRAS
+    // Dissolve (chunks/materialExtras.wgsl): its discard with the others, before any further work.
+    let extrasEdge = extrasDissolve(in.objPos);
+#endif
 
     var albedo = u_material.baseColor;
+    var baseAlpha = 1.0;
     if (u_material.hasBaseColorTexture != 0) {
         let texel = sampleSurface(u_material_baseColorTexture_texture, u_material_baseColorTexture_sampler, su, uv);
         // See chunks/pbrGBuffer.wgsl — the same cutout, applied before the lighting work below.
-        // Only when there is no mask texture — that one has already been tested above.
-        if (u_material.hasMaskMap == 0 && u_material.alphaCutoff > 0.0
+        // Only when no mask cuts — that one has already been tested above.
+        if ((u_material.hasMaskMap == 0 || maskIsOpacity) && u_material.alphaCutoff > 0.0
             && cutoutAlpha(texel.a, su.dx0, su.dy0, textureDimensions(u_material_baseColorTexture_texture, 0))
                < u_material.alphaCutoff) { discard; }
         albedo *= toLinear(texel.rgb);
+        baseAlpha = texel.a;
     }
+    // How much of a TRANSPARENT surface is there (graphics/materialCoverage.ts): its opacity, times its base colour's
+    // alpha and its opacity map where the material says so. `coverageMaps` is 0 on every opaque draw.
+    var surfCoverage = u_material.opacity;
+    if ((u_material.coverageMaps & 1) != 0) { surfCoverage *= baseAlpha; }
+    if (maskIsOpacity) { surfCoverage *= maskValue; }
 
-    // One fetch for all three surface scalars. This used to be two — a metallic/roughness sample and an
+    // One fetch for all the surface scalars. This used to be two — a metallic/roughness sample and an
     // occlusion sample further down — on textures that are now the same texture.
     var metallic = u_material.metallic;
     var roughness = u_material.roughness;
     var ao = 1.0;
-    if (u_material.hasMetallicMap != 0 || u_material.hasRoughnessMap != 0 || u_material.hasOcclusionMap != 0) {
-        let orm = sampleSurface(u_material_ormTexture_texture, u_material_ormTexture_sampler, su, uv).rgb;
+    var specularLevel = 1.0;
+    if (u_material.hasMetallicMap != 0 || u_material.hasRoughnessMap != 0 || u_material.hasOcclusionMap != 0
+        || u_material.hasSpecularMap != 0) {
+        let orm = sampleSurface(u_material_ormTexture_texture, u_material_ormTexture_sampler, su, uv);
+        // glTF: a factor scales its map (factorsScaleMaps); without it the map replaces the factor.
+        let scaled = u_material.factorsScaleMaps != 0;
         if (u_material.hasOcclusionMap != 0) { ao = orm.r; }
-        if (u_material.hasRoughnessMap != 0) { roughness = orm.g; }
-        if (u_material.hasMetallicMap != 0) { metallic = orm.b; }
+        if (u_material.hasRoughnessMap != 0) { roughness = select(orm.g, roughness * orm.g, scaled); }
+        if (u_material.hasMetallicMap != 0) { metallic = select(orm.b, metallic * orm.b, scaled); }
+        if (u_material.hasSpecularMap != 0) { specularLevel = orm.a; }
     }
 
     let N = getNormal(in, front, su, uv);
     // Inline, where the deferred twin bakes it into the G-buffer instead. Same filters, same constants,
     // so a surface still shades identically down both paths: the normal map's own mips, then the geometry.
-    roughness = normalMapRoughness(roughness, cleoNormalMapLength, 1.0, u_material.specularAA);
+    roughness = normalMapRoughness(roughness, cleoNormalMapLength, 1.0, cleoNormalMapMip, u_material.specularAA);
     roughness = filterSpecularRoughness(roughness, N, u_material.specularAA);
     let V = normalize(u_lighting.u_viewPos - fragPos);
+    var reflectance = u_material.reflectance * specularLevel;
+#if CLEO_EXTRAS
+    // The SURFACE extras (chunks/materialExtras.wgsl), before the surface is written: wet, then covered,
+    // then the extras' own light.
+    let extrasV = normalize(u_lighting.u_viewPos - in.fragPos);
+    let wet = extrasWetness();
+    albedo *= extrasWetDarkening(wet);
+    roughness = mix(roughness, 0.06, wet);
+    reflectance = mix(reflectance, 0.35, wet);   // water's F0 of 0.02, as a reflectance
+    let cover = extrasCover(N, in.fragPos);
+    albedo = mix(albedo, u_material.coverColor, cover);
+    roughness = mix(roughness, u_material.coverRoughness, cover);
+    metallic = mix(metallic, 0.0, cover);
+    reflectance = mix(reflectance, 0.5, cover);
+    let extrasGlow = extrasEmission(N, extrasV, extrasEdge);
+    // The LIGHTING extras (chunks/materialExtrasLighting.wgsl), gathered once for every light below.
+    let extrasTbn = tbnOf(in);
+    let extrasLit = extrasLitOfMaterial(N, select(-extrasTbn[2], extrasTbn[2], front), extrasTbn[0], extrasTbn[1], uv, V);
+    let extrasLighting = (extrasLit.mask & 15) != 0;
+    // The TRANSPARENCY extras (chunks/materialExtrasTransparency.wgsl): the share of the surface its own colour
+    // covers; and a refracting surface's diffuse scaled by it before any light sees it, so what is behind
+    // shows through the rest while the highlights and reflections stay whole.
+    let xCoverage = extrasCoverage(surfCoverage, N, V);
+    // What the scene seen through it is tinted by: its base colour, as glTF's transmission is, or less of it
+    // (Refraction's `refractBaseTint`; 0 where the glass's colour is its own, an OBJ's Tf or alpha-blended glass).
+    let xTint = mix(vec3<f32>(1.0), albedo, clamp(u_material.refractBaseTint, 0.0, 1.0));
+    if (extrasRefracts()) { albedo *= mix(xCoverage, 1.0, metallic); }
+#endif
 
     // Ambient (IBL approximation), kept SPLIT: the two lobes are occluded differently. See
     // `computeSpecularAO` in chunks/pbrLighting.wgsl.
     // Read from the material directly, where the deferred twin reads it out of the G-buffer's freed
     // blue channel. Same remapping, same result.
-    let F0 = mix(vec3<f32>(dielectricF0(u_material.reflectance)), albedo, metallic);
+    let F0 = mix(vec3<f32>(dielectricF0(reflectance)), albedo, metallic);
     let NoV = max(dot(N, V), 0.0);
 
     // Scene-wide indirect fill. This was the DIRECTIONAL light's own `ambient`, which every path added
@@ -423,6 +523,29 @@ fn fs_main(in: VertexOutput, @builtin(front_facing) front: bool) -> @location(0)
         let sharpnessFade = pow(1.0 - roughness, 4.0);
         ambientSpecular = env * (F0 * dfg.x + dfg.y)
                         * energyCompensation(F0, NoV, roughness) * sharpnessFade;
+#if CLEO_EXTRAS
+        if (extrasLighting) {
+            // Anisotropy reflects along the stretch, Iridescence colours the reflection, and a clear coat
+            // reflects the environment sharply over a base that only gets what it lets through.
+            let xEnvN = extrasAnisoReflectionNormal(N, V, roughness, extrasLit);
+            var xEnvF0 = F0;
+            if (extrasLitOn(extrasLit, 8)) {
+                xEnvF0 = mix(F0, extrasIridescence(1.0, extrasLit.iridIor, NoV, extrasLit.iridThickness, F0),
+                             extrasLit.iridStrength);
+            }
+            ambientSpecular = extrasEnvSample(reflect(-V, xEnvN), roughness) * (xEnvF0 * dfg.x + dfg.y)
+                            * energyCompensation(xEnvF0, NoV, roughness) * sharpnessFade;
+            if (extrasLitOn(extrasLit, 2)) {
+                let xCN = extrasLit.coatNormal;
+                let xFc = extrasSchlick(0.04, clamp(dot(xCN, V), 0.0, 1.0)) * extrasLit.coatAmount;
+                let xCoatSharp = pow(1.0 - extrasLit.coatRoughness, 2.0);
+                let xUnder = (1.0 - xFc) * mix(vec3<f32>(1.0), extrasLit.coatTint, extrasLit.coatAmount);
+                ambientSpecular = ambientSpecular * xUnder
+                                + extrasEnvSample(reflect(-V, xCN), extrasLit.coatRoughness) * (xFc * xCoatSharp);
+                ambientDiffuse = ambientDiffuse * xUnder;
+            }
+        }
+#endif
     }
 
     var Lo = vec3<f32>(0.0);
@@ -433,11 +556,41 @@ fn fs_main(in: VertexOutput, @builtin(front_facing) front: bool) -> @location(0)
     // self-shadow belongs. The deferred twin cannot do this — it has no light list — and folds
     // selfShadow into albedo instead; see chunks/pbrGBuffer.wgsl.
     let viewDepth = -(u_lighting.u_view * vec4<f32>(fragPos, 1.0)).z;
-    let sunShadowN = select(N, -N, translucency > 0.0 && dot(N, -u_lighting.u_dirLight.direction) < 0.0);
+    // A surface lit from behind looks its shadow up with the normal turned toward the light: translucency, and
+    // the Subsurface extra's transmission.
+    var backLit = translucency > 0.0;
+#if CLEO_EXTRAS
+    backLit = backLit || extrasBackLit(extrasLit);
+#endif
+    let sunShadowN = select(N, -N, backLit && dot(N, -u_lighting.u_dirLight.direction) < 0.0);
+#if CLEO_EXTRAS
+    // Subsurface: a shadow's edge as soft as the material scatters, looked up with the UNFLIPPED normal
+    // (chunks/subsurfaceShadow.wgsl). Its Radius is in
+    // units of graphics/subsurface.ts SSS_METRES_PER_RADIUS, 0.03 m.
+    var sunShadowAmount = 0.0;
+    if (extrasLitOn(extrasLit, 1)) {
+        sunShadowAmount = extrasSssSunShadow(fragPos, N, viewDepth, extrasLit.sssRadius * 0.03);
+    } else {
+        sunShadowAmount = directionalShadow(fragPos, sunShadowN, viewDepth);
+    }
+    let sunVisibility = (1.0 - sunShadowAmount) * selfShadow;
+#else
     let sunVisibility = (1.0 - directionalShadow(fragPos, sunShadowN, viewDepth)) * selfShadow;
-    Lo += evaluateDirectionalLight(u_lighting.u_dirLight, N, V, frontAlbedo, metallic, roughness, sunVisibility);
+#endif
+    // The sun's colour as it arrives through see-through casters (chunks/shadowTint.wgsl); 1 with none.
+    var stSun = u_lighting.u_dirLight;
+    stSun.color *= cleoSunTint(fragPos, sunShadowN, viewDepth);
+#if CLEO_EXTRAS
+    if (extrasLighting) {
+        Lo += extrasDirectionalLight(stSun, N, V, frontAlbedo, metallic, roughness, sunVisibility, extrasLit);
+    } else {
+        Lo += evaluateDirectionalLight(stSun, N, V, frontAlbedo, metallic, roughness, sunVisibility);
+    }
+#else
+    Lo += evaluateDirectionalLight(stSun, N, V, frontAlbedo, metallic, roughness, sunVisibility);
+#endif
     if (translucency > 0.0) {
-        Lo += evaluateDirectionalTransmission(u_lighting.u_dirLight, N, V, surfaceAlbedo, translucency,
+        Lo += evaluateDirectionalTransmission(stSun, N, V, surfaceAlbedo, translucency,
                                               sunVisibility);
     }
 
@@ -450,20 +603,33 @@ fn fs_main(in: VertexOutput, @builtin(front_facing) front: bool) -> @location(0)
     for (var i = 0; i < count; i++) {
         let cl = cleoLight(cleoClusterLight(first + i));
         if (cleoLightReaches(cl.light, fragPos)) {
-            let shadowN = select(N, -N, translucency > 0.0 && dot(N, cl.light.position - fragPos) < 0.0);
+            let shadowN = select(N, -N, backLit && dot(N, cl.light.position - fragPos) < 0.0);
             let ext = cleoAreaIndex(cl);
+            // Its colour through see-through casters, when it has a spot shadow layer (chunks/shadowTint.wgsl).
+            let stSpot = cleoSpotTint(cl.spotShadowLayer, fragPos, shadowN, cl.light.position);
+            var stLight = cl.light;
+            stLight.color *= stSpot;
             var visibility = 0.0;
             if (ext >= 0) {
-                let area = cleoAreaLight(cl, ext);
+                var area = cleoAreaLight(cl, ext);
+                area.radiance *= stSpot;
                 visibility = cleoAreaVisibility(cl, area, fragPos, shadowN);
                 Lo += evaluateAreaLight(area, fragPos, N, V, frontAlbedo, metallic, roughness, visibility);
             } else {
                 visibility = cleoPunctualVisibility(cl.spotShadowLayer, cl.pointShadowSlot,
                                                     fragPos, shadowN, cl.light.position);
-                Lo += evaluateSpotLight(cl.light, fragPos, N, V, frontAlbedo, metallic, roughness, visibility);
+#if CLEO_EXTRAS
+                if (extrasLighting) {
+                    Lo += extrasSpotLight(stLight, fragPos, N, V, frontAlbedo, metallic, roughness, visibility, extrasLit);
+                } else {
+                    Lo += evaluateSpotLight(stLight, fragPos, N, V, frontAlbedo, metallic, roughness, visibility);
+                }
+#else
+                Lo += evaluateSpotLight(stLight, fragPos, N, V, frontAlbedo, metallic, roughness, visibility);
+#endif
             }
             if (translucency > 0.0) {
-                Lo += evaluateSpotTransmission(cl.light, fragPos, N, V, surfaceAlbedo, translucency, visibility);
+                Lo += evaluateSpotTransmission(stLight, fragPos, N, V, surfaceAlbedo, translucency, visibility);
             }
         }
     }
@@ -496,11 +662,49 @@ fn fs_main(in: VertexOutput, @builtin(front_facing) front: bool) -> @location(0)
     if (u_material.hasEmissiveMap != 0) {
         emission *= toLinear(sampleSurface(u_material_emissiveMap_texture, u_material_emissiveMap_sampler, su, uv).rgb);
     }
+#if CLEO_EXTRAS
+    emission += extrasGlow;
+#endif
     // Stored pre-exposed, and below the half-float ceiling (graphics/preExposure.ts HDR_STORE_MAX).
     color = min(color + emission * u_lighting.u_preExposure, vec3<f32>(32768.0));
 
+    // A transparent draw fogs itself at its own depth: the fog passes ran before it (chunks/transparentFog.wgsl).
+    let fogHere = transparentFogAt(fragPos);
     var alpha = 1.0;
-    if (u_lighting.u_isTransparent != 0) { alpha = u_material.opacity; }
+#if CLEO_EXTRAS
+    // The transparency extras: the fades and their glow, what a refracting surface lets through, and the fog.
+    let xFade = extrasTransparentFade(fragPos, in.position.z);
+    color += xFade.rgb * u_lighting.u_preExposure;
+    var xSeen = vec3<f32>(0.0);
+    var xF = 0.0;
+    if (extrasRefracts()) {
+        let xIor = max(u_material.refractIor, 1.0);
+        let xF0 = pow((xIor - 1.0) / (xIor + 1.0), 2.0);
+        xF = xF0 + (1.0 - xF0) * pow(1.0 - NoV, 5.0);
+        // A metal lets nothing through. The blur follows the material's roughness, not its map's: the snapshot's
+        // mips are built for what the renderer can see (materialExtras.ts refractionBlurs), and a per-texel blur
+        // level made this program seconds slower for Direct3D's compiler under WebGL2 (an uncertain branch in every
+        // snapshot tap). The importer sets the scalar to what the map holds where it matters
+        // (graphics/utils/importMaterialRules.ts).
+        xSeen = extrasRefraction(fragPos, N, V, in.position.z, u_material.roughness, xTint) * (1.0 - metallic);
+    }
+    if (u_lighting.u_isTransparent != 0) {
+        let xOut = extrasTransparentOut(color, xCoverage, xSeen, xF, xFade.a, fogHere);
+        color = xOut.rgb;
+        alpha = xOut.a;
+    } else {
+        color = transparentFogApply(color, fogHere);
+    }
+#else
+    color = transparentFogApply(color, fogHere);
+    if (u_lighting.u_isTransparent != 0) { alpha = surfCoverage; }
+    // The scene snapshot and depth copy the extras variant reads, read here behind a test no material passes:
+    // the two programs share one bind group, which WebGPU lays out from what the shader actually reads.
+    if (u_material.refractIor < -1e30) {
+        color += textureSampleLevel(u_sceneColor_texture, u_sceneColor_sampler, vec2<f32>(0.5), 0.0).rgb
+               * textureSampleLevel(u_sceneDepth_texture, u_sceneDepth_sampler, vec2<f32>(0.5), 0);
+    }
+#endif
 #if CLEO_POM
     return PomForwardOut(vec4<f32>(color, alpha), pomDepth);
 #else

@@ -9,7 +9,13 @@
 //     A listener removed during an event is skipped by the rest of that event (the DOM's rule);
 //   - an owner's records are indexed, so `removeOwnedBy` touches only them.
 //
+// A listener of ANY_EVENT ('*') hears every event of its store: counted apart (`wild`), so a store without one pays
+// a field read and nothing else; `reach(name)` is who hears `name`, named and wildcard together.
+//
 // A leaf: imports nothing.
+
+/** The name a listener of every event listens to: `'lights:*'` hears everything on the lights channel. Never sent. */
+export const ANY_EVENT = '*';
 
 /** A listener: called with the event's arguments. What it returns is collected as the event's result. */
 export type EventListenerFn = (...args: any[]) => unknown;
@@ -98,10 +104,14 @@ export class Emitter {
     private _lists = new Map<string, ListenerList>();
     private _owned: Map<object, Set<ListenerRecord>> | null = null;
     private _total = 0;
+    /** Live listeners of {@link ANY_EVENT}: they hear every name. */
+    public wild = 0;
+    /** Of those, the ones that listen in the capture phase. */
+    public wildCapturing = 0;
 
     constructor(private readonly _onCount: ((name: string, delta: number, system: boolean) => void) | null = null) {}
 
-    /** How many listeners `name` has, or all names together. */
+    /** How many listeners `name` has (its own: a wildcard listener is not counted), or all names together. */
     public count(name?: string): number {
         if (name === undefined) return this._total;
         const list = this._lists.get(name);
@@ -112,6 +122,22 @@ export class Emitter {
     public captureCount(name: string): number {
         const list = this._lists.get(name);
         return list === undefined ? 0 : list.capturing;
+    }
+
+    /**
+     * Above 0 when anyone hears `name`: its own listeners plus every wildcard one. For `'*'` itself (never sent) the
+     * wildcard listeners count twice, which says the same thing: callers only compare it with 0, or with
+     * {@link reachCapture} of the same name. No test of the name here: this is asked per node of every dispatch.
+     */
+    public reach(name: string): number {
+        const list = this._lists.get(name);
+        return (list === undefined ? 0 : list.live) + this.wild;
+    }
+
+    /** As {@link reach}, for the listeners that listen in the capture phase. */
+    public reachCapture(name: string): number {
+        const list = this._lists.get(name);
+        return (list === undefined ? 0 : list.capturing) + this.wildCapturing;
     }
 
     /** The names that have listeners. */
@@ -179,6 +205,7 @@ export class Emitter {
         else items.splice(at, 0, record);
         list.live++;
         if (record.capture) list.capturing++;
+        if (name === ANY_EVENT) { this.wild++; if (record.capture) this.wildCapturing++; }
         this._total++;
         if (record.owner !== null) {
             const owned = this._owned ??= new Map();
@@ -207,6 +234,7 @@ export class Emitter {
         record.removed = true;
         list.live--;
         if (record.capture) list.capturing--;
+        if (record.name === ANY_EVENT) { this.wild--; if (record.capture) this.wildCapturing--; }
         list.dead++;
         this._total--;
         if (record.owner !== null) {

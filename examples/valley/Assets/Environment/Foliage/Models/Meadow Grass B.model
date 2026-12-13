@@ -12,7 +12,7 @@
     "variables": {
       "__materialId": {
         "type": "string",
-        "value": "3b09310fd0001748ab7fcf018baaa7b8",
+        "value": "9b130c05c16445f0e92b082968485761",
         "access": "public"
       }
     },
@@ -87,7 +87,7 @@
     "6dc529cd3925c4f670f0b12801e8e61c"
   ],
   "materialIds": [
-    "3b09310fd0001748ab7fcf018baaa7b8"
+    "9b130c05c16445f0e92b082968485761"
   ],
   "thumbnail": "",
   "lods": [

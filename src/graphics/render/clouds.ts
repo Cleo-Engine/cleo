@@ -25,8 +25,18 @@ import { ShaderManager } from '../systems/shaderManager';
 import type { FullscreenPasses } from './fullscreenPasses';
 import type { RenderSubsystems } from './subsystems';
 import { smoothstep } from '../../core/math';
+import { cloudQuality } from './nodeQuality';
 
 /** What VolumetricCloudPasses reads from the renderer that owns it: its own state, not another subsystem's. */
+/**
+ * Where the sky's per-pixel sun disc stops: the view direction's y below which the atmosphere bake's viewer, 1 m above
+ * the planet, sees ground (as sky.ts draws it). Never below the horizon of a tiny planet.
+ */
+export function sunDiscHorizonY(planetRadius: number): number {
+    const r = Math.max(planetRadius, 1);
+    return -Math.sqrt(2 * r + 1) / (r + 1);
+}
+
 export interface VolumetricCloudPassesHost {
     readonly quality: QualityPreset;
     readonly renderHeight: number;
@@ -206,6 +216,21 @@ export class VolumetricCloudPasses {
      * by the live pass and the sky bake, which differ only in the view (`invViewProj`, `eye`) and the wind's
      * drift (`windOffset`, the bake's frozen one). Expects the 'volumetricClouds' program to be bound.
      */
+    /**
+     * The sky's per-pixel sun disc, for the bound cloud program (the raymarch or its upsample) to take back where a
+     * cloud hides it (chunks/sunDiscBehindCloud.wgsl). Off without a SkyAtmosphere's disc.
+     */
+    public setSunDiscUniforms(scene: Scene, on: boolean): void {
+        const atmo = scene.skyAtmosphere;
+        const disc = atmo?.bakedSunDisc ?? null;
+        this._shaderManager.setUniform('u_sunDiscOn', on && disc ? 1 : 0);
+        if (!atmo || !disc) return;
+        this._shaderManager.setUniform('u_sunDiscDir', disc.dir);
+        this._shaderManager.setUniform('u_sunDiscCos', disc.cosRadius);
+        this._shaderManager.setUniform('u_sunDiscRadiance', disc.radiance);
+        this._shaderManager.setUniform('u_sunDiscHorizonY', sunDiscHorizonY(atmo.planetRadius));
+    }
+
     public setCloudUniforms(scene: Scene, node: VolumetricCloudsNode, invViewProj: mat4,
                               eye: ArrayLike<number>, windOffset: ArrayLike<number>): void {
         this._shaderManager.setUniform('u_invViewProj', invViewProj);
@@ -235,6 +260,9 @@ export class VolumetricCloudPasses {
             = this._cloudLightInputs(scene, node, sunDir, sunColor);
         this._shaderManager.setUniform('u_sunDir', sunDir);
         this._shaderManager.setUniform('u_sunColor', effSunColor);
+        // The sky's sun disc behind the clouds, which they take back where they hide it. The reduced-resolution live
+        // pass turns it off again: its upsample does it per full-resolution pixel.
+        this.setSunDiscUniforms(scene, true);
 
         // Shape
         this._shaderManager.setUniform('u_coverage', node.coverage);
@@ -271,9 +299,10 @@ export class VolumetricCloudPasses {
         this._shaderManager.setUniform('u_wind', windOffset);
         this._shaderManager.setUniform('u_windSpeed', windSpeed);
         this._shaderManager.setUniform('u_detailWindFactor', node.detailWindFactor);
-        // Quality
-        this._shaderManager.setUniform('u_steps', node.steps);
-        this._shaderManager.setUniform('u_lightSteps', node.lightSteps);
+        // Quality: the node's, or a high-fidelity still's raise of it (render/nodeQuality.ts).
+        const quality = cloudQuality(node, this._view.nodeQuality);
+        this._shaderManager.setUniform('u_steps', quality.steps);
+        this._shaderManager.setUniform('u_lightSteps', quality.lightSteps);
         this._shaderManager.setUniform('u_maxDistance', node.maxDistance);
         this._shaderManager.setUniform('u_jitter', node.jitter);
         // Render
@@ -409,11 +438,14 @@ export class VolumetricCloudPasses {
         this._shaderManager.setUniform('u_ignoreDepth', false);
         this._shaderManager.setUniform('u_preExposure', this._view.preExposure);
 
-        const scale = node.resolutionScale;
+        const quality = cloudQuality(node, this._view.nodeQuality);
+        const scale = quality.resolutionScale;
         // Temporal reprojection is bypassed at full resolution (nothing to reconstruct), while
         // capturing a thumbnail (a one-shot offscreen render has no history to draw on), and when the
         // node/quality tier turns it off.
-        const temporal = node.temporalUpscale && scale < 0.999 && !this._host.thumbnailMode;
+        const temporal = quality.temporalUpscale && scale < 0.999 && !this._host.thumbnailMode;
+        // At reduced resolution the upsample takes the sun disc back, per full-resolution pixel.
+        if (scale < 0.999) this.setSunDiscUniforms(scene, false);
 
         if (scale >= 0.999) {
             // Full resolution: raymarch straight into the bound scene buffer (premultiplied "over" set above).
@@ -443,6 +475,9 @@ export class VolumetricCloudPasses {
             this._shaderManager.setUniform('u_viewPos', this._view.camera.position);
             this._shaderManager.setUniform('u_slabBottom', node.baseAltitude);
             this._shaderManager.setUniform('u_slabTop', node.baseAltitude + node.thickness);
+            this._shaderManager.setUniform('u_preExposure', this._view.preExposure);
+            this._shaderManager.setUniform('u_opacity', node.opacity);
+            this.setSunDiscUniforms(scene, true);
             this._passes.drawFullscreenAndEnd(upPass);
         }
 

@@ -116,6 +116,8 @@ export interface WaterVolumeOptions {
      * bodies its current hits (water/spray/). 0 throws none.
      */
     spray?: number;
+    /** What wading through it sounds like: a sound surface's id (audio/surfaces.ts). */
+    soundSurface?: string | null;
     /**
      * The model node showing the water. If its CustomMaterial declares vec4 uniforms `ripple0`..`ripple11`
      * (`[x, z, startTime, strength]`, startTime on the u_time clock), they are filled with ripples from
@@ -296,6 +298,11 @@ export class WaterVolumeNode extends Node {
     private _affectCharacters: boolean;
     private _reactsTo: number;
     private _spray: number;
+    /**
+     * What a footstep in it (more than 3 cm deep) and a hit in it sound like: a sound surface's id (a `.surface` asset,
+     * audio/surfaces.ts). Null: whatever the bed under it is made of.
+     */
+    public soundSurface: string | null;
     private _surfaceNodeId: string | null;
     private _splashTemplate: string;
     private _wadeSplashTemplate: string;
@@ -347,6 +354,7 @@ export class WaterVolumeNode extends Node {
         this._affectCharacters = !!options.affectCharacters;
         this._reactsTo = storedMask(Math.trunc(finiteOr(options.reactsTo, ALL_LAYERS)));
         this._spray = Math.min(2, Math.max(0, finiteOr(options.spray, 1)));
+        this.soundSurface = typeof options.soundSurface === 'string' && options.soundSurface ? options.soundSurface : null;
         this._surfaceNodeId = typeof options.surfaceNodeId === 'string' && options.surfaceNodeId ? options.surfaceNodeId : null;
         this._splashTemplate = typeof options.splashTemplate === 'string' ? options.splashTemplate : '';
         this._wadeSplashTemplate = typeof options.wadeSplashTemplate === 'string' ? options.wadeSplashTemplate : '';
@@ -1383,6 +1391,7 @@ export class WaterVolumeNode extends Node {
                 affectCharacters: this._affectCharacters,
                 ...(isAllLayers(this._reactsTo) ? {} : { reactsTo: this._reactsTo }),
                 ...(this._spray !== 1 ? { spray: this._spray } : {}),
+                ...(this.soundSurface ? { soundSurface: this.soundSurface } : {}),
                 surfaceNodeId: this._surfaceNodeId,
                 splashTemplate: this._splashTemplate, wadeSplashTemplate: this._wadeSplashTemplate, enabled: this._enabled,
             },

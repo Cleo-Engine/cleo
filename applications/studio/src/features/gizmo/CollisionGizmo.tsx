@@ -5,10 +5,10 @@ import { useCleoEngine } from '../EngineContext';
 import { usePlayback } from '../PlaybackContext';
 import { useSelection } from '../SelectionContext';
 import type { ShapeDescription } from '../engineContextTypes';
-import { isWithinTemplateInstance } from '../../utils/templates';
 import { closestPointOnAxisToRay } from '@cleo/app-kit/gizmo/gizmoMath';
 import { fitOverlayToView, viewRectOf } from '@cleo/app-kit/engine/viewRect';
 import { snapSteps, type TransformPatch, type GizmoOverlayModel } from '@cleo/app-kit/gizmo/gizmoDrag';
+import { FineCursor, beginAltGuard, endAltGuard, isFine, isSnap } from '@cleo/app-kit/gizmo/gizmoKeys';
 import TransformGizmo from './TransformGizmo';
 import GizmoDragOverlay, { type GizmoOverlayHandle } from './GizmoDragOverlay';
 import {
@@ -20,6 +20,7 @@ import {
   useCollisionShapeSelection, type CollisionChannel, type CollisionShapeMenuRequest, type CollisionShapeRef,
 } from './collisionSelection';
 import { shapeRowTitle } from '../nodeInspector/physicsEditors/shapeListOps';
+import { isLockedInCopy } from '../../utils/copyEditing';
 
 /**
  * Collision shapes, edited where they are: the in-viewport half of a Collider's or a Trigger's inspector.
@@ -64,6 +65,8 @@ interface ShapeDrag {
   element: HTMLElement;
   /** Escape put the shape back; the drag only waits for the button to come up. */
   cancelled: boolean;
+  /** The drag's own cursor: Ctrl moves it at a fraction of the pointer's speed (gizmoKeys). */
+  cursor: FineCursor;
 }
 
 const CHANNEL_COLOR: Record<CollisionChannel, string> = { body: '#ef4444', trigger: '#22c55e' };
@@ -95,7 +98,7 @@ export default function CollisionGizmo({ selectedNodeId, viewportRef }: Props) {
   const node = selectedNodeId && editorScene && selectedNodeId !== editorScene.root?.id
     ? editorScene.getNodeById(selectedNodeId) ?? null : null;
   // A placed template instance is read-only in Scene mode, exactly as its inspector is.
-  const readOnly = editorMode === 'scene' && !!node && isWithinTemplateInstance(node);
+  const readOnly = editorMode === 'scene' && !!node && isLockedInCopy(node);
   const active = !!node && !isPlayMode && !readOnly;
 
   // Through a ref: the loop and the listeners are bound once, and resolve the node when they run.
@@ -297,6 +300,7 @@ export default function CollisionGizmo({ selectedNodeId, viewportRef }: Props) {
     const drag = dragRef.current;
     if (!drag) return;
     dragRef.current = null;
+    endAltGuard();
     try { drag.element.releasePointerCapture(drag.pointerId); } catch { /* already released */ }
     if (commit && !drag.cancelled) commitGesture(drag.nodeId, drag.channel, drag.beforeShapes, 'Resize');
     else if (!drag.cancelled) revertDrag(drag);
@@ -325,22 +329,26 @@ export default function CollisionGizmo({ selectedNodeId, viewportRef }: Props) {
       nodeId: target.id, channel: sel.channel, index: sel.index, handle,
       before: shape, beforeShapes: shapes, anchor, dir, grab: hit.degenerate ? 0 : hit.s,
       scale: vec3.clone(owner.scale), pointerId: event.pointerId, element: event.currentTarget, cancelled: false,
+      cursor: new FineCursor(event.clientX, event.clientY),
     };
+    beginAltGuard();
     eventEmitter.emit('GIZMO_DRAG_START', { axis: 'collision', nodeId: target.id });
   };
 
   const moveDrag = (event: React.PointerEvent) => {
     const drag = dragRef.current;
     if (!drag || drag.cancelled || event.pointerId !== drag.pointerId) return;
-    const ray = rayAt(event.clientX, event.clientY);
+    const at = drag.cursor.moveTo(event.clientX, event.clientY, isFine(event));
+    const ray = rayAt(at.x, at.y);
     if (!ray) return;
     // Sighting straight down the handle's line leaves no answer; hold the last one rather than jump.
     const hit = closestPointOnAxisToRay(drag.anchor, drag.dir, ray.origin, ray.direction);
     if (hit.degenerate) return;
     const shape = applyCollisionDrag(drag.before, drag.handle, hit.s - drag.grab, drag.scale, {
-      // Read off the event, so either can be pressed or released mid-drag.
-      symmetric: event.altKey,
-      snap: event.ctrlKey || event.metaKey ? snapSteps.translate : 0,
+      // The shared gizmo keys (gizmoKeys), read off the event so they can be pressed or released mid-drag: Shift
+      // grows both sides about the centre, Alt snaps the size, Ctrl is the fine drag.
+      symmetric: event.shiftKey,
+      snap: isSnap(event) ? snapSteps.translate : 0,
     });
     replaceShape(drag.nodeId, drag.channel, drag.index, shape);
   };

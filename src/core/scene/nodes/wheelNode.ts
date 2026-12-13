@@ -4,10 +4,11 @@ import { Node } from "./node";
 import { finiteOr } from "../../math";
 
 /**
- * One wheel of a {@link VehicleNode}: where it sits, how it springs, grips, steers and brakes. Not a body:
- * each physics step the vehicle finds the ground under it and pushes the chassis there (a virtual wheel,
- * as every engine with vehicles does it). Put the wheel's mesh under it; while the game runs the node turns
- * with the wheel's spin and steering and rides up and down its suspension, carrying the mesh.
+ * One wheel of a {@link VehicleNode}: where it sits, how it springs, grips, steers and brakes. Virtual by default,
+ * not a body: each physics step the vehicle finds the ground under it and pushes the chassis there (as every engine
+ * with vehicles does it). With its Vehicle's Wheels physical, a body of its own ({@link mass}) on a joint to the
+ * chassis. Put the wheel's mesh under it; while the game runs the node turns with the wheel's spin and steering and
+ * rides up and down its suspension, carrying the mesh.
  *
  * Place it at the wheel's centre with the suspension fully EXTENDED (the wheel hanging free): it is
  * pushed up from there as the vehicle settles on its springs.
@@ -41,6 +42,8 @@ export class WheelNode extends Node {
     public motorTorque: number = 300;
     /** The motor's top speed, m/s at the tyre (27.8 = 100 km/h). */
     public motorTopSpeed: number = 27.8;
+    /** kg: the wheel's own mass, when its Vehicle's wheels are physical (bodies of their own). */
+    public mass: number = 20;
 
     // ---- runtime (never serialized) ----
 
@@ -101,7 +104,7 @@ export class WheelNode extends Node {
             suspensionFrequency: this.suspensionFrequency, suspensionDamping: this.suspensionDamping,
             steerAngle: this.steerAngle, driven: this.driven,
             brakeTorque: this.brakeTorque, handBrakeTorque: this.handBrakeTorque, grip: this.grip,
-            motorTorque: this.motorTorque, motorTopSpeed: this.motorTopSpeed,
+            motorTorque: this.motorTorque, motorTopSpeed: this.motorTopSpeed, mass: this.mass,
         };
     }
 
@@ -122,6 +125,7 @@ export class WheelNode extends Node {
         node.grip = finiteOr(json.grip, node.grip) > 0 ? finiteOr(json.grip, node.grip) : node.grip;
         node.motorTorque = nonNegative(json.motorTorque, node.motorTorque);
         node.motorTopSpeed = positive(json.motorTopSpeed, node.motorTopSpeed);
+        node.mass = positive(json.mass, node.mass);
     }
 
     public static parse(parent: Node, json: any): void {

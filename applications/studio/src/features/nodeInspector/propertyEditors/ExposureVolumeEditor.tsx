@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { AUTO_EXPOSURE_PRESETS, ExposureVolumeNode, type ExposureOverrides, type Preset } from 'cleo'
 import Collapsable from '@cleo/app-kit/ui/Collapsable'
-import { DocScope, Hint, PresetMenu, SectionTitle } from '@cleo/app-kit/ui'
+import { DocScope, Hint, PresetMenu, SectionTitle, ICON_CATEGORY_TEXT } from '@cleo/app-kit/ui'
 import { useCleoEngine } from '../../EngineContext'
 import { ExposureVolumeIcon } from '../sectionIcons'
 import DeclaredSections, { useNodeTick } from '../../properties/DeclaredSections'
@@ -47,7 +47,7 @@ export default function ExposureVolumeEditor(props: { node: ExposureVolumeNode }
   }, [renderer, props.node])
 
   return (
-    <Collapsable title='Exposure Volume' icon={<ExposureVolumeIcon />} persistKey='exposureVolumeEditor'
+    <Collapsable title='Exposure Volume' icon={<ExposureVolumeIcon />} iconClassName={ICON_CATEGORY_TEXT.environment} persistKey='exposureVolumeEditor'
       right={<PresetMenu presets={AUTO_EXPOSURE_PRESETS} onApply={applyPreset} title='Exposure presets — override every field they set' />}>
       <div className='w-full p-2 flex flex-col gap-2'>
         <DeclaredSections node={props.node} />

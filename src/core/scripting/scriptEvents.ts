@@ -8,7 +8,7 @@
 // `Events` adds the rest: several arguments, async and deferred delivery, events at a node.
 //
 // A leaf: imports only the event system, which imports nothing outside itself.
-import { DEFAULT_CHANNEL, getChannel, resolveEvent } from '../events/hub';
+import { DEFAULT_CHANNEL, Events, getChannel, resolveEvent } from '../events/hub';
 import type { EventChannel } from '../events/channel';
 
 /** The game channel, looked up once: a plain name (no `channel:`) goes straight to it. */
@@ -22,14 +22,19 @@ export const GameEvents = {
         return resolved[0].emitOne(resolved[1], payload);
     },
 
-    /** Listens to `name`. Returns the function that stops listening. */
-    on(name: string, fn: (payload: any) => void): () => void {
+    /**
+     * Listens to `name`, to each of a list of names, or with `'channel:*'` to every event of a channel. Returns the
+     * function that stops listening.
+     */
+    on(name: string | readonly string[], fn: (payload: any) => void): () => void {
+        if (typeof name !== 'string') return Events.on(name, fn);
         const [channel, plain] = resolveEvent(name);
         return channel.on(plain, fn);
     },
 
-    /** Stops listening. */
-    off(name: string, fn: (payload: any) => void): void {
+    /** Stops listening (to each name of a list). */
+    off(name: string | readonly string[], fn: (payload: any) => void): void {
+        if (typeof name !== 'string') { Events.off(name, fn); return; }
         const [channel, plain] = resolveEvent(name);
         channel.off(plain, fn);
     },

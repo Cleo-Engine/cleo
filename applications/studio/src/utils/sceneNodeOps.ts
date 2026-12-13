@@ -1,6 +1,6 @@
 import { mat4, quat, vec3 } from 'gl-matrix'
 import { Node, UINode, UIRootNode, decomposeTRS } from 'cleo'
-import { isWithinTemplateInstance } from './templates'
+import { addChildRefusal, restructureRefusal } from './copyEditing'
 
 // The Scene panel's structural edits (its right-click menu, the menu bar, their shortcuts): swap a node with its
 // parent, group nodes under a new one, move them to the top level. Free of React so they run headless.
@@ -104,7 +104,7 @@ export function uiPlacementRefusal(node: Node, parent: Node): string | null {
 export function moveRefusal(node: Node, ctx: OpContext): string | null {
   if (node === ctx.treeRoot || !node.parent) return 'The root stays where it is'
   if (node.isEditorOwned) return 'Studio owns this node'
-  if (ctx.sceneMode && isWithinTemplateInstance(node.parent)) return 'Inside a placed template: change it in the template'
+  if (ctx.sceneMode) return restructureRefusal(node)
   return null
 }
 
@@ -116,7 +116,10 @@ export function swapRefusal(node: Node, ctx: OpContext): string | null {
   const grand = parent.parent
   if (parent === ctx.treeRoot || !grand) return 'Its parent is the root'
   if (parent.isEditorOwned) return 'Studio owns its parent'
-  if (ctx.sceneMode && isWithinTemplateInstance(parent)) return 'Its parent is a placed template: change it in the template'
+  if (ctx.sceneMode) {
+    const why = restructureRefusal(parent) ?? addChildRefusal(grand)
+    if (why) return `Its parent: ${why}`
+  }
   return uiPlacementRefusal(node, grand) ?? uiPlacementRefusal(parent, node)
 }
 
@@ -170,14 +173,16 @@ export function groupRefusal(nodes: readonly Node[], ctx: OpContext): string | n
 
 /**
  * A new empty node where the first of `nodes` stands (its parent, its slot, its position), and every one of them
- * moved under it keeping its world transform. One undo step. Returns the new node.
+ * moved under it keeping its world transform. One undo step. Returns the new node. `make` builds it (a plain Node by
+ * default): a Collider for "Group under collider".
  */
-export function groupUnderNewNode(nodes: readonly Node[], history: OpHistory, name = 'Group'): Node | null {
+export function groupUnderNewNode(nodes: readonly Node[], history: OpHistory, name = 'Group',
+                                  make: (name: string) => Node = n => new Node(n)): Node | null {
   const top = topLevelOf(nodes)
   const first = top[0]
   const parent = first?.parent
   if (!first || !parent) return null
-  const group = new Node(uniqueChildName(parent, name))
+  const group = make(uniqueChildName(parent, name))
   group.setPosition(vec3.clone(first.position))
   history.beginBatch(`Group under ${group.name}`)
   try {

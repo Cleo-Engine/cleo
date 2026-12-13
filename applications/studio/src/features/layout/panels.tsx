@@ -5,6 +5,8 @@ import EngineViewport from '../EngineViewport';
 import UIEditorLayer from '../gameUi/UIEditorLayer';
 import VirtualControlsLayer from '../gameUi/VirtualControlsLayer';
 import StateGraph from '../animation/StateGraph';
+import ShaderGraphPanel from '../shaderGraph/ShaderGraphPanel';
+import OverviewPanel from '../characterAnimation/OverviewPanel';
 import AiBrainTabView from '../ai/AiBrainTabView';
 import AiBrainInspector from '../ai/AiBrainInspector';
 import RigInspector from '../rig/RigInspector';
@@ -23,11 +25,14 @@ import LoadingScreen from '../../components/LoadingScreen';
 import SceneInspector from '../sceneInspector/SceneInspector';
 import AddNew from '../sceneInspector/AddNew';
 import SkeletonTree from '../animation/SkeletonTree';
-import { ClipsPanel as AnimClips, VariablesPanel as AnimVariables, StateMachinePanel as AnimStateMachine } from '../animation/StateMachineEditor';
+import { VariablesPanel as AnimVariables, StateMachinePanel as AnimStateMachine } from '../animation/StateMachineEditor';
+import ClipLibrary from '../animation/ClipLibrary';
 import TerrainMaterialInspector from '../terrainMaterials/TerrainMaterialInspector';
 import ModelInspector from '../models/ModelInspector';
+import ModelPartsTree from '../models/ModelPartsTree';
+import ModelSelectionInspector from '../models/ModelSelectionInspector';
 import PropertyEditor from '../nodeInspector/propertyEditors/PropertyEditor';
-import MaterialEditor from '../nodeInspector/propertyEditors/MaterialEditor';
+import MaterialTabEditor from '../materials/MaterialTabEditor';
 import ScriptEditor from '../nodeInspector/scriptEditor/ScriptEditor';
 import ScriptTabView from '../nodeInspector/scriptEditor/ScriptTabView';
 import AnimationFieldPanel from '../animationField/AnimationFieldPanel';
@@ -37,9 +42,20 @@ import TilesetTabView from '../tileset/TilesetTabView';
 import TextureTabView from '../texture/TextureTabView';
 import TextureSettingsPanel from '../texture/TextureSettingsPanel';
 import SoundTabView from '../sound/SoundTabView';
-import SoundSettingsPanel from '../sound/SoundSettingsPanel';
+import SoundProperties from '../sound/SoundProperties';
+import SurfaceTabView from '../surfaces/SurfaceTabView';
+import SurfaceProperties from '../surfaces/SurfaceProperties';
+import MusicTabView from '../music/MusicTabView';
+import MusicProperties from '../music/MusicProperties';
+import MusicTransitions from '../music/MusicTransitions';
+import DialogueTabView from '../dialogue/DialogueTabView';
+import DialogueProperties from '../dialogue/DialogueProperties';
+import CaptionsLayer from '../dialogue/CaptionsLayer';
+import SpriteAnimTabView from '../spriteAnimation/SpriteAnimTabView';
+import SpriteAnimInspector from '../spriteAnimation/SpriteAnimInspector';
+import FaceTabView from '../faces/FaceTabView';
 import TilesetInspector from '../tileset/TilesetInspector';
-import TilePalette from '../tilemap/TilePalette';
+import TilemapToolsPanel from '../tilemap/TilemapToolsPanel';
 import TilemapLayersPanel from '../tilemap/TilemapLayersPanel';
 import LandscapeToolsPanel from '../landscape/LandscapeToolsPanel';
 import LandscapeLayersPanel from '../landscape/LandscapeLayersPanel';
@@ -52,6 +68,7 @@ import ConsolePanel from '@cleo/app-kit/feedback/ConsolePanel';
 import { ScriptSourceLinksProvider } from '../logger/ScriptSourceLinks';
 import DebuggerPanel from '../scriptDebugger/DebuggerPanel';
 import SavesPanel from '../saves/SavesPanel';
+import MixerPanel from '../mixer/MixerPanel';
 import EngineOptionsPanel from '../options/EngineOptionsPanel';
 import EditorOptionsPanel from '../options/EditorOptionsPanel';
 import ProjectOptionsPanel, { INPUT_PAGE_ID } from '../options/ProjectOptionsPanel';
@@ -64,10 +81,14 @@ import { DocHover } from '@cleo/app-kit/ui/DocTooltip';
 import { DocScope, useDocEntry } from '@cleo/app-kit/docs/DocScope';
 import { useDocTargetRef } from '@cleo/app-kit/docs/docTargets';
 import { PANEL_TAB_DOC_PAGE, PANEL_TAB_DOC_SECTION, panelDocPage } from './panelTitles';
-import type { AddonPanelParams } from './addonPanels';
+import { parseAddonPanelId, type AddonPanelParams } from './addonPanels';
+import { AddonLogo } from '../addons/AddonLogo';
 import ProvenanceSection from '../assetSources/ProvenanceSection';
 import { useAddonPanel } from '../addons/AddonHost';
 import { addonById } from '../addons/registry';
+import LiveNodeInspector from '../nodeInspector/LiveNodeInspector';
+import { useLiveGame } from '../playWindow/liveGame';
+import { useWindowPlay } from '../playWindow/windowPlay';
 
 // The wrapper must stay `relative` so UIOverlay/StateGraph/LoadingScreen (absolute inset-0) and the
 // data-cleo-overlay HUD anchor to the viewport, not the dock. Its group is locked and headerless. It is also what
@@ -88,8 +109,6 @@ function ViewportPanel(_: IDockviewPanelProps) {
           the same predicate as the viewport chrome — a UI node carrying a z-index would otherwise paint
           over the full-panel editors below, which cover the canvas completely. */}
       {MODE_RENDERS_VIEWPORT[editorMode] && <UIEditorLayer />}
-      {/* Animation-mode node graph overlays the viewport when Graph view is active */}
-      <StateGraph />
       {/* AI Brain mode: the brain's graph (or its fuzzy model) fills the main area, like the script
           and tileset editors. Which graph is the asset's own kind, not a mode. */}
       <AiBrainTabView />
@@ -101,6 +120,12 @@ function ViewportPanel(_: IDockviewPanelProps) {
       {editorMode === 'texture' && <TextureTabView />}
       {/* Sound mode: the waveform, transport and loop region fill the main area. No 3D preview. */}
       {editorMode === 'soundSample' && <SoundTabView />}
+      {editorMode === 'surface' && <SurfaceTabView />}
+      {editorMode === 'music' && <MusicTabView />}
+      {editorMode === 'dialogue' && <DialogueTabView />}
+      {editorMode === 'spriteAnim' && <SpriteAnimTabView />}
+      {/* The game's captions, while it plays. */}
+      {isPlayMode && <CaptionsLayer />}
       {/* Loading splash covers only the viewport; the rest of Studio stays visible */}
       {/* Loads that cover only the viewport (opening a scene). The startup splash is full-window, in app.tsx. */}
       <LoadingScreen variant='overlay' />
@@ -126,16 +151,18 @@ function ScenePanel(_: IDockviewPanelProps) {
   // In Sequencer mode the tree is a keying root too: its visibility eye keys the node's visibility.
   if (editorMode === 'sequence')
     return <SidePanel scroll={false}><div {...{ [KEYING_ROOT_ATTR]: '' }} className='flex h-full min-h-0 flex-col'><SceneInspector /></div></SidePanel>;
+  // A model tab lists its model's parts: meshes and material sub-meshes (DockLayout retitles the tab Parts).
+  if (editorMode === 'model') return <SidePanel scroll={false}><ModelPartsTree /></SidePanel>;
   return <SidePanel scroll={false}>{skeleton ? <SkeletonTree /> : <SceneInspector />}</SidePanel>;
 }
 
-// The two Add palettes: the same `AddNew` grid over the same catalog and drop handlers, with `scope`
-// picking which half of the categories each shows.
+// The two Add palettes: the same `AddNew` over the same catalog and drop handlers, with `scope` picking which half
+// of the categories each shows. Each scrolls its own list, so its category rail and search field stay put.
 function SceneAddPanel(_: IDockviewPanelProps) {
-  return <SidePanel><AddNew scope='scene' /></SidePanel>;
+  return <SidePanel scroll={false}><AddNew scope='scene' /></SidePanel>;
 }
 function UIAddPanel(_: IDockviewPanelProps) {
-  return <SidePanel><AddNew scope='ui' /></SidePanel>;
+  return <SidePanel scroll={false}><AddNew scope='ui' /></SidePanel>;
 }
 
 // Material editor mode: the panel focuses on the preview sphere's material only (name + controls).
@@ -153,11 +180,8 @@ function MaterialPanel() {
           onChange={(v) => setActiveMaterialName(v)} />
       </div>
       {provenance && <div className='p-2 border-b border-border'><ProvenanceSection provenance={provenance} className='mb-0' /></div>}
-      {/* Any edit inside the material controls marks the tab dirty (drives the unsaved dot / close guard). */}
-      {node && node.nodeType === 'model' &&
-        <div onChange={() => eventEmitter.emit('SCENE_CHANGED')}>
-          <MaterialEditor node={node as ModelNode} />
-        </div>}
+      {/* A parent material with its locks, or an instance measured against its parent (materials/MaterialTabEditor). */}
+      {node && node.nodeType === 'model' && <MaterialTabEditor sphere={node as ModelNode} />}
     </div>
   );
 }
@@ -165,8 +189,11 @@ function MaterialPanel() {
 // The Properties panel hosts the mode-specific inspectors too, so DockLayout retitles its tab per mode.
 // Animation is the exception: it has its own three panels and hides Properties entirely.
 function PropertiesPanel(_: IDockviewPanelProps) {
-  const { editorMode, editingTerrainMaterialNode } = useCleoEngine();
+  const { editorMode, editingTemplate, editingTerrainMaterialNode } = useCleoEngine();
   const { node, readOnly, simulating } = useSelectedNode();
+  // A node picked in the Scene panel's Game tree (Play in window): that node, in the running game.
+  const live = useLiveGame();
+  const windowPlaying = useWindowPlay().active;
 
   // Terrain-material mode edits the dedicated unrendered edit node; the visible preview node carries
   // the composite terrain material.
@@ -174,34 +201,47 @@ function PropertiesPanel(_: IDockviewPanelProps) {
   if (editorMode === 'material') return <SidePanel><MaterialPanel /></SidePanel>;
   if (editorMode === 'tileset') return <SidePanel><TilesetInspector /></SidePanel>;
   if (editorMode === 'texture') return <SidePanel><TextureSettingsPanel /></SidePanel>;
-  if (editorMode === 'soundSample') return <SidePanel><SoundSettingsPanel /></SidePanel>;
+  if (editorMode === 'soundSample') return <SidePanel><SoundProperties /></SidePanel>;
   if (editorMode === 'aiBrain') return <SidePanel><AiBrainInspector /></SidePanel>;
+  if (editorMode === 'surface') return <SidePanel><SurfaceProperties /></SidePanel>;
+  if (editorMode === 'face') return <SidePanel><FaceTabView /></SidePanel>;
+  if (editorMode === 'music') return <SidePanel><MusicProperties /></SidePanel>;
+  if (editorMode === 'dialogue') return <SidePanel><DialogueProperties /></SidePanel>;
+  if (editorMode === 'spriteAnim') return <SidePanel><SpriteAnimInspector /></SidePanel>;
   if (editorMode === 'rig') return <SidePanel><RigInspector /></SidePanel>;
   // The particle tab's Properties is the effect itself — its emitters and module stacks — never the
   // editor-owned preview node, which carries nothing the author should edit.
   if (editorMode === 'particleSystem') return <SidePanel><ParticleStackPanel /></SidePanel>;
   // Sequencer mode: the node inspector over the open scene, every change a key (see SequenceProperties).
   if (editorMode === 'sequence') return <SidePanel><SequenceProperties node={node} /></SidePanel>;
-  // Mesh mode keeps the normal node inspector below the mesh-level controls (LOD levels + cull).
+  // Model mode keeps the model's own controls (name, LOD levels, cull) above what is selected in it: the model or a
+  // mesh of it, in the node inspector, or a sub-mesh's card (models/ModelSelectionInspector).
   if (editorMode === 'model') return (
     <SidePanel>
       <ModelInspector />
       {/* A LOD level other than 0 is an editor-owned PREVIEW of another asset (only level 0 is saved), so
           it is shown read-only: an edit to it would mark the tab unsaved and then be thrown away. */}
-      {node && <PropertyEditor node={node} readOnly={readOnly || node.isEditorOwned} />}
+      {node && <ModelSelectionInspector node={node} readOnly={readOnly || node.isEditorOwned} />}
     </SidePanel>
   );
+
+  if (live.viewing && live.selectedId && windowPlaying) return <SidePanel><LiveNodeInspector /></SidePanel>;
 
   return (
     <SidePanel>
       {simulating ? <SimulationNotice /> : readOnly && <TemplateInstanceNotice revert />}
-      {editorMode === 'template' && <TemplateVariantNotice />}
+      {editingTemplate && <TemplateVariantNotice />}
       <NotShippedNotice node={node} />
       <ExperimentalNotice node={node} />
       {/* An editor-owned node (a preview tab's holder) is not the user's content: shown, never edited. */}
       {node && <PropertyEditor node={node} readOnly={readOnly || node.isEditorOwned} />}
     </SidePanel>
   );
+}
+
+// The music tab's moves between sections, the tab beside Music (Properties): shown in music mode only.
+function MusicTransitionsPanel(_: IDockviewPanelProps) {
+  return <SidePanel><MusicTransitions /></SidePanel>;
 }
 
 function ScriptsPanel(_: IDockviewPanelProps) {
@@ -234,6 +274,15 @@ function DebuggerDockPanel(_: IDockviewPanelProps) {
   return (
     <div className="flex flex-col h-full w-full overflow-hidden">
       <DebuggerPanel />
+    </div>
+  );
+}
+
+// The project's mixer (features/mixer/): its buses as channel strips, with live meters.
+function MixerDockPanel(_: IDockviewPanelProps) {
+  return (
+    <div className="flex flex-col h-full w-full overflow-hidden">
+      <MixerPanel />
     </div>
   );
 }
@@ -288,7 +337,8 @@ function AssetsPanel(props: IDockviewPanelProps) {
 
 // The animation editor's three panels. They share one StateMachineProvider session wrapping the whole
 // dock (Editor.tsx), so each can be dragged anywhere. Each fills and scrolls itself, so no SidePanel.
-function AnimClipsPanel(_: IDockviewPanelProps) { return <AnimClips />; }
+/** Every clip the skeleton owns: the left rail of the Clips, Animator and Blend Space parts. */
+function AnimClipsPanel(_: IDockviewPanelProps) { return <ClipLibrary />; }
 // The Animation Field editor's settings sidebar, inside the same dock-wide provider (Editor.tsx).
 function AnimFieldPanel(_: IDockviewPanelProps) { return <AnimationFieldPanel />; }
 // That editor's work surface, docked in the bottom strip beside Logger and Assets rather than floating
@@ -331,11 +381,21 @@ function AnimFieldPlotPanel(_: IDockviewPanelProps) {
   );
 }
 function AnimVariablesPanel(_: IDockviewPanelProps) { return <AnimVariables />; }
+/**
+ * The Animator's graph, a dock panel of its own beside the viewport, so the character plays while the graph is edited
+ * (the transport's Test runs the graph on it). MachineGraph fills its parent, which must be `relative`.
+ */
+/** The Character Animation workspace's Overview: what the character has, what it needs, and the way into each part. */
+function AnimOverviewPanel(_: IDockviewPanelProps) { return <SidePanel><OverviewPanel /></SidePanel>; }
+function AnimGraphPanel(_: IDockviewPanelProps) { return <div className='relative h-full w-full overflow-hidden'><StateGraph /></div>; }
+// Material mode's node view of a custom shader, beside the code in Properties (shaderGraph/).
+function ShaderGraphDockPanel(_: IDockviewPanelProps) { return <ShaderGraphPanel />; }
 function AnimStateMachinePanel(_: IDockviewPanelProps) { return <AnimStateMachine />; }
-// The tilemap editor's two panels. Shown only in tilemap mode — see hiddenPanelIds.
-function TilePalettePanel(_: IDockviewPanelProps) { return <TilePalette />; }
+// Tilemap mode's two panels, Landscape's arrangement: the tools (the palette filling what is left of the height, and the
+// panel scrolling once that is too little) and the layer stack. Shown only in tilemap mode — see hiddenPanelIds.
+function TilemapToolsDockPanel(_: IDockviewPanelProps) { return <SidePanel><TilemapToolsPanel /></SidePanel>; }
 function TilemapLayersDockPanel(_: IDockviewPanelProps) { return <SidePanel><TilemapLayersPanel /></SidePanel>; }
-// Landscape mode's two panels, the same arrangement. The viewport keeps a slim toolbar for the essentials.
+// Landscape mode's two panels. The viewport keeps a slim toolbar for the essentials.
 function LandscapeToolsDockPanel(_: IDockviewPanelProps) { return <SidePanel><LandscapeToolsPanel /></SidePanel>; }
 function LandscapeLayersDockPanel(_: IDockviewPanelProps) { return <SidePanel><LandscapeLayersPanel /></SidePanel>; }
 // Rig mode's tabs beside Properties (titled Skeleton). Ragdoll and Bone Masks read the dock-wide RigProvider
@@ -345,18 +405,26 @@ function RigFootPlacementPanel(_: IDockviewPanelProps) { return <SidePanel><Foot
 function RigRagdollPanel(_: IDockviewPanelProps) { return <SidePanel><div className='p-2'><RagdollPanel /></div></SidePanel>; }
 function RigReactionsPanel(_: IDockviewPanelProps) { return <SidePanel><div className='p-2'><ReactionsPanel /></div></SidePanel>; }
 function RigBoneMasksPanel(_: IDockviewPanelProps) { return <SidePanel><div className='p-2'><BoneMasksPanel /></div></SidePanel>; }
-// The three Options-mode panels. Each owns its page switcher and scrolling, so none takes a SidePanel.
+// The three Options-mode panels. Each docks its sections inside it (app-kit layout/OptionsDock.tsx), which scroll on
+// their own, so none takes a SidePanel.
 function OptionsDockFrame({ children }: { children: ReactNode }) {
   return <div className="flex flex-col h-full w-full bg-surface-raised overflow-hidden">{children}</div>;
 }
-// The Engine panel tells its Performance page whether it is on screen: a dock tab behind another stays mounted,
-// and the page would otherwise keep sampling and profiling every frame for nobody.
+// Each panel tells its sections whether it is on screen: a dock tab behind another stays mounted, so the Performance
+// section would otherwise keep sampling and profiling every frame for nobody, and the Input section's touch-control
+// preview would stay up behind the Engine tab.
 function EngineOptionsDockPanel(props: IDockviewPanelProps) {
   const active = useIsSelectedTab(props.api);
   return <OptionsDockFrame><EngineOptionsPanel active={active} /></OptionsDockFrame>;
 }
-function EditorOptionsDockPanel(_: IDockviewPanelProps) { return <OptionsDockFrame><EditorOptionsPanel /></OptionsDockFrame>; }
-function ProjectOptionsDockPanel(_: IDockviewPanelProps) { return <OptionsDockFrame><ProjectOptionsPanel /></OptionsDockFrame>; }
+function EditorOptionsDockPanel(props: IDockviewPanelProps) {
+  const active = useIsSelectedTab(props.api);
+  return <OptionsDockFrame><EditorOptionsPanel active={active} /></OptionsDockFrame>;
+}
+function ProjectOptionsDockPanel(props: IDockviewPanelProps) {
+  const active = useIsSelectedTab(props.api);
+  return <OptionsDockFrame><ProjectOptionsPanel active={active} /></OptionsDockFrame>;
+}
 
 /**
  * An addon's dock panel (AddonManifest.panels, layout/addonPanels.ts): whatever the running addon renders for it,
@@ -386,9 +454,13 @@ export function PanelTab(props: IDockviewPanelHeaderProps) {
   const entry = useDocEntry(undefined, `${PANEL_TAB_DOC_PAGE}#${PANEL_TAB_DOC_SECTION}::${title}`);
   // The whole tab answers What's This? / F1, its padding included, not only the title text.
   const targetRef = useDocTargetRef<HTMLDivElement>(entry);
+  // An addon's tab carries the mark of the service it is built on (Poly Haven, Sketchfab) before its title.
+  const addonPanel = parseAddonPanelId(props.api.id);
+  const addon = addonPanel ? addonById(addonPanel.addonId) : undefined;
   return (
     // data-dock-panel-id: a drag of an asset hovering the tab brings its panel up (DockLayout's useDragHoverActivatesTabs).
-    <div ref={targetRef} data-dock-panel-id={props.api.id} className="flex items-center h-full px-2 text-ui whitespace-nowrap select-none">
+    <div ref={targetRef} data-dock-panel-id={props.api.id} className="flex items-center gap-1.5 h-full px-2 text-ui whitespace-nowrap select-none">
+      <AddonLogo addon={addon} />
       <DocHover entry={entry}>{title}</DocHover>
     </div>
   );
@@ -416,16 +488,19 @@ const panelComponents = {
   assets: AssetsPanel,
   debugger: DebuggerDockPanel,
   saves: SavesDockPanel,
+  mixer: MixerDockPanel,
   animClips: AnimClipsPanel,
   animVariables: AnimVariablesPanel,
   animStateMachine: AnimStateMachinePanel,
+  animGraph: AnimGraphPanel,
+  animOverview: AnimOverviewPanel,
   animField: AnimFieldPanel,
   animFieldPlot: AnimFieldPlotPanel,
   clipInspector: ClipInspectorPanel,
   clipTimeline: ClipTimelinePanel,
   particleTransport: ParticleTransportDockPanel,
   sequencer: SequencerDockPanel,
-  tilePalette: TilePalettePanel,
+  tilemapTools: TilemapToolsDockPanel,
   tilemapLayers: TilemapLayersDockPanel,
   landscapeTools: LandscapeToolsDockPanel,
   landscapeLayers: LandscapeLayersDockPanel,
@@ -433,6 +508,8 @@ const panelComponents = {
   rigRagdoll: RigRagdollPanel,
   rigReactions: RigReactionsPanel,
   rigBoneMasks: RigBoneMasksPanel,
+  musicTransitions: MusicTransitionsPanel,
+  shaderGraph: ShaderGraphDockPanel,
   optionsEngine: EngineOptionsDockPanel,
   optionsEditor: EditorOptionsDockPanel,
   optionsProject: ProjectOptionsDockPanel,

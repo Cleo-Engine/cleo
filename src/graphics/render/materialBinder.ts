@@ -1,4 +1,7 @@
-import { mat4 } from 'gl-matrix';
+import { mat4, type vec3 } from 'gl-matrix';
+import { EXTRA_BITS, LIGHTING_EXTRAS_MASK, activeExtrasMask } from '../materialExtras';
+import { coverageMapsOf } from '../materialCoverage';
+import { resolveWeatherAt } from './weatherPack';
 import { ShaderManager } from '../systems/shaderManager';
 import { MaterialSync, MATERIAL_VIEW_SIZE } from '../shaderOptimizer';
 import type { Material, CustomMaterial } from '../material';
@@ -82,6 +85,10 @@ export class MaterialBinder {
 
         for (const [name, value] of material.properties)
             this._shaderManager.setUniform(this.sync.uniformName(name), value);
+        // Which textures join a transparent surface's coverage (graphics/materialCoverage.ts): derived from its
+        // config and maps, never stored, and 0 on every draw that is not transparent. Written for every material,
+        // so none inherits the last one's. A no-op on the programs that do not declare it.
+        this._shaderManager.setUniform(this.sync.uniformName('coverageMaps'), coverageMapsOf(material));
         // An emissive that takes less than the whole exposure (Material emissiveExposureWeight) is divided
         // by the rest of it here, as a sprite's overdrive is; the tonemapper multiplies by all of it. Safe
         // against the per-frame memo above: the exposure does not change within a frame.
@@ -121,6 +128,12 @@ export class MaterialBinder {
         // Same for its tint: a leaf's would otherwise recolour the next hand-built material's glow.
         if (material.type === 'pbr' && !material.properties.has('translucencyTint'))
             this._shaderManager.setUniform('u_material.translucencyTint', [1, 1, 1, 0]);
+        // And for the glTF map rule and the specular map (Material.PBR writes both): a hand-built PBR material
+        // keeps the map-replaces rule and has no specular map, whatever the previous draw had.
+        if (material.type === 'pbr' && !material.properties.has('factorsScaleMaps'))
+            this._shaderManager.setUniform('u_material.factorsScaleMaps', 0);
+        if (material.type === 'pbr' && !material.properties.has('hasSpecularMap'))
+            this._shaderManager.setUniform('u_material.hasSpecularMap', 0);
         this._shaderManager.setUniform('u_material.viewPos', this._view.camera.position);
         this._shaderManager.setUniform('u_material.sunDirection', this._view.sunDirection);
         // The parallax hit's pixel depth offset (`parallaxDepth`). Built from the camera being drawn
@@ -133,7 +146,41 @@ export class MaterialBinder {
         // the deferred geometry stage binds no lighting block. `setUniform` no-ops on the material
         // types that do not declare it (basic, blinn-phong), which is what keeps this one line enough.
         this._shaderManager.setUniform('u_material.specularAA', this._host.specularAa());
+        // Baked light (chunks/bakedLighting.wgsl): renderer state again, off while a probe captures.
+        this._shaderManager.setUniform('u_material.bakedLighting', this._bakedLighting());
     }
+
+    /**
+     * The material EXTRAS' per-DRAW values (graphics/materialExtras.ts), after `applyProperties`: the Weather
+     * volumes at this model, for a Wetness or Cover that follows them. Per draw, not per material, because two
+     * models sharing a material can stand in different weather, so it is written past the material memo.
+     * A no-op for a material with no extra that follows the weather.
+     */
+    public applyExtrasDraw(material: Material, node: { readonly worldPosition: ArrayLike<number> }): void {
+        const raw = Number(material.properties.get('extrasMask')) | 0;
+        if (!raw) return;
+        // The bits that DRAW (materialExtras.ts activeExtrasMask): a transparency extra on an opaque material is
+        // switched on and saved, but its shader part must not run (it has no transparent queue to read from).
+        const mask = activeExtrasMask(material);
+        if (mask !== raw) this._shaderManager.setUniform('u_material.extrasMask', mask);
+        // Its slot in the frame's extras table, which a G-buffer draw writes into the extras target for the
+        // deferred lighting pass (render/extrasTable.ts). A no-op on the forward programs, which read the
+        // material block directly.
+        if (mask & LIGHTING_EXTRAS_MASK)
+            this._shaderManager.setUniform('u_material.extrasSlot', this._view.extrasTable.slotOf(material, this._view.frameIndex) / 255);
+        const follows = ((mask & EXTRA_BITS.wetness) && material.properties.get('wetFollowsWeather') === true)
+            || ((mask & EXTRA_BITS.cover) && material.properties.get('coverFollowsWeather') === true);
+        if (!follows) return;
+        const pack = this._view.weather;
+        if (!pack || pack.count === 0) { this._shaderManager.setUniform('u_material.extrasWeather', MaterialBinder._NO_WEATHER); return; }
+        const s = resolveWeatherAt(pack, node.worldPosition as vec3);
+        // No shelter: a placed model has no shelter-map lookup (yet), so it stays wet under a roof.
+        this._extrasWeather[0] = s.wet;
+        this._extrasWeather[1] = s.snow;
+        this._shaderManager.setUniform('u_material.extrasWeather', this._extrasWeather);
+    }
+    private readonly _extrasWeather = new Float32Array(2);
+    private static readonly _NO_WEATHER = new Float32Array(2);
 
     /**
      * Upload a custom material's per-draw values to the currently bound program: time, camera, the
@@ -183,7 +230,14 @@ export class MaterialBinder {
         view[22] = this._host.specularAa() ? 1 : 0;
         // The overlay draws the same materials at pre-exposure 1, so it must not skip their write.
         view[23] = this._view.drawPreExposure;
+        // A capture draws them with baked light off (see `bakedLighting` in applyProperties).
+        view[24] = this._bakedLighting();
         return view;
+    }
+
+    /** 1 when the static G-buffer takes a GI Volume's baked light: never in a capture (a probe would give it back). */
+    private _bakedLighting(): number {
+        return this._view.capturing || this._view.cubeFace ? 0 : 1;
     }
 
     /**

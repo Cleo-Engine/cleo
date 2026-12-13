@@ -13,8 +13,8 @@
 // models it draws (`materialTypes`), the render settings that switch it on and the engine names a script
 // imports from 'cleo' (`apiNames`).
 //
-// Modelled on Godot's build profiles (disabled classes and build options, detected from the project), with
-// the compile step replaced by choosing from what the player was built with.
+// A build profile, in effect (disabled classes and build options, detected from the project), with the compile
+// step replaced by choosing from what the player was built with.
 
 export type FeatureGroup = 'rendering' | 'world' | 'effects' | '2d' | 'simulation' | 'gameplay' | 'cinematic' | 'platform';
 
@@ -84,7 +84,8 @@ export const FEATURES: readonly FeatureDef[] = [
         id: 'gi', label: 'Global illumination', group: 'rendering',
         description: 'GI Volumes: baked and live bounce light from probe grids.',
         nodeTypes: ['giVolume'],
-        shaderModules: wgsl('giReduce', 'giVisibility', 'giRadiance', 'giIntegrate', 'giResolve', 'giAmbientCube', 'giRescale', 'giStateStamp', 'giProbeOverlay'),
+        shaderModules: wgsl('giReduce', 'giVisibility', 'giRadiance', 'giIntegrate', 'giResolve', 'giAmbientCube', 'giRescale', 'giStateStamp', 'giProbeOverlay',
+                             'lightmapRadiance', 'lightmapReduce'),
         renderSettingsOff: ['giEnabled'],
         apiNames: ['GIVolumeNode'],
     },
@@ -93,6 +94,12 @@ export const FEATURES: readonly FeatureDef[] = [
         description: 'Reflections traced through the depth buffer.',
         shaderModules: wgsl('ssr', 'ssrResolve', 'ssrTemporal'),
         renderSettingsOff: ['ssrEnabled'],
+    },
+    {
+        id: 'subsurface', label: 'Subsurface scattering', group: 'rendering',
+        description: 'Screen-space scattering under skin, wax and marble (the Subsurface material extra).',
+        shaderModules: wgsl('subsurfaceBlur', 'subsurfaceComposite'),
+        renderSettingsOff: ['subsurfaceEnabled'],
     },
     {
         id: 'ssil', label: 'Ambient occlusion & indirect light', group: 'rendering',
@@ -144,10 +151,20 @@ export const FEATURES: readonly FeatureDef[] = [
 
     // --- World -----------------------------------------------------------------------------------------------
     {
+        // The foliage renderer and what draws through it besides a landscape's plants: Instanced Models, and the
+        // impostors of placed models with LODs (render/foliage.ts).
+        id: 'instancing', label: 'Foliage & instancing', group: 'world',
+        description: 'Instanced Models and the foliage renderer: GPU-instanced props and plants with LODs, impostors and GPU culling.',
+        nodeTypes: ['instancedModel'],
+        shaderModules: wgsl('geometryFoliageBillboard', 'geometryFoliageImpostor', 'shadowMapImpostor', 'foliageCull', 'foliageCullArgs'),
+        apiNames: ['InstancedModelNode', 'FoliageLayer'],
+    },
+    {
         id: 'landscape', label: 'Landscape', group: 'world',
-        description: 'Sculpted terrain with painted layers, foliage and impostors.',
+        description: 'Sculpted terrain with painted layers, its foliage drawn by Foliage & instancing.',
+        dependsOn: ['instancing'],
         nodeTypes: ['landscape'],
-        shaderModules: wgsl('terrainForward', 'geometryTerrain', 'geometryFoliageBillboard', 'geometryFoliageImpostor', 'shadowMapImpostor', 'foliageCull', 'foliageCullArgs'),
+        shaderModules: wgsl('terrainForward', 'geometryTerrain'),
         materialTypes: ['terrain'],
         apiNames: ['LandscapeNode', 'Terrain'],
     },
@@ -190,10 +207,10 @@ export const FEATURES: readonly FeatureDef[] = [
     // --- 2D --------------------------------------------------------------------------------------------------
     {
         id: 'world2d', label: '2D world', group: '2d',
-        description: 'Tilemaps, 2D cameras, rooms and parallax layers.',
-        nodeTypes: ['tilemap', 'camera2D', 'room2D', 'parallaxLayer'],
+        description: 'Tilemaps, 2D cameras, rooms, parallax layers and light occluders.',
+        nodeTypes: ['tilemap', 'camera2D', 'room2D', 'parallaxLayer', 'lightOccluder2D'],
         shaderModules: wgsl('tilemap', 'pixelUpscale'),
-        apiNames: ['TilemapNode', 'Tilemap', 'Camera2DNode', 'Room2DNode', 'ParallaxLayerNode'],
+        apiNames: ['TilemapNode', 'Tilemap', 'Camera2DNode', 'Room2DNode', 'ParallaxLayerNode', 'LightOccluder2DNode'],
     },
     {
         id: 'physics2d', label: '2D physics', group: '2d',
@@ -218,6 +235,12 @@ export const FEATURES: readonly FeatureDef[] = [
         nodeTypes: ['vehicle', 'wheel'],
         apiNames: ['VehicleNode', 'WheelNode', 'Vehicle'],
     },
+    {
+        id: 'joints', label: 'Joints', group: 'simulation',
+        description: 'Hinges, sliders, springs, ropes and wheels joining bodies to each other or to the world.',
+        nodeTypes: ['joint'],
+        apiNames: ['JointNode'],
+    },
 
     // --- Gameplay --------------------------------------------------------------------------------------------
     {
@@ -234,7 +257,7 @@ export const FEATURES: readonly FeatureDef[] = [
     {
         id: 'gameUi', label: 'Game UI', group: 'gameplay',
         description: 'UI nodes: menus, HUDs and their widgets.',
-        nodeTypes: ['uiRoot', 'uiPanel', 'uiText', 'uiImage', 'uiButton', 'uiStack', 'uiSpacer', 'uiProgressBar', 'uiSlider', 'uiToggle', 'uiTextInput'],
+        nodeTypes: ['uiRoot', 'uiPanel', 'uiText', 'uiImage', 'uiButton', 'uiStack', 'uiSpacer', 'uiGrid', 'uiScroll', 'uiList', 'uiProgressBar', 'uiSlider', 'uiToggle', 'uiTextInput', 'uiKeyCapture'],
         apiNames: ['UIRootNode', 'UINode'],
     },
 
@@ -328,13 +351,13 @@ export const FEATURE_PRESETS: readonly FeaturePreset[] = [
     {
         id: '2d', label: '2D', dimension: '2D',
         description: 'Tilemaps, sprites and 2D physics. No 3D world rendering.',
-        disabled: ['gi', 'ssr', 'ssil', 'volumetricFog', 'volumetricClouds', 'skyAtmosphere', 'decals', ...SHADING_MODELS,
-                   'landscape', 'water', 'fluids', 'weather', 'cloth', 'sequencer'],
+        disabled: ['gi', 'ssr', 'ssil', 'subsurface', 'volumetricFog', 'volumetricClouds', 'skyAtmosphere', 'decals', ...SHADING_MODELS,
+                   'landscape', 'instancing', 'water', 'fluids', 'weather', 'cloth', 'sequencer'],
     },
     {
         id: '2.5d', label: '2.5D', dimension: '3D',
         description: 'A 3D world played on a plane: sprites and 2D physics in 3D, lean lighting.',
-        disabled: ['gi', 'ssr', 'volumetricFog', 'volumetricClouds', 'skyAtmosphere', ...SHADING_MODELS, 'landscape', 'fluids', 'weather', 'cloth', 'sequencer'],
+        disabled: ['gi', 'ssr', 'volumetricFog', 'volumetricClouds', 'skyAtmosphere', ...SHADING_MODELS, 'landscape', 'instancing', 'fluids', 'weather', 'cloth', 'sequencer'],
     },
     {
         id: '3d', label: '3D', dimension: '3D',

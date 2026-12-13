@@ -65,3 +65,13 @@ function disposeIfIdle(monaco: typeof Monaco, key: string): void {
   const model = monaco.editor.getModel(monaco.Uri.parse(key))
   if (model && !model.isAttachedToEditor()) model.dispose()
 }
+
+/**
+ * The script a model URI is the model of: a project model (above) or a tab's private one
+ * (`file:///cleo/<id>.ts`, MonacoScriptEditor). Null for anything else (the engine's declarations).
+ */
+export function scriptIdForModelUri(uri: string): string | null {
+  for (const [id, key] of owned) if (key === uri) return id
+  const own = /^file:\/\/\/cleo\/([^/]+)\.ts$/.exec(uri)
+  return own ? decodeURIComponent(own[1]) : null
+}

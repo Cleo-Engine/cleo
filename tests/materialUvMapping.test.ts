@@ -6,7 +6,7 @@ import { Material, applyUvMapping, uvConfigOf } from '../src/graphics/material';
 // zero tiling, every texel one colour), old assets load unchanged and serialize unchanged, and authored
 // values round-trip.
 
-const lit = () => [Material.PBR({}), Material.Default({}), Material.Cel({})];
+const lit = () => [Material.PBR({}), Material.BlinnPhong({}), Material.Cel({})];
 
 describe('uv mapping defaults', () => {
     it('gives every lit type mesh-uv, tiling 1, offset 0', () => {

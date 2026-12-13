@@ -3,7 +3,7 @@
  *
  * ## The approach
  *
- * Software occlusion culling, the way Frostbite, Killzone and Intel's Masked Occlusion Culling do it:
+ * Software occlusion culling, the way production engines do it:
  * rasterize a handful of large, simple, conservative occluders (here: a lowered terrain mesh; boxes too,
  * through `rasterizeBox`) into a low-resolution depth buffer on the CPU, reduce it to a max-depth pyramid, and
  * test each object's screen rectangle against it before anything is drawn. Same frame, no GPU readback,

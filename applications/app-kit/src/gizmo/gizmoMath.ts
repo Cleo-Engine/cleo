@@ -193,7 +193,7 @@ export function localPositionForWorld(parentWorldInverse: ReadonlyMat4 | null, w
  *
  * Exact under uniform ancestor scale. Under a NON-uniform one a rotated child is not representable as
  * TRS at all — it shears — so `worldQuaternion` is already a best-effort normalized decomposition and
- * this round trip inherits that approximation. Unity has the same limitation for the same reason.
+ * this round trip inherits that approximation. Any TRS hierarchy has the same limitation for the same reason.
  */
 export function localQuaternionForWorld(parentWorldQuat: ReadonlyQuat, world: ReadonlyQuat): quat {
     const inv = quat.invert(quat.create(), parentWorldQuat);

@@ -10,10 +10,11 @@ import type { RenderPassEncoder } from '../rhi/device';
 import { device } from '../rhi/deviceHandle';
 import type { Buffer as RhiBuffer, RenderTarget } from '../rhi/resources';
 import { OVERLAY_BLEND, OVERLAY_COMPOSITE_BLEND, BufferUsage } from '../rhi/types';
-import type { DepthStencilState } from '../rhi/types';
+import type { BlendState, DepthStencilState } from '../rhi/types';
+import { drawRanges } from '../modelSplit';
 import { ModelDraw } from './modelDraw';
 import type { MaterialDrawState } from './modelDraw';
-import { DEPTH_ALWAYS, DEPTH_TEST, PipelineMemo } from './pipelineCache';
+import { DEPTH_ALWAYS, DEPTH_TEST, DEPTH_WRITE, PipelineMemo } from './pipelineCache';
 import { GridProgram, OverlayCompositeProgram, OutlineProgram, FORWARD_PROGRAMS, BasicInstancedProgram, ReferenceBackdropProgram } from './programs';
 import type { SkeletonOverlay } from './settingsTypes';
 import type { Texture } from '../texture';
@@ -34,6 +35,8 @@ import type { Camera } from '../../core/camera';
 import type { LightNode } from '../../core/scene/nodes/lightNode';
 import type { AreaLight, PointLight, Spotlight } from '../lighting';
 import type { RenderSubsystems } from './subsystems';
+import { collectFoliageLayers } from './foliageLayers';
+import type { FoliageLayer } from '../../terrain/foliage';
 import {
     CULL_OCCLUDED, CULL_OUTSIDE, FRUSTUM_EDGES, GHOST_MESH_TRIANGLE_LIMIT, GHOST_OCCLUDED_COLOR, GHOST_OPACITY,
     GHOST_OUTSIDE_COLOR, boxMatrix, coneMatrix, edgeIndices, frustumCorners, segmentMatrix, sphereMatrix,
@@ -43,8 +46,17 @@ import {
 /** What EditorOverlays reads from the renderer that owns it: its own state, not another subsystem's. */
 export interface EditorOverlaysHost {
     readonly thumbnailMode: boolean;
-    /** The node Studio has selected (Renderer.setSelectedNode), for the GI probe overlay. */
+    /** The node Studio has selected (Renderer.setSelectedNodes' primary), for the GI probe overlay. */
     readonly selectedNodeId: string | null;
+    /** Every selected node, the primary among them (Renderer.setSelectedNodes). */
+    readonly selectedNodeIds: ReadonlySet<string>;
+    /**
+     * The selection as parts (Renderer.setSelectedParts): some of a model's sub-meshes rather than its whole
+     * subtree. Null when the selection is plain nodes.
+     */
+    readonly selectedParts: { parts: readonly SelectedPart[]; primary: SelectedPart | null } | null;
+    /** The part under Studio's pointer (Renderer.setHoveredPart), outlined thinner; null for none. */
+    readonly hoveredPart: SelectedPart | null;
     /** The GI Volumes, which draw their own probes (they hold the atlases the spheres are lit from). */
     readonly gi: GiSubsystem;
 }
@@ -65,15 +77,19 @@ export function selectionDrawables(root: Node | null | undefined): { models: Mod
     const models: ModelNode[] = [];
     const sprites: SpriteNode[] = [];
     const walk = (node: Node) => {
-        if (!node.visible) return;
+        // A branch that is not drawn is left out whole; a node the editor hid on its own (Node.editorHidden,
+        // a model tab's hidden part) is left out alone, its children answering for themselves.
+        if (!node.branchVisible) return;
         if (isEditorOnlyNode(node)) {
-            if (node instanceof SpriteNode && node.editorIcon) sprites.push(node);
+            if (node instanceof SpriteNode && node.editorIcon && node.visible) sprites.push(node);
             return;
         }
-        if (node instanceof ModelNode) {
-            if (!node.shadowOnly && !node.isTerrainChunk) models.push(node);
-        } else if (node instanceof SpriteNode) {
-            if (!node.shadowOnly) sprites.push(node);
+        if (node.visible) {
+            if (node instanceof ModelNode) {
+                if (!node.shadowOnly && !node.isTerrainChunk) models.push(node);
+            } else if (node instanceof SpriteNode) {
+                if (!node.shadowOnly) sprites.push(node);
+            }
         }
         for (const child of node.children) walk(child);
     };
@@ -81,8 +97,125 @@ export function selectionDrawables(root: Node | null | undefined): { models: Mod
     return { models, sprites };
 }
 
+/**
+ * What the selection outline draws, split by how it is outlined: see {@link selectionDrawableSets}. `ranges`
+ * narrows a model to some of its sub-meshes (by index); a model not in it is drawn whole.
+ */
+export interface SelectionDrawables { models: ModelNode[]; sprites: SpriteNode[]; ranges?: Map<ModelNode, readonly number[]> }
+
+/**
+ * A selected PART of a model (Renderer.setSelectedParts): node `nodeId` with everything under it, or, given
+ * `submeshes`, only those sub-meshes (index ranges) of that model node.
+ */
+export interface SelectedPart { nodeId: string; submeshes?: readonly number[] }
+
+/** {@link selectionDrawables} for parts: a whole part draws its subtree; a sub-mesh part just its ranges. */
+function partDrawables(scene: Scene, part: SelectedPart, into: SelectionDrawables, seen: Set<object>): void {
+    const node = scene.getNodeById(part.nodeId);
+    if (!node) return;
+    if (part.submeshes && node instanceof ModelNode) {
+        if (!node.visible || seen.has(node)) return;
+        const ranges = into.ranges ?? (into.ranges = new Map());
+        const had = ranges.get(node);
+        if (!had) into.models.push(node);
+        const merged = new Set([...(had ?? []), ...part.submeshes]);
+        ranges.set(node, [...merged].sort((a, b) => a - b));
+        return;
+    }
+    const { models, sprites } = selectionDrawables(node);
+    for (const m of models) if (!seen.has(m)) {
+        seen.add(m);
+        // A whole part covers any sub-mesh of it listed before.
+        if (into.ranges?.delete(m)) continue;
+        into.models.push(m);
+    }
+    for (const sp of sprites) if (!seen.has(sp)) { seen.add(sp); into.sprites.push(sp); }
+}
+
+/**
+ * The outline of a part selection: the primary part's drawables and the other parts'. A sub-mesh of a model
+ * can be on one side while another sub-mesh of the same model is on the other.
+ */
+export function partDrawableSets(scene: Scene, parts: readonly SelectedPart[], primary: SelectedPart | null)
+    : { primary: SelectionDrawables; others: SelectionDrawables } {
+    const samePart = (a: SelectedPart, b: SelectedPart | null) =>
+        !!b && a.nodeId === b.nodeId && (a.submeshes ?? null)?.join(',') === (b.submeshes ?? null)?.join(',');
+    const primarySet: SelectionDrawables = { models: [], sprites: [] };
+    const others: SelectionDrawables = { models: [], sprites: [] };
+    const seenPrimary = new Set<object>();
+    if (primary) partDrawables(scene, primary, primarySet, seenPrimary);
+    // What the primary draws whole is not drawn again among the others.
+    const seenOthers = new Set<object>(seenPrimary);
+    for (const part of parts) if (!samePart(part, primary)) partDrawables(scene, part, others, seenOthers);
+    return { primary: primarySet, others };
+}
+
+/**
+ * {@link selectionDrawables} for several selected nodes: the primary's (the node the inspector and gizmo act on,
+ * outlined brightest) and everyone else's. A node under another selected node is drawn once, and on the
+ * primary's side when the primary holds it. Ids that are not in `scene` are skipped.
+ */
+export function selectionDrawableSets(scene: Scene, ids: Iterable<string>, primaryId: string | null | undefined)
+    : { primary: SelectionDrawables; others: SelectionDrawables } {
+    const primaryRoot = primaryId ? scene.getNodeById(primaryId) : null;
+    const primary = selectionDrawables(primaryRoot);
+    const others: SelectionDrawables = { models: [], sprites: [] };
+    const seen = new Set<Node>([...primary.models, ...primary.sprites]);
+    for (const id of ids) {
+        if (id === primaryId) continue;
+        const { models, sprites } = selectionDrawables(scene.getNodeById(id));
+        for (const m of models) if (!seen.has(m)) { seen.add(m); others.models.push(m); }
+        for (const s of sprites) if (!seen.has(s)) { seen.add(s); others.sprites.push(s); }
+    }
+    return { primary, others };
+}
+
+/**
+ * The mask values outlinePost.wgsl reads: the primary selection and the rest in red (1 and 0.6), the hovered part
+ * in green. Drawn with {@link MASK_MAX_BLEND}, so a hovered part over a selected one keeps both.
+ */
+const MASK_PRIMARY = [1.0, 0.0, 0.0];
+const MASK_OTHER = [0.6, 0.0, 0.0];
+const MASK_HOVER = [0.0, 1.0, 0.0];
+/** Per channel the larger of what is there and what is drawn: the selection's red and the hover's green add up. */
+const MASK_MAX_BLEND: BlendState = {
+    color: { srcFactor: 'one', dstFactor: 'one', operation: 'max' },
+    alpha: { srcFactor: 'one', dstFactor: 'one', operation: 'max' },
+};
+
+/** A grid's cells as Renderer.setGridSpacing takes them: their kind, and a hexagon's layout (cellMath's GridSpec). */
+export interface GridShapeSpec {
+    kind?: 'orthogonal' | 'isometric' | 'hexagonal';
+    hexOrientation?: 'pointy' | 'flat';
+    hexOffset?: 'odd-r' | 'even-r' | 'odd-q' | 'even-q';
+    hexSide?: number;
+}
+
+/**
+ * grid.wgsl's u_shape for cells `cellWidth` x `cellHeight`: x 0 square, 1 isometric, 2 hexagonal; y 1 flat-top; z 1 the
+ * odd rows (columns) shifted; w the straight side, by default half the cell along the stacking axis, as
+ * cellMath.normalizeGrid has it.
+ */
+export function gridShapeOf(spec: GridShapeSpec, cellWidth: number, cellHeight: number): [number, number, number, number] {
+    const kind = spec.kind === 'isometric' ? 1 : spec.kind === 'hexagonal' ? 2 : 0;
+    const flat = spec.hexOrientation === 'flat';
+    const odd = flat ? spec.hexOffset !== 'even-q' : spec.hexOffset !== 'even-r';
+    const side = Number.isFinite(spec.hexSide) && (spec.hexSide as number) > 0 ? spec.hexSide as number : (flat ? cellWidth : cellHeight) / 2;
+    return [kind, flat ? 1 : 0, odd ? 1 : 0, side];
+}
+
+/** grid.wgsl's u_hover: the hovered cell's centre, the cells round it that glow (3 by default), on; off for none. */
+export function gridHoverOf(point: readonly number[] | null, radiusCells: number = 3): [number, number, number, number] {
+    if (!point || !Number.isFinite(point[0]) || !Number.isFinite(point[1])) return [0, 0, 0, 0];
+    return [point[0], point[1], Number.isFinite(radiusCells) && radiusCells > 0 ? radiusCells : 3, 1];
+}
+
 export class EditorOverlays {
     private readonly _shaderManager = ShaderManager.Instance;
+    /** Scratch for the foliage layers the culling view's ghosts walk (render/foliageLayers.ts). */
+    private readonly _foliageLayers: FoliageLayer[] = [];
+    /** A selected model's drawn transform, for the outline mask. */
+    private readonly _maskModelScratch = mat4.create();
 
     constructor(private readonly _host: EditorOverlaysHost,
                 private readonly _view: FrameView,
@@ -106,6 +239,19 @@ export class EditorOverlays {
     // Editor infinite grid overlay (off in published builds; toggled by Studio)
     public gridEnabled: boolean = false;
     public gridPlane: 0 | 1 = 0; // 0 = XZ ground (3D), 1 = XY front (2D)
+    /** The grid's primary cells (x, y) and where they start (z, w), in the plane's own axes (Renderer.setGridSpacing). */
+    public gridCell: [number, number, number, number] = [1, 1, 0, 0];
+    /** The grid's fine step (x, y), shown close up, and its coarse step (z, w), carrying the far view. */
+    public gridFine: [number, number, number, number] = [0.1, 0.1, 10, 10];
+    /**
+     * The cells' shape (grid.wgsl u_shape): x 0 square, 1 isometric, 2 hexagonal; y hex 0 pointy-top, 1 flat-top;
+     * z 1 the odd rows (columns) shifted, 0 the even; w the hexagon's straight side (Renderer.setGridSpacing).
+     */
+    public gridShape: [number, number, number, number] = [0, 0, 0, 0];
+    /** Tilemap mode's hover glow: the hovered cell's centre (x, y), how many cells round it glow (z), on (w). */
+    public gridHover: [number, number, number, number] = [0, 0, 0, 0];
+    /** The hover glow's colour (rgb) and strength (a). */
+    public gridHoverColor: [number, number, number, number] = [1, 0.9, 0.2, 1];
 
     // Editor skeleton overlay: drawn instanced + always-on-top in the gizmo pass (set by Studio).
     public skeletonOverlay: SkeletonOverlay | null = null;
@@ -156,6 +302,12 @@ export class EditorOverlays {
         this._shaderManager.setUniform('u_viewProj', this._view.viewProj);
         this._shaderManager.setUniform('u_viewPos', this._view.camera.position);
         this._shaderManager.setUniform('u_plane', this._gridPlaneFor(this._view.camera));
+        // Every frame, both: a program's uniforms stick, so a value left out would keep the last scene's spacing.
+        this._shaderManager.setUniform('u_cell', this.gridCell);
+        this._shaderManager.setUniform('u_fine', this.gridFine);
+        this._shaderManager.setUniform('u_shape', this.gridShape);
+        this._shaderManager.setUniform('u_hover', this.gridHover);
+        this._shaderManager.setUniform('u_hoverColor', this.gridHoverColor);
 
         // Fade radius scales with zoom so the grid always reads as infinite. In perspective
         // that tracks the camera's distance to the plane; in ortho it tracks the frustum extent.
@@ -179,11 +331,12 @@ export class EditorOverlays {
      * The reference picture behind the scene: one fullscreen pass at the far plane, LEQUAL against the
      * scene's live depth, so it shows only where nothing was drawn. First into the layer, so the grid and
      * every helper, gizmo and the skeleton draw over it. Never written to depth (the attachment is the
-     * scene's), never in a preview pane (it belongs to the editing view's framing).
+     * scene's). Only in the split viewport's main pane (FrameView.mainPane), whose framing it belongs to:
+     * the editing view, or a preview pane flagged main.
      */
     private _renderReferenceBackdrop(): void {
         const b = this.referenceBackdrop;
-        if (!b || this._view.preview || b.opacity <= 0) return;
+        if (!b || !this._view.mainPane || b.opacity <= 0) return;
         const pass = this._beginOverlayPass('overlay.reference');
         const pipeline = this._pipelines.fullscreen('referenceBackdrop', ReferenceBackdropProgram, OVERLAY_BLEND,
             { format: 'depth24plus', depthWriteEnabled: false, depthCompare: 'less-equal' });
@@ -237,9 +390,12 @@ export class EditorOverlays {
      * Open one of the overlay layer's sub-passes, clearing the colour on the first of the frame.
      *
      * Lazy so a frame that draws no chrome never touches the buffer at all, which is every frame of a
-     * published build. Depth is emphatically NOT cleared: the attachment is the scene's, and nothing
-     * here may write to it either — game sprites are still depth-tested against it further down
-     * `_forward.renderForwardOverlay`, so an overlay draw that wrote depth would occlude them.
+     * published build. Depth is emphatically NOT cleared: the attachment is the scene's, and the chrome is
+     * occluded by what it holds. Only a solid helper writes it (`MaterialConfig.overlayDepthWrite`), which is
+     * safe because this layer is the last thing every pipeline draws with it: sprites, particles and
+     * transparents come before `renderEditorOverlay`, and every later reader (post, TAA, particle collision)
+     * takes the snapshot `ForwardPass.copySceneDepth` made earlier. `present` binds the live one only for a
+     * thumbnail's coverage, and a thumbnail draws no chrome.
      */
     private _beginOverlayPass(label: string): RenderPassEncoder {
         const clear = !this.overlayDrawn;
@@ -248,13 +404,22 @@ export class EditorOverlays {
     }
 
     /**
-     * Draw the selection's silhouettes as solid white into the outline mask FBO, which `_post.outlinePass` turns
-     * into a screen-space border. No depth test or write, so an occluded selection is still outlined. Draws
-     * exactly the models and sprites given: the callers pass {@link selectionDrawables} of the selected node, so
-     * a template instance whose root is a plain node is outlined as one shape. Sets `_post.outlineActive`.
+     * Draw the selection's silhouettes into the outline mask FBO, which `_post.outlinePass` turns into a
+     * screen-space border: the primary node's in white, every other selected node's in grey, which the outline
+     * draws in a darker shade (outlinePost.wgsl). No depth test or write, so an occluded selection is still
+     * outlined. Draws exactly the models and sprites given: the callers pass {@link selectionDrawableSets} of
+     * the selection, so a template instance whose root is a plain node is outlined as one shape. The others go
+     * first, so the primary's white wins where two silhouettes overlap. Sets `_post.outlineActive`.
+     * `hover` is the part under Studio's pointer, written to the mask's green channel for its own thinner
+     * border; a model listed with `ranges` is drawn in those sub-meshes alone. A sub-mesh Studio hid
+     * (ModelNode.hiddenSubmeshes) is never drawn.
      */
-    public renderSelectionMask(models: ModelNode[], sprites: SpriteNode[]): void {
-        this._post.outlineActive = models.length > 0 || sprites.length > 0;
+    public renderSelectionMask(primary: SelectionDrawables, others: SelectionDrawables = { models: [], sprites: [] },
+                               hover: SelectionDrawables = { models: [], sprites: [] }): void {
+        const hovering = hover.models.length > 0 || hover.sprites.length > 0;
+        this._post.outlineHoverActive = hovering;
+        this._post.outlineActive = primary.models.length > 0 || primary.sprites.length > 0
+            || others.models.length > 0 || others.sprites.length > 0 || hovering;
 
         // Opened and cleared even with nothing selected, or a silhouette from the previous selection
         // survives. `clearValue`, not the standing clear colour: the mask wants transparent black.
@@ -268,37 +433,80 @@ export class EditorOverlays {
             this._shaderManager.bind('outline');
             this._shaderManager.setUniform('u_view', this._view.camera.viewMatrix);
             this._shaderManager.setUniform('u_projection', this._projection.rasterProjection(this._view.camera.projectionMatrix));
-            this._shaderManager.setUniform('u_outlineColor', [1.0, 1.0, 1.0]); // white silhouette
 
             // One pipeline per SOURCE material, never one for the pass: the buffer was interleaved for
             // whichever program the mesh was built for (Basic 20 bytes per vertex, PBR 56). `builtFor`
             // is `material.type` for SKINNED meshes too, not the `animated ? null` used elsewhere here.
-            const drawWith = (mesh: Mesh, builtFor: string | null, model: mat4) => {
+            // Max-blended rather than written over: the selection lives in red and the hover in green, and a
+            // pixel can hold both.
+            const pipelineFor = (builtFor: string | null) => {
                 const pipeline = this._pipelines.get('outline', OutlineProgram, {
-                    depthStencil: depthAlways, vertex: 'model', builtFor,
+                    depthStencil: depthAlways, vertex: 'model', builtFor, blend: MASK_MAX_BLEND,
                 });
                 pass.setPipeline(pipeline);
+            };
+            const drawWith = (mesh: Mesh, builtFor: string | null, model: mat4) => {
+                pipelineFor(builtFor);
                 this._shaderManager.setUniform('u_model', model);
                 this._passes.recordDraw(pass, mesh, 0, 0);
             };
+            // A model: whole, or the sub-meshes `only` lists, never one Studio hid. The mask draws raw vertices, so
+            // a skinned model goes through its skin's matrix as the animator holds it (ModelNode.drawnTransform),
+            // exact at rest: through the world matrix alone, a character bound in centimetres under a 0.01
+            // armature had its outline a hundred times its size, far off.
+            const drawModel = (node: ModelNode, only: readonly number[] | undefined) => {
+                const model = node.model;
+                const transform = node.drawnTransform(this._maskModelScratch);
+                if (!only && !node.hiddenSubmeshes) { drawWith(model.mesh, model.material.type, transform); return; }
+                const ranges = drawRanges(model);
+                pipelineFor(model.material.type);
+                this._shaderManager.setUniform('u_model', transform);
+                for (const i of only ?? ranges.map((_, k) => k)) {
+                    const r = ranges[i];
+                    if (!r || node.isSubmeshHidden(i)) continue;
+                    // One range drawn whole is the draw with no range at all.
+                    if (ranges.length === 1) this._passes.recordDraw(pass, model.mesh, 0, 0);
+                    else this._passes.recordDraw(pass, model.mesh, r.start, r.count);
+                }
+            };
 
-            for (const node of models) {
-                if (!node.initialized || !node.model) continue;
-                drawWith(node.model.mesh, node.model.material.type, node.worldTransform);
-            }
+            const drawSet = (set: SelectionDrawables, mask: number[]) => {
+                this._shaderManager.setUniform('u_outlineColor', mask);
+                for (const node of set.models) {
+                    if (!node.initialized || !node.model) continue;
+                    drawModel(node, set.ranges?.get(node));
+                }
 
-            // Sprites (preserving billboard constraints) through the quad the batched sprite pass draws: a sprite's
-            // own mesh is only built for the per-sprite lit path. A viewport icon as it was laid out (clamped,
-            // fanned out, or the "+n" badge of the stack it is collapsed into), so the outline sits on the icon you
-            // see, and round: through its badge's disc, not the square its texture fills.
-            for (const node of sprites) {
-                if (!node.sprite) continue;
-                const laidOut = node.editorIcon ? this._sprites.drawnIconMatrix(node) : null;
-                if (laidOut) drawWith(this._sprites.iconBadgeDisc, 'sprite', laidOut);
-                else drawWith(this._sprites.spriteQuad, 'sprite', this._sprites.spriteBillboardMatrix(node));
-            }
+                // Sprites (preserving billboard constraints) through the quad the batched sprite pass draws: a
+                // sprite's own mesh is only built for the per-sprite lit path. A viewport icon as it was laid out
+                // (clamped, fanned out, or the "+n" badge of the stack it is collapsed into), so the outline sits on
+                // the icon you see, and round: through its badge's disc, not the square its texture fills.
+                for (const node of set.sprites) {
+                    if (!node.sprite) continue;
+                    const laidOut = node.editorIcon ? this._sprites.drawnIconMatrix(node) : null;
+                    if (laidOut) drawWith(this._sprites.iconBadgeDisc, 'sprite', laidOut);
+                    else drawWith(this._sprites.spriteQuad, 'sprite', this._sprites.spriteBillboardMatrix(node));
+                }
+            };
+            drawSet(hover, MASK_HOVER);
+            drawSet(others, MASK_OTHER);
+            drawSet(primary, MASK_PRIMARY);
         }
         this._passes.endFullscreenPass(pass);
+    }
+
+    /**
+     * What this frame's selection mask draws, from the renderer's selection: its parts when Studio selected
+     * parts (Renderer.setSelectedParts), else each selected node's subtree; and the hovered part.
+     */
+    public selectionToDraw(scene: Scene): { primary: SelectionDrawables; others: SelectionDrawables; hover: SelectionDrawables } {
+        const parts = this._host.selectedParts;
+        const { primary, others } = parts
+            ? partDrawableSets(scene, parts.parts, parts.primary)
+            : selectionDrawableSets(scene, this._host.selectedNodeIds, this._host.selectedNodeId);
+        const hovered = this._host.hoveredPart;
+        const hover = hovered ? partDrawableSets(scene, [hovered], hovered).primary : { models: [], sprites: [] };
+        return { primary, others, hover };
     }
 
     /**
@@ -377,10 +585,15 @@ export class EditorOverlays {
                     this._passes.endFullscreenPass(decalPass);
                 }
                 // Occluded by real geometry, exactly as these drew when they went through the G-buffer.
-                // No depth writes: the attachment is the scene's own.
-                const depthTested = DEPTH_TEST;
+                // Solid helpers (`overlayDepthWrite`, the camera gizmo) first, writing depth so their own faces
+                // hide each other and the wireframes behind them; then the rest, which only test. The attachment
+                // is the scene's own, but nothing reads it after this layer (see `_beginOverlayPass`).
+                const depthTested = DEPTH_TEST, depthWritten = DEPTH_WRITE;
                 const pass = this._beginOverlayPass('overlay.helpers');
-                for (const node of helperNodes) this._drawOverlayNode(pass, node, depthTested);
+                for (const node of helperNodes)
+                    if (node.model.material.config.overlayDepthWrite) this._drawOverlayNode(pass, node, depthWritten);
+                for (const node of helperNodes)
+                    if (!node.model.material.config.overlayDepthWrite) this._drawOverlayNode(pass, node, depthTested);
                 // Icons are billboards and always transparent, batched like the scene's sprites
                 // (`_sprites.drawOverlaySprites` handles the constraint and the screen-size cap).
                 this._sprites.drawOverlaySprites(icons, pass);
@@ -526,18 +739,15 @@ export class EditorOverlays {
             }
         }
         if (shown.foliage) {
-            for (const landscape of scene.landscapes) {
-                if (!landscape.visible) continue;
-                for (const layer of landscape.terrain.foliage) {
-                    const why = this._sys.foliage.cellCullReasons(layer);
-                    if (!why) continue;
-                    for (const cell of layer.cells) {
-                        const verdict = why[cell.index] as CullVerdict;
-                        if (!verdict || !cell.visible) continue;
-                        if (own && !frustum.intersectsAABB(cell.min, cell.max)) continue;
-                        boxMatrix(m, 0, cell.min, cell.max);
-                        this._ghost(box, verdict, m);
-                    }
+            for (const layer of collectFoliageLayers(scene, this._foliageLayers)) {
+                const why = this._sys.foliage.cellCullReasons(layer);
+                if (!why) continue;
+                for (const cell of layer.cells) {
+                    const verdict = why[cell.index] as CullVerdict;
+                    if (!verdict || !cell.visible) continue;
+                    if (own && !frustum.intersectsAABB(cell.min, cell.max)) continue;
+                    boxMatrix(m, 0, cell.min, cell.max);
+                    this._ghost(box, verdict, m);
                 }
             }
         }

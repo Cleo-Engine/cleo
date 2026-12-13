@@ -9,6 +9,7 @@ import { spotBoundingSphere, DEFAULT_CLUSTER_GRID } from '../clusters';
 import type { ClusterLight } from '../clusters';
 import { AREA_SHAPE_DISK, AREA_SHAPE_RECT, NO_SHADOW_SLOT, POINT_CONE_SCALE, POINT_CONE_OFFSET, areaTangent } from '../lightData';
 import { LightGrid, MAX_LIGHTS } from '../lightGrid';
+import { Occluders2D } from './occluders2D';
 import { AreaLight, DirectionalLight, Spotlight, PointLight, DEFAULT_SCENE_AMBIENT_LUX, REFERENCE_ILLUMINANCE } from '../lighting';
 import { device } from '../rhi/deviceHandle';
 import type { ShaderProgram } from '../rhi/shaderProgram';
@@ -20,8 +21,9 @@ import { DeferredLightingProgram } from './programs';
 import { createLightingProbeArrays, createReflectionProbeArrays, orderLightingProbes, orderReflectionProbes,
          packLightingProbes, packReflectionProbes, probeAmbientAt, probeLightingAt } from './probeLighting';
 import type { Framebuffer } from '../framebuffer';
-import type { RenderTarget } from '../rhi/resources';
+import type { RenderPipeline, RenderTarget } from '../rhi/resources';
 import type { RenderPassEncoder } from '../rhi/device';
+import { SUBSURFACE_LIGHTING_PROGRAM } from './subsurface';
 import { ShadowPasses } from './shadows';
 import type { FrameView } from './frameView';
 import type { FrameTargets } from './frameTargets';
@@ -39,7 +41,13 @@ import { CULL_OCCLUDED, CULL_OUTSIDE, type CullVerdict } from './cullGhosts';
 /** The material shader keys that receive per-frame forward lighting/shadow/env uploads. Custom
  *  forward materials are appended at runtime via `customForwardTypes()`. */
 const FORWARD_SHADERS = ['blinn_phong', 'blinn_phongSkinned', 'pbr', 'pbrSkinned', 'pbrPom', 'pbrSkinnedPom', 'terrainForward',
-                         'cel', 'celSkinned'];
+                         'cel', 'celSkinned',
+                         // The material-extras variants (built only once something draws with one: a name with
+                         // no program yet is skipped, see `_forwardShaders`).
+                         'pbrExtras', 'pbrPomExtras', 'pbrSkinnedExtras', 'pbrSkinnedPomExtras',
+                         'blinn_phongExtras', 'blinn_phongSkinnedExtras', 'celExtras', 'celSkinnedExtras',
+                         // A landscape's Cel foliage (render/foliage.ts forwardFoliagePass).
+                         'celInstanced', 'celInstancedFoliage'];
 
 let _forwardShaderCache: string[] = [...FORWARD_SHADERS];
 let _forwardShaderCustomKey: string | null = null;
@@ -56,6 +64,13 @@ function allForwardShaders(): string[] {
     }
     return _forwardShaderCache;
 }
+
+/**
+ * What a light-probe face is lit with beyond its lights and the sky (LightingPasses.relightProbeFace): its own
+ * ambient occlusion and the GI Volumes resolved on it, each a texture the face's size, or null for none.
+ */
+export interface ProbeFaceTerms { occlusion: Texture | null; indirect: Texture | null }
+const NO_PROBE_FACE_TERMS: ProbeFaceTerms = { occlusion: null, indirect: null };
 
 /** What LightingPasses reads from the renderer that owns it: its own state, not another subsystem's. */
 export interface LightingPassesHost {
@@ -106,26 +121,38 @@ export class LightingPasses {
      * runs at the start of the frame and the frame's grid is uploaded after it, and on WebGPU both
      * `writeTexture`s land before the frame's single submit, so one shared texture handed the bake's draws
      * the FRAME's records (lights not set to bake, the camera's cluster addressing).
+     * The light probes' relight packs this one; the GI Volumes' relights pack `giBakeLightGrid`, for the same
+     * reason: a probe's records carry the shadow slots of its own maps, which a GI relight in the same frame
+     * must not read.
      */
     public readonly bakeLightGrid: LightGrid = new LightGrid();
-    private _bakeLightsActive = false;
+    /** The GI Volumes' bake grid (see `bakeLightGrid`). */
+    public readonly giBakeLightGrid: LightGrid = new LightGrid();
+    private _bakeGrid: LightGrid | null = null;
+
+    /**
+     * The flat 2D frame's occluder edges: the Light Occluder 2Ds' outlines, per light that Casts Shadows
+     * (render/frame2d.ts builds them, the lit tile and lit sprite programs read them). Indexed by light record, in
+     * `packLightRecords` order.
+     */
+    public readonly occluders2D: Occluders2D = new Occluders2D();
 
     /** The grid draws read now: the bake grid between `beginBakeLights` and `endBakeLights`, else the frame's. */
-    public get activeLightGrid(): LightGrid { return this._bakeLightsActive ? this.bakeLightGrid : this.lightGrid; }
+    public get activeLightGrid(): LightGrid { return this._bakeGrid ?? this.lightGrid; }
 
     /**
      * Pack the lights set to bake into the bake grid and make every lighting draw read it (its texture
      * through the frame-lighting group, its addressing through the uniform uploads) until `endBakeLights`.
      */
-    public beginBakeLights(scene: Scene): void {
-        this.bakeLightGrid.buildSingle(this.punctualLightCount(scene), this.areaLightCount(scene));
-        this.packLightRecords(scene, true, this.bakeLightGrid);
-        this.bakeLightGrid.upload();
-        this._bakeLightsActive = true;
+    public beginBakeLights(scene: Scene, grid: LightGrid = this.bakeLightGrid): void {
+        grid.buildSingle(this.punctualLightCount(scene), this.areaLightCount(scene));
+        this.packLightRecords(scene, true, grid);
+        grid.upload();
+        this._bakeGrid = grid;
     }
 
     /** Back to the frame's grid. */
-    public endBakeLights(): void { this._bakeLightsActive = false; }
+    public endBakeLights(): void { this._bakeGrid = null; }
 
     /**
      * How far the cluster grid reaches, in world units.
@@ -355,9 +382,25 @@ export class LightingPasses {
         // empty bloom mask. Thumbnails clear to transparent black, so no fringe bleeds in.
         const cc = this._host.clearColor;
         const bg = this._host.thumbnailMode ? [0, 0, 0] : cc;
+        // Subsurface's screen-space scattering (render/subsurface.ts): while a Subsurface material is in the
+        // G-buffer, the `sss` variant draws into the scene colour AND the blur's source, once its program and its
+        // pipeline are built (until then the in-shader fallback shades those pixels, as with the blur off).
+        const sss = this._sys.subsurface;
+        let splitTarget: RenderTarget | null = null;
+        let split: RenderPipeline | null = null;
+        if (this._view.extrasTable.count > 0 && sss.wanted()) {
+            splitTarget = sss.lightingTarget();
+            if (splitTarget)
+                split = this._pipelines.getOrDefer(SUBSURFACE_LIGHTING_PROGRAM, DeferredLightingProgram,
+                    { vertex: 'model', builtFor: SUBSURFACE_LIGHTING_PROGRAM, targets: 2, target: splitTarget });
+        }
+        sss.activeThisFrame = split !== null;
         // This pass binds its shadows through group 3, but the unit reservation stays: CUSTOM materials
         // still sample the cascade array at 6 and the spot atlas at 15, bound once per frame.
-        const pass = this._passes.beginFullscreenPass(this._targets.scene.renderTarget, 'deferredLighting', true,
+        const pass = split
+            ? this._passes.beginFullscreenPass(splitTarget!, 'deferredLighting', true, [bg[0], bg[1], bg[2], 0.0], false,
+                                               true, LightingPasses._SPLIT_CLEARS)
+            : this._passes.beginFullscreenPass(this._targets.scene.renderTarget, 'deferredLighting', true,
                                                [bg[0], bg[1], bg[2], 0.0], false);
         const ssr = this._sys.ssr;
         const ssrLive = ssr.ssrProducedThisFrame && ssr.ssrResult !== null;
@@ -377,29 +420,46 @@ export class LightingPasses {
             giTexelSize: this._sys.gi.resolutionScale >= 0.999 || !this._sys.gi.texture
                 ? [0, 0] : [1 / this._sys.gi.targetWidth, 1 / this._sys.gi.targetHeight],
             bakeOnly: false,
+            split,
+        });
+        this._passes.endFullscreenPass(pass);
+    }
+
+    /** The Subsurface split's clears: the scene colour as asked, the blur's source to 0 ("not Subsurface"). */
+    private static readonly _SPLIT_CLEARS: readonly ([number, number, number, number] | undefined)[] = [undefined, [0, 0, 0, 0]];
+
+    /**
+     * RELIGHT one face of a light probe (render/probeBaker.ts): this very pass, over the face's captured
+     * G-buffer, into the face of the probe's source cube that already holds its sky (the pass discards the
+     * background, so the sky shows through). Lit by the lights set to bake, the probe's own shadow maps
+     * (ShadowPasses.activateProbeShadows / activateProbePunctualShadows) and the sky light; no probes — a
+     * probe lit by probes would feed its own light back — and of the screen-space terms only what `terms`
+     * brings: the face's own ambient occlusion (`probeFaceOcclusion`) and the GI Volumes resolved on it
+     * (GiSystem.resolveProbeFace), each a face-sized texture read texel for texel, so the pass claims the
+     * sky and ambient fill and darkens corners as it does on screen. No SSIL bounce and no SSR. Called with the
+     * capture state set (pre-exposure 1, the one-cluster light grid, `capturing`).
+     */
+    public relightProbeFace(scene: Scene, gBuffer: Framebuffer, target: RenderTarget,
+                            invViewProj: mat4, viewPos: vec3, view: mat4,
+                            terms: ProbeFaceTerms = NO_PROBE_FACE_TERMS): void {
+        const pass = this._passes.beginFullscreenPass(target, 'probeRelight', false, undefined, false);
+        const fallback = this._bindGroups.fallbackTexture;
+        this._drawDeferredLighting(pass, scene, gBuffer, {
+            ssao: terms.occlusion ?? fallback, ssr: fallback,
+            invViewProj, viewPos, view,
+            ssaoEnabled: terms.occlusion !== null, ssilIntensity: 0, ssaoTexelSize: [0, 0], ssrEnabled: false, ssrTexelSize: [0, 0],
+            gi: terms.indirect ?? fallback, giEnabled: terms.indirect !== null, giTexelSize: [0, 0],
+            bakeOnly: true, split: null,
         });
         this._passes.endFullscreenPass(pass);
     }
 
     /**
-     * RELIGHT one face of a light probe (render/probeBaker.ts): this very pass, over the face's captured
-     * G-buffer, into the face of the probe's source cube that already holds its sky (the pass discards the
-     * background, so the sky shows through). Lit by the lights set to bake, the probe's own sun shadow
-     * (ShadowPasses.activateProbeShadows) and the sky light; no screen-space terms and no probes — a probe
-     * lit by probes would feed its own light back. Called with the capture state set (pre-exposure 1, the
-     * one-cluster light grid, `capturing`).
+     * A probe face's ambient occlusion (SsilPasses.probeOcclusion) for `relightProbeFace`, or null when the view
+     * has none either: the capture then matches a view without SSAO.
      */
-    public relightProbeFace(scene: Scene, gBuffer: Framebuffer, target: RenderTarget,
-                            invViewProj: mat4, viewPos: vec3, view: mat4): void {
-        const pass = this._passes.beginFullscreenPass(target, 'probeRelight', false, undefined, false);
-        this._drawDeferredLighting(pass, scene, gBuffer, {
-            ssao: this._bindGroups.fallbackTexture, ssr: this._bindGroups.fallbackTexture,
-            invViewProj, viewPos, view,
-            ssaoEnabled: false, ssilIntensity: 0, ssaoTexelSize: [0, 0], ssrEnabled: false, ssrTexelSize: [0, 0],
-            gi: this._bindGroups.fallbackTexture, giEnabled: false, giTexelSize: [0, 0],
-            bakeOnly: true,
-        });
-        this._passes.endFullscreenPass(pass);
+    public probeFaceOcclusion(gBuffer: Framebuffer, view: mat4, projection: mat4): Texture | null {
+        return this._ssil.ssaoEnabled ? this._ssil.probeOcclusion(gBuffer, view, projection) : null;
     }
 
     private _drawDeferredLighting(pass: RenderPassEncoder, scene: Scene, gBuffer: Framebuffer, o: {
@@ -407,26 +467,35 @@ export class LightingPasses {
         ssaoEnabled: boolean; ssilIntensity: number; ssaoTexelSize: number[];
         ssrEnabled: boolean; ssrTexelSize: number[]; bakeOnly: boolean;
         gi: Texture; giEnabled: boolean; giTexelSize: number[];
+        /** The Subsurface split's pipeline (`deferredLightingPass`), drawing into its two targets; null without. */
+        split: RenderPipeline | null;
     }): void {
-        const pipeline = this._pipelines.fullscreen('deferredLighting', DeferredLightingProgram);
+        // The `extras` variant while any material on screen has a lighting extra (render/extrasTable.ts): it shades
+        // them by the slot each G-buffer texel carries; its `sss` twin when Subsurface's diffuse light goes to the
+        // screen-space blur as well. Every uniform below goes to whichever program draws.
+        const extras = this._view.extrasTable.count > 0;
+        const program = o.split ? SUBSURFACE_LIGHTING_PROGRAM : extras ? 'deferredLightingExtras' : 'deferredLighting';
+        const pipeline = o.split ?? this._pipelines.fullscreen(program, DeferredLightingProgram);
         pass.setPipeline(pipeline);
 
         // Group 0: the G-buffer plus SSIL and SSR. Both always bind a complete texture even when disabled —
         // the shader gates on u_ssaoEnabled / u_ssrEnabled, but the sampler still has to point somewhere valid.
         pass.setBindGroup(0, this._bindGroups.textureGroup(pipeline, 0, [
             gBuffer.colors[0], gBuffer.colors[1], gBuffer.colors[2], gBuffer.depth, o.ssao, o.ssr, o.gi,
+            gBuffer.colors[3],
         ]));
 
         this._shaderManager.setUniform('u_invViewProj', o.invViewProj);
         this._shaderManager.setUniform('u_viewPos', o.viewPos);
 
         // Upload all lights once for the whole screen.
-        this._setDeferredLighting(scene, o.bakeOnly);
+        this._setDeferredLighting(scene, o.bakeOnly, program);
 
         // Shadows
-        this._shaderManager.bind('deferredLighting');
+        this._shaderManager.bind(program);
         this._shaderManager.setUniform('u_view', o.view);
-        this._shadows.uploadShadowUniforms('deferredLighting');
+        this._shadows.uploadShadowUniforms(program);
+        if (extras) this._shaderManager.setUniform('u_extrasRecords', this._view.extrasTable.data);
         pass.setBindGroup(3, this._bindGroups.frameLightingGroup(pipeline));
 
         // The light probes, both lobes the same way: every probe in view, looped over per pixel in claim
@@ -486,6 +555,8 @@ export class LightingPasses {
         this._shaderManager.setUniform('u_ssrTexelSize', o.ssrTexelSize);
         this._shaderManager.setUniform('u_giEnabled', o.giEnabled);
         this._shaderManager.setUniform('u_giTexelSize', o.giTexelSize);
+        // A probe relight lit by the GI Volumes reflects their light where they claim the point, not the sky.
+        this._shaderManager.setUniform('u_captureIndirectSpecular', o.bakeOnly && o.giEnabled);
 
         this._passes.drawFullscreen(pass);
     }
@@ -807,7 +878,7 @@ export class LightingPasses {
                 const normal = node.worldForward;
                 areaTangent(node.worldTransform, normal, this._areaTangent);
                 // A one-sided light's map is a spot's, facing its emitting side; a two-sided light's a cube.
-                const slot = area.twoSided ? this._shadows.pointSlots.layerOf(node.id) : this._shadows.spotSlots.layerOf(node.id);
+                const slot = area.twoSided ? this._shadows.pointLayerOf(node.id) : this._shadows.spotLayerOf(node.id);
                 grid.packAreaRecord(i, areaSlot++, node.worldPosition, area.invRangeSquared,
                                     area.color, off ? 0 : area.internalIntensity * (bakeOnly ? 1 : node.flickerFactor) * k,
                                     normal, area.equivalentRadius, area.twoSided, slot,
@@ -820,14 +891,14 @@ export class LightingPasses {
                                            spot.color, off ? 0 : spot.internalIntensity * (bakeOnly ? 1 : node.flickerFactor) * k,
                                            node.worldForward, spot.sourceRadius,
                                            coneScale, coneOffset,
-                                           this._shadows.spotSlots.layerOf(node.id), NO_SHADOW_SLOT);
+                                           this._shadows.spotLayerOf(node.id), NO_SHADOW_SLOT);
             } else {
                 const point = node.light as PointLight;
                 grid.packRecord(i, node.worldPosition, point.invRangeSquared,
                                            point.color, off ? 0 : point.internalIntensity * (bakeOnly ? 1 : node.flickerFactor) * k,
                                            ShadowPasses.POINT_DIRECTION, point.sourceRadius,
                                            POINT_CONE_SCALE, POINT_CONE_OFFSET,
-                                           NO_SHADOW_SLOT, this._shadows.pointSlots.layerOf(node.id));
+                                           NO_SHADOW_SLOT, this._shadows.pointLayerOf(node.id));
             }
             i++;
         }

@@ -1,6 +1,7 @@
 // Reference ▸ Tracking, in the worker.
 //
-//   track         every frame of the clip decoded once at 320 pixels wide (grayscale, ~58 KB a frame); each
+//   track         every frame of the clip decoded once at 320 pixels wide (grayscale, ~58 KB a frame, kept for
+//                 the clip so tracking one link again costs only the tracking); each
 //                 track followed from each of its seeds forward to the next seed and backward to the one
 //                 before by pyramidal Lucas–Kanade, every step checked forward–backward (a point that does
 //                 not come back to within a pixel is lost there, not guessed on), the stretches between
@@ -16,7 +17,9 @@ import { blendSeeded } from './trajectory';
 import { extremities, type Extremity } from './silhouette';
 
 export interface TrackSeed { frame: number; x: number; y: number; }
-export interface TrackJob { job: 'track'; tracks: { id: string; seeds: TrackSeed[] }[]; maxError?: number; }
+/** A seed as sent to the tracker: `t` is its frame's video time, which the tracker finds its own frame by. */
+export interface TrackJobSeed extends TrackSeed { t?: number; }
+export interface TrackJob { job: 'track'; tracks: { id: string; seeds: TrackJobSeed[] }[]; maxError?: number; }
 export interface ExtremitiesJob { job: 'extremities'; at: number; shot: [number, number]; }
 
 export interface TrackResult {
@@ -29,23 +32,53 @@ const gray = (canvas: OffscreenCanvas): Gray => {
   return toGray(ctx.getImageData(0, 0, canvas.width, canvas.height).data, canvas.width, canvas.height);
 };
 
-export async function runTrackJob(ctx: JobContext, job: TrackJob, transfer: Transferable[]): Promise<TrackResult | null> {
+/**
+ * The clip's frames as the tracker reads them (small grayscale), kept for the last clip so that tracking one
+ * link again after a correction costs only the tracking. Not kept past this many bytes (about 2,600 frames).
+ */
+const FRAME_CACHE_BYTES = 150e6;
+let frameCache: { key: string; width: number; frames: Gray[]; times: number[] } | null = null;
+
+/** Forget the kept frames (the clip's input was let go). */
+export function dropTrackFrames(key?: string): void { if (!key || frameCache?.key === key) frameCache = null; }
+
+async function decodeFrames(ctx: JobContext, progress: (done: number, total: number) => void): Promise<{ frames: Gray[]; times: number[] } | null> {
   const stats = await ctx.track.computePacketStats(256);
   const duration = (await ctx.track.computeDuration()) - (await ctx.track.getFirstTimestamp());
   const expected = Math.max(1, Math.round(duration * stats.averagePacketRate));
   const width = expected > 1200 ? 240 : 320;
+  if (frameCache && frameCache.key === ctx.key && frameCache.width === width) return frameCache;
   const sink = new CanvasSink(ctx.track, { width, poolSize: 2 });
   const frames: Gray[] = [], times: number[] = [];
   for await (const f of sink.canvases()) {
     if (ctx.cancelled()) return null;
     frames.push(gray(f.canvas as OffscreenCanvas));
     times.push(f.timestamp);
-    if (frames.length % 30 === 0) ctx.progress(frames.length, expected * 2);
+    if (frames.length % 30 === 0) progress(frames.length, expected);
   }
+  if (!frames.length) return null;
+  const bytes = frames.length * frames[0].w * frames[0].h;
+  frameCache = bytes <= FRAME_CACHE_BYTES ? { key: ctx.key, width, frames, times } : null;
+  return { frames, times };
+}
+
+/** The decoded frame nearest video time `t` (frames' times ascending). */
+function nearestFrame(times: readonly number[], t: number): number {
+  let lo = 0, hi = times.length - 1;
+  while (lo < hi) { const mid = (lo + hi) >> 1; if (times[mid] < t) lo = mid + 1; else hi = mid; }
+  return lo > 0 && Math.abs(times[lo - 1] - t) <= Math.abs(times[lo] - t) ? lo - 1 : lo;
+}
+
+export async function runTrackJob(ctx: JobContext, job: TrackJob, transfer: Transferable[]): Promise<TrackResult | null> {
+  // Decoding is the first half of the progress, when it happens; tracking the rest.
+  const cached = !!frameCache && frameCache.key === ctx.key;
+  const decoded = await decodeFrames(ctx, (d, n) => ctx.progress(d, n * 2));
+  if (!decoded) return null;
+  const { frames, times } = decoded;
   const n = frames.length;
-  if (!n) return null;
   const { w, h } = frames[0];
   const maxError = job.maxError ?? 1;
+  const report = (k: number, of: number) => (cached ? ctx.progress(k, of) : ctx.progress(of + k, of * 2));
   // A few pyramids kept: forward and backward passes reuse their neighbours.
   const cache = new Map<number, Pyramid>();
   const pyr = (i: number) => {
@@ -55,10 +88,22 @@ export async function runTrackJob(ctx: JobContext, job: TrackJob, transfer: Tran
   };
   const steps = job.tracks.reduce((s, t) => s + t.seeds.length, 0) || 1;
   let done = 0;
-  const tracks = job.tracks.map(t => {
-    const seeds = [...t.seeds].filter(s => s.frame >= 0 && s.frame < n).sort((a, b) => a.frame - b.frame);
+  const tracks: TrackResult['tracks'] = [];
+  for (const t of job.tracks) {
+    // Each seed on the tracker's own frame: found by its time (the clip's frame numbering can differ).
+    const byFrame = new Map<number, TrackSeed>();
+    for (const s of t.seeds) {
+      const f = typeof s.t === 'number' && Number.isFinite(s.t) ? nearestFrame(times, s.t) : s.frame;
+      if (f >= 0 && f < n) byFrame.set(f, { frame: f, x: s.x, y: s.y });
+    }
+    const seeds = [...byFrame.values()].sort((a, b) => a.frame - b.frame);
     const fwd: Float32Array[] = [], bwd: Float32Array[] = [], ferr: Float32Array[] = [], berr: Float32Array[] = [];
-    seeds.forEach((s, k) => {
+    for (let k = 0; k < seeds.length; k++) {
+      const s = seeds[k];
+      // Cancelling between segments, and letting other messages in: once the frames are kept, a job is all
+      // tracking and would otherwise run to the end however late it was cancelled.
+      await new Promise(r => setTimeout(r, 0));
+      if (ctx.cancelled()) return null;
       const stopF = k + 1 < seeds.length ? seeds[k + 1].frame : n - 1;
       const stopB = k > 0 ? seeds[k - 1].frame : 0;
       const f = new Float32Array(n * 2).fill(NaN), b = new Float32Array(n * 2).fill(NaN);
@@ -81,8 +126,8 @@ export async function runTrackJob(ctx: JobContext, job: TrackJob, transfer: Tran
         if (p) { b[(i - 1) * 2] = p[0]; b[(i - 1) * 2 + 1] = p[1]; be[i - 1] = r!.error; }
       }
       fwd.push(f); bwd.push(b); ferr.push(fe); berr.push(be);
-      ctx.progress(n + Math.round((++done / steps) * n), n * 2);
-    });
+      report(++done, steps);
+    }
     const px = blendSeeded(n, seeds.map(s => s.frame), fwd, bwd);
     const points = new Float32Array(n * 2);
     const error = new Float32Array(n).fill(NaN);
@@ -93,8 +138,8 @@ export async function runTrackJob(ctx: JobContext, job: TrackJob, transfer: Tran
       error[i] = e;
     }
     transfer.push(points.buffer, error.buffer);
-    return { id: t.id, points, error };
-  });
+    tracks.push({ id: t.id, points, error });
+  }
   const result: TrackResult = { times: Float64Array.from(times), tracks };
   transfer.push(result.times.buffer);
   return result;

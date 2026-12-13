@@ -1,7 +1,7 @@
 // Where everything of a folder project lives on disk, and the mapping between explorer paths and files.
 //
 //   project.cleo                  the project file (name, main scene, prefs)
-//   ProjectSettings/settings.json ProjectSettings/input.json
+//   ProjectSettings/settings.json ProjectSettings/input.json ProjectSettings/audio.json (only when not the defaults)
 //   Assets/                       the Asset Explorer root: "/X/Y.mat" <-> "Assets/X/Y.mat", beside "Y.mat.meta"
 //   Derived/                      records that ship but have no explorer entry (LOD twins)
 //   Blobs/ab/<sha256>.bin         content-addressed payloads, shared project-wide
@@ -21,6 +21,8 @@ import { AUDIO_EXTS, KIND_EXT, kindOfExt, type AssetKind } from '../vfs'
 export const PROJECT_FILE = 'project.cleo'
 export const SETTINGS_REL = 'ProjectSettings/settings.json'
 export const INPUT_REL = 'ProjectSettings/input.json'
+/** The project's mixer and audio options (engine audioProjectSettings.ts). Absent: the defaults. */
+export const AUDIO_REL = 'ProjectSettings/audio.json'
 export const ASSETS_DIR = 'Assets'
 export const DERIVED_DIR = 'Derived'
 export const BLOBS_DIR = 'Blobs'
@@ -174,7 +176,7 @@ export function derivedRel(kind: AssetKind, id: string, ext: string): string {
 
 /** What a project-relative path is to Studio. */
 export type RelRole =
-  | 'project' | 'settings' | 'input'
+  | 'project' | 'settings' | 'input' | 'audio'
   | 'asset' | 'derived' | 'meta' | 'blob' | 'bake'
   | 'other'
 
@@ -182,6 +184,7 @@ export function roleOfRel(rel: string): RelRole {
   if (rel === PROJECT_FILE) return 'project'
   if (rel === SETTINGS_REL) return 'settings'
   if (rel === INPUT_REL) return 'input'
+  if (rel === AUDIO_REL) return 'audio'
   const top = rel.slice(0, rel.indexOf('/'))
   if (top === BLOBS_DIR) return hashOfBlobRel(rel) ? 'blob' : 'other'
   if (top === BAKED_DIR) return bakeIdOfRel(rel) !== null ? 'bake' : 'other'

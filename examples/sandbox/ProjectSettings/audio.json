@@ -1,0 +1,103 @@
+{
+  "mixer": {
+    "buses": [
+      {
+        "id": "master",
+        "name": "Master",
+        "color": "",
+        "kind": "bus",
+        "output": "",
+        "volume": 0,
+        "muted": false,
+        "effects": [],
+        "sends": [],
+        "pausesWithGame": false
+      },
+      {
+        "id": "music",
+        "name": "Music",
+        "color": "",
+        "kind": "bus",
+        "output": "master",
+        "volume": 0,
+        "muted": false,
+        "effects": [],
+        "sends": [],
+        "pausesWithGame": false
+      },
+      {
+        "id": "sfx",
+        "name": "SFX",
+        "color": "",
+        "kind": "bus",
+        "output": "master",
+        "volume": 0,
+        "muted": false,
+        "effects": [],
+        "sends": [
+          {
+            "to": "environment",
+            "level": 0,
+            "pre": false
+          }
+        ],
+        "pausesWithGame": false
+      },
+      {
+        "id": "ui",
+        "name": "UI",
+        "color": "",
+        "kind": "bus",
+        "output": "master",
+        "volume": 0,
+        "muted": false,
+        "effects": [],
+        "sends": [],
+        "pausesWithGame": false
+      },
+      {
+        "id": "voice",
+        "name": "Voice",
+        "color": "",
+        "kind": "bus",
+        "output": "master",
+        "volume": 0,
+        "muted": false,
+        "effects": [],
+        "sends": [],
+        "pausesWithGame": false
+      },
+      {
+        "id": "environment",
+        "name": "Environment",
+        "color": "#4fc3a1",
+        "kind": "aux",
+        "role": "environment",
+        "output": "master",
+        "volume": 0,
+        "muted": false,
+        "effects": [],
+        "sends": [],
+        "pausesWithGame": false
+      }
+    ],
+    "ducking": [],
+    "snapshots": []
+  },
+  "spatial": {
+    "maxHrtfVoices": 24,
+    "occlusionRaysPerFrame": 8
+  },
+  "environment": {
+    "preset": "none"
+  },
+  "defaultSurface": "e6671762f10f15288ca779caa65a21b9",
+  "captions": {
+    "enabled": false,
+    "sfx": true,
+    "size": "medium",
+    "background": 0.6,
+    "speakerNames": true,
+    "maxLines": 3
+  }
+}

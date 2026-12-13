@@ -5,8 +5,10 @@ The **Properties** panel. What it shows depends on the selected node's type.
 Every selection is composed the same way:
 
 1. **Node Information** — name, ID, node type, child count, **Spawn on start** (when off, the node
-   stays dormant until a script calls `spawn()` on it), **Motion blur** on nodes with geometry, and
-   Delete. Whether a camera rig sees through a node is decided by the collision layer of the Collider it
+   stays dormant until a script calls `spawn()` on it), **Groups** (names it shares with other nodes, comma
+   separated: see [Groups](../scripting/node-api.md#groups)), **While paused** (its
+   [process mode](../scripting/lifecycle.md#process-mode-what-runs-while-paused)), **Motion blur** on nodes with
+   geometry, and Delete. Whether a camera rig sees through a node is decided by the collision layer of the Collider it
    is in (see [Camera Rig](#cameras)).
 2. **Transform** — position, rotation (degrees), scale. Hidden for screen-space UI, which has no
    meaningful transform.
@@ -15,11 +17,18 @@ Every selection is composed the same way:
 
 Selecting the scene **root** shows [Scene settings](scene-authoring.md#scene-settings) instead.
 
+A number can be dragged by its label (X, Y, Z...) sideways, typed after a click in its box, or stepped with the ‹ and ›
+arrows that show at the box's ends while the pointer is over it; hold an arrow to keep stepping. A read-only number
+does none of these. A vector's fourth value is yellow: W of a vector or quaternion, A of a colour. A value too long
+for its box is shown shorter (fewer decimals, then `1.2e6`); point at it for the whole number.
+
 > On a node inside a placed template instance, only the Transform, the instance root's **name**,
 > **public script attribute values** and the properties its template **exposes** are editable; they become that
 > instance's overrides, each with a **revert** marker. The exposed properties of every node of the instance are
 > shown together on its root (see [Exposed properties](scene-authoring.md#templates)). Everything else is
-> disabled: open the template to change it. A notice in the panel says so and offers **Revert all**.
+> disabled: open the template to change it. A slim yellow banner tops the panel: point at its template icon for what
+> the copy may change and how many of its nodes differ from the template; it offers **Editable children**,
+> **Revert all** and **Make variant**.
 >
 > In a template's tab each row that can be written has an **eye** at its end, deciding whether placed copies may
 > set it.
@@ -75,6 +84,22 @@ what each character decides for itself:
 | **Health** | 0 to 1, what each reaction starts from. Hits take it down; a wounded character staggers sooner and holds itself up less. |
 | **Gets up** | Off: a reaction that ends on the ground stays there. |
 | **Flinch holds control** | On (the default): after a hit its Character neither walks nor turns for a moment (the hit reaction's **Hold control**), and while it steps to stay up its facing follows its body; then its control comes back. Off: a hit never holds it (a player's character, whose input is never taken from it). |
+
+### Morphs
+
+On a placed model with [morphs](models-and-materials.md#morphs), its **Morphs** section sets this
+placement's own values: a slider per morph name, on every model of the placed character that has it. A
+value set here is held — over the model's default and its animation — and saved with the scene; the ✕
+beside a row lets go of it (back to the model and its animation), and the reset button lets go of all of
+them. A row this placement does not hold shows, dimmed, the weight drawn now.
+
+A Sequencer track can key a morph too: its path is `morphs.<name>`, and it plays over everything,
+handing back when the sequence stops.
+
+### Face
+
+A [Face node](faces.md#the-face-node) has its own card: the face asset it uses, its say over blinking and eye
+movement, the models it drives, and the controls this placement holds (saved with the scene).
 
 > A node **attached to a socket** has its transform rewritten every frame, so editing its Transform
 > while attached does nothing visible. Move the socket's offset in the rig editor instead, or set the
@@ -210,7 +235,8 @@ starts at 1500 lm, brightened the same way.
   renderer fits its shadow cascades around the camera. Spot and point lights get shadow maps of their
   own, reaching as far as the light's range, a few at a time
   ([Spot shadows](rendering.md#spot-shadows), [Point shadows](rendering.md#point-shadows)); any
-  beyond that cap go unshadowed.
+  beyond that cap go unshadowed. In a 2D scene it casts [2D shadows](tilemap-2d.md#2d-shadows) instead: the
+  Light Occluder 2Ds block the light, with hard edges.
 - **Baking** — **Bake**, on by default: the light is captured into the light probes (and, in time, into
   baked lighting). Off, it still lights the scene live but no probe sees it — a flashlight, a muzzle flash,
   a light that moves or switches with gameplay, whose light frozen into a probe would linger where it no
@@ -229,6 +255,11 @@ starts at 1500 lm, brightened the same way.
 - **Source** — directional lights: **Angular Radius**, the sun's apparent radius in radians (the
   real sun is 0.00465). It sets how broad the sun's reflection is on smooth surfaces, and softens
   shadow edges in proportion.
+- **2D** — in a 2D scene, point and spot lights: **Height**, how far in front of the art the light hangs, in
+  units. A light low over the art rakes across a normal map's bumps and reaches a small circle; a high one lights
+  a wider circle more evenly. Lights added in a 2D view start 1.5 in front of the art. Baking does not apply in
+  2D, so that group is hidden there; **Shadows** stays, for [2D shadows](tilemap-2d.md#2d-shadows). **Presets**
+  offers 2D ones (Torch, Lamp, Glow, and Moon for a directional light). See [2D lighting](tilemap-2d.md#2d-lighting).
 
 | Field | Meaning |
 |---|---|
@@ -238,13 +269,13 @@ starts at 1500 lm, brightened the same way.
 | **Source Radius** | How big the bulb is, in metres. It spreads the highlight into an image of the source, dimming its peak as much as it widens it: dramatic on polished surfaces, invisible on rough ones. |
 | **Flicker** | How far the intensity wanders, as a share of it: a torch about 0.15 to 0.25, a candle 0.1, a lamp 0. |
 | **Flicker Speed** | Roughly how many swells a second the slowest layer of the flicker makes; faster layers ride on top. |
-| **Cast Shadows** | The first directional light with it on is the scene's sun, whose cascades follow the camera. Spot and point lights get shadow maps of their own (a few at a time, Options ▸ Engine ▸ Renderer). A one-sided area light casts through a spot light's map facing its emitting side, a two-sided one through a point light's cube. |
+| **Cast Shadows** | The first directional light with it on is the scene's sun, whose cascades follow the camera. Spot and point lights get shadow maps of their own (a few at a time, Options ▸ Engine ▸ Renderer). A one-sided area light casts through a spot light's map facing its emitting side, a two-sided one through a point light's cube. In a 2D scene, the Light Occluder 2Ds block the light instead ([2D shadows](tilemap-2d.md#2d-shadows)). |
 | **Bake** | Captured into the light probes. Off, the light still lights the scene live, but no probe sees it: a flashlight, a muzzle flash, a light that moves or switches. |
 | **Inner Angle** | The spot light's full-brightness half-angle, in degrees. |
 | **Outer Angle** | The half-angle where it reaches nothing, in degrees; always a little wider than the inner one. Narrowing the cone does not brighten the light. |
 | **Shape** | A rectangle (a ceiling panel, a window, a screen) or a disk (a round downlight), across the light's local X and Y. |
 | **Width** | Along the light's local X, in metres. A disk's **Diameter**. |
-| **Height** | Along the light's local Y, in metres. |
+| **Height** | Along an area light's local Y, in metres. In a 2D scene, how far in front of the art a point or spot light hangs, in units (its position's Z). |
 | **Two-sided** | Both faces glow, half the lumens each: a hanging tube or a lantern pane. Off, only the front face (the light's forward) does. |
 | **Angular Radius** | The sun's apparent radius in radians (the real sun is 0.00465): how broad its reflection is, and how soft its shadow edges. |
 
@@ -264,6 +295,9 @@ without changing how the sky and ambient light it.
 | **Affects Lighting** | The light the probe bounces onto the surfaces inside its box. Off keeps the area lit by the sky light and ambient (or another probe). No re-bake needed. |
 | **Affects Reflections** | What the surfaces inside its box mirror. |
 | **Box Projection** | Parallax-correct the reflections against the box. Bounded probes only. |
+| **Capture Shadows** | Light the capture with shadows: the sun's, from a map fit round the probe, and those of the spot and point lights set to Bake that reach it, from maps of the probe's own. Off, the captured scene is lit unshadowed. On by default; a relight, not a re-bake. |
+| **Capture Occlusion** | Darken the captured scene's corners and the feet of its walls with ambient occlusion traced on each face, as SSAO darkens them on screen. Only while SSAO is on. On by default. |
+| **Capture Indirect Light** | Light the captured scene with the GI Volumes' bounce light, as the view is lit: where a volume replaces the sky and ambient fill it does so in the capture too, and metal in the capture reflects the volume's light rather than the sky, so a room seen in a mirror is as dark as the room itself (an Additive volume only adds its light). The probe relights by itself once the volumes in its box have finished relighting (every five seconds at most while their light keeps changing). On by default. |
 | **Size** | The box the probe lights, in metres, moving and rotating with the node. Any size at 0 leaves the probe unbounded: it affects the whole scene. |
 | **Blend Distance** | How far a bounded probe's light feathers out at the edge of its box, in metres. |
 
@@ -280,8 +314,11 @@ or wet floor. For rooms and corridors; leave it off for open ground, whose horiz
 probes only.
 
 A bake captures the probe's scene once, as a G-buffer, a few dozen objects a frame, and then lights it:
-the sun's shadow from a map of the probe's own (a probe in a room, or under a cliff, sees shade where
-there is shade), the lights set to **Bake**, the sky. A **relight** lights that captured scene again
+the lights set to **Bake** and the sky, and with them what the three **Capture** options add — shadows
+from maps of the probe's own (the sun's fit round the probe, and the spot and point lights that reach it,
+whether or not the camera sees them), ambient occlusion traced on each face, and the GI Volumes' bounce
+light where the view has it. With all three on, what a mirror shows through the probe matches what it
+shows through screen-space reflections at its edge. A **relight** lights that captured scene again
 without drawing it — what **Follow the sun** does as the sun moves, a few frames per probe and no frame
 over about 2 ms. One probe is worked on at a time, a step a frame, those never baked first and then the
 nearest, and a probe keeps lighting and reflecting with its previous bake until the new one is complete.
@@ -361,6 +398,32 @@ geometry. **Save bake** saves the finished capture with the project: the scene o
 capturing again, and a published game carries it. A bake taken for another grid, or before the geometry
 round the volume changed, is refused and the volume captures again; save a new one. **Capture again**
 drops the saved bake and captures every probe again, after the static geometry inside the volume changed.
+
+**Baked maps** bake ambient occlusion, texel by texel, for the static models inside the box: the foot of
+a wall, the floor under a crate, the joints between stones, the probes' grid is too coarse for. They darken
+only the light that comes from round about (the probes, the ambient, the sky, the screen-space bounce), never
+the sun or a lamp's own light, and they hold as the sun moves. See [Baked occlusion maps](rendering.md#baked-occlusion-maps).
+Opted into, they also bake each model's **indirect light**, for scenes whose lighting stays as it is: see
+[Baked indirect lighting](rendering.md#baked-indirect-lighting).
+
+| Field | Meaning |
+|---|---|
+| **Apply occlusion** | Off keeps the baked occlusion but shows none of it. |
+| **Texel density** | Map texels per metre of surface. 10 by default: a 4 m wall gets a 40-texel map. More is sharper and slower to bake. |
+| **Occlusion distance** | How far, in metres, an occluder still darkens a surface. 1.5 by default: contact and room-scale shading; a much larger value darkens whole interiors. |
+| **Rays per texel** | 64, 128 or 256. More is smoother and slower to bake. |
+| **Bake indirect lighting** | Off by default. On, a bake also bakes the light that reaches each model from round about, from the volume's probes as they are lit now. It holds only while the scene's lights stay as they were baked: move a lamp or turn the sun and the probes light those models again until you bake again. |
+| **Apply indirect lighting** | Off keeps the baked light but uses none of it: the probes light the models, as without a bake. |
+| **Indirect rays per texel** | 64, 144 or 256. More is smoother and slower to bake. |
+| **Glowing surfaces light** | Off by default. On, emissive materials light the baked texels too, as bright as they glow: a candle lights its table. Off, their glow lights nothing but the probes. |
+
+**Bake maps** bakes them (it can be cancelled), against every static model and the landscape round the box;
+**Clear** removes them. A model with no second uv set of its own is given one ([lightmap
+uvs](models-and-materials.md#lightmap-uvs)), carried in the bake. Baking the indirect light needs GI on and the
+volume settled, and keeps the previous bake's occlusion when nothing it covers changed, so baking again after
+moving a lamp is quick. The line above the buttons says how many models wear their maps and their baked light,
+how many are outdated (a model moved or edited since the bake keeps no map until you bake again), and when the
+lights no longer match the bake.
 
 #### Exposure Volume
 
@@ -858,6 +921,27 @@ or from a brain. See [AI agents](ai-agents.md#the-controller-inspector).
 
 **Nav Mesh** — bake bounds, bake settings and the Bake button. See
 [AI agents](ai-agents.md#navigation-meshes).
+
+#### Instanced Model
+
+Many copies of one model, placed by hand and drawn together (see
+[Instanced Models](scene-authoring.md#instanced-models)).
+
+| Field | |
+|---|---|
+| **Model** | The model every instance draws: picked from the list, or dropped from the Assets panel. The pencil opens it in the model editor. A model edited later reaches every instance. Skinned models cannot be instanced. |
+| **Place**, **Paint**, **Erase** | The placing tools in the viewport: click to put one instance down, drag to scatter them, drag to take them away. |
+| **Radius** | The Paint and Erase brush, in metres. |
+| **Density** | How many instances Paint asks for in each square metre. |
+| **Spacing** | No two painted instances closer than this, in metres. |
+| **Size** | The size range new instances take, times the model's own. |
+| **Random turn** | New instances turned at random about their up. |
+| **Align to surface** | New instances stand up along the surface they are put on, not the world's up. |
+| **Clear** | Remove every instance (a second click confirms). |
+| **Break out** | The selected instances become placed copies of the model, each a node of its own. |
+| **Cast shadows** | Whether the instances cast shadows. On by default. |
+| **Cull distance** | Instances further than this from the camera are not drawn, in metres; 0 draws them at any distance. The node's Draw distance is this. |
+| **Collision** | The one shape every instance stands in: none, or a box, cylinder or sphere shaped with **Edit…**. |
 
 #### Player Spawn
 

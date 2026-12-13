@@ -9,13 +9,13 @@ import {
 // The bake's SETUP: one grid over a whole connected system of water (its members), the ground and the
 // static obstacles under it, and the boundaries the solver runs between (bake/shallowWater.ts).
 //
-// The terrain decides where the water goes, as it does in Unreal's baked river simulation: the bed is the
-// landscape (and the static colliders standing in it), and every cell in reach of a member is free to hold
-// water: inside a lake's or pool's outline and a few metres round it, and along a river in a corridor some
-// widths wide. Nothing walls the water in at the height it was drawn at. A river drawn across ground with
-// no channel runs off downhill to the corridor's edge and is lost there, and the bake says so (carve its
-// channel, or draw it where the ground runs). Only where there is no landscape at all under a body does its
-// own drawn bed stand in for the ground, with its banks as walls: a pool in a room, a river on a bare scene.
+// The terrain decides where the water goes: the bed is the landscape (and the static colliders standing in
+// it), and every cell in reach of a member is free to hold water: inside a lake's or pool's outline and a few
+// metres round it, and along a river in a corridor some widths wide. Nothing walls the water in at the height
+// it was drawn at. A river drawn across ground with no channel runs off downhill to the corridor's edge and is
+// lost there, and the bake says so (carve its channel, or draw it where the ground runs). Only where there is
+// no landscape at all under a body does its own drawn bed stand in for the ground, with its banks as walls: a
+// pool in a room, a river on a bare scene.
 //
 // A lake is its BASIN, not its outline: the ground beside it that lies under its level is free for its
 // water too, however roughly the outline was drawn, so the water finds every bay the outline cut off. And

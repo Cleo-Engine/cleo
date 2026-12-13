@@ -1,3 +1,4 @@
+import { isLockedInCopy } from '../../utils/copyEditing';
 import { useEffect, useRef } from 'react';
 import { vec3 } from 'gl-matrix';
 import { ColliderNode, MathUtils, Node, Raycaster, TriggerNode } from 'cleo';
@@ -6,10 +7,9 @@ import { viewRectOf } from '@cleo/app-kit/engine/viewRect';
 import { useCleoEngine } from '../EngineContext';
 import { usePlayback } from '../PlaybackContext';
 import type { ShapeDescription } from '../engineContextTypes';
-import { isWithinTemplateInstance } from '../../utils/templates';
 import { shapeFrame, type OwnerPose } from './collisionGizmoMath';
 import {
-  COLLISION_SHAPE_FRAME, COLLISION_SHAPE_MENU, remapCollisionShapeSelection, setCollisionShapeSelection,
+  COLLISION_SHAPE_DELETE, COLLISION_SHAPE_FRAME, COLLISION_SHAPE_MENU, remapCollisionShapeSelection, setCollisionShapeSelection,
   type CollisionChannel, type CollisionShapeMenuRequest, type CollisionShapeRef,
 } from './collisionSelection';
 import {
@@ -56,7 +56,7 @@ export default function CollisionShapeMenu({ selectedNodeId, viewportRef }: Prop
     const { editorScene: scene, editorMode: mode, isPlayMode: playing } = live.current;
     const node = id && scene && id !== scene.root?.id ? scene.getNodeById(id) : null;
     if (!node || playing || (!shapesOf(node, 'body') && !shapesOf(node, 'trigger'))) return false;
-    return !(mode === 'scene' && isWithinTemplateInstance(node));
+    return !(mode === 'scene' && isLockedInCopy(node));
   };
 
   /** A whole new shape list for `nodeId`'s `channel`, as the inspector's row actions write one: one undo step. */
@@ -92,13 +92,16 @@ export default function CollisionShapeMenu({ selectedNodeId, viewportRef }: Prop
       },
       { kind: 'item', label: 'Frame', onSelect: () => eventEmitter.emit(COLLISION_SHAPE_FRAME, ref) },
       { kind: 'separator' },
-      {
-        kind: 'item', label: 'Delete', danger: true, onSelect: () => {
-          edit(list => removeShapeAt(list, ref.index))();
-          remapCollisionShapeSelection(eventEmitter, ref.nodeId, ref.channel, k => (k === ref.index ? null : k > ref.index ? k - 1 : k));
-        },
-      },
+      { kind: 'item', label: 'Delete', danger: true, onSelect: () => deleteShape(ref) },
     ];
+  };
+
+  /** Remove one shape, and move the shape selection past it. */
+  const deleteShape = (ref: CollisionShapeRef) => {
+    const list = listOf(ref.channel, ref.nodeId);
+    if (!list?.[ref.index]) return;
+    commitShapes(ref.nodeId, ref.channel, removeShapeAt(list, ref.index));
+    remapCollisionShapeSelection(eventEmitter, ref.nodeId, ref.channel, k => (k === ref.index ? null : k > ref.index ? k - 1 : k));
   };
 
   /** Select shape `ref` (and its node, when another one was picked meanwhile) and open its menu at the pointer. */
@@ -185,6 +188,17 @@ export default function CollisionShapeMenu({ selectedNodeId, viewportRef }: Prop
     };
     eventEmitter.on(COLLISION_SHAPE_MENU, onRequest);
     return () => { eventEmitter.off(COLLISION_SHAPE_MENU, onRequest); };
+  }, [eventEmitter]);
+
+  // The Delete key in the viewport while a shape is picked (viewport/useViewportKeys).
+  const deleteShapeRef = useRef(deleteShape);
+  deleteShapeRef.current = deleteShape;
+  useEffect(() => {
+    const onDelete = (ref: CollisionShapeRef) => {
+      if (editableRef.current(ref.nodeId)) deleteShapeRef.current(ref);
+    };
+    eventEmitter.on(COLLISION_SHAPE_DELETE, onDelete);
+    return () => { eventEmitter.off(COLLISION_SHAPE_DELETE, onDelete); };
   }, [eventEmitter]);
 
   // Play has no shapes to edit.

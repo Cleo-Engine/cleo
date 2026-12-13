@@ -1,0 +1,40 @@
+{
+  "cleo": 1,
+  "guid": "273a275951b3791012467387ee90d9be",
+  "kind": "script",
+  "created": 1797004396896,
+  "record": {
+    "id": "273a275951b3791012467387ee90d9be",
+    "name": "Lifetime",
+    "baseType": "node",
+    "source": {
+      "$file": 1
+    },
+    "kind": "class",
+    "variables": [
+      {
+        "name": "seconds",
+        "type": {
+          "kind": "number"
+        },
+        "access": "public",
+        "default": 0.1,
+        "hidden": false,
+        "attribute": {
+          "tooltip": "Seconds it lasts."
+        }
+      }
+    ],
+    "reflect": 3,
+    "prefab": {
+      "id": "cleo.shooter-core",
+      "name": "Shooter Core",
+      "version": "1.0.0",
+      "key": "273a275951b3791012467387ee90d9be",
+      "path": "/Prefabs/Shooter Core/Effects/Scripts/Lifetime.script",
+      "hash": "2d323ecf",
+      "installed": "2d323ecf",
+      "sourceId": "cleo-prefabs"
+    }
+  }
+}

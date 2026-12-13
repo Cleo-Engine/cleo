@@ -14,6 +14,7 @@ import type { ViewProjection } from './viewProjection';
 import type { SceneRadianceCopy } from './sceneRadiance';
 import { ShaderManager } from '../systems/shaderManager';
 import type { FullscreenPasses } from './fullscreenPasses';
+import type { Texture } from '../texture';
 
 /** What SsilPasses reads from the renderer that owns it: its own state, not another subsystem's. */
 export interface SsilPassesHost {
@@ -191,12 +192,7 @@ export class SsilPasses {
         this._shaderManager.setUniform('u_invProjection', this._invProjection);
         this._shaderManager.setUniform('u_viewToPrevClip', this._ssilViewToPrevClip);
         this._shaderManager.setUniform('u_viewToPrevView', this._ssilViewToPrevView);
-        this._shaderManager.setUniform('u_radius', this.ssaoRadius);
-        this._shaderManager.setUniform('u_thickness', this.ssaoThickness);
-        this._shaderManager.setUniform('u_bias', this.ssaoBias);
-        this._shaderManager.setUniform('u_power', this.ssaoPower);
-        this._shaderManager.setUniform('u_slices', slices);
-        this._shaderManager.setUniform('u_steps', steps);
+        this._traceShapeUniforms(slices, steps);
         // Small and wrapping: the noise only needs a new phase each frame, and a float that grows for a
         // whole session loses the fraction the hash lives in.
         this._shaderManager.setUniform('u_frame', this._view.frameIndex % 64);
@@ -251,4 +247,69 @@ export class SsilPasses {
             this.ssaoResult = this.ssaoBlurFBO;
         }
     }
+
+    /** The trace's shape and response, the view's settings: shared by the view's trace and a probe face's. */
+    private _traceShapeUniforms(slices: number, steps: number): void {
+        this._shaderManager.setUniform('u_radius', this.ssaoRadius);
+        this._shaderManager.setUniform('u_thickness', this.ssaoThickness);
+        this._shaderManager.setUniform('u_bias', this.ssaoBias);
+        this._shaderManager.setUniform('u_power', this.ssaoPower);
+        this._shaderManager.setUniform('u_slices', slices);
+        this._shaderManager.setUniform('u_steps', steps);
+    }
+
+    /** A light-probe face's trace and blur targets (`probeOcclusion`), the face's size, made on first use. */
+    private _probeTrace: Framebuffer | null = null;
+    private _probeBlur: Framebuffer | null = null;
+    private readonly _probeInvProjection: mat4 = mat4.create();
+    private readonly _probeDepthParams: Float32Array = new Float32Array(4);
+
+    /**
+     * Ambient occlusion for one face of a light probe's capture (render/probeBaker.ts): this pass's trace over the
+     * face's G-buffer, occlusion only (no bounce: the capture has no lit image to gather from), then the edge-aware
+     * blur, into a texture the face's size whose alpha is the visibility the deferred pass reads (`ssil.a`), as it
+     * reads the view's. With the view's radius, thickness, power and sample count, so a corner darkens in a mirror as
+     * it does on screen. `view` and `projection` are the face camera's, RAW: the face's G-buffer was drawn with the
+     * cube face's Y inversion, which cancels the uv flip the view's trace takes. A fixed noise phase, so a relight
+     * of an unchanged scene gives the same capture. The view's own result and history are untouched.
+     */
+    public probeOcclusion(gBuffer: Framebuffer, view: mat4, projection: mat4): Texture {
+        const size = gBuffer.width;
+        const options = { colorTextureOptions: { mipMap: false, precision: 'high' as const }, depth: false };
+        this._probeTrace ??= new Framebuffer(options);
+        this._probeBlur ??= new Framebuffer(options);
+        if (this._probeTrace.width !== size || this._probeTrace.height !== size) this._probeTrace.create(size, size);
+        if (this._probeBlur.width !== size || this._probeBlur.height !== size) this._probeBlur.create(size, size);
+        const { slices, steps } = ssilTraceShape(this.ssaoSamples);
+        const inv = mat4.invert(this._probeInvProjection, projection) ?? mat4.identity(this._probeInvProjection);
+        const dp = this._probeDepthParams;
+        dp[0] = inv[10]; dp[1] = inv[14]; dp[2] = inv[11]; dp[3] = inv[15];
+
+        const trace = this._passes.beginFullscreenPass(this._probeTrace.renderTarget, 'ssao', true, undefined, false);
+        // The third input is the radiance the trace would bounce: none here (`u_hasRadiance` false).
+        this._fullscreen.bind(trace, 'ssil', SsilProgram, [gBuffer.colors[1], gBuffer.depth, this._bindGroups.fallbackTexture]);
+        this._shaderManager.setUniform('u_view', view);
+        this._shaderManager.setUniform('u_projection', projection);
+        this._shaderManager.setUniform('u_invProjection', inv);
+        this._shaderManager.setUniform('u_viewToPrevClip', projection);
+        this._shaderManager.setUniform('u_viewToPrevView', SsilPasses._IDENTITY);
+        this._traceShapeUniforms(slices, steps);
+        this._shaderManager.setUniform('u_frame', 0);
+        this._shaderManager.setUniform('u_hasRadiance', false);
+        this._shaderManager.setUniform('u_radianceRescale', 1);
+        this._shaderManager.setUniform('u_ortho', false);
+        this._shaderManager.setUniform('u_maxRadiusPx', Math.max(16, size * 0.15));
+        this._passes.setViewport(size, size);
+        this._passes.drawFullscreenAndEnd(trace);
+
+        const blur = this._passes.beginFullscreenPass(this._probeBlur.renderTarget, 'ssao.blur', true, undefined, false);
+        this._fullscreen.bind(blur, 'ssilBlur', SsilBlurProgram, [this._probeTrace.colors[0], gBuffer.colors[1], gBuffer.depth]);
+        this._shaderManager.setUniform('u_depthParams', dp);
+        this._shaderManager.setUniform('u_texelSize', [1 / size, 1 / size]);
+        this._passes.drawFullscreenAndEnd(blur);
+        this._passes.setViewport(this._host.renderWidth, this._host.renderHeight);
+        return this._probeBlur.colors[0];
+    }
+
+    private static readonly _IDENTITY: mat4 = mat4.create();
 }

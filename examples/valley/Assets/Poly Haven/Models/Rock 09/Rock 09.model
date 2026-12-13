@@ -12,7 +12,7 @@
     "variables": {
       "__materialId": {
         "type": "string",
-        "value": "55ff94931ee003bd11486f93421a7cac",
+        "value": "93742d61d9eed228714b0cdb54732ff5",
         "access": "public"
       }
     },
@@ -87,7 +87,7 @@
     "rock_09_nor_gl_1k.jpg"
   ],
   "materialIds": [
-    "55ff94931ee003bd11486f93421a7cac"
+    "93742d61d9eed228714b0cdb54732ff5"
   ],
   "thumbnail": "",
   "provenance": {

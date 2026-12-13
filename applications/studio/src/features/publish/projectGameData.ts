@@ -9,10 +9,13 @@
 // are left out (nothing headless draws or plays them). What it does NOT do that Publish does: re-resolve scenes
 // against the asset libraries, strip features, stamp dimensions. Fine for projects saved resolved.
 
+import { parseAudioProjectSettings } from 'cleo'
 import { attachScriptModules, bakeTemplates } from './buildGameData'
 import { sharedAnimationData } from './sharedAnimations'
 import { parseProjectSettings, projectSettingsConfig } from '../options/projectSettings'
 import { settleScriptCopies } from '../../utils/folder/scriptCopies'
+import { expandStoredScene } from '../../utils/storedScenes'
+import { runtimeFaces } from '../../utils/faces'
 
 export interface ProjectGameOptions {
   /** Physics backend to record in the game's config. Default: the project's, else the engine's. */
@@ -30,6 +33,8 @@ export function projectGameData(bundle: any, options: ProjectGameOptions = {}): 
     const file = bundle.scenes?.[meta.id]
     if (!file?.scene) continue
     const scene = structuredClone(file.scene)
+    // The copies it keeps as links, rebuilt from the project's templates, as Studio reads it.
+    expandStoredScene({ scene }, { templates: libs.templates ?? [], materials: libs.materials ?? [] })
     sceneTable[meta.id] = { scene }
     scenes[meta.id] = { name: meta.name, scene }
   }
@@ -64,6 +69,18 @@ export function projectGameData(bundle: any, options: ProjectGameOptions = {}): 
   // The project's own settings, as Publish writes them (physics, online play…), when it carries any.
   if (libs.projectSettings) Object.assign(config, projectSettingsConfig(parseProjectSettings(libs.projectSettings)))
   if (libs.inputMap) config.input = libs.inputMap
+  // The project's mixer and spatial budget (ProjectSettings/audio.json), as Publish writes them.
+  if (libs.audioSettings) {
+    const audio = parseAudioProjectSettings(libs.audioSettings)
+    config.audio = { ...(config.audio ?? {}), mixer: audio.mixer, spatial: audio.spatial, environment: audio.environment, captions: audio.captions }
+  }
+  // The sound surfaces and the default, as Publish writes them.
+  if (Array.isArray(libs.surfaces) && libs.surfaces.length) {
+    const defaultSurface = libs.audioSettings ? parseAudioProjectSettings(libs.audioSettings).defaultSurface : null
+    config.audio = { ...(config.audio ?? {}), surfaces: libs.surfaces, defaultSurface }
+  }
+  // The faces, as Publish writes them: each pose binding with the bones of the pose it names.
+  if (Array.isArray(libs.faces) && libs.faces.length) config.faces = runtimeFaces(libs.faces, libs.poseAssets ?? [])
   if (options.physicsBackend) config.physics = { ...(config.physics ?? {}), backend: options.physicsBackend }
   data.config = config
   options.edit?.(data)

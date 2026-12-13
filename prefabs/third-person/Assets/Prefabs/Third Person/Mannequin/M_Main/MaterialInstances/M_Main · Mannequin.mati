@@ -1,0 +1,39 @@
+{
+  "id": "2a2c3ebe63262c7818df0b27f084a0ab",
+  "name": "M_Main · Mannequin",
+  "material": {
+    "type": "pbr",
+    "baseColor": [0.7990983128547668, 0.40197819471359253, 0.042311523109674454],
+    "metallic": 0,
+    "roughness": 0.5,
+    "reflectance": 0.5,
+    "factorsScaleMaps": true,
+    "opacity": 1,
+    "alphaCutoff": 0,
+    "emissiveFactor": [0, 0, 0],
+    "emissiveIntensity": 1,
+    "displacementScale": 0.05,
+    "depthSpace": "world",
+    "invertHeight": false,
+    "clipSilhouette": false,
+    "textures": {},
+    "config": {
+      "side": "double",
+      "wireframe": false,
+      "transparent": false,
+      "castShadow": true,
+      "probeable": true
+    }
+  },
+  "textureIds": [],
+  "thumbnail": "",
+  "instance": {
+    "parentMaterialId": "4eacd0ccdc88381d96bc6b190fedea28",
+    "overrides": {},
+    "owner": {
+      "kind": "model",
+      "id": "8b324cf7998b382fec0375e3b31f1ce1",
+      "name": "Mannequin"
+    }
+  }
+}

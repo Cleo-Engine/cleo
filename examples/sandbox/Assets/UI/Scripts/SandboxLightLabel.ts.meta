@@ -1,0 +1,17 @@
+{
+  "cleo": 1,
+  "guid": "871a60e0fe46014f9878418f922de9dc",
+  "kind": "script",
+  "created": 0,
+  "record": {
+    "id": "871a60e0fe46014f9878418f922de9dc",
+    "name": "SandboxLightLabel",
+    "baseType": "uiText",
+    "source": {
+      "$file": 1
+    },
+    "kind": "class",
+    "variables": [],
+    "reflect": 3
+  }
+}

@@ -56,12 +56,13 @@ function world(root: Node, worker = false) {
 }
 
 /** A vehicle laid out as `id`, its chassis set down so its wheels just touch, on a floor. */
-function built(id: string) {
+function built(id: string, physical = false) {
     const root = new Node('root');
     parseNodeJson(root, floor());
     parseNodeJson(root, chassis('car', [0, 0, 0]));
     const vehicle = vehicleIn(root, 'car');
     applyVehiclePreset(vehicle, id);
+    if (physical) vehicle.wheelMode = 'physical';
     const preset = VEHICLE_PRESETS.find(p => p.id === id)!;
     const lowest = Math.min(...preset.wheels.map(w => w.position[1] - w.radius));
     root.getChildByName('car')[0].setPosition([0, -lowest + 0.05, 0]);
@@ -153,9 +154,9 @@ describe(`vehicle presets (${TEST_PHYSICS})`, () => {
         expect(vehicle.wheels.map(w => w.name)).toEqual(['my wheel', 'rear']);
     });
 
-    for (const id of ['car', 'sportsCar', 'kart', 'truck', 'bus', 'offRoad', 'bike']) {
-        it(`drives as a ${id}`, () => {
-            const { vehicle, chassis: body, frame } = built(id);
+    for (const [id, physical] of ['car', 'sportsCar', 'kart', 'truck', 'bus', 'offRoad', 'bike'].flatMap(id => [[id, false], [id, true]] as const)) {
+        it(`drives as a ${id}${physical ? ' on physical wheels' : ''}`, () => {
+            const { vehicle, chassis: body, frame } = built(id, physical);
             frame(1.5);
             const v = vehicle.vehicle!;
             for (let i = 0; i < v.wheelCount; i++) expect(v.wheel(i).grounded, `${id} wheel ${i}`).toBe(true);
@@ -175,8 +176,10 @@ describe(`vehicle presets (${TEST_PHYSICS})`, () => {
                 worst = 0;
                 const f0 = body.worldTransform[8];
                 for (let i = 0; i < 3 * 60; i++) { frame(1 / 60); worst = Math.max(worst, roll(body)); }
-                expect(worst).toBeLessThan(60);
-                expect(Math.abs(body.worldTransform[8] - f0)).toBeGreaterThan(0.1);
+                // On physical wheels it leans deeper at speed (its round tyres, not a slip curve, hold it), and turns
+                // wider: it still stays up on both wheels and comes round.
+                expect(worst).toBeLessThan(physical ? 80 : 60);
+                expect(Math.abs(body.worldTransform[8] - f0)).toBeGreaterThan(physical ? 0.05 : 0.1);
                 expect(v.wheel(0).grounded && v.wheel(1).grounded).toBe(true);
             }
         });

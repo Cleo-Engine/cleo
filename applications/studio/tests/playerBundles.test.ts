@@ -32,10 +32,13 @@ const FEATURE_ROOTS: Record<string, string[]> = {
   physics2d: ['src/physics2d/world2d.ts', 'src/core/scene/nodes/characterBody2DNode.ts'],
   particles: ['src/graphics/particles/particleRenderer.ts', 'src/graphics/render/particlePasses.ts', 'src/particles/particleRuntime.ts'],
   weather: ['src/core/scene/nodes/weatherNode.ts', 'src/core/scene/precipitationRig.ts'],
-  landscape: ['src/core/scene/nodes/landscapeNode.ts', 'src/terrain/terrain.ts', 'src/terrain/foliage.ts', 'src/graphics/render/foliage.ts'],
+  landscape: ['src/core/scene/nodes/landscapeNode.ts', 'src/terrain/terrain.ts'],
+  // The foliage renderer, which a landscape's plants draw through too (Landscape depends on it).
+  instancing: ['src/core/scene/nodes/instancedModelNode.ts', 'src/terrain/foliage.ts', 'src/graphics/render/foliage.ts'],
   gameUi: ['src/core/scene/nodes/ui/uiNode.ts', 'src/core/scene/nodes/ui/uiWidgets.ts', 'src/core/uiLayout.ts'],
   ai: ['src/core/scene/nodes/navMeshNode.ts', 'src/ai/navMesh.ts', 'src/ai/perception.ts', 'src/ai/goals.ts'],
   vehicles: ['src/core/scene/nodes/vehicleNode.ts', 'src/core/scene/nodes/wheelNode.ts', 'src/physics/vehicle.ts'],
+  joints: ['src/core/scene/nodes/jointNode.ts'],
 };
 
 describe.skipIf(!built)('the published player build', () => {
@@ -84,8 +87,10 @@ describe.skipIf(!built)('the published player build', () => {
     const all = Object.values(report).flatMap(c => c.modules);
     for (const tool of [
       'src/cleo.ts', 'src/graphics/loader.ts', 'src/graphics/utils/assimpjs.js', 'src/graphics/utils/gltfLoader.ts',
-      'src/sequencer/movie/', 'src/core/scripting/sucraseTranspiler.ts', 'node_modules/sucrase/', 'node_modules/meshoptimizer/',
+      'src/sequencer/movie/', 'src/core/scripting/sucraseTranspiler.ts', 'node_modules/sucrase/',
     ]) expect(all.filter(m => m.includes(tool)), tool).toEqual([]);
+    // Of meshoptimizer, only the decoder a compressed game.bin's meshes need (player/chunkDecode.ts).
+    expect(all.filter(m => m.includes('node_modules/meshoptimizer/') && !m.endsWith('meshopt_decoder.mjs'))).toEqual([]);
     // Nor the inspector's declarations of the engine's nodes (src/properties): only their registry, which the
     // Sequencer's keyable list reads, and which a game leaves empty.
     expect(all.filter(m => m.includes('src/properties/') && !m.endsWith('src/properties/declare.ts'))).toEqual([]);

@@ -193,6 +193,29 @@ describe('textures read from a File (Studio imports)', () => {
     expect(tm().getSource(id)?.bytes).toEqual(new Uint8Array([1, 2, 3]));
   });
 
+  it('registered for their bytes only keep the bytes and are never decoded nor uploaded', async () => {
+    const urlsBefore = urlCount;
+    const [fromBytes, fromFile] = tm().bytesOnly(() => {
+      const b = tm().addTextureFromBytes(new Uint8Array([7, 7]), 'image/x-ok', undefined, nextId())!;
+      const f = slowFile('albedo.png');
+      const id = tm().addTextureFromFile(f.file, undefined, nextId())!;
+      f.give();
+      return [b, id];
+    });
+    await tm().whenLoaded();
+    await new Promise(r => setTimeout(r, 5));
+    expect(tm().getSource(fromBytes)?.bytes).toEqual(new Uint8Array([7, 7]));
+    expect(tm().getSource(fromFile)?.bytes).toEqual(new Uint8Array([1, 2, 3]));
+    // No image made, no blob URL, nothing on the GPU.
+    expect(urlCount).toBe(urlsBefore);
+    expect(tm().getTexture(fromBytes)!.data).toBeFalsy();
+    expect(tm().getTexture(fromFile)!.data).toBeFalsy();
+    // Outside it, registration decodes as ever.
+    const drawn = tm().addTextureFromBytes(new Uint8Array([1]), 'image/x-ok', undefined, nextId())!;
+    await tm().whenLoaded();
+    expect(tm().getTexture(drawn)!.data).toBeInstanceOf(FakeImage);
+  });
+
   it('stop awaiting when the read fails, and never for a texture that replaced it', async () => {
     const failing = slowFile('gone.jpg');
     const a = tm().addTextureFromFile(failing.file, undefined, nextId())!;

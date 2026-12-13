@@ -22,6 +22,12 @@ describe('published texture references', () => {
     })).toEqual(['a', 'b']);
   });
 
+  it('finds a placed model’s far impostor, which its LOD group names bare', () => {
+    expect(ids({
+      children: [{ type: 'lodGroup', impostor: { distance: 60, textureId: 'cr_pine__impostor', normalId: 'cr_pine__impostor_n', info: {} }, children: [] }],
+    })).toEqual(['cr_pine__impostor', 'cr_pine__impostor_n']);
+  });
+
   it('finds a UI image’s texture, which hangs off its `ui` payload', () => {
     // A uiImage holds a bare texture id on `ui.textureId` — no material, no tileset — so the generic
     // walk cannot see it. Missing it publishes a game whose HUD images are blank.
@@ -106,6 +112,27 @@ describe('published texture references', () => {
         children: [],
       }],
     })).toEqual(['bark', 'bark_lod2', 'oak_impostor']);
+  });
+
+  it('finds an Instanced Model’s sub-mesh, LOD and impostor textures on the prototype it embeds', () => {
+    // The impostor's atlas is bare on the billboard, out of the generic walk's reach: missed, the published
+    // props would draw their far impostor sampling nothing.
+    expect(ids({
+      children: [{
+        type: 'instancedModel',
+        instancedModel: {
+          modelId: 'crate',
+          prototype: {
+            kind: 'mesh', name: 'Crate',
+            models: [{ material: { textures: { baseTexture: 'crate_albedo' } } }],
+            lods: [{ models: [{ material: { textures: { baseTexture: 'crate_lod1' } } }], distance: 30 }],
+            billboard: { textureId: 'crate_impostor', distance: 80, textures: { normal: 'crate_impostor_n' } },
+          },
+          instances: '',
+        },
+        children: [],
+      }],
+    })).toEqual(['crate_albedo', 'crate_impostor', 'crate_impostor_n', 'crate_lod1']);
   });
 
   it('finds textures on a scattered foliage layer, not just on the rule', () => {

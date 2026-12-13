@@ -16,31 +16,52 @@
  *     deflection, which is what reusing the last reading would do.
  */
 
-import { GAMEPAD_AXES, MAX_GAMEPAD_PLAYERS } from "./inputSources";
-import type { GamepadReading } from "./resolveActions";
+import { DEFAULT_PRESS_POINT } from "./actionMap";
+import { GAMEPAD_AXES, GAMEPAD_BUTTONS, MAX_GAMEPAD_PLAYERS } from "./inputSources";
+import type { GamepadReading, InputEdge } from "./resolveActions";
 
 /** Indices into `gamepad.axes` that the browser reports DOWN-positive and everything else reads Y-up. */
 const FLIPPED_AXES = [1, 3];
+
+const NO_EDGES: readonly InputEdge[] = [];
 
 export class GamepadSampler {
     /** Player slot -> the `gamepad.index` occupying it. -1 is an empty slot. */
     private _slots: number[] = new Array(MAX_GAMEPAD_PLAYERS).fill(-1);
     private _readings: (GamepadReading | null)[] = new Array(MAX_GAMEPAD_PLAYERS).fill(null);
+    /** Each slot's pad `timestamp` at the last poll, to tell whether its state changed since. */
+    private _stamps: number[] = new Array(MAX_GAMEPAD_PLAYERS).fill(-1);
+    /** Buttons that crossed the press point at the last poll, timestamped. */
+    private _edges: readonly InputEdge[] = NO_EDGES;
     /** Whether any pad has ever been seen — the panel shows a "press a button" hint until one has. */
     private _seenAny = false;
 
     /**
      * Re-read every connected pad. Returns the per-slot readings, which the caller puts straight into
      * the {@link DeviceSnapshot}.
+     *
+     * `now` (ms, `performance.now()` clock) dates the buttons that went down or came up since the last poll when
+     * the pad cannot: a pad's own `timestamp` is when its state last changed, which is when a single press
+     * happened, and is used whenever it moved since the last poll. See {@link edges}.
      */
-    public poll(): readonly (GamepadReading | null)[] {
+    public poll(now: number = typeof performance !== 'undefined' ? performance.now() : 0): readonly (GamepadReading | null)[] {
         const pads = GamepadSampler._pads();
+        let edges: InputEdge[] | null = null;
+        const edge = (slot: number, index: number, down: boolean, time: number) => {
+            const button = GAMEPAD_BUTTONS[index];
+            if (button) (edges ??= []).push({ source: { device: 'gamepad', button, player: slot }, down, time });
+        };
 
         // Free slots whose pad has gone. Done before assignment so a reconnect can reuse its old slot.
         for (let slot = 0; slot < this._slots.length; slot++) {
             const index = this._slots[slot];
             if (index < 0) continue;
-            if (!pads[index]) { this._slots[slot] = -1; this._readings[slot] = null; }
+            if (!pads[index]) {
+                // A pad pulled mid-press lets its buttons go.
+                const was = this._readings[slot];
+                if (was) for (let i = 0; i < was.buttons.length; i++) if ((was.buttons[i] ?? 0) >= DEFAULT_PRESS_POINT) edge(slot, i, false, now);
+                this._slots[slot] = -1; this._readings[slot] = null; this._stamps[slot] = -1;
+            }
         }
 
         for (const pad of pads) {
@@ -54,16 +75,35 @@ export class GamepadSampler {
                 if (slot < 0) continue;
                 this._slots[slot] = pad.index;
             }
-            this._readings[slot] = GamepadSampler._read(pad);
+            const was = this._readings[slot];
+            const reading = GamepadSampler._read(pad);
+            this._readings[slot] = reading;
+            const stamp = typeof pad.timestamp === 'number' && Number.isFinite(pad.timestamp) ? pad.timestamp : -1;
+            const moved = stamp > 0 && stamp !== this._stamps[slot];
+            this._stamps[slot] = stamp;
+            if (!was) continue;
+            // The pad's own time when it moved since the last poll and is plausible, else this poll's.
+            const time = moved && stamp <= now && now - stamp < 1000 ? stamp : now;
+            for (let i = 0; i < reading.buttons.length; i++) {
+                const before = (was.buttons[i] ?? 0) >= DEFAULT_PRESS_POINT;
+                const after = (reading.buttons[i] ?? 0) >= DEFAULT_PRESS_POINT;
+                if (before !== after) edge(slot, i, after, time);
+            }
         }
 
+        this._edges = edges ?? NO_EDGES;
         return this._readings;
     }
+
+    /** The buttons that went down or came up at the last {@link poll}, timestamped (`InputEdge`). */
+    public get edges(): readonly InputEdge[] { return this._edges; }
 
     /** Forget every pad. Used on shutdown and when the engine hands the input system a new canvas. */
     public reset(): void {
         this._slots.fill(-1);
         this._readings.fill(null);
+        this._stamps.fill(-1);
+        this._edges = NO_EDGES;
     }
 
     /** Whether a pad has been seen at all this session. Pads stay invisible until a user gesture. */

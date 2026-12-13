@@ -1,18 +1,23 @@
+import { FaceNode } from 'cleo'
+import { faceHolderFor, isFaceBearing } from '../face/faceAssets'
 import * as cleo from 'cleo'
 import type { Node, Scene } from 'cleo'
 import type { ShapeDescription } from '../engineContextTypes'
 import { ADD_ITEMS, addItemTo, findAddItem } from '../sceneInspector/addCatalog'
 import { featureOfAddItem, projectFeatures } from '../projectFeatures/featureUi'
+import { twoDOf } from '../options/projectSettings'
 import { featureById } from 'cleo'
 import { buildTemplateFromNode, instantiateTemplate, isWithinTemplateInstance, TEMPLATE_ID_VAR, type Template } from '../../utils/templates'
-import { OVERRIDES_VAR, overrideTarget, setFieldOverride, setNameOverride, setPropOverride, writeOverrides } from '../../utils/templateOverrides'
-import { exposedKeys, isExposed, overrideValue } from '../../utils/exposedProperties'
+import { OVERRIDES_VAR, overrideTarget, writeOverrides } from '../../utils/templateOverrides'
+import { isExposed } from '../../utils/exposedProperties'
 import { cloneJson, variantFromContent } from '../../utils/templateVariants'
 import { cryptoRandomId } from '../../utils/ids'
 import { instantiateModelAsset } from '../../utils/models'
 import { applyMaterialAsset } from '../../utils/materials'
 import { applyScriptAsset, getScriptIdOf, unlinkScript, upgradeScriptVar, type ScriptVarSchema } from '../../utils/scripts'
-import { toRuntimeTileset } from '../../utils/tilesets'
+import { LINKS, linkTarget } from './assetCodecs'
+import { folderFor, placeNew } from './placement'
+import { planLayerEdits } from './tilemapLayers'
 import { meshPositions, shapeFitSource } from '../../utils/editorHelpers'
 import { fitShapeToPoints } from '../nodeInspector/physicsEditors/shapeListOps'
 import {
@@ -21,8 +26,9 @@ import {
 } from './bridgeHost'
 import { nodePath, resolveNodeRef, userChildren } from './nodeRefs'
 import { applyProp, declaredRow, nearestNames } from './inspect'
-import { findMaterial, uniqueMaterialName, upsertMaterial, type MadeMaterials, type MaterialAsset, type MaterialSpec } from './materials'
+import { findMaterial, linkMaterialForAgent, uniqueMaterialName, upsertMaterial, type MadeMaterials, type MaterialAsset, type MaterialSpec } from './materials'
 import { withCapture } from './shots'
+import { addChildRefusal, copyAround, isLockedInCopy, isTemplateNode } from '../../utils/copyEditing'
 
 // scene_edit: a list of ops applied as ONE undo step, and by default all or nothing. Every op's fields are
 // checked before the first one runs; an op that fails later rolls the whole call back (HistoryContext's
@@ -60,7 +66,9 @@ function fittedBox(owner: Node): ShapeDescription {
 /** An op's `shapes` checked: a list of shapes, or 'fit' for one box fitted to what is under the node. */
 function opShapes(h: BridgeHost, node: Node, value: unknown): ShapeDescription[] | 'fit' {
   const flat = h.engine.sceneDimension === '2D'
-  if (node instanceof cleo.Body2DNode) throw new Error(`"${node.name}" is a Collider 2D: its box is props size [w, h] (and offset), not shapes.`)
+  if (node instanceof cleo.Body2DNode)
+    throw new Error(`"${node.name}" is a Collider 2D: set props shape ('box', 'circle', 'capsule' or 'polygon') with size [w, h] `
+      + '(box, capsule), radius (circle) or points [x0, y0, x1, y1, ...] (a convex polygon in its own units), not shapes.')
   if (flat && node instanceof cleo.TriggerNode)
     throw new Error(`In a 2D scene "${node.name}" is a box: set props size [w, h] and offset [x, y], not shapes.`)
   if (!(node instanceof cleo.ColliderNode) && !(node instanceof cleo.TriggerNode))
@@ -85,6 +93,8 @@ export interface EditCtx {
   made: MadeMaterials
   /** Templates made by makeTemplate in this call, by lowercased name (the library is stale React state). */
   madeTemplates: Map<string, Template>
+  /** The call's folder: where the templates and materials it makes are filed (each kind's own folder without one). */
+  folder?: string
   signal?: AbortSignal
 }
 
@@ -149,21 +159,21 @@ export function scriptsMapStep(h: BridgeHost, nodeId: string, label: string): ()
 // --- op fields -------------------------------------------------------------------------------------------
 
 /** The fields create and update both take: what a node is and has. */
-const NODE_FIELDS = ['name', 'position', 'rotation', 'scale', 'visible', 'props', 'scriptFields', 'material', 'shapes', 'assets']
+const NODE_FIELDS = ['name', 'position', 'rotation', 'scale', 'visible', 'props', 'scriptFields', 'material', 'shapes', 'assets', 'layers']
 
 /** Which fields each op takes. The tool schema is one flat object, so the check that a field fits its op is here. */
 export const OP_FIELDS: Record<string, ReadonlySet<string>> = {
-  create: new Set(['op', 'type', 'template', 'model', 'parent', 'as', 'script', ...NODE_FIELDS]),
+  create: new Set(['op', 'type', 'template', 'model', 'parent', 'as', 'script', 'at', ...NODE_FIELDS]),
   update: new Set(['op', 'node', ...NODE_FIELDS]),
   delete: new Set(['op', 'node']),
   move: new Set(['op', 'node', 'parent', 'index']),
   attachScript: new Set(['op', 'node', 'script']),
   detachScript: new Set(['op', 'node']),
   select: new Set(['op', 'node']),
-  makeTemplate: new Set(['op', 'node', 'name', 'replace']),
+  makeTemplate: new Set(['op', 'node', 'name', 'replace', 'folder']),
   unpack: new Set(['op', 'node']),
   revertOverrides: new Set(['op', 'node', 'field']),
-  makeVariant: new Set(['op', 'node', 'name']),
+  makeVariant: new Set(['op', 'node', 'name', 'folder']),
 }
 
 /** Fields an older version took, and what does their job now. */
@@ -201,52 +211,30 @@ function opMaterial(ctx: EditCtx, node: Node, value: unknown, nodeName?: string)
   // Named after the node as the op leaves it: a create's `name` is applied after this is worked out.
   const name = spec.name?.trim() || uniqueMaterialName(ctx.h, `${nodeName?.trim() || node.name} Material`, ctx.made)
   // Updating an existing material re-applies it everywhere it is linked (upsertMaterial propagates it).
-  return () => upsertMaterial(ctx.h, ctx.getHost, name, spec, { made: ctx.made, label: ctx.label }).asset
+  return () => upsertMaterial(ctx.h, ctx.getHost, name, spec, { made: ctx.made, label: ctx.label, folder: ctx.folder }).asset
 }
 
-interface AssetLinks { tileset?: string | null; sequence?: string | null; particleSystem?: string | null; playerTemplate?: string | null }
+/** Library assets to link by kind (assetCodecs.ts LINKS), each by name or id, or null to unlink. */
+type AssetLinks = Record<string, string | null>
 
-/** The `assets` field checked against the node and the libraries; returns the change to make. */
+/**
+ * Check every link a node is given before anything changes, and return the step that makes them: each is the call
+ * Studio's own slot makes when that asset is dropped on it (the node gets its copy, and the link that keeps it
+ * current). A template made earlier in this call can be a Player Spawn's player.
+ */
 function opAssets(ctx: EditCtx, node: Node, links: AssetLinks): () => string[] {
   const e = ctx.h.engine
   const steps: (() => string)[] = []
-  if (links.tileset !== undefined) {
-    if (!(node instanceof cleo.SpriteNode))
-      throw new Error(`"${node.name}" is a ${node.nodeType}: a tileset links to a sprite or animated sprite (a tilemap's layers are painted in Studio).`)
-    const asset = links.tileset === null ? null : byName(e.tilesets, links.tileset)
-    if (links.tileset !== null && !asset) throw notFound('tileset', links.tileset, e.tilesets)
-    steps.push(() => {
-      node.tileset = asset ? toRuntimeTileset(asset) : null
-      if (asset) node.tileIndex = 0
-      e.eventEmitter.emit('TEXTURES_CHANGED')
-      return asset ? `tileset=${asset.name}` : 'tileset=none'
-    })
-  }
-  if (links.sequence !== undefined) {
-    if (!(node instanceof cleo.SequenceNode)) throw new Error(`"${node.name}" is a ${node.nodeType}: a sequence links to a sequence node.`)
-    const asset = links.sequence === null ? null : byName(e.sequences, links.sequence)
-    if (links.sequence !== null && !asset) throw notFound('sequence', links.sequence, e.sequences)
-    steps.push(() => { ctx.getHost().engine.linkSequenceToNode(node, asset?.id ?? null); return `sequence=${asset?.name ?? 'none'}` })
-  }
-  if (links.particleSystem !== undefined) {
-    if (!(node instanceof cleo.ParticleSystemNode)) throw new Error(`"${node.name}" is a ${node.nodeType}: a particle system links to a particle system node.`)
-    const asset = links.particleSystem === null ? null : byName(e.particleSystems, links.particleSystem)
-    if (links.particleSystem !== null && !asset) throw notFound('particle system', links.particleSystem, e.particleSystems)
-    steps.push(() => { ctx.getHost().engine.linkParticleSystemToNode(node, asset?.id ?? null); return `particles=${asset?.name ?? 'none'}` })
-  }
-  if (links.playerTemplate !== undefined) {
-    if (!(node instanceof cleo.PlayerSpawnNode)) throw new Error(`"${node.name}" is a ${node.nodeType}: a player template goes on a Player Spawn.`)
-    const name = links.playerTemplate
-    const asset = name === null ? null : byName(e.templates, name) ?? e.templates.find(t => t.id === name)
-    if (name !== null && !asset) throw notFound('template', name, e.templates)
-    if (asset) {
-      const problem = cleo.playerTemplateProblem(asset.nodeJson)
-      if (problem) {
-        const fit = e.templates.filter(t => cleo.isPlayerTemplate(t.nodeJson)).map(t => t.name)
-        throw new Error(`Template "${asset.name}" cannot be a player: ${problem}. Templates a player can be made from: ${fit.join(', ') || 'none (make one from a Character and a player Controller)'}.`)
-      }
+  for (const [kind, ref] of Object.entries(links)) {
+    const link = LINKS[kind]
+    if (!link) throw new Error(`assets.${kind}: links are ${Object.keys(LINKS).join(', ')}.`)
+    if (!link.fits(node)) throw new Error(`"${node.name}" is a ${node.nodeType}: a ${kind} links to ${link.takes}.`)
+    const asset = linkTarget(e, kind, ref, kind === 'playerTemplate' ? [...ctx.madeTemplates.values()] : [])
+    if (asset && link.check) {
+      const refusal = link.check(e, asset)
+      if (refusal) throw new Error(refusal)
     }
-    steps.push(() => { node.templateId = asset?.id ?? null; return `playerTemplate=${asset?.name ?? 'none'}` })
+    steps.push(() => link.apply(ctx.getHost().engine, node, asset))
   }
   return () => steps.map(s => s())
 }
@@ -285,21 +273,22 @@ async function applyFields(ctx: EditCtx, node: Node, op: any, fresh: boolean): P
   const material = op.material ? opMaterial(ctx, node, op.material, op.name) : undefined
   const shapes = op.shapes !== undefined && op.shapes !== null ? opShapes(h, node, op.shapes) : undefined
   const assets = op.assets ? opAssets(ctx, node, op.assets) : undefined
+  let layers: ((map: cleo.Tilemap) => string[]) | undefined
+  if (op.layers !== undefined && op.layers !== null) {
+    if (!(node instanceof cleo.TilemapNode)) throw new Error(`"${node.name}" is a ${node.nodeType}: layers are a tilemap's.`)
+    layers = planLayerEdits(node.tilemap, op.layers, h.engine.tilesets)
+  }
 
   if (!fresh) await ctx.track(node)
-  // Inside a placed copy (or its root), an exposed property's value is the copy's override, on its root.
+  // Inside a placed copy (or its root), an exposed property's value is the copy's own: its link keeps it through every
+  // rebuild from the template. The root is tracked too, as the change is the copy's.
   const copy = !fresh && inSceneTab(h) ? overrideTarget(node) : null
   if (copy && props && copy.root !== node) await ctx.track(copy.root)
   const did: string[] = []
   const emitter = h.engine.eventEmitter
-  // A placed template's root keeps its name and script fields as OVERRIDES: without the record, the next
-  // template save or resync rebuilds the copy and puts the template's values back. A copy placed by this
-  // very op too: `create {template, name}` names that one copy, not the template.
-  const instanceRoot = inSceneTab(h) && typeof node.getVariable(TEMPLATE_ID_VAR) === 'string'
 
   if (op.name !== undefined && op.name !== null) {
     node.name = op.name
-    if (instanceRoot) setNameOverride(node, op.name)
     did.push('name')
   }
   if (op.position) { node.setPosition(op.position); did.push('position') }
@@ -309,13 +298,7 @@ async function applyFields(ctx: EditCtx, node: Node, op: any, fresh: boolean): P
   if (props) {
     for (const [k, v] of Object.entries(props)) applyProp(node, k, v)
     emitter.emit('SCENE_CHANGED', { kind: 'component', node })
-    const exposed = copy ? exposedKeys(node) : []
-    for (const k of Object.keys(props)) {
-      const found = exposed.includes(k) ? declaredRow(node, k) : null
-      if (found) setPropOverride(node, k, overrideValue(node, found.prop))
-    }
-    const lost = copy ? Object.keys(props).filter(k => !exposed.includes(k)) : []
-    did.push(`props(${Object.keys(op.props).join(', ')})${lost.length ? ` (a template change resets ${lost.join(', ')} on a placed copy: its template does not expose ${lost.length === 1 ? 'it' : 'them'}; edit the template for lasting ones)` : ''}`)
+    did.push(`props(${Object.keys(op.props).join(', ')})`)
   }
   if (op.scriptFields) {
     // Script fields are native properties that Node.serialize leaves out (Studio injects them as
@@ -330,16 +313,15 @@ async function applyFields(ctx: EditCtx, node: Node, op: any, fresh: boolean): P
       emitter.emit('SCENE_CHANGED', { kind: 'variable', node: n })
     }
     write(next)
-    if (instanceRoot) for (const [k, v] of Object.entries(next)) setFieldOverride(node, k, v)
     h.history.push({ label: ctx.label, undo: () => write(before), redo: () => write(next) })
     did.push(`scriptFields(${Object.keys(next).join(', ')})`)
   }
   if (material) {
     const asset = material()
-    if (!applyMaterialAsset(node, asset)) throw new Error(`"${node.name}" cannot take material "${asset.name}".`)
+    const linked = linkMaterialForAgent(ctx.h, ctx.getHost, node, asset, ctx.label, inSceneTab(ctx.h))
     emitter.emit('TEXTURES_CHANGED')
     emitter.emit('SCENE_CHANGED', { kind: 'material', node })
-    did.push(`material=${asset.name}`)
+    did.push(`material=${linked.name}`)
   }
   if (shapes) {
     // The node's own field, so the call's snapshot undoes it with the rest.
@@ -354,6 +336,12 @@ async function applyFields(ctx: EditCtx, node: Node, op: any, fresh: boolean): P
   }
   if (assets) {
     did.push(...assets())
+    emitter.emit('SCENE_CHANGED', { kind: 'component', node })
+  }
+  if (layers) {
+    // The map's own layers, so the call's snapshot undoes them with the rest.
+    did.push(`layers(${layers((node as cleo.TilemapNode).tilemap).join('; ')})`)
+    emitter.emit('TEXTURES_CHANGED')
     emitter.emit('SCENE_CHANGED', { kind: 'component', node })
   }
   return did
@@ -379,15 +367,23 @@ function attachScriptTo(ctx: EditCtx, node: Node, scriptName: string): string {
 /** Where a create lands without a parent: the template root in a template tab, the model in a model tab. */
 function defaultParent(ctx: EditCtx): Node {
   const { activeTab, templateRootId, modelEditTargetId } = ctx.h.engine
-  if (activeTab?.kind === 'template' && templateRootId) return ctx.scene.getNodeById(templateRootId) ?? ctx.scene.root
+  // A template's tree is on screen in its tab and in a script tab opened from it: new nodes go under its root.
+  if (templateRootId) return ctx.scene.getNodeById(templateRootId) ?? ctx.scene.root
   if (activeTab?.kind === 'model' && modelEditTargetId) return ctx.scene.getNodeById(modelEditTargetId) ?? ctx.scene.root
   return ctx.scene.root
 }
 
-function assertEditable(ctx: EditCtx, node: Node, what: string) {
-  if (inSceneTab(ctx.h) && isWithinTemplateInstance(node.parent))
-    throw new Error(`Cannot ${what} "${node.name}": it is inside a placed template instance. Edit the template itself `
-      + '(workspace {"action":"openAsset","kind":"template","name":"<its template>"}), or the instance root.')
+/**
+ * Refuse an op on a node inside a placed copy that the copy does not allow: any change while its children are locked;
+ * with Editable Children on, restructuring (`structural`: moving, deleting, unpacking) a node its template made.
+ */
+function assertEditable(ctx: EditCtx, node: Node, what: string, structural = false) {
+  if (!inSceneTab(ctx.h) || !copyAround(node)) return
+  const why = isLockedInCopy(node) ? 'it is inside a placed template instance whose children are locked' : structural && isTemplateNode(node)
+    ? 'it is one of its template\'s nodes, which keep their names and places' : null
+  if (why)
+    throw new Error(`Cannot ${what} "${node.name}": ${why}. Edit the template itself `
+      + '(workspace {"action":"openAsset","kind":"template","name":"<its template>"}), the instance root, or turn on the copy\'s Editable Children.')
 }
 
 /** A template by name: one made earlier in this call first, then the library. */
@@ -405,8 +401,8 @@ function realias(ctx: EditCtx, from: Node, to: Node) {
 async function opCreate(ctx: EditCtx, op: any): Promise<string> {
   const { h, scene } = ctx
   const parent = op.parent ? refOf(ctx, op.parent) : defaultParent(ctx)
-  if (inSceneTab(h) && isWithinTemplateInstance(parent))
-    throw new Error(`Cannot add under "${parent.name}": it is inside a placed template instance.`)
+  if (inSceneTab(h) && addChildRefusal(parent))
+    throw new Error(`Cannot add under "${parent.name}": it is inside a placed template instance whose children are locked.`)
   const sources = [op.type, op.template, op.model].filter(Boolean)
   if (sources.length !== 1) throw new Error('A create op needs exactly one of type, template or model.')
 
@@ -422,7 +418,8 @@ async function opCreate(ctx: EditCtx, op: any): Promise<string> {
     const feature = featureOfAddItem(op.type)
     if (feature && !projectFeatures(h.engine.projectSettings.features.disabled).isOn(feature))
       throw new Error(`"${op.type}" belongs to the ${featureById(feature)?.label ?? feature} feature, which this project leaves out (Project ▸ Features).`)
-    node = await addItemTo(item, parent, { editorScene: scene, eventEmitter: h.engine.eventEmitter })
+    // Made for the scene's own dimension (a sprite flat in a 2D one), with the project's 2D defaults.
+    node = await addItemTo(item, parent, { editorScene: scene, eventEmitter: h.engine.eventEmitter, twoD: twoDOf(h.engine.projectSettings) })
     what = op.type
   } else if (op.template) {
     const t = templateNamed(ctx, op.template)
@@ -437,6 +434,12 @@ async function opCreate(ctx: EditCtx, op: any): Promise<string> {
     const id = instantiateModelAsset(m, parent, h.engine.materials, h.engine.models, h.engine.animations)
     node = scene.getNodeById(id)
     if (node && h.engine.activeTab?.kind !== 'model') h.engine.adoptRigController(m.id, node)
+    // As a drop does: a face-bearing model nothing drives yet gets a Face node at its character's root.
+    if (node && h.engine.activeTab?.kind !== 'model' && isFaceBearing(m, h.engine.rigs)) {
+      const templateRoot = h.engine.editingTemplate && h.engine.templateRootId ? (scene.getNodeById(h.engine.templateRootId) ?? null) : null
+      const holder = faceHolderFor(node, parent, templateRoot)
+      if (holder) holder.addChild(new FaceNode('Face'))
+    }
     h.engine.eventEmitter.emit('TEXTURES_CHANGED')
     what = `model ${m.name}`
   }
@@ -463,7 +466,7 @@ async function opUpdate(ctx: EditCtx, op: any): Promise<string> {
   const node = refOf(ctx, op.node)
   if (node === scene.root) throw new Error('The scene root cannot be edited.')
   // Inside a placed copy, a node takes the properties its template exposes and nothing else: those are the copy's.
-  const onlyExposed = inSceneTab(ctx.h) && isWithinTemplateInstance(node.parent) && !!op.props
+  const onlyExposed = inSceneTab(ctx.h) && isLockedInCopy(node.parent) && !!op.props
     && Object.keys(op).every(k => k === 'op' || k === 'node' || k === 'props')
     && Object.keys(op.props).every(k => isExposed(node, k))
   if (!onlyExposed) assertEditable(ctx, node, 'edit')
@@ -482,8 +485,8 @@ async function opMove(ctx: EditCtx, op: any): Promise<string> {
   const parent = refOf(ctx, op.parent)
   if (node === ctx.scene.root) throw new Error('The scene root cannot be moved.')
   if (node === parent || isAncestor(node, parent)) throw new Error(`Cannot move "${node.name}" under itself.`)
-  assertEditable(ctx, node, 'move')
-  if (inSceneTab(ctx.h) && isWithinTemplateInstance(parent)) throw new Error(`Cannot move into "${parent.name}": it is inside a template instance.`)
+  assertEditable(ctx, node, 'move', true)
+  if (inSceneTab(ctx.h) && addChildRefusal(parent)) throw new Error(`Cannot move into "${parent.name}": it is inside a template instance whose children are locked.`)
   // The index counts the parent's VISIBLE children; translate it to the real array (helpers sit there too).
   const shown = userChildren(parent).filter(c => c !== node)
   const anchor = op.index !== undefined ? shown[op.index] : undefined
@@ -526,6 +529,7 @@ async function opMakeTemplate(ctx: EditCtx, op: any): Promise<string> {
   const built = await buildTemplateFromNode(node, { scripts: h.engine.scripts }, h.engine.scriptAssets)
   // A template is named after its root node (its tab saves it under the root's name), so the root is renamed.
   const template: Template = { ...built, name, nodeJson: { ...built.nodeJson, name } }
+  placeNew('template', template.id, op.folder ?? ctx.folder)
   const add = () => ctx.getHost().engine.addTemplate(template)
   add()
   // Under the call's node changes: undone after the instance is gone, redone before it comes back.
@@ -538,8 +542,8 @@ async function opMakeTemplate(ctx: EditCtx, op: any): Promise<string> {
   const id = instantiateTemplate(template, parent, { scripts: h.engine.scripts }, h.engine.materials)
   const inst = scene.getNodeById(id)
   if (!inst) throw new Error(`Placing "${name}" produced no node.`)
-  // The copy keeps the node's own name: a name override, as the inspector records one.
-  if (node.name !== name) { inst.name = node.name; setNameOverride(inst, node.name) }
+  // The copy keeps the node's own name: its link keeps it, as it keeps one set in the inspector.
+  if (node.name !== name) inst.name = node.name
   inst.setPosition(Array.from(node.position) as any)
   inst.setRotation(Array.from(node.rotation) as any)
   inst.setScale(Array.from(node.scale) as any)
@@ -558,7 +562,7 @@ async function opUnpack(ctx: EditCtx, op: any): Promise<string> {
     if (isWithinTemplateInstance(node)) throw new Error(`"${node.name}" is inside a placed copy: unpack its root.`)
     throw new Error(`"${node.name}" is not a placed template.`)
   }
-  assertEditable(ctx, node, 'unpack')
+  assertEditable(ctx, node, 'unpack', true)
   await ctx.track(node)
   node.removeVariable(TEMPLATE_ID_VAR)
   node.removeVariable(OVERRIDES_VAR)
@@ -645,6 +649,7 @@ async function opMakeVariant(ctx: EditCtx, op: any): Promise<string> {
   }
   content.nodeJson.name = name
   const variant = variantFromContent(base, content, cryptoRandomId(), name)
+  placeNew('template', variant.id, op.folder ?? ctx.folder)
   const add = () => ctx.getHost().engine.addTemplate(variant)
   add()
   h.history.pushFirst({ label: ctx.label, undo: () => ctx.getHost().engine.removeTemplate(variant.id), redo: add })
@@ -669,7 +674,7 @@ const OPS: Record<string, (ctx: EditCtx, op: any) => Promise<string>> = {
   delete: async (ctx, op) => {
     const node = refOf(ctx, op.node)
     if (node === ctx.scene.root) throw new Error('The scene root cannot be deleted.')
-    assertEditable(ctx, node, 'delete')
+    assertEditable(ctx, node, 'delete', true)
     const path = nodePath(node, ctx.scene.root)
     // removeNode, not Node.remove(): the scene unwinds its own bookkeeping (SceneInspector does the same).
     ctx.scene.removeNode(node)
@@ -683,24 +688,71 @@ const OPS: Record<string, (ctx: EditCtx, op: any) => Promise<string>> = {
 }
 
 /** The scene_edit command. */
+/** Copies past which a non-template create gets the note to make it a template. */
+const COPIES_FOR_TEMPLATE = 3
+
+/**
+ * Ops with every `create {at: [[x,y,z], ...]}` spread into one create per position: each named "<name> N" and
+ * aliased "$<as>N" when the op has them. Three or more copies of something that is not a template earn a note:
+ * repeated things are templates, so a change to one changes every copy.
+ */
+export function expandCopies(ops: readonly any[], notes: string[]): any[] {
+  const out: any[] = []
+  for (const op of ops) {
+    if (!op || op.op !== 'create' || op.at === undefined) { out.push(op); continue }
+    const at = op.at
+    if (!Array.isArray(at) || !at.length || !at.every((v: unknown) => Array.isArray(v) && v.length === 3 && v.every(n => typeof n === 'number' && Number.isFinite(n))))
+      throw new Error('create at: a list of positions, [[x, y, z], ...].')
+    if (at.length > 200) throw new Error('create at: at most 200 positions in one op.')
+    if (op.position !== undefined) throw new Error('create: give position (one) or at (several), not both.')
+    const { at: _at, ...rest } = op
+    // Numbered, so each copy can be named in a later op: after the name given, else the template's or model's.
+    const base = op.name ?? op.template ?? op.model
+    at.forEach((position: number[], i: number) => out.push({
+      ...rest, position,
+      ...(typeof base === 'string' && base ? { name: `${base} ${i + 1}` } : {}),
+      ...(op.as ? { as: `${op.as}${i + 1}` } : {}),
+    }))
+    if (!op.template && !op.model && at.length >= COPIES_FOR_TEMPLATE)
+      notes.push(`${at.length} copies of a "${op.type}" were made one by one: make the first a template (makeTemplate) and create {template, at} instead, so a change to it changes every copy.`)
+  }
+  return out
+}
+
 export async function sceneEdit(p: any, getHost: GetHost, signal?: AbortSignal): Promise<CommandResult> {
   const h = ready(getHost)
   const scene = editScene(h)
   const label = p.label || 'Claude edit'
   const atomic = p.atomic !== false
-  const ops: any[] = Array.isArray(p.ops) ? p.ops : []
+  const given: any[] = Array.isArray(p.ops) ? p.ops : []
   // Every op's fields first: a misspelt field costs nothing, and the message names what the op takes.
+  for (let i = 0; i < given.length; i++) {
+    try { checkOpFields(given[i]) } catch (err) {
+      return { text: `Op ${i + 1} (${given[i]?.op}): ${err instanceof Error ? err.message : String(err)}\nNothing was changed.`, isError: true }
+    }
+  }
+  // A create with `at` is one create per position: copies named and aliased by number ($tree1, $tree2...).
+  const notes: string[] = []
+  let ops: any[]
+  try { ops = expandCopies(given, notes) } catch (err) {
+    return { text: `${err instanceof Error ? err.message : String(err)}\nNothing was changed.`, isError: true }
+  }
   for (let i = 0; i < ops.length; i++) {
-    try { checkOpFields(ops[i]) } catch (err) {
+    try {
+      if (ops[i]?.folder !== undefined) folderFor('template', ops[i].folder)
+    } catch (err) {
       return { text: `Op ${i + 1} (${ops[i]?.op}): ${err instanceof Error ? err.message : String(err)}\nNothing was changed.`, isError: true }
     }
+  }
+  if (p.folder !== undefined) {
+    try { folderFor('template', p.folder) } catch (err) { return { text: `${err instanceof Error ? err.message : String(err)}\nNothing was changed.`, isError: true } }
   }
   const done: string[] = []
   // Widened on purpose: it is assigned inside the transaction's callback, which narrowing cannot see.
   let failure = null as string | null
   const ctx: EditCtx = {
     h, getHost, scene, aliases: new Map(), track: async () => {}, label,
-    selectedId: h.engine.selectedNode ?? null, made: new Map(), madeTemplates: new Map(), signal,
+    selectedId: h.engine.selectedNode ?? null, made: new Map(), madeTemplates: new Map(), folder: p.folder, signal,
   }
   try {
     await h.history.transaction(label, async track => {
@@ -727,6 +779,6 @@ export async function sceneEdit(p: any, getHost: GetHost, signal?: AbortSignal):
   if (!failure) head = `${done.length} op${done.length === 1 ? '' : 's'} applied as one undo step ("${label}").`
   else if (atomic) head = `${failure}\nNothing was changed: the whole call was rolled back. Fix that op and send the call again.`
   else head = `${failure}\n${done.length ? `Ops 1-${done.length} were applied (one undo step "${label}"); fix the failed op and send the rest again.` : 'Nothing was changed.'}`
-  const result: CommandResult = { text: [head, ...(failure && atomic ? [] : done)].join('\n'), isError: !!failure }
+  const result: CommandResult = { text: [head, ...(failure && atomic ? [] : done), ...(failure ? [] : notes)].join('\n'), isError: !!failure }
   return !failure || (!atomic && done.length) ? withCapture(result, p.capture, getHost, ctx.aliases, signal) : result
 }

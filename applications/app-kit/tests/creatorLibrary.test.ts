@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   creatorChannel, deleteCreatorAsset, duplicateCreatorAsset, getCreatorAsset, getCreatorFiles, hashChunks, listCreatorAssets, memoryBackend,
-  moveCreatorAsset, putCreatorAsset, putCreatorFile, renameCreatorAsset, resetCreatorChannel, setCreatorBackend, type CreatorMessage,
+  moveCreatorAsset, putCreatorAsset, putCreatorFile, renameCreatorAsset, resetCreatorChannel, saveCreatorDraft, setCreatorBackend, type CreatorMessage,
+  applyLinkChange, getCreatorLinks, getStudioDirectory, hasCreatorLinks, initCreatorLinks, isAssetMessage, linkedProjects, projectsReceiving,
+  putStudioDirectory, receives, updateCreatorLinks, type StudioProjectEntry,
 } from '../src/creatorLibrary';
 
 const file = (name: string, text: string) => ({ name, mime: 'text/plain', blob: new Blob([text]) });
@@ -37,6 +39,48 @@ describe('Creator library', () => {
     await putCreatorAsset(input({ privateFiles: [file('override/bark', 'img')] }));
     expect((await getCreatorFiles('foliage_a')).map(f => f.name)).toEqual(['pine_LOD0.glb', 'pine.foliage.json']);
     expect((await getCreatorFiles('foliage_a', ['override/bark'])).length).toBe(1);
+  });
+
+  it('keeps the private files a write names without sending them again, and drops the rest', async () => {
+    await putCreatorAsset(input({ privateFiles: [file('Hero.fbx', 'mesh'), file('Hero_diffuse.png', 'img'), file('weights', 'w1')] }));
+    // A later edit sends only what changed and keeps the uploaded originals by name; a name it never held is ignored.
+    const r2 = await putCreatorAsset(input({ contentHash: 'h2', privateFiles: [file('weights', 'w2')],
+                                            keepPrivateFiles: ['Hero.fbx', 'Hero_diffuse.png', 'never.png'] }));
+    expect(r2!.privateFileNames).toEqual(['weights', 'Hero.fbx', 'Hero_diffuse.png']);
+    const kept = await getCreatorFiles('foliage_a', ['Hero.fbx', 'Hero_diffuse.png', 'weights']);
+    expect(await Promise.all(kept.map(f => f.blob.text()))).toEqual(['mesh', 'img', 'w2']);
+    // Not kept and not sent: gone.
+    const r3 = await putCreatorAsset(input({ contentHash: 'h3', keepPrivateFiles: ['Hero.fbx'] }));
+    expect(r3!.privateFileNames).toEqual(['Hero.fbx']);
+    expect((await getCreatorFiles('foliage_a', ['Hero_diffuse.png', 'weights'])).length).toBe(0);
+  });
+
+  it('keeps the public files a write names the same way (written once, then kept by name)', async () => {
+    await putCreatorAsset(input({ files: [file('Hero.json', 'side'), file('face.wrinkles.png', 'map')] }));
+    const r2 = await putCreatorAsset(input({ contentHash: 'h2', files: [file('Hero.json', 'side2')], keepFiles: ['face.wrinkles.png', 'never.png'] }));
+    expect(r2!.fileNames).toEqual(['Hero.json', 'face.wrinkles.png']);
+    expect(await (await getCreatorFiles('foliage_a', ['face.wrinkles.png']))[0].blob.text()).toBe('map');
+    const r3 = await putCreatorAsset(input({ contentHash: 'h3', files: [file('Hero.json', 'side3')] }));
+    expect(r3!.fileNames).toEqual(['Hero.json']);
+    expect((await getCreatorFiles('foliage_a', ['face.wrinkles.png'])).length).toBe(0);
+  });
+
+  it('keeps a draft a draft across writes, until it is saved as an asset', async () => {
+    await putCreatorAsset(input({ draft: true }));
+    expect((await getCreatorAsset('foliage_a'))!.draft).toBe(true);
+    // A later write that does not say keeps it.
+    await putCreatorAsset(input({ contentHash: 'h2' }));
+    expect((await getCreatorAsset('foliage_a'))!.draft).toBe(true);
+    heard.length = 0;
+    const saved = await saveCreatorDraft('foliage_a', 'Grass');
+    expect(saved!.draft).toBeUndefined();
+    expect(saved!.name).toBe('Grass');
+    expect(saved!.revision).toBe(3);
+    expect(heard).toEqual([{ type: 'upsert', id: 'foliage_a', revision: 3 }]);
+    // Saved, a write keeps it saved; saving again is nothing.
+    await putCreatorAsset(input({ contentHash: 'h3', name: 'Grass' }));
+    expect((await getCreatorAsset('foliage_a'))!.draft).toBeUndefined();
+    expect(await saveCreatorDraft('foliage_a', 'Other')).toBeNull();
   });
 
   it('renames and deletes with a tombstone', async () => {
@@ -105,6 +149,74 @@ describe('Creator library', () => {
     expect(await backend.files('video_a', ['clip.mp4', 'thumbs.bin', 'analysis.bin'])).toEqual([]);
     expect(await putCreatorFile('video_a', file('late.bin', 'z'))).toBe(false);
     expect(await putCreatorFile('nope', file('late.bin', 'z'))).toBe(false);
+  });
+
+  it('links projects, limits an asset to some, and announces each change', async () => {
+    expect(await hasCreatorLinks()).toBe(false);
+    expect(await getCreatorLinks()).toEqual({ projects: {}, only: {}, updatedAt: 0 });
+    await updateCreatorLinks({ link: [{ project: 'p1', on: true }, { project: 'p2', on: true }] });
+    expect(heard).toEqual([{ type: 'links' }]);
+    let s = await getCreatorLinks();
+    expect(receives(s, 'p1', 'foliage_a')).toBe(true);
+    expect(receives(s, 'p3', 'foliage_a')).toBe(false);                      // not linked
+    await updateCreatorLinks({ only: { asset: 'foliage_a', projects: ['p2', 'p2'] } });
+    s = await getCreatorLinks();
+    expect(s.only.foliage_a).toEqual(['p2']);                                 // de-duplicated
+    expect(receives(s, 'p1', 'foliage_a')).toBe(false);                      // left out
+    expect(receives(s, 'p2', 'foliage_a')).toBe(true);
+    expect(receives(s, 'p1', 'fx_b')).toBe(true);                            // no list: every linked project
+    // Unlinking wins over the list; the list stays for when it is linked again.
+    await updateCreatorLinks({ link: [{ project: 'p2', on: false }] });
+    s = await getCreatorLinks();
+    expect(receives(s, 'p2', 'foliage_a')).toBe(false);
+    expect(s.only.foliage_a).toEqual(['p2']);
+    await updateCreatorLinks({ only: { asset: 'foliage_a', projects: null } });
+    expect((await getCreatorLinks()).only).toEqual({});
+  });
+
+  it('lands two concurrent link changes both', async () => {
+    await Promise.all([
+      updateCreatorLinks({ link: [{ project: 'p1', on: true }] }),
+      updateCreatorLinks({ link: [{ project: 'p2', on: true }] }),
+    ]);
+    expect(Object.keys((await getCreatorLinks()).projects).sort()).toEqual(['p1', 'p2']);
+  });
+
+  it('writes the first link settings once, never over a choice made since', async () => {
+    expect(Object.keys((await initCreatorLinks(['p1'])).projects)).toEqual(['p1']);
+    await updateCreatorLinks({ link: [{ project: 'p1', on: false }] });
+    // A second Studio tab migrating late changes nothing.
+    expect((await initCreatorLinks(['p1', 'p2'])).projects).toEqual({});
+    expect(await hasCreatorLinks()).toBe(true);
+  });
+
+  it('drops a deleted asset from its list, and gives a copy the same list', async () => {
+    await putCreatorAsset(input());
+    await updateCreatorLinks({ link: [{ project: 'p1', on: true }, { project: 'p2', on: true }], only: { asset: 'foliage_a', projects: ['p2'] } });
+    const copy = (await duplicateCreatorAsset('foliage_a', 'Pine copy'))!;
+    expect((await getCreatorLinks()).only[copy.id]).toEqual(['p2']);
+    await deleteCreatorAsset('foliage_a');
+    const s = await getCreatorLinks();
+    expect(s.only.foliage_a).toBeUndefined();
+    expect(s.only[copy.id]).toEqual(['p2']);
+  });
+
+  it("keeps Studio's project list, and tells the settings messages from the asset ones", async () => {
+    expect(await getStudioDirectory()).toBeNull();
+    const projects: StudioProjectEntry[] = [
+      { id: 'p1', name: 'Valley', updatedAt: 2, folder: true, creatorAssets: 3 },
+      { id: 'p2', name: 'Sandbox', updatedAt: 1, folder: false, creatorAssets: 0 },
+    ];
+    await putStudioDirectory({ updatedAt: 5, projects });
+    expect((await getStudioDirectory())!.projects.map(p => p.name)).toEqual(['Valley', 'Sandbox']);
+    expect(heard).toEqual([{ type: 'directory' }]);
+    const s = applyLinkChange(null, { link: [{ project: 'p2', on: true }], only: { asset: 'fx_a', projects: ['p1'] } });
+    expect(linkedProjects(s, projects).map(p => p.id)).toEqual(['p2']);
+    expect(projectsReceiving(s, projects, 'fx_a')).toEqual([]);              // its only project is not linked
+    expect(projectsReceiving(s, projects, 'fx_b').map(p => p.id)).toEqual(['p2']);
+    expect(isAssetMessage({ type: 'upsert', id: 'a', revision: 1 })).toBe(true);
+    expect(isAssetMessage({ type: 'links' })).toBe(false);
+    expect(isAssetMessage({ type: 'directory' })).toBe(false);
   });
 
   it('hashes chunk boundaries', () => {

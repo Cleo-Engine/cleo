@@ -45,6 +45,8 @@ export interface PreviewFraming {
 /** The orbit rig of a material preview, for re-framing when the subject changes shape. */
 export interface PreviewRig {
   frame(f: PreviewFraming): void;
+  /** The orbit distance as set by framing and zoom, before the portrait fit (`placeCamera`) moves it out. */
+  distance(): number;
 }
 
 // Keyed by scene rather than returned: every caller `void`s the environment promise this function
@@ -95,7 +97,16 @@ export function createMaterialPreviewScene(
   // CameraNode runs onUpdate before it re-derives the view from the node transform.
   let pitch = startPitch, yaw = INIT_YAW, radius = startRadius;
   let minR = minRadius, maxR = maxRadius, minPitch = -85;
+  // A view taller than it is wide (the preview column beside the Shader Graph) sees less across than up: the framing
+  // is for the vertical field, so a portrait view moves the camera out until the subject fits across as well.
+  let placed = NaN;
+  const placeCamera = () => {
+    const ratio = cam.camera.ratio;
+    const d = radius * (ratio > 0 && ratio < 1 ? 1 / ratio : 1);
+    if (d !== placed) { placed = d; cam.setPosition([0, 0, -d]); }
+  };
   rigs.set(scene, {
+    distance: () => radius,
     frame(f: PreviewFraming) {
       radius = f.distance ?? fitDistance(f.subjectRadius);
       minR = f.minDistance ?? radius * 0.5;
@@ -104,7 +115,8 @@ export function createMaterialPreviewScene(
       pitch = clamp(f.pitch, minPitch, 85);
       pivot.setPosition(f.target ?? [0, 0, 0]);
       pivot.setRotation([pitch, yaw, 0]);
-      cam.setPosition([0, 0, -radius]);
+      placed = NaN;
+      placeCamera();
       const planes = previewClipPlanes(radius, f.subjectRadius);
       cam.camera.near = planes.near;
       cam.camera.far = Math.max(planes.far, 100);
@@ -123,10 +135,8 @@ export function createMaterialPreviewScene(
       pivot.setRotation([pitch, yaw, 0]);
     }
     const wheel = input.value('EditorCamera/Zoom');
-    if (Math.abs(wheel) > 0) {
-      radius = clamp(radius + wheel * ZOOM_SPEED, minR, maxR);
-      cam.setPosition([0, 0, -radius]);
-    }
+    if (Math.abs(wheel) > 0) radius = clamp(radius + wheel * ZOOM_SPEED, minR, maxR);
+    placeCamera();
   };
 
   // Added FIRST: the deferred pipeline keeps only the last directional light uploaded, so the key light

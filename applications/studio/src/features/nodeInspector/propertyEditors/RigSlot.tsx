@@ -15,7 +15,7 @@ import { applyRetargetOverrides } from '../../../utils/animationResolve'
 import { retargetView } from '../../../utils/retargetView'
 import RetargetMapper from '../../rig/RetargetMapper'
 import Collapsable from '@cleo/app-kit/ui/Collapsable'
-import { Button, Hint, Select, cn, hintClass, valueClass } from '@cleo/app-kit/ui'
+import { Button, Hint, Select, cn, hintClass, valueClass, ICON_CATEGORY_TEXT } from '@cleo/app-kit/ui'
 import { RigIcon } from '../sectionIcons'
 import CharacterRows from './CharacterRows'
 
@@ -41,7 +41,9 @@ export default function RigSlot(props: { node: Node }) {
   const [pending, setPending] = useState<RetargetOverride[]>([])
   const [mapperOpen, setMapperOpen] = useState(false)
 
-  const modelNode = ownSkinnedModelNodeOf(props.node)
+  const owned = ownSkinnedModelNodeOf(props.node)
+  // A stand-in skeleton (a mesh with morphs and no skin) has nothing to retarget or ragdoll: no Skeleton section.
+  const modelNode = owned && (owned.model as { skin?: { morphOnly?: boolean } | null }).skin?.morphOnly ? null : owned
   const modelId = modelNode ? resolveModelAssetId(modelNode) : null
   const model = modelId ? models.find(m => m.id === modelId) : undefined
 
@@ -126,7 +128,7 @@ export default function RigSlot(props: { node: Node }) {
   const sourceRig = retargetFrom ? rigs.find(r => r.id === retargetFrom) : undefined
 
   return (
-    <Collapsable title='Skeleton' icon={<RigIcon />} persistKey='rigSlot'>
+    <Collapsable title='Skeleton' icon={<RigIcon />} iconClassName={ICON_CATEGORY_TEXT.animation} persistKey='rigSlot'>
     <div className='w-full p-2 flex flex-col gap-2'>
 
       {rig ? (
@@ -147,8 +149,8 @@ export default function RigSlot(props: { node: Node }) {
           </div>
           <Button
             variant='ghost' size='icon' className='text-highlight'
-            title='Edit this skeleton — its clips, retargeting and IK'
-            onClick={() => enterRigEditor(rig.id)}
+            title='Open this character’s animation: its clips, animators, blend spaces and skeleton'
+            onClick={() => enterRigEditor(rig.id, undefined, 'overview')}
           >✎</Button>
           <Button variant='remove' size='icon'
             title='Unlink this skeleton — the character stops playing its clips'

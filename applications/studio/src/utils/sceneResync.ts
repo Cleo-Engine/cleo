@@ -1,16 +1,24 @@
-import { Scene, Node, CameraNode, isInlineTilesetId } from 'cleo'
+import { Scene, Node, CameraNode, AnimatedSpriteNode, isInlineTilesetId, rewriteLiveNodeRefs } from 'cleo'
+import { refreshInstancedPrototypes } from '../features/instancedModels/instancedModelOps'
+import { parseMusic } from 'cleo'
+import { linkMusicToNode } from './musicAssets'
+import { linkDialogueToNode } from './dialogueAssets'
+import { rebaseLinkedLandscapes } from './landscapeGeometry'
+import { parseDialogue } from 'cleo'
 import { getMaterialIdsOf, applyMaterialAsset, unlinkMaterialAt, MaterialAsset } from './materials'
 import { getScreenMaterialIds, setScreenMaterialIds, applyScreenMaterials } from './screenMaterials'
 import { MODEL_ID_VAR, instantiateModelAsset, assetIkRig, assetSockets, assetRagdollProfile, assetReactionSets, applyModelTransformDelta, readModelBaseTrs, modelAssetHasLodBehavior, modelInstanceShape, lodLevelMaterialLinks } from './models'
 import { detachForeignChildren, reattachForeignChildren, type ShapeNode } from './foreignChildren'
-import { TEMPLATE_ID_VAR, instantiateTemplate, isWithinTemplateInstance } from './templates'
-import { applyOverrides } from './templateOverrides'
+import { TEMPLATE_ID_VAR, instantiateTemplate, isWithinTemplateInstance, templateInstanceRootOf } from './templates'
+import { applyOverrides, pathOf, OVERRIDES_VAR } from './templateOverrides'
+import { captureCopyMaterials, replayCopyMaterials } from './copyMaterials'
 import { applyTerrainMaterialToLayer } from './terrainMaterials'
 
-import { toRuntimeTileset } from './tilesets'
+import { refreshSpriteTileset, refreshTilemapTileset, toRuntimeTileset } from './tilesets'
+import { embeddedSpriteAnimSet, linkSpriteAnimToNode } from './spriteAnimAssets'
 import { getScriptIdOf, seedScriptFields, unlinkScript } from './scripts'
 import { hashAsset, assetHashKey, AssetLibs, hashesComparable } from './assetHash'
-import { captureAnimationState, restoreAnimationState, applyIkRig, applySockets, applyRagdollProfile, applyReactionSets } from './placedAnimation'
+import { captureAnimationState, restoreAnimationState, applyIkRig, applySockets, applyRagdollProfile, applyReactionSets, captureFaceHeld, restoreFaceHeld } from './placedAnimation'
 import { disposeModelSubtree, ModelNode } from 'cleo'
 import { reembedMachine } from './animationControllers'
 import { reembedParticleSystems } from './particleSystems'
@@ -50,11 +58,10 @@ function idsByPath(node: Node, path = '', out = new Map<string, string>()): Map<
   return out
 }
 
-/** Live node fields that hold ANOTHER node's id (the engine's NODE_REF_KEYS, as properties). */
-const LIVE_NODE_REF_KEYS = ['followId', 'lookAtId', 'cameraNodeId', 'controlledId', 'aimSourceId', 'navMeshId', 'uiTargetId'] as const
-
 /**
- * Point every node-reference field in `scene` that names an id in `map` at its replacement.
+ * Point every node reference in `scene` that names an id in `map` at its replacement (every field the engine's
+ * nodeRefs.ts lists: rig pins, controllers, UI anchors, focus, hitches, river surfaces, sockets, sequence bindings,
+ * animator variable bindings).
  *
  * A rebuild from an asset mints fresh ids for the whole subtree. References from INSIDE a rebuilt template
  * are remapped by the instantiation itself, but a reference from outside the rebuilt subtree — the Player's
@@ -63,16 +70,7 @@ const LIVE_NODE_REF_KEYS = ['followId', 'lookAtId', 'cameraNodeId', 'controlledI
  */
 export function retargetNodeRefs(scene: Scene, map: ReadonlyMap<string, string>): void {
   if (map.size === 0) return
-  for (const node of scene.nodes) {
-    const n = node as unknown as Record<string, unknown>
-    for (const key of LIVE_NODE_REF_KEYS) {
-      const value = n[key]
-      if (typeof value === 'string' && map.has(value)) n[key] = map.get(value)
-    }
-    const ignore = n.collisionIgnoreIds
-    if (Array.isArray(ignore) && ignore.some(id => map.has(id)))
-      n.collisionIgnoreIds = ignore.map(id => map.get(id) ?? id)
-  }
+  for (const node of scene.nodes) rewriteLiveNodeRefs(node, id => map.get(id) ?? id)
 }
 
 /**
@@ -82,12 +80,16 @@ export function retargetNodeRefs(scene: Scene, map: ReadonlyMap<string, string>)
  * THE one rebuild: the template-save propagation in EngineContext goes through it as well, so what a
  * placement keeps (transform, spawn flag, variables, animation state, template overrides) cannot differ
  * between "the template was edited while the scene was open" and "the scene was opened later".
+ *
+ * `make` builds the new copy under `parent` with `rootId` as its root's id: the copy keeps its id, and the nodes
+ * below it get back the ids their places give them (copyIds.ts), so undo steps, the selection and references from
+ * elsewhere still find them.
  */
 export function reinstantiate(
   scene: Scene,
   inst: Node,
   maps: ResyncMaps,
-  make: (parent: Node) => string,
+  make: (parent: Node, rootId: string) => string,
   /** Runs once the rebuilt node has its transform, spawn flag and variables back. `prev` is the detached
    *  original, still readable — where a per-instance baseline like MODEL_BASE_TRS_VAR lives. */
   onRebuilt?: (rebuilt: Node, prev: Node) => void,
@@ -98,6 +100,12 @@ export function reinstantiate(
    * read-only, and everything in them comes from the template.
    */
   assetShape?: ShapeNode,
+  /**
+   * The copy is rebuilt from its LINK (copyCapture.ts): `make` lays what it changed over the template, so the old
+   * override record (templateOverrides.ts, which only copies saved before links carry) is neither kept nor replayed:
+   * it could only put back values the copy has since changed.
+   */
+  fromLink = false,
 ): Node | null {
   const parent = inst.parent
   if (!parent) return null
@@ -110,6 +118,8 @@ export function reinstantiate(
   // Saved (the Save card): a placement's choice, which the asset's copy knows nothing about.
   const saved = inst.saved
   const animation = captureAnimationState(inst)
+  // The face slots the placement holds: the asset's face knows nothing of them.
+  const faceHeld = captureFaceHeld(inst)
   // `instantiateModelAsset` overwrites the clone's `variables` wholesale, taking the placement's
   // `__scriptId`, `__templateId` and every authored variable with it.
   const variables = new Map(inst.variables)
@@ -133,7 +143,7 @@ export function reinstantiate(
   // …and free the GPU buffers behind it. removeChild only detaches, so a resync that rebuilt every
   // placed copy used to orphan a full mesh set per instance — per LEVEL, for a LOD-bearing asset.
   disposeModelSubtree(inst)
-  const newId = make(parent)
+  const newId = make(parent, inst.id)
   const newNode = scene.getNodeById(newId)
   if (newNode) {
     if (assetShape) newNode.name = name
@@ -143,10 +153,11 @@ export function reinstantiate(
     newNode.saved = saved
     // Only what the rebuild did NOT already set: the freshly stamped `__modelId`/`__templateId` must win.
     for (const [name, v] of variables) {
-      if (newNode.variables.has(name)) continue
+      if (newNode.variables.has(name) || (fromLink && name === OVERRIDES_VAR)) continue
       newNode.setVariable(name, v.value, v.type, v.access)
     }
     restoreAnimationState(newNode, animation)
+    restoreFaceHeld(newNode, faceHeld)
     reattachForeignChildren(newNode, foreign)
     // Same path, new id: anything outside that pointed into the old copy points into the new one.
     const moved = new Map<string, string>()
@@ -157,7 +168,7 @@ export function reinstantiate(
     retargetNodeRefs(scene, moved)
     // The placement's own name and script values, recorded as overrides (templateOverrides.ts). The
     // variable restore above has just put the record back; this puts the values back.
-    applyOverrides(newNode)
+    if (!fromLink) applyOverrides(newNode)
     onRebuilt?.(newNode, inst)
   }
   return newNode ?? null
@@ -213,6 +224,12 @@ export function resyncScene(
   libs: AssetLibs,
   savedHashes: Record<string, string> | undefined,
   savedHashVersion?: number,
+  /**
+   * The copies the scene stored as links and that were just rebuilt from the current templates
+   * (storedScenes.ts): never rebuilt here, which would rebuild them from the template ALONE and drop what each
+   * changes.
+   */
+  current?: ReadonlySet<string>,
 ): boolean {
   let changed = false
 
@@ -252,11 +269,14 @@ export function resyncScene(
   // --- Template instances ---
   for (const node of Array.from(scene.nodes)) {
     const tplId = node.getVariable(TEMPLATE_ID_VAR)
-    if (!tplId) continue
+    if (!tplId || current?.has(node.id)) continue
+    // A copy stored as its link whose template could not be read stands in for it, empty: it keeps its link to
+    // be saved back, and is neither unlinked nor rebuilt (its link holds what it changes; the template, nothing).
+    if (node.storedInstance) continue
     const asset = templateById.get(tplId)
     if (!asset) { node.removeVariable(TEMPLATE_ID_VAR); changed = true; continue }
     if (changedSince('template', tplId, hashOf(asset))) {
-      reinstantiate(scene, node, maps, parent => instantiateTemplate(asset, parent, maps, libs.materials))
+      reinstantiate(scene, node, maps, (parent, rootId) => instantiateTemplate(asset, parent, maps, libs.materials, { rootId }))
       changed = true
     }
   }
@@ -275,6 +295,9 @@ export function resyncScene(
     // A model INSIDE a copy (a character's body, its weapons) is still rebuilt from a changed asset, but it wears
     // what its template gave it: a variant's own material on its body, which the asset's would replace.
     const ownMaterials = isWithinTemplateInstance(node) ? getMaterialIdsOf(node) : null
+    // A copy outside templates keeps the slots linked for it alone (copyMaterials.ts: a "New instance" made for
+    // just this copy); the rebuild takes every other link from the asset.
+    const copyOwn = ownMaterials ? null : captureCopyMaterials(node)
     // A generated LOD level derives its material from the library when it is BUILT, so an edit to one of
     // those materials made while this scene was closed needs the copy rebuilt, just like a model edit.
     const levelMaterialChanged = [...lodLevelMaterialLinks(asset).keys()].some(id => {
@@ -282,8 +305,12 @@ export function resyncScene(
       return !!material && changedSince('material', id, hashOf(material))
     })
     if (!node.getVariable(TEMPLATE_ID_VAR) && (changedSince('model', modelId, hashOf(asset)) || levelMaterialChanged)) {
+      // A model inside a template copy is named below that copy, at its place in it; one outside owns its ids.
+      const owner = templateInstanceRootOf(node.parent)
+      const basePath = owner ? pathOf(owner, node) ?? undefined : undefined
       live = reinstantiate(scene, node, maps,
-        parent => instantiateModelAsset(asset, parent, libs.materials, libs.models, libs.animations),
+        (parent, rootId) => instantiateModelAsset(asset, parent, libs.materials, libs.models, libs.animations,
+          { rootId, owner: owner && basePath ? owner.id : undefined, basePath }),
         // The rebuild restores this copy's own transform, so a change the MODEL made to its root transform
         // has to go back on top. A LOD-wrapped asset carries that on the wrapper's child and needs no delta.
         (rebuilt, prev) => {
@@ -291,6 +318,7 @@ export function resyncScene(
         },
         modelInstanceShape(asset, libs.models)) ?? node
       if (ownMaterials) keepOwnMaterials(live, ownMaterials, materialById)
+      if (copyOwn?.length) replayCopyMaterials(live, copyOwn, id => materialById.get(id))
       changed = true
     }
     // The ASSET owns the IK rig, so re-apply it whatever the hash says — a template bakes its own copy of
@@ -302,6 +330,12 @@ export function resyncScene(
     applyRagdollProfile(live, assetRagdollProfile(asset))
     applyReactionSets(live, assetReactionSets(asset))
   }
+
+  // --- Instanced Models ---
+  // Each carries its model flattened (its prototype) and a hash of what that was flattened from: a model, a LOD level's
+  // model or a material changed while the scene was closed shows as a different hash, and the prototype is re-made.
+  // The instances stay where they are.
+  if (refreshInstancedPrototypes(scene.root, { models: libs.models, materials: libs.materials }, undefined, hashOf) > 0) changed = true
 
   // --- Animation controllers, bone masks and poses ---
   // Nodes hold RESOLVED copies of their machines, so an edit to a controller (or a mask or pose one
@@ -394,20 +428,25 @@ export function resyncScene(
     }
   }
 
+  // --- Landscapes following a Landscape Geometry asset: onto its current revision, their own edits on top, or let go
+  //     of it when it is gone (they keep their shape) ---
+  if (libs.landscapeGeometries && rebaseLinkedLandscapes([scene], libs.landscapeGeometries).length) changed = true
+
   // --- Tilemap layers: refresh the embedded tileset copy each layer draws from ---
-  // The cells are the user's work and must never be touched. A layer whose tileset was deleted is unlinked
-  // so it draws nothing rather than stale art.
+  // The cells are the user's work: they only move when the tileset was re-sliced since the copy was embedded, each to
+  // the number its tile has now (refreshTilemapTileset). A layer whose tileset was deleted is unlinked so it draws
+  // nothing rather than stale art.
   for (const tn of Array.from(scene.tilemaps) as any[]) {
     const tilemap = tn.tilemap
+    const refreshed = new Set<string>()
     for (const layer of tilemap.layers) {
       const id = layer.cfg.tilesetId
       if (!id) continue
       const asset = tilesetById.get(id)
       if (!asset) { layer.cfg.tilesetId = null; layer.markAllMeshesDirty(); changed = true; continue }
-      if (changedSince('tileset', id, hashOf(asset))) {
-        tilemap.registerTileset(toRuntimeTileset(asset))
-        changed = true
-      }
+      if (refreshed.has(id)) continue
+      refreshed.add(id)
+      if (changedSince('tileset', id, hashOf(asset)) && refreshTilemapTileset(tilemap, asset)) changed = true
     }
   }
 
@@ -434,6 +473,51 @@ export function resyncScene(
     if (reembedSequences(scene, libs.sequences)) changed = true
   }
 
+  // --- Music: the same pull-side refresh of each linked Music node's music (only where it differs) ---
+  if (libs.musicAssets) {
+    const byId = new Map(libs.musicAssets.map(m => [m.id, m]))
+    for (const node of scene.musics ?? []) {
+      if (!node.musicId) continue
+      const asset = byId.get(node.musicId)
+      if (!asset) { node.musicId = null; changed = true; continue }
+      if (JSON.stringify(node.music) !== JSON.stringify(parseMusic(asset.music)) || node.musicName !== asset.name) {
+        linkMusicToNode(node, asset)
+        changed = true
+      }
+    }
+  }
+
+  // --- Dialogue: the same refresh of each linked Dialogue node's lines (only where they differ) ---
+  if (libs.dialogueAssets) {
+    const byId = new Map(libs.dialogueAssets.map(d => [d.id, d]))
+    for (const node of scene.dialogues ?? []) {
+      if (!node.dialogueId) continue
+      const asset = byId.get(node.dialogueId)
+      if (!asset) { node.dialogueId = null; changed = true; continue }
+      if (JSON.stringify(node.dialogue) !== JSON.stringify(parseDialogue(asset.dialogue)) || node.dialogueName !== asset.name) {
+        linkDialogueToNode(node, asset)
+        changed = true
+      }
+    }
+  }
+
+  // --- Sprite animations: each linked Animated Sprite's clips and machine (only where they differ), taking the
+  // set's tileset with it; a link to a deleted set is dropped, keeping the copy the sprite plays. Runs before the
+  // tileset refresh below, so a tileset swapped in here is refreshed too.
+  if (libs.spriteAnimAssets) {
+    const byId = new Map(libs.spriteAnimAssets.map(a => [a.id, a]))
+    for (const node of Array.from(scene.sprites) as any[]) {
+      if (!(node instanceof AnimatedSpriteNode) || !node.animationSetId) continue
+      const asset = byId.get(node.animationSetId)
+      if (!asset) { node.animationSetId = null; changed = true; continue }
+      const wantTileset = asset.tilesetId && node.tileset?.id !== asset.tilesetId ? tilesetById.get(asset.tilesetId) : undefined
+      if (wantTileset || JSON.stringify(node.animationSet) !== JSON.stringify(embeddedSpriteAnimSet(asset))) {
+        linkSpriteAnimToNode(node, asset, wantTileset ? toRuntimeTileset(wantTileset) : null)
+        changed = true
+      }
+    }
+  }
+
   // --- Sprites: the same refresh, one embedded tileset each ---
   // Inline tilesets are synthesized and have no library asset, so the "asset is gone -> unlink" branch
   // must skip them.
@@ -442,10 +526,7 @@ export function resyncScene(
     if (!id || isInlineTilesetId(id)) continue
     const asset = tilesetById.get(id)
     if (!asset) { sprite.tileset = null; changed = true; continue }
-    if (changedSince('tileset', id, hashOf(asset))) {
-      sprite.tileset = toRuntimeTileset(asset)
-      changed = true
-    }
+    if (changedSince('tileset', id, hashOf(asset)) && refreshSpriteTileset(sprite, asset)) changed = true
   }
 
   return changed

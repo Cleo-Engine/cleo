@@ -1,7 +1,7 @@
 import { LightProbeNode } from 'cleo';
 import { useState, useEffect, useCallback } from 'react';
 import Collapsable from '@cleo/app-kit/ui/Collapsable';
-import { Button, SectionTitle } from '@cleo/app-kit/ui';
+import { Button, SectionTitle, ICON_CATEGORY_TEXT } from '@cleo/app-kit/ui';
 import { ProbeIcon } from '../sectionIcons';
 import { probeBakeWarning, rebakeStale, useProbeBakeStatus } from '../../../utils/probeBake';
 import { useEventBus } from '../../EventBusContext';
@@ -69,7 +69,7 @@ export default function LightProbeEditor(props: { node: LightProbeNode }) {
   const staleLine = probeBakeWarning(stale);
 
   return (
-    <Collapsable title='Light Probe' icon={<ProbeIcon />} persistKey='lightProbe'>
+    <Collapsable title='Light Probe' icon={<ProbeIcon />} iconClassName={ICON_CATEGORY_TEXT.environment} persistKey='lightProbe'>
       <div className='w-full p-2'>
         {staleLine && <div className='flex items-center gap-2 mb-2'>
           <span className='text-warning text-ui flex-1'>{staleLine}</span>

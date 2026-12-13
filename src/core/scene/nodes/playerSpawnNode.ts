@@ -64,7 +64,7 @@ export class PlayerSpawnNode extends Node {
     }
 
     /**
-     * @internal Studio's marker reports the template's size here, so a click on the marker's column picks this
+     * Studio's marker reports the template's size here, so a click on the marker's column picks this
      * node (see {@link pickBox}).
      */
     public _setSpawnMarkerExtent(radius: number, height: number): void {

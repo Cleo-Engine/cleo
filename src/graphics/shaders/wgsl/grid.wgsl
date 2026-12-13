@@ -5,6 +5,9 @@
 // the world hit so scene geometry occludes the grid correctly. Line density adapts to zoom: a 0.1u
 // subgrid fades in when zoomed in for precise positioning, and the 1u / 10u levels cross-fade so the
 // grid never aliases into moire when zoomed out.
+//
+// In 2D the cells are a tilemap's (Studio's view2D.ts): square, isometric diamonds or hexagons (u_shape), and in
+// Tilemap mode the cells round the hovered one glow, fading out with the distance (u_hover).
 
 #include "./chunks/fullscreen.wgsl"
 
@@ -14,6 +17,12 @@ struct GridUniforms {
     u_viewPos: vec3<f32>,         // camera world position (distance fade)
     u_fadeFar: f32,               // world-space radius where the grid fully fades out
     u_plane: i32,                 // 0 = XZ ground plane (3D), 1 = XY front plane (2D), 2 = YZ side plane
+    u_cell: vec4<f32>,            // xy: the primary cell size per in-plane axis; zw: where the cells start
+    u_fine: vec4<f32>,            // xy: the fine step that fades in close up (0.1u; a 2D art pixel); zw: the coarse step
+    u_shape: vec4<f32>,           // x: 0 square, 1 isometric, 2 hexagonal cells; y: hex 0 pointy-top, 1 flat-top;
+                                  // z: 1 the odd rows (columns) shifted, 0 the even; w: the hex's straight side
+    u_hover: vec4<f32>,           // xy: the hovered cell's centre; z: how many cells round it glow; w: 1 on
+    u_hoverColor: vec4<f32>,      // rgb: the glow; a: its strength
 };
 @group(1) @binding(0) var<uniform> u_grid: GridUniforms;
 
@@ -21,11 +30,69 @@ struct GridUniforms {
  * Anti-aliased grid coverage for a given cell size. Returns ~1 on a line, 0 inside a cell, feathered to
  * roughly one pixel wide regardless of zoom.
  */
-fn gridLine(coord: vec2<f32>, scale: f32) -> f32 {
+fn gridLine(coord: vec2<f32>, scale: vec2<f32>) -> f32 {
     let g = coord / scale;
     let d = fwidth(g);
     let l = abs(fract(g - 0.5) - 0.5) / max(d, vec2<f32>(1e-8));
     return 1.0 - clamp(min(l.x, l.y), 0.0, 1.0);
+}
+
+/**
+ * How far `d` (from a hexagon's centre) is inside its edges: `a` its half-width across the straight sides, `b` its
+ * half-height to the points, `s2` half a straight side. Pointy-top as given; a flat-top hexagon swaps x and y.
+ */
+fn hexInside(d: vec2<f32>, a: f32, b: f32, s2: f32) -> f32 {
+    let ax = abs(d.x);
+    let ay = abs(d.y);
+    let k = b - s2;
+    let slant = (a * b - ax * k - ay * a) / max(sqrt(k * k + a * a), 1e-8);
+    return min(a - ax, slant);
+}
+
+/** Whether row (or column) `i` is the shifted one: the odd ones when `odd`, else the even ones. */
+fn hexShifted(i: i32, odd: bool) -> bool {
+    let parity = ((i % 2) + 2) % 2;
+    return select(parity == 0, parity == 1, odd);
+}
+
+/**
+ * How far map-local `p` is inside the hexagonal cell it is in, laid out as a tilemap lays its cells (cellMath
+ * cellToWorld: rows (columns) `(along + side) / 2` apart, every other one shifted half a cell). The candidates are
+ * the two rows (columns) and two cells either side of `p`; the cell holding it is the one it is deepest inside.
+ */
+fn hexEdgeDistance(p: vec2<f32>, cell: vec2<f32>, shape: vec4<f32>) -> f32 {
+    let odd = shape.z > 0.5;
+    let side = shape.w;
+    let w = cell.x;
+    let h = cell.y;
+    var best = -1e9;
+    if (shape.y < 0.5) {
+        let spacing = max((h + side) * 0.5, 1e-6);
+        let r0 = i32(floor((-p.y - h * 0.5) / spacing));
+        for (var dr = 0; dr < 2; dr++) {
+            let r = r0 + dr;
+            let shift = select(0.0, 0.5, hexShifted(r, odd));
+            let c0 = floor(p.x / w - 0.5 - shift);
+            for (var dc = 0; dc < 2; dc++) {
+                let centre = vec2<f32>((c0 + f32(dc) + 0.5 + shift) * w, -(f32(r) * spacing + h * 0.5));
+                best = max(best, hexInside(p - centre, w * 0.5, h * 0.5, side * 0.5));
+            }
+        }
+    } else {
+        let spacing = max((w + side) * 0.5, 1e-6);
+        let c0 = i32(floor((p.x - w * 0.5) / spacing));
+        for (var dc = 0; dc < 2; dc++) {
+            let c = c0 + dc;
+            let shift = select(0.0, 0.5, hexShifted(c, odd));
+            let r0 = floor(-p.y / h - 0.5 - shift);
+            for (var dr = 0; dr < 2; dr++) {
+                let centre = vec2<f32>(f32(c) * spacing + w * 0.5, -((r0 + f32(dr) + 0.5 + shift) * h));
+                let d = p - centre;
+                best = max(best, hexInside(vec2<f32>(d.y, d.x), h * 0.5, w * 0.5, side * 0.5));
+            }
+        }
+    }
+    return best;
 }
 
 /**
@@ -72,13 +139,37 @@ fn fs_main(in: VertexOutput) -> GridOut {
     //    how many pixels its cells occupy so density stays readable.
     let px = max(fwidth(coord.x), fwidth(coord.y));   // world units per pixel
 
-    let minorFade = smoothstep(6.0, 20.0, 0.1 / px);  // subgrid: appears when zoomed in
-    let majorFade = smoothstep(2.0, 8.0, 1.0 / px);   // primary 1u: fades out far away
-    let coarseFade = smoothstep(2.0, 8.0, 10.0 / px); // 10u: carries the far view
+    // The cells and their steps are Studio's (Renderer.setGridSpacing): 0.1 / 1 / 10 units by default; in 2D a
+    // tilemap's cells from its origin, and the art pixel as the fine step.
+    let cell = max(u_grid.u_cell.xy, vec2<f32>(1e-6));
+    let fine = max(u_grid.u_fine.xy, vec2<f32>(1e-6));
+    let coarseStep = max(u_grid.u_fine.zw, vec2<f32>(1e-6));
+    let local = coord - u_grid.u_cell.zw;
 
-    let minor = gridLine(coord, 0.1) * minorFade;
-    let major = gridLine(coord, 1.0) * majorFade;
-    let coarse = gridLine(coord, 10.0) * coarseFade;
+    let minorFade = smoothstep(6.0, 20.0, min(fine.x, fine.y) / px);        // subgrid: appears when zoomed in
+    let majorFade = smoothstep(2.0, 8.0, min(cell.x, cell.y) / px);         // primary cells: fade out far away
+    let coarseFade = smoothstep(2.0, 8.0, min(coarseStep.x, coarseStep.y) / px); // coarse: carries the far view
+
+    // The cell lines by the cells' shape: squares; isometric diamonds, whose edges are where x/w + y/h and x/w - y/h
+    // are whole (cell (0, 0)'s top corner at the origin); hexagons, by the distance to the cell's own edges (no
+    // coarse level). The fine art-pixel lines stay square: pixels are.
+    let kind = i32(u_grid.u_shape.x + 0.5);
+    var cellLine = 0.0;
+    var coarseLine = 0.0;
+    if (kind == 1) {
+        let diamond = vec2<f32>(local.x / cell.x + local.y / cell.y, local.x / cell.x - local.y / cell.y);
+        cellLine = gridLine(diamond, vec2<f32>(1.0));
+        coarseLine = gridLine(diamond, vec2<f32>(10.0));
+    } else if (kind == 2) {
+        cellLine = 1.0 - clamp(hexEdgeDistance(local, cell, u_grid.u_shape) / max(px, 1e-8), 0.0, 1.0);
+    } else {
+        cellLine = gridLine(local, cell);
+        coarseLine = gridLine(local, coarseStep);
+    }
+
+    let minor = gridLine(local, fine) * minorFade;
+    let major = cellLine * majorFade;
+    let coarse = coarseLine * coarseFade;
 
     var a = 0.0;
     a = max(a, minor * 0.45);   // subgrid dimmer than the primary lines
@@ -112,6 +203,20 @@ fn fs_main(in: VertexOutput) -> GridOut {
     // Overall grid opacity: keep the grid a subtle overlay that does not dominate the scene. Also limits
     // how much of the bloom mask the lines erase (grid alpha doubles as the mask-erase factor).
     a *= 0.5;
+
+    // 6. Tilemap mode's hover: the cell lines round the hovered cell take its colour, full at that cell and fading out
+    //    by the distance in cells. Only the lines: the tiles inside the cells are left as they are. Only the 2D
+    //    front plane: a 3D view's ground grid never glows.
+    if (u_grid.u_plane == 1 && u_grid.u_hover.w > 0.5) {
+        let reach = max(u_grid.u_hover.z, 0.5);
+        let away = length((coord - u_grid.u_hover.xy) / cell);
+        let glow = (1.0 - smoothstep(0.5, reach + 0.5, away)) * u_grid.u_hoverColor.a;
+        let lit = cellLine * glow;
+        if (lit > 0.0) {
+            col = mix(col, u_grid.u_hoverColor.rgb, clamp(lit * 1.5, 0.0, 1.0));
+            a = max(a, lit * 0.85);
+        }
+    }
 
     if (a <= 0.0) { discard; }
 

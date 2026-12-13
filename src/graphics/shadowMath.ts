@@ -532,3 +532,24 @@ export class CasterMotion {
  * whole half-space, which no perspective map holds; past this, toward the panel's own plane, it is unshadowed.
  */
 export const AREA_SHADOW_HALF_FOV = 75;
+
+/** A light a light-probe capture could shadow: its id, which atlas its map goes in, and how far it is from the probe. */
+export interface ProbeShadowCandidate { id: string; kind: 'spot' | 'point'; distance: number }
+
+/**
+ * The slots of a light-probe capture's own spot and point shadow maps (ShadowPasses.renderProbePunctualShadows): the
+ * lights nearest the probe first, each kind on its own, up to `maxSpot` and `maxPoint`, ties broken by id so a
+ * relight gives the same lights the same maps. Slots are numbered from 0 in that order.
+ */
+export function assignProbeShadowSlots(candidates: readonly ProbeShadowCandidate[], maxSpot: number, maxPoint: number):
+        { spot: Map<string, number>; point: Map<string, number> } {
+    const sorted = [...candidates].sort((a, b) => a.distance - b.distance || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+    const spot = new Map<string, number>(), point = new Map<string, number>();
+    for (const c of sorted) {
+        const into = c.kind === 'spot' ? spot : point;
+        const cap = c.kind === 'spot' ? maxSpot : maxPoint;
+        if (into.size >= cap || into.has(c.id)) continue;
+        into.set(c.id, into.size);
+    }
+    return { spot, point };
+}

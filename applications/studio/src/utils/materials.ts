@@ -2,6 +2,8 @@ import { Node, Material, TextureManager, Logger } from 'cleo'
 import { cryptoRandomId } from './ids'
 import { lodLevelMaterial } from './lodTextures'
 import type { AssetProvenance } from '../features/assetSources/types'
+import type { PrefabStamp } from '../features/prefabs/manifest'
+import type { MaterialInstanceLink } from './materialInstances'
 
 // Node variable linking a node's mesh material to a shared material asset.
 export const MATERIAL_ID_VAR = '__materialId'
@@ -34,13 +36,28 @@ export type MaterialAsset = {
   thumbnail: string      // base64 PNG data URL (empty until first save)
   /** Where it was downloaded from, when an asset source brought it (features/assetSources); see ModelAsset. */
   provenance?: AssetProvenance
+  /** Present when a prefab installed it (features/prefabs): which prefab, which of its assets, and its hashes. */
+  prefab?: PrefabStamp
+  /**
+   * Set on a material INSTANCE (materialInstances.ts): the parent it takes everything else from and what it
+   * overrides. `material` is then the materialized result. Never carried over by `carryMaterialAssetFields`, or a
+   * flattened instance would get its parent back.
+   */
+  instance?: MaterialInstanceLink
+  /** On a parent: the keys (materialInstances.ts) its instances cannot change. */
+  lockedKeys?: string[]
+  /**
+   * A custom material's Shader Graph arrangement: node positions by node key, and inputs placed but not yet wired
+   * (features/shaderGraph). Editor-only: the graph itself is the shader code, never stored.
+   */
+  shaderGraph?: { positions: Record<string, { x: number; y: number }>; pinned: string[] }
 }
 
 /**
  * Fields of a material asset that {@link buildMaterialAsset} cannot derive from a live Material, so a save that
  * rebuilds the record must carry them over from the one it replaces (EngineContext's updateMaterial does).
  */
-export const MATERIAL_ASSET_PRESERVED_KEYS = ['provenance'] as const
+export const MATERIAL_ASSET_PRESERVED_KEYS = ['provenance', 'lockedKeys', 'prefab', 'shaderGraph'] as const
 
 /** `next` with each preserved field `prev` has and `next` does not (see carryModelAssetFields). */
 export function carryMaterialAssetFields(next: MaterialAsset, prev: MaterialAsset | undefined | null): MaterialAsset {
@@ -133,6 +150,14 @@ export function nodeSupportsMaterial(node: Node | null | undefined): boolean {
   return !!node && (node.nodeType === 'model' || node.nodeType === 'decal' || node.nodeType === 'cloth')
 }
 
+/**
+ * True if a node's material links go through material instances (materialInstances.ts): a model, or a cloth. A
+ * decal links the material itself, as do the other holders (screen passes, landscape and water slots, foliage).
+ */
+export function takesMaterialInstances(node: Node | null | undefined): boolean {
+  return !!node && (node.nodeType === 'model' || node.nodeType === 'cloth')
+}
+
 /** Replace the live Material on a node's mesh. No-op for non-material nodes. */
 function setNodeMaterial(node: Node, material: Material, submesh = 0): void {
   const n = node as any
@@ -156,6 +181,18 @@ function collectMaterialTextureIds(serialized: any): Set<string> {
     for (const v of Object.values(textures)) if (typeof v === 'string' && v) set.add(v)
   }
   return set
+}
+
+/**
+ * An imported material asset's name, from the name its file gives the material: kept as written, as every engine's
+ * importer keeps it, except a tool's bare default ("Material.001", "lambert2", "DefaultMaterial"), which says nothing
+ * on its own and gets the model's name in front.
+ */
+export function materialAssetName(modelName: string, sourceName: string): string {
+  const s = sourceName.trim()
+  if (!s) return modelName
+  const generic = /^(material|mat|default|defaultmaterial|default_material|lambert|phong|blinn|standardsurface|standard_surface|aistandardsurface|physical_material|no_name)([ ._#-]?\d+)?$/i
+  return generic.test(s) ? `${modelName} ${s}` : s
 }
 
 /**

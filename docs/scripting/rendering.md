@@ -51,11 +51,18 @@ Saturation and vignette are cheap and safe to write every frame.
 
 ```ts
 Material.Basic(props, config?)      // unlit
-Material.Default(props, config?)    // Blinn-Phong
+Material.Default(props?, config?)   // the default: PBR, roughness 0.5 unless given
 Material.PBR(props?, config?)
+Material.BlinnPhong(props?, config?) // forward only
 Material.Cel(props?, config?)       // forward only
 Material.Terrain(props?, config?)
 ```
+
+`Material.Default` is what Studio's primitives start with and what a model given no material gets. It takes
+every PBR property, and also the Blinn-Phong names: `diffuse` is read as `baseColor`, `emissive` as
+`emissiveFactor`, `shininess` becomes roughness (shininess 32 is about 0.82), and the `base`, `normal`,
+`emissive` and `specular` maps land in the PBR slots. `ambient`, the `specular` colour and `reflectivity` have
+no PBR counterpart and are ignored; for those, use `Material.BlinnPhong`.
 
 ```ts
 class Material {
@@ -78,7 +85,7 @@ Reaching a material from a node:
 ```ts
 const mesh = this.findNode('Body') as ModelNode
 const material = mesh.model.material          // or model.materials[i] for a submesh
-material.properties.set('emissive', [1, 0.3, 0])
+material.properties.set('emissiveFactor', [1, 0.3, 0])   // PBR; a Blinn-Phong material's is 'emissive'
 ```
 
 Per-instance changes affect that instance only — which is what lets one burning enemy glow without

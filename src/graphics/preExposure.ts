@@ -1,7 +1,7 @@
 /**
  * Pre-exposure: the factor every radiance source is multiplied by BEFORE it is stored in the frame's
  * half-float buffers, so the stored values sit near 0..1 at every time of day (Lagarde & de Rousiers,
- * "Moving Frostbite to PBR", 2014; Filament's "pre-exposed lights"; Unreal's r.UsePreExposure).
+ * 2014; Guy & Agopian, n.d., "pre-exposed lights").
  *
  * Why it exists. Radiance is stored on the engine's internal scale (lux / REFERENCE_ILLUMINANCE) and the
  * camera's exposure was applied only at present. A sunlit frame stores values around 0.1 and is exposed

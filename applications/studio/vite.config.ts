@@ -2,6 +2,7 @@ import { defineConfig, mergeConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import fs from 'node:fs'
 import path from 'node:path'
+import { spawn } from 'node:child_process'
 import type { Plugin } from 'vite'
 // @ts-expect-error -- a plain .mjs; it has no declarations. Needed here only for the worker pass below,
 // which does not inherit the top-level plugins the shared engine config contributes.
@@ -28,9 +29,10 @@ const CREATOR_NOT_RUNNING = `<!doctype html><meta charset="utf-8"><title>Cleo Cr
  style="font:inherit;color:inherit;background:#333;border:1px solid #555;border-radius:4px;padding:.25rem .75rem;cursor:pointer">Close this window</button></div>`
 
 /**
- * A build leaves out public/examples: the local gallery (tools/examples/gallery.mjs) is for the dev server, and a
- * built editor downloads its examples from the `examples` release (utils/examples.ts). Without this, a checkout
- * that ever ran studio:dev would copy several hundred MB of bundles into dist/, and so into a local desktop build.
+ * A build leaves out public/examples and public/prefabs: the local gallery (tools/examples/gallery.mjs) and the local
+ * prefab catalogue (tools/prefabs/pack.ts) are for the dev server, and a built editor downloads both from their
+ * releases (utils/examples.ts, features/prefabs/catalogBase.ts). Without this, a checkout that ever ran studio:dev
+ * would copy several hundred MB of bundles into dist/, and so into a local desktop build.
  */
 function withoutLocalExamples(): Plugin {
   let outDir = ''
@@ -38,7 +40,29 @@ function withoutLocalExamples(): Plugin {
     name: 'cleo:without-local-examples',
     apply: 'build',
     configResolved(config) { outDir = path.resolve(config.root, config.build.outDir) },
-    closeBundle() { fs.rmSync(path.join(outDir, 'examples'), { recursive: true, force: true }) },
+    closeBundle() {
+      for (const local of ['examples', 'prefabs']) fs.rmSync(path.join(outDir, local), { recursive: true, force: true })
+    },
+  }
+}
+
+/**
+ * The dev server's prefabs come from this checkout, as its examples do: as it starts, the local prefab catalogue
+ * (public/prefabs, which the Prefabs tab of a dev Studio reads) is brought up to the prefab folders (prefabs/<slug>/)
+ * by tools/ensurePrefabs.mjs, which packs only what changed. In the background, because packing runs Studio's own
+ * packer under vite-node and takes minutes: the server is up at once, and the tab lists a new pack on its next search.
+ * CLEO_LOCAL_PREFABS=0 skips it.
+ */
+function localPrefabs(): Plugin {
+  return {
+    name: 'cleo:local-prefabs',
+    apply: 'serve',
+    configureServer(server) {
+      if (process.env.CLEO_LOCAL_PREFABS === '0' || process.env.VITEST) return
+      const child = spawn(process.execPath, [path.join(ENGINE_ROOT, 'tools', 'ensurePrefabs.mjs')], { cwd: ENGINE_ROOT, stdio: 'inherit' })
+      child.on('error', e => server.config.logger.warn(`[prefabs] ${e.message}`))
+      server.httpServer?.once('close', () => { if (child.exitCode === null) child.kill() })
+    },
   }
 }
 
@@ -81,7 +105,7 @@ export default mergeConfig(engineConfig, defineConfig({
   // glslRaw() comes from the shared engine config; react() and nagaAssets() are the editor-only pair.
   // Cross-origin isolated (see crossOriginIsolation): the physics worker's replies go through shared memory.
   // agentBridgeDiscovery() is dev-only: it lets the page find a running Cleo MCP server (applications/mcp).
-  plugins: [crossOriginIsolationPlugin(), react(), nagaAssetsPlugin('/'), agentBridgeDiscoveryPlugin(), withoutLocalExamples(), playPageSplash()],
+  plugins: [crossOriginIsolationPlugin(), react(), nagaAssetsPlugin('/'), agentBridgeDiscoveryPlugin(), withoutLocalExamples(), localPrefabs(), playPageSplash()],
 
   worker: {
     // Both project workers are ES modules (see workers/*Client.ts, which pass { type: 'module' }); this

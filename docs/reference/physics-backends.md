@@ -53,7 +53,10 @@ is given and starts from it.
   keeps it built in the world, disabled, so adding it again costs nothing: what the foliage collider pool does.
 - A world clear (a scene change) keeps every body's last state; one added again is made afresh.
 - `physics.addJoint(a, b, { kind: 'fixed' | 'ball' | 'hinge' | 'coneTwist', ... })` joins two bodies in the
-  world and returns the joint for `physics.removeJoint`.
+  world and returns the joint for `physics.removeJoint` (what a ragdoll is built of).
+- `physics.attachJoint(new PhysicsJoint(spec), a, b)` joins `a` to `b`, or to the world when `b` is null, with
+  one of the [general joints](#general-joints), which follows its bodies through the world, reads back and can
+  break.
 
 `RigidBody` (a Collider node's, or `node.setBody`) and `Trigger` (a Trigger node's, or `node.setTrigger`) are engine bodies, and so are terrain
 heightfields, foliage and tilemap colliders, ragdoll bones and `physics.addGroundPlane()`. What changed for
@@ -117,7 +120,7 @@ see [Physics threading](physics-threading.md)). `physics.executor` reads `'inlin
 ## Status
 
 The layer was moved in by stages. Every stage kept the golden traces passing unchanged
-(`tests/physicsGoldenTrace.test.ts`, `tests/physicsGoldenB.test.ts`) and the worker equal to the main thread
+(`tests/physicsGoldenTrace.test.ts`, `examples/dungeon/tests/physicsGoldenB.test.ts`) and the worker equal to the main thread
 bit for bit.
 
 | Stage | State |
@@ -173,6 +176,63 @@ reverses, brakes, steers, holds on a slope with the hand brake, goes with its ch
 the physics worker (vehicles copy like joints; each frame's input goes with the step, and each step's
 wheel states come back with the bodies). It also checks that the backends ride within 1 cm of each other,
 reach speeds within 25% of each other, and stop within 15% of each other's distance.
+
+### Physical wheels
+
+A description with `wheelBodies` and `wheelJoints` (both: one body and one joint per wheel, in its wheels'
+order) has physical wheels: the backend builds no vehicle of its own, but `pal/vehicle/jointedVehicle.ts`, the same
+on all three, through the `PhysicsWorld` interface only. The engine's `Vehicle` makes the bodies (a sphere of each
+wheel's radius, its friction combined as the larger: `BodyDesc.frictionCombine: 'max'`) and their joints (six-axis:
+X the axle, free; Y the suspension, limited to its travel, its position motor the spring, sized for the mass that
+corner of the chassis carries; the swing about Y held at an offset: the steering). Every substep, before the solve,
+it reads each joint (spin, compression), runs the gearbox and engine from the driven wheels' spin (`gearbox.ts`,
+shared with the Bullet ports), applies the drive torque to each driven wheel (not reacted on the chassis, as a virtual
+wheel's is not), holds each brake as the axle's velocity motor at 0 within its torque, steers (the held offset,
+moving at 5 rad/s), lifts and pulls with the anti-roll bars and holds the chassis up (lean, pitch/roll limit); after
+the solve it finds each wheel's ground among its contacts and writes the same state rows as the virtual vehicles.
+A braked vehicle that has nearly stopped is held where it stands by an impulse at each braked contact, as the virtual
+wheels' brakes are: between a heavy chassis and light wheels cannon's solver (no warm start) leaves the chain
+unconverged, and a car on its hand brake crept down a slope at 0.24 m/s.
+
+Rapier turns a body at most π/4 a step (47 rad/s at 60 Hz, ~60 km/h on a 35 cm wheel): while a body in a general
+joint spins faster, its world's step is cut into up to four Rapier steps. Cylinders made wheels pull to one side at
+speed on Rapier and Jolt (their contacts with the ground are not even across their width), so wheels are spheres.
+In the worker the bodies and joints copy as any others; the vehicle copy carries the wheels' slots and joint ids.
+`tests/vehicleJointed.test.ts` (every backend, inline and worker) and the presets' "on physical wheels" cases hold it.
+
+## General joints
+
+`JointDescV2` (`pal/types.ts`) adds the joints a game builds with, next to the four originals a ragdoll is built
+of (which keep their exact path, bit for bit):
+
+- `sixDof`: two frames (`frameA` in A, `frameB` in B, each from its node origin; X the main axis, Y the second) and
+  six axes — X, Y, Z sliding in B's frame, then the twist about A's X and the swing about B's Y and Z (swing · twist,
+  Jolt's decomposition) — each `locked` (optionally at an `offset` that can move later: a wheel's steering),
+  `free` or `limited` (sliding limits may be soft: a `spring`), with a `motor` (velocity or position, at most
+  `maxForce`) and `friction`. `swing: 'cone'` bounds a limited swing by an ellipse, `'pyramid'` each on its own.
+- `distance`: anchors kept `min`..`max` apart (a rope, a rod), soft with a `spring`.
+
+Both take `b: null` (the static world: Jolt's own fixed body, a fixed colliderless Rapier body made with the world,
+a static cannon body in no world), `breakForce`/`breakTorque`, `collideConnected` and `report`. At runtime:
+`setJointEnabled`, `setJointMotor`, `setJointOffset`, and `readJoint` (`joint/jointState.ts`: flags, each axis's
+position and speed — measured by shared code from the bodies, so every backend reports the same numbers — and the
+force and torque holding it). A spring or position motor that names no `mass` is sized for the mass or inertia its
+axis moves (`joint/jointMass.ts`: a door's about its hinge, not its centre), worked out when the joint is made, so
+the same frequency means the same on every backend.
+
+| | Jolt | Rapier | cannon |
+|---|---|---|---|
+| Built as | `SixDOFConstraint` (a held offset a ±1e-4 limit window; pyramid swing when steering), `DistanceConstraint` | a generic joint, its locked axes masked, per-axis limits and motors through the joint set; a rope for distance; body 1 is B | `CleoJoint` (`cannon/cannonJoints.ts`): rows of cannon's solver, held, bounded, sprung or driven, aimed each substep |
+| Soft limits | native (translation) | a position motor pulling back past the bound, switched each substep | SPOOK rows |
+| Cone limit | an ellipse | each swing on its own; the twist is its rotation's X part (`coneLimit: 'approximate'`) | an ellipse |
+| Turn on and off | `SetEnabled` | the joint made again | the rows switched |
+| Loads, breaking | its lambdas, motors aside (`jointForces: 'native'`) | estimated from each body's momentum, gravity, applied forces, contact impulses and the other joints on it, leaf joints first, smoothed (`'estimated'`) | its rows' impulses (`'native'`) |
+
+A joint breaks when its load passes a threshold: the backend stops it pulling and `readJoint` says so (latched).
+In the worker, joints copy as records, what changes on them later (motors, offsets, on or off, broken) as rows of
+`joint/jointCopy.ts`, and each step's loads and broken flags come back. `tests/pal/joints.test.ts` holds every
+backend to the same behaviour (limits, springs' periods, motors, friction, breaking, the worker's copy bit for bit
+on cannon) and `jointsFeel` to the same numbers.
 
 ## Joint drives
 

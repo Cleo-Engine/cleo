@@ -18,8 +18,8 @@ export const WRITE_POSE = 1, WRITE_VEL = 2, WRITE_ANGVEL = 4, WRITE_FORCE = 8, W
 /** A moving body in the replica's report: [slot, px py pz qx qy qz qw vx vy vz wx wy wz sleeping]. */
 export const BODY_ROW = 15;
 
-/** A joint record whose bodies are named by slot. */
-export type SlottedJointRecord<J extends DescribedJointRecord> = Omit<J, 'a' | 'b'> & { a: number; b: number };
+/** A joint record whose bodies are named by slot (B null: to the world). */
+export type SlottedJointRecord<J extends DescribedJointRecord> = Omit<J, 'a' | 'b'> & { a: number; b: number | null };
 
 /** Membership changes, applied in order: joint removals, body removals, body adds, configs, joint adds. */
 export type CopyOp<J extends DescribedJointRecord = DescribedJointRecord> =
@@ -40,4 +40,6 @@ export interface DescribedChanges<J extends DescribedJointRecord = DescribedJoin
     vehicles?: VehicleChanges;
     /** Every joint drive and body pin, while there are any (after the joints). */
     drives?: DriveChanges;
+    /** What changed on general joints since they were sent (joint/jointCopy.ts JointMirror rows), after the joints. */
+    joints?: Float64Array;
 }

@@ -41,18 +41,26 @@ export interface GizmoModeControlsProps {
   space: GizmoSpace;
   onMode: (mode: GizmoMode) => void;
   onSpace: (space: GizmoSpace) => void;
+  /**
+   * Modes the selection refuses, each with the reason its greyed-out button shows (a 2D view's tilemap neither turns
+   * nor scales). The gizmo shows Move meanwhile, and so does the strip; the chosen mode comes back with a selection
+   * that allows it.
+   */
+  blocked?: Partial<Record<GizmoMode, string>>;
 }
 
-export function GizmoModeControls({ mode, space, onMode, onSpace }: GizmoModeControlsProps) {
+export function GizmoModeControls({ mode, space, onMode, onSpace, blocked }: GizmoModeControlsProps) {
+  const title = (m: GizmoMode, label: string) => blocked?.[m] ? `${label}: ${blocked[m]}` : label;
+  const shown: GizmoMode = blocked?.[mode] ? 'position' : mode;
   return <>
     <SegmentedControl<GizmoMode>
       joined size='sm'
       options={[
         { value: 'position', label: <MoveIcon />, title: 'Move (W)' },
-        { value: 'rotation', label: <RotateIcon />, title: 'Rotate (E)' },
-        { value: 'scale', label: <ScaleIcon />, title: 'Scale (R)' },
+        { value: 'rotation', label: <RotateIcon />, title: title('rotation', 'Rotate (E)'), disabled: !!blocked?.rotation },
+        { value: 'scale', label: <ScaleIcon />, title: title('scale', 'Scale (R)'), disabled: !!blocked?.scale },
       ]}
-      value={mode}
+      value={shown}
       onChange={onMode} />
     {/* Scale has no world frame to offer — scaling a rotated node along a world axis is a shear, which no
         TRS transform can hold — so the toggle greys out rather than lying. The stored preference is
@@ -60,10 +68,10 @@ export function GizmoModeControls({ mode, space, onMode, onSpace }: GizmoModeCon
     <SegmentedControl<GizmoSpace>
       joined size='sm'
       options={[
-        { value: 'world', label: <WorldIcon />, title: 'World axes (X)', disabled: mode === 'scale' },
-        { value: 'local', label: <LocalIcon />, title: "The node's own axes (X)", disabled: mode === 'scale' },
+        { value: 'world', label: <WorldIcon />, title: 'World axes (X)', disabled: shown === 'scale' },
+        { value: 'local', label: <LocalIcon />, title: "The node's own axes (X)", disabled: shown === 'scale' },
       ]}
-      value={effectiveGizmoSpace(mode, space)}
+      value={effectiveGizmoSpace(shown, space)}
       onChange={onSpace} />
   </>;
 }

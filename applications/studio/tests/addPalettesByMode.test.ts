@@ -23,3 +23,18 @@ describe('the Add palettes follow the mode', () => {
     expect(DOCK()).toMatch(/case 'landscape':\s+case 'tilemap':\s+hide\('uiAdd', 'scripts'\);/)
   })
 })
+
+// What counts as the person adding something, for the palettes' Recent (sceneInspector/addPrefs.ts).
+const SRC = (...path: string[]) => readFileSync(join(__dirname, '..', 'src', 'features', ...path), 'utf8')
+
+describe('the Add palettes remember what the person adds', () => {
+  it('from a palette, an Add menu, a drop on the tree or the viewport, or the command palette', () => {
+    for (const path of [['sceneInspector', 'AddNew.tsx'], ['sceneInspector', 'useSceneNodeActions.tsx'],
+                        ['sceneInspector', 'SceneInspector.tsx'], ['EngineViewport.tsx'], ['MenuBar.tsx']])
+      expect(SRC(...path), path.join('/')).toMatch(/noteAdded\(item\.id\)/)
+  })
+
+  it('but not what the agent adds', () => {
+    expect(SRC('agentBridge', 'sceneEdit.ts')).not.toMatch(/noteAdded/)
+  })
+})

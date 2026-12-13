@@ -200,8 +200,10 @@ export class BVH {
     /**
      * Casts a ray (in this BVH's local space) and returns the nearest triangle hit, or `null`.
      * `direction` need not be normalized; `t` is returned in units of `direction`'s length.
+     * `accept`, when given, is asked about each triangle the ray crosses (by its original number): one it
+     * refuses is passed through, so the hit is the nearest triangle it accepts.
      */
-    public raycast(origin: vec3, direction: vec3): BVHHit | null {
+    public raycast(origin: vec3, direction: vec3, accept?: (triangle: number) => boolean): BVHHit | null {
         if (this._nodes.length === 0) return null;
 
         let closest = Infinity;
@@ -217,7 +219,7 @@ export class BVH {
                     const tri = this._order[node.start + i];
                     this._triangleVerts(tri);
                     const t = rayTriangleIntersection(origin, direction, _v0, _v1, _v2);
-                    if (t !== null && t < closest) { closest = t; hitTri = tri; }
+                    if (t !== null && t < closest && (!accept || accept(tri))) { closest = t; hitTri = tri; }
                 }
             } else {
                 stack.push(node.left, node.right);

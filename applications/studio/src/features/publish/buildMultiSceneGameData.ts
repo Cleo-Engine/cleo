@@ -1,6 +1,6 @@
 import { Scene, TextureManager, AudioManager, GiBakeRegistry, FEATURES, featureApiNames } from 'cleo'
-import type { RenderSettings, InputMap } from 'cleo'
-import { isDefaultInputMap } from 'cleo'
+import type { RenderSettings, InputMap, AudioProjectSettings } from 'cleo'
+import { isDefaultInputMap, isDefaultAudioProjectSettings, parseSurface, surfaceSampleIds } from 'cleo'
 import { projectSettingsConfig, excludedScenesOf, splashOf, splashScreenSpec, splashTextureIds } from '../options/projectSettings'
 import type { ProjectSettings } from '../options/projectSettings'
 import { buildGameData, bakeTemplates, attachScriptModules, injectSaveFields } from './buildGameData'
@@ -24,6 +24,8 @@ import { deepClone } from '@cleo/app-kit/utils/deepClone'
 import { sharedAnimationData } from './sharedAnimations'
 import { buildFieldAssetTable, collectAssetTableTextureIds } from '../../utils/fieldAssets'
 import { collectTextureIds } from '../../utils/nodeSubtree'
+import { expandStoredScene } from '../../utils/storedScenes'
+import { faceTextureIds, runtimeFaces } from '../../utils/faces'
 
 // game.json v2: a multi-scene published game. The entry (main) scene runs first; scripts call
 // Game.loadScene(name|id) to switch at runtime. Textures are serialized ONCE at the top level (they are
@@ -48,6 +50,8 @@ export interface MultiSceneSources {
   input?: InputMap
   /** Engine runtime + publish-window options; merged into `config` (see options/projectSettings). */
   projectSettings?: ProjectSettings
+  /** The project's audio settings (the mixer, the spatial budget): `config.audio.mixer/spatial`, when not the defaults. */
+  audio?: AudioProjectSettings
   /** The OPEN scene's live dimension. Its meta can be one save behind, and the live value is the truth. */
   liveDimension?: '2D' | '3D'
   /**
@@ -106,6 +110,8 @@ export async function buildMultiSceneGameData(src: MultiSceneSources): Promise<a
     const data = await loadSceneData(meta.id)
     if (!data) continue
     const clone = deepClone({ scene: data.scene, ui: data.ui })
+    // The copies it keeps as links, rebuilt from the current templates.
+    const rebuiltCopies = expandStoredScene(clone, { templates: src.libs.templates, materials: src.libs.materials })
     // A scene never opened in this build still carries its UI as the legacy blob; without this it
     // publishes and runs with no HUD.
     migrateLegacyUI(clone.scene, clone.ui)
@@ -115,7 +121,7 @@ export async function buildMultiSceneGameData(src: MultiSceneSources): Promise<a
     extractNodeState(clone.scene, maps)
     const tmp = new Scene()
     tmp.parse({ scene: clone.scene, textures: [] }, true) // useCache: textures already live in TextureManager
-    resyncScene(tmp, maps, src.libs, data.assetHashes, data.assetHashVersion)
+    resyncScene(tmp, maps, src.libs, data.assetHashes, data.assetHashVersion, rebuiltCopies)
     const gd = await buildGameData({
       scene: tmp,
       scripts: maps.scripts,
@@ -210,6 +216,8 @@ export async function buildMultiSceneGameData(src: MultiSceneSources): Promise<a
   const assets = buildFieldAssetTable([...Object.values(scenes).map(e => e.scene), ...templates.map((t: any) => t.node)],
     { materials: src.libs.materials, tilesets: (src.libs as any).tilesets })
   collectAssetTableTextureIds(assets, wanted, collectTextureIds)
+  // The faces' wrinkle maps: a face is not a node, so the walks above cannot see them.
+  for (const f of src.libs.faces ?? []) for (const id of faceTextureIds(f)) wanted.add(id)
   // The colour-grading LUT is referenced by RenderSettings, not by any node, so the walks above
   // cannot see it. Without this the build ships a LUT id with no bytes behind it and the published
   // game runs ungraded, with nothing to say why.
@@ -236,6 +244,10 @@ export async function buildMultiSceneGameData(src: MultiSceneSources): Promise<a
   const wantedSounds = new Set<string>()
   for (const entry of Object.values(scenes)) collectPublishedSoundIds(entry.scene, wantedSounds)
   for (const t of templates) collectPublishedSoundIds((t as any).node, wantedSounds)
+  // Every sound surface ships (they are small, and a script may name one), with the samples its footsteps and
+  // impacts play.
+  const surfaces = (src.libs.surfaces ?? []).map(s => parseSurface(s)).filter(s => !!s)
+  for (const s of surfaces) for (const id of surfaceSampleIds(s!)) wantedSounds.add(id)
 
   let soundBytes: any[] = []
   try {
@@ -279,6 +291,17 @@ export async function buildMultiSceneGameData(src: MultiSceneSources): Promise<a
   // A game without the Input feature takes no input: it ships no input map, and the player binds none.
   if (src.input && !isDefaultInputMap(src.input) && rules.enabled.has('input')) config.input = src.input
   if (src.projectSettings) Object.assign(config, projectSettingsConfig(src.projectSettings))
+  // The mixer and the spatial budget. Absent, the player configures the defaults: the four built-in buses at unity.
+  if (src.audio && !isDefaultAudioProjectSettings(src.audio)) {
+    config.audio = { ...(config.audio ?? {}), mixer: src.audio.mixer, spatial: src.audio.spatial, environment: src.audio.environment, captions: src.audio.captions }
+  }
+  // The sound surfaces and the default, whenever there are any: the player configures its surface library from them.
+  if (surfaces.length) {
+    config.audio = { ...(config.audio ?? {}), surfaces, defaultSurface: src.audio?.defaultSurface ?? null }
+  }
+  // Every face, whenever there are any (they are small, and Face nodes, models and skeletons name them by id): the
+  // player fills its face library from them. Each pose binding carries the bones of the pose it names, as Studio runs it.
+  if (src.libs.faces?.length) config.faces = runtimeFaces(src.libs.faces, src.libs.poseAssets ?? [])
   // The features the game was built with, for the player (and the shaders publish picks: see publishClient).
   config.features = [...rules.enabled].sort()
   // The script names of the features it goes without (each a chunk the player does not load), with the feature's

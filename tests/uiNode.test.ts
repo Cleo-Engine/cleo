@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import './helpers/features';
 import { CleoEngine } from '../src/core/engine';
 import { Scene } from '../src/core/scene/scene';
@@ -7,11 +7,12 @@ import { Node } from '../src/core/scene/nodes/node';
 import { CameraNode } from '../src/core/scene/nodes/cameraNode';
 import { UINode } from '../src/core/scene/nodes/ui/uiNode';
 import { UIRootNode } from '../src/core/scene/nodes/ui/uiRoot';
-import { UIPanelNode, UIStackNode, UISpacerNode } from '../src/core/scene/nodes/ui/uiContainers';
+import { UIPanelNode, UIStackNode, UISpacerNode, UIGridNode, UIScrollNode, UIListNode } from '../src/core/scene/nodes/ui/uiContainers';
 import { UITextNode, UIImageNode } from '../src/core/scene/nodes/ui/uiContent';
 import { UIButtonNode, UIProgressBarNode, UISliderNode, UIToggleNode, UITextInputNode } from '../src/core/scene/nodes/ui/uiWidgets';
 import { parseNodeJson } from '../src/core/scene/nodes/parseNodeJson';
 import { isUINodeType } from '../src/core/scene/nodes/nodeType';
+import { Logger } from '../src/core/logger';
 
 // Every UI type, with a mutation that must survive a serialize/parse round trip.
 const TYPES: { make: () => UINode, type: string, mutate?: (n: any) => void, check?: (n: any) => void }[] = [
@@ -29,8 +30,18 @@ const TYPES: { make: () => UINode, type: string, mutate?: (n: any) => void, chec
       mutate: n => { n.label = 'Start'; n.disabled = true; },
       check: n => { expect(n.label).toBe('Start'); expect(n.disabled).toBe(true); } },
     { make: () => new UIStackNode('stack'), type: 'uiStack',
-      mutate: n => { n.direction = 'row'; n.gap = 12; n.justify = 'spaceBetween'; },
-      check: n => { expect(n.direction).toBe('row'); expect(n.gap).toBe(12); expect(n.justify).toBe('spaceBetween'); } },
+      mutate: n => { n.direction = 'row'; n.gap = 12; n.justify = 'spaceBetween'; n.wrap = true; n.grow = 2; n.margin = [1, 2, 3, 4]; n.alignSelf = 'center'; },
+      check: n => { expect(n.direction).toBe('row'); expect(n.gap).toBe(12); expect(n.justify).toBe('spaceBetween'); expect(n.wrap).toBe(true);
+          expect(n.grow).toBe(2); expect(n.margin).toEqual([1, 2, 3, 4]); expect(n.alignSelf).toBe('center'); } },
+    { make: () => new UIGridNode('inventory'), type: 'uiGrid',
+      mutate: n => { n.columns = 4; n.cellSize = [64, 64]; n.spacing = [4, 6]; n.minSize = [10, 0]; },
+      check: n => { expect(n.columns).toBe(4); expect(n.cellSize).toEqual([64, 64]); expect(n.spacing).toEqual([4, 6]); expect(n.minSize).toEqual([10, 0]); } },
+    { make: () => new UIListNode('saves'), type: 'uiList',
+      mutate: n => { n.itemTemplate = 'Save Slot'; n.gap = 6; n.direction = 'row'; },
+      check: n => { expect(n.itemTemplate).toBe('Save Slot'); expect(n.gap).toBe(6); expect(n.direction).toBe('row'); } },
+    { make: () => new UIScrollNode('list'), type: 'uiScroll',
+      mutate: n => { n.horizontal = true; n.vertical = false; n.ignoreLayout = true; },
+      check: n => { expect(n.horizontal).toBe(true); expect(n.vertical).toBe(false); expect(n.ignoreLayout).toBe(true); } },
     { make: () => new UISpacerNode('gap'), type: 'uiSpacer',
       mutate: n => { n.flex = 3; }, check: n => expect(n.flex).toBe(3) },
     { make: () => new UIProgressBarNode('hp'), type: 'uiProgressBar',
@@ -122,6 +133,32 @@ describe('UI node serialization', () => {
         expect(restored.children[0]).toBeInstanceOf(UIStackNode);
         expect(restored.children[0].children[0]).toBeInstanceOf(UITextNode);
         expect(restored.children[0].children[1]).toBeInstanceOf(UIProgressBarNode);
+    });
+});
+
+describe('UI default fills', () => {
+    it('starts a Column, Row and Spacer transparent, and a Panel with its wash', () => {
+        expect(new UIStackNode('col', 'column').tint).toEqual([0, 0, 0, 0]);
+        expect(new UIStackNode('row', 'row').tint).toEqual([0, 0, 0, 0]);
+        expect(new UISpacerNode('gap').tint).toEqual([0, 0, 0, 0]);
+        expect(new UIPanelNode('p').tint).toEqual([0, 0, 0, 0.4]);
+    });
+
+    it('keeps a stack tint a scene stored', async () => {
+        const stack = new UIStackNode('col');
+        stack.tint = [1, 1, 1, 1];
+        const holder = new Node('holder');
+        parseNodeJson(holder, JSON.parse(JSON.stringify(await stack.serialize())));
+        expect((holder.children[0] as UIStackNode).tint).toEqual([1, 1, 1, 1]);
+    });
+
+    it('loads a ui block with no tint as the class default, not white', async () => {
+        const holder = new Node('holder');
+        const panel = new UIPanelNode('p');
+        const json = JSON.parse(JSON.stringify(await panel.serialize()));
+        delete json.ui.tint;
+        parseNodeJson(holder, json);
+        expect((holder.children[0] as UIPanelNode).tint).toEqual([0, 0, 0, 0.4]);
     });
 });
 
@@ -365,6 +402,88 @@ describe('the UI layout pass', () => {
         // Dormant: not resolved, so the version cannot have moved.
         expect(panel.layoutVersion).toBe(before);
     });
+
+    it('drops a despawned child from the children it draws, and brings it back on spawn', () => {
+        const root = new UIRootNode('UI');
+        const menu = new UIPanelNode('menu');
+        const banner = new UITextNode('banner');
+        root.addChild(menu);
+        root.addChild(banner);
+        scene.addNode(root);
+        solve();
+        expect(root.uiChildren).toEqual([menu, banner]);
+
+        menu.despawn();
+        expect(root.uiChildren).toEqual([banner]);
+
+        menu.spawn();
+        expect(root.uiChildren).toEqual([menu, banner]);
+    });
+
+    it('solves a Canvas nested in a panel once, filling the panel in its scale', () => {
+        scene.setUIViewport(960, 540, 1);
+        const root = new UIRootNode('UI');
+        root.referenceResolution = [1920, 1080];
+        const panel = new UIPanelNode('frame');
+        panel.setRect(100, 50, 400, 300);
+        const nested = new UIRootNode('inner');
+        const label = new UITextNode('label');
+        label.setRect(10, 20, 80, 30);
+        nested.addChild(label);
+        panel.addChild(nested);
+        root.addChild(panel);
+        scene.addNode(root);
+        solve();
+
+        expect(root.isTopLevelRoot).toBe(true);
+        expect(nested.isTopLevelRoot).toBe(false);
+        expect(nested.rect).toEqual({ x: 100, y: 50, width: 400, height: 300 });
+        expect(nested.localRect).toEqual({ x: 0, y: 0, width: 400, height: 300 });
+        expect(nested.scaleFactor).toBeCloseTo(0.5, 10);
+        expect(label.rect).toEqual({ x: 110, y: 70, width: 80, height: 30 });
+        expect(label.screenRect).toEqual({ x: 55, y: 35, width: 40, height: 15 });
+
+        // Solved once per frame: a second solve used to drag the rect to the viewport and back, so the
+        // version moved every frame and the DOM re-synced the whole subtree.
+        const settled = [nested.layoutVersion, label.layoutVersion];
+        solve();
+        solve();
+        expect([nested.layoutVersion, label.layoutVersion]).toEqual(settled);
+    });
+
+    it('inherits visibility into a nested Canvas', () => {
+        const root = new UIRootNode('UI');
+        const panel = new UIPanelNode('frame');
+        const nested = new UIRootNode('inner');
+        panel.addChild(nested);
+        root.addChild(panel);
+        scene.addNode(root);
+        panel.visible = false;
+        solve();
+        expect(nested.resolvedVisible).toBe(false);
+    });
+
+    it('leaves a world-space root under a panel to the scene pass, and out of the panel\'s children', () => {
+        const cameraNode = new CameraNode('cam', new Camera({ type: 'perspective', fov: 90, near: 0.1, far: 100 }));
+        cameraNode.active = true;
+        scene.addNode(cameraNode);
+
+        const root = new UIRootNode('UI');
+        const panel = new UIPanelNode('frame');
+        const world = new UIRootNode('plate', 'world');
+        world.setPosition([0, 0, 10]);
+        panel.addChild(world);
+        root.addChild(panel);
+        scene.addNode(root);
+        solve();
+
+        expect(world.isTopLevelRoot).toBe(true);
+        expect(panel.uiChildren).not.toContain(world);
+        // Projected, not laid out as a 100x100 box in the panel.
+        expect(world.rect).toEqual({ x: 0, y: 0, width: 200, height: 60 });
+        expect(world.onScreen).toBe(true);
+        expect(world.origin.x).toBeGreaterThan(0);
+    });
 });
 
 describe('UI widget behaviour', () => {
@@ -378,6 +497,38 @@ describe('UI widget behaviour', () => {
         button.disabled = true;
         button.press();
         expect(fired).toBe(1);
+    });
+
+    it('logs a handler another script assigned when it throws, instead of throwing out of the click', async () => {
+        const error = vi.spyOn(Logger, 'error').mockImplementation(() => {});
+        try {
+            const button = new UIButtonNode('Resume');
+            button.onPress = () => { throw new Error('boom'); };
+            expect(() => button.press()).not.toThrow();
+            expect(error).toHaveBeenCalledTimes(1);
+            expect(String(error.mock.calls[0][0])).toContain('Error in onPress for node Resume: Error: boom');
+            expect(error.mock.calls[0][1]).toBe('Script');
+
+            const toggle = new UIToggleNode('Mute');
+            toggle.onValueChanged = async () => { throw new Error('later'); };
+            toggle.toggle();
+            await Promise.resolve();
+            await Promise.resolve();
+            expect(error).toHaveBeenCalledTimes(2);
+            expect(String(error.mock.calls[1][0])).toContain('Error in onValueChanged for node Mute');
+
+            const input = new UITextInputNode('Name');
+            input.onSubmit = () => { throw new Error('submit'); };
+            expect(() => input.submit()).not.toThrow();
+            const slider = new UISliderNode('Volume');
+            slider.onValueChanged = () => { throw new Error('slide'); };
+            expect(() => slider.setValueFromFraction(1)).not.toThrow();
+            input.onValueChanged = () => { throw new Error('type'); };
+            expect(() => input.setValueFromInput('Ada')).not.toThrow();
+            expect(error).toHaveBeenCalledTimes(5);
+        } finally {
+            error.mockRestore();
+        }
     });
 
     it('a slider quantizes to its step and clamps to its range', () => {
@@ -483,6 +634,8 @@ describe('every authored setter marks the node dirty', () => {
         if (Array.isArray(current)) return current.map((v: any) => (typeof v === 'number' ? v + 0.25 : v));
         return 'x'; // null / undefined — covers uiTargetId and textureId
     };
+    /** Setters whose value is neither of those: a Text's key parameters are a record. */
+    const SAMPLES: Record<string, unknown> = { textParams: { count: 1 } };
 
     /** Accessors with a setter, declared anywhere between the concrete class and UINode (inclusive). */
     const settableProps = (node: UINode): string[] => {
@@ -503,7 +656,7 @@ describe('every authored setter marks the node dirty', () => {
                 // A fresh node per property, so one setter's clamping cannot mask the next one.
                 const node = spec.make() as any;
                 const before = node.revision;
-                node[prop] = differentFrom(node[prop]);
+                node[prop] = prop in SAMPLES ? SAMPLES[prop] : differentFrom(node[prop]);
                 if (node.revision === before) missed.push(prop);
             }
             expect(missed).toEqual([]);
@@ -537,5 +690,103 @@ describe('resolved geometry marks a node dirty', () => {
         cameraNode.setPosition([5, 0, 0]);
         scene.update(1 / 60, 0, false);
         expect(root.layoutVersion).toBeGreaterThan(settled);
+    });
+
+    it('bumps layoutVersion on a flat world root that only turned', () => {
+        const scene = new Scene();
+        scene.setUIViewport(1920, 1080, 1);
+        scene.start();
+        const cameraNode = new CameraNode('cam', new Camera({ type: 'perspective', fov: 90, near: 0.1, far: 500 }));
+        cameraNode.active = true;
+        scene.addNode(cameraNode);
+
+        const root = new UIRootNode('poster', 'world');
+        root.billboard = false;
+        root.setPosition([0, 0, 20]);
+        scene.addNode(root);
+        scene.update(1 / 60, 0, false);
+        expect(root.planeMatrix).not.toBeNull();
+        const settled = root.layoutVersion;
+        scene.update(1 / 60, 0, false);
+        expect(root.layoutVersion).toBe(settled);
+
+        // Turning about its own pivot moves neither the origin nor the scale, only the plane.
+        root.setRotation([0, 20, 0]);
+        scene.update(1 / 60, 0, false);
+        expect(root.layoutVersion).toBeGreaterThan(settled);
+    });
+});
+
+describe('onScreen follows the viewport', () => {
+    let scene: Scene;
+    let cameraNode: CameraNode;
+    beforeEach(() => {
+        scene = new Scene();
+        scene.setUIViewport(1920, 1080, 1);
+        scene.start();
+        cameraNode = new CameraNode('cam', new Camera({ type: 'perspective', fov: 90, near: 0.1, far: 500 }));
+        cameraNode.active = true;
+        scene.addNode(cameraNode);
+    });
+    const solve = () => scene.update(1 / 60, 0, false);
+
+    it('is false for a world label projected past the edge of the viewport', () => {
+        const root = new UIRootNode('plate', 'world');
+        root.setPosition([0, 0, 10]);
+        scene.addNode(root);
+        solve();
+        expect(root.onScreen).toBe(true);
+
+        // In front of the camera, but far to the side.
+        root.setPosition([200, 0, 10]);
+        solve();
+        expect(root.onScreen).toBe(false);
+    });
+
+    it('stays true for a clamped marker, which is pinned inside the viewport', () => {
+        const root = new UIRootNode('marker', 'world');
+        root.clampToScreen = true;
+        root.setPosition([200, 0, 10]);
+        scene.addNode(root);
+        solve();
+        expect(root.onScreen).toBe(true);
+        expect(root.offscreen).toBe(true);
+    });
+
+    it('is false for a flat world panel whose whole quad is off to the side', () => {
+        const root = new UIRootNode('poster', 'world');
+        root.billboard = false;
+        root.setPosition([0, 0, 10]);
+        scene.addNode(root);
+        solve();
+        expect(root.onScreen).toBe(true);
+
+        root.setPosition([200, 0, 10]);
+        solve();
+        expect(root.onScreen).toBe(false);
+    });
+
+    it('is false for a screen root while its host has no size', () => {
+        const root = new UIRootNode('UI');
+        scene.addNode(root);
+        scene.setUIViewport(0, 0, 1);
+        solve();
+        expect(root.onScreen).toBe(false);
+        scene.setUIViewport(1280, 720, 1);
+        solve();
+        expect(root.onScreen).toBe(true);
+    });
+});
+
+describe('pointer state', () => {
+    it('starts off, is reported by the DOM layer, and is never saved', async () => {
+        const button = new UIButtonNode('Play');
+        expect(button.hovered).toBe(false);
+        expect(button.held).toBe(false);
+        button.setPointerState(true, true);
+        expect(button.hovered && button.held).toBe(true);
+        const json = JSON.stringify(await button.serialize());
+        expect(json).not.toContain('hovered');
+        expect(json).not.toContain('held');
     });
 });

@@ -50,11 +50,11 @@ export function createNullDecals(): DecalSubsystem {
 
 // --- Smoke-and-fire volumes (feature `fluids`) ---------------------------------------------------------------------
 
-export type FluidSubsystem = Pick<FluidVolumePasses, 'renderFluidVolumes' | 'traceFBO' | 'fluidHistory'>;
+export type FluidSubsystem = Pick<FluidVolumePasses, 'renderFluidVolumes' | 'traceFBO' | 'fluidHistory' | 'visibleVolumes' | 'invalidateBatches'>;
 
 export function createNullFluids(): FluidSubsystem {
     return {
-        renderFluidVolumes() {}, traceFBO: null,
+        renderFluidVolumes() {}, traceFBO: null, visibleVolumes: () => [], invalidateBatches() {},
         // Allocates nothing until first used, which a stand-in never is.
         fluidHistory: new TemporalHistory({ depth: false }),
     };
@@ -62,10 +62,10 @@ export function createNullFluids(): FluidSubsystem {
 
 // --- Water surfaces (feature `water`) ------------------------------------------------------------------------------
 
-export type WaterSubsystem = Pick<WaterPasses, 'renderWater' | 'tilesDrawn'>;
+export type WaterSubsystem = Pick<WaterPasses, 'renderWater' | 'tilesDrawn' | 'underwaterFog'>;
 
 export function createNullWater(): WaterSubsystem {
-    return { renderWater() {}, tilesDrawn: 0 };
+    return { renderWater() {}, tilesDrawn: 0, underwaterFog: null };
 }
 
 // --- Volumetric clouds (feature `volumetricClouds`) ---------------------------------------------------------------
@@ -94,7 +94,8 @@ export type GiSubsystem = Pick<GiSystem,
     'producedThisFrame' | 'enabled' | 'resolutionScale' | 'raysPerFrame' | 'sunThreshold' | 'shadowTexel' |
     'shadowMaxSize' | 'fillDrawsPerFrame' | 'multiBounce' | 'texture' | 'targetWidth' | 'targetHeight' | 'supported' |
     'settled' | 'staleBakes' | 'outdatedBakes' | 'update' | 'resolve' | 'drawProbeOverlay' | 'lightingAt' | 'ambientAt' |
-    'isCaptured' | 'exportBake' | 'describe' | 'releaseAll'>;
+    'isCaptured' | 'exportBake' | 'describe' | 'releaseAll' | 'occlusionTexture' | 'occlusionStatus'
+    | 'bakedLightingTexture' | 'lightInputs' | 'gatherLightmap' | 'cancelLightmapGathers' | 'resolveProbeFace' | 'lightSignature' | 'lightSettled'>;
 
 export function createNullGi(): GiSubsystem {
     const t = GI_TIERS.high;
@@ -106,6 +107,10 @@ export function createNullGi(): GiSubsystem {
         staleBakes: new Set(), outdatedBakes: new Set(),
         update() {}, resolve: () => false, drawProbeOverlay() {}, lightingAt: () => 0, ambientAt: () => 0,
         isCaptured: () => false, exportBake: async () => null, describe: () => [], releaseAll() {},
+        occlusionTexture: null, occlusionStatus: () => null, bakedLightingTexture: null,
+        lightInputs: () => ({ sunDir: null, sunIntensity: 0, skyL0: 0, lightSignature: 0 }),
+        gatherLightmap: () => Promise.reject(new Error('GI is not part of this build')), cancelLightmapGathers: () => {},
+        resolveProbeFace: () => null, lightSignature: () => 0, lightSettled: () => true,
     };
 }
 
@@ -113,13 +118,13 @@ export function createNullGi(): GiSubsystem {
 
 export type FogSubsystem = Pick<VolumetricFogPasses,
     'enabled' | 'tileSize' | 'slices' | 'distance' | 'temporal' | 'localLights' | 'localShadows' | 'frameVolumes' |
-    'render' | 'invalidate' | 'prefetchPipelines'>;
+    'render' | 'invalidate' | 'prefetchPipelines' | 'frameFroxels'>;
 
 /** With VolumetricFogPasses' defaults, so the settings read the same either way. */
 export function createNullFog(): FogSubsystem {
     return {
         enabled: true, tileSize: 16, slices: 64, distance: 128, temporal: true, localLights: true, localShadows: true,
-        frameVolumes: [], render: () => false, invalidate() {}, prefetchPipelines() {},
+        frameVolumes: [], render: () => false, invalidate() {}, prefetchPipelines() {}, frameFroxels: null,
     };
 }
 
@@ -154,7 +159,8 @@ export type FoliageSubsystem = Pick<FoliagePasses,
     'foliageShadowDistance' | 'foliagePrepass' | 'foliageGpuCulling' | 'foliageCullDistance' | 'foliageCellSize' |
     'foliageAdmitPerFrame' | 'foliageDensityFalloff' | 'gpuCullingSupported' | 'weatherHash' | 'snowColor' |
     'ensureFoliageUploaded' | 'preparePreview' | 'updateInteraction' | 'foliagePass' | 'prepareFoliageShadow' |
-    'foliageShadowPass' | 'prepareCapture' | 'drawCapture' | 'cellCullReasons' | 'colourChunks' | 'recordFoliageDraw'>;
+    'foliageShadowPass' | 'prepareCapture' | 'drawCapture' | 'cellCullReasons' | 'colourChunks' | 'recordFoliageDraw' |
+    'hasForwardFoliage' | 'forwardFoliagePass'>;
 
 /** With FoliagePasses' defaults (terrain/foliage.ts FOLIAGE_DENSITY_FALLOFF is 0.75), so the settings read the same. */
 export function createNullFoliage(): FoliageSubsystem {
@@ -165,5 +171,6 @@ export function createNullFoliage(): FoliageSubsystem {
         ensureFoliageUploaded() {}, preparePreview() {}, updateInteraction() {}, foliagePass() {},
         prepareFoliageShadow: () => 0, foliageShadowPass() {}, prepareCapture: () => false, drawCapture: () => 0,
         cellCullReasons: () => null, colourChunks: () => undefined, recordFoliageDraw() {},
+        hasForwardFoliage: () => false, forwardFoliagePass() {},
     };
 }

@@ -12,6 +12,8 @@ import type { MaterialMapSlot } from './types'
 //    texture still shows at 2 m. Without one it keeps the mesh's uv.
 //  - A height map becomes parallax (displacementMap, read from red, white high), its depth a small fraction of
 //    one repeat: relief that reads at a glance without swimming.
+//  - An emissive map glows at its own colour (emissive factor 1, which the map scales); an opacity map is a cutout
+//    mask (read from red, cut at 0.5: a leaf, a grate, a lace curtain).
 
 export type MaterialMapIds = Partial<Record<MaterialMapSlot, string>>
 
@@ -28,6 +30,8 @@ export function materialFromMaps(maps: MaterialMapIds, sizeMetres?: readonly [nu
     // The maps decide: a factor of 1 passes the metalness map through, and with none a surface is not metal.
     metallic: orm || maps.metallic ? 1 : 0,
     roughness: 1,
+    // glTF's rule, as every import: the factors (1 here) scale the maps.
+    factorsScaleMaps: true,
     textures: {
       baseColorTexture: maps.baseColor,
       normalMap: maps.normal,
@@ -35,7 +39,10 @@ export function materialFromMaps(maps: MaterialMapIds, sizeMetres?: readonly [nu
       metallicMap: orm ?? maps.metallic,
       occlusionMap: orm ?? maps.occlusion,
       displacementMap: maps.displacement,
+      emissiveMap: maps.emissive,
+      mask: maps.opacity,
     },
+    ...(maps.emissive ? { emissiveFactor: [1, 1, 1] } : {}),
     ...(maps.displacement ? { displacementScale: reliefDepth(width), depthSpace: 'world' as const, invertHeight: false } : {}),
     ...(width && width > 0 ? { uvProjection: 'box' as const, uvWorldSize: width } : {}),
   })

@@ -30,8 +30,12 @@ export function exportFoliage(doc: FoliageDoc, model: FoliageSummary, files: Fol
     wind,
     collider: model.collider,
     bounds: model.bounds,
+    // `roughness`/`metallic` are the surface's own values. A material with an ORM map carries them in the map
+    // (its glTF factors are 1), so a reader that drops the map at a distance -- Studio's far LOD levels -- needs
+    // them here; `parts` names the mesh parts (glTF nodes) that wear the material.
     materials: model.materials.map(m => ({
-      name: m.name, alphaCutoff: m.alphaCutoff ?? 0, doubleSided: !!m.doubleSided, translucency: m.translucency ?? 0,
+      name: m.name, parts: m.parts, alphaCutoff: m.alphaCutoff ?? 0, doubleSided: !!m.doubleSided, translucency: m.translucency ?? 0,
+      roughness: m.roughness, metallic: m.metallic ?? 0,
     })),
   });
   out.push({ ...json, name: `${stem}.foliage.json` });

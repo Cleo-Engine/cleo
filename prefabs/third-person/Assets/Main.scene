@@ -1,0 +1,607 @@
+{
+  "cleoScene": 2,
+  "dimension": "3D",
+  "refs": {
+    "version": 11,
+    "materialIds": [
+      "68d85f98aae2c84c022aff8473599a10",
+      "353de92b09e54b313d50fd5d2ecbda92",
+      "b7865c2f05ee64971c5ccd421c29ffe5",
+      "c285e0c819fa8094ebb02d01af6b785d",
+      "f00a830e15bf303b72da0c244771d763"
+    ],
+    "modelIds": [],
+    "templateIds": [
+      "9e0d266d05f43cf0e4062bee433e1e57"
+    ],
+    "playerSpawnTemplateIds": [
+      "0f83cfb69e125c43f5619694e88b69ea"
+    ],
+    "terrainMaterialIds": [],
+    "tilesetIds": [],
+    "aiBrainIds": [],
+    "particleSystemIds": [],
+    "sequenceIds": [],
+    "surfaceIds": [],
+    "musicIds": [],
+    "dialogueIds": [],
+    "spriteAnimIds": [],
+    "landscapeGeometryIds": [],
+    "scriptIds": [
+      "ed01d6f73e816e18fd7b649a57efd95a"
+    ],
+    "animationFieldIds": [],
+    "animControllerIds": [],
+    "boneMaskIds": [],
+    "poseAssetIds": [],
+    "textureIds": [
+      "__editor__icon_directionalLight"
+    ],
+    "foliageModelIds": [],
+    "soundSampleIds": [],
+    "audioSourceIds": [],
+    "animationIds": []
+  },
+  "scene": {
+    "id": "de3a0fdb-d845-441c-be73-8769b862bbf6",
+    "name": "root",
+    "type": "node",
+    "position": [0, 0, 0],
+    "rotation": [0, 0, 0],
+    "scale": [1, 1, 1],
+    "children": [
+      {
+        "id": "3aadaefd-7ccf-441b-bc40-fe55d826f5df",
+        "name": "light",
+        "type": "light",
+        "position": [0, 1, 0],
+        "rotation": [100, 25, 0],
+        "scale": [1, 1, 1],
+        "children": [],
+        "variables": {},
+        "spawnOnStart": true,
+        "lightType": "directional",
+        "light": {
+          "unit": "photometric",
+          "color": [1, 1, 1],
+          "intensity": 100000,
+          "angularRadius": 0.00465
+        },
+        "castShadows": true,
+        "bake": true
+      },
+      {
+        "id": "34fcfda2-6757-42e4-8b5c-2dcf6c9217a6",
+        "name": "Floor",
+        "type": "collider",
+        "position": [0, -0.25, 0],
+        "rotation": [0, 0, 0],
+        "scale": [1, 1, 1],
+        "children": [
+          {
+            "id": "104cdd6d-a975-45ff-a3be-acfeecfc6222",
+            "name": "Ground",
+            "type": "model",
+            "position": [0, 0, 0],
+            "rotation": [0, 0, 0],
+            "scale": [40, 0.5, 40],
+            "children": [],
+            "variables": {
+              "__materialId": {
+                "type": "string",
+                "value": "68d85f98aae2c84c022aff8473599a10",
+                "access": "public"
+              }
+            },
+            "spawnOnStart": true,
+            "model": {
+              "geometry": {
+                "$geo": {
+                  "positions": {
+                    "n": [-0.5, -0.5, 0.5, 0.5, -0.5, 0.5, 0.5, 0.5, 0.5, -0.5, 0.5, 0.5, 0.5, -0.5, 0.5, 0.5, -0.5, -0.5, 0.5, 0.5, -0.5, 0.5, 0.5, 0.5, 0.5, -0.5, -0.5, -0.5, -0.5, -0.5, -0.5, 0.5, -0.5, 0.5, 0.5, -0.5, -0.5, -0.5, -0.5, -0.5, -0.5, 0.5, -0.5, 0.5, 0.5, -0.5, 0.5, -0.5, -0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, -0.5, -0.5, 0.5, -0.5, -0.5, -0.5, -0.5, 0.5, -0.5, -0.5, 0.5, -0.5, 0.5, -0.5, -0.5, 0.5]
+                  },
+                  "normals": {
+                    "n": [0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, -1, 0, 0, -1, 0, 0, -1, 0, 0, -1, -1, 0, 0, -1, 0, 0, -1, 0, 0, -1, 0, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, -1, 0, 0, -1, 0, 0, -1, 0, 0, -1, 0]
+                  },
+                  "tangents": {
+                    "n": [1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, -1, 0, 0, -1, 0, 0, -1, 0, 0, -1, -1, 0, 0, -1, 0, 0, -1, 0, 0, -1, 0, 0, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0]
+                  },
+                  "bitangents": {
+                    "n": [0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 0, -1, 0, 0, -1, 0, 0, -1, 0, 0, -1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1]
+                  },
+                  "texCoords": {
+                    "n": [0, 0, 1, 0, 1, 1, 0, 1, 0, 0, 1, 0, 1, 1, 0, 1, 0, 0, 1, 0, 1, 1, 0, 1, 0, 0, 1, 0, 1, 1, 0, 1, 0, 0, 1, 0, 1, 1, 0, 1, 0, 0, 1, 0, 1, 1, 0, 1]
+                  },
+                  "indices": {
+                    "n": [0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7, 8, 9, 10, 8, 10, 11, 12, 13, 14, 12, 14, 15, 16, 17, 18, 16, 18, 19, 20, 21, 22, 20, 22, 23],
+                    "bits": 16
+                  },
+                  "typed": true
+                }
+              },
+              "material": {
+                "type": "pbr",
+                "baseColor": [0.45, 0.47, 0.5],
+                "metallic": 0,
+                "roughness": 0.9,
+                "reflectance": 0.5,
+                "factorsScaleMaps": true,
+                "opacity": 1,
+                "alphaCutoff": 0,
+                "emissiveFactor": [0, 0, 0],
+                "emissiveIntensity": 1,
+                "displacementScale": 0.05,
+                "depthSpace": "world",
+                "invertHeight": false,
+                "clipSilhouette": false,
+                "textures": {},
+                "config": {
+                  "side": "front",
+                  "wireframe": false,
+                  "transparent": false,
+                  "castShadow": true,
+                  "probeable": true
+                }
+              }
+            },
+            "animationMappings": null,
+            "stateMachine": null,
+            "ragdoll": null
+          }
+        ],
+        "variables": {},
+        "spawnOnStart": true,
+        "collider": {
+          "mass": 0,
+          "linearDamping": 0.25,
+          "angularDamping": 0.25,
+          "linearConstraints": [1, 1, 1],
+          "angularConstraints": [1, 1, 1],
+          "friction": 0.3,
+          "restitution": 0,
+          "simulatePhysics": true,
+          "groundProbeDistance": 0,
+          "motionSmoothing": 0,
+          "simulationMode": "project",
+          "simulationRange": 0,
+          "canSleep": false,
+          "layer": 1,
+          "mask": -1,
+          "shapes": [
+            {
+              "type": "box",
+              "width": 40,
+              "height": 0.5,
+              "depth": 40,
+              "offset": [0, 0, 0],
+              "rotation": [0, 0, 0]
+            }
+          ]
+        }
+      },
+      {
+        "id": "3648d3a1-d9f5-4628-aba8-0d44db005c39",
+        "name": "Step",
+        "type": "collider",
+        "position": [4, 0.15000000596046448, 6],
+        "rotation": [0, 0, 0],
+        "scale": [1, 1, 1],
+        "children": [
+          {
+            "id": "9a69d777-0723-412c-aa50-773c64158470",
+            "name": "Block",
+            "type": "model",
+            "position": [0, 0, 0],
+            "rotation": [0, 0, 0],
+            "scale": [3, 0.30000001192092896, 3],
+            "children": [],
+            "variables": {
+              "__materialId": {
+                "type": "string",
+                "value": "353de92b09e54b313d50fd5d2ecbda92",
+                "access": "public"
+              }
+            },
+            "spawnOnStart": true,
+            "model": {
+              "geometry": {
+                "$geo": {
+                  "positions": {
+                    "n": [-0.5, -0.5, 0.5, 0.5, -0.5, 0.5, 0.5, 0.5, 0.5, -0.5, 0.5, 0.5, 0.5, -0.5, 0.5, 0.5, -0.5, -0.5, 0.5, 0.5, -0.5, 0.5, 0.5, 0.5, 0.5, -0.5, -0.5, -0.5, -0.5, -0.5, -0.5, 0.5, -0.5, 0.5, 0.5, -0.5, -0.5, -0.5, -0.5, -0.5, -0.5, 0.5, -0.5, 0.5, 0.5, -0.5, 0.5, -0.5, -0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, -0.5, -0.5, 0.5, -0.5, -0.5, -0.5, -0.5, 0.5, -0.5, -0.5, 0.5, -0.5, 0.5, -0.5, -0.5, 0.5]
+                  },
+                  "normals": {
+                    "n": [0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, -1, 0, 0, -1, 0, 0, -1, 0, 0, -1, -1, 0, 0, -1, 0, 0, -1, 0, 0, -1, 0, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, -1, 0, 0, -1, 0, 0, -1, 0, 0, -1, 0]
+                  },
+                  "tangents": {
+                    "n": [1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, -1, 0, 0, -1, 0, 0, -1, 0, 0, -1, -1, 0, 0, -1, 0, 0, -1, 0, 0, -1, 0, 0, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0]
+                  },
+                  "bitangents": {
+                    "n": [0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 0, -1, 0, 0, -1, 0, 0, -1, 0, 0, -1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1]
+                  },
+                  "texCoords": {
+                    "n": [0, 0, 1, 0, 1, 1, 0, 1, 0, 0, 1, 0, 1, 1, 0, 1, 0, 0, 1, 0, 1, 1, 0, 1, 0, 0, 1, 0, 1, 1, 0, 1, 0, 0, 1, 0, 1, 1, 0, 1, 0, 0, 1, 0, 1, 1, 0, 1]
+                  },
+                  "indices": {
+                    "n": [0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7, 8, 9, 10, 8, 10, 11, 12, 13, 14, 12, 14, 15, 16, 17, 18, 16, 18, 19, 20, 21, 22, 20, 22, 23],
+                    "bits": 16
+                  },
+                  "typed": true
+                }
+              },
+              "material": {
+                "type": "pbr",
+                "baseColor": [0.45, 0.47, 0.5],
+                "metallic": 0,
+                "roughness": 0.9,
+                "reflectance": 0.5,
+                "factorsScaleMaps": true,
+                "opacity": 1,
+                "alphaCutoff": 0,
+                "emissiveFactor": [0, 0, 0],
+                "emissiveIntensity": 1,
+                "displacementScale": 0.05,
+                "depthSpace": "world",
+                "invertHeight": false,
+                "clipSilhouette": false,
+                "textures": {},
+                "config": {
+                  "side": "front",
+                  "wireframe": false,
+                  "transparent": false,
+                  "castShadow": true,
+                  "probeable": true
+                }
+              }
+            },
+            "animationMappings": null,
+            "stateMachine": null,
+            "ragdoll": null
+          }
+        ],
+        "variables": {},
+        "spawnOnStart": true,
+        "collider": {
+          "mass": 0,
+          "linearDamping": 0.25,
+          "angularDamping": 0.25,
+          "linearConstraints": [1, 1, 1],
+          "angularConstraints": [1, 1, 1],
+          "friction": 0.3,
+          "restitution": 0,
+          "simulatePhysics": true,
+          "groundProbeDistance": 0,
+          "motionSmoothing": 0,
+          "simulationMode": "project",
+          "simulationRange": 0,
+          "canSleep": false,
+          "layer": 1,
+          "mask": -1,
+          "shapes": [
+            {
+              "type": "box",
+              "width": 3,
+              "height": 0.3,
+              "depth": 3,
+              "offset": [0, 0, 0],
+              "rotation": [0, 0, 0]
+            }
+          ]
+        }
+      },
+      {
+        "id": "1e17bba5-5535-41d4-842f-3ae72c3cf7d3",
+        "name": "Ledge",
+        "type": "collider",
+        "position": [-5, 0.75, 6],
+        "rotation": [0, 0, 0],
+        "scale": [1, 1, 1],
+        "children": [
+          {
+            "id": "ab7474ed-583d-4bc7-b9ef-a23191a76751",
+            "name": "Block",
+            "type": "model",
+            "position": [0, 0, 0],
+            "rotation": [0, 0, 0],
+            "scale": [4, 1.5, 4],
+            "children": [],
+            "variables": {
+              "__materialId": {
+                "type": "string",
+                "value": "b7865c2f05ee64971c5ccd421c29ffe5",
+                "access": "public"
+              }
+            },
+            "spawnOnStart": true,
+            "model": {
+              "geometry": {
+                "$geo": {
+                  "positions": {
+                    "n": [-0.5, -0.5, 0.5, 0.5, -0.5, 0.5, 0.5, 0.5, 0.5, -0.5, 0.5, 0.5, 0.5, -0.5, 0.5, 0.5, -0.5, -0.5, 0.5, 0.5, -0.5, 0.5, 0.5, 0.5, 0.5, -0.5, -0.5, -0.5, -0.5, -0.5, -0.5, 0.5, -0.5, 0.5, 0.5, -0.5, -0.5, -0.5, -0.5, -0.5, -0.5, 0.5, -0.5, 0.5, 0.5, -0.5, 0.5, -0.5, -0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, -0.5, -0.5, 0.5, -0.5, -0.5, -0.5, -0.5, 0.5, -0.5, -0.5, 0.5, -0.5, 0.5, -0.5, -0.5, 0.5]
+                  },
+                  "normals": {
+                    "n": [0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, -1, 0, 0, -1, 0, 0, -1, 0, 0, -1, -1, 0, 0, -1, 0, 0, -1, 0, 0, -1, 0, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, -1, 0, 0, -1, 0, 0, -1, 0, 0, -1, 0]
+                  },
+                  "tangents": {
+                    "n": [1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, -1, 0, 0, -1, 0, 0, -1, 0, 0, -1, -1, 0, 0, -1, 0, 0, -1, 0, 0, -1, 0, 0, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0]
+                  },
+                  "bitangents": {
+                    "n": [0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 0, -1, 0, 0, -1, 0, 0, -1, 0, 0, -1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1]
+                  },
+                  "texCoords": {
+                    "n": [0, 0, 1, 0, 1, 1, 0, 1, 0, 0, 1, 0, 1, 1, 0, 1, 0, 0, 1, 0, 1, 1, 0, 1, 0, 0, 1, 0, 1, 1, 0, 1, 0, 0, 1, 0, 1, 1, 0, 1, 0, 0, 1, 0, 1, 1, 0, 1]
+                  },
+                  "indices": {
+                    "n": [0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7, 8, 9, 10, 8, 10, 11, 12, 13, 14, 12, 14, 15, 16, 17, 18, 16, 18, 19, 20, 21, 22, 20, 22, 23],
+                    "bits": 16
+                  },
+                  "typed": true
+                }
+              },
+              "material": {
+                "type": "pbr",
+                "baseColor": [0.45, 0.47, 0.5],
+                "metallic": 0,
+                "roughness": 0.9,
+                "reflectance": 0.5,
+                "factorsScaleMaps": true,
+                "opacity": 1,
+                "alphaCutoff": 0,
+                "emissiveFactor": [0, 0, 0],
+                "emissiveIntensity": 1,
+                "displacementScale": 0.05,
+                "depthSpace": "world",
+                "invertHeight": false,
+                "clipSilhouette": false,
+                "textures": {},
+                "config": {
+                  "side": "front",
+                  "wireframe": false,
+                  "transparent": false,
+                  "castShadow": true,
+                  "probeable": true
+                }
+              }
+            },
+            "animationMappings": null,
+            "stateMachine": null,
+            "ragdoll": null
+          }
+        ],
+        "variables": {},
+        "spawnOnStart": true,
+        "collider": {
+          "mass": 0,
+          "linearDamping": 0.25,
+          "angularDamping": 0.25,
+          "linearConstraints": [1, 1, 1],
+          "angularConstraints": [1, 1, 1],
+          "friction": 0.3,
+          "restitution": 0,
+          "simulatePhysics": true,
+          "groundProbeDistance": 0,
+          "motionSmoothing": 0,
+          "simulationMode": "project",
+          "simulationRange": 0,
+          "canSleep": false,
+          "layer": 1,
+          "mask": -1,
+          "shapes": [
+            {
+              "type": "box",
+              "width": 4,
+              "height": 1.5,
+              "depth": 4,
+              "offset": [0, 0, 0],
+              "rotation": [0, 0, 0]
+            }
+          ]
+        }
+      },
+      {
+        "id": "2623922c26f0d8b070f8a8018d5c6387",
+        "name": "Note",
+        "type": "node",
+        "instance": {
+          "template": "9e0d266d05f43cf0e4062bee433e1e57",
+          "patch": {
+            "version": 2,
+            "nodes": {},
+            "added": [],
+            "removed": [],
+            "scripts": {}
+          }
+        },
+        "position": [2, 1.2000000476837158, 4],
+        "rotation": [0, 0, 0],
+        "scale": [1, 1, 1],
+        "spawnOnStart": true,
+        "variables": {
+          "__templateId": {
+            "type": "string",
+            "value": "9e0d266d05f43cf0e4062bee433e1e57",
+            "access": "public"
+          }
+        }
+      },
+      {
+        "id": "5b4d803b-dd18-4b61-afc2-651837723296",
+        "name": "Player Spawn",
+        "type": "playerSpawn",
+        "position": [0, 0, 0],
+        "rotation": [0, 0, 0],
+        "scale": [1, 1, 1],
+        "children": [],
+        "variables": {},
+        "spawnOnStart": true,
+        "playerSpawn": {
+          "templateId": "0f83cfb69e125c43f5619694e88b69ea"
+        }
+      }
+    ],
+    "variables": {},
+    "spawnOnStart": true,
+    "ambientLight": [7864.31982421875, 7864.31982421875, 7864.31982421875]
+  },
+  "textures": {},
+  "config": {
+    "graphics": {
+      "clearColor": [0.68, 0.8, 0.9, 1]
+    },
+    "render": {
+      "quality": "custom",
+      "renderScale": 1,
+      "ssaoSamples": 24,
+      "ssaoResolutionScale": 0.5,
+      "shadowMapResolution": 2048,
+      "shadowsEnabled": true,
+      "shadowCascades": 3,
+      "shadowDistance": 100,
+      "shadowSplitLambda": 0.5,
+      "shadowDepthBias": 0.005,
+      "shadowNormalBias": 1.5,
+      "shadowBiasVersion": 2,
+      "shadowFilterRadius": 1,
+      "shadowFilterMode": 0,
+      "shadowStrength": 1,
+      "shadowCascadeBlend": 0.1,
+      "shadowStabilize": true,
+      "shadowStagger": true,
+      "shadowCasterPad": 50,
+      "shadowFarDistance": 0,
+      "spotShadowsEnabled": true,
+      "spotShadowResolution": 1024,
+      "spotShadowDistance": 100,
+      "spotShadowBias": 0,
+      "pointShadowsEnabled": true,
+      "pointShadowResolution": 512,
+      "pointShadowDistance": 50,
+      "pointShadowBias": 0,
+      "translucentShadowsEnabled": true,
+      "translucentShadowResolution": 1024,
+      "translucentShadowCaustics": true,
+      "bloomEnabled": true,
+      "clearColor": [0.68, 0.8, 0.9, 1],
+      "exposure": 2,
+      "bloomThreshold": 2,
+      "bloomKnee": 0.5,
+      "bloomIntensity": 0.35,
+      "bloomMode": "physical",
+      "bloomMix": 0.04,
+      "purkinjeStrength": 1,
+      "bloomMaskEnabled": false,
+      "chromaticAberrationStrength": 0,
+      "dofEnabled": false,
+      "dofFocusDistance": 10,
+      "dofFocusRange": 0,
+      "dofAperture": 2.8,
+      "dofMaxBlur": 24,
+      "dofNearCutoff": 0,
+      "lensFlareIntensity": 0,
+      "lensFlareThreshold": 1,
+      "lensFlareGhosts": 4,
+      "lensFlareHaloWidth": 0.45,
+      "lensDirtTexture": null,
+      "lensDirtIntensity": 0,
+      "vignetteStrength": 0,
+      "vignetteRoundness": 0,
+      "vignetteSmoothness": 0.4,
+      "filmGrainIntensity": 0,
+      "filmGrainSize": 2,
+      "filmGrainColored": false,
+      "saturation": 1,
+      "toneMapper": "agx",
+      "pipeline2D": "flat",
+      "ambient2D": [1, 1, 1],
+      "colorGradingLut": null,
+      "colorGradingIntensity": 1,
+      "ssaoEnabled": true,
+      "specularOcclusionEnabled": true,
+      "specularAaEnabled": true,
+      "horizonOcclusionEnabled": true,
+      "autoExposureEnabled": true,
+      "preExposure": true,
+      "exposureCompensation": 1,
+      "exposureCompensationCurve": [],
+      "exposureMinEV": 2,
+      "exposureMaxEV": 17,
+      "exposureSpeedUp": 3,
+      "exposureSpeedDown": 1,
+      "ssaoRadius": 0.5,
+      "ssaoPower": 1.5,
+      "ssaoBias": 0.025,
+      "ssaoThickness": 0.25,
+      "ssilEnabled": true,
+      "ssilIntensity": 1,
+      "ssrEnabled": true,
+      "giEnabled": true,
+      "giResolutionScale": 0.5,
+      "giRaysPerFrame": 131072,
+      "giFillDrawsPerFrame": 64,
+      "giMultiBounce": true,
+      "localExposureEnabled": false,
+      "localExposureStrength": 0.6,
+      "localExposureShadows": 1.5,
+      "localExposureHighlights": 1.5,
+      "volumetricFogEnabled": true,
+      "volumetricFogTileSize": 16,
+      "volumetricFogSlices": 64,
+      "volumetricFogDistance": 128,
+      "volumetricFogTemporal": true,
+      "volumetricFogLocalLights": true,
+      "volumetricFogLocalShadows": true,
+      "weatherShelterEnabled": true,
+      "weatherShelterResolution": 1024,
+      "precipitationDensity": 1,
+      "ssrResolutionScale": 0.5,
+      "ssrSteps": 32,
+      "ssrMaxRoughness": 0.6,
+      "ssrMaxDistance": 50,
+      "ssrThickness": 0.3,
+      "motionBlurEnabled": true,
+      "motionBlurIntensity": 1,
+      "motionBlurSamples": 12,
+      "motionBlurJitter": 0.5,
+      "motionBlurMaxLength": 20,
+      "taaEnabled": true,
+      "taaFeedback": 0.97,
+      "taaMotionFeedback": 0.88,
+      "taaClipStrength": 1,
+      "taaHistoryFilter": "catmullRom",
+      "taaSharpness": 0.25,
+      "fxaaEnabled": false,
+      "fxaaQuality": "medium",
+      "fxaaSubpixel": 0.75,
+      "fxaaEdgeThreshold": 0.125,
+      "frustumCulling": true,
+      "occlusionCulling": "all",
+      "foliageShadowDistance": 0,
+      "foliagePrepass": false,
+      "foliageGpuCulling": true,
+      "effectsFollowTimeScale": false,
+      "occlusionQueries": true,
+      "lightOcclusionCulling": true,
+      "foliageCullDistance": 65,
+      "particleLodDistanceScale": 1,
+      "foliageDensityFalloff": 0.75,
+      "foliageCellSize": 13,
+      "terrainLodEnabled": true,
+      "terrainLodDistance1": 120,
+      "terrainLodDistance2": 300,
+      "terrainLodStep1": 2,
+      "terrainLodStep2": 4,
+      "terrainLayerTextureSize": 1024
+    }
+  },
+  "assetHashes": {
+    "material:f00a830e15bf303b72da0c244771d763": "03dc9568",
+    "material:c285e0c819fa8094ebb02d01af6b785d": "8a284101",
+    "material:2a2c3ebe63262c7818df0b27f084a0ab": "05eb3705",
+    "material:362c249f76405804cd4caa5f5b278afd": "c626c4ec",
+    "material:68d85f98aae2c84c022aff8473599a10": "048a7eb3",
+    "material:353de92b09e54b313d50fd5d2ecbda92": "7aafc63b",
+    "material:b7865c2f05ee64971c5ccd421c29ffe5": "6dbce332",
+    "template:9e0d266d05f43cf0e4062bee433e1e57": "7e50db0d",
+    "script:ed01d6f73e816e18fd7b649a57efd95a": "9f713463"
+  },
+  "assetHashVersion": 7
+}

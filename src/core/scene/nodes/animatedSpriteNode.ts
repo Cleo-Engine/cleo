@@ -190,6 +190,7 @@ export class AnimatedSpriteNode extends SpriteNode {
     public set animationSet(set: SpriteAnimationSet | null) {
         this._set = set ? cloneSpriteAnimationSet(set) : null;
         this._clip = null;
+        this.sprite.framePivot = null;
         this._stateName = null;
         this._machineOn = true;
         this._hitboxNames = [];
@@ -262,7 +263,8 @@ export class AnimatedSpriteNode extends SpriteNode {
         const h = this._head;
         h.frame = 0; h.time = 0; h.direction = 1; h.finished = false; h.elapsed = 0;
         if (!this._machineOn || !this._set?.machine) this._stateSpeed = 1;
-        if (clip?.pivot) this.sprite.pivot = clip.pivot;
+        // The clip's pivot is drawn while it plays (Sprite.framePivot); the sprite's own stays what it saves.
+        this.sprite.framePivot = clip?.pivot ?? null;
         this._enterFrame(0);
     }
 
@@ -338,14 +340,14 @@ export class AnimatedSpriteNode extends SpriteNode {
         const clip = this._clip;
         const frame = clip?.frames[index];
         if (!clip || !frame) return;
-        if (frame.pivot) this.sprite.pivot = frame.pivot;
-        else if (clip.pivot && index > 0 && clip.frames[index - 1]?.pivot) this.sprite.pivot = clip.pivot;
+        // The frame's pivot, else its clip's, else the sprite's own.
+        this.sprite.framePivot = frame.pivot ?? clip.pivot ?? null;
         this._applyHitboxes(frame);
         for (const event of frame.events ?? []) {
             this.onAnimationEvent(event, clip.name);
             if (this.parent) this.parent.onAnimationEvent(event, clip.name);
             // And the event system, as a clip marker on a skeletal animator: at this sprite, bubbling up to its parent
-            // (`@onClipEvent` there), then the `animation` channel. `'channel:name'` picks another channel.
+            // (`@eventListener('animation:…')` there), then the `animation` channel. `'channel:name'` picks another channel.
             if (hasScriptListeners()) {
                 const [channel, name] = resolveEvent(event, ANIMATION_CHANNEL);
                 if (channel.hasListeners(name)) channel.fire(name, [{ event: name, clip: clip.name, state: this.state, layer: null, node: this, frame: index }], this);

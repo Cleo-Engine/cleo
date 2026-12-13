@@ -1,0 +1,39 @@
+{
+  "id": "b554dfd1cb02a38b0d022da0db0e39d3",
+  "name": "Car Body · Car Body",
+  "material": {
+    "type": "pbr",
+    "baseColor": [1, 1, 1],
+    "metallic": 1,
+    "roughness": 1,
+    "opacity": 1,
+    "emissiveFactor": [0, 0, 0],
+    "textures": {
+      "baseColorTexture": "cb7659db55197a90b53c365b62d8730b",
+      "metallicRoughnessTexture": "01d95c09379b2506b7e586cee9621bad",
+      "normalMap": "f07c32e1f6f317cf508324839e400a82"
+    },
+    "config": {
+      "side": "double",
+      "wireframe": false,
+      "transparent": false,
+      "castShadow": true,
+      "probeable": true
+    }
+  },
+  "textureIds": [
+    "cb7659db55197a90b53c365b62d8730b",
+    "01d95c09379b2506b7e586cee9621bad",
+    "f07c32e1f6f317cf508324839e400a82"
+  ],
+  "thumbnail": "",
+  "instance": {
+    "parentMaterialId": "76a5cfc1d4438c09cd3c6f936dcbb81d",
+    "overrides": {},
+    "owner": {
+      "kind": "model",
+      "id": "d393e6c370ff544b0883f1a1225cec83",
+      "name": "Car Body"
+    }
+  }
+}

@@ -3,8 +3,12 @@ import { useCleoEngine } from '../EngineContext'
 import { useDocument } from '../DocumentContext'
 import { useHistory } from '../HistoryContext'
 import type { TilesetAsset, TileMeta, TileMetaClip } from '../../utils/tilesets'
-import { applyTileMeta, guessTileSize, resliceTileset } from '../../utils/tilesets'
+import { applyTileMeta, resliceTileset } from '../../utils/tilesets'
+import { paintPeering, rebuildTerrainRules, type PeeringZone } from '../../utils/terrainPeering'
+import type { PixelRect } from '../../utils/spriteSheets'
+import { remapIndex, sameSlicing, sliceRemap } from '../../utils/sliceRemap'
 import { importAtlasImage } from './importAtlas'
+import { atlasTileSize } from './atlasGrid'
 
 // The tileset editing session: one working copy of the open tileset asset, shared by the atlas grid in the
 // viewport slot and the inspector in the Properties panel.
@@ -17,6 +21,8 @@ import { importAtlasImage } from './importAtlas'
 type TilesetContextValue = {
   /** The working copy, or null when no tileset tab is active. */
   asset: TilesetAsset | null
+  /** The library's copy of the open tileset (what was last saved), to tell what saving will change. */
+  saved: TilesetAsset | null
   /** Patch the working copy and mark the tab dirty. Re-slices when the slicing fields change. */
   patch: (p: Partial<TilesetAsset>) => void
   /**
@@ -53,6 +59,20 @@ type TilesetContextValue = {
   finishFramePick: () => void
   /** Put the tile back exactly as it was when picking started, and leave picking. */
   cancelFramePick: () => void
+  /** The terrain set whose peering bits a click on the atlas paints, or null: the atlas selects. */
+  terrainEdit: number | null
+  setTerrainEdit: (setId: number | null) => void
+  /** Paint one zone of a tile for the terrain being edited (terrainPeering.paintPeering), its rules rebuilt. */
+  paintTerrainZone: (index: number, zone: PeeringZone) => void
+  /** Whether drags on the atlas draw, move and size regions (a tileset cut into regions). */
+  regionEdit: boolean
+  setRegionEdit: (on: boolean) => void
+  /**
+   * Replace the regions, renumbering the tiles' metadata with them; `select` picks one after. `recut` marks a new cut of
+   * the whole atlas (the Cut switch, Detect): a run of those starts each from the atlas as it was before the first, so
+   * switching to regions and back to the grid loses nothing.
+   */
+  setRegions: (regions: PixelRect[] | undefined, label: string, select?: number, recut?: boolean) => void
   /** Write the working copy back to the library. */
   save: () => void
   dirty: boolean
@@ -69,7 +89,7 @@ export function useTileset(): TilesetContextValue {
 // Fields whose change alters the grid, so the derived columns/rows and any now-out-of-range per-tile
 // metadata have to be recomputed.
 const SLICING_KEYS: (keyof TilesetAsset)[] = [
-  'tileWidth', 'tileHeight', 'margin', 'spacing', 'imageWidth', 'imageHeight', 'textureId',
+  'tileWidth', 'tileHeight', 'margin', 'spacing', 'imageWidth', 'imageHeight', 'textureId', 'regions',
 ]
 
 /** Undo-menu names for the fields a patch touches. */
@@ -93,6 +113,14 @@ export function TilesetProvider({ children }: { children: React.ReactNode }) {
   const [selection, setSelection] = useState<number[]>([])
   const [clipboard, setClipboard] = useState<TileMetaClip | null>(null)
   const [framePick, setFramePick] = useState<number | null>(null)
+  const [terrainEdit, setTerrainEdit] = useState<number | null>(null)
+  const [regionEdit, setRegionEdit] = useState(false)
+  /**
+   * A run of edits to one slicing field (a tile size scrubbed 16, 17 ... 32): each step re-slices from the asset as it
+   * was before the run, so the tiles' metadata is renumbered once, from where it was, and never lost to a size passed
+   * through on the way.
+   */
+  const sliceRunRef = useRef<{ key: string; base: TilesetAsset; after: TilesetAsset } | null>(null)
   /** The picked tile's metadata as it was before picking — what Cancel restores. `null` = it had none. */
   const pickBeforeRef = useRef<{ tile: number; meta: TileMeta | null } | null>(null)
   const loadedIdRef = useRef<string | null>(null)
@@ -125,10 +153,18 @@ export function TilesetProvider({ children }: { children: React.ReactNode }) {
     setAsset(unsaved ?? JSON.parse(JSON.stringify(found)))
     setSelection([])
     setFramePick(null)
+    setTerrainEdit(null)
+    setRegionEdit(false)
   }, [editingTilesetId, tilesets, tabId])
 
   /** Adopt a working copy without recording it. Undo and redo use this too. */
   const restore = useCallback((next: TilesetAsset) => {
+    const prev = assetRef.current
+    // A re-slice (or its undo) renumbers the tiles: the selection follows its tiles, and a tile cut away leaves it.
+    if (prev && prev.id === next.id && !sameSlicing(prev, next)) {
+      const remap = sliceRemap(prev, next)
+      setSelection(sel => sel.map(i => remapIndex(remap, i)).filter(i => i >= 0))
+    }
     assetRef.current = next
     workingCopiesRef.current.set(next.id, next)
     setAsset(next)
@@ -151,10 +187,49 @@ export function TilesetProvider({ children }: { children: React.ReactNode }) {
     const keys = Object.keys(p) as (keyof TilesetAsset)[]
     const labelled = keys.find(k => PATCH_LABELS[k])
     const label = (labelled && PATCH_LABELS[labelled]) || 'Edit tileset'
+    const key = `tileset:${[...keys].sort().join(',')}`
     update(prev => {
       const resliced = SLICING_KEYS.some(k => k in p && p[k] !== prev[k])
-      return resliced ? resliceTileset(prev, p) : { ...prev, ...p }
-    }, label, `tileset:${[...keys].sort().join(',')}`)
+      if (!resliced) return { ...prev, ...p }
+      const run = sliceRunRef.current
+      const base = run && run.key === key && run.after === prev ? run.base : prev
+      const next = resliceTileset(base, p)
+      sliceRunRef.current = { key, base, after: next }
+      return next
+    }, label, key)
+  }, [update])
+
+  const paintTerrainZone = useCallback((index: number, zone: PeeringZone) => {
+    const setId = terrainEdit
+    if (setId === null) return
+    update(prev => {
+      const set = prev.terrains.find(t => t.id === setId)
+      if (!set) return prev
+      const meta = { ...(prev.tiles[index] ?? {}) }
+      const terrain = paintPeering(meta, setId, set.kind, zone)
+      if (terrain) meta.terrain = terrain
+      else delete meta.terrain
+      const tiles = { ...prev.tiles }
+      if (Object.keys(meta).length) tiles[index] = meta
+      else delete tiles[index]
+      // The tile left another terrain for this one: that one's rules lose it.
+      const left = prev.tiles[index]?.terrain?.id
+      let next = rebuildTerrainRules({ ...prev, tiles }, setId)
+      if (left !== undefined && left !== setId) next = rebuildTerrainRules(next, left)
+      return next
+    }, 'Terrain bits', `tileset:terrain:${setId}:${index}`)
+  }, [update, terrainEdit])
+
+  const setRegions = useCallback((regions: PixelRect[] | undefined, label: string, select?: number, recut = false) => {
+    const key = 'tileset:cut'
+    update(prev => {
+      const run = sliceRunRef.current
+      const base = recut && run && run.key === key && run.after === prev ? run.base : prev
+      const next = resliceTileset(base, { regions: regions && regions.length ? regions : undefined })
+      if (recut) sliceRunRef.current = { key, base, after: next }
+      return next
+    }, label)
+    if (select !== undefined) setSelection([select])
   }, [update])
 
   const setTileMeta = useCallback((index: number, meta: TileMeta | undefined) => {
@@ -184,12 +259,13 @@ export function TilesetProvider({ children }: { children: React.ReactNode }) {
     const imported = await importAtlasImage(file, (event) => eventEmitter.emit(event as any))
     if (!imported) return false
     const fresh = !assetRef.current?.textureId
-    const tile = fresh ? guessTileSize(imported.width, imported.height) : undefined
+    // A fresh atlas is cut by the grid read from its pixels; a replaced one keeps its cut.
+    const tile = fresh ? atlasTileSize(imported.textureId, imported.width, imported.height) : undefined
     patch({
       textureId: imported.textureId,
       imageWidth: imported.width,
       imageHeight: imported.height,
-      ...(tile ? { tileWidth: tile, tileHeight: tile } : {}),
+      ...(tile ?? {}),
     })
     return true
   }, [eventEmitter, patch])
@@ -233,12 +309,16 @@ export function TilesetProvider({ children }: { children: React.ReactNode }) {
     return () => registerTilesetApply(null)
   }, [tabId, save, registerTilesetApply])
 
+  const saved = useMemo(() => (asset ? tilesets.find(t => t.id === asset.id) ?? null : null), [asset?.id, tilesets]) // eslint-disable-line react-hooks/exhaustive-deps -- by id
+
   const value = useMemo<TilesetContextValue>(() => ({
-    asset, patch, importAtlas, setTileMeta, setTilesMeta, edit, tileMeta, selection, setSelection,
-    clipboard, setClipboard, framePick, startFramePick, finishFramePick, cancelFramePick, save,
+    asset, saved, patch, importAtlas, setTileMeta, setTilesMeta, edit, tileMeta, selection, setSelection,
+    clipboard, setClipboard, framePick, startFramePick, finishFramePick, cancelFramePick,
+    terrainEdit, setTerrainEdit, paintTerrainZone, regionEdit, setRegionEdit, setRegions, save,
     dirty: !!(tabId && dirtyTabs[tabId]),
-  }), [asset, patch, importAtlas, setTileMeta, setTilesMeta, edit, tileMeta, selection, clipboard, framePick,
-       startFramePick, finishFramePick, cancelFramePick, save, tabId, dirtyTabs])
+  }), [asset, saved, patch, importAtlas, setTileMeta, setTilesMeta, edit, tileMeta, selection, clipboard, framePick,
+       startFramePick, finishFramePick, cancelFramePick, terrainEdit, paintTerrainZone, regionEdit, setRegions, save,
+       tabId, dirtyTabs])
 
   return <TilesetContext.Provider value={value}>{children}</TilesetContext.Provider>
 }

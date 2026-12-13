@@ -4,11 +4,12 @@ import { Toggle } from '@cleo/app-kit/ui';
 import { readBackendPreference, writeBackendPreference } from '@cleo/app-kit/renderer/backendPreference';
 import { toast } from '@cleo/app-kit/feedback/toastStore';
 import { useCreatorEngine } from '../../app/CreatorEngine';
+import { creatorZoomContext } from '../../app/zoomPick';
 import { CreatorWorkspace, PanelBody, PanelHeader, SchemaSections, ViewportOverlay } from '../../app/workspace';
 import { sectionPresets } from './sectionPresets';
 import { downloadAll } from '../../core/download';
 import { useGeneration } from '../../core/useGeneration';
-import { useCreatorAsset } from '../../core/useCreatorAsset';
+import { useCreatorAsset, type TabStart } from '../../core/useCreatorAsset';
 import { useStageCapture } from '../../core/stageCapture';
 import { fluidDims } from '../fluidCpu';
 import { gpuBackend } from '../fluidGpu';
@@ -88,6 +89,15 @@ const restartKey = (p: FxParams) => {
   return `${d.nx}x${d.ny}x${d.nz}:${p.seed}`;
 };
 
+/** What a new FX tab starts from: the defaults, or an effect preset (core/useCreatorAsset.tsx tabs). */
+const FX_TABS: { starts: TabStart<FxParams>[]; noun: string } = {
+  noun: 'effect',
+  starts: [
+    { id: 'defaults', label: 'Defaults', name: 'Untitled effect', group: 'Effects', make: () => normaliseFx(DEFAULT_FX) },
+    ...FX_PRESETS.map(p => ({ id: p.id, label: p.label, group: 'Effects', description: p.description, make: () => effectPresetParams(p.id, DEFAULT_FX) })),
+  ],
+};
+
 export function FxWorkspace() {
   const { hasCompute, instance, scene, camera, sun, bus } = useCreatorEngine();
   const [selection, setSelection] = useState<FxSelection>(null);
@@ -111,7 +121,7 @@ export function FxWorkspace() {
   const [useGpu, setUseGpu] = useState(true);
   const [playing, setPlaying] = useState(true);
   const [speed, setSpeed] = useState(1);
-  const bake = useGeneration();
+  const bake = useGeneration({ title: 'Baking the flipbook' });
   const gpu = hasCompute && useGpu;
   // The GPU solver needs compute, which only the WebGPU backend has, and the backend is fixed when the engine is
   // built. WebGL 2 is the default wherever nothing was picked (a fresh install, a new origin), so on WebGL 2 the
@@ -155,7 +165,7 @@ export function FxWorkspace() {
   // anything down.
   const liquid = params.medium === 'liquid';
   useEffect(() => {
-    if (!scene || !camera) return;
+    if (!scene || !camera || !instance) return;
     const volume = showFxVolume(scene);
     node.current = volume;
     volume.shading = liquid ? 'liquid' : 'gas';
@@ -171,7 +181,7 @@ export function FxWorkspace() {
       stage.current?.updateShadow(sim.shadowTexture, sim.shadowPlacement());
       stage.current?.updateFloorDecal(sim instanceof LiveLiquid ? sim.floorDecal() : null);
     };
-    orbit.current ??= installOrbitCamera(camera, frameBox(volume.size, 20, stageRef.current.regionOffset ?? [0, 0, 0]));
+    orbit.current ??= installOrbitCamera(camera, frameBox(volume.size, 20, stageRef.current.regionOffset ?? [0, 0, 0]), creatorZoomContext(instance, scene));
     return () => {
       sim.dispose();
       volume.onUpdate = () => { /* the simulation is gone; the volume holds its last frame */ };
@@ -275,7 +285,7 @@ export function FxWorkspace() {
   // --- The saved asset: every bake of it goes to the Creator library, which Studio follows. A saved
   // asset re-bakes on its own once edits pause (Auto-bake), so Studio's flipbook keeps up. ---
   const capture = useStageCapture();
-  const asset = useCreatorAsset<FxParams>('fx', params, p => setParams(normaliseFx(p)), undefined, capture);
+  const asset = useCreatorAsset<FxParams>('fx', params, p => setParams(normaliseFx(p)), undefined, capture, { tabs: FX_TABS });
   /** The parameters the shown bake was made from. */
   const outputFrom = useRef<FxParams | null>(null);
   const [autoBake, setAutoBake] = useState(true);
@@ -296,7 +306,7 @@ export function FxWorkspace() {
       setOutput(out);
       outputFrom.current = from;
       void publishBake(out, from);
-      if (!quiet) toast.success(`Baked ${out.frames.length} frames from ${out.dims.nx}x${out.dims.ny}x${out.dims.nz} voxels on the ${out.backend.toUpperCase()}.`);
+      if (!quiet) toast.success(`Baked ${out.views ? `${out.views.framesPerView} frames from ${out.views.count} views` : `${out.frames.length} frames`} from ${out.dims.nx}x${out.dims.ny}x${out.dims.nz} voxels on the ${out.backend.toUpperCase()}.`);
     }
   };
   // Saving (or opening) an asset publishes the bake on screen when it is of these parameters.
@@ -304,12 +314,13 @@ export function FxWorkspace() {
     if (output && outputFrom.current === params) void publishBake(output, params);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [asset.active?.id]);
+  // A draft (no Studio project has it) is baked by hand; saving it bakes it.
   useEffect(() => {
-    if (!asset.active || !autoBake || outputFrom.current === params) return;
+    if (!asset.shared || !autoBake || outputFrom.current === params) return;
     const t = setTimeout(() => { void bakeFlipbook(true); }, AUTO_BAKE_IDLE_MS);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [params, asset.active?.id, autoBake]);
+  }, [params, asset.active?.id, asset.shared, autoBake]);
 
   const exportFiles = async () => {
     if (!output) return;
@@ -379,7 +390,7 @@ export function FxWorkspace() {
           </label>
         </>}
         assetState={asset}
-        asset={asset.active && (
+        asset={asset.shared && (
           <label className='flex items-center gap-1 text-muted' title='Re-bake the saved asset when edits pause, so Studio follows. Off: bake by hand in the Bake tab.'>
             <Toggle checked={autoBake} onChange={setAutoBake} /> Auto-bake
           </label>
@@ -392,9 +403,7 @@ export function FxWorkspace() {
           { id: 'parameters', title: 'Parameters', render: () => <ParametersPanel /> },
           { id: 'bake', title: 'Bake', render: () => <BakeTab /> },
         ]}
-        viewport={viewport} viewportRef={viewportRef} onFrame={frameSelection} hotkeys={hotkeys}
-        generation={{ status: bake.status, onCancel: bake.cancel,
-                      idle: output ? `Baked: ${output.frames.length} frames, ${output.layout.columns}×${output.layout.rows} atlas (${output.layout.width}×${output.layout.height}), ${output.fps} fps, ${output.backend.toUpperCase()}` : 'Live preview — bake the tileset in the Bake tab' }} />
+        viewport={viewport} viewportRef={viewportRef} onFrame={frameSelection} hotkeys={hotkeys} />
     </FxContext.Provider>
   );
 }

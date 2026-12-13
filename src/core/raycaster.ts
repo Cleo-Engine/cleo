@@ -19,7 +19,12 @@ export interface RaycastHit {
      * against the mesh's BVH. Absent for an AABB-granularity hit. `Model.submeshOfTriangle` names its submesh.
      */
     triangle?: number;
+    /** The instance hit, when the node draws many (an Instanced Model): its index there. */
+    instance?: number;
 }
+
+/** A node's own ray test (see Raycaster.raycast): the nearest hit as a distance along `dir`, and which instance. */
+type RaycastNodeHook = (origin: vec3, dir: vec3, maxT: number) => { t: number; instance: number } | null;
 
 export class Raycaster {
     /** Creates a ray from screen coordinates. */
@@ -130,6 +135,18 @@ export class Raycaster {
                 continue;
             }
 
+            // A node that is hit by what it draws rather than by one box: an Instanced Model, whose box spans every
+            // instance and would take every click inside it. Duck-typed, as `pickBox` is.
+            const own = (node as { raycastNode?: RaycastNodeHook }).raycastNode;
+            if (own) {
+                const hit = own.call(node, ray.origin, ray.direction, maxDistance);
+                if (hit && hit.t > 0 && hit.t < maxDistance) {
+                    const point = vec3.scaleAndAdd(vec3.create(), ray.origin, ray.direction, hit.t);
+                    hits.push({ node, distance: hit.t, point, instance: hit.instance });
+                }
+                continue;
+            }
+
             const boundingBox = this.getBoundingBox(node);
             const distance = rayBoxIntersection(ray.origin, ray.direction, boundingBox.min, boundingBox.max);
             if (distance === null || distance <= 0 || distance >= maxDistance) continue;
@@ -174,7 +191,9 @@ export class Raycaster {
         rotOnly[12] = 0; rotOnly[13] = 0; rotOnly[14] = 0;
         const localDir = vec3.transformMat4(vec3.create(), ray.direction, rotOnly);
 
-        const hit = bvh.raycast(localOrigin, localDir);
+        // A model whose editor-hidden sub-meshes must not be hit (ModelNode.triangleFilter): the ray passes them.
+        const filter = (node as { triangleFilter?: () => ((triangle: number) => boolean) | undefined }).triangleFilter?.();
+        const hit = bvh.raycast(localOrigin, localDir, filter);
         if (!hit) return null;
 
         return { t: hit.t, triangle: hit.triangle };

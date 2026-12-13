@@ -77,8 +77,25 @@ body { font-size: var(--text-ui); }
   --scrim:               0 0 0;
 
   /* Scene-tree node accent. Cyan deliberately: the selection accent is indigo (--selected/--highlight),
-     so an indigo UI row would read as "selected" at a glance in the one place that must stay unambiguous. */
+     so an indigo UI row would read as "selected" at a glance in the one place that must stay unambiguous.
+     The same colour as --cat-ui below. */
   --node-ui: 110 214 235;  /* #6ed6eb  UI element rows in the scene tree */
+
+  /* Icon colours by category, for node and asset icons alike (`text-cat-audio`). The hex twin of each, for the
+     asset icons' data URIs and the viewport badges, is ui/iconCategories.ts ICON_CATEGORY_HEX; a test keeps the two
+     equal. A light's icon takes the light's own colour, --cat-light where there is none. */
+  --cat-audio:       228 143 199; /* #e48fc7  sound, music, dialogue */
+  --cat-environment: 111 166 242; /* #6fa6f2  sky, fog, probes, landscape, wind, water */
+  --cat-light:       255 228 160; /* #ffe4a0  a light with no colour to show */
+  --cat-geometry:     95 208 180; /* #5fd0b4  models, materials, textures */
+  --cat-effects:     244 135 107; /* #f4876b  particles, decals, force fields */
+  --cat-physics:     169 184 203; /* #a9b8cb  colliders, triggers, cloth, vehicles */
+  --cat-gameplay:    125 214 127; /* #7dd67f  characters, controllers, scripts, AI */
+  --cat-cinematics:  253 186 116; /* #fdba74  cameras, sequences */
+  --cat-animation:   232 193  79; /* #e8c14f  clips, animators, rigs */
+  --cat-2d:          180 220 106; /* #b4dc6a  sprites, tilemaps, tilesets */
+  --cat-ui:          110 214 235; /* #6ed6eb  game UI elements */
+  --cat-template:    180 156 242; /* #b49cf2  scenes, templates */
 
   /* Sequencer mode's chrome. A Sequencer tab looks just like Scene mode (same scene, tree and inspector) but
      every change there is a key, not an edit, so its panel headers turn light orange (dockview.css). */
@@ -91,6 +108,7 @@ body { font-size: var(--text-ui); }
   --axis-x: 255 125 125;   /* #ff7d7d */
   --axis-y: 125 255 125;   /* #7dff7d */
   --axis-z: 125 125 255;   /* #7d7dff */
+  --axis-w: 255 224 125;   /* #ffe07d  the 4th component: W of a vector or quaternion, A of a colour */
 
   /* Shape / type */
   --radius: 0.375rem;
@@ -177,7 +195,6 @@ body { font-size: var(--text-ui); }
   .tab-active { @apply bg-surface-raised text-fg; box-shadow: inset 0 -2px 0 rgb(var(--accent)); }
 
   .toolbar { @apply h-10 flex items-center gap-2 px-2 bg-surface-sunken border-b border-border shadow; }
-  .status-bar { @apply h-6 flex items-center gap-2 px-2 bg-surface-sunken border-t border-border text-ui text-muted; }
 }
 
 /* Modern dark scrollbars (overrides) */
@@ -199,6 +216,12 @@ input[type="range"]::-webkit-slider-runnable-track { background: linear-gradient
 input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 14px; height: 14px; border-radius: 9999px; background: rgb(var(--text)); border: 2px solid rgb(var(--surface)); margin-top: -4px; box-shadow: 0 0 0 1px rgb(var(--border)); }
 input[type="range"]::-moz-range-track { background: linear-gradient(90deg, rgb(var(--border)), rgb(var(--primary))) 0 0 / var(--slider-fill, 100%) 100% no-repeat, rgb(var(--control)); height: 6px; border-radius: 9999px; }
 input[type="range"]::-moz-range-thumb { width: 14px; height: 14px; border: none; border-radius: 9999px; background: rgb(var(--text)); box-shadow: 0 0 0 1px rgb(var(--border)); }
+
+/* Number fields step with their own left/right arrows (ui/StepArrows.tsx), never the browser's vertical spinner.
+   ArrowUp / ArrowDown still step a focused field. */
+input[type="number"]::-webkit-inner-spin-button,
+input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; appearance: none; margin: 0; }
+input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
 
 /* Focus styles */
 :focus-visible { outline: 2px solid rgb(var(--primary)); outline-offset: 2px; }

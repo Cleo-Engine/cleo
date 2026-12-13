@@ -56,6 +56,17 @@ function addSound(file: File, onRegistered: () => void): void {
 export type UploadDeps = {
   importModelFiles: (files: File[]) => Promise<unknown>
   emit: (event: string) => void
+  /**
+   * Where images with no model go, when set: in the 2D view, the image review (sprites/useImageImport.ts), which
+   * makes sprites and sheets of them too. Unset, they become plain textures. Images that come with a model are
+   * that model's textures either way.
+   */
+  importImages?: (files: File[]) => Promise<unknown>
+  /**
+   * Where audio goes, when set: the import window (sound/useAudioImport.ts), which asks what each file is for (a sound
+   * effect, a UI sound, music, a voice line) before anything is made. Unset, each file becomes a plain sound at once.
+   */
+  importAudio?: (files: File[]) => Promise<unknown>
 }
 
 /**
@@ -69,7 +80,10 @@ export async function runUpload(files: File[], deps: UploadDeps): Promise<void> 
   // Audio is routed first and independently of everything else: no import bundle ever claims a sound
   // file, so it can never be double-registered by the model path below.
   const sounds = files.filter(isAudioFile)
-  if (sounds.length) {
+  if (sounds.length && deps.importAudio) {
+    // Asked first, and waited for: a model or an image in the same drop gets its own window after this one closes.
+    await deps.importAudio(sounds)
+  } else if (sounds.length) {
     // One emit per file that lands, rather than one for the batch: the reads resolve independently, and
     // the reconciler is idempotent, so the extra passes cost a comparison each.
     for (const file of sounds) addSound(file, () => deps.emit('SOUNDS_CHANGED'))
@@ -79,6 +93,7 @@ export async function runUpload(files: File[], deps: UploadDeps): Promise<void> 
   if (!hasModel) {
     const images = files.filter(isImageFile)
     if (!images.length) return
+    if (deps.importImages) { await deps.importImages(images); return }
     images.forEach(addTexture)
     deps.emit('TEXTURES_CHANGED')
     return

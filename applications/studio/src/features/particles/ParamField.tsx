@@ -5,8 +5,7 @@ import { useCleoEngine } from '../EngineContext'
 import CustomCodeField from './CustomCodeField'
 
 // One module parameter, drawn from its `ParamSpec`. Every module card is these and nothing else, so a new
-// module in the engine's catalogue shows up in Studio without a line of UI code — the same bargain
-// Niagara's generated module UI makes.
+// module in the engine's catalogue shows up in Studio without a line of UI code.
 
 export interface ParamFieldProps {
   spec: ParamSpec

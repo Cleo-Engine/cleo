@@ -1,7 +1,7 @@
-import { Logger, Node, ModelNode, Model, AnimatedModel, Loader } from 'cleo'
+import { Logger, Node, ModelNode, Model, AnimatedModel, Loader, eulerFromQuatDeg, type ImportNote } from 'cleo'
+import { quat, vec3 } from 'gl-matrix'
 import { parseModelFiles, parseGltfFiles, parseModelAsGltfFiles, ImportCancelled } from '../workers/importClient'
 import { yieldToPaint as nextPaint } from '@cleo/app-kit/feedback/loadingStore'
-import { clamp } from '@cleo/app-kit/utils/math';
 import { clipNameFromFile } from './clipNaming';
 
 /** Reports parse progress (0..1) and the current stage. See importClient for why this exists. */
@@ -15,7 +15,9 @@ export type ImportProgress = (fraction: number, stage: string) => void
  *  - `from` names the material and slot that asked, so a bare filename can be explained.
  */
 export type UnresolvedTexture = { name: string; from: string }
-export type TextureLoadReport = { missingFiles: UnresolvedTexture[]; unloadable: UnresolvedTexture[] }
+/** One change the engine's import rules made to a material, and why (graphics/utils/importMaterialRules.ts). */
+export type MaterialImportNote = ImportNote
+export type TextureLoadReport = { missingFiles: UnresolvedTexture[]; unloadable: UnresolvedTexture[]; materials?: MaterialImportNote[] }
 
 // World TRS of the glTF scene node an entry came from. Mirrors the engine's ImportTransform shape,
 // declared locally so this file does not depend on a freshly rebuilt dist d.ts.
@@ -25,19 +27,16 @@ type ImportedTransform = {
   scale: [number, number, number]
 }
 
-type ParsedEntry = { name: string; model: Model | AnimatedModel; transform?: ImportedTransform }
+type ParsedEntry = { name: string; model: Model | AnimatedModel; transform?: ImportedTransform; materialName?: string }
 
-// Quaternion → euler DEGREES, inverting gl-matrix's quat.fromEuler composition (q = qz⊗qy⊗qx).
-// Rotations must be applied via setRotation: Node.serialize saves only the eulers, and setQuaternion
-// leaves _euler stale, so the rotation vanishes on save/load.
+// Quaternion → euler DEGREES for setRotation (Node.serialize saves only the eulers). The engine's
+// eulerFromQuatDeg, not a local copy of the textbook formula: that one reads the two outer angles as
+// atan2(~0, ~0) at a quarter turn about Y (yaw ±90°, the pole of quat.fromEuler's order), so a part
+// turned a quarter turn came out with an arbitrary tilt — a downloaded city's buildings leaning by 15°,
+// 90°, anything. eulerFromQuatDeg pins roll to 0 there and folds the rest into pitch.
 function quatToEulerDeg([x, y, z, w]: [number, number, number, number]): [number, number, number] {
-  const rad = 180 / Math.PI
-  const sy = clamp(2 * (w * y - x * z), -1, 1)
-  return [
-    Math.atan2(2 * (w * x + y * z), 1 - 2 * (x * x + y * y)) * rad,
-    Math.asin(sy) * rad,
-    Math.atan2(2 * (w * z + x * y), 1 - 2 * (y * y + z * z)) * rad,
-  ]
+  const e = eulerFromQuatDeg(vec3.create(), quat.fromValues(x, y, z, w))
+  return [e[0], e[1], e[2]]
 }
 
 // Parse a bundle's files into an in-memory subtree: a parent Node holding one ModelNode per sub-mesh.
@@ -56,11 +55,22 @@ function quatToEulerDeg([x, y, z, w]: [number, number, number, number]): [number
 //              path has no channel for bones. The trade is that its materials become PBR, not Blinn-Phong.
 //              Also the second try for a .glb the reader refused (e.g. Draco-compressed).
 //   anything   the assjson path, and the route for .obj, which cannot be rigged.
+/**
+ * A file that parsed to nothing to draw: no mesh at all. An animation-only file (a motion downloaded without its skin,
+ * an exported clip) reads so, and the model import hands it on to the animation import (`importAnimationFiles`),
+ * which matches its clips to a skeleton and asks first, instead of failing it.
+ */
+export class NoMeshError extends Error {
+  constructor(name: string) { super(`No models parsed from "${name}"`); this.name = 'NoMeshError' }
+}
+
 export async function parseBundleToRoot(
   files: File[],
   name: string,
   onProgress: ImportProgress = () => {}
-): Promise<{ root: Node; children: ModelNode[]; textures: TextureLoadReport }> {
+): Promise<{ root: Node; children: ModelNode[]; textures: TextureLoadReport;
+            /** The source's name for each part's material, where the file names it. */
+            materialNames: Map<ModelNode, string> }> {
   const extOf = (f: File) => f.name.slice(f.name.lastIndexOf('.')).toLowerCase()
   const isGltf = files.some(f => extOf(f) === '.gltf' || extOf(f) === '.glb')
   const convertible = !files.some(f => extOf(f) === '.gltf') && files.some(f => extOf(f) === '.fbx' || extOf(f) === '.glb')
@@ -68,7 +78,7 @@ export async function parseBundleToRoot(
   const textures: TextureLoadReport = { missingFiles: [], unloadable: [] }
   // A discarded route must not leave its findings behind, or the review reports missing textures for a
   // parse that no longer counts.
-  const forget = () => { textures.missingFiles.length = 0; textures.unloadable.length = 0 }
+  const forget = () => { textures.missingFiles.length = 0; textures.unloadable.length = 0; delete textures.materials }
 
   // The renderer picks the skinned shader for ANY AnimatedModel, and a jointless mesh drawn with it
   // throws GL_INVALID_OPERATION — so the gate is joint BINDINGS, not clips. A skin with zero clips is fine.
@@ -93,6 +103,7 @@ export async function parseBundleToRoot(
       name: p.name,
       model: p.model,
       transform: p.transform as ImportedTransform | undefined,
+      materialName: (p as { materialName?: string }).materialName,
     }))
 
   let parsed: ParsedEntry[] = []
@@ -132,9 +143,10 @@ export async function parseBundleToRoot(
     const descriptors = await parseModelFiles(files, onProgress)
     onProgress(0.95, 'Building meshes')
     const assembled = await Loader.assembleAssimpModels(descriptors, files, textures)
-    parsed = assembled.map(a => ({ name: a.name, model: new Model(a.geometry, a.material) }))
+    parsed = assembled.map(a => ({ name: a.name, model: new Model(a.geometry, a.material),
+                                   materialName: (a as { materialName?: string }).materialName }))
   }
-  if (!parsed.length) throw new Error(`No models parsed from "${name}"`)
+  if (!parsed.length) throw new NoMeshError(name)
 
   // A character FBX carries its own clip, and exporters name it after themselves rather than after the
   // motion: every Mixamo download, character included, calls it `mixamo.com`. Left alone that clip is
@@ -153,8 +165,10 @@ export async function parseBundleToRoot(
 
   const root = new Node(name)
   const children: ModelNode[] = []
+  const materialNames = new Map<ModelNode, string>()
   for (const p of parsed) {
     const modelNode = new ModelNode(p.name || name, p.model)
+    if (p.materialName) materialNames.set(modelNode, p.materialName)
     // Place the sub-mesh where its glTF scene node put it; an entry with no transform stays at the origin.
     const t = (p as any).transform as ImportedTransform | undefined
     if (t) {
@@ -165,5 +179,5 @@ export async function parseBundleToRoot(
     root.addChild(modelNode)
     children.push(modelNode)
   }
-  return { root, children, textures }
+  return { root, children, textures, materialNames }
 }

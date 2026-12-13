@@ -78,13 +78,13 @@ export function chainOf(rig: MotionRig, joint: number, bones: number): number[] 
 }
 
 /** Whether bone `a` is an ancestor of bone `b`. */
-function isAbove(rig: MotionRig, a: number, b: number): boolean {
+export function isAbove(rig: MotionRig, a: number, b: number): boolean {
   for (let p = b >= 0 ? rig.bones[b].parent : -1; p >= 0; p = rig.bones[p].parent) if (p === a) return true;
   return false;
 }
 
 /** The pose with one bone's entry replaced (dropped when it is back at rest). */
-function withBone(pose: MotionPose, name: string, entry: PoseBone): MotionPose {
+export function withBone(pose: MotionPose, name: string, entry: PoseBone): MotionPose {
   const bones = { ...pose.bones };
   const tiny = (v?: Vec3) => !v || v.every(x => Math.abs(x) < 1e-5);
   const clean: PoseBone = { ...(tiny(entry.rot) ? {} : { rot: entry.rot }), ...(tiny(entry.move) ? {} : { move: entry.move }) };
@@ -93,7 +93,7 @@ function withBone(pose: MotionPose, name: string, entry: PoseBone): MotionPose {
 }
 
 /** A bone's turn from rest for a model-space rotation, given its parent's model rotation. */
-function turnFor(rig: MotionRig, bone: number, parentModel: quat, modelRot: quat): Vec3 {
+export function turnFor(rig: MotionRig, bone: number, parentModel: quat, modelRot: quat): Vec3 {
   const local = quat.multiply(quat.create(), quat.invert(quat.create(), parentModel), modelRot);
   const delta = quat.multiply(quat.create(), quat.invert(quat.create(), rig.bones[bone].r), local);
   quat.normalize(delta, delta);
@@ -130,7 +130,7 @@ export function jointPosition(rig: MotionRig, pose: MotionPose, joint: number): 
 }
 
 /** Move a joint by a model-space offset by changing its own translation (the hips' travel, a stretch). */
-function offsetJoint(rig: MotionRig, pose: MotionPose, joint: number, by: vec3): MotionPose {
+export function offsetJoint(rig: MotionRig, pose: MotionPose, joint: number, by: vec3): MotionPose {
   const model = modelPose(rig.bones, solvedPoseLocals(rig, pose));
   const p = rig.bones[joint].parent;
   // The offset into the parent's posed frame, then back into the rest-frame model offset `move` stores.

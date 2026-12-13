@@ -21,6 +21,7 @@ Input.heldSeconds(action: string): number
 Input.phase(action: string): 'idle' | 'started' | 'performed' | 'canceled'
 Input.state(action: string): Readonly<ActionState>
 Input.device(action: string): DeviceKind | null  // what last drove it
+Input.presses(action: string): readonly InputPress[]  // this frame's presses and releases, each with its own time
 Input.hasTouchScreen: boolean                    // a phone or tablet: where the on-screen controls are drawn
 ```
 
@@ -40,6 +41,38 @@ onUpdate(delta: number) {
 ```
 
 `Move` arrives **analog**: a half-pushed stick walks at half speed, while a key is always full.
+
+A tap quicker than one frame is never lost: a key, mouse button or on-screen button pressed and let go
+between two frames reads as `started` (and `pressed`) on the next frame and `released` on the one after.
+
+## Exact press times
+
+`started` says which frame a press landed in, and a frame is 16 ms or more. A timed parry, a "hit it
+on the beat" mechanic or a game played to music needs the moment itself: `Input.presses` lists the
+action's presses and releases this frame, each dated to when the device reported it.
+
+```ts
+for (const press of Input.presses('Parry')) {
+  if (press.down) this.tryParry(press.time)   // ms on the performance.now() clock
+}
+```
+
+```ts
+interface InputPress {
+  time: number            // ms, performance.now() clock: the input event's own time
+  down: boolean           // true for a press, false for a release
+  device: DeviceKind
+  part?: CompositePart    // the composite part it came through ('up', 'left', 'positive'...)
+}
+```
+
+The list is empty on most frames and holds several when the player is quick or two keys bound to the
+action go down together: each physical press counts. Keys, mouse buttons, pad buttons and on-screen
+buttons report presses; sticks, the pointer and gestures do not. A pad press is dated by the pad's own
+timestamp when it gives one (a few ms off at worst), otherwise by the frame.
+
+To compare a press with the music, turn it into the audio clock's time with the Music node:
+`music.timeOfPress(press)` and `music.offBeat(press)` (see [Audio](audio.md#the-music-clock)).
 
 ## Push instead of poll
 
@@ -112,7 +145,7 @@ Input.mouse.nx / .ny                // the same, 0..1
 Input.mouse.deltaX / .deltaY        // movement this frame (the only motion while captured)
 Input.mouse.wheelX / .wheelY        // scroll this frame
 Input.mouse.overCanvas              // the cursor is over the game
-Input.mouse.overUI                  // ...over an interactive Game UI node
+Input.mouse.overUI                  // ...over an interactive Game UI node, or an open menu screen
 
 Input.mouse.down(button?)           // held        — 'left' (default) | 'middle' | 'right' | 'back' | 'forward'
 Input.mouse.pressed(button?)        // went down this frame (a press + release in one frame still reports)
@@ -157,8 +190,14 @@ laptop with a touch screen answers false: it has a keyboard. The controls themse
 action one of them drives, so a title screen naming the Jump button should read Jump, as Duskwell's does.
 
 ```ts
-const touch = (this.lastDevice ?? (Input.hasTouchScreen ? 'virtual' : 'key')) === 'virtual'
-this.say(touch ? 'Dash: the Dash button' : 'Dash: Shift')
+// Every press of the game's buttons says what it came from (Duskwell's HUD does this).
+@onAction('Jump') @onAction('Dash')
+pressed(state: ActionState) { if (state.device) this.lastDevice = state.device }
+
+dashPrompt() {
+  const touch = (this.lastDevice ?? (Input.hasTouchScreen ? 'virtual' : 'key')) === 'virtual'
+  this.say(touch ? 'Dash: the Dash button' : 'Dash: Shift')
+}
 ```
 
 ## Mouse capture
@@ -171,6 +210,12 @@ Input.isMouseCaptured
 
 Pointer lock has to be requested from a user gesture, so `captureMouse` is something you call from
 a click handler or a button press, not from `onStart`.
+
+`releaseMouse` keeps the cursor free. In Play and in a published game a click on the game normally takes
+the mouse, but after `releaseMouse` it does not, until the game calls `captureMouse`, resumes from
+`Game.pause()` or enables an input map again. That is what a menu needs: it opens with
+`releaseMouse()`, and a click on its backdrop cannot hide the cursor under it. Closing it the usual way
+(`Game.resume()`, or `Input.enableMap('Gameplay')`) lets the next click take the mouse again.
 
 The default `Look` binding already handles both cases: mouse movement drives it when the pointer is
 locked **or** while the left button is held, and never when the cursor is merely passing over the
@@ -215,29 +260,40 @@ build needs. In Studio, Play has a fullscreen icon in the viewport's top-right c
 fullscreen Studio asks before the tab closes while a game plays. The desktop app binds none of
 these keys, so none of this is needed there.
 
-## The authored map
+## The map in force
 
 ```ts
-Input.map        // the InputMap, read-only at runtime
+Input.map        // the InputMap in force: the authored one, with the player's rebinds
 ```
 
-Useful for building a rebinding screen: read the map to show what is currently bound, then use the
-system's rebind capture to change it.
+## Rebinding
+
+A controls menu shows what each action is bound to and lets the player change it. The **Key Capture** UI element
+does the whole row (see [UI → Key Capture](../studio/ui.md#key-capture)); a script can do the same:
 
 ```ts
-InputSystem.beginRebind(filter?): Promise<BindingSource | null>
-InputSystem.cancelRebind(): void
-InputSystem.get isRebinding: boolean
-```
+Input.binding('Jump', { device: 'keyboard' })        // the BindingSource, or null
+Input.bindingLabel('Jump', { device: 'gamepad' })   // 'A'
+Input.bindingLabel('Move', { part: 'up' })           // 'W'
 
-`beginRebind` resolves with the next input the player produces, so a "press any key" prompt is:
-
-```ts
 async rebindJump() {
-  const source = await InputSystem.beginRebind()
-  if (source) { /* write it into your copy of the map */ }
+  const source = await Input.captureNext('keyboard')    // the next key or mouse button; null if cancelled
+  if (source) Input.rebind('Jump', source)              // in place of its keyboard binding
 }
+Input.cancelCapture()
+Input.resetBindings()                                   // every rebind undone: the map as authored
 ```
+
+The second argument picks one of an action's bindings: its composite `part` (`up`, `left`... of a Move; absent, the
+bindings without a part), its `device` family (`keyboard` takes keys and mouse buttons, `gamepad` a pad's buttons and
+sticks), and its `slot` (`0` the first, `1` the alternative). `rebind` replaces the binding of the new source's family
+unless told otherwise, and adds one when there is none. While `captureNext` waits, no action fires, so the key
+pressed to rebind Jump does not also jump.
+
+A rebind lasts until `resetBindings()` or the next play session. To keep a player's bindings, save `Input.map` and
+give it back to `InputSystem.setMap(saved)` as the game starts.
+
+`InputSystem.beginRebind(filter?)` and `cancelRebind()` are what `captureNext` uses, for a filter of your own.
 
 ## Other `InputSystem` members
 

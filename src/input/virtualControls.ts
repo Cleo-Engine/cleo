@@ -130,14 +130,23 @@ export function createVirtualState(): VirtualState {
  * implementation and the wrong one: a stick pushed to its edge would drop out from under the thumb at
  * the exact moment the player is asking for full deflection.
  *
+ * A button tapped and let go inside one batch reads as pressed for this frame (and released on the next), so a
+ * quick tap is never lost. Each button going down or coming up is also reported as a timestamped edge.
+ *
  * Returns a new state; `state` and `samples` are never written to.
  */
 export function stepVirtualControls(
     state: VirtualState,
     layouts: readonly VirtualLayout[],
     samples: readonly PointerSample[],
-): { state: VirtualState; readings: Map<string, VirtualReading> } {
+): { state: VirtualState; readings: Map<string, VirtualReading>; edges: VirtualEdge[] } {
     const touches = state.touches.map(t => ({ ...t }));
+    const edges: VirtualEdge[] = [];
+    /** Buttons that went down in this batch, held or not by its end. */
+    let tapped: Set<string> | null = null;
+    const isButton = (id: string) => layouts.some(l => l.id === id && l.kind === 'button');
+    const held = (id: string) => touches.some(t => t.controlId === id);
+    const now = (sample: PointerSample) => sample.time ?? (typeof performance !== 'undefined' ? performance.now() : 0);
 
     for (const sample of samples) {
         const index = touches.findIndex(t => t.pointerId === sample.id);
@@ -147,6 +156,10 @@ export function stepVirtualControls(
             // A touch that lands outside every control is not ours — it belongs to the gesture
             // recognizer, and capturing it would make the whole screen behave like a button.
             if (!hit) { if (index >= 0) touches.splice(index, 1); continue; }
+            if (hit.kind === 'button' && !held(hit.id)) {
+                edges.push({ source: { device: 'virtual', control: hit.id }, down: true, time: now(sample) });
+                (tapped ??= new Set()).add(hit.id);
+            }
             const touch: VirtualTouch = { pointerId: sample.id, controlId: hit.id, x: sample.x, y: sample.y };
             if (index >= 0) touches[index] = touch;
             else touches.push(touch);
@@ -159,14 +172,21 @@ export function stepVirtualControls(
             touches[index].y = sample.y;
             continue;
         }
-        touches.splice(index, 1);                      // up / cancel
+        const [gone] = touches.splice(index, 1);       // up / cancel
+        if (isButton(gone.controlId) && !held(gone.controlId))
+            edges.push({ source: { device: 'virtual', control: gone.controlId }, down: false, time: now(sample) });
     }
 
     const readings = new Map<string, VirtualReading>();
     const scratch: Vec2 = [0, 0];
     for (const layout of layouts) {
         const touch = touches.find(t => t.controlId === layout.id);
-        if (!touch) { readings.set(layout.id, { kind: layout.kind, pressed: false, vector: [0, 0] }); continue; }
+        if (!touch) {
+            // A button tapped inside this batch reads as down for this one frame.
+            const pressed = layout.kind === 'button' && tapped !== null && tapped.has(layout.id);
+            readings.set(layout.id, { kind: layout.kind, pressed, vector: [0, 0] });
+            continue;
+        }
         if (layout.kind === 'button') {
             readings.set(layout.id, { kind: 'button', pressed: true, vector: [0, 0] });
             continue;
@@ -175,5 +195,12 @@ export function stepVirtualControls(
         readings.set(layout.id, { kind: 'stick', pressed: true, vector: [scratch[0], scratch[1]] });
     }
 
-    return { state: { touches }, readings };
+    return { state: { touches }, readings, edges };
+}
+
+/** An on-screen button going down or coming up (an `InputEdge` with a `virtual` source). */
+export interface VirtualEdge {
+    source: { device: 'virtual'; control: string };
+    down: boolean;
+    time: number;
 }

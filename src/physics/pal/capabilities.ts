@@ -1,4 +1,4 @@
-import type { PhysicsBackendKind } from './types';
+import type { JointKind, PhysicsBackendKind } from './types';
 import type { VehicleCast } from './vehicle/vehicleDesc';
 
 /**
@@ -17,6 +17,14 @@ export interface PhysicsCapabilities {
     readonly jointMaxForce: boolean;
     /** How a cone-twist joint's limits are met: exactly, or approximated from other joints. */
     readonly coneLimit: 'native' | 'approximate';
+    /** The joint kinds it makes (JointDesc). */
+    readonly jointKinds: readonly JointKind[];
+    /**
+     * How a general joint's loads (readJoint's force and torque, what breaks it) are known: from the solver's own
+     * impulses (`native`), or estimated from how its bodies moved and what else pushed them (`estimated`: Rapier,
+     * whose joints report no impulse; near the true load for a joint between few bodies, rougher in a crowd).
+     */
+    readonly jointForces: 'native' | 'estimated';
     /** Bodies can be put to sleep and woken by the engine. */
     readonly manualSleep: boolean;
     /** Which StepProfile phases it measures. */
@@ -73,6 +81,7 @@ export function describePhysicsCapabilities(c: PhysicsCapabilities): string {
         `cone limit ${c.coneLimit}`,
         `f${c.precision}`,
         `drives ${c.jointDrives}`,
+        `joint loads ${c.jointForces}`,
         c.reactions ? 'reactions' : 'no reactions',
         c.threadable ? 'worker capable' : 'main thread only',
     ].join(' · ');

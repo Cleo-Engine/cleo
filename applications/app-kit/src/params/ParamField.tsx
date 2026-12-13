@@ -36,7 +36,8 @@ export function GenericParamField({ spec, value, onChange }: GenericParamFieldPr
   switch (spec.kind) {
     case 'float':
       if (spec.min !== undefined && spec.max !== undefined)
-        return <Slider min={spec.min} max={spec.max} step={spec.step ?? 0.01} value={num(value)} onChange={v => onChange(v, true)} />;
+        return <Slider min={spec.min} max={spec.max} step={spec.step ?? 0.01} value={num(value)} onChange={v => onChange(v, true)}
+                       scale={spec.scale} unit={spec.format} readoutClassName={spec.format ? 'w-[64px]' : undefined} />;
       if (spec.readout) {
         return (
           <div className='flex flex-col gap-0.5'>

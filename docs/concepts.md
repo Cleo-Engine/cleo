@@ -50,10 +50,11 @@ There are 18 asset kinds; see [Assets](studio/assets.md) for what each one is an
 ## Template
 
 A **template** (a prefab) is a saved node subtree. Drag it into a scene to place an instance;
-change the template and every placed instance is rebuilt. A placed instance's structure is
-**read-only in the scene**; what each instance keeps of its own is its transform, its root's name and
-its script field values (**overrides**), which survive every rebuild. To change anything else, open
-the template itself.
+change the template and every placed instance is rebuilt. A placed instance's inside is **read-only in the scene** by
+default; what each instance keeps of its own is its transform, its root's name, its public script attributes and the
+properties its template exposes. Turn on **Editable children** for one instance to edit anything inside it and add
+nodes to it. Whatever an instance changes survives every rebuild. A scene stores each instance as a link: its
+template, its placement and what it changes, not a copy of the whole subtree.
 
 Templates are also how you spawn things at runtime: `scene.instantiate('Zombie', { position })`.
 

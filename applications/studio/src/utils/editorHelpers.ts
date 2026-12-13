@@ -10,9 +10,11 @@ import {
   SpriteNode,
   LightNode,
   AreaLight,
+  DirectionalLight,
   CameraNode,
   LightProbeNode,
   ExposureVolumeNode,
+  ReverbZoneNode,
   GIVolumeNode,
   VolumetricFogNode,
   WeatherNode,
@@ -36,13 +38,18 @@ import {
   TriggerNode,
   WheelNode,
   VehicleNode,
+  JointNode,
   PlayerSpawnNode,
+  TilemapNode,
+  LightOccluder2DNode,
+  Shape2DNode,
 } from 'cleo';
 import type { FoliageCollision } from 'cleo';
 import type { NavObstacle, TriangleSoup } from 'cleo';
 import { CameraGeometry } from './EditorModels';
 import { gatherNavSoup } from './navBakeSources';
 import { boundedBox, navPreviewSignature, planNavOverlays } from './navOverlayPlan';
+import { navGraph2DLines } from './navBake2D';
 import type { NavOverlayBox, NavOverlayPlan } from './navOverlayPlan';
 import { decalBoxFrame, decalBoxLines, planDecalBox } from './decalOverlayPlan';
 import type { DecalOverlayFrame } from './decalOverlayPlan';
@@ -55,6 +62,8 @@ import { ensureWindFieldOverlay, dropWindFieldOverlay, windOverlayWanted, WIND_F
 import { inHullSources, type HullSourceEntry } from './hullSources';
 import { dropPlayerSpawnMarkerNode, ensurePlayerSpawnMarker, playerSpawnMarkerOwner, type MarkerTemplateOf } from './playerSpawnMarker';
 import { iconTextureId, viewportIconKindOf, viewportIconTint, type ViewportIconKind } from './viewportIconKinds';
+import { gizmoWorldScale } from '@cleo/app-kit/gizmo/gizmoMath';
+import { tileCollisionLines } from '../features/tilemap/tileCollisionLines';
 
 /**
  * Editor-only visual helpers (light/probe icons, camera frustum gizmos, physics debug wireframes),
@@ -89,6 +98,8 @@ const ICON_MIN_PX = 28;
 const LIGHT_ICON = '__editor__LightSprite';
 /** An area light's emitter outline (and its normal tick), under the light. */
 const AREA_OUTLINE = '__editor__AreaLightOutline';
+/** A selected directional light's direction: rays and an arrow along the way its light travels, under the light. */
+export const SUN_ARROW = '__editor__SunArrow';
 const CAMERA_GIZMO = '__debug__CameraModel';
 const PROBE_HELPER = '__editor__ProbeHelper';
 const EXPOSURE_HELPER = '__editor__ExposureVolumeHelper';
@@ -103,6 +114,10 @@ const TRIGGER_PREFIX = '__debug__trigger_';
 const WHEEL_PREFIX = '__debug__wheel_';
 /** A hitched Vehicle's hitch point: where the ball joint holds it to what tows it. */
 const HITCH_PREFIX = '__debug__hitch_';
+/** A Joint's axes and limits, and (`:link`) a line to what it is connected to. */
+const JOINT_PREFIX = '__debug__joint_';
+/** The joints' colour: amber, beside the colliders' red. */
+const JOINT_COLOR: [number, number, number] = [1, 0.72, 0.1];
 const SHAPE_PREFIX = '__debug__shape_';
 /** An owner's shapes merged into one wireframe (see buildMergedShapeWire). */
 const MERGED_SHAPES = '__debug__shapes';
@@ -133,9 +148,17 @@ const EFFECT_ICON = '__editor__EffectIcon';
 const EFFECTSHAPE_PREFIX = '__debug__effectshape_';
 /** A 2D room's outline, and a 2D camera's reference frame: always drawn, like the light icons. */
 const ROOM_FRAME = '__editor__RoomFrame';
+/** Inside a room that sets a camera zoom: the view the Camera 2D shows there (a child of the room's outline). */
+const ROOM_ZOOM_FRAME = '__editor__RoomZoomFrame';
 const CAMERA2D_FRAME = '__editor__Camera2DFrame';
-/** A 2D body's, collider's or area's box: always drawn with the icons, coloured by kind. */
+/** A 2D game camera's frame colour, and the colour of the view a room's camera zoom shows. */
+const CAMERA2D_FRAME_COLOR: [number, number, number] = [0.95, 0.85, 0.35];
+/** A 2D body's, collider's or area's box, or a light occluder's outline: drawn by their eye-menu rows, coloured by kind. */
 const BOX2D_FRAME = '__editor__Box2DFrame';
+/** A Light Occluder 2D's outline colour (rect2DTargets RECT_COLORS.occluder). */
+const LIGHT_OCCLUDER_COLOR: [number, number, number] = [0.75, 0.55, 1];
+/** A tilemap's collision as the 2D physics reads it (the "Tile collision" row): solid, one-way and slope lines. */
+const TILE_COLLISION = '__editor__TileCollision';
 
 // Per-scene cache of the last-built shapes signature for each body/trigger id.
 const shapeSignatures = new WeakMap<Scene, Map<string, string>>();
@@ -492,14 +515,76 @@ function ensureAreaOutline(light: LightNode) {
   light.addChild(outline);
 }
 
+/** How much of the view's height the sun arrow takes, whatever the distance: about the transform gizmo's size. */
+const SUN_ARROW_SCREEN = 0.18;
+
+/**
+ * The sun arrow's lines, along local +Z (a light's forward: the way its light travels), in units of the gizmo's size:
+ * a small ring facing that way, eight parallel rays from it, and a longer centre ray ending in an arrowhead that
+ * reaches past the move gizmo's arrows, so the two never hide each other.
+ */
+function sunArrowLines(): { positions: [number, number, number][]; indices: number[] } {
+  const positions: [number, number, number][] = [];
+  const indices: number[] = [];
+  const line = (a: [number, number, number], b: [number, number, number]) => {
+    positions.push(a, b);
+    indices.push(positions.length - 2, positions.length - 1);
+  };
+  const r = 0.3, segments = 24;
+  for (let i = 0; i < segments; i++) {
+    const a0 = (i / segments) * Math.PI * 2, a1 = ((i + 1) / segments) * Math.PI * 2;
+    line([Math.cos(a0) * r, Math.sin(a0) * r, 0], [Math.cos(a1) * r, Math.sin(a1) * r, 0]);
+  }
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2;
+    const x = Math.cos(a) * r, y = Math.sin(a) * r;
+    line([x, y, 0], [x, y, 1.4]);
+  }
+  const tip: [number, number, number] = [0, 0, 2.2];
+  line([0, 0, 0], tip);
+  for (const [x, y] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) line([x * 0.12, y * 0.12, 1.92], tip);
+  return { positions, indices };
+}
+
+/** Keep the sun arrow at the same size on screen: the gizmo's, from the active camera, whatever the light's own scale. */
+function scaleSunArrow(arrow: Node, light: LightNode): void {
+  const cameraNode = light.scene?.activeCamera;
+  const cam = cameraNode?.camera;
+  if (!cam) return;
+  const view = { type: cam.type, top: cam.top, bottom: cam.bottom, fovDeg: (cam as any).fov ?? 60 } as any;
+  const k = gizmoWorldScale(view, cam.viewMatrix, light.worldPosition, SUN_ARROW_SCREEN);
+  const s = k / (Math.abs(light.worldScale[0]) || 1);
+  if (Math.abs(arrow.scale[0] - s) > s * 1e-3) arrow.setScale([s, s, s]);
+}
+
+/**
+ * The direction arrow of a SELECTED directional light (`shown`): a child of the light, so it turns with it, drawn over
+ * the scene like the gizmo (a sun often sits inside the ground), and sized to the screen every frame. Removed when the
+ * light is not selected, or is no longer directional.
+ */
+function ensureSunArrow(light: LightNode, shown: boolean) {
+  const existing = light.getChildByName(SUN_ARROW)[0];
+  if (!shown || !(light.light instanceof DirectionalLight)) {
+    if (existing) light.removeChild(existing);
+    return;
+  }
+  if (existing) return;
+  const arrow = wireModel(SUN_ARROW, sunArrowLines(), [1, 0.85, 0.4]);
+  // The gizmo's pass: drawn whatever is in front of it. Never picked: the viewport skips gizmos and helpers.
+  (arrow as any).isGizmo = true;
+  arrow.onUpdate = () => scaleSunArrow(arrow, light);
+  light.addChild(arrow);
+  scaleSunArrow(arrow, light);
+}
+
 /**
  * The falloff sphere under a Sound node (its icon is ensureNodeIcon's).
  *
  * The sphere is drawn at `maxDistance`, which is where a `linear` emitter goes silent and where the other
  * two models are clamped — so it answers the one question a placed emitter raises that its numbers do
  * not: how far does this actually carry, relative to the level around it. Drawn only while the emitter is
- * SELECTED; the icon stays always. Ambient emitters get only the icon: their world position means
- * nothing, so a radius drawn around it would be a lie.
+ * SELECTED; the icon stays always. Ambient emitters have no falloff: one within an area shows its box
+ * instead, while selected (ensureEffectShape), and one heard over the whole scene only its icon.
  *
  * The sphere is rebuilt when the radius changes, because the geometry is a unit sphere scaled to it.
  */
@@ -535,12 +620,15 @@ function ensureCameraGizmo(camera: CameraNode) {
   // `getData` drops an absent attribute, so without them the buffer packs to 32 bytes while the WebGPU
   // pipeline reads it at the program's 56-byte stride, scattering the triangles.
   const geometry = new Geometry(CameraGeometry.positions, undefined, CameraGeometry.texCoords, undefined, undefined, CameraGeometry.indices);
-  // Lit (Blinn-Phong), so the body reads as a solid camera rather than a flat silhouette. The source
-  // mesh ships no normals; they are derived from its faces.
+  // Lit (PBR, forward-shaded in the overlay layer), so the body reads as a solid camera rather than a flat
+  // silhouette. The source mesh ships no normals; they are derived from its faces.
   geometry.computeNormals();
+  // `overlayDepthWrite`: the overlay layer tests chrome against the scene but writes no depth of its own, so
+  // without it the parts drew in index order and the lens, drawn last, showed through the body from behind.
   const model = new Model(
     geometry,
-    Material.Default({ diffuse: [0.2, 0.2, 0.75], specular: [0.35, 0.35, 0.4], shininess: 24 }, { castShadow: false })
+    Material.PBR({ baseColor: [0.2, 0.2, 0.75], roughness: 0.5 },
+      { castShadow: false, overlayDepthWrite: true })
   );
   const gizmo = chrome(new ModelNode(CAMERA_GIZMO, model));
   gizmo.onUpdate = () => {
@@ -616,12 +704,20 @@ function ensureNodeIcon(node: Node): SpriteNode | null {
   if (existing && (existing as any).__iconKind === kind) return existing;
   if (existing) node.removeChild(existing);
   // Icons use the synthetic 1x1 tileset, never the tileset library: no asset may appear in the explorer.
-  const icon = chrome(new SpriteNode(name, Sprite.fromTexture(iconTextureId(kind), { tint: viewportIconTint(node, kind) })));
+  const icon = chrome(new SpriteNode(name, Sprite.fromTexture(iconTextureId(kind), { tint: viewportIconTint(node) })));
   icon.setUniformScale(0.5);
   icon.maxScreenSize = ICON_MAX_PX;
   icon.minScreenSize = ICON_MIN_PX;
   icon.editorIcon = true;
   ;(icon as any).__iconKind = kind satisfies ViewportIconKind;
+  if (node instanceof LightNode) {
+    // A light's badge wears the light's colour, whatever changes it (the inspector, a script, a Sequencer key, the
+    // agent): followed per frame, compared first so a steady light writes nothing.
+    icon.onUpdate = () => {
+      const want = viewportIconTint(node), have = icon.tint;
+      if (Math.abs(have[0] - want[0]) + Math.abs(have[1] - want[1]) + Math.abs(have[2] - want[2]) > 1e-4) icon.tint = want;
+    };
+  }
   if (node instanceof DecalNode) {
     // On the box's TOP face rather than at the node: a decal's centre is normally ON the surface it projects onto.
     // Followed per frame because a Size edit in the inspector does not trigger a reconcile.
@@ -643,11 +739,13 @@ function dropNodeIcon(node: Node): void {
 
 /**
  * A box volume whose extent the selection shows as an oriented wireframe: an exposure volume, an
- * occlusion volume, a fog volume, a bounded weather volume, a bounded probe.
+ * occlusion volume, a fog volume, a bounded weather volume, a bounded probe, a reverb zone, an ambient
+ * sound's area.
  */
-const isOrientedVolume = (node: unknown): node is ExposureVolumeNode | OcclusionVolumeNode | VolumetricFogNode | WeatherNode | LightProbeNode | GIVolumeNode =>
-  node instanceof ExposureVolumeNode || node instanceof OcclusionVolumeNode || node instanceof VolumetricFogNode
-  || (node instanceof WeatherNode && node.bounded) || (node instanceof LightProbeNode && node.bounded) || node instanceof GIVolumeNode;
+const isOrientedVolume = (node: unknown): node is ExposureVolumeNode | OcclusionVolumeNode | VolumetricFogNode | WeatherNode | LightProbeNode | GIVolumeNode | ReverbZoneNode | SoundNode =>
+  node instanceof ExposureVolumeNode || node instanceof ReverbZoneNode || node instanceof OcclusionVolumeNode || node instanceof VolumetricFogNode
+  || (node instanceof WeatherNode && node.bounded) || (node instanceof LightProbeNode && node.bounded) || node instanceof GIVolumeNode
+  || (node instanceof SoundNode && node.bounded);
 
 /** Line pairs for a unit square on the XY plane (half extent 0.5), with a tick at its top-left corner. */
 function unitRectLines(): { positions: [number, number, number][]; indices: number[] } {
@@ -670,6 +768,40 @@ function ensureRoomFrame(room: Room2DNode) {
   };
   frame.onUpdate(0, 0);
   room.addChild(frame);
+  ensureRoomZoomFrame(room, frame);
+}
+
+/** The Camera 2D a room's zoom is for: the scene's active one, else its first. */
+function roomCamera(room: Room2DNode): Camera2DNode | null {
+  const cams = room.scene?.cameras2D;
+  if (!cams || cams.size === 0) return null;
+  let first: Camera2DNode | null = null;
+  for (const cam of cams) {
+    if (cam.markForRemoval) continue;
+    if (cam.active) return cam;
+    first ??= cam;
+  }
+  return first;
+}
+
+// The view a room that sets a camera zoom shows (Room2DNode.cameraZoom): the Camera 2D's reference frame at that zoom,
+// in the camera's colour, centred in the room. A child of the outline (which is scaled to the room's size), so the
+// reconciler's removal of the outline takes it too; its scale divides the outline's back out.
+function ensureRoomZoomFrame(room: Room2DNode, outline: ModelNode) {
+  const frame = wireModel(ROOM_ZOOM_FRAME, unitRectLines(), CAMERA2D_FRAME_COLOR);
+  frame.onUpdate = () => {
+    const cam = room.cameraZoomEnabled ? roomCamera(room) : null;
+    if (frame.visible !== !!cam) frame.visible = !!cam;
+    if (!cam) return;
+    const ppu = Math.max(1e-6, cam.pixelsPerUnit), z = Math.max(0.05, room.cameraZoom);
+    const ws = room.worldScale;
+    const ox = Math.abs(outline.scale[0]) || 1, oy = Math.abs(outline.scale[1]) || 1;
+    const sx = cam.referenceResolution[0] / ppu / z / (Math.abs(ws[0]) || 1) / ox;
+    const sy = cam.referenceResolution[1] / ppu / z / (Math.abs(ws[1]) || 1) / oy;
+    if (Math.abs(frame.scale[0] - sx) > 1e-7 || Math.abs(frame.scale[1] - sy) > 1e-7) frame.setScale([sx, sy, 1]);
+  };
+  frame.onUpdate(0, 0);
+  outline.addChild(frame);
 }
 
 // A 2D game camera's reference frame: the view it shows at zoom 1, its reference resolution in world units,
@@ -677,7 +809,7 @@ function ensureRoomFrame(room: Room2DNode) {
 // so its local +Z is the world's -Z). Followed per frame, like the room's.
 function ensureCamera2DFrame(cam: Camera2DNode) {
   if (cam.getChildByName(CAMERA2D_FRAME).length) return;
-  const frame = wireModel(CAMERA2D_FRAME, unitRectLines(), [0.95, 0.85, 0.35]);
+  const frame = wireModel(CAMERA2D_FRAME, unitRectLines(), CAMERA2D_FRAME_COLOR);
   frame.onUpdate = () => {
     const ppu = Math.max(1e-6, cam.pixelsPerUnit), z = Math.max(0.05, cam.zoom);
     const sx = cam.referenceResolution[0] / ppu / z, sy = cam.referenceResolution[1] / ppu / z;
@@ -698,9 +830,11 @@ export function box2DCategory(node: CharacterBody2DNode | Body2DNode | TriggerNo
 }
 
 // A 2D physics node's box, followed per frame: a character body's stands on its feet (cyan), a collider's is
-// centred on it (red), a trigger's is centred on it moved by its offset (amber; drawn unmirrored).
+// centred on it (red), a trigger's is centred on it moved by its offset (amber; drawn unmirrored). A Collider 2D shaped
+// as a circle, capsule or polygon draws its outline instead (ensureCollider2DOutline).
 function ensureBox2DFrame(node: CharacterBody2DNode | Body2DNode | TriggerNode) {
   if (node.getChildByName(BOX2D_FRAME).length) return;
+  if (node instanceof Body2DNode) { ensureCollider2DOutline(node); return; }
   const color: [number, number, number] = node instanceof CharacterBody2DNode ? [0.35, 0.9, 1]
     : node instanceof Body2DNode ? [1, 0.35, 0.3] : [1, 0.75, 0.25];
   const frame = wireModel(BOX2D_FRAME, unitRectLines(), color);
@@ -715,6 +849,99 @@ function ensureBox2DFrame(node: CharacterBody2DNode | Body2DNode | TriggerNode) 
   };
   frame.onUpdate(0, 0);
   node.addChild(frame);
+}
+
+/** Line pairs round a closed outline (flat xy pairs, in order), at z 0. */
+function outlineLines(pts: readonly number[]): { positions: [number, number, number][]; indices: number[] } {
+  const positions: [number, number, number][] = [];
+  const indices: number[] = [];
+  const n = Math.floor(pts.length / 2);
+  for (let i = 0; i < n; i++) {
+    positions.push([pts[i * 2], pts[i * 2 + 1], 0]);
+    indices.push(i, (i + 1) % n);
+  }
+  return { positions, indices };
+}
+
+/** What a Collider 2D's (or Light Occluder 2D's) drawn outline was built from: rebuilt when it changes. */
+function collider2DOutlineKey(node: Shape2DNode): string {
+  return node.shape === 'box' ? 'box' : `${node.shape}|${node.radius}|${node.size[0]},${node.size[1]}|${node.shape === 'polygon' ? node.points.join(',') : ''}`;
+}
+
+// A Collider 2D's outline, in red: its box (square to the world, sized by `size` whatever the node's scale), or its
+// circle's, capsule's or polygon's corners in the node's space (turning and scaling with it), rebuilt when the shape,
+// its radius, size or corners change. The physics meets a polygon's hull; the outline drawn is its corners as placed,
+// so a corner pushed inward shows (and the corner grips draw it in the warning colour). A Light Occluder 2D's outline is
+// drawn the same way, in its own colour.
+function ensureCollider2DOutline(node: Shape2DNode, color: [number, number, number] = [1, 0.35, 0.3]) {
+  const holder = chrome(new Node(BOX2D_FRAME));
+  let built = '';
+  let lines: ModelNode | null = null;
+  holder.onUpdate = () => {
+    const key = collider2DOutlineKey(node);
+    if (key !== built) {
+      built = key;
+      if (lines) { holder.removeChild(lines); lines.dispose(); }
+      const pts = node.shape === 'polygon' ? node.points : node.shape === 'box' ? [-0.5, -0.5, 0.5, -0.5, 0.5, 0.5, -0.5, 0.5] : node.outline();
+      lines = wireModel(`${BOX2D_FRAME}_lines`, outlineLines(pts), color);
+      holder.addChild(lines);
+    }
+    if (node.shape !== 'box' || !lines) return;
+    // A box stands square to the world at its size: the node's scale undone.
+    const s = node.worldScale;
+    const w = node.size[0] / (Math.abs(s[0]) || 1), h = node.size[1] / (Math.abs(s[1]) || 1);
+    if (Math.abs(lines.scale[0] - w) > 1e-5 || Math.abs(lines.scale[1] - h) > 1e-5) lines.setScale([w, h, 1]);
+  };
+  holder.onUpdate(0, 0);
+  node.addChild(holder);
+}
+
+const TILE_COLLISION_COLORS = {
+  solid: [1, 0.35, 0.3] as [number, number, number],
+  oneWay: [1, 0.85, 0.3] as [number, number, number],
+  slope: [0.35, 0.9, 1] as [number, number, number],
+};
+/** How often, at most, the tile collision overlay is rebuilt while a map is being painted. */
+const TILE_COLLISION_REBUILD_MS = 120;
+/** Overlays whose map changed in a way its version does not count (a tileset's collision, a layer setting). */
+const staleTileCollision = new WeakSet<Node>();
+
+// A tilemap's collision, in the map node's space: the solid regions' outlines (red, the colour of a 2D collider's
+// box), one-way platforms' tops (amber) and slopes' floor lines (cyan). Rebuilt when the map's version moves, at most
+// every TILE_COLLISION_REBUILD_MS while it is painted, and on every reconcile (staleTileCollision). Only orthogonal
+// maps collide in 2D (World2D.refresh), so only they draw any.
+function ensureTileCollision(node: TilemapNode) {
+  const existing = node.getChildByName(TILE_COLLISION)[0];
+  if (existing) { staleTileCollision.add(existing); return; }
+  const holder = chrome(new Node(TILE_COLLISION));
+  let built = -1;
+  let lastBuild = -Infinity;
+  const rebuild = () => {
+    for (const child of [...holder.children]) {
+      holder.removeChild(child);
+      if (child instanceof ModelNode) child.dispose();
+    }
+    const map = node.tilemap;
+    if (map.grid.kind !== 'orthogonal') return;
+    const lines = tileCollisionLines((c, r, s) => map.collision2DAt(c, r, s), map.bounds(), map.grid.cellWidth, map.grid.cellHeight,
+      undefined, (c, r) => map.collision2DShapeAt(c, r));
+    for (const kind of ['solid', 'oneWay', 'slope'] as const) {
+      if (lines[kind].indices.length) holder.addChild(wireModel(`${TILE_COLLISION}_${kind}`, lines[kind], TILE_COLLISION_COLORS[kind]));
+    }
+  };
+  holder.onUpdate = () => {
+    const version = node.tilemap.version;
+    const stale = staleTileCollision.has(holder);
+    if (version === built && !stale) return;
+    const now = performance.now();
+    if (now - lastBuild < TILE_COLLISION_REBUILD_MS) return;
+    staleTileCollision.delete(holder);
+    built = version;
+    lastBuild = now;
+    rebuild();
+  };
+  holder.onUpdate(0, 0);
+  node.addChild(holder);
 }
 
 /** Line pairs for a unit box (half extent 0.5) and for three unit-radius great circles. */
@@ -834,7 +1061,7 @@ export function waterShapeLines(node: WaterVolumeNode): { positions: [number, nu
  * one thing an author must size by eye), or a force field's sphere or box. Top-level and re-placed every
  * frame, like the decal box, so the transform gizmo and inspector edits are followed.
  */
-function ensureEffectShape(scene: Scene, node: ParticleSystemNode | ForceFieldNode | WaterVolumeNode | OcclusionVolumeNode | ExposureVolumeNode | VolumetricFogNode | WeatherNode | LightProbeNode | GIVolumeNode) {
+function ensureEffectShape(scene: Scene, node: ParticleSystemNode | ForceFieldNode | WaterVolumeNode | OcclusionVolumeNode | ExposureVolumeNode | VolumetricFogNode | WeatherNode | LightProbeNode | GIVolumeNode | ReverbZoneNode | SoundNode) {
   if (node instanceof WaterVolumeNode) {
     // The outline of the body, in world space; its name carries what it was built from, so an edit
     // drops it (the sweep below) and the next frame builds the new one.
@@ -849,6 +1076,7 @@ function ensureEffectShape(scene: Scene, node: ParticleSystemNode | ForceFieldNo
     existing = wireModel(name, sphere ? unitSphereLines() : unitBoxLines(),
       node instanceof ParticleSystemNode ? [1, 0.55, 0.3] : node instanceof WaterVolumeNode ? [0.3, 0.6, 1]
         : node instanceof OcclusionVolumeNode ? [0.75, 0.45, 1] : node instanceof ExposureVolumeNode ? [1, 0.8, 0.3]
+        : node instanceof ReverbZoneNode ? [0.55, 1, 0.75] : node instanceof SoundNode ? [0.35, 0.65, 0.9]
         : node instanceof VolumetricFogNode ? [0.75, 0.85, 0.95] : node instanceof WeatherNode ? [0.55, 0.75, 1]
         : node instanceof LightProbeNode ? [0.4, 0.8, 1] : node instanceof GIVolumeNode ? [1, 0.6, 0.85] : [0.45, 0.85, 1]);
     scene.addNode(existing);
@@ -866,10 +1094,12 @@ function ensureEffectShape(scene: Scene, node: ParticleSystemNode | ForceFieldNo
     // culling uses. So do the exposure volume and light probe boxes: all are oriented boxes under the node
     // transform.
     if (node instanceof OcclusionVolumeNode || node instanceof ExposureVolumeNode || node instanceof VolumetricFogNode
-        || node instanceof WeatherNode || node instanceof LightProbeNode || node instanceof GIVolumeNode) {
+        || node instanceof WeatherNode || node instanceof LightProbeNode || node instanceof GIVolumeNode || node instanceof ReverbZoneNode
+        || node instanceof SoundNode) {
+      const size = node instanceof SoundNode ? node.areaSize : node.size;
       helper.setPosition(node.worldPosition).setQuaternion(node.worldQuaternion)
-            .setScale([node.size[0] * Math.hypot(m[0], m[1], m[2]), node.size[1] * Math.hypot(m[4], m[5], m[6]),
-                       node.size[2] * Math.hypot(m[8], m[9], m[10])]);
+            .setScale([size[0] * Math.hypot(m[0], m[1], m[2]), size[1] * Math.hypot(m[4], m[5], m[6]),
+                       size[2] * Math.hypot(m[8], m[9], m[10])]);
       return;
     }
     const scale = Math.max(Math.hypot(m[0], m[1], m[2]), Math.hypot(m[4], m[5], m[6]), Math.hypot(m[8], m[9], m[10]));
@@ -993,7 +1223,8 @@ function ensureShapeGroup(
   };
 }
 
-const HULL_VERSION = 5;
+/** The convex hull builder's version, stamped on every hull (`v`): an older one is rebuilt on load. */
+export const HULL_VERSION = 5;
 /**
  * Rebuild any convex shape not stamped with HULL_VERSION from its node's current geometry. When the
  * geometry is gone the shape is still stamped, so the rebuild is not retried on every reconcile.
@@ -1274,7 +1505,49 @@ function navMeshSignature(navMesh: any): string {
   return counts.length + '|' + verts.length + '|' + hash.toFixed(3);
 }
 
+/** The colours of a baked 2D graph's lines: walks as the 3D mesh's cyan, jumps amber, drops violet, open air cyan. */
+const NAV2D_COLORS = {
+  walk: [0.1, 0.85, 0.75] as [number, number, number],
+  jump: [0.95, 0.75, 0.25] as [number, number, number],
+  drop: [0.8, 0.5, 1] as [number, number, number],
+  air: [0.1, 0.85, 0.75] as [number, number, number],
+};
+
+/** What a 2D bake's lines were built from: rebuilt when a re-bake stores another graph. */
+function navGraph2DSignature(navMesh: NavMeshNode): string {
+  const d = navMesh.graph2DData;
+  return `2d|${navMesh.bakedSource2D ?? ''}|${d.nodes.length}|${d.edges.length}|${d.free.length}|${d.bounds.join(',')}`;
+}
+
+/**
+ * A 2D Nav Mesh's baked graph, as lines on the 2D view: each point a tick on the surface it stands on, the walks along
+ * it, the jumps as arcs, the drops off a ledge and down, a flier's open air as its outline. In world space at the node's
+ * depth, as the 3D mesh is: the graph is baked in world space and does not follow the node.
+ */
+function ensureNavGraph2DDebug(scene: Scene, navMesh: NavMeshNode) {
+  const name = NAVMESH_PREFIX + navMesh.id;
+  const sig = navGraph2DSignature(navMesh);
+  const cache = sigMapFor(scene);
+  const existing = scene.getNodesByName(name)[0];
+  if (existing && cache.get(name) === sig) return;
+  if (existing) {
+    scene.removeNode(existing);
+    // Its lines are built here and owned outright: their buffers go with it.
+    for (const child of existing.children) if (child instanceof ModelNode) child.dispose();
+  }
+  if (!navMesh.isBaked) { cache.delete(name); return; }
+  const lines = navGraph2DLines(navMesh.graph2DData, navMesh.worldPosition[2]);
+  const holder = chrome(new Node(name));
+  // Named off the navmesh prefix: the clean-up pass reads an id after it, and would drop these as orphans.
+  for (const kind of ['walk', 'jump', 'drop', 'air'] as const) {
+    if (lines[kind].indices.length) holder.addChild(wireModel(`__debug__nav2d_${kind}`, lines[kind], NAV2D_COLORS[kind]));
+  }
+  scene.addNode(holder);
+  cache.set(name, sig);
+}
+
 function ensureNavMeshDebug(scene: Scene, navMesh: any) {
+  if (navMesh.space === '2D') return ensureNavGraph2DDebug(scene, navMesh);
   const name = NAVMESH_PREFIX + navMesh.id;
   const sig = navMeshSignature(navMesh);
   const cache = sigMapFor(scene);
@@ -1458,6 +1731,106 @@ function ensureHitchDebug(scene: Scene, vehicle: VehicleNode) {
   node.onUpdate = place;
 }
 
+/**
+ * A Joint's overlay, in its own frame: its main axis (X, long) and its second (Y), and what its type limits — a
+ * hinge's arc of angles from Y about X, a slider's range along X, a cone-twist's cone about X, a distance joint's
+ * line to its other end, a wheel's suspension travel along Y. Rebuilt when its settings change; placed every frame.
+ * A second line (`:link`) runs to the Collider it is connected to.
+ */
+function ensureJointDebug(scene: Scene, joint: JointNode) {
+  const name = `${JOINT_PREFIX}${joint.id}`;
+  const cache = sigMapFor(scene);
+  const sig = [joint.jointType, joint.limited, joint.minAngle, joint.maxAngle, joint.minPosition, joint.maxPosition, joint.swingLimit,
+    joint.twistLimit, joint.otherEnd.join(','), joint.suspensionTravel].join('|');
+  let existing = scene.getNodesByName(name)[0] as ModelNode | undefined;
+  if (existing && cache.get(name) !== sig) { scene.removeNode(existing); existing.dispose(); existing = undefined; }
+  if (!existing) {
+    const positions: [number, number, number][] = [];
+    const indices: number[] = [];
+    const line = (a: [number, number, number], b: [number, number, number]) => { indices.push(positions.length, positions.length + 1); positions.push(a, b); };
+    const deg = Math.PI / 180;
+    // The axes: X with an arrowhead, Y shorter.
+    line([0, 0, 0], [0.45, 0, 0]); line([0.45, 0, 0], [0.38, 0.04, 0]); line([0.45, 0, 0], [0.38, -0.04, 0]);
+    line([0, 0, 0], [0, 0.2, 0]);
+    const arc = (from: number, to: number, r: number) => {
+      const n = Math.max(4, Math.ceil(Math.abs(to - from) / (10 * deg)));
+      for (let i = 0; i < n; i++) {
+        const a = from + (to - from) * i / n, b = from + (to - from) * (i + 1) / n;
+        line([0, Math.cos(a) * r, Math.sin(a) * r], [0, Math.cos(b) * r, Math.sin(b) * r]);
+      }
+    };
+    switch (joint.jointType) {
+      case 'hinge':
+        if (joint.limited) {
+          arc(joint.minAngle * deg, joint.maxAngle * deg, 0.3);
+          for (const t of [joint.minAngle, joint.maxAngle]) line([0, 0, 0], [0, Math.cos(t * deg) * 0.3, Math.sin(t * deg) * 0.3]);
+        } else arc(0, 2 * Math.PI, 0.25);
+        break;
+      case 'slider':
+        if (joint.limited) {
+          line([joint.minPosition, 0, 0], [joint.maxPosition, 0, 0]);
+          for (const x of [joint.minPosition, joint.maxPosition]) { line([x, -0.06, 0], [x, 0.06, 0]); line([x, 0, -0.06], [x, 0, 0.06]); }
+        }
+        break;
+      case 'coneTwist': {
+        const s = Math.min(89, joint.swingLimit) * deg, len = 0.4, r = Math.tan(s) * len;
+        for (let i = 0; i < 16; i++) {
+          const a = (i / 16) * 2 * Math.PI, b = ((i + 1) / 16) * 2 * Math.PI;
+          line([len, Math.cos(a) * r, Math.sin(a) * r], [len, Math.cos(b) * r, Math.sin(b) * r]);
+        }
+        for (const a of [0, Math.PI / 2, Math.PI, 1.5 * Math.PI]) line([0, 0, 0], [len, Math.cos(a) * r, Math.sin(a) * r]);
+        arc(-joint.twistLimit * deg, joint.twistLimit * deg, 0.15);
+        break;
+      }
+      case 'distance': {
+        const e = joint.otherEnd;
+        line([0, 0, 0], [e[0], e[1], e[2]]);
+        line([e[0] - 0.06, e[1], e[2]], [e[0] + 0.06, e[1], e[2]]); line([e[0], e[1] - 0.06, e[2]], [e[0], e[1] + 0.06, e[2]]);
+        break;
+      }
+      case 'wheel': {
+        const t = joint.suspensionTravel;
+        line([0, -t, 0], [0, t, 0]);
+        for (const y of [-t, t]) line([0, y, -0.06], [0, y, 0.06]);
+        break;
+      }
+      case 'ball': arc(0, 2 * Math.PI, 0.2); break;
+      default: break;
+    }
+    existing = wireModel(name, { positions, indices }, JOINT_COLOR);
+    scene.addNode(existing);
+    cache.set(name, sig);
+  }
+  const node = existing;
+  const place = () => {
+    node.setPosition(joint.worldPosition);
+    node.setQuaternion(joint.worldQuaternion);
+  };
+  place();
+  node.onUpdate = place;
+
+  // The line to what it holds to: the connected Collider's origin.
+  const linkName = `${name}:link`;
+  let link = scene.getNodesByName(linkName)[0] as ModelNode | undefined;
+  const target = joint.connected?.collider ?? null;
+  if (!target) { if (link) { scene.removeNode(link); link.dispose(); } return; }
+  if (!link) {
+    link = wireModel(linkName, { positions: [[0, 0, 0], [0, 0, 1]], indices: [0, 1] }, JOINT_COLOR);
+    scene.addNode(link);
+  }
+  const line = link;
+  const aim = () => {
+    const from = joint.worldPosition, to = target.worldPosition;
+    const d = Vec.vec3.sub(Vec.vec3.create(), to as Vec.vec3, from as Vec.vec3);
+    const length = Vec.vec3.length(d);
+    line.setPosition(from);
+    if (length > 1e-6) line.setQuaternion(Vec.quat.rotationTo(Vec.quat.create(), [0, 0, 1], Vec.vec3.scale(d, d, 1 / length)));
+    line.setScale([1, 1, Math.max(1e-4, length)]);
+  };
+  aim();
+  line.onUpdate = aim;
+}
+
 function ensureDecalBox(scene: Scene, decal: DecalNode, frame: DecalOverlayFrame) {
   const name = `${DECALBOX_PREFIX}${decal.id}`;
   let existing = scene.getNodesByName(name)[0] as ModelNode | undefined;
@@ -1580,6 +1953,8 @@ export function reconcileEditorHelpers(
      * placed copy of it they do not (wantsViewportIcon).
      */
     editedTemplateRootId?: string | null;
+    /** Every selected node, `selectedId` among them: a selected directional light shows its direction arrow. */
+    selectedIds?: ReadonlySet<string>;
   } = {},
 ) {
   // With no settings supplied (or a category missing): everything on in Studio, off at runtime.
@@ -1618,11 +1993,19 @@ export function reconcileEditorHelpers(
     if (node instanceof LightNode) {
       if (icons) ensureAreaOutline(node);
       else { const outline = node.getChildByName(AREA_OUTLINE)[0]; if (outline) node.removeChild(outline); }
+      // Studio's view only: never in the runtime channel, where nothing is selected.
+      ensureSunArrow(node, channel === 'editor' && (node.id === selectedId || !!options.selectedIds?.has(node.id)));
     } else if (node instanceof SoundNode) {
       // Reconciled every pass rather than only on absence: the falloff sphere follows `maxDistance`,
       // which the inspector changes while the helper already exists.
       if (icons) ensureSoundHelpers(node, node.id === selectedId);
       else { const child = node.getChildByName(SOUND_RADIUS)[0]; if (child) node.removeChild(child); }
+    } else if (node instanceof LightOccluder2DNode) {
+      // What blocks 2D lights: its own row (Light occluders), lilac, as the grips.
+      const wanted = show('lightOccluders');
+      const existing = node.getChildByName(BOX2D_FRAME)[0];
+      if (wanted && !existing) ensureCollider2DOutline(node, LIGHT_OCCLUDER_COLOR);
+      else if (!wanted && existing) node.removeChild(existing);
     } else if (node instanceof CharacterBody2DNode || node instanceof Body2DNode || (node instanceof TriggerNode && node.is2D)) {
       // A 2D body's box is its collision shape and a 2D trigger's its trigger, so they follow the rows the 3D
       // wireframes do -- in a 2D scene, the only collision those two rows have to show.
@@ -1630,6 +2013,15 @@ export function reconcileEditorHelpers(
       const existing = node.getChildByName(BOX2D_FRAME)[0];
       if (wanted && !existing) ensureBox2DFrame(node);
       else if (!wanted && existing) node.removeChild(existing);
+    } else if (node instanceof TilemapNode) {
+      const wanted = show('tileCollision');
+      const existing = node.getChildByName(TILE_COLLISION)[0];
+      if (wanted) ensureTileCollision(node);
+      else if (existing) {
+        node.removeChild(existing);
+        // Its lines are built here and owned outright: their buffers go with it.
+        for (const child of existing.children) if (child instanceof ModelNode) child.dispose();
+      }
     } else if (node instanceof Room2DNode) {
       const existing = node.getChildByName(ROOM_FRAME)[0];
       if (icons && !existing) ensureRoomFrame(node);
@@ -1676,6 +2068,7 @@ export function reconcileEditorHelpers(
     for (const node of nodes) {
       if (node instanceof WheelNode && !node.markForRemoval) ensureWheelDebug(scene, node);
       else if (node instanceof VehicleNode && node.hitchTarget && !node.markForRemoval) ensureHitchDebug(scene, node);
+      else if (node instanceof JointNode && !node.markForRemoval) ensureJointDebug(scene, node);
     }
   }
   // 4a. Foliage colliders (orange) on the scattered instances near the camera.
@@ -1703,7 +2096,8 @@ export function reconcileEditorHelpers(
     // The soup only when the plan will use it: re-gathering the whole level's colliders for an UNSELECTED
     // navmesh — on every structural change, which in play mode is every spawned effect — was pure waste.
     const selected = navMesh.id === selectedId;
-    const gathered = selected ? navSoupFor(scene) : EMPTY_GATHER;
+    // A 2D one bakes from the 2D collision world: the 3D soup's walkable preview says nothing about it.
+    const gathered = selected && navMesh.space !== '2D' ? navSoupFor(scene) : EMPTY_GATHER;
     const plan = planNavOverlays(navMesh, gathered.soup, selected, gathered.obstacles);
     if (plan.box) ensureNavVolumeBox(scene, navMesh, plan.box);
     ensureNavPreview(scene, navMesh, plan);
@@ -1770,6 +2164,11 @@ export function reconcileEditorHelpers(
     } else if (node.name.startsWith(HITCH_PREFIX)) {
       const owner = scene.getNodeById(node.name.slice(HITCH_PREFIX.length));
       if (!show('colliders') || !(owner instanceof VehicleNode) || !owner.hitchTarget || owner.markForRemoval) drop();
+    } else if (node.name.startsWith(JOINT_PREFIX)) {
+      const id = node.name.slice(JOINT_PREFIX.length).replace(/:link$/, '');
+      const owner = scene.getNodeById(id);
+      const link = node.name.endsWith(':link');
+      if (!show('colliders') || !(owner instanceof JointNode) || owner.markForRemoval || (link && !owner.connected?.collider)) drop();
     } else if (node.name.startsWith(WHEEL_PREFIX)) {
       const owner = scene.getNodeById(node.name.slice(WHEEL_PREFIX.length));
       if (!show('colliders') || !(owner instanceof WheelNode) || owner.markForRemoval) drop();

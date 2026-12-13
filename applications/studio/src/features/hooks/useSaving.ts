@@ -3,6 +3,7 @@ import { Logger } from 'cleo';
 import { startTask } from '@cleo/app-kit/feedback/progressStore';
 import { KIND_LABEL, SCENE_TAB_ID } from '../engineContextTypes';
 import { suspendSequencePreviews } from '../sequencer/previewRegistry';
+import { beforeScriptSave } from '../nodeInspector/scriptEditor/scriptSaveHooks';
 import type { EditorTab, SavingState, TabKind } from '../engineContextTypes';
 
 /**
@@ -53,6 +54,21 @@ export function useSaving(deps: {
   const registerSoundApply = (reg: { tabId: string; apply: () => void } | null) => { soundApplyRef.current = reg; };
   const aiBrainApplyRef = useRef<{ tabId: string; apply: () => void } | null>(null);
   const registerAiBrainApply = (reg: { tabId: string; apply: () => void } | null) => { aiBrainApplyRef.current = reg; };
+  // ...and the surface session, whose working copy lives in SurfaceEditorProvider.
+  const surfaceApplyRef = useRef<{ tabId: string; apply: () => void } | null>(null);
+  const registerSurfaceApply = (reg: { tabId: string; apply: () => void } | null) => { surfaceApplyRef.current = reg; };
+  // ...and the face session, whose working copy lives in FaceEditorProvider.
+  const faceApplyRef = useRef<{ tabId: string; apply: () => void } | null>(null);
+  const registerFaceApply = (reg: { tabId: string; apply: () => void } | null) => { faceApplyRef.current = reg; };
+  // ...and the music session, whose working copy lives in MusicEditorProvider.
+  const musicApplyRef = useRef<{ tabId: string; apply: () => void } | null>(null);
+  const registerMusicApply = (reg: { tabId: string; apply: () => void } | null) => { musicApplyRef.current = reg; };
+  // ...and the dialogue session, whose working copy lives in DialogueEditorProvider.
+  const dialogueApplyRef = useRef<{ tabId: string; apply: () => void } | null>(null);
+  const registerDialogueApply = (reg: { tabId: string; apply: () => void } | null) => { dialogueApplyRef.current = reg; };
+  // ...and the sprite animation session, whose working copy lives in SpriteAnimProvider.
+  const spriteAnimApplyRef = useRef<{ tabId: string; apply: () => void } | null>(null);
+  const registerSpriteAnimApply = (reg: { tabId: string; apply: () => void } | null) => { spriteAnimApplyRef.current = reg; };
   // ...and the particle session, whose working copy lives in ParticleEditorProvider.
   const particleSystemApplyRef = useRef<{ tabId: string; apply: () => void } | null>(null);
   const registerParticleSystemApply = (reg: { tabId: string; apply: () => void } | null) => { particleSystemApplyRef.current = reg; };
@@ -79,7 +95,8 @@ export function useSaving(deps: {
       case 'model': await saveModelTab(tabId); break;
       case 'material': await saveMaterialTab(tabId); break;
       case 'terrainMaterial': await saveTerrainMaterialTab(tabId); break;
-      case 'script': saveScriptTab(tabId); break;
+      // Format on save (the script editor's switch) rewrites the buffer first, so the saved text is the formatted one.
+      case 'script': await beforeScriptSave(tab.scriptId); saveScriptTab(tabId); break;
       case 'tileset': {
         const session = tilesetApplyRef.current;
         if (!session || session.tabId !== tabId) return false;
@@ -94,6 +111,36 @@ export function useSaving(deps: {
       }
       case 'aiBrain': {
         const session = aiBrainApplyRef.current;
+        if (!session || session.tabId !== tabId) return false;
+        session.apply();
+        break;
+      }
+      case 'surface': {
+        const session = surfaceApplyRef.current;
+        if (!session || session.tabId !== tabId) return false;
+        session.apply();
+        break;
+      }
+      case 'face': {
+        const session = faceApplyRef.current;
+        if (!session || session.tabId !== tabId) return false;
+        session.apply();
+        break;
+      }
+      case 'music': {
+        const session = musicApplyRef.current;
+        if (!session || session.tabId !== tabId) return false;
+        session.apply();
+        break;
+      }
+      case 'dialogue': {
+        const session = dialogueApplyRef.current;
+        if (!session || session.tabId !== tabId) return false;
+        session.apply();
+        break;
+      }
+      case 'spriteAnim': {
+        const session = spriteAnimApplyRef.current;
         if (!session || session.tabId !== tabId) return false;
         session.apply();
         break;
@@ -146,6 +193,11 @@ export function useSaving(deps: {
       case 'texture': return textureApplyRef;
       case 'soundSample': return soundApplyRef;
       case 'aiBrain': return aiBrainApplyRef;
+      case 'surface': return surfaceApplyRef;
+      case 'face': return faceApplyRef;
+      case 'music': return musicApplyRef;
+      case 'dialogue': return dialogueApplyRef;
+      case 'spriteAnim': return spriteAnimApplyRef;
       case 'particleSystem': return particleSystemApplyRef;
       default: return null;
     }
@@ -253,7 +305,15 @@ export function useSaving(deps: {
       // only because the table is exhaustive.
       animation: 0,
       material: 0, terrainMaterial: 0, script: 0, stateMachine: 0, animationField: 0, tileset: 0, texture: 0,
-      soundSample: 0, aiBrain: 0,
+      soundSample: 0, aiBrain: 0, surface: 0,
+      // Leaf too: a face names pose assets and other faces, never a model or a scene.
+      face: 0,
+      // Leaf like a sequence: a piece of music names samples, and re-embeds into the scene before it is written.
+      music: 0,
+      // Leaf too: a dialogue names samples, and re-embeds into the scene before it is written.
+      dialogue: 0,
+      // Leaf too: a sprite animation names a tileset, and re-embeds into scenes and templates before they are written.
+      spriteAnim: 0,
       // A leaf asset: an effect only names textures and models, never the other way round, and the scene
       // that embeds it saves last anyway — so the re-embed lands before the scene is hashed and written.
       particleSystem: 0,
@@ -273,7 +333,7 @@ export function useSaving(deps: {
 
   return {
     registerAnimationApply, registerTilesetApply, registerTextureApply, registerSoundApply,
-    registerAiBrainApply, registerParticleSystemApply, registerRigApply, registerSequenceApply, saveTabById, runSave,
+    registerAiBrainApply, registerSurfaceApply, registerFaceApply, registerMusicApply, registerDialogueApply, registerSpriteAnimApply, registerParticleSystemApply, registerRigApply, registerSequenceApply, saveTabById, runSave,
     saveActiveTab, saveAll, saveProjectToStorage,
   };
 }

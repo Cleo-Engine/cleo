@@ -10,6 +10,7 @@ import { setEventErrorReporter } from "../../events/dispatcher";
 import { ValueSubject } from "../../events/subject";
 import { ANIMATOR_CHANNEL } from "../../../animation/animatorCommands";
 import { resolveAssetFields, resolveNodeFields } from "../../properties/fieldRefs";
+import { nodeAtRelativePath } from "../../save/nodePaths";
 import { InputSystem } from "../../../input/inputSystem";
 import type { ScriptMember } from "../../scripting/decorators";
 
@@ -82,6 +83,8 @@ function wrapNode(target: Node | null | undefined, requester: Node): any {
                 return (id: string) => wrapNode(node.scene?.getNodeById(id), requester);
             if (prop === 'getNodesByName')
                 return (name: string) => (node.scene?.getNodesByName(name) ?? []).map((found: Node) => wrapNode(found, requester));
+            if (prop === 'getNode')
+                return (path: string) => wrapNode(node.getNode(path), requester);
 
             // `this.scene` must go through the same re-wrapping, or its Node-returning members hand back
             // raw, un-access-checked nodes.
@@ -275,6 +278,48 @@ export function attachScriptFactory(node: Node, factory: ScriptFactory): void {
 }
 
 /**
+ * Put a new version of a node's class script on the node while the game runs (a script saved during Play): the
+ * methods and accessors the old version copied on are taken off, the new class's are copied on, fields it adds get
+ * their defaults (every field the node already has keeps its value), and what its decorators run (`@onEvent`,
+ * `@every`, `@onHold`...) is bound again. The node does not start or spawn again; an `onReload()` method, if the new
+ * version has one, runs once afterwards. Returns false, changing nothing, for a script that is not a class (the
+ * legacy `this.onX =` form), which only a restart takes.
+ */
+export function reloadScriptFactory(node: Node, factory: ScriptFactory): boolean {
+    const result = factory.call(wrapNode(node, node), createScriptImporter({ ...bindDataAccessors(node), unwrapScriptNode: (value: any) => value }));
+    if (typeof result !== 'function' || !(result as any).prototype) return false;
+    const n = node as any;
+    for (const name of copiedMembers.get(node) ?? []) delete n[name];
+    attachClassScript(node, result as any);
+    // Decorated life, as a spawn binds it. Not through bindScriptLife: that also drops what the node's onStart
+    // subscribed with `this.listen`, which a reload does not run again.
+    if (n._spawned && n._spawnNotified) {
+        const subs = lifeSubs.get(node);
+        if (subs) { lifeSubs.delete(node); for (const off of subs) off(); }
+        bindMembers(node, membersOfNode(node));
+    }
+    if (typeof n.onReload === 'function') {
+        try { n.onReload(); } catch (e) { logScriptError(`Error in onReload for node ${node.name}`, e, 'Script'); }
+    }
+    return true;
+}
+
+/** What a class script copied onto each node (methods and accessors): what a hot reload takes off again. */
+const copiedMembers = new WeakMap<Node, string[]>();
+
+/** The class script a node runs, as a tool shows it (Studio's tree of a game running in a window). */
+export interface ScriptInfo {
+    /** Its class's name. */
+    className: string;
+    /** Its declared fields, its base script classes' included. */
+    fields: readonly string[];
+}
+const scriptInfo = new WeakMap<Node, ScriptInfo>();
+
+/** The class script `node` runs, or undefined (no script, or one in the legacy `this.onX =` form). */
+export function scriptInfoOf(node: Node): ScriptInfo | undefined { return scriptInfo.get(node); }
+
+/**
  * Bind a compiled script class onto a node, natively. The class's own prototype methods become own
  * properties on the node with `this` = the node itself; handler slots are additionally wrapped so a
  * throw or a rejected async body is caught and logged.
@@ -285,6 +330,8 @@ export function attachScriptFactory(node: Node, factory: ScriptFactory): void {
 function attachClassScript(node: Node, Ctor: new (...args: any[]) => any): void {
     const proto = Ctor.prototype;
     const n = node as any;
+    const copied: string[] = [];
+    copiedMembers.set(node, copied);
 
     // A plain (non-promise) result is passed through: `onMove2D` returns whether it owns the substep.
     const guard = (name: string, fn: Function) => (...args: any[]) => {
@@ -305,7 +352,8 @@ function attachClassScript(node: Node, Ctor: new (...args: any[]) => any): void 
     // where EnemyBase is another script), most-derived first. The walk stops at the first ENGINE class:
     // its methods are already on the node, and copying them as own properties would freeze them there.
     const levels = scriptPrototypeChain(node, proto);
-    applyFieldDefaults(node, levels);
+    const fields = applyFieldDefaults(node, levels);
+    scriptInfo.set(node, { className: Ctor.name || 'Script', fields });
     // `skin: Material` was stored as the material's id: it is the Material from here on.
     resolveAssetFields(node);
 
@@ -329,11 +377,12 @@ function attachClassScript(node: Node, Ctor: new (...args: any[]) => any): void 
         // It also makes a script getter an OWN property, which is what `Animator._refreshVariableParams`
         // requires before it will read a bound node property — so a computed value can now back an
         // animation parameter, where before it silently reported its default forever.
-        if (desc.get || desc.set) { Object.defineProperty(n, name, desc); continue; }
+        if (desc.get || desc.set) { Object.defineProperty(n, name, { ...desc, configurable: true }); copied.push(name); continue; }
 
         if (typeof desc.value !== 'function') continue;
         if ((SCRIPT_HANDLERS as readonly string[]).includes(name)) n[name] = guard(name, desc.value);
         else n[name] = desc.value; // helper method, runs on the node
+        copied.push(name);
     }
 
     // What the class's decorators declared (`@child`, `@onAction`, ...): the node is not an instance of the
@@ -344,30 +393,18 @@ function attachClassScript(node: Node, Ctor: new (...args: any[]) => any): void 
 }
 
 /* -------------------------------------------------------------------------- */
-/* @child / @find                                                              */
+/* @child / @find / @node                                                      */
 /* -------------------------------------------------------------------------- */
 
-/** The node named `name` nearest under `root`, breadth-first (so a direct child wins), not `root` itself. */
-function nearestNamed(root: Node, name: string): Node | undefined {
-    const queue: Node[] = root.children.slice();
-    for (let i = 0; i < queue.length; i++) {
-        const node = queue[i];
-        if (node.name === name) return node;
-        for (const child of node.children) queue.push(child);
-    }
-    return undefined;
+/**
+ * `@child`'s lookup, `Node.find`: each `/`-separated name nearest under the one before, breadth first. Called on the
+ * prototype's own method, so a script that declares a `find` of its own does not change what its fields get.
+ */
+function descendantAt(root: Node, path: string, type?: NodeClassLike): Node | undefined {
+    return Node.prototype.find.call(root, path, type);
 }
 
-/** `@child`'s lookup: each `/`-separated name is the nearest one under the previous match. */
-function descendantAt(root: Node, path: string): Node | undefined {
-    let at: Node | undefined = root;
-    for (const part of path.split('/')) {
-        if (!part) continue;
-        at = nearestNamed(at, part);
-        if (!at) return undefined;
-    }
-    return at === root ? undefined : at;
-}
+type NodeClassLike = abstract new (...args: any[]) => Node;
 
 /** `kind:field:name` of each reference already reported missing: one warning per field per session. */
 const reportedMissing = new Set<string>();
@@ -387,16 +424,29 @@ export function fillScriptRefs(node: Node, final: boolean): void {
     if (!members.length) return;
     const n = node as any;
     for (const m of members) {
-        if (m.kind !== 'child' && m.kind !== 'find') continue;
+        if (m.kind !== 'child' && m.kind !== 'find' && m.kind !== 'path') continue;
         if (n[m.field] != null) continue;
-        const found = m.kind === 'child' ? descendantAt(node, m.name) : node.scene?.findNode(m.name);
-        if (found) { n[m.field] = found; continue; }
+        const type = m.type;
+        const found = m.kind === 'child' ? descendantAt(node, m.name, type)
+            : m.kind === 'path' ? nodeAtRelativePath(node, m.name) ?? undefined
+            : type ? node.scene?.getNodesByName(m.name).find(c => c instanceof type) : node.scene?.findNode(m.name);
+        if (found && (!type || found instanceof type)) { n[m.field] = found; continue; }
         if (!final || m.optional) continue;
         const key = `${m.kind}:${m.field}:${m.name}`;
         if (reportedMissing.has(key)) continue;
         reportedMissing.add(key);
+        // A node with the name, but not of the class asked for: say what it is, not that nothing is there.
+        const other = type ? (m.kind === 'child' ? descendantAt(node, m.name) : m.kind === 'path' ? found : node.scene?.findNode(m.name)) : undefined;
+        if (other && type) {
+            const label = m.kind === 'child' ? '@child' : m.kind === 'path' ? '@node' : '@find';
+            Logger.warn(`'${node.name}': ${label}('${m.name}', ${type.name}) found '${other.name}', a ${other.constructor.name}, not a ${type.name}, `
+                + `so '${m.field}' stays empty.`, 'Script');
+            continue;
+        }
         Logger.warn(m.kind === 'child'
             ? `'${node.name}': @child('${m.name}') found no '${m.name}' under it, so '${m.field}' stays empty. Declare it '${m.field}?:' if it may be missing.`
+            : m.kind === 'path'
+            ? `'${node.name}': @node('${m.name}') leads to no node from it, so '${m.field}' stays empty. Declare it '${m.field}?:' if it may be missing.`
             : `'${node.name}': @find('${m.name}') found no '${m.name}' in the scene, so '${m.field}' stays empty. Declare it '${m.field}?:' if it may be missing.`,
             'Script');
     }
@@ -409,7 +459,7 @@ export function fillScriptRefs(node: Node, final: boolean): void {
  * against a bare object to harvest the defaults. Only fields the node does not already have are filled
  * in, so per-node `scriptVars` win. An initializer that reads `this` is skipped rather than thrown.
  */
-function applyFieldDefaults(node: Node, levels: any[]): void {
+function applyFieldDefaults(node: Node, levels: any[]): string[] {
     const n = node as any;
     const defaults: Record<string, any> = {};
     // Base-first, so a derived class's default for a field overrides its base's.
@@ -421,8 +471,10 @@ function applyFieldDefaults(node: Node, levels: any[]): void {
             try { fn.call(defaults); } catch { /* initializer depends on `this`: leave that field to scriptVars */ }
         }
     }
-    for (const key of Object.keys(defaults))
+    const fields = Object.keys(defaults);
+    for (const key of fields)
         if (n[key] === undefined) n[key] = defaults[key];
+    return fields;
 }
 
 /** Prototypes of every class the engine exports — where a script's prototype chain ends. */
@@ -509,8 +561,15 @@ export function bindScriptLife(node: Node): void {
     noteInputReads(node, members);
     if (!members.length) return;
     releaseScriptLife(node);
+    bindMembers(node, members);
+}
+
+/** What bindScriptLife starts, for `members`, with nothing released first. */
+function bindMembers(node: Node, members: readonly ScriptMember[]): void {
+    if (!members.length) return;
     installObservables(node);
     sendAnimParams(node, members);
+    writeBinds(node, members);
     const subs: (() => void)[] = [];
     let timedInput = false;
     for (const m of members) {
@@ -592,8 +651,8 @@ function subjectOf(node: Node, field: string): ValueSubject<unknown> {
 export function installObservables(node: Node): void {
     let seen: Set<string> | undefined;
     for (const m of membersOfNode(node)) {
-        if (m.kind !== 'observable' && m.kind !== 'animParam') continue;
-        const key = `${m.kind}:${m.field}`;
+        if (m.kind !== 'observable' && m.kind !== 'animParam' && m.kind !== 'bind') continue;
+        const key = m.kind === 'bind' ? `bind:${m.field}:${m.path}:${m.prop}` : `${m.kind}:${m.field}`;
         seen ??= watching.get(node);
         if (seen?.has(key)) continue;
         if (!seen) { seen = new Set(); watching.set(node, seen); }
@@ -604,11 +663,40 @@ export function installObservables(node: Node): void {
             const name = m.name;
             // Asked on every set: when nobody listens to this event anywhere, a set costs the comparison and no more.
             subject.subscribe((value, previous) => { if (channel.hasListeners(name)) channel.fire(name, [value, previous], node); }, false);
+        } else if (m.kind === 'bind') {
+            const bound = m;
+            subject.subscribe((value) => { writeBound(node, bound, value); }, false);
         } else {
             const param = m.param;
             subject.subscribe((value) => { sendAnimParam(node, param, value); }, false);
         }
     }
+}
+
+/** `@bind` fields reported missing their node, once each per session. */
+const reportedUnbound = new Set<string>();
+
+/** Write a `@bind` field's value into the property of the node its path leads to, formatted for a text. */
+function writeBound(node: Node, m: { field: string; path: string; prop: string; format: string }, value: unknown): void {
+    const target = nodeAtRelativePath(node, m.path);
+    if (!target) {
+        const key = `${node.name}:${m.field}:${m.path}`;
+        if (!reportedUnbound.has(key)) {
+            reportedUnbound.add(key);
+            Logger.warn(`'${node.name}': @bind('${m.path}') leads to no node from it, so '${m.field}' shows nowhere.`, 'Script');
+        }
+        return;
+    }
+    const written = m.format ? m.format.split('{}').join(String(value)) : value;
+    const t = target as unknown as Record<string, unknown>;
+    // A text property takes the value as text; anything else as it is.
+    t[m.prop] = typeof t[m.prop] === 'string' && typeof written !== 'string' ? String(written) : written;
+}
+
+/** Every `@bind` field's value written once: what a node does when it spawns, so its UI starts in step. */
+function writeBinds(node: Node, members: readonly { kind: string }[]): void {
+    for (const m of members as readonly import('../../scripting/decorators').ScriptMember[])
+        if (m.kind === 'bind') writeBound(node, m, (node as any)[m.field]);
 }
 
 /** The animator channel, looked up once. */

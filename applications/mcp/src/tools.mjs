@@ -15,7 +15,8 @@ import { z } from 'zod';
 import { BridgeError } from './bridge.mjs';
 import { discoveryFilePath } from './discovery.mjs';
 import { EngineApi } from './engineApi.mjs';
-import { ASSET_KINDS, addTypesText } from './catalog.mjs';
+import { readImport } from './importFiles.mjs';
+import { ASSET_KINDS, LINK_KINDS, PROJECT_SECTIONS, WRITABLE_KINDS, addTypesBrief } from './catalog.mjs';
 
 /** This checkout's root: applications/mcp/src -> the engine repo. */
 const ENGINE_ROOT = process.env.CLEO_ENGINE_ROOT || path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
@@ -102,6 +103,8 @@ const materialFields = {
 
 /** Asset kinds workspace openAsset opens, and asset_list lists. */
 const assetKind = z.enum(/** @type {[string, ...string[]]} */ (ASSET_KINDS));
+/** Where a created asset is filed in the Assets explorer: a feature's folder, never the root. */
+const folder = z.string().optional().describe('Assets folder for what this makes, e.g. "/Characters/Player/Scripts" (default: its kind\'s folder, never the root).');
 
 /**
  * @typedef {{ name: string, config: { title: string, description: string, inputSchema: Record<string, any>,
@@ -157,12 +160,14 @@ export function toolDefinitions(bridge, opts = {}) {
     } });
     /**
      * @param {string} name @param {string} method @param {any} config
-     * @param {{ timeoutMs?: number | ((args: any) => number) }} [opts]
+     * @param {{ timeoutMs?: number | ((args: any) => number), prepare?: (args: any) => Promise<any> }} [opts]
      */
     const relay = (name, method, config, opts = {}) => defs.push({ name, config: { _meta: LOAD, ...config }, handler: async (/** @type {any} */ args, /** @type {any} */ ctx) => {
         try {
             const timeoutMs = typeof opts.timeoutMs === 'function' ? opts.timeoutMs(args) : opts.timeoutMs;
-            return toToolResult(await bridge.call(method, args ?? {}, { timeoutMs, signal: ctx?.mcpReq?.signal }));
+            // What Studio cannot do itself (read this machine's files, fetch a URL) is done here first.
+            const params = opts.prepare ? await opts.prepare(args ?? {}) : args ?? {};
+            return toToolResult(await bridge.call(method, params, { timeoutMs, signal: ctx?.mcpReq?.signal }));
         } catch (err) {
             return toErrorResult(err);
         }
@@ -198,11 +203,11 @@ export function toolDefinitions(bridge, opts = {}) {
     relay('node_get', 'node.get', {
         title: 'Get node',
         description: 'One node or several: path, id, type, transform (metres, Euler degrees), world position and world bounds '
-            + '(center, size, min, max of it and its children), children, script and its field values, shapes, variables, '
-            + 'material (type, properties, textures), linked assets, sprite clips, and `props`: its settable properties with '
-            + 'current values, by the names scene_edit `props` takes (dotted paths reach into objects, e.g. "light.intensity"), '
-            + 'and `inspector`: the rows its inspector shows, by the same keys, each with its label there, its type (Color, Vec3, '
-            + 'Material, a node class, ...) and its value. '
+            + '(center, size, min, max, children included), children, script and its field values, shapes, variables, '
+            + 'material (type, properties, textures), linked assets, sprite clips, and `props`: its settable properties and '
+            + 'values, by the names scene_edit `props` takes (dotted paths reach into objects, e.g. "light.intensity"), '
+            + 'and `inspector`: its inspector rows by the same keys, each with its label, type (Color, Vec3, '
+            + 'Material, a node class, ...) and value. '
             + '`fields` picks parts (cheaper for many nodes); `json: true` adds the serialized node.',
         inputSchema: {
             node: ref.optional(),
@@ -217,33 +222,32 @@ export function toolDefinitions(bridge, opts = {}) {
     const op = z.looseObject({
         op: z.enum(['create', 'update', 'delete', 'move', 'attachScript', 'detachScript', 'select', 'makeTemplate', 'unpack', 'revertOverrides', 'makeVariant']),
         node: z.string().nullable().optional().describe('Target of every op but create (select null clears).'),
-        type: z.string().optional().describe(`create, by category: ${addTypesText()}`),
+        type: z.string().optional().describe(`create, by category: ${addTypesBrief()}`),
         template: z.string().optional().describe('create: a template (prefab) by name instead.'),
         model: z.string().optional().describe('create: an imported model by name instead.'),
         as: z.string().optional().describe('create: "$alias" for later ops and capture.focus.'),
+        at: z.array(vec3).max(200).optional().describe('create: one copy per position (named "<name> N", aliased "$<as>N"); use a template.'),
         parent: z.string().optional().describe('create/move (default: scene root).'),
         index: z.number().int().optional().describe('move: position among siblings.'),
         script: z.string().optional().describe('create/attachScript: script asset name.'),
         name: z.string().optional().describe('Also makeTemplate/makeVariant: the new template\'s name.'),
+        folder: z.string().optional().describe('makeTemplate/makeVariant: where the template is filed.'),
         position: vec3.optional().describe('Local metres (2D: units).'),
         rotation: vec3.optional().describe('Local Euler DEGREES.'),
         scale: vec3.optional(),
         visible: z.boolean().optional(),
-        props: z.record(z.string(), z.any()).optional().describe('By node_get `props` names, e.g. {"light.intensity": 800}. An `inspector` row is written as the inspector writes it (its clamps hold); a Material, Texture, Sound or Tileset row takes the asset name or id, a node row a node ref.'),
-        scriptFields: z.record(z.string(), z.any()).optional().describe('The attached script\'s public fields. A Material, Texture, Sound or Tileset field takes the asset\'s name or id; a node field (typed Node, LightNode, ...) takes a node ref; a Color takes [r, g, b] (0..1).'),
+        props: z.record(z.string(), z.any()).optional().describe('By node_get `props` names, e.g. {"light.intensity": 800, "groups": ["player"]}; an `inspector` row keeps the inspector clamps. Asset rows take a name or id, node rows a node ref.'),
+        scriptFields: z.record(z.string(), z.any()).optional().describe('The attached script\'s public fields: asset fields take a name or id, node fields (Node, LightNode, ...) a node ref, a Color [r, g, b] (0..1).'),
         material: z.union([z.string(), z.strictObject({ name: z.string().optional(), ...materialFields })]).optional()
             .describe('Asset name, or a spec as material_write takes (linear RGB) making one named after the node.'),
-        shapes: z.union([z.literal('fit'), z.array(z.record(z.string(), z.any()))]).optional().describe('collider/trigger '
-            + 'only: [{type: box|sphere|capsule|cylinder|plane, width/height/depth or radius/height, offset}], or "fit" (a box '
-            + 'around the meshes under it). A collider is the rigid body: what is under it moves with it; props mass (0 = '
-            + 'static), friction, layer, mask. A trigger fires onTriggerEnter/Exit on itself; in 2D it takes props size/offset.'),
-        assets: z.strictObject({
-            tileset: z.string().nullable().optional(),
-            sequence: z.string().nullable().optional(),
-            particleSystem: z.string().nullable().optional(),
-            playerTemplate: z.string().nullable().optional(),
-        }).optional().describe('Link library assets by name (null unlinks): a sprite\'s tileset, a sequence node\'s sequence, a particle system\'s effect, a playerSpawn\'s template (one a player Controller drives).'),
-        replace: z.boolean().optional().describe('makeTemplate: swap the node for an instance of the new template (default true).'),
+        shapes: z.union([z.literal('fit'), z.array(z.record(z.string(), z.any()))]).optional().describe('collider/trigger: '
+            + '[{type: box|sphere|capsule|cylinder|plane, width/height/depth or radius/height, offset}], or "fit" (boxes the meshes '
+            + 'under it). Collider props: mass (0 = static), friction, layer, mask. 2D: props size/offset.'),
+        assets: z.partialRecord(z.enum(/** @type {[string, ...string[]]} */ (LINK_KINDS)), z.string().nullable()).optional()
+            .describe('Link by name (null unlinks): a sprite tileset, an animated sprite spriteAnim, a controller aiBrain, a collider surface, an instancedModel model, a player spawn playerTemplate, a Face node face; any node sequence, particleSystem, music, dialogue.'),
+        layers: z.array(z.record(z.string(), z.any())).optional().describe('tilemap: [{layer: id or name, lit, collision, '
+            + 'visible, opacity, ySorted, locked, order, zOffset, parallax, tileset, name}], {add: name, ...}, {layer, remove: true}.'),
+        replace: z.boolean().optional().describe('makeTemplate: replace the node with an instance of it (default true).'),
         field: z.string().optional().describe('revertOverrides: one script field or "name" (default all).'),
     });
 
@@ -258,10 +262,11 @@ export function toolDefinitions(bridge, opts = {}) {
             + 'with workspace openAsset, edit it there, then scene_save. Batch a whole build in one call and add `capture`: '
             + '{"ops":[{"op":"create","type":"collider","as":"$b","position":[0,2,0],"props":{"mass":1}},{"op":"create",'
             + '"type":"cube","parent":"$b","material":{"baseColor":[0.8,0.1,0.1]}},{"op":"update","node":"$b","shapes":"fit"}],'
-            + '"capture":{"focus":"$b"}}. Returns each op\'s result with paths and ids. Refused during Play.',
+            + '"capture":{"focus":"$b"}}. Returns each op\'s paths and ids. Refused during Play.',
         inputSchema: {
             ops: z.array(op).min(1).max(500),
             label: z.string().optional().describe('Undo label.'),
+            folder: z.string().optional().describe('Where the templates and inline materials this call makes are filed.'),
             atomic: z.boolean().optional().describe('false: on a failure, keep the ops before it.'),
             capture,
         },
@@ -270,17 +275,24 @@ export function toolDefinitions(bridge, opts = {}) {
 
     relay('script_write', 'script.write', {
         title: 'Write script',
-        description: 'Create or replace a script asset (by name) with TypeScript, or patch it with `edits`, optionally attach it, '
-            + 'and check it: the runtime compile and Studio\'s type-check against the engine API. Returns diagnostics '
-            + '(line:col message) and the public fields. A script with errors is still saved: fix it and call again. The class '
-            + 'extends the type of the node it attaches to (Node attaches anywhere). Updating a script re-seeds every node using '
-            + 'it. To see it run, follow with play_control {action:"simulate", capture:true, stopAfter:true}.',
+        description: 'Create or replace a script asset (by name) with TypeScript, or patch it with `edits`, file it, optionally attach it, '
+            + 'and check it: the runtime compile and Studio\'s type-check against the engine API and the other scripts. Returns '
+            + 'diagnostics (line:col message), the public fields and its import path. A script with errors is still saved: fix it '
+            + 'and call again. The class extends the type of the node it attaches to (Node attaches anywhere), or another script\'s '
+            + 'class (import it by its path). `scripts` writes several in one call and undo step (a base class before what extends '
+            + 'it). Updating a script re-seeds every node using it.',
         inputSchema: {
-            name: z.string().min(1).describe('Script asset name.'),
+            name: z.string().min(1).optional().describe('Script asset name.'),
             source: z.string().min(1).optional().describe('The whole source.'),
             edits: z.array(z.strictObject({ old: z.string().min(1), new: z.string() })).min(1).max(50).optional()
                 .describe('Instead of source: exact replacements in the saved source, each `old` found exactly once.'),
             attach: z.array(ref).optional().describe('Nodes to attach it to (replacing their script), e.g. ["@selected"].'),
+            folder,
+            scripts: z.array(z.strictObject({
+                name: z.string().min(1), source: z.string().min(1).optional(),
+                edits: z.array(z.strictObject({ old: z.string().min(1), new: z.string() })).min(1).max(50).optional(),
+                attach: z.array(ref).optional(), folder: z.string().optional(),
+            })).min(1).max(30).optional().describe('Several scripts at once, instead of name/source (folder: the default for them).'),
             check: z.boolean().optional().describe('Run the type-check (default true).'),
         },
         annotations: WRITE,
@@ -289,24 +301,53 @@ export function toolDefinitions(bridge, opts = {}) {
     local('engine_api', {
         title: 'Engine API',
         description: 'Look up the Cleo scripting API (what `import ... from \'cleo\'` gives a script, read from the engine\'s type '
-            + 'declarations) and its docs, in small answers: much cheaper than reading doc files. query: words ("play animation '
-            + 'action") -> matching classes, members and doc sections. symbol: "Animator" (its members) or "Animator.playAction" '
-            + '(signatures and full doc). doc: one docs section ("scripting/node-api.md#transform"), or a file to list its sections.',
+            + 'declarations), its docs and the example projects\' scripts, in small answers, cheaper than reading files. '
+            + 'query: words ("play animation action") -> classes, members, doc sections, example scripts. symbol: "Animator" '
+            + '(members, inherited ones too, and examples using it) or "Animator.playAction" (signatures, full doc). doc: one '
+            + 'section ("scripting/cookbook.md#health-and-damage"), or a file to list its sections. example: words ("enemy '
+            + 'patrol") -> working scripts and their matching lines, or a path for one whole script.',
         inputSchema: {
             query: z.string().optional(),
             symbol: z.string().optional(),
             doc: z.string().optional(),
+            example: z.string().optional(),
             limit: z.number().int().min(1).max(40).optional().describe('query: most symbols to list (default 12).'),
         },
         annotations: READ,
     }, args => engineApi.answer(args));
 
-    relay('script_read', 'script.read', {
-        title: 'Read script',
-        description: 'The source of a script asset, its base type, its public fields and the nodes in the open scene that use it.',
-        inputSchema: { name: z.string().min(1) },
+    relay('asset_read', 'asset.read', {
+        title: 'Read asset',
+        description: 'An asset\'s content: a script\'s source, fields, import path and users; a material\'s properties; an asset of '
+            + 'a kind asset_write makes as the JSON it takes; other kinds as JSON. No name: that kind\'s assets. example:true: a '
+            + 'new one\'s data, the shape to write.',
+        inputSchema: {
+            kind: assetKind,
+            name: z.string().optional(),
+            example: z.boolean().optional(),
+        },
         annotations: READ,
     });
+
+    relay('asset_write', 'asset.write', {
+        title: 'Write asset',
+        description: 'Make or change a data asset by kind and name, checked by the engine\'s parser, filed in `folder`, saved '
+            + 'into every node linking it, and linked to nodes (`assignTo`): one undo step. data replaces the content; set patches '
+            + 'paths ({"tempo":140, "sections.0.bars":16, "eventTracks.-":{...}}; null deletes). A field the format lacks is an '
+            + 'error naming the nearest. asset_read {kind, example:true} shows the shape. Textures, sounds: settings only '
+            + '(asset_import brings them). An animator state plays a blend space by name: {fieldId, fieldInputs:{x:"speed"}}.',
+        inputSchema: {
+            kind: z.enum(/** @type {[string, ...string[]]} */ (WRITABLE_KINDS)),
+            name: z.string().min(1),
+            data: z.any().optional(),
+            set: z.record(z.string(), z.any()).optional(),
+            rename: z.string().optional(),
+            folder,
+            assignTo: z.array(ref).optional().describe('Nodes that link it (a Music node a piece of music, a Controller a brain...).'),
+            capture,
+        },
+        annotations: WRITE,
+    }, { timeoutMs: a => 30000 + extraMs(a) });
 
     relay('material_write', 'material.write', {
         title: 'Write material',
@@ -315,21 +356,104 @@ export function toolDefinitions(bridge, opts = {}) {
             + 'Colours are linear RGB 0..1; opacity below 1 needs transparent: true. textures: slot -> texture asset name (null '
             + 'clears): pbr baseColor, normal, metallicRoughness, metallic, roughness, occlusion, emissive, displacement, mask; '
             + 'cel base, ramp, emissive, normal. props: any other property by name. Answers with every property and its value. '
-            + 'Updating a material re-applies it everywhere it is used. (scene_edit create/update can also make one inline.)',
+            + 'Updating a material re-applies it everywhere it is used.',
         inputSchema: {
             name: z.string().min(1),
             ...materialFields,
+            instanceOf: z.string().optional().describe('Make (or update) an instance of this material: only what changes is kept, so the parent\'s later changes reach it.'),
+            folder,
             assignTo: z.array(ref).optional(),
             capture,
         },
         annotations: WRITE,
     }, { timeoutMs: a => 30000 + extraMs(a) });
 
+    relay('project', 'project', {
+        title: 'Project settings',
+        description: 'The project\'s settings by section, read or changed as data, each change one undo step. input: actions '
+            + '[{name, kind?: button|axis|vector, map?, bind: ["key:Space","pad:a","mouse:left","wasd","stick:left","key:KeyQ>negative"], '
+            + 'remove?}]. layers: 16 names (set {"4":"Enemies"}; the first 4 are fixed). physics, audio, render (the open scene\'s: '
+            + 'exposure, tone mapping, bloom...), uiTheme, strings, autoloads (template names), twoD, splash, identity, publish '
+            + '(reading it runs the publish checks; build opens the Publish window for the user to accept: only when asked). No '
+            + 'section: the list; a section alone: its data; set patches paths, data replaces it; a field it lacks is named.',
+        inputSchema: {
+            section: z.enum(/** @type {[string, ...string[]]} */ (PROJECT_SECTIONS)).optional(),
+            data: z.any().optional(),
+            set: z.record(z.string(), z.any()).optional(),
+            actions: z.array(z.strictObject({
+                name: z.string().min(1), map: z.string().optional(), kind: z.enum(['button', 'axis', 'vector']).optional(),
+                bind: z.array(z.string()).max(16).optional(), remove: z.boolean().optional(),
+            })).min(1).max(40).optional(),
+            build: z.enum(['web', 'desktop', 'installer']).optional(),
+        },
+        annotations: WRITE,
+    }, { timeoutMs: 30_000 });
+
+    relay('world_edit', 'world.edit', {
+        title: 'Paint and bake the world',
+        description: 'Tilemaps, landscapes and bakes, one undo step. tiles (a tilemap node): rows+legend draw it, one string '
+            + 'per row going DOWN from origin [col,row]: {"rows":["####","#..#"],"legend":{"#":3,".":null}}; a legend or cell value '
+            + 'is a tile index, a terrain name of the layer\'s tileset (autotiled) or null (erase); also cells [[c,r,tile]] and '
+            + 'fill [{rect:[c0,r0,c1,r1],tile}]; layer: name (default the first). terrain (a landscape): sculpt [{tool: raise|lower|'
+            + 'smooth|flatten|setHeight|ramp|noise|terrace|erode|hydro, at:[x,z], radius, amount?, target? (flatten/setHeight), '
+            + 'times?}], paint [{layer, at, radius, amount?, target?}], foliage [{at, radius, erase?}] (grows what the materials '
+            + 'there allow). bake: navmesh (a Nav Mesh node, 2D or 3D), probes (light probes at or under node), gi (a GI Volume\'s '
+            + 'capture, saved).',
+        inputSchema: {
+            node: ref,
+            // Shapes in the description; Studio checks every field (worldEdit.ts, tilePlan.ts) and names what is wrong.
+            tiles: z.record(z.string(), z.any()).optional(),
+            terrain: z.record(z.string(), z.any()).optional(),
+            bake: z.enum(['navmesh', 'probes', 'gi']).optional(),
+            label: z.string().optional(),
+            capture,
+        },
+        annotations: WRITE,
+    }, { timeoutMs: a => (a?.bake === 'gi' ? 150_000 : 60_000) + extraMs(a) });
+
+    relay('asset_import', 'asset.import', {
+        title: 'Import assets',
+        description: 'Bring content into the project, filed in `folder`: images as textures (pixelArt: crisp filtering); '
+            + 'audio as audio.as says (Studio\'s import window asks): effect (loop, slices), ui, music (a stem of new music at tempo, '
+            + 'or of `music` by name; several files: one music), voice (a line of new or named `dialogue`, `text` its caption); '
+            + 'a model (.glb .gltf .fbx .obj; its folder as path brings its .bin and textures) as a model and its materials, no '
+            + 'review window (normalize: metres, default 2; false keeps its size). From path (a file or folder here), url, or '
+            + 'base64 {name, data}. source: {from: "polyhaven" | "ambientcg", kind: model|material|hdri, query} searches; with id '
+            + 'it downloads and imports (its licence in the answer). Not an undo step: asset_files delete removes an import.',
+        inputSchema: {
+            path: z.string().optional(),
+            url: z.string().optional(),
+            base64: z.strictObject({ name: z.string().min(1), data: z.string().min(1) }).optional(),
+            source: z.strictObject({
+                from: z.string(), kind: z.enum(['model', 'material', 'hdri']).optional(), query: z.string().optional(),
+                id: z.string().optional(), variant: z.string().optional(),
+            }).optional(),
+            folder,
+            name: z.string().optional().describe('A single model\'s name.'),
+            normalize: z.union([z.literal(false), z.number().positive()]).optional(),
+            pixelArt: z.boolean().optional(),
+            separate: z.boolean().optional().describe('A model file\'s parts as one model each.'),
+            merge: z.boolean().optional().describe('A model file\'s meshes as one mesh (one node, one animator).'),
+            audio: z.strictObject({
+                as: z.enum(['effect', 'ui', 'music', 'voice']), loop: z.boolean().optional(), slices: z.boolean().optional(),
+                music: z.string().optional(), tempo: z.number().optional(), dialogue: z.string().optional(), text: z.string().optional(),
+            }).optional(),
+        },
+        annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
+    }, {
+        timeoutMs: 180_000,
+        prepare: async (/** @type {any} */ a) => {
+            if (a.source) return a;
+            const { path: p, url, base64, ...rest } = a;
+            return { ...rest, files: await readImport({ path: p, url, base64 }) };
+        },
+    });
+
     relay('asset_list', 'asset.list', {
         title: 'List assets',
         description: 'The project\'s asset libraries by name: templates (prefabs), models, materials, landscape materials, scripts, '
-            + 'animations, animation fields, animation controllers, rigs, AI brains, particle systems, sequences, sounds, '
-            + 'textures, tilesets. Filter by kind and/or name. tree: the Assets explorer\'s folders and files as paths instead.',
+            + 'animations, animation fields, animation controllers, rigs, AI brains, particle systems, sequences, sound surfaces, music, dialogue, sounds, '
+            + 'textures, tilesets, sprite animations (spriteAnim), faces. Filter by kind and/or name. tree: the Assets explorer\'s folders and files as paths instead.',
         inputSchema: {
             kind: assetKind.optional(),
             query: z.string().optional().describe('Only names containing this text (case-insensitive).'),
@@ -360,7 +484,7 @@ export function toolDefinitions(bridge, opts = {}) {
 
     relay('view_capture', 'view.capture', {
         title: 'Capture viewport',
-        description: 'A screenshot of the Studio viewport as rendered (during Play: the game view). A split viewport gives its '
+        description: 'A screenshot of the Studio viewport as rendered (during Play: the game view, its UI included). A split viewport gives its '
             + 'editing pane (pane:"all" for every pane). Optionally frame a node first (moves the EDITOR camera, not the game '
             + 'camera; in an orthographic pane it keeps its axis), from up to four angles in one image. Changing tools take '
             + '`capture` too, which saves this call.',
@@ -397,17 +521,22 @@ export function toolDefinitions(bridge, opts = {}) {
         hold: z.number().min(0).max(60).optional().describe('Seconds held (default 0.1).'),
         move: z.array(z.number()).length(2).optional().describe('Mouse movement [dx, dy] in pixels, spread over hold.'),
         wheel: z.number().optional(),
-        cursor: z.array(z.number()).length(2).optional().describe('Put the mouse cursor at [x, y] in canvas pixels (Y down, 0,0 = top-left) at `at`, before any press, and leave it there. For games that read Input.mouse: click = {"at":1,"cursor":[640,360],"mouse":"left"}.'),
-        to: z.array(z.number()).length(2).optional().describe('Glide the cursor from `cursor` to [x, y] over hold; with a mouse button that is a drag. Needs cursor.'),
+        cursor: z.array(z.number()).length(2).optional().describe('The cursor to [x, y] canvas pixels (Y down) at `at`, before any press: with mouse, a click there.'),
+        to: z.array(z.number()).length(2).optional().describe('From `cursor` (or `touch`) to [x, y] over hold: a drag, a swipe.'),
+        pad: z.string().optional().describe('A gamepad button held: "a", "b", "start", "dpadUp", "leftTrigger"...'),
+        stick: z.enum(['left', 'right']).optional().describe('A gamepad stick pushed to axis [x, y] (-1..1, y up) for hold.'),
+        axis: z.array(z.number()).length(2).optional(),
+        player: z.number().int().min(0).max(3).optional().describe('Whose pad (default 0).'),
+        touch: z.array(z.number()).length(2).optional().describe('A finger at [x, y] canvas pixels for hold: a tap.'),
     });
 
     relay('play_control', 'play.control', {
         title: 'Play / stop',
-        description: 'Run the game in Studio to test it (always in Studio, whatever the Play target; a game in its own '
-            + 'window is only stopped or paused from here). play = the player in control; simulate = physics and scripts with '
+        description: 'Run the game in Studio to test it (whatever the Play target; a game in its own '
+            + 'window is only stopped or paused). play = the player in control; simulate = physics and scripts with '
             + 'the Studio camera free; run = keep a running game going (more input, watch, capture); pause; stop (edits '
             + 'made during play are discarded). play/simulate/run last `runSeconds` (or until the last input ends), return '
-            + 'early on the first error, and report new log lines and a cursor. `input` drives the player (play only), '
+            + 'early on the first error, and report new log lines and a cursor. `input` drives the player (play only: keys, actions, mouse, gamepad, touch), '
             + '`watch` samples nodes as numbers, so one call is a test: {"action":"play","input":[{"at":0.2,"key":"KeyW",'
             + '"hold":1.5}],"watch":["/Player"],"stopAfter":true}.',
         inputSchema: {
@@ -422,10 +551,27 @@ export function toolDefinitions(bridge, opts = {}) {
         annotations: WRITE,
     }, { timeoutMs: (/** @type {any} */ a) => 20000 + runLengthSeconds(a) * 1000 + extraMs(a) });
 
+    relay('game_ui', 'game.ui', {
+        title: 'Game UI',
+        description: 'Menus and HUD. tree: each UI element with its text or value, rect @x,y wxh in canvas pixels, and '
+            + 'interactive/disabled/focused/hidden; in play also the open screens and the focus. In play: press clicks an element '
+            + 'as a player would (a screen covering it takes the click, and is named; value sets a slider or types into a text '
+            + 'input, submit presses Enter); navigate plays the UI map keys, e.g. ["down","submit"], and reports the focus.',
+        inputSchema: {
+            action: z.enum(['tree', 'press', 'navigate']),
+            node: ref.optional(),
+            value: z.union([z.number(), z.string()]).optional(),
+            submit: z.boolean().optional(),
+            steps: z.array(z.enum(['up', 'down', 'left', 'right', 'submit', 'cancel'])).min(1).max(20).optional(),
+            root: ref.optional().describe('tree: only this subtree.'),
+        },
+        annotations: WRITE,
+    }, { timeoutMs: (/** @type {any} */ a) => 20000 + (a?.steps?.length ?? 0) * 200 });
+
     relay('workspace', 'workspace', {
         title: 'Scenes and tabs',
         description: 'The project\'s scenes and Studio\'s tabs. listScenes; openScene (clears that tab\'s undo history); '
-            + 'newScene (made and opened; open:false only makes it); renameScene; setMainScene (where the game starts); '
+            + 'newScene (made and opened; dimension "2D" makes a 2D one with a Camera 2D; open:false only makes it); renameScene; setMainScene (where the game starts); '
             + 'duplicateScene; setDimension ("2D"/"3D", of the open scene); openAsset (kind + name in its own tab: in a template '
             + 'or model tab scene_edit edits its nodes); switchTab ("scene" or a tab title); closeTab. Leaving unsaved work '
             + 'needs unsaved: "save" or "discard". Answers with Studio status afterwards.',
@@ -436,6 +582,7 @@ export function toolDefinitions(bridge, opts = {}) {
             kind: assetKind.optional().describe('openAsset: what kind of asset.'),
             tab: z.string().optional().describe('switchTab/closeTab: "scene" or a tab title.'),
             dimension: z.enum(['2D', '3D']).optional(),
+            folder: z.string().optional().describe('newScene/duplicateScene: where the scene is filed (default /Scenes).'),
             open: z.boolean().optional(),
             unsaved: z.enum(['save', 'discard']).optional(),
         },

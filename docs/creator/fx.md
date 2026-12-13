@@ -94,7 +94,7 @@ How fuel burns once it is hot enough.
 | **Heat release** | Temperature released per unit of fuel burned. |
 | **Smoke yield** | Smoke left per unit of fuel burned. |
 | **Expansion** | Burning gas expands: the pressure solve is given that much outward flow per unit of fuel burned, so a fireball blooms outward instead of only rising. |
-| **Flame shape** | How much the fire is the thin sheet where fuel is burning right now (the flame field, as in Houdini Pyro and EmberGen) rather than all hot gas. 0 is the soft glowing blob; toward 1 flames become thin, licking sheets. |
+| **Flame shape** | How much the fire is the thin sheet where fuel is burning right now (the flame field) rather than all hot gas. 0 is the soft glowing blob; toward 1 flames become thin, licking sheets. |
 | **Flame lifetime** | How long the flame field lasts after fuel at a point stops burning. Shorter gives sharper, shorter tips. |
 | **Flicker** | Fuel pulses per second: a candle's or torch's rhythm. 0 is steady. |
 | **Blast** | An outward push at the emitter for the first tenth of a second, per second: an explosion's shock, blooming the fireball outward. |
@@ -267,7 +267,7 @@ How the volume is shaded, in the viewport and in the baked tiles.
 | **Blue core colour** | Its colour. |
 | **Soot mask** | Fire inside dense smoke is dimmed by it, so the glow shows through the gaps in the soot. |
 | **Glow threshold** | Only fire hotter than this share of the emission range lights the smoke around it (**Fire glow**), so the glow comes from the core rather than every warm wisp. |
-| **Absorption colour** | The colour thin smoke tints the light passing through it. White is grey smoke; a warm colour (Houdini Pyro suggests about 0.43, 0.36, 0.30) absorbs blue fastest, so thin smoke reads brown and thick smoke dark. The smoke still scatters grey. |
+| **Absorption colour** | The colour thin smoke tints the light passing through it. White is grey smoke; a warm colour (about 0.43, 0.36, 0.30) absorbs blue fastest, so thin smoke reads brown and thick smoke dark. The smoke still scatters grey. |
 | **Smooth sampling** | Samples the voxels with a tricubic B-spline (Sigg and Hadwiger) instead of trilinearly, so the gas has no blocky voxel edges. Costs eight times the texture reads. |
 | **Sharpen** | Density contrast: thin smoke thinner, dense cores denser, for crisper edges. Pairs well with smooth sampling. |
 
@@ -483,8 +483,11 @@ set up the whole tab: Game-ready (8 × 8 frames of 128 px), Hero (8 × 8 of 256 
 | **Warm-up frames** | Frames simulated before the first captured one, so the fire is established. |
 | **Frames** | Frames in the flipbook. The atlas is the squarest grid that holds them. |
 | **Tile size** | Pixels per frame (along the short side of a tall or wide tile). |
-| **Tile shape** | Square, tall (twice as tall as wide: a flame) or wide. The atlas packs them into the squarest image: 32 tall frames are 8 × 4. |
+| **Tile shape** | Square, tall (twice as tall as wide: a flame) or wide. The atlas packs them into the squarest image: 32 tall frames are 8 × 4. Synced into Studio, the emitter's **Aspect** follows it, so a tall flame draws as a tall card. |
 | **View** | The camera: front, side, top, or an angle around the vertical axis (**Yaw**). Orthographic, framing the whole domain. |
+| **Views around** | Gas only. One: the **View** alone, as always. 4 or 8: that many eye-level views evenly round the effect, starting from the **View**. With several views, or either option below, the bake renders every captured frame from each view (one simulation, so the views agree frame for frame), all framed alike, and packs them in one atlas, view after view. A particle drawing it shows the views nearest its camera, so a plume seen from above is its top, not its side lying flat. Tiles are square; the tile size drops (down to 64 px) until the atlas fits 4096 px. |
+| **Views from 45°** | Gas only. A second ring at the same yaws, 45° above the horizon, for a smoother turn from the side to the top. |
+| **View from the top** | Gas only. One view straight down. |
 | **Loop blend** | Frames rendered past the end and cross-faded into the start, so the flipbook loops without a pop. 0 plays once (an explosion). |
 | **Edge fade** | The share of the frame at each edge over which coverage fades out, so a flame that reaches its region's edge never ends on a straight line on the sprite. 0 is off. |
 
@@ -492,7 +495,7 @@ set up the whole tab: Game-ready (8 × 8 frames of 128 px), Hero (8 × 8 of 256 
 
 | Field | Meaning |
 |---|---|
-| **Six-way lightmaps** | The smoke lit from six directions, so a game can relight the flipbook with its own lights (Unity VFX Graph and Unreal six-way lighting). Two atlases: `_6way_pos` holds the light from the right, top and back in RGB with the alpha in A; `_6way_neg` the left, bottom and front in RGB with the fire's emission in A. Directions are the tile's own: back is away from the camera. In the engine, put both on the flipbook's tileset (**Lighting maps**) and turn on **Lit** on its sprites: the scene's sun, its shadows and nearby lights then light the smoke (see [Tilemaps and 2D](../studio/tilemap-2d.md)). |
+| **Six-way lightmaps** | The smoke lit from six directions, so a game can relight the flipbook with its own lights (six-way lighting). Two atlases: `_6way_pos` holds the light from the right, top and back in RGB with the alpha in A; `_6way_neg` the left, bottom and front in RGB with the fire's emission in A. Directions are the tile's own: back is away from the camera. In the engine, put both on the flipbook's tileset (**Lighting maps**) and turn on **Lit** on its sprites: the scene's sun, its shadows and nearby lights then light the smoke (see [Tilemaps and 2D](../studio/tilemap-2d.md)). |
 | **Motion vectors** | The flow on screen, for flipbook frame blending that morphs instead of cross-fading. R and G are 0.5 plus the motion to the right and up, in tile widths per frame, times **Motion scale**; a blend shader divides it back out. |
 | **Motion scale** | That encoding's scale, written to the sidecar. |
 | **Emission only** | The fire's light alone, behind the smoke in front of it, for an additive particle layer. |
@@ -529,20 +532,22 @@ each from a Creator preset, a seed and a few overrides, baked with **Export flip
 
 ![A blood spatter, side by side: live in the FX Creator, where the drops fly and land (left), and in the Valley as its baked floor decal, the Blood Drops a hit leaves, spreading and settling on the ground (right)](../media/fx-creator-vs-engine-decal.gif)
 
-A flipbook is the effect from one view, so it reads best from about that view: a flame's tall tile
-turns to face the camera about its vertical axis, and a decal lies flat on whatever is under it. Size
+A flipbook of one view reads best from about that view: a flame's tall tile turns to face the camera about its
+vertical axis, and a decal lies flat on whatever is under it. A plume the camera may see from above takes
+**Views around**, **Views from 45°** and **View from the top**. Its sidecar's `views` block (`ring`, `ring45`, `top`,
+`yaw`, `framesPerView`) lays out the atlas, and a particle system drawing it as a Face camera billboard blends the
+views nearest the camera. In Studio a synced effect is set up that way, lit by its six-way lightmaps when the bake
+made them (see [Particles](../studio/particles.md#rendering)). Size
 the sprite to the effect's region as the tile frames it, and the decal box to the decal block's `size`,
 and the effect keeps its real proportions in the game.
 
 ## References
 
 - Nguyen, Fedkiw and Jensen 2002, *Physically Based Modeling and Animation of Fire*: the temperature model, black-body colour with adaptation, the blue core.
-- Houdini Pyro shading documentation: absorption colour, fire masked by smoke, scatter from a temperature range.
 - Scratchapixel, *Volume Rendering for Developers: Voxel Grids*: trilinear sampling and its higher-order alternatives.
 - Sigg and Hadwiger 2005, *Fast Third-Order Texture Filtering* (GPU Gems 2): tricubic B-spline from trilinear taps.
 - Wyman, Sloan and Shirley 2013, *Simple Analytic Approximations to the CIE XYZ Color Matching Functions*; CIECAM02's CAT02 adaptation.
-- FumeFX realistic fire and smoke (Super Renders Farm): motion complexity over settings; turbulence on smoke.
-- Six-way lightmaps: Unity VFX Graph and Unreal documentation; *Real-time Neural Six-way Lightmaps* (2026).
+- Six-way lightmaps: *Real-time Neural Six-way Lightmaps* (2026).
 - Clavet, Beaudoin and Poulin 2005, *Particle-based Viscoelastic Fluid Simulation*: double density relaxation and pairwise viscosity, the liquid solver.
 - Oron, Davis and Bankoff 1997, *Long-scale evolution of thin liquid films*: the lubrication equation the floor film flows by.
 - Teschner et al. 2003, *Optimized Spatial Hashing for Collision Detection of Deformable Objects*: the neighbour grid's hash.

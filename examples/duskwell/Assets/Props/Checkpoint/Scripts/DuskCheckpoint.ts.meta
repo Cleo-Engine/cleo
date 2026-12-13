@@ -43,6 +43,19 @@
         "attribute": {}
       },
       {
+        "name": "player",
+        "type": {
+          "kind": "name",
+          "name": "node"
+        },
+        "access": "public",
+        "default": "Player",
+        "hidden": false,
+        "attribute": {
+          "tooltip": "Who lights it: picked in the inspector."
+        }
+      },
+      {
         "name": "_lit",
         "type": {
           "kind": "boolean"
@@ -65,6 +78,17 @@
           "kind": "child",
           "name": "Lamp"
         }
+      },
+      {
+        "name": "_player",
+        "type": {
+          "kind": "node",
+          "className": "DuskPlayer",
+          "script": true
+        },
+        "access": "private",
+        "default": null,
+        "hidden": true
       }
     ],
     "reflect": 3

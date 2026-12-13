@@ -2,6 +2,8 @@ import { mat4, vec3 } from 'gl-matrix';
 import type { Scene } from '../../core/scene/scene';
 import type { VolumetricFogNode } from '../../core/scene/nodes/volumetricFogNode';
 import { Framebuffer } from '../framebuffer';
+import type { Texture } from '../texture';
+import { froxelNearOf } from './transparentFog';
 import { REFERENCE_ILLUMINANCE } from '../lighting';
 import { lightFlickerClock } from '../lightFlicker';
 import type { BlendState } from '../rhi/types';
@@ -15,12 +17,25 @@ import type { BindGroupCache } from './bindGroups';
 import type { FullscreenPasses } from './fullscreenPasses';
 import type { ViewProjection } from './viewProjection';
 import type { RenderSubsystems } from './subsystems';
+import { device } from '../rhi/deviceHandle';
+import { fogTileToFit } from '../../core/math';
 
 /** What the fog reads from the renderer that owns it. */
 export interface VolumetricFogHost {
     readonly renderWidth: number;
     readonly renderHeight: number;
     readonly thumbnailMode: boolean;
+}
+
+/** A frame's integrated volumetric fog, as the transparents' fog reads it (VolumetricFogPasses.frameFroxels). */
+export interface FrameFroxels {
+    readonly texture: Texture;
+    /** W, H, N, slices per atlas row. */
+    readonly grid: readonly [number, number, number, number];
+    readonly near: number;
+    readonly far: number;
+    /** Screen pixels per froxel column. */
+    readonly tileSize: number;
 }
 
 /** The most fog volumes and fog-glow emitters one frame draws (the shader's array sizes). */
@@ -76,6 +91,8 @@ export class VolumetricFogPasses {
     private _atlasW = 0;
     private _atlasH = 0;
     private _grid: [number, number, number] = [0, 0, 0];
+    /** The tile the grid was last sized with: `tileSize`, or coarser where the atlas would not fit (`_ensure`). */
+    private _tile = 16;
 
     /** Whether the fog drew this frame (Studio's status line, and tests). */
     public producedThisFrame = false;
@@ -111,6 +128,22 @@ export class VolumetricFogPasses {
 
     /** Every target, for memory accounting. */
     public get targets(): Framebuffer[] { return [...this._inject, ...(this._integrated ? [this._integrated] : [])]; }
+
+    /**
+     * This frame's integrated fog, for the transparents (render/transparentFog.ts): the atlas, its grid (W, H, N,
+     * slices per row) and its depth range, as the apply pass read them. Null in a frame the fog did not draw.
+     */
+    public get frameFroxels(): FrameFroxels | null {
+        if (!this.producedThisFrame || !this._integrated) return null;
+        const camera = this._view.camera;
+        return {
+            texture: this._integrated.colors[0],
+            grid: [this._grid[0], this._grid[1], this._grid[2], ATLAS_COLUMNS],
+            near: froxelNearOf(camera.near),
+            far: Math.max(1, this.distance),
+            tileSize: this._tile,
+        };
+    }
 
     /**
      * Light, integrate and composite the fog over the scene buffer. Returns whether anything was drawn.
@@ -246,7 +279,7 @@ export class VolumetricFogPasses {
         sm.setUniform('u_prevViewProj', this._prevViewProj);
         sm.setUniform('u_prevView', this._view.prevView);
         sm.setUniform('u_camPos', cam.position);
-        sm.setUniform('u_near', Math.max(0.05, Math.min(cam.near * 2, 0.5)));
+        sm.setUniform('u_near', froxelNearOf(cam.near));
         sm.setUniform('u_camForward', this._forward);
         sm.setUniform('u_far', Math.max(1, this.distance));
         sm.setUniform('u_grid', [this._grid[0], this._grid[1], this._grid[2], ATLAS_COLUMNS]);
@@ -275,10 +308,13 @@ export class VolumetricFogPasses {
 
     /** Size the grid from the render size and the settings, and the atlases to hold it. */
     private _ensure(): void {
-        const tile = Math.max(4, Math.round(this.tileSize));
+        const n = Math.max(ATLAS_COLUMNS, Math.min(128, Math.round(this.slices / ATLAS_COLUMNS) * ATLAS_COLUMNS));
+        // Coarser than asked when the atlas would not fit the device (a fine grid on a 4K or 8K still).
+        const tile = fogTileToFit(Math.max(4, Math.round(this.tileSize)), this._host.renderWidth, this._host.renderHeight,
+                                  n, ATLAS_COLUMNS, device.capabilities?.maxTextureSize ?? 8192);
+        this._tile = tile;
         const w = Math.max(1, Math.ceil(this._host.renderWidth / tile));
         const h = Math.max(1, Math.ceil(this._host.renderHeight / tile));
-        const n = Math.max(ATLAS_COLUMNS, Math.min(128, Math.round(this.slices / ATLAS_COLUMNS) * ATLAS_COLUMNS));
         const atlasW = w * ATLAS_COLUMNS, atlasH = h * (n / ATLAS_COLUMNS);
         while (this._inject.length < 2)
             this._inject.push(new Framebuffer({ colorTextureOptions: { mipMap: false, precision: 'high' }, depth: false }));

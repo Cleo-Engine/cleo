@@ -30,7 +30,7 @@ describe('surface derivation reads every base type', () => {
     it('basic and blinn-phong', () => {
         const b = Material.Basic({ texture: 'tex', color: [1, 0, 0] });
         expect(deriveSurface(b, 1).albedoId).toBe('tex');
-        const d = Material.Default({});
+        const d = Material.BlinnPhong({});
         d.textures.set('baseTexture', 'bt');
         d.textures.set('normalMap', 'n');
         const s = deriveSurface(d, 1);

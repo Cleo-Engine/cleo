@@ -3,7 +3,7 @@ import { LandscapeNode, Logger, Loader, decodeHeightmap, imageFromHeights, encod
 import type { HeightImage } from 'cleo'
 import Collapsable from '@cleo/app-kit/ui/Collapsable'
 import { LandscapeIcon } from '../../sceneInspector/nodeIcons'
-import { Button, DocScope, Field, FileButton, Hint, MenuItem, NumberInput, Popover, Select } from '@cleo/app-kit/ui'
+import { Button, DocScope, Field, FileButton, Hint, MenuItem, NumberInput, Popover, Select, ICON_CATEGORY_TEXT } from '@cleo/app-kit/ui'
 import { useCleoEngine } from '../../EngineContext'
 import { useHistory } from '../../HistoryContext'
 import { rebuildTerrain } from '../../landscape/rebuildTerrain'
@@ -15,7 +15,8 @@ import { entriesFromBlobs, entriesFromFiles, loadWorld, type LoadedWorld } from 
 import { CREATOR_WORLD_VAR, DEFAULT_ORIENTATION, parseCreatorWorldLink, reapplyMapping, worldChanged, type CreatorWorldLink } from '../../landscape/worldImport'
 import { setTerrainHeights } from '../../../utils/terrainAccess'
 import { clamp } from '@cleo/app-kit/utils/math';
-import { creatorChannel, getCreatorFiles, listCreatorAssets, type CreatorAssetMeta } from '@cleo/app-kit/creatorLibrary'
+import { creatorChannel, getCreatorFiles, isAssetMessage, listCreatorAssets, type CreatorAssetMeta } from '@cleo/app-kit/creatorLibrary'
+import LandscapeGeometrySection from '../../landscape/LandscapeGeometrySection'
 
 /** A Creator world's `exportHash` (its sidecar's `output.exportHash`): it changes only when the exported files do. */
 function exportHashOf(world: CreatorAssetMeta): string | undefined {
@@ -28,10 +29,10 @@ function useCreatorWorlds(): CreatorAssetMeta[] {
   const [worlds, setWorlds] = useState<CreatorAssetMeta[]>([])
   useEffect(() => {
     const load = () => listCreatorAssets()
-      .then(all => setWorlds(all.filter(a => a.kind === 'world' && !a.deleted && a.fileNames.length)))
+      .then(all => setWorlds(all.filter(a => a.kind === 'world' && !a.deleted && !a.draft && a.fileNames.length)))
       .catch(() => setWorlds([]))
     load()
-    return creatorChannel().subscribe(load)
+    return creatorChannel().subscribe(msg => { if (isAssetMessage(msg)) load() })
   }, [])
   return worlds
 }
@@ -253,7 +254,7 @@ export default function LandscapeEditor(props: { node: LandscapeNode }) {
   // Documented with the rest of terrain: the node holds the structure, Landscape mode the brushes.
   return (
     <DocScope page='studio/terrain' section='the-node-versus-the-brushes'>
-    <Collapsable title='Landscape' icon={<LandscapeIcon />} persistKey='node.landscape' defaultOpen>
+    <Collapsable title='Landscape' icon={<LandscapeIcon />} iconClassName={ICON_CATEGORY_TEXT.environment} persistKey='node.landscape' defaultOpen>
       <div className='p-2 space-y-2'>
         <Field className='my-0' labelClassName='w-auto' label='Size' hint='World size of the terrain, centred on this node'>
           <NumberInput className='w-20' value={size} step={10} min={10}
@@ -284,9 +285,12 @@ export default function LandscapeEditor(props: { node: LandscapeNode }) {
           {busy ? 'Rebuilding…' : pending ? 'Rebuild terrain' : 'Rebuild terrain (re-bake relief)'}
         </Button>
 
+        <LandscapeGeometrySection node={props.node} onChanged={() => setRevision(r => r + 1)} />
+
         <div className='pt-2 border-t border-control space-y-2'>
-          {/* Never applied by itself: a re-import replaces the sculpted shape, so it waits to be asked. */}
-          {newerWorld && (
+          {/* Never applied by itself: a re-import replaces the sculpted shape, so it waits to be asked. A landscape that
+              follows a Landscape Geometry takes a Creator world's new revisions through it instead. */}
+          {newerWorld && !terrain.geometryLink && (
             <div className='flex items-center gap-2 rounded border border-warning/50 bg-warning/10 px-2 py-1 text-ui'>
               <span className='flex-1'>“{newerWorld.name}” changed in Cleo Creator.</span>
               <Button size='sm' disabled={importing} onClick={() => void reapplyWorld(newerWorld)}
@@ -320,7 +324,7 @@ export default function LandscapeEditor(props: { node: LandscapeNode }) {
                 <MenuItem onClick={() => exportHeightmap('png16')}
                   title='Full precision; the height range is kept in the file name'>16-bit PNG</MenuItem>
                 <MenuItem onClick={() => exportHeightmap('raw16')}
-                  title='Headerless little-endian R16, as Unreal, Unity and World Machine read it'>RAW (R16)</MenuItem>
+                  title='Headerless little-endian R16, as most terrain tools read it'>RAW (R16)</MenuItem>
                 <MenuItem onClick={() => exportHeightmap('png8')}
                   title='256 levels, normalised to the terrain’s own range'>8-bit PNG</MenuItem>
               </div>

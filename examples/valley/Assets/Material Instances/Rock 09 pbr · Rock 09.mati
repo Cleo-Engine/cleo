@@ -1,0 +1,47 @@
+{
+  "id": "93742d61d9eed228714b0cdb54732ff5",
+  "name": "Rock 09 pbr · Rock 09",
+  "material": {
+    "type": "pbr",
+    "baseColor": [1, 1, 1],
+    "metallic": 0,
+    "roughness": 1,
+    "reflectance": 0.5,
+    "opacity": 1,
+    "alphaCutoff": 0,
+    "emissiveFactor": [0, 0, 0],
+    "emissiveIntensity": 1,
+    "displacementScale": 0.05,
+    "depthSpace": "world",
+    "invertHeight": false,
+    "clipSilhouette": false,
+    "textures": {
+      "baseColorTexture": "rock_09_diff_1k.jpg",
+      "metallicMap": "rock_09_arm_1k.jpg",
+      "roughnessMap": "rock_09_arm_1k.jpg",
+      "normalMap": "rock_09_nor_gl_1k.jpg"
+    },
+    "config": {
+      "side": "double",
+      "wireframe": false,
+      "transparent": false,
+      "castShadow": true,
+      "probeable": true
+    }
+  },
+  "textureIds": [
+    "rock_09_diff_1k.jpg",
+    "rock_09_arm_1k.jpg",
+    "rock_09_nor_gl_1k.jpg"
+  ],
+  "thumbnail": "",
+  "instance": {
+    "parentMaterialId": "55ff94931ee003bd11486f93421a7cac",
+    "overrides": {},
+    "owner": {
+      "kind": "model",
+      "id": "5a18f1a65f591a3ad7eb3bbdacdca76e",
+      "name": "Rock 09"
+    }
+  }
+}

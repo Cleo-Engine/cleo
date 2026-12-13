@@ -251,6 +251,182 @@ export function stackLayout(
     return out;
 }
 
+/** How an item sits across its line: its own choice, or the container's (`auto`). */
+export type UIAlign = 'start' | 'center' | 'end' | 'stretch';
+export type UIAlignSelf = 'auto' | UIAlign;
+
+/**
+ * One child of a Column, Row or Grid as the flex solve sees it, in reference units along the container's MAIN axis
+ * (across a Row, down a Column) and its CROSS axis. Margins are kept outside the item's size.
+ */
+export interface FlexItem {
+    /** Main size before growing or shrinking: its basis, or its authored, measured or hugged size. */
+    basis: number;
+    /** Its share of the line's free space (0: it does not grow). A Spacer's `flex` is its grow. */
+    grow: number;
+    /** Its share of an overflow, weighted by its basis (0: it never shrinks). */
+    shrink: number;
+    /** Main-axis limits; `max` 0 or less is none. */
+    min: number;
+    max: number;
+    /** Cross size when it does not stretch, and its limits (`crossMax` 0 or less is none). */
+    cross: number;
+    crossMin: number;
+    crossMax: number;
+    /** Margins before and after it, on each axis. */
+    marginStart: number;
+    marginEnd: number;
+    marginCrossStart: number;
+    marginCrossEnd: number;
+    alignSelf: UIAlignSelf;
+}
+
+/** Where the flex solve put an item: its offsets from the content box's corner and its size, on each axis. */
+export interface FlexSlot { main: number; mainSize: number; cross: number; crossSize: number }
+
+/** The whole solve's extent: how much room its items take, for a container that hugs them. */
+export interface FlexExtent { main: number; cross: number }
+
+const clampRange = (v: number, min: number, max: number) => Math.max(min, max > 0 ? Math.min(max, v) : v);
+
+/**
+ * Lay a container's items out along its main axis, CSS flexbox's way, and across it: one line, or as many as `wrap`
+ * needs (an item that does not fit on the line starts the next). On each line the free space goes to the items that
+ * grow, or an overflow is taken from the items that shrink, each within its limits; what is left is spread by
+ * `justify`. Across, each item sits on its line by its `alignSelf` (or the container's `align`). Writes into `out`
+ * (reused across frames) and returns the extent, the hug size a container that fits its content takes.
+ *
+ * @param mainAvail the content box's main size; Infinity measures the items' natural extent (a hugging container).
+ * @param crossAvail the content box's cross size; for one line it is the line's, for several each line takes its
+ *   tallest item.
+ */
+export function flexLayout(
+    out: FlexSlot[],
+    items: readonly FlexItem[],
+    mainAvail: number,
+    crossAvail: number,
+    gap: number,
+    justify: StackJustify,
+    align: UIAlign,
+    wrap: boolean,
+    reverse: boolean,
+    crossGap: number = gap,
+): FlexExtent {
+    out.length = items.length;
+    for (let i = 0; i < items.length; i++) out[i] = { main: 0, mainSize: 0, cross: 0, crossSize: 0 };
+    if (items.length === 0) return { main: 0, cross: 0 };
+    const finiteMain = Number.isFinite(mainAvail);
+
+    // Lines: break before an item whose outer size would cross the end (never leaving a line empty).
+    const lines: number[][] = [];
+    let line: number[] = [];
+    let used = 0;
+    for (let k = 0; k < items.length; k++) {
+        const i = reverse ? items.length - 1 - k : k;
+        const it = items[i];
+        const outer = clampRange(it.basis, it.min, it.max) + it.marginStart + it.marginEnd;
+        if (wrap && finiteMain && line.length > 0 && used + gap + outer > mainAvail + 1e-6) {
+            lines.push(line);
+            line = [];
+            used = 0;
+        }
+        used += (line.length ? gap : 0) + outer;
+        line.push(i);
+    }
+    lines.push(line);
+
+    let extentMain = 0;
+    let crossCursor = 0;
+    for (let l = 0; l < lines.length; l++) {
+        const idx = lines[l];
+        // Sizes: the basis within its limits, then grow into the free space or shrink out of the overflow. An item
+        // that hits a limit keeps it and the rest is shared again among the others (a few rounds settle it).
+        const size = idx.map(i => clampRange(items[i].basis, items[i].min, items[i].max));
+        const frozen = idx.map(() => false);
+        const margins = idx.reduce((s, i) => s + items[i].marginStart + items[i].marginEnd, 0) + gap * (idx.length - 1);
+        if (finiteMain) {
+            for (let round = 0; round < idx.length + 1; round++) {
+                const free = mainAvail - margins - size.reduce((s, v) => s + v, 0);
+                if (Math.abs(free) < 1e-6) break;
+                const growing = free > 0;
+                let weight = 0;
+                idx.forEach((i, k) => { if (!frozen[k]) weight += growing ? items[i].grow : items[i].shrink * items[i].basis; });
+                if (weight <= 0) break;
+                let clamped = false;
+                idx.forEach((i, k) => {
+                    if (frozen[k]) return;
+                    const w = growing ? items[i].grow : items[i].shrink * items[i].basis;
+                    if (w <= 0) return;
+                    const want = size[k] + free * (w / weight);
+                    const got = clampRange(Math.max(0, want), items[i].min, items[i].max);
+                    if (Math.abs(got - want) > 1e-6) { frozen[k] = true; clamped = true; }
+                    size[k] = got;
+                });
+                if (!clamped) break;
+            }
+        }
+        const total = margins + size.reduce((s, v) => s + v, 0);
+        const slack = finiteMain ? Math.max(0, mainAvail - total) : 0;
+        let cursor = 0;
+        let between = gap;
+        if (justify === 'center') cursor = slack / 2;
+        else if (justify === 'end') cursor = slack;
+        else if (justify === 'spaceBetween' && idx.length > 1) between = gap + slack / (idx.length - 1);
+        else if (justify === 'spaceAround') { const pad = slack / (idx.length * 2); cursor = pad; between = gap + pad * 2; }
+
+        // The line's cross size: the whole content box for a single line, else its tallest item.
+        const natural = idx.reduce((m, i) => Math.max(m, clampRange(items[i].cross, items[i].crossMin, items[i].crossMax)
+            + items[i].marginCrossStart + items[i].marginCrossEnd), 0);
+        const lineCross = lines.length === 1 && Number.isFinite(crossAvail) ? Math.max(crossAvail, 0) : natural;
+
+        idx.forEach((i, k) => {
+            const it = items[i];
+            cursor += it.marginStart;
+            const self = it.alignSelf === 'auto' ? align : it.alignSelf;
+            const room = Math.max(0, lineCross - it.marginCrossStart - it.marginCrossEnd);
+            const crossSize = self === 'stretch' ? clampRange(room, it.crossMin, it.crossMax)
+                : clampRange(it.cross, it.crossMin, it.crossMax);
+            const crossOffset = self === 'center' ? (room - crossSize) / 2 : self === 'end' ? room - crossSize : 0;
+            out[i] = { main: cursor, mainSize: size[k], cross: crossCursor + it.marginCrossStart + crossOffset, crossSize };
+            cursor += size[k] + it.marginEnd + between;
+        });
+        extentMain = Math.max(extentMain, total);
+        crossCursor += lineCross + (l < lines.length - 1 ? crossGap : 0);
+    }
+    return { main: extentMain, cross: crossCursor };
+}
+
+/**
+ * A uniform grid's cells, row by row: `columns` across (0 fits as many as the width takes, at least one), each cell
+ * `cellWidth` by `cellHeight`, `gapX` and `gapY` apart. Writes each cell's corner into `out` and returns the grid's
+ * extent, which a grid that hugs its cells takes.
+ */
+export function gridLayout(
+    out: { x: number; y: number }[],
+    count: number,
+    availWidth: number,
+    columns: number,
+    cellWidth: number,
+    cellHeight: number,
+    gapX: number,
+    gapY: number,
+): { columns: number; width: number; height: number } {
+    const cols = columns > 0 ? Math.floor(columns)
+        : Math.max(1, Number.isFinite(availWidth) ? Math.floor((availWidth + gapX) / Math.max(1e-6, cellWidth + gapX)) : count);
+    out.length = count;
+    for (let i = 0; i < count; i++) {
+        const row = Math.floor(i / cols), col = i % cols;
+        out[i] = { x: col * (cellWidth + gapX), y: row * (cellHeight + gapY) };
+    }
+    const rows = Math.ceil(count / cols);
+    const used = Math.min(count, cols);
+    return {
+        columns: cols,
+        width: used > 0 ? used * cellWidth + (used - 1) * gapX : 0,
+        height: rows > 0 ? rows * cellHeight + (rows - 1) * gapY : 0,
+    };
+}
+
 /** Where an offscreen world anchor was pinned, and which way it lies. */
 export interface EdgeClamp {
     /** Clamped top-left of the element, in UI pixels. */

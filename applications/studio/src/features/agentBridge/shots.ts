@@ -4,6 +4,21 @@ import { loadPaneState } from '../viewportPanes/paneState'
 import { ready, refIn, throwIfAborted, type CommandResult, type GetHost } from './bridgeHost'
 import { composite, encode, frameNode, grabFrame, type CropRect } from './capture'
 import { nodePath } from './nodeRefs'
+import { UI_LAYER_SELECTOR, drawUILayerOver, elementCaptureSupported } from '../gameUi/uiElementCapture'
+
+/**
+ * The game UI drawn over a capture of the editing pane, as the page shows it (gameUi/uiElementCapture.ts), when the
+ * UI is on screen (Play, UI mode, or the eye menu's Game UI). A phrase for the answer: what was done, or why not.
+ */
+async function withGameUI(frame: HTMLCanvasElement): Promise<string> {
+  const layer = document.querySelector(UI_LAYER_SELECTOR)
+  const box = layer?.closest('[data-ui-editor-layer]')?.getBoundingClientRect()
+  if (!layer || !box) return ''
+  const ctx = frame.getContext('2d')
+  if (!ctx) return ''
+  if (!elementCaptureSupported()) return ', without the game UI (this browser cannot draw page elements into a canvas)'
+  return await drawUILayerOver(ctx, layer, box.width, box.height) ? ', game UI included' : ''
+}
 
 // The agent's screenshots: one view, or up to four angles around a node composited into one image (about
 // the cost of a single large shot), of the viewport's EDITING pane when it is split.
@@ -56,8 +71,10 @@ export async function takeCapture(getHost: GetHost, spec: CaptureSpec, opts: { a
   if (spec.views && !spec.focus) throw new Error('views need focus: the node to look at from those angles.')
   if (!spec.focus) {
     const frame = await grabFrame(renderer, { maxSize, skipFrames: settle, crop })
+    // The UI lays out over the editing pane: over every pane of a split view it would sit in the wrong place.
+    const ui = panes.split && !crop ? '' : await withGameUI(frame)
     const shot = encode(frame, format)
-    return { text: `Capture of ${what(getHost)}, ${shot.width}x${shot.height}${panes.split ? ` (${panes.text}${crop ? '' : ', every pane'})` : ''}.`, image: shot }
+    return { text: `Capture of ${what(getHost)}, ${shot.width}x${shot.height}${ui}${panes.split ? ` (${panes.text}${crop ? '' : ', every pane'})` : ''}.`, image: shot }
   }
 
   // The Studio camera is in use while editing and in Simulate; Play looks through the game's camera.

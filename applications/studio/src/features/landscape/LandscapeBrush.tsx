@@ -3,13 +3,14 @@ import { useCleoEngine } from "../EngineContext";
 import { useHistory } from "../HistoryContext";
 import { Raycaster, LandscapeNode, Logger, isTextEntryEvent, unionRegion } from "cleo";
 import type { Terrain, SculptTool, SculptParams, BrushSpec, GridRegion, MaskGrid, MaskPatch, MaskRegion, Scene } from "cleo";
+import { viewRectOf } from "@cleo/app-kit/engine/viewRect";
 import { BrushCursor } from "./brushCursor";
 import { lookFromSettings } from "./brushDecal";
 import {
     getBrush, setBrush, subscribeBrush, activeStrength, setActiveStrength, strengthSpec, resolvePaintTarget,
     type LandscapeBrushSettings,
 } from "./landscapeBrushStore";
-import { toolForHotkey, modeForHotkey } from "./landscapeTools";
+import { toolForKey, modeForKey } from "./landscapeTools";
 import { getStamp } from "./stampStore";
 
 // ArrayLike, not `Float32Array | number[]`: gl-matrix's `vec3` is `[number, number, number] |
@@ -41,7 +42,7 @@ interface StrokeRecord {
  * point is marked by a decal projected onto the ground: a gradient of the brush's own weight curve,
  * coloured by tool and as opaque as the strength (see BrushCursor and brushDecal.ts).
  *
- * Modifiers, as Unreal and Unity have them: Shift inverts (raise/lower, paint/erase), Ctrl smooths — or,
+ * Modifiers: Shift inverts (raise/lower, paint/erase), Ctrl smooths — or,
  * with Flatten or Set Height, Ctrl+click PICKS the height under the cursor. `[` / `]` size the brush,
  * Shift+`[` / `]` its strength, Ctrl+wheel sizes it too; Q/W/E pick the mode and the digits a tool.
  *
@@ -97,7 +98,10 @@ export default function LandscapeBrush({ viewportRef }: Props) {
         const hit = (clientX: number, clientY: number): { node: LandscapeNode, point: Vec3Like } | null => {
             const cam = instance.scene?.activeCamera?.camera;
             if (!cam) return null;
-            const rect = viewport.getBoundingClientRect();
+            // The pane being edited, in a split view (its camera is the active one); the whole viewport otherwise.
+            // Over another pane there is nothing to brush: the pointer is not looking through this camera.
+            const rect = viewRectOf(instance, viewport);
+            if (!rect || clientX < rect.left || clientX >= rect.right || clientY < rect.top || clientY >= rect.bottom) return null;
             const ray = Raycaster.screenToRay(clientX - rect.left, clientY - rect.top, rect.width, rect.height, cam);
             const node = activeLandscape();
             if (!node) return null;
@@ -391,9 +395,10 @@ export default function LandscapeBrush({ viewportRef }: Props) {
             // WASD + Q/E gated on the left button (see EDITOR_CAMERA_MAP), and a left-drag that started
             // off the terrain never opened a stroke — so without this, flying forward switched to Paint.
             if (buttonsRef.current) return;
-            const mode = modeForHotkey(e.key);
-            if (mode && !e.shiftKey) { setBrush({ mode }); e.preventDefault(); return; }
-            const tool = toolForHotkey(b.mode, e.key);
+            // The keys are the keymap's (Options ▸ Studio ▸ Keyboard, the Landscape group).
+            const mode = modeForKey(e);
+            if (mode) { setBrush({ mode }); e.preventDefault(); return; }
+            const tool = toolForKey(b.mode, e);
             if (tool) {
                 setBrush(b.mode === 'sculpt' ? { sculptTool: tool as SculptTool } : { paintTool: tool as LandscapeBrushSettings['paintTool'] });
                 e.preventDefault();

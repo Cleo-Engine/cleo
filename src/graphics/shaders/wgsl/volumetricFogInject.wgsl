@@ -6,6 +6,8 @@
 #include "./chunks/shadows.wgsl"
 #include "./chunks/pbrLighting.wgsl"
 #include "./chunks/clusteredLights.wgsl"
+// Translucent Shadow: light through stained glass colours the shafts it makes in the fog.
+#include "./chunks/shadowTint.wgsl"
 
 // Last frame's froxels, for the temporal blend.
 @group(0) @binding(0) var u_history_texture: texture_2d<f32>;
@@ -131,7 +133,8 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
         let sunVis = shadowVisibility(p, viewDepth);
         // The phase angle is between the light's travel (-sunDir) and the view ray back to the camera (V):
         // looking toward the sun through the fog is the forward lobe.
-        light += m.scatter * u_fogv.u_sunColor * (sunVis * hgPhase(dot(-u_fogv.u_sunDir, V), m.g) * m.sun);
+        light += m.scatter * u_fogv.u_sunColor * cleoSunTint(p, vec3<f32>(0.0), viewDepth)
+               * (sunVis * hgPhase(dot(-u_fogv.u_sunDir, V), m.g) * m.sun);
         // The sky's fill, as isotropic radiance (irradiance / pi).
         light += m.scatter * u_fogv.u_ambient * (m.ambient / FOG_PI);
         // Every point and spot light whose cluster this froxel is in: the torches' halos.
@@ -147,13 +150,16 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
                     let L = toLight * inverseSqrt(max(dot(toLight, toLight), 1e-8));
                     let cone = spotAttenuation(dot(-L, cl.light.direction), cl.light.coneScale, cl.light.coneOffset);
                     var vis = 1.0;
+                    var stSpot = vec3<f32>(1.0);
                     // Through the light's own shadow map when it has one: a torch behind a wall lights none of
                     // the fog on this side of it. The "normal" is the direction to the light, so the bias
-                    // offset steps toward it.
+                    // offset steps toward it. And coloured by the see-through casters it shines through.
                     if (u_fogv.u_localShadows != 0) {
                         vis = cleoPunctualVisibility(cl.spotShadowLayer, cl.pointShadowSlot, p, L, cl.light.position);
+                        stSpot = cleoSpotTint(cl.spotShadowLayer, p, L, cl.light.position);
                     }
-                    let E = cl.light.color * (cl.light.intensity * distanceAttenuation(d2, cl.light.invRangeSquared) * cone * vis);
+                    let E = cl.light.color * stSpot
+                          * (cl.light.intensity * distanceAttenuation(d2, cl.light.invRangeSquared) * cone * vis);
                     light += m.scatter * E * (hgPhase(dot(-L, V), m.g) * m.local);
                 }
             }

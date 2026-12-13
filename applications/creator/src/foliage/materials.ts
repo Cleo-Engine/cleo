@@ -31,7 +31,10 @@ export const MATERIAL_KEYS: Record<FoliageKind, MaterialKey[]> = {
 };
 
 export function materialLabel(doc: FoliageDoc, key: MaterialKey): string {
-  if (key === 'leaves') return doc[doc.kind as 'tree' | 'bush'].leafKind === 'needles' ? 'Needles' : 'Leaves';
+  if (key === 'leaves') {
+    const kind = doc[doc.kind as 'tree' | 'bush'].leafKind;
+    return kind === 'needles' ? 'Needles' : kind === 'palm' ? 'Fronds' : 'Leaves';
+  }
   return { grass: 'Blades', grassCard: 'Clump card', rock: 'Rock', bark: 'Bark' }[key] ?? key;
 }
 

@@ -249,7 +249,10 @@ const EDITOR_ONLY: { test: RegExp; what: string }[] = [
   { test: /[\\/]src[\\/]graphics[\\/]utils[\\/](assimp|gltfLoader|fbxEmbedded)/, what: 'a model importer' },
   { test: /[\\/]src[\\/]sequencer[\\/]movie[\\/]/, what: 'the movie renderer' },
   { test: /[\\/]src[\\/]core[\\/]scripting[\\/]sucraseTranspiler\.ts$/, what: 'the script compiler' },
-  { test: /[\\/]node_modules[\\/](sucrase|meshoptimizer|monaco-editor)[\\/]/, what: 'an editor-only library' },
+  { test: /[\\/]node_modules[\\/](sucrase|monaco-editor)[\\/]/, what: 'an editor-only library' },
+  // meshoptimizer's decoder is the player's (a published game.bin's meshes, player/chunkDecode.ts); the rest of it
+  // (the encoder, the simplifier) is Studio's.
+  { test: /[\\/]node_modules[\\/]meshoptimizer[\\/](?!meshopt_decoder\.)/, what: 'an editor-only part of meshoptimizer' },
   // Every feature installed: one import of it and every optional feature is core again.
   { test: /[\\/]src[\\/]modules[\\/]all\.ts$/, what: 'every optional feature at once (the player loads them through src/modules/loaders.ts)' },
 ]

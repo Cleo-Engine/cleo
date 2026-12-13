@@ -1,5 +1,6 @@
 import type { ClusterBuild } from './clusters';
 import { LTC_TABLE_1_HALF_BASE64, LTC_TABLE_2_HALF_BASE64, LTC_TABLE_SIZE } from './ltcTables';
+import { halfToFloat } from '../core/math';
 
 // -----------------------------------------------------------------------------------------------
 // The light data texture: one rgba32float 2D texture carrying the cluster table, the packed light
@@ -132,14 +133,6 @@ function decodeHalfBase64(b64: string, out: Float32Array, offset: number): void 
     }
 }
 
-function halfToFloat(h: number): number {
-    const sign = h & 0x8000 ? -1 : 1;
-    const exp = (h >> 10) & 0x1f;
-    const mant = h & 0x3ff;
-    if (exp === 0) return sign * mant * 2 ** -24;
-    if (exp === 31) return mant ? NaN : sign * Infinity;
-    return sign * (1 + mant / 1024) * 2 ** (exp - 15);
-}
 
 /**
  * Where each region starts, in texels.

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { detectSlices, nextSliceName, normalizeSlices, slicePeak } from '../src/features/sound/sliceDetect'
+import { detectOnsets, detectSlices, nextSliceName, normalizeSlices, slicePeak } from '../src/features/sound/sliceDetect'
 
 /**
  * Detect in the Sound tab: the sounds in a recording (a take of footsteps) found from its loudness envelope, a slice
@@ -78,5 +78,15 @@ describe('evening out a take', () => {
 
   it('leaves a silent slice as it was', () => {
     expect(normalizeSlices([{ name: 'Gap', start: 1.0, end: 1.2, gain: 2 }], peaks)).toEqual([{ name: 'Gap', start: 1.0, end: 1.2, gain: 2 }])
+  })
+})
+
+describe('detecting onsets', () => {
+  it('finds where each sound starts, to a window, as the slices are cut from', () => {
+    const at = [0.2, 0.7, 1.1, 1.9, 2.4]
+    const onsets = detectOnsets(take(at), WINDOW)
+    expect(onsets).toHaveLength(5)
+    onsets.forEach((t, i) => expect(Math.abs(t - at[i])).toBeLessThanOrEqual(WINDOW + 1e-9))
+    expect(detectOnsets(new Float32Array(200).fill(0.01), WINDOW)).toEqual([])
   })
 })

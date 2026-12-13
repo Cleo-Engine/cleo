@@ -19,6 +19,9 @@
 //             turned on by the engine: the companion carries no engine code (it mirrors Studio's engine files).
 //   worker    tools/ci/examples-worker, the Cloudflare Worker web Studio downloads examples and the companion
 //             through.
+//   prefabs   prefabs/<slug>/ (Cleo's prefabs, each a project folder), their docs pages (docs/prefabs/, packed as each
+//             prefab's README), tools/prefabs and Studio's packer (features/prefabs). Ships: the `prefabs` release.
+//             Turned on by the engine, as the examples are: a prefab is a project of the engine's.
 //
 // The diff is merge-base..head on purpose: what the pull request itself changed, whatever the merge strategy, and
 // never the release's own version-bump commits on main. A path no rule names is treated as engine, so a new
@@ -33,7 +36,7 @@ import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { TOOL_SOURCES } from '../examples/toolSources.mjs'
 
-export const AREAS = ['engine', 'appkit', 'studio', 'creator', 'examples', 'companion', 'worker']
+export const AREAS = ['engine', 'appkit', 'studio', 'creator', 'examples', 'companion', 'worker', 'prefabs']
 
 /** The Studio modules the gallery's bundles are written with: a change there re-publishes every example. */
 const CODEC_FILES = new Set(TOOL_SOURCES.filter(f => f.startsWith('applications/')))
@@ -55,6 +58,11 @@ export const RULES = [
   { test: p => /^examples\/[^/]+\//.test(p), areas: ['examples'], examples: 'slug' },
   { test: p => p.startsWith('tools/examples/') || p.startsWith('tools/exampleKit/'), areas: ['examples'], examples: 'all' },
   { test: p => CODEC_FILES.has(p), areas: ['studio', 'examples'], examples: 'all' },
+
+  // Cleo's prefabs: their folders and tools, their docs pages (Studio bundles docs/ too), and Studio's packer.
+  { test: p => p.startsWith('prefabs/') || p.startsWith('tools/prefabs/'), areas: ['prefabs'] },
+  { test: p => p.startsWith('docs/prefabs/'), areas: ['studio', 'prefabs'] },
+  { test: p => p.startsWith('applications/studio/src/features/prefabs/'), areas: ['studio', 'prefabs'] },
 
   // The Cloudflare Worker, before the rest of tools/ci.
   { test: p => p.startsWith('tools/ci/examples-worker/'), areas: ['worker'] },
@@ -91,7 +99,7 @@ export function affected(paths) {
     else if (rule.examples === 'slug') slugs.add(p.split('/')[1])
   }
   // The dependency closure: the apps are built on the engine, and on the app-kit they share.
-  if (on.has('engine')) { on.add('appkit'); on.add('studio'); on.add('creator'); on.add('examples'); allExamples = true }
+  if (on.has('engine')) { on.add('appkit'); on.add('studio'); on.add('creator'); on.add('examples'); on.add('prefabs'); allExamples = true }
   if (on.has('appkit')) { on.add('studio'); on.add('creator') }
   const out = Object.fromEntries(AREAS.map(a => [a, on.has(a)]))
   out.any = AREAS.some(a => on.has(a))

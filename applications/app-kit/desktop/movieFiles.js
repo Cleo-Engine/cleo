@@ -19,18 +19,21 @@ function registerIpc({ ipcMain, BrowserWindow, dialog, pickDirectory, app, folde
   const handles = new Map();
   let nextHandle = 1;
 
-  ipcMain.handle('movie:pick-file', async (event, suggestedName, extension) => {
+  ipcMain.handle('movie:pick-file', async (event, suggestedName, extension, purpose) => {
     const win = BrowserWindow.fromWebContents(event.sender);
     const ext = String(extension || 'mp4').replace(/[^a-z0-9]/gi, '') || 'mp4';
-    // In the folder the last movie went to, else Videos: since Electron 43 a bare file name would start in Downloads.
-    const startIn = (folders && folders().get('movie-file')) || (app ? app.getPath('videos') : '');
+    // A screenshot (View > High-Fidelity Screenshot) is a still: its own dialog title and folder, Pictures to start.
+    const still = purpose === 'screenshot';
+    const key = still ? 'screenshot-file' : 'movie-file';
+    // In the folder the last one went to, else Videos (Pictures): since Electron 43 a bare file name would start in Downloads.
+    const startIn = (folders && folders().get(key)) || (app ? app.getPath(still ? 'pictures' : 'videos') : '');
     const res = await dialog.showSaveDialog(win, {
-      title: 'Save the movie',
-      defaultPath: path.join(startIn, path.basename(String(suggestedName || `movie.${ext}`))),
+      title: still ? 'Save the screenshot' : 'Save the movie',
+      defaultPath: path.join(startIn, path.basename(String(suggestedName || `${still ? 'screenshot' : 'movie'}.${ext}`))),
       filters: [{ name: ext.toUpperCase(), extensions: [ext] }],
     });
     if (res.canceled || !res.filePath) return { ok: false, canceled: true };
-    if (folders) folders().set('movie-file', path.dirname(res.filePath));
+    if (folders) folders().set(key, path.dirname(res.filePath));
     allowedFiles.add(res.filePath);
     return { ok: true, path: res.filePath, name: path.basename(res.filePath) };
   });

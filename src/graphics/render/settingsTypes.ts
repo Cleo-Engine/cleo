@@ -9,7 +9,7 @@ export { clampFinite } from '../../core/math';
 /** Editor-only debug channels: which internal buffer the renderer blits to the screen. */
 export type DebugView =
     'final' | 'scene' | 'albedo' | 'metallic' | 'normal' | 'roughness' |
-    'emissive' | 'ao' | 'depth' | 'ssao' | 'ssil' | 'ssr' | 'ssrConfidence' | 'gi' | 'giCoverage' | 'shadow' |
+    'emissive' | 'ao' | 'extras' | 'depth' | 'ssao' | 'ssil' | 'ssr' | 'ssrConfidence' | 'gi' | 'giCoverage' | 'bakedLight' | 'shadow' |
     'cascades' | 'bloom' | 'bloomMask' | 'mask' | 'velocity' | 'taaHistory' | 'overdraw';
 
 /** How much occlusion culling does: nothing, the landscape, or the landscape and occlusion volumes. */
@@ -28,13 +28,13 @@ export type QualityPreset = 'low' | 'medium' | 'high' | 'ultra' | 'custom';
  * `agx` is the default. Its advantage over the ACES fit is what it does to an over-range saturated
  * colour: the inset matrix pulls the primaries in before the sigmoid, so a bright blue light
  * desaturates toward WHITE as it clips instead of skewing purple, which is the ACES fit's most
- * visible failure and the reason Godot changed its own default in 4.6.
+ * visible failure.
  *
  * `aces` is the Narkowicz fit this engine shipped before the choice existed. `neutral` is Khronos
  * PBR Neutral, which leaves in-gamut albedo untouched — what an asset or product viewer wants.
  * `none` clamps, which is how you see what the buffer actually holds.
  *
- * `agxPunchy` is AgX with Filament's Punchy look (Blender's): more contrast, and saturated colour kept
+ * `agxPunchy` is AgX with the Punchy look: more contrast, and saturated colour kept
  * rich instead of drained toward grey — a clear sky stays blue. Its input is raised so middle grey lands
  * where plain AgX puts it, so switching between the two keeps the exposure.
  */
@@ -207,7 +207,7 @@ export interface RenderSettings {
     /** Artist trim on the metered result, in stops. Positive is brighter, as on a camera. */
     exposureCompensation: number;
     /**
-     * Extra trim in stops keyed on the METERED scene EV100 (Unreal's exposure compensation curve), on
+     * Extra trim in stops keyed on the METERED scene EV100 (an exposure compensation curve), on
      * top of `exposureCompensation`. Lights keep fixed physical values; this is how an artist keeps a
      * night or a cave darker than a fully adapted eye would show it. Empty = no curve.
      */
@@ -216,8 +216,7 @@ export interface RenderSettings {
     exposureMinEV: number;
     exposureMaxEV: number;
     /**
-     * Adaptation RATES, matching Unreal's `AutoExposureSpeedUp` / `SpeedDown` in both name and meaning:
-     * higher adapts faster, and the defaults 3.0 and 1.0 are Unreal's. `Up` is the scene getting
+     * Adaptation RATES: higher adapts faster, and the defaults are 3.0 and 1.0. `Up` is the scene getting
      * brighter, which an eye handles faster than the reverse. 0 snaps instantly.
      */
     exposureSpeedUp: number;
@@ -315,6 +314,16 @@ export interface RenderSettings {
     ssrMaxDistance?: number;
     /** How far behind its visible face a surface is assumed to extend, world units. Absent = 0.3. */
     ssrThickness?: number;
+    /**
+     * Screen-space subsurface scattering (render/subsurface.ts): on deferred materials with the Subsurface extra,
+     * the diffuse light carried under the surface the material's Radius, the red furthest on skin, so shadow edges,
+     * the light/dark line and normal-map detail soften as they do on skin, wax or marble. Off, those materials take
+     * the cheaper in-shader approximation forward materials always use. A quality-tier field (off on Low). Nothing
+     * runs in a frame with no Subsurface material on screen.
+     */
+    subsurfaceEnabled?: boolean;
+    /** Its taps each side of a pixel, per axis (2..16). A quality-tier field (tier: 10 ultra, 7 high, 5 medium). */
+    subsurfaceSamples?: number;
     motionBlurEnabled: boolean;
     motionBlurIntensity: number;
     motionBlurSamples: number;
@@ -441,6 +450,15 @@ export interface RenderSettings {
     pointShadowDistance: number;
     pointShadowBias: number;
     /**
+     * Translucent Shadow (graphics/translucentShadow.ts): whether materials with that option cast light through
+     * from the sun and spot lights. Off, they cast the plain shadow. Absent = on.
+     */
+    translucentShadowsEnabled?: boolean;
+    /** Texels on a side of one tint-atlas layer: 512, 1024 (absent) or 2048. */
+    translucentShadowResolution?: number;
+    /** Whether a refracting solid focuses the light it lets through into caustics. Absent = on. */
+    translucentShadowCaustics?: boolean;
+    /**
      * How a 2D scene (`Scene.dimension`) is drawn. 'flat' (the default; absent = flat): the dedicated 2D
      * frame -- tiles, sprites, particles and 2D lights in one sorted pass, then the post chain at a fixed
      * exposure of 1 -- with none of the 3D passes (shadows, G-buffer, deferred lighting, sky, TAA, motion
@@ -448,6 +466,12 @@ export interface RenderSettings {
      * and 3D lights into its sprites. A 3D scene ignores it.
      */
     pipeline2D?: Pipeline2D;
+    /**
+     * The light a 2D scene's lit sprites and lit tilemap layers take where no light reaches them, as a colour:
+     * white (the default) shows them as drawn, a dark blue makes a night the lights cut into. Multiplies the art
+     * (in linear light, so a mid grey halves it on screen); the lights add on top. The flat 2D frame only.
+     */
+    ambient2D?: [number, number, number];
 }
 
 /** How a 2D scene is drawn. See `RenderSettings.pipeline2D`. */
@@ -484,6 +508,9 @@ export interface QualityTier {
     ssrEnabled: boolean;
     ssrResolutionScale: number;
     ssrSteps: number;
+    /** Screen-space subsurface scattering (see RenderSettings.subsurfaceEnabled) and its taps per side. */
+    subsurfaceEnabled: boolean;
+    subsurfaceSamples: number;
     /** GI Volumes (see RenderSettings.giEnabled), the apply's resolution, the relight and fill budgets. */
     giEnabled: boolean;
     giResolutionScale: number;
@@ -530,6 +557,7 @@ export const QUALITY_TIERS: Record<Exclude<QualityPreset, 'custom'>, QualityTier
         cloudResolutionScale: 1.0, cloudSteps: 48, cloudLightSteps: 6,
         ssaoEnabled: true, ssaoSamples: 64, ssaoResolutionScale: 1.0, ssilEnabled: true,
         ssrEnabled: true, ssrResolutionScale: 1.0, ssrSteps: 64, localExposureEnabled: true,
+        subsurfaceEnabled: true, subsurfaceSamples: 10,
         giEnabled: true, giResolutionScale: 1.0, giRaysPerFrame: 262144, giFillDrawsPerFrame: 96,
         volumetricFogEnabled: true, volumetricFogTileSize: 12, volumetricFogSlices: 96, volumetricFogLocalShadows: true,
         weatherShelterEnabled: true, weatherShelterResolution: 2048, precipitationDensity: 1,
@@ -542,6 +570,7 @@ export const QUALITY_TIERS: Record<Exclude<QualityPreset, 'custom'>, QualityTier
         cloudResolutionScale: 0.5, cloudSteps: 40, cloudLightSteps: 5,
         ssaoEnabled: true, ssaoSamples: 24, ssaoResolutionScale: 0.5, ssilEnabled: true,
         ssrEnabled: true, ssrResolutionScale: 0.5, ssrSteps: 32, localExposureEnabled: true,
+        subsurfaceEnabled: true, subsurfaceSamples: 7,
         giEnabled: true, giResolutionScale: 0.5, giRaysPerFrame: 131072, giFillDrawsPerFrame: 64,
         volumetricFogEnabled: true, volumetricFogTileSize: 16, volumetricFogSlices: 64, volumetricFogLocalShadows: true,
         weatherShelterEnabled: true, weatherShelterResolution: 1024, precipitationDensity: 1,
@@ -555,6 +584,7 @@ export const QUALITY_TIERS: Record<Exclude<QualityPreset, 'custom'>, QualityTier
         // AO alone: the bounce costs a normal and a radiance fetch per visible sample on top.
         ssaoEnabled: true, ssaoSamples: 16, ssaoResolutionScale: 0.5, ssilEnabled: false,
         ssrEnabled: false, ssrResolutionScale: 0.5, ssrSteps: 24, localExposureEnabled: false,
+        subsurfaceEnabled: true, subsurfaceSamples: 5,
         giEnabled: true, giResolutionScale: 0.5, giRaysPerFrame: 65536, giFillDrawsPerFrame: 48,
         volumetricFogEnabled: true, volumetricFogTileSize: 20, volumetricFogSlices: 48, volumetricFogLocalShadows: false,
         weatherShelterEnabled: true, weatherShelterResolution: 1024, precipitationDensity: 0.7,
@@ -569,6 +599,7 @@ export const QUALITY_TIERS: Record<Exclude<QualityPreset, 'custom'>, QualityTier
         cloudResolutionScale: 0.25, cloudSteps: 20, cloudLightSteps: 3,
         ssaoEnabled: false, ssaoSamples: 16, ssaoResolutionScale: 0.5, ssilEnabled: false,
         ssrEnabled: false, ssrResolutionScale: 0.5, ssrSteps: 16, localExposureEnabled: false,
+        subsurfaceEnabled: false, subsurfaceSamples: 5,
         giEnabled: true, giResolutionScale: 0.5, giRaysPerFrame: 32768, giFillDrawsPerFrame: 32,
         volumetricFogEnabled: false, volumetricFogTileSize: 24, volumetricFogSlices: 32, volumetricFogLocalShadows: false,
         weatherShelterEnabled: false, weatherShelterResolution: 512, precipitationDensity: 0.4,

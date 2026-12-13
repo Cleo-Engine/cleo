@@ -194,6 +194,18 @@
   --cleo-light-3: rgb(170 170 196);
 }
 
+/* The Creator's loader (LogoLoader `build`): no rest, window or light; a canvas (pixelBuildCanvas.ts, which sizes
+   and places it past the box, where the scattered pixels float) builds the logo from its pixels and sets
+   --cleo-progress to how much of it is sharp, already smoothed, which the halo follows. If an image fails to load,
+   the sharp logo shows as it is. */
+.cleo-logo-loader.cleo-logo-build {
+  transition: none;
+}
+
+.cleo-logo-loader.cleo-logo-build[data-build-failed] .cleo-logo-size {
+  visibility: visible;
+}
+
 @keyframes cleo-logo-sweep {
   from { --cleo-sweep: -25%; }
   to { --cleo-sweep: 125%; }

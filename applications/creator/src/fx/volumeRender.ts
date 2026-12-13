@@ -3,6 +3,7 @@
 // and fire emission coloured by temperature. fluidGpu.ts's render kernel follows the same recipe
 // (the camera maths below is shared as plain numbers through `viewBasis`).
 
+import { viewBasisOf } from 'cleo/particles/particleViews';
 import { evaluateGradient } from 'cleo/particles/curves';
 import { valueNoise3, type FluidCpu, type FluidDims } from './fluidCpu';
 import { blackbodyRgb } from './blackbody';
@@ -34,10 +35,15 @@ export interface ViewBasis {
  * Front looks along +Z, side along +X, angle along the yaw; top looks down with +X right and -Z up, the
  * floor decal's own orientation.
  */
-export function viewBasis(dims: FluidDims, view: FxView, yawDeg: number, aspect = 1): ViewBasis {
+export function viewBasis(dims: FluidDims, view: FxView, yawDeg: number, aspect = 1, pitchDeg = 0, halfOverride?: number): ViewBasis {
   let dir: V3, right: V3, up: V3;
   if (view === 'top') { dir = [0, -1, 0]; right = [1, 0, 0]; up = [0, 0, -1]; }
-  else {
+  else if (pitchDeg) {
+    // A multi-view bake's camera looking down (particles/particleViews.ts, which the particle shader reads the views
+    // by): at pitch 0 the same basis as the branch below.
+    const b = viewBasisOf(view === 'side' ? 90 : view === 'angle' ? yawDeg : 0, pitchDeg);
+    dir = b.dir; right = b.right; up = b.up;
+  } else {
     const yaw = view === 'side' ? 90 : view === 'angle' ? yawDeg : 0;
     const a = (yaw * Math.PI) / 180;
     dir = [Math.sin(a), 0, Math.cos(a)];
@@ -47,7 +53,8 @@ export function viewBasis(dims: FluidDims, view: FxView, yawDeg: number, aspect 
   const ext: V3 = [dims.nx - 1, dims.ny - 1, dims.nz - 1];
   const span = (v: V3) => 0.5 * (Math.abs(v[0]) * ext[0] + Math.abs(v[1]) * ext[1] + Math.abs(v[2]) * ext[2]);
   // A tile narrower than the square sees `aspect` of its width; a wider one 1 / `aspect` of its height.
-  const half = Math.max(span(right) * Math.max(1, 1 / aspect), span(up) * Math.max(1, aspect)) * 1.02;
+  const half = halfOverride && halfOverride > 0 ? halfOverride
+    : Math.max(span(right) * Math.max(1, 1 / aspect), span(up) * Math.max(1, aspect)) * 1.02;
   return { dir, right, up, half, center: [ext[0] / 2, ext[1] / 2, ext[2] / 2] };
 }
 
@@ -292,7 +299,7 @@ export const RENDER_MODES: Record<RenderMode, number> = { color: 0, light: 1, em
 /** Render the fluid's current state into `out` (tile x tile RGBA8, straight alpha, row 0 at the top). */
 export function renderTile(fluid: FluidCpu, p: FxParams, out: Uint8ClampedArray | Uint8Array, tile: number, lut: Float32Array, mode: RenderMode = 'color'): void {
   const dims = fluid.dims;
-  const b = viewBasis(dims, p.view, p.yaw, tileAspectOf(p));
+  const b = viewBasis(dims, p.view, p.yaw, tileAspectOf(p), p.viewPitch ?? 0, p.viewHalf);
   const ext: V3 = [dims.nx - 1, dims.ny - 1, dims.nz - 1];
   const light = lightVolume(fluid, p);
   const lighting = mode === 'light';

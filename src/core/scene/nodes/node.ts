@@ -17,6 +17,7 @@ import { NodeType } from "./nodeType";
 import type { NodeVariable, NodeVariableType, NodeVariableAccess } from "./nodeVariables";
 import { attachScriptFactory, fillScriptRefs, bindScriptLife, releaseScriptLife } from "./nodeScripting";
 import { noteFieldRefs } from "../../properties/fieldRefs";
+import { nodeAtRelativePath } from "../../save/nodePaths";
 import { parseChild } from "./childParser";
 import type { BVH } from "../../bvh";
 import type { ChangeKind, DirtyAspect, NodeDirty } from "../../eventBus";
@@ -25,6 +26,7 @@ import type { CleoEvent } from "../../events/event";
 import type { Emitter, EventListenerFn, ListenOptions } from "../../events/emitter";
 import { decomposeTRS, eulerFromQuatDeg } from "../../math";
 import { asksLooseSeeThrough } from "./cameraLayersLegacy";
+import type { FaceController } from "../../../animation/faceController";
 // Type-only: actionMap is a pure leaf with no imports of its own, so this closes no cycle.
 import type { ActionState } from "../../../input/actionMap";
 
@@ -104,6 +106,22 @@ function postNodeDirty(node: Node, aspect: DirtyAspect): void {
 export type MotionBlurMode = 'full' | 'objectOnly' | 'none';
 
 /**
+ * Whether a node runs (its `onUpdate`, its actions, its timers, a controller's brain) while the game plays and while it
+ * is paused. `'inherit'` (the default) takes the parent's mode; a scene's root runs as `'pausable'`.
+ * - `'pausable'`: while the game plays; it stops while paused (the default for everything).
+ * - `'whenPaused'`: only while the game is paused (a pause menu).
+ * - `'always'`: whether paused or not (a pause menu that also opens it, a clock, a music director).
+ * - `'disabled'`: never.
+ * Physics, despawn fades and the deferred events stay with the game: they stop while it is paused.
+ */
+export type ProcessMode = 'inherit' | 'pausable' | 'whenPaused' | 'always' | 'disabled';
+
+/** Every {@link ProcessMode}, in the order Studio offers them. */
+export const PROCESS_MODES: readonly ProcessMode[] = ['inherit', 'pausable', 'whenPaused', 'always', 'disabled'];
+
+const NO_GROUPS: readonly string[] = Object.freeze([]);
+
+/**
  * Pins a node to a skeleton socket — a sword in a hand, a torch, a hat. The scene rewrites the node's
  * transform every frame, after animation, so the authored position/rotation/scale are overridden while
  * this is set.
@@ -123,6 +141,8 @@ export class Node {
   protected readonly _id: string;
   protected _name: string;
   protected _parent: Node | null;
+  /** The face this placed model's morphs follow (see {@link faceAsset}). A distinctive name: scripts extend nodes. */
+  private _faceAssetLink: string | null = null;
   protected readonly _children: Node[];
   protected _scene: Scene | null;
   protected readonly _nodeType: NodeType;
@@ -208,15 +228,26 @@ export class Node {
   // See SocketAttachment. Read by the scene's late socket pass.
   protected _socketAttachment: SocketAttachment | null = null;
 
+  // See storedInstance: a placed template copy saved as its link, parsed without its template.
+  protected _storedInstance: unknown = null;
+
   // Renderer-driven visibility for LOD level switching and distance culling (see LodGroupNode). Must stay
   // separate from _visible: that setter emits SCENE_CHANGED and, on ModelNode, writes castShadow.
   protected _lodVisible: boolean = true;
+
+  // Studio's own hide (a model tab's Hide / Isolate on a part): see editorHidden. Like _lodVisible it never
+  // touches _visible, and it is never serialized.
+  protected _editorHidden = false;
 
   // Draw distance (metres, 0 = never): past it the renderer hides this node's whole subtree, and animated
   // models in it stop posing. Authored (inspector + serialized). `_drawCulled` is this node's own verdict;
   // `_drawCullDepth` counts how many of this node and its ancestors are currently culled, so nested draw
   // distances and children attached later all agree. Like _lodVisible, never touches _visible.
   protected _drawDistance = 0;
+
+  // See processMode and groups.
+  protected _processMode: ProcessMode = 'inherit';
+  protected _groups: string[] | null = null;
   protected _drawCulled = false;
   protected _drawCullDepth = 0;
 
@@ -408,6 +439,13 @@ export class Node {
    * returned, or `undefined`. The place to put visuals in line with restored state (a lever's pose).
    */
   public onRestore(data: unknown): void {}
+
+  /**
+   * Called on a running node whose script was saved in Studio while the game runs (hot reload), once the new
+   * version is on it: its fields kept their values, new ones have their defaults, and it neither spawned nor
+   * started again. The place to redo what `onStart` set up from fields the new version reads differently.
+   */
+  public onReload(): void {}
 
   constructor(name: string, type: NodeType = 'node', id: string = uuidv4()) {
     this._name = name;
@@ -1033,24 +1071,26 @@ export class Node {
 
   /**
    * Listen at this node: `fn` hears `name` when it is dispatched at this node or bubbles up from beneath it
-   * (`capture: true`: on its way down to a node beneath). Kept until removed, through despawns, as a DOM
-   * element keeps its listeners. Returns the function that stops listening.
+   * (`capture: true`: on its way down to a node beneath). A list listens to each name; `'channel:*'` to every
+   * event of the channel. Kept until removed, through despawns, as a DOM element keeps its listeners. Returns
+   * the function that stops listening.
    */
-  public addEventListener(name: string, fn: EventListenerFn, options?: ListenOptions): () => void {
+  public addEventListener(name: string | readonly string[], fn: EventListenerFn, options?: ListenOptions): () => void {
     return addTargetListener(this, name, fn, options);
   }
 
-  /** Stop `fn` listening at this node. Returns whether it was. */
-  public removeEventListener(name: string, fn: EventListenerFn, capture?: boolean): boolean {
+  /** Stop `fn` listening at this node (to each name of a list). Returns whether it was. */
+  public removeEventListener(name: string | readonly string[], fn: EventListenerFn, capture?: boolean): boolean {
     return removeTargetListener(this, name, fn, capture);
   }
 
   /**
    * Listen to `name` on its channel, from anywhere, until this node despawns or is removed: `Events.on`
    * with the cleanup done for you, as `this.after` does for timers. Subscribe in `onSpawn` to listen again
-   * after a respawn. Returns the function that stops listening sooner.
+   * after a respawn. A list listens to each name; `'lights:*'` to every event of the lights channel
+   * (`Events.current.name` says which). Returns the function that stops listening sooner.
    */
-  public listen(name: string, fn: EventListenerFn, options?: ListenOptions): () => void {
+  public listen(name: string | readonly string[], fn: EventListenerFn, options?: ListenOptions): () => void {
     return listenOwned(this, name, fn, options);
   }
 
@@ -1139,7 +1179,11 @@ export class Node {
       ...(this._viewmodel ? { viewmodel: true } : {}),
       ...(this._shadowOnly ? { shadowOnly: true } : {}),
       ...(this._drawDistance > 0 ? { drawDistance: this._drawDistance } : {}),
+      ...(this._processMode !== 'inherit' ? { processMode: this._processMode } : {}),
+      ...(this._groups?.length ? { groups: [...this._groups] } : {}),
       ...(this._socketAttachment ? { socketAttachment: { ...this._socketAttachment } } : {}),
+      ...(this._faceAssetLink ? { faceAsset: this._faceAssetLink } : {}),
+      ...(this._storedInstance ? { instance: this._storedInstance } : {}),
       ...(await this._serializePayload()),
     };
   }
@@ -1257,12 +1301,27 @@ export class Node {
     if (json.viewmodel === true) node._viewmodel = true;
     if (json.shadowOnly === true) node._shadowOnly = true;
     if (typeof json.drawDistance === 'number' && json.drawDistance > 0) node._drawDistance = json.drawDistance;
+    if (PROCESS_MODES.includes(json.processMode)) node._processMode = json.processMode;
+    if (Array.isArray(json.groups)) {
+      const groups: string[] = (json.groups as unknown[]).filter((g): g is string => typeof g === 'string' && g.trim().length > 0).map(g => g.trim());
+      if (groups.length) node._groups = [...new Set(groups)];
+    }
+
+    if (typeof json.faceAsset === 'string' && json.faceAsset) node._faceAssetLink = json.faceAsset;
 
     if (json.socketAttachment && typeof json.socketAttachment.socket === 'string') {
       node._socketAttachment = {
         target: typeof json.socketAttachment.target === 'string' ? json.socketAttachment.target : 'parent',
         socket: json.socketAttachment.socket,
       };
+    }
+
+    // A placed copy Studio stores as its link (`instance`: its template and what it changes) is rebuilt from the
+    // template before anything parses it. Reaching here, its template could not be read: the node stands in for the
+    // copy, empty, and keeps the link to write back as it was, so nothing the copy stored is lost.
+    if (json.instance && typeof json.instance === 'object') {
+      node._storedInstance = json.instance;
+      Logger.warn(`"${json.name}" is a placed copy whose template could not be read: it shows nothing until the template is back.`);
     }
 
     // Restore custom variables before scripts so onStart can read them.
@@ -1456,6 +1515,58 @@ export class Node {
     return this._scene?.getNodeById(id);
   }
 
+  /**
+   * The node `path` leads to from this one, or `undefined`. A path is node names joined by `/`, read from
+   * here: `..` steps up to the parent, `.` is this node, and `Torch#1` is the second child named Torch. It
+   * is the form Studio writes when a node is dragged into a script, and the one a node-typed `@attribute`
+   * stores, so it keeps pointing at the same node in a copy of the tree (a template instance).
+   *
+   *   this.getNode('Muzzle')                       // a child
+   *   this.getNode('../Gate/Lamp')                 // the Lamp under the parent's Gate
+   *   this.getNode<LightNode>('../Gate/Lamp').intensity = 2
+   *
+   * Walks the path on every call: for a node used every frame, keep it in a field (`@node('../Gate/Lamp')`).
+   *
+   * @param path Names joined by `/`, relative to this node.
+   */
+  public getNode<T extends Node = Node>(path: string): T | undefined {
+    return (nodeAtRelativePath(this, path) ?? undefined) as T | undefined;
+  }
+
+  /**
+   * The nearest node called `name` under this one, or `undefined`: breadth first, so a direct child wins over
+   * a deeper one. A path of names joined by `/` finds each one nearest under the one before
+   * (`'HealthBar/Fill'`). With `type`, only a node of that class is taken for the last name, and the result is
+   * typed by it. It is the lookup `@child` makes; for the whole scene use {@link findNode}, for an exact path
+   * {@link getNode}.
+   *
+   *   this.find('Muzzle')
+   *   this.find('Health', UIProgressBarNode)        // a UIProgressBarNode, or undefined
+   *
+   * Searches on every call: for a node used every frame, keep it in a field (`@child('Health', UIProgressBarNode)`).
+   *
+   * @param name A name, or names joined by `/`.
+   * @param type A node class the found node must be.
+   */
+  public find<T extends Node = Node>(name: string, type?: abstract new (...args: any[]) => T): T | undefined {
+    const parts = name.split('/').filter(Boolean);
+    let at: Node | undefined = this;
+    for (let i = 0; i < parts.length && at; i++)
+      at = Node._nearestNamed(at, parts[i], i === parts.length - 1 ? type : undefined);
+    return at === this ? undefined : at as T | undefined;
+  }
+
+  /** The nearest node under `root` called `name` (and of `type`, when given), breadth first. */
+  private static _nearestNamed(root: Node, name: string, type?: abstract new (...args: any[]) => Node): Node | undefined {
+    const queue: Node[] = root._children.slice();
+    for (let i = 0; i < queue.length; i++) {
+      const node = queue[i];
+      if (node._name === name && (!type || node instanceof type)) return node;
+      for (const child of node._children) queue.push(child);
+    }
+    return undefined;
+  }
+
   /** True if this node is somewhere beneath `ancestor` in the hierarchy (any depth). */
   public isDescendantOf(ancestor: Node): boolean {
     let n: Node | null = this._parent;
@@ -1645,11 +1756,110 @@ export class Node {
 
   /** The socket this node is pinned to, or null. See {@link SocketAttachment}. */
   public get socketAttachment(): SocketAttachment | null { return this._socketAttachment; }
+
+  /**
+   * A placed template copy that a scene stored as its link (its template and what it changes) and that was parsed
+   * without its template: the link, kept to be saved back unchanged. Null on every other node. Studio rebuilds a
+   * copy from its link before parsing it, so this is only ever set on a copy whose template is missing.
+   */
+  public get storedInstance(): unknown { return this._storedInstance; }
   /**
    * Camera distance (metres, to the node's origin) past which this node and everything under it stop
    * rendering, and animated models under it stop posing. 0 = always drawn. Scripts, physics and AI keep
    * running; see {@link drawCulled}.
    */
+  /**
+   * Whether this node runs while the game plays and while it is paused: see {@link ProcessMode}. Its children inherit
+   * it unless they have their own.
+   *
+   *   onStart() { this.processMode = 'always' }   // a pause menu: hears the key that closes it while paused
+   */
+  public get processMode(): ProcessMode { return this._processMode; }
+  public set processMode(value: ProcessMode) {
+    if (!PROCESS_MODES.includes(value)) throw new Error(`processMode: "${value}" is not one of ${PROCESS_MODES.join(', ')}`);
+    const prev = this._processMode;
+    if (prev === value) return;
+    this._processMode = value;
+    this._scene?._noteProcessMode(value);
+    this._notifyChange('component', 'processMode', prev, value);
+  }
+
+  /** The mode this node runs by: its own, or the nearest ancestor's that is not `'inherit'`; `'pausable'` at the root. */
+  public get effectiveProcessMode(): Exclude<ProcessMode, 'inherit'> {
+    for (let n: Node | null = this; n; n = n.parent) if (n._processMode !== 'inherit') return n._processMode;
+    return 'pausable';
+  }
+
+  /**
+   * The face asset (animation/face/faceDef.ts) a placed model's morphs follow: Studio links it from the model asset
+   * (else its skeleton's default). A Face node set to Automatic uses the first one among the models it drives.
+   * Saved with the node.
+   */
+  public get faceAsset(): string | null { return this._faceAssetLink; }
+  public set faceAsset(id: string | null) { this._faceAssetLink = typeof id === 'string' && id ? id : null; }
+
+  /**
+   * The face this node is part of (animation/faceController.ts): the Face node's that drives it (this node's own
+   * if it is one, else one under this node or an ancestor: a Face node drives its parent's models), else the first
+   * one under it. `face.set('happy', 1)`, `face.lookAt(player)`, `face.play('Laugh')`. Null when there is none.
+   */
+  public get face(): FaceController | null {
+    const faceOf = (n: Node): FaceController | null => (n.nodeType === 'face' ? (n as unknown as { controller: FaceController }).controller : null);
+    for (let n: Node | null = this; n; n = n._parent) {
+      const own = faceOf(n);
+      if (own) return own;
+      for (const c of n._children) { const f = faceOf(c); if (f) return f; }
+    }
+    const queue: Node[] = [...this._children];
+    for (let i = 0; i < queue.length; i++) {
+      const f = faceOf(queue[i]);
+      if (f) return f;
+      queue.push(...queue[i]._children);
+    }
+    return null;
+  }
+
+  /**
+   * The groups this node is in: names it shares with other nodes, so a script finds or calls all of them at once
+   * (`scene.nodesInGroup('enemies')`, `scene.callGroup('enemies', 'alert')`). Set in Studio or from a script; saved
+   * with the node.
+   */
+  public get groups(): readonly string[] { return this._groups ?? NO_GROUPS; }
+
+  /** Put this node in group `name` (no change if it is in it already). */
+  public addToGroup(name: string): void {
+    const group = String(name ?? '').trim();
+    if (!group || this._groups?.includes(group)) return;
+    const prev = this.groups;
+    this._groups = [...(this._groups ?? []), group];
+    this._scene?._invalidateGroups();
+    this._notifyChange('component', 'groups', prev, this._groups);
+  }
+
+  /** Take this node out of group `name`. */
+  public removeFromGroup(name: string): void {
+    const group = String(name ?? '').trim();
+    if (!this._groups?.includes(group)) return;
+    const prev = this.groups;
+    const next = this._groups.filter(g => g !== group);
+    this._groups = next.length ? next : null;
+    this._scene?._invalidateGroups();
+    this._notifyChange('component', 'groups', prev, this.groups);
+  }
+
+  /** Whether this node is in group `name`. */
+  public isInGroup(name: string): boolean { return !!this._groups?.includes(String(name ?? '').trim()); }
+
+  /** Replace this node's groups (Studio's Groups row). Names are trimmed; empty ones and repeats are dropped. */
+  public setGroups(names: readonly string[]): void {
+    const next = [...new Set(names.map(n => String(n ?? '').trim()).filter(Boolean))];
+    const prev = this.groups;
+    if (next.length === prev.length && next.every((g, i) => g === prev[i])) return;
+    this._groups = next.length ? next : null;
+    this._scene?._invalidateGroups();
+    this._notifyChange('component', 'groups', prev, this.groups);
+  }
+
   public get drawDistance(): number { return this._drawDistance; }
   public set drawDistance(value: number) {
     const prev = this._drawDistance;
@@ -2169,7 +2379,7 @@ export class Node {
   public get net(): NodeNet { return this._net ??= new NodeNet(this); }
   private _net?: NodeNet;
 
-  /** @internal The body this node itself owns ({@link setBody}, or a Collider node's), never a parent's. */
+  /** The body this node itself owns ({@link setBody}, or a Collider node's), never a parent's. Studio reads it, so not stripped. */
   public get ownBody(): RigidBody | null { return this._body; }
 
   /**
@@ -2697,7 +2907,21 @@ export class Node {
    * Whether this node renders. Reflects both the authored flag and renderer-driven LOD/distance
    * culling, so it can read `false` on a node you never hid — see {@link setLodVisible}.
    */
-  public get visible(): boolean { return this._visible && this._lodVisible && this._drawCullDepth === 0; }
+  public get visible(): boolean { return this.branchVisible && !this._editorHidden; }
+  /**
+   * {@link visible} without this node's own {@link editorHidden}: whether its BRANCH is drawn. A walk that
+   * stops at a hidden branch reads this, so the children of a node the editor hid on its own are still
+   * reached (each answers for itself).
+   */
+  public get branchVisible(): boolean { return this._visible && this._lodVisible && this._drawCullDepth === 0; }
+  /**
+   * Hidden by the editor alone: a model tab's Hide or Isolate on one of the model's parts. This node is not
+   * drawn or picked while it is set, but its children are untouched (each is a part of its own), no event is
+   * sent, and it is never saved: the authored {@link visible} is not changed. Studio's counterpart of
+   * TilemapLayer.editorHidden.
+   */
+  public get editorHidden(): boolean { return this._editorHidden; }
+  public set editorHidden(value: boolean) { this._editorHidden = value; }
   /** The AUTHORED visibility alone, without the renderer's LOD and draw-distance culls. */
   public get authoredVisible(): boolean { return this._visible; }
   /** Sets authored visibility, recursively for every descendant. */

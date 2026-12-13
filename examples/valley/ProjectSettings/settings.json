@@ -31,7 +31,8 @@
     "enabled": [
       "mcp-server",
       "claude-code",
-      "poly-haven"
+      "poly-haven",
+      "cleo-prefabs"
     ],
     "settings": {}
   },

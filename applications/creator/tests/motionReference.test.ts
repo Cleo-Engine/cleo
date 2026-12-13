@@ -219,3 +219,20 @@ describe('video reference: the motion and its caches', () => {
     expect(await unpackThumbs(new Blob(['junk']))).toBeNull();
   });
 });
+
+describe('Map mode: the frame zoomed beside the figure', async () => {
+  const { gateRect, viewGate, zoomViewAbout, WHOLE_FRAME } = await import('../src/motion/reference/gate');
+  it('shows the whole frame unzoomed, and keeps the point under the pointer where it was as it zooms', () => {
+    expect(viewGate(800, 600, 1920, 1080, WHOLE_FRAME)).toEqual(gateRect(800, 600, 1920, 1080));
+    const at: [number, number] = [300, 250];
+    const before = viewGate(800, 600, 1920, 1080, WHOLE_FRAME);
+    const u = (at[0] - before.x) / before.w, v = (at[1] - before.y) / before.h;
+    const zoomed = zoomViewAbout(WHOLE_FRAME, 800, 600, 1920, 1080, at, 3);
+    const g = viewGate(800, 600, 1920, 1080, zoomed);
+    expect(zoomed.zoom).toBeCloseTo(3, 9);
+    expect(g.x + u * g.w).toBeCloseTo(at[0], 6);
+    expect(g.y + v * g.h).toBeCloseTo(at[1], 6);
+    // Zoomed back out past the whole frame: the whole frame, centred again.
+    expect(zoomViewAbout(zoomed, 800, 600, 1920, 1080, [10, 10], 0.1)).toEqual(WHOLE_FRAME);
+  });
+});

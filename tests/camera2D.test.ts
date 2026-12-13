@@ -3,7 +3,7 @@ import { mat4, vec3 } from 'gl-matrix';
 import './helpers/features';
 import { CleoEngine } from '../src/core/engine';
 import { Camera } from '../src/core/camera';
-import { camera2DLayout, confineAxis, deadzoneAxis, parallaxSpan, smoothDamp } from '../src/core/math';
+import { camera2DFit, camera2DLayout, confineAxis, deadzoneAxis, easeTransition, parallaxSpan, pixelPerfectTargetSize, shownZoom2D, smoothDamp, zoomBetween } from '../src/core/math';
 import type { Camera2DLayout, ParallaxSpan } from '../src/core/math';
 import { Scene } from '../src/core/scene/scene';
 import { Node } from '../src/core/scene/nodes/node';
@@ -206,7 +206,141 @@ describe('Camera2DNode', () => {
     });
 });
 
+describe('room camera zoom', () => {
+    /** The world's camera smooth (not pixel-perfect), the right room zoomed in to 2 over half a second. */
+    function zoomWorld(easing: Room2DNode['cameraZoomEasing'] = 'linear') {
+        const w = world();
+        w.camera.pixelPerfect = false;
+        w.camera.fitView(1920, 1080);
+        w.right.cameraZoomEnabled = true;
+        w.right.cameraZoom = 2;
+        w.right.cameraZoomEasing = easing;
+        w.right.cameraZoomSeconds = 0.5;
+        w.player.setPosition([2, 0, 0]);
+        step(w.scene, 0.1);
+        return w;
+    }
+
+    it("takes the zoom of the room it enters, over its time, and never writes the camera's own", () => {
+        const { scene, camera, player } = zoomWorld('linear');
+        expect(camera.viewZoom).toBe(1);
+        player.setPosition([31, 0, 0]);
+        step(scene, 0.25);
+        expect(camera.inZoomTransition).toBe(true);
+        // Linear is even in scale: halfway from 1 to 2 is the square root of 2.
+        expect(camera.viewZoom).toBeCloseTo(Math.SQRT2, 1);
+        step(scene, 0.4);
+        expect(camera.inZoomTransition).toBe(false);
+        expect(camera.viewZoom).toBe(2);
+        expect(camera.zoom).toBe(1);
+        // The view is fitted to the zoom it is drawn at: half the world it showed.
+        camera.fitView(1920, 1080);
+        expect(camera.camera.top).toBeCloseTo(270 / 16 / 4, 6);
+    });
+
+    it('glides a pixel-perfect camera through the scales between, from the one on screen to the one it lands on', () => {
+        const w = world();
+        // At 1920 x 1080 a 480 x 270 reference fits 4 times: zoom 0.9 shows scale 3 (3.6 rounded down), 1.5 shows 6.
+        w.camera.zoom = 0.9;
+        w.camera.fitView(1920, 1080);
+        w.right.cameraZoomEnabled = true; w.right.cameraZoom = 1.5; w.right.cameraZoomEasing = 'linear'; w.right.cameraZoomSeconds = 0.5;
+        w.player.setPosition([2, 0, 0]);
+        const scales: number[] = [];
+        const frame = () => { w.scene.update(FRAME, 0, false); w.camera.fitView(1920, 1080); scales.push(w.camera.layout.scale); };
+        for (let i = 0; i < 6; i++) frame();
+        expect(w.camera.layout.scale).toBe(3);
+        scales.length = 0;
+        w.player.setPosition([31, 0, 0]);
+        for (let i = 0; i < 45; i++) frame();
+        // No step at the start, none on the way and none at the end: a few hundredths of a scale a frame at most.
+        let jump = Math.abs(scales[0] - 3);
+        for (let i = 1; i < scales.length; i++) jump = Math.max(jump, Math.abs(scales[i] - scales[i - 1]));
+        expect(jump).toBeLessThan(0.15);
+        expect(scales.some(x => Math.abs(x - Math.round(x)) > 0.1)).toBe(true);
+        // Landed: pixel-perfect again, on the whole-number scale.
+        expect(w.camera.inZoomTransition).toBe(false);
+        expect(w.camera.layout.scale).toBe(6);
+        expect(w.camera.viewZoom).toBe(1.5);
+    });
+
+    it('confines the zoomed view to the room as it changes', () => {
+        const { scene, camera, player, right } = zoomWorld('linear');
+        player.setPosition([31, 0, 0]);
+        step(scene, 1);
+        // At zoom 2 the view is 15 units wide: following the player at x 31, inside the room's [15, 45].
+        expect(camera.position[0]).toBeCloseTo(31, 3);
+        player.setPosition([44, 0, 0]);
+        step(scene, 0.2);
+        expect(camera.position[0]).toBeCloseTo(45 - 7.5, 3);
+        expect(right.contains(camera.position[0], 0)).toBe(true);
+    });
+
+    it("gives the camera's own zoom back on leaving, as the room left says", () => {
+        const { scene, camera, player } = zoomWorld('easeInOut');
+        player.setPosition([31, 0, 0]);
+        step(scene, 1);
+        player.setPosition([2, 0, 0]);
+        step(scene, 0.1);
+        expect(camera.inZoomTransition).toBe(true);
+        expect(camera.viewZoom).toBeGreaterThan(1.8);
+        step(scene, 0.5);
+        expect(camera.viewZoom).toBe(1);
+    });
+
+    it('cuts at once when instant, and on the first frame of the game', () => {
+        const { scene, camera, player } = zoomWorld('instant');
+        player.setPosition([31, 0, 0]);
+        step(scene, FRAME);
+        expect(camera.inZoomTransition).toBe(false);
+        expect(camera.viewZoom).toBe(2);
+
+        const w = world();
+        w.left.cameraZoomEnabled = true; w.left.cameraZoom = 3; w.left.cameraZoomSeconds = 2;
+        w.player.setPosition([2, 0, 0]);
+        step(w.scene, FRAME);
+        expect(w.camera.viewZoom).toBe(3);
+    });
+
+    it('follows a script that zooms the camera in a room that sets none', () => {
+        const { scene, camera } = zoomWorld();
+        camera.zoom = 1.5;
+        step(scene, FRAME);
+        expect(camera.viewZoom).toBe(1.5);
+    });
+
+    it('eases as asked', () => {
+        expect(easeTransition('instant', 0)).toBe(1);
+        expect(easeTransition('linear', 0.25)).toBe(0.25);
+        expect(easeTransition('easeIn', 0.5)).toBe(0.25);
+        expect(easeTransition('easeOut', 0.5)).toBe(0.75);
+        expect(easeTransition('easeInOut', 0.5)).toBe(0.5);
+        expect(easeTransition('easeInOut', 0.25)).toBeLessThan(0.25);
+        expect(easeTransition('linear', 2)).toBe(1);
+        expect(zoomBetween(1, 4, 0.5)).toBeCloseTo(2, 9);
+        expect(zoomBetween(2, 2, 0.3)).toBe(2);
+        // What a zoom is seen at: pixel-perfect, its scale rounded down to a whole number (here 3 of a fit of 4).
+        expect(shownZoom2D(1920, 1080, 480, 270, 0.9, true)).toBeCloseTo(0.75, 9);
+        expect(shownZoom2D(1920, 1080, 480, 270, 0.9, false)).toBe(0.9);
+        expect(camera2DFit(1920, 1080, 480, 270)).toBe(4);
+    });
+});
+
 describe('Room2DNode', () => {
+    it('round-trips its camera zoom, and writes none it was not given', async () => {
+        const room = new Room2DNode('R', [10, 4]);
+        expect((room as any)._serializePayload().room2D.camera).toBeUndefined();
+        room.cameraZoomEnabled = true; room.cameraZoom = 2.5; room.cameraZoomEasing = 'easeOut'; room.cameraZoomSeconds = 0.8;
+        const scene = new Scene();
+        scene.addNode(room);
+        const back = new Scene();
+        back.parse(await scene.serialize(true), true);
+        const r = [...back.rooms2D][0];
+        expect([r.cameraZoomEnabled, r.cameraZoom, r.cameraZoomEasing, r.cameraZoomSeconds]).toEqual([true, 2.5, 'easeOut', 0.8]);
+        // Out-of-range values are held to what the camera can take.
+        r.cameraZoom = 0; r.cameraZoomSeconds = -1; r.cameraZoomEasing = 'bounce' as any;
+        expect([r.cameraZoom, r.cameraZoomSeconds, r.cameraZoomEasing]).toEqual([0.05, 0, 'easeInOut']);
+    });
+
     it('contains points on its edges, and round-trips', async () => {
         const room = new Room2DNode('R', [10, 4]);
         room.zone = 'Crypt';
@@ -288,5 +422,22 @@ describe('program usage', () => {
         const none = { names: new Set<string>() } as any;
         usageFromSceneJson({ type: 'camera2D', camera2D: { pixelPerfect: false }, children: [] }, none);
         expect(none.names.has('pixelUpscale')).toBe(false);
+    });
+});
+
+describe('pixelPerfectTargetSize', () => {
+    it('keeps both sides of the art-resolution target even, so the snapped camera sees whole art pixels each way', () => {
+        // 1437 x 753 at 2x: 718.5 x 376.5 art pixels, 719 x 377 rounded up, 723 x 381 with the margin: odd, and a
+        // camera on an art pixel would see 361.5 / 190.5 of them each way, every pixel centre on a texel edge.
+        expect(pixelPerfectTargetSize(1437, 753, 2, 2)).toEqual([724, 382]);
+        expect(pixelPerfectTargetSize(1600, 840, 3, 2)).toEqual([538, 284]);
+        for (const [w, h, s] of [[1280, 720, 2], [1366, 768, 2], [1919, 1079, 4], [801, 451, 1], [1600, 900, 3]]) {
+            const [tw, th] = pixelPerfectTargetSize(w, h, s, 2);
+            expect(tw % 2, `${w}x${h}@${s}`).toBe(0);
+            expect(th % 2, `${w}x${h}@${s}`).toBe(0);
+            // Never smaller than the screen in art pixels, plus the margin.
+            expect(tw).toBeGreaterThanOrEqual(Math.ceil(w / s) + 4);
+            expect(th).toBeGreaterThanOrEqual(Math.ceil(h / s) + 4);
+        }
     });
 });

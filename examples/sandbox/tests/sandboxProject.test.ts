@@ -4,8 +4,8 @@ import { join } from 'path';
 import { EXAMPLE, dataReady, readThisExample } from '@tools/exampleKit/testKit';
 import { mat3, mat4, quat, vec3 } from 'gl-matrix';
 // The whole engine: it registers itself as the scripts' 'cleo' module, so the example's script runs headless.
-import { Scene, CleoEngine, PhysicsSystem, Animator, Logger, NODE_BUILTINS, MathUtils, Game } from 'cleo';
-import type { CharacterNode, CameraRigNode, ControllerNode, Node } from 'cleo';
+import { Scene, CleoEngine, PhysicsSystem, Animator, Logger, NODE_BUILTINS, MathUtils, Game, AudioManager, surfaceLibrary } from 'cleo';
+import type { CharacterNode, CameraRigNode, ControllerNode, FootstepsNode, Node } from 'cleo';
 import { loadSkin } from '@studio/utils/animationAssets';
 import { detectFootLockWindows } from '@engine/animation/footLockWindows';
 import { fakeInput } from '@engine-tests/helpers/fakeInput';
@@ -25,11 +25,12 @@ import { warmCopyJson } from '@engine/core/scene/spawnWarmup';
 import { spawnableSubtrees, unplacedTemplates } from '@studio/features/publish/spawnables';
 import { Events } from '@engine/core/events';
 import { useProjectScripts } from 'cleo/testing';
+import { setUIStrings, setUILocale, resetUILocale } from '@engine/core/scene/nodes/ui/uiStrings';
 
 /** A controller JSON's controlled node: `controlledId`, or `possessedId` in files saved before the rename. */
 const controlledIdOf = (j: any): string | null => j?.controlledId ?? j?.possessedId ?? null;
 
-// The Sandbox example: a mannequin with ALS-style locomotion built from the engine's own tools.
+// The Sandbox example: a mannequin with eight-way locomotion built from the engine's own tools.
 // Almost everything that can go wrong with it is silent: a parameter bound to a field that does not exist reads
 // its default forever, a turn clip whose root motion tilts the capsule tips the character over, a landing gated
 // on the wrong flag fires at take-off. So this suite reads the bundle and PLAYS it, headless: the real Collider,
@@ -68,6 +69,8 @@ beforeEach(() => { authoring = CleoEngine.authoringMode; CleoEngine.authoringMod
 afterEach(() => {
     CleoEngine.authoringMode = authoring; input.restore();
     for (const p of played.splice(0)) p.dispose();
+    setUIStrings(null);
+    resetUILocale();
 });
 
 /** Every node of a running scene, depth first. */
@@ -124,7 +127,7 @@ describe.skipIf(!present)('the Sandbox example project', { timeout: 300_000 }, (
         const player = collider.children[0];
         expect(player.type).toBe('character');
         const types = player.children.map((c: any) => c.type);
-        expect(types).toEqual(['cameraRig', 'model', 'node', 'node', 'uiRoot', 'controller', 'node']);
+        expect(types).toEqual(['cameraRig', 'model', 'node', 'node', 'uiRoot', 'controller', 'footsteps']);
         expect(player.children[2].name).toBe('Weapons');
         expect(player.children[3].name).toBe('Sounds');
         expect(player.children[6].name).toBe('Footsteps');
@@ -648,7 +651,7 @@ describe.skipIf(!present)('the Sandbox example project', { timeout: 300_000 }, (
     it('names only clips its skeleton owns, and links every parameter to something that exists', () => {
         const own = library('animations').filter(a => a.rigId === rig().id)
         const clipNames = new Set(own.map(a => a.clips[0].name));
-        // Its own clips, the get-up clips (Mixamo's, imported with skeletons of their own), the hit flinches and the
+        // Its own clips, the get-up clips (imported with skeletons of their own), the hit flinches and the
         // pain pose (made in Cleo Creator on its mannequin), linked to it and retargeted onto the Mannequin when they play.
         const linked = library('animations').filter(a => rig().animationIds.includes(a.id) && a.rigId !== rig().id);
         const hits = ['Hit Back', 'Hit Front', 'Hit Head Back', 'Hit Head Front', 'Hit Head Left', 'Hit Head Right', 'Hit Left', 'Hit Right'];
@@ -706,7 +709,7 @@ describe.skipIf(!present)('the Sandbox example project', { timeout: 300_000 }, (
         const conds = (c: any): any[] => !c ? [] : c.children ? c.children.flatMap(conds) : [c];
         for (const t of sm.transitions) for (const c of conds(t.condition)) expect(params.has(c.param), c.param).toBe(true);
         // Only the turns, the stop (which plants sideways), the hard landing (which crouches where it came down),
-        // getting in and out of the car (from the door to the seat and back) and Mixamo's Stand Up (played anywhere but
+        // getting in and out of the car (from the door to the seat and back) and the Stand Up get-up (played anywhere but
         // a Get Up state, which lines the body up itself) drive the character with their root motion.
         const rootMotion = library('animations').filter(a => a.clips[0].rootMotion).map(a => a.name).sort();
         expect(rootMotion).toEqual(['CarEnter', 'CarExit', 'CrouchTurn90L', 'CrouchTurn90R', 'LandHard', 'Rifle CrouchTurn90L', 'Rifle CrouchTurn90R', 'Rifle Turn90L', 'Rifle Turn90R', 'RunTurnL', 'RunTurnR', 'Stand Up', 'Stop', 'StopMirror', 'Turn180L', 'Turn180R', 'Turn90L', 'Turn90R']);
@@ -1539,7 +1542,7 @@ describe.skipIf(!present)('the Sandbox example project', { timeout: 300_000 }, (
         // The weapons: Weapons, then each grip holder, its model instance (a node with the mesh under it) and its Muzzle;
         // under the camera the Viewmodels, each a model and its Muzzle; the Sounds, three shots; the HUD, the crosshair
         // (a dot and four ticks), the ammunition (its three texts), the reload and the weapon wheel; the Controller;
-        // the Footsteps, six step sounds.
+        // the Footsteps node.
         const weapon = ['node', 'node', 'model', 'node'];
         const viewmodel = ['model', 'node'];
         // The wheel: its ring, its hub (the weapon's name and ammunition), its pointer, and a slot for each choice, every
@@ -1547,14 +1550,14 @@ describe.skipIf(!present)('the Sandbox example project', { timeout: 300_000 }, (
         const wheel = ['uiPanel', 'uiPanel', 'uiPanel', 'uiText', 'uiText', 'uiPanel', 'uiPanel', 'uiText', 'uiText',
             'uiPanel', 'uiText', 'uiText', 'uiImage', 'uiPanel', 'uiText', 'uiText', 'uiImage', 'uiPanel', 'uiText', 'uiText', 'uiImage'];
         const hud = ['uiRoot', 'uiPanel', 'uiPanel', 'uiPanel', 'uiPanel', 'uiPanel', 'uiPanel', 'uiPanel', 'uiText', 'uiText', 'uiText', 'uiText', ...wheel];
-        const footsteps = ['node', 'sound', 'sound', 'sound', 'sound', 'sound', 'sound'];
+        const footsteps = ['footsteps'];
         expect(inside.map((n: any) => n.type)).toEqual(['collider', 'character', 'cameraRig', 'camera', 'node', ...viewmodel, ...viewmodel, ...viewmodel,
             'model', 'node', ...weapon, ...weapon, ...weapon, 'node', 'sound', 'sound', 'sound', ...hud, 'controller', ...footsteps]);
         // The copy the spawn makes holds just what the template holds, and references inside it point inside it.
         expect(allNodes(instance).map((n: any) => n.type)).toEqual(inside.map((n: any) => n.type));
         // The shot cues overlap on their own voices: a held AK-47 rings on over its 4.5 s shot.
         for (const nodes of [inside, allNodes(instance)]) {
-            const cues = nodes.filter((n: any) => n.type === 'sound' && !/^Footstep /.test(n.name));
+            const cues = nodes.filter((n: any) => n.type === 'sound');
             expect(cues.map((n: any) => n.name)).toEqual(['ShotPistol', 'ShotRifle', 'ShotShotgun']);
             for (const cue of cues) {
                 const { voices, whenFull, pitchVariation, volumeVariation } = cue.sound;
@@ -1566,8 +1569,8 @@ describe.skipIf(!present)('the Sandbox example project', { timeout: 300_000 }, (
         expect(ids.has(controlledIdOf(controller)) && ids.has(controller.aimSourceId)).toBe(true);
         const publics = (name: string) => library('scripts').find(s => s.name === name).variables
             .filter((v: any) => v.attribute && !v.hidden && v.access === 'public').map((v: any) => v.name).sort();
-        // The footsteps' own four among them: how loud a step is, from what speed it is a loud one, and the quiet and crouched steps.
-        expect(publics('SandboxPlayer')).toEqual(['backDiagonalScale', 'backScale', 'crouchStep', 'enterTrigger', 'exitTrigger', 'eyeCrouch', 'eyeStand', 'footstepVolume', 'loudStepSpeed', 'quietStep',
+        // None of them the footsteps': how loud a step is is the Footsteps node's.
+        expect(publics('SandboxPlayer')).toEqual(['backDiagonalScale', 'backScale', 'enterTrigger', 'exitTrigger', 'eyeCrouch', 'eyeStand',
             'runFootSpeed', 'runFootWeight', 'runTurnSpeed', 'sprintTakeoff', 'stairDownRunSpeed', 'stairDownWalkSpeed', 'stairUpRunSpeed', 'stairUpWalkSpeed', 'stairsLayer', 'turnDelay',
             'walkBackDiagonalScale', 'walkFootSpeed', 'walkScale']);
         expect(publics('SandboxCamera')).toEqual(['aimArm', 'aimShoulderOffset', 'crouchDrop', 'pivotHeight', 'shoulderArm', 'shoulderOffset', 'thirdPersonArm']);
@@ -1591,14 +1594,16 @@ describe.skipIf(!present)('the Sandbox example project', { timeout: 300_000 }, (
         expect(base.variant).toBeUndefined();
         for (const name of ['Player', 'Civilian', 'Enemy']) expect(templates.get(name).variant?.baseTemplateId, name).toBe(base.id);
         // The body: the capsule, the Character, the Mannequin, the weapons and their sounds, and the footsteps. A
-        // civilian carries no weapons; an enemy all of them; each NPC has its AI Controller; everyone has footsteps.
+        // civilian carries no weapons; an enemy all of them; each NPC has its AI Controller and a Nameplate (a world
+        // Canvas over its head, its name a Text); everyone has footsteps.
         const types = (t: any) => allNodes(t.nodeJson).map((n: any) => n.type);
         const weapon = ['node', 'node', 'model', 'node'];
-        const footsteps = ['node', 'sound', 'sound', 'sound', 'sound', 'sound', 'sound'];
-        const armed = ['collider', 'character', 'model', 'node', ...weapon, ...weapon, ...weapon, 'node', 'sound', 'sound', 'sound'];
+        const footsteps = ['footsteps'];
+        const armed =['collider', 'character', 'model', 'node', ...weapon, ...weapon, ...weapon, 'node', 'sound', 'sound', 'sound'];
         expect(types(base)).toEqual([...armed, ...footsteps]);
-        expect(types(templates.get('Civilian'))).toEqual(['collider', 'character', 'model', 'controller', ...footsteps]);
-        expect(types(templates.get('Enemy'))).toEqual([...armed, 'controller', ...footsteps]);
+        const nameplate = ['uiRoot', 'uiText'];
+        expect(types(templates.get('Civilian'))).toEqual(['collider', 'character', 'model', 'controller', ...footsteps, ...nameplate]);
+        expect(types(templates.get('Enemy'))).toEqual([...armed, 'controller', ...footsteps, ...nameplate]);
         // SandboxCharacter on the base's Character, each variant's a class of its own built on it.
         const characterOf = (t: any) => allNodes(t.nodeJson).find((n: any) => n.type === 'character');
         const scriptOf = (t: any) => library('scripts').find(s => s.id === characterOf(t).variables.__scriptId.value)?.name;
@@ -1621,20 +1626,26 @@ describe.skipIf(!present)('the Sandbox example project', { timeout: 300_000 }, (
             expect(set?.behaviours?.getUp?.params?.delay, name).toBe(0.6);
         }
         for (const clip of ['Getting Up', 'Stand Up']) expect(library('animations').some((a: any) => a.name === clip), clip).toBe(true);
-        // Blue and red: each its own copy of the Mannequin's material, its textures kept, both links to it agreeing.
+        // Blue and red: one material, the Mannequin's, with a colour of their own. Each link is an instance of it (the
+        // player's too), the NPCs' overriding the base colour and nothing else, so its textures are theirs.
         const materials = new Map(library('materials').map((m: any) => [m.id, m]));
         const own = (name: string) => materials.get(mannequin(templates.get(name)).variables.__materialId.value) as any;
         const [civ, enemy, plain] = [own('Civilian'), own('Enemy'), own('Player')];
-        expect([civ.name, enemy.name, plain.name]).toEqual(['Mannequin Civilian', 'Mannequin Enemy', 'Mannequin']);
+        const parent = materials.get(plain.instance?.parentMaterialId) as any;
+        expect([parent?.name, parent?.instance]).toEqual(['Mannequin', undefined]);
+        for (const m of [civ, enemy]) {
+            expect(m.instance?.parentMaterialId, m.name).toBe(parent.id);
+            expect(Object.keys(m.instance.overrides), m.name).toEqual(['baseColor']);
+            expect(m.material.textures, m.name).toEqual(parent.material.textures);
+        }
         expect(civ.material.baseColor[2]).toBeGreaterThan(civ.material.baseColor[0] * 3);
         expect(enemy.material.baseColor[0]).toBeGreaterThan(enemy.material.baseColor[2] * 5);
-        for (const m of [civ, enemy]) expect(m.material.textures, m.name).toEqual(plain.material.textures);
         for (const name of ['Civilian', 'Enemy']) {
             const v = mannequin(templates.get(name)).variables;
             expect(JSON.parse(v.__materialIds.value), name).toEqual([v.__materialId.value]);
         }
-        // No decal lands on a body: the three Mannequin materials have Receive decals off, and so does every copy.
-        for (const m of [civ, enemy, plain]) expect(m.material.config.receiveDecals, m.name).toBe(false);
+        // No decal lands on a body: the Mannequin material has Receive decals off, and so does every copy.
+        for (const m of [civ, enemy, plain, parent]) expect(m.material.config.receiveDecals, m.name).toBe(false);
         for (const name of ['Player', 'Sandbox Character', 'Civilian', 'Enemy'])
             expect(mannequin(templates.get(name)).model.material.config.receiveDecals, name).toBe(false);
         // The brains: an AI Controller each, controlling its Character, seeing as far and as wide as its script, and
@@ -1689,7 +1700,7 @@ describe.skipIf(!present)('the Sandbox example project', { timeout: 300_000 }, (
             for (const p of [...brains.values()].find((b: any) => b.name === brainName).machine.parameters)
                 if (p.source.kind === 'builtin') expect(text, `${brainName}: ${p.source.name}`).toMatch(new RegExp(`public (get )?${p.source.name}\\b`));
         }
-        // An enemy carries the rifle, and its shots sound where it is (its footsteps are nearer things: 1.5 m to 30 m).
+        // An enemy carries the rifle, and its shots sound where it is.
         expect(characterOf(templates.get('Enemy')).scriptVars.preferredWeapon).toBe(2);
         for (const cue of allNodes(templates.get('Enemy').nodeJson).filter((n: any) => n.type === 'sound' && /^Shot/.test(n.name)))
             expect([cue.sound.mode, cue.sound.refDistance, cue.sound.maxDistance], cue.name).toEqual(['spatial', 4, 90]);
@@ -1739,16 +1750,17 @@ describe.skipIf(!present)('the Sandbox example project', { timeout: 300_000 }, (
         const env = named('Environment'), course = named('Static Collision');
         expect(env.variables.__templateId.value).toBe(templates.get('Environment').id);
         expect(course.variables.__templateId.value).toBe(templates.get('Course').id);
-        // The Environment is the whole setting: the sun, the sky and its light, the clouds, the ocean and the GI over the floor.
+        // The Environment is the setting: the sun, the sky and its light, the clouds and the ocean. The GI over the floor is
+        // the scene's own (its bake is of this course), beside it.
         expect(env.children.map((c: any) => [c.type, c.name])).toEqual([['light', 'Sun'], ['skyAtmosphere', 'Sky Atmosphere'], ['skyLight', 'Sky Light'],
-            ['volumetricClouds', 'Volumetric Clouds'], ['waterVolume', 'Ocean'], ['giVolume', 'GI Volume']]);
+            ['volumetricClouds', 'Volumetric Clouds'], ['waterVolume', 'Ocean']]);
         expect(course.type).toBe('collider');
         expect(allNodes(course).filter((n: any) => n.type === 'collider').reduce((k: number, n: any) => k + n.collider.shapes.length, 0)).toBeGreaterThan(40);
         // The scene's top level is the placements: the setting, the Game Manager and its HUD, the car, the props, the
-        // course, the NPCs (the people, what they look at and hide behind, and the nav mesh they walk), and where the
-        // player starts.
+        // course, the NPCs (the people, what they look at and hide behind, and the nav mesh they walk), where the
+        // player starts, and the GI Volume.
         expect(sceneFile().scene.children.map((c: any) => c.type === 'playerSpawn' ? 'Player Spawn' : c.name))
-            .toEqual(['Environment', 'Game Manager', 'HUD', 'Car', 'Props', 'Static Collision', 'NPCs', 'NPC Points', 'NavMesh', 'Player Spawn']);
+            .toEqual(['Environment', 'Game Manager', 'HUD', 'Car', 'Props', 'Static Collision', 'NPCs', 'NPC Points', 'NavMesh', 'Player Spawn', 'GI Volume', 'Pause Menu']);
         // And the running scene still finds its sun, sky and sky light inside the Environment.
         const scene = new Scene();
         scene.parse({ ...sceneFile(), scene: withoutModels(sceneFile().scene) }, true);
@@ -1796,6 +1808,9 @@ describe.skipIf(!present)('the Sandbox example project', { timeout: 300_000 }, (
     });
 
     it('switches its three light setups from the Game Manager on 1, 2 and 3, and says which on the HUD', () => {
+        // The HUD's words are the project's strings (Options > Project > Text), as the published game loads them.
+        setUIStrings(read('libraries', 'projectSettings.json').strings);
+        setUILocale('en');
         const p = play();
         p.run(0.2);
         const sun = p.scene.findNode('Sun') as Node;
@@ -1803,15 +1818,37 @@ describe.skipIf(!present)('the Sandbox example project', { timeout: 300_000 }, (
         const manager = p.scene.findNode('Game Manager') as any;
         const sunAt = () => [...sun.rotation].map(v => +v.toFixed(3));
         // As authored: the dusk.
-        expect([manager.setup, sunAt(), line.text]).toEqual([2, [-9, 35, 0], 'Light: Sunset']);
+        expect([manager.setup, sunAt(), line.displayText]).toEqual([2, [-9, 35, 0], 'Light: Sunset']);
         for (const [action, setup, elevation, name] of [['Day', 1, 52, 'Day'], ['Night', 3, -40, 'Night'], ['Sunset', 2, -9, 'Sunset']] as const) {
             input.tap(action);
             p.run(0.1);
-            expect([manager.setup, sunAt(), line.text], action).toEqual([setup, [elevation, 35, 0], `Light: ${name}`]);
+            expect([manager.setup, sunAt(), line.displayText], action).toEqual([setup, [elevation, 35, 0], `Light: ${name}`]);
         }
-        // The HUD lists the keys.
-        expect((p.scene.findNode('Light Keys') as any).text).toContain('1 Day');
+        // In the player's language.
+        setUILocale('es');
+        expect(line.displayText).toBe('Luz: atardecer');
+        // The HUD lists the keys, as key caps the UI layer draws for the bindings and the device played with.
+        const keys = p.scene.findNode('Light Keys') as any;
+        expect([keys.richText, keys.textKey]).toEqual([true, 'hud.lightKeys']);
+        expect(keys.displayText).toContain('<action=Day> Día');
         expect((p.scene.findNode('HUD') as any).nodeType).toBe('uiRoot');
+    });
+
+    it('opens and closes its help, the keys and the light setup, on H', () => {
+        setUIStrings(read('libraries', 'projectSettings.json').strings);
+        setUILocale('en');
+        const p = play();
+        p.run(0.2);
+        const help = p.scene.findNode('Controls') as any;
+        const hint = p.scene.findNode('Help Hint') as any;
+        // Closed to start with: only what opens it shows, as a key cap.
+        expect([help.visible, hint.visible, hint.displayText]).toEqual([false, true, '<action=Help> Help']);
+        input.tap('Help');
+        p.run(0.3);
+        expect([help.visible, help.opacity, hint.visible]).toEqual([true, 1, false]);
+        input.tap('Help');
+        p.run(0.3);
+        expect([help.visible, hint.visible]).toEqual([false, true]);
     });
 
     it('rolls out of a far fall while it is still running, and runs on at speed', () => {
@@ -1907,7 +1944,7 @@ describe.skipIf(!present)('the Sandbox example project', { timeout: 300_000 }, (
 
     // ----- footsteps --------------------------------------------------------------------------------
 
-    it('marks where each foot strikes on the clips it walks on, and plays a footstep at each, a different one each time', () => {
+    it('marks where each foot strikes on the clips it walks on, and its Footsteps node steps on the Ground there, a slice of one take each time', () => {
         // Every gait's clip has its feet's strikes (two a cycle on a loop); an idle has none.
         const clips = new Map(library('animations').map(a => [a.clips[0].name, a.clips[0]]));
         const steps = (name: string) => (clips.get(name)?.events ?? []).filter((e: any) => e.name === 'footstep');
@@ -1917,28 +1954,54 @@ describe.skipIf(!present)('the Sandbox example project', { timeout: 300_000 }, (
         for (const name of ['Idle', 'CrouchIdle', 'Fall', 'JumpAir']) expect(steps(name), name).toEqual([]);
         // A landing strikes as it starts.
         expect(steps('LandSoft')[0].time).toBe(0);
-        // Played: standing still, none; jogging, one each strike (a jog's cycle is 0.7 s), never the same twice running.
-        const p = play(OPEN);
-        p.run(0.5);
-        const cues = (p.player.getChildByName('Footsteps')[0] as Node).children as (Node & Record<string, any>)[];
-        expect(cues.map(c => [c.name, c.nodeType])).toEqual([1, 2, 3, 4, 5, 6].map(k => [`Footstep ${k}`, 'sound']));
-        const played: { name: string, gain: number }[] = [];
-        for (const c of cues) {
-            const own = c.play.bind(c);
-            c.play = (...args: any[]) => { played.push({ name: c.name, gain: c.gain }); return own(...args); };
+        // The steps are one take (steps.sound), cut into a slice a step: in order, apart, none much over half a second.
+        const take = library('soundSamples').find((s: any) => s.name === 'steps');
+        const slices = take.settings.slices as { name: string, start: number, end: number }[];
+        expect(slices.length).toBeGreaterThanOrEqual(12);
+        slices.forEach((s, i) => {
+            expect(s.name).toBe(`Step ${i + 1}`);
+            expect(s.end - s.start, s.name).toBeGreaterThan(0.1);
+            expect(s.end - s.start, s.name).toBeLessThanOrEqual(0.6);
+            if (i) expect(s.start, s.name).toBeGreaterThanOrEqual(slices[i - 1].end);
+        });
+        // The Ground surface steps with a different slice of it each time, and it is the project's default: every
+        // collider that names no surface of its own (the whole course) is Ground underfoot.
+        const ground = library('surfaces').find((s: any) => s.name === 'Ground');
+        expect(ground.footsteps).toMatchObject({ sampleId: take.id, slice: '*' });
+        expect(read('libraries', 'audioSettings.json').defaultSurface).toBe(ground.id);
+        // No sounds of the character's own: its Footsteps is the engine's node, on the clips' markers, as loud as the pace.
+        surfaceLibrary.configure(library('surfaces'), ground.id);
+        const am = AudioManager.Instance as any;
+        const own = Object.getOwnPropertyDescriptor(am, 'playAt');
+        const played: { sampleId: string, slice: string, volume: number, at: number[] }[] = [];
+        // Only what would play: there is no audio here.
+        am.playAt = (sampleId: string, at: ArrayLike<number>, opts: any) => { played.push({ sampleId, slice: opts?.slice, volume: opts?.volume, at: Array.from(at) }); return null; };
+        try {
+            const p = play(OPEN);
+            p.run(0.5);
+            const feet = p.player.getChildByName('Footsteps')[0] as FootstepsNode;
+            expect([feet.nodeType, feet.event, feet.children.length]).toEqual(['footsteps', 'footstep', 0]);
+            // Played: standing still, none; jogging, one each strike (a jog's cycle is 0.7 s), at the feet, on the ground.
+            played.length = 0;
+            p.run(1);
+            expect(played, 'standing still').toEqual([]);
+            input.setMove(0, 1);
+            p.run(2.8);
+            input.setMove(0, 0);
+            expect(played.length).toBeGreaterThanOrEqual(6);
+            expect(played.length).toBeLessThanOrEqual(10);
+            for (const s of played) {
+                expect([s.sampleId, s.slice]).toEqual([take.id, '*']);
+                expect(Math.abs(s.at[1] - OPEN[1]), 'on the ground').toBeLessThan(0.2);
+            }
+            // A jog's steps are quieter than a sprint's (0.35 standing, all of it at 6 m/s).
+            const jog = played[played.length - 1].volume;
+            expect(jog).toBeGreaterThan(0.5);
+            expect(jog).toBeLessThan(0.95);
+        } finally {
+            if (own) Object.defineProperty(am, 'playAt', own); else delete am.playAt;
+            surfaceLibrary.configure([], null);
         }
-        p.run(1);
-        expect(played, 'standing still').toEqual([]);
-        input.setMove(0, 1);
-        p.run(2.8);
-        input.setMove(0, 0);
-        expect(played.length).toBeGreaterThanOrEqual(6);
-        expect(played.length).toBeLessThanOrEqual(10);
-        for (let k = 1; k < played.length; k++) expect(played[k].name, `step ${k}`).not.toBe(played[k - 1].name);
-        // A jog's steps are quieter than a sprint's (all of `footstepVolume`).
-        const jog = played[played.length - 1].gain;
-        expect(jog).toBeGreaterThan(0.5);
-        expect(jog).toBeLessThan(0.95);
     });
 
     // ----- the weapons ------------------------------------------------------------------------------
@@ -2020,13 +2083,17 @@ describe.skipIf(!present)('the Sandbox example project', { timeout: 300_000 }, (
         walk(sceneFile());
         expect(copies.length).toBeGreaterThanOrEqual(4);
         for (const list of copies) for (const s of list) expect(s.offset, s.name).toEqual(rig().sockets.find((x: any) => x.name === s.name).offset);
-        // Firing Line's weapons, the same models in either view: the third person's are cut from the viewmodels'.
+        // Firing Line's weapons, the same models in either view: the third person's are cut from the viewmodels', their
+        // materials instances of the viewmodels' materials' own parents.
         const description = JSON.parse(readFileSync(join(PROJECT, 'example.json'), 'utf8')).description;
         expect(description).toMatch(/Firing Line/);
         expect(description).not.toMatch(/TastyTony/);
+        const materials = new Map(library('materials').map((m: any) => [m.id, m]));
+        const parentOf = (id: string) => materials.get(id)?.instance?.parentMaterialId ?? id;
         for (const [model, viewmodel] of [['Pistol', 'Pistol Viewmodel'], ['Rifle', 'AK-47 Viewmodel'], ['Shotgun', 'SAPS-12 Viewmodel']]) {
             const third = library('models').find((m: any) => m.name === model), first = library('models').find((m: any) => m.name === viewmodel);
-            for (const id of third.materialIds) expect(first.materialIds, `${model}: ${id}`).toContain(id);
+            const shared = first.materialIds.map(parentOf);
+            for (const id of third.materialIds) expect(shared, `${model}: ${id}`).toContain(parentOf(id));
         }
     });
 
@@ -2143,7 +2210,7 @@ describe.skipIf(!present)('the Sandbox example project', { timeout: 300_000 }, (
         expect(p.player.weapon).toBe(3);
     });
 
-    it('holds its weapons in Mixamo’s hands: each set’s clips, the aim’s directions variants of its mocap aim', () => {
+    it('holds its weapons in the motion capture’s hands: each set’s clips, the aim’s directions variants of its mocap aim', () => {
         const poseAssets = library('poseAssets');
         const fields = new Map(library('animationFields').map((f: any) => [f.name, f]));
         const own = new Map(library('animations').filter((a: any) => a.rigId === rig().id).map((a: any) => [a.name, a]));
@@ -2843,7 +2910,7 @@ describe.skipIf(!present)('the Sandbox example project', { timeout: 300_000 }, (
             .toEqual(['Crosshair', 'Crosshair Dot', 'Crosshair Top', 'Crosshair Bottom', 'Crosshair Left', 'Crosshair Right']);
         const template = allNodes(templates.get('Player').nodeJson);
         expect(template.filter((n: any) => n.type === 'uiRoot').map((n: any) => n.name)).toEqual(['HUD']);
-        expect(named('HUD').children.map((c: any) => c.name)).toEqual(['Controls']);
+        expect(named('HUD').children.map((c: any) => c.name)).toEqual(['Controls', 'Help Hint']);
     });
 
     it('shoots where the crosshair looks, the bullet pushing the crate it hits', () => {
@@ -3180,7 +3247,7 @@ describe.skipIf(!present)('the Sandbox example project', { timeout: 300_000 }, (
         expect(p.animator.currentStateName).not.toBe('Crouch');
     });
 
-    it('crouches on Mixamo’s crouch: the unarmed arms free, the rifle’s and the pistol’s on their own clips, the turns on the Pivot', () => {
+    it('crouches on the motion capture’s crouch: the unarmed arms free, the rifle’s and the pistol’s on their own clips, the turns on the Pivot', () => {
         const names = new Map<number, string>(rig().skin.nodeNames);
         const own = library('animations').filter((a: any) => a.rigId === rig().id);
         const crouch = own.filter((a: any) => /^Crouch/.test(a.name));
@@ -3281,7 +3348,8 @@ describe.skipIf(!present)('the Sandbox example project', { timeout: 300_000 }, (
             expect(pr.variables?.__templateId, `${pr.name} is a template instance`).toBeDefined();
         }
         const effects = ['Muzzle Flash', 'Bullet Impact', 'Bullet Hole', 'Tracer'];
-        const made = ['Player', 'Sandbox Character', 'Civilian', 'Enemy', 'Environment', 'Course', 'Car'];
+        // And the pause menu's language buttons, copies of Language Option.
+        const made = ['Player', 'Sandbox Character', 'Civilian', 'Enemy', 'Environment', 'Course', 'Car', 'Language Option'];
         const kinds = library('templates').map((t: any) => t.name).filter((n: string) => !effects.includes(n) && !made.includes(n)).sort();
         expect(kinds).toEqual(['Ball', 'Barrel', 'Big Ball', 'Crate', 'Large Crate', 'Plank', 'Small Crate']);
         // Placed at rest: two seconds with nobody near them moves nothing more than a barrel lying on its side rolling
@@ -3309,7 +3377,7 @@ describe.skipIf(!present)('the Sandbox example project', { timeout: 300_000 }, (
         expect(vec3.distance(crate.worldPosition as vec3, at), 'shoved').toBeGreaterThan(0.3);
     });
 
-    it("puts its body's falls in its graph: Down holds a Ragdoll and a Get Up state, followed into from anywhere and up on Mixamo's clips", () => {
+    it("puts its body's falls in its graph: Down holds a Ragdoll and a Get Up state, followed into from anywhere and up on its get-up clips", () => {
         const sm = machine();
         const state = (n: string) => sm.states.find((s: any) => s.name === n);
         expect(sm.groups.find((g: any) => g.name === 'Down').states).toEqual(['Ragdoll', 'Get Up']);

@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { isTextEntryEvent } from 'cleo';
 import { useSelection } from '../SelectionContext';
+import { matchesKey } from '../keymap/studioKeymap';
 
 /**
  * W / E / R switch the gizmo mode and X flips local/world — the bindings every 3D editor uses.
@@ -24,18 +25,16 @@ export function useGizmoShortcuts(enabled: boolean): void {
         if (!enabled) return;
 
         const onKey = (e: KeyboardEvent) => {
-            if (e.ctrlKey || e.metaKey || e.altKey) return;
             if (isTextEntryEvent(e) || buttonsRef.current) return;
 
-            switch (e.key.toLowerCase()) {
-                case 'w': setGizmoMode('position'); break;
-                case 'e': setGizmoMode('rotation'); break;
-                case 'r': setGizmoMode('scale'); break;
-                // A no-op in scale mode, which has no world frame to offer — but silently, because
-                // refusing the key would be more confusing than a toggle that simply does not show.
-                case 'x': setGizmoSpace(gizmoSpace === 'world' ? 'local' : 'world'); break;
-                default: return;
-            }
+            // The keys are Options ▸ Studio ▸ Keyboard's (W / E / R / X by default).
+            if (matchesKey(e, 'gizmoMove')) setGizmoMode('position');
+            else if (matchesKey(e, 'gizmoRotate')) setGizmoMode('rotation');
+            else if (matchesKey(e, 'gizmoScale')) setGizmoMode('scale');
+            // A no-op in scale mode, which has no world frame to offer — but silently, because
+            // refusing the key would be more confusing than a toggle that simply does not show.
+            else if (matchesKey(e, 'gizmoSpace')) setGizmoSpace(gizmoSpace === 'world' ? 'local' : 'world');
+            else return;
             e.preventDefault();
         };
         // Capture phase, so a press the camera or a gizmo stops propagating is still counted.

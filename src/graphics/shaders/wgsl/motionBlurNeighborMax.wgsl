@@ -1,5 +1,5 @@
-// NeighborMax (UE5): dilate the dominant velocity across the 3x3 tile neighbourhood so a fast object's
-// blur bleeds into adjacent tiles instead of hard-clipping at its silhouette.
+// NeighborMax (McGuire et al., 2012): dilate the dominant velocity across the 3x3 tile neighbourhood so a
+// fast object's blur bleeds into adjacent tiles instead of hard-clipping at its silhouette.
 
 #include "./chunks/fullscreen.wgsl"
 

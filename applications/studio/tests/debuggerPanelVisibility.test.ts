@@ -14,14 +14,14 @@ describe('the Debugger tab', () => {
     expect(dock).toContain("const showDebugger = windowPlaying || tabs.some(t => t.kind === 'script');")
     expect(dock).toContain("if (!showDebugger) hide('debugger');")
     // Every layout pass restricts with it.
-    expect(dock).toContain('hiddenPanelIds(editorMode, isPlayMode, isSimulating, pinPerformanceInPlay, showDebuggerRef.current)')
+    expect(dock).toContain('hiddenPanelIds(editorMode, isPlayMode, isSimulating, pinPerformanceInPlay, showDebuggerRef.current, pinMixerInPlay)')
   })
 
   it('comes and goes on its own, without rebuilding the tree', () => {
     // The flip adds or closes the one panel; the mode controller does not re-run for it.
-    expect(dock).toMatch(/useEffect\(\(\) => \{\s+if \(!api\) return;\s+withProgrammaticLayout\(\(\) => \{\s+const hidden = hiddenPanelIds\(editorMode, isPlayMode, isSimulating, pinPerformanceInPlay, showDebugger\);/)
+    expect(dock).toMatch(/useEffect\(\(\) => \{\s+if \(!api\) return;\s+withProgrammaticLayout\(\(\) => \{\s+const hidden = hiddenPanelIds\(editorMode, isPlayMode, isSimulating, pinPerformanceInPlay, showDebugger, pinMixerInPlay\);/)
     expect(dock).toContain('}, [api, showDebugger]);')
-    expect(dock).toMatch(/\}, \[editorMode, isPlayMode, isSimulating, pinPerformanceInPlay\]\);\n\n  \/\/ The Debugger comes and goes/)
+    expect(dock).toMatch(/\}, \[editorMode, isPlayMode, isSimulating, pinPerformanceInPlay, pinMixerInPlay\]\);\n\n  \/\/ The Debugger comes and goes/)
   })
 
   it('comes back into the bottom strip, behind the tab that is showing', () => {

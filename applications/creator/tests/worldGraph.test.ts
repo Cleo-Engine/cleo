@@ -16,6 +16,13 @@ import type { EvalEnv } from '../src/world/graph/nodeTypes';
 import { blankMask, decodeMask, encodeMask, paintHash, sampleMask } from '../src/world/paint';
 import { WORLD_PRESETS } from '../src/world/presets';
 import { DEFAULT_SETTINGS, normaliseWorld, type WorldDoc } from '../src/world/worldDoc';
+import {
+  insertLayer, layersOf, moveLayer, moveLayerTo, removeLayer, setLayerBlend, setLayerEnabled, setLayerMask, setLayerOpacity,
+} from '../src/world/graph/layers';
+import { DEFAULT_MACROS, effectiveGraph, normaliseMacros } from '../src/world/graph/macros';
+import { canyonCut, volcanoAt } from '../src/world/landforms2';
+import { evaluatedGraph, terrainKey } from '../src/world/worldDoc';
+import { gradientNoise } from '../src/world/noise';
 
 const hash = (a: Float32Array) => fnv1a(new Uint8Array(a.buffer, a.byteOffset, a.byteLength));
 const layer = <K extends WorldLayer['kind']>(kind: K, patch: Partial<Extract<WorldLayer, { kind: K }>>, id: string): WorldLayer =>
@@ -288,5 +295,182 @@ describe('presets', () => {
       const out = await generateWorld({ ...doc, graph, settings: { ...doc.settings, resolution: 33 } });
       expect(out.heights.every(Number.isFinite), p.id).toBe(true);
     }
+  });
+});
+
+describe('layers over the graph', () => {
+  const chain = () => graphFromStack(LEGACY[1].layers, LEGACY[1].erosion);
+  const types = (g: WorldGraph) => layersOf(g).layers.map(l => g.nodes.find(n => n.id === l.node)!.type);
+
+  it('reads a chain as a stack of modifiers, the Output\'s input on top', () => {
+    const g = chain();
+    expect(types(g)).toEqual(['thermal', 'droplet', 'valley', 'noiseLayer', 'noiseLayer']);
+    expect(layersOf(g).layers.every(l => l.role === 'modifier')).toBe(true);
+  });
+
+  it('reads a Combine as a blend of its Layer input over its Base, and a shape as the base', () => {
+    const g = normaliseGraph({
+      nodes: [
+        { id: 'base', type: 'fractal', name: 'Base', enabled: true, params: {}, x: 0, y: 0 },
+        { id: 'hill', type: 'fractal', name: 'Hill', enabled: true, params: { scale: 2 }, x: 0, y: 0 },
+        { id: 'k', type: 'combine', name: 'Combine', enabled: true, params: { op: 'max', strength: 0.5 }, x: 0, y: 0 },
+        { id: 'output', type: 'output', name: 'o', enabled: true, params: {}, x: 0, y: 0 },
+      ],
+      edges: [
+        { id: '1', from: { node: 'base', port: 'height' }, to: { node: 'k', port: 'a' } },
+        { id: '2', from: { node: 'hill', port: 'height' }, to: { node: 'k', port: 'b' } },
+        { id: '3', from: { node: 'k', port: 'height' }, to: { node: 'output', port: 'height' } },
+      ],
+    });
+    const s = layersOf(g).layers;
+    expect(s.map(l => [l.node, l.role, l.content])).toEqual([['k', 'blend', 'hill'], ['base', 'base', null]]);
+  });
+
+  it('moves, and moving back gives the same graph content', () => {
+    const g = chain();
+    const ids = layersOf(g).layers.map(l => l.node);
+    const down = moveLayer(g, ids[0], 'down');
+    expect(layersOf(down).layers.map(l => l.node)).toEqual([ids[1], ids[0], ...ids.slice(2)]);
+    expect(graphKey(moveLayer(down, ids[0], 'up'))).toBe(graphKey(g));
+    // At the ends, and to where it already is: the very same graph.
+    expect(moveLayer(g, ids[0], 'up')).toBe(g);
+    expect(moveLayerTo(g, ids[2], 2)).toBe(g);
+    const bottom = moveLayerTo(g, ids[0], 99);
+    expect(layersOf(bottom).layers.map(l => l.node).at(-1)).toBe(ids[0]);
+  });
+
+  it('inserts a landform as a modifier and a shape as a blend, and removes them again', () => {
+    const g = chain();
+    const top = layersOf(g).layers[0].node;
+    const v = insertLayer(g, 'volcano', null)!;
+    expect(layersOf(v.graph).layers[0].node).toBe(v.node);
+    expect(layersOf(v.graph).layers[1].node).toBe(top);
+    const b = insertLayer(v.graph, 'fractal', top)!;
+    const blend = layersOf(b.graph).layers.find(l => l.node === b.node)!;
+    expect(blend.role).toBe('blend');
+    expect(b.graph.nodes.find(n => n.id === blend.content)!.type).toBe('fractal');
+    // Removing the blend takes its content too; removing the volcano leaves the original chain.
+    const less = removeLayer(b.graph, b.node);
+    expect(less.nodes.length).toBe(v.graph.nodes.length);
+    expect(graphKey(removeLayer(less, v.node))).toBe(graphKey(g));
+  });
+
+  it('makes a shape added to an empty stack its base', () => {
+    const empty = normaliseGraph({ nodes: [{ id: 'output', type: 'output', name: 'o', enabled: true, params: {}, x: 0, y: 0 }], edges: [] });
+    const r = insertLayer(empty, 'continental', null)!;
+    expect(layersOf(r.graph).layers.map(l => [l.node, l.role])).toEqual([[r.node, 'base']]);
+    const m = insertLayer(r.graph, 'mesa', null)!;
+    expect(layersOf(m.graph).layers.map(l => l.role)).toEqual(['modifier', 'base']);
+  });
+
+  it('sets blend, opacity, on/off and mask without touching anything else, and a no-op edit is the same graph', () => {
+    const g = chain();
+    const [top, , valley] = layersOf(g).layers.map(l => l.node);
+    expect(setLayerOpacity(g, valley, 1)).toBe(g);
+    expect(g.nodes.find(n => n.id === valley)!.params.strength ?? 1).toBe(1);
+    const half = setLayerOpacity(g, valley, 0.5);
+    expect(half.nodes.find(n => n.id === valley)!.params.strength).toBe(0.5);
+    expect(setLayerEnabled(g, top, true)).toBe(g);
+    expect(setLayerBlend(g, valley, 'max')).toBe(g); // a valley has no blend of its own
+    const noise = layersOf(g).layers.at(-1)!.node;
+    expect(setLayerBlend(g, noise, 'max').nodes.find(n => n.id === noise)!.params.op).toBe('max');
+    const masked = setLayerMask(g, valley, { node: noise, port: 'change' });
+    expect(layersOf(masked).layers.find(l => l.node === valley)!.mask).toEqual({ node: noise, port: 'change' });
+    // A mask from above it would loop: refused.
+    expect(setLayerMask(g, valley, { node: top, port: 'height' })).toBe(g);
+    expect(graphKey(setLayerMask(masked, valley, null))).toBe(graphKey(g));
+  });
+
+  it('evaluates a landform with an unconnected mask bit for bit as before, and fades it through a mask', async () => {
+    const settings = { ...DEFAULT_SETTINGS, resolution: 33 };
+    const doc = normaliseWorld({ version: 2, settings, layers: LEGACY[1].layers, erosion: [] });
+    const plain = await generateWorld(doc);
+    const legacy = await legacyGenerate(LEGACY[1].layers, [], settings);
+    expect(hash(plain.heights), 'unmasked').toBe(hash(legacy.heights));
+    const [valley] = layersOf(doc.graph).layers.map(l => l.node);
+    const constant = { id: 'zero-const', type: 'constant', name: 'Zero', enabled: true, params: { value: 0 }, x: 0, y: 0 };
+    const g = { ...doc.graph, nodes: [...doc.graph.nodes, constant] };
+    // A zero mask: the valley changes nothing, so the stack reads as if it were off.
+    const zero = setLayerMask(g, valley, { node: 'zero-const', port: 'height' });
+    const off = setLayerEnabled(doc.graph, valley, false);
+    const masked = await generateWorld({ ...doc, graph: zero });
+    const without = await generateWorld({ ...doc, graph: off });
+    expect(hash(masked.heights), 'zero mask').toBe(hash(without.heights));
+  });
+});
+
+describe('parametric landforms', () => {
+  it('raise a volcano with a caldera below its rim', () => {
+    const p = { ...LAYER_DEFAULTS.volcano(), center: [0.5, 0.5] as [number, number] };
+    const n = gradientNoise(1);
+    const rim = volcanoAt({ ...p, gullies: 0 }, n, 0.5 + p.radius * p.crater, 0.5);
+    const centre = volcanoAt({ ...p, gullies: 0 }, n, 0.5, 0.5);
+    const flank = volcanoAt({ ...p, gullies: 0 }, n, 0.5 + p.radius * 0.6, 0.5);
+    expect(rim).toBeCloseTo(p.height, 5);
+    expect(centre).toBeCloseTo(p.height * (1 - p.craterDepth), 5);
+    expect(flank).toBeGreaterThan(0);
+    expect(flank).toBeLessThan(rim);
+    expect(volcanoAt(p, n, 0.5 + p.radius * 1.01, 0.5)).toBe(0);
+  });
+
+  it('cut a canyon flat-floored, and nothing beyond its rim', () => {
+    const p = LAYER_DEFAULTS.canyon();
+    expect(canyonCut(p, 0)).toBe(p.depth);
+    expect(canyonCut(p, p.width * 0.5 * p.floor)).toBe(p.depth);
+    expect(canyonCut(p, p.width * 0.5)).toBe(0);
+    const mid = canyonCut(p, p.width * 0.4);
+    expect(mid).toBeGreaterThan(0);
+    expect(mid).toBeLessThan(p.depth);
+  });
+
+  it('each evaluates as a node, deterministic, and changes the ground', async () => {
+    for (const kind of ['volcano', 'mesa', 'canyon', 'dunes', 'island'] as const) {
+      const t = nodeType(kind)!;
+      expect(t, kind).toBeTruthy();
+      const base = new Float32Array(33 * 33).fill(0.2);
+      const run = async () => (await t.evaluate({ height: { h: base, gx: null, gy: null } }, t.defaults(), env(33), { id: kind, type: kind, name: kind, enabled: true, params: {}, x: 0, y: 0 })).outputs.height.h;
+      const a = await run(), b = await run();
+      expect(hash(a), kind).toBe(hash(b));
+      expect(hash(a), kind).not.toBe(hash(base));
+      expect(a.every(Number.isFinite), kind).toBe(true);
+    }
+  });
+});
+
+describe('world macros', () => {
+  it('at 1 change nothing: the same graph, the same keys', () => {
+    const doc = normaliseWorld(WORLD_PRESETS[0].params());
+    expect(doc.macros).toBeUndefined();
+    expect(evaluatedGraph(doc)).toBe(doc.graph);
+    expect(evaluatedGraph({ ...doc, macros: { ...DEFAULT_MACROS } })).toBe(doc.graph);
+    expect(terrainKey({ ...doc, macros: { ...DEFAULT_MACROS } }, 257)).toBe(terrainKey(doc, 257));
+    expect(worldExportHash({ ...doc, macros: { ...DEFAULT_MACROS } })).toBe(worldExportHash(doc));
+  });
+
+  it('scale what they name, never the stored parameters, and keep within each parameter\'s range', () => {
+    const g = normaliseGraph({
+      nodes: [
+        { id: 'm', type: 'mountain', name: 'm', enabled: true, params: { height: 0.5, radius: 0.2 }, x: 0, y: 0 },
+        { id: 'n', type: 'fractal', name: 'n', enabled: true, params: { scale: 4, gain: 0.8 }, x: 0, y: 0 },
+        { id: 'output', type: 'output', name: 'o', enabled: true, params: {}, x: 0, y: 0 },
+      ],
+      edges: [{ id: '1', from: { node: 'm', port: 'height' }, to: { node: 'output', port: 'height' } }],
+    });
+    const e = effectiveGraph(g, { relief: 2, roughness: 2, featureScale: 2, erosion: 1 }, t => nodeType(t)?.defaults() ?? {});
+    const m = e.nodes.find(x => x.id === 'm')!.params, n = e.nodes.find(x => x.id === 'n')!.params;
+    expect(m.height).toBe(1);
+    expect(m.radius).toBe(0.4);
+    expect(n.scale).toBe(2);
+    expect(n.gain).toBe(0.9);
+    expect(g.nodes.find(x => x.id === 'm')!.params.height).toBe(0.5);
+    expect(normaliseMacros({ relief: 9, erosion: 'x' })).toEqual({ ...DEFAULT_MACROS, relief: 3 });
+  });
+
+  it('change the export hash when they move off 1, and the heights follow', async () => {
+    const doc = normaliseWorld({ version: 2, settings: { ...DEFAULT_SETTINGS, resolution: 33 }, layers: LEGACY[1].layers, erosion: [] });
+    const taller = { ...doc, macros: { ...DEFAULT_MACROS, relief: 1.5 } };
+    expect(worldExportHash(taller)).not.toBe(worldExportHash(doc));
+    const a = await generateWorld(doc), b = await generateWorld(taller);
+    expect(hash(a.heights)).not.toBe(hash(b.heights));
   });
 });

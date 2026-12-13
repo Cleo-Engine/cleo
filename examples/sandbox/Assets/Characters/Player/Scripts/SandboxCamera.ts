@@ -1,6 +1,6 @@
 import { CameraRigNode, MathUtils, lerp } from 'cleo'
 import type { Node } from 'cleo'
-import { attribute } from 'cleo/decorators'
+import { attribute, node } from 'cleo/decorators'
 
 /** What the camera reads from the character it belongs to (SandboxPlayer). */
 interface Framed {
@@ -112,6 +112,11 @@ export default class SandboxCameraNode extends CameraRigNode {
     private _crouchMix: number = 0
     /** The rig as authored: what third person keeps. */
     private _authored: { damping: number[], pitchMin: number, pitchMax: number, collision: boolean } | null = null
+    /** The character it belongs to (its parent), and the weapons that character holds. */
+    @node('..')
+    private _character?: Node & Framed
+    @node('../Weapons')
+    private _weapons?: Node
 
     /** How far into first person the camera is: 0 third person, 1 at the eyes (eased). */
     public firstPersonMix: number = 0
@@ -138,10 +143,6 @@ export default class SandboxCameraNode extends CameraRigNode {
     /** Whether the camera is (heading) out to third person: while sprinting, and `sprintHold` after. */
     get wide(): boolean {
         return this._sinceSprint <= this.sprintHold
-    }
-
-    private get _character(): Framed | null {
-        return (this.collider?.character as unknown as Framed | null | undefined) ?? null
     }
 
     private _frame(delta: number, snap: boolean) {
@@ -195,7 +196,7 @@ export default class SandboxCameraNode extends CameraRigNode {
         const inside = f > 0.6
         const body = this.follow as Node | null
         if (body && body.shadowOnly !== inside) body.shadowOnly = inside
-        const weapons = (this.collider?.character as unknown as Node | null)?.getChildByName('Weapons')[0]
+        const weapons = this._weapons
         if (weapons && weapons.shadowOnly !== inside) weapons.shadowOnly = inside
     }
 }

@@ -520,6 +520,34 @@
         "hidden": true
       },
       {
+        "name": "_muzzle",
+        "type": {
+          "kind": "node",
+          "className": "Node"
+        },
+        "access": "private",
+        "default": null,
+        "hidden": true,
+        "ref": {
+          "kind": "child",
+          "name": "Muzzle"
+        }
+      },
+      {
+        "name": "_sounds",
+        "type": {
+          "kind": "node",
+          "className": "Node"
+        },
+        "access": "private",
+        "default": null,
+        "hidden": true,
+        "ref": {
+          "kind": "node",
+          "name": "../../Sounds"
+        }
+      },
+      {
         "name": "_cooldown",
         "type": {
           "kind": "number"

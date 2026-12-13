@@ -1,0 +1,224 @@
+{
+  "id": "7d282ed9fa171b6d1b28428c1b347385",
+  "name": "Bat",
+  "tilesetId": "29246ba8ba9c1d613f76dd94e570aabc",
+  "set": {
+    "id": "7d282ed9fa171b6d1b28428c1b347385",
+    "name": "Bat",
+    "clips": [
+      {
+        "name": "sleep",
+        "frames": [
+          {
+            "tile": 0
+          },
+          {
+            "tile": 1
+          },
+          {
+            "tile": 2
+          }
+        ],
+        "fps": 4,
+        "loop": "pingpong"
+      },
+      {
+        "name": "wakeup",
+        "frames": [
+          {
+            "tile": 3
+          },
+          {
+            "tile": 4
+          },
+          {
+            "tile": 5
+          },
+          {
+            "tile": 6
+          },
+          {
+            "tile": 7
+          },
+          {
+            "tile": 8
+          },
+          {
+            "tile": 9
+          },
+          {
+            "tile": 10
+          },
+          {
+            "tile": 11
+          },
+          {
+            "tile": 12
+          },
+          {
+            "tile": 13
+          },
+          {
+            "tile": 14
+          },
+          {
+            "tile": 15
+          },
+          {
+            "tile": 16
+          },
+          {
+            "tile": 17
+          },
+          {
+            "tile": 18
+          }
+        ],
+        "fps": 16,
+        "loop": "once"
+      },
+      {
+        "name": "fly",
+        "frames": [
+          {
+            "tile": 19,
+            "pivot": [0.5, 0.35]
+          },
+          {
+            "tile": 20,
+            "pivot": [0.5, 0.334375]
+          },
+          {
+            "tile": 21,
+            "pivot": [0.5, 0.31875]
+          },
+          {
+            "tile": 22,
+            "pivot": [0.5, 0.31875]
+          },
+          {
+            "tile": 23,
+            "pivot": [0.5, 0.334375]
+          },
+          {
+            "tile": 24,
+            "pivot": [0.5, 0.365625]
+          },
+          {
+            "tile": 25,
+            "pivot": [0.5, 0.38125]
+          },
+          {
+            "tile": 26,
+            "pivot": [0.5, 0.38125]
+          },
+          {
+            "tile": 27,
+            "pivot": [0.5, 0.365625]
+          }
+        ],
+        "fps": 12,
+        "loop": "loop"
+      },
+      {
+        "name": "attack",
+        "frames": [
+          {
+            "tile": 28
+          },
+          {
+            "tile": 29
+          },
+          {
+            "tile": 30
+          },
+          {
+            "tile": 31
+          },
+          {
+            "tile": 32
+          },
+          {
+            "tile": 33
+          },
+          {
+            "tile": 34
+          },
+          {
+            "tile": 35
+          }
+        ],
+        "fps": 14,
+        "loop": "once",
+        "next": "fly"
+      },
+      {
+        "name": "hurt",
+        "frames": [
+          {
+            "tile": 36
+          },
+          {
+            "tile": 37
+          },
+          {
+            "tile": 38
+          },
+          {
+            "tile": 39
+          },
+          {
+            "tile": 40
+          }
+        ],
+        "fps": 14,
+        "loop": "once",
+        "next": "fly"
+      },
+      {
+        "name": "die",
+        "frames": [
+          {
+            "tile": 41
+          },
+          {
+            "tile": 42
+          },
+          {
+            "tile": 43
+          },
+          {
+            "tile": 44
+          },
+          {
+            "tile": 45
+          },
+          {
+            "tile": 46
+          },
+          {
+            "tile": 47
+          },
+          {
+            "tile": 48
+          },
+          {
+            "tile": 49
+          },
+          {
+            "tile": 50
+          },
+          {
+            "tile": 51
+          },
+          {
+            "tile": 52
+          }
+        ],
+        "fps": 12,
+        "loop": "once"
+      }
+    ],
+    "defaultClip": "sleep"
+  }
+}

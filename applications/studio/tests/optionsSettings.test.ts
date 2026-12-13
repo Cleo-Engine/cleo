@@ -213,6 +213,13 @@ describe('editor preferences', () => {
     expect(p).toEqual(DEFAULT_EDITOR_PREFS);
   });
 
+  it('zooms to the cursor unless turned off', () => {
+    expect(DEFAULT_EDITOR_PREFS.cameraCursorZoom).toBe(true);
+    expect(parseEditorPrefs({}).cameraCursorZoom).toBe(true);
+    expect(parseEditorPrefs({ cameraCursorZoom: 'no' }).cameraCursorZoom).toBe(true);
+    expect(parseEditorPrefs({ cameraCursorZoom: false }).cameraCursorZoom).toBe(false);
+  });
+
   it('only accepts a bare program name as the external editor command', () => {
     expect(parseEditorPrefs({ externalEditorCommand: 'cursor' }).externalEditorCommand).toBe('cursor');
     expect(parseEditorPrefs({ externalEditorCommand: 'code-insiders' }).externalEditorCommand).toBe('code-insiders');
@@ -241,5 +248,17 @@ describe('tab session from before Options', () => {
     }
     saveTabState([], 'scene-tab', 'nonsense' as any);
     expect(loadTabState('scene-tab').mainMode).toBe('scene');
+  });
+});
+
+describe('autoloads in the project settings', () => {
+  it('are absent until set, read tolerantly, and reach the game config only when there are any', () => {
+    const none = parseProjectSettings({ version: DEFAULT_PROJECT_SETTINGS.version })
+    expect(none.autoloads).toBeUndefined()
+    expect(projectSettingsConfig(none).autoloads).toBeUndefined()
+    const some = parseProjectSettings({ version: DEFAULT_PROJECT_SETTINGS.version, autoloads: ['tpl-music', 7, '', 'tpl-music', 'tpl-quests'] })
+    expect(some.autoloads).toEqual(['tpl-music', 'tpl-quests'])
+    expect(projectSettingsConfig(some).autoloads).toEqual(['tpl-music', 'tpl-quests'])
+    expect(projectSettingsConfig({ ...some, autoloads: [] }).autoloads).toBeUndefined()
   });
 });

@@ -13,7 +13,7 @@ Read [Getting started](getting-started.md) first — it is short and everything 
 | [Getting started](getting-started.md) | What a script is, how it attaches, what you may and may not write |
 | [Decorators](decorators.md) | `@child`, `@find`, `@onAction`, `@save`, `@options`: finding nodes, routing input and marking fields |
 | [Attribute types](attribute-types.md) | `Color`, `Vec3`, `Material`, `Texture`, `Sound`, `LightNode`, `ClipName`, …: what an attribute's type edits and holds |
-| [Events](events.md) | Channels, events at nodes, sync / async / deferred, `@onEvent`, `@eventListener`, `@eventDispatch`, `@observable`, `@onClipEvent` |
+| [Events](events.md) | Channels, events at nodes, sync / async / deferred, `@onEvent`, `@eventListener`, `@eventDispatch`, `@observable`, whole channels (`'lights:*'`), the music, dialogue and animation channels |
 | [Lifecycle](lifecycle.md) | Every hook, when it runs, timers, spawning and despawning |
 | [Node API](node-api.md) | Transforms, hierarchy, finding nodes, variables, visibility |
 | [Motion and physics](motion-and-physics.md) | Bodies, velocity, measured motion, grounding, raycasts, collisions, ragdolls |
@@ -31,6 +31,7 @@ Read [Getting started](getting-started.md) first — it is short and everything 
 | [Rendering](rendering.md) | Materials, lights, cameras, post-processing |
 | [Terrain and tilemaps](terrain-tilemap.md) | Querying and editing at runtime |
 | [Math and utilities](math-and-utils.md) | Vectors, easing, raycasting, logging |
+| [Cookbook](cookbook.md) | Common mechanics built the way Cleo is meant to be used: one job per script, base classes, templates and variants, feature folders |
 | [Patterns](patterns.md) | Recipes, and a consolidated list of gotchas |
 
 ## The shortest useful script

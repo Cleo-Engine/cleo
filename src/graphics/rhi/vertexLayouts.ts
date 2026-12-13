@@ -41,6 +41,59 @@ const BY_NAME: ReadonlyMap<string, ModelAttribute> = (() => {
 export function isModelAttribute(name: string): boolean { return BY_NAME.has(name); }
 
 /**
+ * The lightmap uv set (Geometry.lightmapUVs) as the static G-buffer program declares it: in a vertex buffer of
+ * its own (Mesh.lightmapBuffer), never part of the interleaved vertex, so no program's stride depends on it.
+ */
+export const LIGHTMAP_UV_ATTRIBUTE = 'a_texCoord1';
+
+/** The lightmap uv buffer's layout at the location a program declares it, or null for a program that does not. */
+export function lightmapUvLayout(attributes: readonly ReflectedAttribute[]): VertexBufferLayout | null {
+    const declared = attributes.find(a => a.name === LIGHTMAP_UV_ATTRIBUTE);
+    if (!declared) return null;
+    return {
+        arrayStride: 8,
+        stepMode: 'vertex',
+        attributes: [{ name: LIGHTMAP_UV_ATTRIBUTE, shaderLocation: declared.location, offset: 0, format: 'float32x2' }],
+    };
+}
+
+/**
+ * A morphing mesh's morph result (render/morphs.ts): position delta then normal delta, 24 bytes a vertex, in a
+ * buffer of its own at slot 3 of every skinned pipeline; the velocity programs read LAST frame's from slot 4.
+ * Never part of the interleaved vertex.
+ */
+export const MORPH_POSITION_ATTRIBUTE = 'a_morphPosition';
+export const MORPH_NORMAL_ATTRIBUTE = 'a_morphNormal';
+export const PREV_MORPH_POSITION_ATTRIBUTE = 'a_prevMorphPosition';
+/** Bytes a vertex in a morph result buffer. */
+export const MORPH_RESULT_STRIDE = 24;
+/** The vertex slots the morph results bind at, after the model vertex (0) and the two bone buffers (1, 2). */
+export const MORPH_SLOT = 3;
+export const PREV_MORPH_SLOT = 4;
+
+/**
+ * The morph result layouts at the locations a program declares them: slot 3 (this frame's position and normal
+ * deltas, whichever the program reads) and, for a program that reads it, slot 4 (last frame's position delta).
+ * Empty for a program that reads no morphs.
+ */
+export function morphLayouts(attributes: readonly ReflectedAttribute[]): VertexBufferLayout[] {
+    const at = (name: string) => attributes.find(a => a.name === name)?.location;
+    const position = at(MORPH_POSITION_ATTRIBUTE), normal = at(MORPH_NORMAL_ATTRIBUTE), prev = at(PREV_MORPH_POSITION_ATTRIBUTE);
+    const current: VertexAttribute[] = [];
+    if (position !== undefined) current.push({ name: MORPH_POSITION_ATTRIBUTE, shaderLocation: position, offset: 0, format: 'float32x3' });
+    if (normal !== undefined) current.push({ name: MORPH_NORMAL_ATTRIBUTE, shaderLocation: normal, offset: 12, format: 'float32x3' });
+    if (!current.length) return [];
+    const out: VertexBufferLayout[] = [{ arrayStride: MORPH_RESULT_STRIDE, stepMode: 'vertex', attributes: current }];
+    if (prev !== undefined)
+        out.push({ arrayStride: MORPH_RESULT_STRIDE, stepMode: 'vertex',
+                   attributes: [{ name: PREV_MORPH_POSITION_ATTRIBUTE, shaderLocation: prev, offset: 0, format: 'float32x3' }] });
+    return out;
+}
+
+/** The attributes that ride in buffers of their own, never packed into the interleaved model vertex. */
+const SEPARATE_ATTRIBUTES = new Set([MORPH_POSITION_ATTRIBUTE, MORPH_NORMAL_ATTRIBUTE, PREV_MORPH_POSITION_ATTRIBUTE]);
+
+/**
  * The `Geometry.getData()` attribute names a program's reflected attributes ask for, in canonical order.
  *
  * `ModelNode.initializeModel` uses it to pack the upload. It lives here rather than inline there so
@@ -55,6 +108,8 @@ export function geometryAttributesFor(shaderAttributes: readonly { name: string 
     };
     const out: string[] = [];
     for (const attribute of shaderAttributes) {
+        // Its own buffer, never packed (see LIGHTMAP_UV_ATTRIBUTE), as are a morph's results.
+        if (attribute.name === LIGHTMAP_UV_ATTRIBUTE || SEPARATE_ATTRIBUTES.has(attribute.name)) continue;
         const canonical = BY_NAME.get(attribute.name);
         if (!canonical) throw new Error(`Attribute ${attribute.name} not supported`);
         out.push(GEOMETRY_NAME[canonical.name]);
@@ -186,15 +241,19 @@ export function modelVertexLayout(drawnBy: readonly ReflectedAttribute[],
 }
 
 /**
- * The tilemap chunk vertex: position.xy | uv.xy | colour.rgba, 32-byte stride. Locations are fixed
- * here rather than reflected, matching the explicit `layout(location = ...)` in tilemap.vs.
+ * The tilemap chunk vertex: position.xy | uv.xy | colour.rgba | frame | shadow, 40-byte stride. Locations are fixed
+ * here rather than reflected, matching the explicit `@location`s in tilemap.wgsl and tilemapLit.wgsl. `a_frame`
+ * is the cell's turn (TileMesh `frameCode`) and `a_shadow` how much 2D shadows darken it (TileMeta.shadowIntensity),
+ * which only the lit program reads: its normal map's axes, and the Light Occluder 2Ds' shadows.
  */
 export const TILE_VERTEX_LAYOUT: VertexBufferLayout = {
-    arrayStride: 32,
+    arrayStride: 40,
     stepMode: 'vertex',
     attributes: [
         { name: 'a_position', shaderLocation: 0, offset: 0,  format: 'float32x2' },
         { name: 'a_uv',       shaderLocation: 1, offset: 8,  format: 'float32x2' },
         { name: 'a_color',    shaderLocation: 2, offset: 16, format: 'float32x4' },
+        { name: 'a_frame',    shaderLocation: 3, offset: 32, format: 'float32' },
+        { name: 'a_shadow',   shaderLocation: 4, offset: 36, format: 'float32' },
     ],
 };

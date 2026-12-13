@@ -46,7 +46,7 @@ const targetEVFor = (avgLuminance: number) =>
 const clampEV = (ev: number, lo: number, hi: number, compensation: number) =>
     Math.min(Math.max(hi, lo), Math.max(Math.min(lo, hi), ev)) - compensation;
 
-/** `_adaptExposure`, one step. `speed` is a RATE: higher adapts faster, as in Unreal. */
+/** `_adaptExposure`, one step. `speed` is a RATE: higher adapts faster. */
 const step = (currentEV: number, targetEV: number, dt: number, speed: number) => {
     const t = speed <= 0 ? 1 : 1 - Math.exp(-Math.max(0, dt) * speed);
     return currentEV + (targetEV - currentEV) * t;
@@ -167,9 +167,8 @@ describe('adaptation', () => {
 
     it('is a RATE, so a higher number adapts faster', () => {
         // The direction the setting reads in. It shipped inverted — `exp(-dt / speed)`, a time constant
-        // in seconds — while carrying Unreal's rate names AND Unreal's rate values, so 3.0 meant a
-        // three-second constant where Unreal means a third of a second. The digits matched and the
-        // meaning did not.
+        // in seconds — while carrying rate names AND rate values, so 3.0 meant a three-second constant
+        // where a rate of 3.0 means a third of a second. The digits matched and the meaning did not.
         const slow = step(0, 1, 0.1, 1);
         const fast = step(0, 1, 0.1, 8);
         expect(fast).toBeGreaterThan(slow);
@@ -303,7 +302,7 @@ describe('metering is suppressed outside the scene tab', () => {
         expect(TYPES).toMatch(/export function tabMetersExposure\(kind: TabKind, ownLighting\?: boolean\): boolean \{\s*return TAB_METERS_EXPOSURE\[kind\] \|\| \(kind === 'template' && !!ownLighting\);/);
         // ...set from what yieldPreviewLight found, when the template tab is built.
         expect(CONTEXT).toContain('ownLighting = withoutDirty(() => yieldPreviewLight(scene, templateRoot));');
-        expect(CONTEXT).toMatch(/tabRuntimeRef\.current\.set\(tabId, \{[^}]*ownLighting \}\)/);
+        expect(CONTEXT).toMatch(/tabRuntimeRef\.current\.set\(tabId, \{[^}]*\bownLighting\b[^}]*\}\)/);
     });
 });
 
@@ -326,9 +325,9 @@ describe('the shader and the renderer agree on the window', () => {
         expect(SHADER).toContain('sumLog / kept');
     });
 
-    it('rejects the tails before averaging, as Unreal does', () => {
+    it('rejects the tails before averaging', () => {
         // A flat mean over the whole frame lets the extremes drag it, and the adaptation then chases
-        // whichever the camera is pointed at. 10/90 are Unreal's own AutoExposureLow/HighPercent
+        // whichever the camera is pointed at. 10/90 are the customary low/high percentile
         // defaults. Honest note: on the harness fixture this is worth only about 0.04 stops against a
         // flat average, because the outlier that moves it there is a floor covering far more than a
         // tenth of the frame — which SHOULD move the exposure. It earns its place on a small blown
@@ -369,7 +368,7 @@ describe('the shader and the renderer agree on the window', () => {
         const overlay = forward.slice(forward.indexOf('this._radiance.capture();'));
         const meter = overlay.indexOf('this._host.meterScene();');
         expect(meter).toBeGreaterThan(-1);
-        expect(meter).toBeLessThan(overlay.indexOf("beginPass('transparent')"));
+        expect(meter).toBeLessThan(overlay.indexOf('this._runTransparents('));
         expect(meter).toBeLessThan(overlay.indexOf("beginPass('particles')"));
         expect(meter).toBeLessThan(overlay.indexOf("beginPass('2d')"));
     });

@@ -1,12 +1,13 @@
-import { Logger, Model, ModelNode, Skybox, SkyboxNode, Vec, type Node, type Scene } from 'cleo'
+import { FaceNode, LightNode, Logger, Model, ModelNode, Skybox, SkyboxNode, Vec, isUINodeType, type Node, type Scene } from 'cleo'
 import type { CubemapFaces } from 'cleo/graphics/texture'
 import type EventEmitter from '@cleo/app-kit/utils/eventEmitter'
 import { instantiateModelAsset, adoptModelMaterial, type ModelAsset } from '../utils/models'
-import { applyMaterialAsset, canLinkMaterial, type MaterialAsset } from '../utils/materials'
+import { canLinkMaterial, type MaterialAsset } from '../utils/materials'
 import type { AnimationAsset } from '../utils/animationAssets'
-import { isWithinTemplateInstance } from '../utils/templates'
 import { removeExistingSky } from './sceneInspector/addCatalog'
 import type { EditorMode } from './engineContextTypes'
+import { isLockedInCopy } from '../utils/copyEditing'
+import { faceHolderFor, isFaceBearing } from './face/faceAssets'
 
 // Putting assets into the scene where something was dropped: a model asset at a point, a material on the surface
 // under the cursor, an HDRI as the scene's sky. Shared by the viewport's own drops (EngineViewport) and an asset
@@ -20,6 +21,44 @@ export function placeAt(node: Node, worldPoint: ArrayLike<number>, parent: Node)
   node.setPosition([local[0], local[1], local[2]])
 }
 
+/**
+ * {@link placeAt} for a node an Add just made: a light made for a 2D view keeps its Height in front of the plane it
+ * lands on (addCatalog `lightFor` raised it), where placeAt alone would sink it into the art.
+ */
+export function placeNewAt(node: Node, worldPoint: ArrayLike<number>, parent: Node): void {
+  const light = node instanceof LightNode && node.type !== 'directional' && node.scene?.dimension === '2D' ? node : null
+  const lift = light?.height2D ?? 0
+  placeAt(node, worldPoint, parent)
+  if (light && lift) light.height2D += lift
+}
+
+// Where a node added with nothing selected lands: the middle of the view, where its drop would land (on a surface, the
+// ground, or in 2D the grid's map plane, snapped). EngineViewport says where that is while it is mounted.
+let viewCentre: (() => ArrayLike<number> | null) | null = null
+
+/** Let `source` answer {@link placeAtViewCentre}; the returned function stops it. */
+export function setViewCentreSource(source: () => ArrayLike<number> | null): () => void {
+  viewCentre = source
+  return () => { if (viewCentre === source) viewCentre = null }
+}
+
+/** The middle of the view, as {@link placeAtViewCentre} reads it (null while no viewport is mounted). */
+export function viewCentrePoint(): ArrayLike<number> | null {
+  return viewCentre?.() ?? null
+}
+
+/**
+ * Put `node`, just added under the document's root (`parent`) by an Add with nothing selected, at the middle of the
+ * view: a new node goes where you are looking. A child of a selected node keeps its parent's origin instead, and a
+ * sky (not `placeable`) or a UI element has no place in the world to go to.
+ */
+export function placeAtViewCentre(node: Node, parent: Node, item: { placeable?: boolean }): void {
+  if (item.placeable === false || isUINodeType(node.nodeType) || node.parent !== parent) return
+  const point = viewCentre?.()
+  if (!point) return
+  placeNewAt(node, point, parent)
+}
+
 export interface PlaceModelContext {
   editorScene: Scene
   editorMode: EditorMode
@@ -28,6 +67,10 @@ export interface PlaceModelContext {
   models: readonly ModelAsset[]
   animations: readonly AnimationAsset[]
   adoptRigController: (modelId: string, onlyRoot?: Node | null) => number
+  /** The skeletons, for a model that follows its skeleton's face. */
+  rigs?: readonly { id: string; face?: unknown }[]
+  /** The template being edited, whose root is the character's: where a Face node for its parts goes. */
+  templateRoot?: Node | null
 }
 
 /**
@@ -48,6 +91,12 @@ export function placeModelAsset(ctx: PlaceModelContext, asset: ModelAsset, paren
   // A dropped character has no state machine of its own; give it its rig's controller, or it stands in its bind
   // pose when it walks.
   if (node && editorMode !== 'model') ctx.adoptRigController(asset.id, node)
+  // A face-bearing model where no Face node drives it yet gets one at its character's root, so it blinks and answers
+  // face calls with no setup (one Face drives every part under it: a head dropped into a character joins its face).
+  if (node && editorMode !== 'model' && isFaceBearing(asset, ctx.rigs ?? [])) {
+    const holder = faceHolderFor(node, parent, ctx.templateRoot ?? null)
+    if (holder) holder.addChild(new FaceNode('Face'))
+  }
   // A model is one Geometry + one Material, and the renderer draws in material batches, so every part of a model
   // must share its material for the whole asset to batch as one. In the model editor the edited model's material
   // therefore wins: the dropped part adopts it.
@@ -66,24 +115,29 @@ export function placeModelAsset(ctx: PlaceModelContext, asset: ModelAsset, paren
  * editor-owned helper.
  */
 export function materialDropTarget(node: Node | null | undefined, triangle: number | undefined): { node: ModelNode; submesh: number } | null {
-  if (!(node instanceof ModelNode) || node.isEditorOwned || isWithinTemplateInstance(node)) return null
+  if (!(node instanceof ModelNode) || node.isEditorOwned || isLockedInCopy(node)) return null
   const model = node.model
   if (!model) return null
   // A skinned model is picked by its bounds, with no triangle: its first slot.
   return { node, submesh: triangle !== undefined && model instanceof Model ? model.submeshOfTriangle(triangle) : 0 }
 }
 
-/** Link `asset` to the submesh a drop hit. False, and said in the log, when the node cannot take it. */
-export function applyDroppedMaterial(target: { node: ModelNode; submesh: number }, asset: MaterialAsset, eventEmitter: EventEmitter): boolean {
+/**
+ * Link `asset` to the submesh a drop hit, through `link` (EngineContext linkMaterialToNode: a model gets an instance of
+ * a plain material of its own). Returns what was linked, or null, said in the log, when the node cannot take it.
+ */
+export function applyDroppedMaterial(target: { node: ModelNode; submesh: number }, asset: MaterialAsset, eventEmitter: EventEmitter,
+  link: (node: ModelNode, asset: MaterialAsset, submesh: number) => MaterialAsset | null): MaterialAsset | null {
   if (!canLinkMaterial(target.node, asset)) {
     Logger.warn(`'${target.node.name}' can only take a PBR material; '${asset.name}' is not one.`, 'Studio')
-    return false
+    return null
   }
-  if (!applyMaterialAsset(target.node, asset, target.submesh)) return false
+  const linked = link(target.node, asset, target.submesh)
+  if (!linked) return null
   eventEmitter.emit('TEXTURES_CHANGED')
   eventEmitter.emit('SCENE_CHANGED')
   eventEmitter.emit('SELECT_NODE', target.node.id)
-  return true
+  return linked
 }
 
 /**

@@ -3,7 +3,7 @@
   "name": "Candle",
   "textureIds": [],
   "materialIds": [
-    "68dfe10a20a68783cb6756d99e5274de"
+    "45d837817ca9983da7f3afe29e5da4d9"
   ],
   "thumbnail": "",
   "nodeJson": {
@@ -17,7 +17,7 @@
     "variables": {
       "__materialId": {
         "type": "string",
-        "value": "68dfe10a20a68783cb6756d99e5274de",
+        "value": "45d837817ca9983da7f3afe29e5da4d9",
         "access": "public"
       }
     },

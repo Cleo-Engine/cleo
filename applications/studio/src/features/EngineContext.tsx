@@ -1,9 +1,12 @@
 import { createContext, useContext, useState, useRef, useEffect, useMemo } from "react";
+import { refreshInstancedPrototypes } from './instancedModels/instancedModelOps';
 import { EventBusContext } from "./EventBusContext";
 import { EngineHostProvider, type EngineHost } from "@cleo/app-kit/engine/EngineHost";
 import { stepViewCamera2D, stepViewCamera3D, type ViewCameraPrefs } from "@cleo/app-kit/engine/viewCamera";
 import { ensureWgslTranslator } from "@cleo/app-kit/engine/wgslTranslator";
 import { SelectionContext, type SelectionContextValue } from "./SelectionContext";
+import { actionTargets, panelSelection, selectSet, setPanelSelection, subscribePanelSelection } from "./sceneInspector/panelSelection";
+import { clearSelectionHistory, recordSelection } from "./sceneInspector/selectionHistory";
 import { PlaybackContext, type PlaybackContextValue } from "./PlaybackContext";
 import {
   DebugVisibilityContext, type DebugVisibilityContextValue,
@@ -18,14 +21,16 @@ import { useStableActions } from "@cleo/app-kit/utils/useStableActions";
 import { describeChange, logDirtyMark, logDirtyClear, logDirtySkip } from "../utils/dirtyDebug";
 import { isEditorOwnedChange } from "../utils/editorOwned";
 import { ensureTranslatorFor, prepareSceneShaders, engineShaderProgress, ensureScenePrograms, sceneProgramSource, type CountedShaders, type SpawnableSource, type EffectSource } from "../utils/sceneShaders";
-import { resetScriptModules, addScriptModuleSources, nextFrame, ForceFieldNode, setMovieRender, engineEventBus, parseRuntimeScene, setSaveStore, resetSaveSession, beginSaveSessionFrom, particleCopiesOf, precompileTemplateScripts, effectsNamedIn } from "cleo";
-import type { SaveDocument } from "cleo";
+import { setUITheme, setUIStrings, setUIHostLocale, resetScriptModules, addScriptModuleSources, nextFrame, ForceFieldNode, setMovieRender, engineEventBus, parseRuntimeScene, setSaveStore, resetSaveSession, beginSaveSessionFrom, particleCopiesOf, precompileTemplateScripts, effectsNamedIn } from "cleo";
+import type { SaveDocument, AnimationStateMachine } from "cleo";
 import { playSaveStore, type PlaySavesConfig } from "./saves/playSaves";
 import { dimensionLookPatch, overlayDimensionOf } from "../utils/sceneDimension";
-import { CleoEngine, Scene, InputSystem, DEFAULT_INPUT_MAP, parseInputMap, cloneInputMap, Model, Geometry, Material, CustomMaterial, TerrainMaterial, FOLIAGE_STARTER, Terrain, allTerrainFoliageRules, Node, ModelNode, CameraNode, AnimatedModel, TextureManager, AudioManager, Logger, Loader, buildBoneMapping, mappingReport, retargetAnimation, describeRetarget, setGameHost, registerTemplates, registerAssetTable, disposeModelSubtree, foliageRuleKey, assetGraph, assetKey, markEditorOwned, isEditorOwnedName, LandscapeNode } from "cleo";
-import type { SceneChange, TerrainFoliageRule, InputMap, LoadProgressListener, RenderSettings } from "cleo";
+import { bringAutoloads, clearAutoloads, CleoEngine, Scene, InputSystem, DEFAULT_INPUT_MAP, parseInputMap, cloneInputMap, Model, Geometry, Material, TerrainMaterial, FOLIAGE_STARTER, Terrain, allTerrainFoliageRules, Node, ModelNode, CameraNode, AnimatedModel, TextureManager, AudioManager, Logger, Loader, buildBoneMapping, mappingReport, retargetAnimation, describeRetarget, setGameHost, registerTemplates, registerAssetTable, disposeModelSubtree, foliageRuleKey, assetGraph, assetKey, markEditorOwned, isEditorOwnedName, LandscapeNode, UIRootNode, isUINodeType } from "cleo";
+import type { SceneChange, TerrainFoliageRule, InputMap, LoadProgressListener, RenderSettings, AudioProjectSettings } from "cleo";
+import { defaultAudioProjectSettings, surfaceLibrary, faceLibrary, FaceNode, RENDER_2D_DEFAULTS, RENDER_3D_DEFAULTS } from "cleo";
+import { useAudioSettings } from "./hooks/useAudioSettings";
 import EventEmitter from "@cleo/app-kit/utils/eventEmitter";
-import { createEmptyScene, ensureEditorCamera, editorViewCamera } from './demoScene/createEmptyScene';
+import { createEmptyScene, createEmpty2DScene, ensureEditorCamera, editorViewCamera } from './demoScene/createEmptyScene';
 import { createMaterialPreviewScene } from './demoScene/createMaterialPreviewScene';
 import { previewSphereGeometry, PREVIEW_TERRAIN_RADIUS, PREVIEW_TERRAIN_SIZE, REFERENCE_LANDSCAPE }
   from './demoScene/previewFraming';
@@ -35,22 +40,29 @@ import {
   updateTerrainPreviewMapping, terrainPreviewSphere, elevationLegend,
   type PreviewShape, type TerrainPreview,
 } from './demoScene/previewShapes';
-import { createAnimationEditorScene } from './demoScene/createAnimationEditorScene';
+import { createCharacterPreviewScene } from './demoScene/createAnimationEditorScene';
 import { createAssetEditScene, yieldPreviewLight } from './demoScene/createAssetEditScene';
 import { parseByType, regenerateIds, stripDebug } from "../utils/nodeSubtree";
 import { cryptoRandomId } from "../utils/ids";
 import { Template, buildTemplateFromNode, instantiateTemplate, TEMPLATE_ID_VAR, templateInstanceRootOf, isWithinTemplateInstance } from "../utils/templates";
 import { cascadeFrom, cloneJson, createVariant, flattenVariant, materializeVariant, rebaseVariant, revertInDiff, saveVariant, variantFromContent, type TemplateDiff } from "../utils/templateVariants";
-import { clearOverride, clearPropOverride, writeOverrides, pathOf, nodeAtPath, OVERRIDES_VAR } from "../utils/templateOverrides";
-import { MaterialAsset, buildMaterialAsset, carryMaterialAssetFields, applyMaterialAsset, getMaterialIdOf, getMaterialIdsOf, getNodeMaterial, unlinkToFallback, unlinkMaterialAt, materialSlotsReferencing, resolveMaterialRefs, serializedVar, MATERIAL_ID_VAR, MATERIAL_IDS_VAR } from "../utils/materials";
+import { writeOverrides, OVERRIDES_VAR } from "../utils/templateOverrides";
+import { shaderGraphLayoutOf } from "./shaderGraph/layoutRegistry";
+import { attachScreenMaterialPreview, type ScreenPreview } from "./demoScene/screenMaterialPreview";
+import { MaterialAsset, buildMaterialAsset, materialAssetName, carryMaterialAssetFields, applyMaterialAsset, getMaterialIdOf, getMaterialIdsOf, getNodeMaterial, unlinkToFallback, unlinkMaterialAt, materialSlotsReferencing, resolveMaterialRefs, serializedVar, canLinkMaterial, takesMaterialInstances, MATERIAL_ID_VAR, MATERIAL_IDS_VAR } from "../utils/materials";
+import { captureCopyMaterials, replayCopyMaterials, markOwnSlot, clearOwnSlot, copyRootFor, relinkLodLevels } from "../utils/copyMaterials";
+import { migrateLibraries, migrateSceneMaterialLinks, relinkCreatorCopies } from "../utils/materialMigration";
+import { buildInstanceAsset, flattenInstance, instanceName, instancesOf, isMaterialInstance, plainJson, rematerialize, resolveMaterialWrite, sameValue, saveInstance, type MaterialInstanceOwner } from "../utils/materialInstances";
 import { getScreenMaterialIds, applyScreenMaterials } from "../utils/screenMaterials";
-import { TerrainMaterialAsset, buildTerrainMaterialAsset, parseTerrainMaterialAsset, applyTerrainMaterialToLayer, collectTerrainMaterialTextureIds, syncSlotMaterialInTerrain, withSyncedSlotMaterial } from "../utils/terrainMaterials";
+import { TerrainMaterialAsset, buildTerrainMaterialAsset, parseTerrainMaterialAsset, applyTerrainMaterialToLayer, collectTerrainMaterialTextureIds, syncSlotMaterialInTerrain, withSyncedSlotMaterial, syncLandscapeMaterialLayers } from "../utils/terrainMaterials";
 import { buildFoliageRuleFromModelAsset } from "../utils/foliageRules";
 import { runtimeReactionSets, reactionsUsePose } from '../utils/reactionSets';
-import { ModelAsset, ModelLodDef, MODEL_ID_VAR, buildModelAsset, instantiateModelAsset, separateSubModels, mergeSubModels, groupSubModels, recenterIfOffOrigin, rescaleLodDistances, nodeJsonHasSkinnedModel, lodLevelJson, nodeJsonHasModel, modelIdOf, refreshModelClips, assetWithClipAdded, assetWithClipRenamed, assetWithClipRemoved, assetWithClipRootMotion, assetWithBoneNames, assetWithIkRig, assetWithSockets, assetWithRagdollProfile, assetWithReactionSets, flattenModelAsset, skinnedModelJsonOf, skinnedModelJsonsOf, assetWithoutEmbeddedClips, modelAssetHasLodBehavior, modelInstanceShape, applyModelTransformDelta, readModelBaseTrs, modelNodeOf, LOD_CULL_MARGIN, DEFAULT_IMPOSTOR_DISTANCE, buildPartAsset, submeshNodeJson, uniqueModelName, lodLevelMaterialLinks, withLevelLinks, type ModelPart } from "../utils/models";
+import { ModelAsset, ModelLodDef, MODEL_ID_VAR, buildModelAsset, instantiateModelAsset, separateSubModels, mergeSubModels, groupSubModels, recenterIfOffOrigin, centerOnOrigin, rescaleLodDistances, nodeJsonHasSkinnedModel, lodLevelJson, nodeJsonHasModel, modelIdOf, refreshModelClips, assetWithClipAdded, assetWithClipRenamed, assetWithClipRemoved, assetWithClipRootMotion, assetWithBoneNames, assetWithIkRig, assetWithSockets, assetWithRagdollProfile, assetWithReactionSets, assetWithCorrectives, flattenModelAsset, skinnedModelJsonOf, skinnedModelJsonsOf, assetWithoutEmbeddedClips, modelAssetHasLodBehavior, modelInstanceShape, applyModelTransformDelta, readModelBaseTrs, modelNodeOf, LOD_CULL_MARGIN, DEFAULT_IMPOSTOR_DISTANCE, buildPartsAsset, uniqueModelName, lodLevelMaterialLinks, withLevelLinks, type ModelPart } from "../utils/models";
+import { assetMorphDefaults, defaultsFor } from "./morphs/morphRows";
+import { applyFaceLinks, assetWithFaceLink, curvesAsControls, importedFaceLink, migrateOldFaces } from "./face/faceAssets";
 import { downscaleTextures, levelTextureIds, maskTextureIds } from "../utils/lodTextures";
 import { detachForeignChildren, reattachForeignChildren } from "../utils/foreignChildren";
-import { ScriptAsset, ScriptBaseType, SCRIPT_ID_VAR, buildScriptAsset, applyScriptAsset, unlinkScript, getScriptIdOf, defaultScriptClass, defaultScriptModule, seedScriptFields, scriptKindOf, scriptKindOfAsset, SCRIPT_REFLECT_VERSION } from "../utils/scripts";
+import { ScriptAsset, ScriptBaseType, BASE_CLASS, SCRIPT_ID_VAR, buildScriptAsset, applyScriptAsset, unlinkScript, getScriptIdOf, defaultScriptClass, defaultScriptModule, seedScriptFields, scriptKindOf, scriptKindOfAsset, SCRIPT_REFLECT_VERSION } from "../utils/scripts";
 import { buildScriptGraphCtx, deriveBaseType, resolveScriptVariables, dependentsOf } from "../utils/scriptGraph";
 import { pushExternalSource } from "./scriptWorkspace/externalSourceStore";
 import { AnimationAsset, buildAnimationAsset, storeSkin, findEquivalentAnimation, withAnimationRef, withoutAnimationRef, extractEmbeddedClips } from "../utils/animationAssets";
@@ -61,9 +73,16 @@ import { TilesetAsset, reembedTilesets, detachTileset, normalizeTilesetAsset } f
 import { AiBrainAsset, AiBrainKind, buildAiBrainAsset, reembedBrains, detachBrain } from "../utils/aiBrains";
 import { ParticleSystemAsset, buildParticleSystemAsset, reembedParticleSystems, detachParticleSystem } from "../utils/particleSystems";
 import { SequenceAsset, buildSequenceAsset, detachSequence, reembedSequences } from "../utils/sequenceAssets";
+import type { SurfaceAsset } from "../utils/surfaces";
+import { facesAsTextureUsers, readFaceAsset, runtimeFaces, type FaceAsset } from "../utils/faces";
+import { detachMusic, type MusicAsset } from "../utils/musicAssets";
+import { detachDialogue, type DialogueAsset } from "../utils/dialogueAssets";
+import { detachSpriteAnim, readSpriteAnimAsset, type SpriteAnimAsset } from "../utils/spriteAnimAssets";
+import { rebaseLinkedLandscapes, type LandscapeGeometryAsset } from "../utils/landscapeGeometry";
 import { applySequenceWorkingCopies, applySequenceWorkingCopiesToJson } from "./sequencer/workingCopies";
 import { buildMultiSceneGameData } from "./publish/buildMultiSceneGameData";
-import { isWindowPlayActive } from "./playWindow/windowPlay";
+import { isWindowPlayActive, windowPlay } from "./playWindow/windowPlay";
+import { applyScriptChanges, type ChangedScript } from "./playWindow/scriptReload";
 import { sequenceKeyingActive } from "./sequencer/previewRegistry";
 import type { AnimControllerAsset } from "../utils/animationControllers";
 import { instantiateController, reembedMachine, reembedPoses, pickControllerForRig, machineIsEmpty, buildControllerAsset } from "../utils/animationControllers";
@@ -76,14 +95,22 @@ import type { ImageAsset } from "../utils/images";
 import type { AudioSourceAsset } from "../utils/audioSources";
 import type { SoundSampleAsset } from "../utils/soundSamples";
 import { toTextureConfig, carryTextureAssetFields } from "../utils/textureAssets";
-import { placeAssetsIn } from "../utils/vfsPlacements";
+import { childFolderNames, folderOfAsset, landingFolder, normalizeFolder, placeAssetsIn, relocateAssets, uniqueChildFolder } from "../utils/vfsPlacements";
+import { removeModelParts } from "../utils/modelParts";
+import { buildPartIndex } from "./models/partIndex";
+import { defaultPartName, extractRefusal, hoverToShow, nodeSelectionFor, partLabel, perPartPlan, pruneParts, rendererParts, reselectAfterRebuild, resolveExternalSelect, savePlan } from "./models/partSelection";
+import { adoptParts, getPartState, isApplyingParts, prunePartStates, setPartHover, subscribePartState } from "./models/partStore";
+import { importLayout, SHARED_FOLDER, TEXTURES_FOLDER, type ImportLayout } from "../utils/importLayout";
+import { baseOf, joinPath } from "../utils/vfs";
+import { folderSegment } from "./assetSources/ingestFolders";
+import { copyBaseName } from "./assets/duplicatePlan";
 import type { TextureAsset } from "../utils/textureAssets";
 import { groupImportFiles } from "../utils/importGrouping";
 import {
-  normalizeRootScale, meshBoundsRadius, combineBounds, awaitSubtreeTexturesReady, captureMaterialSphere,
+  normalizeRootScale, meshBoundsRadius, awaitSubtreeTexturesReady, captureMaterialSphere,
   renderModelAssetThumbnail,
   setThumbnailDirtySuppressor, bakeModelImpostor, impostorTextureId, IMPOSTOR_SIZE } from "../utils/modelThumbnails";
-import { parseBundleToRoot, type UnresolvedTexture } from "../utils/modelImport";
+import { NoMeshError, parseBundleToRoot, type UnresolvedTexture } from "../utils/modelImport";
 import { isValidGrouping, compactGroups, type PartInfo } from "../utils/submeshGroups";
 import { readModelLibrary, writeModelLibrary } from "../utils/modelStore";
 import { generateLodLevel, hasSkinnedPart, subtreeTriangles } from "../utils/lodGenerate";
@@ -98,6 +125,12 @@ import { buildGameData } from "./publish/buildGameData";
 import { spawnableSubtrees, unplacedTemplates } from "./publish/spawnables";
 import { applyGameData, extractNodeState, ProjectPrefs } from "../utils/projectStorage";
 import { migrateScenePhysics, migrateTemplatePhysics } from "../utils/physicsMigration";
+import { expandStoredScene, storedSceneHasLinks, unpackStoredCopies, type StoredSceneLibs } from "../utils/storedScenes";
+import { compactSceneJson } from "../utils/templateInstances";
+import { CopyBases } from "../utils/templateBase";
+import { rebuildCopies } from "../utils/copyCapture";
+import { copyIdsDerived, setEditableChildren, EDITABLE_CHILDREN_VAR } from "../utils/copyEditing";
+import { disposeCopyReferences, revertField, revertName, revertProp } from "../utils/copyReference";
 import { migrateLegacyUI } from "../utils/uiMigration";
 import {
   ProjectMeta, SceneMeta, SceneRefs, SceneAssetData, loadProjectMeta, saveProjectMeta, loadSceneData, saveSceneData,
@@ -105,7 +138,7 @@ import {
 } from "../utils/sceneStorage";
 import { resyncScene, reinstantiate, applyModelRigData, keepOwnMaterials } from "../utils/sceneResync";
 import { migrateSceneSprites } from "../utils/spriteMigration";
-import { captureAnimationState, restoreAnimationState } from "../utils/placedAnimation";
+import { captureAnimationState, captureFaceHeld, restoreAnimationState, restoreFaceHeld } from "../utils/placedAnimation";
 import { buildAssetHashes, hashAsset, AssetLibs, ASSET_HASH_VERSION } from "../utils/assetHash";
 import {
   collectReferencedMaterialIds, collectReferencedModelIds, collectReferencedTemplateIds,
@@ -113,17 +146,26 @@ import {
   collectReferencedTilesetIds,
   collectReferencedAiBrainIds,
   collectReferencedAnimationFieldIds, collectReferencedSoundIds, collectReferencedAudioIds,
-  collectReferencedAnimationIds, buildSceneRefs, collectReferencedParticleSystemIds, collectReferencedPoseAssetIds,
+  collectReferencedAnimationIds, buildSceneRefs, collectReferencedParticleSystemIds, collectReferencedPoseAssetIds, collectReferencedLandscapeGeometryIds,
 } from "../utils/references";
 import { CreatorSync } from "./creator/creatorSync";
+import { CREATOR_READ_ONLY_SAVE, isCreatorLinked } from "./creator/creatorPins";
+import { toast } from "@cleo/app-kit/feedback/toastStore";
 import { impostorBillboardOf, withFoliageRulePatched } from "../utils/foliageRules";
 import { stackMaterials } from "../utils/terrainAccess";
 import { idbGet, idbSet } from "@cleo/app-kit/utils/idb";
 import { EDITOR_CAMERA_MAP } from "@cleo/app-kit/engine/viewCameraMap";
 import { KEYS, libKey, inputMapKey, projectSettingsKey } from "../utils/storageKeys";
-import { ProjectSettings, DEFAULT_PROJECT_SETTINGS, parseProjectSettings, applyEngineRuntime, applyCollisionLayers, physicsBackendOverride, resolveGameName } from "./options/projectSettings";
+import { ProjectSettings, DEFAULT_PROJECT_SETTINGS, parseProjectSettings, applyEngineRuntime, applyCollisionLayers, physicsBackendOverride, resolveGameName, twoDOf } from "./options/projectSettings";
+import { apply2DGrid, reset2DGrid, sceneArtPpu, view2DContext } from "./viewport/view2D";
+import { cursorZoomContext } from "./viewport/zoomPick";
+import StudioMaterialEditorHost from "./materials/StudioMaterialEditorHost";
+import { getTilemapBrush } from "./tilemap/tilemapBrushStore";
+import { frameAll } from "./viewport/frameNode";
+import { inferTemplateDimension } from "../utils/templateDimension";
 import { getEditorPrefs, editorPrefsStore } from "./options/editorPrefs";
 import { setGizmoSnapSteps } from "@cleo/app-kit/gizmo/gizmoDrag";
+import { setGizmoFineFactor } from "@cleo/app-kit/gizmo/gizmoKeys";
 import { openScriptExternally } from "./options/scriptOpener";
 import { requestScriptReveal, setScriptLineOpener } from "./nodeInspector/scriptEditor/scriptReveal";
 import { clearRuntimeErrors } from "./nodeInspector/scriptEditor/runtimeErrors";
@@ -152,6 +194,11 @@ import { useTilesetEditor } from './hooks/useTilesetEditor';
 import { useAiBrainEditor } from './hooks/useAiBrainEditor';
 import { useParticleSystemEditor } from './hooks/useParticleSystemEditor';
 import { useSequenceEditor } from './hooks/useSequenceEditor';
+import { useSurfaceEditor } from './hooks/useSurfaceEditor';
+import { useFaceEditor } from './hooks/useFaceEditor';
+import { useMusicEditor } from './hooks/useMusicEditor';
+import { useDialogueEditor } from './hooks/useDialogueEditor';
+import { useSpriteAnimEditor } from './hooks/useSpriteAnimEditor';
 import { useTextureEditor } from './hooks/useTextureEditor';
 import { useSoundEditor } from './hooks/useSoundEditor';
 import { useAnimationFieldEditor } from './hooks/useAnimationFieldEditor';
@@ -161,14 +208,15 @@ import { getShellBridge } from '@cleo/app-kit/platform/desktopShell';
 import { confirmDiscard, setSaveInFlight, setUnsavedWork, unloadGuardSuppressed } from './unloadGuard';
 import {
   EDITOR_CLEAR_COLOR, LEGACY_CLEAR_COLOR, tabMetersExposure, TAB_RUNS_POST_PROCESSING, SCENE_TAB_ID,
-  KIND_LABEL, TAB_EDITOR_MODE, MODE_SHOWS_SCENE_HELPERS,
+  KIND_LABEL, MODE_SHOWS_SCENE_HELPERS, editorModeOf, templateModeFor, rigViewFor,
 } from './engineContextTypes';
 import type {
   PendingModelImportView, ModelImportDecision, ModelImportOptions, ModelImportResult, PendingAnimationImportView, PendingRigPickView,
-  AnimationImportDecision, EditorMode, GizmoMode, GizmoSpace,
-  SavingState, TabKind, ModelEditSession, EditorTab, TerrainBrushState, TilemapBrushState,
+  AnimationImportDecision, EditorMode, GizmoMode, GizmoSpace, TemplateMode, RigView,
+  SavingState, TabKind, ModelEditSession, EditorTab, TerrainBrushState, PartRecorder, SaveModelPartsOptions,
 } from './engineContextTypes';
 import { currentOrNoop } from './loading/bootLoad';
+import { hostForScriptOpen, shownSceneKey, shownTabOf } from './scriptHost';
 import { beginLoad, currentLoad, subscribeLoad, yieldToPaint, type LoadHandle } from '@cleo/app-kit/feedback/loadingStore';
 
 // The types, constant tables and standalone helpers this file used to declare inline now live in sibling
@@ -181,7 +229,7 @@ export type {
   PendingModelImportView, ModelImportDecision, ModelImportOptions, ModelImportResult, RetargetBoneOption, PendingAnimationImportView,
   PendingRigPickView, AnimationImportDecision, ShapeDescription,
   EditorMode, GizmoMode, GizmoSpace, SavingState, TabKind, ModelEditSession, EditorTab,
-  TerrainBrushState, TilemapTool, TilemapBrushState,
+  TerrainBrushState,
 } from './engineContextTypes';
 
 const EngineContext = createContext<{
@@ -212,6 +260,12 @@ const EngineContext = createContext<{
    */
   audioPreloaded: boolean;
   editorMode: EditorMode;
+  /**
+   * A template tab is the active tab, in either of its modes (Scene, whose `editorMode` is `'template'`, or UI,
+   * whose is `'ui'`). What a template tab does differently from the scene tab keys on this, not on the mode.
+   */
+  editingTemplate: boolean;
+  /** The scene tab's sub-mode; in a template tab, its Scene (`'scene'`/`'template'`) or UI (`'ui'`) mode. */
   setEditorMode: (mode: EditorMode) => void;
   gizmoMode: GizmoMode;
   setGizmoMode: (mode: GizmoMode) => void;
@@ -248,10 +302,14 @@ const EngineContext = createContext<{
   /** ParticleEditorProvider hands its save back here, so Ctrl+S and Save All can reach a particle tab by id. */
   registerParticleSystemApply: (reg: { tabId: string; apply: () => void } | null) => void;
   /** Open (or focus) a rig's edit tab. */
-  enterRigEditor: (rigId?: string, adoptTabId?: string) => void;
+  enterRigEditor: (rigId?: string, adoptTabId?: string, view?: RigView) => void;
   /** Open an animation controller asset for editing. */
   openAnimController: (id: string) => void;
-  createAnimatorForRig: (rigId: string, name?: string) => string | null;
+  /**
+   * A new shared Animator on skeleton `rigId`: empty, or `from` a template's machine and the blend spaces it plays
+   * (added to the library first). Opened in the workspace unless `open` is false. Returns the asset.
+   */
+  createAnimatorForRig: (rigId: string, name?: string, from?: { machine: AnimationStateMachine; fields?: AnimationFieldAsset[] }, open?: boolean) => AnimControllerAsset | null;
   /** Show a different character on the open rig tab. */
   setRigPreviewModel: (tabId: string, modelId: string) => void;
   /** Which character the open rig tab is previewing. */
@@ -261,7 +319,7 @@ const EngineContext = createContext<{
   modelsOnRig: (rigId: string) => ModelAsset[];
   editingRigId: string | null;
   /** Open (or focus) a `.anim` asset's Clip Player tab. */
-  enterClipEditor: (animationId?: string, adoptTabId?: string, rigId?: string | null) => void;
+  enterClipEditor: (animationId?: string, adoptTabId?: string, rigId?: string | null, clipName?: string) => void;
   /** Show a different character on the open clip tab. */
   setClipPreviewModel: (tabId: string, modelId: string) => void;
   /** Which character the open clip tab is previewing. */
@@ -286,6 +344,25 @@ const EngineContext = createContext<{
   /** A brand-new FOLIAGE material (Material.Foliage) in a material tab. */
   enterFoliageMaterialEditor: () => void;
   createMaterialForNode: (node: Node, submesh?: number) => void;
+  /**
+   * A new instance of the material `parentId` (utils/materialInstances.ts), added to the library beside its parent
+   * (or in /Material Instances when the parent is in Poly Haven or Creator). Null for a missing parent or one that is
+   * itself an instance.
+   */
+  createMaterialInstance: (parent: string | MaterialAsset, opts?: { owner?: MaterialInstanceOwner; overrides?: Record<string, unknown>; id?: string; folder?: string; name?: string }) => MaterialAsset | null;
+  /** Link a material to a node's slot: a model gets an instance of a plain material of its own; see linkMaterialToNode. */
+  linkMaterialToNode: (node: Node, asset: string | MaterialAsset, submesh?: number) => MaterialAsset | null;
+  /** Give a node's slot an instance of its own: a copy of the instance it wears, or a first one of its plain material. */
+  newMaterialInstanceForSlot: (node: Node, submesh?: number) => MaterialAsset | null;
+  /** The inline instance editor: store what the slot's live material changes of its parent; the records before and after. */
+  commitMaterialInstanceEdit: (node: Node, submesh: number, material: Material) => { before: MaterialAsset; after: MaterialAsset } | null;
+  /** Put a material record back (an inline instance edit undone) and push it everywhere. */
+  restoreMaterialAsset: (asset: MaterialAsset) => void;
+  /** A material tab's working lock list (a parent's), and setting it (marks the tab unsaved). */
+  getMaterialTabLocks: (tabId: string) => string[] | null;
+  setMaterialTabLocks: (tabId: string, keys: string[]) => void;
+  /** The parent an instance tab measures its overrides against. */
+  getMaterialTabParent: (tabId: string) => any;
   editingMaterialName: string | null;
   setActiveMaterialName: (name: string) => void;
   enterTerrainMaterialEditor: (terrainMaterialId?: string) => void;
@@ -314,7 +391,6 @@ const EngineContext = createContext<{
   stateMachineSourceScene: Scene | null; // scene the source node lives in (for Variable parameter pickers)
   commitAnimationStateMachine: (sm: any) => void;
   terrainBrush: React.MutableRefObject<TerrainBrushState>;
-  tilemapBrush: React.MutableRefObject<TilemapBrushState>;
   scripts: Map<string, string>;
   startPlay: () => void;
   /** Play without control: physics, AI and scripts run, viewed through the Studio camera. */
@@ -348,6 +424,12 @@ const EngineContext = createContext<{
    */
   inputMap: InputMap;
   setInputMap: React.Dispatch<React.SetStateAction<InputMap>>;
+  /**
+   * The project's audio settings (ProjectSettings/audio.json): the mixer and the spatial budget. Project-wide like
+   * the input map, persisted under its own key, and pushed into the running AudioManager on every edit.
+   */
+  audioSettings: AudioProjectSettings;
+  setAudioSettings: React.Dispatch<React.SetStateAction<AudioProjectSettings>>;
   /** Engine runtime + publish-window options (Options ▸ Engine / Project). Applied live; published in `config`. */
   projectSettings: ProjectSettings;
   /** The project's stored settings have been read (until then `projectSettings` is the defaults). */
@@ -400,6 +482,10 @@ const EngineContext = createContext<{
    */
   /** Forget a placed copy's override (a script field, its name, `prop` an exposed property, or `all`) and rebuild it. */
   revertTemplateOverride: (node: Node, field?: string, all?: boolean, prop?: string) => void;
+  /** Every asset library as it is now (what a resync, or a placed copy's reference, is built from). */
+  assetLibs: () => AssetLibs;
+  /** Switch a placed copy's Editable Children on or off (copyEditing.ts). */
+  setCopyEditableChildren: (root: Node, on: boolean) => Promise<void>;
   /**
    * Put an edited template into the library: its variants follow, and every placed copy of them all is rebuilt
    * (a template tab open on one is left alone). `editingTabId` is a tab whose scene already shows it. Returns the
@@ -520,6 +606,98 @@ const EngineContext = createContext<{
   extractSequenceFromNode: (node: SequenceNode, name?: string) => SequenceAsset;
   /** SequenceEditorProvider hands its saver back here, so Ctrl+S and Save All can reach any Sequencer tab. */
   registerSequenceApply: (reg: { save: (tabId: string) => boolean } | null) => void;
+  // Sound surfaces (`.surface`: what a footstep on a material and a hit against it sound like; named by id)
+  surfaces: SurfaceAsset[];
+  addSurface: (s: SurfaceAsset) => void;
+  /** Drops the library entry, clears what names it in every live scene (the default plays there) and closes its tabs. */
+  removeSurface: (id: string) => void;
+  updateSurface: (id: string, s: SurfaceAsset) => void;
+  /** The surface the active tab edits, or null when the active tab is not a surface tab. */
+  editingSurfaceId: string | null;
+  /** Open (or focus) a surface's tab, minting a new one (named `name`) when called with no id. Returns the asset. */
+  enterSurfaceEditor: (id?: string, adoptTabId?: string, name?: string) => SurfaceAsset | undefined;
+  /** Persist an edited surface. */
+  saveSurface: (asset: SurfaceAsset) => void;
+  /** SurfaceEditorProvider hands its Apply back here, so Ctrl+S and Save All reach a surface tab. */
+  registerSurfaceApply: (reg: { tabId: string; apply: () => void } | null) => void;
+  // Faces (`.face`: how one kind of head makes the face controls; named by id by Face nodes, models and skeletons)
+  faces: FaceAsset[];
+  addFace: (f: FaceAsset) => void;
+  /** Drops the library entry, clears what names it in every live scene (Automatic takes over there) and closes its tabs. */
+  removeFace: (id: string) => void;
+  updateFace: (id: string, f: FaceAsset) => void;
+  /** The face the active tab edits, or null when the active tab is not a face tab. */
+  editingFaceId: string | null;
+  /** Open (or focus) a face's tab, minting a new one (named `name`) when called with no id. Returns the asset. */
+  enterFaceEditor: (id?: string, adoptTabId?: string, name?: string) => FaceAsset | undefined;
+  /** Persist an edited face (the game's face library follows). */
+  saveFace: (asset: FaceAsset) => void;
+  /** Try the open face tab's face on another model. */
+  setFacePreviewModel: (tabId: string, modelId: string) => void;
+  /** The model a face tab tries its face on, if any. */
+  facePreviewModelId: (tabId: string) => string | undefined;
+  /** FaceEditorProvider hands its Apply back here, so Ctrl+S and Save All reach a face tab. */
+  registerFaceApply: (reg: { tabId: string; apply: () => void } | null) => void;
+  // Music (`.music`: adaptive music, embedded into Music nodes like a sequence into Sequence nodes)
+  musicAssets: MusicAsset[];
+  addMusicAsset: (m: MusicAsset) => void;
+  /** Drops the library entry, unlinks every Music node in every live scene (they keep their copy) and closes its tabs. */
+  removeMusicAsset: (id: string) => void;
+  updateMusicAsset: (id: string, m: MusicAsset) => void;
+  /** The music the active tab edits, or null when the active tab is not a music tab. */
+  editingMusicId: string | null;
+  /** Open (or focus) a piece of music's tab, minting a new one (named `name`) when called with no id. Returns the asset. */
+  enterMusicEditor: (id?: string, adoptTabId?: string, name?: string) => MusicAsset | undefined;
+  /** Persist edited music and push it into every Music node in every live scene that links it. */
+  saveMusicAsset: (asset: MusicAsset) => void;
+  /** Copy library music onto a node and record the link, or pass null to unlink keeping the copy. */
+  linkMusicAssetToNode: (node: import('cleo').MusicNode, id: string | null) => void;
+  /** MusicEditorProvider hands its Apply back here, so Ctrl+S and Save All reach a music tab. */
+  registerMusicApply: (reg: { tabId: string; apply: () => void } | null) => void;
+  // Dialogue (`.dialogue`: lines with speakers, captions and voices, embedded into Dialogue nodes like a piece of music)
+  dialogueAssets: DialogueAsset[];
+  addDialogueAsset: (d: DialogueAsset) => void;
+  /** Drops the library entry, unlinks every Dialogue node in every live scene (they keep their copy) and closes its tabs. */
+  removeDialogueAsset: (id: string) => void;
+  updateDialogueAsset: (id: string, d: DialogueAsset) => void;
+  /** The dialogue the active tab edits, or null when the active tab is not a dialogue tab. */
+  editingDialogueId: string | null;
+  /** Open (or focus) a dialogue's tab, minting a new one (named `name`) when called with no id. Returns the asset. */
+  enterDialogueEditor: (id?: string, adoptTabId?: string, name?: string) => DialogueAsset | undefined;
+  /** Persist an edited dialogue and push it into every Dialogue node in every live scene that links it. */
+  saveDialogueAsset: (asset: DialogueAsset) => void;
+  /** Copy a library dialogue onto a node and record the link, or pass null to unlink keeping the copy. */
+  linkDialogueAssetToNode: (node: import('cleo').DialogueNode, id: string | null) => void;
+  /** DialogueEditorProvider hands its Apply back here, so Ctrl+S and Save All reach a dialogue tab. */
+  registerDialogueApply: (reg: { tabId: string; apply: () => void } | null) => void;
+  // Sprite animations (`.spriteanim`: a 2D character's clips and the machine picking them, embedded into Animated Sprites)
+  spriteAnimAssets: SpriteAnimAsset[];
+  addSpriteAnimAsset: (a: SpriteAnimAsset) => void;
+  /** Drops the library entry, unlinks every sprite in every live scene (they keep their copy) and closes its tabs. */
+  removeSpriteAnimAsset: (id: string) => void;
+  updateSpriteAnimAsset: (id: string, a: SpriteAnimAsset) => void;
+  /** The sprite animation the active tab edits, or null when the active tab is not a sprite animation tab. */
+  editingSpriteAnimId: string | null;
+  /**
+   * Open (or focus) a sprite animation's tab, minting a new one (named `name`, on `init`'s tileset or made from its
+   * set) when called with no id. Returns the asset.
+   */
+  enterSpriteAnimEditor: (id?: string, adoptTabId?: string, name?: string,
+                          init?: Partial<Pick<SpriteAnimAsset, 'tilesetId' | 'set'>>) => SpriteAnimAsset | undefined;
+  /** Persist an edited sprite animation and push it into every sprite and library template that links it. */
+  saveSpriteAnimAsset: (asset: SpriteAnimAsset) => void;
+  /** Copy a library sprite animation onto a sprite and record the link, or pass null to unlink keeping the copy. */
+  linkSpriteAnimAssetToNode: (node: import('cleo').AnimatedSpriteNode, id: string | null) => void;
+  /** SpriteAnimProvider hands its Apply back here, so Ctrl+S and Save All reach a sprite animation tab. */
+  registerSpriteAnimApply: (reg: { tabId: string; apply: () => void } | null) => void;
+  // Landscape Geometry (`.landscape`: a landscape's shape, which scenes' landscapes link and keep their own edits on)
+  landscapeGeometries: LandscapeGeometryAsset[];
+  addLandscapeGeometry: (g: LandscapeGeometryAsset) => void;
+  updateLandscapeGeometry: (id: string, g: LandscapeGeometryAsset) => void;
+  /** Drops the library entry; every landscape following it keeps its shape and stops following. */
+  removeLandscapeGeometry: (id: string) => void;
+  /** Add or replace a geometry and rebase every live landscape that follows it (its own edits kept on top). */
+  commitLandscapeGeometry: (g: LandscapeGeometryAsset) => void;
   // Animation controller assets (a shared state machine: parameters, layers, slots)
   animControllers: AnimControllerAsset[];
   addAnimController: (c: AnimControllerAsset) => void;
@@ -559,7 +737,8 @@ const EngineContext = createContext<{
   /** Save a tileset asset and push it into every tilemap that embedded a copy. */
   saveTileset: (asset: TilesetAsset) => void;
   /** Open a script asset in its dedicated Script editor tab (creates a new 'node' script when no id is given). */
-  enterScriptEditor: (scriptId?: string) => void;
+  /** `mint`: the asset `scriptId` names, when it was added this same tick (the library has not taken it in yet). */
+  enterScriptEditor: (scriptId?: string, adoptTabId?: string, mint?: ScriptAsset) => void;
   /** Save the active Script tab's buffered source to its asset and clear the tab's dirty flag. */
   /** Buffer a Script tab's working source and mark the tab dirty (called by the tab editor on each edit). */
   setScriptTabSource: (tabId: string, scriptId: string, source: string) => void;
@@ -587,17 +766,21 @@ const EngineContext = createContext<{
   adoptRigController: (modelId: string, onlyRoot?: Node | null) => number;
   /** Rename a clip inside a shared `.anim` asset, or toggle its root motion. */
   /** Write one clip of a `.anim` in the library and re-resolve it everywhere it plays. */
-  editSharedClip: (animationId: string, clipName: string, patch: Partial<Pick<StoredClip, 'name' | 'rootMotion' | 'events' | 'edits' | 'footLocks'>>) => void;
+  editSharedClip: (animationId: string, clipName: string, patch: Partial<Pick<StoredClip, 'name' | 'rootMotion' | 'events' | 'edits' | 'footLocks' | 'curves'>>) => void;
   modelSession: ModelEditSession | null;
   /** Node id of the active LOD level's root in the model tab scene (viewport drop parent), or null. */
   modelEditTargetId: string | null;
   setActiveModelName: (name: string) => void;
   /**
-   * Save one part of the open model (a mesh node, or one material sub-mesh of a merged one) as a new model
-   * asset. `'extract'` also removes it from the open model; Save then writes the source as usual. Returns
-   * the new asset's id, or null.
+   * Save parts of the open model (mesh nodes, or material sub-meshes of a merged one) as new model assets: one
+   * model of them all (named `name`, else after the parts), or one per part (`perPart`). Each lands beside the
+   * model it came from. `extract` also takes them out of the open model, as one undo step when `record` runs it
+   * in the tab's history; Save then writes the source as usual. `open` opens the (first) new model. Returns the
+   * new asset ids, or null when nothing was saved.
    */
-  saveModelPart: (part: ModelPart, mode: 'copy' | 'extract') => Promise<string | null>;
+  saveModelParts: (parts: ModelPart[], opts?: SaveModelPartsOptions) => Promise<string[] | null>;
+  /** Take parts out of the open model (the model tab's Delete), as one undo step when `record` runs it. */
+  deleteModelParts: (parts: ModelPart[], record?: PartRecorder) => Promise<boolean>;
   /** Add an existing mesh asset as the next LOD level (levels are references, not copies). */
   addModelLodFromAsset: (modelId: string) => void;
   /** Decimate the open model into LOD levels; see generateModelLods. */
@@ -637,11 +820,12 @@ const EngineContext = createContext<{
   mainDirty: boolean;
   /** Open a scene asset in the Main tab (prompts Save/Discard/Cancel when the current scene is dirty). */
   openScene: (sceneId: string) => Promise<boolean>;
-  createScene: (name?: string) => Promise<string>;
+  /** A new empty scene asset, 2D or 3D (the project's default dimension when not given). Not opened; its id. */
+  createScene: (name?: string, dimension?: '2D' | '3D') => Promise<string>;
   renameScene: (sceneId: string, name: string) => void;
   /** Returns null on success, or a human-readable reason the scene cannot be deleted. */
   deleteScene: (sceneId: string) => Promise<string | null>;
-  duplicateScene: (sceneId: string) => Promise<string | null>;
+  duplicateScene: (sceneId: string, opts?: { folder?: string }) => Promise<string | null>;
   setMainScene: (sceneId: string) => void;
   /**
    * What the open scene IS: 2D is authored with tilemaps, 3D with landscapes. Persisted on SceneMeta and
@@ -686,6 +870,7 @@ const EngineContext = createContext<{
     texturesPreloaded: false,
     audioPreloaded: false,
     editorMode: 'scene',
+    editingTemplate: false,
     setEditorMode: () => {},
     gizmoMode: 'position',
     setGizmoMode: () => {},
@@ -734,6 +919,14 @@ const EngineContext = createContext<{
     enterMaterialEditor: () => {},
     enterFoliageMaterialEditor: () => {},
     createMaterialForNode: () => {},
+    createMaterialInstance: () => null,
+    linkMaterialToNode: () => null,
+    newMaterialInstanceForSlot: () => null,
+    commitMaterialInstanceEdit: () => null,
+    restoreMaterialAsset: () => {},
+    getMaterialTabLocks: () => null,
+    setMaterialTabLocks: () => {},
+    getMaterialTabParent: () => undefined,
     editingMaterialName: null,
     setActiveMaterialName: () => {},
     enterTerrainMaterialEditor: () => {},
@@ -753,7 +946,6 @@ const EngineContext = createContext<{
     stateMachineSourceScene: null,
     commitAnimationStateMachine: () => {},
     terrainBrush: { current: { activeLandscapeId: null } },
-    tilemapBrush: { current: { tool: 'brush', activeTilemapId: null, activeLayer: 0, stamp: { w: 1, h: 1, tiles: [0] }, orient: { flipX: false, flipY: false, rot90: false }, variantSetId: null, terrainId: null } },
     scripts: new Map(),
     startPlay: () => {},
     startSimulate: () => {},
@@ -765,6 +957,8 @@ const EngineContext = createContext<{
     templates: [],
     inputMap: DEFAULT_INPUT_MAP,
     setInputMap: () => {},
+    audioSettings: defaultAudioProjectSettings(),
+    setAudioSettings: () => {},
     projectSettings: DEFAULT_PROJECT_SETTINGS,
     projectSettingsReady: false,
     setProjectSettings: () => {},
@@ -793,6 +987,8 @@ const EngineContext = createContext<{
     scriptPaths: new Map(),
     createScriptModule: () => {},
     revertTemplateOverride: () => {},
+    assetLibs: () => ({ materials: [], models: [], templates: [], terrainMaterials: [], scripts: [], tilesets: [], aiBrains: [] }),
+    setCopyEditableChildren: async () => {},
     commitTemplate: () => [],
     adoptExternalScriptSource: () => ({ replacedUnsaved: false }),
     renameScriptAsset: () => {},
@@ -860,6 +1056,56 @@ const EngineContext = createContext<{
     linkSequenceToNode: () => {},
     extractSequenceFromNode: () => buildSequenceAsset(),
     registerSequenceApply: () => {},
+    surfaces: [],
+    addSurface: () => {},
+    removeSurface: () => {},
+    updateSurface: () => {},
+    editingSurfaceId: null,
+    enterSurfaceEditor: () => undefined,
+    saveSurface: () => {},
+    registerSurfaceApply: () => {},
+    faces: [],
+    addFace: () => {},
+    removeFace: () => {},
+    updateFace: () => {},
+    editingFaceId: null,
+    enterFaceEditor: () => undefined,
+    saveFace: () => {},
+    setFacePreviewModel: () => {},
+    facePreviewModelId: () => undefined,
+    registerFaceApply: () => {},
+    musicAssets: [],
+    addMusicAsset: () => {},
+    removeMusicAsset: () => {},
+    updateMusicAsset: () => {},
+    editingMusicId: null,
+    enterMusicEditor: () => undefined,
+    saveMusicAsset: () => {},
+    linkMusicAssetToNode: () => {},
+    registerMusicApply: () => {},
+    dialogueAssets: [],
+    addDialogueAsset: () => {},
+    removeDialogueAsset: () => {},
+    updateDialogueAsset: () => {},
+    editingDialogueId: null,
+    enterDialogueEditor: () => undefined,
+    saveDialogueAsset: () => {},
+    linkDialogueAssetToNode: () => {},
+    registerDialogueApply: () => {},
+    spriteAnimAssets: [],
+    addSpriteAnimAsset: () => {},
+    removeSpriteAnimAsset: () => {},
+    updateSpriteAnimAsset: () => {},
+    editingSpriteAnimId: null,
+    enterSpriteAnimEditor: () => undefined,
+    saveSpriteAnimAsset: () => {},
+    linkSpriteAnimAssetToNode: () => {},
+    registerSpriteAnimApply: () => {},
+    landscapeGeometries: [],
+    addLandscapeGeometry: () => {},
+    updateLandscapeGeometry: () => {},
+    removeLandscapeGeometry: () => {},
+    commitLandscapeGeometry: () => {},
     animControllers: [],
     addAnimController: () => {},
     removeAnimController: () => {},
@@ -904,7 +1150,8 @@ const EngineContext = createContext<{
     modelSession: null,
     modelEditTargetId: null,
     setActiveModelName: () => {},
-    saveModelPart: async () => null,
+    saveModelParts: async () => null,
+    deleteModelParts: async () => false,
     addModelLodFromAsset: () => {},
     generateModelLods: async () => {},
     removeModelLod: () => {},
@@ -962,14 +1209,31 @@ export const useCleoEngine = () => {
 function createEditorScene(): Scene {
   const scene = new Scene();
   scene.spawnRulesEnabled = false;
+  // Nothing is moved by the 2D physics while it is authored, whatever the editor's switches say for a frame.
+  scene.physics2DEnabled = false;
   return scene;
 }
+
+/**
+ * Whether a middle-button drag turns the view rather than panning it: in Landscape mode, where the left button
+ * paints, so the view can be turned without leaving the brush. Kept in step with the mode by EngineProvider.
+ */
+let middleDragLooks = false;
 
 /** Studio's camera preferences, as the shared view camera reads them. Read per frame, so a change applies at once. */
 export function viewCameraPrefs(): ViewCameraPrefs {
   const prefs = getEditorPrefs();
-  return { flySpeed: prefs.cameraFlySpeed, lookSensitivity: prefs.cameraLookSensitivity };
+  return {
+    flySpeed: prefs.cameraFlySpeed, lookSensitivity: prefs.cameraLookSensitivity, boost: prefs.cameraBoost,
+    middleLooks: middleDragLooks, cursorZoom: prefs.cameraCursorZoom,
+  };
 }
+
+/**
+ * Asset tabs that own no scene: their working copy is edited in a provider of their own, which marks the tab unsaved
+ * itself, and the engine shows the open scene behind them (they have no tab runtime).
+ */
+const SCENELESS_ASSET_TABS: ReadonlySet<TabKind> = new Set<TabKind>(['music', 'dialogue', 'surface', 'soundSample'])
 
 export function EngineProvider(props: { children: React.ReactNode }) {
   const instanceRef = useRef<CleoEngine | null>(null);
@@ -1052,7 +1316,15 @@ export function EngineProvider(props: { children: React.ReactNode }) {
    */
   const commitTab = (tab: EditorTab, adoptTabId?: string) => {
     if (adoptTabId) {
-      setTabs(prev => prev.map(t => (t.id === adoptTabId ? { ...tab, id: adoptTabId } : t)));
+      // A template tab rebuilt in place (restored, reloaded) stays in the mode it was in, and a rig tab in its view
+      // (the workspace's Overview or its Skeleton part).
+      setTabs(prev => prev.map(t => (t.id === adoptTabId
+        ? {
+          ...tab, id: adoptTabId,
+          ...(tab.kind === 'template' && t.templateMode ? { templateMode: t.templateMode } : {}),
+          ...(tab.kind === 'rig' && t.rigView ? { rigView: t.rigView } : {}),
+        }
+        : t)));
       return;
     }
     setTabs(prev => [...prev, tab]);
@@ -1087,11 +1359,20 @@ export function EngineProvider(props: { children: React.ReactNode }) {
   // be the main scene OR a template tab's scene) so authored state machines are written back correctly.
   // `ownLighting`: a template tab whose content brings its own sun (an Environment), lit by it instead of the
   // preview rig — it meters exposure like a scene (tabMetersExposure).
-  const tabRuntimeRef = useRef<Map<string, { scene: Scene; rootId: string; sourceScene?: Scene; sourceNodeId?: string; sourceTabId?: string; tm?: TerrainMaterial; helperTerrain?: Terrain; baseAtOpen?: Template; editNode?: ModelNode; previewSphere?: ModelNode; previewModelId?: string; skinnedId?: string; ownLighting?: boolean }>>(new Map());
+  const tabRuntimeRef = useRef<Map<string, { scene: Scene; rootId: string; sourceScene?: Scene; sourceNodeId?: string; sourceTabId?: string; tm?: TerrainMaterial; helperTerrain?: Terrain; baseAtOpen?: Template; parentMaterialAtOpen?: any; lockedKeys?: string[]; editNode?: ModelNode; previewSphere?: ModelNode; previewModelId?: string; skinnedId?: string; ownLighting?: boolean; dimension?: '2D' | '3D'; framed2D?: boolean; screenPreview?: ScreenPreview }>>(new Map());
   const activeTabIdRef = useRef<string>(SCENE_TAB_ID);
   const activeTabKindRef = useRef<TabKind>('scene');
-  /** The tab kind `applyActiveTab` last put the engine behind (unlike activeTabKindRef, which follows state). */
-  const appliedTabKindRef = useRef<TabKind | null>(null);
+  /**
+   * Which document `applyActiveTab` last put the engine behind (scriptHost.ts shownSceneKey): the open scene's
+   * key, or a tab's whose session scene it is. Unlike activeTabKindRef, which follows state.
+   */
+  const appliedSceneKeyRef = useRef<string | null>(null);
+  // Each tab's selection (its primary and the whole set), kept while Studio is open: going back to a tab selects
+  // what was selected there. Written as a tab is left (applyActiveTab), read as it is shown again.
+  const tabSelectionsRef = useRef(new Map<string, { primary: string | null; ids: string[] }>());
+  const appliedTabIdRef = useRef<string | null>(null);
+  /** Whether a tab's session scene is built (a restored tab is not until it is first shown). */
+  const hasRuntime = (tabId: string) => tabRuntimeRef.current.has(tabId);
   const dirtyArmedRef = useRef(false); // suppress false-dirty from the helper reconciler right after open
   // Propagation (the sync*Instances family) edits live scenes and so emits SCENE_CHANGED, which mark()
   // would blame on the ACTIVE tab. Hold this while propagating.
@@ -1130,6 +1411,9 @@ export function EngineProvider(props: { children: React.ReactNode }) {
   // tab always shows the scene identified by openSceneId — its blob lives at 'cleo_scene:<id>'.
   const projectMetaRef = useRef<ProjectMeta | null>(null);
   const [sceneList, setSceneList] = useState<SceneMeta[]>([]);
+  // For the handlers that name a scene outside a render (the material-instance migration names its instances by it).
+  const sceneListRef = useRef(sceneList);
+  sceneListRef.current = sceneList;
   const [mainSceneId, setMainSceneIdState] = useState<string>('');
   const [openSceneId, setOpenSceneIdState] = useState<string>('');
   const openSceneIdRef = useRef<string>('');
@@ -1142,12 +1426,6 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     CleoEngine.authoringMode = isSceneReady && !isPlayMode;
   }, [isPlayMode, isSceneReady]);
   const terrainBrush = useRef<TerrainBrushState>({ activeLandscapeId: null });
-  const tilemapBrush = useRef<TilemapBrushState>({
-    tool: 'brush', activeTilemapId: null, activeLayer: 0,
-    stamp: { w: 1, h: 1, tiles: [0] },
-    orient: { flipX: false, flipY: false, rot90: false },
-    variantSetId: null, terrainId: null,
-  });
   const isGizmoDraggingRef = useRef(false);
   /** Cancels the Play-mode Escape subscription. Null while not playing. */
   const escapeSubRef = useRef<(() => void) | null>(null);
@@ -1213,6 +1491,9 @@ export function EngineProvider(props: { children: React.ReactNode }) {
   }, []);
   usePersistedLibrary(inputMapKey(), inputMap, inputMapLoadedRef);
 
+  // ----- The project's audio settings (the mixer) ----------------------------------------------
+  const { audioSettings, setAudioSettings } = useAudioSettings();
+
   // ----- Project settings (engine runtime, publish window) ---------------------------------------
   // Same lifecycle as the input map: project-wide, its own key, persisted on change.
   const [projectSettings, setProjectSettings] = useState<ProjectSettings>(() => parseProjectSettings(null));
@@ -1231,9 +1512,13 @@ export function EngineProvider(props: { children: React.ReactNode }) {
   usePersistedLibrary(projectSettingsKey(), projectSettings, projectSettingsLoadedRef);
   const projectSettingsRef = useRef(projectSettings);
   projectSettingsRef.current = projectSettings;
-  // Gizmo snap steps follow Options ▸ Studio ▸ Viewport.
+  // Gizmo snap steps and the fine drag's speed follow Options ▸ Studio ▸ Viewport.
   useEffect(() => {
-    const sync = () => { const p = getEditorPrefs(); setGizmoSnapSteps({ translate: p.snapTranslate, rotateDeg: p.snapRotateDeg, scale: p.snapScale }); };
+    const sync = () => {
+      const p = getEditorPrefs();
+      setGizmoSnapSteps({ translate: p.snapTranslate, rotateDeg: p.snapRotateDeg, scale: p.snapScale });
+      setGizmoFineFactor(p.gizmoFineFactor);
+    };
     sync();
     return editorPrefsStore.subscribe(sync);
   }, []);
@@ -1255,6 +1540,21 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     const engine = instanceRef.current;
     if (engine) applyCollisionLayers(engine as any, projectSettings.collisionLayers);
   }, [projectSettings.collisionLayers]);
+  // And the UI theme (Options ▸ Project ▸ UI theme): every styled element redraws with it, in Studio and in Play.
+  useEffect(() => { setUITheme(projectSettings.uiTheme ?? null); }, [projectSettings.uiTheme]);
+  // And the string tables (Options ▸ Project ▸ Text), shown in UI mode's preview language, which Play starts in too.
+  useEffect(() => {
+    setUIStrings(projectSettings.strings ?? null);
+    let shown = '';
+    const sync = () => {
+      const locale = getEditorPrefs().uiLocale;
+      if (locale === shown) return;
+      shown = locale;
+      setUIHostLocale(locale);
+    };
+    sync();
+    return editorPrefsStore.subscribe(sync);
+  }, [projectSettings.strings]);
 
   // Push edits straight into the running system, so Play picks up a rebind with no rebuild — and
   // install Studio's own camera map as an OVERLAY, which is never serialized into a build.
@@ -1283,7 +1583,29 @@ export function EngineProvider(props: { children: React.ReactNode }) {
   }, [inputMap]);
 
   const addTemplate = (t: Template) => setTemplates(prev => [...prev, t]);
+
+  /**
+   * A deleted template's copies in the scenes that are not open, unpacked as the open scene's are: a scene keeps a
+   * copy as its link to the template (templateInstances.ts), which the template's deletion would leave empty, so
+   * each is rebuilt whole from the template while it still has it, then unlinked, and the scene stored again.
+   */
+  const unpackDeletedTemplateCopies = async (template: Template) => {
+    const meta = projectMetaRef.current;
+    if (!meta) return;
+    const materials = materialsRef.current;
+    for (const entry of meta.scenes) {
+      if (entry.id === openSceneIdRef.current) continue;
+      const data = await loadSceneData(entry.id).catch(() => null);
+      const count = unpackStoredCopies(data, template, materials);
+      if (!count || !data) continue;
+      await saveSceneData(entry.id, data);
+      Logger.info(`Unpacked ${count} cop${count === 1 ? 'y' : 'ies'} of "${template.name}" in "${entry.name}"`, 'Studio');
+    }
+  };
+
   const removeTemplate = (id: string) => {
+    const deleted = templatesRef.current.find(t => t.id === id);
+    if (deleted) void unpackDeletedTemplateCopies(deleted).catch(e => Logger.error(`Failed to unpack the copies of "${deleted.name}": ${e}`, 'Studio'));
     // Unlink any placed instances so they become normal, fully-editable nodes. Removing the marker
     // re-renders the provider, so the node inspector's read-only gate re-evaluates to editable.
     const scene = editorSceneRef.current;
@@ -1316,7 +1638,11 @@ export function EngineProvider(props: { children: React.ReactNode }) {
   const addMaterial = (m: MaterialAsset) => setMaterials(prev => [...prev, m]);
   // A save rebuilds the record from the live material (buildMaterialAsset), which knows nothing of what it was
   // downloaded from: carry that over (carryMaterialAssetFields).
-  const updateMaterial = (id: string, m: MaterialAsset) => setMaterials(prev => prev.map(x => x.id === id ? carryMaterialAssetFields(m, x) : x));
+  // A writer that rebuilt the record knows nothing of instances either: an instance stays one, and what it wrote
+  // becomes overrides of its parent (resolveMaterialWrite).
+  const updateMaterial = (id: string, m: MaterialAsset) => setMaterials(prev => prev.map(x => x.id === id
+    ? resolveMaterialWrite(x, carryMaterialAssetFields(m, x), pid => prev.find(p => p.id === pid))
+    : x));
 
   // Reusable terrain-material assets: a Basic/Blinn/PBR surface plus terrain blend + foliage rules,
   // persisted to IndexedDB. Terrain paint layers reference one via the layer's materialId.
@@ -1588,7 +1914,8 @@ export function EngineProvider(props: { children: React.ReactNode }) {
   const animationsRef = useRef<AnimationAsset[]>([]);
   animationsRef.current = animations;
 
-  const addAnimation = (a: AnimationAsset) => setAnimations(prev => [...prev, a]);
+  // Mirrored eagerly, so a caller can link it to a rig or open it in the same tick (a Face tab's New face clip).
+  const addAnimation = (a: AnimationAsset) => { animationsRef.current = [...animationsRef.current, a]; setAnimations(prev => [...prev, a]); };
   const updateAnimation = (id: string, a: AnimationAsset) =>
     setAnimations(prev => prev.map(x => x.id === id ? a : x));
   const removeAnimation = (id: string) => {
@@ -1868,6 +2195,220 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     for (const open of tabsRef.current.filter(t => t.kind === 'sequence' && t.sequenceId === id)) removeTabById(open.id);
   };
 
+  // SURFACES. Named by id, never copied: a collider, a landscape material's surfaces and water say which one they
+  // are made of, and the game resolves it through `surfaceLibrary` (kept in step below), so an edit is heard at once.
+  const [surfaces, setSurfaces] = useState<SurfaceAsset[]>([]);
+  const surfacesLoadedRef = useRef(false);
+  useEffect(() => {
+    (async () => {
+      try {
+        const list = await idbGet<SurfaceAsset[]>(libKey('surfaces'));
+        if (list && list.length) setSurfaces(prev => prev.length ? prev : list);
+      } catch (e) { console.warn('Failed to load surfaces:', e); }
+      finally { surfacesLoadedRef.current = true; }
+    })();
+  }, []);
+  usePersistedLibrary(libKey('surfaces'), surfaces, surfacesLoadedRef);
+
+  const surfacesRef = useRef<SurfaceAsset[]>([]);
+  surfacesRef.current = surfaces;
+
+  const addSurface = (s: SurfaceAsset) => setSurfaces(prev => [...prev, s]);
+  const updateSurface = (id: string, s: SurfaceAsset) => setSurfaces(prev => prev.map(x => x.id === id ? s : x));
+  const removeSurface = (id: string) => {
+    setSurfaces(prev => prev.filter(x => x.id !== id));
+    surfacesRef.current = surfacesRef.current.filter(x => x.id !== id);
+    // What named it falls back to the default surface: the links are cleared rather than left dangling.
+    let changed = false;
+    for (const scene of liveScenes()) {
+      for (const node of scene.nodes) {
+        const n = node as unknown as { surface?: string | null; soundSurface?: string | null; fallbackSurface?: string | null };
+        if (n.surface === id) { n.surface = null; changed = true; }
+        if (n.soundSurface === id) { n.soundSurface = null; changed = true; }
+        if (n.fallbackSurface === id) { n.fallbackSurface = null; changed = true; }
+      }
+    }
+    if (changed) eventEmitter.current.emit('SCENE_CHANGED');
+    for (const open of tabsRef.current.filter(t => t.kind === 'surface' && t.surfaceId === id)) removeTabById(open.id);
+  };
+
+  // MUSIC. The sequence arrangement: a Music node keeps a full copy of the music it plays, so this library is the
+  // authoring source and the copies are refreshed from it on SAVE (saveMusicAsset / reembedMusic).
+  const [musicAssets, setMusicAssets] = useState<MusicAsset[]>([]);
+  const musicAssetsLoadedRef = useRef(false);
+  useEffect(() => {
+    (async () => {
+      try {
+        const list = await idbGet<MusicAsset[]>(libKey('musicAssets'));
+        if (list && list.length) setMusicAssets(prev => prev.length ? prev : list);
+      } catch (e) { console.warn('Failed to load music:', e); }
+      finally { musicAssetsLoadedRef.current = true; }
+    })();
+  }, []);
+  usePersistedLibrary(libKey('musicAssets'), musicAssets, musicAssetsLoadedRef);
+
+  const musicAssetsRef = useRef<MusicAsset[]>([]);
+  musicAssetsRef.current = musicAssets;
+
+  const addMusicAsset = (m: MusicAsset) => setMusicAssets(prev => [...prev, m]);
+  const updateMusicAsset = (id: string, m: MusicAsset) => setMusicAssets(prev => prev.map(x => x.id === id ? m : x));
+  const removeMusicAsset = (id: string) => {
+    setMusicAssets(prev => prev.filter(x => x.id !== id));
+    musicAssetsRef.current = musicAssetsRef.current.filter(x => x.id !== id);
+    // The LINK only: every node keeps the music it copied and goes on playing it.
+    let changed = false;
+    for (const scene of liveScenes()) if (detachMusic(scene, id)) changed = true;
+    if (changed) eventEmitter.current.emit('SCENE_CHANGED');
+    for (const open of tabsRef.current.filter(t => t.kind === 'music' && t.musicId === id)) removeTabById(open.id);
+  };
+
+  // DIALOGUE. The music arrangement again: a Dialogue node keeps a copy of what it plays, refreshed on SAVE.
+  const [dialogueAssets, setDialogueAssets] = useState<DialogueAsset[]>([]);
+  const dialogueAssetsLoadedRef = useRef(false);
+  useEffect(() => {
+    (async () => {
+      try {
+        const list = await idbGet<DialogueAsset[]>(libKey('dialogueAssets'));
+        if (list && list.length) setDialogueAssets(prev => prev.length ? prev : list);
+      } catch (e) { console.warn('Failed to load dialogue:', e); }
+      finally { dialogueAssetsLoadedRef.current = true; }
+    })();
+  }, []);
+  usePersistedLibrary(libKey('dialogueAssets'), dialogueAssets, dialogueAssetsLoadedRef);
+
+  const dialogueAssetsRef = useRef<DialogueAsset[]>([]);
+  dialogueAssetsRef.current = dialogueAssets;
+
+  const addDialogueAsset = (d: DialogueAsset) => setDialogueAssets(prev => [...prev, d]);
+  const updateDialogueAsset = (id: string, d: DialogueAsset) => setDialogueAssets(prev => prev.map(x => x.id === id ? d : x));
+  const removeDialogueAsset = (id: string) => {
+    setDialogueAssets(prev => prev.filter(x => x.id !== id));
+    dialogueAssetsRef.current = dialogueAssetsRef.current.filter(x => x.id !== id);
+    let changed = false;
+    for (const scene of liveScenes()) if (detachDialogue(scene, id)) changed = true;
+    if (changed) eventEmitter.current.emit('SCENE_CHANGED');
+    for (const open of tabsRef.current.filter(t => t.kind === 'dialogue' && t.dialogueId === id)) removeTabById(open.id);
+  };
+
+  // SPRITE ANIMATIONS. The dialogue arrangement: an Animated Sprite keeps a copy of its set, refreshed on SAVE (and
+  // into the library templates whose sprites link it, see useSpriteAnimEditor).
+  const [spriteAnimAssets, setSpriteAnimAssets] = useState<SpriteAnimAsset[]>([]);
+  const spriteAnimAssetsLoadedRef = useRef(false);
+  useEffect(() => {
+    (async () => {
+      try {
+        const list = await idbGet<SpriteAnimAsset[]>(libKey('spriteAnimAssets'));
+        const read = (list ?? []).map(readSpriteAnimAsset).filter((a): a is SpriteAnimAsset => !!a);
+        if (read.length) setSpriteAnimAssets(prev => prev.length ? prev : read);
+      } catch (e) { console.warn('Failed to load sprite animations:', e); }
+      finally { spriteAnimAssetsLoadedRef.current = true; }
+    })();
+  }, []);
+  usePersistedLibrary(libKey('spriteAnimAssets'), spriteAnimAssets, spriteAnimAssetsLoadedRef);
+
+  const spriteAnimAssetsRef = useRef<SpriteAnimAsset[]>([]);
+  spriteAnimAssetsRef.current = spriteAnimAssets;
+
+  const addSpriteAnimAsset = (a: SpriteAnimAsset) => setSpriteAnimAssets(prev => [...prev, a]);
+  const updateSpriteAnimAsset = (id: string, a: SpriteAnimAsset) => setSpriteAnimAssets(prev => prev.map(x => x.id === id ? a : x));
+  const removeSpriteAnimAsset = (id: string) => {
+    setSpriteAnimAssets(prev => prev.filter(x => x.id !== id));
+    spriteAnimAssetsRef.current = spriteAnimAssetsRef.current.filter(x => x.id !== id);
+    let changed = false;
+    for (const scene of liveScenes()) if (detachSpriteAnim(scene, id)) changed = true;
+    if (changed) eventEmitter.current.emit('SCENE_CHANGED');
+    for (const open of tabsRef.current.filter(t => t.kind === 'spriteAnim' && t.spriteAnimId === id)) removeTabById(open.id);
+  };
+
+  // FACES. Named by id, never copied, like surfaces: a Face node names the one it uses, a placed model links the one its
+  // morphs follow and a skeleton names its default, and the game resolves them through `faceLibrary` (kept in step
+  // below), so a saved edit shows at once.
+  const [faces, setFaces] = useState<FaceAsset[]>([]);
+  const facesLoadedRef = useRef(false);
+  useEffect(() => {
+    (async () => {
+      try {
+        const list = await idbGet<unknown[]>(libKey('faces'));
+        const read = (list ?? []).map(readFaceAsset).filter((f): f is FaceAsset => !!f);
+        if (read.length) setFaces(prev => prev.length ? prev : read);
+      } catch (e) { console.warn('Failed to load faces:', e); }
+      finally { facesLoadedRef.current = true; }
+    })();
+  }, []);
+  usePersistedLibrary(libKey('faces'), faces, facesLoadedRef);
+
+  const facesRef = useRef<FaceAsset[]>([]);
+  facesRef.current = faces;
+
+  // The ref too, at once: what adds a face often opens it, or links a model to it, before the state lands.
+  const addFace = (f: FaceAsset) => { facesRef.current = [...facesRef.current, f]; setFaces(prev => [...prev, f]); };
+  const updateFace = (id: string, f: FaceAsset) => setFaces(prev => prev.map(x => x.id === id ? f : x));
+  const removeFace = (id: string) => {
+    setFaces(prev => prev.filter(x => x.id !== id));
+    facesRef.current = facesRef.current.filter(x => x.id !== id);
+    // What named it falls back to Automatic: the links in the live scenes are cleared rather than left dangling.
+    let changed = false;
+    for (const scene of liveScenes()) {
+      for (const node of scene.nodes) {
+        if (node.faceAsset === id) { node.faceAsset = null; changed = true; }
+        if (node instanceof FaceNode && node.asset === id) { node.asset = null; changed = true; }
+      }
+    }
+    if (changed) eventEmitter.current.emit('SCENE_CHANGED');
+    for (const open of tabsRef.current.filter(t => t.kind === 'face' && t.faceId === id)) removeTabById(open.id);
+  };
+
+  // LANDSCAPE GEOMETRY. A landscape's shape as an asset: a scene's landscape LINKS one (terrain.geometryLink) and keeps
+  // its own sculpting and paint as a difference, so a new revision -- the World Creator publishing again -- is taken
+  // in with those edits on top (utils/landscapeGeometry.ts). Few and large: the whole list is one key.
+  const [landscapeGeometries, setLandscapeGeometries] = useState<LandscapeGeometryAsset[]>([]);
+  const landscapeGeometriesLoadedRef = useRef(false);
+  useEffect(() => {
+    (async () => {
+      try {
+        const list = await idbGet<LandscapeGeometryAsset[]>(libKey('landscapeGeometries'));
+        if (list && list.length) setLandscapeGeometries(prev => prev.length ? prev : list);
+      } catch (e) { console.warn('Failed to load landscape geometry:', e); }
+      finally { landscapeGeometriesLoadedRef.current = true; }
+    })();
+  }, []);
+  usePersistedLibrary(libKey('landscapeGeometries'), landscapeGeometries, landscapeGeometriesLoadedRef);
+
+  const landscapeGeometriesRef = useRef<LandscapeGeometryAsset[]>([]);
+  landscapeGeometriesRef.current = landscapeGeometries;
+
+  const addLandscapeGeometry = (g: LandscapeGeometryAsset) => {
+    landscapeGeometriesRef.current = [...landscapeGeometriesRef.current, g];
+    setLandscapeGeometries(prev => [...prev, g]);
+  };
+  const updateLandscapeGeometry = (id: string, g: LandscapeGeometryAsset) => {
+    landscapeGeometriesRef.current = landscapeGeometriesRef.current.map(x => x.id === id ? g : x);
+    setLandscapeGeometries(prev => prev.map(x => x.id === id ? g : x));
+  };
+  /** Every live landscape following one of these geometries, brought up to its revision; true when any moved. */
+  const rebaseLiveLandscapes = (): boolean => {
+    let changed = false;
+    withoutDirty(() => {
+      for (const node of rebaseLinkedLandscapes(liveScenes(), landscapeGeometriesRef.current)) {
+        changed = true;
+        eventEmitter.current.emit('TERRAIN_EDITED', node.id);
+      }
+    });
+    if (changed) eventEmitter.current.emit('SCENE_CHANGED');
+    return changed;
+  };
+  const commitLandscapeGeometry = (g: LandscapeGeometryAsset) => {
+    if (landscapeGeometriesRef.current.some(x => x.id === g.id)) updateLandscapeGeometry(g.id, g);
+    else addLandscapeGeometry(g);
+    rebaseLiveLandscapes();
+  };
+  const removeLandscapeGeometry = (id: string) => {
+    landscapeGeometriesRef.current = landscapeGeometriesRef.current.filter(x => x.id !== id);
+    setLandscapeGeometries(prev => prev.filter(x => x.id !== id));
+    // A landscape whose geometry is gone keeps its shape and stops following it.
+    rebaseLiveLandscapes();
+  };
+
   // Animation controllers, bone masks and pose assets: plain JSON records, persisted like the brains. A
   // ModelNode embeds a resolved copy of what it uses (controllerId / maskId / poseRef record the source),
   // so deleting a library entry leaves every character playing what it already copied.
@@ -2050,6 +2591,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     const scene = new Scene();
     scene.animationsEnabled = false;
     scene.spawnRulesEnabled = false;
+    scene.physics2DEnabled = false;
     // Editor-owned for the same reason the node path's holder is: this tab saves the controller, never
     // the preview.
     const holder = markEditorOwned(new Node(`${asset.name} (preview)`));
@@ -2062,8 +2604,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
       dirtyArmedRef.current = wasArmed;
       return;
     }
-    const bounds = combineBounds(skinned);
-    createAnimationEditorScene(scene, bounds.center, bounds.radius, { silently: withoutDirty });
+    createCharacterPreviewScene(scene, skinned, { silently: withoutDirty });
     scene.start();
     withoutDirty(() => skinned.animator!.setStateMachine(instantiateController(asset, machineLibs())));
     skinned.animator.showBindPose();
@@ -2074,15 +2615,22 @@ export function EngineProvider(props: { children: React.ReactNode }) {
   };
 
   /** A new, empty Animator for a skeleton, opened straight away. Returns its id. */
-  const createAnimatorForRig = (rigId: string, name?: string): string | null => {
+  const createAnimatorForRig = (
+    rigId: string, name?: string, from?: { machine: AnimationStateMachine; fields?: AnimationFieldAsset[] }, open = true,
+  ): AnimControllerAsset | null => {
     const rig = rigsRef.current.find(r => r.id === rigId);
     if (!rig) { Logger.error('Skeleton not found', 'Studio'); return null; }
-    const asset = buildControllerAsset(name ?? `${rig.name} Animator`, null, rigId);
+    // The blend spaces the machine plays go in first, so the machine's fieldIds resolve when it opens.
+    for (const f of from?.fields ?? []) {
+      animationFieldsRef.current = [...animationFieldsRef.current, f];
+      addAnimationField(f);
+    }
+    const asset = buildControllerAsset(name ?? `${rig.name} Animator`, from?.machine ?? null, rigId);
     // Mirrored eagerly: openAnimController reads the ref, which is a render mirror.
     animControllersRef.current = [...animControllersRef.current, asset];
     addAnimController(asset);
-    openAnimController(asset.id);
-    return asset.id;
+    if (open) openAnimController(asset.id);
+    return asset;
   };
 
   // The two halves of the image/texture split. An ImageAsset is metadata over the bytes that already live
@@ -2197,7 +2745,8 @@ export function EngineProvider(props: { children: React.ReactNode }) {
   };
 
   const createScriptForNode = (node: Node, name?: string): ScriptAsset | null => {
-    const baseType = node.nodeType as ScriptBaseType;
+    // A node type no script base names (a new engine node, say) gets a Node script, which attaches anywhere.
+    const baseType: ScriptBaseType = node.nodeType in BASE_CLASS ? node.nodeType as ScriptBaseType : 'node';
     const assetName = name?.trim() || `${node.name} Script`;
     const asset = buildScriptAsset(assetName, baseType, defaultScriptClass(assetName, baseType));
     addScriptAsset(asset);
@@ -2242,7 +2791,9 @@ export function EngineProvider(props: { children: React.ReactNode }) {
       // Only ever UPGRADE from 'node' (attaches anywhere): an explicit base type the user chose stays.
       const derived = deriveBaseType(src, path, ctx);
       const baseType = asset.baseType === 'node' && derived !== 'node' ? derived : asset.baseType;
-      const next = buildScriptAsset(asset.name, baseType, src, asset.id, resolveScriptVariables(src, path, ctx));
+      const built = buildScriptAsset(asset.name, baseType, src, asset.id, resolveScriptVariables(src, path, ctx));
+      // A prefab's stamp says which prefab installed it (features/prefabs): a save keeps it.
+      const next = asset.prefab ? { ...built, prefab: asset.prefab } : built;
       library = library.map(a => a.id === asset.id ? next : a);
       return next;
     };
@@ -2251,6 +2802,15 @@ export function EngineProvider(props: { children: React.ReactNode }) {
       .map(dep => rebuild(dep, dep.source));
     const changed = new Map([next, ...dependents].map(a => [a.id, a]));
     setScriptAssets(prev => prev.map(x => changed.get(x.id) ?? x));
+    // Hot reload: a game running, in Studio or in a window, takes the new version at once (playWindow/scriptReload.ts).
+    if (existing.source !== source && ((startedRef.current && playSceneRef.current) || isWindowPlayActive())) {
+      const pathOf = buildScriptGraphCtx(scriptPathsRef.current, library).pathOf;
+      const reloads: ChangedScript[] = [next, ...dependents].map(a => ({
+        assetId: a.id, path: pathOf(a.id), source: a.source, kind: scriptKindOfAsset(a),
+      }));
+      if (startedRef.current && playSceneRef.current) applyScriptChanges(playSceneRef.current, reloads);
+      if (isWindowPlayActive()) windowPlay().reloadScripts(reloads);
+    }
     // Propagation only — the nodes store __scriptId and the source is fanned out at serialize time, so
     // this must not mark the scene dirty (see the note in saveMaterialTab).
     withoutDirty(() => {
@@ -2301,14 +2861,29 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     } else if (mint) created = mint;
     // Focus an already-open tab for this script instead of duplicating it. Skipped when adopting: the
     // restored placeholder IS a tab for this script, so this would find it, focus it and build nothing.
+    // The tab it opens from is the tree the Scene panel shows beside it (scriptHost.ts): a template's script
+    // opened from the template's tab shows the template, whose nodes then drag in.
+    const opener = tabsRef.current.find(t => t.id === activeTabIdRef.current);
+    const host = hostForScriptOpen(opener);
     if (!adoptTabId) {
       const existing = tabs.find(t => t.kind === 'script' && t.scriptId === id);
-      if (existing) { setActiveTab(existing.id); return; }
+      if (existing) {
+        if (existing.id !== opener?.id && existing.scriptHostTabId !== host)
+          setTabs(prev => prev.map(t => (t.id === existing.id ? { ...t, scriptHostTabId: host } : t)));
+        setActiveTab(existing.id);
+        return;
+      }
     }
     const asset = created ?? scriptAssetsRef.current.find(a => a.id === id);
     const tabId = adoptTabId ?? cryptoRandomId();
-    scriptTabSourceRef.current.set(id, asset?.source ?? scriptTabSourceRef.current.get(id) ?? '');
-    commitTab({ id: tabId, kind: 'script', title: asset?.name ?? 'Script', scriptId: id }, adoptTabId);
+    // A script added this same tick (Create Script: add, then open) is not in the ref yet. Buffer nothing then,
+    // so the tab reads the asset once it renders: an empty buffer would open an empty editor, and saving it
+    // would wipe the script.
+    const source = asset?.source ?? scriptTabSourceRef.current.get(id);
+    if (source !== undefined) scriptTabSourceRef.current.set(id, source);
+    // A restored tab keeps the host it was saved with.
+    const restoredHost = adoptTabId ? tabsRef.current.find(t => t.id === adoptTabId)?.scriptHostTabId : undefined;
+    commitTab({ id: tabId, kind: 'script', title: asset?.name ?? 'Script', scriptId: id, scriptHostTabId: adoptTabId ? restoredHost ?? null : host }, adoptTabId);
   };
 
   // "Open this script at that line" for callers outside this provider — the Console's links to a script
@@ -2410,31 +2985,95 @@ export function EngineProvider(props: { children: React.ReactNode }) {
   // read. The asset explorer's path index must not prune entries before this — the arrays start empty,
   // and a pruning pass against an empty library would drop every folder assignment the user has made.
   const [assetsLoaded, setAssetsLoaded] = useState(false);
+  // Every library has been read; `assetsLoaded` follows once the material-instance migration has run over them (below).
+  const [librariesRead, setLibrariesRead] = useState(false);
   useEffect(() => {
-    if (assetsLoaded) return;
+    if (assetsLoaded || librariesRead) return;
     const flags = [templatesLoadedRef, materialsLoadedRef, terrainMaterialsLoadedRef, modelsLoadedRef, scriptAssetsLoadedRef,
       animationFieldsLoadedRef, animationsLoadedRef, rigsLoadedRef, scenesLoadedRef, imagesLoadedRef, texturesLoadedRef,
-      audioSourcesLoadedRef, soundSamplesLoadedRef, aiBrainsLoadedRef, particleSystemsLoadedRef, sequencesLoadedRef, animControllersLoadedRef,
-      boneMasksLoadedRef, poseAssetsLoadedRef];
+      audioSourcesLoadedRef, soundSamplesLoadedRef, aiBrainsLoadedRef, particleSystemsLoadedRef, sequencesLoadedRef, surfacesLoadedRef, musicAssetsLoadedRef, dialogueAssetsLoadedRef, spriteAnimAssetsLoadedRef, landscapeGeometriesLoadedRef, animControllersLoadedRef,
+      boneMasksLoadedRef, poseAssetsLoadedRef, facesLoadedRef];
     const step = bootLoadRef.current.step('libraries').start();
     const timer = window.setInterval(() => {
       const ready = flags.filter(f => f.current).length;
       step.progress(ready, flags.length);
       if (ready === flags.length) {
         step.done();
-        setAssetsLoaded(true);
+        setLibrariesRead(true);
         window.clearInterval(timer);
       }
     }, 50);
     return () => window.clearInterval(timer);
-  }, [assetsLoaded]);
+  }, [assetsLoaded, librariesRead]);
+
+  /**
+   * The library half of the material-instance migration (utils/materialMigration.ts): every model asset and template
+   * linking a plain material gets an instance of it of its own, and every instance is re-materialized from its parent
+   * (a parent changed outside Studio, by a git pull, is taken in). In the SAME commit as `assetsLoaded`, after the
+   * libraries are read and before anything that waits on it (the explorer, the reference graph, the startup resync)
+   * indexes the old records.
+   */
+  const migrateMaterialLibraries = () => {
+    const out = migrateLibraries({ materials: materialsRef.current, models: modelsRef.current, templates: templatesRef.current });
+    const differs = <T,>(a: readonly T[], b: readonly T[]) => a.length !== b.length || a.some((x, i) => x !== b[i]);
+    if (differs(out.materials, materialsRef.current)) { materialsRef.current = out.materials; setMaterials(out.materials); }
+    if (differs(out.models, modelsRef.current)) { modelsRef.current = out.models; setModels(out.models); }
+    if (differs(out.templates, templatesRef.current)) { templatesRef.current = out.templates; setTemplates(out.templates); }
+    if (out.made) Logger.info(`Made ${out.made} material instance${out.made === 1 ? '' : 's'} for ${out.relinked} model${out.relinked === 1 ? '' : 's'} `
+      + 'and templates: every model now wears an instance of its materials, so each can be changed without changing the material.', 'Studio');
+  };
+  useEffect(() => {
+    if (!librariesRead || assetsLoaded) return;
+    try { migrateMaterialLibraries(); }
+    catch (e) { Logger.error(`Material instances: the libraries were left as they were (${e})`, 'Studio'); }
+    // Faces carried by models and skeletons from before faces were assets become face assets and links.
+    try {
+      const moved = migrateOldFaces(modelsRef.current, rigsRef.current);
+      if (moved) {
+        modelsRef.current = moved.models; setModels(moved.models);
+        rigsRef.current = moved.rigs; setRigs(moved.rigs);
+        facesRef.current = [...facesRef.current, ...moved.created]; setFaces(prev => [...prev, ...moved.created]);
+        Logger.info(`Moved ${moved.created.length} face${moved.created.length === 1 ? '' : 's'} onto face assets`, 'Studio');
+      }
+    } catch (e) { Logger.error(`Faces: the libraries were left as they were (${e})`, 'Studio'); }
+    setAssetsLoaded(true);
+  }, [librariesRead, assetsLoaded]);
+
+  /**
+   * The scene half of the migration, on a scene opened in the editor and BEFORE it is resynced (the resync rebuilds
+   * placed model copies, and their own links have to be marked first). Returns how many slots it relinked.
+   */
+  /** How the scene migration and the Creator relink see a node: its model copy, and whether a template owns it. */
+  const sceneCopyContext = {
+    materialOf: (id: string) => materialsRef.current.find(m => m.id === id),
+    modelCopyOf: (node: Node) => {
+      const root = copyRootFor(node);
+      const modelId = root ? (root.getVariable(MODEL_ID_VAR) ?? root.getVariable('__meshId')) : undefined;
+      return root && typeof modelId === 'string' ? { root, modelId } : null;
+    },
+    inTemplateCopy: (node: Node) => isWithinTemplateInstance(node),
+  };
+
+  const migrateSceneMaterials = (scene: Scene, sceneId: string): number => {
+    const name = sceneListRef.current.find(m => m.id === sceneId)?.name ?? 'Scene';
+    const count = migrateSceneMaterialLinks(Array.from(scene.nodes), {
+      ...sceneCopyContext,
+      scene: { id: sceneId || 'scene', name },
+      createInstance: (parent, opts) => createMaterialInstance(parent, opts),
+    }) + relinkCreatorCopies(Array.from(scene.nodes), sceneCopyContext);
+    if (count) Logger.info(`"${name}": ${count} material link${count === 1 ? '' : 's'} now wear${count === 1 ? 's' : ''} a material instance. `
+      + 'Save the scene to keep them.', 'Studio');
+    return count;
+  };
 
   /**
    * Re-resolve the STARTUP scene's asset links, the moment `assetsLoaded` says the libraries are real.
    * setupInitialScene parses the scene blob before the libraries finish their async IndexedDB reads, and
    * resyncing against empty ones would unlink every material; the blob's hashes are stashed at parse time.
    */
-  const initialAssetHashesRef = useRef<{ hashes: Record<string, string> | undefined; version?: number } | null>(null);
+  const initialAssetHashesRef = useRef<{ hashes: Record<string, string> | undefined; version?: number; current?: ReadonlySet<string> } | null>(null);
+  // What a save compares placed copies with (templateBase.ts): kept between saves, rebuilt as the libraries change.
+  const copyBasesRef = useRef<CopyBases | null>(null);
   const initialResyncDoneRef = useRef(false);
 
   /**
@@ -2527,9 +3166,11 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     }
     initialResyncDoneRef.current = true;
     const resyncStep = bootLoadRef.current.step('resync').start();
+    // Its model links become material instances first (materialMigration.ts): the resync below rebuilds placed copies.
+    const migratedLinks = withoutDirty(() => migrateSceneMaterials(editorSceneRef.current, openSceneIdRef.current));
     // Propagation, not the user's work — resyncing must not make a freshly-opened scene look unsaved.
     withoutDirty(() => {
-      const changed = resyncScene(editorSceneRef.current, engineMaps(), libs, stashed.hashes, stashed.version);
+      const changed = resyncScene(editorSceneRef.current, engineMaps(), currentLibs(), stashed.hashes, stashed.version, stashed.current);
       resyncStep.done(changed ? 'updated' : 'up to date');
       if (changed) {
         showBindPoseForSkinnedModels(editorSceneRef.current);
@@ -2538,6 +3179,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
         eventEmitter.current.emit('SELECT_NODE', null); // a reinstantiated subtree invalidates the selection
       }
     });
+    if (migratedLinks) markTabDirty(SCENE_TAB_ID, 'material-instances');
     // Promotes inline-tileset sprites to real library assets so they can be edited. Async (it waits on
     // atlas decodes) and deliberately not awaited: an upgrade, not a precondition for showing the scene.
     void migrateSprites();
@@ -2575,6 +3217,11 @@ export function EngineProvider(props: { children: React.ReactNode }) {
         case 'aiBrain': return libs.aiBrains.some(b => b.id === id);
         case 'particleSystem': return particleSystemsRef.current.some(p => p.id === id);
         case 'sequence': return sequencesRef.current.some(q => q.id === id);
+        case 'surface': return surfacesRef.current.some(s => s.id === id);
+        case 'face': return facesRef.current.some(f => f.id === id);
+        case 'music': return musicAssetsRef.current.some(m => m.id === id);
+        case 'dialogue': return dialogueAssetsRef.current.some(d => d.id === id);
+        case 'spriteAnim': return spriteAnimAssetsRef.current.some(a => a.id === id);
         case 'texture': return texturesRef.current.some(t => t.id === id);
         case 'soundSample': return soundSamplesRef.current.some(x => x.id === id);
         case 'rig': return rigsRef.current.some(r => r.id === id);
@@ -2729,7 +3376,9 @@ export function EngineProvider(props: { children: React.ReactNode }) {
   } = usePendingDecisions();
 
   const activeTab = tabs.find(t => t.id === activeTabId) ?? tabs[0];
-  const activeRuntime = activeTab.kind !== 'scene' ? tabRuntimeRef.current.get(activeTab.id) : undefined;
+  // A script tab shows the template it was opened from, when it was (scriptHost.ts): its runtime is that tab's.
+  const shownTab = shownTabOf(activeTab, tabs, hasRuntime);
+  const activeRuntime = shownTab.kind !== 'scene' ? tabRuntimeRef.current.get(shownTab.id) : undefined;
   // The scene the inspectors/gizmo/AddNew currently edit: the game scene (Main tab) or a template/material/animation scene.
   const activeScene = activeRuntime ? activeRuntime.scene : editorSceneRef.current;
   // What the tree, the Inspector and viewport picking show: the running simulation while Simulating, the
@@ -2738,8 +3387,15 @@ export function EngineProvider(props: { children: React.ReactNode }) {
   const inspectedScene = simulatedScene ?? activeScene;
   // Single mode value, derived from the active tab kind, for `editorMode === ...` consumers. The map is
   // exhaustive over TabKind, so a new kind cannot fall through to some other mode's panels.
-  const editorMode: EditorMode = activeTab.kind === 'scene' ? mainMode : TAB_EDITOR_MODE[activeTab.kind];
-  const templateRootId = activeTab.kind === 'template' && activeRuntime ? activeRuntime.rootId : null;
+  const editorMode: EditorMode = editorModeOf(activeTab, mainMode);
+  // Landscape mode's middle button turns the view (viewCameraPrefs): its left button paints.
+  useEffect(() => {
+    middleDragLooks = editorMode === 'landscape';
+    return () => { middleDragLooks = false; };
+  }, [editorMode]);
+  const editingTemplate = activeTab.kind === 'template';
+  // Set wherever a template's tree is on screen: its own tab, and a script tab opened from it.
+  const templateRootId = shownTab.kind === 'template' && activeRuntime ? activeRuntime.rootId : null;
   const editingTemplateName = activeTab.kind === 'template' ? activeTab.title : null;
   // Inherited vs overridden is judged against the base the tab DIFFS against — its snapshot from opening.
   const editingTemplateVariant = useMemo(() => {
@@ -2783,6 +3439,11 @@ export function EngineProvider(props: { children: React.ReactNode }) {
   const editingAiBrainId = activeTab.kind === 'aiBrain' ? (activeTab.aiBrainId ?? null) : null;
   const editingParticleSystemId = activeTab.kind === 'particleSystem' ? (activeTab.particleSystemId ?? null) : null;
   const editingSequenceId = activeTab.kind === 'sequence' ? (activeTab.sequenceId ?? null) : null;
+  const editingSurfaceId = activeTab.kind === 'surface' ? (activeTab.surfaceId ?? null) : null;
+  const editingFaceId = activeTab.kind === 'face' ? (activeTab.faceId ?? null) : null;
+  const editingMusicId = activeTab.kind === 'music' ? (activeTab.musicId ?? null) : null;
+  const editingDialogueId = activeTab.kind === 'dialogue' ? (activeTab.dialogueId ?? null) : null;
+  const editingSpriteAnimId = activeTab.kind === 'spriteAnim' ? (activeTab.spriteAnimId ?? null) : null;
 
   // Non-reactive mirrors of the tab list, the mesh sessions and the asset libraries. The save + propagation
   // paths read these rather than the render-scoped state: Save All walks tabs sequentially with an await
@@ -2856,6 +3517,12 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     tilesets: tilesetsRef.current, aiBrains: aiBrainsRef.current, animations: animationsRef.current,
     particleSystems: particleSystemsRef.current,
     sequences: sequencesRef.current,
+    surfaces: surfacesRef.current,
+    faces: facesRef.current,
+    musicAssets: musicAssetsRef.current,
+    dialogueAssets: dialogueAssetsRef.current,
+    spriteAnimAssets: spriteAnimAssetsRef.current,
+    landscapeGeometries: landscapeGeometriesRef.current,
     rigs: rigsRef.current,
     animControllers: animControllersRef.current, boneMasks: boneMasksRef.current, poseAssets: poseAssetsRef.current,
     animationFields: animationFieldsRef.current,
@@ -2880,6 +3547,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     const scene = new Scene();
     scene.animationsEnabled = false; // editing scene: skinned models hold bind pose (no playback)
     scene.spawnRulesEnabled = false; // ...and a spawnOnStart=false node still shows while it is being authored
+    scene.physics2DEnabled = false; // ...and no 2D body moves under the author
     // Shared with mesh tabs: editor camera, an __editor__ viewing light (hidden from the tree — it lights
     // the template, it is not part of it) and the cubemap background + reflections. Every node it adds
     // sits at the scene root, outside the template subtree, so Save Template never serializes any of it.
@@ -2888,6 +3556,10 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     let rootId: string;
     let name: string;
     let ownLighting = false;
+    // UI mode for a UI template (a HUD, a widget), Scene mode for any other; a tab rebuilt in place keeps its own.
+    let templateMode: TemplateMode = 'scene';
+    // The view it opens in: what it holds says (a 2D body, a tilemap, a flat sprite), as a scene's own flag does.
+    let dimension: '2D' | '3D' = '3D';
     if (templateId) {
       // The ref, not the render-scoped array: hydration runs from a boot effect whose closure predates the
       // library arriving, and resolving against [] there would read as "template deleted".
@@ -2897,7 +3569,21 @@ export function EngineProvider(props: { children: React.ReactNode }) {
         dirtyArmedRef.current = wasArmed; // no tab opens, so nothing else would re-arm the one still showing
         return;
       }
-      rootId = instantiateTemplate(t, scene.root, engineMaps(), materialsRef.current);
+      // A widget (a panel, a button) lays out only under a Canvas, and its template holds none: it is opened on a
+      // screen Canvas of the tab's own. Not an __editor__ one, which would make the template editor-owned with it
+      // (hidden, never saved); outside the template's subtree, so Save Template never writes it either.
+      const rootType: string | undefined = t.nodeJson?.type;
+      if (rootType && isUINodeType(rootType)) templateMode = 'ui';
+      else dimension = inferTemplateDimension(t.nodeJson);
+      // Drawn as a 2D scene draws (the flat frame) before anything is added, as a 2D scene is parsed.
+      if (dimension === '2D') scene.dimension = '2D';
+      let parent: Node = scene.root;
+      if (rootType && rootType !== 'uiRoot' && isUINodeType(rootType)) {
+        const canvas = new UIRootNode('Preview Canvas', 'screen');
+        scene.addNode(canvas);
+        parent = canvas;
+      }
+      rootId = instantiateTemplate(t, parent, engineMaps(), materialsRef.current);
       // instantiateTemplate re-resolves __materialId but never __modelId, so refresh the clips from the
       // asset. Patched in place, not re-instantiated: a rebuild regenerates node ids, and instantiateTemplate
       // has just re-keyed template.scripts onto the ids it created.
@@ -2912,6 +3598,8 @@ export function EngineProvider(props: { children: React.ReactNode }) {
           // And what the rig authors on the skin (foot IK, sockets, ragdoll, reactions): a template made before a
           // rig edit is saved with it, as a placed copy gets it when its scene opens.
           applyModelRigData(templateRoot, modelsRef.current);
+          // Its Instanced Models' prototypes, re-flattened when their model changed since (as a scene's on open).
+          refreshInstancedPrototypes(templateRoot, { models: modelsRef.current, materials: materialsRef.current });
         });
       }
       name = t.name;
@@ -2928,9 +3616,9 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     // while the tab was open is not mistaken for this variant's own change. See saveVariant.
     const opened = templateId ? templatesRef.current.find(x => x.id === templateId) : undefined;
     const base = opened?.variant ? templatesRef.current.find(x => x.id === opened.variant!.baseTemplateId) : undefined;
-    tabRuntimeRef.current.set(tabId, { scene, rootId, baseAtOpen: base ? cloneJson(base) : undefined, ownLighting });
+    tabRuntimeRef.current.set(tabId, { scene, rootId, baseAtOpen: base ? cloneJson(base) : undefined, ownLighting, dimension });
     // the activate effect swaps the engine scene + dimension + selection
-    commitTab({ id: tabId, kind: 'template', title: name, templateId: templateId ?? null }, adoptTabId);
+    commitTab({ id: tabId, kind: 'template', title: name, templateId: templateId ?? null, templateMode }, adoptTabId);
   };
 
   /** A new variant of a template — inherits everything until edited — opened in its own tab. */
@@ -2955,59 +3643,101 @@ export function EngineProvider(props: { children: React.ReactNode }) {
 
   // Rebuild every placed instance of a template after it was edited, preserving each instance's own
   // transform. Runs across every live scene except the editing tab's own — see liveScenes.
-  const syncTemplateInstances = (templateId: string, template: Template, exceptTabId?: string) => {
-    const maps = engineMaps();
-    let count = 0;
-    let reselectId: string | null = null;
-    for (const scene of liveScenes(exceptTabId)) {
-      const instances = Array.from(scene.nodes).filter(n => n.getVariable(TEMPLATE_ID_VAR) === templateId);
-      for (const inst of instances) {
-        const wasSelected = inst.id === selectedNode;
-        // The shared rebuild: transform, spawn flag, variables, animation state and the placement's
-        // overrides (its own name and script values) all survive, exactly as on a resync.
-        const rebuilt = reinstantiate(scene, inst, maps,
-          parent => instantiateTemplate(template, parent, maps, materialsRef.current)); // re-tags __templateId
-        if (!rebuilt) continue;
-        if (wasSelected) reselectId = rebuilt.id;
-        count++;
-      }
-      // The rebuilt bodies have no pose until an animator runs, and Studio's do not tick.
-      if (count) showBindPoseForSkinnedModels(scene);
-    }
-    if (count) {
+  //
+  // With `previous` (the template as it was), each copy keeps what it changed: it is first taken down to its link
+  // against `previous` (copyCapture.ts), which is what it was built from, and rebuilt from `template` with those
+  // changes laid over it. Without it, each copy is rebuilt from `template` alone (a copy relinked to a variant made
+  // from it, whose changes the variant now holds).
+  const syncTemplateInstances = async (templateId: string, template: Template, exceptTabId?: string, previous?: Template) => {
+    const targets: { scene: Scene; inst: Node }[] = [];
+    for (const scene of liveScenes(exceptTabId))
+      for (const inst of Array.from(scene.nodes)) if (inst.getVariable(TEMPLATE_ID_VAR) === templateId) targets.push({ scene, inst });
+    if (!targets.length) return;
+    const selected = targets.find(t => t.inst.id === selectedNode)?.inst.id ?? null;
+    const rebuilt = await rebuildCopies(targets, template, previous, {
+      libs: currentLibs(), scripts: engineMaps().scripts, scriptAssets: scriptAssetsRef.current,
+      bracket: rebuild => withoutDirty(rebuild),
+      onUnread: (inst, e) => Logger.warn(`"${inst.name}" is rebuilt from "${template.name}" alone: what it changed could not be read (${e})`, 'Studio'),
+    });
+    // The rebuilt bodies have no pose until an animator runs, and Studio's do not tick.
+    for (const scene of new Set(rebuilt.map(n => n.scene).filter((s): s is Scene => !!s))) showBindPoseForSkinnedModels(scene);
+    if (rebuilt.length) {
       eventEmitter.current.emit('TEXTURES_CHANGED');
       eventEmitter.current.emit('SCENE_CHANGED');
-      if (reselectId) eventEmitter.current.emit('SELECT_NODE', reselectId);
+      // A rebuilt copy keeps its id: the selection is still on it, its inspector to be redrawn.
+      if (selected) eventEmitter.current.emit('SELECT_NODE', selected);
     }
   };
 
+  /**
+   * Switch a placed copy's Editable Children (copyEditing.ts). Turned on for a copy built before ids were derived, the
+   * copy is first rebuilt from its link (what it changes, laid over its template), so its template's nodes take the
+   * ids that tell them from the nodes it will add.
+   */
+  const setCopyEditableChildren = async (root: Node, on: boolean) => {
+    const templateId = root.getVariable(TEMPLATE_ID_VAR);
+    const template = typeof templateId === 'string' ? templatesRef.current.find(t => t.id === templateId) : undefined;
+    let target = root;
+    if (on && template && root.scene && !copyIdsDerived(root)) {
+      const [rebuilt] = await rebuildCopies([{ scene: root.scene, inst: root }], template, template, {
+        libs: currentLibs(), scripts: engineMaps().scripts, scriptAssets: scriptAssetsRef.current,
+        bracket: rebuild => withoutDirty(rebuild),
+      });
+      if (rebuilt) target = rebuilt;
+    }
+    setEditableChildren(target, on);
+    eventEmitter.current.emit('SCENE_CHANGED', { kind: 'variable', node: target, prop: EDITABLE_CHILDREN_VAR });
+    eventEmitter.current.emit('SELECT_NODE', target.id);
+  };
+
+  /**
+   * Put a placed copy's value back on its template's: its root's name, a script `field` or a declared property
+   * (`prop`) of `node`, compared with the template placed fresh (copyReference.ts); or, with `all`, everything the copy
+   * changed, by rebuilding it from the template alone.
+   */
   const revertTemplateOverride = (node: Node, field?: string, all?: boolean, prop?: string) => {
     const root = templateInstanceRootOf(node);
     const scene = root?.scene;
     const templateId = root?.getVariable(TEMPLATE_ID_VAR);
     const template = templateId ? templatesRef.current.find(t => t.id === templateId) : undefined;
     if (!root || !scene || !template) return;
-    if (all) writeOverrides(root, {});
-    else if (prop) clearPropOverride(node, prop);
-    else clearOverride(node, field);
+    if (!all) {
+      const libs = currentLibs();
+      if (prop) revertProp(node, prop, libs);
+      else if (field === 'name' && node === root) revertName(root, libs);
+      else if (field) revertField(node, field, libs);
+      eventEmitter.current.emit('SCENE_CHANGED', { kind: prop ? 'component' : 'variable', node });
+      return;
+    }
+    writeOverrides(root, {});
     const wasSelected = selectedNode;
-    // A rebuild is the one way back to the template's value: the instance does not keep it anywhere.
     const maps = engineMaps();
-    const rebuilt = reinstantiate(scene, root, maps, parent => instantiateTemplate(template, parent, maps, materialsRef.current));
+    const rebuilt = reinstantiate(scene, root, maps, (parent, rootId) => instantiateTemplate(template, parent, maps, materialsRef.current, { rootId }));
     if (!rebuilt) return;
     eventEmitter.current.emit('SCENE_CHANGED');
-    // Ids are regenerated by the rebuild; keep the same node selected by its path.
-    if (wasSelected && (wasSelected === root.id || collectSubtreeIds(root).includes(wasSelected))) {
-      const path = pathOf(root, node);
-      const again = path !== null ? nodeAtPath(rebuilt, path) : null;
-      eventEmitter.current.emit('SELECT_NODE', (again ?? rebuilt).id);
-    }
+    // A rebuild gives the copy's nodes their ids back; one the copy added is gone with its changes.
+    if (wasSelected && !scene.getNodeById(wasSelected)) eventEmitter.current.emit('SELECT_NODE', rebuilt.id);
   };
 
-  // Public mode switch — only the Main tab's sub-mode (scene/landscape/tilemap/ui/renderer/input).
-  // Template/material/animation editing are tabs now (opened via enter*Editor), not modes, so they aren't
+  // Public mode switch: the Main tab's sub-mode (scene/landscape/tilemap/ui/options), or a template tab's own
+  // (Scene or UI). Material/animation editing are tabs (opened via enter*Editor), not modes, so they aren't
   // accepted here. The guard IS the MainMode narrowing, so a mode missing from it is silently unreachable.
   const setEditorMode = (mode: EditorMode) => {
+    // A template tab has a mode of its own, Scene or UI, kept on the tab (and with it, across reloads).
+    const active = tabsRef.current.find(t => t.id === activeTabIdRef.current);
+    if (active?.kind === 'template') {
+      const next = templateModeFor(mode);
+      if (next && next !== (active.templateMode ?? 'scene'))
+        setTabs(prev => prev.map(t => (t.id === active.id ? { ...t, templateMode: next } : t)));
+      return;
+    }
+    // A rig tab is the Character Animation workspace's Overview or its Skeleton part, kept on the tab too.
+    if (active?.kind === 'rig') {
+      const next = rigViewFor(mode);
+      if (next && next !== (active.rigView ?? 'skeleton'))
+        setTabs(prev => prev.map(t => (t.id === active.id ? { ...t, rigView: next } : t)));
+      return;
+    }
     if (MAIN_MODES.includes(mode as MainMode)) setMainMode(mode as MainMode);
   };
 
@@ -3081,8 +3811,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
 
     // Frame the camera + build the shadow-catching ground around the clone's bounds.
     scene.root.updateTransforms();
-    const bounds = combineBounds(clone);
-    createAnimationEditorScene(scene, bounds.center, bounds.radius, { silently: withoutDirty });
+    createCharacterPreviewScene(scene, clone, { silently: withoutDirty });
     scene.start();
     clone.animator?.showBindPose(); // start from the rest pose
 
@@ -3303,8 +4032,10 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     // it set leaves each model's own copy alone.
     const hasIk = rig.ikRig !== undefined;
     const ikRig = rig.ikRig ?? null;
+    // And the corrective shapes (bone-driven morphs).
+    const correctives = rig.correctives?.length ? rig.correctives : null;
     for (const model of targets) {
-      let updated = assetWithReactionSets(assetWithRagdollProfile(assetWithSockets(model, sockets), ragdoll), reactions);
+      let updated = assetWithCorrectives(assetWithReactionSets(assetWithRagdollProfile(assetWithSockets(model, sockets), ragdoll), reactions), correctives);
       if (hasIk) updated = assetWithIkRig(updated, ikRig);
       if (updated !== model) {
         modelsRef.current = modelsRef.current.map(m => (m.id === model.id ? updated : m));
@@ -3316,6 +4047,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
         m.skin.sockets = sockets.length ? sockets.map(s => ({ ...s })) : undefined;
         m.skin.ragdollProfile = ragdoll ? JSON.parse(JSON.stringify(ragdoll)) : undefined;
         m.skin.reactionSets = reactions ? JSON.parse(JSON.stringify(reactions)) : undefined;
+        m.skin.correctives = correctives ? correctives.map(c => ({ ...c })) : undefined;
         if (hasIk) m.skin.ikRig = ikRig ? JSON.parse(JSON.stringify(ikRig)) : undefined;
       });
     }
@@ -3358,7 +4090,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
    * Must write the LIBRARY asset: clips resolved from an asset carry `assetId` and AnimatedModel.serialize
    * drops those, so the embedded-clip helpers patch a list the clip does not live in.
    */
-  const editSharedClip = (animationId: string, clipName: string, patch: Partial<Pick<StoredClip, 'name' | 'rootMotion' | 'events' | 'edits' | 'footLocks'>>) => {
+  const editSharedClip = (animationId: string, clipName: string, patch: Partial<Pick<StoredClip, 'name' | 'rootMotion' | 'events' | 'edits' | 'footLocks' | 'curves'>>) => {
     const anim = animationsRef.current.find(a => a.id === animationId);
     if (!anim) return;
     const clips = anim.clips.map(c => (c.name === clipName ? { ...c, ...patch } : c));
@@ -3544,7 +4276,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
         });
 
         // A second import of the same file should link the existing asset, not make a byte-identical twin —
-        // matched on clip CONTENT, since the same Mixamo download is routinely renamed between imports.
+        // matched on clip CONTENT, since the same download is routinely renamed between imports.
         const existing = findEquivalentAnimation(animationsRef.current, namedClips as any);
         // Give the source skeleton an identity at IMPORT, not only in the migration. The v1->v2 lesson is
         // written into the comment above: a one-shot pass while the importer keeps producing the old shape
@@ -3771,6 +4503,16 @@ export function EngineProvider(props: { children: React.ReactNode }) {
       case 'soundSample': return !!tab.soundId && soundSamplesRef.current.some(x => x.id === tab.soundId);
       // A Sequencer tab shows the OPEN scene: it has no session to build, only an asset that must exist.
       case 'sequence': return !!tab.sequenceId && sequencesRef.current.some(q => q.id === tab.sequenceId);
+      // A surface tab is two sound choices over the record: only the asset must exist.
+      case 'surface': return !!tab.surfaceId && surfacesRef.current.some(s => s.id === tab.surfaceId);
+      // So is a face tab: the face's controls over the record.
+      case 'face': if (assetId) enterFaceEditor(assetId, tab.id); break;
+      // A music tab is the music's arrangement over the record: only the asset must exist.
+      case 'music': return !!tab.musicId && musicAssetsRef.current.some(m => m.id === tab.musicId);
+      // A dialogue tab is the lines over the record: only the asset must exist.
+      case 'dialogue': return !!tab.dialogueId && dialogueAssetsRef.current.some(d => d.id === tab.dialogueId);
+      // A sprite animation tab is the clips and machine over the record: only the asset must exist.
+      case 'spriteAnim': return !!tab.spriteAnimId && spriteAnimAssetsRef.current.some(a => a.id === tab.spriteAnimId);
       default: return true;
     }
     // A script tab is a pure code editor and never gets a runtime entry, so it can only be judged by whether
@@ -3787,6 +4529,13 @@ export function EngineProvider(props: { children: React.ReactNode }) {
    */
   const setActiveTab = (id: string) => {
     const tab = tabsRef.current.find(t => t.id === id);
+    // A script tab shows its host template's scene: build that first when it is still a restored placeholder.
+    // One that cannot be rebuilt is closed, and the script tab shows the scene instead (shownTabOf).
+    const host = tab?.kind === 'script' && tab.scriptHostTabId ? tabsRef.current.find(t => t.id === tab.scriptHostTabId) : undefined;
+    if (host?.kind === 'template' && !hydrateTab(host)) {
+      Logger.error(`"${host.title}" could not be reopened — the asset it edits is gone`, 'Studio');
+      removeTabById(host.id);
+    }
     if (tab && !hydrateTab(tab)) {
       Logger.error(`"${tab.title}" could not be reopened — the asset it edits is gone`, 'Studio');
       removeTabById(id);
@@ -3813,23 +4562,53 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     if (!tab) return;
 
     if (tab.kind === 'scene') {
-      // No saved hashes passed on purpose: `changedSince` then reads every asset as changed, which is
-      // exactly what an explicit Reload means. The hash gate exists to keep an AUTOMATIC pass cheap.
-      withoutDirty(() => {
-        const changed = resyncScene(editorSceneRef.current, engineMaps(), currentLibs(), undefined);
-        if (changed) {
-          // A rebuilt skinned model has no pose until its animator runs, and Studio's does not tick.
-          showBindPoseForSkinnedModels(editorSceneRef.current);
-          eventEmitter.current.emit('TEXTURES_CHANGED');
-          eventEmitter.current.emit('SCENE_CHANGED');
-          // A re-instantiated subtree invalidates the selection: the node it named no longer exists.
-          eventEmitter.current.emit('SELECT_NODE', null);
-        }
-      });
-      Logger.info('Scene reloaded from the current assets', 'Studio');
+      void reloadSceneTab();
       return;
     }
+    reloadAssetTab(tab);
+  };
 
+  /**
+   * The scene rebuilt from the current assets. Its template copies first, each from its link: what it changes from
+   * its template (its name, its patch) laid over the template as it is (copyCapture.rebuildCopies); then the rest,
+   * with no saved hashes so every other asset reads as changed. A copy is never rebuilt from its template alone,
+   * which would drop its name and what it changes.
+   */
+  const reloadSceneTab = async () => {
+    const scene = editorSceneRef.current;
+    const byTemplate = new Map<string, Node[]>();
+    for (const node of Array.from(scene.nodes)) {
+      const id = node.getVariable(TEMPLATE_ID_VAR);
+      if (typeof id !== 'string' || node.storedInstance || isWithinTemplateInstance(node.parent)) continue;
+      byTemplate.set(id, [...(byTemplate.get(id) ?? []), node]);
+    }
+    const rebuiltCopies = new Set<string>();
+    for (const [id, copies] of byTemplate) {
+      const template = templatesRef.current.find(t => t.id === id);
+      if (!template) continue;
+      const rebuilt = await rebuildCopies(copies.map(inst => ({ scene, inst })), template, template, {
+        libs: currentLibs(), scripts: engineMaps().scripts, scriptAssets: scriptAssetsRef.current,
+        bracket: rebuild => withoutDirty(rebuild),
+      });
+      for (const node of rebuilt) for (const inner of collectSubtreeIds(node)) rebuiltCopies.add(inner);
+    }
+    withoutDirty(() => {
+      migrateSceneMaterials(scene, openSceneIdRef.current);
+      const changed = resyncScene(scene, engineMaps(), currentLibs(), undefined, undefined, rebuiltCopies) || rebuiltCopies.size > 0;
+      if (changed) {
+        // A rebuilt skinned model has no pose until its animator runs, and Studio's does not tick.
+        showBindPoseForSkinnedModels(scene);
+        eventEmitter.current.emit('TEXTURES_CHANGED');
+        eventEmitter.current.emit('SCENE_CHANGED');
+        // A re-instantiated subtree invalidates the selection: the node it named no longer exists.
+        eventEmitter.current.emit('SELECT_NODE', null);
+      }
+    });
+    Logger.info('Scene reloaded from the current assets', 'Studio');
+  };
+
+  /** An asset's tab (a template, a model...) rebuilt from the library as it is now. */
+  const reloadAssetTab = (tab: EditorTab) => {
     // Drop the outgoing session BEFORE rebuilding, for two reasons:
     //  - a preview terrain owns a splat texture and a cannon body nothing else frees, so replacing the
     //    runtime entry in place would leak one set per reload (mirrors removeTabById);
@@ -3857,23 +4636,68 @@ export function EngineProvider(props: { children: React.ReactNode }) {
 
   /**
    * Put an edited template into the library and let everything that depends on it follow: every variant
-   * descending from it is re-materialized (base before variant), and the placed copies of it and of those
-   * are rebuilt. `editingTabId` is the tab the edit came from, whose own scene is already current. A tab
-   * open on a cascaded VARIANT is left alone — it may hold unsaved edits; it reads as stale and offers a
-   * reload. Returns the variants that followed.
+   * descending from it is re-materialized (base before variant), the placed copies of it and of those are
+   * rebuilt, each keeping what it changes, and a tab open on a cascaded VARIANT is rebuilt too, keeping its
+   * unsaved edits (refreshVariantTab). `editingTabId` is the tab the edit came from, whose own scene is already
+   * current. Nothing asks first: a template edit reaches everywhere it is used. Returns the variants that followed.
    */
-  const commitTemplate = (updated: Template, editingTabId?: string): Template[] => {
+  const commitTemplate = (saved: Template, editingTabId?: string): Template[] => {
+    // What each template was, so its copies keep what they change from it (syncTemplateInstances).
+    const previous = new Map(templatesRef.current.map(t => [t.id, t] as const));
+    // A template rebuilt from its tab keeps the stamp of the prefab that installed it (features/prefabs).
+    const was = previous.get(saved.id);
+    const updated = was?.prefab && saved.prefab === undefined ? { ...saved, prefab: was.prefab } : saved;
     const next = templatesRef.current.map(x => x.id === updated.id ? updated : x);
     const cascaded = cascadeFrom(next, updated.id, msg => Logger.warn(msg, 'Studio'));
     const byId = new Map<string, Template>([[updated.id, updated], ...cascaded.map(c => [c.id, c] as const)]);
     setTemplates(prev => prev.map(x => byId.get(x.id) ?? x));
     templatesRef.current = next.map(x => byId.get(x.id) ?? x);
     const tabEditing = (id: string) => tabsRef.current.find(t => t.kind === 'template' && t.templateId === id)?.id;
-    withoutDirty(() => {
-      syncTemplateInstances(updated.id, updated, editingTabId ?? tabEditing(updated.id));
-      for (const c of cascaded) syncTemplateInstances(c.id, c, tabEditing(c.id));
-    });
+    // A template whose content did not change (a save with nothing edited) leaves its copies alone.
+    const changed = (t: Template) => { const was = previous.get(t.id); return !was || hashAsset(was) !== hashAsset(t); };
+    void (async () => {
+      if (changed(updated)) await syncTemplateInstances(updated.id, updated, editingTabId ?? tabEditing(updated.id), previous.get(updated.id));
+      for (const c of cascaded) {
+        if (!changed(c)) continue;
+        await syncTemplateInstances(c.id, c, tabEditing(c.id), previous.get(c.id));
+        const tabId = tabEditing(c.id);
+        if (tabId && tabId !== editingTabId) await refreshVariantTab(tabId, c);
+      }
+    })().catch(e => Logger.error(`Failed to update the copies of "${updated.name}": ${e}`, 'Studio'));
     return cascaded;
+  };
+
+  /**
+   * A tab open on a variant whose base just changed: rebuilt to show the variant over its base as it is now. With
+   * nothing unsaved it is rebuilt from the library; with unsaved edits, what the tab changed from its base as it
+   * was opened is laid over the base as it is now (as saving it would), and it stays unsaved.
+   */
+  const refreshVariantTab = async (tabId: string, variant: Template) => {
+    const tab = tabsRef.current.find(t => t.id === tabId);
+    const runtime = tabRuntimeRef.current.get(tabId);
+    const base = variant.variant ? templatesRef.current.find(t => t.id === variant.variant!.baseTemplateId) : undefined;
+    if (!tab || !runtime || !base) return;
+    if (!dirtyTabsRef.current[tabId]) { reloadTab(tabId); return; }
+    const root = runtime.scene.getNodeById(runtime.rootId);
+    const parent = root?.parent;
+    if (!root || !parent) return;
+    const edited = await buildTemplateFromNode(root, engineMaps(), scriptAssetsRef.current);
+    const merged = saveVariant(variant, { ...edited, id: variant.id }, runtime.baseAtOpen ?? base, base);
+    withoutDirty(() => {
+      const index = parent.children.indexOf(root);
+      parent.removeChild(root);
+      disposeModelSubtree(root);
+      runtime.rootId = instantiateTemplate(merged, parent, engineMaps(), materialsRef.current, { rootId: root.id });
+      const rebuilt = runtime.scene.getNodeById(runtime.rootId);
+      if (rebuilt && index >= 0) parent.moveChildTo(rebuilt, index);
+      if (rebuilt) showBindPoseForSkinnedModels(runtime.scene);
+    });
+    runtime.baseAtOpen = cloneJson(base);
+    if (tabId === activeTabIdRef.current) {
+      eventEmitter.current.emit('SCENE_CHANGED');
+      eventEmitter.current.emit('SELECT_NODE', null);
+    }
+    Logger.info(`"${tab.title}" follows "${base.name}", keeping its unsaved changes`, 'Studio');
   };
 
   /**
@@ -3940,7 +4764,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     // Relink the copy: its changes now live in the variant, so it keeps none of its own.
     writeOverrides(root, {});
     root.setVariable(TEMPLATE_ID_VAR, variant.id, 'string');
-    withoutDirty(() => syncTemplateInstances(variant.id, variant));
+    await syncTemplateInstances(variant.id, variant);
     eventEmitter.current.emit('SCENE_CHANGED');
     Logger.info(`Created "${name}", a variant of "${base.name}", from the placed copy`, 'Studio');
   };
@@ -4009,6 +4833,12 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     if (drop.has(activeTabId)) {
       const fallback = remaining[Math.max(0, firstIdx - 1)] ?? remaining[0];
       setActiveTab(fallback ? fallback.id : SCENE_TAB_ID);
+    } else {
+      // The script tab up stood over a template that just closed: put the engine back behind the scene rather
+      // than leave it on the dropped template's (its session is gone, so shownTabOf falls back).
+      const active = tabs.find(t => t.id === activeTabId);
+      if (active?.kind === 'script' && active.scriptHostTabId && drop.has(active.scriptHostTabId) && !isPlayModeRef.current)
+        applyActiveTab(active);
     }
   };
 
@@ -4056,13 +4886,18 @@ export function EngineProvider(props: { children: React.ReactNode }) {
 
   // Re-apply a saved/edited material to every node that references it, in every live scene, at any depth
   // (scene.nodes is the flattened tree). The link is kept — only the material is swapped.
-  const syncMaterialInstances = (materialId: string, asset: MaterialAsset, exceptTabId?: string) => {
+  // `except`: the one slot whose live material IS the edit (the inspector's inline instance editor), left alone so
+  // the object being edited is not swapped out from under it.
+  const syncMaterialInstances = (materialId: string, asset: MaterialAsset, exceptTabId?: string, except?: { node: Node; slot: number }) => {
     let changed = false;
     for (const scene of liveScenes(exceptTabId)) {
       for (const n of Array.from(scene.nodes)) {
         // Every submesh that references it, not just the one `__materialId` mirrors: matching on the scalar
         // misses a material linked to a second submesh entirely.
-        for (const slot of materialSlotsReferencing(n, materialId)) { applyMaterialAsset(n, asset, slot); changed = true; }
+        for (const slot of materialSlotsReferencing(n, materialId)) {
+          if (except && except.node === n && except.slot === slot) continue;
+          applyMaterialAsset(n, asset, slot); changed = true;
+        }
         // Cameras referencing it in their ordered screen-space pass list: rebuild the list, substituting
         // the freshly saved asset for its id (other slots resolve from the current library).
         if (n.nodeType !== 'camera') continue;
@@ -4104,7 +4939,13 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     if (changed) { eventEmitter.current.emit('TEXTURES_CHANGED'); eventEmitter.current.emit('SCENE_CHANGED'); }
     const openTab = tabs.find(t => t.kind === 'material' && t.materialId === id);
     if (openTab) removeTabById(openTab.id);
-    setMaterials(prev => prev.filter(x => x.id !== id));
+    // Its instances become plain materials: the same look and the same links, no parent (flattenInstance). Replaced
+    // outright rather than through updateMaterial, which would keep an instance one. The explorer keeps each one's
+    // folder and renames its .mati to .mat (vfs.ts reconcileVfs).
+    const flatten = (list: MaterialAsset[]) => list.filter(x => x.id !== id)
+      .map(x => (isMaterialInstance(x) && x.instance.parentMaterialId === id ? flattenInstance(x) : x));
+    materialsRef.current = flatten(materialsRef.current);
+    setMaterials(flatten);
   };
 
   // Build a material editor tab: a throwaway preview scene whose sphere carries the material to edit
@@ -4126,22 +4967,33 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     }
     // A new material is PBR, or a foliage material seeded with the starter values (sways, gives way, varies).
     const material: Material = asset ? Material.parse(asset.material)
-      : seed === 'foliage' ? Material.Foliage({ roughness: 0.75, translucency: 0.4 }, { side: 'double' }, FOLIAGE_STARTER)
-      : Material.PBR({});
+      : seed === 'foliage' ? Material.Foliage({ roughness: 0.75, translucency: 0.4, factorsScaleMaps: true }, { side: 'double' }, FOLIAGE_STARTER)
+      // glTF's rule for a new material: the Metallic and Roughness sliders scale their maps (Material.PBR).
+      : Material.PBR({ factorsScaleMaps: true });
+    // An instance's save measures the edit against its parent as it was when the tab opened (saveInstance's 3-way);
+    // a parent's tab edits its locks as a working copy, written on save.
+    const parentAtOpen = isMaterialInstance(asset)
+      ? materialsRef.current.find(m => m.id === asset.instance.parentMaterialId)?.material : undefined;
     const sphere = new ModelNode('preview', new Model(previewSphereGeometry(), material));
     scene.addNode(sphere);
     // On the shape last chosen for material previews. The node is the same either way — the tab saves
     // and selects by its id — only its geometry and the framing change.
     applyMaterialPreviewShape(scene, sphere, loadPreviewShape('material'));
-    // Screen-mode custom materials are camera post passes, not mesh surfaces: run the SAME instance on the
-    // preview camera so it previews live. The sphere still carries it for the inspector; the renderer skips
-    // drawing models with a screen material.
-    if (material instanceof CustomMaterial && material.renderMode === 'screen' && scene.activeCamera)
-      scene.activeCamera.screenMaterials = [material];
+    const tabId = adoptTabId ?? cryptoRandomId();
+    // Screen-mode custom materials are camera post passes, not mesh surfaces: the preview camera runs the SAME
+    // instance over a stand-in of the subject (the renderer never draws a mesh wearing one), with the post chain on
+    // for as long as the subject wears one. The sphere still carries it for the inspector.
+    const screenPreview = attachScreenMaterialPreview(scene, sphere, screen => {
+      if (activeTabIdRef.current === tabId && !isPlayModeRef.current)
+        instanceRef.current?.renderer?.setPostProcessingAllowed(TAB_RUNS_POST_PROCESSING.material || screen);
+    });
     scene.start();
 
-    const tabId = adoptTabId ?? cryptoRandomId();
-    tabRuntimeRef.current.set(tabId, { scene, rootId: sphere.id });
+    tabRuntimeRef.current.set(tabId, {
+      scene, rootId: sphere.id, screenPreview,
+      parentMaterialAtOpen: parentAtOpen ? plainJson(parentAtOpen) : undefined,
+      lockedKeys: [...(asset?.lockedKeys ?? [])],
+    });
     // the activate effect swaps the engine scene + selects the sphere
     commitTab({ id: tabId, kind: 'material', title: asset?.name ?? (seed === 'foliage' ? 'New Foliage Material' : 'New Material'),
                 materialId: asset?.id ?? null }, adoptTabId);
@@ -4179,10 +5031,10 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     if (!material) return;
     const suffix = submesh > 0 ? ` Material ${submesh + 1}` : ' Material';
     const asset = buildMaterialAsset(material, `${node.name}${suffix}`, '');
+    materialsRef.current = [...materialsRef.current, asset];
     addMaterial(asset);
-    applyMaterialAsset(node, asset, submesh); // stamp __materialId(s) so the node now references the asset
-    eventEmitter.current.emit('TEXTURES_CHANGED');
-    eventEmitter.current.emit('SCENE_CHANGED');
+    // A model wears an instance of the new material, like every link (linkMaterialToNode); a decal the material.
+    linkMaterialToNode(node, asset.id, submesh);
     openMaterialTab(asset); // seed directly: `asset` isn't in the `materials` state this render yet
   };
 
@@ -4317,6 +5169,8 @@ export function EngineProvider(props: { children: React.ReactNode }) {
         // A model inside a template copy wears what its template gave it (a variant's own material on its body),
         // which the asset's own would replace.
         const ownMaterials = isWithinTemplateInstance(inst) ? getMaterialIdsOf(inst) : null;
+        // A copy outside templates keeps the slots linked for it alone (copyMaterials.ts).
+        const copyOwn = ownMaterials ? null : captureCopyMaterials(inst);
         if (!parent) continue;
         const pos = Array.from(inst.position) as [number, number, number];
         const rot = Array.from(inst.rotation) as [number, number, number];
@@ -4328,6 +5182,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
         // The animation state machine is authored onto the PLACED node and never stored in the asset, so a
         // rebuild would replace a configured character with a bare one. Same reasoning as spawnOnStart above.
         const animation = captureAnimationState(inst);
+        const faceHeld = captureFaceHeld(inst);
         // What the asset's own root transform said when this copy was built. Restoring `pos/rot/scl` below
         // is right for where the user put the copy and wrong for a change the MODEL made to its root
         // transform — the two share one slot — so the difference is re-applied on top afterwards.
@@ -4365,11 +5220,13 @@ export function EngineProvider(props: { children: React.ReactNode }) {
           newNode.spawnOnStart = spawnOnStart;
           newNode.saved = saved;
           restoreAnimationState(newNode, animation);
+          restoreFaceHeld(newNode, faceHeld);
           reattachForeignChildren(newNode, foreign);
           // A LOD-wrapped asset keeps its root transform on the wrapper's child 0, so the edit already
           // arrives through the child and applying it here as well would double it.
           if (!modelAssetHasLodBehavior(asset)) applyModelTransformDelta(newNode, baseTrs, asset.nodeJson);
           if (ownMaterials) keepOwnMaterials(newNode, ownMaterials, materialsRef.current);
+          if (copyOwn?.length) replayCopyMaterials(newNode, copyOwn, id => materialsRef.current.find(m => m.id === id));
           if (previews.length) {
             const skinnedId = firstSkinnedModelNode(newNode)?.id;
             for (const rt of previews) rt.skinnedId = skinnedId;
@@ -4402,7 +5259,21 @@ export function EngineProvider(props: { children: React.ReactNode }) {
    * Reads the REFS, not the state: every caller reaches here from an async save that has already
    * awaited, so the captured `terrainMaterials`/`models` closures can be a render behind.
    */
+  /**
+   * Re-flatten every live Instanced Model whose model, LOD levels' models or materials changed since its prototype was
+   * made (instancedModels/instancedModelOps.ts; hash-gated, so an unrelated save costs a hash per model). `saved`: a
+   * model asset that has just been written and may not be in the library ref yet. Not a scene edit: a scene that is
+   * not saved re-flattens on its next open the same way.
+   */
+  const refreshLiveInstancedModels = (saved?: ModelAsset, exceptTabId?: string) => {
+    const models = saved ? [...modelsRef.current.filter(m => m.id !== saved.id), saved] : modelsRef.current;
+    const libs = { models, materials: materialsRef.current };
+    for (const scene of liveScenes(exceptTabId)) refreshInstancedPrototypes(scene.root, libs);
+  };
+
   const syncFoliageRulesForModel = (modelAsset: ModelAsset, exceptTabId?: string) => {
+    // Instanced Models draw a model flattened as a foliage rule does: the same edit reaches them.
+    refreshLiveInstancedModels(modelAsset, exceptTabId);
     const affected = terrainMaterialsRef.current.filter(tmAsset => {
       return allTerrainFoliageRules(tmAsset.material).some((r: any) => r?.modelId === modelAsset.id);
     });
@@ -4496,6 +5367,8 @@ export function EngineProvider(props: { children: React.ReactNode }) {
   // scene nodes, and a prototype is reachable from none. Re-derive through the model path for every
   // model asset that links this material, which is also what picks up the newly-resolved material.
   const syncFoliageRulesForMaterial = (materialId: string, exceptTabId?: string) => {
+    // An Instanced Model's prototype bakes its materials inline too (hash-gated: one that links none is untouched).
+    refreshLiveInstancedModels(undefined, exceptTabId);
     const linksMaterial = (json: any): boolean => {
       if (!json || typeof json !== 'object') return false;
       if (serializedVar(json, MATERIAL_ID_VAR) === materialId) return true;
@@ -4743,6 +5616,11 @@ export function EngineProvider(props: { children: React.ReactNode }) {
       purgeLegacyLodAssets(tab.modelId, new Set((asset.lods ?? []).map(l => l.modelId).filter((x): x is string => !!x)));
       withoutDirty(() => {
         syncModelInstances(tab.modelId!, asset, tab.id);
+        // Morph defaults are not structural (no rebuild): pushed to the placed copies in place.
+        const morphDefaults = assetMorphDefaults(asset.nodeJson);
+        propagateModelClips(tab.modelId!, m => { if (m.morphTargets) m.morphDefaults = defaultsFor(morphDefaults, m.morphTargets.names); });
+        // So is its face link: every placed copy's root takes the face the asset follows now.
+        for (const scene of liveScenes(activeTabId)) applyFaceLinks(scene.root, modelsRef.current, rigsRef.current);
         syncFoliageRulesForModel(asset, tab.id);
         // Levels are references, so this mesh may be a LOD of others whose placed instances embed a copy of
         // what was just edited. Refresh those too.
@@ -4773,61 +5651,102 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     }
   };
 
-  // Save one part of the open model as its own model asset — and, for 'extract', take it out of this one.
-  const saveModelPart = async (part: ModelPart, mode: 'copy' | 'extract'): Promise<string | null> => {
+  /**
+   * The open model tab, with what part edits read: its scene, its session, the asset it edits and its own
+   * level (LOD0, the only one authored here: the others are previews of other assets). Null when the active
+   * tab is not a model tab.
+   */
+  const activeModelParts = () => {
     const tab = tabs.find(t => t.id === activeTabId);
     if (!tab || tab.kind !== 'model') return null;
     const runtime = tabRuntimeRef.current.get(tab.id);
     const session = modelSessions[tab.id];
     const source = modelsRef.current.find(m => m.id === tab.modelId);
-    if (!runtime || !session || !source) return null;
-    const scene = runtime.scene;
-    const node = scene.getNodeById(part.nodeId);
-    // Only the model's OWN parts: levels 1+ are previews of other assets.
-    const levelRoot = scene.getNodeById(session.levelIds[0]);
-    const inLevel = (n: Node | null | undefined): boolean => { for (let a = n; a; a = a.parent) if (a === levelRoot) return true; return false; };
-    if (!node || !levelRoot || !inLevel(node)) { Logger.warn('That part is not in this model', 'Studio'); return null; }
+    const levelRoot = runtime && session ? runtime.scene.getNodeById(session.levelIds[0]) : null;
+    if (!runtime || !session || !source || !levelRoot) return null;
+    return { tab, scene: runtime.scene, session, source, levelRoot, index: buildPartIndex(levelRoot, materialsRef.current) };
+  };
 
-    const subName = part.submesh !== undefined
-      ? (materialsRef.current.find(m => m.id === getMaterialIdsOf(node)[part.submesh!])?.name ?? `Sub-mesh ${part.submesh + 1}`)
-      : node.name || 'Part';
-    const name = uniqueModelName(`${tab.title || source.name} – ${subName}`, modelsRef.current.map(m => m.name));
-    let asset: ModelAsset;
+  // Save parts of the open model as model assets of their own -- and, with `extract`, take them out of this one.
+  const saveModelParts = async (parts: ModelPart[], opts: SaveModelPartsOptions = {}): Promise<string[] | null> => {
+    const open = activeModelParts();
+    if (!open) return null;
+    const { tab, scene, source, levelRoot, index } = open;
+    const sel = pruneParts(index, { parts, primary: parts[parts.length - 1] ?? null });
+    const plan = savePlan(index, sel);
+    if (!plan.length) { Logger.warn('Those parts are not in this model', 'Studio'); return null; }
+    if (opts.extract) {
+      const refusal = extractRefusal(index, plan);
+      if (refusal) { toast.warning(refusal, { title: 'Nothing extracted' }); return null; }
+    }
+
+    const groups = opts.perPart ? perPartPlan(index, sel) : [plan];
+    const modelName = tab.title || source.name;
+    const built: ModelAsset[] = [];
     try {
-      asset = await buildPartAsset(source, node, levelRoot.parent, part.submesh, name);
+      for (const group of groups) {
+        const base = !opts.perPart && opts.name?.trim() ? opts.name.trim() : defaultPartName(modelName, index, group);
+        const name = uniqueModelName(base, [...modelsRef.current.map(m => m.name), ...built.map(a => a.name)]);
+        const entries = group.flatMap(e => {
+          const node = scene.getNodeById(e.nodeId);
+          return node ? [{ node, submeshes: e.submeshes }] : [];
+        });
+        built.push(await buildPartsAsset(source, entries, levelRoot.parent, name));
+      }
     } catch (e) {
-      Logger.error(`Could not save the part: ${e}`, 'Studio');
+      Logger.error(`Could not save the parts: ${e}`, 'Studio');
       return null;
     }
-    addModel(asset);
+    // Beside the model they came from: recorded before the add, which the explorer files on its next reconcile.
+    const folder = folderOfAsset('model', source.id);
+    if (folder) placeAssetsIn(folder, 'model', built.map(a => a.id));
+    for (const asset of built) addModel(asset);
     // Eager mirror, as adoptModelAsset does: the ref only catches up on the next render.
-    modelsRef.current = [...modelsRef.current, asset];
-    captureAssetThumbnail('model', asset.id);
-
-    if (mode === 'extract') {
-      const parent = node.parent;
-      if (part.submesh === undefined) {
-        parent?.removeChild(node);
-        disposeModelSubtree(node);
-      } else if (parent) {
-        // Rebuilt from JSON, in place: keeps the node's id, transform, variables and children.
-        const json = await submeshNodeJson(node as ModelNode, part.submesh, 'without');
-        const index = parent.children.indexOf(node);
-        parent.removeChild(node);
-        disposeModelSubtree(node);
-        parseByType(parent, json);
-        const rebuilt = parent.children[parent.children.length - 1];
-        if (rebuilt && index >= 0 && index < parent.children.length - 1) parent.addChild(rebuilt, index);
+    modelsRef.current = [...modelsRef.current, ...built];
+    // Each card's picture, from the SAVED asset, one at a time; the card updates whenever its render lands.
+    const engine = instanceRef.current;
+    if (engine) void (async () => {
+      for (const asset of built) {
+        const thumbnail = await renderModelAssetThumbnail(engine, asset).catch(() => '');
+        if (thumbnail) setModels(p => p.map(x => x.id === asset.id ? { ...x, thumbnail } : x));
       }
-      markTabDirty(tab.id, 'model-extract-part');
+    })();
+
+    const names = built.map(a => `"${a.name}"`).join(', ');
+    if (opts.extract) {
+      const label = built.length === 1 ? `Extract ${built[0].name}` : `Extract ${built.length} models`;
+      const run = async () => { await removeModelParts(scene, plan); };
+      await (opts.record ? opts.record(label, run) : run());
+      markTabDirty(tab.id, 'model-extract-parts');
       eventEmitter.current.emit('SCENE_CHANGED');
       eventEmitter.current.emit('TEXTURES_CHANGED');
-      Logger.info(`Extracted "${subName}" into the new model "${asset.name}" — save this model to keep the change`, 'Studio');
+      Logger.info(`Extracted into the new model${built.length > 1 ? 's' : ''} ${names}: save this model to keep the change`, 'Studio');
     } else {
-      Logger.info(`Saved "${subName}" as the new model "${asset.name}"`, 'Studio');
+      Logger.info(`Saved as the new model${built.length > 1 ? 's' : ''} ${names}`, 'Studio');
     }
-    return asset.id;
+    if (opts.open && built[0]) enterModelEditor(built[0].id);
+    return built.map(a => a.id);
   };
+
+  // Take parts out of the open model: the model tab's Delete.
+  const deleteModelParts = async (parts: ModelPart[], record?: PartRecorder): Promise<boolean> => {
+    const open = activeModelParts();
+    if (!open) return false;
+    const { tab, scene, index } = open;
+    const plan = savePlan(index, pruneParts(index, { parts, primary: null }));
+    const refusal = extractRefusal(index, plan);
+    if (refusal) { toast.warning(refusal.replace('Select a part first', 'Nothing to delete'), { title: 'Nothing deleted' }); return false; }
+    const count = plan.reduce((n, e) => n + (e.submeshes?.length ?? 1), 0);
+    const label = count === 1 ? `Delete ${partLabel(index, { nodeId: plan[0].nodeId, submesh: plan[0].submeshes?.[0] })}` : `Delete ${count} parts`;
+    const run = async () => { await removeModelParts(scene, plan); };
+    await (record ? record(label, run) : run());
+    markTabDirty(tab.id, 'model-delete-parts');
+    eventEmitter.current.emit('SCENE_CHANGED');
+    return true;
+  };
+
+  // A closed tab's parts are forgotten with it.
+  useEffect(() => { prunePartStates(tabs.map(t => t.id)); }, [tabs]);
 
   // Rename the active mesh tab (the title becomes the asset name on save).
   const setActiveModelName = (name: string) => {
@@ -5084,6 +6003,8 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     // selection snaps straight back to the level we just left.
     modelSessionsRef.current = { ...modelSessionsRef.current, [tab.id]: { ...session, activeLevel: level } };
     applyActiveModelLevel(runtime.scene, session.levelIds, level);
+    // Parts are LOD0's: another level shown has none to pick, hover or keep selected.
+    setPartHover(tab.id, null);
     eventEmitter.current.emit('SELECT_NODE', session.levelIds[level]);
   };
 
@@ -5167,7 +6088,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
   // ---- Rig editor ------------------------------------------------------------------------------------
   const { enterRigEditor, setRigPreviewModel, rigPreviewModelId, saveRig, modelsOnRig } = useRigEditor({
     instanceRef, rigsRef, modelsRef, materialsRef, animationsRef, tabRuntimeRef,
-    dirtyArmedRef, eventEmitter, tabs, setActiveTab, commitTab, withoutDirty, updateRig,
+    dirtyArmedRef, eventEmitter, tabs, setTabs, setActiveTab, commitTab, withoutDirty, updateRig,
     clearTabDirty, activeTabId,
     // Through a ref: `applyActiveTab` is declared far below this call, and a rig only ever reaches it
     // from a click, never during render.
@@ -5213,6 +6134,45 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     tabsRef, setTabs, setActiveTab, commitTab, markTabDirty, clearTabDirty, addSequence, updateSequence,
   });
 
+  // ---- Surfaces --------------------------------------------------------------------------------------
+  const { enterSurfaceEditor, saveSurface } = useSurfaceEditor({
+    surfacesRef, tabsRef, setTabs, addSurface, updateSurface, setActiveTab, commitTab, clearTabDirty,
+  });
+  // ---- Faces -----------------------------------------------------------------------------------------
+  const facePreviewModelId = (tabId: string) => tabRuntimeRef.current.get(tabId)?.previewModelId;
+  const { enterFaceEditor, saveFace, setFacePreviewModel } = useFaceEditor({
+    facesRef, tabsRef, setTabs, addFace, updateFace, setActiveTab, commitTab, clearTabDirty,
+    instanceRef, tabRuntimeRef, dirtyArmedRef, eventEmitter, withoutDirty, modelsRef, materialsRef, animationsRef, rigsRef,
+  });
+  // ---- Music -----------------------------------------------------------------------------------------
+  const { enterMusicEditor, saveMusicAsset, linkMusicAssetToNode } = useMusicEditor({
+    musicAssetsRef, tabsRef, setTabs, addMusicAsset, updateMusicAsset, setActiveTab, commitTab, clearTabDirty,
+    liveScenes: () => liveScenes(), onScenesChanged: () => eventEmitter.current.emit('SCENE_CHANGED'), withoutDirty,
+  });
+  // ---- Dialogue --------------------------------------------------------------------------------------
+  const { enterDialogueEditor, saveDialogueAsset, linkDialogueAssetToNode } = useDialogueEditor({
+    dialogueAssetsRef, tabsRef, setTabs, addDialogueAsset, updateDialogueAsset, setActiveTab, commitTab, clearTabDirty,
+    liveScenes: () => liveScenes(), onScenesChanged: () => eventEmitter.current.emit('SCENE_CHANGED'), withoutDirty,
+  });
+  // ---- Sprite animation ------------------------------------------------------------------------------
+  const { enterSpriteAnimEditor, saveSpriteAnimAsset, linkSpriteAnimAssetToNode } = useSpriteAnimEditor({
+    spriteAnimAssetsRef, tilesetsRef, templatesRef, updateTemplate, tabsRef, setTabs, addSpriteAnimAsset, updateSpriteAnimAsset,
+    setActiveTab, commitTab, clearTabDirty,
+    liveScenes: () => liveScenes(), onScenesChanged: () => eventEmitter.current.emit('SCENE_CHANGED'), withoutDirty,
+  });
+  // The game's surface library follows Studio's (and the project's default), so a Play hears what is authored.
+  useEffect(() => { surfaceLibrary.configure(surfaces, audioSettings.defaultSurface); }, [surfaces, audioSettings.defaultSurface]);
+  // The game's face library follows Studio's, each pose binding's bones taken from the pose it names, so a Play (and
+  // every Face node in Studio) shows the saved faces and an edit to a pose reaches the faces that bind it.
+  useEffect(() => { faceLibrary.set(runtimeFaces(faces, poseAssets)); }, [faces, poseAssets]);
+  // A skeleton's default face is a link too: a model naming none of its own follows it, so the placed copies in the
+  // open scenes take a changed default at once (a link is not structural: nothing rebuilds).
+  useEffect(() => {
+    if (!assetsLoaded) return;
+    withoutDirty(() => { for (const scene of liveScenes()) applyFaceLinks(scene.root, modelsRef.current, rigs); });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rigs, assetsLoaded]);
+
   // ---- Texture editor --------------------------------------------------------------------------------
   const { enterSoundEditor, saveSoundSample, previewSoundSettings } = useSoundEditor({
     soundSamplesRef, tabsRef, setTabs, updateSoundSample, setActiveTab, commitTab, clearTabDirty,
@@ -5244,9 +6204,29 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     // A source's name for its one model ("Wooden Stool 02"), in place of the file's ("wooden_stool_02_1k").
     if (options?.name && bundles.length === 1) bundles = [{ ...bundles[0], name: options.name }];
     const provenance = options?.provenance;
-    // Asked for a folder: say so before each asset reaches its library, whose reconcile indexes it next render.
-    const folder = options?.folder;
-    const placeTextures = (ids: readonly string[] | undefined) => { if (folder && ids?.length) placeAssetsIn(folder, 'texture', ids); };
+    // Every model goes in a folder of its own, laid out by utils/importLayout.ts: its materials each in a folder named
+    // after them (with their textures and instances), what several share in Shared. The folder asked for (a download's
+    // `/Poly Haven/Models/<Name>`, or one made where it was dropped), else a new one named after the model inside the
+    // folder being browsed — decided now, so browsing elsewhere during the review moves nothing.
+    // Each placement is said before its asset reaches its library, whose reconcile indexes it next render.
+    const claimed: string[] = [];
+    const bases = bundles.map(b => {
+      const parent = options?.folder && bundles.length === 1 ? null : (options?.folder ?? landingFolder());
+      const base = parent === null ? normalizeFolder(options!.folder!) : uniqueChildFolder(parent, folderSegment(b.name), claimed);
+      claimed.push(baseOf(base));
+      return base;
+    });
+    // A bundle's textures are registered while the file is read, before the import knows which material reads which,
+    // under ids it cannot foresee ("oak_diff.png (2)" when a project has one already; an embedded image's own name).
+    // So each parse's are found by what it added, and sent to Shared/Textures at once, before the explorer indexes
+    // them where the user is browsing; one no material reads stays there, and the rest move to their materials'
+    // folders once the materials exist (relocateAssets: a move, should the explorer have indexed one already).
+    const sharedTextures = (i: number) => joinPath(joinPath(bases[i], SHARED_FOLDER), TEXTURES_FOLDER);
+    const textureIdsNow = () => new Set(TextureManager.Instance.textures.keys());
+    const seatNewTextures = (i: number, before: ReadonlySet<string>) => {
+      const added = [...TextureManager.Instance.textures.keys()].filter(id => !before.has(id));
+      if (added.length) relocateAssets(sharedTextures(i), 'texture', added);
+    };
 
     const task = startTask({
       title: 'Importing models',
@@ -5269,9 +6249,25 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     // The library is threaded through a local: setAnimations does not land between two bundles of one
     // import, so reading the ref again would drop the previous bundle's extractions.
     let animLib = animationsRef.current;
-    const commitModels = (assets: ModelAsset[]) => {
+    const commitModels = (imported: ModelAsset[], layout: ImportLayout) => {
+      // Every model wears instances of its materials (materialMigration.ts), an imported one from the start: one
+      // instance per material the import made, owned by the model, in that material's MaterialInstances folder.
+      const known = new Set(materialsRef.current.map(m => m.id));
+      const library = [...materialsRef.current, ...result.materials.filter(m => !known.has(m.id))];
+      const migrated = migrateLibraries({ materials: library, models: imported, templates: [] });
+      const fresh = migrated.materials.filter(m => !library.some(x => x.id === m.id));
+      if (fresh.length) {
+        for (const inst of fresh)
+          if (isMaterialInstance(inst)) placeAssetsIn(layout.instanceFolder(inst.instance.parentMaterialId), 'material', [inst.id]);
+        materialsRef.current = [...materialsRef.current, ...fresh];
+        setMaterials(prev => [...prev, ...fresh]);
+      }
+      const assets = migrated.models;
       const r = extractEmbeddedClips(assets, animLib, skinnedModelJsonOf, assetWithoutEmbeddedClips);
       if (r.extracted || r.shared) {
+        // The clips this import lifted out sit beside the model; ones shared with a model already here stay put.
+        const had = new Set(animLib.map(a => a.id));
+        placeAssetsIn(layout.base, 'animation', r.animations.filter(a => !had.has(a.id)).map(a => a.id));
         animLib = r.animations;
         setAnimations(r.animations);
         Logger.info(`Stored ${r.extracted} clip${r.extracted === 1 ? '' : 's'} as animation assets` +
@@ -5282,11 +6278,29 @@ export function EngineProvider(props: { children: React.ReactNode }) {
       // exactly the v1->v2 mistake the comment above records.
       for (const asset of r.models) {
         const skin = skinnedModelJsonsOf(asset.nodeJson)[0]?.skin;
+        const rigsBefore = new Set(rigsRef.current.map(x => x.id));
         const rig = ensureRig(storeSkin(skin), asset.name);
+        // A skeleton new to the project sits beside its model; one it shares with another stays where it is.
+        if (rig && !rigsBefore.has(rig.id)) placeAssetsIn(layout.base, 'rig', [rig.id]);
         // The lifted clips come back as links on the MODEL (`extractEmbeddedClips` is shared with the load
         // migration, which moves them later). The skeleton is the only clip owner now, so they go there at
         // once: left on the model they would be read by nothing and the character would import clip-less.
         const { animationIds: lifted = [], ...model } = asset as ModelAsset & { animationIds?: string[] };
+        // Its face: the one it names, else an existing face that fits its morph names (a second head from the same
+        // generator shares it), else a new one made from them (features/face/faceAssets.ts).
+        const faced = importedFaceLink(model as ModelAsset, facesRef.current);
+        if (faced.created) {
+          addFace(faced.created);
+          placeAssetsIn(layout.base, 'face', [faced.created.id]);
+        }
+        const face = faced.link ? facesRef.current.find(f => f.id === faced.link) : undefined;
+        // Its clips' morph curves that the face makes from one morph alone become that control's: the clip then
+        // plays on every face, not only on heads with these morph names.
+        if (face && lifted.length) {
+          animLib = animLib.map(a => (lifted.includes(a.id) ? { ...a, clips: curvesAsControls(a.clips, face) } : a));
+          animationsRef.current = animLib;
+          setAnimations(animLib);
+        }
         if (rig && lifted.length) {
           let owner = rigsRef.current.find(x => x.id === rig.id) ?? rig;
           for (const id of lifted) owner = withAnimationRef(owner, id);
@@ -5296,9 +6310,11 @@ export function EngineProvider(props: { children: React.ReactNode }) {
           animationsRef.current = animLib;
           setAnimations(animLib);
         }
-        const stored: ModelAsset = { ...(rig ? { ...model, rigId: rig.id } : model), ...(provenance ? { provenance } : {}) };
-        if (folder) placeAssetsIn(folder, 'model', [stored.id]);
-        placeTextures(stored.textureIds);
+        const unfaced: ModelAsset = { ...(rig ? { ...model, rigId: rig.id } : model), ...(provenance ? { provenance } : {}) };
+        const stored = assetWithFaceLink(unfaced, faced.link);
+        placeAssetsIn(layout.base, 'model', [stored.id]);
+        // Every texture it reads, into its material's folder or Shared (one none of its materials reads goes to Shared).
+        for (const t of stored.textureIds ?? []) relocateAssets(layout.textureFolder(t), 'texture', [t]);
         addModel(stored);
         result.models.push(stored);
       }
@@ -5321,6 +6337,8 @@ export function EngineProvider(props: { children: React.ReactNode }) {
       });
     };
 
+    // Files with nothing to draw, handed to the animation import once these are done (NoMeshError).
+    const animationOnly: File[] = [];
     for (let i = 0; i < bundles.length; i++) {
       const bundle = bundles[i];
 
@@ -5335,9 +6353,11 @@ export function EngineProvider(props: { children: React.ReactNode }) {
         // Parse for review (registers textures; broken slots for any files missing from the upload).
         setStage(i, 'parsing', `Reading ${bundle.files.length} file${bundle.files.length === 1 ? '' : 's'}`);
         let parsedResult: Awaited<ReturnType<typeof parseBundleToRoot>>;
+        const texturesBefore = textureIdsNow();
         try {
           parsedResult = await parseBundleToRoot(bundle.files, bundle.name,
             (fraction, stage) => setStage(i, 'parsing', stage || undefined, undefined, fraction));
+          seatNewTextures(i, texturesBefore);
         }
         catch (e) {
           // A cancel terminates the worker, which rejects whatever it was parsing — report that as
@@ -5346,11 +6366,18 @@ export function EngineProvider(props: { children: React.ReactNode }) {
             setStage(i, 'skipped', 'Cancelled');
             continue;
           }
+          // Nothing to draw: an animation-only file (a motion downloaded without its skin). Its clips go through
+          // the animation import once this one is done, which matches them to a skeleton and asks first.
+          if (e instanceof NoMeshError && bundle.files.some(f => /\.(gltf|glb|fbx)$/i.test(f.name))) {
+            setStage(i, 'skipped', 'No mesh: imported as animation');
+            animationOnly.push(...bundle.files);
+            continue;
+          }
           Logger.warn(`${e}`, 'Studio');
           setStage(i, 'failed', undefined, `${e}`);
           continue;
         }
-        let { root, children } = parsedResult;
+        let { root, children, materialNames } = parsedResult;
 
         // Two sources, because neither is complete on its own: detectMissingTextures reads the source files
         // and can name an image that never reached the loader, but only for text formats; the loader's own
@@ -5386,7 +6413,11 @@ export function EngineProvider(props: { children: React.ReactNode }) {
         setStage(i, 'review', missing.length
           ? `${missing.length} texture${missing.length === 1 ? '' : 's'} missing — awaiting review`
           : 'Awaiting review');
-        const decision = await new Promise<ModelImportDecision | null>(resolve => {
+        const given = options?.decision;
+        const decision = given ? {
+          extraFiles: [], separate: false, merge: false, ...given,
+          normalize: given.normalize ?? (options?.normalizeByDefault ?? true), targetSize: given.targetSize ?? 2,
+        } as ModelImportDecision : await new Promise<ModelImportDecision | null>(resolve => {
           pendingResolverRef.current = resolve;
           setPendingModelImport({
             bundleName: bundle.name,
@@ -5398,6 +6429,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
             parts,
             normalizeByDefault: options?.normalizeByDefault,
             provenance,
+            materialNotes: parsedResult.textures.materials,
           });
         });
         if (!decision) {
@@ -5409,7 +6441,9 @@ export function EngineProvider(props: { children: React.ReactNode }) {
         // The user uploaded previously-missing textures → re-parse so they wire into the materials.
         if (decision.extraFiles.length) {
           setStage(i, 'reparsing', `Linking ${decision.extraFiles.length} texture${decision.extraFiles.length === 1 ? '' : 's'}`);
-          ({ root, children } = await parseBundleToRoot([...bundle.files, ...decision.extraFiles], bundle.name));
+          const before = textureIdsNow();
+          ({ root, children, materialNames } = await parseBundleToRoot([...bundle.files, ...decision.extraFiles], bundle.name));
+          seatNewTextures(i, before);
         }
         if (decision.normalize) {
           setStage(i, 'scaling', `Fitting to ${decision.targetSize} units`);
@@ -5426,26 +6460,38 @@ export function EngineProvider(props: { children: React.ReactNode }) {
         // with an empty thumbnail; the real preview is rendered on first open (see captureAssetThumbnail).
         const materialIds: string[] = [];
         const assetByKey = new Map<string, MaterialAsset>();
+        const keyOfChild = new Map<ModelNode, string>();
         // Which material asset each sub-mesh ended up on — a separated asset must list only the materials
         // ITS own mesh uses, not every material in the file.
         const materialIdOfChild = new Map<ModelNode, string>();
         const materialAssetOfChild = new Map<ModelNode, MaterialAsset>();
+        // First every distinct material's asset, so the layout sees which textures each reads (one only its
+        // material reads goes in that material's folder, one several read in Shared).
         for (const child of children) {
           const mat = (child.model as any).material as Material;
           if (!mat) continue;
           const key = JSON.stringify(mat.serialize());
-          let asset = assetByKey.get(key);
-          if (!asset) {
-            asset = buildMaterialAsset(mat, `${bundle.name} ${mat.type}`, '');
-            if (provenance) asset = { ...asset, provenance };
-            if (folder) placeAssetsIn(folder, 'material', [asset.id]);
-            placeTextures(asset.textureIds);
-            assetByKey.set(key, asset);
-            addMaterial(asset);
-            result.materials.push(asset);
-            materialIds.push(asset.id);
-            setStage(i, 'materials', `Registering material ${materialIds.length} of ${matKeys.length}`);
-          }
+          keyOfChild.set(child, key);
+          if (assetByKey.has(key)) continue;
+          // Named as the file names it, as every engine's importer does; the bundle and type when it names none.
+          const sourceName = materialNames.get(child);
+          const asset = buildMaterialAsset(mat, sourceName ? materialAssetName(bundle.name, sourceName) : `${bundle.name} ${mat.type}`, '');
+          assetByKey.set(key, provenance ? { ...asset, provenance } : asset);
+        }
+        const layout = importLayout(bases[i], [...assetByKey.values()].map(a => ({ id: a.id, name: a.name, textureIds: a.textureIds ?? [] })),
+          { taken: childFolderNames(bases[i]) });
+        for (const asset of assetByKey.values()) {
+          placeAssetsIn(layout.materialFolder(asset.id) ?? layout.base, 'material', [asset.id]);
+          for (const t of asset.textureIds ?? []) relocateAssets(layout.textureFolder(t), 'texture', [t]);
+          addMaterial(asset);
+          result.materials.push(asset);
+          materialIds.push(asset.id);
+        }
+        if (materialIds.length) setStage(i, 'materials', `Registered ${materialIds.length} material${materialIds.length === 1 ? '' : 's'}`);
+        for (const child of children) {
+          const key = keyOfChild.get(child);
+          const asset = key ? assetByKey.get(key) : undefined;
+          if (!asset) continue;
           applyMaterialAsset(child, asset); // stamps __materialId + rebuilds the node's material
           materialIdOfChild.set(child, asset.id);
           materialAssetOfChild.set(child, asset);
@@ -5464,7 +6510,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
           // each submesh has to carry its own __materialId into the merged node.
           setStage(i, 'saving', `Building ${groups.length} model${groups.length === 1 ? '' : 's'} from ${children.length} sub-meshes`);
           const assets = await groupSubModels(root, children, bundle.name, groups, materialIdOfChild, materialAssetOfChild);
-          commitModels(assets);
+          commitModels(assets, layout);
           eventEmitter.current.emit('TEXTURES_CHANGED');
 
           const summary = `${assets.length} grouped model${assets.length === 1 ? '' : 's'}`;
@@ -5488,21 +6534,23 @@ export function EngineProvider(props: { children: React.ReactNode }) {
 
         if (separate) {
           const assets = await separateSubModels(root, children, bundle.name, materialIdOfChild);
-          commitModels(assets);
+          commitModels(assets, layout);
           eventEmitter.current.emit('TEXTURES_CHANGED');
 
           const summary = `${assets.length} separate model${assets.length === 1 ? '' : 's'}`;
           setStage(i, 'done', summary);
           Logger.info(`Imported "${bundle.name}" as ${summary}`, 'Studio');
         } else {
-          // A file that places the model far from the origin (a scene placement baked into its root
-          // matrix) would otherwise open as an empty model tab and drop out of sight when placed.
-          if (recenterIfOffOrigin(root, children))
+          // Centred on the origin when the review asked; otherwise only a file that places the model far from
+          // it (a scene placement baked into its root matrix), which would open as an empty model tab and drop
+          // out of sight when placed.
+          if (decision.center) centerOnOrigin(root, children);
+          else if (recenterIfOffOrigin(root, children))
             Logger.info(`Re-centred "${bundle.name}": the file placed it away from the origin`, 'Import');
           // Collapse the import's holder into its single ModelNode, so a one-part model is ONE row in the
           // Scene panel instead of two identically-named ones. A multi-part model keeps its holder.
           const modelAsset = flattenModelAsset(await buildModelAsset(root, materialIds, ''));
-          commitModels([modelAsset]);
+          commitModels([modelAsset], layout);
           eventEmitter.current.emit('TEXTURES_CHANGED');
 
           const summary = `${children.length} sub-mesh${children.length === 1 ? '' : 'es'}, ${materialIds.length} material${materialIds.length === 1 ? '' : 's'}`;
@@ -5518,6 +6566,8 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     }
 
     task.finish();
+    // An animation-only file dropped or imported as a model: its clips are matched to a skeleton, and reviewed.
+    if (animationOnly.length) void importAnimationFiles(animationOnly);
     return result;
   };
 
@@ -5539,9 +6589,31 @@ export function EngineProvider(props: { children: React.ReactNode }) {
         const exists = materialsRef.current.some(m => m.id === asset.id);
         materialsRef.current = exists ? materialsRef.current.map(m => (m.id === asset.id ? asset : m)) : [...materialsRef.current, asset];
         if (exists) updateMaterial(asset.id, asset); else addMaterial(asset);
+        // A Creator material re-synced: its instances follow (they are it plus their overrides).
+        if (exists) cascadeMaterialInstances(asset);
       },
+      ensureMaterialInstance: (parent, opts) => createMaterialInstance(parent, opts),
+      landscapeGeometries: () => landscapeGeometriesRef.current,
+      commitLandscapeGeometry: asset => commitLandscapeGeometry(asset),
+      removeLandscapeGeometry: id => removeLandscapeGeometry(id),
+      terrainMaterials: () => terrainMaterialsRef.current,
+      putTerrainMaterial: asset => {
+        const exists = terrainMaterialsRef.current.some(t => t.id === asset.id);
+        terrainMaterialsRef.current = exists ? terrainMaterialsRef.current.map(t => (t.id === asset.id ? asset : t)) : [...terrainMaterialsRef.current, asset];
+        if (exists) updateTerrainMaterial(asset.id, asset); else addTerrainMaterial(asset);
+        if (!exists) return;
+        // A Creator landscape material re-synced: every live landscape painted with it takes the new one.
+        let changed = false;
+        withoutDirty(() => {
+          for (const scene of liveScenes()) for (const ln of scene.landscapes)
+            if (syncLandscapeMaterialLayers(ln.terrain, asset)) { changed = true; eventEmitter.current.emit('TERRAIN_EDITED', ln.id); }
+        });
+        if (changed) { eventEmitter.current.emit('TEXTURES_CHANGED'); eventEmitter.current.emit('SCENE_CHANGED'); }
+      },
+      removeTerrainMaterial: id => { terrainMaterialsRef.current = terrainMaterialsRef.current.filter(t => t.id !== id); removeTerrainMaterial(id); },
       commitModel: asset => {
-        const exists = modelsRef.current.some(m => m.id === asset.id);
+        const previous = modelsRef.current.find(m => m.id === asset.id);
+        const exists = !!previous;
         modelsRef.current = exists ? modelsRef.current.map(m => (m.id === asset.id ? asset : m)) : [...modelsRef.current, asset];
         if (exists) updateModel(asset.id, asset); else addModel(asset);
         withoutDirty(() => {
@@ -5560,8 +6632,16 @@ export function EngineProvider(props: { children: React.ReactNode }) {
               updateTerrainMaterial(tm.id, next);
             }
           }
+          // Copies a scene migration gave a scene instance of a Creator material before this model wore its own:
+          // back on the model's instance, so the rebuild below gives them the model's links.
+          let relinked = 0;
+          for (const scene of liveScenes()) relinked += relinkCreatorCopies(Array.from(scene.nodes), sceneCopyContext, asset.id);
+          if (relinked) Logger.info(`${relinked} material slot${relinked === 1 ? '' : 's'} of "${asset.name}" copies now wear the model's instance.`, 'Creator');
           syncModelInstances(asset.id, asset);
           syncFoliageRulesForModel(asset);
+          // A model that comes on another rig (a character rigged in the Creator, its skeleton edited) resolves its
+          // clips anew, as setModelRig does.
+          if (asset.rigId && previous?.rigId !== asset.rigId) { invalidateAnimationCache(); applyAnimationLinks(asset); }
         });
         if (engine) renderModelAssetThumbnail(engine, asset)
           .then(thumbnail => { if (thumbnail) setModels(p => p.map(x => (x.id === asset.id ? { ...x, thumbnail } : x))); })
@@ -5593,12 +6673,29 @@ export function EngineProvider(props: { children: React.ReactNode }) {
       },
       removeAnimation: id => { animationsRef.current = animationsRef.current.filter(a => a.id !== id); removeAnimation(id); },
       ensureRig: (skin, name) => ensureRig(skin, name),
+      removeRig: id => removeRig(id),
       putPoseAsset: asset => {
         const exists = poseAssetsRef.current.some(p => p.id === asset.id);
         poseAssetsRef.current = exists ? poseAssetsRef.current.map(p => (p.id === asset.id ? asset : p)) : [...poseAssetsRef.current, asset];
         if (exists) updatePoseAsset(asset.id, asset); else addPoseAsset(asset);
       },
       removePoseAsset: id => { poseAssetsRef.current = poseAssetsRef.current.filter(p => p.id !== id); removePoseAsset(id); },
+      putFace: face => {
+        if (!facesRef.current.some(f => f.id === face.id)) { addFace(face); return; }
+        facesRef.current = facesRef.current.map(f => (f.id === face.id ? face : f));
+        updateFace(face.id, face);
+      },
+      removeFace: id => removeFace(id),
+      setRigFace: (rigId, faceId, was) => {
+        const r = rigsRef.current.find(x => x.id === rigId);
+        if (!r) return;
+        const current = typeof r.face === 'string' ? r.face : null;
+        // A face the project chose for the skeleton stays; only none, or the one this sync set, is replaced.
+        if (current && current !== was) return;
+        if ((current ?? null) === faceId) return;
+        const { face: _old, ...rest } = r;
+        withoutDirty(() => updateRig(rigId, faceId ? { ...rest, face: faceId } : rest));
+      },
       linkAnimationToRig: (rigId, animationId) => withoutDirty(() => linkAnimationToRig(rigId, animationId)),
       isUsed: (kind, id, ignore) => {
         if (assetGraph.incoming(assetKey(kind, id)).some(e => !ignore?.has(e.from))) return true;
@@ -5610,6 +6707,8 @@ export function EngineProvider(props: { children: React.ReactNode }) {
           case 'particleSystem': return scenes.some(s => collectReferencedParticleSystemIds(s).has(id));
           // A state holding one of its poses (`poseRef`), in a scene not saved since — the graph has the rest.
           case 'pose': return scenes.some(s => collectReferencedPoseAssetIds(s).has(id));
+          case 'landscapeGeometry': return scenes.some(s => collectReferencedLandscapeGeometryIds(s).has(id));
+          case 'terrainMaterial': return scenes.some(s => collectReferencedTerrainMaterialIds(s).has(id));
           case 'texture': return scenes.some(s => collectReferencedTextureIds(s, materialsRef.current.filter(m => !m.id.startsWith('cr_')),
             modelsRef.current.filter(m => !m.id.startsWith('cr_')), templatesRef.current, terrainMaterialsRef.current).has(id));
           default: return false;
@@ -5617,7 +6716,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
       },
       referencedTextures: except => referencedTextureIds(
         materialsRef.current.filter(m => !except.has(m.id)), terrainMaterialsRef.current, templatesRef.current,
-        modelsRef.current.filter(m => !except.has(m.id))),
+        modelsRef.current.filter(m => !except.has(m.id)), facesAsTextureUsers(facesRef.current)),
       texturesChanged: () => eventEmitter.current.emit('TEXTURES_CHANGED'),
       // The Image and Texture records the explorer minted for a texture: renamed to the readable name (a
       // record minted before the sync knew it carries the hash id), and dropped with the texture.
@@ -5677,14 +6776,35 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     if (!runtime) return;
     const sphere = runtime.scene.getNodeById(runtime.rootId) as ModelNode | null;
     if (!sphere || !sphere.model) return;
+    // Cleo Creator's own materials follow its publishes: a save here would be undone by the next one.
+    if (tab.materialId && isCreatorLinked('material', tab.materialId)) {
+      toast.info(`"${tab.title}" ${CREATOR_READ_ONLY_SAVE}.`);
+      return;
+    }
     try {
       const thumbnail = await captureMaterialSphere(instance, runtime.scene);
-      if (tab.materialId) {
-        const asset = buildMaterialAsset(sphere.model.material, tab.title, thumbnail, tab.materialId);
+      const record = tab.materialId ? materialsRef.current.find(m => m.id === tab.materialId) : undefined;
+      const parent = isMaterialInstance(record) ? materialsRef.current.find(m => m.id === record.instance.parentMaterialId) : undefined;
+      if (isMaterialInstance(record) && parent) {
+        // What this tab changed against its parent as it was when the tab opened, over the parent as it is now.
+        const saved = saveInstance(record, sphere.model.material.serialize(), runtime.parentMaterialAtOpen ?? parent.material, parent);
+        const asset: MaterialAsset = { ...saved, name: tab.title, thumbnail };
+        updateMaterial(record.id, asset);
+        propagateMaterialAsset(asset, tab.id);
+        runtime.parentMaterialAtOpen = plainJson(parent.material);
+      } else if (tab.materialId) {
+        // The locks are written explicitly (an empty list clears them: carryMaterialAssetFields only fills gaps).
+        // So is the Shader Graph's arrangement, when the graph has been open (otherwise the stored one carries over).
+        const graphLayout = shaderGraphLayoutOf(sphere.model.material);
+        const asset: MaterialAsset = { ...buildMaterialAsset(sphere.model.material, tab.title, thumbnail, tab.materialId),
+          lockedKeys: [...(runtime.lockedKeys ?? [])], ...(graphLayout ? { shaderGraph: graphLayout } : {}) };
         updateMaterial(tab.materialId, asset);
         propagateMaterialAsset(asset, tab.id);
       } else {
-        const asset = buildMaterialAsset(sphere.model.material, tab.title, thumbnail);
+        const graphLayout = shaderGraphLayoutOf(sphere.model.material);
+        const asset: MaterialAsset = { ...buildMaterialAsset(sphere.model.material, tab.title, thumbnail),
+          ...(runtime.lockedKeys?.length ? { lockedKeys: [...runtime.lockedKeys] } : {}),
+          ...(graphLayout ? { shaderGraph: graphLayout } : {}) };
         addMaterial(asset); // asset carries a fresh id
         setTabs(prev => prev.map(x => x.id === tab.id ? { ...x, materialId: asset.id } : x));
       }
@@ -5695,7 +6815,13 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     }
   };
 
-  const propagateMaterialAsset = (asset: MaterialAsset, exceptTabId?: string) => {
+  const propagateMaterialAsset = (written: MaterialAsset, exceptTabId?: string, except?: { node: Node; slot: number }) => {
+    // The record exactly as updateMaterial stores it (an instance stays one: resolveMaterialWrite), so what is pushed
+    // below and what the library holds never differ.
+    const existing = materialsRef.current.find(m => m.id === written.id);
+    const asset = existing
+      ? resolveMaterialWrite(existing, carryMaterialAssetFields(written, existing), pid => materialsRef.current.find(p => p.id === pid))
+      : written;
     // Eager mirror: the ref only catches up on the next render, and every propagation below resolves
     // against it — foliage rules and LOD levels were rebuilt from the material as it was BEFORE this
     // save, so the edit never reached them.
@@ -5705,7 +6831,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     // Propagation edits other scenes and must not mark them dirty: they store the link (__materialId)
     // and resyncScene re-resolves it on open. Dirtying here would keep Save All from ever going clean.
     withoutDirty(() => {
-      syncMaterialInstances(asset.id, asset, exceptTabId); // push edits to placed references
+      syncMaterialInstances(asset.id, asset, exceptTabId, except); // push edits to placed references
       // Foliage prototypes bake their material inline and hang off no node, so the walk above
       // cannot reach them; this re-derives every scattered rule whose model links this material.
       syncFoliageRulesForMaterial(asset.id, exceptTabId);
@@ -5718,7 +6844,134 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     });
     // …and the generated LOD levels derived from it — after their texture twins exist.
     void refreshLodLevelsForMaterial(asset.id, asset, exceptTabId);
+    // …and its instances, which are it plus their overrides.
+    if (!isMaterialInstance(asset)) cascadeMaterialInstances(asset, exceptTabId);
   };
+
+  /**
+   * A parent material changed: re-materialize each of its instances (rematerialize) and push the ones that changed,
+   * as a template save cascades through its variants. An instance's open tab follows when it has no unsaved edits;
+   * with some it keeps them, and its save lays them over the parent as it is then (saveInstance).
+   */
+  const cascadeMaterialInstances = (parent: MaterialAsset, exceptTabId?: string) => {
+    for (const inst of instancesOf(materialsRef.current, parent.id)) {
+      const again = rematerialize(inst, parent);
+      const tab = tabsRef.current.find(t => t.kind === 'material' && t.materialId === inst.id);
+      const runtime = tab ? tabRuntimeRef.current.get(tab.id) : undefined;
+      if (tab && runtime && !dirtyTabsRef.current[tab.id]) {
+        const sphere = runtime.scene.getNodeById(runtime.rootId) as ModelNode | null;
+        if (sphere?.model) withoutDirty(() => {
+          sphere.model.material = Material.parse(again.material);
+          eventEmitter.current.emit('SCENE_CHANGED', { kind: 'material', node: sphere } as any);
+        });
+        runtime.parentMaterialAtOpen = plainJson(parent.material);
+      }
+      if (again === inst) continue;
+      setMaterials(prev => prev.map(x => (x.id === again.id ? again : x)));
+      propagateMaterialAsset(again, exceptTabId);
+    }
+  };
+
+  /**
+   * A new instance of the material `parentId`, added to the library: named for `owner` ("Bricks · Crate"), starting
+   * from `overrides`. It lands beside its parent in the explorer (or in /Material Instances when the parent is in
+   * Poly Haven or Creator), unless `folder` names one. Null when the parent is missing or is itself an instance; the
+   * existing record when `id` is already taken (a migration run again).
+   */
+  const createMaterialInstance = (parentRef: string | MaterialAsset, opts: { owner?: MaterialInstanceOwner; overrides?: Record<string, unknown>; id?: string; folder?: string; name?: string } = {}): MaterialAsset | null => {
+    // A record as well as an id: a material made in this same call (the agent's material_write) is not in the
+    // library ref yet.
+    const parent = typeof parentRef === 'string' ? materialsRef.current.find(m => m.id === parentRef) : parentRef;
+    if (!parent || isMaterialInstance(parent)) return null;
+    const existing = opts.id ? materialsRef.current.find(m => m.id === opts.id) : undefined;
+    if (existing) return existing;
+    const name = opts.name ?? instanceName(parent.name, opts.owner?.name, materialsRef.current.map(m => m.name));
+    const asset = buildInstanceAsset(parent, { id: opts.id ?? cryptoRandomId(), name, overrides: opts.overrides, owner: opts.owner });
+    if (opts.folder) placeAssetsIn(opts.folder, 'material', [asset.id]);
+    materialsRef.current = [...materialsRef.current, asset];
+    addMaterial(asset);
+    return asset;
+  };
+
+  /** Put `target` on `node`'s slot; inside a placed model copy the link is the copy's own (copyMaterials.ts). */
+  const applyLink = (node: Node, target: MaterialAsset, submesh: number): boolean => {
+    const before = getMaterialIdsOf(node)[submesh];
+    if (!applyMaterialAsset(node, target, submesh)) return false;
+    const copy = copyRootFor(node);
+    if (copy) {
+      markOwnSlot(node, submesh);
+      if (before && before !== target.id) relinkLodLevels(copy, before, target);
+    }
+    eventEmitter.current.emit('TEXTURES_CHANGED');
+    eventEmitter.current.emit('SCENE_CHANGED');
+    return true;
+  };
+
+  /**
+   * Link the material asset `assetId` to `node`'s `submesh`: the one link path for models. A plain material gets an
+   * instance of its own for this node ("Bricks · Crate", beside the material) and the node links that; an instance
+   * links as it is, so two nodes linked to one instance change together. A decal links the material itself. Returns
+   * what was linked, or null when the node cannot take it (a decal and a non-PBR material).
+   */
+  const linkMaterialToNode = (node: Node, assetRef: string | MaterialAsset, submesh = 0): MaterialAsset | null => {
+    const asset = typeof assetRef === 'string' ? materialsRef.current.find(m => m.id === assetRef) : assetRef;
+    if (!asset || !canLinkMaterial(node, asset)) return null;
+    const target = !isMaterialInstance(asset) && takesMaterialInstances(node)
+      ? createMaterialInstance(asset, { owner: { kind: 'node', id: node.id, name: node.name } }) ?? asset
+      : asset;
+    return applyLink(node, target, submesh) ? target : null;
+  };
+
+  /**
+   * "New instance": give `node`'s slot an instance of its own, so editing it changes nothing else. A copy of the
+   * instance it wears (same parent, same overrides, so the look does not jump), or a first instance of the plain
+   * material it links.
+   */
+  const newMaterialInstanceForSlot = (node: Node, submesh = 0): MaterialAsset | null => {
+    const current = materialsRef.current.find(m => m.id === getMaterialIdsOf(node)[submesh]);
+    if (!current) return null;
+    const parentId = isMaterialInstance(current) ? current.instance.parentMaterialId : current.id;
+    const inst = createMaterialInstance(parentId, {
+      owner: { kind: 'node', id: node.id, name: node.name },
+      overrides: isMaterialInstance(current) ? current.instance.overrides : undefined,
+    });
+    return inst && applyLink(node, inst, submesh) ? inst : null;
+  };
+
+  /**
+   * The inspector's inline instance editor: store what `material` -- the slot's live material, edited in place --
+   * changes of its parent, and push the instance everywhere else it is used (this slot already shows it). Returns
+   * the record before and after, for the caller's undo entry; null when the slot does not link an instance.
+   */
+  const commitMaterialInstanceEdit = (node: Node, submesh: number, material: Material): { before: MaterialAsset; after: MaterialAsset } | null => {
+    const record = materialsRef.current.find(m => m.id === getMaterialIdsOf(node)[submesh]);
+    if (!isMaterialInstance(record)) return null;
+    const parent = materialsRef.current.find(m => m.id === record.instance.parentMaterialId);
+    if (!parent) return null;
+    const after = saveInstance(record, material.serialize(), parent.material, parent);
+    // Nothing the instance changes has changed (a click that edited nothing): no write, no undo step.
+    if (sameValue(after.instance.overrides, record.instance.overrides)) return null;
+    updateMaterial(after.id, after);
+    propagateMaterialAsset(after, undefined, { node, slot: submesh });
+    return { before: record, after };
+  };
+
+  /** Put a material record back as it was (an inline edit undone) and push it everywhere, this tab included. */
+  const restoreMaterialAsset = (asset: MaterialAsset) => {
+    updateMaterial(asset.id, asset);
+    propagateMaterialAsset(asset);
+  };
+
+  /** The lock list a material tab is editing (a parent's working copy, written on save), or null for no such tab. */
+  const getMaterialTabLocks = (tabId: string): string[] | null => tabRuntimeRef.current.get(tabId)?.lockedKeys ?? null;
+  const setMaterialTabLocks = (tabId: string, keys: string[]) => {
+    const runtime = tabRuntimeRef.current.get(tabId);
+    if (!runtime) return;
+    runtime.lockedKeys = [...keys];
+    markTabDirty(tabId, 'material-locks');
+  };
+  /** The parent JSON an instance tab measures its overrides against (as it was when the tab opened or last saved). */
+  const getMaterialTabParent = (tabId: string): any => tabRuntimeRef.current.get(tabId)?.parentMaterialAtOpen;
 
   // Rename the active material tab (bound to the name field in the material-mode inspector).
   const setActiveMaterialName = (name: string) => {
@@ -5882,6 +7135,10 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     if (!runtime) return;
     const material = runtime.tm; // the edited TerrainMaterial (the preview node carries the composite)
     if (!material) return;
+    if (tab.terrainMaterialId && isCreatorLinked('terrainMaterial', tab.terrainMaterialId)) {
+      toast.info(`"${tab.title}" ${CREATOR_READ_ONLY_SAVE}.`);
+      return;
+    }
     try {
       const thumbnail = await captureMaterialSphere(instance, runtime.scene);
       if (tab.terrainMaterialId) {
@@ -5972,13 +7229,19 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     // two frames later, once the editor-helper reconciler's opening pass has settled.
     dirtyArmedRef.current = false;
     activeTabKindRef.current = tab.kind;
-    // A Sequencer tab shows the OPEN scene (it has no runtime): going between it and the scene tab keeps the
-    // same scene, so it keeps the selection and the view too.
-    const previousKind = appliedTabKindRef.current;
-    appliedTabKindRef.current = tab.kind;
+    // The tab being left keeps its selection for when it is shown again.
+    const leaving = appliedTabIdRef.current;
+    if (leaving && leaving !== tab.id) tabSelectionsRef.current.set(leaving, { primary: selectedNodeRef.current, ids: [...panelSelection()] });
+    appliedTabIdRef.current = tab.id;
+    // A Sequencer tab shows the OPEN scene (it has no runtime), and a script tab the scene or template it was
+    // opened from (scriptHost.ts): going between tabs that show one scene keeps the selection and the view too.
+    const previousKey = appliedSceneKeyRef.current;
+    const sceneKey = shownSceneKey(tab, tabsRef.current, hasRuntime);
+    appliedSceneKeyRef.current = sceneKey;
     const showsOpenScene = (k: TabKind | null) => k === 'scene' || k === 'sequence';
-    const sameScene = showsOpenScene(previousKind) && showsOpenScene(tab.kind);
-    const runtime = tab.kind !== 'scene' ? tabRuntimeRef.current.get(tab.id) : undefined;
+    const sameScene = previousKey === sceneKey;
+    const shown = shownTabOf(tab, tabsRef.current, hasRuntime);
+    const runtime = shown.kind !== 'scene' ? tabRuntimeRef.current.get(shown.id) : undefined;
     instance.setScene(runtime ? runtime.scene : editorSceneRef.current);
     // Hide Studio ground grid in (terrain-)material tabs so the preview sphere + its thumbnail stay clean.
     // Elsewhere defer to the debug-visibility channel in force rather than forcing it on -- this also runs on
@@ -5992,18 +7255,40 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     // tab switch neither fights the saved value nor marks the scene dirty.
     instance.renderer.setExposureMeteringAllowed(tabMetersExposure(tab.kind, runtime?.ownLighting));
     // ...and the project's post chain with it: a preview tab shows the asset, not the scene's look.
-    instance.renderer.setPostProcessingAllowed(TAB_RUNS_POST_PROCESSING[tab.kind]);
+    instance.renderer.setPostProcessingAllowed(TAB_RUNS_POST_PROCESSING[tab.kind] || !!runtime?.screenPreview?.isScreen());
     requestAnimationFrame(() => requestAnimationFrame(() => { dirtyArmedRef.current = true; }));
-    // Template scenes are authored in 3D; the Main tab restores its own remembered dimension. (Terrain-)
-    // material tabs are skipped: their preview camera uses a self-contained orbit rig
-    // (createMaterialPreviewScene) that the free-fly CHANGE_DIMENSION handler must not overwrite.
-    if (tab.kind !== 'material' && tab.kind !== 'terrainMaterial')
-      setViewDimension(showsOpenScene(tab.kind) ? viewDimensionRef.current : '3D');
+    // The Main tab restores its own remembered dimension; a template opens in the one it is authored in
+    // (templateDimension.ts) and every other asset tab in 3D. (Terrain-)material tabs are skipped: their preview
+    // camera uses a self-contained orbit rig (createMaterialPreviewScene) that the free-fly CHANGE_DIMENSION
+    // handler must not overwrite.
+    if (tab.kind !== 'material' && tab.kind !== 'terrainMaterial') {
+      const dimension = showsOpenScene(tab.kind) ? viewDimensionRef.current : runtime?.dimension ?? '3D';
+      setViewDimension(dimension);
+      // A 2D template's first showing frames it: the 2D rig starts on the world's origin, at its default zoom.
+      if (dimension === '2D' && runtime && !runtime.framed2D) {
+        runtime.framed2D = true;
+        const camera = runtime.scene.activeCamera;
+        runtime.scene.root.updateTransforms(null);
+        if (camera instanceof CameraNode && camera.isEditorOwned) frameAll(camera, runtime.scene.root);
+      }
+    }
     eventEmitter.current.emit('TEXTURES_CHANGED');
     eventEmitter.current.emit('SCENE_CHANGED');
-    // Animation tabs select via the skeleton tree (SELECT_JOINT), not the mesh, so start with none.
-    if (!sameScene)
-      eventEmitter.current.emit('SELECT_NODE', (runtime && tab.kind !== 'stateMachine' && tab.kind !== 'animation') ? runtime.rootId : null);
+    // Animation tabs select via the skeleton tree (SELECT_JOINT), not the mesh, so start with none; a face tab edits
+    // the face, not its preview character, whose selection outline would only frame the face being looked at.
+    if (!sameScene) {
+      // What was selected when the tab was last shown, if it is still there; else the tab's own start.
+      const scene = runtime ? runtime.scene : editorSceneRef.current;
+      const kept = tabSelectionsRef.current.get(tab.id);
+      const startsEmpty = tab.kind === 'stateMachine' || tab.kind === 'animation' || tab.kind === 'face';
+      if (kept && !startsEmpty) {
+        const ids = kept.ids.filter(id => !!scene?.getNodeById(id));
+        const primary = kept.primary && scene?.getNodeById(kept.primary) ? kept.primary : null;
+        selectSet(eventEmitter.current, ids.length ? ids : primary ? [primary] : [], primary);
+      } else {
+        eventEmitter.current.emit('SELECT_NODE', (runtime && !startsEmpty) ? runtime.rootId : null);
+      }
+    }
     // Last: everything above stops Sequencer previews (the tab switch, the 2D/3D re-rig), so a Sequencer tab
     // applies its preview only once the tab is fully in place.
     eventEmitter.current.emit('TAB_APPLIED', tab.id);
@@ -6050,6 +7335,16 @@ export function EngineProvider(props: { children: React.ReactNode }) {
         markTabDirty(SCENE_TAB_ID, describeChange(e));
         return;
       }
+      // A music, dialogue, surface, face or sound tab edits an asset, never a scene: its provider marks it unsaved itself
+      // (an edit of its working copy), and the scene it shows behind it is the open scene. A change to that scene is
+      // the scene tab's, as in a Sequencer tab; before this, any such change (an agent's edit, a panel's
+      // "something changed") marked the asset's tab unsaved, the moment it was saved too.
+      if (SCENELESS_ASSET_TABS.has(activeTabKindRef.current)) {
+        if (e?.scene !== undefined && e.scene !== instanceRef.current?.scene) return logDirtySkip('other-scene', e);
+        if (!e?.node) return logDirtySkip('asset-tab', e);
+        markTabDirty(SCENE_TAB_ID, describeChange(e));
+        return;
+      }
       // An engine event names the scene its node was in, and only a change to the scene on screen can be
       // an edit of the active tab. `null` is a subtree still being built. A parse attaches every node
       // before its parent, so a preview character, a thumbnail or a foliage prototype emits a burst of
@@ -6057,7 +7352,11 @@ export function EngineProvider(props: { children: React.ReactNode }) {
       // play scene, a background tab, a throwaway thumbnail scene. An event Studio emits itself carries
       // no `scene` at all, so this never touches the payload-less "something changed" that most panels send.
       if (e?.scene !== undefined && e.scene !== instanceRef.current?.scene) return logDirtySkip('other-scene', e);
-      markTabDirty(activeTabIdRef.current, describeChange(e));
+      // A script tab edits code only. The Scene panel beside it shows the scene or the template it was opened
+      // from, so a change made there (a rename, a script attached) is that tab's to save, not the script's.
+      const active = tabsRef.current.find(t => t.id === activeTabIdRef.current);
+      const target = active?.kind === 'script' ? shownSceneKey(active, tabsRef.current, hasRuntime) : activeTabIdRef.current;
+      markTabDirty(target, describeChange(e));
     };
     const emitter = eventEmitter.current;
     emitter.on('SCENE_CHANGED', mark);
@@ -6110,6 +7409,17 @@ export function EngineProvider(props: { children: React.ReactNode }) {
         // Texture payloads live in the texture store; scene blobs never embed them.
         useCache: true,
       });
+      // Each placed copy stored as its link: its template and what it changes (templateInstances.ts). A copy whose
+      // link would not give it back exactly stays whole, as copies were stored before.
+      try {
+        const bases = copyBasesRef.current ??= new CopyBases({ libs: currentLibs(), scriptAssets: scriptAssetsRef.current });
+        bases.update({ libs: currentLibs(), scriptAssets: scriptAssetsRef.current });
+        const stored = await compactSceneJson(gameData.scene, bases.baseFor);
+        const whole = stored.inline.filter(c => c.reason !== 'not-smaller');
+        if (whole.length) Logger.warn(`Saved ${whole.length} placed cop${whole.length === 1 ? 'y' : 'ies'} whole, not as a link to its template: ${whole.slice(0, 5).map(c => `"${c.name}"`).join(', ')}${whole.length > 5 ? '…' : ''}`, 'Studio');
+      } catch (e: any) {
+        Logger.warn(`Saved the placed copies whole: ${e?.message || e}`, 'Studio');
+      }
       const now = Date.now();
       const scene = editorSceneRef.current;
       // TWO material sets, and they must not be merged.
@@ -6165,7 +7475,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
   // ---- Saving: one action per tab, plus Save All ------------------------------------------------
   const {
     registerAnimationApply, registerTilesetApply, registerTextureApply, registerSoundApply,
-    registerAiBrainApply, registerParticleSystemApply, registerRigApply, registerSequenceApply, saveTabById, runSave,
+    registerAiBrainApply, registerSurfaceApply, registerFaceApply, registerMusicApply, registerDialogueApply, registerSpriteAnimApply, registerParticleSystemApply, registerRigApply, registerSequenceApply, saveTabById, runSave,
     saveActiveTab, saveAll, saveProjectToStorage,
   } = useSaving({
     tabsRef, dirtyTabsRef, activeTabIdRef, setSavingState,
@@ -6184,27 +7494,35 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     return `${base} (${n})`;
   };
 
-  /** Serialized blob for a brand-new empty scene (default light; the Studio camera is stripped). */
-  const buildEmptySceneData = async () => {
+  /**
+   * Serialized blob for a brand-new empty scene (the Studio camera is stripped): a 3D one with its sun, a 2D one with
+   * its Camera 2D. It carries its dimension's look (RENDER_2D_DEFAULTS or the same keys at their 3D values), so
+   * opening it does not keep the look of the scene open before it.
+   */
+  const buildEmptySceneData = async (dimension: '2D' | '3D') => {
     const tmp = new Scene();
-    createEmptyScene(tmp);
-    return buildGameData({
+    if (dimension === '2D') createEmpty2DScene(tmp, twoDOf(projectSettingsRef.current).pixelsPerUnit);
+    else createEmptyScene(tmp);
+    const data = await buildGameData({
       scene: tmp,
       scripts: new Map(),
       useCache: true,
     });
+    data.config = { ...data.config, render: { ...(dimension === '2D' ? RENDER_2D_DEFAULTS : RENDER_3D_DEFAULTS) } };
+    return data;
   };
 
-  /** Create a new empty scene asset. Does not open it. Returns the new scene id. */
-  const createScene = async (name?: string): Promise<string> => {
+  /** Create a new empty scene asset, 2D or 3D (the project's default dimension when not given). Does not open it. Returns the new scene id. */
+  const createScene = async (name?: string, dimension?: '2D' | '3D'): Promise<string> => {
     const meta = projectMetaRef.current;
     if (!meta) throw new Error('Project not loaded yet');
     const id = cryptoRandomId();
-    const sceneName = uniqueSceneName(name?.trim() || 'New Scene', meta.scenes);
-    const data = await buildEmptySceneData();
+    const made = dimension ?? meta.prefs?.dimension ?? '3D';
+    const sceneName = uniqueSceneName(name?.trim() || (made === '2D' ? 'New 2D Scene' : 'New Scene'), meta.scenes);
+    const data = await buildEmptySceneData(made);
     await saveSceneData(id, { ...data, savedAt: Date.now() });
-    await updateProjectMeta(m => ({ ...m, scenes: [...m.scenes, { id, name: sceneName, updatedAt: Date.now() }] }));
-    Logger.info(`Scene "${sceneName}" created`, 'Studio');
+    await updateProjectMeta(m => ({ ...m, scenes: [...m.scenes, { id, name: sceneName, updatedAt: Date.now(), dimension: made }] }));
+    Logger.info(`${made} scene "${sceneName}" created`, 'Studio');
     return id;
   };
 
@@ -6288,8 +7606,11 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     return null;
   };
 
-  /** Duplicate a scene asset (fresh node ids so scripts publish per-node without collisions). */
-  const duplicateScene = async (sceneId: string): Promise<string | null> => {
+  /**
+   * Duplicate a scene asset (fresh node ids so scripts publish per-node without collisions). `folder`: where its
+   * entry lands in the asset explorer (the explorer's Duplicate puts it beside the original).
+   */
+  const duplicateScene = async (sceneId: string, opts?: { folder?: string }): Promise<string | null> => {
     const meta = projectMetaRef.current;
     if (!meta) return null;
     const entry = meta.scenes.find(s => s.id === sceneId);
@@ -6298,11 +7619,16 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     let data = sceneId === openSceneIdRef.current
       ? (await saveCurrentScene(), await loadSceneData(sceneId))
       : await loadSceneData(sceneId);
-    if (!data) data = { ...(await buildEmptySceneData()), savedAt: Date.now() };
+    if (!data) data = { ...(await buildEmptySceneData(dimensionOfScene(sceneId))), savedAt: Date.now() };
     const clone = deepClone(data) as SceneAssetData;
+    // Its copies whole first: a copy's ids are derived from its root, so new roots re-derive them, and every
+    // reference into a copy follows (a link keeps no ids of its nodes to remap).
+    expandStoredScene(clone, { templates: templatesRef.current, materials: materialsRef.current });
     regenerateIds(clone.scene, new Map());
     const id = cryptoRandomId();
-    const name = uniqueSceneName(entry.name, meta.scenes);
+    const name = uniqueSceneName(copyBaseName(entry.name), meta.scenes);
+    // Before the scene list changes: the reconcile that indexes the copy reads it.
+    if (opts?.folder) placeAssetsIn(opts.folder, 'scene', [id]);
     await saveSceneData(id, { ...clone, savedAt: Date.now() });
     await updateProjectMeta(m => ({ ...m, scenes: [...m.scenes, { id, name, updatedAt: Date.now() }] }));
     return id;
@@ -6350,7 +7676,9 @@ export function EngineProvider(props: { children: React.ReactNode }) {
       // Load the target before tearing anything down, so a failed read aborts cleanly. A scene whose blob
       // was never written (e.g. a fresh "Main" before its first save) opens empty.
       load.step('read').start();
-      const data = (await loadSceneData(sceneId)) ?? { ...(await buildEmptySceneData()), savedAt: Date.now() };
+      const data = (await loadSceneData(sceneId)) ?? { ...(await buildEmptySceneData(dimensionOfScene(sceneId))), savedAt: Date.now() };
+      // The copies it keeps as links, rebuilt from the current templates before anything reads it.
+      const rebuiltCopies = expandStoredScene(data, { templates: templatesRef.current, materials: materialsRef.current });
       load.step('read').done();
       load.step('teardown').start();
 
@@ -6370,6 +7698,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
 
       // Tear down per-scene editor state.
       scriptsRef.current.clear();
+      clearSelectionHistory();
       setSelectedNode(null);
       eventEmitter.current.emit('SELECT_NODE', null);
       load.step('teardown').done();
@@ -6394,15 +7723,21 @@ export function EngineProvider(props: { children: React.ReactNode }) {
       // by the hashes captured at the scene's last save (data.assetHashes) — unchanged assets are skipped.
       // withoutDirty, as the boot resync and reloadTab do: re-instantiating a changed asset is not the user's
       // edit, and unbracketed it became a 'Delete X' + 'Add X' pair on the undo stack of the scene just opened.
-      const relinked = withoutDirty(() => resyncScene(scene, engineMaps(), currentLibs(), data.assetHashes, data.assetHashVersion));
+      // Its model links become material instances first (materialMigration.ts): the resync rebuilds placed copies.
+      const migratedLinks = withoutDirty(() => migrateSceneMaterials(scene, sceneId));
+      const relinked = withoutDirty(() => resyncScene(scene, engineMaps(), currentLibs(), data.assetHashes, data.assetHashVersion, rebuiltCopies));
       load.step('resync').done(relinked ? 'updated' : 'up to date');
       load.step('finish').start();
       showBindPoseForSkinnedModels(scene);
+      // A face link is not structural, so a copy saved before its asset's link changed takes the new one here.
+      withoutDirty(() => applyFaceLinks(scene.root, modelsRef.current, rigsRef.current));
       // Same tab id, different document: every undo step and baseline refers to the tree just replaced.
       eventEmitter.current.emit('HISTORY_RESET', SCENE_TAB_ID);
 
       await updateProjectMeta(m => ({ ...m, openSceneId: sceneId }));
       clearTabDirty(SCENE_TAB_ID);
+      // The migration's relinks are worth keeping: say so with the unsaved dot.
+      if (migratedLinks) markTabDirty(SCENE_TAB_ID, 'material-instances');
       eventEmitter.current.emit('TEXTURES_CHANGED');
       eventEmitter.current.emit('SCENE_CHANGED');
       // What the scene IS, for the renderer (Scene.dimension): the project's record, which a scene saved
@@ -6428,6 +7763,19 @@ export function EngineProvider(props: { children: React.ReactNode }) {
       openingSceneRef.current = false;
       load.finish();
     }
+  };
+
+  /**
+   * The template and material libraries a stored scene's copies are rebuilt from, at boot: the live ones once they
+   * have loaded, else read from storage as their own loaders read them (they are still on their way).
+   */
+  const readStoredCopyLibs = async (): Promise<StoredSceneLibs> => {
+    if (templatesLoadedRef.current && materialsLoadedRef.current)
+      return { templates: templatesRef.current, materials: materialsRef.current };
+    const raw = (await idbGet<Template[]>(libKey('templates'))) ?? [];
+    const templates = (raw.length ? migrateTemplatePhysics(raw) : null) ?? raw;
+    const materials = (await idbGet<MaterialAsset[]>(libKey('materials'))) ?? [];
+    return { templates, materials };
   };
 
   // Startup: restore the saved project if present, otherwise open a blank scene.
@@ -6500,6 +7848,10 @@ export function EngineProvider(props: { children: React.ReactNode }) {
           if (candidate) { targetId = s.id; data = candidate; break; }
         }
       }
+      // The copies it keeps as links, rebuilt before anything reads it, from the libraries as stored (they are
+      // still loading): the programs below must include what the copies draw.
+      let rebuiltCopies: ReadonlySet<string> | undefined;
+      if (data && storedSceneHasLinks(data)) rebuiltCopies = expandStoredScene(data, await readStoredCopyLibs());
       if (data) {
         // The scene's programs, linked side by side while the engine's own finish (one shaders step, one count),
         // before the parse reads their attributes: the engine booted with its core and editor ones only.
@@ -6514,7 +7866,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
         // cannot happen here. See the initial-resync effect.
         // The hash VERSION too: without it the hashes read as an older format, nothing compares, and the
         // boot resync silently skips every library edit made since the scene was saved.
-        initialAssetHashesRef.current = { hashes: data.assetHashes, version: data.assetHashVersion };
+        initialAssetHashesRef.current = { hashes: data.assetHashes, version: data.assetHashVersion, current: rebuiltCopies };
       } else {
         // No scene has a saved blob yet (fresh meta, or blobs lost) — open the target empty.
         withoutDirty(() => createEmptyScene(editorSceneRef.current));
@@ -6707,7 +8059,8 @@ export function EngineProvider(props: { children: React.ReactNode }) {
           withoutDirty(() => reconcileEditorHelpers(activeScene, vis, 'editor', selectedNodeRef.current, {
             playerTemplate: id => templatesRef.current.find(t => t.id === id) ?? null,
             // A template tab shows its template's parts with their icons; a placed copy anywhere else does not.
-            editedTemplateRootId: editorMode === 'template' ? tabRuntimeRef.current.get(activeTabIdRef.current)?.rootId ?? null : null,
+            editedTemplateRootId: editingTemplate ? tabRuntimeRef.current.get(activeTabIdRef.current)?.rootId ?? null : null,
+            selectedIds: new Set(actionTargets(selectedNodeRef.current)),
           }));
         }
       } finally { suppressReconcileRef.current = false; }
@@ -6747,6 +8100,8 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     // geometry without emitting anything the filter above lets through.
     emitter.on('SELECT_NODE', scheduleOnly);
     emitter.on('GIZMO_DRAG_END', scheduleFresh);
+    // A Ctrl-click adding to the selection emits no SELECT_NODE when the primary stays; the sun arrow follows the set.
+    const unsubscribeSelection = subscribePanelSelection(scheduleOnly);
     schedule(); // initial reconcile for the current scene / mode
     return () => {
       // Drop any reconcile this closure queued: entering Play parses a whole scene and those structural
@@ -6759,8 +8114,9 @@ export function EngineProvider(props: { children: React.ReactNode }) {
       emitter.off('DEBUG_VISIBILITY_CHANGED', schedule);
       emitter.off('SELECT_NODE', scheduleOnly);
       emitter.off('GIZMO_DRAG_END', scheduleFresh);
+      unsubscribeSelection();
     };
-  }, [activeScene, isPlayMode, isSimulating, editorMode]);
+  }, [activeScene, isPlayMode, isSimulating, editorMode, editingTemplate]);
 
   useEffect(() => {
     eventEmitter.current.on('CHANGE_DIMENSION', (dimension: '2D' | '3D') => {
@@ -6816,7 +8172,14 @@ export function EngineProvider(props: { children: React.ReactNode }) {
         // during a gizmo drag and during Play, so a held key cancels rather than freezing mid-motion.
         // Only while it is the camera being viewed through: a split viewport navigates its focused pane.
         cameraNode.onUpdate = (delta) => {
-          if (instanceRef.current?.scene?.activeCamera === cameraNode) stepViewCamera2D(cameraNode, delta, viewCameraPrefs());
+          const inst = instanceRef.current;
+          if (!inst || inst.scene?.activeCamera !== cameraNode) return;
+          // The scene stays under the cursor; a pixel-art project's wheel steps between whole-pixel zooms.
+          const twoD = twoDOf(projectSettingsRef.current);
+          const ppu = sceneArtPpu(inst.scene, twoD);
+          stepViewCamera2D(cameraNode, delta, viewCameraPrefs(), view2DContext(inst, twoD.pixelArt ? ppu : 0));
+          // The grid on the painted (else selected, else first) tilemap's cells, an art pixel as its fine step.
+          apply2DGrid(inst, [getTilemapBrush().activeTilemapId, selectedNodeRef.current], ppu);
         };
 
         // Orient the infinite grid onto the front (XY) plane for 2D.
@@ -6828,11 +8191,13 @@ export function EngineProvider(props: { children: React.ReactNode }) {
         // scene set up. Only a remembered pose moves the camera.
         if (remembered) cameraNode.setPosition(remembered.position).setRotation(remembered.rotation);
         cameraNode.onUpdate = (delta) => {
-          if (instanceRef.current?.scene?.activeCamera === cameraNode) stepViewCamera3D(cameraNode, delta, viewCameraPrefs());
+          const inst = instanceRef.current;
+          if (inst?.scene?.activeCamera === cameraNode) stepViewCamera3D(cameraNode, delta, viewCameraPrefs(), cursorZoomContext(inst));
         };
 
-        // Orient the infinite grid onto the ground (XZ) plane for 3D.
+        // Orient the infinite grid onto the ground (XZ) plane for 3D, at its 3D spacing.
         instanceRef.current.renderer.setGridPlane('xz');
+        reset2DGrid(instanceRef.current);
       }
     });
 
@@ -6868,6 +8233,8 @@ export function EngineProvider(props: { children: React.ReactNode }) {
         }
         InputSystem.instance.enableMap('UI');
         setSelectedNode(null);
+        selectedNodeRef.current = null;
+        setPanelSelection([], 'studio');
         if (instanceRef.current && instanceRef.current.renderer) {
           instanceRef.current.renderer.setSelectedNode(null);
           // The grid follows its Runtime toggle in game mode (off by default); Simulate is Studio's view.
@@ -6900,6 +8267,8 @@ export function EngineProvider(props: { children: React.ReactNode }) {
         // Muted rather than stopped: resuming must pick the music back up where it was, not restart it.
         AudioManager.Instance.suspend();
         setSelectedNode(null);
+        selectedNodeRef.current = null;
+        setPanelSelection([], 'studio');
         if (instanceRef.current && instanceRef.current.renderer) {
           instanceRef.current.renderer.setSelectedNode(null);
         }
@@ -6912,6 +8281,8 @@ export function EngineProvider(props: { children: React.ReactNode }) {
         // longer references, and leaving Studio with audio still playing is never right.
         AudioManager.Instance.stopAll();
         AudioManager.Instance.resume();
+        // The mix back to the project's: what the game's scripts, snapshots and ducks did to it ends with Play.
+        AudioManager.Instance.mixer.resetToConfig();
         // Restore the Studio grid when returning to the Studio scene, honouring its Editor toggle.
         if (instanceRef.current.renderer) {
           instanceRef.current.renderer.setGridVisible(debugVisibilityRef.current.grid.editor);
@@ -6920,7 +8291,8 @@ export function EngineProvider(props: { children: React.ReactNode }) {
           instanceRef.current.renderer.setExposureMeteringAllowed(tabMetersExposure(activeTabKindRef.current,
             tabRuntimeRef.current.get(activeTabIdRef.current)?.ownLighting));
           instanceRef.current.renderer.setPostProcessingAllowed(
-            TAB_RUNS_POST_PROCESSING[activeTabKindRef.current]);
+            TAB_RUNS_POST_PROCESSING[activeTabKindRef.current]
+            || !!tabRuntimeRef.current.get(activeTabIdRef.current)?.screenPreview?.isScreen());
         }
         InputSystem.instance.preventDefault = false;
         InputSystem.instance.pointerLockOnClick = false;
@@ -6936,13 +8308,87 @@ export function EngineProvider(props: { children: React.ReactNode }) {
       }
     });
 
+    /**
+     * Outline the selection: every node of the set, the primary (Studio's selected node) brightest. Stencil-style
+     * through the renderer's mask, not outline nodes. In a material tab the preview sphere is the (logical) selection
+     * so the inspector targets it, but it must not show the outline; a model tab is pinned to its one node.
+     */
+    // Previous / next selection: each settled selection, once the set and its primary have both arrived.
+    let historyPending = false;
+    const recordSelectionSoon = () => {
+      if (historyPending) return;
+      historyPending = true;
+      queueMicrotask(() => {
+        historyPending = false;
+        recordSelection({ ids: actionTargets(selectedNodeRef.current), primary: selectedNodeRef.current });
+      });
+    };
+
+    const pushSelectionOutline = () => {
+      recordSelectionSoon();
+      const renderer = instanceRef.current?.renderer;
+      if (!renderer) return;
+      const kind = activeTabKindRef.current;
+      const primary = selectedNodeRef.current;
+      // An asset preview's subject is not a selection, and the Character Animation workspace's character is what it shows
+      // (an outline round it read as something picked, and hid the pose).
+      if (kind === 'material' || kind === 'terrainMaterial' || kind === 'rig' || kind === 'animation' || kind === 'stateMachine'
+        || kind === 'animationField') renderer.setSelectedNode(null);
+      else if (kind === 'model') {
+        // A model tab outlines its selected PARTS (a sub-mesh alone, not its whole mesh). With none selected the model
+        // itself is (the gizmo moves it), and nothing is outlined: an outline round everything would read as every
+        // part being selected, and hide the outline of the part under the pointer.
+        const parts = getPartState(activeTabIdRef.current).sel;
+        if (parts.parts.length) {
+          const outline = rendererParts(parts);
+          renderer.setSelectedParts(outline.parts, outline.primary);
+        } else renderer.setSelectedNode(null);
+      }
+      else renderer.setSelectedNodes(actionTargets(primary), primary);
+      pushPartHover();
+    };
+
+    /** The model tab's LOD0 parts, for reading a selection or a hover against; empty while another level shows. */
+    const openModelPartIndex = () => {
+      const tabId = activeTabIdRef.current;
+      const session = modelSessionsRef.current[tabId];
+      const scene = tabRuntimeRef.current.get(tabId)?.scene;
+      if (!session || !scene || session.activeLevel !== 0) return [];
+      return buildPartIndex(scene.getNodeById(session.levelIds[0]), materialsRef.current);
+    };
+
+    // The part under the pointer in a model tab (the viewport's or the Parts panel's), outlined thin.
+    const pushPartHover = () => {
+      const renderer = instanceRef.current?.renderer;
+      if (!renderer) return;
+      const state = activeTabKindRef.current === 'model' ? getPartState(activeTabIdRef.current) : null;
+      renderer.setHoveredPart(state?.hover ? hoverToShow(openModelPartIndex(), state.hover, state.sel) : null);
+    };
+
     eventEmitter.current.on('SELECT_NODE', (node: string | null) => {
-      // A model tab edits ONE thing and has no tree to browse, so the selection is pinned to the active LOD
-      // level's root: the Transform panel always edits the model's transform, never a sub-mesh's.
+      // A model tab edits ONE model, so what is selected there is its PARTS (models/partSelection.ts): a mesh of it,
+      // moved by the gizmo and inspected as a node, or a sub-mesh of a mesh, whose mesh is the selected node. A
+      // selection made through the parts (commitParts) arrives as it is. One made anywhere else (an undo's restore,
+      // the menu bar's Select All, the agent) is read back: the model's own meshes among it become whole-mesh parts,
+      // and anything else -- the model's root, a LOD level previewed, Studio's own nodes -- is the model itself,
+      // its active level's root.
       if (activeTabKindRef.current === 'model') {
-        const session = modelSessionsRef.current[activeTabIdRef.current];
+        const tabId = activeTabIdRef.current;
+        const session = modelSessionsRef.current[tabId];
         const pinned = session ? session.levelIds[session.activeLevel] : undefined;
-        if (pinned) node = pinned;
+        if (pinned && !isApplyingParts()) {
+          const index = openModelPartIndex();
+          // The level's root is the model itself even when it is a mesh: selecting it from outside selects no part.
+          const ids = (node ? (panelSelection().includes(node) ? panelSelection() : [node]) : []).filter(id => id !== pinned);
+          let parts = resolveExternalSelect(index, ids, node === pinned ? null : node);
+          // An undo re-selects its node through null: a sub-mesh selected then comes back as it was.
+          const back = reselectAfterRebuild(getPartState(tabId).stash, node, Date.now());
+          if (back) parts = pruneParts(index, back);
+          adoptParts(tabId, parts);
+          const nodes = nodeSelectionFor(parts, pinned);
+          node = nodes.primary;
+          setPanelSelection(nodes.ids, 'studio');
+        }
       }
       setSelectedNode(node);
       // Written here as well as during render. The helper reconciler reads this ref from an rAF that
@@ -6950,14 +8396,17 @@ export function EngineProvider(props: { children: React.ReactNode }) {
       // React 18 does flush before the frame, but "usually first" is not a thing to depend on when
       // the failure mode is a selection overlay that intermittently does not appear.
       selectedNodeRef.current = node;
-
-      // Use stencil-based outlining instead of creating outline nodes. In a material tab the preview
-      // sphere is the (logical) selection so the inspector targets it, but it must not show the outline.
-      if (instanceRef.current && instanceRef.current.renderer) {
-        const outlineTarget = (activeTabKindRef.current === 'material' || activeTabKindRef.current === 'terrainMaterial') ? null : node;
-        instanceRef.current.renderer.setSelectedNode(outlineTarget);
-      }
+      // The selection set (sceneInspector/panelSelection) follows: a node outside it is selected alone, and none
+      // empties it. Whoever selects several sets the list first, so their primary is already in it.
+      if (!node) setPanelSelection([], 'studio');
+      else if (!panelSelection().includes(node)) setPanelSelection([node], 'studio');
+      pushSelectionOutline();
     });
+
+    // Every change of the selection set re-outlines it (a Ctrl-click that keeps the same primary emits no SELECT_NODE).
+    const unsubscribeSelection = subscribePanelSelection(() => pushSelectionOutline());
+    // So does every change of a model tab's parts: two sub-meshes of one mesh are the same selected node.
+    const unsubscribeParts = subscribePartState(() => { if (activeTabKindRef.current === 'model') pushSelectionOutline(); else pushPartHover(); });
 
     eventEmitter.current.on('GIZMO_DRAG_START', () => {
       setIsGizmoDragging(true);
@@ -6980,6 +8429,8 @@ export function EngineProvider(props: { children: React.ReactNode }) {
 
     return () => {
       eventEmitter.current.removeAllListeners();
+      unsubscribeSelection();
+      unsubscribeParts();
     }
   }, [eventEmitter]);
 
@@ -7059,6 +8510,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     if (!data) return { scene: new Scene(), render: null };
     await stage(0.3, 'Resolving assets');
     const clone = deepClone({ scene: data.scene, ui: data.ui });
+    const rebuiltCopies = expandStoredScene(clone, { templates: templatesRef.current, materials: materialsRef.current });
     // A scene never opened in this session still carries its UI as the legacy blob — same reason the
     // publish path migrates here: without it, loading that scene at runtime gives it no HUD, silently.
     migrateLegacyUI(clone.scene, clone.ui);
@@ -7067,7 +8519,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     extractNodeState(clone.scene, maps);
     const tmp = new Scene();
     tmp.parse({ scene: clone.scene, textures: [] }, true);
-    resyncScene(tmp, maps, currentLibs(), data.assetHashes, data.assetHashVersion);
+    resyncScene(tmp, maps, currentLibs(), data.assetHashes, data.assetHashVersion, rebuiltCopies);
     await stage(0.5, 'Preparing scripts and models');
     const gd = await buildGameData({ scene: tmp, scripts: maps.scripts, scriptAssets: scriptAssetsRef.current, scriptPaths: scriptPathsRef.current, templates: templatesRef.current, materials: materialsRef.current, tilesets: tilesetsRef.current, models: modelsRef.current, animations: animationsRef.current, useCache: true });
     // `tmp` existed only to be resynced and serialized; `gd` is plain JSON, so its GPU meshes and bus
@@ -7096,6 +8548,8 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     onProgress?.(0.9, 'Starting');
     // A simulation keeps watching through the Studio camera across a runtime scene switch.
     if (isSimulatingRef.current) carryEditorCamera(instance.scene, scene);
+    // The game's autoloads, carried alive out of the scene being left (before it is released).
+    bringAutoloads(scene, instance.scene, projectSettingsRef.current.autoloads ?? []);
     // Held keys, gestures and edges only — NOT the map. Un-binding the game between scenes would
     // leave the next one dead.
     instance.input.resetState();
@@ -7201,6 +8655,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
       liveDimension: dimensionOfScene(openId),
       settings: instance.renderer.getRenderSettings(),
       input: inputMap,
+      audio: audioSettings,
       projectSettings: settings,
       pipelines: instance.renderer.pipelineRecipes(),
       game,
@@ -7318,6 +8773,9 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     applySequenceWorkingCopies(newScene);
     isSimulatingRef.current = simulate;
     if (simulate) carryEditorCamera(editorSceneRef.current, newScene);
+    // The game's autoloads (Options ▸ Project ▸ Published game), made fresh in its first scene.
+    clearAutoloads();
+    bringAutoloads(newScene, null, projectSettingsRef.current.autoloads ?? []);
     instance.setScene(newScene);
     playSceneRef.current = newScene;
     setSimulatedScene(simulate ? newScene : null);
@@ -7347,6 +8805,11 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     // A movie session that ended early (an error before its engine took over) leaves the loop detached.
     instance?.attachLoop();
     if (!instance) return;
+    // The editor's switches back NOW, before the Studio scene is the engine's again, rather than in the effect after
+    // the next render: a frame of the Studio scene run as the game stepped its 2D bodies and AI, and the author saved
+    // a guard a little off where it was placed (as starting Play sets them before the play scene runs).
+    isPlayModeRef.current = false;
+    CleoEngine.authoringMode = true;
     // Before the play scene is released: disposing it would take the Studio camera down with it.
     if (isSimulatingRef.current) recallEditorCamera(playSceneRef.current);
     isSimulatingRef.current = false;
@@ -7360,6 +8823,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     instance.physics.clear();
     releasePlayScene();
     resetScriptModules();
+    clearAutoloads();
     // The session's globals and scene memory end with it; its saves stay, in the project's Play saves.
     setSaveStore(null);
     resetSaveSession();
@@ -7372,6 +8836,8 @@ export function EngineProvider(props: { children: React.ReactNode }) {
   const stopPlayRef = useRef(stopPlay);
   stopPlayRef.current = stopPlay;
   useEffect(() => onProjectUnload(() => { if (startedRef.current) stopPlayRef.current(); }), []);
+  // The reference copies the inspector compares placed copies with go with the project.
+  useEffect(() => onProjectUnload(() => disposeCopyReferences()), []);
   const resetPlay = async () => {
     const instance = instanceRef.current;
     if (!instance) return;
@@ -7386,6 +8852,9 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     resetSaveSession();
     const newScene = await buildPlayScene();
     if (isSimulatingRef.current) carryEditorCamera(instance.scene, newScene);
+    // A restart is a new game: its autoloads made fresh.
+    clearAutoloads();
+    bringAutoloads(newScene, null, projectSettingsRef.current.autoloads ?? []);
     instance.renderer.applyRenderSettings(playRenderRef.current);
     instance.setScene(newScene);
     releasePlayScene();
@@ -7529,6 +8998,12 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     addAiBrain, removeAiBrain, updateAiBrain,
     addParticleSystem, removeParticleSystem, updateParticleSystem,
     addSequence, removeSequence, updateSequence,
+    addSurface, removeSurface, updateSurface,
+    addFace, removeFace, updateFace,
+    addMusicAsset, removeMusicAsset, updateMusicAsset,
+    addDialogueAsset, removeDialogueAsset, updateDialogueAsset,
+    addSpriteAnimAsset, removeSpriteAnimAsset, updateSpriteAnimAsset,
+    addLandscapeGeometry, removeLandscapeGeometry, updateLandscapeGeometry, commitLandscapeGeometry,
     addAnimController, removeAnimController, updateAnimController,
     addBoneMask, removeBoneMask, updateBoneMask,
     addPoseAsset, removePoseAsset, updatePoseAsset,
@@ -7539,10 +9014,10 @@ export function EngineProvider(props: { children: React.ReactNode }) {
   });
   const assetLibraryValue = useMemo<AssetLibraryContextValue>(() => ({
     templates, materials, terrainMaterials, models, scriptAssets, animationFields, animations, rigs, tilesets, aiBrains,
-    particleSystems, sequences, animControllers, boneMasks, poseAssets,
+    particleSystems, sequences, surfaces, faces, musicAssets, dialogueAssets, spriteAnimAssets, landscapeGeometries, animControllers, boneMasks, poseAssets,
     images, textures, audioSources, soundSamples, assetsLoaded, ...libraryActions,
   }), [templates, materials, terrainMaterials, models, scriptAssets, animationFields, animations, rigs, tilesets, aiBrains,
-       particleSystems, sequences, animControllers, boneMasks, poseAssets,
+       particleSystems, sequences, surfaces, faces, musicAssets, dialogueAssets, spriteAnimAssets, landscapeGeometries, animControllers, boneMasks, poseAssets,
        images, textures, audioSources, soundSamples, assetsLoaded, libraryActions]);
 
   const documentActions = useStableActions({
@@ -7578,15 +9053,17 @@ export function EngineProvider(props: { children: React.ReactNode }) {
   const sessionActions = useStableActions({
     enterTemplateEditor, createTemplateVariant, revertVariantChanges, createVariantFromInstance, rebaseTemplateVariant,
     enterMaterialEditor, enterFoliageMaterialEditor, createMaterialForNode, setActiveMaterialName,
+    createMaterialInstance, linkMaterialToNode, newMaterialInstanceForSlot, commitMaterialInstanceEdit, restoreMaterialAsset,
+    getMaterialTabLocks, setMaterialTabLocks, getMaterialTabParent,
     enterTerrainMaterialEditor, patchFoliageRule, refreshTerrainMaterialPreview, setActiveTerrainMaterialName,
     setPreviewShape, previewElevationLegend,
     enterStateMachineEditor, commitAnimationStateMachine, registerAnimationApply, registerTilesetApply,
     importAnimationFiles, importSkeletonNames, commitIkRig, currentIkRig, renameAnimationClip, removeAnimationClip, resolveAnimationImport, resolveRigPick,
     enterModelEditor, adoptModelAsset, resolveModelAssetId, linkAnimationToRig, unlinkAnimationFromRig, ensureRigForModel, editSharedClip, setModelRig,
-    setActiveModelName, saveModelPart, addModelLodFromAsset, generateModelLods, removeModelLod,
+    setActiveModelName, saveModelParts, deleteModelParts, addModelLodFromAsset, generateModelLods, removeModelLod,
     setModelLodDistance, setModelCullDistance, setActiveModelLevel, importModelFiles, resolveModelImport,
     enterScriptEditor, setScriptTabSource, getScriptTabSource, saveScriptSource, syncScriptPaths, createScriptModule,
-    revertTemplateOverride, commitTemplate,
+    revertTemplateOverride, commitTemplate, assetLibs: currentLibs, setCopyEditableChildren,
     adoptExternalScriptSource, renameScriptAsset,
     scriptAssetOf, createScriptForNode, attachScriptToNode, detachScriptFromNode,
     enterAnimationFieldEditor, createAnimationFieldForModel, saveAnimationField,
@@ -7595,6 +9072,11 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     enterParticleSystemEditor, saveParticleSystem, linkParticleSystemToNode, extractParticleSystemFromNode,
     registerParticleSystemApply,
     enterSequenceEditor, saveSequence, linkSequenceToNode, extractSequenceFromNode, registerSequenceApply,
+    enterSurfaceEditor, saveSurface, registerSurfaceApply,
+    enterFaceEditor, saveFace, registerFaceApply, setFacePreviewModel, facePreviewModelId,
+    enterMusicEditor, saveMusicAsset, linkMusicAssetToNode, registerMusicApply,
+    enterDialogueEditor, saveDialogueAsset, linkDialogueAssetToNode, registerDialogueApply,
+    enterSpriteAnimEditor, saveSpriteAnimAsset, linkSpriteAnimAssetToNode, registerSpriteAnimApply,
     enterRigEditor, setRigPreviewModel, rigPreviewModelId, saveRig, modelsOnRig, registerRigApply,
     openAnimController, createAnimatorForRig,
     enterClipEditor, setClipPreviewModel, clipPreviewModelId, modelsForClip,
@@ -7609,6 +9091,11 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     editingAiBrainId,
     editingParticleSystemId,
     editingSequenceId,
+    editingSurfaceId,
+    editingFaceId,
+    editingMusicId,
+    editingDialogueId,
+    editingSpriteAnimId,
     editingRigId,
     editingAnimationId,
     modelSession: activeTab.kind === 'model' ? (modelSessions[activeTab.id] ?? null) : null,
@@ -7622,7 +9109,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     editingTemplateName, editingTemplateVariant, templateRootId, editingMaterialName,
     editingTerrainMaterialName, editingTerrainMaterialNode,
     stateMachineTargetId, stateMachineSourceId, stateMachineSourceScene, pendingAnimationImport, pendingRigPick,
-    editingAnimationFieldId, animationFieldTargetId, editingSoundId, editingAiBrainId, editingParticleSystemId, editingSequenceId, editingRigId,
+    editingAnimationFieldId, animationFieldTargetId, editingSoundId, editingAiBrainId, editingParticleSystemId, editingSequenceId, editingSurfaceId, editingFaceId, editingMusicId, editingDialogueId, editingSpriteAnimId, editingRigId,
     editingAnimationId,
     activeTab, modelSessions, pendingModelImport, sessionActions,
   ]);
@@ -7651,6 +9138,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
       texturesPreloaded,
       audioPreloaded,
       editorMode,
+      editingTemplate,
       setEditorMode,
       gizmoMode,
       setGizmoMode,
@@ -7681,6 +9169,14 @@ export function EngineProvider(props: { children: React.ReactNode }) {
       enterMaterialEditor,
       enterFoliageMaterialEditor,
       createMaterialForNode,
+      createMaterialInstance,
+      linkMaterialToNode,
+      newMaterialInstanceForSlot,
+      commitMaterialInstanceEdit,
+      restoreMaterialAsset,
+      getMaterialTabLocks,
+      setMaterialTabLocks,
+      getMaterialTabParent,
       editingMaterialName,
       setActiveMaterialName,
       enterTerrainMaterialEditor,
@@ -7699,7 +9195,6 @@ export function EngineProvider(props: { children: React.ReactNode }) {
       stateMachineSourceScene,
       commitAnimationStateMachine,
       terrainBrush,
-      tilemapBrush,
       isDirtySuppressed,
       scripts: scriptsRef.current,
       startPlay,
@@ -7714,6 +9209,8 @@ export function EngineProvider(props: { children: React.ReactNode }) {
       // downstream (persistence, the running InputSystem, publish) hangs off this one piece of state.
       inputMap,
       setInputMap,
+      audioSettings,
+      setAudioSettings,
       projectSettings,
       projectSettingsReady,
       setProjectSettings,
@@ -7742,6 +9239,8 @@ export function EngineProvider(props: { children: React.ReactNode }) {
       scriptPaths,
       createScriptModule,
       revertTemplateOverride,
+      assetLibs: currentLibs,
+      setCopyEditableChildren,
       commitTemplate,
       adoptExternalScriptSource,
       renameScriptAsset,
@@ -7808,6 +9307,56 @@ export function EngineProvider(props: { children: React.ReactNode }) {
       linkSequenceToNode,
       extractSequenceFromNode,
       registerSequenceApply,
+      surfaces,
+      addSurface,
+      removeSurface,
+      updateSurface,
+      editingSurfaceId,
+      enterSurfaceEditor,
+      saveSurface,
+      registerSurfaceApply,
+      faces,
+      addFace,
+      removeFace,
+      updateFace,
+      editingFaceId,
+      enterFaceEditor,
+      saveFace,
+      setFacePreviewModel,
+      facePreviewModelId,
+      registerFaceApply,
+      musicAssets,
+      addMusicAsset,
+      removeMusicAsset,
+      updateMusicAsset,
+      editingMusicId,
+      enterMusicEditor,
+      saveMusicAsset,
+      linkMusicAssetToNode,
+      registerMusicApply,
+      dialogueAssets,
+      addDialogueAsset,
+      removeDialogueAsset,
+      updateDialogueAsset,
+      editingDialogueId,
+      enterDialogueEditor,
+      saveDialogueAsset,
+      linkDialogueAssetToNode,
+      registerDialogueApply,
+      spriteAnimAssets,
+      addSpriteAnimAsset,
+      removeSpriteAnimAsset,
+      updateSpriteAnimAsset,
+      editingSpriteAnimId,
+      enterSpriteAnimEditor,
+      saveSpriteAnimAsset,
+      linkSpriteAnimAssetToNode,
+      registerSpriteAnimApply,
+      landscapeGeometries,
+      addLandscapeGeometry,
+      updateLandscapeGeometry,
+      removeLandscapeGeometry,
+      commitLandscapeGeometry,
       animControllers,
       addAnimController,
       removeAnimController,
@@ -7872,7 +9421,8 @@ export function EngineProvider(props: { children: React.ReactNode }) {
         ? modelSessions[activeTab.id].levelIds[modelSessions[activeTab.id].activeLevel] ?? null
         : null,
       setActiveModelName,
-      saveModelPart,
+      saveModelParts,
+      deleteModelParts,
       addModelLodFromAsset,
       generateModelLods,
       removeModelLod,
@@ -7922,6 +9472,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
         re-render from context at all. */}
     <EngineHostProvider value={engineHostValue}>
     <EventBusContext.Provider value={eventEmitter.current}>
+     <StudioMaterialEditorHost bus={eventEmitter.current}>
       <SelectionContext.Provider value={selectionValue}>
         <PlaybackContext.Provider value={playbackValue}>
          <DebugVisibilityContext.Provider value={debugVisibilityValue}>
@@ -7937,6 +9488,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
          </DebugVisibilityContext.Provider>
         </PlaybackContext.Provider>
       </SelectionContext.Provider>
+     </StudioMaterialEditorHost>
     </EventBusContext.Provider>
     </EngineHostProvider>
   </EngineContext.Provider>

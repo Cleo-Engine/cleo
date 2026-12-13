@@ -2,6 +2,7 @@ import { Howl, Howler } from "howler";
 import { Logger } from "../core/logger";
 import { EffectRack } from "./effectRack";
 import { Mixer } from "./buses";
+import { VoiceChain } from "./voiceChain";
 import { rackShapeOf, sliceNamed } from "./soundSettings";
 import { audioRecorder } from "./movieAudio";
 import type { SoundSettings, SoundSlice, SpatialSettings } from "./soundSettings";
@@ -114,13 +115,13 @@ export class Sound {
     private _duration = 0;
     private _deleted = false;
     /**
-     * Each voice node's trim: a gain between the voice and the rack that a slice's level (`SoundSlice.gain`) is set
-     * on, past howler's 0..1 volume. Keyed by howler's voice node, which a pooled voice reuses; the level by voice id.
+     * Each voice node's chain (voiceChain.ts): the stages between the voice and the rack, a slice's level among them.
+     * Keyed by howler's voice node, which a pooled voice reuses; the trim level by voice id.
      */
-    private _trims = new WeakMap<AudioNode, GainNode>();
+    private _chains = new WeakMap<AudioNode, VoiceChain>();
     private _voiceTrim = new Map<number, number>();
-    /** The bus the rack output is currently wired to, so a settings change knows whether to rewire. */
-    private _connectedBus: string | null = null;
+    /** The node the rack output is currently wired to, so a settings or mixer change knows whether to rewire. */
+    private _connectedNode: AudioNode | null = null;
 
     /**
      * @param bytes The encoded sample: its bytes, or a Blob of them (a published game reads each sound from
@@ -187,6 +188,14 @@ export class Sound {
     }
     /** The underlying Howl. For Studio's transport and for scripts that want howler directly. */
     public get howl(): Howl { return this._howl; }
+    /**
+     * Where audio enters this sample's effect rack, and so its bus: for a source the sample does not play itself (a
+     * music stem on the sample's own buffer). Null without Web Audio.
+     */
+    public get inputNode(): AudioNode | null {
+        if (!this._rack) this._buildRack();
+        return this._rack?.input ?? null;
+    }
 
     /** Run `fn` once the sample has decoded, or immediately if it already has. */
     public onLoad(fn: () => void): void {
@@ -220,10 +229,11 @@ export class Sound {
         if (typeof voiceId !== 'number') return null;
         this._setTrim(voiceId, cut?.gain ? Math.pow(10, cut.gain / 20) : 1);
 
+        const volume = this._settings.volume * this._fallbackGain();
         if (this._settings.fadeIn > 0) {
             this._howl.volume(0, voiceId);
-            this._howl.fade(0, this._settings.volume, this._settings.fadeIn * 1000, voiceId);
-        }
+            this._howl.fade(0, volume, this._settings.fadeIn * 1000, voiceId);
+        } else if (volume !== this._settings.volume) this._howl.volume(volume, voiceId);
         return voiceId;
     }
 
@@ -376,7 +386,20 @@ export class Sound {
     public setVoiceVolume(voiceId: number, volume: number): void {
         const recorder = audioRecorder();
         if (recorder) { if (!this._deleted) recorder.setVolume(voiceId, Math.min(1, Math.max(0, volume))); return; }
-        if (!this._deleted) this._howl.volume(Math.min(1, Math.max(0, volume)), voiceId);
+        if (!this._deleted) this._howl.volume(Math.min(1, Math.max(0, volume * this._fallbackGain())), voiceId);
+    }
+
+    /**
+     * The voices sounding now (not paused, not ended). For pausing a bus's voices with the game, and the ducking
+     * pass, which weighs each by {@link voiceLevel}.
+     */
+    public playingVoices(): number[] {
+        if (this._deleted) return [];
+        const recorder = audioRecorder();
+        if (recorder) return recorder.playingVoicesOf(this);
+        const sounds = (this._howl as unknown as { _sounds?: { _id: number; _paused?: boolean; _ended?: boolean }[] })._sounds;
+        if (!Array.isArray(sounds)) return [];
+        return sounds.filter(v => !v._paused && !v._ended).map(v => v._id);
     }
 
     /** Stereo pan, -1..1. Ambient voices only — a spatial voice's panner owns the stereo field. */
@@ -392,7 +415,11 @@ export class Sound {
         if (!this._deleted) this._howl.pos(x, y, z, voiceId);
     }
 
-    public setVoiceSpatial(voiceId: number, spatial: SpatialSettings): void {
+    /**
+     * `panningModel`: HRTF (the head-related one, which places a sound above, behind and below) or equal power (left
+     * and right only, and far cheaper): the spatial budget gives HRTF to the nearest voices (AudioProjectSettings).
+     */
+    public setVoiceSpatial(voiceId: number, spatial: SpatialSettings, panningModel: 'HRTF' | 'equalpower' = 'HRTF'): void {
         if (this._deleted) return;
         const recorder = audioRecorder();
         if (recorder) { recorder.setSpatial(voiceId, spatial); return; }
@@ -409,8 +436,27 @@ export class Sound {
             coneInnerAngle: 360,
             coneOuterAngle: 360,
             coneOuterGain: 0,
-            panningModel: 'HRTF',
+            panningModel,
         }, voiceId);
+    }
+
+    /** Switch a spatial voice between HRTF and equal-power panning (see setVoiceSpatial). A movie always mixes HRTF. */
+    public setVoicePanningModel(voiceId: number, panningModel: 'HRTF' | 'equalpower'): void {
+        if (this._deleted || audioRecorder()) return;
+        this._howl.pannerAttr({ panningModel }, voiceId);
+    }
+
+    /**
+     * Muffle a voice heard through a wall: a low-pass at `cutoff` Hz and a `gain` (linear) after it, approached with
+     * time constant `tau` (occlusion.ts). Without Web Audio it does nothing.
+     */
+    public setVoiceOcclusion(voiceId: number, cutoff: number, gain: number, tau = 0.08): void {
+        if (this._deleted) return;
+        const recorder = audioRecorder();
+        if (recorder) { recorder.setOcclusion(voiceId, cutoff, gain, tau); return; }
+        const node = voiceOutputNode(this._howl, voiceId);
+        const chain = node ? this._chains.get(node) : undefined;
+        chain?.setOcclusion(cutoff, gain, tau);
     }
 
     // -----------------------------------------------------------------------------------------------
@@ -443,7 +489,14 @@ export class Sound {
             else this._rack.rebuild(next.effects);
         }
 
-        if (next.bus !== this._connectedBus) this._connectOutput();
+        if (next.bus !== previous.bus) this._connectOutput();
+    }
+
+    /** Reconnect to the bus the mixer now routes this sample's bus to, if that changed (a bus added or removed). */
+    public rewire(): void {
+        if (this._deleted || !this._rack) return;
+        const target = this._mixer?.inputFor(this._settings.bus) ?? (Howler.masterGain as GainNode | undefined) ?? null;
+        if (target !== this._connectedNode) this._connectOutput();
     }
 
     /** Free the Howl, the rack and the blob URL. The Sound is unusable afterwards. */
@@ -520,15 +573,30 @@ export class Sound {
         this._connectOutput();
     }
 
-    /** Wire the rack's output to its bus — or straight to howler's master when there is no bus node. */
+    /** Wire the rack's output to its bus's input — or straight to howler's master when the mixer has no graph. */
     private _connectOutput(): void {
         if (!this._rack) return;
+        // A rack on a context Howler has since replaced cannot reach a bus on the live one: build it again there (its
+        // voices' chains were on the old one too).
+        const ctx = Howler.ctx as AudioContext | undefined;
+        if (ctx && this._rack.context !== ctx) {
+            try { this._rack.dispose(); } catch { /* its context is closed */ }
+            this._rack = null;
+            this._chains = new WeakMap();
+            this._buildRack();
+            return;
+        }
         const master = Howler.masterGain as GainNode | undefined;
-        const target = this._mixer?.nodeFor(this._settings.bus) ?? master;
+        const target = this._mixer?.inputFor(this._settings.bus) ?? master;
         if (!target) return;
         try { this._rack.output.disconnect(); } catch { /* not connected yet */ }
         this._rack.output.connect(target);
-        this._connectedBus = this._settings.bus;
+        this._connectedNode = target;
+    }
+
+    /** Without Web Audio (no rack, no buses): the bus's level, multiplied into each voice's volume instead. */
+    private _fallbackGain(): number {
+        return this._rack || !this._mixer ? 1 : this._mixer.fallbackGain(this._settings.bus);
     }
 
     /** Set a voice's trim (linear), now if it is routed already, else when it is (`_routeVoice`). */
@@ -536,8 +604,8 @@ export class Sound {
         if (gain === 1) this._voiceTrim.delete(voiceId); else this._voiceTrim.set(voiceId, gain);
         if (this._voiceTrim.size > 256) this._voiceTrim.delete(this._voiceTrim.keys().next().value as number);
         const node = voiceOutputNode(this._howl, voiceId);
-        const trim = node ? this._trims.get(node) : undefined;
-        if (trim) trim.gain.value = gain;
+        const chain = node ? this._chains.get(node) : undefined;
+        if (chain) chain.setTrim(gain);
     }
 
     /** Splice a freshly started voice into the rack, through its trim. Called on every `play`, including pooled replays. */
@@ -548,14 +616,14 @@ export class Sound {
         const node = voiceOutputNode(this._howl, voiceId);
         const ctx = Howler.ctx as AudioContext | undefined;
         if (node && this._rack && ctx) {
-            let trim = this._trims.get(node);
-            if (!trim) {
-                trim = ctx.createGain();
-                trim.connect(this._rack.input);
-                this._trims.set(node, trim);
+            let chain = this._chains.get(node);
+            if (!chain) {
+                chain = new VoiceChain(ctx, this._rack.input);
+                this._chains.set(node, chain);
             }
-            trim.gain.value = this._voiceTrim.get(voiceId) ?? 1;
-            this._rack.attach(node, trim);
+            chain.setTrim(this._voiceTrim.get(voiceId) ?? 1);
+            chain.resetOcclusion();
+            this._rack.attach(node, chain.input);
         } else this._rack?.attach(node);
         if (!this._envelope) {
             const buffer = howlVoice(this._howl, voiceId)?._node?.bufferSource?.buffer;

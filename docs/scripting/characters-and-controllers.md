@@ -149,7 +149,7 @@ The **Turn in place** group is [below](#turn-in-place), and **Animator outputs**
 | **Walk** | `walkSpeed` | `1.5` | Units per second at a walk. |
 | **Run** | `runSpeed` | `4` | Units per second while the controller sprints. |
 | **Acceleration** | `acceleration` | `0` | Units/s^2, measured **along the ground**. `0` snaps to full speed, which is what a keyboard character usually wants; above `0` makes the `isAccelerating` / `isDecelerating` animation built-ins meaningful. See [on slopes](#acceleration-on-slopes). |
-| **Turn Friction** | `turnFriction` | `0` | Per second: how fast a moving body's velocity turns toward a new direction, keeping its speed (Unreal's ground friction; 8 there). `0` leaves turning to Acceleration, which is slower and loses speed through the turn. A reversal is braked through, never turned. Needs an Acceleration. See [Turning](#turning). |
+| **Turn Friction** | `turnFriction` | `0` | Per second: how fast a moving body's velocity turns toward a new direction, keeping its speed (8 is a common value). `0` leaves turning to Acceleration, which is slower and loses speed through the turn. A reversal is braked through, never turned. Needs an Acceleration. See [Turning](#turning). |
 | **Air Control** | `airControl` | `1` | Steering while airborne, as the share of the gap to the steered velocity closed per **second**: `1` steers freely, `0` keeps the launch velocity, `0.5` halves the gap in a second at any frame rate. |
 | **Slope Limit** | `slopeLimit` | `45` | Degrees: the steepest ground the character stands on without sliding down it. On ground up to this steep, gravity only presses it into the ground, so it stands still, sets off, brakes and climbs as on the flat. Steeper ground it slides down. `0` turns it off. See [on slopes](#acceleration-on-slopes). |
 | **Face** | `facingMode` | `'aim'` | What the body turns toward: **Aim** (`'aim'`, a strafe character), **Velocity** (`'velocity'`, a face-your-movement character) or **None** (`'none'`, rotation left alone). |
@@ -180,7 +180,7 @@ A player Controller sets `crouch` from its **Crouch** action (`crouchAction`): h
 
 With an `acceleration`, the velocity has to catch up with a new direction, and two settings decide how that looks.
 
-- **`turnFriction`** turns the velocity toward the input, keeping its speed: at 8 (Unreal's default ground
+- **`turnFriction`** turns the velocity toward the input, keeping its speed: at 8 (a common ground
   friction), a quarter turn is mostly done in a quarter of a second. At 0, `acceleration` alone moves the velocity
   in a straight line to the new one. That is slower (half a second for a jog at 11 m/s^2), and the speed dips to
   70% halfway while the body coasts on its old heading, which reads as ice. A reversal (past 135 degrees) is never

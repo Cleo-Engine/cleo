@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react'
 import { GIVolumeNode, GiBakeRegistry, Logger, newGiBakeId } from 'cleo'
 import Collapsable from '@cleo/app-kit/ui/Collapsable'
-import { Button, Hint } from '@cleo/app-kit/ui'
+import { Button, Hint, ICON_CATEGORY_TEXT } from '@cleo/app-kit/ui'
 import { startTask } from '@cleo/app-kit/feedback/progressStore'
 import { useCleoEngine } from '../../EngineContext'
 import { GiVolumeIcon } from '../sectionIcons'
-import { saveGiBake } from '../../../utils/giBakeStore'
+import { saveGiBake, retireGiBake } from '../../../utils/giBakeStore'
 import DeclaredSections, { useNodeTick } from '../../properties/DeclaredSections'
+import { bakeVolumeMaps } from '../../gi/occlusionBake'
 
 // The GI Volume inspector. The volume is an oriented box (the node's full transform) filled corner to
 // corner with a grid of irradiance probes; the renderer captures what each probe's rays hit and relights
@@ -69,6 +70,69 @@ export default function GIVolumeEditor(props: { node: GIVolumeNode }) {
     }
   }
 
+  // The baked maps: what the renderer applied of this volume's bake, polled like the capture.
+  const [occlusion, setOcclusion] = useState<{ applied: number, outdated: number, pages: number, lit: number,
+                                               hasLighting: boolean, lightingChanged: boolean } | null>(null)
+  const [baking, setBaking] = useState(false)
+  useEffect(() => {
+    if (!renderer) return
+    const poll = () => setOcclusion(renderer.gi.occlusionStatus(props.node))
+    poll()
+    const id = window.setInterval(poll, 500)
+    return () => window.clearInterval(id)
+  }, [renderer, props.node])
+
+  const bakeOcclusion = async () => {
+    const scene = instance?.scene
+    if (!scene || baking) return
+    setBaking(true)
+    let handle: ReturnType<typeof bakeVolumeMaps> | null = null
+    const lighting = props.node.occlusion.indirect
+    const task = startTask({
+      title: `Baking ${lighting ? 'occlusion and lighting' : 'occlusion'} maps — ${props.node.name}`,
+      steps: [{ name: props.node.name, status: 'running', detail: 'Starting', progress: 0 }],
+      cancellable: true,
+      onCancel: () => handle?.cancel(),
+    })
+    try {
+      if (!renderer) throw new Error('no renderer')
+      handle = bakeVolumeMaps(props.node, scene, renderer.gi, (detail, progress) => task.setStep(0, { detail, ...(progress !== undefined ? { progress } : {}) }))
+      const report = await handle.result
+      if (!report) { task.setStep(0, { status: 'skipped', detail: 'Cancelled: the volume keeps the maps it had' }); return }
+      eventEmitter.emit('SCENE_CHANGED', { kind: 'environment', node: props.node })
+      const size = `${(report.bytes / 1048576).toFixed(1)} MB`
+      const parts = [`${report.receivers} models`, `${report.pages} page${report.pages === 1 ? '' : 's'}`, size, `${report.seconds.toFixed(1)} s`]
+      if (report.unwrapped) parts.push(`lightmap uvs made for ${report.unwrapped}`)
+      if (lighting) parts.push(`baked light on ${report.lit}`)
+      if (report.keptOcclusion) parts.push('occlusion kept')
+      Logger.info(`Baked the maps of ${props.node.name}: ${parts.join(', ')}`, 'Studio')
+      for (const line of report.skipped) Logger.warn(`Baked maps of ${props.node.name}: ${line}`, 'Studio')
+      task.setStep(0, { status: 'done', progress: 1, detail: parts.join(' · ') })
+    } catch (e) {
+      task.setStep(0, { status: 'failed', error: String((e as Error)?.message ?? e) })
+    } finally {
+      task.finish()
+      setBaking(false)
+    }
+  }
+
+  const clearOcclusion = () => {
+    const id = props.node.occlusion.bakeId
+    if (!id) return
+    retireGiBake(id)
+    props.node.occlusion.bakeId = null
+    eventEmitter.emit('SCENE_CHANGED', { kind: 'environment', node: props.node })
+  }
+
+  const occlusionText = !props.node.occlusion.bakeId
+    ? 'No maps baked.'
+    : !occlusion
+      ? 'Maps baked.'
+      : `Occlusion on ${occlusion.applied} models` + (occlusion.outdated ? ` · ${occlusion.outdated} outdated (moved or changed since the bake): bake again` : '')
+        + (!occlusion.hasLighting ? ''
+          : occlusion.lightingChanged ? ' · Lighting changed since the bake: the probes are lighting it. Bake again to use it.'
+          : ` · Baked light on ${occlusion.lit} models`)
+
   const spacing = props.node.worldSpacing
   const statusText = !status
     ? 'Not captured yet.'
@@ -78,7 +142,7 @@ export default function GIVolumeEditor(props: { node: GIVolumeNode }) {
         (status.idle ? '' : ' · relighting')
 
   return (
-    <Collapsable title='GI Volume' icon={<GiVolumeIcon />} persistKey='giVolumeEditor'>
+    <Collapsable title='GI Volume' icon={<GiVolumeIcon />} iconClassName={ICON_CATEGORY_TEXT.environment} persistKey='giVolumeEditor'>
       <div className='w-full p-2 flex flex-col gap-2'>
         <DeclaredSections node={props.node} />
         <Hint>{`Spacing ${spacing.map(s => s.toFixed(2)).join(' x ')} m · ${props.node.probeCount} probes`}</Hint>
@@ -101,6 +165,18 @@ export default function GIVolumeEditor(props: { node: GIVolumeNode }) {
               eventEmitter.emit('SCENE_CHANGED', { kind: 'environment', node: props.node })
             }}>
             Capture again
+          </Button>
+        </div>
+        <Hint>{occlusionText}</Hint>
+        <div className='flex gap-2'>
+          <Button size='sm' disabled={baking}
+            title='Bake ambient occlusion maps for the static models in the volume, against everything static round them (and their indirect light, with Bake indirect lighting on)'
+            onClick={() => { void bakeOcclusion() }}>
+            {baking ? 'Baking…' : 'Bake maps'}
+          </Button>
+          <Button size='sm' disabled={baking || !props.node.occlusion.bakeId} title='Remove the baked maps from this volume'
+            onClick={clearOcclusion}>
+            Clear
           </Button>
         </div>
       </div>

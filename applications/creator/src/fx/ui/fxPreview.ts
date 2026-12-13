@@ -1,5 +1,9 @@
 import { FluidVolumeNode, InputSystem, type CameraNode, type LightNode, type Scene } from 'cleo';
 import type { FxParams } from '../fxParams';
+import type { Orbit } from '../../core/orbit';
+import { cancelCursorZoom, stepOrbitZoom, type CursorZoomContext, type Vec3 } from '@cleo/app-kit/engine/cursorZoom';
+
+export { frameAt, frameBox, type Orbit } from '../../core/orbit';
 
 // The FX Creator's stage: one engine FluidVolumeNode standing on the grid, an orbit camera around it,
 // and the stage sun aimed where the smoke's light comes from -- so the self-shadowing baked into the
@@ -30,12 +34,6 @@ export function aimSun(sun: LightNode, p: Pick<FxParams, 'lightYaw' | 'lightElev
   sun.setRotation([p.lightElevation, p.lightYaw + 180, 0]);
 }
 
-/**
- * Orbit state: a target, a distance and two angles, in the engine's degrees. Optionally a roll about the view
- * axis and a vertical field of view (looking through a filmed camera, Motion's Reference); absent, the
- * camera's own up and field of view are left as they were.
- */
-export interface Orbit { target: [number, number, number]; distance: number; pitch: number; yaw: number; roll?: number; fov?: number }
 
 /** The camera's `up` for a forward and a roll in degrees (the engine's lookAt takes the roll there). */
 function rolledUpOf(f: readonly number[], roll: number): [number, number, number] {
@@ -49,11 +47,52 @@ function rolledUpOf(f: readonly number[], roll: number): [number, number, number
 }
 
 /**
- * An orbit camera for inspecting one object: left-drag orbits, right-drag pans the target, the wheel
- * dollies. Reads the same EditorCamera actions the fly camera does. Returns a function that restores
- * the camera's previous controller.
+ * One frame of orbit input onto `o`: left-drag turns about the target, right- or middle-drag pans it, and with
+ * `dolly` the wheel dollies (no closer than `minDistance`). Reads the EditorCamera actions. What moved, and the
+ * wheel's reading, for a caller that zooms another way (to the cursor) or fits the near plane.
  */
-export function installOrbitCamera(camera: CameraNode, initial: Orbit): { frame(o: Orbit): void; current(): Orbit; restore(): void } {
+export function orbitInput(o: Orbit, dt: number, minDistance: number, dolly = true): { zoomed: boolean; turned: boolean; wheel: number } {
+  const input = InputSystem.instance;
+  const look = input.vector('EditorCamera/Look');
+  if (look[0] !== 0 || look[1] !== 0) {
+    o.yaw -= look[0] * dt * 10;
+    o.pitch = Math.max(-85, Math.min(85, o.pitch + look[1] * dt * 10));
+  }
+  // Right- or middle-drag (the middle button's drag is an action of its own: viewCameraMap's MiddleDrag).
+  const right = input.vector('EditorCamera/Pan'), middle = input.vector('EditorCamera/MiddleDrag');
+  const pan = [right[0] + middle[0], right[1] + middle[1]];
+  if (pan[0] !== 0 || pan[1] !== 0) {
+    const y = o.yaw * Math.PI / 180;
+    const k = o.distance * dt * 0.6;
+    // The view follows the mouse: dragging right moves the scene right, so the target moves to the
+    // camera's LEFT. Screen up is world up, which keeps the target on its plane.
+    o.target[0] += Math.cos(y) * pan[0] * k;
+    o.target[2] -= Math.sin(y) * pan[0] * k;
+    o.target[1] += pan[1] * k;
+  }
+  const wheel = input.value('EditorCamera/Zoom');
+  const zoomed = dolly && Math.abs(wheel) > 0;
+  if (zoomed) o.distance = Math.max(minDistance, o.distance * Math.exp(wheel * 0.001));
+  return { zoomed, turned: look[0] !== 0 || look[1] !== 0 || pan[0] !== 0 || pan[1] !== 0, wheel };
+}
+
+/** Put `camera` where orbit `o` says (no roll). */
+export function placeOrbit(camera: CameraNode, o: Orbit): void {
+  const p = o.pitch * Math.PI / 180, y = o.yaw * Math.PI / 180;
+  const f = [Math.cos(p) * Math.sin(y), -Math.sin(p), Math.cos(p) * Math.cos(y)];
+  camera.setPosition([o.target[0] - f[0] * o.distance, o.target[1] - f[1] * o.distance, o.target[2] - f[2] * o.distance]);
+  camera.setRotation([o.pitch, o.yaw, 0]);
+}
+
+/**
+ * An orbit camera for inspecting one object: left-drag orbits, right-drag pans the target, the wheel
+ * dollies -- to the point under the cursor when given a `zoom` context (the camera and the orbit's centre move
+ * toward it together, easing; app-kit cursorZoom.ts), where the stage has nothing there to the depth of the centre.
+ * Reads the same EditorCamera actions the fly camera does. Returns a function that restores the camera's previous
+ * controller. With `active`, it takes input only while that says so (a split view whose other pane is being
+ * edited).
+ */
+export function installOrbitCamera(camera: CameraNode, initial: Orbit, zoom?: CursorZoomContext, active?: () => boolean): { frame(o: Orbit): void; current(): Orbit; restore(): void } {
   const previous = camera.onUpdate;
   const previousNear = camera.camera.near;
   const previousFov = camera.camera.fov;
@@ -70,11 +109,28 @@ export function installOrbitCamera(camera: CameraNode, initial: Orbit): { frame(
   };
   fit();
 
-  const place = () => {
+  /** The way the camera looks, from its pitch and yaw. */
+  const forward = (): Vec3 => {
     const p = o.pitch * Math.PI / 180, y = o.yaw * Math.PI / 180;
-    const f = [Math.cos(p) * Math.sin(y), -Math.sin(p), Math.cos(p) * Math.cos(y)];
-    camera.setPosition([o.target[0] - f[0] * o.distance, o.target[1] - f[1] * o.distance, o.target[2] - f[2] * o.distance]);
-    camera.setRotation([o.pitch, o.yaw, 0]);
+    return [Math.cos(p) * Math.sin(y), -Math.sin(p), Math.cos(p) * Math.cos(y)];
+  };
+  // Nothing on the stage under the cursor: the zoom aims at the depth of the orbit's centre.
+  const orbitZoom: CursorZoomContext | null = zoom ? {
+    get cursor() { return zoom.cursor; },
+    pick: (origin, dir) => {
+      const hit = zoom.pick(origin, dir);
+      if (hit) return hit;
+      const f = forward();
+      const along = dir[0] * f[0] + dir[1] * f[1] + dir[2] * f[2];
+      if (along < 1e-4) return null;
+      const t = ((o.target[0] - origin[0]) * f[0] + (o.target[1] - origin[1]) * f[1] + (o.target[2] - origin[2]) * f[2]) / along;
+      return t > 0 ? [origin[0] + dir[0] * t, origin[1] + dir[1] * t, origin[2] + dir[2] * t] : null;
+    },
+  } : null;
+
+  const place = () => {
+    placeOrbit(camera, o);
+    const f = forward();
     if (o.roll) { camera.camera.up = rolledUpOf(f, o.roll) as any; rolled = true; }
     else if (rolled) { camera.camera.up = previousUp as any; rolled = false; }
   };
@@ -85,25 +141,18 @@ export function installOrbitCamera(camera: CameraNode, initial: Orbit): { frame(
   lens();
 
   camera.onUpdate = (dt: number) => {
-    const input = InputSystem.instance;
-    const look = input.vector('EditorCamera/Look');
-    if (look[0] !== 0 || look[1] !== 0) {
-      o.yaw -= look[0] * dt * 10;
-      o.pitch = Math.max(-85, Math.min(85, o.pitch + look[1] * dt * 10));
-    }
-    const pan = input.vector('EditorCamera/Pan');
-    if (pan[0] !== 0 || pan[1] !== 0) {
-      const y = o.yaw * Math.PI / 180;
-      const k = o.distance * dt * 0.6;
-      // The view follows the mouse: dragging right moves the scene right, so the target moves to the
-      // camera's LEFT. Screen up is world up, which keeps the target on its plane.
-      o.target[0] += Math.cos(y) * pan[0] * k;
-      o.target[2] -= Math.sin(y) * pan[0] * k;
-      o.target[1] += pan[1] * k;
-    }
-    const wheel = input.value('EditorCamera/Zoom');
-    if (Math.abs(wheel) > 0) {
-      o.distance = Math.max(minDistance, o.distance * Math.exp(wheel * 0.001));
+    if (active && !active()) return;
+    const step = orbitInput(o, dt, minDistance, !orbitZoom);
+    if (orbitZoom) {
+      const f = forward();
+      const eye: Vec3 = [o.target[0] - f[0] * o.distance, o.target[1] - f[1] * o.distance, o.target[2] - f[2] * o.distance];
+      const pose = { target: o.target, distance: o.distance };
+      // Up to ten times closer than the framing allowed: the cursor can pick out a leaf or a finger.
+      if (stepOrbitZoom(camera, camera, pose, eye, dt, step.wheel, orbitZoom, minDistance * 0.1, step.turned)) {
+        o.target = pose.target; o.distance = pose.distance;
+        camera.camera.near = Math.min(0.05, Math.max(0.001, o.distance / 50));
+      }
+    } else if (step.zoomed) {
       camera.camera.near = Math.min(0.05, Math.max(0.001, o.distance / 50));
     }
     place();
@@ -111,26 +160,13 @@ export function installOrbitCamera(camera: CameraNode, initial: Orbit): { frame(
   place();
 
   return {
-    frame(next: Orbit) { o = { ...next, target: [...next.target] as [number, number, number] }; fit(); lens(); place(); },
+    frame(next: Orbit) { cancelCursorZoom(camera); o = { ...next, target: [...next.target] as [number, number, number] }; fit(); lens(); place(); },
     current() { return { ...o, target: [...o.target] as [number, number, number] }; },
     restore() {
+      cancelCursorZoom(camera);
       camera.onUpdate = previous; camera.camera.near = previousNear;
       if (lensed) camera.camera.fov = previousFov;
       if (rolled) camera.camera.up = previousUp as any;
     },
   };
-}
-
-/**
- * An orbit that frames a box of `size` whose floor centre is `floor`, seen from the front and a little
- * above.
- */
-export function frameBox(size: readonly [number, number, number], yaw = 20, floor: readonly [number, number, number] = [0, 0, 0]): Orbit {
-  const extent = Math.max(size[0], size[1], size[2]);
-  return { target: [floor[0], floor[1] + size[1] * 0.5, floor[2]], distance: extent * 1.9, pitch: 12, yaw };
-}
-
-/** An orbit centred on `centre` from `distance` away, keeping the current angles. */
-export function frameAt(current: { pitch: number; yaw: number }, centre: readonly [number, number, number], distance: number): Orbit {
-  return { target: [centre[0], centre[1], centre[2]], distance: Math.max(0.02, distance), pitch: current.pitch, yaw: current.yaw };
 }

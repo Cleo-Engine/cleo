@@ -20,7 +20,7 @@ import {
 } from '../vfs'
 import { BLOB_MIN_BYTES, decodeAsset, encodeAsset, readAssetJson, withoutMeasured, type AssetInput } from './codec'
 import {
-  ASSETS_DIR, DERIVED_DIR, INPUT_REL, PROJECT_FILE, SETTINGS_REL, bakeIdOfRel, bakeRel, collisionKey, derivedRel,
+  ASSETS_DIR, AUDIO_REL, DERIVED_DIR, INPUT_REL, PROJECT_FILE, SETTINGS_REL, bakeIdOfRel, bakeRel, collisionKey, derivedRel,
   dirOfRel, kindOfFileName, metaRelOf, nameOfRel, relOfVfsFolder, relOfVfsPath, roleOfRel, vfsFolderOfRel, vfsPathOfRel,
 } from './layout'
 import { parseJsonText, toJsonText } from './jsonText'
@@ -82,12 +82,12 @@ export const LIB_OF_KIND = {
   material: 'materials', terrainMaterial: 'terrainMaterials', template: 'templates', model: 'models',
   script: 'scripts', animationField: 'animationFields', animation: 'animations', rig: 'rigs', tileset: 'tilesets',
   aiBrain: 'aiBrains', animController: 'animControllers', boneMask: 'boneMasks', pose: 'poseAssets',
-  particleSystem: 'particleSystems', sequence: 'sequences', audioSource: 'audioSources', soundSample: 'soundSamples',
+  particleSystem: 'particleSystems', sequence: 'sequences', surface: 'surfaces', face: 'faces', music: 'musicAssets', dialogue: 'dialogueAssets', spriteAnim: 'spriteAnimAssets', landscapeGeometry: 'landscapeGeometries', audioSource: 'audioSources', soundSample: 'soundSamples',
   image: 'images', texture: 'textures',
 } as const satisfies Record<Exclude<AssetKind, 'scene'>, keyof FolderLibraries>
 
 /** Every library a folder carries: the bundle's, plus the image and texture records. */
-export type FolderLibraries = Required<Omit<BundleLibraries, 'inputMap' | 'projectSettings'>> & {
+export type FolderLibraries = Required<Omit<BundleLibraries, 'inputMap' | 'projectSettings' | 'audioSettings'>> & {
   images: ImageAsset[]
   textures: TextureAsset[]
 }
@@ -149,7 +149,7 @@ function libSnapshotOf(lib: FolderLibraries, scenes: SceneMeta[]): LibSnapshot {
     materials: lib.materials, terrainMaterials: lib.terrainMaterials, templates: lib.templates, models: lib.models,
     scripts: lib.scripts, animationFields: lib.animationFields, animations: lib.animations, rigs: lib.rigs,
     tilesets: lib.tilesets, aiBrains: lib.aiBrains, animControllers: lib.animControllers, boneMasks: lib.boneMasks,
-    poseAssets: lib.poseAssets, particleSystems: lib.particleSystems, sequences: lib.sequences,
+    poseAssets: lib.poseAssets, particleSystems: lib.particleSystems, sequences: lib.sequences, surfaces: lib.surfaces, faces: lib.faces, musicAssets: lib.musicAssets, dialogueAssets: lib.dialogueAssets, spriteAnimAssets: lib.spriteAnimAssets, landscapeGeometries: lib.landscapeGeometries,
     scenes: scenes.map(s => ({ id: s.id, name: s.name, updatedAt: s.updatedAt })),
     // LOD twins never have an explorer entry: they go to Derived/.
     images: lib.images.filter(i => !isLodTextureId(i.id)),
@@ -273,6 +273,8 @@ export async function bundleToFolder(
   if (settings) files.set(SETTINGS_REL, toJsonText(settings))
   const inputMap = input.libraries.inputMap
   if (inputMap) files.set(INPUT_REL, toJsonText(inputMap))
+  const audioSettings = input.libraries.audioSettings
+  if (audioSettings) files.set(AUDIO_REL, toJsonText(audioSettings))
 
   return { snapshot: { files, dirs: [...dirs].sort(), blobs }, notes }
 }
@@ -452,6 +454,7 @@ export async function folderToBundle(snapshot: FolderSnapshot, opts: ReadFolderO
 
   const settingsContent = snapshot.files.get(SETTINGS_REL)
   const inputContent = snapshot.files.get(INPUT_REL)
+  const audioContent = snapshot.files.get(AUDIO_REL)
   const readOptional = (rel: string, content: string | Uint8Array | undefined): unknown | null => {
     if (content === undefined) return null
     const parsed = parseJsonText(asText(content))
@@ -461,6 +464,7 @@ export async function folderToBundle(snapshot: FolderSnapshot, opts: ReadFolderO
   }
   const projectSettings = readOptional(SETTINGS_REL, settingsContent)
   const inputMap = readOptional(INPUT_REL, inputContent) as any
+  const audioSettings = readOptional(AUDIO_REL, audioContent)
 
   const mainSceneId = project.mainScene && sceneMetas.some(s => s.id === project.mainScene) ? project.mainScene : sceneMetas[0]?.id
   const prefs: ProjectPrefs = {}
@@ -472,7 +476,7 @@ export async function folderToBundle(snapshot: FolderSnapshot, opts: ReadFolderO
       mainSceneId, openSceneId: mainSceneId, sceneMetas, prefs, projectName: project.name,
     },
     scenes,
-    libraries: { ...lib, projectSettings, inputMap },
+    libraries: { ...lib, projectSettings, inputMap, audioSettings },
     vfs,
     textures,
     audio,
@@ -502,6 +506,8 @@ export function applyName(kind: AssetKind, record: any, fileName: string): void 
   record.name = stem
   // A sequence keeps its name twice (assetKinds.renameAsset sets both).
   if (kind === 'sequence' && record.sequence && typeof record.sequence === 'object' && 'name' in record.sequence) record.sequence.name = stem
+  // So does a sprite animation (its set carries one, which a sprite linking it embeds).
+  if (kind === 'spriteAnim' && record.set && typeof record.set === 'object' && 'name' in record.set) record.set.name = stem
 }
 
 const MIME: Record<string, string> = {

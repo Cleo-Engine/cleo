@@ -9,6 +9,7 @@ import type { MaterialAsset } from '../../utils/materials'
 import type { ScriptAsset } from '../../utils/scripts'
 import { bakeTemplates } from '../publish/buildGameData'
 import { featureUsage, type FeatureUsage, type UsageSource } from '../publish/featureUsage'
+import { expandStoredScene } from '../../utils/storedScenes'
 
 export interface ProjectUsageSources {
   liveScene: Scene | null;
@@ -32,6 +33,8 @@ export async function detectProjectUsage(src: ProjectUsageSources): Promise<Feat
       continue
     }
     const data = await loadSceneData(meta.id).catch(() => null)
+    // Its copies whole, as stored links hold only what they change: a node added inside one is what uses a feature.
+    if (data) expandStoredScene(data, { templates: src.templates, materials: src.materials ?? [] })
     if (data) scenes[meta.id] = { name: meta.name, scene: data.scene, render: data.config?.render, dimension: meta.dimension }
   }
   let templates: UsageSource['templates'] = []

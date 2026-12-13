@@ -4,6 +4,7 @@ import { Texture, Skybox, SkyboxNode } from 'cleo'
 // `cleo` to the engine source, where this subpath is not a module at all. Both make it type-only.
 import type { CubemapFaces } from 'cleo/graphics/texture';
 import Collapsable from '@cleo/app-kit/ui/Collapsable'
+import { ICON_CATEGORY_TEXT } from '@cleo/app-kit/ui'
 import { SkyboxIcon } from '../sectionIcons'
 import { useEventBus } from '../../EventBusContext';
 
@@ -95,7 +96,7 @@ function CubemapInspector(props: { skybox: Skybox }) {
 
 export default function SkyboxEditor(props: {node: SkyboxNode}) {
   return (
-    <Collapsable title='Skybox' icon={<SkyboxIcon />} persistKey='skybox'>
+    <Collapsable title='Skybox' icon={<SkyboxIcon />} iconClassName={ICON_CATEGORY_TEXT.environment} persistKey='skybox'>
         <div className='p-2'>
           <CubemapInspector skybox={props.node.skybox} />
         </div>

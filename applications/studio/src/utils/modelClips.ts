@@ -212,6 +212,28 @@ export function assetRagdollProfile(asset: ClipBearingAsset | undefined): any | 
   return skinnedModelJsonOf(asset?.nodeJson)?.skin?.ragdollProfile ?? null
 }
 
+/** The corrective shapes an asset's skeleton carries, or null. */
+export function assetCorrectives(asset: ClipBearingAsset | undefined): any[] | null {
+  return skinnedModelJsonOf(asset?.nodeJson)?.skin?.correctives ?? null
+}
+
+/**
+ * The corrective shapes an asset's skeleton carries, embedded from its rig like the sockets (see `syncRigSockets`).
+ * Stored as `skin.correctives`; null or empty removes them.
+ */
+export function assetWithCorrectives<T extends ClipBearingAsset>(asset: T, correctives: any[] | null | undefined): T {
+  const next = correctives && correctives.length ? correctives : null
+  if (JSON.stringify(assetCorrectives(asset) ?? null) === JSON.stringify(next)) return asset
+  const nodeJson = deepClone(asset.nodeJson)
+  const models = skinnedModelJsonsOf(nodeJson)
+  if (!models.length) return asset
+  for (const model of models) {
+    if (next) model.skin.correctives = deepClone(next)
+    else delete model.skin.correctives
+  }
+  return { ...asset, nodeJson }
+}
+
 /** The sockets an asset's skeleton carries, or null. */
 export function assetSockets(asset: ClipBearingAsset | undefined): any[] | null {
   return skinnedModelJsonOf(asset?.nodeJson)?.skin?.sockets ?? null
@@ -261,6 +283,8 @@ export function flattenModelJson(nodeJson: any): any {
     scale: [hs[0] * cs[0], hs[1] * cs[1], hs[2] * cs[2]],
     // Holder variables win only where the child has none; the child is the node being kept.
     variables: { ...(nodeJson.variables ?? {}), ...(child.variables ?? {}) },
+    // The face the model's morphs follow is the asset's (its root's): it moves to the node that becomes the root.
+    ...(typeof nodeJson.faceAsset === 'string' ? { faceAsset: nodeJson.faceAsset } : {}),
   }
   if (!Object.keys(flat.variables).length) delete flat.variables
   return flat
@@ -272,13 +296,23 @@ export function flattenModelAsset<T extends { nodeJson: any }>(asset: T): T {
   return nodeJson === asset.nodeJson ? asset : { ...asset, nodeJson }
 }
 
-/** A model asset with the clips removed from its serialized subtree. Same object when it had none. */
+/**
+ * A model asset with the clips removed from its serialized subtree. Same object when it had none.
+ *
+ * Every skinned sub-mesh, not only the first: the loader hands each sub-mesh of a file (a character with two
+ * materials is two) the same clip list, and the first one's clips are the ones lifted into `.anim` assets. A later
+ * sub-mesh that carries a clip the first does not keeps its clips, so nothing is lost that was not lifted.
+ */
 export function assetWithoutEmbeddedClips<T extends ClipBearingAsset>(asset: T): T {
-  const model = skinnedModelJsonOf(asset.nodeJson)
-  if (!model?.animations?.length) return asset
+  const first = skinnedModelJsonOf(asset.nodeJson)
+  if (!skinnedModelJsonsOf(asset.nodeJson).some(m => m.animations?.length)) return asset
+  const lifted = new Set<string>((first?.animations ?? []).map((c: any) => c?.name))
   const nodeJson = deepClone(asset.nodeJson)
-  const target = skinnedModelJsonOf(nodeJson)
-  if (target) target.animations = null   // null, not [], to match what AnimatedModel.serialize writes
+  skinnedModelJsonsOf(nodeJson).forEach((target, i) => {
+    const clips: any[] = target.animations ?? []
+    if (i === 0 || clips.every(c => lifted.has(c?.name)))
+      target.animations = null   // null, not [], to match what AnimatedModel.serialize writes
+  })
   return { ...asset, nodeJson }
 }
 
@@ -334,7 +368,7 @@ export function modelTransformDelta(
  *  - `impostor`     — the atlas a model arrived with (Cleo Creator's trees; see ModelAsset).
  *  - `provenance`   — the asset source it was downloaded from, and its license (see ModelAsset).
  */
-export const MODEL_ASSET_PRESERVED_KEYS = ['rigId', 'nativeRigId', 'lodSource', 'impostor', 'provenance'] as const
+export const MODEL_ASSET_PRESERVED_KEYS = ['rigId', 'nativeRigId', 'lodSource', 'impostor', 'provenance', 'prefab'] as const
 
 /**
  * Copy the preserved fields from `prev` onto `next`, for a record being rebuilt from a live subtree.

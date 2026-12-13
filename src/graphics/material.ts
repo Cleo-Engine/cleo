@@ -1,7 +1,8 @@
 import { defaultBlendRule, parseBlendRule, cloneBlendRule, legacyAutoRule } from '../terrain/terrainLayers';
 import type { TerrainBlendRule } from '../terrain/terrainLayers';
-import { finiteOr } from '../core/math';
+import { finiteOr, roughnessFromShininess } from '../core/math';
 import { normaliseWaterLook, type WaterLook } from '../water/waterLook';
+import { applyExtra, extrasJson, foliageOf, parseExtras, setExtraBit, type ExtraId } from './materialExtras';
 
 interface MaterialConfig {
     side?: 'front' | 'back' | 'double';
@@ -14,6 +15,33 @@ interface MaterialConfig {
      * See `DecalPasses.decalReceiverPass`.
      */
     receiveDecals?: boolean;
+    /**
+     * Opt-in: the surface's shadow from the sun and spot lights lets light through instead of being black: lighter by
+     * its opacity, coloured by its translucency, tinted (and, for a solid, focused into caustics) by its Refraction.
+     * Point lights and the far cascade still take the plain depth shadow. Off (absent) by default and serialized only
+     * when on, so older materials keep their bytes. See graphics/translucentShadow.ts.
+     */
+    translucentShadow?: boolean;
+    /**
+     * Opt-in, and meaningful only while `transparent`: the base colour texture's ALPHA joins the coverage, as glTF's
+     * `alphaMode: BLEND` means (alpha = baseColorFactor.a x baseColorTexture.a). Off (absent) by default, so an older
+     * material whose texture happens to carry an alpha channel keeps the uniform opacity it was authored with. The
+     * importers switch it on. See graphics/materialCoverage.ts.
+     */
+    alphaFromTexture?: boolean;
+    /**
+     * Opt-in, and meaningful only while `transparent`: the mask map is an OPACITY map (its red multiplies the
+     * coverage) instead of a cutout. A cutout still works beside it, read from the base colour's alpha. Off (absent)
+     * by default; serialized only when on. See graphics/materialCoverage.ts.
+     */
+    opacityFromMask?: boolean;
+    /**
+     * Opt-in, and meaningful only while `transparent`: the surface writes depth in the transparent queue, so its own
+     * faces hide each other the way an opaque surface's do. The usual reading of a glTF transmission material that
+     * is not `alphaMode: BLEND`: a refracting surface replaces what is behind it (it shows the scene through itself),
+     * so it occludes like an opaque one. Particles behind it are then hidden. Serialized only when on.
+     */
+    depthWrite?: boolean;
     wireframe?: boolean;
     /**
      * Pull this surface toward the camera in CLIP space, for geometry that is coplanar with what it
@@ -29,6 +57,30 @@ interface MaterialConfig {
      * any fixed lift — measured, at about 180 units on a `far: 10000` scene.
      */
     depthNudge?: number;
+    /**
+     * Studio chrome only: a SOLID helper (the camera gizmo) that writes depth in the overlay layer, so its own faces
+     * hide each other. Without it a helper is drawn in index order and only tested against the scene, so a part
+     * drawn late (the camera's lens) shows through the body in front of it. Wireframes and translucent sheets leave
+     * it off. Consumed by the renderer like `depthNudge`, never reaching a shader, and ignored outside the overlay
+     * layer, where depth writes follow the queue a model is drawn in. See `EditorOverlays.renderEditorOverlay`.
+     */
+    overlayDepthWrite?: boolean;
+}
+
+/**
+ * The config switches that are OFF (absent) by default and serialized only when on, so a material that never used
+ * one keeps its exact bytes. One list, read by every copy site: Material's constructor, `serialize` and `parse`, and
+ * AnimatedModel's own material JSON (animation/animatedModel.ts).
+ */
+export const OPT_IN_CONFIG_KEYS = ['translucentShadow', 'alphaFromTexture', 'opacityFromMask', 'depthWrite'] as const;
+export type OptInConfigKey = typeof OPT_IN_CONFIG_KEYS[number];
+
+/** The opt-in switches `config` has on, as `{ key: true }`; nothing for the ones it does not. */
+export function optInConfig(config: unknown): Partial<Record<OptInConfigKey, true>> {
+    const out: Partial<Record<OptInConfigKey, true>> = {};
+    if (!config || typeof config !== 'object') return out;
+    for (const key of OPT_IN_CONFIG_KEYS) if ((config as Record<string, unknown>)[key] === true) out[key] = true;
+    return out;
 }
 
 interface BasicProperties extends HeightConfig {
@@ -62,7 +114,8 @@ interface BasicProperties extends HeightConfig {
     displacementMap?: string;
 }
 
-interface DefaultProperties extends HeightConfig, UvConfig {
+/** What `Material.BlinnPhong` takes. */
+interface BlinnPhongProperties extends HeightConfig, UvConfig {
     diffuse?: number[];
     specular?: number[];
     ambient?: number[];
@@ -105,7 +158,7 @@ interface DefaultProperties extends HeightConfig, UvConfig {
  * the specular lobe is thresholded into a hard shape, and the rim is an artistic term no light in the
  * scene contributes to. See chunks/celForward.wgsl.
  *
- * Deliberately narrower than `DefaultProperties`: there is no `reflectivity` and no specular MAP,
+ * Deliberately narrower than `BlinnPhongProperties`: there is no `reflectivity` and no specular MAP,
  * because cel has no environment reflection to author and never packs a texture (which is what leaves
  * texture unit 1 free for the ramp — see `Renderer._textureSlot`).
  */
@@ -119,7 +172,7 @@ interface CelProperties extends HeightConfig, UvConfig {
     /** Width of the Blinn lobe that `specularThreshold` then cuts. */
     shininess?: number;
     opacity?: number;
-    /** See `DefaultProperties.alphaCutoff`; the rule is identical across every shading model. */
+    /** See `BlinnPhongProperties.alphaCutoff`; the rule is identical across every shading model. */
     alphaCutoff?: number;
 
     /** Step count for the quantizer. Ignored entirely when a ramp texture is assigned. */
@@ -152,7 +205,7 @@ interface CelProperties extends HeightConfig, UvConfig {
         emissive?: string;
         normal?: string;
         mask?: string;
-        /** See `DefaultProperties.textures.displacementMap`. Inert here, kept for slot parity. */
+        /** See `BlinnPhongProperties.textures.displacementMap`. Inert here, kept for slot parity. */
         displacementMap?: string;
     }
 }
@@ -173,6 +226,14 @@ interface PBRProperties extends UvConfig {
      * Ignored where `metallic` is 1: a conductor's F0 is its base colour, not a scalar.
      */
     reflectance?: number;
+    /**
+     * The glTF rule for the scalars and their maps: with a metallic/roughness map (or a specular map) bound, the
+     * `metallic`, `roughness` and `reflectance` scalars MULTIPLY it (glTF 2.0: metallic = metallicFactor x B,
+     * roughness = roughnessFactor x G), as glTF importers do. Off (absent), a bound map
+     * REPLACES its scalar, the rule every material authored before this existed was made under, so it keeps its look.
+     * The importers and Studio's new materials switch it on. Serialized only when on.
+     */
+    factorsScaleMaps?: boolean;
     /**
      * Thin-surface diffuse transmission, 0..1. Default 0.
      *
@@ -246,10 +307,18 @@ interface PBRProperties extends UvConfig {
         metallicMap?: string;
         roughnessMap?: string;
         occlusionMap?: string;
+        /**
+         * The dielectric specular LEVEL per texel, read from RED: it multiplies `reflectance` (0.5 neutral, F0 = 0.16
+         * r^2), as the usual scalar specular input does. An authored source like the three above: the packer
+         * puts it in the derived ORM texture's alpha, so it costs no texture unit. Where glTF's KHR_materials_specular
+         * maps land on import, baked into one level (graphics/utils/textureBake.ts).
+         */
+        specularMap?: string;
         normalMap?: string;
         emissiveMap?: string;
         /**
-         * Opacity/cutout mask, read from RED. Assign a grayscale map; `alphaCutoff` decides where it cuts.
+         * Opacity/cutout mask, read from RED. Assign a grayscale map; `alphaCutoff` decides where it cuts. On a
+         * transparent material with `config.opacityFromMask` it is an opacity map instead (graphics/materialCoverage.ts).
          *
          * This is where an FBX/OBJ opacity map (aiTextureType_OPACITY) lands on import.
          */
@@ -263,6 +332,40 @@ interface PBRProperties extends UvConfig {
         /** Legacy/glTF input only: a pre-packed map, fanned out to metallicMap + roughnessMap. Never written back. */
         metallicRoughnessTexture?: string;
     }
+}
+
+/** The roughness of the default material (`Material.Default`) when nothing asks for another: a soft highlight. */
+export const DEFAULT_MATERIAL_ROUGHNESS = 0.5;
+
+/**
+ * What `Material.Default` takes: a PBR description, plus the Blinn-Phong names it took before the default became
+ * PBR, read as their PBR counterparts. See `Material.Default`.
+ */
+export interface DefaultProperties extends PBRProperties, HeightConfig {
+    /** The base colour (`baseColor` wins when both are given). */
+    diffuse?: number[];
+    /** The emissive colour (`emissiveFactor` wins when both are given). */
+    emissive?: number[];
+    /** A Phong exponent, 0..1000, read as roughness by `roughnessFromShininess` when `roughness` is not given. */
+    shininess?: number;
+    /** No PBR counterpart: ignored. */
+    ambient?: number[];
+    /** The Blinn-Phong highlight colour. No PBR counterpart: ignored. */
+    specular?: number[];
+    /** No PBR counterpart: ignored. */
+    reflectivity?: number;
+    textures?: NonNullable<PBRProperties['textures']> & {
+        /** The base colour map (`baseColorTexture` wins). */
+        base?: string;
+        /** The normal map (`normalMap` wins). */
+        normal?: string;
+        /** The emissive map (`emissiveMap` wins). */
+        emissive?: string;
+        /** A specular map: the specular level (`specularMap` wins). */
+        specular?: string;
+        /** No PBR counterpart: ignored. */
+        reflectivity?: string;
+    };
 }
 
 /**
@@ -329,12 +432,11 @@ export type UvSpace = 'object' | 'world';
 /**
  * Texture mapping for the lit material types (Blinn-Phong, Cel, PBR) — chunks/uvProjection.wgsl.
  *
- * `'mesh'` reads the geometry's own uv, tiled and offset — Unity's Tiling & Offset. `'box'` and
+ * `'mesh'` reads the geometry's own uv, tiled and offset. `'box'` and
  * `'triplanar'` ignore the uv and PROJECT the texture along the surface's axes in metres instead, which is
  * what keeps it from stretching on scaled geometry: a primitive's uv runs 0..1 per face whatever its size,
  * so a 10 m wall built from a unit cube shows one squashed repeat. Box picks each face's dominant axis
- * (walls, floors, props); triplanar blends all three by the normal (rocks, anything organic). Unreal's
- * world-aligned textures and Godot's UV1 Triplanar are the same idea.
+ * (walls, floors, props); triplanar blends all three by the normal (rocks, anything organic).
  *
  * Every field is optional and absent means "as before", so an asset written before this existed loads in
  * mesh mode with tiling 1 — bit-identical.
@@ -579,8 +681,15 @@ export const FOLIAGE_STARTER: WindConfig & InteractionConfig & FoliageSurfaceCon
  * only terrain foliage layers look at this, to pick the foliage variants.
  */
 export function isFoliageMaterial(m: { foliage?: boolean; type?: string } | null | undefined): boolean {
-    return !!m && m.foliage === true && m.type === 'pbr';
+    return !!m && m.foliage === true && FOLIAGE_SHADING.has(m.type as string);
 }
+
+/**
+ * The shading models a foliage material can have: PBR (serialized as `type: 'foliage'`), and Blinn-Phong and Cel
+ * (serialized with `extras.foliage`, graphics/materialExtras.ts). A landscape draws each through its own foliage
+ * variant; Cel in the forward pass (render/foliage.ts forwardFoliagePass).
+ */
+const FOLIAGE_SHADING: ReadonlySet<string> = new Set(['pbr', 'blinn_phong', 'cel']);
 
 /**
  * Make a PBR material a FOLIAGE material, or back. Turning it into foliage fills every foliage surface value
@@ -588,7 +697,7 @@ export function isFoliageMaterial(m: { foliage?: boolean; type?: string } | null
  * draw's. Its wind and interaction settings, kept on any material, come back into effect as they were.
  */
 export function setFoliage(material: Material, on: boolean): void {
-    material.foliage = on && material.type === 'pbr';
+    material.foliage = on && FOLIAGE_SHADING.has(material.type);
     if (!material.foliage) return;
     const missing: any = {};
     for (const [key, value] of Object.entries(FOLIAGE_SURFACE_DEFAULTS))
@@ -597,7 +706,33 @@ export function setFoliage(material: Material, on: boolean): void {
 }
 
 /**
- * How much of the camera's exposure an emissive surface takes, 0..1 (HDRP's emission "exposure weight",
+ * Switch one of a material's EXTRAS (graphics/materialExtras.ts) on or off. Foliage is the material's
+ * `foliage` flag (`setFoliage`); every other extra is a bit of its `extrasMask`.
+ */
+export function setMaterialExtra(material: Material, id: ExtraId, on: boolean): void {
+    if (id === 'foliage') setFoliage(material, on);
+    else setExtraBit(material, id, on);
+}
+
+/**
+ * Switch on each extra in `extras` with its settings (the glTF importers: graphics/materialExtras.ts
+ * `extrasOfGltfExtensions`). Refraction (glTF transmission) also makes the material transparent, its
+ * `opacity` the part of the surface that is not transmitted.
+ */
+export function applyMaterialExtras(material: Material, extras: Partial<Record<ExtraId, Record<string, unknown>>>): void {
+    for (const [id, cfg] of Object.entries(extras) as [ExtraId, Record<string, unknown>][]) {
+        if (id === 'foliage' || !cfg) continue;
+        applyExtra(material, id, cfg);
+        setExtraBit(material, id, true);
+        if (id === 'refraction') {
+            material.config.transparent = true;
+            if (typeof cfg.opacity === 'number' && Number.isFinite(cfg.opacity)) material.properties.set('opacity', cfg.opacity);
+        }
+    }
+}
+
+/**
+ * How much of the camera's exposure an emissive surface takes, 0..1 (an emission "exposure weight",
  * the same as `Sprite.exposureWeight`). 1, the default, is physical: the glow is a luminance like any
  * other, so it is faint at noon and fierce in a cave. Lower weights hold it closer to one look in every
  * exposure — a rune or a magic bolt that must read the same by day and by night. The renderer divides
@@ -652,9 +787,10 @@ export function applyHeight(material: Material, height: string | undefined | nul
 
 enum MaterialType {
     Basic = 'basic',
-    Default = 'blinn_phong',
+    // Serialized as 'blinn_phong', and a material with no type at all still parses as one (Material.parse).
+    BlinnPhong = 'blinn_phong',
     BasicSkinned = 'basicSkinned',
-    DefaultSkinned = 'blinn_phongSkinned',
+    BlinnPhongSkinned = 'blinn_phongSkinned',
     PBR = 'pbr',
     // Forward-only, like Blinn-Phong: `GeometryPass.inGBuffer` excludes both, and the forward overlay draws
     // them. A cel material CANNOT go through the deferred pass — the G-buffer carries no shading-model
@@ -696,6 +832,8 @@ export class Material {
             wireframe: config?.wireframe || false,
             depthNudge: config?.depthNudge || 0,
             ...(config?.receiveDecals === false ? { receiveDecals: false } : {}),
+            ...optInConfig(config),
+            ...(config?.overlayDepthWrite ? { overlayDepthWrite: true } : {}),
         };
     }
 
@@ -754,9 +892,50 @@ export class Material {
         return material;
     }
 
-    public static Default(properties: DefaultProperties, config?: MaterialConfig): Material {
+    /**
+     * The default material, which is PBR: white, not metallic, roughness {@link DEFAULT_MATERIAL_ROUGHNESS}
+     * unless the properties say otherwise. What Studio's Add-menu primitives start with, and what a model given
+     * no material falls back to.
+     *
+     * Takes every {@link PBRProperties} key, and also the Blinn-Phong names it took when it built Blinn-Phong, so a
+     * script written against that keeps its colour and its maps: `diffuse` is the base colour, `emissive` the
+     * emissive colour, `shininess` (a Phong exponent, 0..1000) becomes roughness by
+     * `roughnessFromShininess`, and `textures.base` / `normal` / `emissive` / `specular` land in the base colour,
+     * normal, emissive and specular-level slots. A PBR key given beside its alias wins. `ambient`, the `specular`
+     * colour and `reflectivity` have no PBR counterpart and are ignored. For Blinn-Phong itself, use
+     * {@link Material.BlinnPhong}.
+     */
+    public static Default(properties: DefaultProperties = {}, config?: MaterialConfig): Material {
+        const { diffuse, emissive, shininess, ambient: _ambient, specular: _specular, reflectivity: _reflectivity,
+                textures = {}, ...pbr } = properties;
+        const { base, normal, emissive: emissiveMap, specular: specularMap, reflectivity: _reflectivityMap,
+                ...pbrTextures } = textures;
+        return Material.PBR({
+            ...pbr,
+            baseColor: pbr.baseColor ?? diffuse,
+            emissiveFactor: pbr.emissiveFactor ?? emissive,
+            roughness: pbr.roughness ?? (typeof shininess === 'number' && Number.isFinite(shininess)
+                ? roughnessFromShininess(shininess) : DEFAULT_MATERIAL_ROUGHNESS),
+            // Studio's rule for a new material (glTF's): the Metallic and Roughness sliders scale their maps.
+            factorsScaleMaps: pbr.factorsScaleMaps ?? true,
+            textures: {
+                ...pbrTextures,
+                baseColorTexture: pbrTextures.baseColorTexture ?? base,
+                normalMap: pbrTextures.normalMap ?? normal,
+                emissiveMap: pbrTextures.emissiveMap ?? emissiveMap,
+                specularMap: pbrTextures.specularMap ?? specularMap,
+            },
+        }, config);
+    }
+
+    /**
+     * The classic Blinn-Phong shading model: forward-shaded, so it takes no surface decals and no SSAO (see
+     * `GeometryPass.inGBuffer`). Serialized as `'blinn_phong'`. This was `Material.Default` before the default
+     * became PBR.
+     */
+    public static BlinnPhong(properties: BlinnPhongProperties = {}, config?: MaterialConfig): Material {
         const material = new Material(config);
-        material.type = MaterialType.Default;
+        material.type = MaterialType.BlinnPhong;
         material.properties.set('diffuse', properties.diffuse || [1.0, 1.0, 1.0]);
         material.properties.set('specular', properties.specular || [1.0, 1.0, 1.0]);
         material.properties.set('ambient', properties.ambient || properties.diffuse || [1.0, 1.0, 1.0]);
@@ -901,6 +1080,12 @@ export class Material {
         material.properties.set('hasOcclusionMap', tex.occlusionMap ? true : false);
         if (tex.occlusionMap) material.textures.set('occlusionMap', tex.occlusionMap);
 
+        material.properties.set('hasSpecularMap', tex.specularMap ? true : false);
+        if (tex.specularMap) material.textures.set('specularMap', tex.specularMap);
+        // Always written, true or false: uniforms stick to their program, so a material that left it out would read
+        // the previous draw's.
+        material.properties.set('factorsScaleMaps', properties.factorsScaleMaps === true);
+
         material.properties.set('hasEmissiveMap', tex.emissiveMap ? true : false);
         if (tex.emissiveMap) material.textures.set('emissiveMap', tex.emissiveMap);
 
@@ -964,6 +1149,7 @@ export class Material {
             castShadow: this.config.castShadow,
             probeable: this.config.probeable,
             ...(this.config.receiveDecals === false ? { receiveDecals: false } : {}),
+            ...optInConfig(this.config),
         };
         const normalizeType = (t: string) => t === 'basicSkinned' ? 'basic'
             : t === 'blinn_phongSkinned' ? 'blinn_phong'
@@ -983,6 +1169,7 @@ export class Material {
                 ...windJson(this),
                 ...interactionJson(this),
                 ...emissiveWeightJson(this),
+                ...extrasJson(this),
                 textures: {
                     texture: this.textures.get('texture'),
                     mask: this.textures.get('maskMap'),
@@ -997,6 +1184,8 @@ export class Material {
                 metallic: this.properties.get('metallic'),
                 roughness: this.properties.get('roughness'),
                 reflectance: this.properties.get('reflectance'),
+                // Only when on: a material made under the map-replaces rule keeps its bytes.
+                ...(this.properties.get('factorsScaleMaps') === true ? { factorsScaleMaps: true } : {}),
                 // Omitted at 0, so a material that never used it serialises exactly as it did before.
                 ...(this.properties.get('translucency') ? { translucency: this.properties.get('translucency') } : {}),
                 // Omitted while it blends nothing, for the same reason.
@@ -1017,6 +1206,7 @@ export class Material {
                 ...interactionJson(this),
                 ...(isFoliage ? foliageSurfaceJson(this) : {}),
                 ...emissiveWeightJson(this),
+                ...extrasJson(this),
                 // Fixed keys, not a dump of the map: that keeps the derived `ormTexture` out of assets.
                 textures: {
                     baseColorTexture: this.textures.get('baseColorTexture'),
@@ -1026,7 +1216,9 @@ export class Material {
                     occlusionMap: this.textures.get('occlusionMap'),
                     emissiveMap: this.textures.get('emissiveMap'),
                     displacementMap: this.textures.get('displacementMap'),
-                    mask: this.textures.get('maskMap')
+                    mask: this.textures.get('maskMap'),
+                    // Undefined (so absent from the JSON) on every material without one.
+                    specularMap: this.textures.get('specularMap')
                 },
                 config: cfg
             };
@@ -1053,7 +1245,9 @@ export class Material {
                 ...uvJson(this),
                 ...windJson(this),
                 ...interactionJson(this),
+                ...(this.foliage ? foliageSurfaceJson(this) : {}),
                 ...emissiveWeightJson(this),
+                ...extrasJson(this),
                 // The AUTHORING spellings, which differ from the runtime map keys (`base` vs
                 // `baseTexture`, `ramp` vs `rampMap`, `mask` vs `maskMap`) exactly as the Basic and
                 // Blinn-Phong branches do. Anything walking these generically stays correct;
@@ -1084,7 +1278,9 @@ export class Material {
                 ...uvJson(this),
                 ...windJson(this),
                 ...interactionJson(this),
+                ...(this.foliage ? foliageSurfaceJson(this) : {}),
                 ...emissiveWeightJson(this),
+                ...extrasJson(this),
                 textures: {
                     base: this.textures.get('baseTexture'),
                     specular: this.textures.get('specularMap'),
@@ -1107,7 +1303,9 @@ export class Material {
                   || m.windRole !== undefined || m.windFlutter !== undefined)) applyWind(material, m);
         if (m && (m.interactBend !== undefined || m.interactRecovery !== undefined)) applyInteraction(material, m);
         if (m && m.emissiveExposureWeight !== undefined) setEmissiveExposureWeight(material, m.emissiveExposureWeight);
+        if (m && foliageOf(m.extras)) setFoliage(material, true);
         if (material.foliage) applyFoliageSurface(material, m);
+        if (m) parseExtras(material, m.extras);
         return material;
     }
 
@@ -1127,6 +1325,7 @@ export class Material {
             castShadow: m.config?.castShadow,
             probeable: m.config?.probeable,
             receiveDecals: m.config?.receiveDecals,
+            ...optInConfig(m.config),
         };
         const type: string = m.type || 'blinn_phong';
         if (type === 'basic') {
@@ -1152,6 +1351,7 @@ export class Material {
                 // `??`, so a project saved before reflectance existed reloads at the neutral 0.5
                 // rather than at 0, which would strip the specular off every dielectric in it.
                 reflectance: m.reflectance ?? 0.5,
+                factorsScaleMaps: m.factorsScaleMaps === true,
                 translucency: m.translucency ?? 0,
                 translucencyTint: m.translucencyTint,
                 opacity: m.opacity ?? 1.0,
@@ -1181,7 +1381,8 @@ export class Material {
                     occlusionMap: m.textures?.occlusionMap,
                     emissiveMap: m.textures?.emissiveMap,
                     displacementMap: m.textures?.displacementMap,
-                    mask: m.textures?.mask
+                    mask: m.textures?.mask,
+                    specularMap: m.textures?.specularMap
                 }
             }, config);
             // Foliage shades as PBR; the type is what routes it to the foliage variants. Its foliage
@@ -1222,9 +1423,9 @@ export class Material {
                     displacementMap: texData.displacementMap
                 }
             }, config);
-        } else { // 'blinn_phong' (or legacy 'default')
+        } else { // 'blinn_phong' (or legacy 'default', or no type at all): saved content keeps its look
             const texData = m.textures || {};
-            return Material.Default({
+            return Material.BlinnPhong({
                 ...uvFieldsOf(m),
                 diffuse: m.diffuse,
                 specular: m.specular,
@@ -1444,6 +1645,11 @@ export interface TerrainMaterialSlot {
      * grass. Applies to whole-landscape rules and to every other surface's rules alike.
      */
     foliageExclude?: string[];
+    /**
+     * What a footstep on it or a hit against it sounds like where it dominates: a sound surface's id (a `.surface`
+     * asset, audio/surfaces.ts). Optional; absent = the project's default.
+     */
+    soundSurface?: string | null;
 }
 
 /** Where a foliage rule of a landscape material grows: everywhere, on the Ground, or on one slot (by id). */
@@ -1554,6 +1760,8 @@ export class TerrainMaterial extends Material {
     public allowFoliage: boolean = true;
     /** Surfaces 1..n, each blended over the ones before it by its own rule. See {@link TerrainMaterialSlot}. */
     public slots: TerrainMaterialSlot[] = [];
+    /** The Ground's (slot 0's) sound surface: see {@link TerrainMaterialSlot.soundSurface}. Null for the default. */
+    public groundSoundSurface: string | null = null;
     /**
      * Editor-side link to the Material library asset slot 0's surface was copied from (see
      * {@link setTerrainSurfaceFrom}), the slot-0 twin of `TerrainMaterialSlot.surfaceMaterialId`.
@@ -1568,7 +1776,7 @@ export class TerrainMaterial extends Material {
     public static Create(baseType: TerrainBaseType, properties: any = {}, config?: MaterialConfig): TerrainMaterial {
         const base = baseType === 'basic' ? Material.Basic(properties, config)
             : baseType === 'pbr' ? Material.PBR(properties, config)
-            : Material.Default(properties, config);
+            : Material.BlinnPhong(properties, config);
         const tm = new TerrainMaterial(config);
         tm.type = base.type;
         tm.properties = base.properties;
@@ -1615,6 +1823,8 @@ export class TerrainMaterial extends Material {
             surfaceMaterialId: this.surfaceMaterialId,
             normalStrength: this.normalStrength,
             antiTiling: this.antiTiling,
+            // Sound surfaces: written only when set, so a material without them serializes as before.
+            ...(this.groundSoundSurface ? { groundSoundSurface: this.groundSoundSurface } : {}),
             slots: this.slots.map(s => ({
                 id: s.id,
                 name: s.name,
@@ -1628,6 +1838,7 @@ export class TerrainMaterial extends Material {
                 antiTiling: s.antiTiling ?? 0,
                 ...(s.foliageInclude?.length ? { foliageInclude: s.foliageInclude.map(r => stripDerivedFoliageGeometry(r)) } : {}),
                 ...(s.foliageExclude?.length ? { foliageExclude: [...s.foliageExclude] } : {}),
+                ...(s.soundSurface ? { soundSurface: s.soundSurface } : {}),
             })),
         };
     }
@@ -1688,6 +1899,7 @@ export class TerrainMaterial extends Material {
         }
         tm.allowFoliage = m.allowFoliage !== false;
         tm.surfaceMaterialId = typeof m.surfaceMaterialId === 'string' ? m.surfaceMaterialId : null;
+        tm.groundSoundSurface = typeof m.groundSoundSurface === 'string' && m.groundSoundSurface ? m.groundSoundSurface : null;
         tm.normalStrength = finiteOr(m.normalStrength, 1);
         tm.antiTiling = finiteOr(m.antiTiling, 0);
         tm.slots =Array.isArray(m.slots) ? m.slots.map((s: any) => TerrainMaterial.parseSlot(s)) : [];
@@ -1702,6 +1914,7 @@ export class TerrainMaterial extends Material {
             name: typeof s.name === 'string' ? s.name : 'Slot',
             material: Material.parse({ ...(s.material ?? {}), terrainMaterial: undefined }),
             surfaceMaterialId: typeof s.surfaceMaterialId === 'string' ? s.surfaceMaterialId : null,
+            ...(typeof s.soundSurface === 'string' && s.soundSurface ? { soundSurface: s.soundSurface } : {}),
             tiling: typeof s.tiling === 'number' && isFinite(s.tiling) ? s.tiling : 20,
             rule: parseBlendRule(s.rule),
             allowFoliage: s.allowFoliage !== false,
@@ -1758,6 +1971,7 @@ export function shallowCloneTerrainMaterial(tm: TerrainMaterial): TerrainMateria
     c.rule = cloneBlendRule(tm.rule);
     c.allowFoliage = tm.allowFoliage;
     c.surfaceMaterialId = tm.surfaceMaterialId;
+    c.groundSoundSurface = tm.groundSoundSurface;
     c.normalStrength = tm.normalStrength;
     c.antiTiling = tm.antiTiling;
     c.slots = tm.slots.map(s => ({

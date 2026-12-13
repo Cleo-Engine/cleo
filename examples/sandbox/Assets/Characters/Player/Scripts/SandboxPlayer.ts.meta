@@ -559,67 +559,6 @@
         }
       },
       {
-        "name": "footstepVolume",
-        "type": {
-          "kind": "number"
-        },
-        "access": "public",
-        "default": 1,
-        "hidden": false,
-        "attribute": {
-          "group": "Footsteps",
-          "min": 0,
-          "max": 1,
-          "step": 0.05,
-          "tooltip": "Footsteps: how loud a step is at `loudStepSpeed` (m/s, a sprint) and above, the share of that a step standing still makes (a turn in place; it grows with the speed in between), and the share a crouched step keeps. A landing is as loud as a sprint's step. The character's own, so public."
-        }
-      },
-      {
-        "name": "loudStepSpeed",
-        "type": {
-          "kind": "number"
-        },
-        "access": "public",
-        "default": 6,
-        "hidden": false,
-        "attribute": {
-          "group": "Footsteps",
-          "min": 0.5,
-          "max": 12,
-          "step": 0.25
-        }
-      },
-      {
-        "name": "quietStep",
-        "type": {
-          "kind": "number"
-        },
-        "access": "public",
-        "default": 0.35,
-        "hidden": false,
-        "attribute": {
-          "group": "Footsteps",
-          "min": 0,
-          "max": 1,
-          "step": 0.05
-        }
-      },
-      {
-        "name": "crouchStep",
-        "type": {
-          "kind": "number"
-        },
-        "access": "public",
-        "default": 0.55,
-        "hidden": false,
-        "attribute": {
-          "group": "Footsteps",
-          "min": 0,
-          "max": 1,
-          "step": 0.05
-        }
-      },
-      {
         "name": "aimSeconds",
         "type": {
           "kind": "number"
@@ -1309,6 +1248,62 @@
         "hidden": true
       },
       {
+        "name": "_mannequin",
+        "type": {
+          "kind": "node",
+          "className": "ModelNode"
+        },
+        "access": "protected",
+        "default": null,
+        "hidden": true,
+        "ref": {
+          "kind": "child",
+          "name": "Mannequin"
+        }
+      },
+      {
+        "name": "_pistolGrip",
+        "type": {
+          "kind": "node",
+          "className": "Node"
+        },
+        "access": "protected",
+        "default": null,
+        "hidden": true,
+        "ref": {
+          "kind": "child",
+          "name": "Weapons/Pistol Grip"
+        }
+      },
+      {
+        "name": "_rifleGrip",
+        "type": {
+          "kind": "node",
+          "className": "Node"
+        },
+        "access": "protected",
+        "default": null,
+        "hidden": true,
+        "ref": {
+          "kind": "child",
+          "name": "Weapons/Rifle Grip"
+        }
+      },
+      {
+        "name": "_shotgunGrip",
+        "type": {
+          "kind": "node",
+          "className": "Node"
+        },
+        "access": "protected",
+        "default": null,
+        "hidden": true,
+        "ref": {
+          "kind": "child",
+          "name": "Weapons/Shotgun Grip"
+        }
+      },
+      {
         "name": "_time",
         "type": {
           "kind": "number"
@@ -1365,28 +1360,6 @@
         "hidden": true
       },
       {
-        "name": "_footstepCues",
-        "type": {
-          "kind": "list",
-          "of": {
-            "kind": "node",
-            "className": "SoundNode"
-          }
-        },
-        "access": "private",
-        "default": [],
-        "hidden": true
-      },
-      {
-        "name": "_lastFootstep",
-        "type": {
-          "kind": "number"
-        },
-        "access": "private",
-        "default": -1,
-        "hidden": true
-      },
-      {
         "name": "recoilRecovery",
         "type": {
           "kind": "number"
@@ -1431,6 +1404,37 @@
           "max": 1,
           "step": 0.01,
           "tooltip": "Seconds Equip is held before the weapon wheel opens (real time); a shorter press swaps back to the last weapon."
+        }
+      },
+      {
+        "name": "wheelSlowMotion",
+        "type": {
+          "kind": "number"
+        },
+        "access": "private",
+        "default": 0.3,
+        "hidden": false,
+        "attribute": {
+          "group": "Weapons",
+          "min": 0.05,
+          "max": 1,
+          "step": 0.05,
+          "tooltip": "The game's speed while the weapon wheel is open (1: it does not slow), and the seconds it eases in and out over (real time)."
+        }
+      },
+      {
+        "name": "wheelSlowSeconds",
+        "type": {
+          "kind": "number"
+        },
+        "access": "private",
+        "default": 0.12,
+        "hidden": false,
+        "attribute": {
+          "group": "Weapons",
+          "min": 0.01,
+          "max": 1,
+          "step": 0.01
         }
       },
       {
@@ -1758,14 +1762,18 @@
         "hidden": true
       },
       {
-        "name": "_views",
+        "name": "_camera",
         "type": {
-          "kind": "vector",
-          "size": 3
+          "kind": "node",
+          "className": "CameraNode"
         },
         "access": "private",
-        "default": [],
-        "hidden": true
+        "default": null,
+        "hidden": true,
+        "ref": {
+          "kind": "child",
+          "name": "Camera Rig/Camera"
+        }
       },
       {
         "name": "_viewmodels",
@@ -1775,6 +1783,59 @@
         },
         "access": "private",
         "default": null,
+        "hidden": true,
+        "ref": {
+          "kind": "child",
+          "name": "Camera Rig/Camera/Viewmodels"
+        }
+      },
+      {
+        "name": "_pistolView",
+        "type": {
+          "kind": "number"
+        },
+        "access": "private",
+        "default": 0,
+        "hidden": true,
+        "ref": {
+          "kind": "child",
+          "name": "Viewmodels/Pistol Viewmodel"
+        }
+      },
+      {
+        "name": "_rifleView",
+        "type": {
+          "kind": "number"
+        },
+        "access": "private",
+        "default": 0,
+        "hidden": true,
+        "ref": {
+          "kind": "child",
+          "name": "Viewmodels/AK-47 Viewmodel"
+        }
+      },
+      {
+        "name": "_shotgunView",
+        "type": {
+          "kind": "number"
+        },
+        "access": "private",
+        "default": 0,
+        "hidden": true,
+        "ref": {
+          "kind": "child",
+          "name": "Viewmodels/SAPS-12 Viewmodel"
+        }
+      },
+      {
+        "name": "_views",
+        "type": {
+          "kind": "vector",
+          "size": 3
+        },
+        "access": "private",
+        "default": [],
         "hidden": true
       },
       {
@@ -1806,11 +1867,55 @@
         "hidden": true
       },
       {
+        "name": "_hud",
+        "type": {
+          "kind": "node",
+          "className": "SandboxHudNode",
+          "script": true
+        },
+        "access": "private",
+        "default": null,
+        "hidden": true,
+        "ref": {
+          "kind": "child",
+          "name": "HUD"
+        }
+      },
+      {
+        "name": "_hudFacts",
+        "type": {
+          "kind": "node",
+          "className": "HudFacts",
+          "script": true
+        },
+        "access": "private",
+        "default": null,
+        "hidden": true
+      },
+      {
         "name": "weaponWheelOpen",
         "type": {
           "kind": "boolean"
         },
         "access": "public",
+        "default": false,
+        "hidden": true
+      },
+      {
+        "name": "_wheelSlow",
+        "type": {
+          "kind": "number"
+        },
+        "access": "private",
+        "default": 0,
+        "hidden": true
+      },
+      {
+        "name": "_slowedTime",
+        "type": {
+          "kind": "boolean"
+        },
+        "access": "private",
         "default": false,
         "hidden": true
       },
@@ -1911,155 +2016,6 @@
         },
         "access": "private",
         "default": 0,
-        "hidden": true
-      },
-      {
-        "name": "_crosshair",
-        "type": {
-          "kind": "node",
-          "className": "UIPanelNode"
-        },
-        "access": "private",
-        "default": null,
-        "hidden": true,
-        "ref": {
-          "kind": "child",
-          "name": "HUD/Crosshair"
-        }
-      },
-      {
-        "name": "_tickTop",
-        "type": {
-          "kind": "node",
-          "className": "UIPanelNode"
-        },
-        "access": "private",
-        "default": null,
-        "hidden": true,
-        "ref": {
-          "kind": "child",
-          "name": "HUD/Crosshair Top"
-        }
-      },
-      {
-        "name": "_tickBottom",
-        "type": {
-          "kind": "node",
-          "className": "UIPanelNode"
-        },
-        "access": "private",
-        "default": null,
-        "hidden": true,
-        "ref": {
-          "kind": "child",
-          "name": "HUD/Crosshair Bottom"
-        }
-      },
-      {
-        "name": "_tickLeft",
-        "type": {
-          "kind": "node",
-          "className": "UIPanelNode"
-        },
-        "access": "private",
-        "default": null,
-        "hidden": true,
-        "ref": {
-          "kind": "child",
-          "name": "HUD/Crosshair Left"
-        }
-      },
-      {
-        "name": "_tickRight",
-        "type": {
-          "kind": "node",
-          "className": "UIPanelNode"
-        },
-        "access": "private",
-        "default": null,
-        "hidden": true,
-        "ref": {
-          "kind": "child",
-          "name": "HUD/Crosshair Right"
-        }
-      },
-      {
-        "name": "_ammunition",
-        "type": {
-          "kind": "node",
-          "className": "UIPanelNode"
-        },
-        "access": "private",
-        "default": null,
-        "hidden": true,
-        "ref": {
-          "kind": "child",
-          "name": "HUD/Ammunition"
-        }
-      },
-      {
-        "name": "_ammoText",
-        "type": {
-          "kind": "node",
-          "className": "UITextNode"
-        },
-        "access": "private",
-        "default": null,
-        "hidden": true,
-        "ref": {
-          "kind": "child",
-          "name": "HUD/Ammo"
-        }
-      },
-      {
-        "name": "_reserveText",
-        "type": {
-          "kind": "node",
-          "className": "UITextNode"
-        },
-        "access": "private",
-        "default": null,
-        "hidden": true,
-        "ref": {
-          "kind": "child",
-          "name": "HUD/Reserve"
-        }
-      },
-      {
-        "name": "_weaponName",
-        "type": {
-          "kind": "node",
-          "className": "UITextNode"
-        },
-        "access": "private",
-        "default": null,
-        "hidden": true,
-        "ref": {
-          "kind": "child",
-          "name": "HUD/Weapon Name"
-        }
-      },
-      {
-        "name": "_reloadingText",
-        "type": {
-          "kind": "node",
-          "className": "UITextNode"
-        },
-        "access": "private",
-        "default": null,
-        "hidden": true,
-        "ref": {
-          "kind": "child",
-          "name": "HUD/Reloading"
-        }
-      },
-      {
-        "name": "_gap",
-        "type": {
-          "kind": "number"
-        },
-        "access": "private",
-        "default": -1,
         "hidden": true
       }
     ],

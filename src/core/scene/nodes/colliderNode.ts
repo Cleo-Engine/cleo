@@ -67,6 +67,13 @@ export class ColliderNode extends Node {
     public canSleep: boolean = false;
     /** The collision layer it is on: one bit (layer 1, Default, is 1). */
     public layer: number = LAYER.DEFAULT;
+    /**
+     * What it is made of, for sound: a surface's id (a `.surface` asset, audio/surfaces.ts) — what a footstep on it
+     * and a hit against it sound like. Null: the project's default surface.
+     */
+    public surface: string | null = null;
+    /** Moving, it plays its surface's impact sound when it strikes something (audio/impacts.ts). On by default. */
+    public impactSounds: boolean = true;
     /** The layers it collides with (bits); -1 = all. */
     public mask: number = ALL_LAYERS;
     public shapes: ColliderShape[] = [];
@@ -182,6 +189,9 @@ export class ColliderNode extends Node {
                 layer: this.layer,
                 mask: this.mask,
                 shapes: structuredClone(this.shapes),
+                // Sound: written only when set, so a collider saved before surfaces reads back unchanged.
+                ...(this.surface ? { surface: this.surface } : {}),
+                ...(this.impactSounds ? {} : { impactSounds: false }),
             },
         };
     }
@@ -209,6 +219,8 @@ export class ColliderNode extends Node {
         node.layer = legacyColliderLayer(null, d);
         node.mask = Math.trunc(num(d.mask, ALL_LAYERS));
         node.shapes = Array.isArray(d.shapes) ? structuredClone(d.shapes) : [];
+        node.surface = typeof d.surface === 'string' && d.surface ? d.surface : null;
+        node.impactSounds = d.impactSounds !== false;
     }
 
     public static parse(parent: Node, json: any) {

@@ -28,6 +28,12 @@ export class LightProbeNode extends Node {
     private _boxProjection: boolean;
     // Degrees the sun may move before the probe relights itself (0 = only when asked).
     private _relightDegrees: number;
+    // What the capture is lit WITH, beside the lights and the sky: ambient occlusion on each captured face, the
+    // shadows of the lights that reach the probe, and the GI Volumes' indirect light. All on by default, so a
+    // probe's reflection matches the screen-space reflection it continues.
+    private _captureOcclusion: boolean;
+    private _captureShadows: boolean;
+    private _captureIndirect: boolean;
     private _needsBake: boolean = true;
     private _needsRelight: boolean = false;
     private _lastBakeTime: number = 0;
@@ -38,7 +44,8 @@ export class LightProbeNode extends Node {
     constructor(
         name: string,
         options: { resolution?: number, mode?: 'baked' | 'realtime', updateFrequency?: number, intensity?: number, size?: [number, number, number], blendDistance?: number,
-                   affectsLighting?: boolean, affectsReflections?: boolean, boxProjection?: boolean, relightDegrees?: number } = {},
+                   affectsLighting?: boolean, affectsReflections?: boolean, boxProjection?: boolean, relightDegrees?: number,
+                   captureOcclusion?: boolean, captureShadows?: boolean, captureIndirect?: boolean } = {},
         id: string = uuidv4()
     ) {
         super(name, 'lightProbe', id);
@@ -52,6 +59,9 @@ export class LightProbeNode extends Node {
         this._affectsReflections = options.affectsReflections ?? true;
         this._boxProjection = options.boxProjection ?? false;
         this._relightDegrees = Math.max(0, options.relightDegrees ?? 0);
+        this._captureOcclusion = options.captureOcclusion ?? true;
+        this._captureShadows = options.captureShadows ?? true;
+        this._captureIndirect = options.captureIndirect ?? true;
     }
 
     // --- Editor-facing properties (setting the ones that affect the capture flags a re-bake) ---
@@ -94,6 +104,25 @@ export class LightProbeNode extends Node {
      */
     public get boxProjection(): boolean { return this._boxProjection; }
     public set boxProjection(v: boolean) { this._boxProjection = !!v; }
+    /**
+     * Ambient occlusion on the captured scene: each face's own (the view's SSAO, traced on the face), so corners
+     * and the feet of walls darken in the reflection as they do on screen. Only while the view's SSAO is on.
+     * A relight, not a re-capture.
+     */
+    public get captureOcclusion(): boolean { return this._captureOcclusion; }
+    public set captureOcclusion(v: boolean) { const b = !!v; if (b !== this._captureOcclusion) { this._captureOcclusion = b; this.relight(); } }
+    /**
+     * Shadows in the captured scene: the sun's (a map fit round the probe) and those of the spot and point lights
+     * that reach it (maps of the probe's own, whatever the camera sees). Off, the capture is lit unshadowed.
+     */
+    public get captureShadows(): boolean { return this._captureShadows; }
+    public set captureShadows(v: boolean) { const b = !!v; if (b !== this._captureShadows) { this._captureShadows = b; this.relight(); } }
+    /**
+     * The GI Volumes' indirect light in the captured scene, in the sky and ambient fill's place as on screen. The
+     * probe relights by itself when a volume it can see finishes relighting.
+     */
+    public get captureIndirect(): boolean { return this._captureIndirect; }
+    public set captureIndirect(v: boolean) { const b = !!v; if (b !== this._captureIndirect) { this._captureIndirect = b; this.relight(); } }
 
     // --- Influence volume ---
     /** True when the probe has a finite influence box; false = unbounded (affects the whole scene). */
@@ -232,6 +261,10 @@ export class LightProbeNode extends Node {
                     affectsReflections: this._affectsReflections,
                     boxProjection: this._boxProjection,
                     ...(this._relightDegrees > 0 ? { relightDegrees: this._relightDegrees } : {}),
+                    // On by default, so written only when off (older scenes read as on).
+                    ...(this._captureOcclusion ? {} : { captureOcclusion: false }),
+                    ...(this._captureShadows ? {} : { captureShadows: false }),
+                    ...(this._captureIndirect ? {} : { captureIndirect: false }),
         };
     }
 
@@ -247,6 +280,9 @@ export class LightProbeNode extends Node {
             affectsReflections: json.affectsReflections,
             boxProjection: json.boxProjection,             // absent in older scenes -> off
             relightDegrees: typeof json.relightDegrees === 'number' ? json.relightDegrees : 0,
+            captureOcclusion: json.captureOcclusion !== false,
+            captureShadows: json.captureShadows !== false,
+            captureIndirect: json.captureIndirect !== false,
         }, json.id);
         Node.finishParse(node, parent, json);
     }

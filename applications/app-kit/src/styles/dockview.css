@@ -121,6 +121,39 @@
   background-color: var(--cleo-dv-indicator);
 }
 
+/* The tabs that do not fit a group's strip (dockview's overflow list): the handle counts them, and its list is a raised
+   menu in the application's colours, its rows as tall as the strip's tabs. */
+.dockview-theme-cleo .dv-tabs-overflow-dropdown-default {
+  color: rgb(var(--text-muted));
+  font-size: var(--dv-tab-font-size);
+}
+.dockview-theme-cleo .dv-tabs-overflow-dropdown-default:hover {
+  color: rgb(var(--text));
+  background-color: rgb(var(--control-hover));
+}
+.dockview-theme-cleo .dv-tabs-overflow-container {
+  background-color: rgb(var(--surface-raised));
+  border-color: rgb(var(--border));
+  border-radius: var(--radius);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.45);
+  min-width: 140px;
+}
+.dockview-theme-cleo .dv-tabs-overflow-container .dv-tab {
+  min-height: var(--dv-tabs-and-actions-container-height);
+}
+.dockview-theme-cleo .dv-tabs-overflow-container .dv-tab:hover {
+  color: rgb(var(--text));
+  background-color: rgb(var(--control) / 0.5);
+}
+
+/* An Options panel's sections (layout/OptionsDock.tsx): a dock inside the panel, its strip a little slimmer than the
+   panel's own, so the section tabs read as the panel's, under its tab. */
+.dockview-theme-cleo.cleo-options-dock {
+  --dv-tabs-and-actions-container-height: 26px;
+  --dv-tabs-and-actions-container-font-size: 11px;
+  --dv-tab-font-size: 11px;
+}
+
 /* Sequencer mode: light orange panel headers, so the mode is never mistaken for Scene mode, which it otherwise
    looks just like. DockLayout puts the Studio mode on the dock's wrapper as data-editor-mode. */
 [data-editor-mode="sequence"] .dockview-theme-cleo {
@@ -140,4 +173,53 @@
 [data-editor-mode="sequence"] .dockview-theme-cleo .dv-groupview > .dv-tabs-and-actions-container .dv-tabs-container > .dv-tab.dv-inactive-tab:hover {
   color: rgb(var(--sequence-tint-fg));
   background-color: rgb(var(--sequence-tint-mid));
+}
+
+/* Docking guides (layout/DockGuides.tsx): drop targets shown while a panel is on the move, in a fixed layer on the body
+   above the floating windows. A guide is a raised tile with a picture of where a drop on it lands; the one under the
+   pointer takes the accent tint, the application's mark for "this one", and the area it would take is drawn in the
+   colours of dockview's own drop preview, so both previews read as one. */
+.cleo-dock-guides {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  pointer-events: none;
+}
+.cleo-dock-guide {
+  position: fixed;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+  /* Solid and outlined, so a guide reads over any panel, the viewport or a floating window. */
+  background-color: rgb(var(--control));
+  border: 1px solid rgb(var(--highlight) / 0.45);
+  color: rgb(var(--text));
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.45), 0 6px 18px rgb(0 0 0 / 0.55);
+  animation: cleo-dock-guide-in 120ms cubic-bezier(0.2, 0, 0, 1);
+}
+.cleo-dock-guide--hover {
+  background-image: linear-gradient(rgb(var(--accent) / 0.55), rgb(var(--accent) / 0.55));
+  border-color: rgb(var(--accent-fg) / 0.8);
+  color: rgb(var(--accent-fg));
+}
+.cleo-dock-guides__preview {
+  position: fixed;
+  background-color: rgb(var(--selected) / 0.25);
+  border: 1px solid rgb(var(--highlight));
+  transition: left 120ms cubic-bezier(0.2, 0, 0, 1), top 120ms cubic-bezier(0.2, 0, 0, 1),
+    width 120ms cubic-bezier(0.2, 0, 0, 1), height 120ms cubic-bezier(0.2, 0, 0, 1);
+}
+/* A guide hovered: dockview's own preview, left on the zone the pointer came from, gives way to the guide's. */
+[data-cleo-dock-guide="hover"] .dockview-theme-cleo .dv-drop-target-container,
+[data-cleo-dock-guide="hover"] .dockview-theme-cleo .dv-drop-target-dropzone {
+  visibility: hidden !important;
+}
+@keyframes cleo-dock-guide-in {
+  from { opacity: 0; transform: scale(0.85); }
+}
+[data-cleo-motion="off"] .cleo-dock-guide,
+[data-cleo-motion="off"] .cleo-dock-guides__preview {
+  animation: none;
+  transition: none;
 }

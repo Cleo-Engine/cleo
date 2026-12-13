@@ -15,7 +15,7 @@ import type { StoredClip } from '../../utils/animationAssets'
 // being edited at all. Undo is a hand-built entry on the active tab's stack — the scene recorder cannot see
 // a library asset.
 
-export type ClipPatch = Partial<Pick<StoredClip, 'rootMotion' | 'events' | 'edits' | 'footLocks'>>
+export type ClipPatch = Partial<Pick<StoredClip, 'rootMotion' | 'events' | 'edits' | 'footLocks' | 'curves'>>
 
 const NONE: readonly ClipEvent[] = []
 

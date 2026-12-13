@@ -1,6 +1,6 @@
 import type { Node } from 'cleo'
 import { TEMPLATE_ID_VAR } from './templates'
-import { pathOf, setFieldOverride } from './templateOverrides'
+import { pathOf } from './templateOverrides'
 import type { ScriptAsset, ScriptVarSchema } from './scripts'
 
 // Which script attributes a placed template instance may set, and where they show.
@@ -12,8 +12,8 @@ import type { ScriptAsset, ScriptVarSchema } from './scripts'
 //
 // The instance root's Behaviors panel lists, after the root's own behavior, the public attributes of every
 // behavior INSIDE it, so a character's whole per-placement set is edited in one place without selecting
-// (or even seeing) the nodes that carry it. Each value is recorded as an override at that node's name path
-// (templateOverrides.ts), so it survives every rebuild from the template.
+// (or even seeing) the nodes that carry it. A value that differs from the template's is the copy's own: the copy's
+// link (templateInstances.ts) keeps it through every rebuild from the template.
 
 /** The tooltip on an attribute a placement cannot set. */
 export const INSTANCE_LOCKED_TIP = 'Set in the template: this attribute belongs to the behavior, not the character'
@@ -24,13 +24,12 @@ export function settableOnInstance(v: ScriptVarSchema): boolean {
 }
 
 /**
- * Set `v` on `node` (inside an instance) as that placement's override. Refuses, changing nothing, an
- * attribute the placement may not set. Returns whether it was set.
+ * Set `v` on `node` (inside an instance) as that placement's own value. Refuses, changing nothing, an attribute the
+ * placement may not set. Returns whether it was set.
  */
 export function setInstanceAttribute(node: Node, v: ScriptVarSchema, value: unknown): boolean {
   if (!settableOnInstance(v)) return false
   ;(node as unknown as Record<string, unknown>)[v.name] = value
-  setFieldOverride(node, v.name, value)
   return true
 }
 

@@ -32,7 +32,8 @@ surface), its scale scales it, and its rotation is ignored (water stays level). 
 liquid and the look and starts the new type's own shape from its default. With the node selected, the
 viewport shows the body's handles: a point per river or lake point (drag it; Shift drags a river point up
 and down), a **+** between neighbours to insert a point, a handle on each river bank for its width, and a
-handle on each face of a pool to resize it about its centre. Delete removes the selected point.
+handle on each face of a pool to resize it about its centre. Hold Alt while dragging to snap to the translate
+step, and Ctrl for a fine drag. Delete removes the selected point.
 
 | Field | What it does |
 |---|---|
@@ -139,7 +140,7 @@ water is deep.
 
 ## Flow bake
 
-A simulation of the water itself, the way Unreal's baked river simulation works: **Bake flow** runs the
+A simulation of the water itself: **Bake flow** runs the
 shallow-water equations over the ground until the water settles, and every water in the system then draws
 what was found: where the water really stands and how high, currents that bend with the banks and round a
 rock, wakes and eddies behind it, water speeding over a shallow bar and piling up before a narrows, and foam
@@ -363,6 +364,7 @@ Which bodies count is the water's to say, by their collision layer ([Layers](phy
 | **Spray** | How much spray the running water throws, 0 to 2. 0 throws none. Default 1. Static colliders and bodies throw it only on the layers the water **Reacts to**. |
 | **Splash** | Template spawned at the surface where something enters the water or wades through it. |
 | **Wading splash** | Template for the footsteps of a character wading. Same as Splash when not set. |
+| **Sound surface** | What a step in it (more than 3 cm deep) and a hit in it sound like: a [surface](surfaces.md). None: whatever the bed is made of. |
 | **Surface model** | Legacy: a model drawing the water whose custom material declares `vec4` uniforms `ripple0` … `ripple11`, filled with rings from whatever moves through. While one is set the node draws no surface of its own, so an older scene keeps its look; clear it to switch to the Water material. |
 
 ## Scripting

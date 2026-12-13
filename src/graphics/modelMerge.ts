@@ -2,6 +2,7 @@ import { Geometry } from '../core/geometry';
 import { Material } from './material';
 import { Model, Submesh } from './model';
 import { AnimatedModel, Animation, Skin } from '../animation/animatedModel';
+import { concatMorphTargets } from '../animation/morphTargets';
 
 // Merging several models into one mesh with one submesh per material. Legal only when the parts share a
 // skin object, a material `type` and `transparent` flag, and carry no per-part transform.
@@ -87,10 +88,12 @@ export function mergeModels(models: (Model | AnimatedModel)[]): MergedModel | nu
     const skin = animated[0].skin as Skin;
     const animations: Animation[] = animated[0].animations ?? [];
 
-    return {
-        model: new AnimatedModel(geometry, materials, skin, jointIndices, jointWeights, animations, submeshes),
-        sources,
-    };
+    const model = new AnimatedModel(geometry, materials, skin, jointIndices, jointWeights, animations, submeshes);
+    // Morphs join by NAME across the parts (a head's and its teeth's jawOpen become one), their vertices
+    // offset like the joint attributes; a part without them just contributes none.
+    model.morphTargets = concatMorphTargets(animated.map(m => m.morphTargets), counts);
+    model.morphDefaults = Object.assign({}, ...animated.map(m => m.morphDefaults));
+    return { model, sources };
 }
 
 /**

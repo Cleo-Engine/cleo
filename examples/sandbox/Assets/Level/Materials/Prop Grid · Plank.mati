@@ -1,0 +1,38 @@
+{
+  "id": "183444ff61f8b869bf92551f1ef9ae26",
+  "name": "Prop Grid · Plank",
+  "material": {
+    "type": "pbr",
+    "baseColor": [0.9, 0.62, 0.3],
+    "metallic": 0,
+    "roughness": 0.9,
+    "opacity": 1,
+    "emissiveFactor": [0, 0, 0],
+    "textures": {
+      "baseColorTexture": "d4a96a210b1af85c70925ceced937cb7"
+    },
+    "config": {
+      "side": "front",
+      "wireframe": false,
+      "transparent": false,
+      "castShadow": true,
+      "probeable": true
+    },
+    "uvProjection": "box",
+    "uvSpace": "object",
+    "uvWorldSize": 0.25
+  },
+  "textureIds": [
+    "d4a96a210b1af85c70925ceced937cb7"
+  ],
+  "thumbnail": "",
+  "instance": {
+    "parentMaterialId": "655cc06ce9d8bd4658101a4824f36691",
+    "overrides": {},
+    "owner": {
+      "kind": "template",
+      "id": "57f479a114abaff1a18bb53347a8adca",
+      "name": "Plank"
+    }
+  }
+}

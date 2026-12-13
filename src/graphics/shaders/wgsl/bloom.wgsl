@@ -86,7 +86,7 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     // Perceptual luminance, measured after exposure so the threshold is display-referred.
     let luma = dot(color * u_bloom.u_exposure, vec3<f32>(0.2126, 0.7152, 0.0722));
 
-    // Soft-knee curve (Unreal/Unity style): 0 below (threshold - knee), smooth ramp across the knee,
+    // Soft-knee curve: 0 below (threshold - knee), smooth ramp across the knee,
     // then linear (luma - threshold) above. Scaling the colour by contribution/luma keeps its hue.
     // The knee never reaches past the threshold: wider, its ramp starts below zero, so every pixel down to
     // black passes a sliver through and the whole frame wears a veil of bloom.

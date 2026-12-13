@@ -1,14 +1,14 @@
 /**
  * The scene's wind as a VECTOR FIELD: air velocity in m/s at any point and time, the same function on the
- * CPU (here) and the GPU (shaders/wgsl/chunks/windField.wgsl). It follows Ghost of Tsushima (Rockenbeck,
- * "Blowing from the West", GDC 2021):
+ * CPU (here) and the GPU (shaders/wgsl/chunks/windField.wgsl). It follows Rockenbeck ("Blowing from the
+ * West", GDC 2021):
  *
  *   BASE. One authored vector (the WindNode's direction and strength). Its MAGNITUDE is modulated by 2D
  *   Perlin noise in world XZ, scrolled along the wind at the gust speed, so gusts visibly roll across a
  *   field. `gustiness` is how much of the air the gusts carry: 0 a steady stream, 1 nothing between them.
  *   VEER. A second, broader Perlin field turns the direction by up to `veer` either way, carried with the
  *   wind too. This is what makes the wind a field rather than one arrow: neighbouring meadows lean apart.
- *   SOURCES. GoT's "vorticles": local wind added on top, brute-force summed. Here they are the Force
+ *   SOURCES. "Vorticles": local wind added on top, brute-force summed. Here they are the Force
  *   Fields flagged `affectsWind`: directional gusts, inflow/blasts, whirlwinds, eddies, and drag as a
  *   shelter. Their strength is air speed (m/s), or for drag the fraction of the wind it blocks.
  *
@@ -94,7 +94,7 @@ export interface WindSample { velocity: [number, number, number]; gust: number; 
 
 export function createWindSample(): WindSample { return { velocity: [0, 0, 0], gust: 0, steady: 0 }; }
 
-/** The gust at world (x, z), 0..1: two octaves of Perlin scrolled along the wind (GoT). */
+/** The gust at world (x, z), 0..1: two octaves of Perlin scrolled along the wind. */
 export function windGustAt(x: number, z: number, params: WindFieldParams): number {
     const lambda = Math.max(params[3], 0.5);
     const scroll = params[5] * params[4] / lambda;

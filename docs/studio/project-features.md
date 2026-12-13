@@ -14,8 +14,8 @@ The choice is the project's: it is saved in its Project Settings and travels wit
 itself keeps everything, so a feature left out still works while you edit; what changes is what you are
 offered and what a publish ships.
 
-This follows Godot's build profiles, which list the classes and options to leave out of a custom export
-template and can be detected from the project. Cleo does not recompile anything: the published player is
+This works like a build profile, a list of the classes and options to leave out of a custom build that can be
+detected from the project, except that Cleo does not recompile anything: the published player is
 built once in parts, and a publish copies the parts a game needs.
 
 ## Presets
@@ -48,7 +48,7 @@ textures.
 **Detect from project** reads every scene, template and script and turns each feature on if the project uses
 it and off if not. Besides each feature's nodes it counts a trigger in a 2D scene as 2D physics, a controller
 driven by AI as AI navigation, a model with cloth parts as Cloth, and a script naming any of a feature's
-classes or functions as that feature. Like Godot's, the detection is static: a node a script builds at runtime from a type
+classes or functions as that feature. The detection is static: a node a script builds at runtime from a type
 name, or a feature reached only through another, is not seen. Features it cannot see (Input, WebGL 2
 fallback) keep their state.
 
@@ -66,7 +66,10 @@ fallback) keep their state.
 
 ## World
 
-- **Landscape** — sculpted terrain with painted layers, foliage and impostors.
+- **Foliage & instancing** — [Instanced Models](scene-authoring.md#instanced-models) and the foliage renderer they and
+  a landscape's plants draw through: GPU-instanced props and plants with LODs, impostors and GPU culling. The far
+  impostors of placed models with LODs draw through it too.
+- **Landscape** — sculpted terrain with painted layers and its foliage. Needs Foliage & instancing.
 - **Water volumes** — rivers, lakes, pools and the sea: baked flow, live waves, floating bodies and spray. *Experimental.*
 
 ## Effects

@@ -80,4 +80,12 @@ export class TemporalHistory {
 
     /** Whether {@link ensure} has run at all. */
     public get allocated(): boolean { return this._targets.length > 0; }
+
+    /** Free both targets; the next {@link ensure} allocates them again. */
+    public destroy(): void {
+        for (const fbo of this._targets) fbo.destroy();
+        this._targets.length = 0;
+        this._width = this._height = 0;
+        this.valid = false;
+    }
 }

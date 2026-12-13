@@ -1,9 +1,9 @@
 import { mat4, vec3 } from 'gl-matrix';
 import { Camera } from '../../core/camera';
+import { pixelPerfectTargetSize } from '../../core/math';
 import { isEditorOnlyNode } from '../../core/scene/editorNodes';
 import type { Camera2DNode } from '../../core/scene/nodes/camera2DNode';
 import type { ModelNode } from '../../core/scene/nodes/modelNode';
-import type { SpriteNode } from '../../core/scene/nodes/spriteNode';
 import type { Scene } from '../../core/scene/scene';
 import { Framebuffer } from '../framebuffer';
 import { ShaderManager } from '../systems/shaderManager';
@@ -14,7 +14,7 @@ import type { LightingPasses } from './lighting';
 import type { ShadowPasses } from './shadows';
 import type { DecalSubsystem } from './featureSubsystems';
 import type { Sprite2DPasses } from './sprites2d';
-import { selectionDrawables, type EditorOverlays } from './editorOverlays';
+import type { EditorOverlays } from './editorOverlays';
 import type { FullscreenPasses } from './fullscreenPasses';
 import type { ViewProjection } from './viewProjection';
 import { PixelUpscaleProgram } from './programs';
@@ -23,7 +23,22 @@ import { PixelUpscaleProgram } from './programs';
 export interface Frame2DHost {
     readonly thumbnailMode: boolean;
     readonly selectedNodeId: string | null;
+    /** Every selected node, the primary among them (Renderer.setSelectedNodes). */
+    readonly selectedNodeIds: ReadonlySet<string>;
     readonly clearColor: number[];
+}
+
+/**
+ * Whether `scene` shows anything lit in 2D: a visible lit sprite (not one of Studio's icons) or a visible lit layer
+ * of a visible tilemap. What turns the flat frame's light grid on.
+ */
+export function hasLit2D(scene: Pick<Scene, 'sprites' | 'tilemaps'>): boolean {
+    for (const node of scene.sprites) if (node.visible && !node.editorIcon && node.sprite?.lit) return true;
+    for (const node of scene.tilemaps) {
+        if (!node.visible) continue;
+        for (const layer of node.tilemap.layers) if (layer.cfg.lit && layer.cfg.visible) return true;
+    }
+    return false;
 }
 
 /** Art pixels of margin round a pixel-perfect frame's low-resolution target, for the sub-pixel shift. */
@@ -32,7 +47,15 @@ const PIXEL_MARGIN = 2;
 /**
  * The scene half of the flat 2D frame (`Renderer._renderFrame2D`): the background, the one sorted 2D pass
  * (tilemap layers, sprites and particles, render/sprites2d.ts), and Studio's chrome and selection mask.
- * Nothing 3D runs: no shadows, G-buffer, deferred lighting, sky, temporal resolve or exposure meter. A 2D
+ *
+ * LIT 2D: a lit sprite (Sprite.lit) or a lit tilemap layer (TilemapLayerConfig.lit) takes the scene's lights
+ * -- the same Light nodes as 3D, through this frame's light grid (an orthographic camera's one cluster) at the
+ * fixed light exposure FLAT_2D_LIGHT_SCALE -- over the 2D ambient (RenderSettings.ambient2D). The grid is built
+ * only when the scene has lit 2D content (or lit chrome): an all-unlit 2D game builds nothing more than before.
+ * 2D SHADOWS: a light that Casts Shadows is blocked by the Light Occluder 2Ds, through this frame's occluder edges
+ * (render/occluders2D.ts), built beside the light grid whenever anything is lit.
+ *
+ * Nothing 3D runs: no shadow maps, G-buffer, deferred lighting, sky, temporal resolve or exposure meter. A 2D
  * scene's 3D models are not drawn here at all -- a scene that mixes them in asks for the full pipeline
  * (`RenderSettings.pipeline2D: 'full'`).
  *
@@ -59,7 +82,6 @@ export class Frame2DPasses {
     /** The chrome found among the scene's models this frame, reused so a frame allocates nothing. */
     private readonly _gizmos: ModelNode[] = [];
     private readonly _helpers: ModelNode[] = [];
-    private readonly _selectedSprites: SpriteNode[] = [];
 
     /** The pixel-perfect frame's art-resolution target, its snapped camera and the upscale's matrix. */
     private _lowRes: Framebuffer | null = null;
@@ -69,6 +91,11 @@ export class Frame2DPasses {
     private readonly _upscaleMap = mat4.create();
     private readonly _eyeOffset = vec3.create();
     private readonly _snappedPosition = vec3.create();
+
+    /** The occluder edges' view: the world rectangle the camera sees, and its working space. */
+    private readonly _viewRect: [number, number, number, number] = [0, 0, 0, 0];
+    private readonly _viewInverse = mat4.create();
+    private readonly _corner = vec3.create();
 
     /**
      * Draw the 2D scene. `pixel` is the active 2D camera when the frame is pixel-perfect, else null; it was
@@ -93,9 +120,11 @@ export class Frame2DPasses {
         this._shadows.clearShadowMaps();
 
         // Chrome that is LIT (the camera gizmo is Blinn-Phong) reads the frame's lights from group 3, like
-        // any forward draw: give it this frame's, from whatever lights the scene holds. Only when there is
-        // chrome to draw, which a published game never has.
-        if (gizmos.length > 0 || helpers.length > 0) {
+        // any forward draw: give it this frame's, from whatever lights the scene holds. So do lit sprites and lit
+        // tilemap layers. Only when there is either: a published game's unlit 2D frame never builds a grid.
+        const lit2D = hasLit2D(scene);
+        this._view.lit2D = lit2D;
+        if (lit2D || gizmos.length > 0 || helpers.length > 0) {
             this._passes.scope('lightGrid');
             this._lighting.buildLightGrid(scene);
             this._lighting.resetForwardLighting(scene);
@@ -103,6 +132,10 @@ export class Frame2DPasses {
             this._lighting.bindShadowsToForwardShaders();
             this._lighting.bindEnvToForwardShaders(scene);
         }
+        // The occluders' edges, for the lights that Cast Shadows, over what this view shows: only when anything is
+        // lit, else the lit programs (a 3D frame's sprites too) are told there are none.
+        if (lit2D) this._lighting.occluders2D.build(scene.lightOccluders2D, scene.lights, this._worldViewRect());
+        else this._lighting.occluders2D.clear();
         // The editor-only decals (none in a 2D scene) the overlay draws, so last frame's never linger.
         this._decals.collectDecals(scene);
 
@@ -122,14 +155,29 @@ export class Frame2DPasses {
         // Editor chrome, into the overlay layer the post chain never sees.
         this._overlays.renderEditorOverlay(scene, helpers, gizmos);
 
-        // The selection silhouette: a selected sprite (a 2D scene's models are not drawn, so neither is
+        // The selection silhouette: the selected sprites (a 2D scene's models are not drawn, so neither is
         // their outline).
-        const selected = this._selectedSprites;
-        selected.length = 0;
-        const id = this._host.selectedNodeId;
-        if (id) selected.push(...selectionDrawables(scene.getNodeById(id)).sprites);
+        const selection = this._overlays.selectionToDraw(scene);
         this._passes.scope('outlineMask');
-        this._overlays.renderSelectionMask([], selected);
+        this._overlays.renderSelectionMask({ models: [], sprites: selection.primary.sprites },
+                                           { models: [], sprites: selection.others.sprites });
+    }
+
+    /** The world rectangle this frame's camera sees (min x, min y, max x, max y), from its view-projection. */
+    private _worldViewRect(): [number, number, number, number] {
+        const inv = mat4.invert(this._viewInverse, this._view.viewProj);
+        const rect = this._viewRect;
+        rect[0] = rect[1] = Infinity;
+        rect[2] = rect[3] = -Infinity;
+        if (!inv) { rect[0] = rect[1] = rect[2] = rect[3] = 0; return rect; }
+        const p = this._corner;
+        for (let i = 0; i < 4; i++) {
+            vec3.set(p, i & 1 ? 1 : -1, i & 2 ? 1 : -1, 0);
+            vec3.transformMat4(p, p, inv);
+            rect[0] = Math.min(rect[0], p[0]); rect[1] = Math.min(rect[1], p[1]);
+            rect[2] = Math.max(rect[2], p[0]); rect[3] = Math.max(rect[3], p[1]);
+        }
+        return rect;
     }
 
     /**
@@ -138,9 +186,11 @@ export class Frame2DPasses {
      */
     private _renderPixelPerfect(scene: Scene, camera2D: Camera2DNode, bg: [number, number, number, number]): void {
         const logical = this._view.camera;
-        const scale = Math.max(1, Math.round(camera2D.layout.scale));
-        const w = Math.ceil(this._targets.scene.width / scale) + 2 * PIXEL_MARGIN;
-        const h = Math.ceil(this._targets.scene.height / scale) + 2 * PIXEL_MARGIN;
+        // Rounded DOWN: mid zoom change the scale is fractional (Camera2DNode ROOM ZOOM), and the art-resolution target
+        // must hold at least the view; the upscale below maps it by the real scale, whole or not.
+        const scale = Math.max(1, Math.floor(camera2D.layout.scale + 1e-6));
+        // Even sides, so the snapped camera's edges are whole art pixels (core/math pixelPerfectTargetSize).
+        const [w, h] = pixelPerfectTargetSize(this._targets.scene.width, this._targets.scene.height, scale, PIXEL_MARGIN);
         const target = this._lowResTarget(w, h);
 
         // The camera snapped to the art-pixel grid, the target's size in art pixels.

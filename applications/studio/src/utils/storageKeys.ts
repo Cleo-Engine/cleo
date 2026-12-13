@@ -7,6 +7,9 @@
 
 import { scoped } from './projectScope';
 
+/** The project registry (utils/projects.ts): unscoped, it is what defines the scopes. */
+export const PROJECT_REGISTRY_KEY = 'cleo_projects';
+
 /** Raw, unscoped kv key names. Only storage-level code (migration, project deletion) should read these. */
 export const KEYS = {
   projectMeta: 'cleo_project_meta',
@@ -33,6 +36,12 @@ export const KEYS = {
   poseAssets: 'cleo_pose_assets',
   particleSystems: 'cleo_particle_systems',
   sequences: 'cleo_sequences',
+  surfaces: 'cleo_surfaces',
+  musicAssets: 'cleo_music',
+  dialogueAssets: 'cleo_dialogue',
+  landscapeGeometries: 'cleo_landscape_geometries',
+  spriteAnimAssets: 'cleo_spriteanim',
+  faces: 'cleo_faces',
   /**
    * The two halves of the image/texture split. Metadata only — image BYTES stay in the `textures`
    * IndexedDB object store, keyed by image id (see textureStore.ts), never in these arrays.
@@ -53,15 +62,17 @@ export const KEYS = {
   inputMap: 'cleo_input_map',
   /** Project options that are not assets (engine runtime, publish window). An object, so not a LibName. */
   projectSettings: 'cleo_project_settings',
+  /** The project's mixer and audio options (engine audioProjectSettings.ts). An object, so not a LibName. */
+  audioSettings: 'cleo_audio_settings',
 } as const;
 
 /** The asset libraries, as `usePersistedLibrary` and the bundle importer address them. */
-export type LibName = 'materials' | 'terrainMaterials' | 'templates' | 'models' | 'scripts' | 'animationFields' | 'animations' | 'rigs' | 'tilesets' | 'aiBrains' | 'animControllers' | 'boneMasks' | 'poseAssets' | 'images' | 'textures' | 'audioSources' | 'soundSamples' | 'particleSystems' | 'sequences';
+export type LibName = 'materials' | 'terrainMaterials' | 'templates' | 'models' | 'scripts' | 'animationFields' | 'animations' | 'rigs' | 'tilesets' | 'aiBrains' | 'animControllers' | 'boneMasks' | 'poseAssets' | 'images' | 'textures' | 'audioSources' | 'soundSamples' | 'particleSystems' | 'sequences' | 'surfaces' | 'musicAssets' | 'dialogueAssets' | 'spriteAnimAssets' | 'landscapeGeometries' | 'faces';
 
 export const LIB_NAMES: readonly LibName[] = [
   'materials', 'terrainMaterials', 'templates', 'models', 'scripts', 'animationFields', 'animations', 'rigs', 'tilesets',
   'aiBrains', 'animControllers', 'boneMasks', 'poseAssets', 'images', 'textures', 'audioSources', 'soundSamples',
-  'particleSystems', 'sequences',
+  'particleSystems', 'sequences', 'surfaces', 'musicAssets', 'dialogueAssets', 'spriteAnimAssets', 'landscapeGeometries', 'faces',
 ];
 
 /**
@@ -71,7 +82,7 @@ export const LIB_NAMES: readonly LibName[] = [
  * (idbKeysByPrefix), not enumerated. `legacyProject` is absent because it is workspace-wide legacy state.
  */
 export const MIGRATABLE_KEYS: readonly string[] =
-  [KEYS.projectMeta, KEYS.vfs, KEYS.inputMap, KEYS.projectSettings, ...LIB_NAMES.map(n => KEYS[n])];
+  [KEYS.projectMeta, KEYS.vfs, KEYS.inputMap, KEYS.projectSettings, KEYS.audioSettings, ...LIB_NAMES.map(n => KEYS[n])];
 
 // Every accessor takes an optional project id; omitted means "the open project". The two callers that pass
 // one explicitly — importing a bundle into a project that is not open, and deleting one — must do so
@@ -119,6 +130,11 @@ export function inputMapKey(projectId?: string): string {
 /** Engine runtime + publish-window options — project-wide, like the input map. See options/projectSettings. */
 export function projectSettingsKey(projectId?: string): string {
   return scoped(KEYS.projectSettings, projectId);
+}
+
+/** The project's mixer and audio options — project-wide, like the input map. See hooks/useAudioSettings. */
+export function audioSettingsKey(projectId?: string): string {
+  return scoped(KEYS.audioSettings, projectId);
 }
 
 /**

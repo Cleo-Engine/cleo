@@ -20,7 +20,7 @@
         "variables": {
           "__materialId": {
             "type": "string",
-            "value": "ec672258c448e06732b3d14c404d9ec0",
+            "value": "2d2312512924359d22d86dd687be25b2",
             "access": "public"
           }
         },
@@ -100,7 +100,7 @@
         "variables": {
           "__materialId": {
             "type": "string",
-            "value": "ec672258c448e06732b3d14c404d9ec0",
+            "value": "2d2312512924359d22d86dd687be25b2",
             "access": "public"
           }
         },
@@ -179,7 +179,7 @@
     "wicker_basket_02_nor_gl_1k.jpg"
   ],
   "materialIds": [
-    "ec672258c448e06732b3d14c404d9ec0"
+    "2d2312512924359d22d86dd687be25b2"
   ],
   "thumbnail": "",
   "provenance": {

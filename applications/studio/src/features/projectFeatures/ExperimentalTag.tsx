@@ -6,7 +6,7 @@ export const EXPERIMENTAL_ADDON_NOTE = 'it works, but may change in a later vers
 
 /**
  * The label an experimental feature (the engine's FeatureDef.experimental) or addon carries: a flask. `pill` adds
- * the word, for a settings list; `icon` is the flask alone, with the note in its tooltip, for the Add grid and other
+ * the word, for a settings list; `icon` is the flask alone, with the note in its tooltip, for the Add palettes and other
  * chrome. An addon passes its `note` instead of a feature.
  */
 export default function ExperimentalTag({ feature, note, variant = 'pill', className }: {

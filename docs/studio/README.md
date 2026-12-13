@@ -30,8 +30,12 @@ If you are new, read [Core concepts](../concepts.md) first, then
 | [Reactions](reactions.md) | Reactive ragdolls: how characters take hits, stagger, fall, protect themselves and get up; the test bench |
 | [Terrain](terrain.md) | Landscapes, sculpting, painting, foliage |
 | [Tilemaps and 2D](tilemap-2d.md) | 2D scenes, tilesets, tile painting, sprites |
+| [Sprite animation](sprite-animation.md) | Clips on a frame strip with onion skin, pivots, events and hitboxes; the state machine that picks them |
 | [UI](ui.md) | Screen and world canvases, anchors, widgets, touch controls |
 | [Audio](audio.md) | Sound samples, emitters, buses, effects |
+| [Dialogue and captions](dialogue.md) | Conversations and barks, captions timed over their voices, sound captions |
+| [Music](music.md) | Adaptive music: stems, sections that move on the beat or the bar, stingers, markers |
+| [Surfaces](surfaces.md) | What things are made of: footsteps that follow the ground, impacts as hard as the hit |
 | [Particles](particles.md) | `.vfx` effects, the module stack, collision, force fields, sub-emitters, custom code |
 
 ### Behaviour
@@ -39,6 +43,7 @@ If you are new, read [Core concepts](../concepts.md) first, then
 | Page | Covers |
 |---|---|
 | [Animation](animation.md) | Clips, state machines and controllers, layers and bone masks, poses, action slots, blend spaces, foot IK, sockets, events, root motion |
+| [Faces](faces.md) | Face controls, face assets shared by heads, the Face node that drives a composed character, the Face tab, look and life |
 | [Sequencer](sequencer.md) | Cinematics: sequence assets, Sequencer mode and its auto-key, slots, tracks, the timeline, previewing, export |
 | [AI brains](ai-brains.md) | The `.brain` asset and the Behaviour / Goals / Fuzzy canvases |
 | [AI agents](ai-agents.md) | The Controller node, perception, steering, navmesh baking |
@@ -57,7 +62,11 @@ If you are new, read [Core concepts](../concepts.md) first, then
 | [Project features](project-features.md) | Which engine features a project's games ship: presets for 2D, 3D and more |
 | [Addons](addons.md) | Editor addons a project turns on, such as Claude Code and Poly Haven |
 | [Asset sources](asset-sources.md) | Online asset libraries in a dock tab: drag a model, material or sky onto the scene to download, import and place it |
+| [ambientCG](ambientcg.md) | The ambientCG addon: free CC0 materials, HDRI skies and models, in the desktop app |
 | [Poly Haven](poly-haven.md) | The Poly Haven addon: free CC0 models, materials and HDRI skies |
+| [Prefabs](prefabs.md) | The Cleo Prefabs addon: ready-made players, shooters and kits to drag into a scene and play |
+| [Sketchfab](sketchfab.md) | The Sketchfab addon: downloadable models, each under its own license, with your API token |
+| [Writing an addon](writing-addons.md) | For developers: an addon's folder, the addon API and the asset-source contract |
 
 ## A first pass through Studio
 

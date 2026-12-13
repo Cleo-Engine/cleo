@@ -12,7 +12,7 @@
     "variables": {
       "__materialId": {
         "type": "string",
-        "value": "43adf4430354869aafa329012f7227c6",
+        "value": "c166720ee01073ac1a1cdf94b9f3f965",
         "access": "public"
       }
     },
@@ -87,7 +87,7 @@
     "dead_tree_trunk_02_nor_gl_1k.jpg"
   ],
   "materialIds": [
-    "43adf4430354869aafa329012f7227c6"
+    "c166720ee01073ac1a1cdf94b9f3f965"
   ],
   "thumbnail": "",
   "provenance": {

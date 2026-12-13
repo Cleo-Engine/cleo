@@ -18,7 +18,9 @@ const DEEP_FEATURE_MODULES: Record<string, string[]> = {
     physics2d: ['physics2d/world2d.ts', 'core/scene/nodes/body2DLegacy.ts'],
     particles: ['graphics/particles/particleRenderer.ts', 'particles/particleRuntime.ts', 'graphics/particles/builtinSprites.ts'],
     weather: ['particles/precipitation.ts'],
-    landscape: ['terrain/terrainSurfaceArrays.ts', 'graphics/foliageGpuCulling.ts', 'terrain/terrainLayerStack.ts', 'graphics/render/foliage.ts'],
+    landscape: ['terrain/terrainSurfaceArrays.ts', 'terrain/terrainLayerStack.ts'],
+    // The foliage renderer: a landscape's plants and Instanced Models draw through it, so it is its own feature's.
+    instancing: ['graphics/foliageGpuCulling.ts', 'graphics/render/foliage.ts'],
     gameUi: ['core/uiLayout.ts', 'core/scene/nodes/ui/uiContent.ts'],
     ai: ['ai/yuka.ts', 'ai/navBake.ts', 'ai/interop.ts', 'ai/navGraph2D.ts'],
 };

@@ -9,6 +9,8 @@
 // featureless blob, and it hides exactly the thing a person is looking for when they open this Studio:
 // where the transients are, and where the silence is.
 
+import { buildPeakPyramid, type PeakPyramid } from '@cleo/app-kit/audio'
+
 /** The reduced waveform. `min[i]`/`max[i]` bound bucket i, each in -1..1. */
 export type Peaks = {
   min: Float32Array
@@ -24,6 +26,10 @@ export type Peaks = {
    */
   rms: Float32Array
   rmsWindow: number
+  /** Every zoom's peaks (app-kit peakPyramid), for the waveform drawn from a whole file down to its samples. */
+  pyramid: PeakPyramid
+  /** The decoded samples, per channel: what the waveform reads zoomed in past the pyramid. */
+  data: Float32Array[]
 }
 
 /** The window the RMS envelope is taken over, in seconds. */
@@ -67,15 +73,22 @@ export async function extractPeaks(bytes: Uint8Array, buckets: number = BUCKETS)
   const ctx = context()
   if (!ctx) return null
 
+  // `slice()` because decodeAudioData DETACHES the buffer it is given, and these bytes are the live
+  // Sound's retained source — the ones persistence and publish read. Handing them over directly would
+  // empty them and silently ship a zero-length file. A fresh copy per attempt for the same reason.
+  const decode = (c: AudioContext) => c.decodeAudioData(bytes.slice().buffer as ArrayBuffer)
   let buffer: AudioBuffer
   try {
-    // `slice()` because decodeAudioData DETACHES the buffer it is given, and these bytes are the live
-    // Sound's retained source — the ones persistence and publish read. Handing them over directly would
-    // empty them and silently ship a zero-length file.
-    const copy = bytes.slice().buffer as ArrayBuffer
-    buffer = await ctx.decodeAudioData(copy)
+    buffer = await decode(ctx)
   } catch {
-    return null
+    // Once more, a moment later and on a new context if this one closed: a decode can fail while a project is
+    // reopening (its audio being torn down and rebuilt) and then succeed, and a waveform missing for the whole
+    // session over that is worse than the wait. A format the browser cannot decode fails both times.
+    await new Promise(resolve => setTimeout(resolve, 150))
+    if (decodeCtx?.state === 'closed') decodeCtx = null
+    const again = context()
+    if (!again) return null
+    try { buffer = await decode(again) } catch { return null }
   }
 
   return reducePeaks(buffer, buckets)
@@ -127,5 +140,7 @@ export function reducePeaks(buffer: AudioBuffer, buckets: number = BUCKETS): Pea
     sampleRate: buffer.sampleRate,
     channels: buffer.numberOfChannels,
     rms, rmsWindow: step / buffer.sampleRate,
+    pyramid: buildPeakPyramid(channels, buffer.sampleRate),
+    data: channels,
   }
 }

@@ -46,6 +46,11 @@ export default function DialogHost() {
       resolveDialog(request.id, true, value)
       return
     }
+    if (request.kind === 'choice') {
+      const last = request.options.choices[request.options.choices.length - 1]
+      if (last) resolveDialog(request.id, true, last.id)
+      return
+    }
     resolveDialog(request.id, true)
   }
 
@@ -135,15 +140,28 @@ export default function DialogHost() {
               {options.cancelLabel ?? 'Cancel'}
             </Button>
           )}
-          <Button
-            ref={confirmRef}
-            size='sm'
-            className='px-3 py-1.5 font-semibold'
-            variant={options.tone === 'danger' ? 'danger' : 'primary'}
-            onClick={accept}
-          >
-            {options.confirmLabel ?? 'OK'}
-          </Button>
+          {request.kind === 'choice' ? request.options.choices.map((c, i, all) => (
+            <Button
+              key={c.id}
+              ref={i === all.length - 1 ? confirmRef : undefined}
+              size='sm'
+              className={i === all.length - 1 ? 'px-3 py-1.5 font-semibold' : 'px-3 py-1.5'}
+              variant={c.tone === 'danger' ? 'danger' : i === all.length - 1 ? 'primary' : 'default'}
+              onClick={() => resolveDialog(request.id, true, c.id)}
+            >
+              {c.label}
+            </Button>
+          )) : (
+            <Button
+              ref={confirmRef}
+              size='sm'
+              className='px-3 py-1.5 font-semibold'
+              variant={options.tone === 'danger' ? 'danger' : 'primary'}
+              onClick={accept}
+            >
+              {options.confirmLabel ?? 'OK'}
+            </Button>
+          )}
         </ModalFooter>
       </div>
     </Modal>

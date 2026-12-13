@@ -10,7 +10,7 @@ import {
   TerrainMaterialAsset, collectTerrainMaterialTextureIds,
   collectFoliageRuleTextureIds, collectFoliageLayerTextureIds,
 } from './terrainMaterials'
-import type { TilesetAsset } from './tilesets'
+import { tilesetTextureIds, type TilesetAsset } from './tilesets'
 import { serializedTerrainLayers } from './terrainJson'
 import { forEachFieldAssetRef } from './fieldAssets'
 
@@ -39,9 +39,17 @@ export function collectReferencedTextureIds(
   for (const m of materials) collectTextureIds(m.material, set)
   for (const m of models) collectTextureIds(m.nodeJson, set)
   for (const t of templates) collectTextureIds(t.nodeJson, set)
+  // A template's Instanced Models name their impostor atlas bare, where the generic walk above cannot see it.
+  const walkInstanced = (n: any): void => {
+    if (!n || typeof n !== 'object') return
+    collectInstancedModelTextureIds(n, set)
+    for (const child of n.children ?? []) walkInstanced(child)
+  }
+  for (const t of templates) walkInstanced(t.nodeJson)
   for (const t of terrainMaterials)
     for (const id of collectTerrainMaterialTextureIds(t.material)) set.add(id)
-  for (const t of tilesets) if (t.textureId) set.add(t.textureId)
+  // A tileset asset's atlas and its lighting maps (`textureIds` mirrors both, but may be stale on an old record).
+  for (const t of tilesets) for (const id of tilesetTextureIds(t)) if (id) set.add(id)
   return set
 }
 
@@ -92,9 +100,13 @@ export function collectSceneTextureIds(
       const sprite = w.precipitationSprite?.textureId
       if (sprite && !isBuiltinTextureId(sprite)) set.add(sprite)
     }
-    // Live tilemaps: each layer's tileset draws from one atlas texture.
+    // Live tilemaps: each layer's tileset draws from one atlas texture, and a lit layer bends its light with the
+    // tileset's normal map, so its lighting maps ship too.
     for (const tn of scene.tilemaps)
-      for (const ts of tn.tilemap.tilesets.values()) if (ts.textureId) set.add(ts.textureId)
+      for (const ts of tn.tilemap.tilesets.values()) {
+        if (ts.textureId) set.add(ts.textureId)
+        for (const map of ts.lightingTextureIds) set.add(map)
+      }
     // Live sprites: one embedded tileset each. They carry no material asset, so the getNodeMaterial pass
     // above sees nothing of theirs.
     for (const sn of scene.sprites) {
@@ -103,6 +115,14 @@ export function collectSceneTextureIds(
       // A lit sprite's lighting maps (six-way, normal, ORM) ride on its tileset too.
       for (const map of sn.tileset?.lightingTextureIds ?? []) set.add(map)
     }
+    // A placed model's far impostor names its atlas and normals bare, on its LOD group.
+    for (const group of scene.lodGroups ?? [])
+      if (group.impostor) { set.add(group.impostor.textureId); set.add(group.impostor.normalId) }
+    // An Instanced Model wears no material asset: what it draws is the model it embeds, flattened into the
+    // shape of a foliage rule, whose sub-mesh materials and far impostor name their textures. Read off that
+    // JSON rather than the node's foliage layer, which would be built just to be asked.
+    for (const im of scene.instancedModels ?? [])
+      if (im.prototype) collectFoliageRuleTextureIds([im.prototype], set)
     // UI images hold a bare texture id — no material, no tileset — so nothing above sees them either.
     for (const un of scene.uiNodes) {
       const id = (un as any).textureId
@@ -141,12 +161,17 @@ export function collectPublishedTextureIds(node: any, set: Set<string>): void {
   // A serialized tilemap's atlas ids sit on its embedded tilesets, NOT inside a `textures` map, so the
   // generic walk cannot see them. A sprite embeds a single tileset under `sprite.tileset` rather than a
   // `tilesets` array, so it needs its own line.
+  const lightingKeys = ['sixWayPositiveTextureId', 'sixWayNegativeTextureId', 'normalTextureId', 'ormTextureId']
   const walkTilesets = (n: any): void => {
-    for (const ts of n?.tilemap?.tilesets ?? []) if (ts?.textureId) set.add(ts.textureId)
+    // A tilemap's tilesets, with their lighting maps (a lit layer's normal map).
+    for (const ts of n?.tilemap?.tilesets ?? []) {
+      if (ts?.textureId) set.add(ts.textureId)
+      for (const key of lightingKeys) if (typeof ts?.[key] === 'string' && ts[key]) set.add(ts[key])
+    }
     const spriteTileset = n?.sprite?.tileset
     if (spriteTileset?.textureId) set.add(spriteTileset.textureId)
     // Its lighting maps (Sprite.lit): six-way lightmaps, or a normal and an ORM map.
-    for (const key of ['sixWayPositiveTextureId', 'sixWayNegativeTextureId', 'normalTextureId', 'ormTextureId'])
+    for (const key of lightingKeys)
       if (typeof spriteTileset?.[key] === 'string' && spriteTileset[key]) set.add(spriteTileset[key])
     // A uiImage's texture id sits on its `ui` payload, not in a `textures` map. Missing it packs no
     // texture and the published game's UI images come back blank with nothing logged.
@@ -158,6 +183,12 @@ export function collectPublishedTextureIds(node: any, set: Set<string>): void {
                         e?.render?.sixWayPositiveTextureId, e?.render?.sixWayNegativeTextureId])
         if (typeof id === 'string' && id && !isBuiltinTextureId(id)) set.add(id)
     }
+    // A placed model's far impostor (a LOD group's `impostor`): its atlas and normals, bare ids.
+    if (n?.type === 'lodGroup' && n.impostor)
+      for (const id of [n.impostor.textureId, n.impostor.normalId]) if (typeof id === 'string' && id) set.add(id)
+    // An Instanced Model's far impostor: its atlas sits bare on its prototype's billboard, which the generic
+    // walk cannot see (the normals ride in the billboard's `textures` map, which it can).
+    collectInstancedModelTextureIds(n, set)
     // A weather volume's falling rain or snow draws its sprite sheet from a bare texture id too.
     const weatherSprite = n?.weather?.precipitationSprite?.textureId
     if (typeof weatherSprite === 'string' && weatherSprite && !isBuiltinTextureId(weatherSprite)) set.add(weatherSprite)
@@ -181,6 +212,15 @@ export function collectPublishedTextureIds(node: any, set: Set<string>): void {
     for (const child of n?.children ?? []) walkTerrain(child)
   }
   walkTerrain(node)
+}
+
+/**
+ * The textures one SERIALIZED Instanced Model names through the model it embeds (core InstancedModelNode
+ * `prototype`, the shape of a mesh foliage rule): its sub-mesh materials and its far impostor. Not recursive.
+ */
+function collectInstancedModelTextureIds(n: any, set: Set<string>): void {
+  const proto = n?.instancedModel?.prototype
+  if (proto && typeof proto === 'object') collectFoliageRuleTextureIds([proto], set)
 }
 
 /** Material asset ids referenced by any placed node (__materialId), a camera's screen-space pass
@@ -281,7 +321,7 @@ export function collectPlayerSpawnTemplateIds(scene: Scene | null | undefined): 
   return set
 }
 
-/** Model asset ids referenced by any placed instance (__modelId). */
+/** Model asset ids referenced by any placed instance (__modelId) or drawn by an Instanced Model. */
 export function collectReferencedModelIds(scene: Scene | null | undefined): Set<string> {
   const set = new Set<string>()
   if (scene) {
@@ -291,6 +331,10 @@ export function collectReferencedModelIds(scene: Scene | null | undefined): Set<
       const id = node.getVariable(MODEL_ID_VAR) ?? node.getVariable(LEGACY_MODEL_ID_VAR)
       if (id) set.add(id)
     }
+    // An Instanced Model keeps its link to the Model asset it draws on itself (`modelId`), not in the
+    // `__modelId` variable a placed copy of the model carries, so the walk above never sees it. A model only
+    // ever drawn through one is still used: deleting it would cut the node off from edits to it.
+    for (const im of scene.instancedModels ?? []) if (im.modelId) set.add(im.modelId)
   }
   return set
 }
@@ -318,6 +362,73 @@ export function collectReferencedAiBrainIds(scene: Scene | null | undefined): Se
   const set = new Set<string>()
   for (const controller of scene?.controllers ?? []) {
     if (controller.brainId) set.add(controller.brainId)
+  }
+  return set
+}
+
+/** SPRITE ANIMATION asset ids a scene's Animated Sprites link (each embeds a copy of the set; this is about the links). */
+export function collectReferencedSpriteAnimIds(scene: Scene | null | undefined): Set<string> {
+  const set = new Set<string>()
+  for (const node of scene?.sprites ?? []) {
+    const id = (node as { animationSetId?: string | null }).animationSetId
+    if (typeof id === 'string' && id) set.add(id)
+  }
+  return set
+}
+
+/** LANDSCAPE GEOMETRY asset ids a scene's landscapes follow (each keeps its own heights; this is about the links). */
+export function collectReferencedLandscapeGeometryIds(scene: Scene | null | undefined): Set<string> {
+  const set = new Set<string>()
+  for (const node of scene?.landscapes ?? []) {
+    const id = (node as any).terrain?.geometryLink?.geometryId
+    if (typeof id === 'string' && id) set.add(id)
+  }
+  return set
+}
+
+/** DIALOGUE asset ids a scene's Dialogue nodes link (each embeds a copy; this is about the links). */
+export function collectReferencedDialogueIds(scene: Scene | null | undefined): Set<string> {
+  const set = new Set<string>()
+  for (const node of scene?.dialogues ?? []) if (node.dialogueId) set.add(node.dialogueId)
+  return set
+}
+
+/** MUSIC asset ids a scene's Music nodes link (each embeds a copy of the music; this is about the links). */
+export function collectReferencedMusicIds(scene: Scene | null | undefined): Set<string> {
+  const set = new Set<string>()
+  for (const node of scene?.musics ?? []) if (node.musicId) set.add(node.musicId)
+  return set
+}
+
+/**
+ * SOUND SURFACE asset ids a scene names: what its colliders, water and Footsteps nodes are made of, and its
+ * landscapes' surfaces. Named by id, never copied: the game resolves them through the surface library.
+ */
+export function collectReferencedSurfaceIds(scene: Scene | null | undefined): Set<string> {
+  const set = new Set<string>()
+  if (!scene) return set
+  for (const node of scene.nodes) {
+    const n = node as unknown as { surface?: unknown; soundSurface?: unknown; fallbackSurface?: unknown }
+    for (const v of [n.surface, n.soundSurface, n.fallbackSurface]) if (typeof v === 'string' && v) set.add(v)
+  }
+  for (const ln of scene.landscapes) {
+    const terrain = (ln as any).terrain
+    for (const id of terrain?.soundSurfaceIds?.() ?? []) set.add(id)
+  }
+  return set
+}
+
+/**
+ * FACE asset ids a scene names: the face each placed model's morphs follow (`faceAsset` on its root) and the one each
+ * Face node uses. Named by id, never copied: the game resolves them through the face library.
+ */
+export function collectReferencedFaceIds(scene: Scene | null | undefined): Set<string> {
+  const set = new Set<string>()
+  if (!scene) return set
+  for (const node of scene.nodes) {
+    const n = node as unknown as { nodeType?: string; faceAsset?: unknown; asset?: unknown }
+    if (typeof n.faceAsset === 'string' && n.faceAsset) set.add(n.faceAsset)
+    if (n.nodeType === 'face' && typeof n.asset === 'string' && n.asset) set.add(n.asset)
   }
   return set
 }
@@ -471,6 +582,11 @@ export function collectPublishedSoundIds(node: any, set: Set<string>): void {
   const walk = (n: any) => {
     const id = n?.sound?.sampleId
     if (typeof id === 'string' && id) set.add(id)
+    // A Music node's embedded music: its stems and stingers.
+    const music = n?.music?.music
+    for (const part of [...(music?.stems ?? []), ...(music?.stingers ?? [])]) if (typeof part?.sampleId === 'string' && part.sampleId) set.add(part.sampleId)
+    // A Dialogue node's embedded lines: their voices.
+    for (const line of n?.dialogue?.dialogue?.lines ?? []) if (typeof line?.sampleId === 'string' && line.sampleId) set.add(line.sampleId)
     for (const child of (n?.children ?? [])) walk(child)
   }
   walk(node)
@@ -482,9 +598,12 @@ export function collectPublishedSoundIds(node: any, set: Set<string>): void {
  */
 export function collectGiBakeIds(node: any, set: Set<string>): void {
   if (!node || typeof node !== 'object') return
-  // Water nodes' flow bakes live in the same registry and travel the same way.
+  // Water nodes' flow bakes live in the same registry and travel the same way, and so does a GI Volume's
+  // baked occlusion maps (a `.cgao` of their own).
   const id = node.giVolume?.bakeId ?? node.waterVolume?.bakeId
   if (typeof id === 'string' && id) set.add(id)
+  const occlusion = node.giVolume?.occlusion?.bakeId
+  if (typeof occlusion === 'string' && occlusion) set.add(occlusion)
   for (const child of (node.children ?? [])) collectGiBakeIds(child, set)
 }
 
@@ -573,7 +692,13 @@ export function collectFieldAssetIds(scene: Scene | null | undefined, kind: Asse
 // 4: sequence links (`sequenceIds`).
 // 5: the assets script fields hold (`skin: Material`, `icon: Texture`, `hit: Sound`, `tiles: Tileset`).
 // 6: the templates Player Spawns make (`playerSpawnTemplateIds`).
-export const SCENE_REFS_VERSION = 6
+// 7: sound surface links (`surfaceIds`).
+// 8: music links (`musicIds`).
+// 9: dialogue links (`dialogueIds`).
+// 10: sprite animation links (`spriteAnimIds`).
+// 11: landscape links to Landscape Geometry (`landscapeGeometryIds`).
+// 12: face links (`faceIds`): placed models' faces and Face nodes' assets.
+export const SCENE_REFS_VERSION = 12
 
 /**
  * Everything a scene DIRECTLY references: what its placed nodes, terrain layers, tilemaps, sounds and
@@ -608,6 +733,12 @@ export function buildSceneRefs(
     aiBrainIds: [...collectReferencedAiBrainIds(scene)],
     particleSystemIds: [...collectReferencedParticleSystemIds(scene)],
     sequenceIds: [...collectReferencedSequenceIds(scene)],
+    surfaceIds: [...collectReferencedSurfaceIds(scene)],
+    faceIds: [...collectReferencedFaceIds(scene)],
+    musicIds: [...collectReferencedMusicIds(scene)],
+    dialogueIds: [...collectReferencedDialogueIds(scene)],
+    spriteAnimIds: [...collectReferencedSpriteAnimIds(scene)],
+    landscapeGeometryIds: [...collectReferencedLandscapeGeometryIds(scene)],
     scriptIds: [...collectReferencedScriptIds(scene)],
     animationFieldIds: [...collectReferencedAnimationFieldIds(scene)],
     animControllerIds: [...collectReferencedAnimControllerIds(scene)],
@@ -640,6 +771,12 @@ export type SceneRefsShape = {
   aiBrainIds: string[]
   particleSystemIds: string[]
   sequenceIds: string[]
+  surfaceIds: string[]
+  faceIds: string[]
+  musicIds: string[]
+  dialogueIds: string[]
+  spriteAnimIds: string[]
+  landscapeGeometryIds: string[]
   textureIds: string[]
   scriptIds: string[]
   animationFieldIds: string[]

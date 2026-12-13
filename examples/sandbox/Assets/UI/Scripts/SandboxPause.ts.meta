@@ -1,0 +1,86 @@
+{
+  "cleo": 1,
+  "guid": "57aff008040cded651f88fd8c1def42e",
+  "kind": "script",
+  "created": 1796659422223,
+  "record": {
+    "id": "57aff008040cded651f88fd8c1def42e",
+    "name": "SandboxPause",
+    "baseType": "uiRoot",
+    "source": {
+      "$file": 1
+    },
+    "kind": "class",
+    "variables": [
+      {
+        "name": "openSeconds",
+        "type": {
+          "kind": "number"
+        },
+        "access": "public",
+        "default": 0.18,
+        "hidden": false,
+        "attribute": {
+          "tooltip": "Seconds the card takes to come in."
+        }
+      },
+      {
+        "name": "_card",
+        "type": {
+          "kind": "node",
+          "className": "UINode"
+        },
+        "access": "private",
+        "default": null,
+        "hidden": true,
+        "ref": {
+          "kind": "child",
+          "name": "Card"
+        }
+      },
+      {
+        "name": "_languages",
+        "type": {
+          "kind": "node",
+          "className": "UIListNode"
+        },
+        "access": "private",
+        "default": null,
+        "hidden": true,
+        "ref": {
+          "kind": "child",
+          "name": "Card/Items/Languages"
+        }
+      },
+      {
+        "name": "_uiSize",
+        "type": {
+          "kind": "node",
+          "className": "UISliderNode"
+        },
+        "access": "private",
+        "default": null,
+        "hidden": true,
+        "ref": {
+          "kind": "child",
+          "name": "Card/Items/UI Size/Slider"
+        }
+      },
+      {
+        "name": "_reduceMotion",
+        "type": {
+          "kind": "node",
+          "className": "UIToggleNode"
+        },
+        "access": "private",
+        "default": null,
+        "hidden": true,
+        "ref": {
+          "kind": "child",
+          "name": "Card/Items/Reduce Motion/Toggle"
+        }
+      }
+    ],
+    "reflect": 3
+  }
+}

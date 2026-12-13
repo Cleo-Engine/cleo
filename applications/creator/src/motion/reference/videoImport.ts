@@ -9,10 +9,7 @@ import { ALL_FORMATS, BlobSource, Input } from 'mediabunny';
 import { hashChunks, newCreatorAssetId, putCreatorAsset } from '@cleo/app-kit/creatorLibrary';
 import { normaliseVideoDoc, snapFrameRate, type VideoAssetDoc } from './videoDoc';
 
-/** File extensions the picker offers (what browsers can usually decode once demuxed). */
-export const VIDEO_ACCEPT = '.mp4,.m4v,.mov,.webm,.mkv,video/*';
-
-export const isVideoFile = (name: string) => /\.(mp4|m4v|mov|webm|mkv)$/i.test(name);
+export { VIDEO_ACCEPT, isVideoFile } from '../../core/importKinds';
 
 /** Open a video for reading. Dispose the input when done. */
 export function openVideo(blob: Blob): Input<BlobSource> {

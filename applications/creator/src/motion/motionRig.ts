@@ -5,6 +5,7 @@
 
 import { mat4, quat, vec3 } from 'gl-matrix';
 import { humanoidSlotOf, mirrorBoneName } from 'cleo/animation/boneNames';
+import { detectHumanoid, missingLimbSlots } from './humanoidDetect';
 
 /** A skin as either the engine holds it (Maps, matrices) or as JSON stores it (entry pairs, arrays). */
 export interface SkinLike {
@@ -46,12 +47,20 @@ export interface MotionRig {
   restModel: { pos: vec3[]; rot: quat[]; mat: mat4[] };
   /** Rough standing height in model units (hips height × 1.9), for sizing sliders. */
   height: number;
+  /**
+   * The limb slots the rig still lacks (humanoidDetect.ts `LIMB_SLOTS`): empty for a humanoid whose
+   * hips, legs and arms were all found, by name, by shape or by the user's mapping.
+   */
+  missing: string[];
 }
+
+/** Slots the user set by hand (a Character's "Show me the figure"): slot -> bone name. They win. */
+export type SlotOverrides = Record<string, string>;
 
 const entries = <V,>(m: Map<number, V> | [number, V][] | undefined): [number, V][] =>
   m instanceof Map ? [...m.entries()] : Array.isArray(m) ? m.map(e => [Number(e[0]), e[1]] as [number, V]) : [];
 
-export function buildRig(skin: SkinLike): MotionRig {
+export function buildRig(skin: SkinLike, overrides?: SlotOverrides): MotionRig {
   const parents = new Map(entries(skin.nodeParents));
   const transforms = new Map(entries(skin.nodeTransforms));
   const names = new Map(entries(skin.nodeNames));
@@ -98,6 +107,17 @@ export function buildRig(skin: SkinLike): MotionRig {
   });
 
   const byName = new Map(bones.map((b, i) => [b.name, i]));
+  const restModel = modelPose(bones, bones.map(b => ({ t: b.t, r: b.r, s: b.s })));
+
+  // Slots by name, the rest by the skeleton's shape (humanoidDetect.ts), then the user's own.
+  const detected = detectHumanoid(bones, restModel.pos);
+  detected.forEach((slot, i) => { bones[i].slot = slot; });
+  for (const [slot, name] of Object.entries(overrides ?? {})) {
+    const i = byName.get(name);
+    if (i === undefined) continue;
+    for (const b of bones) if (b.slot === slot) b.slot = null;
+    bones[i].slot = slot;
+  }
   const bySlot = new Map<string, number>();
   bones.forEach((b, i) => { if (b.slot && !bySlot.has(b.slot)) bySlot.set(b.slot, i); });
   const hips = bySlot.get('hips') ?? bones.findIndex(b => b.joint);
@@ -107,8 +127,6 @@ export function buildRig(skin: SkinLike): MotionRig {
     const b = bones[i];
     b.depth = b.parent < 0 || i === hips || !isBelow(bones, i, hips) ? 0 : bones[b.parent].depth + (b.joint ? 1 : 0);
   }
-
-  const restModel = modelPose(bones, bones.map(b => ({ t: b.t, r: b.r, s: b.s })));
 
   // Across-the-body axis: the widest of the upper arms' (or legs') separation.
   const pairs: [string, string][] = [['upperArm.L', 'upperArm.R'], ['upLeg.L', 'upLeg.R'], ['shoulder.L', 'shoulder.R']];
@@ -123,7 +141,11 @@ export function buildRig(skin: SkinLike): MotionRig {
   }
   const mirror = bones.map((b, i) => {
     const other = mirrorBoneName(b.name);
-    return other !== null && byName.has(other) ? byName.get(other)! : i;
+    if (other !== null && byName.has(other)) return byName.get(other)!;
+    // A bone whose name carries no side: its slot's partner (a slot found by shape or set by hand).
+    const sided = b.slot?.match(/^(.*)\.([LR])$/);
+    const partner = sided ? bySlot.get(`${sided[1]}.${sided[2] === 'L' ? 'R' : 'L'}`) : undefined;
+    return partner !== undefined && bySlot.get(b.slot!) === i ? partner : i;
   });
 
   // Standing height: the hips sit at a little over half of it. A skeleton without recognisable hips
@@ -139,7 +161,7 @@ export function buildRig(skin: SkinLike): MotionRig {
     height = Math.max(0.01, (restModel.pos[hips][up] - floor) * 1.9);
   }
 
-  return { bones, byName, bySlot, hips, mirrorAxis, mirror, restModel, height };
+  return { bones, byName, bySlot, hips, mirrorAxis, mirror, restModel, height, missing: missingLimbSlots(bySlot) };
 }
 
 function isBelow(bones: RigBone[], i: number, ancestor: number): boolean {

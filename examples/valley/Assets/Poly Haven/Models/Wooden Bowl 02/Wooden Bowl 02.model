@@ -12,7 +12,7 @@
     "variables": {
       "__materialId": {
         "type": "string",
-        "value": "c667611d43ebc2527885aad168073724",
+        "value": "3754dc9a914f5d59d8aa6b3f7c4569cf",
         "access": "public"
       }
     },
@@ -87,7 +87,7 @@
     "wooden_bowl_02_nor_gl_1k.jpg"
   ],
   "materialIds": [
-    "c667611d43ebc2527885aad168073724"
+    "3754dc9a914f5d59d8aa6b3f7c4569cf"
   ],
   "thumbnail": "",
   "provenance": {

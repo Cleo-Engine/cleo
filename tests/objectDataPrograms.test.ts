@@ -43,6 +43,17 @@ describe('programs reading the per-object table', () => {
         expect(pbr.vertex).toContain('texelFetch(u_objectData');
     });
 
+    // A uniform array held 100 bones; the table holds a palette as long as the skeleton, this frame's and last's.
+    it.each(['objectVelocitySkinned.wgsl', 'objectVelocityBasicSkinned.wgsl'])('%s reads both palettes from the table, on WebGL2 too', async (file) => {
+        const src = compose(file);
+        expect(src).toContain('var u_objectData_texture: texture_2d<f32>');
+        expect(src).toMatch(/objectBone\(palette, id\)/);
+        expect(src).toMatch(/objectBone\(prevPalette, id\)/);
+        expect(src).not.toMatch(/u_boneMatrices|u_prevBoneMatrices/);
+        const translated = await translateWgsl(src, file) as { vertex: string };
+        expect(translated.vertex).toContain('texelFetch(u_objectData');
+    }, 60_000);
+
     it('hands a sprite batch\'s per-instance look to the fragment stage flat, on WebGL2 too', async () => {
         // One draw holds many sprites: an instance's record index is the batch's first record plus the
         // instance, and its tint, opacity, intensity and soft fade must reach every fragment unchanged.

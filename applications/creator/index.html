@@ -9,7 +9,7 @@
     <link rel="icon" type="image/png" sizes="192x192" href="/brand/icon-192.png">
     <link rel="apple-touch-icon" href="/brand/icon-192.png">
     <link rel="preload" href="/brand/outfit.ttf" as="font" type="font/ttf" crossorigin>
-    <!-- The pre-bundle splash below, the same as Studio's. Inline and literal: it shows while the JS
+    <!-- The pre-bundle splash below, laid out as Studio's, with the Creator's logo loader. Inline and literal: it shows while the JS
          (and the stylesheet with the theme tokens) is still downloading, so it cannot use either. -->
     <style>
         html, body { margin: 0; height: 100%; background: #0f1117; }
@@ -22,41 +22,23 @@
         .cleo-boot small { display: block; margin-top: 8px; text-align: center; font-size: 10px;
                            letter-spacing: 0.3em; text-transform: uppercase; color: #9aa4b2; }
         .cleo-boot p { margin: -16px 0 0; font-size: 12px; color: #8a8aa0; }
-        /* The logo as an indeterminate loading bar: app-kit feedback/logoLoader.css in its sweep mode, a
-           pixelated band of light (brand/logo-pixel.png) crossing the dimmed logo, which the React loading
-           screen then takes over with real progress. Keep the two alike. The sweep runs on .logo, so every
-           layer reads the same inherited --cleo-sweep. */
-        @property --cleo-sweep { syntax: '<percentage>'; inherits: true; initial-value: -25%; }
-        .cleo-boot .logo { position: relative; isolation: isolate; width: 180px; margin-bottom: -8px;
-                           animation: cleo-boot-sweep 1.4s ease-in-out infinite; }
-        .cleo-boot .logo img { display: block; width: 100%; height: auto; }
-        .cleo-boot .logo .dim { position: relative; opacity: 0.3;
-            -webkit-mask-image: linear-gradient(90deg, #000 calc(var(--cleo-sweep) - 25%), transparent var(--cleo-sweep), #000 calc(var(--cleo-sweep) + 25%));
-                    mask-image: linear-gradient(90deg, #000 calc(var(--cleo-sweep) - 25%), transparent var(--cleo-sweep), #000 calc(var(--cleo-sweep) + 25%)); }
-        .cleo-boot .logo .px { height: 100%; image-rendering: pixelated; }
-        .cleo-boot .logo .glow { position: absolute; inset: 0; transform: scale(1.05); filter: blur(12px); opacity: 0.85; }
+        /* The logo, built from its pixels: app-kit feedback/LogoLoader.tsx in its build mode (pixelBuild.ts), looping
+           here, which the React loading screen then takes over with real progress. The cells of brand/logo-pixel.png
+           gather from a sparse cloud into place as a scan crosses, and blend into the sharp logo; the script below
+           draws them on the canvas and sets --cleo-progress (how much is sharp), which the halo follows. The sharp
+           logo's <img> only sizes the box and is the image the pixels blend into; it shows if an image fails. */
+        .cleo-boot .logo { position: relative; isolation: isolate; width: 180px; margin-bottom: -8px; --cleo-progress: 0%; }
+        .cleo-boot .logo .size { display: block; width: 100%; height: auto; visibility: hidden; }
+        .cleo-boot .logo.failed .size { visibility: visible; }
+        .cleo-boot .logo .glow { position: absolute; inset: 0; transform: scale(1.05); filter: blur(12px);
+                                 animation: cleo-boot-breathe 2.4s ease-in-out infinite; }
+        .cleo-boot .logo .glow .window { position: absolute; inset: 0;
+            -webkit-mask-image: linear-gradient(90deg, #000 calc(var(--cleo-progress) * 1.1 - 10%), transparent calc(var(--cleo-progress) * 1.1));
+                    mask-image: linear-gradient(90deg, #000 calc(var(--cleo-progress) * 1.1 - 10%), transparent calc(var(--cleo-progress) * 1.1)); }
         .cleo-boot .logo .glow i { position: absolute; inset: 0; background: linear-gradient(90deg, #326acc, #8fb4ff);
                                    -webkit-mask: url(/brand/logo.svg) center / contain no-repeat;
                                            mask: url(/brand/logo.svg) center / contain no-repeat; }
-        .cleo-boot .logo .window { position: absolute; inset: 0;
-            -webkit-mask-image: linear-gradient(90deg, transparent calc(var(--cleo-sweep) - 25%), #000 var(--cleo-sweep), transparent calc(var(--cleo-sweep) + 25%));
-                    mask-image: linear-gradient(90deg, transparent calc(var(--cleo-sweep) - 25%), #000 var(--cleo-sweep), transparent calc(var(--cleo-sweep) + 25%)); }
-        @keyframes cleo-boot-sweep { from { --cleo-sweep: -25%; } to { --cleo-sweep: 125%; } }
-        /* The light behind the glass, as logoLoader.css: it follows the pixelated band (--cleo-light is --cleo-sweep),
-           glowing round the edges from behind (.backlight) and through the glass (.light, bent by #cleo-glass-refract
-           below). */
-        .cleo-boot .logo { --cleo-light: var(--cleo-sweep); }
-        .cleo-boot .logo .backlight, .cleo-boot .logo .light { position: absolute; inset: 0; pointer-events: none; }
-        .cleo-boot .logo .backlight { filter: blur(12px); }
-        .cleo-boot .logo .backlight i, .cleo-boot .logo .light i { position: absolute; inset: 0;
-            background: linear-gradient(90deg, transparent calc(var(--cleo-light) - 25%), rgb(150 168 190) calc(var(--cleo-light) - 10%),
-                rgb(205 212 224) var(--cleo-light), rgb(170 170 196) calc(var(--cleo-light) + 10%), transparent calc(var(--cleo-light) + 25%)); }
-        .cleo-boot .logo .backlight i { -webkit-mask: url(/brand/logo.svg) center / 108% 108% no-repeat;
-                                                mask: url(/brand/logo.svg) center / 108% 108% no-repeat; }
-        .cleo-boot .logo .light { mix-blend-mode: overlay; opacity: 0.75;
-            -webkit-mask: url(/brand/logo.svg) center / contain no-repeat;
-                    mask: url(/brand/logo.svg) center / contain no-repeat; }
-        .cleo-boot .logo .light i { filter: url(#cleo-glass-refract); }
+        @keyframes cleo-boot-breathe { 0%, 100% { opacity: 0.65; } 50% { opacity: 1; } }
     </style>
 </head>
 
@@ -65,24 +47,191 @@
     <div id="root">
         <div class="cleo-boot" role="progressbar" aria-label="Loading Cleo Creator">
             <div class="logo" aria-hidden="true">
-                <svg width="0" height="0" aria-hidden="true" focusable="false" style="position:absolute;width:0;height:0;overflow:hidden">
-                    <filter id="cleo-glass-refract" x="-10%" y="-10%" width="120%" height="120%" color-interpolation-filters="sRGB">
-                        <feTurbulence type="fractalNoise" baseFrequency="0.018 0.028" numOctaves="2" seed="7" result="noise">
-                            <animate attributeName="baseFrequency" dur="10s" values="0.018 0.028;0.028 0.018;0.018 0.028" repeatCount="indefinite"/>
-                        </feTurbulence>
-                        <feDisplacementMap in="SourceGraphic" in2="noise" scale="18" xChannelSelector="R" yChannelSelector="G"/>
-                    </filter>
-                </svg>
                 <div class="glow"><div class="window"><i></i></div></div>
-                <div class="backlight"><i></i></div>
-                <img class="dim" src="/brand/logo.svg" width="402" height="364" alt="">
-                <div class="window"><img class="px" src="/brand/logo-pixel.png" alt=""></div>
-                <div class="light"><i></i></div>
+                <img class="size" src="/brand/logo.svg" width="402" height="364" alt="">
+                <img class="px" src="/brand/logo-pixel.png" alt="" hidden>
+                <canvas></canvas>
             </div>
             <div><h1>CLEO ENGINE</h1><small>Creator</small></div>
             <p>Loading Cleo Creator…</p>
         </div>
     </div>
+    <!-- The splash's pixel build: a literal copy of app-kit feedback/pixelBuild.ts (its loop, as there is no progress
+         yet) and pixelBuildCanvas.ts. A classic script, so it runs before the bundle and Vite leaves it as it is; the
+         images come from the <img> elements above, whose URLs Vite puts under the base. Same constants, seed and order
+         of random numbers, so the cloud is the one the loading screen starts from: keep them alike. It stops once
+         React replaces #root. -->
+    <script>
+        (function () {
+            const logo = document.querySelector('.cleo-boot .logo');
+            const canvas = logo && logo.querySelector('canvas');
+            if (!canvas || !canvas.getContext) return;
+            const sharpImg = logo.querySelector('.size'), pxImg = logo.querySelector('.px');
+            const MARGIN_X = 0.35, MARGIN_Y = 0.18, SPREAD_X = [1.3, 1.6], SPREAD_Y = [1.1, 1.3], JITTER = 0.6;
+            const FLIGHT_IN = 0.45, FLIGHT_OUT = 0.6, HD_IN = 0.35, HD_OUT = 0.25, LOOP_SPEED = 0.6, HOLD = 0.5;
+            const MAX_DT = 0.1, MIN_ALPHA = 16, SEED = 7;
+            Object.assign(canvas.style, {
+                position: 'absolute', pointerEvents: 'none',
+                left: -MARGIN_X * 100 + '%', top: -MARGIN_Y * 100 + '%',
+                width: (1 + 2 * MARGIN_X) * 100 + '%', height: (1 + 2 * MARGIN_Y) * 100 + '%',
+            });
+            const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
+            const easeOut = t => 1 - (1 - t) ** 3;
+            function mulberry32(seed) {
+                let a = seed >>> 0;
+                return () => {
+                    a = (a + 0x6d2b79f5) >>> 0;
+                    let t = a;
+                    t = Math.imul(t ^ (t >>> 15), t | 1);
+                    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+                    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+                };
+            }
+            function buildCells(rgba, cols, rows) {
+                const rand = mulberry32(SEED);
+                let cx = 0, cy = 0, n = 0;
+                for (let i = 0; i < cols * rows; i++) {
+                    if (rgba[i * 4 + 3] < MIN_ALPHA) continue;
+                    cx += (i % cols + 0.5) / cols; cy += (Math.floor(i / cols) + 0.5) / rows; n++;
+                }
+                if (!n) return [];
+                cx /= n; cy /= n;
+                const cells = [];
+                for (let i = 0; i < cols * rows; i++) {
+                    const a = rgba[i * 4 + 3];
+                    if (a < MIN_ALPHA) continue;
+                    const col = i % cols, row = Math.floor(i / cols);
+                    const tx = (col + 0.5) / cols, ty = (row + 0.5) / rows;
+                    const kx = SPREAD_X[0] + (SPREAD_X[1] - SPREAD_X[0]) * rand();
+                    const ky = SPREAD_Y[0] + (SPREAD_Y[1] - SPREAD_Y[0]) * rand();
+                    const jx = (rand() * 2 - 1) * JITTER / cols, jy = (rand() * 2 - 1) * JITTER / rows;
+                    cells.push({
+                        col, row, a: a / 255, fill: 'rgb(' + rgba[i * 4] + ',' + rgba[i * 4 + 1] + ',' + rgba[i * 4 + 2] + ')',
+                        key: (col + 0.75 * row / rows + 0.2 * rand()) / (cols + 1),
+                        sx: clamp(cx + (tx - cx) * kx + jx, -MARGIN_X + 0.5 / cols, 1 + MARGIN_X - 0.5 / cols),
+                        sy: clamp(cy + (ty - cy) * ky + jy, -MARGIN_Y + 0.5 / rows, 1 + MARGIN_Y - 0.5 / rows),
+                        size0: 0.35 + 0.25 * rand(), alpha0: 0.4 + 0.35 * rand(),
+                        period: 1.6 + 1.4 * rand(), phase: rand() * Math.PI * 2,
+                    });
+                }
+                return cells;
+            }
+            const ready = img => new Promise((resolve, reject) => {
+                if (img.complete) return img.naturalWidth ? resolve(img) : reject();
+                img.onload = () => resolve(img); img.onerror = reject;
+            });
+            Promise.all([ready(pxImg), ready(sharpImg)]).then(() => {
+                const cols = Math.max(1, Math.min(pxImg.naturalWidth, 48));
+                const rows = Math.max(1, Math.round(cols * pxImg.naturalHeight / pxImg.naturalWidth));
+                const read = document.createElement('canvas');
+                read.width = cols; read.height = rows;
+                const rc = read.getContext('2d', { willReadFrequently: true });
+                rc.imageSmoothingQuality = 'high';
+                rc.drawImage(pxImg, 0, 0, cols, rows);
+                const cells = buildCells(rc.getImageData(0, 0, cols, rows).data, cols, rows);
+                const columns = Array.from({ length: cols }, () => []);
+                cells.forEach((c, i) => columns[c.col].push(i));
+                const s = { p: new Float32Array(cells.length), goal: new Uint8Array(cells.length), hd: new Float32Array(cols),
+                            front: 0, mode: 'build', since: 0, time: NaN };
+                const raster = document.createElement('canvas'), scratch = document.createElement('canvas');
+                let shown = '';
+                // stepBuild with no target: build, hold, scatter, build again.
+                function step(now) {
+                    const dt = Number.isNaN(s.time) ? 0 : clamp(now - s.time, 0, MAX_DT);
+                    s.time = now;
+                    const { p, hd } = s;
+                    if (s.mode === 'hold' && now - s.since >= HOLD) { s.mode = 'scatter'; s.since = now; }
+                    if (s.mode === 'build') s.front = Math.min(1, s.front + LOOP_SPEED * dt);
+                    if (s.mode === 'scatter') {
+                        for (let c = 0; c < cols; c++) {
+                            hd[c] = Math.max(0, hd[c] - dt / HD_OUT);
+                            if (hd[c] === 0) for (const i of columns[c]) s.goal[i] = 0;
+                        }
+                    } else {
+                        for (let i = 0; i < cells.length; i++) if (s.front >= cells[i].key) s.goal[i] = 1;
+                    }
+                    for (let i = 0; i < cells.length; i++) {
+                        p[i] = s.goal[i] ? Math.min(1, p[i] + dt / FLIGHT_IN) : Math.max(0, p[i] - dt / FLIGHT_OUT);
+                    }
+                    if (s.mode !== 'scatter') {
+                        for (let c = 0; c < cols; c++) {
+                            const landed = columns[c].length ? columns[c].every(i => p[i] >= 1) : s.front >= (c + 0.95) / (cols + 1);
+                            if (landed) hd[c] = Math.min(1, hd[c] + dt / HD_IN);
+                        }
+                    }
+                    if (s.mode === 'build' && s.front >= 1 && hd.every(v => v >= 1)) { s.mode = 'hold'; s.since = now; }
+                    else if (s.mode === 'scatter' && hd.every(v => v === 0) && p.every(v => v === 0)) { s.front = 0; s.mode = 'build'; s.since = now; }
+                }
+                function draw(now) {
+                    const dpr = window.devicePixelRatio || 1;
+                    const W = Math.round(canvas.clientWidth * dpr), H = Math.round(canvas.clientHeight * dpr);
+                    if (!W || !H) return;
+                    if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; }
+                    const ctx = canvas.getContext('2d');
+                    ctx.clearRect(0, 0, W, H);
+                    const bw = W / (1 + 2 * MARGIN_X), bh = H / (1 + 2 * MARGIN_Y), ox = bw * MARGIN_X, oy = bh * MARGIN_Y;
+                    const cw = bw / cols, ch = bh / rows, { p, hd } = s;
+                    for (let i = 0; i < cells.length; i++) {
+                        const c = cells[i], fade = 1 - hd[c.col];
+                        if (fade <= 0) continue;
+                        const e = easeOut(p[i]);
+                        let x0, y0, x1, y1;
+                        if (e >= 1) {
+                            x0 = Math.round(ox + c.col * cw); x1 = Math.round(ox + (c.col + 1) * cw);
+                            y0 = Math.round(oy + c.row * ch); y1 = Math.round(oy + (c.row + 1) * ch);
+                        } else {
+                            const sway = (1 - e) * 0.35, t = now * 2 * Math.PI / c.period + c.phase;
+                            const x = ox + bw * (c.sx + ((c.col + 0.5) / cols - c.sx) * e) + Math.sin(t) * sway * cw;
+                            const y = oy + bh * (c.sy + ((c.row + 0.5) / rows - c.sy) * e) + Math.cos(t * 0.77) * sway * ch;
+                            const size = c.size0 + (1 - c.size0) * e;
+                            x0 = Math.round(x - size * cw / 2); x1 = Math.max(x0 + 1, Math.round(x + size * cw / 2));
+                            y0 = Math.round(y - size * ch / 2); y1 = Math.max(y0 + 1, Math.round(y + size * ch / 2));
+                        }
+                        ctx.globalAlpha = (c.alpha0 + (1 - c.alpha0) * e) * c.a * fade;
+                        ctx.fillStyle = c.fill;
+                        ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
+                    }
+                    ctx.globalAlpha = 1;
+                    let any = false, all = true, sum = 0;
+                    for (const v of hd) { if (v > 0) any = true; if (v < 1) all = false; sum += v; }
+                    if (any) {
+                        const rw = Math.round(bw), rh = Math.round(bh), dx = Math.round(ox), dy = Math.round(oy);
+                        if (raster.width !== rw || raster.height !== rh) {
+                            raster.width = rw; raster.height = rh;
+                            const r = raster.getContext('2d');
+                            r.imageSmoothingQuality = 'high';
+                            r.drawImage(sharpImg, 0, 0, rw, rh);
+                        }
+                        if (all) ctx.drawImage(raster, dx, dy);
+                        else {
+                            if (scratch.width !== rw || scratch.height !== rh) { scratch.width = rw; scratch.height = rh; }
+                            const sc = scratch.getContext('2d');
+                            sc.globalCompositeOperation = 'copy';
+                            sc.drawImage(raster, 0, 0);
+                            sc.globalCompositeOperation = 'destination-in';
+                            const g = sc.createLinearGradient(0, 0, rw, 0);
+                            g.addColorStop(0, 'rgba(0,0,0,' + hd[0] + ')');
+                            for (let col = 0; col < cols; col++) g.addColorStop((col + 0.5) / cols, 'rgba(0,0,0,' + hd[col] + ')');
+                            g.addColorStop(1, 'rgba(0,0,0,' + hd[cols - 1] + ')');
+                            sc.fillStyle = g;
+                            sc.fillRect(0, 0, rw, rh);
+                            sc.globalCompositeOperation = 'source-over';
+                            ctx.drawImage(scratch, dx, dy);
+                        }
+                    }
+                    const built = (sum / cols * 100).toFixed(1) + '%';
+                    if (built !== shown) { logo.style.setProperty('--cleo-progress', built); shown = built; }
+                }
+                const frame = ms => {
+                    if (!canvas.isConnected) return;
+                    requestAnimationFrame(frame);
+                    step(ms / 1000);
+                    draw(ms / 1000);
+                };
+                requestAnimationFrame(frame);
+            }, () => logo.classList.add('failed'));
+        })();
+    </script>
     <script type="module" src="/src/index.tsx"></script>
 </body>
 

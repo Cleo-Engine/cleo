@@ -30,7 +30,7 @@ import { sceneHeaderOf, type CachedFile } from '../../utils/folder/folderDelta'
 import { FOLDER_FORMAT, LIB_OF_KIND, projectFileText } from '../../utils/folder/projectCodec'
 import { planPushMoves, keyOfAsset, type DesiredFile } from '../../utils/folder/plan'
 import {
-  ASSETS_DIR, INPUT_REL, PROJECT_FILE, SETTINGS_REL, bakeRel, derivedRel, metaRelOf, relOfVfsFolder, relOfVfsPath,
+  ASSETS_DIR, AUDIO_REL, INPUT_REL, PROJECT_FILE, SETTINGS_REL, bakeRel, derivedRel, metaRelOf, relOfVfsFolder, relOfVfsPath,
 } from '../../utils/folder/layout'
 import { toJsonText } from '../../utils/folder/jsonText'
 import { getProjectBridge, MAX_BATCH_BYTES, type FolderApplyResult, type FolderBatch } from './desktopProject'
@@ -46,6 +46,12 @@ export interface SinkInputs {
   name: string
   settings: unknown | null
   inputMap: unknown | null
+  /**
+   * ProjectSettings/audio.json; null for the defaults, which writes no file where there is none (an existing one is
+   * rewritten to `audioDefaults`, so going back to the defaults is saved too).
+   */
+  audioSettings: unknown | null
+  audioDefaults: unknown
 }
 
 export interface SinkStatus {
@@ -364,6 +370,8 @@ class FolderSink {
     }))
     await wantText(SETTINGS_REL, inputs.settings === null ? null : toJsonText(inputs.settings))
     await wantText(INPUT_REL, inputs.inputMap === null ? null : toJsonText(inputs.inputMap))
+    await wantText(AUDIO_REL, inputs.audioSettings !== null ? toJsonText(inputs.audioSettings)
+      : s.state.get(AUDIO_REL) ? toJsonText(inputs.audioDefaults) : null)
     for (const [id, bytes] of this.bakePuts) {
       const rel = bakeRel(id)
       writes.push({ rel, data: bytes, expect: s.state.get(rel)?.sha ?? null })

@@ -32,6 +32,8 @@ export interface BakedClip {
    * that bakes motions for a game may add its own.
    */
   events?: { time: number; name: string }[];
+  /** Face control curves (`jawOpen`, `eyeBlinkLeft` ...), from a face read off the reference clip. */
+  curves?: { name: string; input: number[]; output: number[]; interpolation: 'LINEAR' }[];
 }
 
 // --- Poses -----------------------------------------------------------------------------------------
@@ -457,6 +459,15 @@ export function bakeMotion(rig: MotionRig, doc: MotionDoc, name = doc.name): Bak
     clip.channels.push({ samplerIndex: clip.samplers.length, targetNodeIndex: rig.bones[i].node, targetPath: 'translation' });
     clip.samplers.push({ input: times, output, interpolation: 'LINEAR' });
   }
+  // The face's curves, within the clip.
+  const curves = (doc.face?.curves ?? [])
+    .map(c => {
+      const input: number[] = [], output: number[] = [];
+      c.input.forEach((t, k) => { if (t <= length + 1e-6) { input.push(t); output.push(c.output[k]); } });
+      return { name: c.name, input, output, interpolation: 'LINEAR' as const };
+    })
+    .filter(c => c.input.length);
+  if (curves.length) clip.curves = curves;
   return clip;
 }
 

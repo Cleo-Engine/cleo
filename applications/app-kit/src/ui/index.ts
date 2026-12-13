@@ -7,6 +7,9 @@ export { labelClass, valueClass, hintClass, sectionTitleClass, hintAffordance } 
 
 export { ACTIVE_TINT, ACTIVE_TINT_HOVER, TAB_INDICATOR, TAB_BASE, TAB_ACTIVE } from './activeStyles';
 
+export { ICON_CATEGORY_HEX, ICON_FOLDER_HEX, ICON_CATEGORY_TEXT, ICON_CATEGORY_LABEL, hexToRgb01, rgb01ToHex, readableLightColor } from './iconCategories';
+export type { IconCategory } from './iconCategories';
+
 export { Button, buttonVariants, ButtonWithConfirm } from './Button';
 export type { ButtonProps, ButtonWithConfirmProps } from './Button';
 
@@ -27,6 +30,7 @@ export { MenuPanel, expandMore, isSelectable, moreRowCount, nextSelectable, rows
 export type { MenuEntry, MenuLevelProps, MenuPanelProps, MenuStateOptions } from './MenuList';
 export { LogoButton } from './LogoButton';
 export { AboutDialog, ShortcutsDialog } from './HelpDialogs';
+export type { ShortcutSection } from './HelpDialogs';
 export { UpdateButton, UpdateStatusLine } from './UpdateButton';
 export type { MenuItemProps } from './MenuItem';
 export { ContextMenu, useContextMenu } from './ContextMenu';
@@ -44,10 +48,21 @@ export { Slider, sliderFill } from './Slider';
 export {
   Glyph, DiceIcon, BoltIcon, LinkIcon, PlayIcon, PauseIcon, RestartIcon, StopIcon, LoopIcon, StepBackIcon,
   StepForwardIcon, ToStartIcon, ToEndIcon, PilotIcon, SnapIcon, FilmIcon, BookIcon, WhatsThisIcon,
-  ChevronLeftIcon, ChevronRightIcon, SidebarIcon, HomeIcon, CloseIcon, CopyIcon, SearchIcon, ImageIcon, HashIcon,
-  UpdateIcon, RestartUpdateIcon, FlaskIcon, DownloadIcon, PlaceIcon, ExternalLinkIcon, CheckCircleIcon,
+  ChevronLeftIcon, ChevronRightIcon, ChevronDownIcon, SidebarIcon, HomeIcon, CloseIcon, CopyIcon, SearchIcon, ImageIcon, HashIcon,
+  UpdateIcon, RestartUpdateIcon, FlaskIcon, DesktopIcon, DownloadIcon, PlaceIcon, ExternalLinkIcon, CheckCircleIcon, LockIcon, UnlockIcon,
+  SpeakerIcon, MuteIcon, SoloIcon, BusIcon, SendIcon, DuckIcon, SnapshotIcon, MarkerIcon, StingerIcon, WaveformIcon,
+  MeterIcon, MetronomeIcon, CaptionIcon, OnsetIcon, AccountIcon, SignOutIcon, WarningIcon, KeyboardIcon, FollowIcon, FitWidthIcon,
+  UnlinkIcon, TrackPointsIcon, TargetIcon, CameraIcon, FigureIcon, KeysIcon, ClockIcon, FavouriteIcon, BoneIcon, SettingsIcon,
 } from './icons';
 export type { SliderProps } from './Slider';
+export { sliderScale, quantize } from './sliderScale';
+export type { SliderScale, SliderScaleKind } from './sliderScale';
+
+export { StackList, StackCard, StackAddMenu, moveItem, dropIndex } from './StackList';
+export type { StackListProps, StackCardProps, StackAddMenuProps } from './StackList';
+
+export { FunctionPlot, axisPosition, axisValue } from './FunctionPlot';
+export type { FunctionPlotProps, PlotAxis, PlotSeries, PlotHandle } from './FunctionPlot';
 
 export { StringListInput } from './StringListInput';
 export type { StringListInputProps } from './StringListInput';
@@ -90,6 +105,7 @@ export { RangeInput } from './RangeInput';
 export type { RangeInputProps } from './RangeInput';
 
 export { PropertyTable, PropertyRow } from './PropertyTable';
+export { RowMarksContext, MarkedValue, useRowMarks, type RowMarks } from './rowMarks';
 export type { PropertyTableProps, PropertyRowProps } from './PropertyTable';
 
 export { Panel, Section, SectionTitle } from './Panel';

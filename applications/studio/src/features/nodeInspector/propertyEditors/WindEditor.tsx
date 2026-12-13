@@ -2,7 +2,7 @@ import { WindNode, WIND_PRESETS, WIND_REFERENCE_SPEED, type WindPreset } from 'c
 import Collapsable from '@cleo/app-kit/ui/Collapsable'
 import { useEventBus } from '../../EventBusContext'
 import { useDebugVisibility } from '../../DebugVisibilityContext'
-import { PresetMenu, PropertyTable, PropertyRow, Toggle } from '@cleo/app-kit/ui'
+import { PresetMenu, PropertyTable, PropertyRow, Toggle, ICON_CATEGORY_TEXT } from '@cleo/app-kit/ui'
 import { WindIcon } from '../../sceneInspector/nodeIcons'
 import DeclaredSections, { useNodeTick } from '../../properties/DeclaredSections'
 
@@ -25,7 +25,7 @@ export default function WindEditor(props: { node: WindNode }) {
   const air = crest < 0.05 ? 'Still air' : `Air ${lull.toFixed(1)} m/s between gusts, ${crest.toFixed(1)} at their crest`
 
   return (
-    <Collapsable title='Wind' icon={<WindIcon />} persistKey='wind'
+    <Collapsable title='Wind' icon={<WindIcon />} iconClassName={ICON_CATEGORY_TEXT.environment} persistKey='wind'
       right={<PresetMenu presets={WIND_PRESETS} onApply={applyPreset} title='Wind presets — strength, gusts and veer; the direction stays yours' />}>
       <div className='w-full p-2'>
         <DeclaredSections node={props.node} />

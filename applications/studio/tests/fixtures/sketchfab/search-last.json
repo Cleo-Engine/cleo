@@ -1,0 +1,357 @@
+{
+  "cursors": {
+    "next": null,
+    "previous": null
+  },
+  "next": null,
+  "previous": "https://api.sketchfab.com/v3/search?archives_flavours=true&count=24&downloadable=true&tags=daehowest_ds2020_a1&type=models",
+  "results": [
+    {
+      "uri": "https://api.sketchfab.com/v3/models/2e2aabf70b4342d8b87c38bd8f0d8a32",
+      "uid": "2e2aabf70b4342d8b87c38bd8f0d8a32",
+      "name": "Dwarven Warhammer | Sculpting.",
+      "staffpickedAt": null,
+      "viewCount": 219,
+      "likeCount": 10,
+      "animationCount": 0,
+      "viewerUrl": "https://sketchfab.com/3d-models/none-2e2aabf70b4342d8b87c38bd8f0d8a32",
+      "embedUrl": "https://sketchfab.com/models/2e2aabf70b4342d8b87c38bd8f0d8a32/embed",
+      "commentCount": 0,
+      "isDownloadable": true,
+      "publishedAt": "2020-11-08T11:07:40.255903",
+      "tags": [
+        {
+          "name": "zbrush",
+          "slug": "zbrush",
+          "uri": "https://api.sketchfab.com/v3/tags/zbrush"
+        },
+        {
+          "name": "stylized",
+          "slug": "stylized",
+          "uri": "https://api.sketchfab.com/v3/tags/stylized"
+        },
+        {
+          "name": "daehowest_ds2020",
+          "slug": "daehowest_ds2020",
+          "uri": "https://api.sketchfab.com/v3/tags/daehowest_ds2020"
+        },
+        {
+          "name": "daehowest_ds2020_a1",
+          "slug": "daehowest_ds2020_a1",
+          "uri": "https://api.sketchfab.com/v3/tags/daehowest_ds2020_a1"
+        }
+      ],
+      "categories": [
+        {
+          "name": "art-abstract"
+        },
+        {
+          "name": "weapons-military"
+        }
+      ],
+      "thumbnails": {
+        "images": [
+          {
+            "uid": "e7e54066165a4ba5ae3a8ab2a67275cd",
+            "size": 3140,
+            "width": 256,
+            "url": "https://media.sketchfab.com/models/2e2aabf70b4342d8b87c38bd8f0d8a32/thumbnails/e83c280cc8484ed8a93616fb49cb86f5/b7d7ed34c2da4654897501551394a4ca.jpeg",
+            "height": 144
+          },
+          {
+            "uid": "124a15dc5c3b49c6a35fda05550cbb3a",
+            "size": 13859,
+            "width": 720,
+            "url": "https://media.sketchfab.com/models/2e2aabf70b4342d8b87c38bd8f0d8a32/thumbnails/e83c280cc8484ed8a93616fb49cb86f5/9d1d0e8238db4ea79f89d373aef861f4.jpeg",
+            "height": 405
+          }
+        ]
+      },
+      "user": {
+        "username": "MatteoLaeremans",
+        "displayName": "MatteoLaeremans",
+        "profileUrl": "https://sketchfab.com/MatteoLaeremans",
+        "account": "basic",
+        "uid": "453030670a234634a610467ff12e62ea"
+      },
+      "description": "",
+      "faceCount": 766877,
+      "createdAt": "2020-11-08T10:26:00.466173",
+      "vertexCount": 385313,
+      "isAgeRestricted": false,
+      "archives": {
+        "glb": [
+          {
+            "textureCount": 0,
+            "size": 25706132,
+            "type": "glb",
+            "textureMaxResolution": 0,
+            "faceCount": 766866,
+            "vertexCount": 412224
+          }
+        ],
+        "gltf": [
+          {
+            "textureCount": 0,
+            "size": 12485313,
+            "type": "gltf",
+            "textureMaxResolution": 0,
+            "faceCount": 766866,
+            "vertexCount": 412224
+          }
+        ],
+        "source": [
+          {
+            "textureCount": null,
+            "size": 22320848,
+            "type": "source",
+            "textureMaxResolution": null,
+            "faceCount": null,
+            "vertexCount": null
+          }
+        ],
+        "usdz": [
+          {
+            "textureCount": null,
+            "size": 12703621,
+            "type": "usdz",
+            "textureMaxResolution": null,
+            "faceCount": null,
+            "vertexCount": null
+          }
+        ]
+      },
+      "license": {
+        "uid": "322a749bcfa841b29dff1e8a1bb74b0b",
+        "label": "CC Attribution"
+      }
+    },
+    {
+      "uri": "https://api.sketchfab.com/v3/models/dd5459eb769743cab82134d7c7d67746",
+      "uid": "dd5459eb769743cab82134d7c7d67746",
+      "name": "DS - Alchemist's Book",
+      "staffpickedAt": null,
+      "viewCount": 471,
+      "likeCount": 41,
+      "animationCount": 0,
+      "viewerUrl": "https://sketchfab.com/3d-models/none-dd5459eb769743cab82134d7c7d67746",
+      "embedUrl": "https://sketchfab.com/models/dd5459eb769743cab82134d7c7d67746/embed",
+      "commentCount": 0,
+      "isDownloadable": true,
+      "publishedAt": "2020-11-06T22:31:56.443904",
+      "tags": [
+        {
+          "name": "dae",
+          "slug": "dae",
+          "uri": "https://api.sketchfab.com/v3/tags/dae"
+        },
+        {
+          "name": "sculpt",
+          "slug": "sculpt",
+          "uri": "https://api.sketchfab.com/v3/tags/sculpt"
+        },
+        {
+          "name": "alchemist",
+          "slug": "alchemist",
+          "uri": "https://api.sketchfab.com/v3/tags/alchemist"
+        },
+        {
+          "name": "stylized",
+          "slug": "stylized",
+          "uri": "https://api.sketchfab.com/v3/tags/stylized"
+        }
+      ],
+      "categories": [
+        {
+          "name": "art-abstract"
+        },
+        {
+          "name": "furniture-home"
+        }
+      ],
+      "thumbnails": {
+        "images": [
+          {
+            "uid": "59e11a7782fa44a5aa3dac077fb15a83",
+            "size": 4739,
+            "width": 256,
+            "url": "https://media.sketchfab.com/models/dd5459eb769743cab82134d7c7d67746/thumbnails/bf3b66db868f475490f838f5fc79940b/d45fe70226ca4948a6034d6b347c7c53.jpeg",
+            "height": 144
+          },
+          {
+            "uid": "875c58e50e6f427190e9d101abaec462",
+            "size": 24646,
+            "width": 720,
+            "url": "https://media.sketchfab.com/models/dd5459eb769743cab82134d7c7d67746/thumbnails/bf3b66db868f475490f838f5fc79940b/22d9b4d389324830871ba87c4ea64b68.jpeg",
+            "height": 405
+          }
+        ]
+      },
+      "user": {
+        "username": "AnseVandevelde",
+        "displayName": "Anse Vandevelde",
+        "profileUrl": "https://sketchfab.com/AnseVandevelde",
+        "account": "basic",
+        "uid": "c6b3225a5ba94e04baddc3a31856a805"
+      },
+      "description": "This is a my result for the first assignment for our sculpting course.\nIt's an alchemist's book based on this concept by Serge Kulikov:\nhttps://www.artstation.c",
+      "faceCount": 1322510,
+      "createdAt": "2020-11-06T21:51:49.952759",
+      "vertexCount": 672270,
+      "isAgeRestricted": false,
+      "archives": {
+        "glb": [
+          {
+            "textureCount": 0,
+            "size": 46518088,
+            "type": "glb",
+            "textureMaxResolution": 0,
+            "faceCount": 1322506,
+            "vertexCount": 765699
+          }
+        ],
+        "gltf": [
+          {
+            "textureCount": 0,
+            "size": 21751139,
+            "type": "gltf",
+            "textureMaxResolution": 0,
+            "faceCount": 1322506,
+            "vertexCount": 765699
+          }
+        ],
+        "source": [
+          {
+            "textureCount": null,
+            "size": 38211079,
+            "type": "source",
+            "textureMaxResolution": null,
+            "faceCount": null,
+            "vertexCount": null
+          }
+        ],
+        "usdz": [
+          {
+            "textureCount": null,
+            "size": 23279151,
+            "type": "usdz",
+            "textureMaxResolution": null,
+            "faceCount": null,
+            "vertexCount": null
+          }
+        ]
+      },
+      "license": {
+        "uid": "322a749bcfa841b29dff1e8a1bb74b0b",
+        "label": "CC Attribution"
+      }
+    },
+    {
+      "uri": "https://api.sketchfab.com/v3/models/a3ac742fecc24601a9591149c4ae1bdf",
+      "uid": "a3ac742fecc24601a9591149c4ae1bdf",
+      "name": "DS - Mystical Two-Hand Sword",
+      "staffpickedAt": null,
+      "viewCount": 492,
+      "likeCount": 37,
+      "animationCount": 0,
+      "viewerUrl": "https://sketchfab.com/3d-models/none-a3ac742fecc24601a9591149c4ae1bdf",
+      "embedUrl": "https://sketchfab.com/models/a3ac742fecc24601a9591149c4ae1bdf/embed",
+      "commentCount": 3,
+      "isDownloadable": true,
+      "publishedAt": "2020-11-08T21:41:53.336329",
+      "tags": [
+        {
+          "name": "daehowest_ds2020",
+          "slug": "daehowest_ds2020",
+          "uri": "https://api.sketchfab.com/v3/tags/daehowest_ds2020"
+        },
+        {
+          "name": "daehowest_ds2020_a1",
+          "slug": "daehowest_ds2020_a1",
+          "uri": "https://api.sketchfab.com/v3/tags/daehowest_ds2020_a1"
+        }
+      ],
+      "categories": [
+        {
+          "name": "weapons-military"
+        }
+      ],
+      "thumbnails": {
+        "images": [
+          {
+            "uid": "e88511a7f26c447f8f77dfa5498744da",
+            "size": 3119,
+            "width": 256,
+            "url": "https://media.sketchfab.com/models/a3ac742fecc24601a9591149c4ae1bdf/thumbnails/31cf99c23975448aa9cbeb58dcbdcd6c/5e2ee7067a734383883fd16bd6775f3b.jpeg",
+            "height": 144
+          },
+          {
+            "uid": "a0f8b21d0b724e35ad11903aa536fdc5",
+            "size": 14176,
+            "width": 720,
+            "url": "https://media.sketchfab.com/models/a3ac742fecc24601a9591149c4ae1bdf/thumbnails/31cf99c23975448aa9cbeb58dcbdcd6c/81ba7be9cd8e491eb9c694a64d93b51e.jpeg",
+            "height": 405
+          }
+        ]
+      },
+      "user": {
+        "username": "alphaolink",
+        "displayName": "alphaolink",
+        "profileUrl": "https://sketchfab.com/alphaolink",
+        "account": "basic",
+        "uid": "15e3d31a49234674a96a60737a4495af"
+      },
+      "description": "Original concept art from **Ignus Dei** : https://www.artstation.com/ignusdei\n\nDigital Sculptin Assignement",
+      "faceCount": 993922,
+      "createdAt": "2020-11-08T21:08:09.761796",
+      "vertexCount": 500114,
+      "isAgeRestricted": false,
+      "archives": {
+        "glb": [
+          {
+            "textureCount": 0,
+            "size": 34582964,
+            "type": "glb",
+            "textureMaxResolution": 0,
+            "faceCount": 993921,
+            "vertexCount": 565914
+          }
+        ],
+        "gltf": [
+          {
+            "textureCount": 0,
+            "size": 17079482,
+            "type": "gltf",
+            "textureMaxResolution": 0,
+            "faceCount": 993921,
+            "vertexCount": 565914
+          }
+        ],
+        "source": [
+          {
+            "textureCount": null,
+            "size": 28475262,
+            "type": "source",
+            "textureMaxResolution": null,
+            "faceCount": null,
+            "vertexCount": null
+          }
+        ],
+        "usdz": [
+          {
+            "textureCount": null,
+            "size": 17598610,
+            "type": "usdz",
+            "textureMaxResolution": null,
+            "faceCount": null,
+            "vertexCount": null
+          }
+        ]
+      },
+      "license": {
+        "uid": "322a749bcfa841b29dff1e8a1bb74b0b",
+        "label": "CC Attribution"
+      }
+    }
+  ]
+}

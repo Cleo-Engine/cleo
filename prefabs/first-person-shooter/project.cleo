@@ -1,0 +1,10 @@
+{
+  "cleo": 1,
+  "format": 1,
+  "uid": "fd9be2522efd5bead40b0119fe76545f",
+  "name": "First Person Shooter",
+  "mainScene": "48820ab08f3b03241b278e1e9053ad3c",
+  "prefs": {
+    "dimension": "3D"
+  }
+}

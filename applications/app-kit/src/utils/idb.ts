@@ -13,9 +13,14 @@ export const TEXTURE_STORE = 'textures';
 export const AUDIO_STORE = 'audio';
 /** GI Volume bakes keyed by bake id, held as bytes (see Studio's giBakeStore.ts). */
 export const GI_BAKE_STORE = 'giBakes';
-// 3 added the 'audio' store, 4 the 'giBakes' store. The upgrade handler creates whatever is missing, so
-// an older database gains them without touching a single existing row.
-const VERSION = 4;
+/**
+ * What a publish worked out once and need not again, keyed by content (Studio's publish/losslessTextures.ts: a PNG's
+ * lossless WebP). Never project data: clearing it only makes the next publish slower.
+ */
+export const PUBLISH_CACHE_STORE = 'publishCache';
+// 3 added the 'audio' store, 4 the 'giBakes' store, 5 'publishCache'. The upgrade handler creates whatever is
+// missing, so an older database gains them without touching a single existing row.
+const VERSION = 5;
 
 let dbPromise: Promise<IDBDatabase> | null = null;
 
@@ -30,6 +35,7 @@ export function openDB(): Promise<IDBDatabase> {
       if (!db.objectStoreNames.contains(TEXTURE_STORE)) db.createObjectStore(TEXTURE_STORE);
       if (!db.objectStoreNames.contains(AUDIO_STORE)) db.createObjectStore(AUDIO_STORE);
       if (!db.objectStoreNames.contains(GI_BAKE_STORE)) db.createObjectStore(GI_BAKE_STORE);
+      if (!db.objectStoreNames.contains(PUBLISH_CACHE_STORE)) db.createObjectStore(PUBLISH_CACHE_STORE);
     };
     // Another tab holds the DB open at the old version. Must surface: a silent hang here looks like
     // Studio failing to load.
@@ -86,6 +92,48 @@ export async function idbDelete(key: string): Promise<void> {
     const tx = db.transaction(STORE, 'readwrite');
     tx.objectStore(STORE).delete(key);
     tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error);
+  });
+}
+
+/** A value of one of the other stores (`store`), or undefined when it has none under `key`. */
+export async function idbStoreGet<T>(store: string, key: string): Promise<T | undefined> {
+  const db = await openDB();
+  return new Promise<T | undefined>((resolve, reject) => {
+    const tx = db.transaction(store, 'readonly');
+    const req = tx.objectStore(store).get(key);
+    req.onsuccess = () => resolve(req.result as T | undefined);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+/** Write a value of one of the other stores. */
+export async function idbStoreSet(store: string, key: string, value: unknown): Promise<void> {
+  const db = await openDB();
+  return new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(store, 'readwrite');
+    tx.objectStore(store).put(value, key);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error);
+  });
+}
+
+/** Delete every value of `store` that `drop` picks, in one pass. Resolves with how many went. */
+export async function idbStorePrune(store: string, drop: (value: unknown) => boolean): Promise<number> {
+  const db = await openDB();
+  return new Promise<number>((resolve, reject) => {
+    let dropped = 0;
+    const tx = db.transaction(store, 'readwrite');
+    const req = tx.objectStore(store).openCursor();
+    req.onsuccess = () => {
+      const cursor = req.result;
+      if (!cursor) return;
+      if (drop(cursor.value)) { cursor.delete(); dropped++; }
+      cursor.continue();
+    };
+    tx.oncomplete = () => resolve(dropped);
     tx.onerror = () => reject(tx.error);
     tx.onabort = () => reject(tx.error);
   });

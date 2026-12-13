@@ -1,24 +1,27 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 import { ParamForm } from '@cleo/app-kit/params/ParamForm';
 import type { GenericParamSpec } from '@cleo/app-kit/params/ParamField';
 import { rgbToHex } from '@cleo/app-kit/params/ParamField';
 import { RangeFalloffField } from '@cleo/app-kit/params/RangeFalloffField';
-import { Button, Collapsable, ColorInput, Select, Slider, TextInput, Toggle } from '@cleo/app-kit/ui';
+import { Button, CloseIcon, Collapsable, ColorInput, FileButton, ImageIcon, Select, Slider, TextInput, Toggle } from '@cleo/app-kit/ui';
 import { toast } from '@cleo/app-kit/feedback/toastStore';
 import { ListRow } from '../../app/workspace';
 import { SURFACE_KINDS, surfaceKindInfo, type SurfaceKind } from '../../surfaces/kinds';
 import {
   INPUT_INFO, MAX_SURFACES, newCondition, SURFACE_INPUTS,
-  type FieldScale, type SurfaceCondition, type SurfaceInput, type SurfaceLayer,
+  type FieldScale, type SurfaceCondition, type SurfaceInput, type SurfaceLayer, type SurfaceMapKey,
 } from '../surfaces/surfaceDoc';
+import { surfaceAllowsFoliage, surfaceMapFileName } from '../surfaces/surfaceMaterial';
+import { liveRuleOf, seaMetresOf } from '../surfaces/liveRule';
 import { BIOME_SETS, SURFACE_PRESETS, surfacePreset, type SurfacePresetId } from '../surfaces/presets';
 import type { PreviewFields } from '../worldWorker';
 import type { SurfaceAlphas } from '../surfaces/evaluate';
 
 // The Surfaces: a section of the left dock listing the stack (top first, the base pinned at the bottom,
 // as Studio's landscape Layers panel lists slots), and the selected surface's editor for the
-// Parameters tab: its conditions over the terrain's values, the breakup and post steps, and how the
-// Creator previews it.
+// Parameters tab: its conditions over the terrain's values, the breakup and post steps, and its material
+// (a generated kind or the user's own maps), which the preview paints and a publish sends Studio as the
+// World's landscape material.
 
 const swatch = (s: SurfaceLayer) => rgbToHex(surfaceKindInfo(s.preview.kind).color.map((c, j) => Math.pow(Math.min(1, c * s.preview.tint[j]), 1 / 2.2)));
 
@@ -61,7 +64,7 @@ export function SurfacesSection({ surfaces, onChange, selected, select, coverage
         </optgroup>
       </Select>
     }>
-      <div className='text-ui-xs text-dim mb-1'>Top covers bottom. What each one covers is exported; how it looks here is not.</div>
+      <div className='text-ui-xs text-dim mb-1'>Top covers bottom. Studio gets where each one is and, from a saved World, how it looks.</div>
       {order.map(i => {
         const s = surfaces[i];
         const base = i === 0;
@@ -224,10 +227,16 @@ function ConditionCard({ c, first, surfaces, index, fields, alphas, onChange, on
 const compass = (deg: number) => ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round((((deg % 360) + 360) % 360) / 45) % 8];
 
 /** The selected surface's editor (the Parameters tab). */
-export function SurfaceEditor({ surface, index, surfaces, onChange, fields, alphas }: {
+export function SurfaceEditor({ surface, index, surfaces, onChange, fields, alphas, userMaps, setUserMap, seaMetres = 0 }: {
   surface: SurfaceLayer; index: number; surfaces: SurfaceLayer[];
   onChange: (patch: Partial<SurfaceLayer>) => void;
   fields: PreviewFields | null; alphas: SurfaceAlphas | null;
+  /** The user's own surface maps, by the private file name that holds each. */
+  userMaps: ReadonlyMap<string, Uint8Array>;
+  /** Keep (or, with null bytes, drop) a user map under `name`. */
+  setUserMap: (name: string, bytes: Uint8Array | null) => void;
+  /** The world's sea level, m above its origin (a live rule's Height above water band is offset by it). */
+  seaMetres?: number;
 }) {
   const base = index === 0;
   const setCondition = (id: string, patch: Partial<SurfaceCondition>) =>
@@ -255,6 +264,7 @@ export function SurfaceEditor({ surface, index, surfaces, onChange, fields, alph
                            onRemove={() => onChange({ conditions: surface.conditions.filter(x => x.id !== c.id) })} />
           ))}
         </div>
+        <LiveRuleRow surface={surface} index={index} onChange={onChange} seaMetres={seaMetres} />
       </Collapsable>
     )}
     {!base && (
@@ -269,22 +279,126 @@ export function SurfaceEditor({ surface, index, surfaces, onChange, fields, alph
                    onChange={patch => onChange({ post: { ...surface.post, ...patch } })} />
       </Collapsable>
     )}
-    <Collapsable title='Preview only' persistKey='cleo_creator_world_preview_look'>
-      <div className='text-ui-xs text-dim mb-1'>How the Creator shows this surface. Never exported: in Studio or any engine, you choose the material that stands for it.</div>
-      <label className='flex items-center gap-2 text-ui-sm text-muted'>Material
-        <Select className='flex-1' value={surface.preview.kind} onChange={e => {
+    <MaterialSection surface={surface} onChange={onChange} userMaps={userMaps} setUserMap={setUserMap} />
+  </>);
+}
+
+/**
+ * Live rule: whether Studio places the surface by an engine rule (it follows the landscape as it is sculpted there)
+ * or by the mask the World bakes. Only Height and Slope conditions joined by "and" can be a rule; otherwise the row
+ * says what keeps it baked.
+ */
+function LiveRuleRow({ surface, index, onChange, seaMetres }: {
+  surface: SurfaceLayer; index: number; onChange: (patch: Partial<SurfaceLayer>) => void; seaMetres: number;
+}) {
+  const r = liveRuleOf(surface, index, seaMetres);
+  const on = !!surface.preview.live;
+  return (
+    <div className='mt-1.5'>
+      <Toggle label='Live rule' checked={on} disabled={!r.ok && !on}
+              title={r.ok ? 'Studio places it by a rule that follows the landscape as it is sculpted, not by the baked mask' : `Cannot be a rule: ${r.reasons.join(', ')}`}
+              onChange={v => onChange({ preview: { ...surface.preview, ...(v ? { live: true } : { live: undefined }) } })} />
+      {!r.ok && index > 0 && (
+        <div className={`text-ui-xs mt-0.5 ${on ? 'text-warning-fg' : 'text-dim'}`}>Baked: {r.reasons.join(', ')} cannot be a rule.</div>
+      )}
+    </div>
+  );
+}
+
+const MAP_SLOTS: { key: SurfaceMapKey; label: string; tip: string }[] = [
+  { key: 'albedo', label: 'Albedo', tip: 'Colour map (sRGB), tinted by Tint' },
+  { key: 'normal', label: 'Normal', tip: 'Tangent-space normal map, OpenGL (+Y up)' },
+  { key: 'orm', label: 'ORM', tip: 'Occlusion (R), roughness (G), metallic (B)' },
+  { key: 'height', label: 'Height', tip: 'Relief map: Height blend follows it' },
+];
+
+const imageMime = (name: string) => (/\.jpe?g$/i.test(name) ? 'image/jpeg' : /\.webp$/i.test(name) ? 'image/webp' : 'image/png');
+
+/**
+ * A surface's material: the generated kind it starts from, the user's own maps in place of any of the kind's, and
+ * how it is tinted, repeated and blended. The preview paints it; a publish sends it to Studio as the World's landscape
+ * material.
+ */
+function MaterialSection({ surface, onChange, userMaps, setUserMap }: {
+  surface: SurfaceLayer;
+  onChange: (patch: Partial<SurfaceLayer>) => void;
+  userMaps: ReadonlyMap<string, Uint8Array>;
+  setUserMap: (name: string, bytes: Uint8Array | null) => void;
+}) {
+  const look = surface.preview;
+  const set = (patch: Partial<SurfaceLayer['preview']>) => onChange({ preview: { ...look, ...patch } });
+  const own = look.maps ?? {};
+  const pick = async (key: SurfaceMapKey, file: File | undefined) => {
+    if (!file) return;
+    if (!/\.(png|jpe?g|webp)$/i.test(file.name)) { toast.error('A surface map must be a PNG, JPEG or WebP image.'); return; }
+    const name = surfaceMapFileName(surface.id, key, file.name);
+    const previous = own[key];
+    // A different extension is a different file: drop the old one, so the asset keeps one file per map.
+    if (previous && previous !== name) setUserMap(previous, null);
+    setUserMap(name, new Uint8Array(await file.arrayBuffer()));
+    set({ maps: { ...own, [key]: name } });
+  };
+  const clear = (key: SurfaceMapKey) => {
+    const previous = own[key];
+    if (previous) setUserMap(previous, null);
+    const next = { ...own };
+    delete next[key];
+    set({ maps: Object.keys(next).length ? next : undefined });
+  };
+  return (
+    <Collapsable title='Material' persistKey='cleo_creator_world_material'>
+      <label className='flex items-center gap-2 text-ui-sm text-muted'>Kind
+        <Select className='flex-1' value={look.kind} onChange={e => {
           const kind = e.target.value as SurfaceKind;
           const k = surfaceKindInfo(kind);
-          onChange({ preview: { ...surface.preview, kind, tiling: k.tiling, heightBlend: k.heightBlend } });
+          set({ kind, tiling: k.tiling, heightBlend: k.heightBlend });
         }}>
           {SURFACE_KINDS.map(k => <option key={k.id} value={k.id}>{k.label}</option>)}
         </Select>
       </label>
-      <label className='flex items-center gap-2 text-ui-sm text-muted mt-1'>Tint
-        <ColorInput color={rgbToHex(surface.preview.tint)} onChange={rgb => onChange({ preview: { ...surface.preview, tint: [rgb[0], rgb[1], rgb[2]] } })} />
+      <div className='grid grid-cols-4 gap-1 mt-1.5'>
+        {MAP_SLOTS.map(m => (
+          <MapSlot key={m.key} label={m.label} tip={m.tip} name={own[m.key] ?? null} bytes={own[m.key] ? userMaps.get(own[m.key]!) ?? null : null}
+                   onPick={f => void pick(m.key, f)} onClear={() => clear(m.key)} />
+        ))}
+      </div>
+      <label className='flex items-center gap-2 text-ui-sm text-muted mt-1.5'>Tint
+        <ColorInput color={rgbToHex(look.tint)} onChange={rgb => set({ tint: [rgb[0], rgb[1], rgb[2]] })} />
       </label>
-      <Slider label='Tiling (m)' min={0.5} max={40} step={0.5} value={surface.preview.tiling} onChange={v => onChange({ preview: { ...surface.preview, tiling: v } })} />
-      <Slider label='Height blend' min={0} max={1} step={0.01} value={surface.preview.heightBlend} onChange={v => onChange({ preview: { ...surface.preview, heightBlend: v } })} />
+      <Slider label='Tiling (m)' min={0.5} max={40} step={0.5} value={look.tiling} onChange={v => set({ tiling: v })} />
+      <Slider label='Height blend' min={0} max={1} step={0.01} value={look.heightBlend} onChange={v => set({ heightBlend: v })} />
+      <Slider label='Normal strength' min={0} max={4} step={0.05} value={look.normalStrength ?? 1} onChange={v => set({ normalStrength: v })} />
+      <Slider label='Anti-tiling' min={0} max={1} step={0.01} value={look.antiTiling ?? 0.5} onChange={v => set({ antiTiling: v })} />
+      <Toggle label='Allow foliage' checked={surfaceAllowsFoliage(surface)} onChange={v => set({ allowFoliage: v })} />
     </Collapsable>
-  </>);
+  );
+}
+
+/** One of a surface's four maps: the user's own (its thumbnail, a pick to replace it, a clear) or the kind's. */
+function MapSlot({ label, tip, name, bytes, onPick, onClear }: {
+  label: string; tip: string; name: string | null; bytes: Uint8Array | null;
+  onPick: (file: File | undefined) => void; onClear: () => void;
+}) {
+  const url = useMemo(() => (bytes && name ? URL.createObjectURL(new Blob([bytes as BlobPart], { type: imageMime(name) })) : null), [bytes, name]);
+  useEffect(() => () => { if (url) URL.revokeObjectURL(url); }, [url]);
+  const missing = !!name && !bytes;
+  return (
+    <div className='flex flex-col items-stretch gap-0.5 min-w-0'>
+      <FileButton accept='image/png,image/jpeg,image/webp' variant='ghost' size='icon' className='h-12 p-0 overflow-hidden justify-center border-fg/10'
+                  title={`${label}: ${tip}. ${url ? 'Your own map: choose another to replace it' : missing ? 'Its file is missing: choose it again' : 'From the kind: choose an image to use your own'}`}
+                  onFiles={files => onPick(files[0])}>
+        {url
+          ? <img src={url} alt='' className='w-full h-full object-cover' draggable={false} />
+          : <span className={missing ? 'w-5 h-5 text-danger-fg' : 'w-5 h-5 opacity-60'}><ImageIcon /></span>}
+      </FileButton>
+      <div className='flex items-center justify-center gap-0.5 text-ui-xs text-dim truncate'>
+        <span className='truncate'>{label}</span>
+        {name && (
+          <Button size='icon' variant='remove' className='p-0 w-3.5 h-3.5' title={`Use the kind's ${label.toLowerCase()} map again`} onClick={onClear}>
+            <CloseIcon />
+          </Button>
+        )}
+      </div>
+    </div>
+  );
 }

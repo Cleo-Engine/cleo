@@ -3,7 +3,7 @@ import { CharacterBody2DNode, CharacterNode, ControllerNode, FLOCKING_PRESETS, P
 import type { FlockingPreset, Node, PerceptionPreset } from 'cleo'
 import Collapsable from '@cleo/app-kit/ui/Collapsable'
 import { useCleoEngine } from '../../EngineContext'
-import { Button, DocScope, PresetMenu } from '@cleo/app-kit/ui'
+import { Button, DocScope, PresetMenu, ICON_CATEGORY_TEXT } from '@cleo/app-kit/ui'
 import AiBrainSlot from './AiBrainSlot'
 import { ControllerIcon } from '../sectionIcons'
 import { DeclaredSection, useNodeTick } from '../../properties/DeclaredSections'
@@ -47,7 +47,7 @@ export default function ControllerEditor(props: { node: ControllerNode }) {
   // Documented on the AI agents page, not with the other node-type editors.
   return (
     <DocScope page='studio/ai-agents'>
-    <Collapsable title='Controller' doc='studio/ai-agents#the-controller-inspector' icon={<ControllerIcon />} persistKey='controller'>
+    <Collapsable title='Controller' doc='studio/ai-agents#the-controller-inspector' icon={<ControllerIcon />} iconClassName={ICON_CATEGORY_TEXT.gameplay} persistKey='controller'>
       <div className='w-full p-2'>
         {section('Control', { children: <>
           {canControlSelected && (

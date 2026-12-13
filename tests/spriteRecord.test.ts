@@ -58,6 +58,16 @@ describe('packSpriteRecord', () => {
         expect(Array.from(sprite.subarray(0, 24))).toEqual(Array.from(model.subarray(0, 24)));
         expect(Array.from(sprite.subarray(29, 32))).toEqual([0, 0, 0]);
     });
+
+    it('stores how much 2D shadows darken the sprite as 1 minus it in t4.y, so the default reads 0', () => {
+        const out = new Float32Array(OBJECT_RECORD_FLOATS);
+        packSpriteRecord(out, 0, identity, 0, 0, [0, 0, 1, 1], 0, [1, 1, 1], 1, 1, null, 0.25);
+        expect(out[17]).toBe(0.75);
+        packSpriteRecord(out, 0, identity, 0, 0, [0, 0, 1, 1], 0, [1, 1, 1], 1, 1, null, 0);
+        expect(out[17]).toBe(1);
+        packSpriteRecord(out, 0, identity, 0, 0, [0, 0, 1, 1], 0, [1, 1, 1], 1, 1, null, 7);
+        expect(out[17]).toBe(0);
+    });
 });
 
 describe('ObjectTable.appendRun', () => {

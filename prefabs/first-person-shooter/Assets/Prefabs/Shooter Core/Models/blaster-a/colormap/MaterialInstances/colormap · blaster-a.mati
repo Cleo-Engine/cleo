@@ -1,0 +1,77 @@
+{
+  "id": "ce07d2e53deda3f61707e81e06d3154b",
+  "name": "colormap · blaster-a",
+  "material": {
+    "type": "pbr",
+    "baseColor": [1, 1, 1],
+    "metallic": 0,
+    "roughness": 1,
+    "reflectance": 0.5,
+    "factorsScaleMaps": true,
+    "opacity": 1,
+    "alphaCutoff": 0,
+    "emissiveFactor": [0, 0, 0],
+    "emissiveIntensity": 1,
+    "displacementScale": 0.05,
+    "depthSpace": "world",
+    "invertHeight": false,
+    "clipSilhouette": false,
+    "textures": {
+      "baseColorTexture": "colormap.png (2)"
+    },
+    "config": {
+      "side": "double",
+      "wireframe": false,
+      "transparent": false,
+      "castShadow": true,
+      "probeable": true
+    }
+  },
+  "textureIds": [
+    "colormap.png (2)"
+  ],
+  "thumbnail": "",
+  "instance": {
+    "parentMaterialId": "5815d72d4e0c4559d4f4473d9be854c0",
+    "overrides": {},
+    "owner": {
+      "kind": "model",
+      "id": "c5e42c0e79c81f572bc4bb1812160c4f",
+      "name": "blaster-a"
+    }
+  },
+  "provenance": {
+    "sourceId": "cleo-prefabs",
+    "sourceName": "Shooter Core",
+    "kind": "prefab",
+    "assetId": "cleo.shooter-core/kenney-blaster-kit",
+    "name": "Blaster Kit",
+    "variant": "1.0.0",
+    "pageUrl": "https://kenney.nl/assets/blaster-kit",
+    "license": {
+      "id": "CC0-1.0",
+      "name": "CC0 1.0 Universal",
+      "url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "attributionRequired": false,
+      "commercialUse": true
+    },
+    "authors": [
+      {
+        "name": "Kenney",
+        "url": "https://kenney.nl"
+      }
+    ],
+    "downloadedAt": 1797004396580,
+    "part": "kenney-blaster-kit"
+  },
+  "prefab": {
+    "id": "cleo.shooter-core",
+    "name": "Shooter Core",
+    "version": "1.0.0",
+    "key": "ce07d2e53deda3f61707e81e06d3154b",
+    "path": "/Prefabs/Shooter Core/Models/blaster-a/colormap/MaterialInstances/colormap · blaster-a.mati",
+    "hash": "ec0b1af9",
+    "installed": "ec0b1af9",
+    "sourceId": "cleo-prefabs"
+  }
+}

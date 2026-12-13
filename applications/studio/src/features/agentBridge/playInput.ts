@@ -1,3 +1,4 @@
+import { GAMEPAD_BUTTONS } from 'cleo'
 import type { InputMap } from 'cleo'
 import { round } from './inspect'
 
@@ -18,6 +19,15 @@ export interface AgentInput {
   cursor?: number[]
   /** Glide the cursor from `cursor` to [x, y] over `hold`; with a button that is a drag. Needs `cursor`. */
   to?: number[]
+  /** A gamepad button held for `hold` ("a", "start", "dpadUp"...), on `player`'s pad. */
+  pad?: string
+  /** A stick ("left" or "right") pushed to `axis` [x, y] (up positive, -1..1) for `hold`, on `player`'s pad. */
+  stick?: 'left' | 'right'
+  axis?: number[]
+  /** Which local player's pad (0-3, default 0). */
+  player?: number
+  /** A finger down at [x, y] (canvas pixels) for `hold`; with `to`, a swipe there. */
+  touch?: number[]
 }
 
 export type InputStep =
@@ -26,6 +36,9 @@ export type InputStep =
   | { t: number; kind: 'mousemove'; dx: number; dy: number }
   | { t: number; kind: 'mouseto'; x: number; y: number }
   | { t: number; kind: 'wheel'; dy: number }
+  | { t: number; kind: 'pad'; player: number; button: number; value: number }
+  | { t: number; kind: 'stick'; player: number; stick: 'left' | 'right'; x: number; y: number }
+  | { t: number; kind: 'touchdown' | 'touchmove' | 'touchup'; id: number; x: number; y: number }
 
 /** MouseEvent.button for each of the sampler's buttons (DeviceSampler maps them back by index). */
 const MOUSE_INDEX: Record<string, number> = { left: 0, middle: 1, right: 2, back: 3, forward: 4 }
@@ -39,7 +52,7 @@ const MOVE_STEP = 1 / 30
  * A project action's first key or mouse binding: what pressing it means for an agent with no gamepad.
  * `Move.up` names one part of a composite action (up/down/left/right, positive/negative).
  */
-export function resolveAction(map: InputMap, name: string): { key?: string; mouse?: string } {
+export function resolveAction(map: InputMap, name: string): { key?: string; mouse?: string; pad?: string; player?: number } {
   const [actionName, part] = name.split('.')
   const all = map.maps.flatMap(m => m.actions)
   const action = all.find(a => a.name === actionName) ?? all.find(a => a.name.toLowerCase() === actionName.toLowerCase())
@@ -47,15 +60,21 @@ export function resolveAction(map: InputMap, name: string): { key?: string; mous
   const usable = action.bindings.filter(b => b.source.device === 'key' || (b.source.device === 'mouse' && MOUSE_INDEX[b.source.button] !== undefined))
   const hit = usable.find(b => !part || b.part === part)
   if (!hit) {
+    // An action bound only to the pad (a gamepad-first game) is pressed on the pad.
+    const pad = action.bindings.find(b => b.source.device === 'gamepad' && (!part || b.part === part))
+    if (pad && pad.source.device === 'gamepad') return { pad: pad.source.button, player: pad.source.player ?? 0 }
     const parts = [...new Set(usable.map(b => b.part).filter(Boolean))]
-    throw new Error(`Action "${action.name}" has no key or mouse binding${part ? ` for "${part}"` : ''}.`
+    throw new Error(`Action "${action.name}" has no key, mouse or pad button binding${part ? ` for "${part}"` : ''}.`
       + (parts.length ? ` Its parts: ${parts.map(p => `${action.name}.${p}`).join(', ')}.` : ' Use key instead.'))
   }
   return hit.source.device === 'key' ? { key: hit.source.code } : { mouse: (hit.source as { button: string }).button }
 }
 
 /** The order of steps that share a moment: let go first, so a release and a re-press at t both happen. */
-const RANK: Record<InputStep['kind'], number> = { keyup: 0, mouseup: 0, mouseto: 1, keydown: 2, mousedown: 2, mousemove: 3, wheel: 3 }
+const RANK: Record<InputStep['kind'], number> = {
+  // A finger lifts after its last move at the same moment (each touch is its own pointer, so nothing re-presses it).
+  keyup: 0, mouseup: 0, mouseto: 1, keydown: 2, mousedown: 2, touchdown: 2, pad: 2, stick: 2, mousemove: 3, touchmove: 3, wheel: 3, touchup: 4,
+}
 
 /**
  * Every DOM event the inputs make, in time order. An `action` becomes its binding (resolveAction); a key or
@@ -69,16 +88,46 @@ export function planInput(events: readonly AgentInput[], map: InputMap): InputSt
     const hold = Math.max(0, e.hold ?? DEFAULT_HOLD)
     let key = e.key
     let mouse: string | undefined = e.mouse
+    let pad = e.pad
+    let player = e.player ?? 0
     if (e.action) {
-      if (key || mouse) throw new Error(`${what}: give one of key, action or mouse.`)
+      if (key || mouse || pad) throw new Error(`${what}: give one of key, action, mouse or pad.`)
       const bound = resolveAction(map, e.action)
       key = bound.key
       mouse = bound.mouse
+      pad = bound.pad
+      if (bound.player !== undefined) player = bound.player
     }
-    if (key && mouse) throw new Error(`${what}: give one of key, action or mouse.`)
-    if (!key && !mouse && !e.move && e.wheel === undefined && !e.cursor) throw new Error(`${what}: says nothing to press, move or scroll.`)
+    if ([key, mouse, pad].filter(Boolean).length > 1) throw new Error(`${what}: give one of key, action, mouse or pad.`)
+    if (!key && !mouse && !pad && !e.stick && !e.touch && !e.move && e.wheel === undefined && !e.cursor) throw new Error(`${what}: says nothing to press, move or scroll.`)
+    if (!(player >= 0 && player <= 3)) throw new Error(`${what}: player is 0 to 3.`)
+    if (pad) {
+      const button = (GAMEPAD_BUTTONS as readonly string[]).indexOf(pad)
+      if (button < 0) throw new Error(`${what}: "${pad}" is no gamepad button: ${GAMEPAD_BUTTONS.join(', ')}.`)
+      steps.push({ t: e.at, kind: 'pad', player, button, value: 1 }, { t: e.at + hold, kind: 'pad', player, button, value: 0 })
+    }
+    if (e.stick) {
+      if (!e.axis || e.axis.length !== 2) throw new Error(`${what}: a stick takes axis [x, y], each -1..1 (y up).`)
+      const [x, y] = e.axis.map(v => Math.max(-1, Math.min(1, v)))
+      steps.push({ t: e.at, kind: 'stick', player, stick: e.stick, x, y }, { t: e.at + hold, kind: 'stick', player, stick: e.stick, x: 0, y: 0 })
+    }
+    if (e.touch) {
+      if (e.touch.length !== 2) throw new Error(`${what}: touch is [x, y] in canvas pixels.`)
+      if (e.to && e.to.length !== 2) throw new Error(`${what}: to is [x, y].`)
+      const id = 100 + i
+      steps.push({ t: e.at, kind: 'touchdown', id, x: e.touch[0], y: e.touch[1] })
+      if (e.to) {
+        const n = Math.max(1, Math.round(hold / MOVE_STEP))
+        for (let s = 1; s <= n; s++) {
+          const f = s / n
+          steps.push({ t: e.at + hold * f, kind: 'touchmove', id, x: e.touch[0] + (e.to[0] - e.touch[0]) * f, y: e.touch[1] + (e.to[1] - e.touch[1]) * f })
+        }
+      }
+      const end = e.to ?? e.touch
+      steps.push({ t: e.at + hold, kind: 'touchup', id, x: end[0], y: end[1] })
+    }
     if (e.cursor && e.cursor.length !== 2) throw new Error(`${what}: cursor is [x, y] in canvas pixels.`)
-    if (e.to && (e.to.length !== 2 || !e.cursor)) throw new Error(`${what}: to is [x, y] and needs cursor, where the glide starts.`)
+    if (e.to && !e.touch && (e.to.length !== 2 || !e.cursor)) throw new Error(`${what}: to is [x, y] and needs cursor (or touch), where the glide starts.`)
     if (e.cursor) {
       steps.push({ t: e.at, kind: 'mouseto', x: e.cursor[0], y: e.cursor[1] })
       if (e.to) {

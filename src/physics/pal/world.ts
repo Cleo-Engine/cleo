@@ -1,7 +1,7 @@
 import type { PhysicsCapabilities } from './capabilities';
 import type { RagdollPlan, RagdollPlanInput } from './ragdollPlan';
 import type {
-    BodyDesc, BodyHandle, BodyPin, ColliderDesc, ColliderPart, JointDesc, JointDrive, JointHandle, MassProperties, Out,
+    BodyDesc, BodyHandle, BodyPin, ColliderDesc, ColliderPart, JointDesc, JointDrive, JointHandle, JointMotor, MassProperties, Out,
     PhysicsBackendKind, PhysicsEventKind, RayHit, RayOptions, StepProfile, V3,
 } from './types';
 import type { DriveSolver } from './drive/driveSolver';
@@ -120,6 +120,24 @@ export interface PhysicsWorld {
 
     createJoint(desc: JointDesc): JointHandle;
     destroyJoint(joint: JointHandle): void;
+
+    // ---- general joints (JointDescV2; their state is laid out in joint/jointState.ts) ----
+
+    /**
+     * Turn a general joint off (it stops pulling on its bodies and keeps everything else) or back on. A broken joint
+     * stays broken. A joint on a disabled body (setEnabled) holds nothing while the body is out.
+     */
+    setJointEnabled(joint: JointHandle, enabled: boolean): void;
+    /** A general joint axis's motor (JointAxisIndex), or off: any axis but a held one. Ignored on a distance joint. */
+    setJointMotor(joint: JointHandle, axis: number, motor: JointMotor): void;
+    /** Where a held axis made with an offset (JointAxis.offset) is held from now on: a wheel's steering. */
+    setJointOffset(joint: JointHandle, axis: number, value: number): void;
+    /**
+     * A general joint's state into `out` (JOINT_STATE_SIZE numbers, joint/jointState.ts): on and broken flags, each
+     * axis's position and speed (A relative to B in B's joint frame), and the force and torque holding it over the
+     * last substep (where measured: JointDescCommon.report or a break threshold; 0 otherwise).
+     */
+    readJoint(joint: JointHandle, out: Out): void;
 
     // ---- drives (drive/driveSolver.ts) ----
 

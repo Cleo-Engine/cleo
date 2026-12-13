@@ -1,10 +1,10 @@
 import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'fs'
 import { join } from 'path'
-import { pickResolution, planDownload, resolutionsOf, variantsFor } from '../src/features/polyHaven/plan'
-import type { PhFiles } from '../src/features/polyHaven/api'
+import { pickResolution, planDownload, resolutionsOf, variantsFor } from '../src/addons/polyHaven/plan'
+import type { PhFiles } from '../src/addons/polyHaven/api'
 
-// Which of a Poly Haven asset's files a download fetches (features/polyHaven/plan.ts), over /files trees trimmed
+// Which of a Poly Haven asset's files a download fetches (addons/polyHaven/plan.ts), over /files trees trimmed
 // from the live API (tests/fixtures/polyhaven): a model (wooden_stool_02), a texture (brown_planks_03) and an HDRI
 // (kloofendal_48d_partly_cloudy_puresky).
 
@@ -35,6 +35,37 @@ describe('a model download', () => {
     const variants = variantsFor('model', 'wooden_stool_02', model)
     expect(variants.map(v => v.id)).toEqual(['1k', '2k'])
     expect(variants[1].bytes!).toBeGreaterThan(variants[0].bytes!)
+  })
+
+  // Shaped as Lantern_01's and Chandelier_03's /files (2026-12-07): the glTF ships JPEG textures, its glass's alpha
+  // gone, and the opacity maps are top-level keys -- `<part>_opacity`, or `opacity` already among the includes.
+  const ph = (url: string, size = 10) => ({ url, size, md5: '' })
+  const glassModel = (include: Record<string, ReturnType<typeof ph>>, extra: Record<string, unknown>): PhFiles => ({
+    gltf: { '1k': { gltf: { ...ph('https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/Lamp/Lamp_1k.gltf'), include } } },
+    ...extra,
+  } as unknown as PhFiles)
+
+  it('also fetches the opacity maps the glTF lost, as PNG, beside its textures', () => {
+    const files = glassModel(
+      { 'textures/Lamp_brass_diff_1k.jpg': ph('https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/Lamp/Lamp_brass_diff_1k.jpg') },
+      {
+        brass_opacity: { '1k': { jpg: ph('https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/Lamp/Lamp_brass_opacity_1k.jpg'),
+                                 png: ph('https://dl.polyhaven.org/file/ph-assets/Models/png/1k/Lamp/Lamp_brass_opacity_1k.png') } },
+        brass_diff: { '1k': { jpg: ph('https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/Lamp/Lamp_brass_diff_1k.jpg') } },
+      })
+    const plan = planDownload('model', 'Lamp', files, '1k')!
+    expect(plan.files.map(f => f.path)).toEqual([
+      'Lamp/Lamp_1k.gltf',
+      'Lamp/textures/Lamp_brass_diff_1k.jpg',
+      'Lamp/textures/Lamp_brass_opacity_1k.png',
+    ])
+  })
+
+  it('does not fetch an opacity map the glTF already includes', () => {
+    const files = glassModel(
+      { 'textures/Lamp_opacity_1k.jpg': ph('https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/Lamp/Lamp_opacity_1k.jpg') },
+      { opacity: { '1k': { png: ph('https://dl.polyhaven.org/file/ph-assets/Models/png/1k/Lamp/Lamp_opacity_1k.png') } } })
+    expect(planDownload('model', 'Lamp', files, '1k')!.files.map(f => f.name)).toEqual(['Lamp_1k.gltf', 'Lamp_opacity_1k.jpg'])
   })
 
   it('falls back to the nearest smaller resolution, then to the smallest there is', () => {

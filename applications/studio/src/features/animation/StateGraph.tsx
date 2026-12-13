@@ -1,12 +1,15 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useCleoEngine } from '../EngineContext'
+import { useAssetLibrary } from '../AssetLibraryContext'
 import { useStateMachine, OP_LABEL, effectiveType, ANY_STATE, linkKey } from './StateMachineContext'
 import {
-  BoltIcon, Button, ChevronLeftIcon, cn, JOINED_DIVIDER_CLASS, JOINED_GROUP_CLASS, MenuItem, Popover, SegmentedControl,
+  BoltIcon, Button, ChevronLeftIcon, cn, JOINED_DIVIDER_CLASS, JOINED_GROUP_CLASS, MenuItem, Popover,
 } from '@cleo/app-kit/ui'
 import { FallIcon, GetUpIcon, HitIcon } from '../rig/reactions/reactionIcons'
 import MachineGraph, { GraphTidyButton } from '../../components/MachineGraph'
 import { LayerPicker } from './LayerPanels'
+import { AnimatorIdentity } from './AnimatorIdentity'
+import { CLIP_DRAG_TYPE, readClipDrag } from './clipDrag'
 import type { GraphLinkModel, GraphMenuItem, GraphNodeModel, LinkPointRef } from '../../components/MachineGraph'
 import { addedPoint, movedPoint, pointsOf, removedPoint, rerouteKey, toggledPoint, type ReroutePoint } from './reroutes'
 import { tidyLayout } from './tidyLayout'
@@ -111,9 +114,10 @@ const nameOf = (n: string) => (n === ANY_STATE ? 'Any State' : n)
 
 export default function StateGraph() {
   const { editorMode } = useCleoEngine()
+  const { animations } = useAssetLibrary()
   const {
-    target, sm, selection, setSelection, graphView, setGraphView,
-    addState, setState, addTransition, apply, stateIndex, commitLayout, deleteElements, paramOf,
+    target, sm, selection, setSelection, clips, simulate,
+    addState, setState, addTransition, stateIndex, commitLayout, deleteElements, paramOf,
     removeState, animationFields, fieldOf, fullSm, activeLayer,
     groups, groupOf, createGroup, setGroup, removeGroup, moveToGroup, openGroup, setOpenGroup,
     forks, isFork, addFork, setFork, removeFork, dissolveFork, tidyView, setReroutes, addKnockDown, addHitLayer,
@@ -153,7 +157,7 @@ export default function StateGraph() {
 
   // Persist the auto-layout once, for legacy machines whose states (or groups) have no coordinates.
   useEffect(() => {
-    if (!graphView || sm.states.length === 0) return
+    if (sm.states.length === 0) return
     const missing = sm.states.some(s => typeof s.x !== 'number' || typeof s.y !== 'number')
       || groups.some(g => typeof g.x !== 'number' || typeof g.y !== 'number')
       || forks.some(f => typeof f.x !== 'number' || typeof f.y !== 'number')
@@ -164,11 +168,12 @@ export default function StateGraph() {
     for (const g of groups) coords[g.name] = groupPos(g.name)
     commitLayout(coords)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [graphView, sm.states.length, groups.length, forks.length])
+  }, [sm.states.length, groups.length, forks.length])
 
-  // Polls the animator's active state for the Simulate highlight, only while the graph is visible.
+  // Polls the animator's active state for the Test highlight: the graph lights the state the character beside it is in.
+  // Only while testing: a clip played by itself leaves the machine's state name behind, stale.
   useEffect(() => {
-    if (!target || !graphView) { setActiveState(null); return }
+    if (!target || !simulate) { setActiveState(null); return }
     let raf = 0
     const tick = () => {
       const name = (layerName ? target.animator.layerStateName(layerName) : target.animator.currentStateName) ?? null
@@ -177,7 +182,7 @@ export default function StateGraph() {
     }
     raf = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(raf)
-  }, [target, graphView, layerName])
+  }, [target, layerName, simulate])
 
   // Nodes that are not states (Any State, an opened group's stand-ins) have no stored position: each sits
   // where it is laid out until dragged, and the drag lasts while the canvas is open.
@@ -357,7 +362,7 @@ export default function StateGraph() {
   // A group's states are drawn as the group, so the state the machine is in lights up its group.
   const activeId = activeState && !openGroup ? (groupOf(activeState)?.name ?? activeState) : activeState
 
-  if (editorMode !== 'stateMachine' || !graphView) return null
+  if (editorMode !== 'stateMachine') return null
 
   const addAtCenter = () => {
     // Spread new states so they don't stack; offset by current count.
@@ -533,6 +538,17 @@ export default function StateGraph() {
       })}
       menuItems={menuItems}
       onAddNode={(x, y) => addState({ x, y })}
+      // A clip from the Clips panel (or a .anim from Assets) dropped on the canvas: a state playing it, named after it.
+      dropTypes={[CLIP_DRAG_TYPE, 'text/cleo-animation']}
+      onDropData={(data, x, y) => {
+        const clip = readClipDrag(data, clips, animations)
+        if (clip) addState({ x, y }, clip)
+      }}
+      paneMenuItems={(x, y) => [
+        { label: 'Add state', title: 'A new state here (or double-click the canvas)', onClick: () => addState({ x, y }) },
+        { label: 'Add fork', icon: <span className='inline-block w-3.5 h-3.5 align-[-2px]'><ForkIcon /></span>,
+          title: 'A fork here: transitions go in, and on to the first of its ways out that holds', onClick: () => addFork({ x, y }) },
+      ]}
       onAddLinkPoint={(ref, point) => editPoints('Add reroute point', [ref], points => addedPoint(points, ref.index, point))}
       onMoveLinkPoints={moves => editPoints('Move reroute point', moves, (points, ref) => {
         const m = moves.find(x => x.link.key === ref.link.key && x.index === ref.index)!
@@ -555,14 +571,7 @@ export default function StateGraph() {
         : 'drag handle → handle to connect · double-click a group to open it · double-click a line for a reroute point · Ctrl+click several, then group them'}
       toolbar={
         <>
-          <SegmentedControl<'3d' | 'graph'>
-            className='shrink-0'
-            options={[
-              { value: '3d', label: 'Animations', doc: 'studio/animation#the-animator::Animations' },
-              { value: 'graph', label: 'Graph', doc: 'studio/animation#the-animator::Graph' },
-            ]}
-            value='graph'
-            onChange={v => setGraphView(v === 'graph')} />
+          <AnimatorIdentity />
           <LayerPicker />
           <Button variant='primary' className='shrink-0 whitespace-nowrap'
             onClick={addAtCenter} title='Add a new state (or double-click the canvas)'>+ State</Button>
@@ -624,8 +633,6 @@ export default function StateGraph() {
               </span>
             </div>
           )}
-          <Button variant='success' className='shrink-0'
-            onClick={apply} title='Save this animator (Ctrl+S)'>Save</Button>
         </>
       }
     />

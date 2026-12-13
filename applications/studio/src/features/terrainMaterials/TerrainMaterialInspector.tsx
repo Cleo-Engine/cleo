@@ -6,7 +6,9 @@ import { DocScope, Hint, NumberInput, TextInput, Toggle, cn, labelClass } from '
 import MaterialPicker, { liveMaterial } from './MaterialPicker'
 import { blankSlotSurface } from '../../utils/landscapeSlots'
 import TerrainSlots, { SurfaceLook } from './TerrainSlots'
+import SurfacePicker from '../surfaces/SurfacePicker'
 import TerrainFoliageRules from './TerrainFoliageRules'
+import { CreatorReadOnlyBar, useCreatorReadOnly } from '../creator/CreatorReadOnlyBar'
 
 /** Terrain side length quoted when no landscape is open (matches the default a landscape is created at). */
 const ESTIMATE_SIZE = 200
@@ -14,7 +16,9 @@ const ESTIMATE_SIZE = 200
 // Right-sidebar inspector for the active terrain-material tab: the base surface, the terrain blend
 // fields and the foliage include/exclude lists, edited on the preview sphere's TerrainMaterial in place.
 export default function TerrainMaterialInspector(props: { node: Node | null }) {
-  const { eventEmitter, editingTerrainMaterialName, setActiveTerrainMaterialName, refreshTerrainMaterialPreview, editorScene } = useCleoEngine()
+  const { eventEmitter, editingTerrainMaterialName, setActiveTerrainMaterialName, refreshTerrainMaterialPreview, editorScene, activeTab } = useCleoEngine()
+  const tmId = activeTab.kind === 'terrainMaterial' ? activeTab.terrainMaterialId : undefined
+  const fromCreator = useCreatorReadOnly('terrainMaterial', tmId)
   const [, force] = useState(0)
   const rerender = () => force(x => x + 1)
 
@@ -64,6 +68,7 @@ export default function TerrainMaterialInspector(props: { node: Node | null }) {
   return (
     <DocScope page='studio/terrain' section='landscape-materials'>
       <div className='flex flex-col text-fg bg-surface-raised w-full h-full overflow-y-auto'>
+        {fromCreator && tmId && <CreatorReadOnlyBar kind='terrainMaterial' id={tmId} />}
         <div className='p-2 border-b border-success'>
           <label className={cn(labelClass, 'block mb-1')}>Landscape material name</label>
           <TextInput
@@ -101,6 +106,12 @@ export default function TerrainMaterialInspector(props: { node: Node | null }) {
             <div className='flex items-center justify-between'>
               <span className={label} title='Let the whole-landscape foliage grow where the ground shows. The ground’s own foliage (below) grows there regardless.'>Allow landscape foliage</span>
               <Toggle checked={mat.allowFoliage} onChange={c => { mat.allowFoliage = c; changed() }} />
+            </div>
+            <div className='flex items-center justify-between gap-2'>
+              <span className={label} title='What a footstep on the ground and a hit against it sound like (none: the project default)'>Sound surface</span>
+              <div className='w-40 min-w-0'>
+                <SurfacePicker value={mat.groundSoundSurface} onChange={id => { mat.groundSoundSurface = id || null; changed() }} />
+              </div>
             </div>
             <SurfaceLook
               normalStrength={mat.normalStrength} antiTiling={mat.antiTiling}

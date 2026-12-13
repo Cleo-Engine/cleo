@@ -13,23 +13,26 @@ export const FEATURE_ADD_ITEMS: Readonly<Record<string, readonly string[]>> = {
   skyAtmosphere: ['skyAtmosphere'],
   decals: ['decal'],
   landscape: ['landscape'],
+  instancing: ['instancedModel'],
   water: ['waterVolume'],
   particles: ['particleSystem', 'forceField'],
   weather: ['weather'],
-  world2d: ['tilemap', 'camera2D', 'room2D', 'parallaxLayer'],
+  world2d: ['tilemap', 'camera2D', 'room2D', 'parallaxLayer', 'lightOccluder2D'],
   physics2d: ['characterBody2D', 'body2D'],
   cloth: ['cloth'],
   vehicles: ['vehicle'],
+  joints: ['joint'],
   ai: ['navMesh'],
-  gameUi: ['uiCanvas', 'uiWorldRoot', 'uiStackColumn', 'uiStackRow', 'uiSpacer', 'uiPanel', 'uiText', 'uiImage', 'uiButton',
-           'uiProgressBar', 'uiSlider', 'uiToggle', 'uiTextInput'],
+  gameUi: ['uiCanvas', 'uiWorldRoot', 'uiStackColumn', 'uiStackRow', 'uiSpacer', 'uiGrid', 'uiScroll', 'uiList', 'uiPanel', 'uiText', 'uiImage', 'uiButton',
+           'uiProgressBar', 'uiSlider', 'uiToggle', 'uiTextInput', 'uiKeyCapture',
+           'uiMenu', 'uiDialog', 'uiLabelSlider', 'uiLabelToggle', 'uiLabelBar'],
   sequencer: ['sequence'],
 }
 
 /** New asset menu entries (assets/AssetsExplorer.tsx labels) by the feature that owns them. */
 export const FEATURE_NEW_ASSETS: Readonly<Record<string, readonly string[]>> = {
   landscape: ['Landscape Material', 'Foliage Material'],
-  world2d: ['Tileset'],
+  world2d: ['Tileset', 'Sprite Animation', '2D Scene'],
   particles: ['Particle System'],
   sequencer: ['Sequence'],
 }

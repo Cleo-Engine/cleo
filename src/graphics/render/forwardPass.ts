@@ -6,10 +6,10 @@ import { LightNode } from '../../core/scene/nodes/lightNode';
 import { ModelNode } from '../../core/scene/nodes/modelNode';
 import { SpriteNode } from '../../core/scene/nodes/spriteNode';
 import { Scene } from '../../core/scene/scene';
-import { Framebuffer } from '../framebuffer';
 import { RenderPass } from '../gpuProfiler';
 import { CustomMaterial } from '../material';
-import { usesParallax } from '../programVariants';
+import { usesExtras, usesParallax } from '../programVariants';
+import { drawsBackFacesFirst, refracts, refractionBlurs } from '../materialExtras';
 import { frameStats } from '../renderStats';
 import type { RenderPassEncoder } from '../rhi/device';
 import { DEFAULT_BLEND } from '../rhi/types';
@@ -26,7 +26,7 @@ import type { BindGroupCache } from './bindGroups';
 import type { MaterialBinder } from './materialBinder';
 import type { ViewProjection } from './viewProjection';
 import type { TemporalPasses } from './temporal';
-import { sizedTarget, type CloudSubsystem, type DecalSubsystem, type FluidSubsystem, type ParticleSubsystem } from './featureSubsystems';
+import type { CloudSubsystem, DecalSubsystem, FluidSubsystem, ParticleSubsystem } from './featureSubsystems';
 import type { Sprite2DPasses } from './sprites2d';
 import type { Visibility } from './visibility';
 import type { SceneRadianceCopy } from './sceneRadiance';
@@ -34,7 +34,11 @@ import type { LightingPasses } from './lighting';
 import type { SkyPasses } from './sky';
 import { ShaderManager } from '../systems/shaderManager';
 import type { RenderSubsystems } from './subsystems';
-import { selectionDrawables } from './editorOverlays';
+import type { FrameFog } from './transparentFog';
+import { MAX_SCENE_SNAPSHOTS, planTransparentSteps, type PlanFaces, type PlanItem, type PlanVolume } from './transparentPlan';
+import type { FluidVolumeNode } from '../../core/scene/nodes/fluidVolumeNode';
+import type { FrameFroxels } from './volumetricFog';
+import type { UnderwaterFog } from './water';
 
 /** The skinned twin of each forward program that has one. */
 const FORWARD_SKINNED: Readonly<Record<string, string>> = {
@@ -42,9 +46,23 @@ const FORWARD_SKINNED: Readonly<Record<string, string>> = {
 };
 /** The parallax variant of each forward program that has one. */
 const FORWARD_POM: Readonly<Record<string, string>> = { pbr: 'pbrPom', pbrSkinned: 'pbrSkinnedPom' };
+/** The material-extras variant of each forward program that has one (graphics/materialExtras.ts). */
+const FORWARD_EXTRAS: Readonly<Record<string, string>> = {
+    pbr: 'pbrExtras', pbrPom: 'pbrPomExtras', pbrSkinned: 'pbrSkinnedExtras', pbrSkinnedPom: 'pbrSkinnedPomExtras',
+    blinn_phong: 'blinn_phongExtras', blinn_phongSkinned: 'blinn_phongSkinnedExtras',
+    cel: 'celExtras', celSkinned: 'celSkinnedExtras',
+    // Basic's transparency extras (Refraction, Depth fade, Distance fade).
+    basic: 'basicExtras', basicSkinned: 'basicSkinnedExtras',
+};
 /** The forward programs lit by the light probes per draw (`u_probeSH` / `u_probeShare` in their chunks). */
 const PROBE_LIT_FORWARD: ReadonlySet<string> = new Set([
     'pbr', 'pbrSkinned', 'pbrPom', 'pbrSkinnedPom', 'blinn_phong', 'blinn_phongSkinned', 'cel', 'celSkinned',
+    ...Object.values(FORWARD_EXTRAS).filter(n => !n.startsWith('basic')),
+]);
+/** The forward programs that take a reflection cube from the probe holding them, extras variants included. */
+const ENV_REFLECTING: ReadonlySet<string> = new Set([
+    'blinn_phong', 'blinn_phongSkinned', 'pbr', 'pbrSkinned',
+    'blinn_phongExtras', 'blinn_phongSkinnedExtras', 'pbrExtras', 'pbrSkinnedExtras',
 ]);
 
 /** What ForwardPass reads from the renderer that owns it: its own state, not another subsystem's. */
@@ -53,14 +71,18 @@ export interface ForwardPassHost {
     readonly renderHeight: number;
     readonly renderWidth: number;
     readonly selectedNodeId: string | null;
+    /** Every selected node, the primary among them (Renderer.setSelectedNodes). */
+    readonly selectedNodeIds: ReadonlySet<string>;
     readonly thumbnailMode: boolean;
     /**
      * Meter the resolved opaque scene for auto exposure, if metering is live this frame. Called at the
      * temporal boundary, before any transparent, particle or sprite is drawn — see `AutoExposure.meterPass`.
      */
     meterScene(): void;
-    /** Light, integrate and composite the froxel fog over the opaque scene (render/volumetricFog.ts). */
-    renderVolumetricFog(scene: Scene): void;
+    /** Light, integrate and composite the froxel fog over the opaque scene (render/volumetricFog.ts): whether it drew. */
+    renderVolumetricFog(scene: Scene): boolean;
+    /** The froxel fog's integrated atlas, after a `renderVolumetricFog` that drew. */
+    frameFroxels(): FrameFroxels | null;
 }
 
 /**
@@ -117,8 +139,8 @@ export class ForwardPass {
 
     /** Forward passes drawn on top of the deferred-lit scene: skybox, transparent models, sprites, editor overlays. */
     public renderForwardOverlay(scene: Scene, shadowLight: LightNode | null): void {
-        // Collect the forward-rendered models: transparent (any material), opaque Default (Blinn-Phong,
-        // rendered forward so their full material — specular/ambient/reflectivity + maps — works),
+        // Collect the forward-rendered models: transparent (any material), opaque Blinn-Phong
+        // (rendered forward so their full material — specular/ambient/reflectivity + maps — works),
         // plus the selected models (for the outline mask) and the two overlay queues.
         const transparentQueue: ModelNode[] = [];
         const opaqueForwardQueue: ModelNode[] = [];
@@ -137,9 +159,9 @@ export class ForwardPass {
                 ((node as any).isGizmo ? gizmoNodes : helperNodes).push(node);
                 continue;
             }
-            // The selected node bypasses the frustum test below, as `_forwardPass` also does: the
+            // A selected node bypasses the frustum test below, as `_forwardPass` also does: the
             // outline mask re-draws it, and its silhouette must not vanish off-screen.
-            const selected = !!this._host.selectedNodeId && node.id === this._host.selectedNodeId;
+            const selected = this._host.selectedNodeIds.has(node.id);
             if (selected) selectedNodes.push(node);
 
             const mat = node.model.material;
@@ -157,9 +179,11 @@ export class ForwardPass {
             }
         }
 
+        // A landscape's Cel foliage, drawn forward after the opaque queue (render/foliage.ts forwardFoliagePass).
+        const forwardFoliage = this._host.passEnabled['foliage'] !== false && this._sys.foliage.hasForwardFoliage(scene);
         // Forward lighting is only needed if something is drawn through the material shaders.
         const needForward = transparentQueue.length > 0 || opaqueForwardQueue.length > 0 || scene.sprites.size > 0
-                            || gizmoNodes.length > 0 || helperNodes.length > 0;
+                            || gizmoNodes.length > 0 || helperNodes.length > 0 || forwardFoliage;
         if (needForward) {
             this._lighting.resetForwardLighting(scene);
             for (const light of scene.lights) this._lighting.setDirectionalOnForward(light);
@@ -187,11 +211,17 @@ export class ForwardPass {
         if (!this._host.thumbnailMode && !this._view.preview && !this._sky.cloudSkyActive(scene) && this._passes.beginPass('clouds'))
             this._clouds.renderVolumetricClouds(scene);
 
-        // Opaque Default (Blinn-Phong) models: forward-lit and depth-written, so they occlude correctly
+        // Opaque Blinn-Phong models: forward-lit and depth-written, so they occlude correctly
         // against the deferred opaque geometry (whose depth was blitted into the scene FBO).
         this._passes.scope('forwardOpaque');
         this.forwardDepthWrite = true;
         this._runForwardQueue('forwardOpaque', opaqueForwardQueue);
+        if (forwardFoliage) {
+            const foliagePass = this._passes.beginFullscreenPass(this._targets.scene.renderTarget, 'foliage.forward', false,
+                                                                 undefined, false);
+            this._sys.foliage.forwardFoliagePass(scene, foliagePass);
+            this._passes.endFullscreenPass(foliagePass);
+        }
 
         // Snapshot the complete opaque depth (deferred + forward) for the fullscreen passes below
         // and the later post-processing passes (god rays, screen-space materials).
@@ -206,18 +236,20 @@ export class ForwardPass {
         // the fog then veils the sea as it veils the land and the sky beyond it, the volumetric fog hangs
         // over a lake, and the temporal resolve smooths the glints with the depth the surface really has.
         // Glass, particles and sprites still draw over (and under) the water, testing against that depth.
+        let underwater: UnderwaterFog | null = null;
         if (!this._host.thumbnailMode && scene.waterVolumes.size > 0 && this._passes.beginPass('water')) {
             this._sys.water.renderWater(scene);
+            underwater = this._sys.water.underwaterFog;
             this.copySceneDepth();
         }
 
         // Atmospheric fog over the opaque scene (aerial perspective from the SkyAtmosphere node).
         // Drawn before the grid/transparents so editor overlays stay crisp.
-        if (!this._host.thumbnailMode && this._passes.beginPass('skyFog')) this._sky.renderSkyFog(scene);
+        const skyFog = !this._host.thumbnailMode && this._passes.beginPass('skyFog') ? this._sky.renderSkyFog(scene) : null;
 
         // Volumetric fog volumes, over the opaque scene and the height fog: local fog is usually nearer than
         // the distance haze. Before the temporal resolve, which smooths its per-frame jitter.
-        this._host.renderVolumetricFog(scene);
+        const froxels = this._host.renderVolumetricFog(scene) ? this._host.frameFroxels() : null;
 
         // --- The temporal boundary. ---------------------------------------------------------------
         // Everything ABOVE is the scene: sky, clouds, opaques, water, fog. It is full render resolution,
@@ -238,19 +270,19 @@ export class ForwardPass {
         this._host.meterScene();
 
         // Smoke-and-fire volumes, over the resolved image like the transparents (a volume has no velocity
-        // and animates every frame, so TAA history would only smear it), occluded by the depth snapshot.
-        if (!this._host.thumbnailMode && scene.fluidVolumes.size > 0 && !this._view.preview && this._passes.beginPass('fluidVolumes'))
-            this._fluids.renderFluidVolumes(scene);
+        // and animates every frame, so TAA history would only smear it), occluded by the depth snapshot,
+        // and drawn AMONG the transparents in depth order, below: glass behind smoke is under it.
+        const fluidVolumes = !this._host.thumbnailMode && scene.fluidVolumes.size > 0 && !this._view.preview
+            && this._host.passEnabled['fluidVolumes'] !== false ? this._fluids.visibleVolumes(scene) : [];
+
+        // The fog every transparent and particle drawn from here on is seen through: the fog passes above put
+        // it over the opaque scene only (render/transparentFog.ts).
+        this._buildTransparentFog({ sky: skyFog, froxels, underwater });
 
         // Transparent models: back-to-front, depth-tested against opaque, no depth writes. Thumbnails
         // are the exception — their coverage alpha comes from the scene depth, so they must write it.
-        const camPos = this._view.camera.position;
-        const depthKey = new Map<ModelNode, number>();
-        for (const node of transparentQueue) depthKey.set(node, vec3.squaredDistance(camPos, node.worldPosition));
-        transparentQueue.sort((a, b) => depthKey.get(b)! - depthKey.get(a)!);
-        this._snapshotSceneColor(transparentQueue);
         this.forwardDepthWrite = this._host.thumbnailMode;
-        if (this._passes.beginPass('transparent')) this._runForwardQueue('transparent', transparentQueue);
+        this._runTransparents(scene, this._host.passEnabled['transparent'] !== false ? transparentQueue : [], fluidVolumes);
         this.forwardDepthWrite = true;
         this.sceneBuffersLive = false;
 
@@ -271,29 +303,24 @@ export class ForwardPass {
         // post chain, which is the whole point: nothing between those two moments can see it.
         this._sys.overlays.renderEditorOverlay(scene, helperNodes, gizmoNodes);
 
-        // Selection silhouette mask (consumed by the post-process outline pass): the selected node's whole subtree.
-        const selection = selectionDrawables(this._host.selectedNodeId ? scene.getNodeById(this._host.selectedNodeId) : null);
+        // Selection silhouette mask (consumed by the post-process outline pass): each selected node's whole subtree,
+        // or the parts Studio selected, and the part under its pointer.
+        const selection = this._sys.overlays.selectionToDraw(scene);
         this._passes.scope('outlineMask');
-        this._sys.overlays.renderSelectionMask(selection.models, selection.sprites);
+        this._sys.overlays.renderSelectionMask(selection.primary, selection.others, selection.hover);
     }
 
-    /** Whether any transparent node in `queue` carries a material that reads the scene colour. */
-    private static _readsSceneColor(queue: readonly ModelNode[]): boolean {
-        for (const node of queue) {
-            const materials = node.model?.materials ?? [];
-            for (const m of materials)
-                if (m instanceof CustomMaterial && m.renderMode === 'forward' && /\b(u_sceneColor|cleoSceneColor|cleoScreenReflection)\b/.test(m.fragmentSource))
-                    return true;
+    /** Whether a transparent node carries a material that reads the scene colour: Refraction, or a custom one. */
+    private static _readsSceneColor(node: ModelNode): boolean {
+        const materials = node.model?.materials ?? [];
+        for (const m of materials) {
+            if (refracts(m)) return true;
+            if (m instanceof CustomMaterial && m.renderMode === 'forward' && /\b(u_sceneColor|cleoSceneColor|cleoScreenReflection)\b/.test(m.fragmentSource))
+                return true;
         }
         return false;
     }
 
-    /**
-     * Copy the opaque scene's colour for refraction, right before the transparent queue, and mark the
-     * scene buffers live for its draws. A copy rather than a read of `_targets.scene`: that is the target the
-     * transparents draw INTO, and a pass cannot sample its own attachment. Skipped — no allocation, no
-     * copy — unless something visible actually reads it.
-     */
     /**
      * Copy the scene's depth (deferred blit + forward opaques) into `_targets.sceneDepth`, so fullscreen
      * passes can sample the complete opaque depth without a read/write feedback on `_targets.scene`, then
@@ -304,12 +331,18 @@ export class ForwardPass {
                                this._host.renderWidth, this._host.renderHeight);
     }
 
-    private _snapshotSceneColor(queue: readonly ModelNode[]): void {
-        this.sceneBuffersLive = !this._host.thumbnailMode;
-        if (this._host.thumbnailMode || !ForwardPass._readsSceneColor(queue)) return;
-        const fbo = this._targets.refraction = sizedTarget(this._targets.refraction, () => new Framebuffer({
-            colorTextureOptions: { mipMap: false, precision: 'high' }, depth: false }), this._host.renderWidth, this._host.renderHeight);
+    /**
+     * Copy the scene's colour for refraction, where the transparent plan says (render/transparentPlan.ts): just
+     * before a draw that reads it. A copy rather than a read of `_targets.scene`: that is the target the
+     * transparents draw INTO, and a pass cannot sample its own attachment. Never allocated unless something
+     * visible actually reads it.
+     */
+    private _snapshotSceneColor(mips: boolean): void {
+        if (this._host.thumbnailMode) return;
+        const fbo = this._targets.refractionTarget(this._host.renderWidth, this._host.renderHeight);
         this._passes.copyColors([this._targets.scene.colors[0]], [fbo.colors[0]], this._host.renderWidth, this._host.renderHeight);
+        // Frost and rough glass read it blurred, from its mips (chunks/materialExtrasTransparency.wgsl).
+        if (mips) this._passes.generateMipsAfterRender(fbo.colors[0]);
     }
 
     public renderScene(scene: Scene): void {
@@ -352,7 +385,7 @@ export class ForwardPass {
                 ((node as any).isGizmo ? gizmoNodes : helperNodes).push(node);
             }
             // Check if this node is selected
-            else if (this._host.selectedNodeId && node.id === this._host.selectedNodeId) {
+            else if (this._host.selectedNodeIds.has(node.id)) {
                 selectedNodes.push(node);
             } else if (!this._visibility.culled(node)) {
                 // Add to transparent draw queue if transparent so that it is drawn last
@@ -380,7 +413,7 @@ export class ForwardPass {
         if (this._decals.emissiveDecals.length > 0 && this._passes.beginPass('decals.emissive')) this._decals.emissiveDecalPass();
 
         // Volumetric fog volumes over the opaque scene, before the temporal resolve (as the deferred path).
-        this._host.renderVolumetricFog(scene);
+        const froxels = this._host.renderVolumetricFog(scene) ? this._host.frameFroxels() : null;
 
         // The temporal boundary — see the matching block in `renderForwardOverlay`. This pipeline has
         // no clouds, no fog and no grid, so the opaque snapshot above is the whole scene and the
@@ -390,18 +423,11 @@ export class ForwardPass {
         this._projection.endJitterPhase();
         this._host.meterScene();
 
-        // Sort transparent draw queue by distance to camera
-        transparentDrawQueue.sort((a, b) => {
-            const aDist = vec3.distance(this._view.camera.position, a.worldPosition);
-            const bDist = vec3.distance(this._view.camera.position, b.worldPosition);
-
-            return bDist - aDist;
-        });
-
         // Depth writes stay ON here, unlike the deferred overlay's transparent queue: leaving
-        // `forwardDepthWrite` alone is deliberate, not an omission.
-        this._snapshotSceneColor(transparentDrawQueue);
-        this._runForwardQueue('transparent', transparentDrawQueue);
+        // `forwardDepthWrite` alone is deliberate, not an omission. This pipeline has no height fog, water or
+        // smoke volumes.
+        this._buildTransparentFog({ sky: null, froxels, underwater: null });
+        this._runTransparents(scene, transparentDrawQueue, []);
         this.sceneBuffersLive = false;
 
         // GPU particles, as in the deferred overlay.
@@ -415,9 +441,65 @@ export class ForwardPass {
         // `EditorOverlays._renderGrid` was only ever reached from the deferred path.
         this._sys.overlays.renderEditorOverlay(scene, helperNodes, gizmoNodes);
 
-        // Selection silhouette mask (consumed by the post-process outline pass): the selected node's whole subtree.
-        const selection = selectionDrawables(this._host.selectedNodeId ? scene.getNodeById(this._host.selectedNodeId) : null);
-        this._sys.overlays.renderSelectionMask(selection.models, selection.sprites);
+        // Selection silhouette mask (consumed by the post-process outline pass): each selected node's whole subtree,
+        // or the parts Studio selected, and the part under its pointer.
+        const selection = this._sys.overlays.selectionToDraw(scene);
+        this._sys.overlays.renderSelectionMask(selection.primary, selection.others, selection.hover);
+    }
+
+    /**
+     * Bake the fog this frame's fog passes drew, for the transparents and particles drawn after them
+     * (render/transparentFog.ts). None in a thumbnail or a capture, which draw no fog.
+     */
+    private _buildTransparentFog(fog: FrameFog): void {
+        const transparentFog = this._sys.transparentFog;
+        if (this._host.thumbnailMode || this._view.capturing) { transparentFog.reset(); return; }
+        transparentFog.build(fog);
+    }
+
+    /**
+     * The transparent models and the smoke volumes among them, back to front, with the scene-colour copies the
+     * refracting ones read (render/transparentPlan.ts). Each model fogs itself with this frame's fog
+     * (render/transparentFog.ts). `queue` is sorted here; `volumes` come far to near (FluidVolumePasses.visibleVolumes).
+     */
+    private _runTransparents(scene: Scene, queue: ModelNode[], volumes: readonly FluidVolumeNode[]): void {
+        const camPos = this._view.camera.position;
+        const depthKey = new Map<ModelNode, number>();
+        // By the centre of what each one draws, as the opaque G-buffer sorts (GeometryPass), not by its origin: an
+        // imported model's parts routinely share one origin far from their geometry (every part of a glTF scene
+        // exported with its transforms applied sits at 0,0,0), and then sort in no particular order.
+        for (const node of queue) depthKey.set(node, vec3.squaredDistance(camPos, node.getBoundingSphere().center));
+        queue.sort((a, b) => depthKey.get(b)! - depthKey.get(a)!);
+        const items: PlanItem[] = queue.map(node => {
+            const materials = node.model?.materials ?? [];
+            return {
+                distance: depthKey.get(node)!,
+                readsSceneColor: ForwardPass._readsSceneColor(node),
+                blurs: materials.some(refractionBlurs),
+                backFacesFirst: materials.some(drawsBackFacesFirst),
+            };
+        });
+        const volumeItems: PlanVolume[] = volumes.map(v => ({ distance: vec3.squaredDistance(camPos, v.worldPosition) }));
+        const steps = planTransparentSteps(items, volumeItems, this._host.thumbnailMode ? 0 : MAX_SCENE_SNAPSHOTS);
+
+        this.sceneBuffersLive = !this._host.thumbnailMode;
+        // The transparent frame: the fog, the snapshots and the depth copy the transparency extras read.
+        const frame = this._sys.transparentFog;
+        const live = queue.length > 0;
+        if (live) frame.setForPrograms(true, { snapshot: steps.some(s => s.kind === 'snapshot'), depth: !this._host.thumbnailMode });
+        for (const step of steps) {
+            if (step.kind === 'draw') {
+                this._passes.scope('transparent');
+                this._runForwardQueue('transparent', step.from === 0 && step.to === queue.length ? queue : queue.slice(step.from, step.to), step.faces);
+            } else if (step.kind === 'fluids') {
+                this._passes.scope('fluidVolumes');
+                this._fluids.renderFluidVolumes(scene, step.volumes.map(i => volumes[i]));
+            } else {
+                this._snapshotSceneColor(step.mips);
+            }
+        }
+        // Off again: Studio's helpers and gizmos draw through the same programs after this, and must stay crisp.
+        if (live) frame.setForPrograms(false);
     }
 
     /**
@@ -425,11 +507,11 @@ export class ForwardPass {
      * INTO the scene buffer deferred lighting already filled, so a clear here erases the frame. Empty
      * queues open nothing. Terrain and custom materials still draw immediately inside this pass.
      */
-    private _runForwardQueue(label: string, queue: ModelNode[]): void {
+    private _runForwardQueue(label: string, queue: ModelNode[], faces: PlanFaces = 'both'): void {
         if (queue.length === 0) return;
         const pass = this._passes.beginFullscreenPass(this._targets.scene.renderTarget, label, false, undefined, false);
         this._modelDraw.prepareRows(queue);
-        for (const node of queue) this.renderModel(node, pass);
+        for (const node of queue) this.renderModel(node, pass, faces);
         this._passes.endFullscreenPass(pass);
     }
 
@@ -441,7 +523,7 @@ export class ForwardPass {
     /** Append and upload the per-object records of `nodes` before a pass draws them (see ModelDraw.prepareRows). */
     public prepareRows(nodes: Iterable<ModelNode>): void { this._modelDraw.prepareRows(nodes); }
 
-    public renderModel(node: ModelNode, pass?: RenderPassEncoder): void {
+    public renderModel(node: ModelNode, pass?: RenderPassEncoder, faces: PlanFaces = 'both'): void {
         // Screen-mode custom materials are fullscreen camera passes (their program is linked against
         // screen.vs); drawing a mesh with one would bind mismatched attributes. Skip with a warning.
         if (node.model.material.type.startsWith('customScreen:')) {
@@ -478,6 +560,9 @@ export class ForwardPass {
         // name-keyed lookup after it.
         const pom = FORWARD_POM[shaderType];
         if (pom && usesParallax(node.model.materials)) shaderType = pom;
+        // A material EXTRA on any submesh: the variant with them compiled in (chunks/materialExtras.wgsl).
+        const extras = FORWARD_EXTRAS[shaderType];
+        if (extras && usesExtras(node.model.materials)) shaderType = extras;
 
         // Decided BEFORE the program is bound, because the pipeline binds it: on the RHI path
         // `pipeline.apply()` is what calls into ShaderManager, and binding here as well would just be
@@ -498,8 +583,7 @@ export class ForwardPass {
         // cube (unit 7). Always re-set — a previous draw may have bound a different cube.
         // Skipped during probe capture, to avoid feedback.
         if (!this._view.capturing && this._view.scene &&
-            (shaderType === 'blinn_phong' || shaderType === 'blinn_phongSkinned' ||
-             shaderType === 'pbr' || shaderType === 'pbrSkinned' || shaderType.startsWith('custom:'))) {
+            (ENV_REFLECTING.has(shaderType) || shaderType.startsWith('custom:'))) {
             // Reflections are all the forward path takes from a probe; its lighting is the sky and ambient.
             // Without a probe or an environment map, the sky light's prefiltered sky — linear, like a probe's.
             const probe = this._view.scene.probeForPoint(node.worldPosition, true);
@@ -512,11 +596,11 @@ export class ForwardPass {
             envCube = cube ?? null;
         }
 
-        // Per-draw light probe LIGHTING, at the centre of the object's bounds (where Unity anchors a
-        // renderer's probe): the probes that hold that point, blended as the deferred pass blends them per
-        // pixel, in their share of the ambient and sky light. Zero share during a capture, which is never
-        // lit by probes (LightingPasses.lightingProbes). Custom materials and the forward terrain do not
-        // take it: the one has no slot for it, the other is one draw across the whole landscape.
+        // Per-draw light probe LIGHTING, at the centre of the object's bounds: the probes that hold that
+        // point, blended as the deferred pass blends them per pixel, in their share of the ambient and sky
+        // light. Zero share during a capture, which is never lit by probes (LightingPasses.lightingProbes).
+        // Custom materials and the forward terrain do not take it: the one has no slot for it, the other is
+        // one draw across the whole landscape.
         if (this._view.scene && PROBE_LIT_FORWARD.has(shaderType)) {
             const box = node.getBoundingBox();
             const centre = vec3.set(this._probeCentre, (box.min[0] + box.max[0]) * 0.5,
@@ -541,7 +625,18 @@ export class ForwardPass {
         state.depthStencil = this.forwardDepthWrite ? DEPTH_WRITE : DEPTH_TEST;
         state.blend = materialConfig.transparent === true ? DEFAULT_BLEND : undefined;
         state.envCube = envCube;
-        this._modelDraw.drawMaterials(pass, node, shaderType, reflection, isAnimatedModel, state);
+        // Back faces first (graphics/materialExtras.ts): a closed transparent mesh's far side, then its near
+        // side over it. `faces` is one half alone when the transparent plan puts a scene copy between them.
+        const backFirst = materialConfig.transparent === true && node.model.materials.some(drawsBackFacesFirst);
+        if (backFirst && faces !== 'front') {
+            state.faces = 'back';
+            this._modelDraw.drawMaterials(pass, node, shaderType, reflection, isAnimatedModel, state);
+        }
+        if (!backFirst || faces !== 'back') {
+            state.faces = backFirst ? 'front' : 'both';
+            this._modelDraw.drawMaterials(pass, node, shaderType, reflection, isAnimatedModel, state);
+        }
+        state.faces = 'both';
         state.envCube = null;
     }
 

@@ -9,7 +9,14 @@ node or an asset. It shows three panels over a live viewport, so a change can be
 | **Studio** | How Studio behaves for you | This machine, every project |
 | **Project** | What belongs to this game and travels with it | The project (exported in bundles) |
 
-Each panel has its own pages along its top. The page you were on is remembered while Studio is open.
+## Sections
+
+Each panel's settings come in sections (Engine's Renderer, Performance and Runtime; Project's General, Published
+game, NetSync and the rest), tabbed along the panel's top. The sections are docked inside their panel: drag a tab
+to stack it with others, put two side by side or one above the other, or Shift-drag it to float, and it stays
+within its panel, which keeps the arrangement on this machine. Tabs that do not fit the panel's width are listed
+under the arrow at the end of the strip. **View ▸ Reset Layout**, in Options mode, puts every panel's sections back in
+one row of tabs. The section you were on is remembered while Studio is open.
 
 ## Engine
 
@@ -55,7 +62,7 @@ The mix every sound plays through.
 
 | Option | Default | Does |
 |---|---|---|
-| **Master volume** | 100 % | The audio mixer's master bus. |
+| **Output volume** | 100 % | The game's volume after the mixer's master bus: a published game starts at it, and a game's own volume option changes it. |
 
 ## Studio
 
@@ -107,13 +114,23 @@ How fast the Studio camera responds, as multipliers on its normal speeds.
 
 - **Fly speed** — how fast it flies, pans and lifts (WASD/QE, right-drag).
 - **Look sensitivity** — how fast it turns with the mouse.
+- **Shift speed-up** — how much faster it flies, pans and zooms while Shift is held: 4× by default.
+- **Zoom to the cursor** — the wheel zooms toward whatever the pointer is over, easing there, by a share of the
+  distance to it, so a small thing close by is approached and never flown past. On by default. Off: each wheel
+  step moves the camera a fixed distance straight ahead (and the 2D view zooms in instant steps).
 
 **Gizmo snapping**
 
-The move, rotate and scale steps a gizmo drag snaps to while Ctrl is held.
+The move, rotate and scale steps a gizmo drag snaps to while Alt is held.
 
 - **Move step** / **Rotate step** / **Scale step** — in metres, degrees and scale units: 1 m, 15°
   and 0.1 by default.
+
+**Fine drag**
+
+How finely a gizmo moves while Ctrl is held, for small adjustments.
+
+- **Speed** — the share of the pointer's motion a Ctrl-held drag uses: 0.1× by default (ten times finer).
 
 **Play**
 
@@ -125,6 +142,25 @@ The game's hold on the mouse and keyboard in Play, in the viewport and in a Play
   holds every key, browser shortcuts such as Ctrl+W included, so this key alone lets the mouse go, and
   holding Esc leaves fullscreen. Outside fullscreen the browser keeps Ctrl+W, Ctrl+T and Ctrl+N, so
   Studio asks before the tab closes while a game plays.
+
+### Keyboard
+
+Studio's editing shortcuts, each of which can be changed: the gizmo keys (W, E, R, X, and V for vertex snap),
+selecting (Ctrl+A, Esc, Alt+← / Alt+→), the view (F, Home, H, Alt+H, Shift+H, and = / - / Alt+0 to zoom a 2D view),
+editing (Delete, Ctrl+D / C / X / V / G,
+Ctrl+Shift+C / V for transforms, End), the command palette (Ctrl+Shift+P), Tab between Scene mode and Tilemap or
+Landscape mode, and the tool keys of those two modes (Tilemap's digits and X / Y / Z; Landscape's Q / W / E and digits).
+
+- Click an action's keys, then press the new ones; Esc cancels. Ctrl stands for Cmd on a Mac, and a letter is the
+  same key on any keyboard layout.
+- **Clear** leaves an action without keys; **Default** puts its own back; **Reset all shortcuts** puts every one back.
+- Two actions on the same keys are marked: only one of them gets the key. A Tilemap or Landscape key is read only in
+  its mode, so it can share keys with an action outside it (Landscape's W is Paint there and the Move gizmo
+  elsewhere); it is marked only when it shares them with another key of the same mode.
+
+Save, Undo and Redo, F1, the debugger's keys, the camera bookmarks' digits and the brush size keys ([ and ]) stay as
+they are. Help ▸ Keyboard
+Shortcuts lists the defaults.
 
 ### Interface
 
@@ -157,6 +193,12 @@ The project's name and main scene, and how its saves are kept.
   turning this on (or **Replace**) makes this project the startup one in its place. It belongs to this browser or
   this desktop app, not to the project, so a bundle or a copy of the folder does not carry it. A reload, and
   Restart to install an update, still reopen the project you were in.
+- **Cleo Creator** — **Receives Cleo Creator assets**: what is saved in [Cleo Creator](../creator/index.md#studio-projects)
+  arrives in this project's `/Creator` folder and follows every change made there. Off, nothing new arrives and
+  the Creator assets the project has stay as they are, frozen (still read-only); switching it off when the project
+  holds some asks first, and switching it back on brings them up to date. New projects start off. The same switch
+  as the Creator's **Settings ▸ Studio projects**; like **Open at startup** it belongs to this browser or desktop
+  app, not to the project.
 
 **Saves**
 
@@ -169,12 +211,28 @@ game must agree on these, or a player's saves would vanish with an update.
   (`%APPDATA%` on Windows), the storage namespace on the web. Empty = the title, or the project name.
   Set it before the first release and keep it: renaming it loses the saves players already have.
 
+**2D**
+
+How the project's 2D art is made. New tilesets, sprites, Camera 2D nodes and tilemaps start from these, and
+the 2D view zooms and snaps by them (see [Tilemaps and 2D](tilemap-2d.md)).
+
+- **Pixels per unit** — how many art pixels fit in one world unit: a new tileset's and a new Camera 2D's
+  pixels per unit, the size the 2D view's **1:1** zoom shows art at, and the step of its pixel snap. A scene
+  with a Camera 2D uses that camera's value instead. 16 by default.
+- **Pixel art** — images become tilesets unfiltered and without mipmaps, so pixels stay crisp, and the 2D
+  view's wheel zooms by whole-pixel steps (1:1, 2:1, 3:1 ...). Off: smooth filtering and a smooth zoom. On by
+  default.
+- **Sprite order** — how a new tilemap orders the sprites among its tiles: **Side view** (a platformer:
+  sprites draw over the tiles they stand on) or **Top-down (by Y)** (sprites lower on the screen draw in
+  front).
+
 ### Published game
 
 Everything a publish (Project ▸ Publish: web, desktop or desktop installer) makes the game from that is not
 its content: the scene it starts in and the scenes it carries, what it runs on, and how it presents itself.
 **Reset publish options** sets the page back to its defaults (the start scene and the physics backend are
-the project's own settings and stay).
+the project's own settings and stay). Every publish opens this page in the publish window first, with its settings
+checked (see [Checking the settings](publishing.md#checking-the-settings)).
 
 **Start**
 
@@ -184,6 +242,11 @@ Where the game starts, and which of the project's scenes it carries.
 - **Scenes** — the scenes the published game carries, one switch each. A new scene ships until it is switched
   off; the start scene always ships. A scene left out takes the textures, sounds and lighting bakes only it
   used with it, so the game is smaller, and a script's `Game.loadScene` does not find it.
+- **Autoloads** — templates the game makes once, when it starts (in Play too), and carries alive into every scene
+  it loads after: a music director, an inventory, a quest log, a pause menu. They are made in the order listed (the up
+  arrow moves one earlier), keep their state, timers and input across `Game.loadScene`, and a script reaches one with
+  `Game.autoload('Its template')` (see [Autoloads](../scripting/scene-and-game.md#autoloads)). Keep them to logic and
+  UI: physics belongs to each scene, so a collider in one does not carry over.
 
 **Rendering and physics**
 
@@ -254,6 +317,16 @@ screen with made-up progress, then the cards; **Reset splash** goes back to Cleo
 - **Startup script** — a script run as the game starts, before anything has loaded: it can restyle the
   screens, put up its own, and choose the cards. A script that fails is reported and skipped.
 
+### Credits
+
+Every asset the project downloaded from an [asset source](asset-sources.md) (Poly Haven, Sketchfab): its name, linked
+to its page, who made it and its license. A tick marks the ones the published game ships, read from the scenes it
+ships and every template; the others are dimmed. A warning triangle marks a license that limits the game (not for
+commercial use, no changed versions, editorial only), with the limits in its tooltip.
+
+The copy button at the right of the title puts the credits the game carries on the clipboard: the text a publish
+writes into [CREDITS.txt](publishing.md#credits).
+
 ### NetSync
 
 Online play: the game runs on a dedicated host its players join (see [NetSync](../design/netsync.md)).
@@ -279,6 +352,82 @@ The host reads these from the published game; its own flags and environment vari
 
 The action map editor; see [Input](input.md). While this page is open the viewport previews the
 on-screen touch controls.
+
+### Audio
+
+The place's reverb where no reverb zone reaches the listener, and how the 3D voices are spent. Kept with the mixer in
+`ProjectSettings/audio.json`.
+
+**Environment**
+
+The reverb of the place the listener is in when no reverb zone says otherwise.
+
+- **Place** — the reverb everywhere no [reverb zone](audio.md#reverb-zones) reaches: a preset, **Custom**, or
+  **None** (the default).
+- **Decay**, **Pre-delay**, **Damping**, **Level** — the place's own reverb, for **Custom** (see Reverb zones).
+
+**Captions**
+
+How captions start for a new player; each player's own choice (on or off, sound captions, size, background) is kept in
+their save storage. See [Dialogue and captions](dialogue.md#captions).
+
+- **Captions** — shown at all. Off by default.
+- **Sound captions** — sounds too ("[door creaks]"), not only what is said.
+- **Size** — small, medium or large.
+- **Background** — how opaque the band behind the text is.
+- **Speaker names** — each line starts with who says it.
+- **Max lines** — the most on screen at once, dialogue first.
+
+**Surfaces**
+
+- **Default surface** — the [surface](surfaces.md) wherever nothing else says what the ground or a thing is made
+  of: what a footstep or a hit sounds like by default. None by default.
+
+**Spatial voices**
+
+How much of the frame the 3D sounds may spend.
+
+- **HRTF voices** — how many of the nearest spatial voices are placed with HRTF (above, behind, below); the rest pan
+  left and right only, which costs far less and is hard to tell apart in the distance. 24 by default.
+- **Occlusion rays** — how many rays a frame may cast to test which sounds are behind walls, shared by every
+  occluding emitter. 8 by default; 0 turns occlusion off.
+
+### UI theme
+
+The project's styles for its game UI: a style is a look a UI element points at with its **Style** row, so
+a button styled once looks the same everywhere, and changing the style changes them all.
+
+- **Styles**: each has a name, a style it **builds on** (its values first, this one's over them), the values
+  it sets (tick a value to set it), and the same for each **state**: **Hover**, **Pressed**, **Focused**,
+  **Disabled**. **Transition** blends a change of state over that many seconds; **Hover sound** and
+  **Press sound** play a sound sample as the pointer reaches it and as it is pressed, in the game.
+- **Tokens**: named colours and sizes a style's values can use instead of their own: change the token
+  and every style using it follows.
+- A Text takes its colour from a style's **Text color**, as a button's label does; **Color** is a panel's or a
+  button's fill.
+- **Fonts**: font files (`.ttf`, `.otf`, `.woff`, `.woff2`) imported into the project and loaded by the
+  game, by the family a style or a Text names.
+
+The theme is part of the project's settings and is published with the game.
+
+### Text
+
+The game's text in every language it speaks: its **string tables**. A Text with a **Text key** shows that key's text in
+the player's language (see [UI → Text](ui.md#text)); a script asks with `UI.translate(key)`.
+
+- **Languages**: the languages the game has text in, as tags (`en`, `fr`, `pt-BR`). The first is the default; the
+  star makes another the default. **Right to left** marks a language written that way, whose text runs right to
+  left. A published game starts in the language closest to the player's own; a script changes it with `UI.locale`.
+- **Strings**: each key's text in every language. `{name}` in a text is filled by the script that asks for it
+  (`UI.translate('greeting', { name })`). Keys ending `.one`, `.few`, `.other`... are a key's plural forms, chosen
+  for `count` the language's way. A language left empty shows the default's. Keys named `input.key.ShiftLeft`,
+  `input.mouse.left`, `input.gamepad.a`... name a key or a button in each language: key caps and Key Captures show
+  that name ("Mayús izq."), and the key's own ("Left Shift") where a language has none.
+- **Export** / **Import**: the strings as a CSV, a `key` column and one per language, for a translator; importing
+  one adds its languages and fills each key's cells (an empty cell keeps what was there).
+
+UI mode's bar shows the UI in any of these languages, or in **Pseudo**, to test a layout against longer text. The
+strings are part of the project's settings and are published with the game.
 
 ### Layers
 

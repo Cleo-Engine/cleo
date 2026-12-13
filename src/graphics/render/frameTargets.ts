@@ -1,4 +1,4 @@
-import type { Framebuffer } from '../framebuffer';
+import { Framebuffer } from '../framebuffer';
 
 /**
  * The render targets more than one renderer subsystem reads or writes: the HDR scene buffer and its
@@ -16,11 +16,19 @@ export class FrameTargets {
     // sample full opaque depth without a read/write feedback on the bound scene.
     public sceneDepth!: Framebuffer;
     /**
-     * The opaque scene's COLOUR, copied just before the transparent queue — what a transparent custom
-     * material refracts (`u_sceneColor`). Allocated on first use and copied only on frames where a
-     * visible transparent material reads it; see `ForwardPass._snapshotSceneColor`.
+     * The scene's COLOUR, copied for what refracts it (`u_sceneColor`): the transparents that refract
+     * (Refraction, a custom material that reads it), copied where the transparent plan says
+     * (`ForwardPass._snapshotSceneColor`), and water. Allocated on first use, by `refractionTarget`. It has
+     * a mip chain, built only for a reader that blurs.
      */
     public refraction: Framebuffer | null = null;
+
+    /** `refraction`, allocated and sized to `width` x `height`. */
+    public refractionTarget(width: number, height: number): Framebuffer {
+        const fbo = this.refraction ??= new Framebuffer({ colorTextureOptions: { mipMap: true, precision: 'high' }, depth: false });
+        if (fbo.width !== width || fbo.height !== height) fbo.create(width, height);
+        return fbo;
+    }
     /** The deferred G-buffer: three float colour attachments plus depth. */
     public gBuffer!: Framebuffer;
     // Full-res per-pixel velocity. RAW motion: TAA reads the same buffer as motion blur and needs the

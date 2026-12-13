@@ -19,6 +19,7 @@ import { folderModules } from '../editorModules.mjs'
 import { reflectScripts } from '../syncScripts.mjs'
 import { normalizeForEditor } from '../editorNormalize.mjs'
 import { check } from '../../examples/data.mjs'
+import { copySpecs } from './copies'
 
 export interface ProjectSpecOptions {
   /** The example folder (default: the one whose tests run). */
@@ -74,4 +75,6 @@ export function projectSpecs(options: ProjectSpecOptions = {}): void {
       }, 300_000) // every file and blob read, then written again, in this process: minutes for a big example under load
     })
   })
+
+  copySpecs(dir)
 }

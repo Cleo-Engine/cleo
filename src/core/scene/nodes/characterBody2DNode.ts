@@ -14,6 +14,8 @@ import type { Body2DSim } from "../../../physics2d/body2d";
 import type { ControllerNode } from "./controllerNode";
 import { readDriveWithoutController } from "./controlLegacy";
 import { Node } from "./node";
+import { applyPreset } from "../../presets";
+import { CHARACTER_BODY_2D_PRESETS, type CharacterBody2DPreset } from "./presets2D";
 
 /**
  * A 2D character's body, the 2D twin of a Character: a box standing on its feet at the node's position,
@@ -218,6 +220,11 @@ export class CharacterBody2DNode extends Node {
             min: vec3.fromValues(p[0] - this.size[0] / 2, p[1], p[2] - 0.05),
             max: vec3.fromValues(p[0] + this.size[0] / 2, p[1] + this.size[1], p[2] + 0.05),
         };
+    }
+
+    /** Applies a preset by id (see CHARACTER_BODY_2D_PRESETS) or a preset object. Returns false for an unknown id. */
+    public applyPreset(idOrPreset: string | CharacterBody2DPreset): boolean {
+        return applyPreset(this, CHARACTER_BODY_2D_PRESETS, idOrPreset);
     }
 
     protected _serializePayload(): any {

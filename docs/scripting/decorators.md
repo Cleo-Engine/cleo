@@ -26,13 +26,19 @@ the member below first, each with its documentation. Picking one writes its argu
 offers the input map's actions inside `@onAction('…')`, and adds it to the `cleo/decorators` import. Hovering
 a decorator shows its documentation, and inside its parentheses Studio shows what each argument means.
 
-## Finding nodes: `@child` and `@find`
+## Finding nodes: `@child`, `@find` and `@node`
 
 | Decorator | Fills the field with |
 |---|---|
 | `@child('Name')` | The nearest node called `Name` **under** this one. Breadth-first, so a direct child beats a deeper one of the same name. |
 | `@child('Bar/Fill')` | A path: the nearest `Bar` under this node, then the nearest `Fill` under that. |
 | `@find('Name')` | The node called `Name` anywhere in the scene (`findNode`). |
+| `@node('../Gate/Lamp')` | The node an exact path leads to from this one (`getNode`): `..` is the parent, `Torch#1` the second child named Torch. |
+| `@child('Lamp', LightNode)` | With a node class as the second argument, of any of the three: only a node of that class is taken (`@child` and `@find` skip a `Lamp` that is not a light and go on looking), and the field must be typed with it. |
+
+`@node` is what the Script editor writes when you **drag** a node from the Scene panel into a script:
+the field, typed with the node's class, after the class's other fields, and `this.<field>` where you
+dropped it ([The script editor](../studio/scripting-workflow.md#the-script-editor)).
 
 The field is filled **before `onConstruct`**, and once more before `onStart` while it is still empty —
 so a node spawned by another script's `onConstruct` is found too. By `onStart` (and `onSpawn`, and
@@ -41,10 +47,19 @@ so a node spawned by another script's `onConstruct` is found too. By `onStart` (
 - A field that already holds a node is left alone: a value you assigned, or one a save restored.
 - A node that is not there leaves the field empty and logs one warning naming the field. Declare it
   `muzzle?: Node` when its absence is fine, and the warning is not raised.
+- With a class, a node that has the name but is of another class leaves the field empty too, and the
+  warning says what it found: `found 'Lamp', a ModelNode, not a LightNode`.
 - These fields are not inspector values: the Behaviors panel shows them as `Finds: muzzle → Muzzle`.
 
-Use plain fields for state you compute, and `@child` / `@find` only for a **literal name**. A name that
+Use plain fields for state you compute, and `@child` / `@find` / `@node` only for a **literal name**. A name that
 comes from a field (`this.findNode(this.targetName)`), or a lookup repeated every call, stays code.
+
+## Showing a field in the UI: `@bind`
+
+`@bind(path, property?, format?)` writes the field's value into a property of the node `path` leads to (as `@node`
+takes it) whenever the field is set to a different value, and once as the node spawns: `@bind('HUD/Score', 'text',
+'Score: {}') score = 0`. The property is `text` unless named (`value`, `visible`, `label`...). See
+[UI → Binding](ui.md#binding-to-a-scripts-fields).
 
 ## Input: `@onAction`
 
@@ -61,8 +76,10 @@ a tap, once held long enough for a hold) or `'changed'` (every change).
 It works exactly like `onAction`, which a script may still have as well:
 
 - the call comes just before that frame's `onUpdate`;
-- **nothing is delivered while the game is paused** — a menu that must react while paused polls
-  `Input.started(…)` from `scene.addLateUpdate`, as the example menus do;
+- **while the game is paused** it is delivered only to a node whose process mode runs then
+  (`processMode = 'always'` or `'whenPaused'`; see [Lifecycle → Process mode](lifecycle.md#process-mode-what-runs-while-paused)),
+  which is how a pause menu hears its keys. A late update (`scene.addLateUpdate`) polling
+  `Input.started(…)` also works, and is what the older example menus do;
 - a throw (or a rejected promise) is logged and the frame carries on.
 
 The name is checked against the project's input map: `@onAction('Jupm')` is an error in the script
@@ -86,7 +103,10 @@ while the game is paused. They need no timer of your own: no `heldSeconds` copy 
 @onEvent('PlayerDied') died(info) { … }        // GameEvents.emit('PlayerDied', info) anywhere
 @eventListener('Shot') shot(result) { … }      // a 'Shot' dispatched at this node or beneath it
 @eventDispatch('Shot') fire() { return hit }   // each call sends 'Shot' with what it returned
-@onClipEvent('footstep') step(info) { … }      // a marker on a clip this character's animator plays
+@eventListener('animation:footstep') step(i) { … } // a marker on a clip this character's animator plays
+@onEvent('music:Bar') pulse(info) { … }        // each bar of the music playing (sections, beats, event tracks too)
+@onEvent('dialogue:Line') said(info) { … }     // each line said (a dialogue's start, end and line events too)
+@onEvent('lights:*') light(info) { … }         // every event on the lights channel
 @observable hp = 100                           // setting it sends 'hpChanged' (value, previous)
 @animTrigger('Jump') jump() { … }              // each call fires the animator's Jump trigger
 @animAction('Wave') wave() { … }               // each call plays the Wave one-shot
@@ -97,8 +117,10 @@ while the game is paused. They need no timer of your own: no `heldSeconds` copy 
 `@onEvent` hears an event sent anywhere on its channel. `@eventListener` hears only what is dispatched
 at its node or bubbles up from beneath it, so a character's script hears its own gun and animator and no
 one else's. Both take options: `once`, `priority`, `where` (fields the first argument must have) and a
-channel (`'combat:Hit'`). [Events](events.md) explains channels, how an event travels through the tree,
-and sync, async and deferred delivery.
+channel (`'combat:Hit'`). Both take a whole channel (`'lights:*'`) or a list of names too. The Music
+and Dialogue nodes and the animators fire on their own channels, so the same two hear them.
+[Events](events.md) explains channels, how an event travels through the tree, and sync, async and
+deferred delivery.
 
 `GameEvents` is the game channel in its original one-payload form: `GameEvents.emit(name, payload)`,
 `GameEvents.on(name, fn)` (returns the function that stops listening) and `GameEvents.off(name, fn)`.

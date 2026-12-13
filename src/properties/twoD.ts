@@ -6,6 +6,8 @@ import { Camera2DNode } from '../core/scene/nodes/camera2DNode';
 import { CameraNode } from '../core/scene/nodes/cameraNode';
 import { Room2DNode } from '../core/scene/nodes/room2DNode';
 import { ParallaxLayerNode } from '../core/scene/nodes/parallaxLayerNode';
+import { Choice } from '../core/properties/types';
+import { TRANSITION_EASINGS } from '../core/math';
 import { declareProperties } from './declare';
 
 const DOCS = 'studio/tilemap-2d';
@@ -27,10 +29,17 @@ declareProperties(Camera2DNode, 'Camera 2D', [
     ] },
 ], { docs: DOCS, replaces: [CameraNode] });
 
-declareProperties(Room2DNode, 'Room', [
+declareProperties<Room2DNode>(Room2DNode, 'Room', [
     { title: '', props: [
         { key: 'size', type: Vec2, min: 0, step: 1 },
-        { key: 'zone', type: String },
+        { key: 'zone', type: String, divider: true },
+        // The camera's zoom while the followed node is in the room, and how it gets there.
+        { key: 'cameraZoomEnabled', label: 'Set camera zoom', type: Boolean },
+        { key: 'cameraZoom', label: 'Camera zoom', type: Number, min: 0.05, step: 0.25, when: n => n.cameraZoomEnabled },
+        { key: 'cameraZoomEasing', label: 'Zoom change', when: n => n.cameraZoomEnabled,
+          type: Choice([...TRANSITION_EASINGS], ['Instant', 'Linear', 'Ease in', 'Ease out', 'Ease in and out']) },
+        { key: 'cameraZoomSeconds', label: 'Zoom time', type: Number, min: 0, step: 0.05, unit: 's',
+          when: n => n.cameraZoomEnabled && n.cameraZoomEasing !== 'instant' },
     ] },
 ], { docs: DOCS });
 

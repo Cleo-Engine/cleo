@@ -13,10 +13,14 @@
  * (`'Gameplay/Jump'`). An unknown name reads as idle rather than throwing.
  */
 
-import { InputSystem } from "./inputSystem";
+import { InputSystem, bindingFamily as bindingFamilyOf } from "./inputSystem";
 import type { ActionListener, Unsubscribe } from "./inputSystem";
 import type { ActionState } from "./actionMap";
-import type { DeviceKind } from "./inputSources";
+import type { BindingSlot } from "./inputSystem";
+import type { InputPress } from "./resolveActions";
+import type { BindingSource, DeviceKind } from "./inputSources";
+import { sourceLabel } from "./inputSources";
+import { featureFactory } from "../core/features/registry";
 import { mouse } from "./mouseApi";
 import { hasTouchScreen } from "./deviceSampler";
 
@@ -55,6 +59,16 @@ export const Input = {
     /** Seconds the action has been held, or 0. Reset on release. */
     heldSeconds(action: string): number {
         return InputSystem.instance.heldSeconds(action);
+    },
+
+    /**
+     * The action's presses (`down: true`) and releases this frame, each with the `time` the device reported it
+     * (ms on the `performance.now()` clock), in time order. Empty on most frames; several when the player is quick
+     * or two of its keys go down together. Judge timing by these rather than by the frame: a frame is 16 ms or
+     * more, a press's own time is exact. Only keys, mouse buttons, pad buttons and on-screen buttons report them.
+     */
+    presses(action: string): readonly InputPress[] {
+        return InputSystem.instance.presses(action);
     },
 
     /** `idle` | `started` | `performed` | `canceled`. The same value a node's `onAction` receives. */
@@ -116,9 +130,13 @@ export const Input = {
         InputSystem.instance.requestPointerLock();
     },
 
-    /** Give the cursor back. */
+    /**
+     * Give the cursor back, and keep it: until the game calls {@link captureMouse}, resumes from a pause or
+     * enables a map again, a click on the game does not take it back. That is what a menu wants — a click on
+     * its backdrop must not hide the cursor under it.
+     */
     releaseMouse(): void {
-        InputSystem.instance.releasePointerLock();
+        InputSystem.instance.holdCursorFree();
     },
 
     get isMouseCaptured(): boolean {
@@ -141,8 +159,55 @@ export const Input = {
      */
     mouse,
 
-    /** The authored input map — action names, bindings, on-screen controls. Read-only at runtime. */
+    /** The input map in force — action names, bindings, on-screen controls. Change a binding with `rebind`. */
     get map() {
         return InputSystem.instance.map;
+    },
+
+    /**
+     * The source bound to `action` (one composite `part`, one `device` family, the `slot`-th): what a controls menu
+     * shows. Null when nothing is bound there.
+     */
+    binding(action: string, which?: BindingSlot): BindingSource | null {
+        return InputSystem.instance.bindingFor(action, which);
+    },
+
+    /**
+     * How the binding `binding()` finds reads, `Space` or `A`, in the player's language when the game's strings name
+     * it (`input.key.Space`); empty when nothing is bound there.
+     */
+    bindingLabel(action: string, which?: BindingSlot): string {
+        const source = InputSystem.instance.bindingFor(action, which);
+        if (!source) return '';
+        // The game's strings are the Game UI feature's: asked of it, so the runtime engine does not carry it.
+        const named = featureFactory<(source: BindingSource) => string>('inputLabel');
+        return named ? named(source) : sourceLabel(source);
+    },
+
+    /**
+     * Bind `source` to `action` in place of its binding of the same device family (or the one `which` picks):
+     * a controls menu's rebind. A UI Key Capture does this for the player. Lasts until `resetBindings()` or the next
+     * play session; save `Input.map` to keep it. False when there is no such action.
+     */
+    rebind(action: string, source: BindingSource, which?: BindingSlot): boolean {
+        return InputSystem.instance.rebind(action, source, which);
+    },
+
+    /** Undo every rebind: the map as authored. */
+    resetBindings(): void {
+        InputSystem.instance.resetBindings();
+    },
+
+    /**
+     * Wait for the next key, button or stick the player presses and resolve with it (null if `cancelCapture` came
+     * first). No action fires meanwhile, so the key pressed to rebind Jump does not also jump.
+     */
+    captureNext(device?: 'keyboard' | 'gamepad'): Promise<BindingSource | null> {
+        return InputSystem.instance.beginRebind(device ? (s => bindingFamilyOf(s) === device) : (s => bindingFamilyOf(s) !== 'other'));
+    },
+
+    /** Stop a `captureNext` waiting: it resolves with null. */
+    cancelCapture(): void {
+        InputSystem.instance.cancelRebind();
     },
 } as const;

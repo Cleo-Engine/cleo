@@ -8,9 +8,13 @@ import {
 import { dockComponents, PanelTab } from './panels';
 import { PANEL_TITLES, panelTitle } from './panelTitles';
 import { EditorMode, useCleoEngine } from '../EngineContext';
+import { CustomMaterial, type ModelNode } from 'cleo';
+import { useSelectedNode } from '../nodeInspector/useSelectedNode';
 import { LS_KEYS, lsKey } from '../../utils/lsScope';
 import { cleoDockTheme as cleoTheme, lockAnchorPanel } from '@cleo/app-kit/layout/DockShell';
 import { attachDockMotion } from '@cleo/app-kit/layout/dockMotion';
+import { DockGuides } from '@cleo/app-kit/layout/DockGuides';
+import { resetOptionsDocks } from '@cleo/app-kit/layout/OptionsDock';
 import { setOptionsPage } from '@cleo/app-kit/ui/OptionsShell';
 import { useEditorPrefs } from '../options/editorPrefs';
 import { scriptDebugger } from '../scriptDebugger/debugSession';
@@ -22,6 +26,7 @@ import {
   ADDON_DOCK_ANCHOR, ADDON_PANEL_COMPONENT, addonPanelPlan, isAddonPanelId, parseAddonPanelId, wantedAddonPanels,
   type WantedAddonPanel,
 } from './addonPanels';
+import { moveSavesInLayouts } from './layoutMigrations';
 
 // Per-project. Both live keys resolve through lsScope, so deleting a project takes them with it.
 const dockLayoutKey = () => lsKey(LS_KEYS.dockLayout);
@@ -68,10 +73,42 @@ const OLD_DOCK_LAYOUT_KEYS = [
 // tree stored at 27 has nowhere for it.
 // 29: the rig mode gained a Reactions tab (how the skeleton reacts when hit, pushed or falling); a tree stored at
 // 28 has nowhere for it.
+// 30: the Mixer (the project's buses) joined the bottom strip; a tree stored at 29 has nowhere for it.
+// 31: the Script mode keeps the Scene panel, whose nodes drag into the code. Nothing else changed, so a store
+// at 30 is still read; only its Script tree is dropped (as 23 did for Options), rebuilding that one mode.
+// 32: Tilemap mode took Landscape mode's arrangement: Tilemap Tools (the tools, with the palette in it) tabbed with
+// Properties and Tilemap Layers in the group under it, where the Tiles and Layers tabs were. A tree stored at 31 names
+// a panel that no longer exists, in every mode (each tree holds every panel the mode shows), so all are dropped.
+// 33: Tilemap Layers became the tab next to Tilemap Tools rather than the group under it, so the palette has the
+// rail's whole height. Nothing else changed, so a store at 32 is still read; only its Tilemap tree is dropped (as 23
+// did for Options), rebuilding that one mode.
+// 34: Landscape mode took Tilemap mode's arrangement (Landscape Layers the tab next to Landscape Tools; the toolbar
+// over the view names the slot being painted), and Saves left the bottom strip for the tab after the Add palettes. A
+// store at 32 or 33 is still read: its Landscape tree is dropped, and every other tree has its Saves tab moved
+// (layoutMigrations.ts), so an arrangement the user made is kept.
+// 35: Script mode opens with a narrower Scene panel (sizeScriptScene), so the code has the width. Nothing else
+// changed, so a store at 32, 33 or 34 is still read; only its Script tree is dropped (as 23 did for Options),
+// rebuilding that one mode at the new size.
+// 36: the music tab's Transitions moved out of the Music card list into a tab of its own beside Music. Nothing else
+// changed, so a store at 32 to 35 is still read; only its Music tree is dropped (as 23 did for Options), rebuilding that
+// one mode with the new tab.
+// 37: a model tab keeps the Scene panel, as its Parts tree (the model's meshes and material sub-meshes). Nothing else
+// changed, so a store at 32 to 36 is still read; only its Model tree is dropped (as 23 did for Options), rebuilding that
+// one mode with the panel.
+// 38: the Character Animation workspace overhaul. The Animator's graph left the viewport for a panel of its own beside
+// it (animGraph), the blend space's plot left the bottom strip for the same place, the clip library (animClips) moved
+// to the left rail of the Clips, Animator and Blend Space parts with the Animator's Parameters above it, and the bone
+// tree left every part but Skeleton. A store at 32 to 37 is still read; only its Animator, Clips and Blend Space trees
+// are dropped (as 23 did for Options), rebuilding those modes. The Overview (animOverview) is a new mode: no tree yet.
+// 39: Material mode's Shader Graph (shaderGraph), a custom shader's nodes, under the preview in the viewport's column.
+// A store at 32 to 38 is still read; only its Material tree is dropped (as 23 did for Options), rebuilding that mode
+// with the panel.
+// 40: the Shader Graph moved beside the preview (preview, graph and Material 1 : 3 : 1, the bottom strip under the
+// first two). A store at 32 to 39 is still read; only its Material tree is dropped again.
 // Addon dock tabs (layout/addonPanels.ts) do NOT move it: they are added and closed at runtime, the way the
 // Debugger is (syncAddonPanels), and every one of them is the one `addonPanel` component, so a stored tree
 // holding one still resolves whether or not its addon is on.
-const LAYOUT_VERSION = 29;
+const LAYOUT_VERSION = 40;
 
 /**
  * One saved arrangement per editor mode. There is deliberately no key for play: play is a restriction
@@ -84,7 +121,7 @@ type LayoutStore = { version: typeof LAYOUT_VERSION; layouts: Partial<Record<Edi
  * survives a restricted mode's discarded arrangement, the buildDefaultLayout fallback, and a reload.
  */
 const bottomTabKey = () => lsKey(LS_KEYS.dockBottomTab);
-const BOTTOM_PANELS = ['logger', 'assets', 'sequencer', 'debugger', 'saves'] as const;
+const BOTTOM_PANELS = ['logger', 'assets', 'sequencer', 'debugger', 'mixer'] as const;
 /** A bottom tab: one of Studio's, or an addon's dock tab (`addon:<addon>:<panel>`) wherever it sits. */
 type BottomPanel = (typeof BOTTOM_PANELS)[number] | `addon:${string}`;
 
@@ -113,8 +150,25 @@ function activeBottomTab(dock: DockviewApi): BottomPanel | null {
   return null;
 }
 
-/** State-machine panels. Present in every layout, shown only in that mode — see hiddenPanelIds. */
-const STATE_MACHINE_PANELS = ['animClips', 'animVariables', 'animStateMachine'] as const;
+/**
+ * The Animator's panels: its Parameters on the left rail, its Properties (what the graph has selected) on the right,
+ * and the graph itself beside the viewport, so the character plays while the graph is edited. Present in every
+ * layout, shown only in that mode — see hiddenPanelIds.
+ */
+const STATE_MACHINE_PANELS = ['animVariables', 'animStateMachine', 'animGraph'] as const;
+
+/**
+ * The clip library (every clip the skeleton owns): the left rail of the Clips, Animator and Blend Space parts, in a
+ * group of its own under the Animator's Parameters. A clip dragged from it onto the graph or the plot is placed there.
+ */
+const CLIP_LIBRARY_PANEL = 'animClips';
+const CLIP_LIBRARY_MODES: readonly EditorMode[] = ['stateMachine', 'animation', 'animationField'];
+
+/**
+ * The Character Animation workspace's Overview (the rig tab's other view, `animOverview`): what the character has,
+ * what it still needs, and the way into each part. The left rail, the character playing beside it.
+ */
+const ANIM_OVERVIEW_PANELS = ['animOverview'] as const;
 
 /**
  * Clip Player panels: the clip inspector on the right rail, and the timeline (transport + Events track)
@@ -124,8 +178,8 @@ const STATE_MACHINE_PANELS = ['animClips', 'animVariables', 'animStateMachine'] 
 const CLIP_PANELS = ['clipInspector', 'clipTimeline'] as const;
 
 /**
- * Animation-field panels: the settings sidebar on the right rail, and the blend-space plot down in the
- * bottom strip with Logger and Assets. Same visibility arrangement as STATE_MACHINE_PANELS.
+ * Animation-field panels: the settings sidebar on the right rail, and the blend-space plot beside the viewport (its
+ * work surface, as the graph is the Animator's). Same visibility arrangement as STATE_MACHINE_PANELS.
  */
 const ANIMATION_FIELD_PANELS = ['animField', 'animFieldPlot'] as const;
 
@@ -135,10 +189,10 @@ const ANIMATION_FIELD_PANELS = ['animField', 'animFieldPlot'] as const;
  */
 const PARTICLE_PANELS = ['particleTransport'] as const;
 
-/** Tilemap-editor panels: the tile palette and the layer stack. Shown only in tilemap mode. */
-const TILEMAP_PANELS = ['tilePalette', 'tilemapLayers'] as const;
+/** Tilemap-mode panels: the tools (and the palette) and the layer stack, tabbed side by side. Shown only there. */
+const TILEMAP_PANELS = ['tilemapTools', 'tilemapLayers'] as const;
 
-/** Landscape-mode panels: the brush and its tools, and the base + paint layer stack. Shown only there. */
+/** Landscape-mode panels: the brush and its tools, and the layer stack, tabbed side by side. Shown only there. */
 const LANDSCAPE_PANELS = ['landscapeTools', 'landscapeLayers'] as const;
 
 /**
@@ -148,8 +202,32 @@ const LANDSCAPE_PANELS = ['landscapeTools', 'landscapeLayers'] as const;
  */
 const RIG_PANELS = ['rigFootPlacement', 'rigRagdoll', 'rigReactions', 'rigBoneMasks'] as const;
 
+/** The Skeleton part's tab that edits each thing a FOCUS_RIG_ASSET asks for (an asset double-clicked, a setup row). */
+const RIG_FOCUS_TAB: Record<string, string> = {
+  boneMask: 'rigBoneMasks', boneMasks: 'rigBoneMasks', pose: 'properties', poses: 'properties', ragdoll: 'rigRagdoll',
+  reactions: 'rigReactions', footPlacement: 'rigFootPlacement', sockets: 'properties', retarget: 'properties',
+};
+
+/**
+ * Music-mode panels: the moves between sections (Transitions), the tab beside Music (Properties), so its rules keep the
+ * rail's height while the music's cards are open. Shown only in music mode.
+ */
+const MUSIC_PANELS = ['musicTransitions'] as const;
+
+/**
+ * Material-mode panels: the Shader Graph, a custom material's shader as nodes, kept in step with its code in
+ * Properties. A work surface, so it sits beside the preview, over the bottom strip. Shown only in material mode.
+ */
+const MATERIAL_PANELS = ['shaderGraph'] as const;
+
 /** The two Add palettes, stacked as tabs above the Scene tree. Ordinary chrome, shown wherever the tree is. */
 const ADD_PANELS = ['sceneAdd', 'uiAdd'] as const;
+
+/**
+ * The project's Play saves, the tab after the Add palettes: a mode with neither palette (an asset tab, a script, a
+ * model) hides it too, so their group never stands alone with Saves in it.
+ */
+const SAVES_PANEL = 'saves';
 
 /**
  * Options-mode panels: engine (renderer, performance, runtime), editor (preferences) and project (general,
@@ -165,9 +243,9 @@ const SEQUENCER_PANELS = ['sequencer'] as const;
 
 
 const CHROME_PANELS = [
-  'scene', 'properties', 'scripts', 'logger', 'assets', 'debugger', 'saves',
-  ...STATE_MACHINE_PANELS, ...ANIMATION_FIELD_PANELS, ...CLIP_PANELS, ...PARTICLE_PANELS, ...TILEMAP_PANELS, ...LANDSCAPE_PANELS,
-  ...RIG_PANELS, ...ADD_PANELS, ...SEQUENCER_PANELS,
+  'scene', 'properties', 'scripts', 'logger', 'assets', 'debugger', 'saves', 'mixer',
+  ...STATE_MACHINE_PANELS, CLIP_LIBRARY_PANEL, ...ANIM_OVERVIEW_PANELS, ...ANIMATION_FIELD_PANELS, ...CLIP_PANELS, ...PARTICLE_PANELS, ...TILEMAP_PANELS, ...LANDSCAPE_PANELS,
+  ...RIG_PANELS, ...MUSIC_PANELS, ...MATERIAL_PANELS, ...ADD_PANELS, ...SEQUENCER_PANELS,
 ] as const;
 
 
@@ -198,6 +276,12 @@ function buildDefaultLayout(api: DockviewApi) {
     id: 'uiAdd', component: 'uiAdd', title: PANEL_TITLES['uiAdd'],
     position: { referencePanel: 'sceneAdd', direction: 'within' },
   });
+  // The project's Play saves (what a game saved while it played, to inspect, export or play from), the tab after the
+  // palettes: up beside the tree in Scene mode, where a scene is played from.
+  api.addPanel({
+    id: SAVES_PANEL, component: 'saves', title: PANEL_TITLES['saves'],
+    position: { referencePanel: 'sceneAdd', direction: 'within' }, inactive: true,
+  });
   const properties = api.addPanel({
     id: 'properties', component: 'properties', title: 'Properties',
     position: { referencePanel: 'viewport', direction: 'right' },
@@ -207,22 +291,37 @@ function buildDefaultLayout(api: DockviewApi) {
     id: 'scripts', component: 'scripts', title: 'Behaviors',
     position: { referencePanel: 'properties', direction: 'within' },
   });
-  // The animation panels share the Properties tab strip; they are hidden everywhere but the one mode that
-  // owns them, where Properties itself is hidden. `clipInspector` joins them; `clipTimeline` goes below.
-  // The rig panels are tabs beside Properties, which rig mode keeps (as Skeleton) and opens on.
-  for (const id of [...STATE_MACHINE_PANELS, 'animField', 'clipInspector', ...TILEMAP_PANELS, 'landscapeTools', ...RIG_PANELS]) {
+  // The animation panels' left rail: the Overview, and the Animator's Parameters, tabbed with the Scene tree (which
+  // those modes hide); the clip library in a group under them, so Parameters and Clips show at once in the Animator.
+  for (const id of [...ANIM_OVERVIEW_PANELS, 'animVariables']) {
+    api.addPanel({
+      id, component: id, title: PANEL_TITLES[id],
+      position: { referencePanel: 'scene', direction: 'within' }, inactive: true,
+    });
+  }
+  api.addPanel({
+    id: CLIP_LIBRARY_PANEL, component: CLIP_LIBRARY_PANEL, title: PANEL_TITLES[CLIP_LIBRARY_PANEL],
+    position: { referencePanel: 'scene', direction: 'below' },
+    initialHeight: Math.round(height * 0.45),
+  });
+  // The inspectors share the Properties tab strip; they are hidden everywhere but the one mode that owns them, where
+  // Properties itself is hidden. The rig panels are tabs beside Properties, which rig mode keeps (as Skeleton) and
+  // opens on.
+  for (const id of ['animStateMachine', 'animField', 'clipInspector', 'tilemapTools', 'landscapeTools', ...RIG_PANELS, ...MUSIC_PANELS]) {
     api.addPanel({
       id, component: id, title: PANEL_TITLES[id],
       position: { referencePanel: 'properties', direction: 'within' },
     });
   }
-  // The landscape layer stack gets a group of its OWN under the right rail rather than a tab beside the
-  // tools: painting is a two-handed job — the brush in one panel, the layer it paints into (and that
-  // layer's material) in the other — and behind a tab the material slots simply were not found.
+  // Each brush mode's layer stack is the tab next to its tools: the tools keep the rail's whole height, and what is
+  // being painted (the landscape slot, the tilemap layer) is named, and changed, in the toolbar over the view.
   api.addPanel({
     id: 'landscapeLayers', component: 'landscapeLayers', title: PANEL_TITLES['landscapeLayers'],
-    position: { referencePanel: 'properties', direction: 'below' },
-    initialHeight: Math.round(height * 0.45),
+    position: { referencePanel: 'landscapeTools', direction: 'within' }, inactive: true,
+  });
+  api.addPanel({
+    id: 'tilemapLayers', component: 'tilemapLayers', title: PANEL_TITLES['tilemapLayers'],
+    position: { referencePanel: 'tilemapTools', direction: 'within' }, inactive: true,
   });
   // Docked with Properties on the right rail. None of these is in CHROME_PANELS, so they survive into
   // the mode that owns them, where the rest of that tab strip is hidden.
@@ -241,6 +340,28 @@ function buildDefaultLayout(api: DockviewApi) {
     position: { referencePanel: 'viewport', direction: 'below' },
     initialHeight: Math.round(height * 0.30),
   });
+  // The work surfaces that sit BESIDE the character: the Animator's graph and the blend space's plot. Added after the
+  // bottom strip, so each nests in the viewport's own column, and closing it (every other mode) gives its width back
+  // to the viewport rather than to the right rail. Two groups, never one: the plot is renderer 'always' (its player
+  // drives the animator), and a restored group mixing 'always' with an ordinary panel comes back blank.
+  api.addPanel({
+    id: 'animGraph', component: 'animGraph', title: PANEL_TITLES['animGraph'],
+    position: { referencePanel: 'viewport', direction: 'left' },
+    initialWidth: Math.round(width * 0.32),
+  });
+  api.addPanel({
+    id: 'animFieldPlot', component: 'animFieldPlot', title: PANEL_TITLES['animFieldPlot'], renderer: 'always',
+    position: { referencePanel: 'viewport', direction: 'left' },
+    initialWidth: Math.round(width * 0.32),
+  });
+  // The Shader Graph: beside the material preview, both over the bottom strip (it is added after the strip, so it nests
+  // in the viewport's own column). Closing it (every other mode) hands its width back to the viewport. Material mode
+  // sizes the three columns 1 : 3 : 1 (WORKSPACE_WIDTHS).
+  api.addPanel({
+    id: 'shaderGraph', component: 'shaderGraph', title: PANEL_TITLES['shaderGraph'],
+    position: { referencePanel: 'viewport', direction: 'right' },
+    initialWidth: Math.round(width * 0.6),
+  });
   const assets = api.addPanel({
     id: 'assets', component: 'assets', title: 'Assets', renderer: 'always',
     position: { referencePanel: 'logger', direction: 'within' },
@@ -250,15 +371,10 @@ function buildDefaultLayout(api: DockviewApi) {
     id: 'debugger', component: 'debugger', title: PANEL_TITLES['debugger'],
     position: { referencePanel: 'logger', direction: 'within' },
   });
-  // The project's Play saves: what a game saved while it played, to inspect, export or play from.
-  const savesPanel = api.addPanel({
-    id: 'saves', component: 'saves', title: PANEL_TITLES['saves'],
-    position: { referencePanel: 'logger', direction: 'within' },
-  });
-  // The blend-space plot belongs with Logger/Assets, not on the right rail: it is a work surface. Also
-  // renderer:'always', so its transport keeps driving the animator while another bottom tab is up.
-  api.addPanel({
-    id: 'animFieldPlot', component: 'animFieldPlot', title: PANEL_TITLES['animFieldPlot'], renderer: 'always',
+  // The project's mixer: its buses as channel strips. Not `renderer: 'always'`: nothing in it must survive being
+  // hidden, and its meters stop when it unmounts.
+  const mixerPanel = api.addPanel({
+    id: 'mixer', component: 'mixer', title: PANEL_TITLES['mixer'],
     position: { referencePanel: 'logger', direction: 'within' },
   });
   // The clip timeline, for exactly the same reasons: a work surface that wants the window's full width,
@@ -282,7 +398,7 @@ function buildDefaultLayout(api: DockviewApi) {
   // animationField mode overrides this in restoreBottomTab, which runs after every layout build.
   const remembered = loadBottomTab();
   (remembered === 'assets' ? assets : remembered === 'sequencer' ? sequencer : remembered === 'debugger' ? debuggerPanel
-    : remembered === 'saves' ? savesPanel : logger).api.setActive();
+    : remembered === 'mixer' ? mixerPanel : logger).api.setActive();
   assertViewportLock(api);
 }
 
@@ -396,8 +512,34 @@ function loadLayouts(): LayoutStore['layouts'] {
     if (!raw) return {};
     const saved = JSON.parse(raw) as LayoutStore;
     if (!saved?.layouts) return {};
-    // See LAYOUT_VERSION: a stored tree cannot gain or lose a panel, so older arrangements are dropped.
-    if (saved.version !== LAYOUT_VERSION) return {};
+    // See LAYOUT_VERSION: a stored tree cannot gain or lose a panel, so older arrangements are dropped. A store at 32
+    // differs in the Tilemap and Landscape trees and where Saves is; one at 33 in the last two; each of them, and one
+    // at 34, in the Script tree's width; all of them, and one at 35, in the Music tree's Transitions tab; all of them,
+    // and one at 36, in the Model tree's Parts panel; all of them, and one at 37, in the animation trees; all of them,
+    // and one at 38 or 39, in the Material tree's Shader Graph.
+    const version = saved.version as number;
+    if (version >= 32 && version < 37) delete saved.layouts.model;
+    if (version >= 32 && version < 38) {
+      delete saved.layouts.stateMachine;
+      delete saved.layouts.animation;
+      delete saved.layouts.animationField;
+    }
+    if (version >= 32 && version < 40) delete saved.layouts.material;
+    if (version === 32 || version === 33) {
+      const { tilemap, landscape: _landscape, script: _script, music: _music, ...rest } = saved.layouts;
+      return moveSavesInLayouts<EditorMode>(version === 32 ? rest : { ...rest, tilemap });
+    }
+    if (version === 34) {
+      const { script: _script, music: _music, ...rest } = saved.layouts;
+      return rest;
+    }
+    if (version === 35) {
+      const { music: _music, ...rest } = saved.layouts;
+      return rest;
+    }
+    if (version === 36 || version === 37) return saved.layouts;
+    if (version === 38 || version === 39) return saved.layouts;
+    if (version !== LAYOUT_VERSION) return {};
     return saved.layouts;
   } catch {
     return {};
@@ -413,6 +555,16 @@ function saveLayoutFor(api: DockviewApi, mode: EditorMode) {
 }
 
 /**
+ * A freshly built tree opens its Add palettes' group on the mode's palette, not on Saves: closing the palette a mode
+ * hides (UI Elements in Scene mode) hands the group to whichever tab dockview picks, which can be Saves. A restored
+ * tree keeps the tab its user left up.
+ */
+function openOnPalette(api: DockviewApi) {
+  const palette = api.getPanel('sceneAdd') ?? api.getPanel('uiAdd');
+  if (palette && palette.group?.activePanel?.id === SAVES_PANEL) palette.api.setActive();
+}
+
+/**
  * Options mode's rail at a quarter of the width. Its panels are tabs of the right rail, which starts at a
  * quarter too, but closing the left column for the mode hands that column's width to the rail (dockview
  * gives freed space to the last view), so a fresh Options tree would open at nearly half.
@@ -422,8 +574,57 @@ function sizeOptionsRail(api: DockviewApi) {
   if (group) group.api.setSize({ width: Math.round((api.width || window.innerWidth) * 0.25) });
 }
 
-function clearLayouts() {
-  try { localStorage.removeItem(dockLayoutKey()); } catch { /* ignore */ }
+/**
+ * Script mode's Scene panel narrower than the 20% every mode's default tree gives it: the mode closes the right rail,
+ * whose width dockview hands to the code, but the Scene column keeps Scene mode's width. 15% of the dock, kept between
+ * 200 and 280 px: room for node names, which is what drags into the code.
+ */
+function sizeScriptScene(api: DockviewApi) {
+  const group = api.getPanel('scene')?.group;
+  const width = api.width || window.innerWidth;
+  if (group) group.api.setSize({ width: Math.round(Math.min(280, Math.max(200, width * 0.15))) });
+}
+
+/**
+ * A workspace's columns at widths that suit it, the first time (a saved tree keeps what it was left at): each mode
+ * closes columns the default tree sized for Scene mode, and dockview hands the freed width to whichever view is last,
+ * which left the Overview's list at half the window. In fractions of the dock, each clamped to a sensible pixel range.
+ * Set twice: each setSize moves its neighbours.
+ *
+ * The Character Animation workspace's parts: the list on the left, the work surface beside the character (the graph,
+ * the plot) and the inspector on the right. Material mode: the preview, the Shader Graph and Material, 1 : 3 : 1 (the
+ * graph takes what the other two leave).
+ */
+const WORKSPACE_WIDTHS: Partial<Record<EditorMode, [panelId: string, fraction: number, min: number, max: number][]>> = {
+  animOverview: [['animOverview', 0.3, 340, 480]],
+  stateMachine: [['animVariables', 0.17, 240, 320], ['animGraph', 0.32, 420, 900], ['animStateMachine', 0.21, 300, 360]],
+  animation: [['animClips', 0.17, 240, 320], ['clipInspector', 0.2, 260, 340]],
+  animationField: [['animClips', 0.17, 240, 320], ['animFieldPlot', 0.36, 380, 800], ['animField', 0.22, 280, 360]],
+  material: [['viewport', 0.2, 200, Infinity], ['properties', 0.2, 260, Infinity]],
+}
+function sizeWorkspace(api: DockviewApi, mode: EditorMode) {
+  const plan = WORKSPACE_WIDTHS[mode];
+  if (!plan) return;
+  const width = api.width || window.innerWidth;
+  for (let pass = 0; pass < 2; pass++) {
+    for (const [id, fraction, min, max] of plan) {
+      const group = api.getPanel(id)?.group;
+      if (group) group.api.setSize({ width: Math.round(Math.min(max, Math.max(min, width * fraction))) });
+    }
+  }
+}
+
+/**
+ * Forget `mode`'s stored arrangement, leaving every other mode's. Written back whole, so a store that no longer
+ * parses is replaced by the modes that could be read (none): Reset Layout stays the escape hatch for a corrupt one.
+ */
+function clearLayoutFor(mode: EditorMode) {
+  try {
+    const layouts = loadLayouts();
+    delete layouts[mode];
+    const store: LayoutStore = { version: LAYOUT_VERSION, layouts };
+    localStorage.setItem(dockLayoutKey(), JSON.stringify(store));
+  } catch { /* ignore */ }
 }
 
 /**
@@ -445,6 +646,7 @@ function relayout(api: DockviewApi) {
  */
 export function hiddenPanelIds(
   mode: EditorMode, playing: boolean, simulating: boolean = false, pinPerformance: boolean = false, showDebugger: boolean = true,
+  pinMixer: boolean = false,
 ): readonly string[] {
   // Options mode is the only branch that keeps the options panels, alone over the live viewport.
   if (mode === 'options') return CHROME_PANELS;
@@ -452,21 +654,26 @@ export function hiddenPanelIds(
   // Studio stays the user's — the tree and Inspector show the running simulation, and the Engine options
   // panel (Performance, Renderer) can be docked beside it.
   // The one exception: the Performance page's lock keeps the Engine options panel up beside the game.
+  // So does the Mixer's: it stays where it was docked (its bottom strip left to it), meters live over the game.
   if (playing && !simulating) {
     const hidden = [...CHROME_PANELS, ...OPTIONS_PANELS];
-    return pinPerformance ? hidden.filter(id => id !== 'optionsEngine') : hidden;
+    return hidden.filter(id => !(pinPerformance && id === 'optionsEngine') && !(pinMixer && id === 'mixer'));
   }
 
   const hidden = new Set<string>(simulating ? OPTIONS_PANELS.filter(id => id !== 'optionsEngine') : OPTIONS_PANELS);
 
   // Mode-specific panels: hidden everywhere, revealed by the single mode that owns them.
   if (mode !== 'stateMachine') for (const id of STATE_MACHINE_PANELS) hidden.add(id);
+  if (!CLIP_LIBRARY_MODES.includes(mode)) hidden.add(CLIP_LIBRARY_PANEL);
+  if (mode !== 'animOverview') for (const id of ANIM_OVERVIEW_PANELS) hidden.add(id);
   if (mode !== 'animationField') for (const id of ANIMATION_FIELD_PANELS) hidden.add(id);
   if (mode !== 'tilemap') for (const id of TILEMAP_PANELS) hidden.add(id);
   if (mode !== 'landscape') for (const id of LANDSCAPE_PANELS) hidden.add(id);
   if (mode !== 'animation') for (const id of CLIP_PANELS) hidden.add(id);
   if (mode !== 'particleSystem') for (const id of PARTICLE_PANELS) hidden.add(id);
   if (mode !== 'rig') for (const id of RIG_PANELS) hidden.add(id);
+  if (mode !== 'music') for (const id of MUSIC_PANELS) hidden.add(id);
+  if (mode !== 'material') for (const id of MATERIAL_PANELS) hidden.add(id);
   // The Sequencer edits a `.sequence` asset in its own tab, over the open scene: Sequencer mode alone shows it.
   if (mode !== 'sequence') for (const id of SEQUENCER_PANELS) hidden.add(id);
 
@@ -494,10 +701,10 @@ export function hiddenPanelIds(
     case 'tilemap':
       hide('uiAdd', 'scripts');
       break;
-    // A model tab edits one thing, so there is no tree to browse: the model node stays selected (the
-    // SELECT_NODE coercion in EngineContext) and Properties hosts both its inspector and its transform.
+    // A model tab browses its model's parts: the Scene panel becomes the Parts tree (see panelTitle), and
+    // Properties hosts the model's own controls above the selected part.
     case 'model':
-      hide(...ADD_PANELS, 'scene', 'scripts');
+      hide(...ADD_PANELS, 'scripts');
       break;
     // A rig is authored the way a skeleton is: the Scene panel becomes its bone tree (see panelTitle) and
     // Properties hosts the rig's own inspector. Unlike `animation` it keeps Properties, which is where its
@@ -505,15 +712,21 @@ export function hiddenPanelIds(
     case 'rig':
       hide(...ADD_PANELS, 'scripts');
       break;
-    // The state machine brings its own three panels; the Scene panel becomes the skeleton tree.
-    case 'stateMachine':
-      hide(...ADD_PANELS, 'scripts', 'properties');
+    // The Character Animation workspace's Overview: its own left rail, the character playing beside it, nothing on
+    // the right (the width goes to the character).
+    case 'animOverview':
+      hide(...ADD_PANELS, 'scripts', 'properties', 'scene');
       break;
-    // The Clip Player: the Scene panel is the bone tree, `clipInspector` holds the clip list and root
-    // motion, and `clipTimeline` runs along the bottom. Properties would show the preview character's node,
-    // which is not what is being edited.
+    // The Animator brings its own panels: Parameters and the clip library on the left, the graph beside the character,
+    // Properties for its selection on the right. The bone tree is the Skeleton part's alone.
+    case 'stateMachine':
+      hide(...ADD_PANELS, 'scripts', 'properties', 'scene');
+      break;
+    // The Clips part: the clip library on the left, `clipInspector` (the clip's root motion and where it is used)
+    // on the right, and `clipTimeline` along the bottom. Properties would show the preview character's node, which
+    // is not what is being edited.
     case 'animation':
-      hide(...ADD_PANELS, 'scripts', 'properties');
+      hide(...ADD_PANELS, 'scripts', 'properties', 'scene');
       break;
     // A field tab previews one model and edits one asset: its own panel is the only inspector that applies.
     case 'animationField':
@@ -526,6 +739,15 @@ export function hiddenPanelIds(
     case 'texture':
     case 'soundSample':
     case 'aiBrain':
+    case 'surface':
+    case 'music':
+    case 'dialogue':
+    case 'spriteAnim':
+      hide(...ADD_PANELS, 'scene', 'scripts');
+      break;
+    // A face tab tries the face on a preview character: Properties hosts the face itself (FaceProperties), and the
+    // preview's tree is Studio's, not something to browse.
+    case 'face':
       hide(...ADD_PANELS, 'scene', 'scripts');
       break;
     // A particle tab previews ONE editor-owned node: there is no tree worth browsing, and Properties hosts
@@ -533,12 +755,16 @@ export function hiddenPanelIds(
     case 'particleSystem':
       hide(...ADD_PANELS, 'scene', 'scripts');
       break;
-    // A script tab is a pure code editor rendered over the viewport.
+    // A script tab is a code editor rendered over the viewport. The Scene panel stays: a node dragged from it
+    // into the code becomes a reference to it (scriptDrops.ts).
     case 'script':
-      hide(...ADD_PANELS, 'scene', 'properties', 'scripts');
+      hide(...ADD_PANELS, 'properties', 'scripts');
       break;
   }
 
+  // Saves goes where the Add palettes go (SAVES_PANEL). Decided before Simulate hides the palettes below: Simulate
+  // keeps Saves, and the scene it plays is one that can be played from a save.
+  if (ADD_PANELS.every(id => hidden.has(id))) hide(SAVES_PANEL);
   // The Debugger is for scripts: it is up while a game plays in a window (where a breakpoint stops it) or a
   // script is open in a tab, and out of the way otherwise. See `syncDebugger`.
   if (!showDebugger) hide('debugger');
@@ -550,9 +776,32 @@ export function hiddenPanelIds(
   return [...hidden];
 }
 
+/**
+ * Material mode: whether the material on the preview is a custom (shader) one, the only kind the Shader Graph draws;
+ * null while there is no preview to tell (a tab opening), so the panel is not closed and reopened in between.
+ * Follows the material live: switching its shading model in the inspector shows or hides the graph at once.
+ */
+function usePreviewIsCustom(active: boolean): boolean | null {
+  const { eventEmitter } = useCleoEngine();
+  const { node } = useSelectedNode();
+  const read = (): boolean | null => (!active || !node || node.nodeType !== 'model' ? null : (node as ModelNode).model?.material instanceof CustomMaterial);
+  const [value, setValue] = useState<boolean | null>(read);
+  useEffect(() => {
+    setValue(read());
+    if (!active) return;
+    // Read on every scene change, but the dock re-renders only when the answer flips (a slider drag emits dozens).
+    const update = () => setValue(read());
+    eventEmitter.on('SCENE_CHANGED', update);
+    return () => { eventEmitter.off('SCENE_CHANGED', update); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [active, node, eventEmitter]);
+  return value;
+}
+
 export default function DockLayout() {
   const { eventEmitter, editorMode, isPlayMode, isSimulating, tabs, projectSettings, projectSettingsReady } = useCleoEngine();
-  const { pinPerformanceInPlay } = useEditorPrefs();
+  const previewIsCustom = usePreviewIsCustom(editorMode === 'material');
+  const { pinPerformanceInPlay, pinMixerInPlay } = useEditorPrefs();
   const windowPlaying = useWindowPlay().active;
   const showDebugger = windowPlaying || tabs.some(t => t.kind === 'script');
   // Read by applyRestriction through a ref, so the Debugger coming and going does not rebuild the whole tree:
@@ -591,13 +840,13 @@ export default function DockLayout() {
    * Put the remembered bottom tab back if a layout pass moved it. A no-op when it is already showing or
    * the mode hides it entirely: `setActive` also takes global focus.
    *
-   * animationField mode is the exception: the blend-space plot IS its work surface, so it takes the strip
-   * there. bottomTabRef is deliberately not touched, so the user's Logger/Assets choice comes back intact
-   * when the mode is left — which is also why animFieldPlot is not one of BOTTOM_PANELS.
+   * The Clips part, the particle editor and Sequencer mode are the exceptions: each one's transport or timeline IS
+   * its work surface, so it takes the strip there. bottomTabRef is deliberately not touched, so the user's
+   * Logger/Assets choice comes back intact when the mode is left. (The blend space's plot is beside the viewport now,
+   * as the Animator's graph is, not in the strip.)
    */
   const restoreBottomTab = useCallback((dock: DockviewApi) => {
-    const want = editorMode === 'animationField' ? 'animFieldPlot'
-      : editorMode === 'animation' ? 'clipTimeline'
+    const want = editorMode === 'animation' ? 'clipTimeline'
       : editorMode === 'particleSystem' ? 'particleTransport'
       // The timeline is Sequencer mode's work surface.
       : editorMode === 'sequence' ? 'sequencer'
@@ -653,18 +902,18 @@ export default function DockLayout() {
    */
   const applyRestriction = useCallback((dock: DockviewApi) => {
     for (const id of Object.keys(PANEL_TITLES)) dock.getPanel(id)?.api.setTitle(panelTitle(id, editorMode));
-    const hidden = hiddenPanelIds(editorMode, isPlayMode, isSimulating, pinPerformanceInPlay, showDebuggerRef.current);
+    const hidden = hiddenPanelIds(editorMode, isPlayMode, isSimulating, pinPerformanceInPlay, showDebuggerRef.current, pinMixerInPlay);
     for (const id of hidden) dock.getPanel(id)?.api.close();
     syncDebugger(dock, !hidden.includes('debugger'));
     syncAddonPanels(dock, wantedAddonPanelsRef.current, hidden);
-  }, [editorMode, isPlayMode, isSimulating, pinPerformanceInPlay]);
+  }, [editorMode, isPlayMode, isSimulating, pinPerformanceInPlay, pinMixerInPlay]);
 
   // The Debugger comes and goes with window play and the script tabs, whatever the mode: add or close just that
   // panel, without the rebuild a mode change does.
   useEffect(() => {
     if (!api) return;
     withProgrammaticLayout(() => {
-      const hidden = hiddenPanelIds(editorMode, isPlayMode, isSimulating, pinPerformanceInPlay, showDebugger);
+      const hidden = hiddenPanelIds(editorMode, isPlayMode, isSimulating, pinPerformanceInPlay, showDebugger, pinMixerInPlay);
       if (hidden.includes('debugger')) api.getPanel('debugger')?.api.close();
       else syncDebugger(api, true);
     });
@@ -677,7 +926,7 @@ export default function DockLayout() {
   useEffect(() => {
     if (!api || addonPanelsKey === null) return;
     withProgrammaticLayout(() => {
-      const hidden = hiddenPanelIds(editorMode, isPlayMode, isSimulating, pinPerformanceInPlay, showDebuggerRef.current);
+      const hidden = hiddenPanelIds(editorMode, isPlayMode, isSimulating, pinPerformanceInPlay, showDebuggerRef.current, pinMixerInPlay);
       syncAddonPanels(api, wantedAddonPanelsRef.current, hidden);
       assertRenderers(api);
       restoreBottomTab(api);
@@ -713,6 +962,7 @@ export default function DockLayout() {
 
       assertRenderers(api);
       applyRestriction(api);
+      if (!restored) openOnPalette(api);
       // A scene tree never carries the Engine options panel (scene mode closes it), so Simulate docks it
       // beside Properties itself: Performance is the reason to keep Studio open while simulating.
       // Inactive, so Properties stays the visible tab; the tree is never saved (playingRef mutes it).
@@ -734,13 +984,24 @@ export default function DockLayout() {
           });
         }
       }
+      // Play with the Mixer locked: it keeps its place (a tree that has none docks it under the viewport) and is the
+      // tab shown there.
+      if (isPlayMode && !isSimulating && pinMixerInPlay) {
+        const mixer = api.getPanel('mixer') ?? api.addPanel({
+          id: 'mixer', component: 'mixer', title: PANEL_TITLES['mixer'],
+          position: { referencePanel: 'viewport', direction: 'below' },
+          initialHeight: Math.round((api.height || window.innerHeight) * 0.3),
+        });
+        mixer.api.setActive();
+      }
       // fromJSON restores the tab selected when the tree was saved; put the user's choice back.
-      restoreBottomTab(api);
-      // Landscape mode opens on its tools, not on Properties: the tools and the layer stack under them
-      // ARE the mode. Skipped when they are already up, because setActive also takes global focus.
-      if (editorMode === 'landscape') {
-        const tools = api.getPanel('landscapeTools');
-        if (tools && tools.group?.activePanel?.id !== 'landscapeTools') tools.api.setActive();
+      if (!(isPlayMode && !isSimulating && pinMixerInPlay)) restoreBottomTab(api);
+      // Landscape mode opens on its tools, not on Properties: the tools ARE the mode (its layers are the tab beside
+      // them). Skipped when they are already up, because setActive also takes global focus. Tilemap mode likewise.
+      const modeTabs = editorMode === 'landscape' ? ['landscapeTools'] : editorMode === 'tilemap' ? ['tilemapTools'] : [];
+      for (const id of modeTabs) {
+        const panel = api.getPanel(id);
+        if (panel && panel.group?.activePanel?.id !== id) panel.api.setActive();
       }
       // Options opens on Engine, a quarter of the width, the first time; a saved Options tree remembers the
       // tab that was up and the width it was left at.
@@ -748,6 +1009,9 @@ export default function DockLayout() {
         sizeOptionsRail(api);
         api.getPanel('optionsEngine')?.api.setActive();
       }
+      // A script tab opens with a narrow Scene panel the first time; a saved Script tree keeps the width it was left at.
+      if (editorMode === 'script' && !restored) sizeScriptScene(api);
+      if (!restored) sizeWorkspace(api, editorMode);
       // A mask or pose double-clicked from another mode: open on the tab that edits it.
       const rigTab = pendingRigTabRef.current;
       pendingRigTabRef.current = null;
@@ -756,7 +1020,26 @@ export default function DockLayout() {
     });
     keyRef.current = editorMode;
     playingRef.current = isPlayMode;
-  }, [api, editorMode, isPlayMode, isSimulating, pinPerformanceInPlay, applyRestriction, restoreBottomTab, withProgrammaticLayout]);
+  }, [api, editorMode, isPlayMode, isSimulating, pinPerformanceInPlay, pinMixerInPlay, applyRestriction, restoreBottomTab, withProgrammaticLayout]);
+
+  // The Shader Graph only for a custom material: a built-in shading model has no graph, so the panel closes and the
+  // preview takes its width; switching to a custom shader (or opening one) brings it back beside the preview.
+  useEffect(() => {
+    if (!api || editorMode !== 'material' || isPlayMode || previewIsCustom === null) return;
+    const panel = api.getPanel('shaderGraph');
+    if (previewIsCustom === !!panel) return;
+    withProgrammaticLayout(() => {
+      if (!previewIsCustom) panel?.api.close();
+      else {
+        api.addPanel({
+          id: 'shaderGraph', component: 'shaderGraph', title: PANEL_TITLES['shaderGraph'],
+          position: { referencePanel: 'viewport', direction: 'right' },
+          initialWidth: Math.round((api.width || window.innerWidth) * 0.4),
+        });
+      }
+      relayout(api);
+    });
+  }, [api, editorMode, isPlayMode, previewIsCustom, withProgrammaticLayout]);
 
   // Remember which bottom tab the user is on. When a mode hides both there is no selection to read, so
   // the remembered value is left alone.
@@ -781,13 +1064,17 @@ export default function DockLayout() {
       // A programmatic focus is still the tab the user ends up on, so it becomes the remembered one.
       // An addon's tab is asked for by its dock id (layout/addonPanels.ts addonPanelId).
       const id: BottomPanel = typeof tab === 'string' && isAddonPanelId(tab) ? tab as BottomPanel
-        : tab === 'Logger' ? 'logger' : tab === 'Sequencer' ? 'sequencer' : tab === 'Debugger' ? 'debugger' : tab === 'Saves' ? 'saves' : 'assets';
+        : tab === 'Logger' ? 'logger' : tab === 'Sequencer' ? 'sequencer' : tab === 'Debugger' ? 'debugger'
+        : tab === 'Mixer' ? 'mixer' : 'assets';
       bottomTabRef.current = id;
       try { localStorage.setItem(bottomTabKey(), id); } catch { /* ignore */ }
       api.getPanel(id)?.api.setActive();
     };
     eventEmitter.on('FOCUS_BOTTOM_TAB', onFocus);
-    return () => { eventEmitter.off('FOCUS_BOTTOM_TAB', onFocus); };
+    // Any panel by its dock id, brought to the front of its group (the command palette's Options pages).
+    const onFocusPanel = (id: string) => { api.getPanel(id)?.api.setActive(); };
+    eventEmitter.on('FOCUS_DOCK_PANEL', onFocusPanel);
+    return () => { eventEmitter.off('FOCUS_BOTTOM_TAB', onFocus); eventEmitter.off('FOCUS_DOCK_PANEL', onFocusPanel); };
   }, [api, eventEmitter]);
 
   // The game stopped (a breakpoint, an exception, Pause): bring up the Debugger tab with its stack and
@@ -809,7 +1096,8 @@ export default function DockLayout() {
   useEffect(() => {
     if (!api) return;
     const onFocus = (e: { kind?: string } | undefined) => {
-      const tab = e?.kind === 'boneMask' ? 'rigBoneMasks' : e?.kind === 'pose' ? 'properties' : e?.kind === 'ragdoll' ? 'rigRagdoll' : e?.kind === 'reactions' ? 'rigReactions' : null;
+      // The Overview's setup rows ask by what they set up: foot placement, sockets, masks, poses, retargeting.
+      const tab = RIG_FOCUS_TAB[e?.kind ?? ''] ?? null;
       if (!tab) return;
       if (keyRef.current === 'rig' && !playingRef.current) api.getPanel(tab)?.api.setActive();
       else pendingRigTabRef.current = tab;
@@ -821,15 +1109,20 @@ export default function DockLayout() {
   useEffect(() => {
     if (!api) return;
     const onReset = () => {
-      // Every mode, not just this one: reset is also the escape hatch for a corrupt stored arrangement.
-      clearLayouts();
+      // The open tab's mode only: every other mode keeps the arrangement it was left in. In Options mode the Options
+      // panels' sections, docked inside them, go back to their tabs too.
+      clearLayoutFor(editorMode);
+      if (editorMode === 'options') resetOptionsDocks();
       withProgrammaticLayout(() => {
         buildDefaultLayout(api);
         // buildDefaultLayout adds EVERY panel and the mode has not changed, so the effect above will not
         // fire: reset must re-apply the restriction itself.
         assertRenderers(api);
         applyRestriction(api);
+        openOnPalette(api);
         if (editorMode === 'options') sizeOptionsRail(api);
+        if (editorMode === 'script') sizeScriptScene(api);
+        sizeWorkspace(api, editorMode);
         restoreBottomTab(api);
         relayout(api);
       });
@@ -848,6 +1141,8 @@ export default function DockLayout() {
         theme={cleoTheme}
         onReady={onReady}
       />
+      {/* Drop targets while a panel is on the move, a floating window's move included (app-kit DockGuides). */}
+      <DockGuides api={api} />
     </div>
   );
 }

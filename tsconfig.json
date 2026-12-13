@@ -31,6 +31,10 @@
     "lib": ["es2020", "es2021.weakref", "dom", "esnext.disposable"],
     "allowJs": true,
     "declaration": true,
+    // A member or export whose JSDoc says `@internal` is left out of dist/**/*.d.ts: the engine's own plumbing
+    // (`_setScreenState`, a save session's live state) stays out of scripts' completions and the engine_api index.
+    // Studio compiles against the same declarations, so nothing it calls may be marked.
+    "stripInternal": true,
     "sourceMap": true,
     "outDir": "dist",
     "declarationDir": "dist"

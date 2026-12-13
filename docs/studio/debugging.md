@@ -114,6 +114,46 @@ internal fields are folded. The **Evaluate** box below runs an expression in the
 off, or remove it. *not run yet* means the line has not run in this game; *after Restart*, that its
 script changed since the game was built.
 
+## Game tree
+
+The Game tree shows the nodes of a game playing in a window, live, and lets you change them while it runs.
+While a game plays in a window, the Scene panel has a **Game tree** button beside **Filter nodes**. Press it
+and the panel lists the running scene's nodes instead of the scene you are editing; press it again to go
+back. The tree follows the game: nodes it spawns and despawns, renames, a scene switch.
+
+- The root and its children show at first; open a node with its chevron. **Filter nodes** shows each node
+  whose name has the text, and its ancestors.
+- A node that runs a script shows the script's class beside its name. A hidden or dormant node is dimmed.
+- A scene of more than 5,000 nodes lists its first 5,000.
+- Click a node to show it in the Properties panel, as the game has it now.
+
+Changes made in the Game tree go to the running game only. The scene you are editing does not change, and
+Restart starts the game again from the scene. The Game tree closes when the game ends.
+
+### Running node
+
+What the game has of the node now. Changing a row changes the node in the running game.
+
+| Row | Does |
+|---|---|
+| **Name** | The node's name. Takes a new one when you press Enter or leave the box. |
+| **Type** | Its node type. *Dormant* when it is in the scene but not spawned. |
+| **Visible** | Shows or hides it, with its children. |
+| **While paused** | Whether it runs while the game is paused (its process mode). |
+| **Groups** | The groups it is in. |
+
+### Live transform
+
+The node's local position, rotation (in degrees) and scale in the running game. Drag a label or type a value
+to move it there. A body the physics moves goes on from where you put it.
+
+### Script fields
+
+The fields of the script the node runs, with their values now, updated a few times a second. Numbers,
+on/off values, text and vectors can be changed; the script sees the new value from its next frame. A field
+holding a node shows that node's name, and anything else (an array, an object, a material) shows what it
+is, read-only.
+
 ## Debugging in VS Code
 
 In the desktop app, VS Code's debugger can attach to a game playing in a window instead of Cleo's own.

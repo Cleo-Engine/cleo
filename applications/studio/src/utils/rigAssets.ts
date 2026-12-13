@@ -30,6 +30,17 @@ export type RigAsset = {
    */
   skin: StoredSkin
   /**
+   * The face (a face asset's id, utils/faces.ts) the models on this skeleton follow when they name none of their own
+   * (features/face/faceAssets.ts). A project from before faces were assets may hold an embedded face here instead,
+   * moved onto an asset when it loads (migrateOldFaces).
+   */
+  face?: any
+  /**
+   * Corrective shapes: morphs this skeleton drives from how far a bone has turned (an elbow's crease filled as it
+   * bends). By bone and morph name; embedded into every model's skin as `skin.correctives` by `syncRigSockets`.
+   */
+  correctives?: RigCorrective[]
+  /**
    * Foot-IK setup. Belongs to the SKELETON — its fields are joint indices into this skin — which is also
    * why it could never really live on one model.
    */
@@ -109,7 +120,17 @@ export type RigAsset = {
  * A named pose: per-bone deltas from rest ({@link StoredPoseBone}). A VARIANT names its base (`baseRef`) and
  * stores its bones RELATIVE to it (poseAssets.ts `composePoseBones`), so editing the base moves the variant.
  */
-export type RigPose = { id: string; name: string; bones: StoredPoseBone[]; baseRef?: { assetId: string; poseId: string } }
+/**
+ * A named pose: bones as deltas from rest, and for a FACE pose the face control values it holds (`happy: 0.8`), by
+ * control name. A pose may hold bones, controls or both; a variant's controls go over its base's.
+ */
+/** One corrective shape (the engine's `MorphCorrective`): `morph` follows `bone`'s turn about `axis`, 0 at `from` degrees, 1 at `to`. */
+export type RigCorrective = { morph: string; bone: string; axis: 'x' | 'y' | 'z'; from: number; to: number }
+
+export type RigPose = {
+  id: string; name: string; bones: StoredPoseBone[]; baseRef?: { assetId: string; poseId: string }
+  controls?: Record<string, number>
+}
 
 /**
  * One attach point. `offset` is in the bone's frame with the bone's own scale removed, so its units are

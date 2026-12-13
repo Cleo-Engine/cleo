@@ -1,6 +1,8 @@
-import { Tileset, TilemapNode, isInlineTilesetId } from 'cleo'
-import type { Scene, TileMeta, TerrainSet, VariantSet, TilesetConfig, PrecipitationSprite } from 'cleo'
+import { AnimatedSpriteNode, Tileset, TilemapNode, isInlineTilesetId } from 'cleo'
+import type { Scene, SpriteNode, Tilemap, TileMeta, TerrainSet, VariantSet, TilesetConfig, PrecipitationSprite } from 'cleo'
+import { remapAnimationSet, remapIndex, remapTilesetMeta, sameSlicing, sliceRemap } from './sliceRemap'
 import { cryptoRandomId } from './ids'
+import type { GridGuess } from './gridGuess'
 
 // A reusable, named Tileset asset — an atlas image sliced into a grid, plus the per-tile metadata that
 // makes tiles solid, animated, tinted or depth-anchored.
@@ -35,7 +37,7 @@ export type TilesetAsset = {
   sixWayNegativeTextureId?: string
   normalTextureId?: string
   ormTextureId?: string
-  /** Art pixels per world unit (TilesetConfig.pixelsPerUnit): sizes sprites and tilemap cells. Absent = none. */
+  /** Art pixels per world unit (TilesetConfig.pixelsPerUnit): sizes the sprites drawn from it. Absent = none. */
   pixelsPerUnit?: number
   /** Free-form regions [x, y, w, h] instead of the grid (TilesetConfig.regions). Absent = the grid. */
   regions?: [number, number, number, number][]
@@ -79,6 +81,18 @@ export function guessTileSize(imageWidth: number, imageHeight: number): number {
     return size
   }
   return DEFAULT_TILE_SIZE
+}
+
+/**
+ * The tile size a tileset cut from an image starts at: the grid read from its pixels (`guessGrid`) when it found
+ * one, tiles or frames, non-square included. An image that reads as one picture (an opaque atlas has no
+ * transparency to read) or could not be read falls back to `guessTileSize`: a tileset is cut into tiles, and a
+ * single sprite comes in through the image import instead.
+ */
+export function tileSizeFromGuess(guess: GridGuess | null, imageWidth: number, imageHeight: number): { tileWidth: number; tileHeight: number } {
+  if (guess && guess.kind !== 'single') return { tileWidth: guess.tileWidth, tileHeight: guess.tileHeight }
+  const s = guessTileSize(imageWidth, imageHeight)
+  return { tileWidth: s, tileHeight: s }
 }
 
 export function buildTilesetAsset(
@@ -131,6 +145,7 @@ export function normalizeTilesetAsset(asset: TilesetAsset): TilesetAsset {
 /** Re-derive `columns`/`rows` after a slicing change. Returns a new asset; the old one is left alone. */
 export function resliceTileset(asset: TilesetAsset, patch: Partial<TilesetAsset>): TilesetAsset {
   const next = { ...asset, ...patch }
+  if (!next.regions?.length) delete next.regions
   // The atlas AND its lighting maps: re-deriving from the atlas alone dropped the maps from the reference
   // scans the moment the tile size changed, so they stopped persisting and shipping with the tileset.
   next.textureIds = tilesetTextureIds(next)
@@ -138,15 +153,15 @@ export function resliceTileset(asset: TilesetAsset, patch: Partial<TilesetAsset>
                                    next.margin, next.spacing)
   next.columns = columns
   next.rows = rows
-  // Metadata on a tile index that no longer exists must be dropped: it still ships, and it reattaches to
-  // a different tile if the grid grows back.
-  const kept: Record<number, TileMeta> = {}
-  for (const key of Object.keys(next.tiles)) {
-    const index = Number(key)
-    if (index >= 0 && index < columns * rows) kept[index] = next.tiles[index]
-  }
-  next.tiles = kept
-  return next
+  // A tile index is a place on the atlas, so the new cut renumbers the tiles: each tile's metadata (and every terrain
+  // rule, variant and animation frame naming it) moves to where its picture now is, and goes with a picture the new
+  // cut no longer has (sliceRemap.ts).
+  return remapTilesetMeta(next, sliceRemap(asset, next))
+}
+
+/** How many tiles the tileset has: its regions, or the grid's cells. */
+export function tileCount(asset: Pick<TilesetAsset, 'columns' | 'rows' | 'regions'>): number {
+  return asset.regions?.length ? asset.regions.length : asset.columns * asset.rows
 }
 
 // --- Animation frames, as picked on the atlas ----------------------------------------------------------
@@ -184,9 +199,21 @@ export function moveFrame(frames: readonly number[], from: number, to: number): 
 // --- Reading the grid ----------------------------------------------------------------------------------
 
 type Slicing = Pick<TilesetAsset, 'imageWidth' | 'imageHeight' | 'tileWidth' | 'tileHeight' | 'margin' | 'spacing' | 'columns' | 'rows'>
+  & { regions?: TilesetAsset['regions'] }
 
-/** Where a tile sits in the atlas, in image pixels from the top-left. Tile 0 is the top-left tile. */
+/** Where a tile sits in the atlas, in image pixels from the top-left: its region, or its cell of the grid (tile 0 the top-left one). */
+/** Where a tile is on its atlas, for a caption: its column and row, or a region's corner and size. */
+export function tilePlaceLabel(asset: Slicing, index: number): string {
+  if (asset.regions?.length) {
+    const { x, y, w, h } = tileRect(asset, index)
+    return `at ${x}, ${y} · ${w} x ${h} px`
+  }
+  return `col ${index % asset.columns}, row ${Math.floor(index / asset.columns)}`
+}
+
 export function tileRect(asset: Slicing, index: number): { x: number; y: number; w: number; h: number } {
+  const region = asset.regions?.length ? asset.regions[Math.max(0, Math.min(index, asset.regions.length - 1))] : null
+  if (region) return { x: region[0], y: region[1], w: region[2], h: region[3] }
   const col = index % asset.columns
   const row = Math.floor(index / asset.columns)
   return {
@@ -253,7 +280,7 @@ export function clearTileMeta(asset: TilesetAsset, indices: readonly number[]): 
  * menu sets; the 2D physics reads the fields it writes (TileMeta.solid, oneWay, slope).
  */
 export type TileCollisionPreset = 'none' | 'solid' | 'oneWay' | 'slopeUp' | 'slopeDown' | 'slopeUpLow' | 'slopeUpHigh'
-  | 'slopeDownHigh' | 'slopeDownLow' | 'half'
+  | 'slopeDownHigh' | 'slopeDownLow' | 'half' | 'custom'
 
 export const TILE_COLLISION_PRESETS: { value: TileCollisionPreset, label: string, slope?: [number, number] }[] = [
   { value: 'none', label: 'None' },
@@ -266,6 +293,7 @@ export const TILE_COLLISION_PRESETS: { value: TileCollisionPreset, label: string
   { value: 'slopeDownHigh', label: 'Slope 26° down, high half', slope: [1, 0.5] },
   { value: 'slopeDownLow', label: 'Slope 26° down, low half', slope: [0.5, 0] },
   { value: 'half', label: 'Half block', slope: [0.5, 0.5] },
+  { value: 'custom', label: 'Custom shape' },
 ]
 
 /** Which preset a tile's collision fields make. A slope that matches none reads as the nearest kind, solid. */
@@ -275,7 +303,7 @@ export function tileCollisionPreset(meta: TileMeta | undefined): TileCollisionPr
     const p = TILE_COLLISION_PRESETS.find(q => q.slope && q.slope[0] === meta.slope![0] && q.slope[1] === meta.slope![1])
     return p ? p.value : 'solid'
   }
-  if (meta.solid) return 'solid'
+  if (meta.solid) return meta.shape?.length ? 'custom' : 'solid'
   if (meta.oneWay) return 'oneWay'
   return 'none'
 }
@@ -290,13 +318,15 @@ export function tileCollisionPatch(preset: TileCollisionPreset): Partial<TileMet
   if (!p || preset === 'none') return clear
   if (preset === 'solid') return { ...clear, solid: true }
   if (preset === 'oneWay') return { ...clear, oneWay: true }
+  // A custom outline starts as the whole tile; the shape editor draws it from there.
+  if (preset === 'custom') return { ...clear, solid: true, shape: [0, 0, 1, 0, 1, 1, 0, 1] }
   const [l, r] = p.slope!
   return { ...clear, solid: true, slope: [l, r], shape: [0, 0, 1, 0, 1, r, 0, l] }
 }
 
 /** The fields the Selected tiles card edits, in the order it shows them. */
 const EDITED_TILE_FIELDS: (keyof TileMeta)[] = [
-  'solid', 'oneWay', 'slope', 'anchorRow', 'zBias', 'spanX', 'spanY', 'tint', 'opacity', 'overdrive', 'animation',
+  'solid', 'oneWay', 'slope', 'shape', 'shadowIntensity', 'anchorRow', 'zBias', 'spanX', 'spanY', 'tint', 'opacity', 'overdrive', 'animation',
 ]
 
 const sameField = (key: keyof TileMeta, a: unknown, b: unknown): boolean => {
@@ -324,7 +354,7 @@ export function selectionFieldState(asset: TilesetAsset, indices: readonly numbe
  * The fields Copy / Paste carry between tiles: what a tile IS (collision, sorting, look). Animation frames,
  * terrain membership and variant weights name specific tiles and stay where they are.
  */
-export const COPYABLE_TILE_FIELDS = ['solid', 'oneWay', 'slope', 'shape', 'anchorRow', 'zBias', 'spanX', 'spanY', 'tint', 'opacity', 'overdrive'] as const
+export const COPYABLE_TILE_FIELDS = ['solid', 'oneWay', 'slope', 'shape', 'shadowIntensity', 'anchorRow', 'zBias', 'spanX', 'spanY', 'tint', 'opacity', 'overdrive', 'tags', 'props'] as const
 export type TileMetaClip = Pick<TileMeta, typeof COPYABLE_TILE_FIELDS[number]>
 
 /** A detached copy of the copyable fields of `meta`. */
@@ -352,7 +382,11 @@ export function pasteTileMeta(asset: TilesetAsset, indices: readonly number[], c
 export function tileMetaSummary(meta: TileMeta | undefined): string {
   if (!meta) return 'plain'
   const parts: string[] = []
-  if (meta.solid) parts.push('solid')
+  if (meta.slope) parts.push('slope')
+  else if (meta.solid) parts.push(meta.shape?.length ? 'custom shape' : 'solid')
+  if (meta.oneWay) parts.push('one-way')
+  if (meta.shadowIntensity === 0) parts.push('no shadows')
+  else if (meta.shadowIntensity !== undefined && meta.shadowIntensity < 1) parts.push(`shadows ${meta.shadowIntensity}`)
   if (meta.animation) parts.push(`animated, ${meta.animation.frames.length} frame${meta.animation.frames.length === 1 ? '' : 's'}`)
   if ((meta.spanX ?? 1) > 1 || (meta.spanY ?? 1) > 1) parts.push(`${meta.spanX ?? 1}x${meta.spanY ?? 1} cells`)
   if (meta.anchorRow) parts.push(`anchor row ${meta.anchorRow}`)
@@ -361,6 +395,8 @@ export function tileMetaSummary(meta: TileMeta | undefined): string {
   if (meta.opacity !== undefined && meta.opacity < 1) parts.push(`opacity ${meta.opacity}`)
   if (meta.overdrive !== undefined) parts.push(`overdrive ${meta.overdrive}`)
   if (meta.terrain) parts.push('auto-tile')
+  if (meta.tags?.length) parts.push(meta.tags.join(', '))
+  if (meta.props && Object.keys(meta.props).length) parts.push(`${Object.keys(meta.props).length} propert${Object.keys(meta.props).length === 1 ? 'y' : 'ies'}`)
   return parts.length ? parts.join(' · ') : 'plain'
 }
 
@@ -465,16 +501,10 @@ export function reembedTilesets(scene: Scene | null | undefined, tilesets: Tiles
   if (!scene) return false
   let changed = false
   for (const node of scene.tilemaps) {
-    for (const layer of node.tilemap.layers) {
-      const id = layer.cfg.tilesetId
-      if (!id) continue
+    const ids = new Set(node.tilemap.layers.map(l => l.cfg.tilesetId).filter((id): id is string => !!id))
+    for (const id of ids) {
       const asset = tilesets.find(t => t.id === id)
-      if (!asset) continue
-      const current = node.tilemap.tilesetById(id)
-      const next = toRuntimeTileset(asset)
-      if (current && JSON.stringify(current.serialize()) === JSON.stringify(next.serialize())) continue
-      node.tilemap.registerTileset(next)
-      changed = true
+      if (asset && refreshTilemapTileset(node.tilemap, asset)) changed = true
     }
   }
   // Sprites embed one tileset each, with the same staleness problem.
@@ -482,11 +512,7 @@ export function reembedTilesets(scene: Scene | null | undefined, tilesets: Tiles
     const current = sprite.tileset
     if (!current || isInlineTilesetId(current.id)) continue
     const asset = tilesets.find(t => t.id === current.id)
-    if (!asset) continue
-    const next = toRuntimeTileset(asset)
-    if (JSON.stringify(current.serialize()) === JSON.stringify(next.serialize())) continue
-    sprite.tileset = next
-    changed = true
+    if (asset && refreshSpriteTileset(sprite, asset)) changed = true
   }
   // Weather volumes copy a tileset's atlas and grid into their falling rain or snow.
   for (const weather of scene.weatherVolumes) {
@@ -500,6 +526,50 @@ export function reembedTilesets(scene: Scene | null | undefined, tilesets: Tiles
     changed = true
   }
   return changed
+}
+
+/**
+ * A tilemap's embedded copy of `asset` brought up to date. When the copy was cut differently (the tileset was
+ * re-sliced since), every layer drawing from it first has its cells moved to the tiles' new numbers, so the map keeps
+ * its art; a cell whose picture the new cut no longer has is cleared. Returns whether anything changed.
+ */
+export function refreshTilemapTileset(tilemap: Tilemap, asset: TilesetAsset): boolean {
+  const current = tilemap.tilesetById(asset.id)
+  const next = toRuntimeTileset(asset)
+  if (current && JSON.stringify(current.serialize()) === JSON.stringify(next.serialize())) return false
+  if (current && !sameSlicing(current, asset)) {
+    const remap = sliceRemap(current, asset)
+    tilemap.layers.forEach((layer, i) => { if (layer.cfg.tilesetId === asset.id) tilemap.remapLayerTiles(i, remap) })
+  }
+  tilemap.registerTileset(next)
+  return true
+}
+
+/** A sprite's embedded copy of `asset` brought up to date, its tile numbers moved first when the cut changed. */
+export function refreshSpriteTileset(sprite: SpriteNode, asset: TilesetAsset): boolean {
+  const current = sprite.tileset
+  const next = toRuntimeTileset(asset)
+  if (current && JSON.stringify(current.serialize()) === JSON.stringify(next.serialize())) return false
+  const remap = current && !sameSlicing(current, asset) ? sliceRemap(current, asset) : null
+  // The new copy first: a sprite clamps its tile to the tileset it has, which would cut a new number to the old count.
+  sprite.tileset = next
+  if (remap) remapSpriteTiles(sprite, remap)
+  return true
+}
+
+/**
+ * A sprite's tile numbers moved with a re-sliced tileset: its tile, and an animated sprite's frames and clips. A tile
+ * that is gone leaves the sprite on tile 0 and drops out of a frame list; a clip keeps the frame's place (see
+ * remapAnimationSet).
+ */
+export function remapSpriteTiles(sprite: SpriteNode, remap: ArrayLike<number>): void {
+  const tile = Math.max(0, remapIndex(remap, sprite.tileIndex))
+  if (tile !== sprite.tileIndex) sprite.tileIndex = tile
+  if (!(sprite instanceof AnimatedSpriteNode)) return
+  const frames = sprite.frames.map(f => remapIndex(remap, f)).filter(f => f >= 0)
+  if (frames.length !== sprite.frames.length || frames.some((f, i) => f !== sprite.frames[i])) sprite.frames = frames
+  const set = sprite.animationSet ? remapAnimationSet(sprite.animationSet, remap) : null
+  if (set) sprite.animationSet = set
 }
 
 /** Clear every reference to a deleted tileset, so a layer or sprite degrades to "nothing to draw". */

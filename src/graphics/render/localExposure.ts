@@ -16,8 +16,8 @@ import { ShaderManager } from '../systems/shaderManager';
  * the moonlit ground around it — more than any global exposure and tone curve can hold, so either the pool
  * clips or the field goes black. Local exposure lifts the regions a brighter exposure shows better and
  * holds back the ones a darker exposure shows better, smoothly and per REGION, so the detail inside each
- * keeps its own contrast. Unreal 5's Local Exposure and Ghost of Tsushima's bilateral grid do the same job;
- * fusion needs only downsamples and gathers, so it runs the same on WebGL2 and WebGPU.
+ * keeps its own contrast. A bilateral grid does the same job; fusion needs only downsamples and gathers, so it
+ * runs the same on WebGL2 and WebGPU.
  *
  * Passes: `localExposure` (quarter-resolution weights and guide, localExposureLum.wgsl), then halvings to
  * about 1/128 of the frame (localExposureDown.wgsl). The present reads the last level

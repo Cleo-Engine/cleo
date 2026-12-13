@@ -78,9 +78,32 @@ export function finiteOrUndefined(v: unknown): number | undefined {
     return typeof v === 'number' && Number.isFinite(v) ? v : undefined;
 }
 
+/** The first index of ascending `sorted` whose value is >= `value` (`sorted.length` when none is). A binary search. */
+export function lowerBound(sorted: ArrayLike<number>, value: number): number {
+    let lo = 0, hi = sorted.length;
+    while (lo < hi) {
+        const mid = (lo + hi) >> 1;
+        if (sorted[mid] < value) lo = mid + 1; else hi = mid;
+    }
+    return lo;
+}
+
 /** `v` when it is a finite number no less than 0, else `fallback`: for tuning that cannot be negative. */
 export function nonNegativeOr(v: unknown, fallback: number): number {
     return typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : fallback;
+}
+
+// =================================================================================================
+// Shading conversions
+// =================================================================================================
+
+/**
+ * Roughness from a Phong exponent: 1 - sqrt(Ns / 1000), Ns clamped to 0..1000. How an OBJ's `Ns` and a
+ * Blinn-Phong `shininess` become PBR roughness (shininess 32 gives about 0.82).
+ */
+export function roughnessFromShininess(ns: number): number {
+    const n = Math.min(1000, Math.max(0, ns));
+    return 1 - Math.sqrt(n / 1000);
 }
 
 // =================================================================================================
@@ -518,6 +541,78 @@ export function lcgRandom(seed: number): () => number {
         s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
         return s / 4294967296;
     };
+}
+
+/**
+ * The cells of a straight line from (c0, r0) to (c1, r1), both ends included, in order: Bresenham's line, so each step
+ * moves to one of the eight neighbours and no cell is skipped. What a tile brush walks between two pointer samples, so
+ * a fast stroke leaves no gaps.
+ */
+export function gridLine(c0: number, r0: number, c1: number, r1: number): [number, number][] {
+    const out: [number, number][] = [];
+    const dc = Math.abs(c1 - c0), dr = -Math.abs(r1 - r0);
+    const sc = c0 < c1 ? 1 : -1, sr = r0 < r1 ? 1 : -1;
+    let err = dc + dr;
+    let c = c0, r = r0;
+    for (;;) {
+        out.push([c, r]);
+        if (c === c1 && r === r1) return out;
+        const e2 = 2 * err;
+        if (e2 >= dr) { err += dr; c += sc; }
+        if (e2 <= dc) { err += dc; r += sr; }
+    }
+}
+
+
+/**
+ * Whether a polygon (flat xy pairs, either winding) is convex: at least three corners, every corner turning the same
+ * way (a straight one is allowed), and going round once, so a star that turns one way twice is not.
+ */
+export function isConvexPolygon(points: ArrayLike<number>): boolean {
+    const n = Math.floor(points.length / 2);
+    if (n < 3) return false;
+    let sign = 0;
+    let turned = 0;
+    for (let i = 0; i < n; i++) {
+        const a = i, b = (i + 1) % n, c = (i + 2) % n;
+        const ux = points[b * 2] - points[a * 2], uy = points[b * 2 + 1] - points[a * 2 + 1];
+        const vx = points[c * 2] - points[b * 2], vy = points[c * 2 + 1] - points[b * 2 + 1];
+        if ((ux === 0 && uy === 0) || (vx === 0 && vy === 0)) return false;
+        const z = ux * vy - uy * vx;
+        turned += Math.atan2(z, ux * vx + uy * vy);
+        if (Math.abs(z) < 1e-12) continue;
+        const s = Math.sign(z);
+        if (sign === 0) sign = s;
+        else if (s !== sign) return false;
+    }
+    return sign !== 0 && Math.abs(Math.abs(turned) - 2 * Math.PI) < 1e-6;
+}
+
+/**
+ * A convex outline (flat xy pairs, in order) cut down to at most `max` corners, each time dropping the corner whose
+ * triangle with its two neighbours is the smallest: the outline that loses the least area.
+ */
+export function simplifyConvexPolygon(points: ArrayLike<number>, max: number): number[] {
+    const pts: [number, number][] = [];
+    for (let i = 0; i + 1 < points.length; i += 2) pts.push([points[i], points[i + 1]]);
+    const keep = Math.max(3, Math.floor(max));
+    while (pts.length > keep) {
+        let best = 0, bestArea = Infinity;
+        for (let i = 0; i < pts.length; i++) {
+            const p = pts[(i + pts.length - 1) % pts.length], q = pts[i], r = pts[(i + 1) % pts.length];
+            const area = Math.abs((q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]));
+            if (area < bestArea) { bestArea = area; best = i; }
+        }
+        pts.splice(best, 1);
+    }
+    return pts.flat();
+}
+
+/** The area two axis-aligned rectangles (x, y, width, height) share; 0 when they only touch or are apart. */
+export function rectOverlapArea(ax: number, ay: number, aw: number, ah: number, bx: number, by: number, bw: number, bh: number): number {
+    const w = Math.min(ax + aw, bx + bw) - Math.max(ax, bx);
+    const h = Math.min(ay + ah, by + bh) - Math.max(ay, by);
+    return w > 0 && h > 0 ? w * h : 0;
 }
 
 /**
@@ -1284,6 +1379,16 @@ export function floatToHalf(v: number): number {
     return (mant & 0x1000) ? h + 1 : h;
 }
 
+/** The number binary16 bits `h` hold: {@link floatToHalf}'s inverse. */
+export function halfToFloat(h: number): number {
+    const sign = h & 0x8000 ? -1 : 1;
+    const exp = (h >> 10) & 0x1f;
+    const mant = h & 0x3ff;
+    if (exp === 0) return sign * mant * 2 ** -24;
+    if (exp === 31) return mant ? NaN : sign * Infinity;
+    return sign * (1 + mant / 1024) * 2 ** (exp - 15);
+}
+
 /** Convert a float array to binary16 bits, element for element. */
 export function floatsToHalves(src: Float32Array, dst: Uint16Array): void {
     const n = Math.min(src.length, dst.length);
@@ -1813,6 +1918,41 @@ export function screenSizeClampFactor(onScreenPx: number, minPx: number, maxPx: 
     return 1;
 }
 
+/** An axis-aligned rectangle on screen, y down: the shape {@link navigationScore} compares. */
+export interface ScreenRectLike { x: number; y: number; width: number; height: number }
+
+/**
+ * How far `to` is from `from` for a step in the screen direction (`dx`, `dy`), each -1, 0 or 1 with exactly one of
+ * them non-zero, y DOWN (dy = 1 is down the screen): lower is nearer, Infinity when `to` is not that way at all.
+ * What a menu's arrow keys and pad stick pick the next button with.
+ *
+ * `to`'s centre must lie past `from`'s centre along the step. The score is the gap along the step (0 when the two
+ * overlap), plus twice the gap across it (0 when they share a row or column), plus a twentieth of how far their
+ * centres sit apart across it: a button straight ahead beats a nearer one off to the side, and among a row below,
+ * the one under the middle wins.
+ */
+export function navigationScore(from: ScreenRectLike, to: ScreenRectLike, dx: number, dy: number): number {
+    const horizontal = dx !== 0;
+    const sign = horizontal ? Math.sign(dx) : Math.sign(dy);
+    if (sign === 0) return Infinity;
+    // Along the step: centres, then the gap from from's leading edge to to's trailing edge.
+    const fromLo = horizontal ? from.x : from.y;
+    const fromHi = fromLo + (horizontal ? from.width : from.height);
+    const toLo = horizontal ? to.x : to.y;
+    const toHi = toLo + (horizontal ? to.width : to.height);
+    const along = ((toLo + toHi) - (fromLo + fromHi)) * 0.5 * sign;
+    if (!(along > 1e-6)) return Infinity;
+    const gapAlong = Math.max(0, sign > 0 ? toLo - fromHi : fromLo - toHi);
+    // Across the step: the gap between the two spans, and their centres' offset.
+    const fromA = horizontal ? from.y : from.x;
+    const fromB = fromA + (horizontal ? from.height : from.width);
+    const toA = horizontal ? to.y : to.x;
+    const toB = toA + (horizontal ? to.height : to.width);
+    const gapAcross = Math.max(0, toA - fromB, fromA - toB);
+    const centreAcross = Math.abs((toA + toB) - (fromA + fromB)) * 0.5;
+    return gapAlong + 2 * gapAcross + 0.05 * centreAcross;
+}
+
 /** One icon as {@link fanOutScreenIcons} lays it out: its centre on screen and its size, in the same units. */
 export interface ScreenIcon { x: number; y: number; size: number }
 
@@ -1996,6 +2136,44 @@ export function spriteQuadInto(m: { [i: number]: number }, width: number, height
     m[14] += m[2] * ox + m[6] * oy;
 }
 
+/**
+ * The matrix that lays a unit quad (corners at +-0.5, y up) over a world rectangle given by three of its corners: its
+ * top-left, top-right and bottom-left. Its third axis is the rectangle's normal, one unit long. What a world UI panel
+ * drawn into the frame draws with.
+ */
+export function quadFromCornersInto(out: mat4, topLeft: vec3, topRight: vec3, bottomLeft: vec3): mat4 {
+    const xx = topRight[0] - topLeft[0], xy = topRight[1] - topLeft[1], xz = topRight[2] - topLeft[2];
+    const yx = topLeft[0] - bottomLeft[0], yy = topLeft[1] - bottomLeft[1], yz = topLeft[2] - bottomLeft[2];
+    let nx = xy * yz - xz * yy, ny = xz * yx - xx * yz, nz = xx * yy - xy * yx;
+    const n = Math.hypot(nx, ny, nz) || 1;
+    nx /= n; ny /= n; nz /= n;
+    out[0] = xx; out[1] = xy; out[2] = xz; out[3] = 0;
+    out[4] = yx; out[5] = yy; out[6] = yz; out[7] = 0;
+    out[8] = nx; out[9] = ny; out[10] = nz; out[11] = 0;
+    out[12] = (topRight[0] + bottomLeft[0]) / 2;
+    out[13] = (topRight[1] + bottomLeft[1]) / 2;
+    out[14] = (topRight[2] + bottomLeft[2]) / 2;
+    out[15] = 1;
+    return out;
+}
+
+/**
+ * A point of the screen (`x`, `y` in CSS pixels, top-down) at the normalized depth `ndcZ`, back in the world through
+ * `invViewProj` (the inverse of the camera's projection times view). Null when it has no image (w of zero).
+ */
+export function unprojectScreenInto(out: vec3, invViewProj: mat4, x: number, y: number, ndcZ: number,
+                                    viewportWidth: number, viewportHeight: number): vec3 | null {
+    const nx = (x / viewportWidth) * 2 - 1;
+    const ny = 1 - (y / viewportHeight) * 2;
+    const m = invViewProj;
+    const w = m[3] * nx + m[7] * ny + m[11] * ndcZ + m[15];
+    if (Math.abs(w) < 1e-12) return null;
+    out[0] = (m[0] * nx + m[4] * ny + m[8] * ndcZ + m[12]) / w;
+    out[1] = (m[1] * nx + m[5] * ny + m[9] * ndcZ + m[13]) / w;
+    out[2] = (m[2] * nx + m[6] * ny + m[10] * ndcZ + m[14]) / w;
+    return out;
+}
+
 /** What a 2D camera shows: its pixel scale and the size of its view in virtual (art) pixels. */
 export interface Camera2DLayout {
     /** Screen pixels per art pixel. A whole number when pixel-perfect. */
@@ -2014,12 +2192,46 @@ export interface Camera2DLayout {
 export function camera2DLayout(viewWidth: number, viewHeight: number, refWidth: number, refHeight: number,
                                zoom: number, pixelPerfect: boolean, out: Camera2DLayout): Camera2DLayout {
     const vw = Math.max(1, viewWidth), vh = Math.max(1, viewHeight);
-    const fit = Math.min(vw / Math.max(1, refWidth), vh / Math.max(1, refHeight));
+    const fit = camera2DFit(viewWidth, viewHeight, refWidth, refHeight);
     const z = zoom > 0 && Number.isFinite(zoom) ? zoom : 1;
     out.scale = pixelPerfect ? Math.max(1, Math.floor(fit * z + 1e-6)) : Math.max(1e-6, fit * z);
     out.virtualWidth = vw / out.scale;
     out.virtualHeight = vh / out.scale;
     return out;
+}
+
+/** The scale at which a `refWidth` x `refHeight` reference resolution just fits a `viewWidth` x `viewHeight` screen. */
+export function camera2DFit(viewWidth: number, viewHeight: number, refWidth: number, refHeight: number): number {
+    return Math.min(Math.max(1, viewWidth) / Math.max(1, refWidth), Math.max(1, viewHeight) / Math.max(1, refHeight));
+}
+
+/**
+ * The zoom a 2D camera at `zoom` is actually seen at: pixel-perfect, the one its whole-number scale works out to
+ * ({@link camera2DLayout} rounds the scale down), so a change of zoom can glide from and to what is on screen rather
+ * than jump at either end. Not pixel-perfect: `zoom` itself.
+ */
+export function shownZoom2D(viewWidth: number, viewHeight: number, refWidth: number, refHeight: number,
+                            zoom: number, pixelPerfect: boolean): number {
+    const z = zoom > 0 && Number.isFinite(zoom) ? zoom : 1;
+    if (!pixelPerfect) return z;
+    const fit = camera2DFit(viewWidth, viewHeight, refWidth, refHeight);
+    return Math.max(1, Math.floor(fit * z + 1e-6)) / fit;
+}
+
+/**
+ * The art-resolution target a pixel-perfect 2D frame draws into, for a `viewWidth` x `viewHeight` screen at `scale`
+ * screen pixels per art pixel, with `margin` art pixels all round (for the sub-pixel shift of the upscale). Both sides
+ * are EVEN: the snapped camera sits on an art pixel and sees half the target each way, so an odd side would put its
+ * edges, and every pixel centre, half an art pixel off the texel grid. Each tile would then sample its neighbour's
+ * edge row in the atlas: tiles drawn a pixel off, and a line of background where that neighbour is transparent.
+ */
+export function pixelPerfectTargetSize(viewWidth: number, viewHeight: number, scale: number, margin: number): [number, number] {
+    const s = Math.max(1, Math.round(scale));
+    const side = (v: number) => {
+        const n = Math.ceil(Math.max(1, v) / s) + 2 * Math.max(0, Math.round(margin));
+        return n + (n & 1);
+    };
+    return [side(viewWidth), side(viewHeight)];
 }
 
 /**
@@ -2031,6 +2243,54 @@ export function deadzoneAxis(camera: number, target: number, half: number): numb
     if (target > camera + h) return target - h;
     if (target < camera - h) return target + h;
     return camera;
+}
+
+/** How a value goes from where it is to where it is going: at once, at an even pace, or eased at one end or both. */
+export type TransitionEasing = 'instant' | 'linear' | 'easeIn' | 'easeOut' | 'easeInOut';
+export const TRANSITION_EASINGS: readonly TransitionEasing[] = ['instant', 'linear', 'easeIn', 'easeOut', 'easeInOut'];
+
+/**
+ * How far through a change of `easing` its progress `t` (0..1, clamped) has gone, 0..1: `instant` is all the way at
+ * once, `easeIn` (t^2) starts slow, `easeOut` (1 - (1 - t)^2) ends slow, `easeInOut` (smoothstep) does both.
+ */
+export function easeTransition(easing: TransitionEasing, t: number): number {
+    const x = t < 0 ? 0 : t > 1 ? 1 : t;
+    switch (easing) {
+        case 'instant': return 1;
+        case 'easeIn': return x * x;
+        case 'easeOut': return 1 - (1 - x) * (1 - x);
+        case 'easeInOut': return x * x * (3 - 2 * x);
+        default: return x;
+    }
+}
+
+/**
+ * The easings a UI animation (`node.animate`) takes: the transition easings, plus a stronger ease out (`easeOutCubic`)
+ * and in-out (`easeInOutCubic`), one that overshoots a little and settles (`easeOutBack`, a button popping in) and one
+ * that springs (`easeOutElastic`).
+ */
+export type UIEasing = TransitionEasing | 'easeOutCubic' | 'easeInOutCubic' | 'easeOutBack' | 'easeOutElastic';
+export const UI_EASINGS: readonly UIEasing[] = [...TRANSITION_EASINGS, 'easeOutCubic', 'easeInOutCubic', 'easeOutBack', 'easeOutElastic'];
+
+/** How far through a UI animation of `easing` its progress `t` (0..1, clamped) has gone: 0 at the start, 1 at the end. */
+export function easeUI(easing: UIEasing, t: number): number {
+    const x = t < 0 ? 0 : t > 1 ? 1 : t;
+    switch (easing) {
+        case 'easeOutCubic': return 1 - (1 - x) ** 3;
+        case 'easeInOutCubic': return x < 0.5 ? 4 * x * x * x : 1 - (-2 * x + 2) ** 3 / 2;
+        case 'easeOutBack': { const c = 1.70158; return 1 + (c + 1) * (x - 1) ** 3 + c * (x - 1) ** 2; }
+        case 'easeOutElastic': return x === 0 || x === 1 ? x : 2 ** (-10 * x) * Math.sin((x * 10 - 0.75) * (2 * Math.PI) / 3) + 1;
+        default: return easeTransition(easing, x);
+    }
+}
+
+/**
+ * A zoom `k` (0..1) of the way from `from` to `to`, geometrically: each step scales the view by the same factor, so
+ * 1 to 4 passes 2 halfway and the change looks even. A zoom that is not positive is met linearly.
+ */
+export function zoomBetween(from: number, to: number, k: number): number {
+    if (!(from > 0) || !(to > 0)) return from + (to - from) * k;
+    return from * Math.pow(to / from, k);
 }
 
 /**
@@ -2280,6 +2540,115 @@ export function convexPolygonDistance2D(poly: readonly (readonly [number, number
     return inside ? -best : best;
 }
 
+/** How many corners {@link capsulePolygon2D} gives a capsule or a circle. */
+export const CAPSULE_2D_CORNERS = 12;
+// Its corners' directions: every 30 degrees from 15, so the outline has a flat top, bottom and sides.
+const _CAPSULE_COS: number[] = [];
+const _CAPSULE_SIN: number[] = [];
+for (let i = 0; i < CAPSULE_2D_CORNERS; i++) {
+    const a = (15 + 30 * i) * Math.PI / 180;
+    _CAPSULE_COS.push(Math.cos(a));
+    _CAPSULE_SIN.push(Math.sin(a));
+}
+
+/**
+ * A capsule's outline in 2D, `halfWidth` by `halfHeight` round (cx, cy), as {@link CAPSULE_2D_CORNERS} corners
+ * counter-clockwise, written into `out` as flat xy pairs from `offset`: a circle of the smaller half's radius cut
+ * through its middle and pulled apart along the longer side. With equal halves it is a circle's 12-gon (within 1.7%
+ * of the radius), with a flat top, bottom and sides. Returns `out`.
+ */
+export function capsulePolygon2D(cx: number, cy: number, halfWidth: number, halfHeight: number,
+                                 out: number[] = [], offset = 0): number[] {
+    const r = Math.max(0, Math.min(halfWidth, halfHeight));
+    const ex = Math.max(0, halfWidth - r), ey = Math.max(0, halfHeight - r);
+    for (let i = 0; i < CAPSULE_2D_CORNERS; i++) {
+        const c = _CAPSULE_COS[i], s = _CAPSULE_SIN[i];
+        out[offset + i * 2] = cx + r * c + (c > 0 ? ex : -ex);
+        out[offset + i * 2 + 1] = cy + r * s + (s > 0 ? ey : -ey);
+    }
+    return out;
+}
+
+/** Twice the signed area of a polygon (flat xy pairs, `count` corners): positive counter-clockwise. */
+export function polygonArea2x2D(pts: ArrayLike<number>, count: number): number {
+    let a = 0;
+    for (let i = 0; i < count; i++) {
+        const j = (i + 1) % count;
+        a += pts[i * 2] * pts[j * 2 + 1] - pts[j * 2] * pts[i * 2 + 1];
+    }
+    return a;
+}
+
+/** Whether (x, y) is inside a convex polygon (flat xy pairs, counter-clockwise, `count` corners), its edges included. */
+export function pointInConvexPolygon2D(pts: ArrayLike<number>, count: number, x: number, y: number): boolean {
+    if (count < 3) return false;
+    for (let i = 0; i < count; i++) {
+        const j = (i + 1) % count;
+        const ax = pts[i * 2], ay = pts[i * 2 + 1];
+        if ((pts[j * 2] - ax) * (y - ay) - (pts[j * 2 + 1] - ay) * (x - ax) < 0) return false;
+    }
+    return true;
+}
+
+/**
+ * Whether the rectangle [minX, minY, maxX, maxY] and a convex polygon (flat xy pairs, counter-clockwise, `count`
+ * corners) overlap, by separating axes: the rectangle's two and each edge's normal. Touching is not overlapping.
+ */
+export function rectOverlapsConvexPolygon2D(pts: ArrayLike<number>, count: number,
+                                            minX: number, minY: number, maxX: number, maxY: number): boolean {
+    if (count < 3) return false;
+    const EPS = 1e-9;
+    let pminX = Infinity, pminY = Infinity, pmaxX = -Infinity, pmaxY = -Infinity;
+    for (let i = 0; i < count; i++) {
+        const x = pts[i * 2], y = pts[i * 2 + 1];
+        if (x < pminX) pminX = x; if (x > pmaxX) pmaxX = x;
+        if (y < pminY) pminY = y; if (y > pmaxY) pmaxY = y;
+    }
+    if (pmaxX <= minX + EPS || pminX >= maxX - EPS || pmaxY <= minY + EPS || pminY >= maxY - EPS) return false;
+    for (let i = 0; i < count; i++) {
+        const j = (i + 1) % count;
+        const ax = pts[i * 2], ay = pts[i * 2 + 1];
+        // The outward normal of a counter-clockwise edge; the polygon lies at or below `a`'s projection on it.
+        const nx = pts[j * 2 + 1] - ay, ny = -(pts[j * 2] - ax);
+        const limit = nx * ax + ny * ay;
+        // The rectangle's corner furthest against the normal.
+        const near = nx * (nx > 0 ? minX : maxX) + ny * (ny > 0 ? minY : maxY);
+        if (near >= limit - EPS * Math.hypot(nx, ny)) return false;
+    }
+    return true;
+}
+
+/**
+ * Where the ray from (ox, oy) along (dx, dy) enters a convex polygon (flat xy pairs, counter-clockwise, `count`
+ * corners), by Cyrus-Beck clipping: writes [t, edge] into `out` -- `t` in lengths of (dx, dy), 0 when the ray starts
+ * inside, and the edge it crossed in by (its first corner's index; -1 when it starts inside) -- and returns true; false
+ * when it misses the polygon within `maxT`.
+ */
+export function rayEntersConvexPolygon2D(pts: ArrayLike<number>, count: number, ox: number, oy: number,
+                                         dx: number, dy: number, maxT: number, out: [number, number]): boolean {
+    if (count < 3) return false;
+    let tIn = 0, tOut = maxT, edge = -1;
+    for (let i = 0; i < count; i++) {
+        const j = (i + 1) % count;
+        const ax = pts[i * 2], ay = pts[i * 2 + 1];
+        const nx = pts[j * 2 + 1] - ay, ny = -(pts[j * 2] - ax);
+        const denom = nx * dx + ny * dy;
+        // How far outside this edge's line the origin is (> 0 outside).
+        const dist = nx * (ox - ax) + ny * (oy - ay);
+        if (denom === 0) {
+            if (dist > 0) return false;
+            continue;
+        }
+        const t = -dist / denom;
+        if (denom < 0) { if (t > tIn) { tIn = t; edge = i; } }
+        else if (t < tOut) tOut = t;
+        if (tIn > tOut) return false;
+    }
+    out[0] = tIn;
+    out[1] = edge;
+    return true;
+}
+
 /**
  * Where a body balancing over a point must step to stop (the linear inverted pendulum's capture point): its
  * centre of mass's ground position plus its velocity times √(height / g). Horizontal [x, z].
@@ -2448,4 +2817,182 @@ export function softClip(x: number, knee = 0.8): number {
 /** Linear to gamma-encoded, the inverse of the shaders' `toLinear` (pow 2.2). */
 export function gammaEncode(x: number, gamma = 2.2): number {
     return x <= 0 ? 0 : Math.pow(x, 1 / gamma);
+}
+
+// --- Height fields and normal maps from pixels ----------------------------------------------------------------
+// The kernels behind a generated normal map (graphics/tilemap/normalMapGen.ts). Each works on one compact w x h
+// block (a tile's pixels, copied out of its atlas): reads past the block's edge CLAMP to it, so a tile never takes a
+// slope from its neighbour in the atlas.
+
+/**
+ * A height field from RGBA bytes: each pixel's luminance (Rec. 709 weights on the stored values) times its alpha,
+ * 0..1, so bright paint stands up and a transparent pixel is the floor. `out[i]` is pixel i of the w x h block.
+ */
+export function luminanceHeight(rgba: ArrayLike<number>, width: number, height: number, out: Float32Array): Float32Array {
+    for (let i = 0, n = width * height; i < n; i++) {
+        const o = i * 4;
+        out[i] = (0.2126 * rgba[o] + 0.7152 * rgba[o + 1] + 0.0722 * rgba[o + 2]) / 255 * (rgba[o + 3] / 255);
+    }
+    return out;
+}
+
+/**
+ * Chamfer distance (3-4, two passes, in pixels) from every pixel of a w x h block to the nearest pixel whose alpha
+ * is under half. Pixels past the block's edge do not count as transparent (the block clamps), so a fully opaque
+ * block is Infinity everywhere and a transparent pixel is 0.
+ */
+export function distanceToTransparent(rgba: ArrayLike<number>, width: number, height: number, out: Float32Array): Float32Array {
+    const BIG = 1e9;
+    for (let i = 0, n = width * height; i < n; i++) out[i] = rgba[i * 4 + 3] < 128 ? 0 : BIG;
+    for (let y = 0; y < height; y++) {
+        for (let x = 0; x < width; x++) {
+            const i = y * width + x;
+            let d = out[i];
+            if (d === 0) continue;
+            if (x > 0) d = Math.min(d, out[i - 1] + 3);
+            if (y > 0) {
+                d = Math.min(d, out[i - width] + 3);
+                if (x > 0) d = Math.min(d, out[i - width - 1] + 4);
+                if (x < width - 1) d = Math.min(d, out[i - width + 1] + 4);
+            }
+            out[i] = d;
+        }
+    }
+    for (let y = height - 1; y >= 0; y--) {
+        for (let x = width - 1; x >= 0; x--) {
+            const i = y * width + x;
+            let d = out[i];
+            if (d === 0) continue;
+            if (x < width - 1) d = Math.min(d, out[i + 1] + 3);
+            if (y < height - 1) {
+                d = Math.min(d, out[i + width] + 3);
+                if (x < width - 1) d = Math.min(d, out[i + width + 1] + 4);
+                if (x > 0) d = Math.min(d, out[i + width - 1] + 4);
+            }
+            out[i] = d;
+        }
+    }
+    for (let i = 0, n = width * height; i < n; i++) out[i] = out[i] >= BIG ? Infinity : out[i] / 3;
+    return out;
+}
+
+/**
+ * A rounded bevel from a {@link distanceToTransparent} field: 0 on a transparent pixel, rising along a quarter circle
+ * to 1 at `radius` pixels in, flat beyond. In place.
+ */
+export function bevelHeight(distance: Float32Array, radius: number): Float32Array {
+    for (let i = 0; i < distance.length; i++) {
+        const d = distance[i];
+        if (!(radius > 0) || d >= radius) { distance[i] = d === 0 ? 0 : 1; continue; }
+        const t = 1 - d / radius;
+        distance[i] = Math.sqrt(Math.max(0, 1 - t * t));
+    }
+    return distance;
+}
+
+/**
+ * Tangent-space normals (OpenGL: x right, y UP the picture, z toward the viewer) from a w x h height field by the
+ * Sobel operator, clamped at the block's edges, encoded as RGBA bytes (x, y, z mapped from -1..1 to 0..255; alpha
+ * 255). `strength` is how many pixels tall a 0-to-1 rise in height is: 1 makes a one-pixel step of full height a
+ * 45° slope. A flat field is (128, 128, 255).
+ */
+export function sobelNormals(heights: ArrayLike<number>, width: number, height: number, strength: number,
+                             out: Uint8Array | Uint8ClampedArray): Uint8Array | Uint8ClampedArray {
+    const at = (x: number, y: number) =>
+        heights[Math.min(height - 1, Math.max(0, y)) * width + Math.min(width - 1, Math.max(0, x))];
+    for (let y = 0; y < height; y++) {
+        for (let x = 0; x < width; x++) {
+            const tl = at(x - 1, y - 1), t = at(x, y - 1), tr = at(x + 1, y - 1);
+            const l = at(x - 1, y), r = at(x + 1, y);
+            const bl = at(x - 1, y + 1), b = at(x, y + 1), br = at(x + 1, y + 1);
+            // Per-pixel slopes: the Sobel sums over 8 (two pixels apart, weighted 1-2-1).
+            const dx = ((tr + 2 * r + br) - (tl + 2 * l + bl)) / 8 * strength;
+            const dDown = ((bl + 2 * b + br) - (tl + 2 * t + tr)) / 8 * strength;
+            // Rising to the right tilts the normal left; rising DOWN the picture tilts it up.
+            const nx = -dx, ny = dDown, inv = 1 / Math.hypot(nx, ny, 1);
+            const o = (y * width + x) * 4;
+            out[o] = Math.round((nx * inv * 0.5 + 0.5) * 255);
+            out[o + 1] = Math.round((ny * inv * 0.5 + 0.5) * 255);
+            out[o + 2] = Math.round((inv * 0.5 + 0.5) * 255);
+            out[o + 3] = 255;
+        }
+    }
+    return out;
+}
+
+/**
+ * Whether the segment p-q crosses the segment a-b: the 2D shadow test, from a lit pixel to a light across an
+ * occluder's edge (shaders/wgsl/chunks/shadow2D.wgsl `shadow2DCrosses`, the same test). p and q must lie on opposite
+ * sides of a-b's line; a and b on opposite sides of p-q's line or ON it, so a segment through a corner shared by two
+ * edges meets both and no light leaks between them. Parallel or collinear segments never cross.
+ */
+export function segmentsCross2D(px: number, py: number, qx: number, qy: number,
+                                ax: number, ay: number, bx: number, by: number): boolean {
+    const rx = qx - px, ry = qy - py, sx = bx - ax, sy = by - ay;
+    const d1 = rx * (ay - py) - ry * (ax - px);
+    const d2 = rx * (by - py) - ry * (bx - px);
+    const d3 = sx * (py - ay) - sy * (px - ax);
+    const d4 = sx * (qy - ay) - sy * (qx - ax);
+    return d1 * d2 <= 0 && d3 * d4 < 0;
+}
+
+/**
+ * How far map-local (x, y) lies inside the edges of the hexagonal cell holding it, cells `cellWidth` x `cellHeight`
+ * laid as a tilemap lays them (cellMath cellToWorld): pointy-top rows (flat-top columns) `(along + side) / 2` apart,
+ * the odd ones shifted half a cell when `odd`, else the even ones. 0 on an edge. The TS twin of grid.wgsl's
+ * hexEdgeDistance, which draws the 2D grid's hexagons.
+ */
+export function hexCellInside2D(x: number, y: number, cellWidth: number, cellHeight: number, flat: boolean, odd: boolean, side: number): number {
+    const inside = (dx: number, dy: number, a: number, b: number, s2: number) => {
+        const ax = Math.abs(dx), ay = Math.abs(dy), k = b - s2;
+        return Math.min(a - ax, (a * b - ax * k - ay * a) / Math.max(Math.sqrt(k * k + a * a), 1e-8));
+    };
+    const shifted = (i: number) => { const p = ((i % 2) + 2) % 2; return odd ? p === 1 : p === 0; };
+    const w = cellWidth, h = cellHeight;
+    let best = -Infinity;
+    if (!flat) {
+        const spacing = Math.max((h + side) / 2, 1e-6);
+        const r0 = Math.floor((-y - h / 2) / spacing);
+        for (let dr = 0; dr < 2; dr++) {
+            const r = r0 + dr, shift = shifted(r) ? 0.5 : 0;
+            const c0 = Math.floor(x / w - 0.5 - shift);
+            for (let dc = 0; dc < 2; dc++) {
+                const cx = (c0 + dc + 0.5 + shift) * w, cy = -(r * spacing + h / 2);
+                best = Math.max(best, inside(x - cx, y - cy, w / 2, h / 2, side / 2));
+            }
+        }
+    } else {
+        const spacing = Math.max((w + side) / 2, 1e-6);
+        const c0 = Math.floor((x - w / 2) / spacing);
+        for (let dc = 0; dc < 2; dc++) {
+            const c = c0 + dc, shift = shifted(c) ? 0.5 : 0;
+            const r0 = Math.floor(-y / h - 0.5 - shift);
+            for (let dr = 0; dr < 2; dr++) {
+                const cx = c * spacing + w / 2, cy = -((r0 + dr + 0.5 + shift) * h);
+                best = Math.max(best, inside(y - cy, x - cx, h / 2, w / 2, side / 2));
+            }
+        }
+    }
+    return best;
+}
+
+/** Distance from the 2D point (x, y) to the segment a-b (a point, when a and b meet). */
+export function segmentDistance2D(x: number, y: number, ax: number, ay: number, bx: number, by: number): number {
+    const dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy;
+    const t = l2 > 0 ? Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / l2)) : 0;
+    return Math.hypot(x - ax - dx * t, y - ay - dy * t);
+}
+
+/**
+ * The smallest froxel tile (screen pixels per froxel column, at least `tile`) whose volumetric-fog atlas fits a
+ * `maxTexture` texture for a `width` x `height` frame: the atlas is ceil(width/tile) x `columns` wide and
+ * ceil(height/tile) x (slices/columns) tall (render/volumetricFog.ts). A fine grid on a large frame (a 4K or 8K
+ * still) would otherwise ask for a texture the device cannot make.
+ */
+export function fogTileToFit(tile: number, width: number, height: number, slices: number, columns: number, maxTexture: number): number {
+    let t = Math.max(1, Math.round(tile));
+    const rows = Math.max(1, Math.ceil(slices / columns));
+    const limit = Math.max(1, maxTexture);
+    while (t < 4096 && (Math.ceil(width / t) * columns > limit || Math.ceil(height / t) * rows > limit)) t++;
+    return t;
 }

@@ -21,6 +21,7 @@ import { toast } from '@cleo/app-kit/feedback/toastStore'
 import { isCreatorLinked } from '../creator/creatorPins'
 import { copyRefusal, createRefusal, deleteRefusal, moveRefusal, renameRefusal } from '../../utils/assetRoots'
 import { applyImportRewrites, importRewritesFor } from './assetOps'
+import { planDuplicate, withoutSharedSources, type PlannedCopy } from './duplicatePlan'
 
 /**
  * What Poly Haven and Creator allow (utils/assetRoots.ts): their assets move into the game's folders, nothing goes
@@ -39,7 +40,7 @@ import {
   collectReferencedAudioIds, collectReferencedScriptIds,
   collectReferencedAnimationFieldIds,
   collectReferencedTilesetIds,
-  collectReferencedAiBrainIds, collectReferencedParticleSystemIds, collectReferencedSequenceIds,
+  collectReferencedAiBrainIds, collectReferencedParticleSystemIds, collectReferencedSequenceIds, collectReferencedSurfaceIds, collectReferencedFaceIds, collectReferencedMusicIds, collectReferencedDialogueIds, collectReferencedSpriteAnimIds, collectReferencedLandscapeGeometryIds,
   collectReferencedAnimControllerIds, collectReferencedBoneMaskIds, collectReferencedPoseAssetIds,
 } from '../../utils/references'
 
@@ -52,7 +53,7 @@ export const FM_MODE_KEY = 'cleo_assets_view_mode'
 
 export function useFileManagerBridge() {
   const { mainScene, instance, projectSettings } = useCleoEngine()
-  const { vfs, setVfs, libs, pathIndexRef, landingFolderRef, browsedFolderRef, depsRef, externalRoots, externalRootsRef } = useVfs()
+  const { vfs, setVfs, libs, pathIndexRef, landingFolderRef, browsedFolderRef, explorerPathRef, depsRef, externalRoots, externalRootsRef } = useVfs()
 
   const apiRef = useRef<IApi | null>(null)
   const vfsRef = useRef<VfsIndex>(vfs)
@@ -150,6 +151,12 @@ export function useFileManagerBridge() {
       case 'aiBrain': return collectReferencedAiBrainIds(scene).has(entry.assetId)
       case 'particleSystem': return collectReferencedParticleSystemIds(scene).has(entry.assetId)
       case 'sequence': return collectReferencedSequenceIds(scene).has(entry.assetId)
+      case 'surface': return collectReferencedSurfaceIds(scene).has(entry.assetId)
+      case 'face': return collectReferencedFaceIds(scene).has(entry.assetId)
+      case 'music': return collectReferencedMusicIds(scene).has(entry.assetId)
+      case 'dialogue': return collectReferencedDialogueIds(scene).has(entry.assetId)
+      case 'spriteAnim': return collectReferencedSpriteAnimIds(scene).has(entry.assetId)
+      case 'landscapeGeometry': return collectReferencedLandscapeGeometryIds(scene).has(entry.assetId)
       case 'animController': return collectReferencedAnimControllerIds(scene).has(entry.assetId)
       case 'boneMask': return collectReferencedBoneMaskIds(scene).has(entry.assetId)
       case 'pose': return collectReferencedPoseAssetIds(scene).has(entry.assetId)
@@ -217,12 +224,54 @@ export function useFileManagerBridge() {
     safeExec(api, 'delete-files', { ids: live, skipProvider: true })
   }, [setVfs, depsRef])
 
+  /**
+   * An independent asset behind each planned copy (duplicateAsset: a new id, the same references), indexed at the
+   * copy's path. A scene copies asynchronously (duplicateScene), so its entry is placed rather than written: the
+   * reconcile that indexes it puts it in that folder under the scene's own unique name.
+   */
+  const mintCopies = useCallback((copies: readonly PlannedCopy[]): VfsEntry[] => {
+    const made: VfsEntry[] = []
+    for (const { source, path } of copies) {
+      if (source.kind === 'scene') {
+        void depsRef.current.duplicateScene(source.assetId, { folder: dirOf(path) })
+          .catch(e => Logger.error(`Could not duplicate the scene: ${e}`, 'Studio'))
+        continue
+      }
+      const id = duplicateAsset(source.kind, source.assetId, stemOf(path), depsRef.current)
+      if (id) made.push({ ...source, assetId: id, path, created: Date.now() })
+    }
+    return made
+  }, [depsRef])
+
+  /**
+   * Duplicate (the menu item, Ctrl+D): a copy of each of `paths` beside it, "Rock (2)", folders whole
+   * (duplicatePlan.ts). Returns the copies' paths, for the caller to select.
+   */
+  const duplicatePaths = useCallback((paths: readonly string[]): string[] => {
+    const landing = browsedFolderRef.current?.() ?? landingFolderRef.current ?? '/'
+    const plan = planDuplicate(vfsRef.current, paths, { roots: externalRootsRef.current, landing })
+    if (!plan.copies.length && !plan.folders.length) return []
+    const made = mintCopies(plan.copies)
+    setVfs(v => ({
+      ...v,
+      // Closed under its ancestors, or the next store sync makes a file under a folder that is not there.
+      folders: withAncestors([...v.folders, ...plan.folders, ...made.flatMap(e => ancestorsOf(e.path))]),
+      entries: [...v.entries, ...made],
+    }))
+    const top = plan.folders.filter(f => !plan.folders.some(o => o !== f && isUnder(f, o)))
+    return [...top, ...made.filter(e => !top.some(f => isUnder(e.path, f))).map(e => e.path)]
+  }, [mintCopies, setVfs, externalRootsRef, browsedFolderRef, landingFolderRef])
+  const duplicateRef = useRef(duplicatePaths)
+  duplicateRef.current = duplicatePaths
+
   // While mounted, new assets land in the folder of the panel the user is looking at, read live (see
-  // VfsContext.browsedFolderRef). Unmounted, the explorer will reopen at the root, so that is where they go.
+  // VfsContext.browsedFolderRef). Unmounted, they land where the explorer will reopen (explorerPathRef).
   useEffect(() => () => {
+    const browsed = browsedFolderRef.current?.() ?? null
     browsedFolderRef.current = null
-    landingFolderRef.current = '/'
-  }, [browsedFolderRef, landingFolderRef])
+    if (browsed) explorerPathRef.current = browsed
+    landingFolderRef.current = explorerPathRef.current
+  }, [browsedFolderRef, landingFolderRef, explorerPathRef])
 
   const init = useCallback((api: IApi) => {
     apiRef.current = api
@@ -268,7 +317,7 @@ export function useFileManagerBridge() {
       if (refused(renameRefusal(cfg.id, externalRootsRef.current, !!entry && isCreatorLinked(entry.kind, entry.assetId)))) return false
       const name = (cfg.name ?? '').trim().replace(/\//g, '-')
       if (!name) return false
-      cfg.name = entry ? ensureExt(name, entry.kind) : name
+      cfg.name = entry ? ensureExt(name, entry.kind, entry.path) : name
       return true
     })
 
@@ -393,11 +442,9 @@ export function useFileManagerBridge() {
         }
       })
 
-      const cloned: VfsEntry[] = []
-      for (const e of newEntries) {
-        const newAssetId = duplicateAsset(e.kind, e.assetId, stemOf(e.path), depsRef.current)
-        if (newAssetId) cloned.push({ ...e, assetId: newAssetId, created: Date.now() })
-      }
+      // `newEntries` already carry the paths SVAR gave the copies; a scene's copy is indexed by the reconcile, and an
+      // image copied with its texture is left out (withoutSharedSources). Their stray tree nodes go at the next store sync.
+      const cloned = mintCopies(withoutSharedSources(newEntries.map(e => ({ source: e, path: e.path }))))
 
       setVfs(v => ({
         ...v,
@@ -406,6 +453,17 @@ export function useFileManagerBridge() {
         folders: withAncestors([...v.folders, ...newFolders, ...cloned.flatMap(e => ancestorsOf(e.path))]),
         entries: [...v.entries, ...cloned],
       }))
+    })
+
+    // --- duplicate (Ctrl+D) -------------------------------------------------------------------------
+    // SVAR fires its Ctrl+D hotkey as a download of the selection, and only while a menu option carries that
+    // hotkey: Studio's Duplicate does (AssetsExplorer menuOptions) and SVAR's Download is left out, so the
+    // download is Duplicate on whatever is selected.
+    api.intercept('download-file', () => {
+      const state: any = (api as any).getState?.()
+      const selected: string[] = state?.panels?.[state?.activePanel ?? 0]?.selected ?? []
+      if (selected.length) selectSoon(api, duplicateRef.current(selected))
+      return false
     })
 
     // --- open (double click) ------------------------------------------------------------------------
@@ -431,7 +489,29 @@ export function useFileManagerBridge() {
 
   useSyncVfsToStore(apiRef, vfs, libs, pathIndexRef, depsRef, externalRoots)
 
-  return { init, apiRef }
+  /** Duplicate `paths` (the explorer's menu item) and select the copies once they are in the view. */
+  const duplicate = useCallback((paths: readonly string[]) => {
+    const api = apiRef.current
+    const made = duplicatePaths(paths)
+    if (api) selectSoon(api, made)
+  }, [duplicatePaths])
+
+  return { init, apiRef, duplicate }
+}
+
+/**
+ * Select `paths` in the view once the store sync has added them (it runs in an effect after the index changes, so
+ * a frame or two later). A copy that is not there yet, a scene still being copied, is left alone.
+ */
+function selectSoon(api: IApi, paths: readonly string[]) {
+  if (!paths.length) return
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    // Only what the panel shows: a copy that landed elsewhere (out of Poly Haven, into the game) stays unselected.
+    const state: any = (api as any).getState?.()
+    const shown = state?.panels?.[state?.activePanel ?? 0]?.path
+    const present = paths.filter(p => dirOf(p) === shown && !!api.getFile(p))
+    present.forEach((id, i) => safeExec(api, 'select-file', { id, toggle: i > 0 }))
+  }))
 }
 
 /** Cheap fingerprint of an asset's thumbnail — enough to notice it was re-rendered without holding a

@@ -27,7 +27,7 @@ export default function SocketPreviews({ targetId }: { targetId?: string | null 
   // The rig tab edits a WORKING COPY, which is what must show; everywhere else, the saved rig of the
   // model being previewed.
   const modelAsset = target ? models.find(m => m.id === modelIdOf(target.node)) : undefined
-  const rig = editorMode === 'rig' ? workingRig : rigs.find(r => r.id === modelAsset?.rigId)
+  const rig = editorMode === 'rig' || editorMode === 'animOverview' ? workingRig : rigs.find(r => r.id === modelAsset?.rigId)
   const sockets: RigSocket[] = rig?.sockets ?? []
   const key = JSON.stringify(sockets)
 

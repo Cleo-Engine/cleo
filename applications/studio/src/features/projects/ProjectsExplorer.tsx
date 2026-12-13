@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Logger } from 'cleo'
 import { Filemanager, WillowDark, getMenuOptions } from '@svar-ui/react-filemanager'
+import { Locale } from '@svar-ui/react-core'
 import type { IApi, IFileMenuOption, IParsedEntity, TContextMenuType, TMode } from '@svar-ui/react-filemanager'
 import '@cleo/app-kit/assets/filemanager.css'
 import './projects.css'
@@ -11,7 +12,8 @@ import { deleteProject, openProject } from './projectSwitch'
 import { unsavedWork } from '../unloadGuard'
 import { activeProjectId } from '../../utils/projectScope'
 import { confirmDialog } from '@cleo/app-kit/feedback/dialogStore'
-import { Button } from '@cleo/app-kit/ui'
+import { Button, cn, hintClass } from '@cleo/app-kit/ui'
+import { PlusIcon, TOOLBAR_BUTTON } from '@cleo/app-kit/assets/AssetToolbar'
 import NewProjectModal from './NewProjectModal'
 
 // The project browser: the same SVAR file manager the Assets tab uses, over the project registry. A flat
@@ -22,6 +24,8 @@ import NewProjectModal from './NewProjectModal'
 
 /** View mode is a person's preference, not a project's — this key stays unscoped. */
 const MODE_KEY = 'cleo_projects_view_mode'
+/** SVAR's rename prompt, in Studio's words (its card is the skin's dialog, filemanager.css). */
+const WORDS = { filemanager: { 'Enter file name': 'Rename the project' } }
 
 /**
  * Turn a project name into a unique, `/`-prefixed path id (SVAR requires ids to be unique paths).
@@ -231,34 +235,31 @@ export default function ProjectsExplorer({ projects, onChanged, className = '' }
 
   return (
     <div className={`w-full h-full flex flex-col text-ui ${className}`}>
-      <div className='h-[28px] flex items-center gap-1.5 px-2 border-b border-border-subtle shrink-0 bg-surface-sunken'>
-        {(
-          <>
-            <Button
-              variant='success'
-              size='sm'
-              className='shrink-0 h-[20px] text-ui-sm leading-none whitespace-nowrap font-semibold disabled:opacity-40'
-              disabled={busy}
-              onClick={() => setNaming(true)}
-              title='Create a project: its name, the engine features its games ship, and its addons'>
-              + New Project
-            </Button>
-            <Button
-              variant='ghost'
-              size='sm'
-              className='shrink-0 h-[20px] text-ui-sm leading-none whitespace-nowrap font-normal hover:bg-danger disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-muted'
-              disabled={busy || !selectedPath || !byPathRef.current.has(selectedPath)}
-              onClick={() => {
-                const id = selectedPath ? byPathRef.current.get(selectedPath) : null
-                if (id) void remove(id)
-              }}
-              title={selectedPath ? 'Delete the selected project and everything in it' : 'Select a project first'}>
-              Delete
-            </Button>
-          </>
-        )}
+      {/* The asset explorer's toolbar row (app-kit AssetExplorer): its height, its controls' size. */}
+      <div className='h-[30px] flex items-center gap-1.5 px-2 border-b border-border-subtle shrink-0 bg-surface-sunken'>
+        <Button
+          variant='success'
+          size='sm'
+          className={TOOLBAR_BUTTON}
+          disabled={busy}
+          onClick={() => setNaming(true)}
+          title='Create a project: its name, the engine features its games ship, and its addons'>
+          <PlusIcon />New Project
+        </Button>
+        <Button
+          variant='remove'
+          size='sm'
+          className={TOOLBAR_BUTTON}
+          disabled={busy || !selectedPath || !byPathRef.current.has(selectedPath)}
+          onClick={() => {
+            const id = selectedPath ? byPathRef.current.get(selectedPath) : null
+            if (id) void remove(id)
+          }}
+          title={selectedPath ? 'Delete the selected project and everything in it' : 'Select a project first'}>
+          Delete
+        </Button>
 
-        <span className='ml-auto min-w-0 truncate text-ui-sm text-dim'>
+        <span className={cn(hintClass, 'ml-auto min-w-0 truncate')}>
           {busy ? 'Working…' : 'Double-click to open · select and Delete, or right-click'}
         </span>
       </div>
@@ -267,15 +268,17 @@ export default function ProjectsExplorer({ projects, onChanged, className = '' }
 
       <div className='cleo-fm cleo-projects relative flex-1 min-h-0'>
         <WillowDark fonts={false}>
-          <Filemanager
-            data={data}
-            mode={initialMode}
-            preview={false}
-            previews={previews}
-            icons={icons}
-            menuOptions={menuOptions}
-            init={init}
-          />
+          <Locale words={WORDS}>
+            <Filemanager
+              data={data}
+              mode={initialMode}
+              preview={false}
+              previews={previews}
+              icons={icons}
+              menuOptions={menuOptions}
+              init={init}
+            />
+          </Locale>
         </WillowDark>
       </div>
     </div>

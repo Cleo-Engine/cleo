@@ -63,6 +63,14 @@ describe('a 2D collider with mass', () => {
         expect(box.getChildByName('Sprite')[0].worldPosition[1]).toBeCloseTo(1, 4);
     });
 
+    it('stays where it was placed in a scene whose 2D physics is off (as in Studio, while it is authored)', () => {
+        const scene = level();
+        scene.physics2DEnabled = false;
+        const box = crate(scene, 0, 5);
+        run(scene, 1);
+        expect(box.position[1]).toBe(5);
+    });
+
     it('stays put without mass', () => {
         const scene = level();
         const box = crate(scene, 0, 5, 0);

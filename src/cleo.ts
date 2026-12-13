@@ -9,6 +9,7 @@ export * from "./modules/sequencer/api";
 export * from "./modules/ai/api";
 export * from "./modules/gameUi/api";
 export * from "./modules/landscape/api";
+export * from "./modules/instancing/api";
 export * from "./modules/weather/api";
 export * from "./modules/particles/api";
 export * from "./modules/physics2d/api";
@@ -21,6 +22,7 @@ export * from "./modules/decals/api";
 export * from "./modules/cloth/api";
 export * from "./modules/water/api";
 export * from "./modules/vehicles/api";
+export * from "./modules/joints/api";
 // The particle modules also name a `RenderSettings` (an emitter's draw settings, particles/particleModules.ts);
 // the engine's own name is the renderer's.
 export type { RenderSettings } from "./cleoCore";
@@ -39,8 +41,21 @@ export { parseAssimpFiles, parseResultTransferables, convertToGltf2FromFiles, re
 export type { AssimpParseResult, AssimpTextureSlots, ParsedMesh, OutputMaterial } from "./graphics/utils/assimpLoader";
 export { readFbxTextures, isBinaryFbx, fbxBaseName } from "./graphics/utils/fbxEmbedded";
 export type { FbxTextureInfo, FbxEmbeddedImage, FbxMaterialTextures } from "./graphics/utils/fbxEmbedded";
+// Import tools for morphs: the weld that carries them, and an FBX's blend-shape names and animation.
+export { weldWithMorphs, completeMorphNormals, type WeldedMesh } from "./animation/morphImport";
+export { readFbxBlendShapes, applyFbxBlendShapes, applyFbxTakes, channelMorphNames, fbxMeshFor, fbxMorphTargetsFor, FBX_TICKS_PER_SECOND } from "./graphics/utils/fbxBlendShapes";
+export type { FbxBlendShapeInfo, FbxBlendShapeMesh, FbxBlendShapeChannel, FbxBlendShapeTake, FbxShapeDeltas } from "./graphics/utils/fbxBlendShapes";
 export { GLTFLoader } from "./graphics/utils/gltfLoader";
 export type { GltfParseResult, GltfMeshDescriptor, GltfMaterialDescriptor, GltfImageSource } from "./graphics/utils/gltfLoader";
+// The import rules every model route runs (graphics/utils/importMaterialRules.ts), and the pieces they are made of.
+export { applyImportRules, factsWanted, bakesWanted, headerFacts, isGlassName, findOpacitySidecar } from "./graphics/utils/importMaterialRules";
+export type { ImportNote, ImportRule, ImportRoute, MaterialSource, ImportFacts, BakeRequest, BakeResult } from "./graphics/utils/importMaterialRules";
+export { refineImportedMaterials, browserImageCodec } from "./graphics/utils/importMaterials";
+export type { ImageCodec } from "./graphics/utils/importMaterials";
+export { readMtl } from "./graphics/utils/mtlReader";
+export type { MtlLibrary, MtlMaterial } from "./graphics/utils/mtlReader";
+export { materialFromDescriptor } from "./graphics/utils/materialFromDescriptor";
+export { coverageMapsOf, masksOpacity, masksCutout, COVERAGE_BITS } from "./graphics/materialCoverage";
 // Which shader programs a game draws with, read off its scenes at publish (features/publish/collectProgramUsage.ts).
 export { createProgramUsage, usageFromSceneJson, usageFromRenderSettings, usageFromScriptSources, castsShadows, programsFor, PROGRAM_CLASS } from "./graphics/programUsage";
 export type { ProgramUsage } from "./graphics/programUsage";
@@ -53,7 +68,8 @@ export {
     type MovieResult, type MovieEndReason, type MovieRunControls,
 } from "./sequencer/movie/renderMovie";
 export { beginMovieEngine, type MovieEngineHandle, type MovieEngineOptions } from "./sequencer/movie/movieEngine";
-export { movieRenderSettings, type MovieQuality } from "./sequencer/movie/movieSettings";
+export { movieRenderSettings, maxStillSettings, MAX_STILL, type MovieQuality, type StillFrame } from "./sequencer/movie/movieSettings";
+export { MAX_NODE_QUALITY, type NodeQualityOverride } from "./graphics/render/nodeQuality";
 // One frame captured the way a movie frame is: full detail, nothing of Studio in it (a project's cover).
 export {
     renderStill, captureStill, StillCancelledError,

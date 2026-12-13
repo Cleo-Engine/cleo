@@ -17,7 +17,7 @@ import { WebGL2Device } from '@engine/graphics/rhi/webgl2/webgl2Device';
 import { setDevice } from '@engine/graphics/rhi/deviceHandle';
 import { TEST_PHYSICS } from '@engine-tests/helpers/testPhysics';
 
-// The REAL mannequin skeleton from the Hollow Keep example: a Mixamo rig scaled 0.01, standing in its
+// The REAL mannequin skeleton from the Hollow Keep example: a humanoid rig scaled 0.01, standing in its
 // bind (T) pose. Earlier ragdoll bugs were only ever found against a real skeleton and the engine's
 // own world config, never a synthetic one.
 

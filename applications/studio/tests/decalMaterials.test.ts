@@ -21,7 +21,7 @@ import { resyncScene } from '../src/utils/sceneResync'
 const asset = (id: string, material: any): MaterialAsset => ({ id, name: id, material, thumbnail: '' })
 const pbrAsset = (id: string, baseColor = [0.2, 0.4, 0.6]) =>
   buildMaterialAsset(Material.PBR({ baseColor, roughness: 0.3 }), id, '', id)
-const blinnAsset = (id: string) => buildMaterialAsset(Material.Default({}), id, '', id)
+const blinnAsset = (id: string) => buildMaterialAsset(Material.BlinnPhong({}), id, '', id)
 
 afterEach(() => { vi.restoreAllMocks() })
 

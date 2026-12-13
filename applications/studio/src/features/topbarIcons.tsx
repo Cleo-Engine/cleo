@@ -1,6 +1,7 @@
 // Inline SVG glyphs for the top menu bar, same idiom as sectionIcons / ModeSelector: 24 viewBox,
 // stroke = currentColor, so every icon takes the color of the button it sits in.
 import React from 'react';
+export { ImportIcon } from '@cleo/app-kit/materials/editor/materialIcons';
 
 const S = (props: React.SVGProps<SVGSVGElement>) => (
   <svg viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' strokeWidth='1.8' strokeLinecap='round' strokeLinejoin='round' {...props} />
@@ -8,8 +9,6 @@ const S = (props: React.SVGProps<SVGSVGElement>) => (
 
 // Floppy disk — save to local storage.
 export const SaveIcon = () => (<S><path d='M4 4h11l5 5v11a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1Z' /><path d='M8 4v5h7' /><rect x='8' y='14' width='8' height='7' /></S>);
-// Arrow down into a tray — bring a file in.
-export const ImportIcon = () => (<S><path d='M12 3v10' /><path d='M8 9.5l4 4 4-4' /><path d='M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3' /></S>);
 // Arrow up out of a tray — send a file out.
 export const ExportIcon = () => (<S><path d='M12 14V4' /><path d='M8 7.5l4-4 4 4' /><path d='M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3' /></S>);
 // Rocket — ship a build.
@@ -32,6 +31,10 @@ export const ReloadIcon = () => (<S><path d='M19.5 12a7.5 7.5 0 1 1-2.2-5.3' /><
 // Stacked folders — the project browser.
 export const ProjectsIcon = () => (<S><path d='M3 8V6a1 1 0 0 1 1-1h4l2 2h6a1 1 0 0 1 1 1v1' /><path d='M2.5 10h17l-1.6 8.2a1 1 0 0 1-1 .8H5.1a1 1 0 0 1-1-.8Z' /></S>);
 // Corner brackets round a dot — View ▸ Frame Selected.
+/** View ▸ Saved Views: a camera with a bookmark ribbon. */
+export const SavedViewsIcon = () => (<S><rect x='3' y='7' width='13' height='11' rx='2' /><path d='M16 11l5-3v9l-5-3' /><path d='M6.5 7V3.5h5V7' /><path d='M6.5 3.5 9 5.5l2.5-2' /></S>);
+// A camera — View ▸ High-Fidelity Screenshot.
+export const ScreenshotIcon = () => (<S><path d='M3 8.5A1.5 1.5 0 0 1 4.5 7H8l1.5-2h5L16 7h3.5A1.5 1.5 0 0 1 21 8.5v9A1.5 1.5 0 0 1 19.5 19h-15A1.5 1.5 0 0 1 3 17.5Z' /><circle cx='12' cy='13' r='3.2' /></S>);
 export const FrameIcon = () => (<S><path d='M4 9V5a1 1 0 0 1 1-1h4M15 4h4a1 1 0 0 1 1 1v4M20 15v4a1 1 0 0 1-1 1h-4M9 20H5a1 1 0 0 1-1-1v-4' /><circle cx='12' cy='12' r='2.5' /></S>);
 // A bin — Edit ▸ Delete.
 export const DeleteIcon = () => (<S><path d='M4 7h16' /><path d='M9 7V4.5h6V7' /><path d='M6 7l1 12a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-12' /><path d='M10 11v5M14 11v5' /></S>);

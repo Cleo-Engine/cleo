@@ -46,16 +46,19 @@ type Row =
   | { kind: 'group'; key: string; label: string; detail?: string; slot?: SequenceSlot }
   | { kind: 'track'; key: string; track: SequenceTrack }
 
+// A track that drives one kind of thing wears that kind's icon colour (app-kit ui/iconCategories.ts): an audio track
+// the sounds' pink, an animation track the clips' gold, a camera cut the cameras' peach. The rest keep colours of
+// their own.
 const TRACK_COLORS: Record<SequenceTrack['type'], string> = {
   path: 'bg-primary/55 border-primary',
-  cameraCut: 'bg-warning/45 border-warning',
+  cameraCut: 'bg-cat-cinematics/45 border-cat-cinematics',
   property: 'bg-success/50 border-success',
   event: 'bg-highlight/50 border-highlight',
   preset: 'bg-axis-z/45 border-axis-z',
-  foliage: 'bg-axis-y/40 border-axis-y',
-  script: 'bg-node-ui/35 border-node-ui',
-  animation: 'bg-axis-x/35 border-axis-x',
-  audio: 'bg-success-fg/30 border-success-fg',
+  foliage: 'bg-cat-environment/40 border-cat-environment',
+  script: 'bg-cat-gameplay/35 border-cat-gameplay',
+  animation: 'bg-cat-animation/35 border-cat-animation',
+  audio: 'bg-cat-audio/35 border-cat-audio',
   spawn: 'bg-danger/35 border-danger',
   control: 'bg-muted/30 border-muted',
 }

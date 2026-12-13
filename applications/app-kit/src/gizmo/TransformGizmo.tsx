@@ -9,6 +9,8 @@ import type { GizmoMode, GizmoSpace } from './types';
 import {
     beginDrag,
     solveDrag,
+    solveTyped,
+    acceptsTyped,
     frameAxes,
     type DragSession,
     type DragViewContext,
@@ -16,6 +18,7 @@ import {
     type GizmoOverlayModel,
 } from './gizmoDrag';
 import GizmoDragOverlay, { type GizmoOverlayHandle } from './GizmoDragOverlay';
+import { FineCursor, FineGate, beginAltGuard, endAltGuard, isDuplicate, isSnap } from './gizmoKeys';
 import { viewRectOf } from '../engine/viewRect';
 
 /** What the gizmo announces drags on: `GIZMO_DRAG_START` / `GIZMO_DRAG_END`. */
@@ -60,6 +63,17 @@ export interface TransformGizmoViewProps {
     wrap?: <T>(fn: () => T) => T;
     onTransformChange: (nodeId: string, patch: TransformPatch) => void;
     viewportRef: React.RefObject<HTMLDivElement>;
+    /**
+     * The host duplicates the selection when a Move drag begins with Ctrl held (`GIZMO_DRAG_START`'s `duplicate`,
+     * Studio's main gizmo). That Ctrl is then not a fine drag until it is let go (`FineGate`). Off, Ctrl as a drag
+     * begins is simply fine.
+     */
+    duplicates?: boolean;
+    /**
+     * A 2D view's gizmo: the handles that edit the XY plane only (`inPlanarSet`): move and scale along X, Y and in the
+     * plane, rotate about Z. Its drags keep to the 2D grid the host sets (`setGizmoSnapGrid`).
+     */
+    planar?: boolean;
 }
 
 const plainCall = <T,>(fn: () => T): T => fn();
@@ -69,14 +83,16 @@ const GIZMO_SCREEN_SIZE = 0.18;
 
 export default function TransformGizmoView({
     instance, scene: editorScene, bus: eventEmitter, selectedNodeId, mode: gizmoMode, space: gizmoSpace,
-    disabled = false, wrap, onTransformChange, viewportRef,
+    disabled = false, wrap, onTransformChange, viewportRef, duplicates = false, planar = false,
 }: TransformGizmoViewProps) {
     const isPlayMode = disabled;
     const withoutDirty = wrap ?? plainCall;
 
     // Render-time ref mirrors, so the stable listener effect below never needs these in its deps.
     const selectedIdRef = useRef(selectedNodeId); selectedIdRef.current = selectedNodeId;
+    const duplicatesRef = useRef(duplicates); duplicatesRef.current = duplicates;
     const modeRef = useRef(gizmoMode); modeRef.current = gizmoMode;
+    const planarRef = useRef(planar); planarRef.current = planar;
     const spaceRef = useRef(gizmoSpace); spaceRef.current = gizmoSpace;
     const playRef = useRef(isPlayMode); playRef.current = isPlayMode;
     const applyRef = useRef(onTransformChange); applyRef.current = onTransformChange;
@@ -85,8 +101,14 @@ export default function TransformGizmoView({
     const dragRef = useRef<DragSession | null>(null);
     const hoverRef = useRef<HandleId | null>(null);
     const overlayRef = useRef<GizmoOverlayHandle>(null);
-    /** Under pointer lock `clientX/Y` freeze, so the drag advances its own cursor from raw movement. */
-    const cursorRef = useRef<{ x: number; y: number } | null>(null);
+    /**
+     * The drag's own cursor, advanced from raw movement: under pointer lock `clientX/Y` freeze, and a fine
+     * drag (Ctrl) moves it at a fraction of the pointer's speed (gizmoKeys). Locked or not, so Ctrl behaves the
+     * same wherever the lock is refused.
+     */
+    const cursorRef = useRef<FineCursor | null>(null);
+    /** Whether the drag is fine: Ctrl, except the Ctrl a duplicating drag began with, until it is let go. */
+    const fineGateRef = useRef<FineGate>(new FineGate(false));
     /**
      * Whether THIS drag ever actually held the pointer lock.
      *
@@ -98,6 +120,11 @@ export default function TransformGizmoView({
      * alive and ends on mouseup like any ordinary drag.
      */
     const lockedRef = useRef(false);
+    /**
+     * A number typed during the drag (numeric entry): while it reads as one, it sets the drag instead of the pointer
+     * (metres, degrees or a factor, see `solveTyped`). Backspace edits it; letting go of the button or Enter keeps it.
+     */
+    const typedRef = useRef('');
     /** Last solved readout, handed to the overlay by the rAF loop rather than drawn from the event. */
     const overlayModelRef = useRef<GizmoOverlayModel | null>(null);
     /** Handle-set identity, bumped whenever the nodes are rebuilt, so the rAF loop re-binds to them. */
@@ -174,7 +201,7 @@ export default function TransformGizmoView({
         if (!instance || !editorScene) return;
 
         const handles = withoutDirty(() => {
-            const built = buildHandles(gizmoMode);
+            const built = buildHandles(gizmoMode, planar);
             // addNodes puts them under the scene ROOT — see the note at the top of this file.
             editorScene.addNodes(...built.map(h => h.node));
             for (const h of built) h.node.visible = false;
@@ -187,7 +214,7 @@ export default function TransformGizmoView({
             withoutDirty(() => { for (const h of handles) editorScene.removeNode(h.node); });
             handlesRef.current = [];
         };
-    }, [instance, editorScene, gizmoMode]);
+    }, [instance, editorScene, gizmoMode, planar]);
 
     // ------------------------------------------------------------------------------------------------
     // The single per-frame loop: placement, tint and readout
@@ -220,7 +247,7 @@ export default function TransformGizmoView({
                 : frame;
 
             withoutDirty(() => placeHandles(handles, placement, false));
-            tintHandles(handles, hoverRef.current, drag?.handle ?? null);
+            tintHandles(handles, hoverRef.current, drag?.handle ?? null, placement);
             thickenHandles(handles, hoverRef.current, drag?.handle ?? null);
 
             const rect = viewRectOf(instance, viewportRef.current);
@@ -260,6 +287,8 @@ export default function TransformGizmoView({
             overlayModelRef.current = null;
             cursorRef.current = null;
             lockedRef.current = false;
+            typedRef.current = '';
+            endAltGuard();
             if (isViewportCaptured()) releaseViewport();
             // Re-enables the EditorCamera input map and closes the undo interaction. Every exit path
             // below funnels through here so neither can be left dangling.
@@ -281,7 +310,7 @@ export default function TransformGizmoView({
             const view = viewContext(cursor, { x: 0, y: 0 });
             if (!ray || !view) return;
 
-            const hit = pickHandle(ray.origin, ray.direction, buildPickShapes(modeRef.current, frame));
+            const hit = pickHandle(ray.origin, ray.direction, buildPickShapes(modeRef.current, frame, planarRef.current));
             if (!hit) return;
 
             event.preventDefault();
@@ -300,15 +329,35 @@ export default function TransformGizmoView({
                     parentWorldTransform: parent && parent !== editorScene.root ? parent.worldTransform : null,
                     parentWorldQuaternion: parent ? parent.worldQuaternion : IDENTITY_QUAT,
                 },
-                ray.origin, ray.direction, view,
+                ray.origin, ray.direction, view, { planar: planarRef.current },
             );
 
             // Grabbing a handle is unambiguous drag intent, so capture straight away — the drag can then
             // run past the edge of the viewport without stalling.
-            cursorRef.current = { ...cursor };
+            cursorRef.current = new FineCursor(cursor.x, cursor.y);
+            // Ctrl as a Move begins, where the host duplicates, is the duplicate: not fine until it is let go.
+            const duplicate = duplicatesRef.current && modeRef.current === 'position' && isDuplicate(event);
+            fineGateRef.current = new FineGate(duplicate);
             lockedRef.current = false;
+            beginAltGuard();
             captureViewport(instance);
-            eventEmitter.emit('GIZMO_DRAG_START', { axis: hit.id, nodeId: node.id });
+            // `duplicate` and `mode` let the host act on the gesture: Studio duplicates the selection on a Ctrl+move.
+            eventEmitter.emit('GIZMO_DRAG_START', { axis: hit.id, nodeId: node.id, mode: modeRef.current, duplicate });
+        };
+
+        /** Solve the drag at the current cursor: on a move, and when Alt (snap) is pressed or let go without one. */
+        const solveAt = (cursor: { x: number; y: number }, delta: { x: number; y: number }, snap: boolean) => {
+            const drag = dragRef.current;
+            if (!drag) return;
+            // A typed number holds the drag where it says; the pointer only moves the drag's own cursor meanwhile.
+            if (typedRef.current && applyTyped()) return;
+            const ray = rayAt(cursor);
+            const view = viewContext(cursor, delta);
+            const nodeId = selectedIdRef.current;
+            if (!ray || !view || !nodeId) return;
+            const result = solveDrag(drag, ray.origin, ray.direction, view, snap);
+            overlayModelRef.current = result.degenerate ? null : result.overlay;
+            if (!result.degenerate) applyRef.current(nodeId, result.patch);
         };
 
         const onDragMove = (event: MouseEvent) => {
@@ -316,22 +365,15 @@ export default function TransformGizmoView({
             if (!drag) return;
             event.preventDefault();
 
-            const previous = cursorRef.current ?? { x: 0, y: 0 };
-            const cursor = isViewportCaptured()
-                ? { x: previous.x + event.movementX, y: previous.y + event.movementY }
-                : cursorFromEvent(event);
+            const fine = cursorRef.current ?? new FineCursor(0, 0);
+            cursorRef.current = fine;
+            const previous = { x: fine.x, y: fine.y };
+            // Raw movement, scaled while Ctrl is held: the fine drag (not by the Ctrl a duplicating drag began with).
+            const cursor = fine.move(event.movementX, event.movementY, fineGateRef.current.fine(event));
             const delta = { x: cursor.x - previous.x, y: cursor.y - previous.y };
-            cursorRef.current = cursor;
 
-            const ray = rayAt(cursor);
-            const view = viewContext(cursor, delta);
-            const nodeId = selectedIdRef.current;
-            if (!ray || !view || !nodeId) return;
-
-            // Read the modifier off the event, not from state, so it can be pressed and released mid-drag.
-            const result = solveDrag(drag, ray.origin, ray.direction, view, event.ctrlKey || event.metaKey);
-            overlayModelRef.current = result.degenerate ? null : result.overlay;
-            if (!result.degenerate) applyRef.current(nodeId, result.patch);
+            // Read the modifiers off the event, not from state, so they can be pressed and released mid-drag.
+            solveAt(cursor, delta, isSnap(event));
         };
 
         const onHoverMove = (event: MouseEvent) => {
@@ -343,7 +385,7 @@ export default function TransformGizmoView({
             if (!frame) { hoverRef.current = null; return; }
 
             const ray = rayAt(cursorFromEvent(event));
-            const hit = ray ? pickHandle(ray.origin, ray.direction, buildPickShapes(modeRef.current, frame)) : null;
+            const hit = ray ? pickHandle(ray.origin, ray.direction, buildPickShapes(modeRef.current, frame, planarRef.current)) : null;
             hoverRef.current = hit?.id ?? null;
             viewport.style.cursor = hit ? 'pointer' : '';
         };
@@ -355,7 +397,42 @@ export default function TransformGizmoView({
             if (isViewportCaptured()) { lockedRef.current = true; return; }
             if (lockedRef.current) endDrag();
         };
-        const onKeyDown = (event: KeyboardEvent) => { if (event.key === 'Escape') endDrag(); };
+        /** Apply the typed number, if it reads as one and the drag takes one. True when it did. */
+        const applyTyped = (): boolean => {
+            const drag = dragRef.current;
+            const nodeId = selectedIdRef.current;
+            if (!drag || !nodeId) return false;
+            const result = solveTyped(drag, Number(typedRef.current));
+            if (!result) return false;
+            overlayModelRef.current = result.overlay;
+            applyRef.current(nodeId, result.patch);
+            return true;
+        };
+        const onKeyDown = (event: KeyboardEvent) => {
+            if (event.key === 'Escape') { endDrag(); return; }
+            const drag = dragRef.current;
+            // Numeric entry: digits, a point and a minus while a drag runs on an axis (or any scale handle).
+            if (drag && acceptsTyped(drag) && !event.ctrlKey && !event.metaKey && !event.altKey) {
+                if (/^[0-9.\-]$/.test(event.key) || event.key === 'Backspace' || event.key === 'Enter') {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    if (event.key === 'Enter') { if (typedRef.current) applyTyped(); endDrag(); return; }
+                    typedRef.current = event.key === 'Backspace' ? typedRef.current.slice(0, -1) : typedRef.current + event.key;
+                    if (!typedRef.current) {
+                        // Back to the pointer, where it is now.
+                        const c = cursorRef.current;
+                        if (c) solveAt({ x: c.x, y: c.y }, { x: 0, y: 0 }, false);
+                    } else applyTyped();
+                    return;
+                }
+            }
+            onSnapKey(event);
+        };
+        // Alt pressed or let go with the pointer still: snap (or unsnap) where the handle is, without waiting for a move.
+        const onSnapKey = (event: KeyboardEvent) => {
+            if (event.key !== 'Alt' || !dragRef.current || !cursorRef.current) return;
+            solveAt({ x: cursorRef.current.x, y: cursorRef.current.y }, { x: 0, y: 0 }, isSnap(event));
+        };
         const onBlur = () => endDrag();
 
         viewport.addEventListener('mousedown', onMouseDown);
@@ -364,6 +441,7 @@ export default function TransformGizmoView({
         document.addEventListener('mouseup', onMouseUp);
         document.addEventListener('pointerlockchange', onLockChange);
         document.addEventListener('keydown', onKeyDown);
+        document.addEventListener('keyup', onSnapKey);
         window.addEventListener('blur', onBlur);
 
         return () => {
@@ -373,6 +451,7 @@ export default function TransformGizmoView({
             document.removeEventListener('mouseup', onMouseUp);
             document.removeEventListener('pointerlockchange', onLockChange);
             document.removeEventListener('keydown', onKeyDown);
+            document.removeEventListener('keyup', onSnapKey);
             window.removeEventListener('blur', onBlur);
             viewport.style.cursor = '';
             // Unmounting mid-drag must still release the pointer and re-enable the Studio camera.

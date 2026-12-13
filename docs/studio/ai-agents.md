@@ -210,6 +210,7 @@ expressible.
 
 | Field | Meaning |
 |---|---|
+| **Space** | **3D ground**: a walkable surface for 3D characters, as this page describes. **2D platforms and air**: a 2D scene's navigation, baked from its tiles and 2D colliders (see [2D navigation](#2d-navigation)). A Nav Mesh added to a 2D scene starts as a 2D one. |
 | **Size** | Full extents in world units, X / Y / Z. Drag and scale the node to place the box; while it is selected the box is outlined and every walkable surface inside it is painted cyan, which is exactly what a bake would keep. **`0` on any axis means unbounded — the whole scene.** |
 | **Fit** | Sizes and centres the box around everything bakeable, padded by 1 unit per side. |
 
@@ -287,6 +288,47 @@ still drawn.
 
 The separate **Navigation mesh** entry in the debug eye menu controls the *baked* wireframe, which
 is independent of this selection-time preview.
+
+### 2D navigation
+
+A Nav Mesh whose **Space** is 2D bakes a 2D scene's navigation from the **tilemaps' collision tiles and the
+Collider 2D nodes** inside its box (its width and height; the depth is unused): for a walker, a **platform graph** of
+every surface it fits on, the walks along them, and the jumps, drops and drop-throughs of one-way platforms it can make,
+each jump flown before it is kept; for a flier, a grid of the **open air** its box fits in. Controllers with the
+`path`, `investigate` or `patrol` goal plan on it, as in 3D.
+
+**Bake** reads the level as it stands and reports the points, jumps and drops it kept (or the open cells, for a
+flier); **Clear** discards the graph; **Fit** sizes the box round the level's tiles and colliders, with room above
+for jumps. With no box (a width or height of 0) the bake covers the whole level. The panel says when the tiles, the
+colliders, the box or the agent have changed since the bake: re-bake then.
+
+In the 2D view the selected box has grips to size it, and the **Navigation mesh** entry in the eye menu draws the
+baked graph: a tick on every point an agent can stand on, the walks along the surfaces (cyan), the jumps as arcs
+(amber) and the drops off ledges (violet), or a flier's open air as its outline.
+
+| Field | Meaning |
+|---|---|
+| **Agent from** | Takes the agent profile from a Character Body 2D in the scene: its box, speed, acceleration, jump, fall and step. Named here while the profile and the body agree; a body changed since shows none, which is the cue to take it again and re-bake. |
+
+### Agent 2D
+
+The agent a 2D graph is baked for: a jump it could not make is not kept, so bake for the weakest jumper that uses it
+(a character that jumps lower than the profile is warned about at run time).
+
+| Setting | Meaning |
+|---|---|
+| **Moves by** | **Walking and jumping**: a platform graph. **Flying**: a grid of the open air. |
+| **Width**, **Height** | The agent's box, world units: where it fits, and what its head hits. |
+| **Speed** | How fast it walks (or flies), world units per second. |
+| **Acceleration** | How quickly it reaches that speed. |
+| **Jump height** | How high its jump reaches, world units. |
+| **Time to apex** | Seconds from take-off to the top of the jump. |
+| **Air control** | How much it can steer in the air, 0 to 1. |
+| **Fall gravity** | Gravity's multiplier on the way down. |
+| **Max fall speed** | The fastest it falls. |
+| **Step height** | The highest step it walks up without jumping. |
+| **Max drop** | The furthest it will drop off a ledge. |
+| **One-way platforms** | Whether one-way platforms hold it up (a walker, yes; a flier usually not). |
 
 ### Using it
 

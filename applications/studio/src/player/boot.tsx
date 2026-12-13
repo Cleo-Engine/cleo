@@ -1,5 +1,5 @@
-import { CleoEngine, PhysicsSystem, TextureManager, AudioManager, parseSoundSettings, setGameHost, setScriptProvider, setScriptModuleProvider, Logger, InputSystem, shaderStats, nextFrame, GiBakeRegistry, installShaderLibrary, shadersAreLibraryHandles, restrictFeatures, setAbsentFeatureNames, setSaveStore, beginSaveSessionFrom, createBridgeSaveStore, createIndexedDbSaveStore, registeredTemplates, precompileTemplateScripts, mountSpawnWarmup, particleCopiesOf, openScreen, setGameIdentity, setBaseScreenStyle, setScreenAssets, setImageResolver, setBaseStartCards, startCards, Splash, resolveScriptModule, addScriptModuleSources } from 'cleo';
-import type { BackendKind, LoadProgressListener, SaveStore, SaveDocument, Scene, LoadingScreenStyle, SplashCard } from 'cleo';
+import { featureFactory, bringAutoloads, CleoEngine, PhysicsSystem, TextureManager, AudioManager, parseSoundSettings, setGameHost, setScriptProvider, setScriptModuleProvider, Logger, InputSystem, shaderStats, nextFrame, GiBakeRegistry, installShaderLibrary, shadersAreLibraryHandles, restrictFeatures, setAbsentFeatureNames, setSaveStore, beginSaveSessionFrom, createBridgeSaveStore, createIndexedDbSaveStore, registeredTemplates, precompileTemplateScripts, mountSpawnWarmup, particleCopiesOf, openScreen, setGameIdentity, setBaseScreenStyle, setScreenAssets, setImageResolver, setBaseStartCards, startCards, Splash, resolveScriptModule, addScriptModuleSources, loadPlayerPrefs, mountCaptions, faceLibrary, parseFaceDef } from 'cleo';
+import type { BackendKind, LoadProgressListener, SaveStore, SaveDocument, Scene, LoadingScreenStyle, SplashCard, FaceDef } from 'cleo';
 import { CLEO_BRAND_FONT, CLEO_LOGO_FILES, type GamePageInfo } from 'cleo/core/screens/cleoPage';
 import { mountVirtualControls } from './virtualControls';
 import { collectUiTextureIds, type GameHeader } from './unpack';
@@ -46,6 +46,8 @@ export interface PlayerBootOptions {
   loadFeatures?: (ids: readonly string[]) => Promise<void>;
   /** Called after each scene has started: the entry scene and every Game.loadScene. */
   onSceneStarted?: (name: string) => void;
+  /** A last edit to every scene's JSON before it is parsed (Play in window: the scripts saved since it started). */
+  prepareScene?: (sceneJson: any) => void;
   /**
    * Where the game's saves go. Defaults to the desktop shell's files (`window.cleoSaves`) when the page has
    * them, else IndexedDB under the game's namespace (`config.saves`). Play in window passes Studio's Play
@@ -222,7 +224,11 @@ export async function bootPlayer(options: PlayerBootOptions): Promise<PlayerHand
   // `?physicsWorker=off|on|auto` (or localStorage.cleo_physics_worker) overrides the project's choice here.
   const workerOverride = physicsWorkerOverride();
   if (workerOverride) engine.physics.setWorkerMode(workerOverride);
-  // The project's master volume and window title (Options ▸ Engine / Project). Older builds carry neither.
+  // The project's mixer and spatial budget, before any scene parses (absent: the four built-in buses at unity), then
+  // its output volume and window title (Options ▸ Engine / Project). Older builds carry none of them.
+  AudioManager.Instance.configure(data?.config?.audio ?? {});
+  // The game's faces (`config.faces`), before any scene parses: Face nodes, models and skeletons name them by id.
+  faceLibrary.set((Array.isArray(data?.config?.faces) ? data.config.faces : []).map(parseFaceDef).filter((f: FaceDef | null): f is FaceDef => !!f));
   const masterVolume = data?.config?.audio?.masterVolume;
   if (typeof masterVolume === 'number') AudioManager.Instance.mixer.masterVolume = masterVolume;
   const title = data?.config?.window?.title;
@@ -237,6 +243,8 @@ export async function bootPlayer(options: PlayerBootOptions): Promise<PlayerHand
     ? createBridgeSaveStore(bridge)
     : createIndexedDbSaveStore({ dbName: 'cleo-saves', namespace: String(saves.namespace || title || 'game') }));
   setSaveStore(saveStore, { gameVersion: typeof saves.version === 'number' ? saves.version : 0 });
+  // The player's own preferences (captions, today), kept in the same storage: read before anything shows.
+  await loadPlayerPrefs();
 
   // Everything below this line constructs or resizes GPU resources, so the device must exist first.
   // With a progress callback the engine takes the yielding boot path: shaders compile in parallel (when
@@ -281,6 +289,8 @@ export async function bootPlayer(options: PlayerBootOptions): Promise<PlayerHand
     if (!features || features.includes('gameUi')) (await import('./uiHost')).mountUILayer(uiRoot, () => engine.scene);
     // The touch controls (plain DOM), on a device with a touch screen.
     mountVirtualControls(uiRoot, takesInput ? InputSystem.instance.map.virtualControls : []);
+    // The captions (plain DOM): what is said and heard, when the player has them on.
+    mountCaptions(uiRoot);
     // The layout pass anchors to #ui-root, not the canvas, which may be render-scaled.
     const pushViewport = () => {
       const rect = uiRoot.getBoundingClientRect();
@@ -404,13 +414,20 @@ export async function bootPlayer(options: PlayerBootOptions): Promise<PlayerHand
     // Read when the scene loads, so an unvisited scene's meshes are never touched. Into a fresh copy of its
     // JSON, every visit: the manifest's stays refs only, and what this one is inflated with goes with it once
     // the engine has parsed it (and with the engine's objects, once the scene is disposed).
-    const built = await buildGameScene(content, id, stage, prepare);
+    const built = await buildGameScene(content, id, stage, json => { options.prepareScene?.(json); prepare?.(json); });
     if (!built) return;
     const { scene } = built;
     // The scene's own look (exposure, shadows, post), as Studio shows it. A game published before
     // scenes carried one keeps the boot settings throughout.
     engine.renderer.applyRenderSettings(entry.render);
     const outgoing = engine.scene;
+    // The game's autoloads: made in its first scene, carried alive into every one after (before the one left goes).
+    bringAutoloads(scene, outgoing ?? null, Array.isArray(data?.config?.autoloads) ? data.config.autoloads : []);
+    // The project's UI theme, before the scene's UI first draws (the Game UI feature's; absent without it).
+    if (!outgoing && data?.config?.uiTheme) featureFactory<(theme: unknown) => void>('uiTheme')?.(data.config.uiTheme);
+    // Its string tables, in the language that best fits the player's own.
+    if (!outgoing && data?.config?.strings)
+      featureFactory<(tables: unknown, languages: readonly string[]) => void>('uiStrings')?.(data.config.strings, navigator.languages ?? [navigator.language]);
     engine.setScene(scene);
     // The scene we just replaced is gone for good: release its GPU meshes, terrain bodies and its
     // permanent SCENE_CHANGED subscription. Without this a game that switches scenes leaks a full set

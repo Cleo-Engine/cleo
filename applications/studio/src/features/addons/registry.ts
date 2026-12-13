@@ -1,7 +1,10 @@
 import type { AddonCategory, AddonManifest } from './types'
+import { ClaudeIcon } from '../agentChat/chatIcons'
+import { DISCOVERED_ADDONS } from '../../addons'
 
-// The addons Studio ships with. Each loads its module only when a project turns it on (Project ▸ Addons).
-// An addon that `requires` another runs only while that one is on too (dependencies.ts).
+// The addons Studio ships with: its own (here) and every folder of src/addons (src/addons/index.ts). Each loads its
+// module only when a project turns it on (Project ▸ Addons). An addon that `requires` another runs only while that
+// one is on too (dependencies.ts).
 
 export const BUILT_IN_ADDONS: readonly AddonManifest[] = [
   {
@@ -28,21 +31,11 @@ export const BUILT_IN_ADDONS: readonly AddonManifest[] = [
     experimental: true,
     confirmDisable: 'Turning Claude Code off ends its running session.',
     requires: ['mcp-server'],
+    logo: ClaudeIcon,
     load: () => import('../agentChat/addon').then(m => m.default),
   },
-  {
-    id: 'poly-haven',
-    name: 'Poly Haven',
-    description: "Poly Haven's free CC0 models, materials and HDRI skies in a dock tab: drag one onto the viewport or the Assets explorer to download, import and place it.",
-    version: '1.0.0',
-    author: 'Cleo',
-    category: 'editor',
-    docPage: 'studio/poly-haven',
-    defaultOn: false,
-    experimental: true,
-    panels: [{ id: 'browser', title: 'Poly Haven', docPage: 'studio/poly-haven', dock: 'bottom', renderer: 'always' }],
-    load: () => import('../polyHaven/addon').then(m => m.default),
-  },
+  // Then every addon folder of src/addons (src/addons/index.ts), by name.
+  ...DISCOVERED_ADDONS,
 ]
 
 /** The groups Project ▸ Addons lists addons under, in order. Each label is a heading in docs/studio/addons.md. */

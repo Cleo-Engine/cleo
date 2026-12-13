@@ -25,6 +25,11 @@ type ActionPhase = 'idle' | 'started' | 'performed' | 'canceled'
 `DEFAULT_PRESS_POINT = 0.5` — the threshold at which an analog input counts as pressed. Without it
 a trigger could not act as a button at all.
 
+A key, mouse button or on-screen button pressed and let go between two frames still counts: it reads
+as pressed (and `started`) for the next frame, and `released` on the one after. Each press and
+release of a button-like binding is also kept with the moment the device reported it, read with
+`Input.presses` (see [Input (scripting)](../scripting/input.md#exact-press-times)).
+
 ## Devices
 
 ```ts

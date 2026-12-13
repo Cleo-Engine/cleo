@@ -14,6 +14,8 @@ import BlinnPhongProgram from '../shaders/wgsl/blinnPhong.wgsl';
 import BlinnPhongSkinnedProgram from '../shaders/wgsl/blinnPhongSkinned.wgsl';
 import CelProgram from '../shaders/wgsl/cel.wgsl';
 import CelSkinnedProgram from '../shaders/wgsl/celSkinned.wgsl';
+// Cel on a landscape's foliage meshes, instanced and forward (render/foliage.ts forwardFoliagePass).
+import CelInstancedProgram from '../shaders/wgsl/celInstanced.wgsl';
 import OutlineProgram from '../shaders/wgsl/outline.wgsl';
 
 import ShadowMapProgram from '../shaders/wgsl/shadowMap.wgsl';
@@ -24,6 +26,13 @@ import ShadowMapCutoutProgram from '../shaders/wgsl/shadowMapCutout.wgsl';
 import ShadowMapSkinnedCutoutProgram from '../shaders/wgsl/shadowMapSkinnedCutout.wgsl';
 import ShadowMapBasicCutoutProgram from '../shaders/wgsl/shadowMapBasicCutout.wgsl';
 import ShadowMapBasicSkinnedCutoutProgram from '../shaders/wgsl/shadowMapBasicSkinnedCutout.wgsl';
+// Translucent Shadow: a see-through caster's layer of the tint atlas, and a refracting solid's caustics.
+import TranslucentShadowProgram from '../shaders/wgsl/translucentShadow.wgsl';
+import TranslucentShadowSkinnedProgram from '../shaders/wgsl/translucentShadowSkinned.wgsl';
+import TranslucentShadowBasicProgram from '../shaders/wgsl/translucentShadowBasic.wgsl';
+import TranslucentShadowBasicSkinnedProgram from '../shaders/wgsl/translucentShadowBasicSkinned.wgsl';
+import ShadowCausticProgram from '../shaders/wgsl/shadowCaustic.wgsl';
+import ShadowCausticSkinnedProgram from '../shaders/wgsl/shadowCausticSkinned.wgsl';
 import ShadowDebugProgram from '../shaders/wgsl/shadowDebug.wgsl';
 import SkyboxProgram from '../shaders/wgsl/skybox.wgsl';
 import VolumetricCloudsProgram from '../shaders/wgsl/volumetricClouds.wgsl';
@@ -101,6 +110,7 @@ import PBRProgram from '../shaders/wgsl/pbr.wgsl';
 import PBRSkinnedProgram from '../shaders/wgsl/pbrSkinned.wgsl';
 import TerrainForwardProgram from '../shaders/wgsl/terrainForward.wgsl';
 import TilemapProgram from '../shaders/wgsl/tilemap.wgsl';
+import TilemapLitProgram from '../shaders/wgsl/tilemapLit.wgsl';
 
 // Deferred pipeline shaders
 import GeometryPBRProgram from '../shaders/wgsl/geometryPBR.wgsl';
@@ -129,6 +139,8 @@ import LocalExposureDownProgram from '../shaders/wgsl/localExposureDown.wgsl';
 import VolumetricFogInjectProgram from '../shaders/wgsl/volumetricFogInject.wgsl';
 import VolumetricFogIntegrateProgram from '../shaders/wgsl/volumetricFogIntegrate.wgsl';
 import VolumetricFogApplyProgram from '../shaders/wgsl/volumetricFogApply.wgsl';
+// The fog the transparents are seen through: the height fog and the volumetric fog in one atlas (render/transparentFog.ts).
+import TransparentFogBuildProgram from '../shaders/wgsl/transparentFogBuild.wgsl';
 // GI Volumes (render/gi/): capture reduce, visibility, relight radiance and integrate, apply.
 import GiReduceProgram from '../shaders/wgsl/giReduce.wgsl';
 import GiVisibilityProgram from '../shaders/wgsl/giVisibility.wgsl';
@@ -139,6 +151,12 @@ import GiAmbientCubeProgram from '../shaders/wgsl/giAmbientCube.wgsl';
 import GiRescaleProgram from '../shaders/wgsl/giRescale.wgsl';
 import GiProbeOverlayProgram from '../shaders/wgsl/giProbeOverlay.wgsl';
 import GiStateStampProgram from '../shaders/wgsl/giStateStamp.wgsl';
+import LightmapRadianceProgram from '../shaders/wgsl/lightmapRadiance.wgsl';
+import LightmapReduceProgram from '../shaders/wgsl/lightmapReduce.wgsl';
+// The Subsurface extra's screen-space scattering: its horizontal blur, and its vertical one back into the scene
+// (render/subsurface.ts).
+import SubsurfaceBlurProgram from '../shaders/wgsl/subsurfaceBlur.wgsl';
+import SubsurfaceCompositeProgram from '../shaders/wgsl/subsurfaceComposite.wgsl';
 
 // IBL (image-based lighting) precompute shaders
 import IrradianceProgram from '../shaders/wgsl/irradiance.wgsl';
@@ -154,7 +172,7 @@ import SpriteProgram from '../shaders/wgsl/sprite.wgsl';
 
 export {
     BasicProgram, BasicInstancedProgram, BasicSkinnedProgram, BlinnPhongProgram,
-    BlinnPhongSkinnedProgram, CelProgram, CelSkinnedProgram, OutlineProgram,
+    BlinnPhongSkinnedProgram, CelProgram, CelSkinnedProgram, CelInstancedProgram, OutlineProgram,
     ShadowMapProgram, ShadowMapSkinnedProgram, ShadowMapInstancedProgram, ShadowMapInstancedCutoutProgram,
     ShadowMapCutoutProgram, ShadowMapSkinnedCutoutProgram, ShadowMapBasicCutoutProgram, ShadowMapBasicSkinnedCutoutProgram,
     ShadowDebugProgram, SkyboxProgram, VolumetricCloudsProgram, CloudNoiseBakeProgram,
@@ -170,7 +188,7 @@ export {
     OutlinePostProgram, MotionBlurVelocityProgram, TaaResolveProgram, MotionBlurTileMaxProgram,
     MotionBlurNeighborMaxProgram, MotionBlurGatherProgram, ObjectVelocityProgram, ObjectVelocitySkinnedProgram,
     ObjectVelocityBasicSkinnedProgram, PBRProgram, PBRSkinnedProgram, TerrainForwardProgram,
-    TilemapProgram, GeometryPBRProgram, GeometryPBRSkinnedProgram, GeometryPBRInstancedProgram,
+    TilemapProgram, TilemapLitProgram, GeometryPBRProgram, GeometryPBRSkinnedProgram, GeometryPBRInstancedProgram,
     GeometryBlinnPhongProgram, GeometryBlinnPhongSkinnedProgram, GeometryBlinnPhongInstancedProgram, GeometryTerrainProgram,
     GeometryFoliageBillboardProgram, GeometryFoliageImpostorProgram, OcclusionBoxProgram, ShadowMapImpostorProgram,
     GeometryBasicProgram, GeometryBasicSkinnedProgram, DeferredLightingProgram, SsilProgram,
@@ -184,6 +202,8 @@ export {
     WaterWaveFieldProgram, WaterWaveAdvectProgram, WaterWaveStepProgram,
     WaterFlowGroundProgram, WaterFlowShiftProgram, WaterFlowAdvectProgram, WaterFlowLimitProgram, WaterFlowDepthProgram,
     WaterFlowAccelerateProgram, WaterFlowWavesProgram, WaterFlowSurfaceProgram, ReferenceBackdropProgram,
+    TransparentFogBuildProgram, LightmapRadianceProgram, LightmapReduceProgram,
+    SubsurfaceBlurProgram, SubsurfaceCompositeProgram,
 };
 
 // Every program the renderer registers, by the name `ShaderManager` knows it as. Built through
@@ -246,6 +266,13 @@ export function programTable(): ReadonlyArray<readonly [string, Omit<ShaderProgr
         ['shadowMapSkinnedCutout',       ShadowMapSkinnedCutoutProgram],
         ['shadowMapBasicCutout',         ShadowMapBasicCutoutProgram],
         ['shadowMapBasicSkinnedCutout',  ShadowMapBasicSkinnedCutoutProgram],
+        // Translucent Shadow (render/translucentShadows.ts): the same four vertex families, into the tint atlas.
+        ['translucentShadow',            TranslucentShadowProgram],
+        ['translucentShadowSkinned',     TranslucentShadowSkinnedProgram],
+        ['translucentShadowBasic',       TranslucentShadowBasicProgram],
+        ['translucentShadowBasicSkinned', TranslucentShadowBasicSkinnedProgram],
+        ['shadowCaustic',                ShadowCausticProgram],
+        ['shadowCausticSkinned',         ShadowCausticSkinnedProgram],
         ['skybox',                       SkyboxProgram],
         // Volumetric clouds (fullscreen raymarch, on the screen vertex shader).
         ['volumetricClouds',             VolumetricCloudsProgram],
@@ -383,6 +410,18 @@ export function programTable(): ReadonlyArray<readonly [string, Omit<ShaderProgr
         ['referenceBackdrop',            ReferenceBackdropProgram],
         // A custom material's cubemap uniform, wrapped from a 2:1 panorama (render/panoramaCubes.ts). APPENDED.
         ['panoramaCube',                 PanoramaCubeProgram],
+        // Cel on a landscape's foliage meshes, instanced and forward (render/foliage.ts). APPENDED.
+        ['celInstanced',                 CelInstancedProgram],
+        // A lit tilemap layer in the flat 2D frame: its tiles take the scene's lights (render/sprites2d.ts). APPENDED.
+        ['tilemapLit',                   TilemapLitProgram],
+        // The fog the transparents and particles are seen through, baked per frame (render/transparentFog.ts). APPENDED.
+        ['transparentFogBuild',          TransparentFogBuildProgram],
+        // A GI Volume's baked lighting maps, lit and averaged on the GPU while Studio bakes them (render/gi/giSystem.ts). APPENDED.
+        ['lightmapRadiance',             LightmapRadianceProgram],
+        ['lightmapReduce',               LightmapReduceProgram],
+        // The Subsurface extra's screen-space scattering, horizontal then vertical (render/subsurface.ts). APPENDED.
+        ['subsurfaceBlur',               SubsurfaceBlurProgram],
+        ['subsurfaceComposite',          SubsurfaceCompositeProgram],
     ];
 }
 
@@ -410,6 +449,16 @@ export const SHADOW_PROGRAMS: Record<string, { resources: readonly ShaderResourc
     shadowMapBasicSkinnedCutout: ShadowMapBasicSkinnedCutoutProgram,
 };
 
+/** WGSL reflection for the Translucent Shadow programs (render/translucentShadows.ts), by the name the pass picks. */
+export const TINT_PROGRAMS: Record<string, { resources: readonly ShaderResource[] }> = {
+    translucentShadow: TranslucentShadowProgram,
+    translucentShadowSkinned: TranslucentShadowSkinnedProgram,
+    translucentShadowBasic: TranslucentShadowBasicProgram,
+    translucentShadowBasicSkinned: TranslucentShadowBasicSkinnedProgram,
+    shadowCaustic: ShadowCausticProgram,
+    shadowCausticSkinned: ShadowCausticSkinnedProgram,
+};
+
 /** WGSL reflection for the per-object velocity programs, by the name `_velocityShaderFor` picks. */
 export const VELOCITY_PROGRAMS: Record<string, { resources: readonly ShaderResource[] }> = {
     objectVelocity: ObjectVelocityProgram,
@@ -428,6 +477,21 @@ export const FORWARD_PROGRAMS: Record<string, { resources: readonly ShaderResour
     // The parallax variants' logical names; `_pipelineFor` swaps in the variant's own WGSL.
     pbrPom: PBRProgram,
     pbrSkinnedPom: PBRSkinnedProgram,
+    // The material-extras variants' logical names (graphics/materialExtras.ts), the same way.
+    pbrExtras: PBRProgram,
+    pbrPomExtras: PBRProgram,
+    pbrSkinnedExtras: PBRSkinnedProgram,
+    pbrSkinnedPomExtras: PBRSkinnedProgram,
+    blinn_phongExtras: BlinnPhongProgram,
+    blinn_phongSkinnedExtras: BlinnPhongSkinnedProgram,
+    celExtras: CelProgram,
+    celSkinnedExtras: CelSkinnedProgram,
+    // Basic's transparency extras.
+    basicExtras: BasicProgram,
+    basicSkinnedExtras: BasicSkinnedProgram,
+    // A landscape's Cel foliage meshes (render/foliage.ts forwardFoliagePass), and their foliage variant.
+    celInstanced: CelInstancedProgram,
+    celInstancedFoliage: CelInstancedProgram,
     blinn_phong: BlinnPhongProgram,
     blinn_phongSkinned: BlinnPhongSkinnedProgram,
     // Cel declares no env cube, so its group 0 is five plain material slots and
@@ -451,6 +515,10 @@ export const GEOMETRY_PROGRAMS: Record<string, { resources: readonly ShaderResou
     pbrGeometryInstanced: GeometryPBRInstancedProgram,
     pbrGeometryPom: GeometryPBRProgram,
     pbrGeometrySkinnedPom: GeometryPBRSkinnedProgram,
+    pbrGeometryExtras: GeometryPBRProgram,
+    pbrGeometryPomExtras: GeometryPBRProgram,
+    pbrGeometrySkinnedExtras: GeometryPBRSkinnedProgram,
+    pbrGeometrySkinnedPomExtras: GeometryPBRSkinnedProgram,
     pbrGeometryInstancedPom: GeometryPBRInstancedProgram,
     pbrGeometryInstancedFoliage: GeometryPBRInstancedProgram,
     pbrGeometryOpaque: GeometryPBRProgram,
@@ -468,4 +536,6 @@ export const GEOMETRY_PROGRAMS: Record<string, { resources: readonly ShaderResou
     blinn_phongGeometry: GeometryBlinnPhongProgram,
     blinn_phongGeometrySkinned: GeometryBlinnPhongSkinnedProgram,
     blinn_phongGeometryInstanced: GeometryBlinnPhongInstancedProgram,
+    // A Blinn-Phong FOLIAGE material on a landscape (the Foliage extra): its variant's logical name.
+    blinn_phongGeometryInstancedFoliage: GeometryBlinnPhongInstancedProgram,
 };

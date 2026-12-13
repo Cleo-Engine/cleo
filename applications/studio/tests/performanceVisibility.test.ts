@@ -16,6 +16,10 @@ describe('the Performance page only measures while shown', () => {
     expect(panels).toMatch(/function EngineOptionsDockPanel\(props: IDockviewPanelProps\) \{\s+const active = useIsSelectedTab\(props\.api\);\s+return <OptionsDockFrame><EngineOptionsPanel active=\{active\} \/><\/OptionsDockFrame>;/)
     const engine = read('studio', 'src', 'features', 'options', 'EngineOptionsPanel.tsx')
     expect(engine).toContain('export default function EngineOptionsPanel({ active = true }: { active?: boolean } = {})')
+    // The panel's flag reaches the section through its dock, and the section is on screen only when its own tab is up
+    // too: a section behind another tab of the panel stays mounted as well.
+    expect(engine).toContain("<OptionsDock panel='engine' visible={active} sections={[")
+    expect(engine).toMatch(/function PerformanceSection\(\) \{\s+const active = useOptionSectionVisible\(\)/)
     expect(engine).toContain('<PerformancePanel active={active}')
     // Other hosts (the Creator) pass nothing and keep sampling as before.
     expect(panel()).toContain('playPin, active = true }')

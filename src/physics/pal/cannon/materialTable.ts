@@ -14,17 +14,21 @@ export class MaterialTable {
 
   constructor(private readonly _world: World) {}
 
-  /** The material for a surface, created (and paired with every other) on first use. */
-  public materialFor(friction: number, restitution: number): Material {
-    const key = `${friction}|${restitution}`;
+  /**
+   * The material for a surface, created (and paired with every other) on first use. `max`: its friction combines
+   * with another's as the larger (a tyre's: BodyDesc.frictionCombine), keyed `friction|restitution|max`.
+   */
+  public materialFor(friction: number, restitution: number, max = false): Material {
+    const key = max ? `${friction}|${restitution}|max` : `${friction}|${restitution}`;
     const cached = this._materials.get(key);
     if (cached) return cached;
 
     const material = new Material(key);
     for (const [otherKey, other] of this._materials) {
-      const [otherFriction, otherRestitution] = otherKey.split('|').map(Number);
+      const [f, r, rule] = otherKey.split('|');
+      const otherFriction = Number(f), otherRestitution = Number(r);
       this._world.addContactMaterial(new ContactMaterial(material, other, {
-        friction: Math.min(friction, otherFriction),
+        friction: max || rule === 'max' ? Math.max(friction, otherFriction) : Math.min(friction, otherFriction),
         restitution: Math.max(restitution, otherRestitution),
       }));
     }
@@ -39,7 +43,7 @@ export class MaterialTable {
     if (!key) return null;
     const cached = this._materials.get(key);
     if (cached) return cached;
-    const [f, r] = key.split('|').map(Number);
-    return Number.isFinite(f) && Number.isFinite(r) ? this.materialFor(f, r) : null;
+    const [fs, rs, rule] = key.split('|'), f = Number(fs), r = Number(rs);
+    return Number.isFinite(f) && Number.isFinite(r) ? this.materialFor(f, r, rule === 'max') : null;
   }
 }

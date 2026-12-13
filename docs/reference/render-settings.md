@@ -40,6 +40,7 @@ Game.updateRenderSettings(settings: Partial<RenderSettings>): void
 | `ssaoEnabled` / `ssaoSamples` / `ssaoResolutionScale` | on / 64 / 1.0 | on / 24 / 0.5 | on / 16 / 0.5 | **off** / 16 / 0.5 |
 | `ssilEnabled` | on | on | off | off |
 | `ssrEnabled` / `ssrResolutionScale` / `ssrSteps` | on / 1.0 / 64 | on / 0.5 / 32 | **off** / 0.5 / 24 | **off** / 0.5 / 16 |
+| `subsurfaceEnabled` / `subsurfaceSamples` | on / 10 | on / 7 | on / 5 | **off** / 5 |
 | `giEnabled` / `giResolutionScale` / `giRaysPerFrame` / `giFillDrawsPerFrame` | on / 1.0 / 262144 / 96 | on / 0.5 / 131072 / 64 | on / 0.5 / 65536 / 48 | on / 0.5 / 32768 / 32 |
 | `localExposureEnabled` | on | on | off | off |
 | `volumetricFogEnabled` / `TileSize` / `Slices` / `LocalShadows` | on / 12 / 96 / on | on / 16 / 64 / on | on / 20 / 48 / off | **off** / 24 / 32 / off |
@@ -69,7 +70,7 @@ Game.updateRenderSettings(settings: Partial<RenderSettings>): void
 | `exposureMaxEV` | `number` | `17.0` | Upper clamp on metered EV100. |
 | `exposureSpeedUp` | `number` | `3.0` | Adaptation rate as the scene gets brighter. `0` snaps. |
 | `exposureSpeedDown` | `number` | `1.0` | Adaptation rate as it gets darker. |
-| `toneMapper` | `ToneMapper` | `'agx'` | `'agx' \| 'agxPunchy' \| 'aces' \| 'neutral' \| 'none'`. `'agxPunchy'` is AgX with Blender's Punchy look: more contrast and saturation, middle grey unchanged. |
+| `toneMapper` | `ToneMapper` | `'agx'` | `'agx' \| 'agxPunchy' \| 'aces' \| 'neutral' \| 'none'`. `'agxPunchy'` is AgX with a punchy look: more contrast and saturation, middle grey unchanged. |
 | `saturation` | `number` | `1.0` | Final saturation trim; `1` is untouched. |
 | `colorGradingLut` | `string \| null` | `null` | Texture id of a grading LUT. `null` = no LUT. |
 | `colorGradingIntensity` | `number` | `1.0` | How far toward the LUT the image is pulled. |
@@ -217,6 +218,8 @@ screen-space reflections, which reflect the same copy of last frame's image SSIL
 | `ssrMaxRoughness` | `number` | `0.6` | Rougher surfaces than this reflect the environment alone; the screen's share fades out over the last `0.1`. |
 | `ssrMaxDistance` | `number` | `50` | How far a reflection ray travels, in world units. |
 | `ssrThickness` | `number` | `0.3` | How deep a surface is assumed to extend behind the depth buffer, in world units. |
+| `subsurfaceEnabled` | `boolean` | preset | Screen-space subsurface scattering: on deferred materials with the Subsurface extra, the diffuse light spread under the surface by the material's Radius, the red furthest on skin. Off, they take the in-shader approximation forward materials use. |
+| `subsurfaceSamples` | `number` | preset | Its taps on each side of a pixel, per axis, `2`–`16`. |
 | `specularOcclusionEnabled` | `boolean` | `true` | Give the indirect specular lobe its own occlusion term. Off multiplies both lobes by the same number, which visibly strips the reflection off a polished floor in a corner. |
 | `specularAaEnabled` | `boolean` | `true` | Widen roughness by sub-pixel normal variance so highlights stop flickering, and by the detail a normal map's far mips average away, so distant rough surfaces stay rough. PBR and terrain only. |
 | `horizonOcclusionEnabled` | `boolean` | `true` | Drop indirect specular where the reflection ray points into the surface. This is the fix for the wet-looking rim on strongly normal-mapped surfaces at glancing angles. |
@@ -248,6 +251,9 @@ screen-space reflections, which reflect the same copy of last frame's image SSIL
 | `pointShadowResolution` | `number` | `512` | **Per cube face.** 256 / 512 / 1024. |
 | `pointShadowDistance` | `number` | `50` | |
 | `pointShadowBias` | `number` | `0` | An extra bias in depth units, as for spot shadows. |
+| `translucentShadowsEnabled` | `boolean` | `true` | Materials with **Translucent shadow** let light through their shadow from the sun and spot lights (see [Translucent shadows](../studio/models-and-materials.md#translucent-shadows)). Off, they cast the plain shadow. |
+| `translucentShadowResolution` | `number` | `1024` | 512 / 1024 / 2048, texels on a side of one tint-atlas layer. A layer is taken per sun cascade or spot light that sees such a material, up to 8: 12 MB each at 1024, 48 MB at 2048 (colour and depth). None while no material has the option. |
+| `translucentShadowCaustics` | `boolean` | `true` | A refracting solid focuses the light it lets through into caustics. Off, it tints straight through. |
 
 > `shadowStagger` spreads cascade updates across frames. This makes the frame-time graph
 > deliberately uneven — a periodic spike there is the feature working, not a leak. A cascade whose
@@ -270,6 +276,15 @@ screen-space reflections, which reflect the same copy of last frame's image SSIL
 | `terrainLodStep1` | `number` | `2` | Detail divisor at LOD 1 (½). |
 | `terrainLodStep2` | `number` | `4` | Detail divisor at LOD 2 (¼). |
 | `terrainLayerTextureSize` | `512 \| 1024 \| 2048` | `1024` | Size every landscape surface is resampled to. They share one texture array, so they share one size. |
+
+## 2D scenes
+
+How a 2D scene (`Scene.dimension` `'2D'`) draws. A 3D scene ignores both.
+
+| Field | Type | Default | Meaning |
+|---|---|---|---|
+| `pipeline2D` | `'flat' \| 'full'` | `'flat'` | **Flat**: the [flat 2D frame](../studio/tilemap-2d.md#the-2d-frame), tiles, sprites and particles in one sorted pass at an exposure of 1, none of the 3D passes. **Full**: the whole 3D frame under the 2D content, for a 2.5D scene. |
+| `ambient2D` | `[number, number, number]` | `[1, 1, 1]` | The light [lit sprites and lit tilemap layers](../studio/tilemap-2d.md#2d-lighting) take where no light reaches them, as a display colour 0..1: white shows them as drawn, a dark blue makes a night the lights cut into. The flat frame only. |
 
 ## See also
 

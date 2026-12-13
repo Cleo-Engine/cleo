@@ -30,11 +30,11 @@ screen's pixel scan across it, and its tooltip names the open project.
 
 | Menu | Holds |
 |---|---|
-| **File** | **Save** (Ctrl+S) the active tab, **Save All** (Ctrl+Shift+S) every tab with unsaved changes, **New Scene**. |
+| **File** | **Save** (Ctrl+S) the active tab, **Save All** (Ctrl+Shift+S) every tab with unsaved changes, **New 3D Scene** (a sun, the free-fly view) and **New 2D Scene** (a [Camera 2D](tilemap-2d.md#camera-2d), the 2D view). |
 | **Edit** | **Undo** and **Redo** (named after what they undo), **Delete** the selected node. |
-| **View** | **Frame Selected** (F), **Reset Layout** and, in the desktop app, **Reload Studio** (it asks about unsaved changes first; the desktop app has no Ctrl+R). |
+| **View** | **Frame Selected** (F), **Saved Views** (the camera views kept with Ctrl+1…9: go to one, save the current one, clear them; see [Saved views](scene-authoring.md#selecting-and-moving)), **High-Fidelity Screenshot** and its **Screenshot Size** (see [High-fidelity screenshots](#high-fidelity-screenshots)), **Reset Layout** and, in the desktop app, **Reload Studio** (it asks about unsaved changes first; the desktop app has no Ctrl+R). |
 | **Project** | **Import Project…** (a project `.zip`), **Export Project** (the whole project to a `.zip`), **Features…** (the engine features the games ship, see [Project features](project-features.md)), **Addons…** (editor addons: the MCP server and Claude Code, see [Addons](addons.md)), and **Publish ▸** Web (HTML), Desktop (Electron) or Desktop installer. See [Projects](projects.md) and [Publishing](publishing.md). |
-| **Help** | **Documentation** (F1), **What's This?** (Shift+F1), **Keyboard Shortcuts…** (the table below), **Check for Updates…** (desktop, see [Updates](#updates)) and **About Cleo Engine…** (the version and what changed in it). See [Help and the docs](#help-and-the-docs). |
+| **Help** | **Documentation** (F1), **What's This?** (Shift+F1), **Keyboard Shortcuts…** (the keys of what is open, see [Keyboard shortcuts](#keyboard-shortcuts)), **Check for Updates…** (desktop, see [Updates](#updates)) and **About Cleo Engine…** (the version and what changed in it). See [Help and the docs](#help-and-the-docs). |
 
 Click a menu to open it; while one is open, pointing at another opens that one instead. The arrow keys move
 through the menus and their items, Enter chooses, Esc closes.
@@ -46,6 +46,41 @@ instead. A node picked by its icon (a volume, the sky, a light, a sound) is fram
 few metres off, not across everything it reaches: framing the sky atmosphere brings its icon to the
 middle instead of backing away to take in the whole sky. It moves the Studio camera only, so it does
 nothing during Play.
+
+**Frame All** (**Home** in the viewport) does the same for everything in the scene, leaving out Studio's own
+nodes, hidden ones and those picked by their icon (the sky, a volume, a light), whose reach is not where they are.
+
+### High-fidelity screenshots
+
+**High-Fidelity Screenshot** renders the view being edited as one picture at the highest quality the renderer
+has, and saves it as a PNG where you choose. It is offered in Scene mode only, a scene's or a template's. The save
+dialog comes first; cancelling it takes nothing. In a [split viewport](scene-authoring.md#split-viewport) it is
+the pane being edited, through its camera and in its shape. Nothing of Studio is in it: no grid, gizmos, icons,
+helpers or selection outline.
+
+**Screenshot Size** picks how large: 1080p, 1440p, 4K (the default) or 8K, by height, the width following the
+view's shape. A size larger than the GPU can render in one picture is not offered. The size is kept for the next
+screenshot.
+
+The picture is rendered the way a [movie](sequencer.md) frame is, with everything that only costs time at its
+ceiling:
+
+- every resolution scale at 1;
+- the volumetric fog's grid as fine as the GPU holds at that size;
+- the screen-space reflection march at 128 steps and ambient occlusion at 64 samples;
+- the sun, spot, point and translucent shadow maps at their largest;
+- the volumetric clouds at 192 steps with 12 light steps, at full resolution;
+- the god rays at 128 samples, and the fluid volumes in finer steps;
+- particle and terrain detail out to four times as far, and grass never thinned.
+
+The light settles for 48 renders, then 64 jittered renders are averaged, which anti-aliases the picture and
+smooths every effect that samples. A 4K screenshot takes seconds; an 8K one of a heavy scene can take a minute
+or more. Its progress shows in the progress panel, where it can be cancelled.
+
+What the picture looks like stays the scene's: which effects are on, exposure, grading, fog distance, the
+shadows' softness and draw distances. The scene and its render settings are not changed; the raised settings
+apply only while the screenshot renders. It is unavailable during Play, while a movie renders, and while the
+open tab shows something other than the viewport.
 
 After the menus come, when there is something to say:
 
@@ -180,18 +215,19 @@ returns you to whatever the scene tab was doing.
 
 ## Keyboard shortcuts
 
+**Help ▸ Keyboard Shortcuts** shows the keys of what you have open: the tab or mode in front first (the scene, the
+Sequencer, Landscape or Tilemap mode, a music tab), then the keys that work everywhere. Each list is the table on the
+page that describes it, so the dialog and these docs always agree.
+
+### Everywhere
+
 | Shortcut | Does |
 |---|---|
 | **Ctrl/Cmd + S** | Save the active tab |
 | **Ctrl/Cmd + Shift + S** | Save all |
 | **Ctrl/Cmd + Z** | Undo |
 | **Ctrl + Shift + Z** or **Ctrl + Y** | Redo |
-| **W** / **E** / **R** | Move / Rotate / Scale gizmo |
-| **X** | Switch the gizmo between local and world axes (the viewport's globe and box buttons) |
-| **F** | Frame the selected node in the view being edited |
-| **Ctrl/Cmd + D** | Duplicate the selected nodes (in the Scene panel or the viewport) |
-| **Ctrl/Cmd + C** / **X** / **V** | Copy, cut, paste nodes (see [Context menu](scene-authoring.md#context-menu)) |
-| **Ctrl/Cmd + G** | Group the selected nodes under a new node |
+| **Ctrl + Shift + P** | Command palette: find any command, action or node to add by name |
 | **F1** | Open the docs for what the pointer is over (see [Documentation](#documentation)) |
 | **Shift + F1** | What's This?: click any part of Studio to open its docs |
 | **F8** / **F10** / **F11** / **Shift + F11** | Continue or pause, step over, step into, step out, while a game is being debugged (see [Debugging scripts](debugging.md)) |
@@ -200,11 +236,46 @@ Save is captured before anything else sees it, so it works while you are typing 
 Undo is *not*, so text fields and the code editor keep their own undo history — which is what you
 want when you are editing a script.
 
+### In a scene
+
+The scene tree and the viewport, in Scene, Template, UI, Landscape, Tilemap and Sequencer modes.
+
+| Shortcut | Does |
+|---|---|
+| **W** / **E** / **R** | Move / Rotate / Scale gizmo |
+| **X** | Switch the gizmo between local and world axes (the viewport's globe and box buttons) |
+| **Ctrl** / **Alt** while dragging a gizmo | Fine drag (a fraction of the pointer's speed) / snap to the steps in Options |
+| **Ctrl/Cmd** as you start dragging the Move gizmo | Duplicate the selection and move the copies. That Ctrl does not slow the drag; let go of it and press it again for a fine drag |
+| **Shift** while moving the camera | Fly, pan and zoom faster (Options ▸ Studio ▸ Viewport ▸ Shift speed-up) |
+| **Ctrl/Cmd + click**, **Shift + click** | In the viewport: add a node to the selection or take it out, add it |
+| **Ctrl/Cmd + drag** | In the viewport: box select, adding what the box takes to the selection |
+| **Ctrl/Cmd + A** | Select everything at the top level of the Scene panel |
+| **Esc** | In the viewport: deselect everything |
+| **F** | Frame the selection in the view being edited |
+| **Del** | Delete the selected nodes (in the Scene panel or the viewport) |
+| **H** / **Alt + H** | In the viewport: hide the selection (show it again when all of it is hidden) / show what H hid |
+| **End** | In the viewport: drop the selection onto what is below it |
+| **Ctrl + 1…9** / **1…9** | In the viewport: keep the camera's view under a digit / go back to it |
+| **Shift + H** | In the viewport: isolate the selection (only it is drawn) / end isolation |
+| **Alt + ←** / **Alt + →** | Previous selection / next selection |
+| **Ctrl + Shift + C** / **V** | Copy the selected node's transform / paste it onto the selection |
+| **V** while moving | Snap the moved node's pivot onto the nearest mesh corner |
+| A number while dragging | Move, turn or scale by exactly that much (metres, degrees, a factor) |
+| **Tab** | In the viewport: Scene mode to Tilemap mode (a 2D scene) or Landscape mode (a 3D one), and back |
+| **Ctrl/Cmd + D** | Duplicate the selected nodes (in the Scene panel or the viewport) |
+| **Ctrl/Cmd + C** / **X** / **V** | Copy, cut, paste nodes (see [Context menu](scene-authoring.md#context-menu)) |
+| **Ctrl/Cmd + G** | Group the selected nodes under a new node |
+
+Every shortcut in these two tables but Save, Undo/Redo, F1, the debugger's keys and the bookmark digits can be changed in
+**Options ▸ Studio ▸ Keyboard**; the tables show the defaults.
+
 The letter shortcuts never fire while a text field, a dropdown or the code editor has the keyboard —
 the letter is typed instead — nor while a mouse button is held, since **W**, **E** and **Q** also fly
 the camera. A checkbox or slider does not count as typing, so the letters work right after you click one.
 
-Tilemap mode adds **X** / **Y** / **Z** for flip and rotate; see [Tilemaps](tilemap-2d.md).
+Tilemap mode adds its tool keys (**1** to **0**) and **X** / **Y** / **Z** to flip and turn what the brush places; see
+[Tilemaps](tilemap-2d.md#tilemap-mode). Landscape mode has **Q** / **W** / **E** and its own digits; see
+[Terrain](terrain.md). Both sets can be changed in Options ▸ Studio ▸ Keyboard too.
 
 ## The dockable workspace
 
@@ -216,67 +287,92 @@ the preview into its place while its neighbours slide and resize to make room. A
 a gap and glides into it, and a tab you switch to fades in. Shift+drag a tab to float it in its own window: it lifts
 out of the group it left. **Options ▸ Studio ▸ Interface ▸ Animations** turns all of this off.
 
-**The viewport is anchored.** Its group is locked and headerless, and it is never a drop target —
-you cannot accidentally bury it under something else.
+**Docking guides.** While a panel is on the move (a tab or a group's header dragged, or a floating window moved by its
+title) drop targets appear. Four sit at the middle of the workspace's edges and dock the panel along that whole side;
+a compass of five on the panel group under the pointer puts it beside that group (left, right, above, below) or in it
+as a tab (the middle one). Hovering one draws the area the panel will take, and letting go on it docks it there.
+Letting go anywhere else works as before: the usual drop zones still answer around the guides, and a floating window
+stays where you put it. A floating window docks back this way with a plain drag of its title; no Shift needed.
+
+**The viewport is anchored.** Its group is locked and headerless: nothing can be dropped into it, only beside it
+(its compass has no middle), so you cannot accidentally bury it under something else.
 
 **Layouts are saved per mode.** The arrangement you build in Animation mode is remembered separately
 from the one in Scene mode. Play mode is never persisted, so hiding everything to play does not
 disturb your layout.
 
-**View ▸ Reset Layout** clears every stored arrangement and rebuilds the default.
+**View ▸ Reset Layout** rebuilds the default arrangement of the mode the open tab is in, and forgets the one
+stored for it. Every other mode keeps its own.
 
 ### The default layout
 
 | Region | Contents |
 |---|---|
 | Centre | **Viewport** (locked) |
-| Left rail (20%) | The *Scene Elements* or *UI Elements* palette (both in a template) above the *Scene* tree |
+| Left rail (20%) | The *Scene Elements* or *UI Elements* palette (both in a template), with *Saves* the tab after it, above the *Scene* tree |
 | Right rail (25%) | *Properties*, *Behaviors*, plus any mode-specific panels |
-| Bottom strip (30%) | *Logger*, *Assets*, the *Debugger* (while a game plays in a window or a script is open), *Saves*, the *Sequencer* (Sequencer mode), and in animation-field mode the *Blend Space* plot |
+| Bottom strip (30%) | *Logger*, *Assets*, the *Debugger* (while a game plays in a window or a script is open), the *Mixer*, the *Sequencer* (Sequencer mode), and in animation-field mode the *Blend Space* plot |
+
+### Sections
+
+The inspector and most panels are made of sections that open and close from their header, and each remembers
+whether it was open. **Alt+click** a header to open or close every section in the panel to match it. While you scroll
+through a long open section its header stays at the top of the panel, a nested section's under its parent's, so you
+can always see, and close, what you are in.
 
 ### Every panel
 
 | Panel | What it is |
 |---|---|
 | **Viewport** | The 3D or 2D view, plus every overlay and full-panel editor. |
-| **Scene** | The node hierarchy. Becomes **Skeleton** while you edit an animator, a clip or a rig. |
-| **Scene Elements** | The Add catalog for scene nodes. Scene, landscape and tilemap modes, and in a template. |
-| **UI Elements** | The Add catalog for UI nodes. UI mode, and in a template. |
-| **Properties** | The selected node's inspector. When an asset tab is open it edits that asset instead, and its tab is retitled to match: *Material*, *Landscape Material*, *Tileset*, *Brain*, *Particle System*, *Texture*, *Sound* or *Skeleton*. |
+| **Scene** | The node hierarchy. Becomes **Skeleton** in a character's Skeleton part, and **Parts** while you edit a model. |
+| **Scene Elements** | The Add catalog for scene nodes: a category rail beside one list, with search, Recent and Favourites. Scene, landscape and tilemap modes, and in a template. |
+| **UI Elements** | The Add catalog for UI nodes, laid out as Scene Elements. UI mode, and in a template. |
+| **Properties** | The selected node's inspector. When an asset tab is open it edits that asset instead, and its tab is retitled to match: *Material*, *Landscape Material*, *Tileset*, *Sprite Animation*, *Brain*, *Particle System*, *Texture*, *Sound* or *Skeleton*. In a character's Animator, Clips and Blend Space parts it is that part's own: the selected state or transition, the clip on screen, the blend space and its selected sample. |
 | **Material** | Properties while a material tab is open: the material editor, on a preview sphere. |
+| **Shader Graph** | A custom material's shader as nodes, between the preview and Material while a material tab with a custom material is open (a built-in shading model has none, and the panel closes). It edits the same code as the inspector's source editor, kept in step both ways. See [Shader Graph](models-and-materials.md#shader-graph). |
 | **Landscape Material** | Properties while a landscape material tab is open: its ground, slots and blend rules. |
 | **Tileset** | Properties while a tileset tab is open: the atlas, tile selection, auto-tiling and variants. |
+| **Sprite Animation** | Properties while a sprite animation is open: the selected clip and frames, or the selected state and transition, and the parameters that drive its preview. |
 | **Brain** | Properties while an AI brain tab is open: the detail behind its canvas — conditions, desirability curves, fuzzy sets, and the parameters and variables the canvas does not show. |
 | **Particle System** | Properties while a particle effect is open: its emitters and their module stacks. |
 | **Texture** | Properties while a texture tab is open: how the image is sampled and imported. |
 | **Sound** | Properties while a sound sample is open: loudness, loop points, fades, bus and effects. |
-| **Skeleton** | The bone tree in place of the Scene tree while you edit an animator, a clip or a rig; in a rig tab, Properties too, where the rig's clips, retargeting, sockets and poses live. |
+| **Dialogue** | Properties while a dialogue is open: how its lines play, its speakers and the selected line. |
+| **Music** | Properties while a piece of music is open: its clock (the tempo or meter selected in the tempo lane), event tracks, stems, the selected section and stingers. |
+| **Transitions** | The rules for moving between a piece of music's sections, the tab beside Music (music tab only). See [Transitions](music.md#transitions). |
+| **Surface** | Properties while a surface is open: its name and colour, and the footstep and impact sounds it makes. |
+| **Skeleton** | The bone tree in place of the Scene tree in a character's Skeleton part; Properties there too, where the skeleton's preview character, sockets, poses and retargeting live. |
+| **Parts** | The model's meshes and material sub-meshes in place of the Scene tree while you edit a model: pick, hide and save them as models of their own. See [Parts](models-and-materials.md#parts). |
 | **Behaviors** | Script slot, and the node's values for the script's attributes. |
 | **Logger** | The console. |
 | **Assets** | The asset explorer. |
 | **Debugger** | Stop, step and continue a game playing in a window; its call stack, variables and every breakpoint. Shown while a game plays in a window or a script is open in a tab. Desktop app. See [Debugging scripts](debugging.md). |
-| **Saves** | The saves the game wrote while it played in Studio, newest first: inspect one, play from it, export, import or delete. See [Saves](saves.md). |
+| **Saves** | The saves the game wrote while it played in Studio, newest first: inspect one, play from it, export, import or delete. The tab after the Add palettes, and shown where they are. See [Saves](saves.md). |
+| **Mixer** | The project's buses as channel strips: inserts, sends, output, mute, solo, fader and a live meter each, Master on the right. See [Audio](audio.md#mixer). |
+| **ambientCG** | ambientCG's free CC0 materials, HDRI skies and models, to drag onto the viewport or the Assets explorer. In the desktop app only. Shown while the project has the ambientCG addon on. See [ambientCG](ambientcg.md). |
 | **Poly Haven** | Poly Haven's free models, materials and HDRI skies, to drag onto the viewport or the Assets explorer. Shown while the project has the Poly Haven addon on. See [Poly Haven](poly-haven.md). |
+| **Prefabs** | Cleo's ready-made gameplay: a first-person or third-person player, a shooter, the kits they build on. Drag one onto the viewport to install it and place it. Shown while the project has the Cleo Prefabs addon on. See [Prefabs](prefabs.md). |
+| **Sketchfab** | Sketchfab's downloadable models, each under its own license, to drag onto the viewport or the Assets explorer. Shown while the project has the Sketchfab addon on. See [Sketchfab](sketchfab.md). |
 | **Sequencer** | The timeline of the sequence asset the tab edits: tracks, sections and keys, a scrubbable preview over the open scene. Sequencer mode only. See [Sequencer](sequencer.md). |
-| **Clips** | The animator's clips (animator mode). |
-| **Parameters** | The animator's parameters, events and action slots (animator mode). |
-| **Animator** | The selected state or transition of the animator's graph (animator mode). |
-| **Blend Space Settings** | A blend space's axes, smoothing and samples (blend-space mode). |
-| **Blend Space** | The blend-space plot and its transport. |
-| **Clip** | The open animation's clips, preview character and root motion (clip player). |
-| **Timeline** | The clip's transport, scrubber and Events track. It drives the preview, so it keeps running while another tab of its group is shown. |
+| **Overview** | A character's animation at a glance: its clips, animators and blend spaces, its setup checklist and the next thing to do (the Character Animation workspace's Overview). See [Animation](animation.md#the-overview). |
+| **Clips** | Every clip the skeleton owns, to play, drag onto a graph or a plot, or open in the clip player (the Clips, Animator and Blend Space parts). |
+| **Parameters** | The animator's parameters, action slots and event actions; while it is tested, the controls that drive it (Animator part). |
+| **Graph** | The animator's state graph, beside the character it runs on (Animator part). |
+| **Blend Space** | The blend-space plot, its transport and its axis sliders, beside the character (Blend Space part). |
+| **Timeline** | The clip's transport, scrubber, Events track and foot-lock rows. It drives the preview, so it keeps running while another tab of its group is shown. |
 | **Particle Preview** | Play, pause and restart for the particle effect being edited. |
-| **Tiles** | The tile palette (tilemap mode). |
-| **Layers** | The tilemap layer stack. |
+| **Tilemap Tools** | The brush's tools, how it turns what it places, and the tile palette (tilemap mode). See [Tilemap mode](tilemap-2d.md#tilemap-mode). |
+| **Tilemap Layers** | The tilemap's layer stack and the painted layer's settings (tilemap mode). See [Layers](tilemap-2d.md#layers). |
 | **Landscape Tools** | The brush, its tools and their settings (landscape mode). |
 | **Landscape Layers** | The landscape's base and paint layer stack (landscape mode). |
 | **Foot Placement** | The skeleton's foot placement: its legs, their tuning, foot locking and how a lock blends in and out (rig tab, beside Skeleton). See [Foot placement](animation.md#foot-placement). |
 | **Ragdoll** | The skeleton's ragdoll — its parts, their joints, and a Test drop (rig tab, beside Skeleton). See [The Ragdoll panel](physics.md#the-ragdoll-panel-rig-editor). |
 | **Reactions** | The skeleton's reaction sets — how its characters take hits, stagger, fall, protect themselves and get up — and a test bench to try them on (rig tab, beside Skeleton). See [Reactions](reactions.md). |
 | **Bone Masks** | The skeleton's bone masks, which animator layers and action slots pick from (rig tab, beside Skeleton). See [Bone masks](animation.md#bone-masks). |
-| **Engine** | Renderer, Performance and Runtime pages (options mode). |
-| **Studio** | Scripts and Viewport preferences (options mode). |
-| **Project** | General and Input pages (options mode). |
+| **Engine** | Its Renderer, Performance and Runtime sections, docked inside it (options mode). See [Options](options.md#sections). |
+| **Studio** | Its Scripts, Viewport, Keyboard and Interface sections, docked inside it (options mode). |
+| **Project** | Its General, Published game, NetSync, Input, Layers, Audio, UI theme and Text sections, docked inside it (options mode). |
 
 Which panels appear in which mode is in [Editor modes](modes.md).
 
@@ -375,14 +471,16 @@ crash stays in that window, and Studio keeps working.
   clips and templates they use. Scripts are not packed into a separate file; the window compiles them
   from source, as Play in Studio does.
 - **Studio stays editable.** Nothing locks, the Console stays up, and the game's log lines arrive in
-  it under `Game/…` scopes. Edits do not reach the running game. Press **Restart** to rebuild from what
-  Studio holds now. The old game keeps running until the new one is ready, then the window reloads.
+  it under `Game/…` scopes. A saved script reaches the running game at once (see
+  [Hot reload](../scripting/lifecycle.md#hot-reload)); other edits do not. Press **Restart** to rebuild from
+  what Studio holds now. The old game keeps running until the new one is ready, then the window reloads.
 - **Stop**, or closing the window, ends the game. Closing or reloading Studio closes its game window.
 - In-Studio Play, Simulate and Render Movie wait until the window's game has ended.
 - In the desktop app the window is created by the app itself and has no access to Studio's files.
   In a browser it is a pop-up: allow pop-ups for Studio's site, and click inside the window once
   before its sound can start.
-- The window has none of Studio's live panels: no scene tree or Inspector on the running game, and no
+- The Scene panel's **Game tree** button lists the running game's nodes, live, and the Properties panel
+  shows and changes the one you pick in it. See [Game tree](debugging.md#game-tree). The window has no
   Performance panel.
 - In the desktop app its scripts can be debugged from Studio: breakpoints, stepping and variables.
   See [Debugging scripts](debugging.md).

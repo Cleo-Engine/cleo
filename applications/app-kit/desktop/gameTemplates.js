@@ -18,6 +18,11 @@ const gameSaves = require('./gameSaves');
 
 gameProtocol.registerGameScheme(protocol);
 
+// HTML-in-Canvas (a canvas with layoutsubtree, drawElementImage): world UI panels that are Hidden by the world are
+// drawn into the game's frame, where walls in front of them hide them. Chromium ships it behind this switch until
+// Electron 46; it only adds the API, so nothing else on the page changes.
+app.commandLine.appendSwitch('enable-blink-features', 'CanvasDrawElement');
+
 // Window options from the project (Options ▸ Project ▸ General), written at publish time.
 function windowOptions() {
   try { return JSON.parse(fs.readFileSync(path.join(__dirname, 'window.json'), 'utf-8')) || {}; }

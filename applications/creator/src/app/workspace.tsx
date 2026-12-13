@@ -4,17 +4,18 @@ import { isTextEntryEvent } from 'cleo';
 import { DockShell, lockAnchorPanel } from '@cleo/app-kit/layout/DockShell';
 import ConsolePanel from '@cleo/app-kit/feedback/ConsolePanel';
 import { ViewportHost } from '@cleo/app-kit/engine/ViewportHost';
+import { useEngineHost } from '@cleo/app-kit/engine/EngineHost';
+import { useViewportDragCapture } from '@cleo/app-kit/engine/useViewportDragCapture';
 import { ParamForm } from '@cleo/app-kit/params/ParamForm';
 import type { GenericParamSpec } from '@cleo/app-kit/params/ParamField';
 import {
   Button, Collapsable, DocHover, DocScope, EyeIcon, PauseIcon, PlayIcon, Popover, PresetMenu, RestartIcon, Slider, Toggle, cn, useDocEntry,
   type PresetMenuEntry, type VisibilityItem,
 } from '@cleo/app-kit/ui';
-import type { GenerationStatus } from '../core/useGeneration';
-import { GenerationBar } from './StatusBar';
 import { AssetsPanel } from './AssetsPanel';
 import { creatorMenu, type UndoSource } from './menuStore';
 import { AssetStatus, type CreatorAssetState } from '../core/useCreatorAsset';
+import { DocumentTabs } from './DocumentTabs';
 
 // The one layout every Creator mode is built from, so World, FX and Foliage read the same:
 //
@@ -25,7 +26,9 @@ import { AssetStatus, type CreatorAssetState } from '../core/useCreatorAsset';
 //                a playback bar bottom-centre for a mode that simulates
 //   right dock   Parameters first, then the mode's other tabs (Materials, LOD, Bake, Export), 340 px
 //   bottom       Assets (the shared library, app/AssetsPanel.tsx) and Console, and any mode extras beside them
-//   status bar   the running job's progress, or the last result's summary
+//
+// A running job (a bake, an export, the preview being generated) shows in the progress popup, as in Studio
+// (core/useGeneration.ts; the popup is mounted once, in index.tsx).
 //
 // Panels draw through `PanelHeader` (kind · preset name, Reset, Presets ▾), `SchemaSections` (one
 // collapsable per schema group) and `PanelBody`, so headers, sections and padding match across modes.
@@ -64,6 +67,8 @@ export interface CreatorWorkspaceProps {
   toolbarStatus?: ReactNode;
   /** The mode's output (Download .glb, Export flipbook...): File's last item in the menu bar. */
   primaryAction?: PrimaryAction;
+  /** Further outputs, listed under the primary one in File. */
+  moreActions?: PrimaryAction[];
   left?: WorkspacePanel;
   /** The first is active; the Parameters panel by convention. */
   right: WorkspacePanel[];
@@ -72,7 +77,8 @@ export interface CreatorWorkspaceProps {
   /** Overlay drawn over the viewport (a `ViewportOverlay`, gizmos). */
   viewport: ReactNode;
   viewportRef?: RefObject<HTMLDivElement>;
-  generation: { status: GenerationStatus; onCancel: () => void; idle?: string };
+  /** The viewport shared side by side with another view (Motion's Map mode: the figure beside its video). */
+  viewportSplit?: ViewportSplit | null;
   /** F: frame the asset. */
   onFrame?: () => void;
   /** Extra single-key shortcuts (lower case), not while typing into a field. */
@@ -83,7 +89,25 @@ export interface CreatorWorkspaceProps {
   layoutVersion?: number;
   /** The mode's undo history: Edit ▸ Undo / Redo and Ctrl+Z / Ctrl+Shift+Z / Ctrl+Y. */
   undo?: UndoSource;
+  /** Filled with a function that brings one of the mode's panels (by id) to the front. */
+  focusPanelRef?: { current: ((id: string) => void) | null };
 }
+
+/**
+ * A view beside the 3D one, inside the viewport panel: the 3D view keeps `ratio` of the width on the left (it
+ * stays the viewport: gizmos, picking and its overlays measure it), `beside` takes the rest, a divider between
+ * them. `over` is laid across both (lines from one to the other).
+ */
+export interface ViewportSplit {
+  beside: ReactNode;
+  over?: ReactNode;
+  ratio: number;
+  onRatio: (ratio: number) => void;
+}
+
+/** Narrowest the 3D view and the view beside it get, px: room for the 3D view's top-right controls. */
+const SPLIT_MIN_LEFT = 420;
+const SPLIT_MIN_RIGHT = 280;
 
 /** Bumped when the default layout changes, so stored layouts are rebuilt. */
 const LAYOUT_VERSION = 13;
@@ -92,16 +116,59 @@ const RIGHT_WIDTH = 340;
 
 const Renderers = createContext<Record<string, () => ReactNode>>({});
 
+/**
+ * The viewport, where a camera drag captures the mouse and a right-click opens no browser menu, as in Studio
+ * (useViewportDragCapture). Uses the mode's own ref when it passes one (gizmos and picking read it).
+ */
+function CreatorViewport({ viewportRef, split, children }: { viewportRef?: RefObject<HTMLDivElement>; split?: ViewportSplit | null; children: ReactNode }) {
+  const own = useRef<HTMLDivElement>(null);
+  const ref = viewportRef ?? own;
+  const box = useRef<HTMLDivElement>(null);
+  useViewportDragCapture(ref, useEngineHost().eventEmitter);
+  // The 3D view is always the first child, split or not, so nothing that holds its element ever loses it.
+  const ratio = split ? Math.min(0.85, Math.max(0.15, split.ratio)) : 1;
+  const drag = (e: React.PointerEvent<HTMLDivElement>) => {
+    const el = box.current;
+    if (!split || !el || e.button !== 0) return;
+    e.preventDefault();
+    const bar = e.currentTarget;
+    bar.setPointerCapture(e.pointerId);
+    const move = (ev: PointerEvent) => {
+      const r = el.getBoundingClientRect();
+      if (r.width < 1) return;
+      const lo = Math.min(0.5, SPLIT_MIN_LEFT / r.width), hi = Math.max(0.5, 1 - SPLIT_MIN_RIGHT / r.width);
+      split.onRatio(Math.min(hi, Math.max(lo, (ev.clientX - r.left) / r.width)));
+    };
+    const up = () => { bar.removeEventListener('pointermove', move); bar.removeEventListener('pointerup', up); bar.removeEventListener('pointercancel', up); };
+    bar.addEventListener('pointermove', move);
+    bar.addEventListener('pointerup', up);
+    bar.addEventListener('pointercancel', up);
+  };
+  return (
+    <div ref={box} className='relative flex h-full w-full overflow-hidden'>
+      <div className='relative h-full min-w-0' style={{ flex: split ? `0 0 ${(ratio * 100).toFixed(3)}%` : '1 1 auto' }}>
+        <ViewportHost viewportRef={ref}>{children}</ViewportHost>
+      </div>
+      {split && (<>
+        <div data-cleo-overlay className='relative z-30 w-1 shrink-0 cursor-col-resize bg-border hover:bg-primary/60' onPointerDown={drag}
+             title='Drag to share the width between the two views' />
+        <div className='relative h-full min-w-0 flex-1 overflow-hidden'>{split.beside}</div>
+        {split.over}
+      </>)}
+    </div>
+  );
+}
+
 function PanelSlot({ id }: { id: string }) {
   const render = useContext(Renderers)[id];
   return <>{render?.()}</>;
 }
 
 export function CreatorWorkspace(props: CreatorWorkspaceProps) {
-  const { id, page, toolbar, assetState, asset, toolbarStatus, primaryAction, left, right, bottom = [], viewport, viewportRef, generation } = props;
+  const { id, page, toolbar, assetState, asset, toolbarStatus, primaryAction, left, right, bottom = [], viewport, viewportRef } = props;
 
   const renderers: Record<string, () => ReactNode> = {
-    viewport: () => <ViewportHost viewportRef={viewportRef}>{viewport}</ViewportHost>,
+    viewport: () => <CreatorViewport viewportRef={viewportRef} split={props.viewportSplit}>{viewport}</CreatorViewport>,
     console: () => <ConsolePanel />,
     assets: () => <AssetsPanel />,
   };
@@ -137,7 +204,11 @@ export function CreatorWorkspace(props: CreatorWorkspaceProps) {
 
   // View ▸ Reset Layout: the default arrangement again (the change saves itself, like any other).
   const dockApi = useRef<DockviewApi | null>(null);
-  const onDockReady = useCallback((api: DockviewApi) => { dockApi.current = api; }, []);
+  const focusPanelRef = props.focusPanelRef;
+  const onDockReady = useCallback((api: DockviewApi) => {
+    dockApi.current = api;
+    if (focusPanelRef) focusPanelRef.current = (pid: string) => api.getPanel(pid)?.api.setActive();
+  }, [focusPanelRef]);
   const resetLayout = useCallback(() => {
     const api = dockApi.current;
     if (!api) return;
@@ -149,7 +220,7 @@ export function CreatorWorkspace(props: CreatorWorkspaceProps) {
   // What the menu bar offers for this mode (App.tsx): re-published every render, so it always holds the
   // asset's and the action's current state; cleared when the mode closes.
   useLayoutEffect(() => {
-    creatorMenu.set({ asset: assetState, primaryAction, onFrame: props.onFrame, resetLayout, undo: props.undo });
+    creatorMenu.set({ asset: assetState, primaryAction, moreActions: props.moreActions, onFrame: props.onFrame, resetLayout, undo: props.undo });
   });
   useEffect(() => () => creatorMenu.set(null), []);
 
@@ -188,11 +259,12 @@ export function CreatorWorkspace(props: CreatorWorkspaceProps) {
     <Renderers.Provider value={renderers}>
       <DocScope page={page}>
         <div className='flex flex-col h-full'>
+          {assetState?.tabbed && <DocumentTabs state={assetState} />}
           <div className='toolbar'>
             {toolbar}
-            {(assetState || asset) && (
+            {((assetState && !assetState.tabbed) || asset) && (
               <div className='flex items-center gap-2 border-l border-border pl-2 ml-1'>
-                {assetState && <AssetStatus state={assetState} />}
+                {assetState && !assetState.tabbed && <AssetStatus state={assetState} />}
                 {asset}
               </div>
             )}
@@ -202,7 +274,6 @@ export function CreatorWorkspace(props: CreatorWorkspaceProps) {
           <div className='flex-1 min-h-0'>
             <DockShell components={components} storageKey={`cleo_creator_${id}_layout`} version={LAYOUT_VERSION + (props.layoutVersion ?? 0) * 1000} buildDefault={buildDefault} anchorPanel='viewport' onReady={onDockReady} />
           </div>
-          <GenerationBar status={generation.status} onCancel={generation.onCancel} idle={generation.idle} />
         </div>
       </DocScope>
     </Renderers.Provider>

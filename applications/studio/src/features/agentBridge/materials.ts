@@ -1,9 +1,12 @@
-import { Material } from 'cleo'
+import { Material, type Node } from 'cleo'
 import { buildMaterialAsset, type MaterialAsset } from '../../utils/materials'
+import { buildInstanceAsset, isMaterialInstance } from '../../utils/materialInstances'
 import { renderMaterialAssetThumbnail } from '../../utils/modelThumbnails'
 import type { TextureAsset } from '../../utils/textureAssets'
 import { byName, notFound, type BridgeHost, type GetHost } from './bridgeHost'
 import { nearestNames, round, simpleValue } from './inspect'
+import { isLockedInCopy } from '../../utils/copyEditing'
+import { folderFor, placeNew } from './placement'
 
 // Materials as the agent writes them: a spec (a shading model, colours, texture slots by texture NAME, any
 // other property) applied to the asset's SERIALIZED form and read back through Material.parse, so exactly
@@ -49,8 +52,9 @@ export function materialKind(json: any): string {
 
 function freshJson(kind: MaterialKind): any {
   switch (kind) {
-    case 'pbr': return Material.PBR().serialize()
-    case 'foliage': return Material.Foliage().serialize()
+    // New materials follow glTF's rule: the Metallic and Roughness sliders scale their maps (Material.PBR).
+    case 'pbr': return Material.PBR({ factorsScaleMaps: true }).serialize()
+    case 'foliage': return Material.Foliage({ factorsScaleMaps: true }).serialize()
     case 'cel': return Material.Cel().serialize()
     case 'unlit': return Material.Basic({}).serialize()
   }
@@ -124,14 +128,39 @@ export function materialTextures(json: any, textures: readonly TextureAsset[]): 
 }
 
 /** A material as node_get and material_write show it: model, properties, textures by name. */
-export function describeMaterial(asset: MaterialAsset, textures: readonly TextureAsset[]): Record<string, unknown> {
+export function describeMaterial(asset: MaterialAsset, textures: readonly TextureAsset[], materials?: readonly MaterialAsset[]): Record<string, unknown> {
   const tex = materialTextures(asset.material, textures)
+  // An instance names the material it comes from and what it changes of it (utils/materialInstances.ts).
+  const parent = isMaterialInstance(asset) ? materials?.find(m => m.id === asset.instance.parentMaterialId) : undefined
   return {
     name: asset.name,
     type: materialKind(asset.material),
+    ...(isMaterialInstance(asset) ? { instanceOf: parent?.name ?? asset.instance.parentMaterialId, overrides: Object.keys(asset.instance.overrides) } : {}),
     ...materialProps(asset.material),
     ...(Object.keys(tex).length ? { textures: tex } : {}),
   }
+}
+
+/**
+ * Link `asset` to `node` as Studio's inspector does: a model wears an instance of a plain material, made for it
+ * (EngineContext linkMaterialToNode). The instance made is undone with the call (pushFirst: after the node's own
+ * change, so nothing links it any more). Inside a placed template copy the scene tab refuses, as for every edit
+ * there.
+ */
+export function linkMaterialForAgent(h: BridgeHost, getHost: GetHost, node: Node, asset: MaterialAsset, label: string, inScene: boolean): MaterialAsset {
+  if (inScene && isLockedInCopy(node))
+    throw new Error(`Cannot change the material of "${node.name}": it is inside a placed template instance. Edit the template itself, or turn on the copy's Editable Children.`)
+  const linked = h.engine.linkMaterialToNode(node, asset)
+  if (!linked) throw new Error(`"${node.name}" cannot take material "${asset.name}".`)
+  if (linked.id !== asset.id) {
+    const made = linked
+    h.history.pushFirst({
+      label,
+      undo: () => getHost().engine.removeMaterial(made.id),
+      redo: () => getHost().engine.addMaterial(made),
+    })
+  }
+  return linked
 }
 
 /** Set `path` ("bands", "config.side") in a serialized material, keeping the value's kind. */
@@ -240,7 +269,7 @@ export function uniqueMaterialName(h: BridgeHost, base: string, made?: MadeMater
  * everywhere the material is used. With `label`, it is an undo entry of the open transaction, under the
  * call's node changes (pushFirst): undone after them, redone before them. Its thumbnail follows later.
  */
-export function upsertMaterial(h: BridgeHost, getHost: GetHost, name: string, spec: MaterialSpec, opts: { made?: MadeMaterials; label?: string } = {}): { asset: MaterialAsset; created: boolean; retyped: boolean } {
+export function upsertMaterial(h: BridgeHost, getHost: GetHost, name: string, spec: MaterialSpec, opts: { made?: MadeMaterials; label?: string; folder?: string } = {}): { asset: MaterialAsset; created: boolean; retyped: boolean; filed?: string } {
   const existing = findMaterial(h, name, opts.made)
   const existingKind = existing ? materialKind(existing.material) : null
   if (existing && !['pbr', 'foliage', 'cel', 'unlit'].includes(existingKind!) && !spec.type)
@@ -259,6 +288,8 @@ export function upsertMaterial(h: BridgeHost, getHost: GetHost, name: string, sp
   const { material } = buildChecked(json, spec)
   const asset = buildMaterialAsset(material, existing?.name ?? name, existing?.thumbnail ?? '', existing?.id)
   const prev = existing
+  // A new material is filed in a folder (the call's, else /Materials), never at the project root.
+  const filed = prev ? undefined : placeNew('material', asset.id, opts.folder)
 
   const apply = (next: MaterialAsset, before: MaterialAsset | undefined) => {
     const e = getHost().engine
@@ -284,7 +315,41 @@ export function upsertMaterial(h: BridgeHost, getHost: GetHost, name: string, sp
       if (thumbnail && current) getHost().engine.updateMaterial(asset.id, { ...current, thumbnail })
     }).catch(() => { /* a thumbnail is cosmetic */ })
   }
-  return { asset, created: !existing, retyped }
+  return { asset, created: !existing, retyped, filed }
+}
+
+/**
+ * Create or update the material INSTANCE `name` of the material `parentName`: the parent's look with only what
+ * `spec` changes kept as the instance's overrides, so a later change to the parent reaches it (what the material
+ * tab's "New instance" makes). A new one lands in `folder`, else beside its parent in MaterialInstances.
+ */
+export function upsertInstance(h: BridgeHost, getHost: GetHost, name: string, parentName: string, spec: MaterialSpec, opts: { label: string; folder?: string }): { asset: MaterialAsset; created: boolean } {
+  const parent = findMaterial(h, parentName)
+  if (!parent) throw notFound('material to make an instance of', parentName, h.engine.materials.filter(m => !isMaterialInstance(m)))
+  if (isMaterialInstance(parent)) throw new Error(`"${parent.name}" is an instance itself: make the instance of its parent material.`)
+  if (spec.type && spec.type !== materialKind(parent.material)) throw new Error(`An instance keeps its parent's type (${materialKind(parent.material)}).`)
+  const existing = findMaterial(h, name)
+  if (existing && !(isMaterialInstance(existing) && existing.instance.parentMaterialId === parent.id))
+    throw new Error(`A material named "${name}" exists already and is not an instance of "${parent.name}": pass another name.`)
+  // From the instance's look as it is (its overrides kept), else the parent's; what then differs from the parent
+  // is what the instance overrides.
+  const json = JSON.parse(JSON.stringify((existing ?? parent).material))
+  applySpec(json, spec, h.engine.textures)
+  buildChecked(json, spec)
+  const overrides: Record<string, unknown> = {}
+  for (const [k, v] of Object.entries(json)) if (JSON.stringify(v) !== JSON.stringify(parent.material[k])) overrides[k] = v
+  if (existing) {
+    const prev = existing
+    const next = buildInstanceAsset(parent, { id: prev.id, name: prev.name, overrides, owner: (prev as any).instance.owner })
+    const apply = (a: MaterialAsset) => { const e = getHost().engine; e.updateMaterial(a.id, a); e.propagateMaterialAsset(a) }
+    apply(next)
+    h.history.pushFirst({ label: opts.label, undo: () => apply(prev), redo: () => apply(next) })
+    return { asset: next, created: false }
+  }
+  const made = h.engine.createMaterialInstance(parent, { name, overrides, ...(opts.folder !== undefined ? { folder: folderFor('material', opts.folder) } : {}) })
+  if (!made) throw new Error(`Could not make an instance of "${parent.name}".`)
+  h.history.pushFirst({ label: opts.label, undo: () => getHost().engine.removeMaterial(made.id), redo: () => getHost().engine.addMaterial(made) })
+  return { asset: made, created: true }
 }
 
 /** One line per property for the agent: `name=value`, numbers rounded. */

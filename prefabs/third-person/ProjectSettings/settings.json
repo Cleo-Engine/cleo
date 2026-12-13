@@ -1,0 +1,80 @@
+{
+  "version": 7,
+  "engine": {
+    "gravity": [0, -9.81, 0],
+    "maxSubsteps": 8,
+    "simulationRange": 0,
+    "physicsWorker": "on",
+    "physicsBackend": "jolt",
+    "maxFrameDelta": 0.1,
+    "masterVolume": 1
+  },
+  "publish": {
+    "title": "",
+    "width": 1280,
+    "height": 720,
+    "fullscreen": false,
+    "resizable": true,
+    "onlyUsedShaders": true,
+    "webgl2Fallback": true
+  },
+  "identity": {
+    "version": "1.0.0",
+    "appId": "com.cleo.game.thirdperson.nls89r",
+    "icon": "",
+    "cover": ""
+  },
+  "features": {
+    "disabled": [
+      "world2d",
+      "physics2d",
+      "gi",
+      "ssr",
+      "volumetricClouds",
+      "fluids",
+      "cloth",
+      "celShading",
+      "blinnPhong"
+    ]
+  },
+  "addons": {
+    "enabled": [
+      "mcp-server",
+      "claude-code",
+      "cleo-prefabs"
+    ],
+    "settings": {}
+  },
+  "saves": {
+    "version": 0,
+    "folder": ""
+  },
+  "collisionLayers": [
+    "Default",
+    "Ragdoll",
+    "See Through",
+    "No Camera",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    ""
+  ],
+  "netsync": {
+    "enabled": false,
+    "tickRate": 30,
+    "maxPeers": 16,
+    "playerTemplate": "",
+    "spawn": [0, 1, 0],
+    "trust": "coop",
+    "allocator": "",
+    "mode": ""
+  }
+}

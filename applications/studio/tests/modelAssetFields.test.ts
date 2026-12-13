@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'fs'
 import { join } from 'path'
 import { carryModelAssetFields, MODEL_ASSET_PRESERVED_KEYS } from '../src/utils/modelClips'
+import { lodImpostorOf } from '../src/utils/models'
 
 // A model asset is rebuilt from a live subtree on every save, and anything the subtree cannot express is
 // lost unless it is deliberately carried over. That is how every Model Editor save came to silently drop
@@ -126,5 +127,15 @@ describe('ModelAsset field coverage', () => {
   // `rigId` on a re-save would silently unhook all of them.
   it('keeps rigId preserved — the link that carries the clips', () => {
     expect(MODEL_ASSET_PRESERVED_KEYS).toContain('rigId')
+  })
+})
+
+describe('lodImpostorOf', () => {
+  it('turns a model\'s own impostor into what its placed LOD group carries, and nothing when it is incomplete', () => {
+    const info = { frames: 8, radius: 6, center: [0, 5, 0] }
+    expect(lodImpostorOf({ impostor: { distance: 60, textureId: 't', normalId: 'n', octahedral: info, size: 2048 } }))
+      .toEqual({ distance: 60, textureId: 't', normalId: 'n', info })
+    expect(lodImpostorOf({ impostor: { distance: 60, textureId: 't', normalId: '', octahedral: info, size: 2048 } })).toBeNull()
+    expect(lodImpostorOf({})).toBeNull()
   })
 })

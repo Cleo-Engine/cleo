@@ -1,6 +1,6 @@
 import { Scene, Node, ModelNode, Model, Geometry, Material, TextureManager, CleoEngine, AnimatedModel, Terrain, Camera, CameraNode, Logger, markEditorOwned } from 'cleo';
 import { createModelPreviewScene, addPreviewLights } from '../features/demoScene/createModelPreviewScene';
-import { createMaterialPreviewScene } from '../features/demoScene/createMaterialPreviewScene';
+import { createMaterialPreviewScene, previewRigOf } from '../features/demoScene/createMaterialPreviewScene';
 import { fitDistance, MATERIAL_SPHERE_RADIUS, previewSphereGeometry, REFERENCE_LANDSCAPE } from '../features/demoScene/previewFraming';
 import { buildTerrainPreviewSubject } from '../features/demoScene/previewTerrainSubject';
 import { terrainPreviewSphere, applyTerrainPreviewShape, TERRAIN_SPHERE_RADIUS } from '../features/demoScene/previewShapes';
@@ -61,12 +61,15 @@ export function captureMaterialSphere(engine: CleoEngine, scene: Scene): Promise
 
   const fit = fitDistance(MATERIAL_SPHERE_RADIUS);
   const prev: [number, number, number] = [cam.position[0], cam.position[1], cam.position[2]];
-  const dollied = Math.hypot(prev[0], prev[1], prev[2]) < fit;
+  // The rig's own distance, not the camera's: a portrait preview column moves the camera out (placeCamera), and a
+  // square thumbnail wants the framing without that. Never closer than the sphere's fit, which would crop it.
+  const want = Math.max(fit, previewRigOf(scene)?.distance() ?? Math.hypot(prev[0], prev[1], prev[2]));
+  const dollied = Math.abs(Math.hypot(prev[0], prev[1], prev[2]) - want) > 1e-4;
   const prevOnUpdate = cam.onUpdate;
   try {
     if (dollied) {
       cam.onUpdate = () => {};
-      cam.setPosition([0, 0, -fit]); // the rig looks down its local -Z at the pivot (the sphere)
+      cam.setPosition([0, 0, -want]); // the rig looks down its local -Z at the pivot (the sphere)
     }
     // The promise, not its value — see the note in `captureClean`: the frame is already drawn.
     return captureClean(engine, scene);

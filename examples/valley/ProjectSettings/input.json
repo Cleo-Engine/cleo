@@ -317,6 +317,46 @@
               }
             }
           ]
+        },
+        {
+          "name": "Interact",
+          "kind": "button",
+          "bindings": [
+            {
+              "id": "interact:0",
+              "source": {
+                "device": "key",
+                "code": "KeyE"
+              }
+            },
+            {
+              "id": "interact:1",
+              "source": {
+                "device": "gamepad",
+                "button": "x"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Crouch",
+          "kind": "button",
+          "bindings": [
+            {
+              "id": "crouch:0",
+              "source": {
+                "device": "key",
+                "code": "KeyC"
+              }
+            },
+            {
+              "id": "crouch:1",
+              "source": {
+                "device": "gamepad",
+                "button": "b"
+              }
+            }
+          ]
         }
       ]
     },

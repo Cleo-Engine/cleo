@@ -1,6 +1,8 @@
+import { parseCorrectives, type MorphCorrective } from './correctives';
 import { Mesh } from '../graphics/mesh';
-import { Material } from '../graphics/material';
-import { serializeGeometry, type Submesh } from '../graphics/model';
+import { Material, optInConfig } from '../graphics/material';
+import { extrasJson, parseExtras } from '../graphics/materialExtras';
+import { parseGeometry, serializeGeometry, type Submesh } from '../graphics/model';
 import { Geometry } from '../core/geometry';
 import { Logger } from '../core/logger';
 import { mat4 } from 'gl-matrix';
@@ -8,6 +10,7 @@ import type { IkRig } from './ik';
 import type { RagdollProfile } from '../physics/ragdollProfile';
 import type { ReactionSets } from '../physics/reactive/reactionSet';
 import { parseSkinnedCloth, type SkinnedClothData } from '../physics/cloth/skinnedClothData';
+import { maskMorphVertices, morphMaxLengths, parseMorphTargets, serializeMorphTargets, type MorphTargets } from './morphTargets';
 
 // Animation data structures based on GLTF specification
 export interface AnimationSampler {
@@ -22,10 +25,24 @@ export interface AnimationChannel {
     targetPath: 'translation' | 'rotation' | 'scale' | 'weights';
 }
 
+/**
+ * A named float over a clip's time: what a morph's weight does (`jawOpen` from 0 to 1 and back). Addressed by
+ * NAME, never by an index into one mesh's morphs, so a clip plays on every character whose morphs share the
+ * names. Times in seconds; cubic keys are baked to linear when read.
+ */
+export interface AnimationCurve {
+    name: string;
+    input: number[];
+    output: number[];
+    interpolation: 'LINEAR' | 'STEP';
+}
+
 export interface Animation {
     name: string;
     samplers: AnimationSampler[];
     channels: AnimationChannel[];
+    /** Named float curves — morph weights by morph name (see {@link AnimationCurve}). */
+    curves?: AnimationCurve[];
     /**
      * Extract this clip's root bone translation/rotation and apply it to the character — the nearest
      * bodied ancestor, else the model node — instead of posing it in place.
@@ -86,6 +103,46 @@ export interface Skin {
      * the reaction sets authored on the rig, poses resolved. Absent: the built-in default set.
      */
     reactionSets?: ReactionSets;
+    /**
+     * Corrective shapes: morphs this skeleton drives from how far a bone has turned (correctives.ts), authored on
+     * the rig. By bone and morph name.
+     */
+    correctives?: MorphCorrective[];
+    /**
+     * A stand-in skeleton (one identity joint) given to a mesh that has morphs but no skin, so it draws and
+     * animates like every other animated model. Studio hides the rig tools for it.
+     */
+    morphOnly?: boolean;
+}
+
+/**
+ * The node index of a stand-in skeleton's one joint (see {@link morphOnlySkin}): far above any file's node
+ * count, so no clip channel ever targets it and it stays at rest. Below 2^30, where curve nodes start.
+ */
+export const MORPH_ONLY_NODE = 0x3ffffffe;
+
+/**
+ * A stand-in skeleton for a mesh that has morphs but no skin: one identity joint, flagged `morphOnly`. It lets
+ * the mesh draw and animate (its morph curves) exactly like every other animated model. One per imported file,
+ * so that file's morph-only parts stay mergeable.
+ */
+export function morphOnlySkin(): Skin {
+    return {
+        name: 'Morphs',
+        joints: [{ nodeIndex: MORPH_ONLY_NODE, inverseBindMatrix: mat4.create() }],
+        skeleton: MORPH_ONLY_NODE,
+        nodeParents: new Map(),
+        nodeTransforms: new Map([[MORPH_ONLY_NODE, mat4.create()]]),
+        nodeNames: new Map([[MORPH_ONLY_NODE, 'Morphs']]),
+        morphOnly: true,
+    };
+}
+
+/** Joint attributes binding all `vertexCount` vertices fully to joint 0 (a {@link morphOnlySkin}'s). */
+export function morphOnlyJoints(vertexCount: number): { jointIndices: Float32Array; jointWeights: Float32Array } {
+    const jointWeights = new Float32Array(vertexCount * 4);
+    for (let v = 0; v < vertexCount; v++) jointWeights[v * 4] = 1;
+    return { jointIndices: new Float32Array(vertexCount * 4), jointWeights };
 }
 
 /** One attach point: a bone (by NAME) plus a local offset from it. */
@@ -106,6 +163,29 @@ interface FromPathOptions {
 interface FromFileOptions {
     files: File[];
     material?: Material;
+}
+
+/**
+ * The GPU bone streams of vertices `first .. first + count - 1`: joint indices floored to integers and the
+ * weights normalised to sum to 1, 4 per vertex. A vertex whose data is missing (the arrays too short) or
+ * whose weights sum to 0 takes joint 0 at full weight, which is identity at rest.
+ */
+export function packBoneStreams(jointIndices: ArrayLike<number> | null, jointWeights: ArrayLike<number> | null,
+                                first: number, count: number): { indices: Int32Array; weights: Float32Array } {
+    const indices = new Int32Array(count * 4);
+    const weights = new Float32Array(count * 4);
+    for (let i = 0; i < count; i++) {
+        const src = (first + i) * 4, dst = i * 4;
+        if (jointIndices && src + 3 < jointIndices.length)
+            for (let k = 0; k < 4; k++) indices[dst + k] = Math.floor(jointIndices[src + k]);
+        if (jointWeights && src + 3 < jointWeights.length) {
+            const a = jointWeights[src], b = jointWeights[src + 1], c = jointWeights[src + 2], d = jointWeights[src + 3];
+            const sum = a + b + c + d;
+            if (sum > 0) { weights[dst] = a / sum; weights[dst + 1] = b / sum; weights[dst + 2] = c / sum; weights[dst + 3] = d / sum; }
+            else weights[dst] = 1;
+        } else weights[dst] = 1;
+    }
+    return { indices, weights };
 }
 
 /**
@@ -133,6 +213,15 @@ export class AnimatedModel {
      * free each is of the skin. Plain JSON, carried through serialize/parse. Null: none.
      */
     public skinnedCloth: SkinnedClothData | null = null;
+
+    /** This mesh's morphs (src/animation/morphTargets.ts), or null. */
+    private _morphs: MorphTargets | null = null;
+    private _morphMaxLengths: Float32Array | null = null;
+    /**
+     * The weight each morph rests at, by morph NAME (the asset's own look: a body shape, a resting smile). Absent
+     * names rest at 0. Plain JSON, carried through serialize/parse.
+     */
+    public morphDefaults: Record<string, number> = {};
 
     private _isAnimated: boolean = false;
     
@@ -188,14 +277,7 @@ export class AnimatedModel {
     
     /** Reconstruct an animated model from {@link serialize} output. */
     public static parse(data: any): AnimatedModel {
-        const geometry = new Geometry(
-            data.geometry.positions,
-            data.geometry.normals,
-            data.geometry.texCoords,
-            data.geometry.tangents,
-            data.geometry.bitangents,
-            data.geometry.indices
-        );
+        const geometry = parseGeometry(data.geometry);
         
         // Both shapes must read: `materials` is the multi-material form, `material` the single one.
         const parseMaterial = (m: any): Material => {
@@ -207,6 +289,7 @@ export class AnimatedModel {
             castShadow: m.config?.castShadow,
             probeable: m.config?.probeable,
             receiveDecals: m.config?.receiveDecals,
+            ...optInConfig(m.config),
         };
 
         let material: Material;
@@ -222,7 +305,12 @@ export class AnimatedModel {
                 baseColor: m.baseColor || [1,1,1],
                 metallic: m.metallic ?? 0.0,
                 roughness: m.roughness ?? 1.0,
+                // Absent on everything written before these were (0.5, off): see Material.PBR.
+                reflectance: m.reflectance ?? 0.5,
+                factorsScaleMaps: m.factorsScaleMaps === true,
                 opacity: m.opacity ?? 1.0,
+                // Undefined when absent, never 0, exactly as Material.parse: a mask with no stated threshold is 0.5.
+                alphaCutoff: m.alphaCutoff,
                 emissiveFactor: m.emissiveFactor || [0,0,0],
                 // `metallicRoughnessTexture` is the pre-split key; Material.PBR fans it out to both slots.
                 textures: {
@@ -232,7 +320,11 @@ export class AnimatedModel {
                     metallicRoughnessTexture: m.textures?.metallicRoughnessTexture,
                     normalMap: m.textures?.normalMap,
                     occlusionMap: m.textures?.occlusionMap,
-                    emissiveMap: m.textures?.emissiveMap
+                    emissiveMap: m.textures?.emissiveMap,
+                    // Serialize below writes both; reading them back keeps a skinned cutout (and a
+                    // skinned opacity or specular map) on reload.
+                    mask: m.textures?.mask,
+                    specularMap: m.textures?.specularMap
                 }
             }, config);
         } else if (type === 'cel') {
@@ -266,9 +358,9 @@ export class AnimatedModel {
                     displacementMap: texData.displacementMap
                 }
             }, config);
-        } else {
+        } else { // 'blinn_phong', or no type at all: saved content keeps its look
             const texData = m.textures || {};
-            material = Material.Default({
+            material = Material.BlinnPhong({
                 diffuse: m.diffuse,
                 specular: m.specular,
                 ambient: m.ambient,
@@ -285,6 +377,8 @@ export class AnimatedModel {
                 }
             }, config);
         }
+        // The material EXTRAS (graphics/materialExtras.ts), which Material.parse reads the same way.
+        parseExtras(material, m.extras);
         return material;
         };
 
@@ -348,6 +442,8 @@ export class AnimatedModel {
                 ragdollProfile: data.skin.ragdollProfile && Array.isArray(data.skin.ragdollProfile.parts) ? data.skin.ragdollProfile : undefined,
                 // Plain JSON too; the reactions read it through parseReactionSets.
                 reactionSets: data.skin.reactionSets && Array.isArray(data.skin.reactionSets.sets) ? data.skin.reactionSets : undefined,
+                ...(Array.isArray(data.skin.correctives) && data.skin.correctives.length ? { correctives: parseCorrectives(data.skin.correctives) } : {}),
+                ...(data.skin.morphOnly ? { morphOnly: true } : {}),
             };
         }
         
@@ -371,6 +467,8 @@ export class AnimatedModel {
         
         const model = new AnimatedModel(geometry, materials, skin, jointIndices, jointWeights, animations, submeshes);
         model.skinnedCloth = parseSkinnedCloth(data.skinnedCloth);
+        model.morphTargets = parseMorphTargets(data.morphs);
+        model.morphDefaults = parseMorphDefaults(data.morphDefaults);
         return model;
     }
 
@@ -389,6 +487,7 @@ export class AnimatedModel {
             castShadow: mat.config.castShadow,
             probeable: mat.config.probeable,
             ...(mat.config.receiveDecals === false ? { receiveDecals: false } : {}),
+            ...optInConfig(mat.config),
         };
         const normalizeType = (t: string) => t === 'basicSkinned' ? 'basic'
             : t === 'blinn_phongSkinned' ? 'blinn_phong'
@@ -412,6 +511,11 @@ export class AnimatedModel {
                 baseColor: mat.properties.get('baseColor'),
                 metallic: mat.properties.get('metallic'),
                 roughness: mat.properties.get('roughness'),
+                // Each only when it differs from what a material without it reads (0.5, off), so older skinned
+                // models keep their bytes.
+                ...(mat.properties.get('reflectance') !== undefined && mat.properties.get('reflectance') !== 0.5
+                    ? { reflectance: mat.properties.get('reflectance') } : {}),
+                ...(mat.properties.get('factorsScaleMaps') === true ? { factorsScaleMaps: true } : {}),
                 opacity: mat.properties.get('opacity'),
                 emissiveFactor: mat.properties.get('emissiveFactor'),
                 // Source maps only — the engine's derived (channel-packed) slots are never serialized.
@@ -428,7 +532,8 @@ export class AnimatedModel {
                     occlusionMap: mat.textures.get('occlusionMap'),
                     emissiveMap: mat.textures.get('emissiveMap'),
                     displacementMap: mat.textures.get('displacementMap'),
-                    mask: mat.textures.get('maskMap')
+                    mask: mat.textures.get('maskMap'),
+                    specularMap: mat.textures.get('specularMap')
                 },
                 config: cfg
             };
@@ -484,6 +589,8 @@ export class AnimatedModel {
                 config: cfg
             };
         }
+        // The material EXTRAS, exactly as Material.serialize writes them (nothing when none is on).
+        Object.assign(material, extrasJson(mat));
         return material;
         };
 
@@ -531,6 +638,8 @@ export class AnimatedModel {
                 ...(this._skin.sockets?.length ? { sockets: this._skin.sockets } : {}),
                 ...(this._skin.ragdollProfile?.parts?.length ? { ragdollProfile: this._skin.ragdollProfile } : {}),
                 ...(this._skin.reactionSets?.sets?.length ? { reactionSets: this._skin.reactionSets } : {}),
+                ...(this._skin.correctives?.length ? { correctives: this._skin.correctives } : {}),
+                ...(this._skin.morphOnly ? { morphOnly: true } : {}),
             };
         }
         
@@ -558,6 +667,10 @@ export class AnimatedModel {
             out.materials = materials;
             out.submeshes = this._submeshes.map(s => ({ start: s.start, count: s.count }));
         }
+        // Last and only when present, so a model without morphs serializes (and hashes) exactly as before.
+        if (this._morphs) out.morphs = serializeMorphTargets(this._morphs);
+        const defaults = parseMorphDefaults(this.morphDefaults);
+        if (Object.keys(defaults).length) out.morphDefaults = defaults;
         return out;
     }
     
@@ -579,51 +692,7 @@ export class AnimatedModel {
                 Logger.warn(`Skinned mesh has joint data for ${(this._jointIndices?.length ?? 0) / 4} vertices but ${vertexCount} vertices: `
                     + `its skinning will be wrong when animated. Re-import the model.`, 'Animation');
 
-            // Create bone indices array (4 per vertex)
-            const boneIndices: number[] = [];
-            const boneWeights: number[] = [];
-
-            for (let i = 0; i < vertexCount; i++) {
-                const baseIndex = i * 4;
-                
-                // Bone indices (4 ints per vertex)
-                if (this._jointIndices && baseIndex + 3 < this._jointIndices.length) {
-                    boneIndices.push(Math.floor(this._jointIndices[baseIndex]));
-                    boneIndices.push(Math.floor(this._jointIndices[baseIndex + 1]));
-                    boneIndices.push(Math.floor(this._jointIndices[baseIndex + 2]));
-                    boneIndices.push(Math.floor(this._jointIndices[baseIndex + 3]));
-                } else {
-                    // Default: use first bone with full weight (assume identity matrix at index 0)
-                    boneIndices.push(0, 0, 0, 0);
-                }
-                
-                // Bone weights (4 floats per vertex)
-                let weights = [0.0, 0.0, 0.0, 0.0];
-                if (this._jointWeights && baseIndex + 3 < this._jointWeights.length) {
-                    weights[0] = this._jointWeights[baseIndex];
-                    weights[1] = this._jointWeights[baseIndex + 1];
-                    weights[2] = this._jointWeights[baseIndex + 2];
-                    weights[3] = this._jointWeights[baseIndex + 3];
-                    
-                    // Normalize weights to ensure they sum to 1.0
-                    const weightSum = weights[0] + weights[1] + weights[2] + weights[3];
-                    if (weightSum > 0.0) {
-                        weights[0] /= weightSum;
-                        weights[1] /= weightSum;
-                        weights[2] /= weightSum;
-                        weights[3] /= weightSum;
-                    } else {
-                        // If all weights are 0, set full weight on first bone
-                        weights[0] = 1.0;
-                    }
-                } else {
-                    // Default: full weight on first bone (assume identity matrix at index 0)
-                    weights[0] = 1.0;
-                }
-                
-                boneWeights.push(weights[0], weights[1], weights[2], weights[3]);
-            }
-            
+            const { indices: boneIndices, weights: boneWeights } = packBoneStreams(this._jointIndices, this._jointWeights, 0, vertexCount);
             this._mesh.createAnimated(vertices, vertexCount, boneIndices, boneWeights, this._geometry.indices);
             this._isAnimated = true;
         } else {
@@ -632,6 +701,24 @@ export class AnimatedModel {
             this._mesh.create(vertices, vertexCount, this._geometry.indices);
             this._isAnimated = false;
         }
+    }
+
+    /**
+     * Replace the skin weights of whole vertices from `firstVertex` on, CPU arrays and GPU streams alike:
+     * `jointIndices`/`jointWeights` hold 4 values per vertex for `jointIndices.length / 4` vertices, raw like
+     * the constructor's (normalised on upload, as there). The model's own arrays are written too, since CPU
+     * readers (skinned cloth, merge and split, serialize) read them. For weights edited live.
+     */
+    public setJointWeights(jointIndices: ArrayLike<number>, jointWeights: ArrayLike<number>, firstVertex = 0): void {
+        if (!this._jointIndices || !this._jointWeights) throw new Error('AnimatedModel.setJointWeights: the model has no joint data');
+        const count = jointIndices.length / 4;
+        if (jointWeights.length !== jointIndices.length || !Number.isInteger(count) || firstVertex < 0
+            || (firstVertex + count) * 4 > this._jointIndices.length)
+            throw new RangeError(`AnimatedModel.setJointWeights: ${count} vertices from ${firstVertex} do not fit`);
+        this._jointIndices.set(jointIndices, firstVertex * 4);
+        this._jointWeights.set(jointWeights, firstVertex * 4);
+        const packed = packBoneStreams(this._jointIndices, this._jointWeights, firstVertex, count);
+        this._mesh.updateBoneData(firstVertex, packed.indices, packed.weights);
     }
 
     /** Record which skinned shader this model wants. */
@@ -667,6 +754,28 @@ export class AnimatedModel {
     public get jointIndices(): Float32Array | null { return this._jointIndices; }
     public get jointWeights(): Float32Array | null { return this._jointWeights; }
     public get animations(): Animation[] { return this._animations; }
+
+    /** This mesh's morphs, or null. Set to replace them; entries naming a vertex the mesh lacks are dropped. */
+    public get morphTargets(): MorphTargets | null { return this._morphs; }
+    public set morphTargets(morphs: MorphTargets | null) {
+        this._morphMaxLengths = null;
+        if (!morphs || !morphs.names.length) { this._morphs = null; return; }
+        const vertexCount = this._geometry.vertexCount;
+        let bad = 0;
+        for (const v of morphs.vertices) if (v >= vertexCount) bad++;
+        if (bad) {
+            Logger.warn(`Morphs name ${bad} vertices past this mesh's ${vertexCount}: those entries are dropped`, 'Model');
+            morphs = maskMorphOutside(morphs, vertexCount);
+        }
+        this._morphs = morphs;
+    }
+    /** True when this mesh has morphs. */
+    public get hasMorphs(): boolean { return !!this._morphs; }
+    /** Per morph, the longest position delta (cached): how far its full weight moves any vertex. */
+    public get morphMaxLengths(): Float32Array {
+        if (!this._morphMaxLengths) this._morphMaxLengths = this._morphs ? morphMaxLengths(this._morphs) : new Float32Array(0);
+        return this._morphMaxLengths;
+    }
 
     /**
      * Add an animation clip at runtime, de-duplicating its name so it stays selectable by name. The
@@ -730,4 +839,17 @@ export class AnimatedModel {
     public getAnimationByIndex(index: number): Animation | undefined {
         return this._animations[index];
     }
+}
+
+/** Morph default weights read tolerantly: finite numbers by name, zeros left out. */
+export function parseMorphDefaults(data: unknown): Record<string, number> {
+    const out: Record<string, number> = {};
+    if (!data || typeof data !== 'object') return out;
+    for (const [name, w] of Object.entries(data as Record<string, unknown>))
+        if (typeof w === 'number' && Number.isFinite(w) && w !== 0) out[name] = w;
+    return out;
+}
+
+function maskMorphOutside(m: MorphTargets, vertexCount: number): MorphTargets {
+    return maskMorphVertices(m, v => v < vertexCount);
 }

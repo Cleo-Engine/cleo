@@ -3,8 +3,8 @@ import { WaterVolumeNode } from 'cleo';
 import WaterShapeGizmoView from '@cleo/app-kit/gizmo/WaterShapeGizmo';
 import { useCleoEngine } from '../EngineContext';
 import { usePlayback } from '../PlaybackContext';
-import { isWithinTemplateInstance } from '../../utils/templates';
 import { WATER_SHAPES_EDITED, setWaterShapeSelection, useWaterShapeSelection } from './waterSelection';
+import { isLockedInCopy } from '../../utils/copyEditing';
 
 /**
  * Studio's handles for the selected Water node's body: app-kit's context-free WaterShapeGizmo (see its
@@ -24,7 +24,7 @@ export default function WaterGizmo({ selectedNodeId, viewportRef }: Props) {
 
   const found = selectedNodeId && editorScene ? editorScene.getNodeById(selectedNodeId) : null;
   const node = found instanceof WaterVolumeNode ? found : null;
-  const readOnly = editorMode === 'scene' && !!node && isWithinTemplateInstance(node);
+  const readOnly = editorMode === 'scene' && !!node && isLockedInCopy(node);
   const mine = selection && node && selection.nodeId === node.id ? selection : null;
 
   // Selecting another node (or none) drops the point selection.

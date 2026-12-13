@@ -1,0 +1,39 @@
+{
+  "id": "aae583d87fb1930622f830b89a9704e2",
+  "name": "Post Material 2 · Post",
+  "material": {
+    "type": "pbr",
+    "baseColor": [0.32, 0.3, 0.34],
+    "metallic": 0,
+    "roughness": 0.8,
+    "reflectance": 0.5,
+    "factorsScaleMaps": true,
+    "opacity": 1,
+    "alphaCutoff": 0,
+    "emissiveFactor": [0, 0, 0],
+    "emissiveIntensity": 1,
+    "displacementScale": 0.05,
+    "depthSpace": "world",
+    "invertHeight": false,
+    "clipSilhouette": false,
+    "textures": {},
+    "config": {
+      "side": "front",
+      "wireframe": false,
+      "transparent": false,
+      "castShadow": true,
+      "probeable": true
+    }
+  },
+  "textureIds": [],
+  "thumbnail": "",
+  "instance": {
+    "parentMaterialId": "d3d8be488be80cd46e3a0a6a0bab57bc",
+    "overrides": {},
+    "owner": {
+      "kind": "node",
+      "id": "54c90c43-18f6-4af2-b6ab-af55282305fe",
+      "name": "Post"
+    }
+  }
+}

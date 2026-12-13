@@ -2,12 +2,12 @@ import { describe, it, expect, vi } from 'vitest'
 import {
   CC0, POLY_HAVEN_ID, authorsOf, categoriesFrom, categoryLabel, factsFor, filterItems, pageUrl, repeatSizeMetres,
   sortItems, thumbnailUrl, toItems,
-} from '../src/features/polyHaven/catalog'
-import { DEFAULT_POLY_HAVEN_SETTINGS, parsePolyHavenSettings } from '../src/features/polyHaven/settings'
-import { PolyHavenApi, type PhAsset } from '../src/features/polyHaven/api'
-import { createPolyHavenSource } from '../src/features/polyHaven/source'
+} from '../src/addons/polyHaven/catalog'
+import { DEFAULT_POLY_HAVEN_SETTINGS, parsePolyHavenSettings } from '../src/addons/polyHaven/settings'
+import { PolyHavenApi, type PhAsset } from '../src/addons/polyHaven/api'
+import { createPolyHavenSource } from '../src/addons/polyHaven/source'
 
-// Poly Haven's catalogue as the asset-source browser shows it (features/polyHaven/catalog.ts), the addon's settings,
+// Poly Haven's catalogue as the asset-source browser shows it (addons/polyHaven/catalog.ts), the addon's settings,
 // and the source's search over an API answered here rather than over the network.
 
 const catalogue: Record<string, PhAsset> = {

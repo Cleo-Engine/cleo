@@ -28,7 +28,10 @@ const HELLO = 'cleo-creator-frame:hello';
 const CONNECT = 'cleo-creator-frame:connect';
 
 type Op = keyof CreatorBackend;
-const OPS: readonly Op[] = ['all', 'get', 'files', 'write', 'addFile'];
+// The link settings are read and changed through the frame too (the Creator's Settings); the first settings and the
+// project directory are Studio's own to write, and never cross it.
+// A Studio project's models are read on Studio's side too (studioModels.ts): only the frame reaches its database.
+const OPS: readonly Op[] = ['all', 'get', 'files', 'write', 'addFile', 'setting', 'updateLinks', 'studioModels', 'studioModel'];
 
 /** Creator -> frame, on the port. */
 type ToFrame =
@@ -131,6 +134,12 @@ export function frameBackend(port: PortLike): CreatorBackend & { dispatch(m: Fro
     files: (id, names) => call('files', id, names),
     write: (meta, put, drop) => call('write', meta, put, drop),
     addFile: (id, file, isPrivate) => call('addFile', id, file, isPrivate),
+    setting: (key) => call('setting', key),
+    updateLinks: (change) => call('updateLinks', change),
+    initLinks: () => Promise.reject(new Error("the first link settings are Studio's to write")),
+    putSetting: () => Promise.reject(new Error("Studio's project list is Studio's to write")),
+    studioModels: (projectId, ids) => call('studioModels', projectId, ids),
+    studioModel: (projectId, modelId) => call('studioModel', projectId, modelId),
     /** Settle the call a reply answers; false when `m` is not a reply. */
     dispatch(m) {
       if (m.kind !== 'reply') return false;

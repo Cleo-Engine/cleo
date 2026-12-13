@@ -1,0 +1,77 @@
+{
+  "id": "225573b9f5ef0b00762a51c8307394ae",
+  "name": "colormap · target-large",
+  "material": {
+    "type": "pbr",
+    "baseColor": [1, 1, 1],
+    "metallic": 0,
+    "roughness": 1,
+    "reflectance": 0.5,
+    "factorsScaleMaps": true,
+    "opacity": 1,
+    "alphaCutoff": 0,
+    "emissiveFactor": [0, 0, 0],
+    "emissiveIntensity": 1,
+    "displacementScale": 0.05,
+    "depthSpace": "world",
+    "invertHeight": false,
+    "clipSilhouette": false,
+    "textures": {
+      "baseColorTexture": "colormap.png (3)"
+    },
+    "config": {
+      "side": "double",
+      "wireframe": false,
+      "transparent": false,
+      "castShadow": true,
+      "probeable": true
+    }
+  },
+  "textureIds": [
+    "colormap.png (3)"
+  ],
+  "thumbnail": "",
+  "instance": {
+    "parentMaterialId": "49a33ca01d553a5fb094aba80971e19d",
+    "overrides": {},
+    "owner": {
+      "kind": "model",
+      "id": "34589c2634723545d71b0cb0d14de83e",
+      "name": "target-large"
+    }
+  },
+  "provenance": {
+    "sourceId": "cleo-prefabs",
+    "sourceName": "Shooter Core",
+    "kind": "prefab",
+    "assetId": "cleo.shooter-core/kenney-blaster-kit",
+    "name": "Blaster Kit",
+    "variant": "1.0.0",
+    "pageUrl": "https://kenney.nl/assets/blaster-kit",
+    "license": {
+      "id": "CC0-1.0",
+      "name": "CC0 1.0 Universal",
+      "url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "attributionRequired": false,
+      "commercialUse": true
+    },
+    "authors": [
+      {
+        "name": "Kenney",
+        "url": "https://kenney.nl"
+      }
+    ],
+    "downloadedAt": 1797004396580,
+    "part": "kenney-blaster-kit"
+  },
+  "prefab": {
+    "id": "cleo.shooter-core",
+    "name": "Shooter Core",
+    "version": "1.0.0",
+    "key": "225573b9f5ef0b00762a51c8307394ae",
+    "path": "/Prefabs/Shooter Core/Models/target-large/colormap/MaterialInstances/colormap · target-large.mati",
+    "hash": "c36ba2e3",
+    "installed": "c36ba2e3",
+    "sourceId": "cleo-prefabs"
+  }
+}

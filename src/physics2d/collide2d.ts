@@ -1,6 +1,9 @@
-import { slopeHeightAt } from '../core/math';
-import { TILE_ONE_WAY, TILE_SLOPE, TILE_SOLID } from './types';
-import type { Box2D, CollisionWorld2D, Grid2D } from './types';
+import { pointInConvexPolygon2D, rayEntersConvexPolygon2D, slopeHeightAt } from '../core/math';
+import { TILE_ONE_WAY, TILE_SHAPE, TILE_SLOPE, TILE_SOLID } from './types';
+import type { CollisionWorld2D, ConvexShape2D, Grid2D, Ground2D } from './types';
+import {
+    SHAPE_FLOOR, shapeCeiling2D, shapeFloor2D, shapeFloorAtMiddle, shapeOverlapsRect2D, shapeWallContact2D, shapesNear,
+} from './shape2d';
 
 // Move-and-slide for a 2D body against tile grids and box colliders: one axis at a time, X then Y, each a
 // sweep that cannot tunnel (it walks the cells the moving edge crosses, however far it goes).
@@ -13,6 +16,10 @@ import type { Box2D, CollisionWorld2D, Grid2D } from './types';
 // the middle of its feet (so a body's edge can overhang a slope's low end without lifting it). Climbing
 // onto anything -- a slope, a step, the top of a ramp -- is a lift of at most `stepUp`; more than that is a
 // wall. One-way platforms are floors only from above, and only while the body is not dropping through.
+//
+// Convex shapes (a Collider 2D's circle, capsule or polygon, a tile's own outline) are met by the rules in
+// src/physics2d/shape2d.ts: their floors like slopes, under the middle of the feet; their walls and undersides like
+// a box's sides and bottom.
 
 /** A body's box, feet-centred. */
 export interface Body2DShape {
@@ -45,8 +52,8 @@ export interface MoveResult {
     grounded: boolean;
     /** The ground is a slope. */
     onSlope: boolean;
-    /** The box collider the body stands on, or null (ground, or air). */
-    groundBox: Box2D | null;
+    /** The 2D collider (box or shape) the body stands on, or null (a tile, or air). */
+    groundBox: Ground2D | null;
 }
 
 export function createMoveResult(): MoveResult {
@@ -76,30 +83,54 @@ export function sweepX(world: CollisionWorld2D, b: Body2DShape, dx: number, pad:
     const lead = b.x + dir * b.halfWidth;
     let allowed = dx;
     let hit = false;
+    const feet = b.y;
     const bottom = b.y + Math.max(EPS, pad), top = b.y + b.height - EPS;
-    if (top <= bottom) return { dx, hit: false };
+    if (top <= feet + EPS) return { dx, hit: false };
+    // Solid cells and boxes are walls from `bottom` up; a shape decides its own band (shapeWallContact2D).
+    const boxBand = top > bottom;
+    /** A shape's contact, kept when it is ahead of the leading edge (or touching it) and within this move. */
+    const meet = (s: ConvexShape2D) => {
+        if (s.oneWay) return;
+        if (dir > 0 ? (s.maxX < lead - EPS || s.minX > lead + allowed) : (s.minX > lead + EPS || s.maxX < lead + allowed)) return;
+        const contact = shapeWallContact2D(s, dir, feet, pad, top);
+        if (Number.isNaN(contact)) return;
+        const d = contact - lead;
+        if (dir > 0 ? (d >= -EPS && d < allowed) : (d <= EPS && d > allowed)) { allowed = d; hit = true; }
+    };
     for (const g of world.grids) {
-        const r0 = rowOf(g, top), r1 = rowOf(g, bottom);
-        // The columns whose near edge the leading edge crosses, in the order it crosses them.
-        const start = colOf(g, lead - dir * EPS) + dir;
+        const r0 = rowOf(g, top), rSolid = rowOf(g, bottom);
+        // A shaped cell may stand anywhere in the body's height, and in the column the leading edge is already in.
+        const shaped = !!g.shape;
+        const rLast = shaped ? rowOf(g, feet + EPS) : rSolid;
+        const cur = colOf(g, lead - dir * EPS);
         const end = colOf(g, lead + allowed);
-        for (let c = start; dir > 0 ? c <= end : c >= end; c += dir) {
-            let solid = false;
-            for (let r = r0; r <= r1 && !solid; r++) solid = g.sample(c, r, _slope) === TILE_SOLID;
-            if (!solid) continue;
+        // The columns whose near edge the leading edge crosses, in the order it crosses them.
+        for (let c = shaped ? cur : cur + dir; dir > 0 ? c <= end : c >= end; c += dir) {
             const edge = g.originX + (dir > 0 ? c : c + 1) * g.cellWidth;
             const d = edge - lead;
+            if (c !== cur && (dir > 0 ? d >= allowed : d <= allowed)) break;
+            let solid = false;
+            for (let r = r0; r <= rLast && !solid; r++) {
+                const k = g.sample(c, r, _slope);
+                if (k === TILE_SOLID) solid = c !== cur && boxBand && r <= rSolid;
+                else if (k === TILE_SHAPE) { const s = g.shape!(c, r); if (s) meet(s); }
+            }
+            if (!solid) continue;
             if (dir > 0 ? d < allowed : d > allowed) { allowed = d; hit = true; }
             break;
         }
     }
-    for (const box of world.boxes) {
-        if (box.oneWay || box.maxY <= bottom || box.minY >= top) continue;
-        const face = dir > 0 ? box.minX : box.maxX;
-        const d = face - lead;
-        // Ahead of the leading edge (or touching it) and within this move.
-        if (dir > 0 ? (d >= -EPS && d < allowed) : (d <= EPS && d > allowed)) { allowed = d; hit = true; }
+    if (boxBand) {
+        for (const box of world.boxes) {
+            if (box.oneWay || box.maxY <= bottom || box.minY >= top) continue;
+            const face = dir > 0 ? box.minX : box.maxX;
+            const d = face - lead;
+            // Ahead of the leading edge (or touching it) and within this move.
+            if (dir > 0 ? (d >= -EPS && d < allowed) : (d <= EPS && d > allowed)) { allowed = d; hit = true; }
+        }
     }
+    const shapes = shapesNear(world, Math.min(lead, lead + dx) - EPS, feet, Math.max(lead, lead + dx) + EPS, top);
+    for (const s of shapes) meet(s);
     if (dir > 0 ? allowed < 0 : allowed > 0) allowed = 0;
     return { dx: allowed, hit };
 }
@@ -112,11 +143,12 @@ export function sweepX(world: CollisionWorld2D, b: Body2DShape, dx: number, pad:
  * slope alone (so the top of a slope runs onto the floor beside it without a bump).
  */
 export function floorBetween(world: CollisionWorld2D, b: Body2DShape, from: number, to: number,
-                             dropThrough: boolean, out?: { box: Box2D | null, slope: boolean }): number {
+                             dropThrough: boolean, out?: { box: Ground2D | null, slope: boolean }): number {
     let best = -Infinity;
-    let bestBox: Box2D | null = null;
+    let bestBox: Ground2D | null = null;
     let bestSlope = false;
     const x0 = b.x - b.halfWidth + EPS, x1 = b.x + b.halfWidth - EPS;
+    const inRange = (f: number) => f <= from + EPS && f >= to;
     for (const g of world.grids) {
         const c0 = colOf(g, x0), c1 = colOf(g, x1), cm = colOf(g, b.x);
         const rTop = rowOf(g, from + EPS), rBottom = rowOf(g, to);
@@ -124,15 +156,29 @@ export function floorBetween(world: CollisionWorld2D, b: Body2DShape, from: numb
             const top = rowTop(g, r);
             let rowBest = -Infinity, rowSlope = false;
             const mid = g.sample(cm, r, _slope);
+            // A shaped cell whose floor is under the middle of the feet is, like a slope, the row's floor alone.
+            let alone = false;
+            if (mid === TILE_SHAPE) {
+                const s = g.shape?.(cm, r);
+                if (s && !(s.oneWay && dropThrough)) {
+                    const f = shapeFloorAtMiddle(s, b.x);
+                    if (!Number.isNaN(f)) { alone = true; if (inRange(f)) { rowBest = f; rowSlope = SHAPE_FLOOR.sloped; } }
+                }
+            }
             if (mid === TILE_SLOPE) {
                 const left = g.originX + cm * g.cellWidth;
                 const s = top - g.cellHeight + slopeHeightAt(_slope[0], _slope[1], (b.x - left) / g.cellWidth) * g.cellHeight;
-                if (s <= from + EPS && s >= to) { rowBest = s; rowSlope = true; }
-            } else {
+                if (inRange(s)) { rowBest = s; rowSlope = true; }
+            } else if (!alone) {
                 for (let c = c0; c <= c1; c++) {
                     const kind = c === cm ? mid : g.sample(c, r, _slope);
                     if (kind === TILE_SOLID || (kind === TILE_ONE_WAY && !dropThrough)) {
-                        if (top <= from + EPS && top >= to && top > rowBest) { rowBest = top; rowSlope = false; }
+                        if (inRange(top) && top > rowBest) { rowBest = top; rowSlope = false; }
+                    } else if (kind === TILE_SHAPE) {
+                        const s = g.shape?.(c, r);
+                        if (!s || (s.oneWay && dropThrough)) continue;
+                        const f = shapeFloor2D(s, x0, x1, b.x);
+                        if (inRange(f) && f > rowBest) { rowBest = f; rowSlope = SHAPE_FLOOR.sloped; }
                     }
                 }
             }
@@ -144,7 +190,13 @@ export function floorBetween(world: CollisionWorld2D, b: Body2DShape, from: numb
         if (box.maxX <= x0 || box.minX >= x1) continue;
         if (box.oneWay && dropThrough) continue;
         const top = box.maxY;
-        if (top <= from + EPS && top >= to && top >= best) { best = top; bestBox = box; bestSlope = false; }
+        if (inRange(top) && top >= best) { best = top; bestBox = box; bestSlope = false; }
+    }
+    const shapes = shapesNear(world, x0, to, x1, from + EPS);
+    for (const s of shapes) {
+        if ((s.oneWay && dropThrough) || s.minY > from + EPS || s.maxY < to) continue;
+        const f = shapeFloor2D(s, x0, x1, b.x);
+        if (inRange(f) && f >= best) { best = f; bestBox = s; bestSlope = SHAPE_FLOOR.sloped; }
     }
     if (out) { out.box = bestBox; out.slope = bestSlope; }
     return best;
@@ -158,29 +210,45 @@ export function floorBetween(world: CollisionWorld2D, b: Body2DShape, from: numb
 export function ceilingBetween(world: CollisionWorld2D, b: Body2DShape, from: number, to: number): number {
     let best = Infinity;
     const x0 = b.x - b.halfWidth + EPS, x1 = b.x + b.halfWidth - EPS;
+    const inRange = (u: number) => u >= from - EPS && u <= to;
     for (const g of world.grids) {
         const c0 = colOf(g, x0), c1 = colOf(g, x1);
         const rBottom = rowOf(g, from - EPS), rTop = rowOf(g, to);
         for (let r = rBottom; r >= rTop; r--) {
             const underside = rowTop(g, r) - g.cellHeight;
-            if (underside < from - EPS || underside > to) continue;
-            let hit = false;
-            for (let c = c0; c <= c1 && !hit; c++) {
+            const rowOk = inRange(underside);
+            // Without shaped cells, a row whose underside is out of reach has nothing to give.
+            if (!rowOk && !g.shape) continue;
+            let rowBest = Infinity;
+            for (let c = c0; c <= c1; c++) {
                 const kind = g.sample(c, r, _slope);
-                hit = kind === TILE_SOLID || kind === TILE_SLOPE;
+                if (kind === TILE_SOLID || kind === TILE_SLOPE) { if (rowOk && underside < rowBest) rowBest = underside; }
+                else if (kind === TILE_SHAPE) {
+                    const s = g.shape?.(c, r);
+                    if (!s || s.oneWay) continue;
+                    const u = shapeCeiling2D(s, x0, x1);
+                    if (inRange(u) && u < rowBest) rowBest = u;
+                }
             }
-            if (hit) { if (underside < best) best = underside; break; }
+            // Rows are walked bottom up, so the first one with a ceiling holds the lowest.
+            if (rowBest < Infinity) { if (rowBest < best) best = rowBest; break; }
         }
     }
     for (const box of world.boxes) {
         if (box.oneWay || box.maxX <= x0 || box.minX >= x1) continue;
         const under = box.minY;
-        if (under >= from - EPS && under <= to && under < best) best = under;
+        if (inRange(under) && under < best) best = under;
+    }
+    const shapes = shapesNear(world, x0, from - EPS, x1, to);
+    for (const s of shapes) {
+        if (s.oneWay || s.maxY < from - EPS || s.minY > to) continue;
+        const u = shapeCeiling2D(s, x0, x1);
+        if (inRange(u) && u < best) best = u;
     }
     return best;
 }
 
-const _floor = { box: null as Box2D | null, slope: false };
+const _floor = { box: null as Ground2D | null, slope: false };
 
 /**
  * Move a body by (dx, dy): sideways first (walls stop it; on the ground it climbs steps and slopes up to
@@ -258,7 +326,7 @@ export function wallTouching(world: CollisionWorld2D, b: Body2DShape, dir: -1 | 
 
 /**
  * Whether the box [minX, minY, maxX, maxY] overlaps anything solid: a solid cell, a slope's solid part (taken
- * whole), or a solid box. One-way platforms never.
+ * whole), a solid box or shape (exactly). One-way platforms never.
  */
 export function overlapsSolid(world: CollisionWorld2D, minX: number, minY: number, maxX: number, maxY: number): boolean {
     for (const g of world.grids) {
@@ -268,10 +336,16 @@ export function overlapsSolid(world: CollisionWorld2D, minX: number, minY: numbe
             for (let c = c0; c <= c1; c++) {
                 const k = g.sample(c, r, _slope);
                 if (k === TILE_SOLID || k === TILE_SLOPE) return true;
+                if (k === TILE_SHAPE) {
+                    const s = g.shape?.(c, r);
+                    if (s && !s.oneWay && shapeOverlapsRect2D(s, minX, minY, maxX, maxY)) return true;
+                }
             }
     }
     for (const box of world.boxes)
         if (!box.oneWay && box.minX < maxX && minX < box.maxX && box.minY < maxY && minY < box.maxY) return true;
+    for (const s of shapesNear(world, minX, minY, maxX, maxY))
+        if (!s.oneWay && shapeOverlapsRect2D(s, minX, minY, maxX, maxY)) return true;
     return false;
 }
 
@@ -288,14 +362,38 @@ export interface RayHit2D {
 
 /**
  * The first solid thing along the ray from (ox, oy) in direction (dx, dy) within `maxDistance`: solid cells,
- * slopes at their surface, solid boxes. Marched in steps of an eighth of a cell, then refined, which is
- * exact enough for line of sight and ledge checks. Null when nothing is hit.
+ * slopes at their surface, solid boxes and shapes. Tiles and boxes are marched in steps of an eighth of a cell,
+ * then refined, which is exact enough for line of sight and ledge checks; shapes are met exactly. Null when
+ * nothing is hit.
  */
 export function raycast2D(world: CollisionWorld2D, ox: number, oy: number, dx: number, dy: number,
                           maxDistance: number): RayHit2D | null {
     const len = Math.hypot(dx, dy);
     if (!(len > 0) || !(maxDistance > 0)) return null;
     const ux = dx / len, uy = dy / len;
+    // The nearest shape the ray crosses into: the march below need not go past it.
+    let shapeHit: ConvexShape2D | null = null, shapeT = Infinity, shapeEdge = -1;
+    for (const s of world.shapes ?? []) {
+        if (s.oneWay || s.count === 0) continue;
+        if (rayEntersConvexPolygon2D(s.verts, s.count, ox, oy, ux, uy, Math.min(maxDistance, shapeT), _ray) && _ray[0] < shapeT) {
+            shapeHit = s; shapeT = _ray[0]; shapeEdge = _ray[1];
+        }
+    }
+    const reach = Math.min(maxDistance, shapeT);
+    const marched = marchRay(world, ox, oy, ux, uy, reach);
+    if (marched) return marched;
+    if (!shapeHit) return null;
+    return {
+        x: ox + ux * shapeT, y: oy + uy * shapeT, distance: shapeT, owner: shapeHit.owner,
+        normal: shapeEdge >= 0 ? [shapeHit.normals[shapeEdge * 2], shapeHit.normals[shapeEdge * 2 + 1]] : [-ux, -uy],
+    };
+}
+
+const _ray: [number, number] = [0, 0];
+
+/** The ray's march through tiles and boxes, up to `maxDistance`. */
+function marchRay(world: CollisionWorld2D, ox: number, oy: number, ux: number, uy: number, maxDistance: number): RayHit2D | null {
+    if (!(maxDistance > 0)) return null;
     let step = Infinity;
     for (const g of world.grids) step = Math.min(step, g.cellWidth / 8, g.cellHeight / 8);
     if (!Number.isFinite(step)) step = 0.125;
@@ -307,6 +405,10 @@ export function raycast2D(world: CollisionWorld2D, ox: number, oy: number, dx: n
             if (k === TILE_SLOPE) {
                 const left = g.originX + c * g.cellWidth, bottom = rowTop(g, r) - g.cellHeight;
                 if (y <= bottom + slopeHeightAt(_slope[0], _slope[1], (x - left) / g.cellWidth) * g.cellHeight) return null;
+            }
+            if (k === TILE_SHAPE) {
+                const s = g.shape?.(c, r);
+                if (s && !s.oneWay && pointInConvexPolygon2D(s.verts, s.count, x, y)) return null;
             }
         }
         for (const box of world.boxes)
@@ -353,6 +455,13 @@ function rayNormal(world: CollisionWorld2D, x0: number, y0: number, x1: number, 
     for (const g of world.grids) {
         const c0 = colOf(g, x0), r0 = rowOf(g, y0), c1 = colOf(g, x1), r1 = rowOf(g, y1);
         const k = g.sample(c1, r1, _slope);
+        if (k === TILE_SHAPE) {
+            // The edge of the tile's outline the ray crossed into it by.
+            const s = g.shape?.(c1, r1);
+            if (s && rayEntersConvexPolygon2D(s.verts, s.count, x0, y0, ux, uy, Infinity, _ray) && _ray[1] >= 0)
+                return [s.normals[_ray[1] * 2], s.normals[_ray[1] * 2 + 1]];
+            continue;
+        }
         if (k === TILE_SLOPE && c0 === c1 && r0 === r1) {
             // Inside the slope's own cell: its surface, rising from left to right by (right - left) cells.
             const rise = (_slope[1] - _slope[0]) * g.cellHeight / g.cellWidth;

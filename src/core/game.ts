@@ -2,6 +2,8 @@
 // Scene switching goes through a host Studio's play mode / the player installs; with no host the
 // scene members throw. Everything else forwards straight to CleoEngine.instance.
 
+import { autoloadNode, autoloadNodes } from './scene/autoloads';
+import type { Node } from './scene/nodes/node';
 import { CleoEngine } from "./engine";
 import { whenFramesSmooth } from "./loadingOverlay";
 import { openScreen } from "./screens/loadingScreen";
@@ -169,6 +171,23 @@ export const Game = {
    */
   get movieRender(): MovieRenderInfo | null {
     return movieRender;
+  },
+
+  /**
+   * The game's autoload made from template `name` (its name or its id): one of the templates the project makes once,
+   * when the game starts, and carries into every scene after (Options ▸ Project ▸ Published game ▸ Autoloads). Undefined
+   * before the game has started, or for a template that is not one.
+   *
+   *   const music = Game.autoload<MusicDirectorNode>('Music Director')
+   *   music?.play('Combat')
+   */
+  autoload<T extends Node = Node>(name: string): T | undefined {
+    return autoloadNode(name) as T | undefined;
+  },
+
+  /** Every autoload of the game, in the order the project lists them. */
+  get autoloads(): Node[] {
+    return autoloadNodes();
   },
 
   /** Whether the game loop is paused (onUpdate stops running, physics stops stepping). */

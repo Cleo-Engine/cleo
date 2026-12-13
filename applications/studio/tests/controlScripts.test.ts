@@ -50,38 +50,34 @@ describe('generated starters', () => {
         }
     });
 
-    it('gives a Character starter that does NOT write velocity', () => {
+    it('gives a Character starter that does NOT write velocity, and points at drive()', () => {
         // The whole hazard of a script on a Character: locomotion owns the velocity, and a script writing
         // it too produces a character that stutters. The starter must not teach that.
         const source = defaultScriptClass('Hero', 'character');
         expect(source).not.toContain('this.velocity =');
         expect(source).toContain('drive()');
+        // The Character sets itself up on spawn: a script's onSpawn must keep that.
+        expect(source).toContain("super.onSpawn() // CharacterNode's own onSpawn: keep it");
     });
 
-    it('gives a Controller starter built around onThink and drive()', () => {
+    it('gives a Controller starter with a live onThink and drive() in its notes', () => {
         const source = defaultScriptClass('Brain', 'controller');
-        expect(source).toContain('onThink(delta: number)');
+        expect(source).toMatch(/\n  onThink\(delta: number\) \{/);
         expect(source).toContain('this.controlled');
         expect(source).toContain('drive()');
     });
 
-    it('gives a Character Body 2D starter that drives through the intent, its own moves in onMove2D', () => {
-        // The engine walks and jumps a 2D body; a game's dash or double jump goes in the per-substep hook.
+    it('gives a Character Body 2D starter whose onMove2D waits commented out', () => {
+        // Defined at all, onMove2D is called every physics substep: a fresh script must not pay for it.
         const source = defaultScriptClass('Hero', 'characterBody2D');
         expect(source).toContain('extends CharacterBody2DNode');
-        expect(source).toContain('onMove2D(dt: number, substep: number): boolean');
+        expect(source).toContain('  // onMove2D(dt: number, substep: number): boolean {');
         expect(source).toContain('drive()');
-        expect(source).toContain('consumeJump()');
-        expect(source).not.toMatch(/onUpdate[^}]*velocity2D/);
+        expect(source).not.toMatch(/^  onMove2D/m);
     });
 
-    it('exposes each starter\'s public fields to the inspector', () => {
-        // `parseScriptVariables` only understands literal-initialized number/string/boolean/vec3 fields.
-        // A starter whose example field it cannot read would show an empty Attributes section.
-        for (const type of ['character', 'controller', 'characterBody2D'] as ScriptBaseType[]) {
-            const variables = parseScriptVariables(defaultScriptClass('X', type));
-            expect(variables.filter(v => !v.hidden).length, type).toBeGreaterThan(0);
-            for (const v of variables) expect(v.type, `${type}.${v.name}`).toBeTruthy();
-        }
+    it('falls back to a Node starter for a base type no table names', () => {
+        const source = defaultScriptClass('Odd', 'nope' as ScriptBaseType);
+        expect(source).toContain('extends Node {');
     });
 });

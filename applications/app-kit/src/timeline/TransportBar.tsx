@@ -4,15 +4,21 @@ import { MenuItem } from '../ui/MenuItem';
 import { Popover } from '../ui/Popover';
 import { cn } from '../ui/cn';
 import { LoopIcon, PauseIcon, PlayIcon, StepBackIcon, StepForwardIcon, StopIcon, ToEndIcon, ToStartIcon } from '../ui/icons';
-import { formatTimecode } from './timelineMath';
+import { formatBarBeat, formatTimecode, formatTimeMs, type BarGrid } from './timelineMath';
 
 export interface TransportBarProps {
   playing: boolean;
   onToggle: () => void;
   onToStart: () => void;
   onToEnd: () => void;
-  /** Step by whole frames (negative: back). */
-  onStep: (frames: number) => void;
+  /** Step by one unit of the mode (a frame, a nudge, a beat; negative: back). */
+  onStep: (steps: number) => void;
+  /**
+   * What the readout counts and the step buttons step by: frames at `fps` (mm:ss.ff, the default), seconds
+   * (mm:ss.mmm), or bars and beats on `grid` (bar.beat.sixteenth).
+   */
+  mode?: 'frames' | 'seconds' | 'bars';
+  grid?: BarGrid;
   /** A Stop button (to the start, and stop playing); absent: none. */
   onStop?: () => void;
   /** The loop switch; absent `onLoop`: no switch. */
@@ -26,7 +32,8 @@ export interface TransportBarProps {
   time?: number;
   clock?: () => number;
   duration: number;
-  fps: number;
+  /** Frames per second, for the `frames` readout. */
+  fps?: number;
   /**
    * A second readout after the timecode, e.g. a video's own frame number, read with the time (same
    * frame as the clock).
@@ -53,11 +60,16 @@ const rateLabel = (r: number) => `${+r.toFixed(2)}×`;
  */
 export function TransportBar({
   playing, onToggle, onToStart, onToEnd, onStep, onStop, loop, onLoop, rate = 1, rates = TRANSPORT_RATES, onRate,
-  time = 0, clock, duration, fps, extra, extraTitle, keys = {}, children, className,
+  time = 0, clock, duration, fps = 30, mode = 'frames', grid, extra, extraTitle, keys = {}, children, className,
 }: TransportBarProps) {
   const readout = useRef<HTMLSpanElement>(null);
   const extraRef = useRef<HTMLSpanElement>(null);
-  const text = (t: number) => `${formatTimecode(t, fps)} / ${formatTimecode(duration, fps)}`;
+  const format = (t: number) => mode === 'bars' && grid ? formatBarBeat(grid, t, true)
+    : mode === 'seconds' ? formatTimeMs(t) : formatTimecode(t, fps);
+  const text = (t: number) => `${format(t)} / ${format(duration)}`;
+  const unit = mode === 'bars' ? 'beat' : mode === 'seconds' ? 'step' : 'frame';
+  const readoutTitle = mode === 'bars' ? 'Bar.beat.sixteenth' : mode === 'seconds' ? 'Minutes:seconds.milliseconds'
+    : `Minutes:seconds.frame at ${+fps.toFixed(3)} fps`;
   useEffect(() => {
     if (!clock) return;
     let raf = 0;
@@ -77,9 +89,9 @@ export function TransportBar({
   return (
     <div className={cn('flex items-center gap-1', className)}>
       {button(hint('To the start', keys.toStart), <ToStartIcon />, onToStart)}
-      {button(hint('Back one frame', keys.back), <StepBackIcon />, () => onStep(-1))}
+      {button(hint(`Back one ${unit}`, keys.back), <StepBackIcon />, () => onStep(-1))}
       {button(hint(playing ? 'Pause' : 'Play', keys.toggle), playing ? <PauseIcon /> : <PlayIcon />, onToggle)}
-      {button(hint('Forward one frame', keys.forward), <StepForwardIcon />, () => onStep(1))}
+      {button(hint(`Forward one ${unit}`, keys.forward), <StepForwardIcon />, () => onStep(1))}
       {button(hint('To the end', keys.toEnd), <ToEndIcon />, onToEnd)}
       {onStop && button('To the start, and stop playing', <StopIcon />, onStop)}
       {onLoop && button(loop ? 'Looping: playback wraps at the end' : 'Loop the playback', <LoopIcon />, () => onLoop(!loop), loop)}
@@ -92,7 +104,7 @@ export function TransportBar({
           )}
         </Popover>
       )}
-      <span ref={readout} className='ml-1 min-w-[132px] text-ui-xs tabular-nums text-muted' title={`Minutes:seconds.frame at ${+fps.toFixed(3)} fps`}>{text(shown)}</span>
+      <span ref={readout} className='ml-1 min-w-[132px] text-ui-xs tabular-nums text-muted' title={readoutTitle}>{text(shown)}</span>
       {extra && <span ref={extraRef} className='text-ui-xs tabular-nums text-dim' title={extraTitle}>{extra(shown)}</span>}
       {children}
     </div>

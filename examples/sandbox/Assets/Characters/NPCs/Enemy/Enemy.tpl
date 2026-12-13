@@ -33,12 +33,12 @@
               },
               "__materialId": {
                 "type": "string",
-                "value": "b86cf43f7bf4938165e0551d16ea2618",
+                "value": "27d9d43dcd8f3e28162e2c48d111553c",
                 "access": "public"
               },
               "__materialIds": {
                 "type": "string",
-                "value": "[\"b86cf43f7bf4938165e0551d16ea2618\"]",
+                "value": "[\"27d9d43dcd8f3e28162e2c48d111553c\"]",
                 "access": "public"
               }
             },
@@ -14390,12 +14390,12 @@
                         "variables": {
                           "__materialId": {
                             "type": "string",
-                            "value": "3c9ebb84b31ae857e661c45292798cc4",
+                            "value": "de6219d2f250e2c91815c0e6ad9df783",
                             "access": "public"
                           },
                           "__materialIds": {
                             "type": "string",
-                            "value": "[\"3c9ebb84b31ae857e661c45292798cc4\"]",
+                            "value": "[\"de6219d2f250e2c91815c0e6ad9df783\"]",
                             "access": "public"
                           }
                         },
@@ -14562,12 +14562,12 @@
                         "variables": {
                           "__materialId": {
                             "type": "string",
-                            "value": "f195dfa3599454f37bc2ff758680cba0",
+                            "value": "2b1e274a8eeebbe3c15cc706f5315eaf",
                             "access": "public"
                           },
                           "__materialIds": {
                             "type": "string",
-                            "value": "[\"f195dfa3599454f37bc2ff758680cba0\",\"f66b43db39788756b85c02801e3ee7f4\"]",
+                            "value": "[\"2b1e274a8eeebbe3c15cc706f5315eaf\",\"5dc547808bb2bb0089f8a9e13760056f\"]",
                             "access": "public"
                           }
                         },
@@ -14804,12 +14804,12 @@
                         "variables": {
                           "__materialId": {
                             "type": "string",
-                            "value": "db0bf88dfbeaf384c94ad77505f69138",
+                            "value": "a7002518312ec2831e491abfc873a0fa",
                             "access": "public"
                           },
                           "__materialIds": {
                             "type": "string",
-                            "value": "[\"db0bf88dfbeaf384c94ad77505f69138\"]",
+                            "value": "[\"a7002518312ec2831e491abfc873a0fa\"]",
                             "access": "public"
                           }
                         },
@@ -15052,6 +15052,7 @@
             "children": [],
             "variables": {},
             "spawnOnStart": true,
+            "controlledId": "5a51ee7976aab7f023574c039312b35a",
             "aimSourceId": null,
             "navMeshId": null,
             "controlSource": "ai",
@@ -16212,176 +16213,111 @@
             },
             "brain": "machine",
             "brainId": "b5cda8641ee98dfe5366b91357b567f1",
-            "controlledId": "5a51ee7976aab7f023574c039312b35a",
             "id": "734c215873234651c3ca01f6578feb57"
           },
           {
             "id": "8e343fe9d1cc780839560c3b68d82502",
             "name": "Footsteps",
-            "type": "node",
+            "type": "footsteps",
             "position": [0, 0.05000000074505806, 0],
+            "rotation": [0, 0, 0],
+            "scale": [1, 1, 1],
+            "children": [],
+            "variables": {},
+            "spawnOnStart": true,
+            "footsteps": {
+              "event": "footstep",
+              "volume": 1,
+              "quietVolume": 0.35,
+              "fullSpeed": 6,
+              "rayLength": 1
+            }
+          },
+          {
+            "name": "Nameplate",
+            "type": "uiRoot",
+            "position": [0, 1.9500000476837158, 0],
             "rotation": [0, 0, 0],
             "scale": [1, 1, 1],
             "children": [
               {
-                "id": "59f7279377790f78ada87375accc4ed2",
-                "name": "Footstep 1",
-                "type": "sound",
+                "name": "Name",
+                "type": "uiText",
                 "position": [0, 0, 0],
                 "rotation": [0, 0, 0],
                 "scale": [1, 1, 1],
                 "children": [],
                 "variables": {},
                 "spawnOnStart": true,
-                "sound": {
-                  "mode": "spatial",
-                  "sampleId": "Footstep 1.wav",
-                  "volume": 0.6,
-                  "loopMode": "inherit",
-                  "playOnStart": false,
-                  "distanceModel": "inverse",
-                  "refDistance": 1.5,
-                  "maxDistance": 30,
-                  "rolloffFactor": 1.2,
-                  "voices": 3,
-                  "voicesStayPut": true,
-                  "pitchVariation": 1.5,
-                  "volumeVariation": 0.2
-                }
-              },
-              {
-                "id": "5af729267a791431aaa86ebcabcc4d3f",
-                "name": "Footstep 2",
-                "type": "sound",
-                "position": [0, 0, 0],
-                "rotation": [0, 0, 0],
-                "scale": [1, 1, 1],
-                "children": [],
-                "variables": {},
-                "spawnOnStart": true,
-                "sound": {
-                  "mode": "spatial",
-                  "sampleId": "Footstep 2.wav",
-                  "volume": 0.6,
-                  "loopMode": "inherit",
-                  "playOnStart": false,
-                  "distanceModel": "inverse",
-                  "refDistance": 1.5,
-                  "maxDistance": 30,
-                  "rolloffFactor": 1.2,
-                  "voices": 3,
-                  "voicesStayPut": true,
-                  "pitchVariation": 1.5,
-                  "volumeVariation": 0.2
-                }
-              },
-              {
-                "id": "5bf72ab97979129eaba8704faacc4bac",
-                "name": "Footstep 3",
-                "type": "sound",
-                "position": [0, 0, 0],
-                "rotation": [0, 0, 0],
-                "scale": [1, 1, 1],
-                "children": [],
-                "variables": {},
-                "spawnOnStart": true,
-                "sound": {
-                  "mode": "spatial",
-                  "sampleId": "Footstep 3.wav",
-                  "volume": 0.6,
-                  "loopMode": "inherit",
-                  "playOnStart": false,
-                  "distanceModel": "inverse",
-                  "refDistance": 1.5,
-                  "maxDistance": 30,
-                  "rolloffFactor": 1.2,
-                  "voices": 3,
-                  "voicesStayPut": true,
-                  "pitchVariation": 1.5,
-                  "volumeVariation": 0.2
-                }
-              },
-              {
-                "id": "5cf72c4c7c791757a8a86b96a9cc4a19",
-                "name": "Footstep 4",
-                "type": "sound",
-                "position": [0, 0, 0],
-                "rotation": [0, 0, 0],
-                "scale": [1, 1, 1],
-                "children": [],
-                "variables": {},
-                "spawnOnStart": true,
-                "sound": {
-                  "mode": "spatial",
-                  "sampleId": "Footstep 4.wav",
-                  "volume": 0.6,
-                  "loopMode": "inherit",
-                  "playOnStart": false,
-                  "distanceModel": "inverse",
-                  "refDistance": 1.5,
-                  "maxDistance": 30,
-                  "rolloffFactor": 1.2,
-                  "voices": 3,
-                  "voicesStayPut": true,
-                  "pitchVariation": 1.5,
-                  "volumeVariation": 0.2
-                }
-              },
-              {
-                "id": "5df72ddf7b7915c4a9a86d29a8cc4886",
-                "name": "Footstep 5",
-                "type": "sound",
-                "position": [0, 0, 0],
-                "rotation": [0, 0, 0],
-                "scale": [1, 1, 1],
-                "children": [],
-                "variables": {},
-                "spawnOnStart": true,
-                "sound": {
-                  "mode": "spatial",
-                  "sampleId": "Footstep 5.wav",
-                  "volume": 0.6,
-                  "loopMode": "inherit",
-                  "playOnStart": false,
-                  "distanceModel": "inverse",
-                  "refDistance": 1.5,
-                  "maxDistance": 30,
-                  "rolloffFactor": 1.2,
-                  "voices": 3,
-                  "voicesStayPut": true,
-                  "pitchVariation": 1.5,
-                  "volumeVariation": 0.2
-                }
-              },
-              {
-                "id": "5ef72f727e791a7da6a86870a7cc46f3",
-                "name": "Footstep 6",
-                "type": "sound",
-                "position": [0, 0, 0],
-                "rotation": [0, 0, 0],
-                "scale": [1, 1, 1],
-                "children": [],
-                "variables": {},
-                "spawnOnStart": true,
-                "sound": {
-                  "mode": "spatial",
-                  "sampleId": "Footstep 6.wav",
-                  "volume": 0.6,
-                  "loopMode": "inherit",
-                  "playOnStart": false,
-                  "distanceModel": "inverse",
-                  "refDistance": 1.5,
-                  "maxDistance": 30,
-                  "rolloffFactor": 1.2,
-                  "voices": 3,
-                  "voicesStayPut": true,
-                  "pitchVariation": 1.5,
-                  "volumeVariation": 0.2
-                }
+                "visible": true,
+                "ui": {
+                  "anchorMin": [0, 0],
+                  "anchorMax": [1, 1],
+                  "offsetMin": [0, 0],
+                  "offsetMax": [0, 0],
+                  "pivot": [0, 0],
+                  "rotationDeg": 0,
+                  "scale2d": [1, 1],
+                  "opacity": 1,
+                  "tint": [1, 1, 1, 1],
+                  "zOrder": 0,
+                  "interactive": false,
+                  "clip": false,
+                  "sizing": "fixed",
+                  "padding": [0, 0, 0, 0],
+                  "borderRadius": 0,
+                  "borderWidth": 0,
+                  "borderColor": [0, 0, 0, 1],
+                  "style": "Nameplate Enemy",
+                  "text": "Enemy",
+                  "fontSize": 16,
+                  "fontFamily": "",
+                  "fontWeight": 400,
+                  "align": "center",
+                  "vAlign": "middle",
+                  "wrap": false,
+                  "lineHeight": 1.2,
+                  "textKey": "npc.enemy"
+                },
+                "id": "6c5dc83b620c63c0fdc18e99fa058916"
               }
             ],
             "variables": {},
-            "spawnOnStart": true
+            "spawnOnStart": true,
+            "visible": true,
+            "ui": {
+              "anchorMin": [0, 0],
+              "anchorMax": [0, 0],
+              "offsetMin": [0, 0],
+              "offsetMax": [260, 52],
+              "pivot": [0.5, 1],
+              "rotationDeg": 0,
+              "scale2d": [1, 1],
+              "opacity": 1,
+              "tint": [1, 1, 1, 1],
+              "zOrder": 0,
+              "interactive": false,
+              "clip": false,
+              "sizing": "fixed",
+              "padding": [0, 0, 0, 0],
+              "borderRadius": 0,
+              "borderWidth": 0,
+              "borderColor": [0, 0, 0, 1],
+              "space": "world",
+              "referenceResolution": [200, 60],
+              "scaleMode": "constantPixel",
+              "matchWidthOrHeight": 0.5,
+              "referenceDpr": 1,
+              "uiTargetId": null,
+              "referenceDistance": 6,
+              "minScale": 0.35,
+              "maxScale": 1,
+              "billboard": true,
+              "clampToScreen": false,
+              "hideBehindCamera": true,
+              "depthComposite": true
+            },
+            "id": "80782f07890bac56c2c674a9bd094ad8"
           }
         ],
         "variables": {
@@ -16449,10 +16385,6 @@
           "enterTrigger": "EnterCar",
           "exitTrigger": "ExitCar",
           "equipSeconds": 0.3,
-          "footstepVolume": 1,
-          "loudStepSpeed": 6,
-          "quietStep": 0.35,
-          "crouchStep": 0.55,
           "aimSeconds": 0.15,
           "aimTurnThreshold": 45,
           "fireAimHold": 0.6,
@@ -16531,9 +16463,9 @@
     "06490e0130fb6196e5b7c24d41d915a9"
   ],
   "scripts": {
-    "46bcfaa9fc940e0829cffaab52fd8fe2": "import { Logger, MathUtils, Node } from 'cleo'\nimport type { LayerName, TemplateName, TriggerName } from 'cleo'\nimport { attribute, eventDispatch } from 'cleo/decorators'\n\n/** What one shot was, as the gun tells it (`weapon:Shot`). */\nexport interface SandboxShot {\n    gun: Node\n    /** What the first pellet hit (the only one, but for a shotgun), or null: nothing within `range`. */\n    hit: { point: number[], node: Node | null } | null\n    /** Every pellet's hit (a shotgun fires `pellets` of them); null where a pellet hit nothing. */\n    hits: ({ point: number[], node: Node | null } | null)[]\n    /** The kick a pull of the trigger gives (camera pitch up and yaw, degrees, the weapon's own, the camera's shake); null for a shot fired directly. */\n    recoil: { pitch: number, yaw: number, kick: number, shake: number } | null\n}\n\n/** Where a shot is seen from: the third person's weapon in the hands, or the first person's viewmodel. */\nexport interface SandboxShotView {\n    /** Fired in first person: the camera's ray alone, and no flash or sound of the gun's own (the viewmodel's clip has them). */\n    firstPerson: boolean\n    /** Where the tracer starts in first person: the viewmodel's muzzle where it is drawn. */\n    muzzle?: ArrayLike<number> | null\n}\n\n/**\n * A Sandbox gun: the weapon in the hands, in either view. Attach to a weapon's holder (the `Pistol Grip`, `Rifle Grip`\n * and `Shotgun Grip` nodes on the Mannequin's hand), whose child `Muzzle` is the end of its bore. Its numbers are the\n * weapon's (Firing Line's pistol, AK-47 and SAPS-12), set on each holder in the Player template. The character\n * holding it (SandboxPlayer) calls {@link pull} every frame with the trigger and where the crosshair looks; the gun\n * decides when a shot goes, spends a round from its magazine, and returns the recoil for the holder to apply. It\n * keeps its own magazine and reserve (`ammo`, `reserve`), so a weapon put away and taken out again is as it was left;\n * {@link reload} fills the magazine from the reserve. Out of the reserve, it is dry until the scene starts again.\n *\n * A SHOT is a raycast per pellet (a pistol and a rifle fire one; the shotgun `pellets`), each its own way inside the\n * spread's cone. In third person a pellet is two raycasts: from the camera through the crosshair, up to `range`\n * (what the player aims at), then from the muzzle to that point (what the bullet meets on its way: a corner the\n * camera sees past but the gun does not). In first person the camera's alone, as Firing Line fires. Neither meets the\n * shooter's own body, the trigger zones or the layers named in `passThroughLayers` (the stairs' ramps: there to be\n * walked on, not seen).\n *\n * A HIT on a dynamic body pushes it: the shot's `impulse` (shared by its pellets) along the shot at the point it hit\n * (so a crate hit high tips, a ball spins), no more than `maxPushSpeed` of speed at once. The pellets that strike one\n * character land on it as ONE hit, as buckshot does: their shares summed, where the one nearest the middle of the\n * pattern struck, so its reactions take a blast at close range as the heavy hit it is (a stumble, a stagger, a fall)\n * and not as a scatter of flinches. A hit on a hard surface\n * (anything but a character) leaves sparks and dust (`impactTemplate`) and a hole (`holeTemplate`), the hole moving\n * with what it is on; a character throws nothing (its body's reaction is the hit); the shot draws a tracer\n * (`tracerTemplate`). In third person the gun flashes at its muzzle (`flashTemplate`) and plays its shot (`shotSound`,\n * a cue in the character's `Sounds` group); in first person the viewmodel's fire clip does both. A template the scene\n * does not have is skipped, with a warning once.\n *\n * SPREAD is Firing Line's: a cone round the crosshair, from `hipSpread` to `aimSpread` as the weapon aims, half again\n * moving (2.2 times at a sprint), less crouched, much more in the air, and wider the longer it fires (bloom, up to 1.6\n * times the hip spread, settling at 5 degrees a second). The holder reads {@link spread} for its crosshair.\n *\n * EVERY SHOT is told as the event `weapon:Shot` (a {@link SandboxShot}), dispatched at the gun: it bubbles up to the\n * character holding it, whose `@eventListener('weapon:Shot')` applies the recoil, and then reaches anything listening\n * with `@onEvent('weapon:Shot')` anywhere (a hit marker, a sound, a score).\n */\nexport default class SandboxGunNode extends Node {\n    /** The weapon's name, on the HUD. */\n    @attribute('Weapon')\n    public displayName: string = 'Pistol'\n\n    /** Holding the trigger keeps firing (a rifle); a pistol or the shotgun fires once per pull. */\n    @attribute('Firing')\n    public auto: boolean = false\n\n    @attribute('Firing', { min: 30, max: 1500, step: 1 })\n    public roundsPerMinute: number = 380\n\n    /** Pellets a shot fires, each its own way inside the spread: 1, but for a shotgun. */\n    @attribute('Firing', { min: 1, max: 24, step: 1 })\n    public pellets: number = 1\n\n    /** How far a shot reaches, m. */\n    @attribute('Firing', { min: 5, max: 1000, step: 5 })\n    public range: number = 140\n\n    /**\n     * The push a shot gives a dynamic body, newton-seconds (shared by its pellets): far more than a real bullet's (a\n     * rifle's carries about 4), so a shot crate shoves. No body is sped up by more than `maxPushSpeed` by one hit, so a\n     * ball is not shot away. A character takes it as one hit of what its pellets carry: it staggers from 60 and an\n     * NPC is knocked down past its `knockdownShock` (56), so the shotgun's (90) fells one at close range.\n     */\n    @attribute('Firing', { min: 0, max: 500, step: 0.5 })\n    public impulse: number = 14\n\n    @attribute('Firing', { min: 0, max: 50, step: 0.25 })\n    public maxPushSpeed: number = 2.5\n\n    /** Damage a pellet deals at close range (nothing in the Sandbox takes it yet: kept for game modes). */\n    @attribute('Firing', { min: 0, max: 500, step: 1 })\n    public damage: number = 26\n\n    /**\n     * A pull that comes while the gun cannot fire yet (still coming up from the hip, or between two shots) fires as soon\n     * as it can, if that is within this many seconds.\n     */\n    @attribute('Firing', { min: 0, max: 1, step: 0.05 })\n    public pullBuffer: number = 0.35\n\n    /** Rounds a magazine holds, and the rounds carried besides it. */\n    @attribute('Ammunition', { min: 1, max: 200, step: 1 })\n    public magazine: number = 12\n\n    @attribute('Ammunition', { min: 0, max: 2000, step: 1 })\n    public reserveRounds: number = 84\n\n    /** Spread, degrees from the crosshair at most: from the hip, and aimed. */\n    @attribute('Spread', { min: 0, max: 20, step: 0.05 })\n    public hipSpread: number = 1.6\n\n    @attribute('Spread', { min: 0, max: 20, step: 0.05 })\n    public aimSpread: number = 0.25\n\n    /** The camera's kick per shot, degrees: up, and up to this either way; and how hard the camera shakes (0..1). */\n    @attribute('Recoil', { min: 0, max: 20, step: 0.05 })\n    public recoilPitch: number = 1.5\n\n    @attribute('Recoil', { min: 0, max: 10, step: 0.05 })\n    public recoilYaw: number = 0.45\n\n    @attribute('Recoil', { min: 0, max: 1, step: 0.01 })\n    public shake: number = 0.04\n\n    /** The weapon's own kick per shot, degrees up, carried on `weapon:Shot` for listeners (the Sandbox's body takes `fireTrigger`'s clip instead). */\n    @attribute('Recoil', { min: 0, max: 30, step: 0.5 })\n    public kick: number = 7\n\n    /** Seconds a reload and the weapon coming into the hands take where no clip says (third person). */\n    @attribute('Timing', { min: 0.1, max: 10, step: 0.05 })\n    public reloadSeconds: number = 2.2\n\n    @attribute('Timing', { min: 0.1, max: 5, step: 0.05 })\n    public equipSeconds: number = 1.2\n\n    /** First person, aimed: the field of view (degrees), the share of the walk it moves at, and whether its viewmodel has aim clips. */\n    @attribute('First Person', { min: 10, max: 120, step: 1 })\n    public aimFov: number = 62\n\n    @attribute('First Person', { min: 0.1, max: 1, step: 0.05 })\n    public aimMove: number = 0.7\n\n    @attribute('First Person')\n    public aimClips: boolean = true\n\n    /** First person, aimed without aim clips: how far the viewmodel comes in to the sights (m: left, up, forward). */\n    @attribute('First Person')\n    public aimOffset: number[] = [0, 0.012, 0]\n\n    /** Collision layers a shot passes through, by name. */\n    @attribute('Hits')\n    public passThroughLayers: LayerName[] = ['Stair Ramp']\n\n    /** Bullet holes this gun keeps; the oldest goes when there are more. */\n    @attribute('Hits', { min: 0, max: 500, step: 1 })\n    public maxHoles: number = 60\n\n    @attribute('Effects')\n    public flashTemplate: TemplateName = 'Muzzle Flash' as TemplateName\n\n    @attribute('Effects')\n    public impactTemplate: TemplateName = 'Bullet Impact' as TemplateName\n\n    @attribute('Effects')\n    public holeTemplate: TemplateName = 'Bullet Hole' as TemplateName\n\n    @attribute('Effects')\n    public tracerTemplate: TemplateName = 'Tracer' as TemplateName\n\n    /** The shot's cue in the holder's `Sounds` group (third person; in first person the fire clip plays it). */\n    @attribute('Effects')\n    public shotSound: string = 'ShotPistol'\n\n    /** The holder's body recoil, an animator trigger (the Recoil layer's kick of this weapon), raised on every shot. */\n    @attribute('Effects')\n    public fireTrigger: TriggerName = '' as TriggerName\n\n    /** Rounds in the magazine, and in the reserve. */\n    public ammo: number = 12\n    public reserve: number = 84\n    /** Shots fired, ever, and what the last one hit (null: nothing within `range`). */\n    public shots: number = 0\n    public lastHit: { point: number[], node: Node | null } | null = null\n    /** The last pull found the magazine empty. */\n    public dry: boolean = false\n\n    /** Seconds to the next shot the rate allows (below 0: the shot is late by that much, and the next comes as early). */\n    private _cooldown: number = 0\n    private _held: boolean = false\n    /** Seconds a pull that could not fire yet still waits to. */\n    private _queued: number = 0\n    private _bloom: number = 0\n    private _mask: number | null = null\n    private _holes: Node[] = []\n    private _missing: Set<string> = new Set()\n    private readonly _dir: number[] = [0, 0, 0]\n\n    onStart() {\n        this.ammo = this.magazine\n        this.reserve = this.reserveRounds\n    }\n\n    onUpdate(delta: number) {\n        this._cooldown -= delta\n        this._queued = Math.max(0, this._queued - delta)\n        this._bloom = Math.max(0, this._bloom - 5 * delta)\n    }\n\n    /**\n     * The spread now, degrees: `aim` 0 from the hip to 1 aimed, and whether the holder is moving, sprinting,\n     * crouching and on the ground.\n     */\n    public spread(aim: number, moving: boolean, sprinting = false, crouched = false, grounded = true): number {\n        const a = Math.max(0, Math.min(1, aim))\n        const base = this.hipSpread + (this.aimSpread - this.hipSpread) * a\n        return base * (moving ? (sprinting ? 2.2 : 1.5) : 1) * (crouched ? 0.7 : 1) * (grounded ? 1 : 2.5) + this._bloom * (1 - a * 0.6)\n    }\n\n    /** Whether a reload would put anything in the magazine. */\n    public get canReload(): boolean {\n        return this.ammo < this.magazine && this.reserve > 0\n    }\n\n    /** Fill the magazine from the reserve; returns the rounds moved. */\n    public reload(): number {\n        const take = Math.min(this.magazine - this.ammo, this.reserve)\n        this.ammo += take\n        this.reserve -= take\n        return take\n    }\n\n    /**\n     * The trigger, every frame: `held` whether it is pulled, `ready` whether the weapon is up to fire, `eye` and\n     * `look` the camera's position and the way the crosshair looks (unit), `spread` the cone (degrees), `shooter` the\n     * body the shots never meet, `view` where it is seen from. Fires when the trigger asks, the gun is ready and the\n     * magazine holds a round; returns the recoil of the shot, or null when it did not fire (`dry` says whether that\n     * was an empty magazine).\n     */\n    public pull(held: boolean, ready: boolean, eye: ArrayLike<number>, look: ArrayLike<number>, spread: number, shooter: unknown, view: SandboxShotView)\n        : SandboxShot['recoil'] {\n        // A pull (the trigger going down) waits `pullBuffer` for the gun to be able to fire; an automatic fires while held.\n        const pulled = held && !this._held\n        if (pulled) this._queued = this.pullBuffer\n        this._held = held\n        this.dry = false\n        const wants = this.auto ? held : this._queued > 0\n        if (!wants || !ready) { this._cooldown = Math.max(0, this._cooldown); return null }\n        if (this._cooldown > 0) return null\n        if (this.ammo <= 0) { this.dry = pulled || this.auto; this._queued = 0; return null }\n        // The rate kept on average, whatever the frame rate: a shot late by part of a frame brings the next one forward.\n        const interval = 60 / Math.max(1, this.roundsPerMinute)\n        this._cooldown = Math.max(this._cooldown, -interval) + interval\n        this._queued = 0\n        this.ammo--\n        const recoil = { pitch: this.recoilPitch, yaw: (Math.random() * 2 - 1) * this.recoilYaw, kick: this.kick, shake: this.shake }\n        this.fire(eye, look, spread, shooter, recoil, view)\n        this._bloom = Math.min(this.hipSpread * 1.6, this._bloom + this.hipSpread * 0.12)\n        return recoil\n    }\n\n    /**\n     * One shot from the camera at `eye` along `look`, `spread` degrees round it at most, passing `shooter`'s body:\n     * a raycast (or two) per pellet, the push, the effects, and the `weapon:Shot` event (with `recoil`, when a pull\n     * fired it). Spends no round. Returns what the first pellet hit, or null.\n     */\n    public fire(eye: ArrayLike<number>, look: ArrayLike<number>, spread: number, shooter?: unknown,\n        recoil: SandboxShot['recoil'] = null, view: SandboxShotView = { firstPerson: false }): { point: number[], node: Node | null } | null {\n        const hits = this._shoot(eye, look, spread, shooter, view)\n        this._told({ gun: this, hit: hits[0] ?? null, hits, recoil })\n        return hits[0] ?? null\n    }\n\n    /** Tell the shot: what this returns is the `weapon:Shot` event, dispatched here and bubbling to the holder. */\n    @eventDispatch('weapon:Shot')\n    private _told(shot: SandboxShot): SandboxShot {\n        return shot\n    }\n\n    /** The shot itself: its pellets' raycasts, the pushes and the effects. */\n    private _shoot(eye: ArrayLike<number>, look: ArrayLike<number>, spread: number, shooter: unknown, view: SandboxShotView) {\n        const physics = this.scene?.physics as any\n        this.shots++\n        const muzzleNode = this.getChildByName('Muzzle')[0] ?? this\n        muzzleNode.updateTransforms(muzzleNode.parent ? muzzleNode.parent.worldTransform : null)\n        const m = view.firstPerson && view.muzzle ? view.muzzle : muzzleNode.worldPosition\n        const muzzle = [m[0], m[1], m[2]]\n        if (!view.firstPerson) {\n            const f = muzzleNode.worldForward\n            this._spawn(this.flashTemplate, muzzle, eulerAlong([f[0], f[1], f[2]]))\n            this._playSound()\n        }\n        this.lastHit = null\n        const hits: ({ point: number[], node: Node | null } | null)[] = []\n        if (!physics) return hits\n        const options = { ignore: shooter ?? null, layerMask: this._layerMask(physics) }\n        const pellets = Math.max(1, Math.round(this.pellets))\n        const push = this.impulse / pellets\n        /** The pellets on each character (by its reactions), to land as one blow: summed, on the most central pellet's hit. */\n        const blows = new Map<unknown, { hit: any, way: number[], impulse: number, centre: number }>()\n        for (let k = 0; k < pellets; k++) {\n            const dir = MathUtils.randomInCone(this._dir, look, spread) as number[]\n            // What the crosshair looks at...\n            const far = [eye[0] + dir[0] * this.range, eye[1] + dir[1] * this.range, eye[2] + dir[2] * this.range]\n            const seen = physics.raycast([eye[0], eye[1], eye[2]], far, options)\n            let hit = seen, way = [dir[0], dir[1], dir[2]]\n            if (!view.firstPerson) {\n                // ...and, in third person, what the bullet meets on its way there from the muzzle (a little past it,\n                // so it meets the surface).\n                const target = seen ? seen.point : far\n                const toTarget = [target[0] - muzzle[0], target[1] - muzzle[1], target[2] - muzzle[2]]\n                const length = Math.hypot(toTarget[0], toTarget[1], toTarget[2])\n                if (length < 1e-3) { hits.push(null); continue }\n                way = [toTarget[0] / length, toTarget[1] / length, toTarget[2] / length]\n                const end = [muzzle[0] + way[0] * (length + 0.05), muzzle[1] + way[1] * (length + 0.05), muzzle[2] + way[2] * (length + 0.05)]\n                hit = physics.raycast(muzzle, end, options)\n                // One tracer a shot: the first pellet's.\n                if (k === 0) this._tracer(muzzle, hit ? hit.point : target)\n            } else if (k === 0) this._tracer(muzzle, seen ? seen.point : far)\n            const record = hit ? { point: [hit.point[0], hit.point[1], hit.point[2]], node: hit.node ?? null } : null\n            hits.push(record)\n            if (k === 0) this.lastHit = record\n            if (!hit) continue\n            const reactions = pellets > 1 ? physics.reactionsFor?.(hit.body) ?? null : null\n            if (reactions) {\n                const centre = dir[0] * look[0] + dir[1] * look[1] + dir[2] * look[2]\n                const blow = blows.get(reactions)\n                const struck = { ...hit, point: [hit.point[0], hit.point[1], hit.point[2]] }\n                if (!blow) blows.set(reactions, { hit: struck, way: [way[0], way[1], way[2]], impulse: push, centre })\n                else {\n                    blow.impulse += push\n                    for (let i = 0; i < 3; i++) blow.way[i] += way[i]\n                    if (centre > blow.centre) { blow.hit = struck; blow.centre = centre }\n                }\n            } else this._push(hit, way, push)\n            this._impact(hit)\n        }\n        for (const blow of blows.values()) {\n            const w = blow.way, length = Math.hypot(w[0], w[1], w[2]) || 1\n            this._push(blow.hit, [w[0] / length, w[1] / length, w[2] / length], blow.impulse)\n        }\n        return hits\n    }\n\n    /** Every layer but `passThroughLayers`, looked up by name once. */\n    private _layerMask(physics: any): number {\n        if (this._mask === null) {\n            let mask = -1\n            for (const name of this.passThroughLayers ?? []) if (name) mask &= ~(physics.layer?.(name) ?? 0)\n            this._mask = mask\n        }\n        return this._mask\n    }\n\n    /**\n     * A dynamic body hit is pushed along the shot, at the point hit (measured from its centre). A character hit (its\n     * capsule, or a limb of a body already reacting) takes the shot with its whole body instead: its reactions, on\n     * the limb the shot meets (`physics.applyHit`), flinch, stumble, stagger or fall by how hard it lands. Not one\n     * that shots do not move (`reactsToShots` false: the player): neither its reactions nor its limbs are pushed.\n     */\n    private _push(hit: any, way: number[], impulse: number): void {\n        const physics = this.scene?.physics as any\n        if (this._unmoved(physics, hit)) return\n        if (impulse > 0 && physics?.reactionsFor?.(hit.body) && physics.applyHit(hit, way, impulse)) return\n        const body = hit.body\n        if (!body || !body.isDynamic || impulse <= 0) return\n        const origin = body.owner?.worldPosition ?? hit.point\n        const push = Math.min(impulse, this.maxPushSpeed * Math.max(0, body.mass ?? 0))\n        if (push <= 0) return\n        body.wakeUp?.()\n        body.impulse([way[0] * push, way[1] * push, way[2] * push],\n            [hit.point[0] - origin[0], hit.point[1] - origin[1], hit.point[2] - origin[2]])\n    }\n\n    /**\n     * Sparks and dust off a hard surface, and a hole in it: one that moves with what it is on. A character throws\n     * nothing: its body's reaction is the hit (no sparks off flesh, and a decal does not follow a skinned body's limbs;\n     * the Mannequin's materials have Receive decals off besides, so a hole in the ground at its feet does not paint\n     * its legs).\n     */\n    private _impact(hit: any): void {\n        if (this._onCharacter(hit)) return\n        const n = hit.normal\n        const at = [hit.point[0] + n[0] * 0.01, hit.point[1] + n[1] * 0.01, hit.point[2] + n[2] * 0.01]\n        const rotation = eulerOntoNormal(n)\n        this._spawn(this.impactTemplate, at, rotation)\n        const hole = this._spawn(this.holeTemplate, at, [rotation[0], rotation[1], Math.random() * 360])\n        if (!hole) return\n        // On a body that moves, the hole goes with it.\n        if (hit.node && hit.body?.isDynamic) hole.reparent(hit.node)\n        this._holes.push(hole)\n        while (this._holes.length > this.maxHoles) {\n            const old = this._holes.shift()!\n            if (old.scene) old.remove({ immediate: true })\n        }\n    }\n\n    /** A streak from the muzzle to where the shot ended (none for a shot too short to see one). */\n    private _tracer(from: number[], to: number[]): void {\n        const d = [to[0] - from[0], to[1] - from[1], to[2] - from[2]]\n        const length = Math.hypot(d[0], d[1], d[2])\n        if (length < 2) return\n        const node: any = this._spawn(this.tracerTemplate, from, eulerAlong(d))\n        if (node) node.tracerLength = length\n    }\n\n    /** The shot's cue, from the nearest `Sounds` group above the gun (the character's). */\n    private _playSound(): void {\n        if (!this.shotSound) return\n        for (let n: Node | null = this.parent; n; n = n.parent) {\n            const group = n.getChildByName('Sounds')[0]\n            if (!group) continue\n            const cue = group.getChildByName(this.shotSound)[0] as any\n            cue?.play?.()\n            return\n        }\n    }\n\n    /** Whether `hit` struck a character that shots do not move (its capsule, or a limb of its reacting body). */\n    private _unmoved(physics: any, hit: any): boolean {\n        const reactions = physics?.reactionsFor?.(hit.body) ?? (hit.node ? physics?.reactionsFor?.(hit.node) : null)\n        let character: any = hit.node?.character ?? null\n        for (let n: Node | null = reactions?.node ?? null; n && !character; n = n.parent) if (n.nodeType === 'character') character = n\n        return !!character && character.reactsToShots === false\n    }\n\n    /** Whether `hit` struck a character: a limb of a reacting body, its capsule, or anything on a skinned body. */\n    private _onCharacter(hit: any): boolean {\n        if (hit.ragdoll || (this.scene?.physics as any)?.ragdollPartOf?.(hit.body)) return true\n        if (hit.node?.character) return true\n        for (let n: any = hit.node ?? null; n; n = n.parent) if (n.nodeType === 'character' || n.model?.skin) return true\n        return false\n    }\n\n    /** Spawn an effect template, or nothing (and a warning, once) when the scene has none of that name. */\n    private _spawn(template: string, position: number[], rotation: number[]): Node | null {\n        if (!template || this._missing.has(template)) return null\n        const node = (this.scene as any)?.instantiate(template, { position, rotation }) ?? null\n        if (!node) {\n            this._missing.add(template)\n            Logger.warn(`SandboxGun: no \"${template}\" template, so that effect is skipped`, 'Script')\n        }\n        return node\n    }\n}\n\n/** Euler degrees [pitch, yaw, 0] that turn a node's +Z along `d`. */\nfunction eulerAlong(d: ArrayLike<number>): number[] {\n    const aim = MathUtils.aimFromDirection([d[0], d[1], d[2]] as any)\n    return [aim.pitch, aim.yaw, 0]\n}\n\n/** Euler degrees [pitch, yaw, 0] that turn a node's +Y onto `normal` (a decal projects down its -Y). */\nfunction eulerOntoNormal(normal: ArrayLike<number>): number[] {\n    const ny = Math.max(-1, Math.min(1, normal[1]))\n    return [Math.acos(ny) * 180 / Math.PI, Math.atan2(normal[0], normal[2]) * 180 / Math.PI, 0]\n}\n",
-    "01cca0128616de61e4e42af05f0b2f37": "import { Logger, MathUtils, Node } from 'cleo'\nimport type { LayerName, TemplateName, TriggerName } from 'cleo'\nimport { attribute, eventDispatch } from 'cleo/decorators'\n\n/** What one shot was, as the gun tells it (`weapon:Shot`). */\nexport interface SandboxShot {\n    gun: Node\n    /** What the first pellet hit (the only one, but for a shotgun), or null: nothing within `range`. */\n    hit: { point: number[], node: Node | null } | null\n    /** Every pellet's hit (a shotgun fires `pellets` of them); null where a pellet hit nothing. */\n    hits: ({ point: number[], node: Node | null } | null)[]\n    /** The kick a pull of the trigger gives (camera pitch up and yaw, degrees, the weapon's own, the camera's shake); null for a shot fired directly. */\n    recoil: { pitch: number, yaw: number, kick: number, shake: number } | null\n}\n\n/** Where a shot is seen from: the third person's weapon in the hands, or the first person's viewmodel. */\nexport interface SandboxShotView {\n    /** Fired in first person: the camera's ray alone, and no flash or sound of the gun's own (the viewmodel's clip has them). */\n    firstPerson: boolean\n    /** Where the tracer starts in first person: the viewmodel's muzzle where it is drawn. */\n    muzzle?: ArrayLike<number> | null\n}\n\n/**\n * A Sandbox gun: the weapon in the hands, in either view. Attach to a weapon's holder (the `Pistol Grip`, `Rifle Grip`\n * and `Shotgun Grip` nodes on the Mannequin's hand), whose child `Muzzle` is the end of its bore. Its numbers are the\n * weapon's (Firing Line's pistol, AK-47 and SAPS-12), set on each holder in the Player template. The character\n * holding it (SandboxPlayer) calls {@link pull} every frame with the trigger and where the crosshair looks; the gun\n * decides when a shot goes, spends a round from its magazine, and returns the recoil for the holder to apply. It\n * keeps its own magazine and reserve (`ammo`, `reserve`), so a weapon put away and taken out again is as it was left;\n * {@link reload} fills the magazine from the reserve. Out of the reserve, it is dry until the scene starts again.\n *\n * A SHOT is a raycast per pellet (a pistol and a rifle fire one; the shotgun `pellets`), each its own way inside the\n * spread's cone. In third person a pellet is two raycasts: from the camera through the crosshair, up to `range`\n * (what the player aims at), then from the muzzle to that point (what the bullet meets on its way: a corner the\n * camera sees past but the gun does not). In first person the camera's alone, as Firing Line fires. Neither meets the\n * shooter's own body, the trigger zones or the layers named in `passThroughLayers` (the stairs' ramps: there to be\n * walked on, not seen).\n *\n * A HIT on a dynamic body pushes it: the shot's `impulse` (shared by its pellets) along the shot at the point it hit\n * (so a crate hit high tips, a ball spins), no more than `maxPushSpeed` of speed at once. The pellets that strike one\n * character land on it as ONE hit, as buckshot does: their shares summed, where the one nearest the middle of the\n * pattern struck, so its reactions take a blast at close range as the heavy hit it is (a stumble, a stagger, a fall)\n * and not as a scatter of flinches. A hit on a hard surface\n * (anything but a character) leaves sparks and dust (`impactTemplate`) and a hole (`holeTemplate`), the hole moving\n * with what it is on; a character throws nothing (its body's reaction is the hit); the shot draws a tracer\n * (`tracerTemplate`). In third person the gun flashes at its muzzle (`flashTemplate`) and plays its shot (`shotSound`,\n * a cue in the character's `Sounds` group); in first person the viewmodel's fire clip does both. A template the scene\n * does not have is skipped, with a warning once.\n *\n * SPREAD is Firing Line's: a cone round the crosshair, from `hipSpread` to `aimSpread` as the weapon aims, half again\n * moving (2.2 times at a sprint), less crouched, much more in the air, and wider the longer it fires (bloom, up to 1.6\n * times the hip spread, settling at 5 degrees a second). The holder reads {@link spread} for its crosshair.\n *\n * EVERY SHOT is told as the event `weapon:Shot` (a {@link SandboxShot}), dispatched at the gun: it bubbles up to the\n * character holding it, whose `@eventListener('weapon:Shot')` applies the recoil, and then reaches anything listening\n * with `@onEvent('weapon:Shot')` anywhere (a hit marker, a sound, a score).\n */\nexport default class SandboxGunNode extends Node {\n    /** The weapon's name, on the HUD. */\n    @attribute('Weapon')\n    public displayName: string = 'Pistol'\n\n    /** Holding the trigger keeps firing (a rifle); a pistol or the shotgun fires once per pull. */\n    @attribute('Firing')\n    public auto: boolean = false\n\n    @attribute('Firing', { min: 30, max: 1500, step: 1 })\n    public roundsPerMinute: number = 380\n\n    /** Pellets a shot fires, each its own way inside the spread: 1, but for a shotgun. */\n    @attribute('Firing', { min: 1, max: 24, step: 1 })\n    public pellets: number = 1\n\n    /** How far a shot reaches, m. */\n    @attribute('Firing', { min: 5, max: 1000, step: 5 })\n    public range: number = 140\n\n    /**\n     * The push a shot gives a dynamic body, newton-seconds (shared by its pellets): far more than a real bullet's (a\n     * rifle's carries about 4), so a shot crate shoves. No body is sped up by more than `maxPushSpeed` by one hit, so a\n     * ball is not shot away. A character takes it as one hit of what its pellets carry: it staggers from 60 and an\n     * NPC is knocked down past its `knockdownShock` (56), so the shotgun's (90) fells one at close range.\n     */\n    @attribute('Firing', { min: 0, max: 500, step: 0.5 })\n    public impulse: number = 14\n\n    @attribute('Firing', { min: 0, max: 50, step: 0.25 })\n    public maxPushSpeed: number = 2.5\n\n    /** Damage a pellet deals at close range (nothing in the Sandbox takes it yet: kept for game modes). */\n    @attribute('Firing', { min: 0, max: 500, step: 1 })\n    public damage: number = 26\n\n    /**\n     * A pull that comes while the gun cannot fire yet (still coming up from the hip, or between two shots) fires as soon\n     * as it can, if that is within this many seconds.\n     */\n    @attribute('Firing', { min: 0, max: 1, step: 0.05 })\n    public pullBuffer: number = 0.35\n\n    /** Rounds a magazine holds, and the rounds carried besides it. */\n    @attribute('Ammunition', { min: 1, max: 200, step: 1 })\n    public magazine: number = 12\n\n    @attribute('Ammunition', { min: 0, max: 2000, step: 1 })\n    public reserveRounds: number = 84\n\n    /** Spread, degrees from the crosshair at most: from the hip, and aimed. */\n    @attribute('Spread', { min: 0, max: 20, step: 0.05 })\n    public hipSpread: number = 1.6\n\n    @attribute('Spread', { min: 0, max: 20, step: 0.05 })\n    public aimSpread: number = 0.25\n\n    /** The camera's kick per shot, degrees: up, and up to this either way; and how hard the camera shakes (0..1). */\n    @attribute('Recoil', { min: 0, max: 20, step: 0.05 })\n    public recoilPitch: number = 1.5\n\n    @attribute('Recoil', { min: 0, max: 10, step: 0.05 })\n    public recoilYaw: number = 0.45\n\n    @attribute('Recoil', { min: 0, max: 1, step: 0.01 })\n    public shake: number = 0.04\n\n    /** The weapon's own kick per shot, degrees up, carried on `weapon:Shot` for listeners (the Sandbox's body takes `fireTrigger`'s clip instead). */\n    @attribute('Recoil', { min: 0, max: 30, step: 0.5 })\n    public kick: number = 7\n\n    /** Seconds a reload and the weapon coming into the hands take where no clip says (third person). */\n    @attribute('Timing', { min: 0.1, max: 10, step: 0.05 })\n    public reloadSeconds: number = 2.2\n\n    @attribute('Timing', { min: 0.1, max: 5, step: 0.05 })\n    public equipSeconds: number = 1.2\n\n    /** First person, aimed: the field of view (degrees), the share of the walk it moves at, and whether its viewmodel has aim clips. */\n    @attribute('First Person', { min: 10, max: 120, step: 1 })\n    public aimFov: number = 62\n\n    @attribute('First Person', { min: 0.1, max: 1, step: 0.05 })\n    public aimMove: number = 0.7\n\n    @attribute('First Person')\n    public aimClips: boolean = true\n\n    /** First person, aimed without aim clips: how far the viewmodel comes in to the sights (m: left, up, forward). */\n    @attribute('First Person')\n    public aimOffset: number[] = [0, 0.012, 0]\n\n    /** Collision layers a shot passes through, by name. */\n    @attribute('Hits')\n    public passThroughLayers: LayerName[] = ['Stair Ramp']\n\n    /** Bullet holes this gun keeps; the oldest goes when there are more. */\n    @attribute('Hits', { min: 0, max: 500, step: 1 })\n    public maxHoles: number = 60\n\n    @attribute('Effects')\n    public flashTemplate: TemplateName = 'Muzzle Flash' as TemplateName\n\n    @attribute('Effects')\n    public impactTemplate: TemplateName = 'Bullet Impact' as TemplateName\n\n    @attribute('Effects')\n    public holeTemplate: TemplateName = 'Bullet Hole' as TemplateName\n\n    @attribute('Effects')\n    public tracerTemplate: TemplateName = 'Tracer' as TemplateName\n\n    /** The shot's cue in the holder's `Sounds` group (third person; in first person the fire clip plays it). */\n    @attribute('Effects')\n    public shotSound: string = 'ShotPistol'\n\n    /** The holder's body recoil, an animator trigger (the Recoil layer's kick of this weapon), raised on every shot. */\n    @attribute('Effects')\n    public fireTrigger: TriggerName = '' as TriggerName\n\n    /** Rounds in the magazine, and in the reserve. */\n    public ammo: number = 12\n    public reserve: number = 84\n    /** Shots fired, ever, and what the last one hit (null: nothing within `range`). */\n    public shots: number = 0\n    public lastHit: { point: number[], node: Node | null } | null = null\n    /** The last pull found the magazine empty. */\n    public dry: boolean = false\n\n    /** Seconds to the next shot the rate allows (below 0: the shot is late by that much, and the next comes as early). */\n    private _cooldown: number = 0\n    private _held: boolean = false\n    /** Seconds a pull that could not fire yet still waits to. */\n    private _queued: number = 0\n    private _bloom: number = 0\n    private _mask: number | null = null\n    private _holes: Node[] = []\n    private _missing: Set<string> = new Set()\n    private readonly _dir: number[] = [0, 0, 0]\n\n    onStart() {\n        this.ammo = this.magazine\n        this.reserve = this.reserveRounds\n    }\n\n    onUpdate(delta: number) {\n        this._cooldown -= delta\n        this._queued = Math.max(0, this._queued - delta)\n        this._bloom = Math.max(0, this._bloom - 5 * delta)\n    }\n\n    /**\n     * The spread now, degrees: `aim` 0 from the hip to 1 aimed, and whether the holder is moving, sprinting,\n     * crouching and on the ground.\n     */\n    public spread(aim: number, moving: boolean, sprinting = false, crouched = false, grounded = true): number {\n        const a = Math.max(0, Math.min(1, aim))\n        const base = this.hipSpread + (this.aimSpread - this.hipSpread) * a\n        return base * (moving ? (sprinting ? 2.2 : 1.5) : 1) * (crouched ? 0.7 : 1) * (grounded ? 1 : 2.5) + this._bloom * (1 - a * 0.6)\n    }\n\n    /** Whether a reload would put anything in the magazine. */\n    public get canReload(): boolean {\n        return this.ammo < this.magazine && this.reserve > 0\n    }\n\n    /** Fill the magazine from the reserve; returns the rounds moved. */\n    public reload(): number {\n        const take = Math.min(this.magazine - this.ammo, this.reserve)\n        this.ammo += take\n        this.reserve -= take\n        return take\n    }\n\n    /**\n     * The trigger, every frame: `held` whether it is pulled, `ready` whether the weapon is up to fire, `eye` and\n     * `look` the camera's position and the way the crosshair looks (unit), `spread` the cone (degrees), `shooter` the\n     * body the shots never meet, `view` where it is seen from. Fires when the trigger asks, the gun is ready and the\n     * magazine holds a round; returns the recoil of the shot, or null when it did not fire (`dry` says whether that\n     * was an empty magazine).\n     */\n    public pull(held: boolean, ready: boolean, eye: ArrayLike<number>, look: ArrayLike<number>, spread: number, shooter: unknown, view: SandboxShotView)\n        : SandboxShot['recoil'] {\n        // A pull (the trigger going down) waits `pullBuffer` for the gun to be able to fire; an automatic fires while held.\n        const pulled = held && !this._held\n        if (pulled) this._queued = this.pullBuffer\n        this._held = held\n        this.dry = false\n        const wants = this.auto ? held : this._queued > 0\n        if (!wants || !ready) { this._cooldown = Math.max(0, this._cooldown); return null }\n        if (this._cooldown > 0) return null\n        if (this.ammo <= 0) { this.dry = pulled || this.auto; this._queued = 0; return null }\n        // The rate kept on average, whatever the frame rate: a shot late by part of a frame brings the next one forward.\n        const interval = 60 / Math.max(1, this.roundsPerMinute)\n        this._cooldown = Math.max(this._cooldown, -interval) + interval\n        this._queued = 0\n        this.ammo--\n        const recoil = { pitch: this.recoilPitch, yaw: (Math.random() * 2 - 1) * this.recoilYaw, kick: this.kick, shake: this.shake }\n        this.fire(eye, look, spread, shooter, recoil, view)\n        this._bloom = Math.min(this.hipSpread * 1.6, this._bloom + this.hipSpread * 0.12)\n        return recoil\n    }\n\n    /**\n     * One shot from the camera at `eye` along `look`, `spread` degrees round it at most, passing `shooter`'s body:\n     * a raycast (or two) per pellet, the push, the effects, and the `weapon:Shot` event (with `recoil`, when a pull\n     * fired it). Spends no round. Returns what the first pellet hit, or null.\n     */\n    public fire(eye: ArrayLike<number>, look: ArrayLike<number>, spread: number, shooter?: unknown,\n        recoil: SandboxShot['recoil'] = null, view: SandboxShotView = { firstPerson: false }): { point: number[], node: Node | null } | null {\n        const hits = this._shoot(eye, look, spread, shooter, view)\n        this._told({ gun: this, hit: hits[0] ?? null, hits, recoil })\n        return hits[0] ?? null\n    }\n\n    /** Tell the shot: what this returns is the `weapon:Shot` event, dispatched here and bubbling to the holder. */\n    @eventDispatch('weapon:Shot')\n    private _told(shot: SandboxShot): SandboxShot {\n        return shot\n    }\n\n    /** The shot itself: its pellets' raycasts, the pushes and the effects. */\n    private _shoot(eye: ArrayLike<number>, look: ArrayLike<number>, spread: number, shooter: unknown, view: SandboxShotView) {\n        const physics = this.scene?.physics as any\n        this.shots++\n        const muzzleNode = this.getChildByName('Muzzle')[0] ?? this\n        muzzleNode.updateTransforms(muzzleNode.parent ? muzzleNode.parent.worldTransform : null)\n        const m = view.firstPerson && view.muzzle ? view.muzzle : muzzleNode.worldPosition\n        const muzzle = [m[0], m[1], m[2]]\n        if (!view.firstPerson) {\n            const f = muzzleNode.worldForward\n            this._spawn(this.flashTemplate, muzzle, eulerAlong([f[0], f[1], f[2]]))\n            this._playSound()\n        }\n        this.lastHit = null\n        const hits: ({ point: number[], node: Node | null } | null)[] = []\n        if (!physics) return hits\n        const options = { ignore: shooter ?? null, layerMask: this._layerMask(physics) }\n        const pellets = Math.max(1, Math.round(this.pellets))\n        const push = this.impulse / pellets\n        /** The pellets on each character (by its reactions), to land as one blow: summed, on the most central pellet's hit. */\n        const blows = new Map<unknown, { hit: any, way: number[], impulse: number, centre: number }>()\n        for (let k = 0; k < pellets; k++) {\n            const dir = MathUtils.randomInCone(this._dir, look, spread) as number[]\n            // What the crosshair looks at...\n            const far = [eye[0] + dir[0] * this.range, eye[1] + dir[1] * this.range, eye[2] + dir[2] * this.range]\n            const seen = physics.raycast([eye[0], eye[1], eye[2]], far, options)\n            let hit = seen, way = [dir[0], dir[1], dir[2]]\n            if (!view.firstPerson) {\n                // ...and, in third person, what the bullet meets on its way there from the muzzle (a little past it,\n                // so it meets the surface).\n                const target = seen ? seen.point : far\n                const toTarget = [target[0] - muzzle[0], target[1] - muzzle[1], target[2] - muzzle[2]]\n                const length = Math.hypot(toTarget[0], toTarget[1], toTarget[2])\n                if (length < 1e-3) { hits.push(null); continue }\n                way = [toTarget[0] / length, toTarget[1] / length, toTarget[2] / length]\n                const end = [muzzle[0] + way[0] * (length + 0.05), muzzle[1] + way[1] * (length + 0.05), muzzle[2] + way[2] * (length + 0.05)]\n                hit = physics.raycast(muzzle, end, options)\n                // One tracer a shot: the first pellet's.\n                if (k === 0) this._tracer(muzzle, hit ? hit.point : target)\n            } else if (k === 0) this._tracer(muzzle, seen ? seen.point : far)\n            const record = hit ? { point: [hit.point[0], hit.point[1], hit.point[2]], node: hit.node ?? null } : null\n            hits.push(record)\n            if (k === 0) this.lastHit = record\n            if (!hit) continue\n            const reactions = pellets > 1 ? physics.reactionsFor?.(hit.body) ?? null : null\n            if (reactions) {\n                const centre = dir[0] * look[0] + dir[1] * look[1] + dir[2] * look[2]\n                const blow = blows.get(reactions)\n                const struck = { ...hit, point: [hit.point[0], hit.point[1], hit.point[2]] }\n                if (!blow) blows.set(reactions, { hit: struck, way: [way[0], way[1], way[2]], impulse: push, centre })\n                else {\n                    blow.impulse += push\n                    for (let i = 0; i < 3; i++) blow.way[i] += way[i]\n                    if (centre > blow.centre) { blow.hit = struck; blow.centre = centre }\n                }\n            } else this._push(hit, way, push)\n            this._impact(hit)\n        }\n        for (const blow of blows.values()) {\n            const w = blow.way, length = Math.hypot(w[0], w[1], w[2]) || 1\n            this._push(blow.hit, [w[0] / length, w[1] / length, w[2] / length], blow.impulse)\n        }\n        return hits\n    }\n\n    /** Every layer but `passThroughLayers`, looked up by name once. */\n    private _layerMask(physics: any): number {\n        if (this._mask === null) {\n            let mask = -1\n            for (const name of this.passThroughLayers ?? []) if (name) mask &= ~(physics.layer?.(name) ?? 0)\n            this._mask = mask\n        }\n        return this._mask\n    }\n\n    /**\n     * A dynamic body hit is pushed along the shot, at the point hit (measured from its centre). A character hit (its\n     * capsule, or a limb of a body already reacting) takes the shot with its whole body instead: its reactions, on\n     * the limb the shot meets (`physics.applyHit`), flinch, stumble, stagger or fall by how hard it lands. Not one\n     * that shots do not move (`reactsToShots` false: the player): neither its reactions nor its limbs are pushed.\n     */\n    private _push(hit: any, way: number[], impulse: number): void {\n        const physics = this.scene?.physics as any\n        if (this._unmoved(physics, hit)) return\n        if (impulse > 0 && physics?.reactionsFor?.(hit.body) && physics.applyHit(hit, way, impulse)) return\n        const body = hit.body\n        if (!body || !body.isDynamic || impulse <= 0) return\n        const origin = body.owner?.worldPosition ?? hit.point\n        const push = Math.min(impulse, this.maxPushSpeed * Math.max(0, body.mass ?? 0))\n        if (push <= 0) return\n        body.wakeUp?.()\n        body.impulse([way[0] * push, way[1] * push, way[2] * push],\n            [hit.point[0] - origin[0], hit.point[1] - origin[1], hit.point[2] - origin[2]])\n    }\n\n    /**\n     * Sparks and dust off a hard surface, and a hole in it: one that moves with what it is on. A character throws\n     * nothing: its body's reaction is the hit (no sparks off flesh, and a decal does not follow a skinned body's limbs;\n     * the Mannequin's materials have Receive decals off besides, so a hole in the ground at its feet does not paint\n     * its legs).\n     */\n    private _impact(hit: any): void {\n        if (this._onCharacter(hit)) return\n        const n = hit.normal\n        const at = [hit.point[0] + n[0] * 0.01, hit.point[1] + n[1] * 0.01, hit.point[2] + n[2] * 0.01]\n        const rotation = eulerOntoNormal(n)\n        this._spawn(this.impactTemplate, at, rotation)\n        const hole = this._spawn(this.holeTemplate, at, [rotation[0], rotation[1], Math.random() * 360])\n        if (!hole) return\n        // On a body that moves, the hole goes with it.\n        if (hit.node && hit.body?.isDynamic) hole.reparent(hit.node)\n        this._holes.push(hole)\n        while (this._holes.length > this.maxHoles) {\n            const old = this._holes.shift()!\n            if (old.scene) old.remove({ immediate: true })\n        }\n    }\n\n    /** A streak from the muzzle to where the shot ended (none for a shot too short to see one). */\n    private _tracer(from: number[], to: number[]): void {\n        const d = [to[0] - from[0], to[1] - from[1], to[2] - from[2]]\n        const length = Math.hypot(d[0], d[1], d[2])\n        if (length < 2) return\n        const node: any = this._spawn(this.tracerTemplate, from, eulerAlong(d))\n        if (node) node.tracerLength = length\n    }\n\n    /** The shot's cue, from the nearest `Sounds` group above the gun (the character's). */\n    private _playSound(): void {\n        if (!this.shotSound) return\n        for (let n: Node | null = this.parent; n; n = n.parent) {\n            const group = n.getChildByName('Sounds')[0]\n            if (!group) continue\n            const cue = group.getChildByName(this.shotSound)[0] as any\n            cue?.play?.()\n            return\n        }\n    }\n\n    /** Whether `hit` struck a character that shots do not move (its capsule, or a limb of its reacting body). */\n    private _unmoved(physics: any, hit: any): boolean {\n        const reactions = physics?.reactionsFor?.(hit.body) ?? (hit.node ? physics?.reactionsFor?.(hit.node) : null)\n        let character: any = hit.node?.character ?? null\n        for (let n: Node | null = reactions?.node ?? null; n && !character; n = n.parent) if (n.nodeType === 'character') character = n\n        return !!character && character.reactsToShots === false\n    }\n\n    /** Whether `hit` struck a character: a limb of a reacting body, its capsule, or anything on a skinned body. */\n    private _onCharacter(hit: any): boolean {\n        if (hit.ragdoll || (this.scene?.physics as any)?.ragdollPartOf?.(hit.body)) return true\n        if (hit.node?.character) return true\n        for (let n: any = hit.node ?? null; n; n = n.parent) if (n.nodeType === 'character' || n.model?.skin) return true\n        return false\n    }\n\n    /** Spawn an effect template, or nothing (and a warning, once) when the scene has none of that name. */\n    private _spawn(template: string, position: number[], rotation: number[]): Node | null {\n        if (!template || this._missing.has(template)) return null\n        const node = (this.scene as any)?.instantiate(template, { position, rotation }) ?? null\n        if (!node) {\n            this._missing.add(template)\n            Logger.warn(`SandboxGun: no \"${template}\" template, so that effect is skipped`, 'Script')\n        }\n        return node\n    }\n}\n\n/** Euler degrees [pitch, yaw, 0] that turn a node's +Z along `d`. */\nfunction eulerAlong(d: ArrayLike<number>): number[] {\n    const aim = MathUtils.aimFromDirection([d[0], d[1], d[2]] as any)\n    return [aim.pitch, aim.yaw, 0]\n}\n\n/** Euler degrees [pitch, yaw, 0] that turn a node's +Y onto `normal` (a decal projects down its -Y). */\nfunction eulerOntoNormal(normal: ArrayLike<number>): number[] {\n    const ny = Math.max(-1, Math.min(1, normal[1]))\n    return [Math.acos(ny) * 180 / Math.PI, Math.atan2(normal[0], normal[2]) * 180 / Math.PI, 0]\n}\n",
-    "fca73f464f165765c746128ce127b21b": "import { Logger, MathUtils, Node } from 'cleo'\nimport type { LayerName, TemplateName, TriggerName } from 'cleo'\nimport { attribute, eventDispatch } from 'cleo/decorators'\n\n/** What one shot was, as the gun tells it (`weapon:Shot`). */\nexport interface SandboxShot {\n    gun: Node\n    /** What the first pellet hit (the only one, but for a shotgun), or null: nothing within `range`. */\n    hit: { point: number[], node: Node | null } | null\n    /** Every pellet's hit (a shotgun fires `pellets` of them); null where a pellet hit nothing. */\n    hits: ({ point: number[], node: Node | null } | null)[]\n    /** The kick a pull of the trigger gives (camera pitch up and yaw, degrees, the weapon's own, the camera's shake); null for a shot fired directly. */\n    recoil: { pitch: number, yaw: number, kick: number, shake: number } | null\n}\n\n/** Where a shot is seen from: the third person's weapon in the hands, or the first person's viewmodel. */\nexport interface SandboxShotView {\n    /** Fired in first person: the camera's ray alone, and no flash or sound of the gun's own (the viewmodel's clip has them). */\n    firstPerson: boolean\n    /** Where the tracer starts in first person: the viewmodel's muzzle where it is drawn. */\n    muzzle?: ArrayLike<number> | null\n}\n\n/**\n * A Sandbox gun: the weapon in the hands, in either view. Attach to a weapon's holder (the `Pistol Grip`, `Rifle Grip`\n * and `Shotgun Grip` nodes on the Mannequin's hand), whose child `Muzzle` is the end of its bore. Its numbers are the\n * weapon's (Firing Line's pistol, AK-47 and SAPS-12), set on each holder in the Player template. The character\n * holding it (SandboxPlayer) calls {@link pull} every frame with the trigger and where the crosshair looks; the gun\n * decides when a shot goes, spends a round from its magazine, and returns the recoil for the holder to apply. It\n * keeps its own magazine and reserve (`ammo`, `reserve`), so a weapon put away and taken out again is as it was left;\n * {@link reload} fills the magazine from the reserve. Out of the reserve, it is dry until the scene starts again.\n *\n * A SHOT is a raycast per pellet (a pistol and a rifle fire one; the shotgun `pellets`), each its own way inside the\n * spread's cone. In third person a pellet is two raycasts: from the camera through the crosshair, up to `range`\n * (what the player aims at), then from the muzzle to that point (what the bullet meets on its way: a corner the\n * camera sees past but the gun does not). In first person the camera's alone, as Firing Line fires. Neither meets the\n * shooter's own body, the trigger zones or the layers named in `passThroughLayers` (the stairs' ramps: there to be\n * walked on, not seen).\n *\n * A HIT on a dynamic body pushes it: the shot's `impulse` (shared by its pellets) along the shot at the point it hit\n * (so a crate hit high tips, a ball spins), no more than `maxPushSpeed` of speed at once. The pellets that strike one\n * character land on it as ONE hit, as buckshot does: their shares summed, where the one nearest the middle of the\n * pattern struck, so its reactions take a blast at close range as the heavy hit it is (a stumble, a stagger, a fall)\n * and not as a scatter of flinches. A hit on a hard surface\n * (anything but a character) leaves sparks and dust (`impactTemplate`) and a hole (`holeTemplate`), the hole moving\n * with what it is on; a character throws nothing (its body's reaction is the hit); the shot draws a tracer\n * (`tracerTemplate`). In third person the gun flashes at its muzzle (`flashTemplate`) and plays its shot (`shotSound`,\n * a cue in the character's `Sounds` group); in first person the viewmodel's fire clip does both. A template the scene\n * does not have is skipped, with a warning once.\n *\n * SPREAD is Firing Line's: a cone round the crosshair, from `hipSpread` to `aimSpread` as the weapon aims, half again\n * moving (2.2 times at a sprint), less crouched, much more in the air, and wider the longer it fires (bloom, up to 1.6\n * times the hip spread, settling at 5 degrees a second). The holder reads {@link spread} for its crosshair.\n *\n * EVERY SHOT is told as the event `weapon:Shot` (a {@link SandboxShot}), dispatched at the gun: it bubbles up to the\n * character holding it, whose `@eventListener('weapon:Shot')` applies the recoil, and then reaches anything listening\n * with `@onEvent('weapon:Shot')` anywhere (a hit marker, a sound, a score).\n */\nexport default class SandboxGunNode extends Node {\n    /** The weapon's name, on the HUD. */\n    @attribute('Weapon')\n    public displayName: string = 'Pistol'\n\n    /** Holding the trigger keeps firing (a rifle); a pistol or the shotgun fires once per pull. */\n    @attribute('Firing')\n    public auto: boolean = false\n\n    @attribute('Firing', { min: 30, max: 1500, step: 1 })\n    public roundsPerMinute: number = 380\n\n    /** Pellets a shot fires, each its own way inside the spread: 1, but for a shotgun. */\n    @attribute('Firing', { min: 1, max: 24, step: 1 })\n    public pellets: number = 1\n\n    /** How far a shot reaches, m. */\n    @attribute('Firing', { min: 5, max: 1000, step: 5 })\n    public range: number = 140\n\n    /**\n     * The push a shot gives a dynamic body, newton-seconds (shared by its pellets): far more than a real bullet's (a\n     * rifle's carries about 4), so a shot crate shoves. No body is sped up by more than `maxPushSpeed` by one hit, so a\n     * ball is not shot away. A character takes it as one hit of what its pellets carry: it staggers from 60 and an\n     * NPC is knocked down past its `knockdownShock` (56), so the shotgun's (90) fells one at close range.\n     */\n    @attribute('Firing', { min: 0, max: 500, step: 0.5 })\n    public impulse: number = 14\n\n    @attribute('Firing', { min: 0, max: 50, step: 0.25 })\n    public maxPushSpeed: number = 2.5\n\n    /** Damage a pellet deals at close range (nothing in the Sandbox takes it yet: kept for game modes). */\n    @attribute('Firing', { min: 0, max: 500, step: 1 })\n    public damage: number = 26\n\n    /**\n     * A pull that comes while the gun cannot fire yet (still coming up from the hip, or between two shots) fires as soon\n     * as it can, if that is within this many seconds.\n     */\n    @attribute('Firing', { min: 0, max: 1, step: 0.05 })\n    public pullBuffer: number = 0.35\n\n    /** Rounds a magazine holds, and the rounds carried besides it. */\n    @attribute('Ammunition', { min: 1, max: 200, step: 1 })\n    public magazine: number = 12\n\n    @attribute('Ammunition', { min: 0, max: 2000, step: 1 })\n    public reserveRounds: number = 84\n\n    /** Spread, degrees from the crosshair at most: from the hip, and aimed. */\n    @attribute('Spread', { min: 0, max: 20, step: 0.05 })\n    public hipSpread: number = 1.6\n\n    @attribute('Spread', { min: 0, max: 20, step: 0.05 })\n    public aimSpread: number = 0.25\n\n    /** The camera's kick per shot, degrees: up, and up to this either way; and how hard the camera shakes (0..1). */\n    @attribute('Recoil', { min: 0, max: 20, step: 0.05 })\n    public recoilPitch: number = 1.5\n\n    @attribute('Recoil', { min: 0, max: 10, step: 0.05 })\n    public recoilYaw: number = 0.45\n\n    @attribute('Recoil', { min: 0, max: 1, step: 0.01 })\n    public shake: number = 0.04\n\n    /** The weapon's own kick per shot, degrees up, carried on `weapon:Shot` for listeners (the Sandbox's body takes `fireTrigger`'s clip instead). */\n    @attribute('Recoil', { min: 0, max: 30, step: 0.5 })\n    public kick: number = 7\n\n    /** Seconds a reload and the weapon coming into the hands take where no clip says (third person). */\n    @attribute('Timing', { min: 0.1, max: 10, step: 0.05 })\n    public reloadSeconds: number = 2.2\n\n    @attribute('Timing', { min: 0.1, max: 5, step: 0.05 })\n    public equipSeconds: number = 1.2\n\n    /** First person, aimed: the field of view (degrees), the share of the walk it moves at, and whether its viewmodel has aim clips. */\n    @attribute('First Person', { min: 10, max: 120, step: 1 })\n    public aimFov: number = 62\n\n    @attribute('First Person', { min: 0.1, max: 1, step: 0.05 })\n    public aimMove: number = 0.7\n\n    @attribute('First Person')\n    public aimClips: boolean = true\n\n    /** First person, aimed without aim clips: how far the viewmodel comes in to the sights (m: left, up, forward). */\n    @attribute('First Person')\n    public aimOffset: number[] = [0, 0.012, 0]\n\n    /** Collision layers a shot passes through, by name. */\n    @attribute('Hits')\n    public passThroughLayers: LayerName[] = ['Stair Ramp']\n\n    /** Bullet holes this gun keeps; the oldest goes when there are more. */\n    @attribute('Hits', { min: 0, max: 500, step: 1 })\n    public maxHoles: number = 60\n\n    @attribute('Effects')\n    public flashTemplate: TemplateName = 'Muzzle Flash' as TemplateName\n\n    @attribute('Effects')\n    public impactTemplate: TemplateName = 'Bullet Impact' as TemplateName\n\n    @attribute('Effects')\n    public holeTemplate: TemplateName = 'Bullet Hole' as TemplateName\n\n    @attribute('Effects')\n    public tracerTemplate: TemplateName = 'Tracer' as TemplateName\n\n    /** The shot's cue in the holder's `Sounds` group (third person; in first person the fire clip plays it). */\n    @attribute('Effects')\n    public shotSound: string = 'ShotPistol'\n\n    /** The holder's body recoil, an animator trigger (the Recoil layer's kick of this weapon), raised on every shot. */\n    @attribute('Effects')\n    public fireTrigger: TriggerName = '' as TriggerName\n\n    /** Rounds in the magazine, and in the reserve. */\n    public ammo: number = 12\n    public reserve: number = 84\n    /** Shots fired, ever, and what the last one hit (null: nothing within `range`). */\n    public shots: number = 0\n    public lastHit: { point: number[], node: Node | null } | null = null\n    /** The last pull found the magazine empty. */\n    public dry: boolean = false\n\n    /** Seconds to the next shot the rate allows (below 0: the shot is late by that much, and the next comes as early). */\n    private _cooldown: number = 0\n    private _held: boolean = false\n    /** Seconds a pull that could not fire yet still waits to. */\n    private _queued: number = 0\n    private _bloom: number = 0\n    private _mask: number | null = null\n    private _holes: Node[] = []\n    private _missing: Set<string> = new Set()\n    private readonly _dir: number[] = [0, 0, 0]\n\n    onStart() {\n        this.ammo = this.magazine\n        this.reserve = this.reserveRounds\n    }\n\n    onUpdate(delta: number) {\n        this._cooldown -= delta\n        this._queued = Math.max(0, this._queued - delta)\n        this._bloom = Math.max(0, this._bloom - 5 * delta)\n    }\n\n    /**\n     * The spread now, degrees: `aim` 0 from the hip to 1 aimed, and whether the holder is moving, sprinting,\n     * crouching and on the ground.\n     */\n    public spread(aim: number, moving: boolean, sprinting = false, crouched = false, grounded = true): number {\n        const a = Math.max(0, Math.min(1, aim))\n        const base = this.hipSpread + (this.aimSpread - this.hipSpread) * a\n        return base * (moving ? (sprinting ? 2.2 : 1.5) : 1) * (crouched ? 0.7 : 1) * (grounded ? 1 : 2.5) + this._bloom * (1 - a * 0.6)\n    }\n\n    /** Whether a reload would put anything in the magazine. */\n    public get canReload(): boolean {\n        return this.ammo < this.magazine && this.reserve > 0\n    }\n\n    /** Fill the magazine from the reserve; returns the rounds moved. */\n    public reload(): number {\n        const take = Math.min(this.magazine - this.ammo, this.reserve)\n        this.ammo += take\n        this.reserve -= take\n        return take\n    }\n\n    /**\n     * The trigger, every frame: `held` whether it is pulled, `ready` whether the weapon is up to fire, `eye` and\n     * `look` the camera's position and the way the crosshair looks (unit), `spread` the cone (degrees), `shooter` the\n     * body the shots never meet, `view` where it is seen from. Fires when the trigger asks, the gun is ready and the\n     * magazine holds a round; returns the recoil of the shot, or null when it did not fire (`dry` says whether that\n     * was an empty magazine).\n     */\n    public pull(held: boolean, ready: boolean, eye: ArrayLike<number>, look: ArrayLike<number>, spread: number, shooter: unknown, view: SandboxShotView)\n        : SandboxShot['recoil'] {\n        // A pull (the trigger going down) waits `pullBuffer` for the gun to be able to fire; an automatic fires while held.\n        const pulled = held && !this._held\n        if (pulled) this._queued = this.pullBuffer\n        this._held = held\n        this.dry = false\n        const wants = this.auto ? held : this._queued > 0\n        if (!wants || !ready) { this._cooldown = Math.max(0, this._cooldown); return null }\n        if (this._cooldown > 0) return null\n        if (this.ammo <= 0) { this.dry = pulled || this.auto; this._queued = 0; return null }\n        // The rate kept on average, whatever the frame rate: a shot late by part of a frame brings the next one forward.\n        const interval = 60 / Math.max(1, this.roundsPerMinute)\n        this._cooldown = Math.max(this._cooldown, -interval) + interval\n        this._queued = 0\n        this.ammo--\n        const recoil = { pitch: this.recoilPitch, yaw: (Math.random() * 2 - 1) * this.recoilYaw, kick: this.kick, shake: this.shake }\n        this.fire(eye, look, spread, shooter, recoil, view)\n        this._bloom = Math.min(this.hipSpread * 1.6, this._bloom + this.hipSpread * 0.12)\n        return recoil\n    }\n\n    /**\n     * One shot from the camera at `eye` along `look`, `spread` degrees round it at most, passing `shooter`'s body:\n     * a raycast (or two) per pellet, the push, the effects, and the `weapon:Shot` event (with `recoil`, when a pull\n     * fired it). Spends no round. Returns what the first pellet hit, or null.\n     */\n    public fire(eye: ArrayLike<number>, look: ArrayLike<number>, spread: number, shooter?: unknown,\n        recoil: SandboxShot['recoil'] = null, view: SandboxShotView = { firstPerson: false }): { point: number[], node: Node | null } | null {\n        const hits = this._shoot(eye, look, spread, shooter, view)\n        this._told({ gun: this, hit: hits[0] ?? null, hits, recoil })\n        return hits[0] ?? null\n    }\n\n    /** Tell the shot: what this returns is the `weapon:Shot` event, dispatched here and bubbling to the holder. */\n    @eventDispatch('weapon:Shot')\n    private _told(shot: SandboxShot): SandboxShot {\n        return shot\n    }\n\n    /** The shot itself: its pellets' raycasts, the pushes and the effects. */\n    private _shoot(eye: ArrayLike<number>, look: ArrayLike<number>, spread: number, shooter: unknown, view: SandboxShotView) {\n        const physics = this.scene?.physics as any\n        this.shots++\n        const muzzleNode = this.getChildByName('Muzzle')[0] ?? this\n        muzzleNode.updateTransforms(muzzleNode.parent ? muzzleNode.parent.worldTransform : null)\n        const m = view.firstPerson && view.muzzle ? view.muzzle : muzzleNode.worldPosition\n        const muzzle = [m[0], m[1], m[2]]\n        if (!view.firstPerson) {\n            const f = muzzleNode.worldForward\n            this._spawn(this.flashTemplate, muzzle, eulerAlong([f[0], f[1], f[2]]))\n            this._playSound()\n        }\n        this.lastHit = null\n        const hits: ({ point: number[], node: Node | null } | null)[] = []\n        if (!physics) return hits\n        const options = { ignore: shooter ?? null, layerMask: this._layerMask(physics) }\n        const pellets = Math.max(1, Math.round(this.pellets))\n        const push = this.impulse / pellets\n        /** The pellets on each character (by its reactions), to land as one blow: summed, on the most central pellet's hit. */\n        const blows = new Map<unknown, { hit: any, way: number[], impulse: number, centre: number }>()\n        for (let k = 0; k < pellets; k++) {\n            const dir = MathUtils.randomInCone(this._dir, look, spread) as number[]\n            // What the crosshair looks at...\n            const far = [eye[0] + dir[0] * this.range, eye[1] + dir[1] * this.range, eye[2] + dir[2] * this.range]\n            const seen = physics.raycast([eye[0], eye[1], eye[2]], far, options)\n            let hit = seen, way = [dir[0], dir[1], dir[2]]\n            if (!view.firstPerson) {\n                // ...and, in third person, what the bullet meets on its way there from the muzzle (a little past it,\n                // so it meets the surface).\n                const target = seen ? seen.point : far\n                const toTarget = [target[0] - muzzle[0], target[1] - muzzle[1], target[2] - muzzle[2]]\n                const length = Math.hypot(toTarget[0], toTarget[1], toTarget[2])\n                if (length < 1e-3) { hits.push(null); continue }\n                way = [toTarget[0] / length, toTarget[1] / length, toTarget[2] / length]\n                const end = [muzzle[0] + way[0] * (length + 0.05), muzzle[1] + way[1] * (length + 0.05), muzzle[2] + way[2] * (length + 0.05)]\n                hit = physics.raycast(muzzle, end, options)\n                // One tracer a shot: the first pellet's.\n                if (k === 0) this._tracer(muzzle, hit ? hit.point : target)\n            } else if (k === 0) this._tracer(muzzle, seen ? seen.point : far)\n            const record = hit ? { point: [hit.point[0], hit.point[1], hit.point[2]], node: hit.node ?? null } : null\n            hits.push(record)\n            if (k === 0) this.lastHit = record\n            if (!hit) continue\n            const reactions = pellets > 1 ? physics.reactionsFor?.(hit.body) ?? null : null\n            if (reactions) {\n                const centre = dir[0] * look[0] + dir[1] * look[1] + dir[2] * look[2]\n                const blow = blows.get(reactions)\n                const struck = { ...hit, point: [hit.point[0], hit.point[1], hit.point[2]] }\n                if (!blow) blows.set(reactions, { hit: struck, way: [way[0], way[1], way[2]], impulse: push, centre })\n                else {\n                    blow.impulse += push\n                    for (let i = 0; i < 3; i++) blow.way[i] += way[i]\n                    if (centre > blow.centre) { blow.hit = struck; blow.centre = centre }\n                }\n            } else this._push(hit, way, push)\n            this._impact(hit)\n        }\n        for (const blow of blows.values()) {\n            const w = blow.way, length = Math.hypot(w[0], w[1], w[2]) || 1\n            this._push(blow.hit, [w[0] / length, w[1] / length, w[2] / length], blow.impulse)\n        }\n        return hits\n    }\n\n    /** Every layer but `passThroughLayers`, looked up by name once. */\n    private _layerMask(physics: any): number {\n        if (this._mask === null) {\n            let mask = -1\n            for (const name of this.passThroughLayers ?? []) if (name) mask &= ~(physics.layer?.(name) ?? 0)\n            this._mask = mask\n        }\n        return this._mask\n    }\n\n    /**\n     * A dynamic body hit is pushed along the shot, at the point hit (measured from its centre). A character hit (its\n     * capsule, or a limb of a body already reacting) takes the shot with its whole body instead: its reactions, on\n     * the limb the shot meets (`physics.applyHit`), flinch, stumble, stagger or fall by how hard it lands. Not one\n     * that shots do not move (`reactsToShots` false: the player): neither its reactions nor its limbs are pushed.\n     */\n    private _push(hit: any, way: number[], impulse: number): void {\n        const physics = this.scene?.physics as any\n        if (this._unmoved(physics, hit)) return\n        if (impulse > 0 && physics?.reactionsFor?.(hit.body) && physics.applyHit(hit, way, impulse)) return\n        const body = hit.body\n        if (!body || !body.isDynamic || impulse <= 0) return\n        const origin = body.owner?.worldPosition ?? hit.point\n        const push = Math.min(impulse, this.maxPushSpeed * Math.max(0, body.mass ?? 0))\n        if (push <= 0) return\n        body.wakeUp?.()\n        body.impulse([way[0] * push, way[1] * push, way[2] * push],\n            [hit.point[0] - origin[0], hit.point[1] - origin[1], hit.point[2] - origin[2]])\n    }\n\n    /**\n     * Sparks and dust off a hard surface, and a hole in it: one that moves with what it is on. A character throws\n     * nothing: its body's reaction is the hit (no sparks off flesh, and a decal does not follow a skinned body's limbs;\n     * the Mannequin's materials have Receive decals off besides, so a hole in the ground at its feet does not paint\n     * its legs).\n     */\n    private _impact(hit: any): void {\n        if (this._onCharacter(hit)) return\n        const n = hit.normal\n        const at = [hit.point[0] + n[0] * 0.01, hit.point[1] + n[1] * 0.01, hit.point[2] + n[2] * 0.01]\n        const rotation = eulerOntoNormal(n)\n        this._spawn(this.impactTemplate, at, rotation)\n        const hole = this._spawn(this.holeTemplate, at, [rotation[0], rotation[1], Math.random() * 360])\n        if (!hole) return\n        // On a body that moves, the hole goes with it.\n        if (hit.node && hit.body?.isDynamic) hole.reparent(hit.node)\n        this._holes.push(hole)\n        while (this._holes.length > this.maxHoles) {\n            const old = this._holes.shift()!\n            if (old.scene) old.remove({ immediate: true })\n        }\n    }\n\n    /** A streak from the muzzle to where the shot ended (none for a shot too short to see one). */\n    private _tracer(from: number[], to: number[]): void {\n        const d = [to[0] - from[0], to[1] - from[1], to[2] - from[2]]\n        const length = Math.hypot(d[0], d[1], d[2])\n        if (length < 2) return\n        const node: any = this._spawn(this.tracerTemplate, from, eulerAlong(d))\n        if (node) node.tracerLength = length\n    }\n\n    /** The shot's cue, from the nearest `Sounds` group above the gun (the character's). */\n    private _playSound(): void {\n        if (!this.shotSound) return\n        for (let n: Node | null = this.parent; n; n = n.parent) {\n            const group = n.getChildByName('Sounds')[0]\n            if (!group) continue\n            const cue = group.getChildByName(this.shotSound)[0] as any\n            cue?.play?.()\n            return\n        }\n    }\n\n    /** Whether `hit` struck a character that shots do not move (its capsule, or a limb of its reacting body). */\n    private _unmoved(physics: any, hit: any): boolean {\n        const reactions = physics?.reactionsFor?.(hit.body) ?? (hit.node ? physics?.reactionsFor?.(hit.node) : null)\n        let character: any = hit.node?.character ?? null\n        for (let n: Node | null = reactions?.node ?? null; n && !character; n = n.parent) if (n.nodeType === 'character') character = n\n        return !!character && character.reactsToShots === false\n    }\n\n    /** Whether `hit` struck a character: a limb of a reacting body, its capsule, or anything on a skinned body. */\n    private _onCharacter(hit: any): boolean {\n        if (hit.ragdoll || (this.scene?.physics as any)?.ragdollPartOf?.(hit.body)) return true\n        if (hit.node?.character) return true\n        for (let n: any = hit.node ?? null; n; n = n.parent) if (n.nodeType === 'character' || n.model?.skin) return true\n        return false\n    }\n\n    /** Spawn an effect template, or nothing (and a warning, once) when the scene has none of that name. */\n    private _spawn(template: string, position: number[], rotation: number[]): Node | null {\n        if (!template || this._missing.has(template)) return null\n        const node = (this.scene as any)?.instantiate(template, { position, rotation }) ?? null\n        if (!node) {\n            this._missing.add(template)\n            Logger.warn(`SandboxGun: no \"${template}\" template, so that effect is skipped`, 'Script')\n        }\n        return node\n    }\n}\n\n/** Euler degrees [pitch, yaw, 0] that turn a node's +Z along `d`. */\nfunction eulerAlong(d: ArrayLike<number>): number[] {\n    const aim = MathUtils.aimFromDirection([d[0], d[1], d[2]] as any)\n    return [aim.pitch, aim.yaw, 0]\n}\n\n/** Euler degrees [pitch, yaw, 0] that turn a node's +Y onto `normal` (a decal projects down its -Y). */\nfunction eulerOntoNormal(normal: ArrayLike<number>): number[] {\n    const ny = Math.max(-1, Math.min(1, normal[1]))\n    return [Math.acos(ny) * 180 / Math.PI, Math.atan2(normal[0], normal[2]) * 180 / Math.PI, 0]\n}\n"
+    "46bcfaa9fc940e0829cffaab52fd8fe2": "import { Logger, MathUtils, Node } from 'cleo'\nimport type { LayerName, TemplateName, TriggerName } from 'cleo'\nimport { attribute, child, eventDispatch, node } from 'cleo/decorators'\n\n/** What one shot was, as the gun tells it (`weapon:Shot`). */\nexport interface SandboxShot {\n    gun: Node\n    /** What the first pellet hit (the only one, but for a shotgun), or null: nothing within `range`. */\n    hit: { point: number[], node: Node | null } | null\n    /** Every pellet's hit (a shotgun fires `pellets` of them); null where a pellet hit nothing. */\n    hits: ({ point: number[], node: Node | null } | null)[]\n    /** The kick a pull of the trigger gives (camera pitch up and yaw, degrees, the weapon's own, the camera's shake); null for a shot fired directly. */\n    recoil: { pitch: number, yaw: number, kick: number, shake: number } | null\n}\n\n/** Where a shot is seen from: the third person's weapon in the hands, or the first person's viewmodel. */\nexport interface SandboxShotView {\n    /** Fired in first person: the camera's ray alone, and no flash or sound of the gun's own (the viewmodel's clip has them). */\n    firstPerson: boolean\n    /** Where the tracer starts in first person: the viewmodel's muzzle where it is drawn. */\n    muzzle?: ArrayLike<number> | null\n}\n\n/**\n * A Sandbox gun: the weapon in the hands, in either view. Attach to a weapon's holder (the `Pistol Grip`, `Rifle Grip`\n * and `Shotgun Grip` nodes on the Mannequin's hand), whose child `Muzzle` is the end of its bore. Its numbers are the\n * weapon's (Firing Line's pistol, AK-47 and SAPS-12), set on each holder in the Player template. The character\n * holding it (SandboxPlayer) calls {@link pull} every frame with the trigger and where the crosshair looks; the gun\n * decides when a shot goes, spends a round from its magazine, and returns the recoil for the holder to apply. It\n * keeps its own magazine and reserve (`ammo`, `reserve`), so a weapon put away and taken out again is as it was left;\n * {@link reload} fills the magazine from the reserve. Out of the reserve, it is dry until the scene starts again.\n *\n * A SHOT is a raycast per pellet (a pistol and a rifle fire one; the shotgun `pellets`), each its own way inside the\n * spread's cone. In third person a pellet is two raycasts: from the camera through the crosshair, up to `range`\n * (what the player aims at), then from the muzzle to that point (what the bullet meets on its way: a corner the\n * camera sees past but the gun does not). In first person the camera's alone, as Firing Line fires. Neither meets the\n * shooter's own body, the trigger zones or the layers named in `passThroughLayers` (the stairs' ramps: there to be\n * walked on, not seen).\n *\n * A HIT on a dynamic body pushes it: the shot's `impulse` (shared by its pellets) along the shot at the point it hit\n * (so a crate hit high tips, a ball spins), no more than `maxPushSpeed` of speed at once. The pellets that strike one\n * character land on it as ONE hit, as buckshot does: their shares summed, where the one nearest the middle of the\n * pattern struck, so its reactions take a blast at close range as the heavy hit it is (a stumble, a stagger, a fall)\n * and not as a scatter of flinches. A hit on a hard surface\n * (anything but a character) leaves sparks and dust (`impactTemplate`) and a hole (`holeTemplate`), the hole moving\n * with what it is on; a character throws nothing (its body's reaction is the hit); the shot draws a tracer\n * (`tracerTemplate`). In third person the gun flashes at its muzzle (`flashTemplate`) and plays its shot (`shotSound`,\n * a cue in the character's `Sounds` group); in first person the viewmodel's fire clip does both. A template the scene\n * does not have is skipped, with a warning once.\n *\n * SPREAD is Firing Line's: a cone round the crosshair, from `hipSpread` to `aimSpread` as the weapon aims, half again\n * moving (2.2 times at a sprint), less crouched, much more in the air, and wider the longer it fires (bloom, up to 1.6\n * times the hip spread, settling at 5 degrees a second). The holder reads {@link spread} for its crosshair.\n *\n * EVERY SHOT is told as the event `weapon:Shot` (a {@link SandboxShot}), dispatched at the gun: it bubbles up to the\n * character holding it, whose `@eventListener('weapon:Shot')` applies the recoil, and then reaches anything listening\n * with `@onEvent('weapon:Shot')` anywhere (a hit marker, a sound, a score).\n */\nexport default class SandboxGunNode extends Node {\n    /** The weapon's name, on the HUD. */\n    @attribute('Weapon')\n    public displayName: string = 'Pistol'\n\n    /** Holding the trigger keeps firing (a rifle); a pistol or the shotgun fires once per pull. */\n    @attribute('Firing')\n    public auto: boolean = false\n\n    @attribute('Firing', { min: 30, max: 1500, step: 1 })\n    public roundsPerMinute: number = 380\n\n    /** Pellets a shot fires, each its own way inside the spread: 1, but for a shotgun. */\n    @attribute('Firing', { min: 1, max: 24, step: 1 })\n    public pellets: number = 1\n\n    /** How far a shot reaches, m. */\n    @attribute('Firing', { min: 5, max: 1000, step: 5 })\n    public range: number = 140\n\n    /**\n     * The push a shot gives a dynamic body, newton-seconds (shared by its pellets): far more than a real bullet's (a\n     * rifle's carries about 4), so a shot crate shoves. No body is sped up by more than `maxPushSpeed` by one hit, so a\n     * ball is not shot away. A character takes it as one hit of what its pellets carry: it staggers from 60 and an\n     * NPC is knocked down past its `knockdownShock` (56), so the shotgun's (90) fells one at close range.\n     */\n    @attribute('Firing', { min: 0, max: 500, step: 0.5 })\n    public impulse: number = 14\n\n    @attribute('Firing', { min: 0, max: 50, step: 0.25 })\n    public maxPushSpeed: number = 2.5\n\n    /** Damage a pellet deals at close range (nothing in the Sandbox takes it yet: kept for game modes). */\n    @attribute('Firing', { min: 0, max: 500, step: 1 })\n    public damage: number = 26\n\n    /**\n     * A pull that comes while the gun cannot fire yet (still coming up from the hip, or between two shots) fires as soon\n     * as it can, if that is within this many seconds.\n     */\n    @attribute('Firing', { min: 0, max: 1, step: 0.05 })\n    public pullBuffer: number = 0.35\n\n    /** Rounds a magazine holds, and the rounds carried besides it. */\n    @attribute('Ammunition', { min: 1, max: 200, step: 1 })\n    public magazine: number = 12\n\n    @attribute('Ammunition', { min: 0, max: 2000, step: 1 })\n    public reserveRounds: number = 84\n\n    /** Spread, degrees from the crosshair at most: from the hip, and aimed. */\n    @attribute('Spread', { min: 0, max: 20, step: 0.05 })\n    public hipSpread: number = 1.6\n\n    @attribute('Spread', { min: 0, max: 20, step: 0.05 })\n    public aimSpread: number = 0.25\n\n    /** The camera's kick per shot, degrees: up, and up to this either way; and how hard the camera shakes (0..1). */\n    @attribute('Recoil', { min: 0, max: 20, step: 0.05 })\n    public recoilPitch: number = 1.5\n\n    @attribute('Recoil', { min: 0, max: 10, step: 0.05 })\n    public recoilYaw: number = 0.45\n\n    @attribute('Recoil', { min: 0, max: 1, step: 0.01 })\n    public shake: number = 0.04\n\n    /** The weapon's own kick per shot, degrees up, carried on `weapon:Shot` for listeners (the Sandbox's body takes `fireTrigger`'s clip instead). */\n    @attribute('Recoil', { min: 0, max: 30, step: 0.5 })\n    public kick: number = 7\n\n    /** Seconds a reload and the weapon coming into the hands take where no clip says (third person). */\n    @attribute('Timing', { min: 0.1, max: 10, step: 0.05 })\n    public reloadSeconds: number = 2.2\n\n    @attribute('Timing', { min: 0.1, max: 5, step: 0.05 })\n    public equipSeconds: number = 1.2\n\n    /** First person, aimed: the field of view (degrees), the share of the walk it moves at, and whether its viewmodel has aim clips. */\n    @attribute('First Person', { min: 10, max: 120, step: 1 })\n    public aimFov: number = 62\n\n    @attribute('First Person', { min: 0.1, max: 1, step: 0.05 })\n    public aimMove: number = 0.7\n\n    @attribute('First Person')\n    public aimClips: boolean = true\n\n    /** First person, aimed without aim clips: how far the viewmodel comes in to the sights (m: left, up, forward). */\n    @attribute('First Person')\n    public aimOffset: number[] = [0, 0.012, 0]\n\n    /** Collision layers a shot passes through, by name. */\n    @attribute('Hits')\n    public passThroughLayers: LayerName[] = ['Stair Ramp']\n\n    /** Bullet holes this gun keeps; the oldest goes when there are more. */\n    @attribute('Hits', { min: 0, max: 500, step: 1 })\n    public maxHoles: number = 60\n\n    @attribute('Effects')\n    public flashTemplate: TemplateName = 'Muzzle Flash' as TemplateName\n\n    @attribute('Effects')\n    public impactTemplate: TemplateName = 'Bullet Impact' as TemplateName\n\n    @attribute('Effects')\n    public holeTemplate: TemplateName = 'Bullet Hole' as TemplateName\n\n    @attribute('Effects')\n    public tracerTemplate: TemplateName = 'Tracer' as TemplateName\n\n    /** The shot's cue in the holder's `Sounds` group (third person; in first person the fire clip plays it). */\n    @attribute('Effects')\n    public shotSound: string = 'ShotPistol'\n\n    /** The holder's body recoil, an animator trigger (the Recoil layer's kick of this weapon), raised on every shot. */\n    @attribute('Effects')\n    public fireTrigger: TriggerName = '' as TriggerName\n\n    /** Rounds in the magazine, and in the reserve. */\n    public ammo: number = 12\n    public reserve: number = 84\n    /** Shots fired, ever, and what the last one hit (null: nothing within `range`). */\n    public shots: number = 0\n    public lastHit: { point: number[], node: Node | null } | null = null\n    /** The last pull found the magazine empty. */\n    public dry: boolean = false\n\n    /** The end of its bore: where a shot in third person starts and flashes (the gun itself without one). */\n    @child('Muzzle')\n    private _muzzle?: Node\n    /** Its character's sound cues: the holder (a Grip) is under Weapons, beside Sounds. */\n    @node('../../Sounds')\n    private _sounds?: Node\n    /** Seconds to the next shot the rate allows (below 0: the shot is late by that much, and the next comes as early). */\n    private _cooldown: number = 0\n    private _held: boolean = false\n    /** Seconds a pull that could not fire yet still waits to. */\n    private _queued: number = 0\n    private _bloom: number = 0\n    private _mask: number | null = null\n    private _holes: Node[] = []\n    private _missing: Set<string> = new Set()\n    private readonly _dir: number[] = [0, 0, 0]\n\n    onStart() {\n        this.ammo = this.magazine\n        this.reserve = this.reserveRounds\n    }\n\n    onUpdate(delta: number) {\n        this._cooldown -= delta\n        this._queued = Math.max(0, this._queued - delta)\n        this._bloom = Math.max(0, this._bloom - 5 * delta)\n    }\n\n    /**\n     * The spread now, degrees: `aim` 0 from the hip to 1 aimed, and whether the holder is moving, sprinting,\n     * crouching and on the ground.\n     */\n    public spread(aim: number, moving: boolean, sprinting = false, crouched = false, grounded = true): number {\n        const a = Math.max(0, Math.min(1, aim))\n        const base = this.hipSpread + (this.aimSpread - this.hipSpread) * a\n        return base * (moving ? (sprinting ? 2.2 : 1.5) : 1) * (crouched ? 0.7 : 1) * (grounded ? 1 : 2.5) + this._bloom * (1 - a * 0.6)\n    }\n\n    /** Whether a reload would put anything in the magazine. */\n    public get canReload(): boolean {\n        return this.ammo < this.magazine && this.reserve > 0\n    }\n\n    /** Fill the magazine from the reserve; returns the rounds moved. */\n    public reload(): number {\n        const take = Math.min(this.magazine - this.ammo, this.reserve)\n        this.ammo += take\n        this.reserve -= take\n        return take\n    }\n\n    /**\n     * The trigger, every frame: `held` whether it is pulled, `ready` whether the weapon is up to fire, `eye` and\n     * `look` the camera's position and the way the crosshair looks (unit), `spread` the cone (degrees), `shooter` the\n     * body the shots never meet, `view` where it is seen from. Fires when the trigger asks, the gun is ready and the\n     * magazine holds a round; returns the recoil of the shot, or null when it did not fire (`dry` says whether that\n     * was an empty magazine).\n     */\n    public pull(held: boolean, ready: boolean, eye: ArrayLike<number>, look: ArrayLike<number>, spread: number, shooter: unknown, view: SandboxShotView)\n        : SandboxShot['recoil'] {\n        // A pull (the trigger going down) waits `pullBuffer` for the gun to be able to fire; an automatic fires while held.\n        const pulled = held && !this._held\n        if (pulled) this._queued = this.pullBuffer\n        this._held = held\n        this.dry = false\n        const wants = this.auto ? held : this._queued > 0\n        if (!wants || !ready) { this._cooldown = Math.max(0, this._cooldown); return null }\n        if (this._cooldown > 0) return null\n        if (this.ammo <= 0) { this.dry = pulled || this.auto; this._queued = 0; return null }\n        // The rate kept on average, whatever the frame rate: a shot late by part of a frame brings the next one forward.\n        const interval = 60 / Math.max(1, this.roundsPerMinute)\n        this._cooldown = Math.max(this._cooldown, -interval) + interval\n        this._queued = 0\n        this.ammo--\n        const recoil = { pitch: this.recoilPitch, yaw: (Math.random() * 2 - 1) * this.recoilYaw, kick: this.kick, shake: this.shake }\n        this.fire(eye, look, spread, shooter, recoil, view)\n        this._bloom = Math.min(this.hipSpread * 1.6, this._bloom + this.hipSpread * 0.12)\n        return recoil\n    }\n\n    /**\n     * One shot from the camera at `eye` along `look`, `spread` degrees round it at most, passing `shooter`'s body:\n     * a raycast (or two) per pellet, the push, the effects, and the `weapon:Shot` event (with `recoil`, when a pull\n     * fired it). Spends no round. Returns what the first pellet hit, or null.\n     */\n    public fire(eye: ArrayLike<number>, look: ArrayLike<number>, spread: number, shooter?: unknown,\n        recoil: SandboxShot['recoil'] = null, view: SandboxShotView = { firstPerson: false }): { point: number[], node: Node | null } | null {\n        const hits = this._shoot(eye, look, spread, shooter, view)\n        this._told({ gun: this, hit: hits[0] ?? null, hits, recoil })\n        return hits[0] ?? null\n    }\n\n    /** Tell the shot: what this returns is the `weapon:Shot` event, dispatched here and bubbling to the holder. */\n    @eventDispatch('weapon:Shot')\n    private _told(shot: SandboxShot): SandboxShot {\n        return shot\n    }\n\n    /** The shot itself: its pellets' raycasts, the pushes and the effects. */\n    private _shoot(eye: ArrayLike<number>, look: ArrayLike<number>, spread: number, shooter: unknown, view: SandboxShotView) {\n        const physics = this.scene?.physics as any\n        this.shots++\n        const muzzleNode = this._muzzle ?? this\n        muzzleNode.updateTransforms(muzzleNode.parent ? muzzleNode.parent.worldTransform : null)\n        const m = view.firstPerson && view.muzzle ? view.muzzle : muzzleNode.worldPosition\n        const muzzle = [m[0], m[1], m[2]]\n        if (!view.firstPerson) {\n            const f = muzzleNode.worldForward\n            this._spawn(this.flashTemplate, muzzle, eulerAlong([f[0], f[1], f[2]]))\n            this._playSound()\n        }\n        this.lastHit = null\n        const hits: ({ point: number[], node: Node | null } | null)[] = []\n        if (!physics) return hits\n        const options = { ignore: shooter ?? null, layerMask: this._layerMask(physics) }\n        const pellets = Math.max(1, Math.round(this.pellets))\n        const push = this.impulse / pellets\n        /** The pellets on each character (by its reactions), to land as one blow: summed, on the most central pellet's hit. */\n        const blows = new Map<unknown, { hit: any, way: number[], impulse: number, centre: number }>()\n        for (let k = 0; k < pellets; k++) {\n            const dir = MathUtils.randomInCone(this._dir, look, spread) as number[]\n            // What the crosshair looks at...\n            const far = [eye[0] + dir[0] * this.range, eye[1] + dir[1] * this.range, eye[2] + dir[2] * this.range]\n            const seen = physics.raycast([eye[0], eye[1], eye[2]], far, options)\n            let hit = seen, way = [dir[0], dir[1], dir[2]]\n            if (!view.firstPerson) {\n                // ...and, in third person, what the bullet meets on its way there from the muzzle (a little past it,\n                // so it meets the surface).\n                const target = seen ? seen.point : far\n                const toTarget = [target[0] - muzzle[0], target[1] - muzzle[1], target[2] - muzzle[2]]\n                const length = Math.hypot(toTarget[0], toTarget[1], toTarget[2])\n                if (length < 1e-3) { hits.push(null); continue }\n                way = [toTarget[0] / length, toTarget[1] / length, toTarget[2] / length]\n                const end = [muzzle[0] + way[0] * (length + 0.05), muzzle[1] + way[1] * (length + 0.05), muzzle[2] + way[2] * (length + 0.05)]\n                hit = physics.raycast(muzzle, end, options)\n                // One tracer a shot: the first pellet's.\n                if (k === 0) this._tracer(muzzle, hit ? hit.point : target)\n            } else if (k === 0) this._tracer(muzzle, seen ? seen.point : far)\n            const record = hit ? { point: [hit.point[0], hit.point[1], hit.point[2]], node: hit.node ?? null } : null\n            hits.push(record)\n            if (k === 0) this.lastHit = record\n            if (!hit) continue\n            const reactions = pellets > 1 ? physics.reactionsFor?.(hit.body) ?? null : null\n            if (reactions) {\n                const centre = dir[0] * look[0] + dir[1] * look[1] + dir[2] * look[2]\n                const blow = blows.get(reactions)\n                const struck = { ...hit, point: [hit.point[0], hit.point[1], hit.point[2]] }\n                if (!blow) blows.set(reactions, { hit: struck, way: [way[0], way[1], way[2]], impulse: push, centre })\n                else {\n                    blow.impulse += push\n                    for (let i = 0; i < 3; i++) blow.way[i] += way[i]\n                    if (centre > blow.centre) { blow.hit = struck; blow.centre = centre }\n                }\n            } else this._push(hit, way, push)\n            this._impact(hit)\n        }\n        for (const blow of blows.values()) {\n            const w = blow.way, length = Math.hypot(w[0], w[1], w[2]) || 1\n            this._push(blow.hit, [w[0] / length, w[1] / length, w[2] / length], blow.impulse)\n        }\n        return hits\n    }\n\n    /** Every layer but `passThroughLayers`, looked up by name once. */\n    private _layerMask(physics: any): number {\n        if (this._mask === null) {\n            let mask = -1\n            for (const name of this.passThroughLayers ?? []) if (name) mask &= ~(physics.layer?.(name) ?? 0)\n            this._mask = mask\n        }\n        return this._mask\n    }\n\n    /**\n     * A dynamic body hit is pushed along the shot, at the point hit (measured from its centre). A character hit (its\n     * capsule, or a limb of a body already reacting) takes the shot with its whole body instead: its reactions, on\n     * the limb the shot meets (`physics.applyHit`), flinch, stumble, stagger or fall by how hard it lands. Not one\n     * that shots do not move (`reactsToShots` false: the player): neither its reactions nor its limbs are pushed.\n     */\n    private _push(hit: any, way: number[], impulse: number): void {\n        const physics = this.scene?.physics as any\n        if (this._unmoved(physics, hit)) return\n        if (impulse > 0 && physics?.reactionsFor?.(hit.body) && physics.applyHit(hit, way, impulse)) return\n        const body = hit.body\n        if (!body || !body.isDynamic || impulse <= 0) return\n        const origin = body.owner?.worldPosition ?? hit.point\n        const push = Math.min(impulse, this.maxPushSpeed * Math.max(0, body.mass ?? 0))\n        if (push <= 0) return\n        body.wakeUp?.()\n        body.impulse([way[0] * push, way[1] * push, way[2] * push],\n            [hit.point[0] - origin[0], hit.point[1] - origin[1], hit.point[2] - origin[2]])\n    }\n\n    /**\n     * Sparks and dust off a hard surface, and a hole in it: one that moves with what it is on. A character throws\n     * nothing: its body's reaction is the hit (no sparks off flesh, and a decal does not follow a skinned body's limbs;\n     * the Mannequin's materials have Receive decals off besides, so a hole in the ground at its feet does not paint\n     * its legs).\n     */\n    private _impact(hit: any): void {\n        if (this._onCharacter(hit)) return\n        const n = hit.normal\n        const at = [hit.point[0] + n[0] * 0.01, hit.point[1] + n[1] * 0.01, hit.point[2] + n[2] * 0.01]\n        const rotation = eulerOntoNormal(n)\n        this._spawn(this.impactTemplate, at, rotation)\n        const hole = this._spawn(this.holeTemplate, at, [rotation[0], rotation[1], Math.random() * 360])\n        if (!hole) return\n        // On a body that moves, the hole goes with it.\n        if (hit.node && hit.body?.isDynamic) hole.reparent(hit.node)\n        this._holes.push(hole)\n        while (this._holes.length > this.maxHoles) {\n            const old = this._holes.shift()!\n            if (old.scene) old.remove({ immediate: true })\n        }\n    }\n\n    /** A streak from the muzzle to where the shot ended (none for a shot too short to see one). */\n    private _tracer(from: number[], to: number[]): void {\n        const d = [to[0] - from[0], to[1] - from[1], to[2] - from[2]]\n        const length = Math.hypot(d[0], d[1], d[2])\n        if (length < 2) return\n        const node: any = this._spawn(this.tracerTemplate, from, eulerAlong(d))\n        if (node) node.tracerLength = length\n    }\n\n    /** The shot's cue, `shotSound` in its character's `Sounds` group. */\n    private _playSound(): void {\n        if (!this.shotSound) return\n        const cue = this._sounds?.getNode(this.shotSound) as any\n        cue?.play?.()\n    }\n\n    /** Whether `hit` struck a character that shots do not move (its capsule, or a limb of its reacting body). */\n    private _unmoved(physics: any, hit: any): boolean {\n        const reactions = physics?.reactionsFor?.(hit.body) ?? (hit.node ? physics?.reactionsFor?.(hit.node) : null)\n        let character: any = hit.node?.character ?? null\n        for (let n: Node | null = reactions?.node ?? null; n && !character; n = n.parent) if (n.nodeType === 'character') character = n\n        return !!character && character.reactsToShots === false\n    }\n\n    /** Whether `hit` struck a character: a limb of a reacting body, its capsule, or anything on a skinned body. */\n    private _onCharacter(hit: any): boolean {\n        if (hit.ragdoll || (this.scene?.physics as any)?.ragdollPartOf?.(hit.body)) return true\n        if (hit.node?.character) return true\n        for (let n: any = hit.node ?? null; n; n = n.parent) if (n.nodeType === 'character' || n.model?.skin) return true\n        return false\n    }\n\n    /** Spawn an effect template, or nothing (and a warning, once) when the scene has none of that name. */\n    private _spawn(template: string, position: number[], rotation: number[]): Node | null {\n        if (!template || this._missing.has(template)) return null\n        const node = (this.scene as any)?.instantiate(template, { position, rotation }) ?? null\n        if (!node) {\n            this._missing.add(template)\n            Logger.warn(`SandboxGun: no \"${template}\" template, so that effect is skipped`, 'Script')\n        }\n        return node\n    }\n}\n\n/** Euler degrees [pitch, yaw, 0] that turn a node's +Z along `d`. */\nfunction eulerAlong(d: ArrayLike<number>): number[] {\n    const aim = MathUtils.aimFromDirection([d[0], d[1], d[2]] as any)\n    return [aim.pitch, aim.yaw, 0]\n}\n\n/** Euler degrees [pitch, yaw, 0] that turn a node's +Y onto `normal` (a decal projects down its -Y). */\nfunction eulerOntoNormal(normal: ArrayLike<number>): number[] {\n    const ny = Math.max(-1, Math.min(1, normal[1]))\n    return [Math.acos(ny) * 180 / Math.PI, Math.atan2(normal[0], normal[2]) * 180 / Math.PI, 0]\n}\n",
+    "01cca0128616de61e4e42af05f0b2f37": "import { Logger, MathUtils, Node } from 'cleo'\nimport type { LayerName, TemplateName, TriggerName } from 'cleo'\nimport { attribute, child, eventDispatch, node } from 'cleo/decorators'\n\n/** What one shot was, as the gun tells it (`weapon:Shot`). */\nexport interface SandboxShot {\n    gun: Node\n    /** What the first pellet hit (the only one, but for a shotgun), or null: nothing within `range`. */\n    hit: { point: number[], node: Node | null } | null\n    /** Every pellet's hit (a shotgun fires `pellets` of them); null where a pellet hit nothing. */\n    hits: ({ point: number[], node: Node | null } | null)[]\n    /** The kick a pull of the trigger gives (camera pitch up and yaw, degrees, the weapon's own, the camera's shake); null for a shot fired directly. */\n    recoil: { pitch: number, yaw: number, kick: number, shake: number } | null\n}\n\n/** Where a shot is seen from: the third person's weapon in the hands, or the first person's viewmodel. */\nexport interface SandboxShotView {\n    /** Fired in first person: the camera's ray alone, and no flash or sound of the gun's own (the viewmodel's clip has them). */\n    firstPerson: boolean\n    /** Where the tracer starts in first person: the viewmodel's muzzle where it is drawn. */\n    muzzle?: ArrayLike<number> | null\n}\n\n/**\n * A Sandbox gun: the weapon in the hands, in either view. Attach to a weapon's holder (the `Pistol Grip`, `Rifle Grip`\n * and `Shotgun Grip` nodes on the Mannequin's hand), whose child `Muzzle` is the end of its bore. Its numbers are the\n * weapon's (Firing Line's pistol, AK-47 and SAPS-12), set on each holder in the Player template. The character\n * holding it (SandboxPlayer) calls {@link pull} every frame with the trigger and where the crosshair looks; the gun\n * decides when a shot goes, spends a round from its magazine, and returns the recoil for the holder to apply. It\n * keeps its own magazine and reserve (`ammo`, `reserve`), so a weapon put away and taken out again is as it was left;\n * {@link reload} fills the magazine from the reserve. Out of the reserve, it is dry until the scene starts again.\n *\n * A SHOT is a raycast per pellet (a pistol and a rifle fire one; the shotgun `pellets`), each its own way inside the\n * spread's cone. In third person a pellet is two raycasts: from the camera through the crosshair, up to `range`\n * (what the player aims at), then from the muzzle to that point (what the bullet meets on its way: a corner the\n * camera sees past but the gun does not). In first person the camera's alone, as Firing Line fires. Neither meets the\n * shooter's own body, the trigger zones or the layers named in `passThroughLayers` (the stairs' ramps: there to be\n * walked on, not seen).\n *\n * A HIT on a dynamic body pushes it: the shot's `impulse` (shared by its pellets) along the shot at the point it hit\n * (so a crate hit high tips, a ball spins), no more than `maxPushSpeed` of speed at once. The pellets that strike one\n * character land on it as ONE hit, as buckshot does: their shares summed, where the one nearest the middle of the\n * pattern struck, so its reactions take a blast at close range as the heavy hit it is (a stumble, a stagger, a fall)\n * and not as a scatter of flinches. A hit on a hard surface\n * (anything but a character) leaves sparks and dust (`impactTemplate`) and a hole (`holeTemplate`), the hole moving\n * with what it is on; a character throws nothing (its body's reaction is the hit); the shot draws a tracer\n * (`tracerTemplate`). In third person the gun flashes at its muzzle (`flashTemplate`) and plays its shot (`shotSound`,\n * a cue in the character's `Sounds` group); in first person the viewmodel's fire clip does both. A template the scene\n * does not have is skipped, with a warning once.\n *\n * SPREAD is Firing Line's: a cone round the crosshair, from `hipSpread` to `aimSpread` as the weapon aims, half again\n * moving (2.2 times at a sprint), less crouched, much more in the air, and wider the longer it fires (bloom, up to 1.6\n * times the hip spread, settling at 5 degrees a second). The holder reads {@link spread} for its crosshair.\n *\n * EVERY SHOT is told as the event `weapon:Shot` (a {@link SandboxShot}), dispatched at the gun: it bubbles up to the\n * character holding it, whose `@eventListener('weapon:Shot')` applies the recoil, and then reaches anything listening\n * with `@onEvent('weapon:Shot')` anywhere (a hit marker, a sound, a score).\n */\nexport default class SandboxGunNode extends Node {\n    /** The weapon's name, on the HUD. */\n    @attribute('Weapon')\n    public displayName: string = 'Pistol'\n\n    /** Holding the trigger keeps firing (a rifle); a pistol or the shotgun fires once per pull. */\n    @attribute('Firing')\n    public auto: boolean = false\n\n    @attribute('Firing', { min: 30, max: 1500, step: 1 })\n    public roundsPerMinute: number = 380\n\n    /** Pellets a shot fires, each its own way inside the spread: 1, but for a shotgun. */\n    @attribute('Firing', { min: 1, max: 24, step: 1 })\n    public pellets: number = 1\n\n    /** How far a shot reaches, m. */\n    @attribute('Firing', { min: 5, max: 1000, step: 5 })\n    public range: number = 140\n\n    /**\n     * The push a shot gives a dynamic body, newton-seconds (shared by its pellets): far more than a real bullet's (a\n     * rifle's carries about 4), so a shot crate shoves. No body is sped up by more than `maxPushSpeed` by one hit, so a\n     * ball is not shot away. A character takes it as one hit of what its pellets carry: it staggers from 60 and an\n     * NPC is knocked down past its `knockdownShock` (56), so the shotgun's (90) fells one at close range.\n     */\n    @attribute('Firing', { min: 0, max: 500, step: 0.5 })\n    public impulse: number = 14\n\n    @attribute('Firing', { min: 0, max: 50, step: 0.25 })\n    public maxPushSpeed: number = 2.5\n\n    /** Damage a pellet deals at close range (nothing in the Sandbox takes it yet: kept for game modes). */\n    @attribute('Firing', { min: 0, max: 500, step: 1 })\n    public damage: number = 26\n\n    /**\n     * A pull that comes while the gun cannot fire yet (still coming up from the hip, or between two shots) fires as soon\n     * as it can, if that is within this many seconds.\n     */\n    @attribute('Firing', { min: 0, max: 1, step: 0.05 })\n    public pullBuffer: number = 0.35\n\n    /** Rounds a magazine holds, and the rounds carried besides it. */\n    @attribute('Ammunition', { min: 1, max: 200, step: 1 })\n    public magazine: number = 12\n\n    @attribute('Ammunition', { min: 0, max: 2000, step: 1 })\n    public reserveRounds: number = 84\n\n    /** Spread, degrees from the crosshair at most: from the hip, and aimed. */\n    @attribute('Spread', { min: 0, max: 20, step: 0.05 })\n    public hipSpread: number = 1.6\n\n    @attribute('Spread', { min: 0, max: 20, step: 0.05 })\n    public aimSpread: number = 0.25\n\n    /** The camera's kick per shot, degrees: up, and up to this either way; and how hard the camera shakes (0..1). */\n    @attribute('Recoil', { min: 0, max: 20, step: 0.05 })\n    public recoilPitch: number = 1.5\n\n    @attribute('Recoil', { min: 0, max: 10, step: 0.05 })\n    public recoilYaw: number = 0.45\n\n    @attribute('Recoil', { min: 0, max: 1, step: 0.01 })\n    public shake: number = 0.04\n\n    /** The weapon's own kick per shot, degrees up, carried on `weapon:Shot` for listeners (the Sandbox's body takes `fireTrigger`'s clip instead). */\n    @attribute('Recoil', { min: 0, max: 30, step: 0.5 })\n    public kick: number = 7\n\n    /** Seconds a reload and the weapon coming into the hands take where no clip says (third person). */\n    @attribute('Timing', { min: 0.1, max: 10, step: 0.05 })\n    public reloadSeconds: number = 2.2\n\n    @attribute('Timing', { min: 0.1, max: 5, step: 0.05 })\n    public equipSeconds: number = 1.2\n\n    /** First person, aimed: the field of view (degrees), the share of the walk it moves at, and whether its viewmodel has aim clips. */\n    @attribute('First Person', { min: 10, max: 120, step: 1 })\n    public aimFov: number = 62\n\n    @attribute('First Person', { min: 0.1, max: 1, step: 0.05 })\n    public aimMove: number = 0.7\n\n    @attribute('First Person')\n    public aimClips: boolean = true\n\n    /** First person, aimed without aim clips: how far the viewmodel comes in to the sights (m: left, up, forward). */\n    @attribute('First Person')\n    public aimOffset: number[] = [0, 0.012, 0]\n\n    /** Collision layers a shot passes through, by name. */\n    @attribute('Hits')\n    public passThroughLayers: LayerName[] = ['Stair Ramp']\n\n    /** Bullet holes this gun keeps; the oldest goes when there are more. */\n    @attribute('Hits', { min: 0, max: 500, step: 1 })\n    public maxHoles: number = 60\n\n    @attribute('Effects')\n    public flashTemplate: TemplateName = 'Muzzle Flash' as TemplateName\n\n    @attribute('Effects')\n    public impactTemplate: TemplateName = 'Bullet Impact' as TemplateName\n\n    @attribute('Effects')\n    public holeTemplate: TemplateName = 'Bullet Hole' as TemplateName\n\n    @attribute('Effects')\n    public tracerTemplate: TemplateName = 'Tracer' as TemplateName\n\n    /** The shot's cue in the holder's `Sounds` group (third person; in first person the fire clip plays it). */\n    @attribute('Effects')\n    public shotSound: string = 'ShotPistol'\n\n    /** The holder's body recoil, an animator trigger (the Recoil layer's kick of this weapon), raised on every shot. */\n    @attribute('Effects')\n    public fireTrigger: TriggerName = '' as TriggerName\n\n    /** Rounds in the magazine, and in the reserve. */\n    public ammo: number = 12\n    public reserve: number = 84\n    /** Shots fired, ever, and what the last one hit (null: nothing within `range`). */\n    public shots: number = 0\n    public lastHit: { point: number[], node: Node | null } | null = null\n    /** The last pull found the magazine empty. */\n    public dry: boolean = false\n\n    /** The end of its bore: where a shot in third person starts and flashes (the gun itself without one). */\n    @child('Muzzle')\n    private _muzzle?: Node\n    /** Its character's sound cues: the holder (a Grip) is under Weapons, beside Sounds. */\n    @node('../../Sounds')\n    private _sounds?: Node\n    /** Seconds to the next shot the rate allows (below 0: the shot is late by that much, and the next comes as early). */\n    private _cooldown: number = 0\n    private _held: boolean = false\n    /** Seconds a pull that could not fire yet still waits to. */\n    private _queued: number = 0\n    private _bloom: number = 0\n    private _mask: number | null = null\n    private _holes: Node[] = []\n    private _missing: Set<string> = new Set()\n    private readonly _dir: number[] = [0, 0, 0]\n\n    onStart() {\n        this.ammo = this.magazine\n        this.reserve = this.reserveRounds\n    }\n\n    onUpdate(delta: number) {\n        this._cooldown -= delta\n        this._queued = Math.max(0, this._queued - delta)\n        this._bloom = Math.max(0, this._bloom - 5 * delta)\n    }\n\n    /**\n     * The spread now, degrees: `aim` 0 from the hip to 1 aimed, and whether the holder is moving, sprinting,\n     * crouching and on the ground.\n     */\n    public spread(aim: number, moving: boolean, sprinting = false, crouched = false, grounded = true): number {\n        const a = Math.max(0, Math.min(1, aim))\n        const base = this.hipSpread + (this.aimSpread - this.hipSpread) * a\n        return base * (moving ? (sprinting ? 2.2 : 1.5) : 1) * (crouched ? 0.7 : 1) * (grounded ? 1 : 2.5) + this._bloom * (1 - a * 0.6)\n    }\n\n    /** Whether a reload would put anything in the magazine. */\n    public get canReload(): boolean {\n        return this.ammo < this.magazine && this.reserve > 0\n    }\n\n    /** Fill the magazine from the reserve; returns the rounds moved. */\n    public reload(): number {\n        const take = Math.min(this.magazine - this.ammo, this.reserve)\n        this.ammo += take\n        this.reserve -= take\n        return take\n    }\n\n    /**\n     * The trigger, every frame: `held` whether it is pulled, `ready` whether the weapon is up to fire, `eye` and\n     * `look` the camera's position and the way the crosshair looks (unit), `spread` the cone (degrees), `shooter` the\n     * body the shots never meet, `view` where it is seen from. Fires when the trigger asks, the gun is ready and the\n     * magazine holds a round; returns the recoil of the shot, or null when it did not fire (`dry` says whether that\n     * was an empty magazine).\n     */\n    public pull(held: boolean, ready: boolean, eye: ArrayLike<number>, look: ArrayLike<number>, spread: number, shooter: unknown, view: SandboxShotView)\n        : SandboxShot['recoil'] {\n        // A pull (the trigger going down) waits `pullBuffer` for the gun to be able to fire; an automatic fires while held.\n        const pulled = held && !this._held\n        if (pulled) this._queued = this.pullBuffer\n        this._held = held\n        this.dry = false\n        const wants = this.auto ? held : this._queued > 0\n        if (!wants || !ready) { this._cooldown = Math.max(0, this._cooldown); return null }\n        if (this._cooldown > 0) return null\n        if (this.ammo <= 0) { this.dry = pulled || this.auto; this._queued = 0; return null }\n        // The rate kept on average, whatever the frame rate: a shot late by part of a frame brings the next one forward.\n        const interval = 60 / Math.max(1, this.roundsPerMinute)\n        this._cooldown = Math.max(this._cooldown, -interval) + interval\n        this._queued = 0\n        this.ammo--\n        const recoil = { pitch: this.recoilPitch, yaw: (Math.random() * 2 - 1) * this.recoilYaw, kick: this.kick, shake: this.shake }\n        this.fire(eye, look, spread, shooter, recoil, view)\n        this._bloom = Math.min(this.hipSpread * 1.6, this._bloom + this.hipSpread * 0.12)\n        return recoil\n    }\n\n    /**\n     * One shot from the camera at `eye` along `look`, `spread` degrees round it at most, passing `shooter`'s body:\n     * a raycast (or two) per pellet, the push, the effects, and the `weapon:Shot` event (with `recoil`, when a pull\n     * fired it). Spends no round. Returns what the first pellet hit, or null.\n     */\n    public fire(eye: ArrayLike<number>, look: ArrayLike<number>, spread: number, shooter?: unknown,\n        recoil: SandboxShot['recoil'] = null, view: SandboxShotView = { firstPerson: false }): { point: number[], node: Node | null } | null {\n        const hits = this._shoot(eye, look, spread, shooter, view)\n        this._told({ gun: this, hit: hits[0] ?? null, hits, recoil })\n        return hits[0] ?? null\n    }\n\n    /** Tell the shot: what this returns is the `weapon:Shot` event, dispatched here and bubbling to the holder. */\n    @eventDispatch('weapon:Shot')\n    private _told(shot: SandboxShot): SandboxShot {\n        return shot\n    }\n\n    /** The shot itself: its pellets' raycasts, the pushes and the effects. */\n    private _shoot(eye: ArrayLike<number>, look: ArrayLike<number>, spread: number, shooter: unknown, view: SandboxShotView) {\n        const physics = this.scene?.physics as any\n        this.shots++\n        const muzzleNode = this._muzzle ?? this\n        muzzleNode.updateTransforms(muzzleNode.parent ? muzzleNode.parent.worldTransform : null)\n        const m = view.firstPerson && view.muzzle ? view.muzzle : muzzleNode.worldPosition\n        const muzzle = [m[0], m[1], m[2]]\n        if (!view.firstPerson) {\n            const f = muzzleNode.worldForward\n            this._spawn(this.flashTemplate, muzzle, eulerAlong([f[0], f[1], f[2]]))\n            this._playSound()\n        }\n        this.lastHit = null\n        const hits: ({ point: number[], node: Node | null } | null)[] = []\n        if (!physics) return hits\n        const options = { ignore: shooter ?? null, layerMask: this._layerMask(physics) }\n        const pellets = Math.max(1, Math.round(this.pellets))\n        const push = this.impulse / pellets\n        /** The pellets on each character (by its reactions), to land as one blow: summed, on the most central pellet's hit. */\n        const blows = new Map<unknown, { hit: any, way: number[], impulse: number, centre: number }>()\n        for (let k = 0; k < pellets; k++) {\n            const dir = MathUtils.randomInCone(this._dir, look, spread) as number[]\n            // What the crosshair looks at...\n            const far = [eye[0] + dir[0] * this.range, eye[1] + dir[1] * this.range, eye[2] + dir[2] * this.range]\n            const seen = physics.raycast([eye[0], eye[1], eye[2]], far, options)\n            let hit = seen, way = [dir[0], dir[1], dir[2]]\n            if (!view.firstPerson) {\n                // ...and, in third person, what the bullet meets on its way there from the muzzle (a little past it,\n                // so it meets the surface).\n                const target = seen ? seen.point : far\n                const toTarget = [target[0] - muzzle[0], target[1] - muzzle[1], target[2] - muzzle[2]]\n                const length = Math.hypot(toTarget[0], toTarget[1], toTarget[2])\n                if (length < 1e-3) { hits.push(null); continue }\n                way = [toTarget[0] / length, toTarget[1] / length, toTarget[2] / length]\n                const end = [muzzle[0] + way[0] * (length + 0.05), muzzle[1] + way[1] * (length + 0.05), muzzle[2] + way[2] * (length + 0.05)]\n                hit = physics.raycast(muzzle, end, options)\n                // One tracer a shot: the first pellet's.\n                if (k === 0) this._tracer(muzzle, hit ? hit.point : target)\n            } else if (k === 0) this._tracer(muzzle, seen ? seen.point : far)\n            const record = hit ? { point: [hit.point[0], hit.point[1], hit.point[2]], node: hit.node ?? null } : null\n            hits.push(record)\n            if (k === 0) this.lastHit = record\n            if (!hit) continue\n            const reactions = pellets > 1 ? physics.reactionsFor?.(hit.body) ?? null : null\n            if (reactions) {\n                const centre = dir[0] * look[0] + dir[1] * look[1] + dir[2] * look[2]\n                const blow = blows.get(reactions)\n                const struck = { ...hit, point: [hit.point[0], hit.point[1], hit.point[2]] }\n                if (!blow) blows.set(reactions, { hit: struck, way: [way[0], way[1], way[2]], impulse: push, centre })\n                else {\n                    blow.impulse += push\n                    for (let i = 0; i < 3; i++) blow.way[i] += way[i]\n                    if (centre > blow.centre) { blow.hit = struck; blow.centre = centre }\n                }\n            } else this._push(hit, way, push)\n            this._impact(hit)\n        }\n        for (const blow of blows.values()) {\n            const w = blow.way, length = Math.hypot(w[0], w[1], w[2]) || 1\n            this._push(blow.hit, [w[0] / length, w[1] / length, w[2] / length], blow.impulse)\n        }\n        return hits\n    }\n\n    /** Every layer but `passThroughLayers`, looked up by name once. */\n    private _layerMask(physics: any): number {\n        if (this._mask === null) {\n            let mask = -1\n            for (const name of this.passThroughLayers ?? []) if (name) mask &= ~(physics.layer?.(name) ?? 0)\n            this._mask = mask\n        }\n        return this._mask\n    }\n\n    /**\n     * A dynamic body hit is pushed along the shot, at the point hit (measured from its centre). A character hit (its\n     * capsule, or a limb of a body already reacting) takes the shot with its whole body instead: its reactions, on\n     * the limb the shot meets (`physics.applyHit`), flinch, stumble, stagger or fall by how hard it lands. Not one\n     * that shots do not move (`reactsToShots` false: the player): neither its reactions nor its limbs are pushed.\n     */\n    private _push(hit: any, way: number[], impulse: number): void {\n        const physics = this.scene?.physics as any\n        if (this._unmoved(physics, hit)) return\n        if (impulse > 0 && physics?.reactionsFor?.(hit.body) && physics.applyHit(hit, way, impulse)) return\n        const body = hit.body\n        if (!body || !body.isDynamic || impulse <= 0) return\n        const origin = body.owner?.worldPosition ?? hit.point\n        const push = Math.min(impulse, this.maxPushSpeed * Math.max(0, body.mass ?? 0))\n        if (push <= 0) return\n        body.wakeUp?.()\n        body.impulse([way[0] * push, way[1] * push, way[2] * push],\n            [hit.point[0] - origin[0], hit.point[1] - origin[1], hit.point[2] - origin[2]])\n    }\n\n    /**\n     * Sparks and dust off a hard surface, and a hole in it: one that moves with what it is on. A character throws\n     * nothing: its body's reaction is the hit (no sparks off flesh, and a decal does not follow a skinned body's limbs;\n     * the Mannequin's materials have Receive decals off besides, so a hole in the ground at its feet does not paint\n     * its legs).\n     */\n    private _impact(hit: any): void {\n        if (this._onCharacter(hit)) return\n        const n = hit.normal\n        const at = [hit.point[0] + n[0] * 0.01, hit.point[1] + n[1] * 0.01, hit.point[2] + n[2] * 0.01]\n        const rotation = eulerOntoNormal(n)\n        this._spawn(this.impactTemplate, at, rotation)\n        const hole = this._spawn(this.holeTemplate, at, [rotation[0], rotation[1], Math.random() * 360])\n        if (!hole) return\n        // On a body that moves, the hole goes with it.\n        if (hit.node && hit.body?.isDynamic) hole.reparent(hit.node)\n        this._holes.push(hole)\n        while (this._holes.length > this.maxHoles) {\n            const old = this._holes.shift()!\n            if (old.scene) old.remove({ immediate: true })\n        }\n    }\n\n    /** A streak from the muzzle to where the shot ended (none for a shot too short to see one). */\n    private _tracer(from: number[], to: number[]): void {\n        const d = [to[0] - from[0], to[1] - from[1], to[2] - from[2]]\n        const length = Math.hypot(d[0], d[1], d[2])\n        if (length < 2) return\n        const node: any = this._spawn(this.tracerTemplate, from, eulerAlong(d))\n        if (node) node.tracerLength = length\n    }\n\n    /** The shot's cue, `shotSound` in its character's `Sounds` group. */\n    private _playSound(): void {\n        if (!this.shotSound) return\n        const cue = this._sounds?.getNode(this.shotSound) as any\n        cue?.play?.()\n    }\n\n    /** Whether `hit` struck a character that shots do not move (its capsule, or a limb of its reacting body). */\n    private _unmoved(physics: any, hit: any): boolean {\n        const reactions = physics?.reactionsFor?.(hit.body) ?? (hit.node ? physics?.reactionsFor?.(hit.node) : null)\n        let character: any = hit.node?.character ?? null\n        for (let n: Node | null = reactions?.node ?? null; n && !character; n = n.parent) if (n.nodeType === 'character') character = n\n        return !!character && character.reactsToShots === false\n    }\n\n    /** Whether `hit` struck a character: a limb of a reacting body, its capsule, or anything on a skinned body. */\n    private _onCharacter(hit: any): boolean {\n        if (hit.ragdoll || (this.scene?.physics as any)?.ragdollPartOf?.(hit.body)) return true\n        if (hit.node?.character) return true\n        for (let n: any = hit.node ?? null; n; n = n.parent) if (n.nodeType === 'character' || n.model?.skin) return true\n        return false\n    }\n\n    /** Spawn an effect template, or nothing (and a warning, once) when the scene has none of that name. */\n    private _spawn(template: string, position: number[], rotation: number[]): Node | null {\n        if (!template || this._missing.has(template)) return null\n        const node = (this.scene as any)?.instantiate(template, { position, rotation }) ?? null\n        if (!node) {\n            this._missing.add(template)\n            Logger.warn(`SandboxGun: no \"${template}\" template, so that effect is skipped`, 'Script')\n        }\n        return node\n    }\n}\n\n/** Euler degrees [pitch, yaw, 0] that turn a node's +Z along `d`. */\nfunction eulerAlong(d: ArrayLike<number>): number[] {\n    const aim = MathUtils.aimFromDirection([d[0], d[1], d[2]] as any)\n    return [aim.pitch, aim.yaw, 0]\n}\n\n/** Euler degrees [pitch, yaw, 0] that turn a node's +Y onto `normal` (a decal projects down its -Y). */\nfunction eulerOntoNormal(normal: ArrayLike<number>): number[] {\n    const ny = Math.max(-1, Math.min(1, normal[1]))\n    return [Math.acos(ny) * 180 / Math.PI, Math.atan2(normal[0], normal[2]) * 180 / Math.PI, 0]\n}\n",
+    "fca73f464f165765c746128ce127b21b": "import { Logger, MathUtils, Node } from 'cleo'\nimport type { LayerName, TemplateName, TriggerName } from 'cleo'\nimport { attribute, child, eventDispatch, node } from 'cleo/decorators'\n\n/** What one shot was, as the gun tells it (`weapon:Shot`). */\nexport interface SandboxShot {\n    gun: Node\n    /** What the first pellet hit (the only one, but for a shotgun), or null: nothing within `range`. */\n    hit: { point: number[], node: Node | null } | null\n    /** Every pellet's hit (a shotgun fires `pellets` of them); null where a pellet hit nothing. */\n    hits: ({ point: number[], node: Node | null } | null)[]\n    /** The kick a pull of the trigger gives (camera pitch up and yaw, degrees, the weapon's own, the camera's shake); null for a shot fired directly. */\n    recoil: { pitch: number, yaw: number, kick: number, shake: number } | null\n}\n\n/** Where a shot is seen from: the third person's weapon in the hands, or the first person's viewmodel. */\nexport interface SandboxShotView {\n    /** Fired in first person: the camera's ray alone, and no flash or sound of the gun's own (the viewmodel's clip has them). */\n    firstPerson: boolean\n    /** Where the tracer starts in first person: the viewmodel's muzzle where it is drawn. */\n    muzzle?: ArrayLike<number> | null\n}\n\n/**\n * A Sandbox gun: the weapon in the hands, in either view. Attach to a weapon's holder (the `Pistol Grip`, `Rifle Grip`\n * and `Shotgun Grip` nodes on the Mannequin's hand), whose child `Muzzle` is the end of its bore. Its numbers are the\n * weapon's (Firing Line's pistol, AK-47 and SAPS-12), set on each holder in the Player template. The character\n * holding it (SandboxPlayer) calls {@link pull} every frame with the trigger and where the crosshair looks; the gun\n * decides when a shot goes, spends a round from its magazine, and returns the recoil for the holder to apply. It\n * keeps its own magazine and reserve (`ammo`, `reserve`), so a weapon put away and taken out again is as it was left;\n * {@link reload} fills the magazine from the reserve. Out of the reserve, it is dry until the scene starts again.\n *\n * A SHOT is a raycast per pellet (a pistol and a rifle fire one; the shotgun `pellets`), each its own way inside the\n * spread's cone. In third person a pellet is two raycasts: from the camera through the crosshair, up to `range`\n * (what the player aims at), then from the muzzle to that point (what the bullet meets on its way: a corner the\n * camera sees past but the gun does not). In first person the camera's alone, as Firing Line fires. Neither meets the\n * shooter's own body, the trigger zones or the layers named in `passThroughLayers` (the stairs' ramps: there to be\n * walked on, not seen).\n *\n * A HIT on a dynamic body pushes it: the shot's `impulse` (shared by its pellets) along the shot at the point it hit\n * (so a crate hit high tips, a ball spins), no more than `maxPushSpeed` of speed at once. The pellets that strike one\n * character land on it as ONE hit, as buckshot does: their shares summed, where the one nearest the middle of the\n * pattern struck, so its reactions take a blast at close range as the heavy hit it is (a stumble, a stagger, a fall)\n * and not as a scatter of flinches. A hit on a hard surface\n * (anything but a character) leaves sparks and dust (`impactTemplate`) and a hole (`holeTemplate`), the hole moving\n * with what it is on; a character throws nothing (its body's reaction is the hit); the shot draws a tracer\n * (`tracerTemplate`). In third person the gun flashes at its muzzle (`flashTemplate`) and plays its shot (`shotSound`,\n * a cue in the character's `Sounds` group); in first person the viewmodel's fire clip does both. A template the scene\n * does not have is skipped, with a warning once.\n *\n * SPREAD is Firing Line's: a cone round the crosshair, from `hipSpread` to `aimSpread` as the weapon aims, half again\n * moving (2.2 times at a sprint), less crouched, much more in the air, and wider the longer it fires (bloom, up to 1.6\n * times the hip spread, settling at 5 degrees a second). The holder reads {@link spread} for its crosshair.\n *\n * EVERY SHOT is told as the event `weapon:Shot` (a {@link SandboxShot}), dispatched at the gun: it bubbles up to the\n * character holding it, whose `@eventListener('weapon:Shot')` applies the recoil, and then reaches anything listening\n * with `@onEvent('weapon:Shot')` anywhere (a hit marker, a sound, a score).\n */\nexport default class SandboxGunNode extends Node {\n    /** The weapon's name, on the HUD. */\n    @attribute('Weapon')\n    public displayName: string = 'Pistol'\n\n    /** Holding the trigger keeps firing (a rifle); a pistol or the shotgun fires once per pull. */\n    @attribute('Firing')\n    public auto: boolean = false\n\n    @attribute('Firing', { min: 30, max: 1500, step: 1 })\n    public roundsPerMinute: number = 380\n\n    /** Pellets a shot fires, each its own way inside the spread: 1, but for a shotgun. */\n    @attribute('Firing', { min: 1, max: 24, step: 1 })\n    public pellets: number = 1\n\n    /** How far a shot reaches, m. */\n    @attribute('Firing', { min: 5, max: 1000, step: 5 })\n    public range: number = 140\n\n    /**\n     * The push a shot gives a dynamic body, newton-seconds (shared by its pellets): far more than a real bullet's (a\n     * rifle's carries about 4), so a shot crate shoves. No body is sped up by more than `maxPushSpeed` by one hit, so a\n     * ball is not shot away. A character takes it as one hit of what its pellets carry: it staggers from 60 and an\n     * NPC is knocked down past its `knockdownShock` (56), so the shotgun's (90) fells one at close range.\n     */\n    @attribute('Firing', { min: 0, max: 500, step: 0.5 })\n    public impulse: number = 14\n\n    @attribute('Firing', { min: 0, max: 50, step: 0.25 })\n    public maxPushSpeed: number = 2.5\n\n    /** Damage a pellet deals at close range (nothing in the Sandbox takes it yet: kept for game modes). */\n    @attribute('Firing', { min: 0, max: 500, step: 1 })\n    public damage: number = 26\n\n    /**\n     * A pull that comes while the gun cannot fire yet (still coming up from the hip, or between two shots) fires as soon\n     * as it can, if that is within this many seconds.\n     */\n    @attribute('Firing', { min: 0, max: 1, step: 0.05 })\n    public pullBuffer: number = 0.35\n\n    /** Rounds a magazine holds, and the rounds carried besides it. */\n    @attribute('Ammunition', { min: 1, max: 200, step: 1 })\n    public magazine: number = 12\n\n    @attribute('Ammunition', { min: 0, max: 2000, step: 1 })\n    public reserveRounds: number = 84\n\n    /** Spread, degrees from the crosshair at most: from the hip, and aimed. */\n    @attribute('Spread', { min: 0, max: 20, step: 0.05 })\n    public hipSpread: number = 1.6\n\n    @attribute('Spread', { min: 0, max: 20, step: 0.05 })\n    public aimSpread: number = 0.25\n\n    /** The camera's kick per shot, degrees: up, and up to this either way; and how hard the camera shakes (0..1). */\n    @attribute('Recoil', { min: 0, max: 20, step: 0.05 })\n    public recoilPitch: number = 1.5\n\n    @attribute('Recoil', { min: 0, max: 10, step: 0.05 })\n    public recoilYaw: number = 0.45\n\n    @attribute('Recoil', { min: 0, max: 1, step: 0.01 })\n    public shake: number = 0.04\n\n    /** The weapon's own kick per shot, degrees up, carried on `weapon:Shot` for listeners (the Sandbox's body takes `fireTrigger`'s clip instead). */\n    @attribute('Recoil', { min: 0, max: 30, step: 0.5 })\n    public kick: number = 7\n\n    /** Seconds a reload and the weapon coming into the hands take where no clip says (third person). */\n    @attribute('Timing', { min: 0.1, max: 10, step: 0.05 })\n    public reloadSeconds: number = 2.2\n\n    @attribute('Timing', { min: 0.1, max: 5, step: 0.05 })\n    public equipSeconds: number = 1.2\n\n    /** First person, aimed: the field of view (degrees), the share of the walk it moves at, and whether its viewmodel has aim clips. */\n    @attribute('First Person', { min: 10, max: 120, step: 1 })\n    public aimFov: number = 62\n\n    @attribute('First Person', { min: 0.1, max: 1, step: 0.05 })\n    public aimMove: number = 0.7\n\n    @attribute('First Person')\n    public aimClips: boolean = true\n\n    /** First person, aimed without aim clips: how far the viewmodel comes in to the sights (m: left, up, forward). */\n    @attribute('First Person')\n    public aimOffset: number[] = [0, 0.012, 0]\n\n    /** Collision layers a shot passes through, by name. */\n    @attribute('Hits')\n    public passThroughLayers: LayerName[] = ['Stair Ramp']\n\n    /** Bullet holes this gun keeps; the oldest goes when there are more. */\n    @attribute('Hits', { min: 0, max: 500, step: 1 })\n    public maxHoles: number = 60\n\n    @attribute('Effects')\n    public flashTemplate: TemplateName = 'Muzzle Flash' as TemplateName\n\n    @attribute('Effects')\n    public impactTemplate: TemplateName = 'Bullet Impact' as TemplateName\n\n    @attribute('Effects')\n    public holeTemplate: TemplateName = 'Bullet Hole' as TemplateName\n\n    @attribute('Effects')\n    public tracerTemplate: TemplateName = 'Tracer' as TemplateName\n\n    /** The shot's cue in the holder's `Sounds` group (third person; in first person the fire clip plays it). */\n    @attribute('Effects')\n    public shotSound: string = 'ShotPistol'\n\n    /** The holder's body recoil, an animator trigger (the Recoil layer's kick of this weapon), raised on every shot. */\n    @attribute('Effects')\n    public fireTrigger: TriggerName = '' as TriggerName\n\n    /** Rounds in the magazine, and in the reserve. */\n    public ammo: number = 12\n    public reserve: number = 84\n    /** Shots fired, ever, and what the last one hit (null: nothing within `range`). */\n    public shots: number = 0\n    public lastHit: { point: number[], node: Node | null } | null = null\n    /** The last pull found the magazine empty. */\n    public dry: boolean = false\n\n    /** The end of its bore: where a shot in third person starts and flashes (the gun itself without one). */\n    @child('Muzzle')\n    private _muzzle?: Node\n    /** Its character's sound cues: the holder (a Grip) is under Weapons, beside Sounds. */\n    @node('../../Sounds')\n    private _sounds?: Node\n    /** Seconds to the next shot the rate allows (below 0: the shot is late by that much, and the next comes as early). */\n    private _cooldown: number = 0\n    private _held: boolean = false\n    /** Seconds a pull that could not fire yet still waits to. */\n    private _queued: number = 0\n    private _bloom: number = 0\n    private _mask: number | null = null\n    private _holes: Node[] = []\n    private _missing: Set<string> = new Set()\n    private readonly _dir: number[] = [0, 0, 0]\n\n    onStart() {\n        this.ammo = this.magazine\n        this.reserve = this.reserveRounds\n    }\n\n    onUpdate(delta: number) {\n        this._cooldown -= delta\n        this._queued = Math.max(0, this._queued - delta)\n        this._bloom = Math.max(0, this._bloom - 5 * delta)\n    }\n\n    /**\n     * The spread now, degrees: `aim` 0 from the hip to 1 aimed, and whether the holder is moving, sprinting,\n     * crouching and on the ground.\n     */\n    public spread(aim: number, moving: boolean, sprinting = false, crouched = false, grounded = true): number {\n        const a = Math.max(0, Math.min(1, aim))\n        const base = this.hipSpread + (this.aimSpread - this.hipSpread) * a\n        return base * (moving ? (sprinting ? 2.2 : 1.5) : 1) * (crouched ? 0.7 : 1) * (grounded ? 1 : 2.5) + this._bloom * (1 - a * 0.6)\n    }\n\n    /** Whether a reload would put anything in the magazine. */\n    public get canReload(): boolean {\n        return this.ammo < this.magazine && this.reserve > 0\n    }\n\n    /** Fill the magazine from the reserve; returns the rounds moved. */\n    public reload(): number {\n        const take = Math.min(this.magazine - this.ammo, this.reserve)\n        this.ammo += take\n        this.reserve -= take\n        return take\n    }\n\n    /**\n     * The trigger, every frame: `held` whether it is pulled, `ready` whether the weapon is up to fire, `eye` and\n     * `look` the camera's position and the way the crosshair looks (unit), `spread` the cone (degrees), `shooter` the\n     * body the shots never meet, `view` where it is seen from. Fires when the trigger asks, the gun is ready and the\n     * magazine holds a round; returns the recoil of the shot, or null when it did not fire (`dry` says whether that\n     * was an empty magazine).\n     */\n    public pull(held: boolean, ready: boolean, eye: ArrayLike<number>, look: ArrayLike<number>, spread: number, shooter: unknown, view: SandboxShotView)\n        : SandboxShot['recoil'] {\n        // A pull (the trigger going down) waits `pullBuffer` for the gun to be able to fire; an automatic fires while held.\n        const pulled = held && !this._held\n        if (pulled) this._queued = this.pullBuffer\n        this._held = held\n        this.dry = false\n        const wants = this.auto ? held : this._queued > 0\n        if (!wants || !ready) { this._cooldown = Math.max(0, this._cooldown); return null }\n        if (this._cooldown > 0) return null\n        if (this.ammo <= 0) { this.dry = pulled || this.auto; this._queued = 0; return null }\n        // The rate kept on average, whatever the frame rate: a shot late by part of a frame brings the next one forward.\n        const interval = 60 / Math.max(1, this.roundsPerMinute)\n        this._cooldown = Math.max(this._cooldown, -interval) + interval\n        this._queued = 0\n        this.ammo--\n        const recoil = { pitch: this.recoilPitch, yaw: (Math.random() * 2 - 1) * this.recoilYaw, kick: this.kick, shake: this.shake }\n        this.fire(eye, look, spread, shooter, recoil, view)\n        this._bloom = Math.min(this.hipSpread * 1.6, this._bloom + this.hipSpread * 0.12)\n        return recoil\n    }\n\n    /**\n     * One shot from the camera at `eye` along `look`, `spread` degrees round it at most, passing `shooter`'s body:\n     * a raycast (or two) per pellet, the push, the effects, and the `weapon:Shot` event (with `recoil`, when a pull\n     * fired it). Spends no round. Returns what the first pellet hit, or null.\n     */\n    public fire(eye: ArrayLike<number>, look: ArrayLike<number>, spread: number, shooter?: unknown,\n        recoil: SandboxShot['recoil'] = null, view: SandboxShotView = { firstPerson: false }): { point: number[], node: Node | null } | null {\n        const hits = this._shoot(eye, look, spread, shooter, view)\n        this._told({ gun: this, hit: hits[0] ?? null, hits, recoil })\n        return hits[0] ?? null\n    }\n\n    /** Tell the shot: what this returns is the `weapon:Shot` event, dispatched here and bubbling to the holder. */\n    @eventDispatch('weapon:Shot')\n    private _told(shot: SandboxShot): SandboxShot {\n        return shot\n    }\n\n    /** The shot itself: its pellets' raycasts, the pushes and the effects. */\n    private _shoot(eye: ArrayLike<number>, look: ArrayLike<number>, spread: number, shooter: unknown, view: SandboxShotView) {\n        const physics = this.scene?.physics as any\n        this.shots++\n        const muzzleNode = this._muzzle ?? this\n        muzzleNode.updateTransforms(muzzleNode.parent ? muzzleNode.parent.worldTransform : null)\n        const m = view.firstPerson && view.muzzle ? view.muzzle : muzzleNode.worldPosition\n        const muzzle = [m[0], m[1], m[2]]\n        if (!view.firstPerson) {\n            const f = muzzleNode.worldForward\n            this._spawn(this.flashTemplate, muzzle, eulerAlong([f[0], f[1], f[2]]))\n            this._playSound()\n        }\n        this.lastHit = null\n        const hits: ({ point: number[], node: Node | null } | null)[] = []\n        if (!physics) return hits\n        const options = { ignore: shooter ?? null, layerMask: this._layerMask(physics) }\n        const pellets = Math.max(1, Math.round(this.pellets))\n        const push = this.impulse / pellets\n        /** The pellets on each character (by its reactions), to land as one blow: summed, on the most central pellet's hit. */\n        const blows = new Map<unknown, { hit: any, way: number[], impulse: number, centre: number }>()\n        for (let k = 0; k < pellets; k++) {\n            const dir = MathUtils.randomInCone(this._dir, look, spread) as number[]\n            // What the crosshair looks at...\n            const far = [eye[0] + dir[0] * this.range, eye[1] + dir[1] * this.range, eye[2] + dir[2] * this.range]\n            const seen = physics.raycast([eye[0], eye[1], eye[2]], far, options)\n            let hit = seen, way = [dir[0], dir[1], dir[2]]\n            if (!view.firstPerson) {\n                // ...and, in third person, what the bullet meets on its way there from the muzzle (a little past it,\n                // so it meets the surface).\n                const target = seen ? seen.point : far\n                const toTarget = [target[0] - muzzle[0], target[1] - muzzle[1], target[2] - muzzle[2]]\n                const length = Math.hypot(toTarget[0], toTarget[1], toTarget[2])\n                if (length < 1e-3) { hits.push(null); continue }\n                way = [toTarget[0] / length, toTarget[1] / length, toTarget[2] / length]\n                const end = [muzzle[0] + way[0] * (length + 0.05), muzzle[1] + way[1] * (length + 0.05), muzzle[2] + way[2] * (length + 0.05)]\n                hit = physics.raycast(muzzle, end, options)\n                // One tracer a shot: the first pellet's.\n                if (k === 0) this._tracer(muzzle, hit ? hit.point : target)\n            } else if (k === 0) this._tracer(muzzle, seen ? seen.point : far)\n            const record = hit ? { point: [hit.point[0], hit.point[1], hit.point[2]], node: hit.node ?? null } : null\n            hits.push(record)\n            if (k === 0) this.lastHit = record\n            if (!hit) continue\n            const reactions = pellets > 1 ? physics.reactionsFor?.(hit.body) ?? null : null\n            if (reactions) {\n                const centre = dir[0] * look[0] + dir[1] * look[1] + dir[2] * look[2]\n                const blow = blows.get(reactions)\n                const struck = { ...hit, point: [hit.point[0], hit.point[1], hit.point[2]] }\n                if (!blow) blows.set(reactions, { hit: struck, way: [way[0], way[1], way[2]], impulse: push, centre })\n                else {\n                    blow.impulse += push\n                    for (let i = 0; i < 3; i++) blow.way[i] += way[i]\n                    if (centre > blow.centre) { blow.hit = struck; blow.centre = centre }\n                }\n            } else this._push(hit, way, push)\n            this._impact(hit)\n        }\n        for (const blow of blows.values()) {\n            const w = blow.way, length = Math.hypot(w[0], w[1], w[2]) || 1\n            this._push(blow.hit, [w[0] / length, w[1] / length, w[2] / length], blow.impulse)\n        }\n        return hits\n    }\n\n    /** Every layer but `passThroughLayers`, looked up by name once. */\n    private _layerMask(physics: any): number {\n        if (this._mask === null) {\n            let mask = -1\n            for (const name of this.passThroughLayers ?? []) if (name) mask &= ~(physics.layer?.(name) ?? 0)\n            this._mask = mask\n        }\n        return this._mask\n    }\n\n    /**\n     * A dynamic body hit is pushed along the shot, at the point hit (measured from its centre). A character hit (its\n     * capsule, or a limb of a body already reacting) takes the shot with its whole body instead: its reactions, on\n     * the limb the shot meets (`physics.applyHit`), flinch, stumble, stagger or fall by how hard it lands. Not one\n     * that shots do not move (`reactsToShots` false: the player): neither its reactions nor its limbs are pushed.\n     */\n    private _push(hit: any, way: number[], impulse: number): void {\n        const physics = this.scene?.physics as any\n        if (this._unmoved(physics, hit)) return\n        if (impulse > 0 && physics?.reactionsFor?.(hit.body) && physics.applyHit(hit, way, impulse)) return\n        const body = hit.body\n        if (!body || !body.isDynamic || impulse <= 0) return\n        const origin = body.owner?.worldPosition ?? hit.point\n        const push = Math.min(impulse, this.maxPushSpeed * Math.max(0, body.mass ?? 0))\n        if (push <= 0) return\n        body.wakeUp?.()\n        body.impulse([way[0] * push, way[1] * push, way[2] * push],\n            [hit.point[0] - origin[0], hit.point[1] - origin[1], hit.point[2] - origin[2]])\n    }\n\n    /**\n     * Sparks and dust off a hard surface, and a hole in it: one that moves with what it is on. A character throws\n     * nothing: its body's reaction is the hit (no sparks off flesh, and a decal does not follow a skinned body's limbs;\n     * the Mannequin's materials have Receive decals off besides, so a hole in the ground at its feet does not paint\n     * its legs).\n     */\n    private _impact(hit: any): void {\n        if (this._onCharacter(hit)) return\n        const n = hit.normal\n        const at = [hit.point[0] + n[0] * 0.01, hit.point[1] + n[1] * 0.01, hit.point[2] + n[2] * 0.01]\n        const rotation = eulerOntoNormal(n)\n        this._spawn(this.impactTemplate, at, rotation)\n        const hole = this._spawn(this.holeTemplate, at, [rotation[0], rotation[1], Math.random() * 360])\n        if (!hole) return\n        // On a body that moves, the hole goes with it.\n        if (hit.node && hit.body?.isDynamic) hole.reparent(hit.node)\n        this._holes.push(hole)\n        while (this._holes.length > this.maxHoles) {\n            const old = this._holes.shift()!\n            if (old.scene) old.remove({ immediate: true })\n        }\n    }\n\n    /** A streak from the muzzle to where the shot ended (none for a shot too short to see one). */\n    private _tracer(from: number[], to: number[]): void {\n        const d = [to[0] - from[0], to[1] - from[1], to[2] - from[2]]\n        const length = Math.hypot(d[0], d[1], d[2])\n        if (length < 2) return\n        const node: any = this._spawn(this.tracerTemplate, from, eulerAlong(d))\n        if (node) node.tracerLength = length\n    }\n\n    /** The shot's cue, `shotSound` in its character's `Sounds` group. */\n    private _playSound(): void {\n        if (!this.shotSound) return\n        const cue = this._sounds?.getNode(this.shotSound) as any\n        cue?.play?.()\n    }\n\n    /** Whether `hit` struck a character that shots do not move (its capsule, or a limb of its reacting body). */\n    private _unmoved(physics: any, hit: any): boolean {\n        const reactions = physics?.reactionsFor?.(hit.body) ?? (hit.node ? physics?.reactionsFor?.(hit.node) : null)\n        let character: any = hit.node?.character ?? null\n        for (let n: Node | null = reactions?.node ?? null; n && !character; n = n.parent) if (n.nodeType === 'character') character = n\n        return !!character && character.reactsToShots === false\n    }\n\n    /** Whether `hit` struck a character: a limb of a reacting body, its capsule, or anything on a skinned body. */\n    private _onCharacter(hit: any): boolean {\n        if (hit.ragdoll || (this.scene?.physics as any)?.ragdollPartOf?.(hit.body)) return true\n        if (hit.node?.character) return true\n        for (let n: any = hit.node ?? null; n; n = n.parent) if (n.nodeType === 'character' || n.model?.skin) return true\n        return false\n    }\n\n    /** Spawn an effect template, or nothing (and a warning, once) when the scene has none of that name. */\n    private _spawn(template: string, position: number[], rotation: number[]): Node | null {\n        if (!template || this._missing.has(template)) return null\n        const node = (this.scene as any)?.instantiate(template, { position, rotation }) ?? null\n        if (!node) {\n            this._missing.add(template)\n            Logger.warn(`SandboxGun: no \"${template}\" template, so that effect is skipped`, 'Script')\n        }\n        return node\n    }\n}\n\n/** Euler degrees [pitch, yaw, 0] that turn a node's +Z along `d`. */\nfunction eulerAlong(d: ArrayLike<number>): number[] {\n    const aim = MathUtils.aimFromDirection([d[0], d[1], d[2]] as any)\n    return [aim.pitch, aim.yaw, 0]\n}\n\n/** Euler degrees [pitch, yaw, 0] that turn a node's +Y onto `normal` (a decal projects down its -Y). */\nfunction eulerOntoNormal(normal: ArrayLike<number>): number[] {\n    const ny = Math.max(-1, Math.min(1, normal[1]))\n    return [Math.acos(ny) * 180 / Math.PI, Math.atan2(normal[0], normal[2]) * 180 / Math.PI, 0]\n}\n"
   },
   "variant": {
     "baseTemplateId": "83897d967bcb6fdd8909fc97ce183124",
@@ -16591,15 +16523,637 @@
           "merge": {
             "variables": {
               "__materialId": {
-                "value": "b86cf43f7bf4938165e0551d16ea2618"
+                "value": "27d9d43dcd8f3e28162e2c48d111553c"
               },
               "__materialIds": {
-                "value": "[\"b86cf43f7bf4938165e0551d16ea2618\"]"
+                "value": "[\"27d9d43dcd8f3e28162e2c48d111553c\"]"
               }
             },
             "model": {
               "material": {
-                "baseColor": [1, 0.1, 0.07]
+                "baseColor": [1, 0.1, 0.07],
+                "metallic": 1,
+                "textures": {}
+              },
+              "skin": {
+                "joints": [
+                  {
+                    "nodeIndex": 3,
+                    "inverseBindMatrix": {
+                      "$f32": {
+                        "n": [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 2.288818308215923e-7, -0.9975399971008301, -0.030078819021582603, 1]
+                      },
+                      "t": 1
+                    },
+                    "parentIndex": 2
+                  },
+                  {
+                    "nodeIndex": 96,
+                    "inverseBindMatrix": {
+                      "$f32": {
+                        "n": [-0.9961641430854797, -0.0875040665268898, 5.48066036998307e-9, 0, 0.08735758811235428, -0.9944965839385986, -0.0578366294503212, 0, 0.005060945637524128, -0.057614777237176895, 0.9983260631561279, 0, -0.16300982236862183, 0.9325547814369202, 0.032046444714069366, 1]
+                      },
+                      "t": 1
+                    },
+                    "parentIndex": 3
+                  },
+                  {
+                    "nodeIndex": 88,
+                    "inverseBindMatrix": {
+                      "$f32": {
+                        "n": [-0.9961665868759155, 0.08747566491365433, -1.2582368480451578e-9, 0, -0.08730059862136841, -0.9941728711128235, -0.06323544681072235, 0, -0.005531564354896545, -0.06299304217100143, 0.9979985952377319, 0, 0.1629783660173416, 0.9325090050697327, 0.034993015229701996, 1]
+                      },
+                      "t": 1
+                    },
+                    "parentIndex": 3
+                  },
+                  {
+                    "nodeIndex": 10,
+                    "inverseBindMatrix": {
+                      "$f32": {
+                        "n": [1, 0, 0, 0, 0, 1, -1.6250740486611903e-7, 0, 0, 1.6250740486611903e-7, 1, 0, 2.288818308215923e-7, -1.5506056547164917, 0.009212072938680649, 1]
+                      },
+                      "t": 1
+                    },
+                    "parentIndex": 9
+                  },
+                  {
+                    "nodeIndex": 9,
+                    "inverseBindMatrix": {
+                      "$f32": {
+                        "n": [1, 0, 0, 0, 0, 1, -1.6250740486611903e-7, 0, 0, 1.6250740486611903e-7, 1, 0, 2.288818308215923e-7, -1.4834036827087402, 0.028933638706803322, 1]
+                      },
+                      "t": 1
+                    },
+                    "parentIndex": 7
+                  },
+                  {
+                    "nodeIndex": 14,
+                    "inverseBindMatrix": {
+                      "$f32": {
+                        "n": [-0.06695612519979477, 0.9955610632896423, -0.06614361703395844, 0, -0.11259116232395172, -0.07340794056653976, -0.9909260869026184, 0, -0.991382896900177, -0.05890139564871788, 0.11700650304555893, 0, 0.14420543611049652, -0.08264914900064468, 1.4349595308303833, 1]
+                      },
+                      "t": 1
+                    },
+                    "parentIndex": 12
+                  },
+                  {
+                    "nodeIndex": 12,
+                    "inverseBindMatrix": {
+                      "$f32": {
+                        "n": [-0.03760373964905739, 0.9645582437515259, -0.26117682456970215, 0, -0.12068062275648117, -0.2638322114944458, -0.9569894671440125, 0, -0.9919789433479309, -0.00446737464517355, 0.12632453441619873, 0, 0.15028810501098633, 0.3275336027145386, 1.4230785369873047, 1]
+                      },
+                      "t": 1
+                    },
+                    "parentIndex": 7
+                  },
+                  {
+                    "nodeIndex": 7,
+                    "inverseBindMatrix": {
+                      "$f32": {
+                        "n": [1, 0, 0, 0, 0, 0.9927045106887817, 0.1205722987651825, 0, 0, -0.1205722987651825, 0.9927045106887817, 0, 2.288818308215923e-7, -1.3292397260665894, -0.15013505518436432, 1]
+                      },
+                      "t": 1
+                    },
+                    "parentIndex": 6
+                  },
+                  {
+                    "nodeIndex": 6,
+                    "inverseBindMatrix": {
+                      "$f32": {
+                        "n": [1, 0, 0, 0, 0, 0.9927045106887817, 0.1205722987651825, 0, 0, -0.1205722987651825, 0.9927045106887817, 0, 2.288818308215923e-7, -1.1987239122390747, -0.15013505518436432, 1]
+                      },
+                      "t": 1
+                    },
+                    "parentIndex": 5
+                  },
+                  {
+                    "nodeIndex": 90,
+                    "inverseBindMatrix": {
+                      "$f32": {
+                        "n": [-0.9968231320381165, 0.07964679598808289, 0.0004236786626279354, 0, -0.07948851585388184, -0.9944776296615601, -0.06852645426988602, 0, -0.005036572925746441, -0.068342424929142, 0.9976492524147034, 0, 0.15900954604148865, 0.505682110786438, 0.037683483213186264, 1]
+                      },
+                      "t": 1
+                    },
+                    "parentIndex": 88
+                  },
+                  {
+                    "nodeIndex": 92,
+                    "inverseBindMatrix": {
+                      "$f32": {
+                        "n": [-0.9962353706359863, 0.07003770768642426, -0.051088377833366394, 0, -0.08176682144403458, -0.5633587837219238, 0.8221564888954163, 0, 0.02880087122321129, 0.8232386112213135, 0.5669645667076111, 0, 0.16019609570503235, 0.07054053246974945, -0.05578552186489105, 1]
+                      },
+                      "t": 1
+                    },
+                    "parentIndex": 90
+                  },
+                  {
+                    "nodeIndex": 94,
+                    "inverseBindMatrix": {
+                      "$f32": {
+                        "n": [-0.9953091740608215, 0.09532471746206284, 0.01651405356824398, 0, 0.015749024227261543, -0.008772313594818115, 0.9998374581336975, 0, 0.09545408934354782, 0.9954075813293457, 0.007229955866932869, 0, 0.1525004804134369, -0.11717735230922699, -0.01096990704536438, 1]
+                      },
+                      "t": 1
+                    },
+                    "parentIndex": 92
+                  },
+                  {
+                    "nodeIndex": 5,
+                    "inverseBindMatrix": {
+                      "$f32": {
+                        "n": [1, 0, 0, 0, 0, 0.9927045106887817, 0.1205722987651825, 0, 0, -0.1205722987651825, 0.9927045106887817, 0, 2.288818308215923e-7, -1.0845226049423218, -0.1501350700855255, 1]
+                      },
+                      "t": 1
+                    },
+                    "parentIndex": 3
+                  },
+                  {
+                    "nodeIndex": 16,
+                    "inverseBindMatrix": {
+                      "$f32": {
+                        "n": [0.04573306441307068, 0.9984345436096191, 0.032202284783124924, 0, -0.12015063315629959, 0.037499718368053436, -0.9920472502708435, 0, -0.9917017221450806, 0.041500262916088104, 0.12167748808860779, 0, 0.10514279454946518, -0.49177178740501404, 1.3933511972427368, 1]
+                      },
+                      "t": 1
+                    },
+                    "parentIndex": 14
+                  },
+                  {
+                    "nodeIndex": 18,
+                    "inverseBindMatrix": {
+                      "$f32": {
+                        "n": [0.09256889671087265, 0.9939160346984863, -0.05968119576573372, 0, 0.10790310055017471, -0.06959905475378036, -0.9917221665382385, 0, -0.9898423552513123, 0.08536282181739807, -0.11368931829929352, 0, -0.25072595477104187, -0.5689136981964111, 1.4466376304626465, 1]
+                      },
+                      "t": 1
+                    },
+                    "parentIndex": 16
+                  },
+                  {
+                    "nodeIndex": 20,
+                    "inverseBindMatrix": {
+                      "$f32": {
+                        "n": [0.5786067843437195, 0.7757682800292969, -0.25178903341293335, 0, 0.058439262211322784, -0.3473532795906067, -0.9359116554260254, 0, -0.8135102987289429, 0.5268105268478394, -0.24631629884243011, 0, -0.4971921443939209, -0.06101783365011215, 1.4922795295715332, 1]
+                      },
+                      "t": 1
+                    },
+                    "parentIndex": 18
+                  },
+                  {
+                    "nodeIndex": 34,
+                    "inverseBindMatrix": {
+                      "$f32": {
+                        "n": [0.08964017033576965, 0.9632485508918762, -0.25321346521377563, 0, 0.10810759663581848, -0.26214513182640076, -0.9589539766311646, 0, -0.9900895953178406, 0.058586545288562775, -0.12763327360153198, 0, -0.23849144577980042, -0.42989346385002136, 1.561062216758728, 1]
+                      },
+                      "t": 1
+                    },
+                    "parentIndex": 32
+                  },
+                  {
+                    "nodeIndex": 36,
+                    "inverseBindMatrix": {
+                      "$f32": {
+                        "n": [0.08964011818170547, 0.9757494330406189, -0.19969399273395538, 0, 0.10810770094394684, -0.20884892344474792, -0.9719541668891907, 0, -0.9900895357131958, 0.06553763151168823, -0.1242072805762291, 0, -0.23839178681373596, -0.5469100475311279, 1.5332283973693848, 1]
+                      },
+                      "t": 1
+                    },
+                    "parentIndex": 34
+                  },
+                  {
+                    "nodeIndex": 32,
+                    "inverseBindMatrix": {
+                      "$f32": {
+                        "n": [0.08964009582996368, 0.9845430254936218, -0.15046477317810059, 0, 0.10810776799917221, -0.15979860723018646, -0.9812119603157043, 0, -0.9900895357131958, 0.07168949395418167, -0.12076106667518616, 0, -0.23839221894741058, -0.5574253797531128, 1.5071690082550049, 1]
+                      },
+                      "t": 1
+                    },
+                    "parentIndex": 18
+                  },
+                  {
+                    "nodeIndex": 30,
+                    "inverseBindMatrix": {
+                      "$f32": {
+                        "n": [0.20809276401996613, 0.942385733127594, -0.2619286775588989, 0, 0.09902966767549515, -0.28671392798423767, -0.9528842568397522, 0, -0.9730830192565918, 0.17234963178634644, -0.1529872715473175, 0, -0.2947969436645508, -0.4040025770664215, 1.5578300952911377, 1]
+                      },
+                      "t": 1
+                    },
+                    "parentIndex": 28
+                  },
+                  {
+                    "nodeIndex": 28,
+                    "inverseBindMatrix": {
+                      "$f32": {
+                        "n": [0.2080928087234497, 0.9543502330780029, -0.21427340805530548, 0, 0.09902966767549515, -0.23850013315677643, -0.9660801291465759, 0, -0.9730830192565918, 0.1798149049282074, -0.1441391557455063, 0, -0.29486513137817383, -0.45091354846954346, 1.5355761051177979, 1]
+                      },
+                      "t": 1
+                    },
+                    "parentIndex": 26
+                  },
+                  {
+                    "nodeIndex": 26,
+                    "inverseBindMatrix": {
+                      "$f32": {
+                        "n": [0.20809274911880493, 0.9733272194862366, -0.09660018235445023, 0, 0.09902969002723694, -0.11922027915716171, -0.987916886806488, 0, -0.9730830192565918, 0.19601207971572876, -0.12119719386100769, 0, -0.29463398456573486, -0.601361095905304, 1.469327688217163, 1]
+                      },
+                      "t": 1
+                    },
+                    "parentIndex": 18
+                  },
+                  {
+                    "nodeIndex": 44,
+                    "inverseBindMatrix": {
+                      "$f32": {
+                        "n": [-0.012868658639490604, 0.96864914894104, -0.24809929728507996, 0, 0.11464732885360718, -0.2450542151927948, -0.9627068638801575, 0, -0.9933229088783264, -0.040832649916410446, -0.10789953917264938, 0, -0.20983605086803436, -0.418317973613739, 1.555478572845459, 1]
+                      },
+                      "t": 1
+                    },
+                    "parentIndex": 18
+                  },
+                  {
+                    "nodeIndex": 38,
+                    "inverseBindMatrix": {
+                      "$f32": {
+                        "n": [0.04532726854085922, 0.9525927305221558, -0.3008531630039215, 0, 0.11108246445655823, -0.3041013181209564, -0.9461411833763123, 0, -0.9927769899368286, 0.009466532617807388, -0.11960048973560333, 0, -0.2301846146583557, -0.33125895261764526, 1.5776698589324951, 1]
+                      },
+                      "t": 1
+                    },
+                    "parentIndex": 18
+                  },
+                  {
+                    "nodeIndex": 40,
+                    "inverseBindMatrix": {
+                      "$f32": {
+                        "n": [0.04532724618911743, 0.9724598526954651, -0.22862055897712708, 0, 0.11108250916004181, -0.23234298825263977, -0.966269850730896, 0, -0.9927769303321838, 0.01840260438621044, -0.1185547485947609, 0, -0.2301187962293625, -0.4757409393787384, 1.5463663339614868, 1]
+                      },
+                      "t": 1
+                    },
+                    "parentIndex": 38
+                  },
+                  {
+                    "nodeIndex": 46,
+                    "inverseBindMatrix": {
+                      "$f32": {
+                        "n": [-0.01286868192255497, 0.9458913803100586, -0.3242281675338745, 0, 0.11464733630418777, -0.3207208514213562, -0.9402096271514893, 0, -0.9933229088783264, -0.04927115887403488, -0.10431665927171707, 0, -0.2099202424287796, -0.32074955105781555, 1.5859538316726685, 1]
+                      },
+                      "t": 1
+                    },
+                    "parentIndex": 44
+                  },
+                  {
+                    "nodeIndex": 48,
+                    "inverseBindMatrix": {
+                      "$f32": {
+                        "n": [-0.01286868192255497, 0.9368136525154114, -0.34959203004837036, 0, 0.11464738100767136, -0.34593290090560913, -0.9312283992767334, 0, -0.9933229088783264, -0.05206352099776268, -0.10295148938894272, 0, -0.20989124476909637, -0.29984042048454285, 1.5946099758148193, 1]
+                      },
+                      "t": 1
+                    },
+                    "parentIndex": 46
+                  },
+                  {
+                    "nodeIndex": 42,
+                    "inverseBindMatrix": {
+                      "$f32": {
+                        "n": [0.04532727971673012, 0.9734317064285278, -0.22444608807563782, 0, 0.1110825315117836, -0.22819501161575317, -0.9672577977180481, 0, -0.9927769303321838, 0.01891108602285385, -0.11847467720508575, 0, -0.23015300929546356, -0.5085740685462952, 1.5441985130310059, 1]
+                      },
+                      "t": 1
+                    },
+                    "parentIndex": 40
+                  },
+                  {
+                    "nodeIndex": 22,
+                    "inverseBindMatrix": {
+                      "$f32": {
+                        "n": [0.5786067843437195, 0.7223635315895081, -0.37868866324424744, 0, 0.05843935161828995, -0.4998280107975006, -0.8641508221626282, 0, -0.8135102987289429, 0.47787317633628845, -0.33141830563545227, 0, -0.4931381642818451, 0.15153096616268158, 1.4879919290542603, 1]
+                      },
+                      "t": 1
+                    },
+                    "parentIndex": 20
+                  },
+                  {
+                    "nodeIndex": 24,
+                    "inverseBindMatrix": {
+                      "$f32": {
+                        "n": [0.5786067247390747, 0.7226561307907104, -0.3781300485134125, 0, 0.058439310640096664, -0.4991597533226013, -0.8645371794700623, 0, -0.8135103583335876, 0.47812938690185547, -0.33104872703552246, 0, -0.49276503920555115, 0.11438143253326416, 1.4880808591842651, 1]
+                      },
+                      "t": 1
+                    },
+                    "parentIndex": 22
+                  },
+                  {
+                    "nodeIndex": 50,
+                    "inverseBindMatrix": {
+                      "$f32": {
+                        "n": [-0.028401000425219536, -0.9645582437515259, 0.26233717799186707, 0, 0.12063483893871307, -0.2638322412967682, -0.9569951891899109, 0, 0.9922905564308167, 0.004467384424060583, 0.1238524317741394, 0, -0.15022337436676025, 0.3277917206287384, 1.4230140447616577, 1]
+                      },
+                      "t": 1
+                    },
+                    "parentIndex": 7
+                  },
+                  {
+                    "nodeIndex": 52,
+                    "inverseBindMatrix": {
+                      "$f32": {
+                        "n": [-0.07308696955442429, -0.9951608180999756, 0.06567414849996567, 0, 0.10827392339706421, -0.07337841391563416, -0.9914092421531677, 0, 0.9914307594299316, -0.06534835696220398, 0.11311303824186325, 0, -0.14089497923851013, -0.08269535005092621, 1.4352506399154663, 1]
+                      },
+                      "t": 1
+                    },
+                    "parentIndex": 50
+                  },
+                  {
+                    "nodeIndex": 98,
+                    "inverseBindMatrix": {
+                      "$f32": {
+                        "n": [-0.9968234300613403, -0.0796356126666069, -0.0010163889965042472, 0, 0.07950878143310547, -0.9943356513977051, -0.07053210586309433, 0, 0.004606236238032579, -0.07038887590169907, 0.9975090026855469, 0, -0.15902215242385864, 0.5056158900260925, 0.03850226104259491, 1]
+                      },
+                      "t": 1
+                    },
+                    "parentIndex": 96
+                  },
+                  {
+                    "nodeIndex": 102,
+                    "inverseBindMatrix": {
+                      "$f32": {
+                        "n": [-0.9952427744865417, -0.095725879073143, -0.01811925135552883, 0, -0.01735241338610649, -0.008837222121655941, 0.9998103380203247, 0, -0.09586784988641739, 0.995368480682373, 0.007134134415537119, 0, -0.15241411328315735, -0.11746663600206375, -0.011220461688935757, 1]
+                      },
+                      "t": 1
+                    },
+                    "parentIndex": 100
+                  },
+                  {
+                    "nodeIndex": 100,
+                    "inverseBindMatrix": {
+                      "$f32": {
+                        "n": [-0.9962383508682251, -0.06970298290252686, 0.05148393660783768, 0, 0.0818103700876236, -0.5606730580329895, 0.8239858746528625, 0, -0.02856861799955368, 0.8250983357429504, 0.5642665028572083, 0, -0.1602146178483963, 0.07097595930099487, -0.05558602139353752, 1]
+                      },
+                      "t": 1
+                    },
+                    "parentIndex": 98
+                  },
+                  {
+                    "nodeIndex": 54,
+                    "inverseBindMatrix": {
+                      "$f32": {
+                        "n": [0.043091051280498505, -0.9985361099243164, -0.032691217958927155, 0, 0.11606985330581665, 0.03750359266996384, -0.9925327301025391, 0, 0.9923058748245239, 0.03897479176521301, 0.11751604080200195, 0, -0.10060188174247742, -0.4919392764568329, 1.3936245441436768, 1]
+                      },
+                      "t": 1
+                    },
+                    "parentIndex": 52
+                  },
+                  {
+                    "nodeIndex": 56,
+                    "inverseBindMatrix": {
+                      "$f32": {
+                        "n": [0.10245370119810104, -0.9928409457206726, 0.06140075996518135, 0, -0.10187269002199173, -0.07187343388795853, -0.992197573184967, 0, 0.9895075559616089, 0.09539923071861267, -0.10850705206394196, 0, 0.2493087500333786, -0.5645532011985779, 1.4486019611358643, 1]
+                      },
+                      "t": 1
+                    },
+                    "parentIndex": 54
+                  },
+                  {
+                    "nodeIndex": 70,
+                    "inverseBindMatrix": {
+                      "$f32": {
+                        "n": [0.0996362492442131, -0.9889426231384277, 0.10984127968549728, 0, -0.10207623988389969, -0.11996707320213318, -0.9875162839889526, 0, 0.9897742867469788, 0.0871802419424057, -0.11290062963962555, 0, 0.23813626170158386, -0.6153031587600708, 1.4826514720916748, 1]
+                      },
+                      "t": 1
+                    },
+                    "parentIndex": 56
+                  },
+                  {
+                    "nodeIndex": 58,
+                    "inverseBindMatrix": {
+                      "$f32": {
+                        "n": [0.574625551700592, -0.7780592441558838, 0.25382915139198303, 0, -0.05374917387962341, -0.34535446763038635, -0.9369317889213562, 0, 0.8166494965553284, 0.5247418284416199, -0.2402695268392563, 0, 0.4880692660808563, -0.06628068536520004, 1.4951988458633423, 1]
+                      },
+                      "t": 1
+                    },
+                    "parentIndex": 56
+                  },
+                  {
+                    "nodeIndex": 74,
+                    "inverseBindMatrix": {
+                      "$f32": {
+                        "n": [0.09963621199131012, -0.9754123091697693, 0.1965794563293457, 0, -0.10207618772983551, -0.20654013752937317, -0.9730990529060364, 0, 0.9897742867469788, 0.07688985019922256, -0.120145283639431, 0, 0.23816102743148804, -0.5490955114364624, 1.5324232578277588, 1]
+                      },
+                      "t": 1
+                    },
+                    "parentIndex": 72
+                  },
+                  {
+                    "nodeIndex": 72,
+                    "inverseBindMatrix": {
+                      "$f32": {
+                        "n": [0.09963621944189072, -0.9632536768913269, 0.2494295835494995, 0, -0.1020762249827385, -0.25924941897392273, -0.9604010581970215, 0, 0.9897742867469788, 0.0702299252152443, -0.1241559386253357, 0, 0.23829777538776398, -0.432531476020813, 1.5600628852844238, 1]
+                      },
+                      "t": 1
+                    },
+                    "parentIndex": 70
+                  },
+                  {
+                    "nodeIndex": 66,
+                    "inverseBindMatrix": {
+                      "$f32": {
+                        "n": [0.1633140593767166, -0.9593527913093567, 0.23015381395816803, 0, -0.09726003557443619, -0.24780531227588654, -0.9639154672622681, 0, 0.9817682504653931, 0.13503612577915192, -0.1337767392396927, 0, 0.2551884055137634, -0.4449680745601654, 1.5456993579864502, 1]
+                      },
+                      "t": 1
+                    },
+                    "parentIndex": 64
+                  },
+                  {
+                    "nodeIndex": 68,
+                    "inverseBindMatrix": {
+                      "$f32": {
+                        "n": [0.16331404447555542, -0.9600846171379089, 0.2270815074443817, 0, -0.09726005047559738, -0.2447182834148407, -0.9647037386894226, 0, 0.9817682504653931, 0.1354636698961258, -0.13334375619888306, 0, 0.2551223039627075, -0.4784744679927826, 1.5441755056381226, 1]
+                      },
+                      "t": 1
+                    },
+                    "parentIndex": 66
+                  },
+                  {
+                    "nodeIndex": 64,
+                    "inverseBindMatrix": {
+                      "$f32": {
+                        "n": [0.16331416368484497, -0.9752842783927917, 0.14882582426071167, 0, -0.0972600132226944, -0.16603216528892517, -0.9813123345375061, 0, 0.9817683100700378, 0.14578740298748016, -0.12197157740592957, 0, 0.2550697922706604, -0.5419506430625916, 1.5029009580612183, 1]
+                      },
+                      "t": 1
+                    },
+                    "parentIndex": 56
+                  },
+                  {
+                    "nodeIndex": 76,
+                    "inverseBindMatrix": {
+                      "$f32": {
+                        "n": [0.012951324693858624, -0.9793657660484314, 0.20168030261993408, 0, -0.10791101306676865, -0.20188820362091064, -0.9734456539154053, 0, 0.9940761923789978, -0.009156120009720325, -0.10829906910657883, 0, 0.19874060153961182, -0.4962559938430786, 1.535548448562622, 1]
+                      },
+                      "t": 1
+                    },
+                    "parentIndex": 56
+                  },
+                  {
+                    "nodeIndex": 78,
+                    "inverseBindMatrix": {
+                      "$f32": {
+                        "n": [0.012951334938406944, -0.9577407240867615, 0.28734129667282104, 0, -0.10791103541851044, -0.2870258390903473, -0.9518253207206726, 0, 0.9940761923789978, -0.018679872155189514, -0.10706817358732224, 0, 0.1987776905298233, -0.38688239455223083, 1.5758494138717651, 1]
+                      },
+                      "t": 1
+                    },
+                    "parentIndex": 76
+                  },
+                  {
+                    "nodeIndex": 80,
+                    "inverseBindMatrix": {
+                      "$f32": {
+                        "n": [0.012951288372278214, -0.9811510443687439, 0.19280774891376495, 0, -0.10791103541851044, -0.19306917488574982, -0.9752330183982849, 0, 0.994076132774353, -0.008175606839358807, -0.10837746411561966, 0, 0.1986997276544571, -0.565098226070404, 1.5281237363815308, 1]
+                      },
+                      "t": 1
+                    },
+                    "parentIndex": 78
+                  },
+                  {
+                    "nodeIndex": 82,
+                    "inverseBindMatrix": {
+                      "$f32": {
+                        "n": [-0.013400954194366932, -0.9730244874954224, 0.23031233251094818, 0, -0.10952188074588776, -0.22751878201961517, -0.9675950407981873, 0, 0.9938939809799194, -0.03819096088409424, -0.10351847112178802, 0, 0.20213572680950165, -0.44772282242774963, 1.5487403869628906, 1]
+                      },
+                      "t": 1
+                    },
+                    "parentIndex": 56
+                  },
+                  {
+                    "nodeIndex": 84,
+                    "inverseBindMatrix": {
+                      "$f32": {
+                        "n": [-0.013401039876043797, -0.9381114840507507, 0.3460739552974701, 0, -0.10952191054821014, -0.34264546632766724, -0.9330589175224304, 0, 0.9938939809799194, -0.05040667578577995, -0.09815191477537155, 0, 0.2022162824869156, -0.2837257385253906, 1.5946451425552368, 1]
+                      },
+                      "t": 1
+                    },
+                    "parentIndex": 82
+                  },
+                  {
+                    "nodeIndex": 86,
+                    "inverseBindMatrix": {
+                      "$f32": {
+                        "n": [-0.013401065953075886, -0.9511658549308777, 0.3083893358707428, 0, -0.10952184349298477, -0.3051651418209076, -0.9459805488586426, 0, 0.9938940405845642, -0.046452488750219345, -0.10008393973112106, 0, 0.20216038823127747, -0.36856335401535034, 1.5812056064605713, 1]
+                      },
+                      "t": 1
+                    },
+                    "parentIndex": 84
+                  },
+                  {
+                    "nodeIndex": 60,
+                    "inverseBindMatrix": {
+                      "$f32": {
+                        "n": [0.5746254920959473, -0.7221808433532715, 0.3850458860397339, 0, -0.053749214857816696, -0.502761721611023, -0.862752377986908, 0, 0.8166495561599731, 0.4750635623931885, -0.3277163505554199, 0, 0.48378515243530273, 0.15416263043880463, 1.4910764694213867, 1]
+                      },
+                      "t": 1
+                    },
+                    "parentIndex": 58
+                  },
+                  {
+                    "nodeIndex": 62,
+                    "inverseBindMatrix": {
+                      "$f32": {
+                        "n": [0.574625551700592, -0.7573316693305969, 0.3102485239505768, 0, -0.053749118000268936, -0.4131871163845062, -0.9090585112571716, 0, 0.8166495561599731, 0.5056926608085632, -0.2781337797641754, 0, 0.48342016339302063, -0.03212708607316017, 1.495461106300354, 1]
+                      },
+                      "t": 1
+                    },
+                    "parentIndex": 60
+                  },
+                  {
+                    "nodeIndex": 2,
+                    "inverseBindMatrix": {
+                      "$f32": {
+                        "n": [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
+                      },
+                      "t": 1
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "Character/Weapons/Pistol Grip/Pistol/Pistol": {
+          "merge": {
+            "model": {
+              "material": {
+                "textures": {}
+              }
+            }
+          }
+        },
+        "Character/Weapons/Rifle Grip/Rifle/Rifle": {
+          "merge": {
+            "model": {
+              "material": {
+                "textures": {}
+              },
+              "materials": [
+                {
+                  "type": "pbr",
+                  "baseColor": [1, 1, 1],
+                  "metallic": 1,
+                  "roughness": 1,
+                  "reflectance": 0.5,
+                  "opacity": 1,
+                  "alphaCutoff": 0,
+                  "emissiveFactor": [0, 0, 0],
+                  "emissiveIntensity": 1,
+                  "displacementScale": 0.05,
+                  "depthSpace": "uv",
+                  "invertHeight": false,
+                  "clipSilhouette": false,
+                  "textures": {
+                    "baseColorTexture": "7f52f31ae3774a6671320d18acd590d9",
+                    "metallicMap": "a13d482458670e23d0c854270416585d",
+                    "roughnessMap": "a13d482458670e23d0c854270416585d",
+                    "normalMap": "b41058e0fc2b48723b5e52e553e3936a",
+                    "occlusionMap": "a13d482458670e23d0c854270416585d"
+                  },
+                  "config": {
+                    "side": "double",
+                    "wireframe": false,
+                    "transparent": false,
+                    "castShadow": true,
+                    "probeable": true
+                  }
+                },
+                {
+                  "type": "pbr",
+                  "baseColor": [1, 1, 1],
+                  "metallic": 1,
+                  "roughness": 1,
+                  "reflectance": 0.5,
+                  "opacity": 1,
+                  "alphaCutoff": 0,
+                  "emissiveFactor": [0, 0, 0],
+                  "emissiveIntensity": 1,
+                  "displacementScale": 0.05,
+                  "depthSpace": "uv",
+                  "invertHeight": false,
+                  "clipSilhouette": false,
+                  "textures": {
+                    "baseColorTexture": "f69b348b6d4c8ff9981859501aed1dc3",
+                    "metallicMap": "2db0ca4fe50d0f548d9d3dd84e0501c0",
+                    "roughnessMap": "2db0ca4fe50d0f548d9d3dd84e0501c0",
+                    "normalMap": "284890b17935dacd530505c30bbda932",
+                    "occlusionMap": "2db0ca4fe50d0f548d9d3dd84e0501c0"
+                  },
+                  "config": {
+                    "side": "double",
+                    "wireframe": false,
+                    "transparent": false,
+                    "castShadow": true,
+                    "probeable": true
+                  }
+                }
+              ]
+            }
+          }
+        },
+        "Character/Weapons/Shotgun Grip/Shotgun/Shotgun": {
+          "merge": {
+            "model": {
+              "material": {
+                "textures": {}
               }
             }
           }
@@ -16648,7 +17202,7 @@
             "children": [],
             "variables": {},
             "spawnOnStart": true,
-            "possessedId": "@path:Character",
+            "controlledId": "@path:Character",
             "aimSourceId": null,
             "navMeshId": null,
             "controlSource": "ai",
@@ -16657,7 +17211,7 @@
             "jumpAction": "Jump",
             "sprintAction": "Sprint",
             "crouchAction": "",
-            "aimSource": "possessed",
+            "aimSource": "controlled",
             "driveAimTarget": true,
             "goal": "idle",
             "targetKey": "target",
@@ -17809,6 +18363,94 @@
             },
             "brain": "machine",
             "brainId": "b5cda8641ee98dfe5366b91357b567f1"
+          }
+        },
+        {
+          "parent": "Character",
+          "index": 5,
+          "node": {
+            "name": "Nameplate",
+            "type": "uiRoot",
+            "position": [0, 1.9500000476837158, 0],
+            "rotation": [0, 0, 0],
+            "scale": [1, 1, 1],
+            "children": [
+              {
+                "name": "Name",
+                "type": "uiText",
+                "position": [0, 0, 0],
+                "rotation": [0, 0, 0],
+                "scale": [1, 1, 1],
+                "children": [],
+                "variables": {},
+                "spawnOnStart": true,
+                "visible": true,
+                "ui": {
+                  "anchorMin": [0, 0],
+                  "anchorMax": [1, 1],
+                  "offsetMin": [0, 0],
+                  "offsetMax": [0, 0],
+                  "pivot": [0, 0],
+                  "rotationDeg": 0,
+                  "scale2d": [1, 1],
+                  "opacity": 1,
+                  "tint": [1, 1, 1, 1],
+                  "zOrder": 0,
+                  "interactive": false,
+                  "clip": false,
+                  "sizing": "fixed",
+                  "padding": [0, 0, 0, 0],
+                  "borderRadius": 0,
+                  "borderWidth": 0,
+                  "borderColor": [0, 0, 0, 1],
+                  "style": "Nameplate Enemy",
+                  "text": "Enemy",
+                  "fontSize": 16,
+                  "fontFamily": "",
+                  "fontWeight": 400,
+                  "align": "center",
+                  "vAlign": "middle",
+                  "wrap": false,
+                  "lineHeight": 1.2,
+                  "textKey": "npc.enemy"
+                }
+              }
+            ],
+            "variables": {},
+            "spawnOnStart": true,
+            "visible": true,
+            "ui": {
+              "anchorMin": [0, 0],
+              "anchorMax": [0, 0],
+              "offsetMin": [0, 0],
+              "offsetMax": [260, 52],
+              "pivot": [0.5, 1],
+              "rotationDeg": 0,
+              "scale2d": [1, 1],
+              "opacity": 1,
+              "tint": [1, 1, 1, 1],
+              "zOrder": 0,
+              "interactive": false,
+              "clip": false,
+              "sizing": "fixed",
+              "padding": [0, 0, 0, 0],
+              "borderRadius": 0,
+              "borderWidth": 0,
+              "borderColor": [0, 0, 0, 1],
+              "space": "world",
+              "referenceResolution": [200, 60],
+              "scaleMode": "constantPixel",
+              "matchWidthOrHeight": 0.5,
+              "referenceDpr": 1,
+              "uiTargetId": null,
+              "referenceDistance": 6,
+              "minScale": 0.35,
+              "maxScale": 1,
+              "billboard": true,
+              "clampToScreen": false,
+              "hideBehindCamera": true,
+              "depthComposite": true
+            }
           }
         }
       ],

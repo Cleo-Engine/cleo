@@ -4,7 +4,8 @@ import {
 } from './progressStore'
 import { Button, cn, hintClass, sectionTitleClass, valueClass } from '../ui'
 
-// Studio's one progress surface: every long operation reports to progressStore and is rendered here.
+// The one progress surface of Studio and the Creator: every long operation reports to progressStore and is
+// rendered here (jobCard.ts gives a job of the app's own a card).
 // Not a modal — it has to stay up underneath the import review modal. Several tasks stack.
 
 /** Leading glyph: spinner while working, a verdict once settled, a pause when it's waiting on a person. */
@@ -99,9 +100,10 @@ function TaskCard({ task }: { task: Task }) {
       )}
 
       {running && cancellable && (
-        <div className='px-3 py-2 border-t border-border flex items-center justify-between gap-2'>
-          {/* Honest about what Cancel can do: the unit in flight is a single uninterruptible task. */}
-          <span className={hintClass}>Finishes the current item first</span>
+        <div className='px-3 py-2 border-t border-border flex items-center justify-end gap-2'>
+          {/* Honest about what Cancel can do when there are several items: the one in flight is uninterruptible. A
+              single job (a bake, an export) has no "current item" to finish. */}
+          {steps.length > 1 && <span className={cn(hintClass, 'mr-auto')}>Finishes the current item first</span>}
           <Button variant='danger' size='sm' onClick={() => cancelTask(task.id)} disabled={cancelled}>
             {cancelled ? 'Cancelling…' : 'Cancel'}
           </Button>

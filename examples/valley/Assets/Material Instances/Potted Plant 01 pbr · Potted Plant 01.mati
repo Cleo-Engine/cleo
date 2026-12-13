@@ -1,0 +1,47 @@
+{
+  "id": "29964330b5380d1a41afd085e3b7a6b0",
+  "name": "Potted Plant 01 pbr · Potted Plant 01",
+  "material": {
+    "type": "pbr",
+    "baseColor": [1, 1, 1],
+    "metallic": 0,
+    "roughness": 1,
+    "reflectance": 0.5,
+    "opacity": 1,
+    "alphaCutoff": 0,
+    "emissiveFactor": [0, 0, 0],
+    "emissiveIntensity": 1,
+    "displacementScale": 0.05,
+    "depthSpace": "world",
+    "invertHeight": false,
+    "clipSilhouette": false,
+    "textures": {
+      "baseColorTexture": "potted_plant_01_pot_diff_1k.jpg",
+      "metallicMap": "potted_plant_01_pot_rough_1k.jpg",
+      "roughnessMap": "potted_plant_01_pot_rough_1k.jpg",
+      "normalMap": "potted_plant_01_pot_nor_gl_1k.jpg"
+    },
+    "config": {
+      "side": "double",
+      "wireframe": false,
+      "transparent": false,
+      "castShadow": true,
+      "probeable": true
+    }
+  },
+  "textureIds": [
+    "potted_plant_01_pot_diff_1k.jpg",
+    "potted_plant_01_pot_rough_1k.jpg",
+    "potted_plant_01_pot_nor_gl_1k.jpg"
+  ],
+  "thumbnail": "",
+  "instance": {
+    "parentMaterialId": "cdb6fc2d2a5681a5267fabdda536519d",
+    "overrides": {},
+    "owner": {
+      "kind": "model",
+      "id": "391420c4d026ea1d3f898f46eae6a4d8",
+      "name": "Potted Plant 01"
+    }
+  }
+}

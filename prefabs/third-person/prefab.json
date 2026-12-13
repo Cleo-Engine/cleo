@@ -1,0 +1,43 @@
+{
+  "id": "cleo.third-person",
+  "version": "1.0.0",
+  "name": "Third Person",
+  "summary": "Explore a level in third person: an animated mannequin that walks, jogs, sprints, jumps and crouches, and a camera that orbits it.",
+  "category": "player",
+  "tags": ["third person", "player", "explore", "character", "animated"],
+  "author": { "name": "Cleo", "url": "https://cleoengine.com" },
+  "license": {
+    "id": "CC0-1.0", "name": "CC0 1.0 Universal", "url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "attributionRequired": false, "commercialUse": true
+  },
+  "folder": "Third Person",
+  "minStudio": "1.2.3",
+  "order": 3,
+  "docsPage": "prefabs/third-person",
+  "entries": [
+    { "template": "TP Player", "label": "Third Person Player", "summary": "Dropped as a Player Spawn: you start there.", "placement": "spawn", "primary": true }
+  ],
+  "companions": [
+    { "template": "Note", "placement": "copy", "why": "Something to read: walk up to it and press Interact. Make your own from its Interactable script." }
+  ],
+  "controls": [
+    { "action": "Move", "does": "Walk or jog, relative to the camera" },
+    { "action": "Look", "does": "Orbit the camera" },
+    { "action": "Sprint", "does": "Sprint while held" },
+    { "action": "Jump", "does": "Jump" },
+    { "action": "Crouch", "does": "Crouch while held" },
+    { "action": "Interact", "does": "Use what the HUD names" }
+  ],
+  "credits": [
+    {
+      "id": "quaternius-ual", "title": "Universal Animation Library (Standard)",
+      "authors": [{ "name": "Quaternius", "url": "https://quaternius.com" }],
+      "license": {
+        "id": "CC0-1.0", "name": "CC0 1.0 Universal", "url": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "attributionRequired": false, "commercialUse": true
+      },
+      "url": "https://quaternius.com/packs/universalanimationlibrary.html",
+      "assets": ["/Prefabs/Third Person/Mannequin"]
+    }
+  ]
+}

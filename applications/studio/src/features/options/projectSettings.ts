@@ -4,6 +4,8 @@
 //
 // Pure data + tolerant parsing, so the player, the publish builders and the tests can share it.
 
+import type { UITheme, UIStringTables } from 'cleo';
+
 export interface EngineRuntimeSettings {
   /** World gravity, m/s². */
   gravity: [number, number, number];
@@ -34,7 +36,7 @@ export interface EngineRuntimeSettings {
   physicsBackend: PhysicsBackendSetting;
   /** Longest frame delta the loop reports, seconds (CleoEngine.maxFrameDelta). */
   maxFrameDelta: number;
-  /** Master volume, 0..1 (the audio mixer's master bus). */
+  /** Output volume, 0..1: after the mixer's master bus (howler's own volume). Kept as `masterVolume` for old files. */
   masterVolume: number;
 }
 
@@ -118,8 +120,8 @@ export interface ProjectIdentitySettings {
 
 /**
  * The engine features this project's games leave out (Project ▸ Features; the catalog is the engine's
- * src/modules/catalog.ts). A DISABLED list, as Godot's build profiles are: a feature the engine gains later is
- * on in every project until someone turns it off.
+ * src/modules/catalog.ts). A DISABLED list, so a feature the engine gains later is on in every project until
+ * someone turns it off.
  */
 export interface ProjectFeatureSettings {
   disabled: string[];
@@ -127,7 +129,7 @@ export interface ProjectFeatureSettings {
 
 /**
  * Studio addons this project turns on (Project ▸ Addons; the built-in ones are in features/addons). Per
- * project, like Godot's editor plugins: they travel with the project's bundle.
+ * project: they travel with the project's bundle.
  */
 export interface ProjectAddonSettings {
   enabled: string[];
@@ -211,6 +213,57 @@ export interface ProjectSettings {
    * saved before it existed opens with nothing to write back: read it through {@link splashOf}.
    */
   splash?: ProjectSplashSettings;
+  /**
+   * The game's autoloads: templates (by id, in order) it makes once when it starts and carries into every scene after,
+   * alive (the engine's autoloads.ts; Options ▸ Project ▸ Published game ▸ Autoloads). Absent until one is set, and
+   * kept absent by the parse when the file does not say it.
+   */
+  autoloads?: string[];
+  /**
+   * The game's UI theme (the engine's uiTheme.ts; Options ▸ Project ▸ UI theme): named styles every UI element can point
+   * at, the tokens they read, the fonts the game loads. Absent until one is set, and kept absent by the parse when the
+   * file does not say it.
+   */
+  uiTheme?: UITheme;
+  /**
+   * The game's string tables (the engine's uiStrings.ts; Options ▸ Project ▸ Text): its languages, which run right to
+   * left, and each key's text in each. Absent until one is set, and kept absent by the parse when the file does not say it.
+   */
+  strings?: UIStringTables;
+  /**
+   * How the project's 2D art is made (Options ▸ Project ▸ General ▸ 2D): what a new tileset, sprite, Camera 2D and
+   * tilemap start from, and the pixel size Studio's 2D view zooms and snaps by. Absent until one is set, and kept
+   * absent by the parse when the file does not say it: read it through {@link twoDOf}.
+   */
+  twoD?: ProjectTwoDSettings;
+}
+
+/** The project's 2D defaults (see ProjectSettings.twoD). */
+export interface ProjectTwoDSettings {
+  /** Art pixels in one world unit: a new tileset's and Camera 2D's, the 2D view's pixel zoom and pixel snap. */
+  pixelsPerUnit: number;
+  /** Pixel art: images import unfiltered with no mipmaps, and the 2D view zooms by whole-pixel steps. */
+  pixelArt: boolean;
+  /** How a new tilemap orders the sprites among its tiles: side view (a platformer) or by their Y (top-down). */
+  spriteOrder: 'side' | 'topDown';
+}
+
+export const DEFAULT_TWO_D_SETTINGS: ProjectTwoDSettings = { pixelsPerUnit: 16, pixelArt: true, spriteOrder: 'side' };
+
+/** A project's 2D defaults, Cleo's where it has none. */
+export const twoDOf = (s: { twoD?: ProjectTwoDSettings }): ProjectTwoDSettings => s.twoD ?? DEFAULT_TWO_D_SETTINGS;
+
+/** Stored 2D settings read tolerantly: anything missing or malformed is Cleo's default. */
+export function parseTwoDSettings(raw: unknown): ProjectTwoDSettings {
+  const o = (raw && typeof raw === 'object' ? raw : {}) as any;
+  const d = DEFAULT_TWO_D_SETTINGS;
+  const ppu = typeof o.pixelsPerUnit === 'number' && Number.isFinite(o.pixelsPerUnit)
+    ? Math.min(4096, Math.max(1, Math.round(o.pixelsPerUnit))) : d.pixelsPerUnit;
+  return {
+    pixelsPerUnit: ppu,
+    pixelArt: typeof o.pixelArt === 'boolean' ? o.pixelArt : d.pixelArt,
+    spriteOrder: o.spriteOrder === 'topDown' ? 'topDown' : 'side',
+  };
 }
 
 /** One intro card: an image (a texture asset's id), a line of text, and how long it stays. */
@@ -493,6 +546,15 @@ export function parseProjectSettings(raw: unknown): ProjectSettings {
     },
     // Only when the file has it (see ProjectSettings.splash).
     ...(o.splash !== undefined ? { splash: parseSplashSettings(o.splash) } : {}),
+    ...(Array.isArray(o.autoloads)
+      ? { autoloads: [...new Set((o.autoloads as unknown[]).filter((id): id is string => typeof id === 'string' && !!id))].slice(0, 64) }
+      : {}),
+    // Only when the file has it (see ProjectSettings.twoD).
+    ...(o.twoD !== undefined ? { twoD: parseTwoDSettings(o.twoD) } : {}),
+    // Kept as written; the engine reads it tolerantly when it is applied (setUITheme).
+    ...(o.uiTheme !== undefined ? { uiTheme: (o.uiTheme && typeof o.uiTheme === 'object' ? o.uiTheme : {}) as UITheme } : {}),
+    // Likewise (setUIStrings).
+    ...(o.strings !== undefined ? { strings: (o.strings && typeof o.strings === 'object' ? o.strings : {}) as UIStringTables } : {}),
   };
 }
 
@@ -528,6 +590,12 @@ export function projectSettingsConfig(s: ProjectSettings): Record<string, any> {
     // it through config.graphics, see buildMultiSceneGameData; the scenes left out are simply not in it).
     window: (({ onlyUsedShaders: _shaders, webgl2Fallback: _webgl2, graphicsBackend: _graphics, excludedScenes: _scenes, ...w }) => w)(s.publish),
     // Online play: the host reads these (its flags and environment win), the page reads allocator and mode.
+    // The templates the game makes once and carries into every scene (the engine's autoloads.ts).
+    ...(s.autoloads?.length ? { autoloads: [...s.autoloads] } : {}),
+    // The UI theme: the player hands it to the engine before the first scene draws its UI.
+    ...(s.uiTheme ? { uiTheme: s.uiTheme } : {}),
+    // The string tables: the player picks the language closest to the player's own.
+    ...(s.strings?.locales?.length ? { strings: s.strings } : {}),
     ...(s.netsync.enabled ? { netsync: {
       tickRate: s.netsync.tickRate, maxPeers: s.netsync.maxPeers, spawn: [...s.netsync.spawn], trust: s.netsync.trust,
       ...(s.netsync.playerTemplate ? { playerTemplate: s.netsync.playerTemplate } : {}),

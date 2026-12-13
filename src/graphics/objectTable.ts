@@ -4,8 +4,8 @@ import { device } from './rhi/deviceHandle';
 import type { Texture as RhiTexture } from './rhi/resources';
 import { frameStats } from './renderStats';
 import {
-    OBJECT_TABLE_WIDTH, OBJECT_RECORD_TEXELS, OBJECT_RECORD_FLOATS, PALETTE_BONES, PALETTE_RECORDS,
-    packObjectRecord, uploadRects,
+    OBJECT_TABLE_WIDTH, OBJECT_RECORD_TEXELS, OBJECT_RECORD_FLOATS, PALETTE_BONES,
+    packObjectRecord, paletteRecords, uploadRects,
 } from './objectData';
 
 /** What the table needs from the device: the submission count it resets on, and a texel upload. */
@@ -55,8 +55,8 @@ export class ObjectTable {
     private _generation = 0;
     /** Per owner, its record this epoch. Checked by value before reuse. */
     private readonly _owners = new WeakMap<object, { epoch: number; record: number }>();
-    /** Per owner, its bone palette this epoch (first record), checked by value before reuse. */
-    private readonly _palettes = new WeakMap<object, { epoch: number; record: number }>();
+    /** Per owner, its bone palette this epoch (first record, bones), checked by value before reuse. */
+    private readonly _palettes = new WeakMap<object, { epoch: number; record: number; bones: number }>();
     /** Records below this are never shared by an object record (a palette's last record could match one). */
     private _shareFloor = 0;
     private readonly _scratch = new Float32Array(OBJECT_RECORD_FLOATS);
@@ -89,10 +89,10 @@ export class ObjectTable {
      * {@link rowFor}.
      */
     public ensure(owner: object, model: ArrayLike<number>, dissolve: number, holeOptIn: boolean, palette = 0,
-                  uvScaleX = 1, uvScaleY = 1, uvOffsetX = 0, uvOffsetY = 0): number {
+                  uvScaleX = 1, uvScaleY = 1, uvOffsetX = 0, uvOffsetY = 0, lightmap: ArrayLike<number> | null = null): number {
         this._sync();
         const scratch = this._scratch;
-        packObjectRecord(scratch, 0, model, dissolve, holeOptIn, palette, uvScaleX, uvScaleY, uvOffsetX, uvOffsetY);
+        packObjectRecord(scratch, 0, model, dissolve, holeOptIn, palette, uvScaleX, uvScaleY, uvOffsetX, uvOffsetY, lightmap);
         const known = this._owners.get(owner);
         if (known && known.epoch === this._epoch && this._matches(known.record)) return known.record;
         let record: number;
@@ -107,26 +107,32 @@ export class ObjectTable {
     }
 
     /**
-     * A skinned object's bone palette — `PALETTE_BONES` matrices, 16 floats each, from `bones` — and the
-     * TEXEL it starts at, for the object's record. Appended once per epoch per owner unless the pose is
-     * unchanged; NOT uploaded (see {@link flush}). Starts on a record boundary, so no matrix straddles a row.
+     * A skinned object's bone palette — `count` matrices, 16 floats each, from `bones` (as many as a skeleton has;
+     * matrices past the end of `bones` are zero) — and the TEXEL it starts at, for the object's record. Appended
+     * once per epoch per owner unless the pose is unchanged; NOT uploaded (see {@link flush}). Starts on a record
+     * boundary, so no matrix straddles a row.
      */
-    public palette(owner: object, bones: Float32Array): number {
+    public palette(owner: object, bones: Float32Array, count: number = PALETTE_BONES): number {
         this._sync();
-        const floats = PALETTE_BONES * 16;
+        const floats = Math.max(1, Math.floor(count)) * 16;
+        const given = Math.min(floats, bones.length);
         const known = this._palettes.get(owner);
-        if (known && known.epoch === this._epoch) {
+        if (known && known.epoch === this._epoch && known.bones === count) {
             const base = known.record * OBJECT_RECORD_FLOATS, data = this._staging;
             let same = true;
-            for (let i = 0; i < floats; i++) if (data[base + i] !== bones[i]) { same = false; break; }
+            for (let i = 0; i < given; i++) if (data[base + i] !== bones[i]) { same = false; break; }
             if (same) return known.record * OBJECT_RECORD_TEXELS;
         }
         const first = this._count;
-        for (let i = 0; i < PALETTE_RECORDS; i++) this._append();
-        this._staging.set(bones.subarray(0, floats), first * OBJECT_RECORD_FLOATS);
+        const records = paletteRecords(count);
+        for (let i = 0; i < records; i++) this._append();
+        const base = first * OBJECT_RECORD_FLOATS;
+        this._staging.set(given === bones.length ? bones : bones.subarray(0, given), base);
+        // The staging copy is reused across epochs: what the pose does not cover must not be a stale matrix.
+        this._staging.fill(0, base + given, base + records * OBJECT_RECORD_FLOATS);
         this._shareFloor = this._count;
-        if (known) { known.epoch = this._epoch; known.record = first; }
-        else this._palettes.set(owner, { epoch: this._epoch, record: first });
+        if (known) { known.epoch = this._epoch; known.record = first; known.bones = count; }
+        else this._palettes.set(owner, { epoch: this._epoch, record: first, bones: count });
         return first * OBJECT_RECORD_TEXELS;
     }
 
@@ -157,8 +163,8 @@ export class ObjectTable {
 
     /** {@link ensure}, then upload what is pending: what a draw path that prepared nothing calls. */
     public rowFor(owner: object, model: ArrayLike<number>, dissolve: number, holeOptIn: boolean, palette = 0,
-                  uvScaleX = 1, uvScaleY = 1, uvOffsetX = 0, uvOffsetY = 0): number {
-        const record = this.ensure(owner, model, dissolve, holeOptIn, palette, uvScaleX, uvScaleY, uvOffsetX, uvOffsetY);
+                  uvScaleX = 1, uvScaleY = 1, uvOffsetX = 0, uvOffsetY = 0, lightmap: ArrayLike<number> | null = null): number {
+        const record = this.ensure(owner, model, dissolve, holeOptIn, palette, uvScaleX, uvScaleY, uvOffsetX, uvOffsetY, lightmap);
         if (this._uploaded < this._count) this.flush();
         return record;
     }

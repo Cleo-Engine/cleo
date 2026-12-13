@@ -4,8 +4,12 @@
 // Only the Creator's own origins may connect: the build's VITE_CLEO_CREATOR_URL (its site), any listed in
 // VITE_CLEO_CREATOR_ORIGINS, and in dev the Creator's dev server opened on its own port. firebase.json's
 // frame-ancestors keeps any other site from embedding the page at all.
+//
+// It also publishes Studio's project list for the Creator's Settings (creatorProjects.ts), so the Creator on its own
+// site sees the current projects -- and the first link settings -- even with no Studio tab open.
 
 import { serveCreatorFrame } from '@cleo/app-kit/creatorLibrary/frame';
+import { publishProjectDirectory } from './creatorProjects';
 
 const origins = new Set<string>();
 const add = (url: string | undefined) => {
@@ -17,3 +21,4 @@ for (const o of (import.meta.env.VITE_CLEO_CREATOR_ORIGINS ?? '').split(',')) ad
 if (import.meta.env.DEV) add(`http://localhost:${import.meta.env.VITE_CLEO_CREATOR_PORT ?? 8081}`);
 
 serveCreatorFrame([...origins]);
+publishProjectDirectory().catch(e => console.warn(`[Creator library] could not publish the project list: ${e}`));

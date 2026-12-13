@@ -90,8 +90,8 @@ export interface VolumeFrameInput {
     readonly cpuOccluded: ((min: ArrayLike<number>, max: ArrayLike<number>) => boolean) | null;
     /** null = no queries this frame (forward pipeline, no device support, queries off). */
     readonly queries: VolumeQueries | null;
-    /** Never hidden, whatever its volume does: Studio's selected node, which the outline redraws. */
-    readonly exempt?: object | null;
+    /** Never hidden, whatever their volume does: Studio's selected nodes, which the outline redraws. */
+    readonly exempt?: object | ReadonlySet<object> | null;
 }
 
 /** This frame's counters, for the HUD. */
@@ -141,6 +141,12 @@ interface Membership {
 
 const KIND_INDEX: Record<VolumeContentKind, number> = { models: 0, sprites: 1, particles: 2, lights: 3, decals: 4, fluids: 5 };
 const KINDS: VolumeContentKind[] = ['models', 'sprites', 'particles', 'lights', 'decals', 'fluids'];
+
+/** Whether `node` is the exempt node, or one of the exempt set. */
+function isExempt(node: object, exempt: object | ReadonlySet<object> | null | undefined): boolean {
+    if (!exempt) return false;
+    return exempt instanceof Set ? exempt.has(node) : node === exempt;
+}
 
 export class OcclusionVolumes {
     /** Content hidden from the camera passes this frame. */
@@ -208,7 +214,7 @@ export class OcclusionVolumes {
             const members = state.members, kinds = state.kinds;
             for (let i = 0; i < members.length; i++) {
                 const node = members[i];
-                if (node === input.exempt) continue;
+                if (isExempt(node, input.exempt)) continue;
                 const kind = kinds[i];
                 if (volume.culls(KINDS[kind]) && !this.hidden.has(node)) { this.hidden.add(node); this.stats.culledNodes++; }
                 if (kind === 0 && shadows) this.shadowHidden.add(node);

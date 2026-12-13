@@ -28,6 +28,20 @@ export function bundleModules() {
   return bundle ??= { ...editorModule('bundle.ts'), ...editorModule('bundleRead.ts') }
 }
 
+/**
+ * `templateInstances.ts`: placed copies a scene stores as links (their template and what they change), rebuilt into
+ * whole copies. It reads the engine's node-reference and driven-field lists, which import nothing and so load here
+ * as they are.
+ */
+let copies = null
+export function copyModules() {
+  if (copies) return copies
+  const engine = moduleRegistry()
+  const scene = (name) => engine(path.join(ROOT, 'src', 'core', 'scene', name))
+  const cleo = { ...scene('nodeRefs.ts'), ...scene('drivenFields.ts') }
+  return copies = moduleRegistry({ cleo })(path.join(UTILS, 'templateInstances.ts'))
+}
+
 /** The project-folder codec (`projectCodec.ts`), its layout rules (`layout.ts`) and the asset hashes. */
 let folder = null
 export function folderModules() {

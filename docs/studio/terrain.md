@@ -3,7 +3,8 @@
 Landscapes are heightfields with a layered surface and scattered foliage. Add one from
 **Environment ▸ Landscape**, then switch to **Landscape mode** to shape it.
 
-Landscape mode is only available in **3D scenes**.
+Landscape mode is only available in **3D scenes**. **Tab** in the viewport switches between Scene mode and Landscape
+mode; entering it with a landscape selected edits that landscape.
 
 ![Landscape mode on the Valley: the sculpt tools, the brush and the layer stack](../media/landscape-editor.jpg)
 
@@ -25,11 +26,17 @@ A new landscape defaults to `size 200`, `resolution 129`, `chunkQuads 32`.
 
 Landscape mode brings up two panels plus a slim toolbar:
 
-- **Landscape Tools** — the mode, the tool, the brush, and whatever that tool needs.
-- **Landscape Layers** — the landscape material and its slots: which one the brush paints, and how
-  the viewport shows them.
-- A **toolbar** floating over the viewport with the mode, the tools and the two settings that
-  change mid-stroke: size and strength.
+- **Landscape Tools** — the mode, the tool, the brush, and whatever that tool needs. The mode opens on it.
+- **Landscape Layers** — the tab next to Landscape Tools: the landscape material and its slots, which one the
+  brush paints, and how the viewport shows them.
+- A **toolbar** along the bottom of the viewport with the mode, the tools and the two settings that
+  change mid-stroke: size and strength. In Paint mode it also names the slot being painted, with a list to
+  change it, so the Layers tab need not be up while you paint.
+
+The left button paints, so the **middle button turns the view** here (it pans everywhere else); right-drag
+pans and the wheel zooms, as in Scene mode. The viewport can be [split](scene-authoring.md#split-viewport) in
+Landscape mode too: the brush paints through the pane being edited, and the others show the landscape from
+their own cameras as it changes.
 
 ### Brush
 
@@ -50,8 +57,7 @@ coloured per tool and as opaque as the strength.
 
 ### Shortcuts
 
-The keys of Landscape mode, also listed in the **Shortcuts** section of Landscape Tools. They work
-whenever no text field has the focus. The mode and tool keys wait while a mouse button is held,
+The keys of Landscape mode. They work whenever no text field has the focus. The mode and tool keys wait while a mouse button is held,
 because the Studio camera flies on WASD and Q / E with the left button down.
 
 | Key | Action |
@@ -61,9 +67,14 @@ because the Studio camera flies on WASD and Q / E with the left button down.
 | **`[` / `]`** | Brush size; Ctrl+wheel does the same |
 | **Shift + `[` / `]`** | Strength |
 | **Shift + drag** | Invert: Lower instead of Raise, erase instead of paint |
+| **Middle-drag** | Turn the view |
 | **Ctrl + drag** | Smooth, whatever the tool |
 | **Ctrl + click** | Flatten and Set Height: pick the height under the cursor |
 | **Esc** | Cancel a ramp |
+| **Tab** | Back to Scene mode |
+
+Q / W / E and the digits can be changed in **Options ▸ Studio ▸ Keyboard** (the Landscape group); the tool buttons'
+tooltips and corner badges show the keys in force.
 
 Every stroke is **one undo step**, and so is a fill, an invert or a heightmap import.
 
@@ -172,6 +183,8 @@ shapes the transitions between surfaces (**Height blend**). Each Ground and slot
 - **Normal strength** — how strongly the normal map tilts the light (1 = as authored).
 - **Break up tiling** — varies each tile so a texture's repeat stops showing from a distance. Costs a
   second texture fetch for that surface.
+- **Sound surface** — what a footstep on it and a hit against it sound like where it dominates: a
+  [surface](surfaces.md) (grass on the ground, stone on the rock slot). None: the project's default.
 
 The **base colour multiplies the texture**: a white texture (snow) under a grey tint can never be
 whiter than the tint, and the material editor warns when a texture sits under a non-white colour.
@@ -353,6 +366,41 @@ and records none.
 > A 16-bit import is worth insisting on for large landscapes: 8 bits over a 300 m range quantizes
 > to about 1.2 m, which reads as terracing on any gentle slope.
 
+## Landscape Geometry
+
+A landscape's shape as an asset (`.landscape`): its heights, and the paint of its landscape material's paint-only
+slots. Drag one from Assets into the viewport and it becomes a landscape of that shape under the cursor, painted with
+the landscape material the geometry names, which is how a [Cleo Creator](../creator/world.md) world arrives. Drop a
+landscape material on a landscape in the viewport to paint it with that material instead.
+
+A landscape made this way **follows** its geometry. What you sculpt and paint on it is kept as its own edits, a
+difference from the geometry. When the geometry changes, every landscape following it takes the new shape with its own
+edits on top. The geometry changes when the Creator saves the world again, or when another scene uses **Save edits to
+asset**. The scene still saves the landscape's full shape, so it opens even without the geometry, and a published game
+never needs it.
+
+In the Landscape node's inspector:
+
+- **Follows** — the geometry it follows, and whether it has edits of its own. **Unlink** stops following: the landscape
+  keeps its shape as it is.
+- **Save edits to asset** — writes this landscape's sculpting and paint into the geometry. Every other landscape
+  following it takes the new shape, keeping its own edits. Not offered for a geometry from Cleo Creator, which the
+  Creator owns.
+- **Save as new geometry** / **Save geometry as asset** — a new geometry of this landscape's shape, which it then follows.
+- **Follow ▾** — replace this landscape's shape with a geometry's, and follow it.
+- **Link** — on a landscape imported from a Creator world before worlds arrived as geometry: follow the world's
+  geometry, keeping the landscape as it is (its differences become its own edits).
+
+**Rebuild terrain** keeps the link: the geometry's shape is resampled with the landscape's.
+
+A Creator world's landscape material, and the material of each of its surfaces, are made in the Creator (the World's
+Surfaces, **Material**): they sit in the world's **Creator** folder and follow every publish there. Their editors in
+Studio are read-only, with **Duplicate to edit**, which makes a project copy you can change and opens it. A copied
+landscape material keeps the slots' ids, so the geometry's paint still lands on the same slots.
+
+A surface the World Creator marks **Live rule** arrives as a rule slot, not a paint-only one: it covers what its
+elevation and slope bands say on the landscape as it is now, so sculpting moves it.
+
 ## Import world
 
 A World export — the heightmap, the splatmaps or weightmaps that say where each surface is, and the
@@ -361,7 +409,8 @@ A World export — the heightmap, the splatmaps or weightmaps that say where eac
 sand or rock is, and the landscape material's slots say what sand and rock look like.
 
 **From Creator ▾** — beside Import heightmap in the node inspector, when Cleo Creator has saved worlds:
-opens the dialog on that world, read at full precision straight from the Creator library.
+opens the dialog on that world, read at full precision straight from the Creator library. A Creator world also arrives
+as a [Landscape Geometry](#landscape-geometry), which is the simpler way to use it: drag it into the scene.
 
 **Import world files** — the same dialog on files from disk: pick the heightmap, the splat or weight
 maps and the `.json` together, or the zip the Creator downloads. Any tool writing the same files and

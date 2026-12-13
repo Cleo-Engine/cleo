@@ -7,6 +7,8 @@ export interface ComboChoice {
   value: string;
   /** Header the choice is listed under (e.g. the rig a clip belongs to). Choices keep their given order. */
   group?: string;
+  /** What it is shown as, when not its value (an asset picked by id, shown by name). */
+  label?: string;
 }
 
 export interface ComboSelectProps {
@@ -35,6 +37,7 @@ export function ComboSelect({
 }: ComboSelectProps) {
   const known = useMemo(() => new Set(choices.map(c => c.value)), [choices]);
   const missing = !!value && !known.has(value);
+  const shown = choices.find(c => c.value === value)?.label ?? value;
   return (
     <Popover
       rootClassName='w-full min-w-0'
@@ -44,7 +47,7 @@ export function ComboSelect({
       trigger={
         <>
           <span className={cn('flex-1 min-w-0 truncate', !value && 'text-dim', missing && 'text-warning')}>
-            {value || '(none)'}
+            {shown || '(none)'}
           </span>
           {missing && <span className='text-warning text-ui-2xs shrink-0' aria-label='not in list'>⚠</span>}
           <span className='text-ui-2xs text-muted shrink-0'>▼</span>
@@ -75,10 +78,10 @@ function ComboPanel({ value, choices, noun, allowEmpty, allowCustom, onPick }: {
     if (allowEmpty && !q) out.push({ kind: 'item', value: '', label: '(none)' });
     let lastGroup: string | undefined;
     for (const c of choices) {
-      if (q && !c.value.toLowerCase().includes(q)) continue;
+      if (q && !(c.label ?? c.value).toLowerCase().includes(q)) continue;
       if (c.group && c.group !== lastGroup) out.push({ kind: 'header', label: c.group });
       lastGroup = c.group;
-      out.push({ kind: 'item', value: c.value, label: c.value });
+      out.push({ kind: 'item', value: c.value, label: c.label ?? c.value });
     }
     const typed = query.trim();
     if (allowCustom && typed && !choices.some(c => c.value === typed))

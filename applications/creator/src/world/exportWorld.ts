@@ -1,11 +1,11 @@
 // The World's export: industry-standard files any engine reads, and a manifest saying what each one is.
 //
 //   <n>_height.png           16-bit greyscale, normalised over [minHeight, maxHeight] (the manifest's)
-//   <n>_height.r16           the same samples, headerless little-endian uint16 (Unity, Unreal)
-//   <n>_height.exr           optional: 32-bit float heights in metres (Houdini, Gaea, Blender)
+//   <n>_height.r16           the same samples, headerless little-endian uint16 (a RAW terrain heightmap)
+//   <n>_height.exr           optional: 32-bit float heights in metres (no 16-bit quantisation)
 //   <n>_<mask>.png           data masks, 0..1, 8- or 16-bit greyscale
-//   <n>_splat_<k>.png        RGBA8, four layers' normalised weights each (Unity alphamaps, Godot, shaders)
-//   <n>_weight_<ii>_<s>.png  8-bit greyscale weight map per layer (Unreal weight-blended layers, Gaea)
+//   <n>_splat_<k>.png        RGBA8, four layers' normalised weights each (alphamaps, splat shaders)
+//   <n>_weight_<ii>_<s>.png  8-bit greyscale weight map per layer (weight-blended landscape layers)
 //   <n>.json                 the manifest (the sidecar): sizes, height range, layers -> files/channels, water
 //
 // Heights are vertex-aligned (resolution = 2^n + 1, sample 0 on the -X/-Z corner); splat and weight maps

@@ -1,6 +1,6 @@
 // Foliage wind: the vertex displacement every wind variant of the instanced programs runs.
 //
-// The method is the one most engines ship (Crytek, GPU Gems 3 ch.16; Unreal's SimpleGrassWind), cut
+// The method is the one most engines ship (Sousa, 2008: GPU Gems 3 ch.16), cut
 // down to what needs no baked data, and driven by the scene's wind FIELD (chunks/windField.wgsl):
 //
 //   AIR. The wind field sampled once at the INSTANCE origin, so a whole plant leans as one: the base

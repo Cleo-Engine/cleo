@@ -71,6 +71,41 @@ fn vs_main(@builtin(vertex_index) vertexIndex: u32,
         normal = normalize(cross(side, axis));
         axisU = side;
         axisV = axis;
+    } else if (alignment == 0 && u_draw.u_views.x > 0.5) {
+        // A multi-view flipbook (particles/particleViews.ts): the quad faces the eye, upright, in the EFFECT's frame
+        // -- world +Y up, the emitter's +Z (level) as the front view's axis, turned by this particle's random yaw --
+        // and each corner is reprojected into the views round the camera. Its own rotation does not apply: the
+        // views are what turn.
+        var front = vec3<f32>(u_draw.u_emitter[2].x, 0.0, u_draw.u_emitter[2].z);
+        if (dot(front, front) < 1e-8) { front = vec3<f32>(0.0, 0.0, 1.0); }
+        front = normalize(front);
+        let turn = (fract(look.seed * 91.7 + 0.137) * 2.0 - 1.0) * u_draw.u_views.w;
+        let ct = cos(turn);
+        let st = sin(turn);
+        let ez = vec3<f32>(front.x * ct + front.z * st, 0.0, front.z * ct - front.x * st);
+        let ey = vec3<f32>(0.0, 1.0, 0.0);
+        let ex = cross(ey, ez);
+        var eyeDir = toCam;
+        if (dot(eyeDir, eyeDir) < 1e-10) { eyeDir = -u_draw.u_camForward.xyz; }
+        eyeDir = normalize(eyeDir);
+        let toEye = vec3<f32>(dot(eyeDir, ex), dot(eyeDir, ey), dot(eyeDir, ez));
+        // Upright on screen; at the zenith the effect's +Z is up, as the top view's image is.
+        let upAxis = select(vec3<f32>(0.0, 1.0, 0.0), vec3<f32>(0.0, 0.0, 1.0), abs(toEye.y) > 0.999);
+        let qr = normalize(cross(upAxis, toEye));
+        let qu = cross(toEye, qr);
+        let q = (qr * corner.x + qu * corner.y) * half;
+        offset = ex * q.x + ey * q.y + ez * q.z;
+        axisU = ex * qr.x + ey * qr.y + ez * qr.z;
+        axisV = ex * qu.x + ey * qu.y + ez * qu.z;
+        normal = eyeDir;
+        let pick = particleViewsPick(toEye);
+        out.viewUv01 = vec4<f32>(particleViewUv(pick.ids.x, q, toEye, half), particleViewUv(pick.ids.y, q, toEye, half));
+        out.viewUv23 = vec4<f32>(particleViewUv(pick.ids.z, q, toEye, half), particleViewUv(pick.ids.w, q, toEye, half));
+        let frame = particleFrame(look);
+        let frames = max(1.0, u_draw.u_flipbook.z);
+        out.viewCells = pick.ids * frames + vec4<f32>(frame.x);
+        out.viewWeights = pick.weights;
+        out.viewGrid = vec4<f32>(u_draw.u_flipbook.x, u_draw.u_flipbook.y, frame.y - frame.x, 1.0);
     } else {
         if (alignment == 2) {
             up = vec3<f32>(0.0, 1.0, 0.0);
@@ -85,7 +120,10 @@ fn vs_main(@builtin(vertex_index) vertexIndex: u32,
         }
         let c = cos(look.rotation);
         let s = sin(look.rotation);
-        let rotated = vec2<f32>(corner.x * c - corner.y * s, corner.x * s + corner.y * c);
+        // Its tiles' shape (u_viewport.z, width over height): the longer side is the particle's size.
+        let aspect = select(1.0, u_draw.u_viewport.z, u_draw.u_viewport.z > 0.0);
+        let shaped = vec2<f32>(corner.x * min(1.0, aspect), corner.y / max(1.0, aspect));
+        let rotated = vec2<f32>(shaped.x * c - shaped.y * s, shaped.x * s + shaped.y * c);
         offset = (right * rotated.x + up * rotated.y) * half;
         // u runs along (c, s) in the plane, v along (-s, c).
         axisU = right * c + up * s;

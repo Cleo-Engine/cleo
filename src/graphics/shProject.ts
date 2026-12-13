@@ -88,6 +88,13 @@ export function shEvalIrradiance(sh: ArrayLike<number>, n: [number, number, numb
         + 2 * c1 * (L(4) * (x * y) + L(7) * (x * z) + L(5) * (y * z));
 }
 
+/** RGBE bytes back to the linear colour {@link encodeRGBE} made of them (chunks/giCommon.wgsl `giDecodeRGBE`). */
+export function decodeRGBE(r: number, g: number, b: number, e: number, out: number[] | Float32Array = [0, 0, 0], offset = 0): typeof out {
+    const s = e === 0 ? 0 : Math.pow(2, e - RGBE_BIAS) / 255;
+    out[offset] = r * s; out[offset + 1] = g * s; out[offset + 2] = b * s;
+    return out;
+}
+
 /** RGBE-encode one linear colour the way skyProject.wgsl does (`u_encoding` 1), for tests. */
 export function encodeRGBE(r: number, g: number, b: number): [number, number, number, number] {
     const peak = Math.max(r, g, b);

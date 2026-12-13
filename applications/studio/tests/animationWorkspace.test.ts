@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { groupTabStrip, workspaceMembers, workspaceRigIdOf, type WorkspaceLibs, type WorkspaceTab } from '../src/utils/animationWorkspace'
+import { WORKSPACE_PARTS, groupTabStrip, partOfTab, workspaceMembers, workspaceRigIdOf, type WorkspaceLibs, type WorkspaceTab } from '../src/utils/animationWorkspace'
 
 // Every animation editor for one skeleton is shown as ONE document — the user should never have to know
 // that the skeleton, its clips, its animator and its blend spaces are separate sessions underneath.
@@ -10,7 +10,7 @@ const libs: WorkspaceLibs = {
     { id: 'mixamo', name: 'Mixamo', animationIds: [] },
     { id: 'wolf', name: 'Wolf', animationIds: ['walk'] },
   ],
-  // The walk's keys were authored on the Mixamo skeleton; Hero and Wolf both link it.
+  // The walk's keys were authored on the `mixamo` rig; Hero and Wolf both link it.
   animations: [{ id: 'walk', rigId: 'mixamo' }, { id: 'orphan', rigId: 'mixamo' }],
   animationFields: [{ id: 'loco', rigId: 'hero' }],
 }
@@ -68,5 +68,25 @@ describe('groupTabStrip', () => {
   it('lists a workspace\'s members', () => {
     const tabs = [tab('a', 'rig', { rigId: 'hero' }), tab('b', 'animationField', { animationFieldId: 'loco' }), tab('c', 'scene')]
     expect(workspaceMembers(tabs, libs, 'hero').map(t => t.id)).toEqual(['a', 'b'])
+  })
+})
+
+describe('partOfTab', () => {
+  // One rig tab, two parts: the Overview and the Skeleton are its two views of one preview character.
+  it('reads a rig tab as its view, absent being the Skeleton part', () => {
+    expect(partOfTab(tab('a', 'rig', { rigView: 'overview' }))).toBe('overview')
+    expect(partOfTab(tab('a', 'rig', { rigView: 'skeleton' }))).toBe('skeleton')
+    expect(partOfTab(tab('a', 'rig'))).toBe('skeleton')
+  })
+
+  it('reads every other workspace kind as its part, and anything else as none', () => {
+    expect(partOfTab(tab('b', 'animation'))).toBe('clips')
+    expect(partOfTab(tab('c', 'stateMachine'))).toBe('animator')
+    expect(partOfTab(tab('d', 'animationField'))).toBe('blendSpace')
+    expect(partOfTab(tab('e', 'material'))).toBeNull()
+  })
+
+  it('orders the bar from what the character has to the bones underneath', () => {
+    expect(WORKSPACE_PARTS).toEqual(['overview', 'clips', 'animator', 'blendSpace', 'skeleton'])
   })
 })

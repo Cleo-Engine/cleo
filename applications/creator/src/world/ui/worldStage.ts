@@ -8,9 +8,9 @@
 // just detached: a terrain holds its mask and surface arrays on the GPU.
 
 import {
-  CustomMaterial, defaultBlendRule, Geometry, LandscapeNode, Material, Model, ModelNode, setTerrainSurfaceFrom, SkyAtmosphereNode,
-  SkyLightNode, Terrain, TerrainMaterial, Texture, TextureManager,
-  type CameraNode, type CleoEngine, type DirectionalLight, type LightNode, type Scene, type TerrainMaterialSlot,
+  CustomMaterial, Geometry, LandscapeNode, Material, Model, ModelNode, SkyAtmosphereNode,
+  SkyLightNode, Terrain, Texture, TextureManager,
+  type CameraNode, type CleoEngine, type DirectionalLight, type LightNode, type Scene,
 } from 'cleo';
 import { vec3 } from 'gl-matrix';
 import { ensureWgslTranslator } from '@cleo/app-kit/engine/wgslTranslator';
@@ -21,7 +21,9 @@ import type { SurfaceKind } from '../../surfaces/kinds';
 import { sampleBilinear } from '../features';
 import type { PreviewResult } from '../worldWorker';
 import { PREVIEW_QUALITY, type PreviewQuality, type WorldDoc } from '../worldDoc';
-import type { SurfaceLayer } from '../surfaces/surfaceDoc';
+import { buildLandscapeMaterial, LANDSCAPE_MAP_KEYS, type LandscapeMapKey } from '@cleo/app-kit/landscape/landscapeMaterial';
+import { materialSurfaces, surfaceDesc } from '../surfaces/surfaceMaterial';
+import { publishedRule, seaMetresOf } from '../surfaces/liveRule';
 import type { WaterLook } from '../water/waterLook';
 import { buildWaterMesh } from '../water/waterMesh';
 import { waterNormalMap } from '../water/waterNormals';
@@ -62,6 +64,8 @@ export class WorldStage {
   /** Texture ids per generated kind (kept for the session: the kinds are few and switching back is instant). */
   private kinds = new Map<SurfaceKind, Promise<SurfaceTextures>>();
   private textureIds: string[] = [];
+  /** The user's own surface maps as textures, by the private file name that holds each (see setUserMaps). */
+  private userMaps = new Map<string, { textureId: string; bytes: Uint8Array }>();
   private materialKey = '';
   private lastResult: PreviewResult | null = null;
   private lastDoc: WorldDoc | null = null;
@@ -175,34 +179,52 @@ export class WorldStage {
     return p;
   }
 
+  /**
+   * The user's own surface maps (the asset's private files, by name), for the surfaces that use them. A map no longer
+   * given is dropped; one whose bytes changed is replaced.
+   */
+  setUserMaps(maps: ReadonlyMap<string, Uint8Array>): void {
+    const tm = TextureManager.Instance;
+    for (const [name, held] of this.userMaps) {
+      if (maps.get(name) === held.bytes) continue;
+      tm.removeTexture(held.textureId);
+      this.userMaps.delete(name);
+    }
+    for (const [name, bytes] of maps) {
+      if (this.userMaps.has(name)) continue;
+      const type = /\.jpe?g$/i.test(name) ? 'image/jpeg' : /\.webp$/i.test(name) ? 'image/webp' : 'image/png';
+      const id = tm.addTextureFromBytes(bytes, type, { wrapping: 'repeat', mipMap: true }, `${PREFIX}user_${name}`);
+      if (id) this.userMaps.set(name, { textureId: id, bytes });
+    }
+    this.materialKey = '';
+    if (this.lastResult && this.lastDoc) void this.updateMaterial(this.lastDoc, this.lastResult);
+  }
+
   private async updateMaterial(doc: WorldDoc, result: PreviewResult): Promise<void> {
     const terrain = this.landscape?.terrain;
     if (!terrain) return;
     const gen = ++this.generation;
     const size = result.out.frame.size;
-    const surfaces = doc.surfaces;
-    const enabled = surfaces.map((s, i) => ({ s, i })).filter(({ s, i }) => i === 0 || s.enabled);
-    const key = JSON.stringify([size, enabled.map(({ s }) => [s.id, s.name, s.preview])]);
+    const enabled = materialSurfaces(doc).map(s => ({ s, i: doc.surfaces.indexOf(s) }));
+    const sea = seaMetresOf(doc);
+    const key = JSON.stringify([size, enabled.map(({ s, i }) => [s.id, s.name, s.preview, publishedRule(s, i, sea)])]);
     if (key !== this.materialKey) {
       const textures = await Promise.all(enabled.map(({ s }) => this.texturesFor(s.preview.kind)));
       if (gen !== this.generation || this.disposed || terrain !== this.landscape?.terrain) return;
-      const materials = enabled.map(({ s }, k) => surfaceMaterial(s, textures[k]));
-      const tm = TerrainMaterial.Create('pbr', { baseColor: [1, 1, 1], roughness: 1, metallic: 0 });
-      setTerrainSurfaceFrom(tm, materials[0]);
-      tm.tiling = size / Math.max(0.25, enabled[0].s.preview.tiling);
-      tm.antiTiling = 0.5;
-      tm.slots = enabled.slice(1).map(({ s }, k): TerrainMaterialSlot => ({
-        // The slot id IS the surface id, so a re-assigned material keeps every mask channel.
-        id: s.id, name: s.name, material: materials[k + 1], surfaceMaterialId: null,
-        tiling: size / Math.max(0.25, s.preview.tiling),
-        rule: { ...defaultBlendRule(), heightBlend: s.preview.heightBlend },
-        allowFoliage: false, manual: true, antiTiling: 0.5,
-      }));
+      // Each map from the user's own file where the surface has one, else from its generated kind.
+      const descs = enabled.map(({ s }, k) => {
+        const own = s.preview.maps ?? {};
+        const pick = (m: LandscapeMapKey) => (own[m] && this.userMaps.get(own[m]!)?.textureId) || textures[k][m];
+        return surfaceDesc(s, Object.fromEntries(LANDSCAPE_MAP_KEYS.map(m => [m, pick(m)])), enabled[k].i, sea);
+      });
+      // The builder Studio builds a World's landscape material with (the slot id IS the surface id, so a re-assigned
+      // material keeps every mask channel): what the preview shows is what Studio paints.
+      const tm = buildLandscapeMaterial(size, descs);
       terrain.layerStack.setBase(tm, null);
       this.materialKey = key;
     }
     if (gen !== this.generation) return;
-    // The masks: each surface's alpha plane into its slot's channel.
+    // The masks: each surface's alpha plane into its slot's channel (a live surface has none: its rule places it).
     const { alphas, size: M } = result.surfaces;
     for (const { s, i } of enabled) {
       if (i === 0) continue;
@@ -327,14 +349,6 @@ export class WorldStage {
 }
 
 let heightCounter = 0;
-
-/** A surface's preview material: the generated maps, tinted. Each slot gets its own instance. */
-function surfaceMaterial(s: SurfaceLayer, t: SurfaceTextures): Material {
-  return Material.PBR({
-    baseColor: [...s.preview.tint], metallic: 0, roughness: 1,
-    textures: { baseColorTexture: t.albedo, normalMap: t.normal, roughnessMap: t.orm, metallicMap: t.orm, occlusionMap: t.orm, displacementMap: t.height },
-  });
-}
 
 function writeLook(m: CustomMaterial, look: WaterLook): void {
   const yaw = (look.windDirection * Math.PI) / 180;

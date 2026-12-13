@@ -35,6 +35,13 @@ export type WrapMode = 'clamp' | 'repeat' | 'mirror';
 
 export interface TextureConfig {
     /**
+     * Authoring intent only: whether the image holds COLOUR (sRGB) or DATA (linear: a normal, roughness, metallic,
+     * occlusion, opacity or specular map). Never read here -- the shaders decode a colour map themselves -- but kept
+     * with the texture so Studio's texture settings show it (applications/studio/src/utils/textureAssets.ts). The
+     * importers set it for the maps they wire into data slots.
+     */
+    colorSpace?: 'srgb' | 'linear';
+    /**
      * INVERTED, historically: `false` — the default — means the image IS flipped on upload.
      *
      * It cannot be corrected in place. The value is baked into every material, scene, bundle and

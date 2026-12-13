@@ -21,7 +21,7 @@ Contents:
 3. [Desktop app, Companion, host and MCP server](#3-desktop-app-companion-host-and-mcp-server)
 4. [Every package, by licence](#4-every-package-by-licence)
 5. [Build, test and CI tools](#5-build-test-and-ci-tools): used to build and test; not shipped.
-6. [Example projects](#6-example-projects)
+6. [Example projects and prefabs](#6-example-projects-and-prefabs)
 7. [Services](#7-services)
 8. [Techniques and research](#8-techniques-and-research)
 9. [References](#references)
@@ -42,7 +42,7 @@ The engine (`src/`) ships inside every published game, Studio, Creator and the d
 | [gl-matrix](https://glmatrix.net) | 3.4.4 | MIT | © 2015-2025 Brandon Jones, Colin MacKenzie IV | Vector, matrix and quaternion math |
 | [howler](https://howlerjs.com) | 2.2.4 | MIT | © 2013-2020 James Simpson and GoldFire Studios, Inc. | Audio playback |
 | [jolt-physics](https://github.com/jrouwe/JoltPhysics.js) | 1.1.1 | MIT | © 2022-2024 Jorrit Rouwe | The Jolt physics backend (WebAssembly build of Jolt Physics) |
-| [meshoptimizer](https://github.com/zeux/meshoptimizer) | 1.3.0 | MIT | © 2016-2026 Arseny Kapoulkine | Decoding meshopt-compressed glTF (`EXT_meshopt_compression`) |
+| [meshoptimizer](https://github.com/zeux/meshoptimizer) | 1.3.0 | MIT | © 2016-2026 Arseny Kapoulkine | Decoding meshopt-compressed glTF (`EXT_meshopt_compression`); compressing a published game's meshes (index-sequence and vertex codecs) and decoding them in the player |
 | [sucrase](https://github.com/alangpierce/sucrase) | 3.35.1 | MIT | © 2012-2018 various contributors | Compiling game scripts from TypeScript |
 | [uuid](https://github.com/uuidjs/uuid) | 14.0.2 | MIT | © 2010-2020 Robert Kieffer and other contributors | Node and asset ids |
 | [yuka](https://mugen87.github.io/yuka/) | 0.7.8 | MIT | © 2022 Yuka authors | AI: navigation meshes, fuzzy logic, goals, perception |
@@ -93,13 +93,16 @@ The editors, built with Vite and React. They include the engine of [section 1](#
 |---|---|---|---|---|---|
 | [@svar-ui/react-core](https://svar.dev), [@svar-ui/react-filemanager](https://svar.dev) | 2.6.0 | MIT | © 2025 XB Software Sp. z o.o. | app-kit, Studio | The asset explorer |
 | [@xterm/xterm](https://github.com/xtermjs/xterm.js), [@xterm/addon-fit](https://github.com/xtermjs/xterm.js), [@xterm/addon-webgl](https://github.com/xtermjs/xterm.js) | 6.0.0, 0.11.0, 0.19.0 | MIT | © 2017-2019 The xterm.js authors | Studio | The Claude panel's terminal |
-| [@xyflow/react](https://github.com/xyflow/xyflow) | 12.11.3 | MIT | © 2019-2025 webkid GmbH | Studio, Creator | Node graphs (animator, AI, asset graph, world graph) |
+| [@xyflow/react](https://github.com/xyflow/xyflow) | 12.11.3 | MIT | © 2019-2025 webkid GmbH | Studio, Creator | Node graphs (animator, AI, asset graph, world graph, shader graph) |
+| [@mediapipe/tasks-vision](https://github.com/google-ai-edge/mediapipe), with its face landmarker model (`applications/creator/public/models/face_landmarker.task`) | 0.10.35 | Apache-2.0 (the package and the model) | © The MediaPipe Authors; the model © Google LLC | Creator | Face capture: the face channels read off a reference clip (Motion Creator ▸ Video ▸ Face). Runs on the device; this version sends nothing anywhere |
 | [class-variance-authority](https://github.com/joe-bell/cva) | 0.7.1 | Apache-2.0 | © 2022 Joe Bell | app-kit, Studio | Component styling variants |
 | [clsx](https://github.com/lukeed/clsx) | 2.1.1 | MIT | © Luke Edwards | app-kit, Studio | Class names |
+| [comlink](https://github.com/GoogleChromeLabs/comlink) | 4.4.2 | Apache-2.0 | © 2017 Google Inc. | Studio | Talking to xatlas' worker |
 | [console-feed](https://github.com/samdenty/console-feed) | 3.8.0 | MIT | © Facebook, Inc. and its affiliates (per its licence file); by Sam Denty | app-kit, Studio | The logger panel |
 | [dnd-core](https://github.com/react-dnd/react-dnd), [react-dnd-html5-backend](https://github.com/react-dnd/react-dnd) | 14.0.1, 14.1.0 | MIT | © 2015 Dan Abramov | Studio | Drag and drop |
 | [dockview-react](https://github.com/mathuo/dockview) (with dockview-core) | 7.0.4 | MIT | © mathuo | app-kit, Studio, Creator | The docking layout |
 | [javascript-obfuscator](https://github.com/javascript-obfuscator/javascript-obfuscator) | 4.2.2 | BSD-2-Clause | © Timofey Kachalov | Studio | Obfuscating scripts when publishing |
+| [lip-sync-engine](https://github.com/biolimbo/lip-sync-engine), a WebAssembly build of [Rhubarb Lip Sync](https://github.com/DanielSWolf/rhubarb-lip-sync) with [PocketSphinx](https://github.com/cmusphinx/pocketsphinx) and its English models | 2.0.1 | MIT (the build and Rhubarb Lip Sync); BSD-style (PocketSphinx and its models) | © 2025 lip-sync-engine contributors; © Daniel S. Wolf (Rhubarb Lip Sync); © Carnegie Mellon University (PocketSphinx) | Studio | Lip sync: baking a dialogue line's mouth shapes from its voice |
 | [jszip](https://github.com/Stuk/jszip) | 3.10.1 | MIT (chosen from MIT OR GPL-3.0-or-later) | © 2009-2016 Stuart Knightley, David Duponchel, Franz Buchinger, António Afonso | Studio | Project archives |
 | [marked](https://github.com/markedjs/marked) | 18.2.0 | MIT, plus the Markdown licence | © 2018+ MarkedJS; © 2011-2018 Christopher Jeffrey; Markdown © 2004 John Gruber | app-kit | The docs viewer (Help ▸ Documentation) |
 | [mediabunny](https://github.com/Vanilagy/mediabunny) | 1.65.2 | MPL-2.0 | © Vanilagy | Studio, Creator | Writing MP4 and WAV (Movie render) and reading video (Motion Creator) |
@@ -107,6 +110,7 @@ The editors, built with Vite and React. They include the engine of [section 1](#
 | [react](https://react.dev), [react-dom](https://react.dev) | 18.3.1 | MIT | © Facebook, Inc. and its affiliates | app-kit, Studio, Creator | The UI |
 | [react-arborist](https://github.com/jameskerr/react-arborist) | 3.16.0 | MIT | © James Kerr | Studio | The Scene tree |
 | [tailwind-merge](https://github.com/dcastil/tailwind-merge) | 3.6.0 | MIT | © 2021 Dany Castillo | app-kit, Studio | Class names |
+| [xatlasjs](https://github.com/repalash/xatlas.js), the WebAssembly build of [xatlas](https://github.com/jpcy/xatlas) | 0.2.0 | MIT | © 2018-2020 Jonathan Young (xatlas); by Palash Bansal (the build) | Studio | Lightmap uvs for baked occlusion maps |
 
 mediabunny is used unmodified, as an npm package; its source is available at the link above, as MPL-2.0 asks.
 
@@ -114,6 +118,7 @@ mediabunny is used unmodified, as an npm package; its source is available at the
 
 | What | Where | From | Licence |
 |---|---|---|---|
+| OpenEXR reader (single-part scanline images; NONE, RLE, ZIPS, ZIP and PIZ compression) | `applications/studio/src/utils/hdri/exr.ts` | three.js's `EXRLoader` (`examples/jsm/loaders/EXRLoader.js`), which ports the [OpenEXR](https://github.com/AcademySoftwareFoundation/openexr) library's decompressors (ImfZip, ImfRle, ImfPizCompressor, ImfHuf, ImfWav) | MIT, © three.js authors; BSD-3-Clause, © Contributors to the OpenEXR Project |
 | Advanced Terrain Erosion Filter and Phacelle Noise | `applications/creator/src/world/erosionFilter.ts`, `applications/creator/src/world/shaders/erosionFilterCommon.wgsl` | Rune Skovbo Johansen (Johansen, 2026a), ported to TypeScript and WGSL from Luke Mitchell's C# port ([lpmitchell/AdvancedTerrainErosion](https://github.com/lpmitchell/AdvancedTerrainErosion)) | MPL-2.0, © 2025 Rune Skovbo Johansen. Both files carry the MPL-2.0 notice; their source is in this repository. |
 
 ### Fonts and icons
@@ -171,15 +176,15 @@ each package counted once.
 | MIT | 23 packages, among them the direct dependencies listed above |
 | Apache-2.0 | `@dimforge/rapier3d-compat@0.21.0`, `ts-interface-checker@0.1.13` |
 
-**Studio, Creator and app-kit**: 298 packages in all.
+**Studio, Creator and app-kit**: 302 packages in all.
 
 | Licence | Packages |
 |---|---|
-| MIT | 258 packages, among them the direct dependencies listed above |
+| MIT | 260 packages, among them the direct dependencies listed above |
 | ISC | `d3-color@3.1.0`, `d3-dispatch@3.0.1`, `d3-drag@3.0.0`, `d3-interpolate@3.0.1`, `d3-selection@3.0.0`, `d3-timer@3.0.1`, `d3-transition@3.0.1`, `d3-zoom@3.0.0`, `inherits@2.0.4`, `minimatch@3.1.5`, `picocolors@1.1.1`, `semver@7.8.5`, `yaml@1.10.3` |
 | BSD-2-Clause | `@javascript-obfuscator/escodegen@2.3.1`, `@javascript-obfuscator/estraverse@5.4.0`, `eslint-scope@8.4.0`, `esprima@4.0.1`, `esrecurse@4.3.0`, `estraverse@5.3.0`, `esutils@2.0.3`, `javascript-obfuscator@4.2.2`, `json-schema-typed@8.0.2` |
 | BSD-3-Clause | `charenc@0.0.2`, `crypt@0.0.2`, `d3-ease@3.0.1`, `fast-uri@3.1.5`, `hoist-non-react-statics@3.3.2`, `md5@2.3.0`, `source-map@0.5.7`, `source-map@0.6.1` |
-| Apache-2.0 | `@dimforge/rapier3d-compat@0.21.0`, `class-variance-authority@0.7.1`, `eslint-visitor-keys@4.2.1`, `reflect-metadata@0.2.2`, `ts-interface-checker@0.1.13` |
+| Apache-2.0 | `@dimforge/rapier3d-compat@0.21.0`, `@mediapipe/tasks-vision@0.10.35`, `class-variance-authority@0.7.1`, `comlink@4.4.2`, `eslint-visitor-keys@4.2.1`, `reflect-metadata@0.2.2`, `ts-interface-checker@0.1.13` |
 | (MIT AND Zlib) | `pako@1.0.11` |
 | (MIT OR CC0-1.0) | `type-fest@5.8.0` |
 | (MIT OR GPL-3.0-or-later) | `jszip@3.10.1` |
@@ -238,9 +243,9 @@ each package counted once.
 
 </details>
 
-<details><summary>Studio, Creator and app-kit: the 258 MIT packages</summary>
+<details><summary>Studio, Creator and app-kit: the 259 MIT packages</summary>
 
-`@babel/code-frame@7.29.7`, `@babel/generator@7.29.8`, `@babel/helper-globals@7.29.7`, `@babel/helper-module-imports@7.29.7`, `@babel/helper-string-parser@7.29.7`, `@babel/helper-validator-identifier@7.29.7`, `@babel/parser@7.29.8`, `@babel/runtime@7.29.7`, `@babel/template@7.29.7`, `@babel/traverse@7.29.8`, `@babel/types@7.29.8`, `@emotion/cache@10.0.29`, `@emotion/core@10.3.1`, `@emotion/css@10.0.27`, `@emotion/hash@0.8.0`, `@emotion/is-prop-valid@0.8.8`, `@emotion/memoize@0.7.4`, `@emotion/serialize@0.11.16`, `@emotion/sheet@0.9.4`, `@emotion/styled-base@10.3.0`, `@emotion/styled@10.3.0`, `@emotion/stylis@0.8.5`, `@emotion/unitless@0.7.5`, `@emotion/utils@0.11.3`, `@emotion/weak-memoize@0.2.5`, `@inversifyjs/common@1.3.3`, `@inversifyjs/core@1.3.4`, `@inversifyjs/reflect-metadata-utils@0.2.3`, `@jridgewell/gen-mapping@0.3.13`, `@jridgewell/resolve-uri@3.1.2`, `@jridgewell/sourcemap-codec@1.5.5`, `@jridgewell/trace-mapping@0.3.31`, `@react-dnd/asap@4.0.1`, `@react-dnd/invariant@2.0.0`, `@react-dnd/shallowequal@2.0.0`, `@svar-ui/comments-locales@2.6.0`, `@svar-ui/core-locales@2.6.0`, `@svar-ui/editor-locales@2.6.0`, `@svar-ui/filemanager-data-provider@2.6.0`, `@svar-ui/filemanager-locales@2.6.0`, `@svar-ui/filemanager-store@2.6.0`, `@svar-ui/filter-locales@2.6.0`, `@svar-ui/filter-store@2.6.0`, `@svar-ui/grid-data-provider@2.7.0`, `@svar-ui/grid-locales@2.7.0`, `@svar-ui/grid-store@2.7.0`, `@svar-ui/lib-data-provider@1.7.1`, `@svar-ui/lib-data-provider@1.7.2`, `@svar-ui/lib-dom@0.11.1`, `@svar-ui/lib-dom@0.12.1`, `@svar-ui/lib-dom@0.12.2`, `@svar-ui/lib-dom@0.13.1`, `@svar-ui/lib-react@1.2.2`, `@svar-ui/lib-react@1.3.0`, `@svar-ui/lib-state@1.9.6`, `@svar-ui/lib-state@1.9.7`, `@svar-ui/react-comments@2.6.0`, `@svar-ui/react-core@2.6.0`, `@svar-ui/react-editor@2.6.0`, `@svar-ui/react-filemanager@2.6.0`, `@svar-ui/react-filter@2.6.0`, `@svar-ui/react-grid@2.7.0`, `@svar-ui/react-menu@2.6.0`, `@svar-ui/react-tasklist@2.6.0`, `@svar-ui/react-toolbar@2.6.0`, `@svar-ui/react-uploader@2.6.0`, `@svar-ui/tasklist-locales@2.6.0`, `@svar-ui/uploader-locales@2.5.3`, `@types/d3-color@3.1.3`, `@types/d3-drag@3.0.7`, `@types/d3-interpolate@3.0.4`, `@types/d3-selection@3.0.11`, `@types/d3-transition@3.0.9`, `@types/d3-zoom@3.0.8`, `@types/dom-mediacapture-transform@0.1.12`, `@types/dom-webcodecs@0.1.13`, `@types/minimatch@3.0.5`, `@types/parse-json@4.0.2`, `@types/validator@13.15.10`, `@xterm/addon-fit@0.11.0`, `@xterm/addon-webgl@0.19.0`, `@xterm/xterm@6.0.0`, `@xyflow/react@12.11.3`, `@xyflow/system@0.0.80`, `acorn@8.15.0`, `ajv-formats@3.0.1`, `ajv@8.20.0`, `ansi-styles@4.3.0`, `any-promise@1.3.0`, `array-differ@3.0.0`, `array-union@2.1.0`, `arrify@2.0.1`, `assert@2.1.0`, `atomically@2.1.1`, `available-typed-arrays@1.0.7`, `babel-plugin-emotion@10.2.2`, `babel-plugin-macros@2.8.0`, `babel-plugin-syntax-jsx@6.18.0`, `balanced-match@1.0.2`, `brace-expansion@1.1.18`, `buffer-from@1.1.2`, `call-bind-apply-helpers@1.0.2`, `call-bind@1.0.9`, `call-bound@1.0.4`, `callsites@3.1.0`, `cannon-es@0.20.0`, `chalk@4.1.2`, `chance@1.1.13`, `char-regex@1.0.2`, `class-validator@0.14.3`, `classcat@5.0.5`, `clsx@2.1.1`, `color-convert@2.0.1`, `color-name@1.1.4`, `commander@12.1.0`, `commander@4.1.1`, `concat-map@0.0.1`, `conf@15.0.2`, `console-feed@3.8.0`, `convert-source-map@1.9.0`, `core-util-is@1.0.3`, `cosmiconfig@6.0.0`, `csstype@2.6.21`, `debounce-fn@6.0.0`, `debug@4.4.3`, `deep-is@0.1.4`, `define-data-property@1.1.4`, `define-properties@1.2.1`, `dnd-core@14.0.1`, `dockview-core@7.0.4`, `dockview-react@7.0.4`, `dockview@7.0.4`, `dot-prop@10.2.0`, `dunder-proto@1.0.1`, `emotion-theming@10.3.0`, `env-paths@3.0.0`, `error-ex@1.3.4`, `es-define-property@1.0.1`, `es-errors@1.3.0`, `es-object-atoms@1.1.2`, `escape-string-regexp@1.0.5`, `fast-deep-equal@3.1.3`, `fast-levenshtein@2.0.6`, `fdir@6.5.0`, `find-root@1.1.0`, `for-each@0.3.5`, `function-bind@1.1.2`, `generator-function@2.0.1`, `get-intrinsic@1.3.0`, `get-proto@1.0.1`, `gl-matrix@3.4.4`, `gopd@1.2.0`, `has-flag@4.0.0`, `has-property-descriptors@1.0.2`, `has-symbols@1.1.0`, `has-tostringtag@1.0.2`, `hasown@2.0.4`, `howler@2.2.4`, `immediate@3.0.6`, `import-fresh@3.3.1`, `inversify@6.1.4`, `is-arguments@1.2.0`, `is-arrayish@0.2.1`, `is-buffer@1.1.6`, `is-callable@1.2.7`, `is-core-module@2.16.2`, `is-dom@1.1.0`, `is-generator-function@1.1.2`, `is-nan@1.3.2`, `is-object@1.0.2`, `is-regex@1.2.1`, `is-typed-array@1.1.15`, `is-window@1.0.2`, `isarray@1.0.0`, `jolt-physics@1.1.1`, `js-string-escape@1.0.1`, `js-tokens@4.0.0`, `jsesc@3.1.0`, `json-parse-even-better-errors@2.3.1`, `json-schema-traverse@1.0.0`, `levn@0.3.0`, `libphonenumber-js@1.13.11`, `lie@3.3.0`, `lines-and-columns@1.2.4`, `linkifyjs@2.1.9`, `loose-envify@1.4.0`, `marked@18.2.0`, `math-intrinsics@1.1.0`, `memoize-one@5.2.1`, `meshoptimizer@1.3.0`, `mimic-function@5.0.1`, `mkdirp@3.0.1`, `monaco-editor@0.52.2`, `ms@2.1.3`, `multimatch@5.0.0`, `mz@2.7.0`, `object-assign@4.1.1`, `object-is@1.1.6`, `object-keys@1.1.1`, `object.assign@4.1.7`, `optionator@0.8.3`, `parent-module@1.0.1`, `parse-json@5.2.0`, `path-parse@1.0.7`, `path-type@4.0.0`, `picomatch@4.0.5`, `pirates@4.0.7`, `possible-typed-array-names@1.1.0`, `prelude-ls@1.1.2`, `process-nextick-args@2.0.1`, `process@0.11.10`, `prop-types@15.8.1`, `react-arborist@3.16.0`, `react-dnd-html5-backend@14.1.0`, `react-dnd@14.0.5`, `react-dom@18.3.1`, `react-inline-center@1.0.1`, `react-inspector@5.1.1`, `react-is@16.13.1`, `react-window@1.8.11`, `react@18.3.1`, `readable-stream@2.3.8`, `redux@4.2.1`, `redux@5.0.1`, `require-from-string@2.0.2`, `resolve-from@4.0.0`, `resolve@1.22.12`, `safe-buffer@5.1.2`, `safe-regex-test@1.1.0`, `scheduler@0.23.2`, `set-function-length@1.2.2`, `setimmediate@1.0.5`, `source-map-support@0.5.21`, `string-template@1.0.0`, `string_decoder@1.1.1`, `stringz@2.1.0`, `stubborn-fs@2.0.0`, `stubborn-utils@1.0.2`, `sucrase@3.35.1`, `supports-color@7.2.0`, `supports-preserve-symlinks-flag@1.0.0`, `tagged-tag@1.0.0`, `tailwind-merge@3.6.0`, `thenify-all@1.6.0`, `thenify@3.3.1`, `tinyglobby@0.2.17`, `type-check@0.3.2`, `uint8array-extras@1.5.0`, `use-sync-external-store@1.6.0`, `util-deprecate@1.0.2`, `util@0.12.5`, `uuid@14.0.2`, `validator@13.15.35`, `when-exit@2.1.5`, `which-typed-array@1.1.22`, `word-wrap@1.2.5`, `yuka@0.7.8`, `zustand@4.5.7`
+`@babel/code-frame@7.29.7`, `@babel/generator@7.29.8`, `@babel/helper-globals@7.29.7`, `@babel/helper-module-imports@7.29.7`, `@babel/helper-string-parser@7.29.7`, `@babel/helper-validator-identifier@7.29.7`, `@babel/parser@7.29.8`, `@babel/runtime@7.29.7`, `@babel/template@7.29.7`, `@babel/traverse@7.29.8`, `@babel/types@7.29.8`, `@emotion/cache@10.0.29`, `@emotion/core@10.3.1`, `@emotion/css@10.0.27`, `@emotion/hash@0.8.0`, `@emotion/is-prop-valid@0.8.8`, `@emotion/memoize@0.7.4`, `@emotion/serialize@0.11.16`, `@emotion/sheet@0.9.4`, `@emotion/styled-base@10.3.0`, `@emotion/styled@10.3.0`, `@emotion/stylis@0.8.5`, `@emotion/unitless@0.7.5`, `@emotion/utils@0.11.3`, `@emotion/weak-memoize@0.2.5`, `@inversifyjs/common@1.3.3`, `@inversifyjs/core@1.3.4`, `@inversifyjs/reflect-metadata-utils@0.2.3`, `@jridgewell/gen-mapping@0.3.13`, `@jridgewell/resolve-uri@3.1.2`, `@jridgewell/sourcemap-codec@1.5.5`, `@jridgewell/trace-mapping@0.3.31`, `@react-dnd/asap@4.0.1`, `@react-dnd/invariant@2.0.0`, `@react-dnd/shallowequal@2.0.0`, `@svar-ui/comments-locales@2.6.0`, `@svar-ui/core-locales@2.6.0`, `@svar-ui/editor-locales@2.6.0`, `@svar-ui/filemanager-data-provider@2.6.0`, `@svar-ui/filemanager-locales@2.6.0`, `@svar-ui/filemanager-store@2.6.0`, `@svar-ui/filter-locales@2.6.0`, `@svar-ui/filter-store@2.6.0`, `@svar-ui/grid-data-provider@2.7.0`, `@svar-ui/grid-locales@2.7.0`, `@svar-ui/grid-store@2.7.0`, `@svar-ui/lib-data-provider@1.7.1`, `@svar-ui/lib-data-provider@1.7.2`, `@svar-ui/lib-dom@0.11.1`, `@svar-ui/lib-dom@0.12.1`, `@svar-ui/lib-dom@0.12.2`, `@svar-ui/lib-dom@0.13.1`, `@svar-ui/lib-react@1.2.2`, `@svar-ui/lib-react@1.3.0`, `@svar-ui/lib-state@1.9.6`, `@svar-ui/lib-state@1.9.7`, `@svar-ui/react-comments@2.6.0`, `@svar-ui/react-core@2.6.0`, `@svar-ui/react-editor@2.6.0`, `@svar-ui/react-filemanager@2.6.0`, `@svar-ui/react-filter@2.6.0`, `@svar-ui/react-grid@2.7.0`, `@svar-ui/react-menu@2.6.0`, `@svar-ui/react-tasklist@2.6.0`, `@svar-ui/react-toolbar@2.6.0`, `@svar-ui/react-uploader@2.6.0`, `@svar-ui/tasklist-locales@2.6.0`, `@svar-ui/uploader-locales@2.5.3`, `@types/d3-color@3.1.3`, `@types/d3-drag@3.0.7`, `@types/d3-interpolate@3.0.4`, `@types/d3-selection@3.0.11`, `@types/d3-transition@3.0.9`, `@types/d3-zoom@3.0.8`, `@types/dom-mediacapture-transform@0.1.12`, `@types/dom-webcodecs@0.1.13`, `@types/minimatch@3.0.5`, `@types/parse-json@4.0.2`, `@types/validator@13.15.10`, `@xterm/addon-fit@0.11.0`, `@xterm/addon-webgl@0.19.0`, `@xterm/xterm@6.0.0`, `@xyflow/react@12.11.3`, `@xyflow/system@0.0.80`, `acorn@8.15.0`, `ajv-formats@3.0.1`, `ajv@8.20.0`, `ansi-styles@4.3.0`, `any-promise@1.3.0`, `array-differ@3.0.0`, `array-union@2.1.0`, `arrify@2.0.1`, `assert@2.1.0`, `atomically@2.1.1`, `available-typed-arrays@1.0.7`, `babel-plugin-emotion@10.2.2`, `babel-plugin-macros@2.8.0`, `babel-plugin-syntax-jsx@6.18.0`, `balanced-match@1.0.2`, `brace-expansion@1.1.18`, `buffer-from@1.1.2`, `call-bind-apply-helpers@1.0.2`, `call-bind@1.0.9`, `call-bound@1.0.4`, `callsites@3.1.0`, `cannon-es@0.20.0`, `chalk@4.1.2`, `chance@1.1.13`, `char-regex@1.0.2`, `class-validator@0.14.3`, `classcat@5.0.5`, `clsx@2.1.1`, `color-convert@2.0.1`, `color-name@1.1.4`, `commander@12.1.0`, `commander@4.1.1`, `concat-map@0.0.1`, `conf@15.0.2`, `console-feed@3.8.0`, `convert-source-map@1.9.0`, `core-util-is@1.0.3`, `cosmiconfig@6.0.0`, `csstype@2.6.21`, `debounce-fn@6.0.0`, `debug@4.4.3`, `deep-is@0.1.4`, `define-data-property@1.1.4`, `define-properties@1.2.1`, `dnd-core@14.0.1`, `dockview-core@7.0.4`, `dockview-react@7.0.4`, `dockview@7.0.4`, `dot-prop@10.2.0`, `dunder-proto@1.0.1`, `emotion-theming@10.3.0`, `env-paths@3.0.0`, `error-ex@1.3.4`, `es-define-property@1.0.1`, `es-errors@1.3.0`, `es-object-atoms@1.1.2`, `escape-string-regexp@1.0.5`, `fast-deep-equal@3.1.3`, `fast-levenshtein@2.0.6`, `fdir@6.5.0`, `find-root@1.1.0`, `for-each@0.3.5`, `function-bind@1.1.2`, `generator-function@2.0.1`, `get-intrinsic@1.3.0`, `get-proto@1.0.1`, `gl-matrix@3.4.4`, `gopd@1.2.0`, `has-flag@4.0.0`, `has-property-descriptors@1.0.2`, `has-symbols@1.1.0`, `has-tostringtag@1.0.2`, `hasown@2.0.4`, `howler@2.2.4`, `immediate@3.0.6`, `import-fresh@3.3.1`, `inversify@6.1.4`, `is-arguments@1.2.0`, `is-arrayish@0.2.1`, `is-buffer@1.1.6`, `is-callable@1.2.7`, `is-core-module@2.16.2`, `is-dom@1.1.0`, `is-generator-function@1.1.2`, `is-nan@1.3.2`, `is-object@1.0.2`, `is-regex@1.2.1`, `is-typed-array@1.1.15`, `is-window@1.0.2`, `isarray@1.0.0`, `jolt-physics@1.1.1`, `js-string-escape@1.0.1`, `js-tokens@4.0.0`, `jsesc@3.1.0`, `json-parse-even-better-errors@2.3.1`, `json-schema-traverse@1.0.0`, `levn@0.3.0`, `libphonenumber-js@1.13.11`, `lie@3.3.0`, `lip-sync-engine@2.0.1`, `lines-and-columns@1.2.4`, `linkifyjs@2.1.9`, `loose-envify@1.4.0`, `marked@18.2.0`, `math-intrinsics@1.1.0`, `memoize-one@5.2.1`, `meshoptimizer@1.3.0`, `mimic-function@5.0.1`, `mkdirp@3.0.1`, `monaco-editor@0.52.2`, `ms@2.1.3`, `multimatch@5.0.0`, `mz@2.7.0`, `object-assign@4.1.1`, `object-is@1.1.6`, `object-keys@1.1.1`, `object.assign@4.1.7`, `optionator@0.8.3`, `parent-module@1.0.1`, `parse-json@5.2.0`, `path-parse@1.0.7`, `path-type@4.0.0`, `picomatch@4.0.5`, `pirates@4.0.7`, `possible-typed-array-names@1.1.0`, `prelude-ls@1.1.2`, `process-nextick-args@2.0.1`, `process@0.11.10`, `prop-types@15.8.1`, `react-arborist@3.16.0`, `react-dnd-html5-backend@14.1.0`, `react-dnd@14.0.5`, `react-dom@18.3.1`, `react-inline-center@1.0.1`, `react-inspector@5.1.1`, `react-is@16.13.1`, `react-window@1.8.11`, `react@18.3.1`, `readable-stream@2.3.8`, `redux@4.2.1`, `redux@5.0.1`, `require-from-string@2.0.2`, `resolve-from@4.0.0`, `resolve@1.22.12`, `safe-buffer@5.1.2`, `safe-regex-test@1.1.0`, `scheduler@0.23.2`, `set-function-length@1.2.2`, `setimmediate@1.0.5`, `source-map-support@0.5.21`, `string-template@1.0.0`, `string_decoder@1.1.1`, `stringz@2.1.0`, `stubborn-fs@2.0.0`, `stubborn-utils@1.0.2`, `sucrase@3.35.1`, `supports-color@7.2.0`, `supports-preserve-symlinks-flag@1.0.0`, `tagged-tag@1.0.0`, `tailwind-merge@3.6.0`, `thenify-all@1.6.0`, `thenify@3.3.1`, `tinyglobby@0.2.17`, `type-check@0.3.2`, `uint8array-extras@1.5.0`, `use-sync-external-store@1.6.0`, `util-deprecate@1.0.2`, `util@0.12.5`, `uuid@14.0.2`, `validator@13.15.35`, `when-exit@2.1.5`, `which-typed-array@1.1.22`, `word-wrap@1.2.5`, `xatlasjs@0.2.0`, `yuka@0.7.8`, `zustand@4.5.7`
 
 </details>
 
@@ -296,7 +301,7 @@ Used to build, test and release Cleo; none of them ships, except the CSS Tailwin
 
 ---
 
-## 6. Example projects
+## 6. Example projects and prefabs
 
 ### Valley: Poly Haven models
 
@@ -325,13 +330,30 @@ Downloaded through Studio's Poly Haven source, each with its provenance saved be
 "Dirty car" by 3D Error 404, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), from
 Sketchfab. Scaled to 0.83 of its size and mirrored to left-hand drive for the Sandbox.
 
+### Prefabs: Shooter Core's guns and target
+
+The Rifle, the Pistol and the Target Dummy's board in the Shooter Core prefab (`prefabs/shooter-core`) are models
+from Kenney's [Blaster Kit](https://kenney.nl/assets/blaster-kit) (`blaster-d`, `blaster-a`, `target-large`),
+[CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) (no attribution required; credited here gladly). Each
+prefab also credits them in its `prefab.json`, and a project that installs the prefab lists them in its credits.
+
+### Prefabs: Third Person's mannequin and animations
+
+The mannequin and its animations in the Third Person prefab (`prefabs/third-person`), which Third Person Shooter
+uses too, are from Quaternius's [Universal Animation Library](https://quaternius.com/packs/universalanimationlibrary.html)
+(Standard edition), [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) (no attribution required; credited
+here gladly). Eighteen of its clips are kept: idle, walk, jog, sprint, the jump, crouching, interact, a hit, a death and
+the pistol set.
+
 ---
 
 ## 7. Services
 
 | Service | Used by | Terms |
 |---|---|---|
-| [Poly Haven](https://polyhaven.com) API and CDN (`api.polyhaven.com`, `cdn.polyhaven.com`, `dl.polyhaven.org`) | Studio's asset sources | Assets CC0. Poly Haven asks that its API is credited where what it brings is shown: **Powered by Poly Haven**. Requests name the software making them (`CleoEngine` user agent). |
+| [ambientCG](https://ambientcg.com) API v3 and downloads (`ambientcg.com`, `acg-download.struffelproductions.com`, card images from `acg-media.struffelproductions.com`) | Studio's asset sources (the ambientCG addon, desktop app only: the API and download links send no CORS headers, so the desktop app makes the requests) | Assets CC0 ([license](https://docs.ambientcg.com/license/)). No credit is required; the browser shows the one ambientCG suggests, **Created using resources from ambientCG**. Requests name the software making them (`CleoEngine` user agent), one page at a time. Logo: the sphere symbol of the full-colour logo on ambientCG's [brand page](https://docs.ambientcg.com/brand/), cropped to the symbol and otherwise unaltered (`applications/studio/src/addons/ambientCg/logo.png`), shown only beside ambientCG's name to refer to it, implying no endorsement, as the brand page allows. |
+| [Poly Haven](https://polyhaven.com) API and CDN (`api.polyhaven.com`, `cdn.polyhaven.com`, `dl.polyhaven.org`) | Studio's asset sources | Assets CC0. Poly Haven asks that its API is credited where what it brings is shown: **Powered by Poly Haven**. Requests name the software making them (`CleoEngine` user agent). Logo: the Colored Icon of the [Poly Haven Logo Kit](https://polyhaven.com/logo), unaltered (`applications/studio/src/addons/polyHaven/logo.svg`), shown only beside Poly Haven's name to credit it. The logo is not CC0: attribution use only, its shape and colours unchanged. |
+| [Sketchfab](https://sketchfab.com) Data and Download APIs (`api.sketchfab.com`, `sketchfab.com/settings/password` for the user's own token) | Studio's asset sources (the Sketchfab addon) | [Sketchfab API Agreement](https://sketchfab.com/developers/terms) and [Download API guidelines](https://sketchfab.com/developers/download-api/guidelines): each model's license and author shown, and **Models provided by Sketchfab**. Each model keeps its own license (Publish writes CREDITS.txt). Logo: `sketchfab-logo.svg` from the [Sketchfab press kit](https://sketchfab.com/press), unaltered (`applications/studio/src/addons/sketchfab/logo.svg`), shown only beside Sketchfab's name to credit it, as the press page allows. |
 | [GitHub](https://github.com) Releases and API | Desktop and Companion updates, example data, CI releases | GitHub Terms of Service |
 | [Cloudflare Workers](https://workers.cloudflare.com) | The examples download worker | Cloudflare Terms of Service |
 | [Firebase Hosting](https://firebase.google.com/products/hosting) | studio.cleoengine.com and creator.cleoengine.com | Google / Firebase Terms of Service |
@@ -378,11 +400,36 @@ relative to `src/graphics/shaders/wgsl/`.
   `applications/studio/src/utils/lodTextures.ts`. (Castaño, 2010; Golus, n.d.)
 - **Colour temperature to RGB**. `src/graphics/colorTemperature.ts`. (Helland, 2012)
 
+- **Material extras** (Studio's Extras card, `src/graphics/materialExtras.ts`): Subsurface's per-channel wrapped
+  diffuse and back-light, Clearcoat's second lobe with Kelemen visibility, Anisotropy's GGX and correlated visibility
+  with Filament's bent reflection normal and a Kajiya-Kay strand highlight for the classic models, Iridescence's
+  thin-film Fresnel, Wetness's darkening and gloss, and the deferred pass's anisotropy direction stored in a
+  normal-built basis. `chunks/materialExtras.wgsl`, `chunks/materialExtrasLit.wgsl`, `chunks/materialExtrasLighting.wgsl`,
+  `deferredLighting.wgsl`. (Barré-Brisebois & Bouchard, 2011; Belcour & Barla, 2017; Burley, 2012; Duff et al., 2017;
+  Green, 2004; Guy & Agopian, n.d.; Heitz, 2014; Kajiya & Kay, 1989; Kelemen & Szirmay-Kalos, 2001; Lagarde, 2013a)
+- **Transparency extras and fog on transparents**: Refraction as glTF's transmission model in screen space (the
+  surface's diffuse scaled by its coverage, the rest weighted by 1 - F, Beer-Lambert absorption over the thickness,
+  the dispersion spread of KHR_materials_dispersion); the height fog and the froxel fog baked into one atlas and read
+  per transparent fragment. `chunks/materialExtrasTransparency.wgsl`, `chunks/transparentFog.wgsl`,
+  `transparentFogBuild.wgsl`, `src/graphics/render/transparentFog.ts`. (Hillaire, 2015; The Khronos Group, n.d.;
+  Wronski, 2014)
+- **Import material rules**: glTF 2.0's metal/rough rules (alpha modes, factors that scale their maps) and its
+  transmission, volume, index, specular and unlit extensions read as their specifications define them; spec/gloss
+  converted to metal/rough by the `solveMetallic` method of the spec/gloss extension's conversion example; FBX opacity
+  and OBJ roughness by the conventions of Blender's importers; the MTL keys by the format's description and its PBR
+  extension. Implemented from the published descriptions, no code copied. `src/graphics/utils/importMaterialRules.ts`,
+  `src/graphics/utils/textureBake.ts`, `src/graphics/utils/mtlReader.ts`, `src/graphics/utils/fbxEmbedded.ts`.
+  (Blender Foundation, n.d.; Bourke, n.d.; The Khronos Group, n.d.)
+
 ### Shadows, culling and light assignment
 
 - **Cascaded shadow maps** with the practical split scheme and stable, texel-snapped cascades. `chunks/shadows.wgsl`,
   `src/graphics/shadowMath.ts`. (Valient, 2008; Zhang et al., 2006)
 - **Normal-offset shadow bias**. `chunks/shadows.wgsl`. (Holbert, 2011)
+- **Caustics under refracting solids** (Translucent Shadow): the lit faces drawn from the light with each vertex
+  moved to where its refracted light lands, found against the light's own depth map, as caustics mapping does;
+  each landed triangle brightened by how much it shrank, the ratio of its areas before and after taken from
+  screen-space derivatives. `chunks/translucentShadowCaster.wgsl`. (Shah et al., 2007; Wallace, 2016)
 - **Clustered light assignment** with exponential depth slices. `src/graphics/clusters.ts`. (Olsson et al., 2012)
 - **Frustum planes** from the view-projection matrix. `src/core/frustum.ts`. (Gribb & Hartmann, 2001)
 - **Software occlusion culling** with a conservative depth buffer. `src/graphics/occlusion/occlusionBuffer.ts`.
@@ -571,11 +618,17 @@ Batcher, K. E. (1968). Sorting networks and their applications. In *Proceedings 
 
 Bayer, B. (1973). An optimum method for two-level rendition of continuous-tone pictures. In *IEEE International Conference on Communications* (Vol. 1, pp. 11–15).
 
+Belcour, L., & Barla, P. (2017). A practical extension to microfacet theory for the modeling of varying iridescence. *ACM Transactions on Graphics, 36*(4), Article 65. https://doi.org/10.1145/3072959.3073620
+
 Beyer, H. T. (2015). *Implementation of a method for hydraulic erosion* [Bachelor's thesis, Technische Universität München].
+
+Blender Foundation. (n.d.). *Blender's FBX importer (io_scene_fbx) and Wavefront OBJ importer* [Computer software; conventions only]. https://projects.blender.org/blender/blender
 
 Blinn, J. F. (1977). Models of light reflection for computer synthesized pictures. *ACM SIGGRAPH Computer Graphics, 11*(2), 192–198. https://doi.org/10.1145/965141.563893
 
 Bouguet, J.-Y. (2000). *Pyramidal implementation of the Lucas Kanade feature tracker: Description of the algorithm*. Intel Corporation, Microprocessor Research Labs.
+
+Bourke, P. (n.d.). *MTL material format (Lightwave, OBJ)*. https://paulbourke.net/dataformats/mtl/
 
 Box, G. E. P., & Muller, M. E. (1958). A note on the generation of random normal deviates. *The Annals of Mathematical Statistics, 29*(2), 610–611. https://doi.org/10.1214/aoms/1177706645
 
@@ -661,6 +714,8 @@ Gottschalk, S., Lin, M. C., & Manocha, D. (1996). OBBTree: A hierarchical struct
 
 Green, G. (1838). On the motion of waves in a variable canal of small depth and width. *Transactions of the Cambridge Philosophical Society, 6*, 457–462.
 
+Green, S. (2004). Real-time approximations to subsurface scattering. In R. Fernando (Ed.), *GPU gems: Programming techniques, tips, and tricks for real-time graphics* (Chapter 16). Addison-Wesley.
+
 Greenheck, D. (2026). *EZ-Tree* (Version 1.1.0) [Computer software]. https://github.com/dgreenheck/ez-tree
 
 Gribb, G., & Hartmann, K. (2001). *Fast extraction of viewing frustum planes from the world-view-projection matrix* [Unpublished manuscript].
@@ -723,6 +778,8 @@ Johansen, R. S. (2026a, March 30). *Fast and gorgeous erosion filter*. runevisio
 
 Johansen, R. S. (2026b, January 22). *Phacelle – Cheap directional noise*. runevision. https://blog.runevision.com/2026/01/phacelle-cheap-directional-noise.html
 
+Kajiya, J. T., & Kay, T. L. (1989). Rendering fur with three dimensional textures. *ACM SIGGRAPH Computer Graphics, 23*(3), 271–280. https://doi.org/10.1145/74334.74361
+
 Kalal, Z., Mikolajczyk, K., & Matas, J. (2010). Forward-backward error: Automatic detection of tracking failures. In *2010 20th International Conference on Pattern Recognition* (pp. 2756–2759). IEEE. https://doi.org/10.1109/ICPR.2010.675
 
 Kaplanyan, A. S., Hill, S., Patney, A., & Lefohn, A. (2016). Filtering distributions of normals for shading antialiasing. In U. Assarsson & W. Hunt (Eds.), *Eurographics/ACM SIGGRAPH Symposium on High Performance Graphics* (pp. 151–162). The Eurographics Association. https://doi.org/10.2312/hpg.20161201
@@ -734,6 +791,10 @@ Karis, B. (2014a, August 11). *High-quality temporal supersampling* [Conference 
 Karis, B. (2014b, September 10). *Physically based shading on mobile*. Unreal Engine. https://www.unrealengine.com/en-US/blog/physically-based-shading-on-mobile
 
 Kay, T. L., & Kajiya, J. T. (1986). Ray tracing complex scenes. *ACM SIGGRAPH Computer Graphics, 20*(4), 269–278. https://doi.org/10.1145/15886.15916
+
+Kelemen, C., & Szirmay-Kalos, L. (2001). A microfacet based coupled specular-matte BRDF model with importance sampling. In *Eurographics 2001 Short Presentations*. Eurographics Association.
+
+The Khronos Group. (n.d.). *glTF 2.0, and its KHR_materials_transmission, KHR_materials_volume, KHR_materials_dispersion, KHR_materials_ior, KHR_materials_specular, KHR_materials_unlit and KHR_materials_pbrSpecularGlossiness extensions (with the latter's spec/gloss to metal/rough conversion example)* [Specifications]. GitHub. https://github.com/KhronosGroup/glTF
 
 The Khronos Group. (2024). *Khronos PBR Neutral tone mapper* [Computer software]. GitHub. https://github.com/KhronosGroup/ToneMapping/tree/main/PBR_Neutral
 
@@ -859,6 +920,8 @@ Schüler, C. (2013, January 20). *Followup: Normal mapping without precomputed t
 
 Selle, A., Fedkiw, R., Kim, B., Liu, Y., & Rossignac, J. (2008). An unconditionally stable MacCormack method. *Journal of Scientific Computing, 35*(2–3), 350–371. https://doi.org/10.1007/s10915-007-9166-4
 
+Shah, M. A., Konttinen, J., & Pattanaik, S. (2007). Caustics mapping: An image-space technique for real-time caustics. *IEEE Transactions on Visualization and Computer Graphics, 13*(2), 272–280. https://doi.org/10.1109/TVCG.2007.32
+
 Shoemake, K. (1992). Uniform random rotations. In D. Kirk (Ed.), *Graphics gems III* (pp. 124–132). Academic Press. https://doi.org/10.1016/B978-0-08-050755-2.50036-1
 
 Sigg, C., & Hadwiger, M. (2005). Fast third-order texture filtering. In M. Pharr (Ed.), *GPU gems 2: Programming techniques for high-performance graphics and general-purpose computation* (Chapter 20). Addison-Wesley. https://developer.nvidia.com/gpugems/gpugems2/part-iii-high-quality-rendering/chapter-20-fast-third-order-texture-filtering
@@ -902,6 +965,8 @@ Valient, M. (2011). Practical occlusion culling in Killzone 3. In *ACM SIGGRAPH 
 Vlachos, A. (2010). *Water flow in Portal 2* [Conference session]. Advances in Real-Time Rendering in 3D Graphics and Games, SIGGRAPH 2010, Los Angeles, CA, United States. https://advances.realtimerendering.com/s2010/Vlachos-Waterflow(SIGGRAPH%202010%20Advanced%20RealTime%20Rendering%20Course).pdf
 
 Vogel, H. (1979). A better way to construct the sunflower head. *Mathematical Biosciences, 44*(3–4), 179–189. https://doi.org/10.1016/0025-5564(79)90080-4
+
+Wallace, E. (2016, January 7). *Rendering realtime caustics in WebGL*. Medium. https://medium.com/@evanwallace/rendering-realtime-caustics-in-webgl-2a99a29a0b2c
 
 Walter, B., Marschner, S. R., Li, H., & Torrance, K. E. (2007). Microfacet models for refraction through rough surfaces. In J. Kautz & S. Pattanaik (Eds.), *Rendering Techniques: Eurographics Symposium on Rendering 2007* (pp. 195–206). The Eurographics Association. https://doi.org/10.2312/EGWR/EGSR07/195-206
 
@@ -953,6 +1018,42 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
+```
+
+### three.js and OpenEXR: the OpenEXR reader (`applications/studio/src/utils/hdri/exr.ts`)
+
+The decompressors of Studio's OpenEXR reader follow three.js's `EXRLoader` (`examples/jsm/loaders/EXRLoader.js`), which is under the MIT licence printed above for three.js (© three.js authors). EXRLoader ports them from the OpenEXR library, which is under the BSD 3-Clause licence:
+
+```
+BSD 3-Clause License
+
+Copyright (c) Contributors to the OpenEXR Project.
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are met:
+
+1. Redistributions of source code must retain the above copyright notice, this
+   list of conditions and the following disclaimer.
+
+2. Redistributions in binary form must reproduce the above copyright notice,
+   this list of conditions and the following disclaimer in the documentation
+   and/or other materials provided with the distribution.
+
+3. Neither the name of the copyright holder nor the names of its
+   contributors may be used to endorse or promote products derived from
+   this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
+FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ```
 
 ### afl_ext: ocean waves (`src/physics/water/waves.ts`, `src/graphics/shaders/wgsl/water.wgsl`)

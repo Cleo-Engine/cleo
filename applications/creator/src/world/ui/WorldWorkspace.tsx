@@ -3,11 +3,15 @@ import { ParamForm } from '@cleo/app-kit/params/ParamForm';
 import { Button, Collapsable, Select, Slider } from '@cleo/app-kit/ui';
 import { toast } from '@cleo/app-kit/feedback/toastStore';
 import { useCreatorEngine } from '../../app/CreatorEngine';
+import { stagePointAlong } from '../../app/zoomPick';
+import { ScaleBar } from '@cleo/app-kit/engine/ScaleBar';
+import { scaleReading } from '@cleo/app-kit/engine/scaleBarMath';
+import { viewRectOf } from '@cleo/app-kit/engine/viewRect';
 import { CreatorWorkspace, PanelBody, PanelHeader, StageSection, ViewportOverlay } from '../../app/workspace';
 import { downloadAll, downloadFile } from '../../core/download';
 import type { ExportFile, GenerateContext } from '../../core/generator';
 import { useGeneration } from '../../core/useGeneration';
-import { useCreatorAsset } from '../../core/useCreatorAsset';
+import { useCreatorAsset, type TabStart } from '../../core/useCreatorAsset';
 import { useStageCapture } from '../../core/stageCapture';
 import { writeZip } from '../../core/zip';
 import type { CreatorFile } from '@cleo/app-kit/creatorLibrary';
@@ -27,7 +31,7 @@ import { alphasToWeights, coverage as coverageOf } from '../surfaces/weights';
 import { WATER_LOOKS, type WaterLook } from '../water/waterLook';
 import { exportOnWorker, WorldClient } from '../worldClient';
 import type { PreviewResult } from '../worldWorker';
-import { normaliseWorld, PREVIEW_QUALITY, terrainKey, type PreviewQuality, type WorldDoc } from '../worldDoc';
+import { evaluatedDoc, normaliseWorld, PREVIEW_QUALITY, terrainKey, type PreviewQuality, type WorldDoc } from '../worldDoc';
 import { ExportPanel } from './ExportPanel';
 import { WorldGraphPanel, type NodeBadge } from './graph/WorldGraphPanel';
 import { MapView, type MapHandles } from './MapView';
@@ -36,6 +40,11 @@ import { dab, DEFAULT_BRUSH, readRegion, unionRegion, type Brush, type MaskRegio
 import { useViewportPaint } from './paint/useViewportPaint';
 import { RealtimePreview, type RealtimeState } from './realtimePreview';
 import { SurfaceEditor, SurfacesSection } from './SurfacesPanel';
+import { LayersPanel } from './LayersPanel';
+import { layersOf } from '../graph/layers';
+import { DEFAULT_MACROS, macrosAreIdentity } from '../graph/macros';
+import { materialFiles, materialKey, parseSurfaceMapFileName } from '../surfaces/surfaceMaterial';
+import { seaMetresOf } from '../surfaces/liveRule';
 import { WorldHistory } from './worldHistory';
 import { WorldInspector, type PaintTools } from './WorldInspector';
 import { HAS_CENTER, HAS_POINTS, SETTINGS_SCHEMA } from './worldSchemas';
@@ -61,6 +70,12 @@ const BRUSH_KEY = 'cleo_creator_world_brush_v1';
 
 const PARAMETER_SETTINGS = SETTINGS_SCHEMA.filter(s => s.key !== 'resolution');
 const PRESET_ENTRIES = WORLD_PRESETS.map(p => ({ ...p, description: p.description ?? p.label }));
+
+/** What a new World tab starts from: the world presets (core/useCreatorAsset.tsx tabs). */
+const WORLD_TABS: { starts: TabStart<WorldDoc>[]; noun: string } = {
+  noun: 'world',
+  starts: WORLD_PRESETS.map(p => ({ id: p.id, label: p.label, group: 'Worlds', description: p.description, make: () => normaliseWorld(p.params()) })),
+};
 
 const LAKE_SCHEMA = [
   { key: 'enabled', label: 'Lakes', kind: 'bool' as const, hint: 'Fill the basins the sea does not reach.' },
@@ -97,6 +112,12 @@ interface WorldState {
   /** The brush is on and the selected node has a mask to paint. */
   painting: boolean;
   info: (id: string) => string | undefined;
+  /** The user's own surface maps, by the private file name that holds each. */
+  userMaps: ReadonlyMap<string, Uint8Array>;
+  /** Keep (or, with null bytes, drop) a user map under `name`. */
+  setUserMap: (name: string, bytes: Uint8Array | null) => void;
+  /** Select a node and bring the Graph tab to the front. */
+  showInGraph: (id: string) => void;
 }
 
 const WorldContext = createContext<WorldState | null>(null);
@@ -131,6 +152,9 @@ export function WorldWorkspace() {
   const [doc, setDocState] = useState<WorldDoc>(loadDoc);
   const docRef = useRef(doc);
   const [selectedNode, selectNode] = useState<string | null>(null);
+  const focusPanel = useRef<((id: string) => void) | null>(null);
+  // The scale bar's metres per pixel, at the depth of the terrain in the middle of the view.
+  const scaleRead = useMemo(() => (scene ? scaleReading((origin, direction) => stagePointAlong(scene, origin, direction)) : null), [scene]);
   const [selectedSurface, selectSurface] = useState<string | null>(null);
   const [preview, setPreview] = useState<{ result: PreviewResult; doc: WorldDoc } | null>(null);
   const [mapView, setMapView] = useState<MapLayerView>('surfaces');
@@ -141,8 +165,8 @@ export function WorldWorkspace() {
   const [presetId, setPresetId] = useState<string>(() => { try { return localStorage.getItem(PRESET_KEY) ?? WORLD_PRESETS[0].id; } catch { return WORLD_PRESETS[0].id; } });
   const [, setHistoryTick] = useState(0);
   const [paintVersion, setPaintVersion] = useState(0);
-  const live = useGeneration();
-  const full = useGeneration();
+  const live = useGeneration({ title: 'Updating the preview' });
+  const full = useGeneration({ title: 'Generating the world' });
   const framedFor = useRef('');
   const client = useRef<WorldClient | null>(null);
   const stage = useRef<WorldStage | null>(null);
@@ -224,8 +248,22 @@ export function WorldWorkspace() {
     });
     if (changed) setDoc({ ...d, paint: metas });
   };
+  // The user's own surface maps (Surfaces ▸ Material ▸ My maps): private files of the asset, shown on the preview and
+  // published as files of the landscape material.
+  const [userMaps, setUserMaps] = useState<ReadonlyMap<string, Uint8Array>>(() => new Map());
+  const userMapsRef = useRef(userMaps);
+  userMapsRef.current = userMaps;
+  const setUserMap = (name: string, bytes: Uint8Array | null) => setUserMaps(prev => {
+    const next = new Map(prev);
+    if (bytes) next.set(name, bytes); else next.delete(name);
+    return next;
+  });
+  useEffect(() => { stage.current?.setUserMaps(userMaps); }, [userMaps]);
   const restorePaint = (files: CreatorFile[]) => {
     void (async () => {
+      const maps = new Map<string, Uint8Array>();
+      for (const f of files) if (parseSurfaceMapFileName(f.name)) maps.set(f.name, new Uint8Array(await f.blob.arrayBuffer()));
+      setUserMaps(maps);
       for (const f of files) {
         const parsed = parsePaintFileName(f.name);
         if (!parsed) continue;
@@ -236,7 +274,18 @@ export function WorldWorkspace() {
       setPaintVersion(v => v + 1);
     })();
   };
-  const asset = useCreatorAsset<WorldDoc>('world', doc, d => { setDoc(normaliseWorld(d)); history.current.clear(); setHistoryTick(t => t + 1); selectNode(null); }, restorePaint, capture);
+  const asset = useCreatorAsset<WorldDoc>('world', doc, d => { setDoc(normaliseWorld(d)); selectNode(null); }, restorePaint, capture, { tabs: WORLD_TABS });
+  // Each tab keeps its own undo history while the page is open.
+  const histories = useRef(new Map<string, WorldHistory>());
+  useEffect(() => {
+    const id = asset.active?.id;
+    if (!id) return;
+    let h = histories.current.get(id);
+    if (!h) { h = new WorldHistory(); histories.current.set(id, h); }
+    if (history.current === h) return;
+    history.current = h;
+    setHistoryTick(t => t + 1);
+  }, [asset.active?.id]);
 
   // Masks the document names but whose pixels are not here yet: the Scratch document's come from
   // IndexedDB at once; an asset's from its files (restorePaint), blank if they never come.
@@ -252,13 +301,15 @@ export function WorldWorkspace() {
       syncHashes();
       setPaintVersion(v => v + 1);
     };
-    if (!assetActive) {
-      void loadScratchMasks(missing.map(m => m.id)).then(found => {
-        if (cancelled) return;
-        for (const m of missing) if (found[m.id]?.length === m.resolution ** 2) paint.current[m.id] = found[m.id];
-        blank();
-      });
-    }
+    // Masks painted before projects were tabs (on Scratch) are in IndexedDB: looked for first, whatever the tab.
+    void loadScratchMasks(missing.map(m => m.id)).then(found => {
+      if (cancelled) return;
+      let any = false;
+      for (const m of missing) if (found[m.id]?.length === m.resolution ** 2) { paint.current[m.id] = found[m.id]; any = true; }
+      if (any) { syncHashes(); setPaintVersion(v => v + 1); }
+      // An asset's own masks come with its files (restorePaint): blank-filled only if they never do.
+      if (!assetActive) blank();
+    });
     // Never blank-fill before the store has answered: a preview of blank pixels would be cached under the
     // mask's real hash.
     const t = assetActive ? setTimeout(blank, MASK_WAIT_MS) : undefined;
@@ -291,7 +342,7 @@ export function WorldWorkspace() {
     const prev = lastSeen.current;
     lastSeen.current = doc;
     if (prev === doc || !paintReady) return;
-    const root = editedNode(prev, doc);
+    const root = editedNode(evaluatedDoc(prev), evaluatedDoc(doc));
     if (root) rt.current?.edit(doc, paint.current, root);
   }, [doc, paintReady]);
 
@@ -421,14 +472,36 @@ export function WorldWorkspace() {
     const terrain = gpu ? await generateWorld(d, span(ctx, 0, 0.5), { pipeGpu: pipeErosionGpu, paint: paint.current }) : undefined;
     return exportOnWorker(d, paint.current, name, gpu ? span(ctx, 0.5, 1) : ctx, terrain);
   };
-  /** The painted masks, as the asset stores them. */
-  const maskFiles = async (d: WorldDoc): Promise<ExportFile[]> => Promise.all(d.paint.filter(m => paint.current[m.id]).map(async m => ({
-    name: paintFileName(m.id, m.signed), mime: 'image/png', bytes: await encodeMask(paint.current[m.id], m.resolution, m.signed),
-  })));
+  /** The painted masks, as the asset stores them, and the user's surface maps the document still names. */
+  const maskFiles = async (d: WorldDoc): Promise<ExportFile[]> => {
+    const masks = await Promise.all(d.paint.filter(m => paint.current[m.id]).map(async m => ({
+      name: paintFileName(m.id, m.signed), mime: 'image/png', bytes: await encodeMask(paint.current[m.id], m.resolution, m.signed),
+    })));
+    const named = new Set(d.surfaces.flatMap(s => Object.values(s.preview.maps ?? {})));
+    const maps = [...userMapsRef.current].filter(([name]) => named.has(name))
+      .map(([name, bytes]) => ({ name, mime: /\.jpe?g$/i.test(name) ? 'image/jpeg' : /\.webp$/i.test(name) ? 'image/webp' : 'image/png', bytes }));
+    return [...masks, ...maps];
+  };
+  /** The landscape material's files, made again only when the surfaces' looks or their maps change. */
+  const publishedMaterial = useRef<{ key: string; files: ExportFile[] } | null>(null);
+  // A serial per map's bytes, so a map replaced under the same file name still changes the key.
+  const mapSerials = useRef({ next: 0, of: new WeakMap<Uint8Array, number>() });
+  const serialOf = (bytes: Uint8Array) => {
+    const s = mapSerials.current;
+    let n = s.of.get(bytes);
+    if (n === undefined) { n = ++s.next; s.of.set(bytes, n); }
+    return n;
+  };
+  const withMaterial = async (d: WorldDoc, terrainFiles: ExportFile[]): Promise<ExportFile[]> => {
+    const key = `${materialKey(d)}|${[...userMapsRef.current].map(([name, bytes]) => `${name}:${serialOf(bytes)}`).join(',')}`;
+    if (publishedMaterial.current?.key !== key)
+      publishedMaterial.current = { key, files: await materialFiles(d, userMapsRef.current) };
+    return [...terrainFiles, ...publishedMaterial.current.files];
+  };
 
   const generateAndExport = async () => {
     const name = asset.name;
-    const res = await full.run(ctx => buildFiles(doc, name, ctx));
+    const res = await full.run(ctx => buildFiles(doc, name, ctx), { title: `Generating ${doc.settings.resolution}² and exporting` });
     if (!res) return;
     if (doc.output.zip) {
       const bytes = await writeZip(res.files.map(f => ({ name: f.name, bytes: f.bytes })));
@@ -450,20 +523,24 @@ export function WorldWorkspace() {
     const hash = worldExportHash(from);
     const t = setTimeout(async () => {
       const privateFiles = await maskFiles(from);
+      // A draft (no Studio project has it) keeps its document and masks only: the world is generated at full
+      // resolution once it is saved as an asset.
+      if (!asset.shared) { asset.publish({ from, files: [], privateFiles }); return; }
+      // A look edit (a surface's material) publishes at once with the terrain it has: no terrain is generated.
       if (published.current?.asset === id && published.current.hash === hash) {
         publishedFrom.current = from;
-        asset.publish({ from, files: published.current.files, privateFiles });
+        asset.publish({ from, files: await withMaterial(from, published.current.files), privateFiles });
         return;
       }
-      const res = await full.run(ctx => buildFiles(from, 'world', ctx));
+      const res = await full.run(ctx => buildFiles(from, 'world', ctx), { title: 'Saving the world to the library' });
       if (!res) return;
       published.current = { asset: id, hash, files: res.files };
       publishedFrom.current = from;
-      asset.publish({ from, files: res.files, privateFiles });
-    }, published.current?.asset === id && published.current.hash === hash ? 0 : WORLD_PUBLISH_IDLE_MS);
+      asset.publish({ from, files: await withMaterial(from, res.files), privateFiles });
+    }, !asset.shared || (published.current?.asset === id && published.current.hash === hash) ? (asset.shared ? 0 : 400) : WORLD_PUBLISH_IDLE_MS);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [doc, asset.active?.id, paintReady]);
+  }, [doc, asset.active?.id, asset.shared, paintReady, userMaps]);
 
   // Each surface's share of the map, from the preview (what the Surfaces list captions).
   const coverage = useMemo(() => {
@@ -506,16 +583,16 @@ export function WorldWorkspace() {
 
   const value: WorldState = {
     doc, commit, selectedNode, selectNode, selectedSurface, selectSurface, preview: preview?.result ?? null, coverage,
-    mapView, setMapView, presetId, applyPreset, badges, paintTools, onStroke, painting, info,
+    mapView, setMapView, presetId, applyPreset, badges, paintTools, onStroke, painting, info, userMaps, setUserMap,
+    showInGraph: (id: string) => { selectNode(id); focusPanel.current?.('graph'); },
   };
-  const status = full.status.running ? full.status : live.status;
   const filters = doc.graph.nodes.filter(n => n.type === 'erosionFilter' && n.enabled && reach.has(n.id)).length;
   const enabledSurfaces = doc.surfaces.filter((s, i) => i === 0 || s.enabled).length;
   const lakes = preview?.result.fields.water.lakes.length ?? 0;
   const parity = typeof location !== 'undefined' && new URLSearchParams(location.search).has('worldParity');
 
   const setWater = (patch: Partial<WaterLook>) => setDoc({ ...doc, preview: { ...doc.preview, water: { ...doc.preview.water, ...patch } } });
-  const overlay = (
+  const overlay = (<>
     <ViewportOverlay
       readout={preview && <>
         {realtime.active ? `Live (${realtime.backend === 'gpu' ? 'GPU' : 'CPU'}, ${realtime.ms.toFixed(0)} ms)` : `Preview ${preview.result.out.frame.resolution}²`}
@@ -552,7 +629,12 @@ export function WorldWorkspace() {
         </>),
       }}
       onFrame={frame} frameTitle='Frame the world (F)' />
-  );
+    {/* How long a length on screen is, at the depth the view is centred on: the world's scale at a glance. */}
+    {scaleRead && <ScaleBar metresPerPixel={() => {
+      const rect = viewRectOf(instance, viewportRef.current);
+      return rect ? scaleRead(camera, rect.height) : null;
+    }} />}
+  </>);
 
   const runParity = async () => {
     if (!selectedNode || !rt.current) { toast.error('Select a node to check'); return; }
@@ -568,7 +650,8 @@ export function WorldWorkspace() {
     <WorldContext.Provider value={value}>
       <CreatorWorkspace
         id='world' page='creator/world'
-        layoutVersion={1}
+        layoutVersion={2}
+        focusPanelRef={focusPanel}
         bottomHeight={380}
         assetState={asset}
         undo={undo}
@@ -581,6 +664,7 @@ export function WorldWorkspace() {
         primaryAction={{ label: `Generate ${doc.settings.resolution}² & export`, disabled: full.status.running, onClick: generateAndExport,
                          title: 'Generate at the export resolution, then download the heightmap, the surface maps, the masks and the manifest' }}
         right={[
+          { id: 'layers', title: 'Layers', render: () => <LayersTab /> },
           { id: 'node', title: 'Node', render: () => <NodePanel /> },
           { id: 'worldSettings', title: 'World', render: () => <SettingsPanel /> },
           { id: 'surfaces', title: 'Surfaces', render: () => <SurfacesTab /> },
@@ -596,8 +680,7 @@ export function WorldWorkspace() {
         hotkeys={{
           '[': () => setBrush({ ...brush, radius: Math.max(2, Math.round(brush.radius / 1.25)) }),
           ']': () => setBrush({ ...brush, radius: Math.min(2000, Math.round(brush.radius * 1.25)) }),
-        }}
-        generation={{ status, onCancel: () => { full.cancel(); live.cancel(); } }} />
+        }} />
     </WorldContext.Provider>
   );
 }
@@ -609,6 +692,36 @@ function GraphTab() {
   const onChange = (graph: WorldGraph, label: string) => commit({ ...doc, graph }, label);
   return <WorldGraphPanel graph={doc.graph} selected={selectedNode} onSelect={selectNode} onChange={onChange}
                           thumbs={preview?.thumbs ?? {}} badges={badges} />;
+}
+
+function LayersTab() {
+  const { doc, commit, selectedNode, selectNode, paintTools, info, showInGraph } = useWorld();
+  const macros = doc.macros ?? DEFAULT_MACROS;
+  // A blend's own settings are its blend, opacity and mask (the Layer section); what it blends in is its content.
+  const layer = layersOf(doc.graph).layers.find(l => l.node === selectedNode);
+  const inspected = layer?.role === 'blend' && layer.content ? layer.content : selectedNode;
+  const node = doc.graph.nodes.find(n => n.id === inspected) ?? null;
+  const setNode = (patch: Partial<GraphNode>, label: string, key?: string) => {
+    if (!node) return;
+    commit({ ...doc, graph: { ...doc.graph, nodes: doc.graph.nodes.map(n => (n.id === node.id ? { ...n, ...patch } : n)) } }, label, key);
+  };
+  return (
+    <PanelBody>
+      <LayersPanel graph={doc.graph} selected={selectedNode} onSelect={selectNode} onShowInGraph={showInGraph}
+                   onChange={(graph, label, key) => commit({ ...doc, graph }, label, key)}
+                   macros={macros}
+                   onMacros={(m, key) => {
+                     const { macros: _old, ...rest } = doc;
+                     commit(macrosAreIdentity(m) ? rest : { ...rest, macros: m }, 'World shape', key);
+                   }}
+                   inspector={node && (
+                     <WorldInspector node={node} paint={paintTools} info={info(node.id)}
+                                     onRename={name => setNode({ name }, 'Rename layer', `${node.id}:name`)}
+                                     onParams={(patch, coalesce) => setNode({ params: { ...node.params, ...patch } }, `Edit ${node.name}`,
+                                                                            coalesce ? `${node.id}:${Object.keys(patch).join(',')}` : undefined)} />
+                   )} />
+    </PanelBody>
+  );
 }
 
 function NodePanel() {
@@ -649,7 +762,7 @@ function SettingsPanel() {
 }
 
 function SurfacesTab() {
-  const { doc, commit, selectedSurface, selectSurface, coverage, preview } = useWorld();
+  const { doc, commit, selectedSurface, selectSurface, coverage, preview, userMaps, setUserMap } = useWorld();
   const index = doc.surfaces.findIndex(s => s.id === selectedSurface);
   const surface = index >= 0 ? doc.surfaces[index] : null;
   return (
@@ -658,6 +771,7 @@ function SurfacesTab() {
                        selected={selectedSurface} select={selectSurface} coverage={coverage} />
       {surface && (
         <SurfaceEditor surface={surface} index={index} surfaces={doc.surfaces} fields={preview?.fields ?? null} alphas={preview?.surfaces ?? null}
+                       userMaps={userMaps} setUserMap={setUserMap} seaMetres={seaMetresOf(doc)}
                        onChange={patch => commit({ ...doc, surfaces: doc.surfaces.map(s => (s.id === surface.id ? { ...s, ...patch } : s)) }, `Edit ${surface.name}`, `surface:${surface.id}:${Object.keys(patch).join(',')}`)} />
       )}
     </PanelBody>

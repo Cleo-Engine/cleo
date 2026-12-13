@@ -1,5 +1,4 @@
-// BONE MASK assets: which bones a controller layer or action slot affects, and how strongly — Unity's
-// Avatar Mask, Unreal's per-bone layered blend.
+// BONE MASK assets: which bones a controller layer or action slot affects, and how strongly.
 //
 // A mask is a SUBSET OF A SKELETON, so it names its rig and stores weights by bone NAME, like a socket
 // or a retarget correction: a name backfill or a re-export cannot repoint it. Being an asset rather than

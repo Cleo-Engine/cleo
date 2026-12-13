@@ -2,8 +2,8 @@ import { quatFromToTuple, quatMultiplyTuple, quatRotateTuple } from '../../core/
 import type { ReactionContext } from './behaviours';
 import type { Limb } from './reactionBody';
 
-// The steps a body takes to stay on its feet when it is shoved (the Stagger behaviour): Euphoria's balancer in
-// short, quick steps. Its legs are the physics' while it does (dynamic, on their muscles); each step is aimed where
+// The steps a body takes to stay on its feet when it is shoved (the Stagger behaviour): a balancer in short, quick
+// steps. Its legs are the physics' while it does (dynamic, on their muscles); each step is aimed where
 // the body will be a moment ahead, no longer and no wider than a stumbling step, the legs tiring step by step, and
 // it gives up and falls when it cannot catch itself. Nothing here refers to where the animation has the character in
 // the world: the character's capsule follows the body (CharacterNode.followBody), never the other way round.
@@ -12,8 +12,8 @@ import type { Limb } from './reactionBody';
 // and ankle to the body above them, not to the shin and the foot), its foot gripping (RagdollProfile.footFriction),
 // and the foot it steps with is the one whose step best catches the body (a foot may cross over the other a little to
 // catch a push to the side). The upper body holds the pose it had when it was shoved rather than whatever the
-// locomotion under it does (a walk swinging its arms as the capsule follows the body). A helping hand (Euphoria's
-// StayUpright and its resistAcc) keeps the trunk upright, the hips up and the body slowing over its feet while a foot
+// locomotion under it does (a walk swinging its arms as the capsule follows the body). A helping hand keeps the trunk
+// upright, the hips up and the body slowing over its feet while a foot
 // is down, less as the legs tire.
 
 export type BalanceOutcome = 'falling' | 'recovered' | null;
@@ -25,7 +25,7 @@ export type GiveUp = 'steps' | 'capture' | 'height' | 'tilt' | 'air' | 'time' | 
 const smooth = (v: number) => { const t = v < 0 ? 0 : v > 1 ? 1 : v; return t * t * (3 - 2 * t); };
 /** How far outside its feet the capture point may be (m) and the body still count as caught: no step for that. */
 const CAUGHT = 0.08;
-/** Feet farther apart than the hips' width by this much (m) are brought back under it (Euphoria's legsApartRestep). */
+/** Feet farther apart than the hips' width by this much (m) are brought back under it. */
 const LEGS_APART_RESTEP = 0.2;
 const other = (s: Side): Side => (s === 'L' ? 'R' : 'L');
 
@@ -154,7 +154,7 @@ export class Balancer {
             }
         }
 
-        // ---- a helping hand (Euphoria's StayUpright and its resistAcc "cheat"): the trunk kept from toppling, the hips
+        // ---- a helping hand (an assist, not a muscle): the trunk kept from toppling, the hips
         // from sinking, the body slowed and drawn back over its feet while they are on the ground. Pushes on the
         // trunk's parts, by their mass, sized to the body; weakening as the legs tire, none once it gives up. Pushes,
         // never a velocity: with the physics worker the pose read here is a step or two old.

@@ -13,6 +13,12 @@ import type { TilesetAsset } from './tilesets'
 import type { AiBrainAsset } from './aiBrains'
 import type { ParticleSystemAsset } from './particleSystems'
 import type { SequenceAsset } from './sequenceAssets'
+import type { SurfaceAsset } from './surfaces'
+import type { FaceAsset } from './faces'
+import type { MusicAsset } from './musicAssets'
+import type { DialogueAsset } from './dialogueAssets'
+import type { LandscapeGeometryAsset } from './landscapeGeometry'
+import type { SpriteAnimAsset } from './spriteAnimAssets'
 import type { AnimControllerAsset } from './animationControllers'
 import type { BoneMaskAsset } from './boneMasks'
 import type { PoseAsset } from './poseAssets'
@@ -70,6 +76,17 @@ export interface BundleLibraries {
   particleSystems?: ParticleSystemAsset[]
   /** Optional, so a bundle written before sequence assets existed still reads. */
   sequences?: SequenceAsset[]
+  /** Optional, so a bundle written before sound surfaces existed still reads. */
+  surfaces?: SurfaceAsset[]
+  /** Optional, so a bundle written before faces were assets still reads. */
+  faces?: FaceAsset[]
+  /** Optional, so a bundle written before music assets existed still reads. */
+  musicAssets?: MusicAsset[]
+  /** Optional, so a bundle written before dialogue assets existed still reads. */
+  dialogueAssets?: DialogueAsset[]
+  /** Optional, so a bundle written before Landscape Geometry existed still reads. */
+  landscapeGeometries?: LandscapeGeometryAsset[]
+  spriteAnimAssets?: SpriteAnimAsset[]
   /** Optional, so a bundle written before controllers, bone masks and pose assets existed still reads. */
   animControllers?: AnimControllerAsset[]
   boneMasks?: BoneMaskAsset[]
@@ -107,6 +124,8 @@ export interface BundleLibraries {
    * Same rule as `inputMap`: written only when they differ, so a default project exports as before.
    */
   projectSettings?: unknown | null
+  /** The project's mixer and audio options (ProjectSettings/audio.json), or null/absent for the defaults. Same rule. */
+  audioSettings?: unknown | null
 }
 
 /** One texture payload as it crosses the worker boundary and lives inside the zip (bytes, not base64). */
@@ -164,13 +183,13 @@ export interface BundleTextureIndexRow {
   file: string
 }
 
-/** The five float vertex attributes, in the order Model.serialize emits them. */
-export const GEOMETRY_ATTRS = ['positions', 'normals', 'tangents', 'bitangents', 'texCoords'] as const
+/** The float vertex attributes, in the order Model.serialize emits them (the lightmap uv set last, when a mesh has one). */
+export const GEOMETRY_ATTRS = ['positions', 'normals', 'tangents', 'bitangents', 'texCoords', 'lightmapUVs'] as const
 export type GeometryAttr = typeof GEOMETRY_ATTRS[number]
 
 /** Components per element, so a nested `[[x,y,z], …]` attribute can be flattened and rebuilt. */
 export const ATTR_STRIDE: Record<GeometryAttr, number> = {
-  positions: 3, normals: 3, tangents: 3, bitangents: 3, texCoords: 2,
+  positions: 3, normals: 3, tangents: 3, bitangents: 3, texCoords: 2, lightmapUVs: 2,
 }
 
 export interface BundleGeometry extends Partial<Record<GeometryAttr, ChunkRef & { f64?: 1 }>> {

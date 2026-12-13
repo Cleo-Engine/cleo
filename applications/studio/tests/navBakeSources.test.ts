@@ -1,5 +1,7 @@
-import { describe, it, expect } from 'vitest'
-import { ColliderNode, NavMeshNode, Node, bakeNavMesh } from 'cleo'
+import { describe, it, expect, beforeAll } from 'vitest'
+import { mat4, quat } from 'gl-matrix'
+import { ColliderNode, InstancedModelNode, NavMeshNode, Node, WebGL2Device, bakeNavMesh, setDevice, setGLContext } from 'cleo'
+import type { NavObstacle } from 'cleo'
 import { gatherNavSoup } from '../src/utils/navBakeSources'
 
 // The gatherer is where the scene's Collider nodes meet the engine's baker, and the transform convention
@@ -280,5 +282,92 @@ describe('gatherNavSoup obstacles', () => {
       gate.setVariable('navObstacle', false, 'boolean')
       n.addChild(gate)
     }, box(1, 3, 1)).obstacles).toHaveLength(1)
+  })
+})
+
+// An Instanced Model with a collision shape carves the floor round each instance, posed as its physics bodies
+// are (its foliage layer's world records), turned by each instance's heading and standing upright.
+describe('gatherNavSoup obstacles from Instanced Models', () => {
+  // The node's foliage layer builds Meshes, which allocate GPU objects: a no-op device, as foliageRuleEdits.test.ts.
+  beforeAll(() => {
+    let n = 0
+    const constants: Record<string, number> = {
+      UNSIGNED_SHORT: 0x1403, UNSIGNED_INT: 0x1405, ARRAY_BUFFER: 0x8892,
+      ELEMENT_ARRAY_BUFFER: 0x8893, STATIC_DRAW: 0x88e4, FLOAT: 0x1406, TRIANGLES: 0x0004,
+    }
+    const objects = new Set(['createVertexArray', 'createBuffer', 'createTexture'])
+    const gl = new Proxy({}, {
+      get: (_t, key: string) => (key in constants ? constants[key]
+        : objects.has(key) ? () => ({ id: ++n })
+        : () => undefined),
+    })
+    setGLContext(gl as any)
+    setDevice(new WebGL2Device(gl as unknown as WebGL2RenderingContext))
+  })
+
+  const prototype = () => ({
+    kind: 'mesh' as const, name: 'Crate',
+    models: [{
+      geometry: {
+        positions: [-0.5, 0, -0.5, 0.5, 0, -0.5, 0.5, 1, 0.5], normals: [0, 0, 1, 0, 0, 1, 0, 0, 1],
+        texCoords: [0, 0, 1, 0, 1, 1], indices: [0, 1, 2],
+      },
+      material: { type: 'pbr' },
+    }],
+  })
+  const yaw90 = quat.setAxisAngle(quat.create(), [0, 1, 0], Math.PI / 2)
+
+  /** A root holding one Instanced Model at (0, 0, 5) with a 2 x 1 x 0.5 box collider (half-widths 1 and 0.25). */
+  function crates(configure: (node: InstancedModelNode) => void) {
+    const root = new Node('root')
+    const node = new InstancedModelNode('Crates')
+    node.setPrototype(prototype())
+    node.collision = { shape: 'box', width: 1, depth: 0.25, height: 1 }
+    node.setPosition([0, 0, 5])
+    root.addChild(node)
+    configure(node)
+    root.updateTransforms()
+    return root
+  }
+
+  const round = (v: number[]) => v.map(x => Math.round(x * 1000) / 1000)
+  const bounds = (o: NavObstacle) => ({ min: round(o.min), max: round(o.max) })
+
+  it('carves round every instance, where the node puts it, at its scale and heading', () => {
+    const root = crates(n => {
+      n.addInstance([2, 0, 0])
+      n.addInstance([-2, 0, 0], yaw90, 2)
+    })
+    const { obstacles } = gatherNavSoup(root, { includeTerrain: false })
+    expect(obstacles).toHaveLength(2)
+    expect(bounds(obstacles[0])).toEqual({ min: [1, 0, 4.75], max: [3, 1, 5.25] })
+    // Twice the size, and turned a quarter: its long side now runs along z.
+    expect(bounds(obstacles[1])).toEqual({ min: [-2.5, 0, 3], max: [-1.5, 2, 7] })
+  })
+
+  it('takes an instance\'s heading and leaves its tilt out, as for a terrain\'s plants', () => {
+    const tilted = quat.multiply(quat.create(), yaw90, quat.setAxisAngle(quat.create(), [1, 0, 0], Math.PI / 6))
+    const upright = gatherNavSoup(crates(n => n.addInstance([0, 0, 0], yaw90)), { includeTerrain: false }).obstacles
+    const leaning = gatherNavSoup(crates(n => n.addInstance([0, 0, 0], tilted)), { includeTerrain: false }).obstacles
+    expect(bounds(leaning[0])).toEqual(bounds(upright[0]))
+  })
+
+  it('keeps only the instances inside the bake volume', () => {
+    const root = crates(n => {
+      n.addInstance([2, 0, 0])
+      n.addInstance([-2, 0, 0])
+    })
+    // World -> unit cube of a 2 m box round the first instance.
+    const volume = mat4.invert(mat4.create(), mat4.fromRotationTranslationScale(mat4.create(), quat.create(), [2, 0.5, 5], [2, 2, 2]))
+    const { obstacles } = gatherNavSoup(root, { includeTerrain: false, volume })
+    expect(obstacles).toHaveLength(1)
+    expect(bounds(obstacles[0]).min[0]).toBe(1)
+  })
+
+  it('carves nothing without a collision shape, without instances, or flagged navObstacle = false', () => {
+    const gather = (root: Node) => gatherNavSoup(root, { includeTerrain: false }).obstacles
+    expect(gather(crates(n => { n.addInstance([0, 0, 0]); n.collision = null }))).toHaveLength(0)
+    expect(gather(crates(() => {}))).toHaveLength(0)
+    expect(gather(crates(n => { n.addInstance([0, 0, 0]); n.setVariable('navObstacle', false, 'boolean') }))).toHaveLength(0)
   })
 })

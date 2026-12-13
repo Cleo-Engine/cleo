@@ -9,8 +9,8 @@ import { buildMaterialAsset, type MaterialAsset } from '../../utils/materials'
 import type { ModelAsset } from '../../utils/models'
 import { renderMaterialAssetThumbnail, renderModelAssetThumbnail } from '../../utils/modelThumbnails'
 import { awaitTextureImage, awaitTexturesReady } from '../../utils/textureReady'
-import { normalizeFolder, placeAssetsIn } from '../../utils/vfsPlacements'
-import { defaultIngestFolder } from './ingestFolders'
+import { normalizeFolder, placeAssetsIn, uniqueChildFolder } from '../../utils/vfsPlacements'
+import { defaultIngestFolder, folderSegment } from './ingestFolders'
 import { convertHdriToCube } from '../../workers/importClient'
 import { assetSourceById } from './registry'
 import { findSourceAssets, type SourceLibraries } from './provenance'
@@ -19,14 +19,17 @@ import { facePng } from './skyFaces'
 import { missingFor, missingSourceTextures } from './repair'
 import { restoreSourceTextures, textureHasBytes } from './useSourceRepair'
 import { materialFromMaps, type MaterialMapIds } from './materialFromMaps'
+import { withSourceCredentials } from './sourceAccounts'
 import type { SourceDragPayload } from './dragPayload'
 import type { AssetProvenance, MaterialMapSlot, SourceAssetKind } from './types'
+import { usePrefabIngest, type PrefabIngestResult } from '../prefabs/usePrefabIngest'
 
 // Getting a source asset into the project: what a drop on the viewport or the Assets explorer, and the browser's
 // Add button, all run. It reuses what the project already holds of it (matched by provenance), and otherwise
-// downloads it with a progress card that can cancel, then imports it:
-//  - a model through the model import wizard (importModelFiles: the review modal opens, normalize off, since a
-//    source's models are in metres);
+// downloads it with a progress card that can cancel (first asking the user to sign in, for a source whose downloads
+// need an account: sourceAccounts.ts), then imports it:
+//  - a model through the model import wizard (importModelFiles: the review modal opens, normalize off where the
+//    source's models are in metres, on where they come at any scale: SourceDownload.normalizeSize);
 //  - a material as a PBR material asset over its maps (materialFromMaps);
 //  - an HDRI cut into six sky faces, kept as textures (utils/hdri, in the import worker).
 // Everything it makes carries the download's provenance and lands in one folder: the one asked for, or
@@ -36,13 +39,14 @@ export type IngestResult =
   | { kind: 'model'; models: ModelAsset[]; materials: MaterialAsset[]; reused: boolean }
   | { kind: 'material'; material: MaterialAsset; reused: boolean }
   | { kind: 'hdri'; name: string; faces: CubemapFaces; faceTextureIds: string[]; reused: boolean }
+  | PrefabIngestResult
 
 export interface IngestOptions {
   /** The explorer folder it lands in. Default `/<Source>/<Kind>/<Name>`. */
   folder?: string
 }
 
-const KIND_NOUN: Record<SourceAssetKind, string> = { model: 'model', material: 'material', hdri: 'sky' }
+const KIND_NOUN: Record<SourceAssetKind, string> = { model: 'model', material: 'material', hdri: 'sky', prefab: 'prefab' }
 
 const isAbort = (e: unknown) => (e as Error)?.name === 'AbortError'
 
@@ -67,9 +71,11 @@ export function useSourceIngest(): (payload: SourceDragPayload, options?: Ingest
   libsRef.current = { models, materials, textures }
   const callsRef = useRef({ instance, eventEmitter, importModelFiles, addMaterial, updateMaterial, updateModel })
   callsRef.current = { instance, eventEmitter, importModelFiles, addMaterial, updateMaterial, updateModel }
+  // A prefab is not imported as art is: it installs (features/prefabs), with the kits it builds on.
+  const ingestPrefab = usePrefabIngest()
 
   return useCallback(async (payload: SourceDragPayload, options: IngestOptions = {}) => {
-    const key = `${payload.sourceId}:${payload.kind}:${payload.itemId}:${payload.variant}`
+    const key = `${payload.sourceId}:${payload.kind}:${payload.itemId}:${payload.variant}:${payload.entry ?? ''}`
     const running = inFlight.get(key)
     if (running) return running
     const run = ingest(payload, options)
@@ -83,6 +89,7 @@ export function useSourceIngest(): (payload: SourceDragPayload, options?: Ingest
       toast.warning(`"${payload.name}" comes from an asset source that is not on in this project (Project ▸ Addons).`)
       return null
     }
+    if (payload.kind === 'prefab') return ingestPrefab(source, payload)
     const reuse = await reused(payload)
     if (reuse) return reuse
 
@@ -100,7 +107,8 @@ export function useSourceIngest(): (payload: SourceDragPayload, options?: Ingest
     const mb = (n: number) => `${(n / 1048576).toFixed(n >= 10485760 ? 0 : 1)} MB`
     try {
       const details = await source.details(payload.kind, payload.itemId, abort.signal)
-      const download = await source.download(
+      // A source whose downloads need the user's account asks for the sign-in here, when there is none yet.
+      const download = await withSourceCredentials(source, credentials => source.download(
         { kind: payload.kind, itemId: payload.itemId, variant: payload.variant },
         (loaded, total) => task.setStep(0, {
           status: 'running',
@@ -108,8 +116,10 @@ export function useSourceIngest(): (payload: SourceDragPayload, options?: Ingest
           detail: total > 0 ? `${mb(loaded)} of ${mb(total)}` : mb(loaded),
         }),
         abort.signal,
-      )
+        credentials,
+      ), abort.signal)
       task.setStep(0, { status: 'done', progress: 1, detail: 'Downloaded' })
+      const changes = download.kind === 'model' ? download.changes : undefined
       const provenance: AssetProvenance = {
         sourceId: source.id,
         sourceName: source.name,
@@ -121,20 +131,25 @@ export function useSourceIngest(): (payload: SourceDragPayload, options?: Ingest
         license: details.license,
         authors: details.authors,
         downloadedAt: Date.now(),
+        sourceCredit: source.credit,
+        ...(changes ? { changes } : {}),
       }
-      const folder = options.folder ? normalizeFolder(options.folder) : defaultIngestFolder(source.name, payload.kind, details.name)
+      // A model gets a folder of its own, wherever it goes: dropped on /Props it is /Props/<Name>, holding its materials'
+      // folders (utils/importLayout.ts), as a model imported from the computer does.
+      const folder = !options.folder ? defaultIngestFolder(source.name, payload.kind, details.name)
+        : payload.kind === 'model' ? uniqueChildFolder(options.folder, folderSegment(details.name))
+        : normalizeFolder(options.folder)
       task.setStep(1, { status: 'running', detail: payload.kind === 'model' ? 'Waiting for the import' : 'Working' })
 
       if (download.kind === 'model') {
-        // The model's textures are registered under their file names where those are free; say where they go
-        // before the importer registers them (the import also places what it ends up making).
+        // The model's textures are registered under their file names where those are free: say where they came
+        // from, for the texture records minted for them. Where they go is the import's (utils/importLayout.ts: the
+        // folder of the material that reads each, or Shared, inside `folder`).
         const images = download.files.filter(f => /\.(png|jpe?g|webp)$/i.test(f.name)).map(f => f.name)
-        placeAssetsIn(folder, 'texture', images)
-        // And where they came from, for the texture records minted for them.
         for (const name of images) hintTexture(name, provenance)
         task.setStep(1, { status: 'paused', detail: 'In the import window' })
         const made = await callsRef.current.importModelFiles([...download.files], {
-          provenance, name: details.name, normalizeByDefault: false, folder,
+          provenance, name: details.name, normalizeByDefault: download.normalizeSize ?? false, folder,
         })
         if (!made.models.length) {
           task.setStep(1, { status: 'skipped', detail: 'Not imported' })
@@ -151,13 +166,15 @@ export function useSourceIngest(): (payload: SourceDragPayload, options?: Ingest
         return { kind: 'material', material, reused: false }
       }
 
+      if (download.kind !== 'hdri') throw new Error(`${source.name} sent a ${download.kind} where a sky was asked for`)
       const sky = await addSourceSky(download.file, download.exposureEv, details.name, provenance, folder,
         (fraction, stage) => task.setStep(1, { status: 'running', progress: fraction, detail: stage || 'Working' }))
       task.setStep(1, { status: 'done', detail: 'Sky built' })
       return sky
     } catch (e) {
       if (isAbort(e) || abort.signal.aborted) {
-        task.setStep(0, { status: 'skipped', detail: 'Cancelled' })
+        // Declining the sign-in a download asked for aborts it too ('Not signed in').
+        task.setStep(0, { status: 'skipped', detail: !abort.signal.aborted && (e as Error)?.message === 'Not signed in' ? 'Not signed in' : 'Cancelled' })
         task.setStep(1, { status: 'skipped' })
         return null
       }

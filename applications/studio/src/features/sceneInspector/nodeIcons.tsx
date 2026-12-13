@@ -9,9 +9,17 @@ import { Glyph as S } from './iconBase';
 
 // --- Structure -------------------------------------------------------------------------------------
 
-/** Empty node: a pivot. Axis ticks around a centre point, which is all a bare Node really is. */
+/** Empty node: an empty circle -- a place in the scene with nothing drawn at it. */
 export const EmptyIcon = () => (
-  <S><circle cx="12" cy="12" r="2.4" fill="currentColor" stroke="none" /><path d="M12 3v4M12 17v4M3 12h4M17 12h4" /></S>
+  <S><circle cx="12" cy="12" r="7.5" /></S>
+);
+/** An empty node holding others: a group -- a bracket gathering three circles, which move as one. */
+export const GroupIcon = () => (
+  <S><path d="M6 4.5H4a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1h2M18 4.5h2a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-2" /><circle cx="9" cy="9.5" r="2.4" /><circle cx="15" cy="9.5" r="2.4" /><circle cx="12" cy="15" r="2.4" /></S>
+);
+/** The scene's root: a ground with a tree of three nodes standing on it -- everything in the scene hangs from it. */
+export const SceneRootIcon = () => (
+  <S><path d="M3.5 20.5h17" /><path d="M12 7v5M12 12l-5 4M12 12l5 4" /><circle cx="12" cy="5" r="2" fill="currentColor" fillOpacity="0.25" /><circle cx="6.5" cy="17" r="1.6" /><circle cx="17.5" cy="17" r="1.6" /></S>
 );
 /**
  * Template instance: a sheet stamped from the one behind it. The scene tree draws it in place of the
@@ -35,6 +43,14 @@ export const PlayerSpawnIcon = () => (
 /** Model: a shaded isometric box, distinct from the Cube primitive by its filled top face. */
 export const ModelIcon = () => (
   <S><path d="M12 3 20.5 7.5 12 12 3.5 7.5 12 3Z" fill="currentColor" fillOpacity="0.35" /><path d="M3.5 7.5v9L12 21v-9" /><path d="M20.5 7.5v9L12 21" /></S>
+);
+/** Instanced Model: the Model's shaded box, three times over -- one model, many copies. */
+export const InstancedModelIcon = () => (
+  <S>
+    <path d="M7 3 11.5 5.4 7 7.8 2.5 5.4Z" fill="currentColor" fillOpacity="0.35" /><path d="M2.5 5.4v4.8L7 12.6V7.8M11.5 5.4v4.8L7 12.6" />
+    <path d="M17 3 21.5 5.4 17 7.8 12.5 5.4Z" fill="currentColor" fillOpacity="0.35" /><path d="M12.5 5.4v4.8L17 12.6V7.8M21.5 5.4v4.8L17 12.6" />
+    <path d="M12 11.4 16.5 13.8 12 16.2 7.5 13.8Z" fill="currentColor" fillOpacity="0.35" /><path d="M7.5 13.8v4.8L12 21v-4.8M16.5 13.8v4.8L12 21" />
+  </S>
 );
 
 // --- Audio -----------------------------------------------------------------------------------------
@@ -132,6 +148,10 @@ export const CharacterBody2DIcon = () => (
 export const Collider2DIcon = () => (
   <S><rect x="3.5" y="8" width="17" height="8" rx="1" /><path d="M7 16l4-8M12 16l4-8M17 16l3.5-7" opacity="0.6" /></S>
 );
+/** A Light Occluder 2D: a light, a block, and the shadow fanning out behind it. */
+export const LightOccluder2DIcon = () => (
+  <S><circle cx="5.5" cy="6.5" r="2.3" /><rect x="10.5" y="8.5" width="4" height="7" rx="0.6" /><path d="M14.5 8.5L21 12M14.5 15.5L21 21" opacity="0.6" /></S>
+);
 /** A 2D area: a dashed box with a mark in it. Unused since an Area 2D loads as a Trigger (TriggerIcon). */
 export const Area2DIcon = () => (
   <S><path d="M4 7V4h3M10 4h4M17 4h3v3M20 10v4M20 17v3h-3M14 20h-4M7 20H4v-3M4 14v-4" /><circle cx="12" cy="12" r="2.2" /></S>
@@ -198,6 +218,26 @@ export const VolumetricFogIcon = () => (
 export const GiVolumeIcon = () => (
   <S><path d="M3.5 3.5h17v17h-17Z" strokeDasharray="2.6 2.2" /><circle cx="8" cy="8" r="1.4" fill="currentColor" stroke="none" /><circle cx="16" cy="8" r="1.4" fill="currentColor" stroke="none" /><circle cx="8" cy="16" r="1.4" fill="currentColor" stroke="none" /><circle cx="16" cy="16" r="1.4" fill="currentColor" stroke="none" /><circle cx="12" cy="12" r="2.2" /></S>
 );
+/** Dialogue: two speech bubbles. */
+export const DialogueIcon = () => (
+  <S><path d="M4 5.5h11a1.5 1.5 0 0 1 1.5 1.5v5a1.5 1.5 0 0 1-1.5 1.5H9l-3.5 3v-3H4A1.5 1.5 0 0 1 2.5 12V7A1.5 1.5 0 0 1 4 5.5z" /><path d="M18.5 9.5h1.5A1.5 1.5 0 0 1 21.5 11v5a1.5 1.5 0 0 1-1.5 1.5h-.5v3l-3.5-3h-4a1.5 1.5 0 0 1-1.5-1.5" /></S>
+);
+/** Music: two notes on a beam. */
+export const MusicIcon = () => (
+  <S><path d="M9 17.5V6l10-2v11" /><circle cx="6.5" cy="17.5" r="2.5" /><circle cx="16.5" cy="15" r="2.5" /></S>
+);
+/** Face: a face with its eyes and a smile. */
+export const FaceIcon = () => (
+  <S><circle cx="12" cy="12" r="8.5" /><circle cx="9" cy="10" r="1.1" fill="currentColor" stroke="none" /><circle cx="15" cy="10" r="1.1" fill="currentColor" stroke="none" /><path d="M8.5 14.5a4.5 4.5 0 0 0 7 0" /></S>
+);
+/** Footsteps: two footprints on the ground. */
+export const FootstepsIcon = () => (
+  <S><path d="M8 3.5c1.8 0 2.7 1.9 2.7 4.1s-1 3.6-2.7 3.6-2.7-1.5-2.7-3.6S6.2 3.5 8 3.5z" /><path d="M15.5 10.5c1.6 0 2.4 1.7 2.4 3.6s-.8 3.2-2.4 3.2-2.4-1.3-2.4-3.2.8-3.6 2.4-3.6z" /><path d="M3.5 20.5h17" strokeOpacity="0.55" /></S>
+);
+/** Reverb zone: a dashed box with a sound ringing off its wall. */
+export const ReverbZoneIcon = () => (
+  <S><path d="M3.5 3.5h17v17h-17Z" strokeDasharray="2.6 2.2" /><circle cx="8.5" cy="12" r="1.6" fill="currentColor" stroke="none" /><path d="M11.5 9.5a3.5 3.5 0 0 1 0 5M14.5 7.5a6.5 6.5 0 0 1 0 9" /></S>
+);
 /** Exposure volume: a dashed box around a half-lit disc, the exposure it sets inside. */
 export const ExposureVolumeIcon = () => (
   <S><path d="M3.5 3.5h17v17h-17Z" strokeDasharray="2.6 2.2" /><circle cx="12" cy="12" r="4.5" /><path d="M12 7.5a4.5 4.5 0 0 1 0 9Z" fill="currentColor" stroke="none" /></S>
@@ -217,6 +257,10 @@ export const VehicleIcon = () => (
 /** Wheel: a tyre round its hub, and its spokes. */
 export const WheelIcon = () => (
   <S><circle cx="12" cy="12" r="8.5" /><circle cx="12" cy="12" r="2.5" /><path d="M12 3.5v6M12 14.5v6M3.5 12h6M14.5 12h6" /></S>
+);
+/** Joint: two arms meeting at a pin, each ending in its body. */
+export const JointIcon = () => (
+  <S><circle cx="12" cy="12" r="2.4" /><path d="M10.3 10.3 6 6M13.7 13.7 18 18" /><circle cx="4.8" cy="4.8" r="1.8" fill="currentColor" stroke="none" /><circle cx="19.2" cy="19.2" r="1.8" fill="currentColor" stroke="none" /></S>
 );
 /** Force field: a vortex spiralling out of the point it pulls toward (not Wind's streamlines, which it resembled). */
 export const ForceFieldIcon = () => (

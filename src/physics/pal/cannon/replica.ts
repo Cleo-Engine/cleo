@@ -4,6 +4,9 @@ import type { ReplicaFloater, WorldReplica } from '../replication';
 import { CannonWorld } from './cannonWorld';
 import { VehicleReplica } from '../vehicle/vehicleCopy';
 import { DriveReplica } from '../drive/driveCopy';
+import { JointReplica } from '../joint/jointCopy';
+import { JointState } from '../joint/jointState';
+import type { JointHandle } from '../types';
 import {
     BODY_ROW, STATE_STRIDE, applyConfig, decodeConstraint, decodeShape, writeState, type CannonChanges, type ShapeRef,
 } from './replicaCodec';
@@ -20,15 +23,27 @@ export class CannonReplica implements WorldReplica {
     private readonly _constraints = new Map<number, Constraint>();
     private readonly _shapes = new Map<number, Shape>();
     private readonly _floater: ReplicaFloater = { mass: 0, isTrigger: false, collisionResponse: true, character: false };
-    private readonly _vehicles = new VehicleReplica(this.world, slot => this._bodies[slot]?.id as BodyHandle | undefined);
+    private readonly _vehicles = new VehicleReplica(this.world, slot => this._bodies[slot]?.id as BodyHandle | undefined, id => this._jointHandles.get(id));
     private readonly _drives = new DriveReplica(this.world, slot => this._bodies[slot]?.id as BodyHandle | undefined);
+    /** General joints: the main thread's handle → this copy's, and each constraint id's handle here. */
+    private readonly _jointHandles = new Map<number, JointHandle>();
+    private readonly _jointOfConstraint = new Map<number, { main: number; handle: JointHandle }>();
+    private readonly _jointInputs = new JointReplica(this.world, () => this._jointHandles.entries(), id => this._jointHandles.get(id));
 
     public receive(changes: unknown): void {
-        const { ops, writes, writeCount, vehicles, drives } = changes as CannonChanges;
+        const { ops, writes, writeCount, vehicles, drives, joints } = changes as CannonChanges;
         const world = this.world;
         for (const op of ops) {
             switch (op.op) {
                 case 'removeConstraint': {
+                    const joint = this._jointOfConstraint.get(op.id);
+                    if (joint) {
+                        world.destroyJoint(joint.handle);
+                        this._jointHandles.delete(joint.main);
+                        this._jointOfConstraint.delete(op.id);
+                        this._constraints.delete(op.id);
+                        break;
+                    }
                     const c = this._constraints.get(op.id);
                     if (c) { world.raw.removeConstraint(c); this._constraints.delete(op.id); }
                     break;
@@ -55,7 +70,18 @@ export class CannonReplica implements WorldReplica {
                     break;
                 }
                 case 'addConstraint': {
-                    const c = decodeConstraint(op.def, this._bodyOf);
+                    const def = op.def;
+                    if (def.t === 'cleo') {
+                        const a = this._bodyOf(def.a), b = def.b < 0 ? null : this._bodyOf(def.b);
+                        // Measured here in cannon's own space: the record's frames and the bodies' positions are both the centres of mass.
+                        const state = new JointState(def.record, a.id as BodyHandle, b ? b.id as BodyHandle : null, def.collide);
+                        const handle = world.addJointV2(a, b, def.record, state);
+                        this._jointHandles.set(def.joint, handle);
+                        this._jointOfConstraint.set(op.id, { main: def.joint, handle });
+                        this._constraints.set(op.id, world.jointOf(handle)!);
+                        break;
+                    }
+                    const c = decodeConstraint(def, this._bodyOf);
                     this._constraints.set(op.id, c);
                     world.raw.addConstraint(c);
                     break;
@@ -67,11 +93,14 @@ export class CannonReplica implements WorldReplica {
             const b = this._bodies[writes[at]];
             if (b) writeState(b, writes, at + 2, writes[at + 1]);
         }
+        this._jointInputs.receive(joints);
         this._vehicles.receive(vehicles);
         this._drives.receive(drives);
     }
 
     public reportVehicles(): Float64Array | undefined { return this._vehicles.report(); }
+
+    public reportJoints(): Float64Array | undefined { return this._jointInputs.report(); }
 
     public slotOf(h: BodyHandle): number | undefined {
         return (this.world.bodyOf(h) as ReplicaBody | undefined)?.__slot;
@@ -112,6 +141,8 @@ export class CannonReplica implements WorldReplica {
         this.world.clear();
         this._bodies.length = 0;
         this._constraints.clear();
+        this._jointHandles.clear();
+        this._jointOfConstraint.clear();
         this._shapes.clear();
         this._vehicles.clear();
     }

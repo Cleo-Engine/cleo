@@ -6,7 +6,7 @@ import { idbGet, idbSet } from '@cleo/app-kit/utils/idb'
 import { scheduleProjectWrite } from '../../utils/projectLifecycle'
 import {
   EMPTY_VFS, LibSnapshot, VfsEntry, VfsIndex, vfsKey,
-  AssetKind, indexByPath, reconcileVfs, repairVfs, baseOf, stemOf,
+  AssetKind, indexByPath, reconcileVfs, repairVfs, baseOf, stemOf, materialInstanceHome, dirOf,
 } from '../../utils/vfs'
 import { pinKey, useCreatorPins } from '../creator/creatorPins'
 import { AssetDeps, sizeOfAsset } from './assetKinds'
@@ -15,7 +15,8 @@ import { isLodTextureId } from '../../utils/lodTextures'
 import type { LiveTexture } from '../../utils/textureAssets'
 import { reconcileSoundAssets } from '../../utils/soundSamples'
 import type { LiveSound } from '../../utils/soundSamples'
-import { placementFor } from '../../utils/vfsPlacements'
+import { placementFor, registerVfsView, relocationFor, settleRelocations } from '../../utils/vfsPlacements'
+import { isMaterialInstance } from '../../utils/materialInstances'
 import { withTextureHint } from '../assetSources/textureHints'
 import { useAssetSources } from '../assetSources/registry'
 import { externalRootsOf, landingFolderFor } from '../../utils/assetRoots'
@@ -25,9 +26,12 @@ import { externalRootsOf, landingFolderFor } from '../../utils/assetRoots'
 // Mounted above <Editor> so it keeps reconciling while the Assets tab is hidden.
 
 // Built-in textures the explorer must never show. `__packed__` ids are engine-derived channel packs,
-// rebuilt from the source maps on demand, so they are not assets and have no bytes to store.
-function isUserTexture(id: string): boolean {
-  return !(id.includes('__editor__') || id.includes('__debug__') || isDerivedTextureId(id) || isLodTextureId(id) || id === 'Null')
+// rebuilt from the source maps on demand, so they are not assets and have no bytes to store. `__uiComposite:` ids are
+// a running game's pictures of its world panels (the engine's uiComposite.ts), made and dropped as it plays: filed as
+// assets, every Play wrote a texture file per panel into the project.
+export function isUserTexture(id: string): boolean {
+  return !(id.includes('__editor__') || id.includes('__debug__') || id.startsWith('__uiComposite:')
+    || isDerivedTextureId(id) || isLodTextureId(id) || id === 'Null')
 }
 
 type VfsContextValue = {
@@ -53,6 +57,12 @@ type VfsContextValue = {
    * user is no longer in.
    */
   browsedFolderRef: React.MutableRefObject<(() => string | null) | null>
+  /**
+   * The folder the explorer reopens at. Studio's dock tears the Assets panel down and builds it again on a mode
+   * change (a mode with no saved layout, Options, Play), and a fresh file manager opens at `/`; this keeps the
+   * folder for the next mount. Per project: the provider lives inside the project boundary.
+   */
+  explorerPathRef: React.MutableRefObject<string>
   /** Everything the per-kind adapters need, behind a ref so event handlers can register once. */
   depsRef: React.MutableRefObject<AssetDeps>
   /**
@@ -88,7 +98,7 @@ export function VfsProvider({ children }: { children: React.ReactNode }) {
   const {
     assetsLoaded,
     materials, terrainMaterials, templates, models, scriptAssets, animationFields, animations, rigs, tilesets, aiBrains,
-    particleSystems, sequences, animControllers, boneMasks, poseAssets,
+    particleSystems, sequences, surfaces, faces, musicAssets, dialogueAssets, spriteAnimAssets, landscapeGeometries, animControllers, boneMasks, poseAssets,
     images, textures, addImage, addTextureAsset, updateTextureAsset,
     audioSources, soundSamples, addAudioSource, addSoundSample,
   } = useAssetLibrary()
@@ -219,16 +229,16 @@ export function VfsProvider({ children }: { children: React.ReactNode }) {
   const libs: LibSnapshot = useMemo(
     // LOD twins are left out of what the explorer indexes — including the records minted for them before
     // they were hidden, which the reconcile then prunes from the tree (the records themselves stay).
-    () => ({ materials, terrainMaterials, templates, models, scripts: scriptAssets, animationFields, animations, rigs, tilesets, aiBrains, particleSystems, sequences, animControllers, boneMasks, poseAssets, scenes: sceneList,
+    () => ({ materials, terrainMaterials, templates, models, scripts: scriptAssets, animationFields, animations, rigs, tilesets, aiBrains, particleSystems, sequences, surfaces, faces, musicAssets, dialogueAssets, spriteAnimAssets, landscapeGeometries, animControllers, boneMasks, poseAssets, scenes: sceneList,
       images: images.filter(i => !isLodTextureId(i.id)), textures: textures.filter(t => !isLodTextureId(t.id)),
       audioSources, soundSamples, textureIds }),
-    [materials, terrainMaterials, templates, models, scriptAssets, animationFields, animations, rigs, tilesets, aiBrains, particleSystems, sequences, animControllers, boneMasks, poseAssets, sceneList, images, textures, audioSources, soundSamples, textureIds],
+    [materials, terrainMaterials, templates, models, scriptAssets, animationFields, animations, rigs, tilesets, aiBrains, particleSystems, sequences, surfaces, faces, musicAssets, dialogueAssets, spriteAnimAssets, landscapeGeometries, animControllers, boneMasks, poseAssets, sceneList, images, textures, audioSources, soundSamples, textureIds],
   )
 
   const depsRef = useRef<AssetDeps>(null as any)
   depsRef.current = {
     materials, terrainMaterials, templates, models, scripts: scriptAssets, animationFields, animations, rigs, tilesets, aiBrains,
-    particleSystems, sequences, animControllers, boneMasks, poseAssets,
+    particleSystems, sequences, surfaces, faces, musicAssets, dialogueAssets, spriteAnimAssets, landscapeGeometries, animControllers, boneMasks, poseAssets,
     images, textures, audioSources, soundSamples,
     scenes: sceneList,
     addImage: engine.addImage,
@@ -279,6 +289,24 @@ export function VfsProvider({ children }: { children: React.ReactNode }) {
     addSequence: engine.addSequence,
     updateSequence: engine.updateSequence,
     removeSequence: engine.removeSequence,
+    addSurface: engine.addSurface,
+    updateSurface: engine.updateSurface,
+    removeSurface: engine.removeSurface,
+    addFace: engine.addFace,
+    updateFace: engine.updateFace,
+    removeFace: engine.removeFace,
+    addMusicAsset: engine.addMusicAsset,
+    updateMusicAsset: engine.updateMusicAsset,
+    removeMusicAsset: engine.removeMusicAsset,
+    addDialogueAsset: engine.addDialogueAsset,
+    updateDialogueAsset: engine.updateDialogueAsset,
+    removeDialogueAsset: engine.removeDialogueAsset,
+    addSpriteAnimAsset: engine.addSpriteAnimAsset,
+    updateSpriteAnimAsset: engine.updateSpriteAnimAsset,
+    removeSpriteAnimAsset: engine.removeSpriteAnimAsset,
+    addLandscapeGeometry: engine.addLandscapeGeometry,
+    updateLandscapeGeometry: engine.updateLandscapeGeometry,
+    removeLandscapeGeometry: engine.removeLandscapeGeometry,
     addAnimController: engine.addAnimController,
     updateAnimController: engine.updateAnimController,
     removeAnimController: engine.removeAnimController,
@@ -309,21 +337,29 @@ export function VfsProvider({ children }: { children: React.ReactNode }) {
     enterAiBrainEditor: engine.enterAiBrainEditor,
     enterParticleSystemEditor: engine.enterParticleSystemEditor,
     enterSequenceEditor: id => engine.enterSequenceEditor(id),
+    enterSurfaceEditor: id => { engine.enterSurfaceEditor(id) },
+    enterFaceEditor: id => { engine.enterFaceEditor(id) },
+    enterMusicEditor: id => { engine.enterMusicEditor(id) },
+    enterDialogueEditor: id => { engine.enterDialogueEditor(id) },
+    enterSpriteAnimEditor: id => { engine.enterSpriteAnimEditor(id) },
     enterTextureEditor: engine.enterTextureEditor,
     emit: (event, payload) => eventEmitter.emit(event as any, payload),
   }
 
   const landingFolderRef = useRef<string>('/')
   const browsedFolderRef = useRef<(() => string | null) | null>(null)
+  const explorerPathRef = useRef<string>('/')
 
   // The names of the asset sources the project's assets came from: the running addons' and those the downloads
   // recorded (provenance), so the roots stay apart while a source's addon is off.
   const registeredSources = useAssetSources()
+  // Not a prefab source's: a prefab installs as the game's own files, under /Prefabs (features/prefabs), which stay
+  // editable and movable like any of the game's folders.
   const sourceNames = useMemo(() => {
-    const names = new Set(registeredSources.map(s => s.name))
+    const names = new Set(registeredSources.filter(s => s.kinds.some(k => k !== 'prefab')).map(s => s.name))
     for (const list of [models, materials, textures] as const)
-      for (const asset of list as readonly { provenance?: { sourceName: string } }[])
-        if (asset.provenance?.sourceName) names.add(asset.provenance.sourceName)
+      for (const asset of list as readonly { provenance?: { sourceName: string; kind: string } }[])
+        if (asset.provenance?.sourceName && asset.provenance.kind !== 'prefab') names.add(asset.provenance.sourceName)
     return [...names].sort()
   }, [registeredSources, models, materials, textures])
   const sourceNamesRef = useRef(sourceNames)
@@ -355,7 +391,7 @@ export function VfsProvider({ children }: { children: React.ReactNode }) {
   // merely look empty deletes the whole folder layout, so require at least one asset to be present.
   const librariesPopulated = !!(materials.length || terrainMaterials.length || templates.length
     || models.length || scriptAssets.length || animationFields.length || animations.length || tilesets.length
-    || aiBrains.length || particleSystems.length || sequences.length || animControllers.length || boneMasks.length || poseAssets.length)
+    || aiBrains.length || particleSystems.length || sequences.length || surfaces.length || faces.length || musicAssets.length || dialogueAssets.length || spriteAnimAssets.length || landscapeGeometries.length || animControllers.length || boneMasks.length || poseAssets.length)
 
   useEffect(() => {
     if (!vfsLoaded) return
@@ -363,8 +399,19 @@ export function VfsProvider({ children }: { children: React.ReactNode }) {
       // The live folder when the explorer can say; else the mirror — and never a folder that is gone, nor one in
       // Poly Haven or Creator (what they hold comes from elsewhere: something made here belongs to the game).
       const wanted = browsedFolderRef.current?.() ?? landingFolderRef.current
-      const landingFolder = landingFolderFor(wanted === '/' || prev.folders.includes(wanted) ? wanted : '/',
-        externalRootsOf(prev.folders, sourceNamesRef.current))
+      const roots = externalRootsOf(prev.folders, sourceNamesRef.current)
+      const landingFolder = landingFolderFor(wanted === '/' || prev.folders.includes(wanted) ? wanted : '/', roots)
+      // A new material instance lands in the MaterialInstances folder beside its parent (or in /Material Instances
+      // when the parent is in Poly Haven or Creator). Resolved here, in the pass that indexes it, so a parent made in
+      // the same batch is found too.
+      const materialById = new Map(libs.materials.map(m => [m.id, m]))
+      const instanceHome = (kind: AssetKind, id: string, folderOf: (kind: AssetKind, id: string) => string | undefined) => {
+        if (kind !== 'material') return undefined
+        const record = materialById.get(id)
+        if (!isMaterialInstance(record)) return undefined
+        const parentId = record.instance.parentMaterialId
+        return materialInstanceHome(folderOf('material', parentId) ?? placementFor('material', parentId), roots)
+      }
       const { next, changed } = reconcileVfs(prev, libs, {
         landingFolder,
         prune: assetsLoaded && librariesPopulated,
@@ -375,7 +422,9 @@ export function VfsProvider({ children }: { children: React.ReactNode }) {
         // The Creator sync's assets live in /Creator/<Kind>/<Name> (creator/creatorPins.ts).
         pinnedFolder: (kind: AssetKind, assetId: string) => creatorPins.folders.get(pinKey(kind, assetId)),
         // A new asset whose maker asked for a folder (an asset-source download, utils/vfsPlacements.ts).
-        placeFolder: placementFor,
+        placeFolder: (kind, id, folderOf) => placementFor(kind, id) ?? instanceHome(kind, id, folderOf),
+        // An asset its maker sorted after it was indexed (a model import's textures).
+        relocate: relocationFor,
       })
       return changed ? next : prev
     })
@@ -437,9 +486,31 @@ export function VfsProvider({ children }: { children: React.ReactNode }) {
   const externalRootsRef = useRef(externalRoots)
   externalRootsRef.current = externalRoots
 
+  // A relocation (a model import sorting its textures into their materials' folders) is forgotten once its asset is
+  // there, in a committed index: from then on the asset stays wherever the user moves it.
+  useEffect(() => { settleRelocations(vfs.entries) }, [vfs.entries])
+
+  // The model importer (in EngineContext, above this provider) names its folders apart from the ones here, and puts a
+  // model from the computer in a folder of its own inside the one being browsed.
+  useEffect(() => {
+    registerVfsView({
+      folders: () => vfsRef.current.folders,
+      landing: () => {
+        const wanted = browsedFolderRef.current?.() ?? landingFolderRef.current
+        const folders = vfsRef.current.folders
+        return landingFolderFor(wanted === '/' || folders.includes(wanted) ? wanted : '/', externalRootsRef.current)
+      },
+      folderOf: (kind, id) => {
+        const entry = vfsRef.current.entries.find(e => e.kind === kind && e.assetId === id)
+        return entry ? dirOf(entry.path) : undefined
+      },
+    })
+    return () => registerVfsView(null)
+  }, [])
+
   const value: VfsContextValue = {
-    vfs, setVfs, libs, pathIndex, pathIndexRef, folderKindsRef, landingFolderRef, browsedFolderRef, depsRef,
-    externalRoots, externalRootsRef, ready,
+    vfs, setVfs, libs, pathIndex, pathIndexRef, folderKindsRef, landingFolderRef, browsedFolderRef, explorerPathRef,
+    depsRef, externalRoots, externalRootsRef, ready,
   }
   useLayoutEffect(() => { committed = value })
   useLayoutEffect(() => () => { if (committed?.setVfs === setVfs) committed = null }, [setVfs])

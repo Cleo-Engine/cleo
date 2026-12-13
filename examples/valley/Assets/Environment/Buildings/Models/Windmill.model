@@ -20,7 +20,7 @@
         "variables": {
           "__materialId": {
             "type": "string",
-            "value": "b2704674062deaf2fb59a07c90af8d5b",
+            "value": "2621fcf4b5b4e079ee591fefe8032108",
             "access": "public"
           }
         },
@@ -98,7 +98,7 @@
             "variables": {
               "__materialId": {
                 "type": "string",
-                "value": "b2704674062deaf2fb59a07c90af8d5b",
+                "value": "2621fcf4b5b4e079ee591fefe8032108",
                 "access": "public"
               }
             },
@@ -179,7 +179,7 @@
     "3a82fc4d6618c48a3ee0dedbbc732ad3"
   ],
   "materialIds": [
-    "b2704674062deaf2fb59a07c90af8d5b"
+    "2621fcf4b5b4e079ee591fefe8032108"
   ],
   "thumbnail": "",
   "lods": [
@@ -205,7 +205,7 @@
             "variables": {
               "__lodMaterialId": {
                 "type": "string",
-                "value": "b2704674062deaf2fb59a07c90af8d5b",
+                "value": "2621fcf4b5b4e079ee591fefe8032108",
                 "access": "public"
               },
               "__lodLevel": {
@@ -288,7 +288,7 @@
                 "variables": {
                   "__lodMaterialId": {
                     "type": "string",
-                    "value": "b2704674062deaf2fb59a07c90af8d5b",
+                    "value": "2621fcf4b5b4e079ee591fefe8032108",
                     "access": "public"
                   },
                   "__lodLevel": {
@@ -391,7 +391,7 @@
             "variables": {
               "__lodMaterialId": {
                 "type": "string",
-                "value": "b2704674062deaf2fb59a07c90af8d5b",
+                "value": "2621fcf4b5b4e079ee591fefe8032108",
                 "access": "public"
               },
               "__lodLevel": {
@@ -474,7 +474,7 @@
                 "variables": {
                   "__lodMaterialId": {
                     "type": "string",
-                    "value": "b2704674062deaf2fb59a07c90af8d5b",
+                    "value": "2621fcf4b5b4e079ee591fefe8032108",
                     "access": "public"
                   },
                   "__lodLevel": {

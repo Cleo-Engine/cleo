@@ -21,7 +21,7 @@ export type SculptTool =
  * How weight falls from the brush centre to its rim.
  *
  * `soft` is the curve the brush has always had (see brushFalloff.ts), where `falloff` is an EXPONENT
- * knob: 0 a hard disc, 1 fully feathered. The other four follow the Unreal/Unity convention, where
+ * knob: 0 a hard disc, 1 fully feathered. The other four follow the common convention, where
  * `falloff` is the FRACTION of the radius over which the weight drops — the inner `1 - falloff` of the
  * brush is at full strength.
  */

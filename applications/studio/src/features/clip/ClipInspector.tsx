@@ -1,12 +1,17 @@
 import { useCleoEngine } from '../EngineContext'
+import { useAssetLibrary } from '../AssetLibraryContext'
+import { useEditorSessions } from '../EditorSessionsContext'
 import { useClip } from './ClipContext'
 import { useClipAssetEdit } from '../animation/useClipEvents'
+import { storedClipLength } from '../animation/ClipLibrary'
+import { machineClipNames } from '../../utils/animationControllers'
 import Collapsable from '@cleo/app-kit/ui/Collapsable'
-import { Button, DocScope, Hint, SegmentedControl, Select } from '@cleo/app-kit/ui'
+import { Button, DocScope, Hint, SegmentedControl, Select, hintClass } from '@cleo/app-kit/ui'
 
-// The Clip Player's inspector: which clip is on screen, which character plays it, and whether its root
-// motion drives the character. The clip's events are on the Timeline. Motion itself — keys, poses, retiming —
-// is authored in Cleo Creator ▸ Motion; Studio only plays clips and places their events.
+// The Clips part's Properties: the clip on screen (picked in the Clips list on the left), which character plays it,
+// whether its root motion drives the character, and where it is used. Its events and foot-lock windows are on the
+// Timeline. Motion itself — keys, poses, retiming — is authored in Cleo Creator ▸ Motion; Studio only plays clips and
+// places their events.
 //
 // A clip may still carry an edit stack from before (mirror, trim, pose offset…). It keeps resolving — the
 // engine's `applyClipEdits` is untouched — and this panel says so, with one way out: remove it.
@@ -15,13 +20,16 @@ type RootMode = 'mesh' | 'character'
 
 export default function ClipInspector() {
   const { modelsForClip, setClipPreviewModel, clipPreviewModelId, activeTab } = useCleoEngine()
-  const { asset, clip, clipName, selectClip, creatorManaged } = useClip()
+  const { animControllers, animationFields } = useAssetLibrary()
+  const { openAnimController, enterAnimationFieldEditor } = useEditorSessions()
+  const { asset, clip, clipName, creatorManaged } = useClip()
   const editClip = useClipAssetEdit()
 
   if (!asset) return <div className='p-3 text-ui text-muted'>No animation open.</div>
 
   const characters = modelsForClip(asset, activeTab.workspaceRigId)
   const previewId = clipPreviewModelId(activeTab.id)
+  const rigId = activeTab.workspaceRigId ?? asset.rigId
 
   const edits = clip?.edits ?? []
   const applied = edits.filter(e => e.enabled !== false).length
@@ -40,52 +48,48 @@ export default function ClipInspector() {
     if (clip && clipName) editClip(asset.id, clipName, { edits: undefined }, 'Remove legacy edits')
   }
 
+  // Where this clip plays: the skeleton's animators that name it, and its blend spaces with a sample on it.
+  const usedByAnimators = clipName ? animControllers.filter(c => (!rigId || c.rigId === rigId) && machineClipNames(c.machine).includes(clipName)) : []
+  const usedByFields = clipName ? animationFields.filter(f => (!rigId || f.rigId === rigId) && f.samples.some(s => s.clipName === clipName)) : []
+  const length = clip ? storedClipLength(clip) : 0
+  const events = clip?.events?.length ?? 0
+
   return (
     <DocScope page='studio/animation' section='the-clip-player'>
       <div className='flex flex-col gap-2 p-2 text-ui'>
-        <div className='flex items-center gap-2'>
-          <span className='font-semibold text-fg truncate' title={asset.name}>{asset.name}</span>
-          {creatorManaged && (
-            <span className='ml-auto text-ui-xs text-highlight shrink-0'
-              title='Synced from Cleo Creator. Its events can be edited here; everything else is re-made by the next sync.'>Cleo Creator</span>
+        <div className='flex flex-col gap-0.5'>
+          <div className='flex items-center gap-2'>
+            <span className='truncate text-ui-lg font-semibold text-fg' title={clipName ?? ''}>{clipName ?? 'No clip'}</span>
+            {creatorManaged && (
+              <span className='ml-auto shrink-0 rounded bg-accent/20 px-1.5 text-ui-xs text-accent-fg'
+                title='Synced from Cleo Creator. Its events can be edited here; everything else is re-made by the next sync.'>Cleo Creator</span>
+            )}
+          </div>
+          <span className={hintClass}>
+            {length > 0 ? `${length.toFixed(2)} s` : ''}{events ? ` · ${events} event${events === 1 ? '' : 's'}` : ''}
+            {asset.name !== clipName ? ` · in ${asset.name}` : ''}
+          </span>
+          {clip && edits.length > 0 && (
+            <div className='mt-1 flex items-center gap-2 text-ui-sm text-muted'>
+              <span className='flex-1' title={edits.map(e => e.kind).join(', ')}>
+                {applied} legacy edit{applied === 1 ? '' : 's'} applied
+              </span>
+              <Button size='sm' variant='subtle' className='px-1.5 py-0' disabled={creatorManaged}
+                title='Play the clip as it was imported, without its old edit stack'
+                onClick={removeEdits}>Remove</Button>
+            </div>
           )}
         </div>
 
-        <Collapsable title='Clips'>
-          <div className='flex flex-col gap-0.5'>
-            {asset.clips.length === 0 && <div className='text-muted'>This asset has no clips.</div>}
-            {asset.clips.map(c => (
-              <button
-                key={c.name}
-                className={`text-left px-2 py-1 rounded ${c.name === clipName ? 'bg-control-hover text-fg' : 'hover:bg-control text-muted'}`}
-                onClick={() => selectClip(c.name)}>
-                {c.name}
-                {!!c.events?.length && <span className='ml-1 text-ui-xs text-highlight' title={`${c.events.length} event(s)`}>▾{c.events.length}</span>}
-              </button>
-            ))}
-            {clip && edits.length > 0 && (
-              <div className='mt-1 flex items-center gap-2 text-ui-sm text-muted'>
-                <span className='flex-1' title={edits.map(e => e.kind).join(', ')}>
-                  {applied} legacy edit{applied === 1 ? '' : 's'} applied
-                </span>
-                <Button size='sm' variant='subtle' className='px-1.5 py-0' disabled={creatorManaged}
-                  title='Play the clip as it was imported, without its old edit stack'
-                  onClick={removeEdits}>Remove</Button>
-              </div>
-            )}
-          </div>
-        </Collapsable>
-
         {characters.length > 1 && (
-          <Collapsable title='Preview character'>
-            <Select
-              className='w-full'
-              value={previewId ?? ''}
+          <label className='flex items-center gap-2 text-ui-sm text-muted'>
+            <span className='shrink-0'>Shown on</span>
+            <Select className='min-w-0 flex-1' value={previewId ?? ''}
               onChange={e => setClipPreviewModel(activeTab.id, e.target.value)}
               title='Which character on this skeleton to preview the clip on'>
               {characters.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
             </Select>
-          </Collapsable>
+          </label>
         )}
 
         {clip && (
@@ -101,7 +105,25 @@ export default function ClipInspector() {
           </Collapsable>
         )}
 
-        <Hint>Motion is authored in Cleo Creator ▸ Motion.</Hint>
+        {clip && (
+          <Collapsable title='Used by'>
+            <div className='flex flex-col gap-0.5'>
+              {usedByAnimators.map(c => (
+                <button key={c.id} type='button' className='truncate rounded px-1.5 py-0.5 text-left text-ui-sm text-fg hover:bg-control'
+                  title={`Open the animator ${c.name}`} onClick={() => openAnimController(c.id)}>Animator · {c.name}</button>
+              ))}
+              {usedByFields.map(f => (
+                <button key={f.id} type='button' className='truncate rounded px-1.5 py-0.5 text-left text-ui-sm text-fg hover:bg-control'
+                  title={`Open the blend space ${f.name}`} onClick={() => enterAnimationFieldEditor(f.id)}>Blend space · {f.name}</button>
+              ))}
+              {!usedByAnimators.length && !usedByFields.length && (
+                <p className={hintClass}>Nothing on this skeleton plays it yet. Drag it from the Clips list onto an animator’s graph or a blend space’s plot.</p>
+              )}
+            </div>
+          </Collapsable>
+        )}
+
+        <Hint>Events and foot-lock windows are on the Timeline below. Motion is authored in Cleo Creator ▸ Motion.</Hint>
       </div>
     </DocScope>
   )

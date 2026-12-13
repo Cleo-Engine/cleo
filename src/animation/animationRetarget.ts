@@ -1,5 +1,6 @@
 import { mat4, quat, vec3 } from 'gl-matrix';
 import { Animation, AnimationChannel, AnimationSampler, Skin } from './animatedModel';
+import { copyCurves } from './curveNodes';
 import { normalizeBoneName, humanoidSlotOf } from './boneNames';
 import { skeletonTopology } from './skeletonTopology';
 import { sampleQuat, sampleVec3, unionKeyTimes } from './samplerSample';
@@ -363,8 +364,8 @@ function segmentCorrection(sourceSkin: Skin, segment: number[], targetSkin: Skin
     if (!topoOf(targetSkin).jointOfNode.has(tNode)) return quat.create();
 
     // The frame each side's bone is posed in: the armature for a root, its parent joint's bind otherwise.
-    // When ONE side is a root and the other is not (a Sketchfab export puts a `_rootJoint` above Mixamo's
-    // hips, so its hips is a child joint while the mannequin's is the root), the local-bind delta below
+    // When ONE side is a root and the other is not (an export that puts a `_rootJoint` above the hips makes
+    // them a child joint while the other skeleton's hips is the root), the local-bind delta below
     // compares a bone posed under a Z-up armature with one posed under a Y-up parent, and the character
     // lies down. Their parent frames' world rotations are what must be bridged instead.
     //
@@ -389,10 +390,10 @@ function segmentCorrection(sourceSkin: Skin, segment: number[], targetSkin: Skin
  * `corr` bridges the PARENT frames; `post` bridges the bones' own: the turn from the source bone's bind
  * frame to the target's, both in model space (the target's as {@link retargetPose} aligned it). Together
  * they carry the source's motion relative to its bind onto the target's bind, `Wt = Ws · Bws⁻¹ · Bwt`,
- * whatever way each skeleton points its bone axes. Two rigs whose bones share their axes (Mixamo onto
- * Mixamo, Mixamo onto Unreal in the same pose) get the identity, which the left factor alone always
- * handled. A custom skeleton does not: the Valley's Elite Knight runs every bone's local Z down the limb
- * where Mixamo runs Y, mirrored left to right, and without this its hips laid it down and its arms rose.
+ * whatever way each skeleton points its bone axes. Two rigs whose bones share their axes (a rig onto its
+ * own kind, or onto another bound in the same pose) get the identity, which the left factor alone always
+ * handled. A custom skeleton does not: a knight that runs every bone's local Z down the limb where the
+ * source runs Y, mirrored left to right, had its hips lay it down and its arms rise without this.
  */
 function segmentPost(sourceSkin: Skin, segment: number[], targetSkin: Skin, tNode: number, pose?: RetargetPose): quat | null {
     if (!topoOf(targetSkin).jointOfNode.has(tNode)) return null;
@@ -417,7 +418,7 @@ function pureRotation(m: mat4): quat {
  * against when the two rigs were bound in different poses.
  *
  * The local-bind delta `Bt·Bs⁻¹` re-applies the source's motion relative to the TARGET's bind. That is right
- * when both were bound in the same pose with different bone axes (a Mixamo T-pose onto an Unreal one), and
+ * when both were bound in the same pose with different bone axes (a T-pose onto another rig's T-pose), and
  * wrong when they share bone axes but not the pose: an arm the clip lowers 90° from a T-pose was lowered 90°
  * from an A-pose bind as well, 135° in all, into the chest. So each sided limb bone of the target is first
  * turned, by the shortest arc, until it points where its source bone points at the source's bind (the
@@ -873,10 +874,12 @@ export function retargetAnimation(
 // retarget. It used to be dropped, which silently disabled root motion on every shared `.anim` clip that had
 // a source skin. `assetId` is deliberately NOT carried: the resolve layer stamps it (see animationResolve.ts),
 // and only a clip that came from an asset should have one. Clip-owned event markers are timing, not bones, and so
-// are foot-lock windows: keyed by humanoid slot, they mean the same foot on the target skeleton.
+// are foot-lock windows: keyed by humanoid slot, they mean the same foot on the target skeleton. Named curves (morph
+// weights) are by name, not bone, so they carry across as they are.
 function finishClip(clip: Animation, samplers: AnimationSampler[], channels: AnimationChannel[]): Animation {
     return {
         name: clip.name, samplers, channels, rootMotion: clip.rootMotion,
+        ...(clip.curves?.length ? { curves: copyCurves(clip.curves) } : {}),
         ...(clip.events?.length ? { events: clip.events.map(e => ({ ...e })) } : {}),
         ...(clip.footLocks ? { footLocks: Object.fromEntries(Object.entries(clip.footLocks).map(([k, v]) => [k, v.map(s => [s[0], s[1]] as [number, number])])) } : {}),
     };

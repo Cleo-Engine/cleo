@@ -372,7 +372,7 @@ export default class Hero extends Node { ${wrong} }
       const head = `
 import { Node, LightNode, Material, Texture, Sound, Tileset } from 'cleo'
 import { vec3 } from 'gl-matrix'
-import { child, find, onAction, onHold, onTap, onEvent, every, onEnter, onExit, attribute, save, options, eventListener, eventDispatch, observable, onClipEvent, animTrigger, animAction, animParam } from 'cleo/decorators'
+import { child, find, onAction, onHold, onTap, onEvent, every, onEnter, onExit, attribute, save, options, eventListener, eventDispatch, observable, animTrigger, animAction, animParam } from 'cleo/decorators'
 import type { ActionState, Color, ColorAlpha, Vec2, Vec3, Vec4, SoundName, SceneName, LayerName, ParamName } from 'cleo'
 export default class Hero extends Node {
 `;
@@ -417,8 +417,9 @@ export default class Hero extends Node {
   @eventDispatch({ name: 'Saved', mode: 'async', to: 'all' }) async saveGame() { return 'slot' }
   @observable lives = 3
   @observable('ui:Score') score = 0
-  @onClipEvent('footstep') step(info: { clip: string }) {}
-  @onClipEvent('hit', 'Swing') swing() {}
+  @eventListener('animation:footstep') step(info: { clip: string }) {}
+  @eventListener('animation:hit', { where: { clip: 'Swing' } }) swing() {}
+  @onEvent(['lights:*', 'fx:Flash']) lights(info: { event: string }) {}
   @animTrigger('Roll') roll() {}
   @animTrigger() named() { return 'Roll' }
   @animAction('Wave', { slot: 'Upper' }) wave() {}

@@ -60,7 +60,7 @@ Full details: [Node types](node-types.md).
 
 ## UI
 
-Classes: `UINode`, `UIRootNode`, `UIPanelNode`, `UIStackNode`, `UISpacerNode`, `UITextNode`,
+Classes: `UINode`, `UIRootNode`, `UIPanelNode`, `UIStackNode`, `UISpacerNode`, `UIGridNode`, `UIScrollNode`, `UITextNode`,
 `UIImageNode`, `UIButtonNode`, `UIProgressBarNode`, `UISliderNode`, `UIToggleNode`,
 `UITextInputNode`. Plus `isUINodeType`.
 
@@ -113,10 +113,10 @@ one from there fails to load, with an error saying where it went.
 
 | Export | What it is |
 |---|---|
-| `child`, `find` | Fill a field with a node found by name: under this one, or anywhere in the scene. |
+| `child`, `find`, `node` | Fill a field with a node found by name (under this one, or anywhere in the scene) or by a path from this one. |
 | `onAction`, `onHold`, `onTap` | Call a method on an input action: a press (or another change), a hold, a tap. |
 | `onEvent`, `every` | Call a method on an event sent anywhere on its channel, or every so many seconds of game time. |
-| `eventListener`, `onClipEvent` | Call a method on an event dispatched at this node or beneath it; on a clip's event marker. |
+| `eventListener` | Call a method on an event dispatched at this node or beneath it: a clip's event marker (`'animation:hit'`), a Music node's beat (`'music:Beat'`). |
 | `eventDispatch`, `observable` | Send an event with a method's result each time it runs; when a field takes a new value. |
 | `animTrigger`, `animAction`, `animParam` | Command the animators under this node: fire a trigger, play a one-shot, keep a parameter set. |
 | `onEnter`, `onExit` | Call a method when a trigger overlap begins or ends. |
@@ -151,9 +151,9 @@ Types: `ActionKind`, `ActionPhase`, `ActionState`, `CompositePart`, `InputAction
 `stepVirtualControls`, plus their types.
 
 **Runtime:** `Input` (the facade a script uses), `InputSystem`, `DeviceSampler`, `GamepadSampler`,
-`createDeviceSnapshot`, `createResolveState`, `resolveFrame`. Types: `ActionListener`,
+`createDeviceSnapshot`, `createResolveState`, `resolveFrame`, `eventTime`. Types: `ActionListener`,
 `RebindFilter`, `Unsubscribe`, `ActionChange`, `DeviceSnapshot`, `GamepadReading`, `PointerReading`,
-`ResolveResult`, `ResolveState`.
+`ResolveResult`, `ResolveState`, `InputPress` (`Input.presses`), `InputEdge`, `VirtualEdge`.
 
 See [Input (scripting)](../scripting/input.md) and [Input bindings](input-bindings.md).
 
@@ -249,7 +249,9 @@ types under their historical `Animation*` names.
 | `Animator` | Playback, state machine, layers, actions, blend spaces, events, IK, ragdoll handover. |
 | `NODE_BUILTINS`, `NodeBuiltinName` *(type)* | Values a parameter can bind to. |
 | `isConditionGroup` | |
-| `AnimatedModel`, `Skin` / `SkinSocket` / `Joint` / `Animation` / `AnimationSampler` / `AnimationChannel` *(types)* | |
+| `AnimatedModel`, `Skin` / `SkinSocket` / `Joint` / `Animation` / `AnimationSampler` / `AnimationChannel` / `AnimationCurve` *(types)* | |
+| Morphs | `MorphTargets` *(type)* and its carriers (`morphTargetsFromDense`, `remapMorphTargets`, `compactMorphTargets`, `concatMorphTargets`, `mirrorMorphTargetsX`, `maskMorphVertices`, `deriveNormalDeltas`, `morphSignature`, `accumulateMorphs`, `morphPageLists`, `morphMaxLengths`, `morphBoundsGrowth`, `serializeMorphTargets`, `parseMorphTargets`, `uniqueMorphNames`), `MorphState` / `MorphWeights`, `setMorphs`, the stand-in skeleton (`morphOnlySkin`, `morphOnlyJoints`, `MORPH_ONLY_NODE`), and in the full engine the import tools (`weldWithMorphs`, `completeMorphNormals`, `readFbxBlendShapes`, `applyFbxBlendShapes`, `applyFbxTakes`). The script-facing side is `modelNode.setMorph` / `getMorph` / `morphs` and `animator.getCurveValue`. See [Morphs](../scripting/animation.md#morphs). |
+| Faces | `FaceNode` (`controller`, `controls`, `asset`, `blink`, `eyeMovement`), `FaceController` (`node.face`: `set`, `get`, `clear`, `hold`, `held`, `play`, `stop`, `playing`, `blink`, `lookAt`, `life`, `asset`, `controls`, `has`, `valueOf`), `faceLibrary` / `FaceLibrary`, `parseFaceDef`, `flattenFace`, `compileFace`, `faceFromMorphNames`, `controlOfMorph`, `faceBonesOf`, `faceFit`, `faceControlInfo`, `FaceDef` / `FaceControlDef` *(types)*, `node.faceAsset`, `Animator.setBoneTurns` / `setBoneOffsets` / `getUnturnedJointModelMatrix`, and the control names (`FACE_CHANNELS`, `VISEMES`, `VISEME_CONTROLS`, `EXPRESSION_CONTROLS`, `EYE_CONTROLS`, `FACE_CONTROL_GROUPS`). See [Face](../scripting/animation.md#face). |
 | State-machine types | `AnimationStateMachine`, `AnimationState`, `AnimationTransition`, `AnimationParameter`, `AnimationParameterType`, `AnimationVariableBinding`, `AnimationEventMarker`, `AnimationCondition`, `AnimationConditionOp`, `AnimationConditionGroup`, `AnimationConditionNode`, `AnimationMapping`. |
 | Layers, poses and actions | `AnimationLayer`, `AnimationSlotDef`, `AnimationBlendMode`, `AnimationPose`, `AnimationPoseBone`, `AnimationActionOptions`, `AnimationActionHandle` *(types)*. See [Animation](../scripting/animation.md#actions). |
 | Sockets | `socketNames`, `socketJoint`, `socketModelMatrix`, `socketOffsetMatrix`, `resolveSocketOwner`. The script-facing side is `node.attachToSocket` and `modelNode.getSocketWorldMatrix`. |
@@ -287,11 +289,19 @@ types under their historical `Animation*` names.
 
 ## Audio
 
-`AudioManager`, `Sound`, `Mixer`, `EffectRack`, `BUS_IDS`, `EFFECT_KINDS`, `DISTANCE_MODELS`,
-`DEFAULT_SOUND_SETTINGS`, `DEFAULT_SPATIAL_SETTINGS`, `defaultEffect`, `normalizeEffect`,
-`normalizeEffects`, `clampSettings`, `parseSoundSettings`, `parseSpatialSettings`, `rackShapeOf`,
-`attenuationAt`. Types: `BusId`, `SoundEffect`, `EffectKind`, `SoundSettings`, `SpatialSettings`,
-`DistanceModel`, `FilterKind`, `Oversample`.
+`Audio`, `AudioManager`, `AudioClock` (the clock as heard; type `AudioClockContext`), `Sound`, `Mixer`, `MixerGraph`,
+`EffectRack`, `BUS_IDS`, `BUS_ID_PATTERN`, `isBusId`,
+`EFFECT_KINDS`, `DISTANCE_MODELS`, `DEFAULT_SOUND_SETTINGS`, `DEFAULT_SPATIAL_SETTINGS`, `defaultEffect`,
+`normalizeEffect`, `normalizeEffects`, `clampSettings`, `parseSoundSettings`, `parseSpatialSettings`, `rackShapeOf`,
+`attenuationAt`, `defaultMixerConfig`, `parseMixerConfig`, `defaultBus`, `isBuiltinBus`, `dbToGain`, `gainToDb`,
+`soloMuted`, `mixerRouteOf`, `defaultAudioProjectSettings`, `parseAudioProjectSettings`, `buildImpulse`. Types:
+`BusId`, `SoundEffect`, `EffectKind`, `SoundSettings`, `SpatialSettings`, `DistanceModel`, `FilterKind`, `Oversample`,
+`MixerConfig`, `BusConfig`, `BusSend`, `DuckRule`, `SnapshotConfig`, `AudioProjectSettings`, `MeterReading`.
+
+**Music:** `tempoMap` (a piece of music's beats and bars against its seconds, tempo and meter changes included), `eventTrackTimes`
+(each event track's events in music seconds), `musicTrackCrossings`, `MUSIC_CHANNEL`, `MUSIC_EVENTS`, `eventChannelOr`,
+`MAX_EVENT_TRACKS`, `MAX_TRACK_EVENTS`. Types: `TempoMap`, `TempoSource`, `MusicTempoChange`, `MusicMeterChange`,
+`MusicEventTrack`, `MusicTrackEvent`, `MusicEventInfo`. See [Audio](../scripting/audio.md#the-music-clock).
 
 ## Terrain
 

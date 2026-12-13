@@ -12,6 +12,8 @@ import { Framebuffer } from '../framebuffer';
 import { LayeredDepthFramebuffer } from '../layeredDepthFramebuffer';
 import { AreaLight, DirectionalLight, DEFAULT_ANGULAR_RADIUS, Spotlight, PointLight } from '../lighting';
 import { Material, isFoliageMaterial } from '../material';
+import { dissolves } from '../materialExtras';
+import { masksCutout } from '../materialCoverage';
 import { Mesh } from '../mesh';
 import { Model } from '../model';
 import { frameStats } from '../renderStats';
@@ -21,11 +23,14 @@ import type { RenderPipeline } from '../rhi/resources';
 import { ADDITIVE_BLEND } from '../rhi/types';
 import type { DepthStencilState, CullMode } from '../rhi/types';
 import { TerrainFloorGrid, ShadowLayerCache, shadowReach, sliceCornerFactor, cascadeSphereAroundEye, staggeredCascadeDue, EYE_FIT_MARGIN, receiverInnerRadius, isFreeShadowSlot } from '../shadowCasters';
-import { AREA_SHADOW_HALF_FOV, MAX_CASCADES, CascadeSphere, ShadowCasterBounds, SpotShadowSlots, MAX_POINT_SHADOWS, PointShadowCache, CasterMotion, lightViewMatrix, mixNumber, HASH_SEED, pushCasterBounds, mixTransform, spotShadowFar, pointShadowFov, POINT_SHADOW_FACES, mixString, computeCascadeSplits, staleCascadeCovers, STAGGER_MARGIN, quantizeRadius, cascadeDepthScale, cascadeSphereFromPerspective, cascadeSphereFromCorners, buildCascadeMatrix, SHADOW_DEPTH_BIAS_DEFAULT, SHADOW_NORMAL_BIAS_DEFAULT } from '../shadowMath';
+import { AREA_SHADOW_HALF_FOV, MAX_CASCADES, CascadeSphere, ShadowCasterBounds, SpotShadowSlots, MAX_POINT_SHADOWS, PointShadowCache, CasterMotion, lightViewMatrix, mixNumber, HASH_SEED, pushCasterBounds, mixTransform, spotShadowFar, pointShadowFov, POINT_SHADOW_FACES, assignProbeShadowSlots, type ProbeShadowCandidate, mixString, computeCascadeSplits, staleCascadeCovers, STAGGER_MARGIN, quantizeRadius, cascadeDepthScale, cascadeSphereFromPerspective, cascadeSphereFromCorners, buildCascadeMatrix, SHADOW_DEPTH_BIAS_DEFAULT, SHADOW_NORMAL_BIAS_DEFAULT } from '../shadowMath';
+import { godRaySamples } from './nodeQuality';
 import { keyLight } from '../skyNight';
 import { TextureManager } from '../systems/textureManager';
 import { Texture } from '../texture';
-import { VolumetricGodRaysProgram, ScreenProgram, SHADOW_PROGRAMS } from './programs';
+import { VolumetricGodRaysProgram, ScreenProgram, SHADOW_PROGRAMS, TINT_PROGRAMS } from './programs';
+import { ShadowTintAtlas, TINT_CAUSTIC_BLEND, TINT_MULTIPLY_BLEND } from './translucentShadows';
+import { castsTranslucentShadow, shadowTintOf, tintAnimates, TINT_SPOT_VIEW, type ShadowTintInputs } from '../translucentShadow';
 import type { FrameView } from './frameView';
 import type { FrameTargets } from './frameTargets';
 import type { PassEncoder } from './passEncoder';
@@ -125,6 +130,14 @@ export interface ShadowCasterState {
     anyCutout: boolean;
     /** One draw over the whole index buffer, rather than one per casting submesh. */
     wholeBuffer: boolean;
+    /**
+     * Translucent Shadow (graphics/translucentShadow.ts): some casting submesh casts one, every casting submesh
+     * does. Such submeshes leave the sun's near cascades and the spot maps for the tint atlas.
+     */
+    tintAny: boolean;
+    tintAll: boolean;
+    /** The pipeline drawing it into a tint layer's receiver depth: nothing culled, so its lit side is kept. Lazy. */
+    receiverPipeline: RenderPipeline | null;
     /** The node's identity, for the layer hashes. */
     id: number;
     /** The draw state — pipeline, cutout textures and thresholds — as one number, for the layer hashes. */
@@ -136,7 +149,11 @@ export interface ShadowCasterState {
     reachX: number; reachY: number; reachZ: number; reachR: number;
 }
 
-export type ShadowCutout = { texture: Texture, cutoff: number, useRed: boolean };
+export type ShadowCutout = {
+    texture: Texture, cutoff: number, useRed: boolean,
+    /** The material's Dissolve extra for the cutout programs' `u_dissolve` (amount, size, edge, 1), or absent. */
+    dissolve?: Float32Array,
+};
 
 /** What ShadowPasses reads from the renderer that owns it: its own state, not another subsystem's. */
 export interface ShadowPassesHost {
@@ -176,6 +193,51 @@ export class ProbeShadowMap {
     public delete(): void {
         this.fbo?.delete();
         this.fbo = null;
+        this.ready = false;
+    }
+}
+
+/**
+ * The spot and point shadow maps of a light-probe capture's own (ShadowPasses.renderProbePunctualShadows): one map
+ * per spot light and an unwrapped cube per point light that reaches the probe, nearest first, in the main atlases'
+ * layout but apart from them. The main atlases belong to the lights the CAMERA is among; a probe in the next room
+ * needs its own lamps' shadows, and drawing them into the camera's layers would throw away those layers' caches.
+ */
+export class ProbePunctualShadows {
+    public spotFbo: LayeredDepthFramebuffer | null = null;
+    public pointFbo: LayeredDepthFramebuffer | null = null;
+    /** Layer (spot) or slot (point, six layers each) per light id. */
+    public readonly spotSlots = new Map<string, number>();
+    public readonly pointSlots = new Map<string, number>();
+    public readonly spotMatPacked: Float32Array;
+    public readonly spotTexelScalePacked: Float32Array;
+    public readonly pointMatPacked: Float32Array;
+    public pointTexelScale = 0;
+    /** Texels on a side of each atlas as last drawn. */
+    public spotSize = 1;
+    public pointSize = 1;
+    /** Whether the last `renderProbePunctualShadows` drew them (with no light to shadow, it drew none). */
+    public ready = false;
+    /** Times drawn (tests, the profiler). */
+    public draws = 0;
+
+    constructor(public readonly maxSpot: number, public readonly maxPoint: number) {
+        this.spotMatPacked = new Float32Array(maxSpot * 16);
+        this.spotTexelScalePacked = new Float32Array(maxSpot);
+        this.pointMatPacked = new Float32Array(maxPoint * 6 * 16);
+    }
+
+    public get spotCount(): number { return this.spotSlots.size; }
+    public get pointCount(): number { return this.pointSlots.size; }
+
+    public get byteSize(): number { return (this.spotFbo?.texture.byteSize ?? 0) + (this.pointFbo?.texture.byteSize ?? 0); }
+
+    public delete(): void {
+        this.spotFbo?.delete();
+        this.pointFbo?.delete();
+        this.spotFbo = this.pointFbo = null;
+        this.spotSlots.clear();
+        this.pointSlots.clear();
         this.ready = false;
     }
 }
@@ -388,6 +450,35 @@ export class ShadowPasses {
     // The frame's shadow-casting light so post passes (volumetric god rays) know the sun.
     public shadowLight: LightNode | null = null;
 
+    // ---- Translucent Shadow --------------------------------------------------------------------
+    /**
+     * The tint atlas (render/translucentShadows.ts): a layer per near cascade or spot map that sees a material
+     * with Translucent shadow on, holding the light that gets past it. Those casters leave that view's depth map.
+     */
+    public readonly tint = new ShadowTintAtlas();
+    /** Per cascade layer and per spot layer: bumped whenever it is redrawn, for the caustics marched against it. */
+    private readonly _cascadeDepthVersion = new Float64Array(MAX_CASCADES + 1);
+    private readonly _spotDepthVersion = new Float64Array(4);
+    private readonly _tintMemo = new WeakMap<Material, { frame: number; inputs: ShadowTintInputs | null }>();
+    private readonly _tintRecords: ShadowCasterRecord[] = [];
+    private readonly _tintView = new Float32Array(4);
+    private readonly _tintLight = new Float32Array(4);
+    private readonly _tintVec = new Float32Array(4);
+    private readonly _tintBase = new Float32Array(4);
+    private readonly _tintTranslucency = new Float32Array(4);
+    private readonly _tintParams = new Float32Array(4);
+    private readonly _tintFlags = new Float32Array(4);
+    private readonly _tintFresnel = new Float32Array(4);
+    private readonly _tintAbsorb = new Float32Array(4);
+    private readonly _tintRipple = new Float32Array(4);
+    private readonly _tintBound = new Float32Array(4);
+    private readonly _tintTarget = new Float32Array(4);
+    /** How far a caustic's march reaches, metres: light bent further than this is too spread to show. */
+    private static readonly CAUSTIC_REACH = 25;
+    /** The caustic march's widening steps, and the halvings that refine where it crossed. */
+    private static readonly CAUSTIC_STEPS = 16;
+    private static readonly CAUSTIC_HALVINGS = 5;
+
     // ---- Spot-light shadows ------------------------------------------------------------------
     // A second depth array, one PERSPECTIVE map per casting spot light. Capped low: each caster is a
     // full extra depth rasterization, sampled inside the shader's per-light loop.
@@ -516,7 +607,8 @@ export class ShadowPasses {
      *
      * Mirrors the surface shaders' precedence exactly — a dedicated mask first, then a PBR base
      * colour's alpha — because a shadow that disagreed with the surface about which texels exist is
-     * worse than no cutout at all. `useRed` says which channel the chosen texture carries it in.
+     * worse than no cutout at all. `useRed` says which channel the chosen texture carries it in. A mask
+     * that is a transparent material's opacity map does not cut (graphics/materialCoverage.ts).
      *
      * Returning null is the common case and is what keeps this free: the caster pass then takes its
      * original path, one draw for a whole merged model with no material bound at all.
@@ -525,7 +617,7 @@ export class ShadowPasses {
         const cutoff = material.properties.get('alphaCutoff');
         if (!cutoff || cutoff <= 0) return null;
 
-        if (material.properties.get('hasMaskMap')) {
+        if (masksCutout(material)) {
             const id = material.textures.get('maskMap');
             const texture = id ? TextureManager.Instance.getTexture(id) : null;
             if (texture) return { texture, cutoff, useRed: true };
@@ -538,6 +630,29 @@ export class ShadowPasses {
         }
         return null;
     }
+
+    /**
+     * `shadowCutoutOf` for a placed caster, which also dissolves with its material's Dissolve extra
+     * (graphics/materialExtras.ts): such a caster takes the cutout program even with no texture to cut by
+     * (the fallback texture, threshold 0), and `u_dissolve` carries the extra so its shadow loses the
+     * texels its surface does. Instanced foliage keeps `shadowCutoutOf`: extras do not reach those layers.
+     */
+    private _casterCutoutOf(material: Material): ShadowCutout | null {
+        const cut = this.shadowCutoutOf(material);
+        if (!dissolves(material)) return cut;
+        const p = material.properties;
+        const dissolve = Float32Array.of(Number(p.get('dissolveAmount')) || 0, Number(p.get('dissolveScale')) || 0.25,
+                                         Number(p.get('dissolveEdgeWidth')) || 0, 1);
+        return cut ? { ...cut, dissolve }
+                   : { texture: this._bindGroups.fallbackTexture, cutoff: 0, useRed: false, dissolve };
+    }
+    private static readonly _NO_DISSOLVE = new Float32Array(4);
+    /**
+     * The translucent casters' texture bindings (chunks/translucentShadowCaster.wgsl): colour, cutout, then the opacity
+     * map and the ORM at 6 and 8. The caustic programs also bind the view's depth at 4; the multiply ones leave a hole.
+     */
+    private static readonly _TINT_BINDINGS: readonly number[] = [0, 2, 6, 8];
+    private static readonly _TINT_CAUSTIC_BINDINGS: readonly number[] = [0, 2, 4, 6, 8];
 
     /**
      * How much wider this scene's sun makes the shadow filter, relative to the real sun.
@@ -667,22 +782,30 @@ export class ShadowPasses {
         // here as well would put the array on two units.
 
 
-        // --- spot shadows ---
-        this._shaderManager.setUniform('u_spotShadowsEnabled', this.spotShadowsActive && !this.punctualShadowsSuppressed);
+        // --- spot shadows --- (a probe capture's own maps while one reads them: `activateProbePunctualShadows`)
+        const pp = this._activePunctual;
+        const spotOn = !this.punctualShadowsSuppressed && (pp ? pp.spotCount > 0 : this.spotShadowsActive);
+        this._shaderManager.setUniform('u_spotShadowsEnabled', spotOn);
 
-        this._shaderManager.setUniform('u_spotShadowTexel', [1 / this.spotShadowResolution, 1 / this.spotShadowResolution]);
+        const spotTexel = 1 / (pp ? pp.spotSize : this.spotShadowResolution);
+        this._shaderManager.setUniform('u_spotShadowTexel', [spotTexel, spotTexel]);
         this._shaderManager.setUniform('u_spotShadowBias', this.spotShadowBias);
-        this._shaderManager.setUniform('u_spotShadowMatrices', this._spotShadowMatPacked);
-        this._shaderManager.setUniform('u_spotShadowTexelScale', this._spotShadowTexelScalePacked);
+        this._shaderManager.setUniform('u_spotShadowMatrices', pp ? pp.spotMatPacked : this._spotShadowMatPacked);
+        this._shaderManager.setUniform('u_spotShadowTexelScale', pp ? pp.spotTexelScalePacked : this._spotShadowTexelScalePacked);
 
         // --- point shadows ---
-        this._shaderManager.setUniform('u_pointShadowsEnabled', this.pointShadowsActive && !this.punctualShadowsSuppressed);
+        const pointOn = !this.punctualShadowsSuppressed && (pp ? pp.pointCount > 0 : this.pointShadowsActive);
+        this._shaderManager.setUniform('u_pointShadowsEnabled', pointOn);
 
-        this._shaderManager.setUniform('u_pointShadowTexel',
-                                       [1 / this.pointShadowResolution, 1 / this.pointShadowResolution]);
+        const pointTexel = 1 / (pp ? pp.pointSize : this.pointShadowResolution);
+        this._shaderManager.setUniform('u_pointShadowTexel', [pointTexel, pointTexel]);
         this._shaderManager.setUniform('u_pointShadowBias', this.pointShadowBias);
-        this._shaderManager.setUniform('u_pointShadowTexelScale', this._pointShadowTexelScale);
-        this._shaderManager.setUniform('u_pointShadowMatrices', this._pointShadowMatPacked);
+        this._shaderManager.setUniform('u_pointShadowTexelScale', pp ? pp.pointTexelScale : this._pointShadowTexelScale);
+        this._shaderManager.setUniform('u_pointShadowMatrices', pp ? pp.pointMatPacked : this._pointShadowMatPacked);
+
+        // --- translucent shadows (chunks/shadowTint.wgsl): none while a probe reads its own map; the spot
+        // tint layers belong to the camera's spot maps, so none while a probe reads its own spot maps either ---
+        this.tint.upload(this._shaderManager, !probe && active, !pp && spotOn);
     }
 
     /**
@@ -764,7 +887,7 @@ export class ShadowPasses {
         this._shaderManager.setUniform('u_density', node.godRayDensity);
         this._shaderManager.setUniform('u_anisotropy', node.godRayAnisotropy);
         this._shaderManager.setUniform('u_maxDistance', node.godRayMaxDistance);
-        this._shaderManager.setUniform('u_steps', node.godRaySamples);
+        this._shaderManager.setUniform('u_steps', godRaySamples(node.godRaySamples, this._view.nodeQuality));
         this._shaderManager.setUniform('u_view', this._view.camera.viewMatrix);
         // With no caster the cascade lookups all return "lit" and the shafts degrade to uniform haze,
         // which is why this pass needs no shadow-present branch of its own any more.
@@ -816,7 +939,7 @@ export class ShadowPasses {
      * shadow follows the animated pose.
      */
     private _renderShadowCasters(pass: RenderPassEncoder, casters: readonly ShadowCasterRecord[], count: number,
-                                 lightSpace: mat4): void {
+                                 lightSpace: mat4, skipTint: boolean = false, receivers: boolean = false): void {
         let bound: string | null = null;
         // The pipeline last SET, not merely last built. Most scenes use two, so re-setting an identical
         // one per caster was several undeduped raw `gl` calls plus a state-array allocation, for nothing.
@@ -841,6 +964,8 @@ export class ShadowPasses {
         for (let k = 0; k < count; k++) {
             const record = casters[k];
             const node = record.node, state = record.state;
+            // A caster whose every casting part has a Translucent shadow is the tint atlas's in this view.
+            if (skipTint && state.tintAll) continue;
             if (this._sys.visibility.frustumCulling) {
                 const s = record.sphere;
                 if (!this.shadowFrustum.intersectsSphere(s.center[0], s.center[1], s.center[2], s.radius)) continue;
@@ -848,12 +973,14 @@ export class ShadowPasses {
 
             // The pipeline carries depth on, depth writes on, and the cull mode `_shadowCasterStateOf`
             // picked. Uniforms live per-program, so (re)set u_lightSpace whenever the program changes.
-            if (state.pipeline !== boundPipeline) {
-                pass.setPipeline(state.pipeline);
-                boundPipeline = state.pipeline;
+            // A tint layer's receiver depth keeps every face, nearest wins: the side the light lands on.
+            const pipeline = receivers ? this._receiverPipelineOf(state) : state.pipeline;
+            if (pipeline !== boundPipeline) {
+                pass.setPipeline(pipeline);
+                boundPipeline = pipeline;
                 // The object table's group right after the pipeline (WebGL2 hands units out again).
-                objectData = this._bindGroups.declaresObjectData(state.pipeline);
-                if (objectData) pass.setBindGroup(2, this._bindGroups.objectDataGroup(state.pipeline, objects.texture));
+                objectData = this._bindGroups.declaresObjectData(pipeline);
+                if (objectData) pass.setBindGroup(2, this._bindGroups.objectDataGroup(pipeline, objects.texture));
             }
             if (state.shaderType !== bound) {
                 this._shaderManager.setUniform('u_lightSpace', this._projection.clipProjection(lightSpace));
@@ -871,8 +998,7 @@ export class ShadowPasses {
                 modelSet = true;
             }
 
-            // The palette rides in the object table for a program that reads it (the caster's record).
-            if (state.skinned && !objectData) this._sys.modelDraw.uploadBoneMatrices('shadowMapSkinned', node);
+            // A skinned caster's palette rides in the object table (the caster's record): every skinned program reads it.
 
             // Depth-only, so no material is bound — a merged model normally casts its whole buffer in
             // ONE call. Only when some submesh opts out of shadows, or needs its own cutout texture,
@@ -886,14 +1012,17 @@ export class ShadowPasses {
                 const submeshes = model.hasSubmeshes ? model.submeshes : null;
                 const n = submeshes ? submeshes.length : 1;
                 for (let i = 0; i < n; i++) {
+                    if (submeshes && node.isSubmeshHidden(i)) continue;   // a part Studio hid (ModelNode.hiddenSubmeshes)
                     const caster = materials[i] ?? materials[0];
                     if (!caster.config.castShadow || caster.config.wireframe) continue;
+                    if (skipTint && this._castsTint(caster)) continue;
                     const cut = this._shadowCutoutCached(caster);
                     // A solid submesh inside an otherwise cut-out model still has to be drawn, and the
                     // cutout program is what is bound — so give it a threshold nothing can fall below.
                     this._shaderManager.setUniform('u_cutoff', cut ? cut.cutoff : 0.0);
                     this._shaderManager.setUniform('u_useRed', cut ? cut.useRed : false);
-                    pass.setBindGroup(0, this._bindGroups.textureGroup(state.pipeline, 0,
+                    this._shaderManager.setUniform('u_dissolve', cut?.dissolve ?? ShadowPasses._NO_DISSOLVE);
+                    pass.setBindGroup(0, this._bindGroups.textureGroup(pipeline, 0,
                         [cut ? cut.texture : this._bindGroups.fallbackTexture]));
                     const start = submeshes ? submeshes[i].start : 0;
                     const drawCount = submeshes ? submeshes[i].count : 0;
@@ -901,13 +1030,15 @@ export class ShadowPasses {
                 }
             } else if (record.mesh) {
                 this._passes.recordDraw(pass, record.mesh, 0, 0, -1, row);
-            } else if (state.wholeBuffer) {
+            } else if (state.wholeBuffer && !(skipTint && state.tintAny)) {
                 this._passes.recordDraw(pass, model.mesh, 0, 0, this._shadowLodFor(record), row);
             } else {
                 const submeshes = model.submeshes;
                 for (let i = 0; i < submeshes.length; i++) {
+                    if (node.isSubmeshHidden(i)) continue;   // a part Studio hid (ModelNode.hiddenSubmeshes)
                     const caster = materials[i] ?? materials[0];   // see ModelDraw.drawSubmeshes: never index past the array
                     if (!caster.config.castShadow || caster.config.wireframe) continue;
+                    if (skipTint && this._castsTint(caster)) continue;
                     this._passes.recordDraw(pass, model.mesh, submeshes[i].start, submeshes[i].count, -1, row);
                 }
             }
@@ -959,9 +1090,13 @@ export class ShadowPasses {
             if (node.effectiveFade < 0.5) continue;
             // A merged model can have a non-casting submesh among casting ones, so the test is "any
             // submesh casts" and the draw restricts itself to those ranges.
+            // A sub-mesh Studio hid casts nothing either (ModelNode.hiddenSubmeshes).
             let casts = false;
-            for (const m of node.model.materials)
-                if (m.config.castShadow && !m.config.wireframe) { casts = true; break; }
+            const casterMaterials = node.model.materials;
+            for (let i = 0; i < casterMaterials.length; i++) {
+                const m = casterMaterials[i];
+                if (m.config.castShadow && !m.config.wireframe && !node.isSubmeshHidden(i)) { casts = true; break; }
+            }
             if (!casts) continue;
             records[count++] = this._casterRecordOf(node, s, -1);
         }
@@ -1132,16 +1267,28 @@ export class ShadowPasses {
 
         let anyCutout = false;
         let wholeBuffer = true;
+        let tintAny = false, tintAll = true;
         let key = HASH_SEED;
         for (const m of model.materials) {
+            if (m.config.castShadow && !m.config.wireframe) {
+                if (this._castsTint(m)) tintAny = true; else tintAll = false;
+            }
             const cut = this._shadowCutoutCached(m);
             if (cut) {
                 anyCutout = true;
                 key = mixNumber(mixNumber(mixNumber(key, this._sys.modelDraw.objectId(cut.texture)), cut.cutoff), cut.useRed ? 1 : 0);
+                // A dissolve animates: its amount is part of what a cached shadow was drawn with.
+                if (cut.dissolve) key = mixNumber(mixNumber(key, cut.dissolve[0]), cut.dissolve[1] + cut.dissolve[2]);
             }
             if (!m.config.castShadow || m.config.wireframe) wholeBuffer = false;
         }
         if (!model.hasSubmeshes) wholeBuffer = true;
+        // A part Studio hid (ModelNode.hiddenSubmeshes) is left out of the ranges drawn, and which ones are
+        // hidden is part of what a cached shadow was drawn with.
+        else if (node.hiddenSubmeshes) {
+            wholeBuffer = false;
+            key = mixNumber(key, node.hiddenSubmeshesVersion);
+        }
 
         // Unlit casters use the Basic vertex layout, which puts texCoord at location 1 where every
         // lit family puts it at 2 — so the cutout variant is chosen by family as well as by skin.
@@ -1170,14 +1317,16 @@ export class ShadowPasses {
                 target: this.shadowCascadeFBO.renderTarget,
             });
             state = { model, material, epoch, shaderType, cullMode, pipeline, skinned, anyCutout, wholeBuffer,
-                      id: this._sys.modelDraw.objectId(node), key: 0, pipelineId: this._sys.modelDraw.objectId(pipeline),
+                      tintAny: false, tintAll: false, receiverPipeline: null, id: this._sys.modelDraw.objectId(node), key: 0, pipelineId: this._sys.modelDraw.objectId(pipeline),
                       reach: 0, reachKey: -1, reachX: NaN, reachY: NaN, reachZ: NaN, reachR: NaN };
             this._shadowCasterStates.set(node, state);
         }
         state.skinned = skinned;
         state.anyCutout = anyCutout;
         state.wholeBuffer = wholeBuffer;
-        state.key = mixNumber(mixNumber(key, state.pipelineId), wholeBuffer ? 1 : 0);
+        state.tintAny = tintAny;
+        state.tintAll = tintAny && tintAll;
+        state.key = mixNumber(mixNumber(mixNumber(key, state.pipelineId), wholeBuffer ? 1 : 0), tintAny ? (tintAll ? 2 : 1) : 0);
         return state;
     }
 
@@ -1192,7 +1341,7 @@ export class ShadowPasses {
     private _shadowCutoutCached(material: Material): ShadowCutout | null {
         const entry = this._shadowCutoutMemo.get(material);
         if (entry && entry.frame === this._view.frameIndex) return entry.cut;
-        const cut = this.shadowCutoutOf(material);
+        const cut = this._casterCutoutOf(material);
         if (entry) { entry.frame = this._view.frameIndex; entry.cut = cut; }
         else this._shadowCutoutMemo.set(material, { frame: this._view.frameIndex, cut });
         return cut;
@@ -1388,23 +1537,8 @@ export class ShadowPasses {
             // catches up on whatever changed the frame it is seen again.
             if (this._sys.visibility.volumeCulled(node)) continue;
 
-            const light = node.light as Spotlight | AreaLight;
             const pos = node.worldPosition;
-            const fwd = node.worldForward;
-            // A cone pointing straight down is parallel to the default up; lookAt would go NaN.
-            const up = Math.abs(fwd[1]) > 0.99 ? vec3.set(this._spotUp, 0, 0, 1) : vec3.set(this._spotUp, 0, 1, 0);
-            vec3.add(this._spotTarget, pos, fwd);
-            mat4.lookAt(this._spotView, pos, this._spotTarget, up);
-
-            // Widen slightly past the outer cone so the falloff's last degree is not clipped by the
-            // map's own edge (which the shader treats as "unshadowed").
-            // A one-sided area light lights its whole half-space; a perspective map holds AREA_SHADOW_HALF_FOV
-            // of it, and the grazing rest goes unshadowed.
-            const halfFov = light instanceof AreaLight ? AREA_SHADOW_HALF_FOV * Math.PI / 180
-                : Math.min(89, light.outerCutOff * 1.05) * Math.PI / 180;
-            const far = spotShadowFar(light.range, this.spotShadowDistance);
-            mat4.perspective(this._spotProj, halfFov * 2, 1, 0.1, far);
-            mat4.multiply(this.spotShadowMatrices[layer], this._spotProj, this._spotView);
+            const { halfFov, far } = this._spotLightMatrix(node, this.spotShadowMatrices[layer]);
 
             // `_projection.uvProducing` for the same reason the cascade matrices take it: the spot lookup in
             // `chunks/shadows.wgsl` turns this into a texture coordinate, and that step is mirrored on
@@ -1418,12 +1552,78 @@ export class ShadowPasses {
             // from its static copy plus what moves. Keyed on the light matrix itself, which carries
             // position, direction, cone and range.
             const matrix = this.spotShadowMatrices[layer];
-            this._drawCachedLayer(this._spotAtlas, layer, matrix, pos, far, mixTransform(HASH_SEED, matrix), false);
+            // Translucent Shadow, as for a cascade: a tint layer when a see-through caster stands in its frustum.
+            const lists = this._frustumCasters(matrix);
+            const tintLayer = this._tintLayerForLists(TINT_SPOT_VIEW + layer, lists);
+            const skipTint = tintLayer >= 0;
+            if (this._drawCachedLayer(this._spotAtlas, layer, matrix, pos, far,
+                                      mixNumber(mixTransform(HASH_SEED, matrix), skipTint ? this._tintListSignature : 0),
+                                      false, lists, skipTint))
+                this._spotDepthVersion[layer]++;
+            if (skipTint) {
+                this._gatherListRecords(lists);
+                this._drawTintLayer(TINT_SPOT_VIEW + layer, tintLayer, matrix, this._spotDepthVersion[layer], { pos, far },
+                                    this._tintRecords, this._tintRecords.length,
+                                    Math.min(far, ShadowPasses.CAUSTIC_REACH));
+                this.tint.spotFar[layer] = far;
+            }
         }
 
         this.spotShadowsActive = true;
         this.spotShadowsDirty = true;
 
+    }
+
+    /** Scratch result of `_spotLightMatrix`. */
+    private readonly _spotFit = { halfFov: 0, far: 0 };
+
+    /**
+     * A spot-mapped light's shadow matrix (projection times view) into `out`: the camera's spot maps and a light
+     * probe's own (`renderProbePunctualShadows`) both build it here, so the two cannot drift apart.
+     */
+    private _spotLightMatrix(node: LightNode, out: mat4): { halfFov: number; far: number } {
+        const light = node.light as Spotlight | AreaLight;
+        const pos = node.worldPosition;
+        const fwd = node.worldForward;
+        // A cone pointing straight down is parallel to the default up; lookAt would go NaN.
+        const up = Math.abs(fwd[1]) > 0.99 ? vec3.set(this._spotUp, 0, 0, 1) : vec3.set(this._spotUp, 0, 1, 0);
+        vec3.add(this._spotTarget, pos, fwd);
+        mat4.lookAt(this._spotView, pos, this._spotTarget, up);
+
+        // Widen slightly past the outer cone so the falloff's last degree is not clipped by the
+        // map's own edge (which the shader treats as "unshadowed").
+        // A one-sided area light lights its whole half-space; a perspective map holds AREA_SHADOW_HALF_FOV
+        // of it, and the grazing rest goes unshadowed.
+        const halfFov = light instanceof AreaLight ? AREA_SHADOW_HALF_FOV * Math.PI / 180
+            : Math.min(89, light.outerCutOff * 1.05) * Math.PI / 180;
+        const far = spotShadowFar(light.range, this.spotShadowDistance);
+        mat4.perspective(this._spotProj, halfFov * 2, 1, 0.1, far);
+        mat4.multiply(out, this._spotProj, this._spotView);
+        this._spotFit.halfFov = halfFov;
+        this._spotFit.far = far;
+        return this._spotFit;
+    }
+
+    /**
+     * A point-mapped light's face projection into `out` (`fov` the widened face angle): the near plane kept off the
+     * bulb, the far plane from its range. Returns the far plane. Shared by the camera's maps and a probe's own.
+     */
+    private _pointLightProjection(node: LightNode, fov: number, out: mat4): number {
+        const light = node.light as PointLight;
+        const far = spotShadowFar(light.range, this.pointShadowDistance);
+        // Nothing inside the bulb casts, and a near plane kept well under `far` is what buys the
+        // depth precision a constant bias depends on.
+        const near = Math.max(0.05, Math.min(0.5, light.sourceRadius));
+        mat4.perspective(out, fov, 1, near, far);
+        return far;
+    }
+
+    /** Face `f` of a point-mapped light's unwrapped cube: its projection `proj` times the face's view, into `out`. */
+    private _pointFaceMatrix(pos: ArrayLike<number>, f: number, proj: mat4, out: mat4): mat4 {
+        const face = POINT_SHADOW_FACES[f];
+        vec3.add(this._pointTarget, pos as vec3, face.dir);
+        mat4.lookAt(this._pointView, pos as vec3, this._pointTarget, face.up);
+        return mat4.multiply(out, proj, this._pointView);
     }
 
     /**
@@ -1506,22 +1706,14 @@ export class ShadowPasses {
             // full update, which nothing would repeat for it later.
             if (!this.pointShadowFullUpdate && this._sys.visibility.volumeCulled(node)) continue;
 
-            const light = node.light as PointLight;
             const pos = node.worldPosition;
-            const far = spotShadowFar(light.range, this.pointShadowDistance);
-            // Nothing inside the bulb casts, and a near plane kept well under `far` is what buys the
-            // depth precision a constant bias depends on.
-            const near = Math.max(0.05, Math.min(0.5, light.sourceRadius));
-            mat4.perspective(this._pointProj, fov, 1, near, far);
+            const far = this._pointLightProjection(node, fov, this._pointProj);
 
             const full = this.pointShadowFullUpdate;
 
             for (let f = 0; f < 6; f++) {
                 const layer = slot * 6 + f;
-                const face = POINT_SHADOW_FACES[f];
-                vec3.add(this._pointTarget, pos, face.dir);
-                mat4.lookAt(this._pointView, pos, this._pointTarget, face.up);
-                mat4.multiply(this.pointShadowMatrices[layer], this._pointProj, this._pointView);
+                this._pointFaceMatrix(pos, f, this._pointProj, this.pointShadowMatrices[layer]);
 
                 // Rebuilt even for a cached face, and identically so: the cache key covers everything
                 // that moves this matrix, so the recomputed value is the one the layer was drawn with.
@@ -1567,24 +1759,25 @@ export class ShadowPasses {
      * about, and a short-circuit ahead of it would skip the record.
      */
     private _drawCachedLayer(atlas: PunctualAtlas, layer: number, matrix: mat4, pos: ArrayLike<number>, far: number,
-                             seed: number | null, forceStatic: boolean): void {
-        const lists = this._frustumCasters(matrix);
+                             seed: number | null, forceStatic: boolean,
+                             lists: FrustumCasters = this._frustumCasters(matrix), skipTint: boolean = false): boolean {
         const staticKey = seed === null ? lists.staticHash : mixNumber(seed, lists.staticHash);
         const staticStale = atlas.staticCache.needsUpdate(layer, pos, far, staticKey) || forceStatic;
         const liveStale = atlas.liveCache.needsUpdate(layer, pos, far, mixNumber(staticKey, lists.dynamicHash))
             || staticStale;
         if (staticStale) {
             const pass = this._passes.beginDepthPass(atlas.statics().renderTarget, atlas.label, layer);
-            this._renderShadowCasters(pass, lists.statics, lists.staticCount, matrix);
+            this._renderShadowCasters(pass, lists.statics, lists.staticCount, matrix, skipTint);
             this._passes.endDepthPass(pass);
         }
-        if (!liveStale) return;
+        if (!liveStale) return false;
         this._passes.copyDepthLayer(atlas.statics().texture, atlas.live().texture, layer, atlas.resolution());
         if (lists.dynamicCount > 0) {
             const pass = this._passes.beginDepthPass(atlas.live().renderTarget, atlas.label, layer, 'load');
-            this._renderShadowCasters(pass, lists.dynamics, lists.dynamicCount, matrix);
+            this._renderShadowCasters(pass, lists.dynamics, lists.dynamicCount, matrix, skipTint);
             this._passes.endDepthPass(pass);
         }
+        return true;
     }
 
     /**
@@ -1620,6 +1813,280 @@ export class ShadowPasses {
         }
         out.staticHash = sh; out.dynamicHash = dh;
         return out;
+    }
+
+    // ---- Translucent Shadow: the tint layers -----------------------------------------------------
+
+    /** Whether material `m` casts a translucent shadow this frame (graphics/translucentShadow.ts). */
+    private _castsTint(m: Material): boolean {
+        return this.tint.enabled && castsTranslucentShadow(m);
+    }
+
+    /** `shadowTintOf`, once per material per frame. */
+    private _tintInputsCached(m: Material): ShadowTintInputs | null {
+        const entry = this._tintMemo.get(m);
+        if (entry && entry.frame === this._view.frameIndex) return entry.inputs;
+        const inputs = this._castsTint(m) ? shadowTintOf(m) : null;
+        if (entry) { entry.frame = this._view.frameIndex; entry.inputs = inputs; }
+        else this._tintMemo.set(m, { frame: this._view.frameIndex, inputs });
+        return inputs;
+    }
+
+    /**
+     * The tint layer `view` draws into this frame, given the casters that stand in it: one when any casts a
+     * translucent shadow and the atlas has a layer free, else -1 (it then grows by the next frame). Recorded in
+     * the table the receivers read.
+     */
+    private _tintLayerFor(view: number, casters: readonly ShadowCasterRecord[], count: number): number {
+        if (!this.tint.enabled) return -1;
+        let wants = false;
+        for (let k = 0; k < count; k++) if (casters[k].state.tintAny) { wants = true; break; }
+        const layer = this.tint.allocator.assign(view, wants);
+        const drawn = this.tint.active ? layer : -1;
+        this.tint.setView(view, drawn);
+        return drawn;
+    }
+
+    /**
+     * `_tintLayerFor` over a punctual layer's static and dynamic casters. Leaves in `_tintListSignature` which of
+     * them cast a translucent shadow, wholly or in part: the layer's depth caches key on it, since those casters
+     * leave its depth (a material switched over changes the depth with nothing else moving).
+     */
+    private _tintLayerForLists(view: number, lists: FrustumCasters): number {
+        this._tintListSignature = HASH_SEED;
+        if (!this.tint.enabled) return -1;
+        let wants = false;
+        const sign = (r: ShadowCasterRecord) => {
+            if (!r.state.tintAny) return;
+            wants = true;
+            this._tintListSignature = mixNumber(mixNumber(this._tintListSignature, r.state.id), r.state.tintAll ? 2 : 1);
+        };
+        for (let k = 0; k < lists.staticCount; k++) sign(lists.statics[k]);
+        for (let k = 0; k < lists.dynamicCount; k++) sign(lists.dynamics[k]);
+        const layer = this.tint.allocator.assign(view, wants);
+        const drawn = this.tint.active ? layer : -1;
+        this.tint.setView(view, drawn);
+        return drawn;
+    }
+
+    /** A punctual layer's casters, static and dynamic, into `_tintRecords`. */
+    private _gatherListRecords(lists: FrustumCasters): void {
+        const out = this._tintRecords;
+        out.length = 0;
+        for (let k = 0; k < lists.staticCount; k++) out.push(lists.statics[k]);
+        for (let k = 0; k < lists.dynamicCount; k++) out.push(lists.dynamics[k]);
+    }
+
+    /** `state`'s caster program with nothing culled, for a tint layer's receiver depth (built once per state). */
+    private _receiverPipelineOf(state: ShadowCasterState): RenderPipeline {
+        if (!state.receiverPipeline) {
+            state.receiverPipeline = this._pipelines.get(state.shaderType, SHADOW_PROGRAMS[state.shaderType], {
+                cullMode: 'none',
+                depthStencil: ShadowPasses.shadowDepthFor('none'),
+                targets: 0,
+                vertex: state.skinned ? 'model+skin' : 'model',
+                builtFor: state.material.type,
+                target: this.shadowCascadeFBO.renderTarget,
+            });
+        }
+        return state.receiverPipeline;
+    }
+
+    private readonly _tintDraw: ShadowCasterRecord[] = [];
+    private _tintListSignature: number = HASH_SEED;
+    private readonly _tintClip = mat4.create();
+    private readonly _tintUv = mat4.create();
+    private static readonly _TINT_CLEAR: [number, number, number, number] = [1, 1, 1, 1];
+
+    /**
+     * Draw tint layer `layer` for one view (`matrix`): the see-through casters among `casters`, the multiply pass
+     * and then, for refracting solids, the caustics (chunks/translucentShadowCaster.wgsl), marched against the
+     * layer's receiver depth -- the nearest face of every other caster in `casters`, drawn first. Kept while
+     * nothing it was drawn from changed: the view, the casters and their materials, the view's depth map
+     * (`depthVersion`, standing in for what a caustic lands on), the clock an unfrozen ripple runs on.
+     */
+    private _drawTintLayer(view: number, layer: number, matrix: mat4, depthVersion: number,
+                           spot: { pos: ArrayLike<number>; far: number } | null,
+                           casters: readonly ShadowCasterRecord[], count: number, reach: number): void {
+        const atlas = this.tint;
+        const caustics = atlas.caustics;
+        const frustum = this._layerFrustum;
+        frustum.setFromViewProjection(matrix);
+        const list = this._tintDraw;
+        list.length = 0;
+        let h = mixNumber(mixTransform(HASH_SEED, matrix), view);
+        h = mixNumber(mixNumber(mixNumber(h, atlas.resolution), caustics ? 1 : 0), atlas.generation);
+        let lens = false, animates = false;
+        for (let k = 0; k < count; k++) {
+            const r = casters[k];
+            if (!r.state.tintAny) continue;
+            const c = r.sphere.center;
+            if (!frustum.intersectsSphere(c[0], c[1], c[2], r.sphere.radius)) continue;
+            list.push(r);
+            h = mixNumber(mixNumber(h, r.state.id), r.node.transformVersion);
+            h = mixNumber(mixNumber(mixNumber(mixNumber(h, c[0]), c[1]), c[2]), r.sphere.radius);
+            if (r.state.skinned) h = mixNumber(h, this._view.frameIndex);
+            for (const m of r.node.model.materials) {
+                const t = this._tintInputsCached(m);
+                if (!t) continue;
+                h = mixNumber(h, t.key);
+                if (caustics && t.refraction?.lens) lens = true;
+                if (tintAnimates(t, caustics)) animates = true;
+            }
+        }
+        if (lens) h = mixNumber(h, depthVersion);
+        if (animates) h = mixNumber(h, this._view.windTime);
+        if (atlas.hashes[layer] === h && this._view.frameIndex - atlas.drawn[layer] < ShadowPasses.SHADOW_LAYER_MAX_AGE) {
+            frameStats.shadowLayersSkipped++;
+            return;
+        }
+        atlas.hashes[layer] = h;
+        atlas.drawn[layer] = this._view.frameIndex;
+
+        // What the caustics land on: every opaque caster's nearest face along the light (the view's own map holds
+        // back faces only, and no floor that faces the light).
+        const receiverDepth = atlas.depth;
+        if (lens && receiverDepth) {
+            const depthPass = this._passes.beginDepthPass(receiverDepth.renderTarget, 'shadowTintDepth', layer);
+            this._renderShadowCasters(depthPass, casters, count, matrix, true, true);
+            this._passes.endDepthPass(depthPass);
+        }
+
+        const target = atlas.targetFor(layer);
+        const pass = this._passes.beginColorLayerPass(target, 'shadowTint', ShadowPasses._TINT_CLEAR);
+        const objects = this._sys.objects, modelDraw = this._sys.modelDraw;
+        const epoch = objects.epoch;
+        for (const r of list) if (r.rowEpoch !== epoch) { r.row = modelDraw.ensureRow(r.node); r.rowEpoch = epoch; }
+        objects.flush();
+
+        mat4.copy(this._tintClip, this._projection.clipProjection(matrix));
+        mat4.copy(this._tintUv, this._projection.uvProducing(matrix));
+        const light = this._tintLight;
+        if (spot) { light[0] = spot.pos[0]; light[1] = spot.pos[1]; light[2] = spot.pos[2]; light[3] = 1; }
+        else { light[0] = this.shadowLightUnit[0]; light[1] = this.shadowLightUnit[1]; light[2] = this.shadowLightUnit[2]; light[3] = 0; }
+        const viewParams = this._tintView;
+        viewParams[0] = spot ? spot.far : 0; viewParams[1] = layer; viewParams[2] = reach;
+        viewParams[3] = ShadowPasses.CAUSTIC_STEPS;
+        this._tintTarget[0] = atlas.resolution;
+        const sm = this._shaderManager;
+        const fallback = this._bindGroups.fallbackTexture;
+
+        // The multiply pass over every see-through part, then the caustics of the refracting solids.
+        for (let phase = 0; phase < (lens ? 2 : 1); phase++) {
+            let bound: RenderPipeline | null = null;
+            let objectData = false;
+            for (const r of list) {
+                const node = r.node, model = node.model, materials = model.materials;
+                const skinned = r.state.skinned;
+                const submeshes = model.hasSubmeshes ? model.submeshes : null;
+                const n = submeshes ? submeshes.length : 1;
+                for (let i = 0; i < n; i++) {
+                    if (submeshes && node.isSubmeshHidden(i)) continue;   // a part Studio hid
+                    const m = materials[i] ?? materials[0];
+                    if (!m.config.castShadow || m.config.wireframe) continue;
+                    const t = this._tintInputsCached(m);
+                    if (!t) continue;
+                    const r2 = t.refraction;
+                    if (phase === 1 && !(r2 && r2.lens && receiverDepth)) continue;
+                    const program = phase === 1 ? (skinned ? 'shadowCaustic' + 'Skinned' : 'shadowCaustic')
+                        : t.family === 'basic' ? (skinned ? 'translucentShadowBasicSkinned' : 'translucentShadowBasic')
+                        : (skinned ? 'translucentShadowSkinned' : 'translucentShadow');
+                    // The faces toward the light, as the surface shows its front: light crosses it once. A
+                    // two-sided surface both; the caustics every face, discarding those turned away.
+                    const cullMode: CullMode = phase === 1 || m.config.side === 'double' ? 'none'
+                        : m.config.side === 'back' ? 'front' : 'back';
+                    const pipeline = this._pipelines.get(program, TINT_PROGRAMS[program], {
+                        cullMode, blend: phase === 1 ? TINT_CAUSTIC_BLEND : TINT_MULTIPLY_BLEND, targets: 1,
+                        vertex: skinned ? 'model+skin' : 'model', builtFor: m.type, target,
+                    });
+                    if (pipeline !== bound) {
+                        pass.setPipeline(pipeline);
+                        bound = pipeline;
+                        objectData = this._bindGroups.declaresObjectData(pipeline);
+                        if (objectData) pass.setBindGroup(2, this._bindGroups.objectDataGroup(pipeline, objects.texture));
+                        sm.setUniform('u_tintLightSpace', this._tintClip);
+                        sm.setUniform('u_tintLightUv', this._tintUv);
+                        sm.setUniform('u_tintLight', light);
+                        sm.setUniform('u_tintViewParams', viewParams);
+                        sm.setUniform('u_tintTarget', this._tintTarget);
+                    }
+                    const cut = this._shadowCutoutCached(m);
+                    const color = t.colorTexture ? TextureManager.Instance.getTexture(t.colorTexture) : null;
+                    // The opacity map and the packed ORM (for a mapped metallic): white when unused, which
+                    // the shader reads as "nothing to scale" either way.
+                    const opacity = t.opacityMap ? TextureManager.Instance.getTexture(t.opacityMap) : null;
+                    const ormId = t.metallicFromMap !== 'none' ? m.textures.get('ormTexture') : undefined;
+                    const orm = ormId ? TextureManager.Instance.getTexture(ormId) : null;
+                    const textures = phase === 1
+                        ? [color ?? fallback, cut ? cut.texture : fallback, receiverDepth!.texture, opacity ?? fallback, orm ?? fallback]
+                        : [color ?? fallback, cut ? cut.texture : fallback, opacity ?? fallback, orm ?? fallback];
+                    pass.setBindGroup(0, this._bindGroups.textureGroup(pipeline, 0, textures,
+                        phase === 1 ? ShadowPasses._TINT_CAUSTIC_BINDINGS : ShadowPasses._TINT_BINDINGS));
+                    this._uploadTintCaster(t, cut, color !== null, r.sphere, phase === 1 && caustics);
+
+                    const start = submeshes ? submeshes[i].start : 0;
+                    const drawCount = submeshes ? submeshes[i].count : 0;
+                    const row = objectData ? r.row : 0;
+                    if (phase === 1 && r2 && r2.spread > 0) {
+                        // Dispersion: a draw per channel, red bent least and blue most.
+                        for (let ch = 0; ch < 3; ch++) {
+                            this._tintVec[0] = r2.ior + (ch - 1) * r2.spread;
+                            this._tintVec[1] = ShadowPasses.CAUSTIC_HALVINGS;
+                            sm.setUniform('u_tintLens', this._tintVec);
+                            this._tintAbsorb[3] = ch;
+                            sm.setUniform('u_tintAbsorb', this._tintAbsorb);
+                            this._passes.recordDraw(pass, model.mesh, start, drawCount, -1, row);
+                        }
+                    } else {
+                        this._passes.recordDraw(pass, model.mesh, start, drawCount, -1, row);
+                    }
+                }
+            }
+        }
+        this._passes.endDepthPass(pass);
+    }
+
+    /** One see-through part's uniforms (chunks/translucentShadowCaster.wgsl `TintCasterUniforms`, and the lens's). */
+    private _uploadTintCaster(t: ShadowTintInputs, cut: ShadowCutout | null, hasColor: boolean,
+                              sphere: { center: ArrayLike<number>; radius: number }, lensing: boolean): void {
+        const sm = this._shaderManager;
+        const r = t.refraction;
+        const base = this._tintBase;
+        base[0] = t.baseColor[0]; base[1] = t.baseColor[1]; base[2] = t.baseColor[2]; base[3] = t.coverage;
+        sm.setUniform('u_tintBase', base);
+        const tr = this._tintTranslucency;
+        tr[0] = t.translucencyTint[0]; tr[1] = t.translucencyTint[1]; tr[2] = t.translucencyTint[2]; tr[3] = t.translucencyTint[3];
+        sm.setUniform('u_tintTranslucency', tr);
+        const params = this._tintParams;
+        params[0] = t.translucency; params[1] = t.metallic; params[2] = cut ? cut.cutoff : 0; params[3] = cut?.useRed ? 1 : 0;
+        sm.setUniform('u_tintParams', params);
+        const flags = this._tintFlags;
+        // y: which textures scale the coverage, as the surface's `coverageMaps` bits (graphics/materialCoverage.ts).
+        flags[0] = hasColor ? 1 : 0; flags[1] = (t.textureAlpha ? 1 : 0) + (t.opacityMap ? 2 : 0);
+        flags[2] = t.fresnel ? 1 : 0; flags[3] = r ? 1 : 0;
+        sm.setUniform('u_tintFlags', flags);
+        // y: where metallic comes from (0 the scalar, 1 the map, 2 the map times the scalar); z: the base-colour tint.
+        const target = this._tintTarget;
+        target[1] = t.metallicFromMap === 'scale' ? 2 : t.metallicFromMap === 'replace' ? 1 : 0;
+        target[2] = r ? r.baseTint : 1;
+        sm.setUniform('u_tintTarget', target);
+        const fr = this._tintFresnel;
+        fr[0] = t.fresnel?.edge ?? 1; fr[1] = t.fresnel?.power ?? 1; fr[2] = r ? r.ior : 1;
+        fr[3] = r && r.lens && this.tint.caustics ? 1 : 0;
+        sm.setUniform('u_tintFresnel', fr);
+        const ab = this._tintAbsorb;
+        ab[0] = r ? r.absorb[0] : 1; ab[1] = r ? r.absorb[1] : 1; ab[2] = r ? r.absorb[2] : 1; ab[3] = -1;
+        sm.setUniform('u_tintAbsorb', ab);
+        sm.setUniform('u_tintDissolve', cut?.dissolve ?? ShadowPasses._NO_DISSOLVE);
+        if (!lensing || !r) return;
+        this._tintVec[0] = r.ior; this._tintVec[1] = ShadowPasses.CAUSTIC_HALVINGS; this._tintVec[2] = 0; this._tintVec[3] = 0;
+        sm.setUniform('u_tintLens', this._tintVec);
+        const rip = this._tintRipple;
+        rip[0] = r.ripple; rip[1] = r.rippleScale; rip[2] = r.rippleStatic ? 0 : this._view.windTime * r.rippleSpeed; rip[3] = 0;
+        sm.setUniform('u_tintRipple', rip);
+        const b = this._tintBound;
+        b[0] = sphere.center[0]; b[1] = sphere.center[1]; b[2] = sphere.center[2]; b[3] = sphere.radius;
+        sm.setUniform('u_tintBound', b);
     }
 
     // ---- Weather shelter ----------------------------------------------------------------------
@@ -1836,8 +2303,151 @@ export class ShadowPasses {
         return this._activeProbeMap !== null;
     }
 
-    /** Stop reading the probe's map: the forward lighting goes back to the frame's cascades. */
-    public endProbeShadows(): void { this._activeProbeMap = null; }
+    /** Stop reading the probe's maps: the lighting goes back to the frame's cascades and punctual atlases. */
+    public endProbeShadows(): void { this._activeProbeMap = null; this._activePunctual = null; }
+
+    // ---- Light-probe capture: the spot and point lights' own maps ------------------------------------
+    // The camera's spot and point atlases hold the lights the CAMERA is among, nearest first: a probe in the
+    // next room, or one the camera has walked away from, finds its own lamps holding no slot and lit its
+    // capture unshadowed — walls lit through, a room brighter in a mirror than it is. So a capture draws maps of
+    // its own for the lights set to bake that reach it, nearest the probe first, into a small atlas pair that
+    // nothing else draws into; the lighting reads them in the main atlases' place between
+    // `activateProbePunctualShadows` and `endProbeShadows`.
+
+    /** The light probes' own spot and point maps (one probe job runs at a time). */
+    private readonly _probePunctual = new ProbePunctualShadows(ShadowPasses.MAX_SPOT_SHADOWS, MAX_POINT_SHADOWS);
+    /** The maps the lighting reads in the main spot and point atlases' place, while a capture reads them. */
+    private _activePunctual: ProbePunctualShadows | null = null;
+    /** Texels on a side of a probe capture's spot maps (capped at the camera's own). */
+    public probeSpotShadowResolution: number = 512;
+    /** Texels on a side of a probe capture's point-map faces (capped at the camera's own). */
+    public probePointShadowResolution: number = 256;
+    private readonly _probeLightMatrix = mat4.create();
+    private readonly _probePointProj = mat4.create();
+
+    /** The probe captures' own spot and point maps (tests, the profiler, the memory count). */
+    public get probePunctualShadows(): ProbePunctualShadows { return this._probePunctual; }
+    /** True between `activateProbePunctualShadows` and `endProbeShadows`. */
+    public get probePunctualShadowsActive(): boolean { return this._activePunctual !== null; }
+
+    /** The spot atlas the lighting binds: a probe capture's own while it reads them, else the camera's. */
+    public get spotShadowTexture(): Texture {
+        const pp = this._activePunctual;
+        return pp && pp.spotFbo ? pp.spotFbo.texture : this.spotShadowFBO.texture;
+    }
+
+    /** The point atlas the lighting binds: a probe capture's own while it reads them, else the camera's. */
+    public get pointShadowTexture(): Texture {
+        const pp = this._activePunctual;
+        return pp && pp.pointFbo ? pp.pointFbo.texture : this.pointShadowFBO.texture;
+    }
+
+    /** The spot-map layer light `id` is shadowed from now (-1: none), in whichever atlas the lighting reads. */
+    public spotLayerOf(id: string): number {
+        const pp = this._activePunctual;
+        return pp ? (pp.spotSlots.get(id) ?? -1) : this.spotSlots.layerOf(id);
+    }
+
+    /** The point-map slot light `id` is shadowed from now (-1: none), in whichever atlas the lighting reads. */
+    public pointLayerOf(id: string): number {
+        const pp = this._activePunctual;
+        return pp ? (pp.pointSlots.get(id) ?? -1) : this.pointSlots.layerOf(id);
+    }
+
+    /**
+     * Draw the shadow maps of the spot and point lights set to bake that cast shadows and `reach` a light probe at
+     * `centre`, nearest first, up to the camera atlases' counts, into the probes' own atlas pair; a time-sliced bake
+     * draws them one frame (`ProbeJobStep` 'punctualShadow') and lights with them the next. Every caster, as for the
+     * probe's sun map (no occlusion volume of the camera's drops one). Call it OUTSIDE the capture state: the casters
+     * draw from the lights with the frame's own pipelines. True when the maps were drawn (none needed counts);
+     * false, and nothing to read, with shadows off.
+     */
+    public renderProbePunctualShadows(scene: Scene, centre: ArrayLike<number>, reaches: (light: LightNode) => boolean): boolean {
+        const pp = this._probePunctual;
+        if (this._activePunctual === pp) this._activePunctual = null;
+        pp.ready = false;
+        pp.spotSlots.clear();
+        pp.pointSlots.clear();
+        if (!this.shadowsEnabled || !this._host.deviceReady) return false;
+
+        const candidates: ProbeShadowCandidate[] = [];
+        const byId = new Map<string, LightNode>();
+        for (const node of scene.lights) {
+            if (!node.bake || !node.castShadows || node.index < 0) continue;
+            const spot = castsSpotShadow(node), point = castsPointShadow(node);
+            if (!(spot && this.spotShadowsEnabled) && !(point && this.pointShadowsEnabled)) continue;
+            if (!reaches(node)) continue;
+            const p = node.worldPosition;
+            candidates.push({ id: node.id, kind: spot ? 'spot' : 'point', distance: Math.hypot(p[0] - centre[0], p[1] - centre[1], p[2] - centre[2]) });
+            byId.set(node.id, node);
+        }
+        const slots = assignProbeShadowSlots(candidates, pp.maxSpot, pp.maxPoint);
+        for (const [id, slot] of slots.spot) pp.spotSlots.set(id, slot);
+        for (const [id, slot] of slots.point) pp.pointSlots.set(id, slot);
+        if (pp.spotCount === 0 && pp.pointCount === 0) { pp.ready = true; return true; }
+
+        const pow2 = (n: number) => Math.max(64, 1 << Math.round(Math.log2(Math.max(1, n))));
+        this._captureCasters = true;
+        this._castersFrame = -1;
+        try {
+            this._ensureShadowCasters(scene);
+            const m = this._probeLightMatrix;
+            if (pp.spotCount > 0) {
+                const size = Math.min(pow2(this.probeSpotShadowResolution), pow2(this.spotShadowResolution));
+                pp.spotFbo ??= new LayeredDepthFramebuffer();
+                pp.spotFbo.create(size, pp.maxSpot);
+                pp.spotSize = size;
+                for (const [id, layer] of pp.spotSlots) {
+                    const { halfFov } = this._spotLightMatrix(byId.get(id)!, m);
+                    this._drawProbeLayer(pp.spotFbo, 'spotShadow', layer, m);
+                    pp.spotMatPacked.set(this._projection.uvProducing(m), layer * 16);
+                    pp.spotTexelScalePacked[layer] = (2 * Math.tan(halfFov)) / size;
+                }
+            }
+            if (pp.pointCount > 0) {
+                const size = Math.min(pow2(this.probePointShadowResolution), pow2(this.pointShadowResolution));
+                pp.pointFbo ??= new LayeredDepthFramebuffer();
+                pp.pointFbo.create(size, pp.maxPoint * 6);
+                pp.pointSize = size;
+                // The camera's border rule (see `renderPointShadows`): the filter kernel must not reach past the face.
+                const border = Math.ceil(Math.max(0, this.shadowFilterRadius)) + 1;
+                const fov = pointShadowFov(size, border);
+                pp.pointTexelScale = (2 * Math.tan(fov * 0.5)) / size;
+                for (const [id, slot] of pp.pointSlots) {
+                    const node = byId.get(id)!;
+                    this._pointLightProjection(node, fov, this._probePointProj);
+                    for (let f = 0; f < 6; f++) {
+                        const layer = slot * 6 + f;
+                        this._pointFaceMatrix(node.worldPosition, f, this._probePointProj, m);
+                        this._drawProbeLayer(pp.pointFbo, 'pointShadow', layer, m);
+                        pp.pointMatPacked.set(this._projection.uvProducing(m), layer * 16);
+                    }
+                }
+            }
+            pp.ready = true;
+            pp.draws++;
+        } finally {
+            this._captureCasters = false;
+            // The frame's own passes gather their casters again, through the camera's occlusion volumes.
+            this._castersFrame = -1;
+        }
+        return true;
+    }
+
+    /** One layer of a probe capture's own atlas: every caster in its frustum, still and moving, uncached. */
+    private _drawProbeLayer(fbo: LayeredDepthFramebuffer, label: string, layer: number, matrix: mat4): void {
+        const lists = this._frustumCasters(matrix);
+        const pass = this._passes.beginDepthPass(fbo.renderTarget, label, layer);
+        this._renderShadowCasters(pass, lists.statics, lists.staticCount, matrix);
+        this._renderShadowCasters(pass, lists.dynamics, lists.dynamicCount, matrix);
+        this._passes.endDepthPass(pass);
+    }
+
+    /** Read the probe captures' own spot and point maps, as the last `renderProbePunctualShadows` drew them. */
+    public activateProbePunctualShadows(): boolean {
+        this._activePunctual = this._probePunctual.ready ? this._probePunctual : null;
+        return this._activePunctual !== null;
+    }
 
     /** The probe map's reach: a bounded probe's volume half-diagonal and a margin, or a wide disc unbounded. */
     public probeShadowRadius(bounded: boolean, size: ArrayLike<number>, scale: ArrayLike<number>): number {
@@ -1891,7 +2501,12 @@ export class ShadowPasses {
             else this._fitCascadeSphere(nearD, farD);
             if (staggered && !this._shadowFullUpdate && !staggeredCascadeDue(i, this._view.frameIndex)
                 && vec3.dot(this._cascadeFitLightDirs[i], lightDir) > 0.99999
-                && staleCascadeCovers(this._cascadeFitSpheres[i], this._csmSphere)) continue;
+                && staleCascadeCovers(this._cascadeFitSpheres[i], this._csmSphere)) {
+                // Not redrawn this frame: its tint layer, drawn with the same matrix, stays as it is.
+                const held = this.tint.enabled ? this.tint.allocator.hold(i) : -1;
+                this.tint.setView(i, this.tint.active ? held : -1);
+                continue;
+            }
 
             // Only cascades that are actually re-rendered get a new matrix. Recomputing it every
             // frame while the depth behind it is several frames old means the lighting pass projects
@@ -1921,23 +2536,34 @@ export class ShadowPasses {
             // buffer, and re-specifying a vertex buffer inside a live pass is what removes a device.
             const foliage = this._foliage.prepareFoliageShadow(scene, this.cascadeMatrices[i], i, this._csmSphere, eye, inner);
 
+            // Translucent Shadow: a layer of the tint atlas when a see-through caster stands in this one. Those
+            // casters then leave its depth (`skipTint`); with no tint layer to draw into they cast as before.
+            const tintLayer = this._tintLayerFor(i, this._layerCasters, this._layerCasterCount);
+            const skipTint = tintLayer >= 0;
+
             // A layer that would come out exactly as it is — same matrix, same casters where they were,
             // same foliage — is kept. Shadows from a still sun over still things cost nothing.
-            const hash = mixNumber(this._layerHash(this.cascadeMatrices[i]), foliage);
+            const hash = mixNumber(mixNumber(this._layerHash(this.cascadeMatrices[i]), foliage), skipTint ? 1 : 0);
             const changed = this._shadowLayerCache.changed(i, hash);
             if (!changed && !this._shadowFullUpdate
                 && this._view.frameIndex - this._shadowLayerDrawn[i] < ShadowPasses.SHADOW_LAYER_MAX_AGE) {
                 frameStats.shadowLayersSkipped++;
-                continue;
-            }
-            this._shadowLayerDrawn[i] = this._view.frameIndex;
+            } else {
+                this._shadowLayerDrawn[i] = this._view.frameIndex;
+                this._cascadeDepthVersion[i]++;
 
-            const pass = this._passes.beginDepthPass(this.shadowCascadeFBO.renderTarget, 'cascade', i);
-            this._renderShadowCasters(pass, this._layerCasters, this._layerCasterCount, this.cascadeMatrices[i]);
-            // Inside the cascade pass, not after it: a caster recorded after the encoder closed is not
-            // recorded at all on a deferred backend.
-            this._foliage.foliageShadowPass(scene, this.cascadeMatrices[i], i, pass);
-            this._passes.endDepthPass(pass);
+                const pass = this._passes.beginDepthPass(this.shadowCascadeFBO.renderTarget, 'cascade', i);
+                this._renderShadowCasters(pass, this._layerCasters, this._layerCasterCount, this.cascadeMatrices[i], skipTint);
+                // Inside the cascade pass, not after it: a caster recorded after the encoder closed is not
+                // recorded at all on a deferred backend.
+                this._foliage.foliageShadowPass(scene, this.cascadeMatrices[i], i, pass);
+                this._passes.endDepthPass(pass);
+            }
+            if (skipTint) {
+                this._drawTintLayer(i, tintLayer, this.cascadeMatrices[i], this._cascadeDepthVersion[i], null,
+                                    this._layerCasters, this._layerCasterCount,
+                                    Math.min(1 / Math.max(this.cascadeDepthScales[i], 1e-6), ShadowPasses.CAUSTIC_REACH));
+            }
         }
         this._layerLodMode = 'camera';
 

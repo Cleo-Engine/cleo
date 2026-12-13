@@ -1,5 +1,7 @@
 #include "./chunks/alphaCutout.wgsl"
 #include "./chunks/objectData.wgsl"
+#include "./chunks/morphInput.wgsl"
+#include "./chunks/extrasNoise.wgsl"
 // Alpha-cutout depth pass for a masked SKINNED mesh using the lit vertex layout.
 //
 // One of FOUR cutout depth variants, and the split is forced rather than tidy. `texCoord` sits at
@@ -33,15 +35,23 @@ struct CutoutDepthUniforms {
      * disagreed with the surface about which texels exist is worse than no cutout at all.
      */
     u_useRed: i32,
+    /**
+     * The material's Dissolve extra (chunks/materialExtras.wgsl): amount, noise size, edge width, and w = 1
+     * when it is on. The shadow loses exactly the texels the surface does: both evaluate `extrasDissolveAt`
+     * (chunks/extrasNoise.wgsl) on the same object-space position.
+     */
+    u_dissolve: vec4<f32>,
 };
 @group(1) @binding(1) var<uniform> u_cutout: CutoutDepthUniforms;
 
 struct VertexOutput {
     @builtin(position) position: vec4<f32>,
     @location(0) uv: vec2<f32>,
+    /** Position x the node's scale, as chunks/modelVarying.wgsl `objPos`: what Dissolve's noise is evaluated on. */
+    @location(1) objPos: vec3<f32>,
 };
 
-const MAX_BONES: i32 = 100;
+const MAX_BONES: i32 = 1024;   // objectData.ts MAX_SKIN_JOINTS
 const MAX_BONE_INFLUENCE: i32 = 4;
 
 // The caster's world matrix and bone palette come from the per-object table (chunks/objectData.wgsl).
@@ -59,8 +69,10 @@ fn vs_main(
     @location(4) bitangent: vec3<f32>,
     @location(5) boneIds: vec4<i32>,
     @location(6) weights: vec4<f32>,
+    @location(7) morphPosition: vec3<f32>,  // this frame's morph deltas (chunks/morphInput.wgsl)
     @builtin(instance_index) objectIndex: u32,
 ) -> VertexOutput {
+    let mPosition = position + morphPosition;
     let palette = u32(objectParams(objectIndex).z);
     var totalPosition = vec4<f32>(0.0);
 
@@ -68,17 +80,19 @@ fn vs_main(
         let id = boneIds[i];
         if (id == -1) { continue; }
         if (id >= MAX_BONES) { continue; }
-        totalPosition += (objectBone(palette, id) * vec4<f32>(position, 1.0)) * weights[i];
+        totalPosition += (objectBone(palette, id) * vec4<f32>(mPosition, 1.0)) * weights[i];
     }
 
     // If no bone influences were applied, fall back to the raw bind-pose position.
     if (all(totalPosition == vec4<f32>(0.0))) {
-        totalPosition = vec4<f32>(position, 1.0);
+        totalPosition = vec4<f32>(mPosition, 1.0);
     }
 
     var out: VertexOutput;
     out.uv = texCoord;
-    out.position = u_shadow.u_lightSpace * objectModel(objectIndex) * totalPosition;
+    let model = objectModel(objectIndex);
+    out.objPos = totalPosition.xyz * vec3<f32>(length(model[0].xyz), length(model[1].xyz), length(model[2].xyz));
+    out.position = u_shadow.u_lightSpace * model * totalPosition;
     return out;
 }
 
@@ -88,4 +102,6 @@ fn fs_main(in: VertexOutput) {
     let coverage = cutoutAlpha(select(texel.a, texel.r, u_cutout.u_useRed != 0),
                                dpdx(in.uv), dpdy(in.uv), textureDimensions(u_texture_texture, 0));
     if (coverage < u_cutout.u_cutoff) { discard; }
+    if (u_cutout.u_dissolve.w > 0.5
+        && extrasDissolveAt(in.objPos, u_cutout.u_dissolve.x, u_cutout.u_dissolve.y, u_cutout.u_dissolve.z) < 0.0) { discard; }
 }

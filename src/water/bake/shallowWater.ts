@@ -1,15 +1,14 @@
 import { chamferDistance, tileWaterInfo, type WaterInfo } from '../waterInfo';
 import { transportFoam } from './foam';
 
-// The water BAKE: the shallow-water equations solved over a whole connected system of water (a river, the
-// lake it runs into, the river that drains it, down to the sea) and the ground and static obstacles under
-// it, until what flows in is what flows out, its depth and velocity then averaged over a settled stretch.
-// It is how Unreal's Water Advanced plugin bakes its rivers (one simulation from the sources to the sinks
-// over the captured terrain, run to a steady state, baked to static textures for rendering and physics), on
-// the CPU. What comes out is one water info grid (water/waterInfo.ts) per member, cut from the one field, with
-// the water where it actually runs: downhill, round a rock and over a bar, pooling behind a sill and spilling
-// over it, through the lake from its inflow to its outlet. The surface renderer draws it, and physics carries
-// what floats on it.
+// The water BAKE: the shallow-water equations solved over a whole connected system of water (a river, the lake
+// it runs into, the river that drains it, down to the sea) and the ground and static obstacles under it, until
+// what flows in is what flows out, its depth and velocity then averaged over a settled stretch. It is the usual
+// way to bake rivers (one simulation from the sources to the sinks over the captured terrain, run to a steady
+// state, baked to static textures for rendering and physics), here on the CPU. What comes out is one water info
+// grid (water/waterInfo.ts) per member, cut from the one field, with the water where it actually runs:
+// downhill, round a rock and over a bar, pooling behind a sill and spilling over it, through the lake from its
+// inflow to its outlet. The surface renderer draws it, and physics carries what floats on it.
 //
 // The solver is the height-field one of Chentanez & Müller ("Real-time Simulation of Large Bodies of Water
 // with Small Scale Details", 2010), without its particles: depths at cell centres, velocities on the faces

@@ -1,5 +1,62 @@
 #include "./alphaCutout.wgsl"
 #include "./shIrradiance.wgsl"
+#include "./transparentFog.wgsl"
+// Translucent Shadow: the colour the sun and spot lights take on through see-through casters.
+#include "./shadowTint.wgsl"
+#if CLEO_FOLIAGE
+#include "./foliageSurface.wgsl"
+#endif
+#if CLEO_EXTRAS
+#include "./materialExtras.wgsl"
+#include "./materialExtrasLighting.wgsl"
+#include "./materialExtrasTransparency.wgsl"
+#endif
+
+/**
+ * A scale on the highlight's shininess, 1 unless an extra changes it (Wetness tightens the highlight; see
+ * chunks/materialExtras.wgsl). A private global rather than a parameter, so the light functions keep their
+ * signatures in every variant.
+ */
+var<private> cleoShininessScale: f32 = 1.0;
+
+#if CLEO_EXTRAS
+/** This fragment's lighting extras (chunks/materialExtrasLit.wgsl), set in fs_main before any light is shaded. */
+var<private> cleoExtrasLit: ExtrasLit;
+#endif
+
+/**
+ * The normal a light's shadow is looked up with: turned toward a light BEHIND the surface when the Subsurface
+ * extra lets light through, so the transmission is not shadowed by the surface itself.
+ */
+fn cleoShadowNormal(xNormal: vec3<f32>, xToLight: vec3<f32>) -> vec3<f32> {
+#if CLEO_EXTRAS
+    if (extrasBackLit(cleoExtrasLit) && dot(xNormal, xToLight) < 0.0) { return -xNormal; }
+#endif
+    return xNormal;
+}
+
+#if CLEO_EXTRAS
+/**
+ * One light's lighting extras, the toon way (chunks/materialExtrasLighting.wgsl `extrasClassicLight`): the
+ * wrapped light banded per channel, so the Subsurface colour fills the band next to the shadow line; the strand
+ * highlight and the clear coat's second highlight cut hard like the model's own; the back-light banded too.
+ * `xVisibility` is folded in before the quantizer, as the plain path does.
+ */
+fn celExtrasLight(xNormal: vec3<f32>, xView: vec3<f32>, xL: vec3<f32>, xVisibility: f32,
+                  xDiffuse: vec3<f32>, xSpecular: vec3<f32>) -> vec3<f32> {
+    let xc = extrasClassicLight(xNormal, xView, xL, max(u_material.shininess * cleoShininessScale, 1.0), cleoExtrasLit);
+    let xd = xc.diffuse * xVisibility;
+    let xBands = vec3<f32>(celRamp(xd.x).x, celRamp(xd.y).y, celRamp(xd.z).z);
+    let xW = celEdgeWidth();
+    // The back-light as one flat band of the scatter colour where it shows at all: banded like the diffuse, its
+    // small values would all fall in the darkest band and vanish.
+    let xThroughBands = smoothstep(vec3<f32>(0.03 - xW), vec3<f32>(0.03 + xW), xc.through * xVisibility)
+                      * cleoExtrasLit.sssColor * cleoExtrasLit.sssTransmission;
+    let xSpec = smoothstep(u_material.specularThreshold - xW, u_material.specularThreshold + xW, xc.specular) * xVisibility;
+    let xCoat = smoothstep(0.5 - xW, 0.5 + xW, xc.coat) * xVisibility;
+    return (xBands + xThroughBands) * xDiffuse + xSpec * xSpecular + vec3<f32>(xCoat);
+}
+#endif
 // Forward Cel (toon) shading, shared by the plain and skinned programs.
 //
 // Uses the light STRUCTS from chunks/pbrLighting.wgsl (the same lights feed every material model) but
@@ -30,6 +87,16 @@
 @group(0) @binding(7) var u_material_normalMap_sampler: sampler;
 @group(0) @binding(8) var u_material_maskMap_texture: texture_2d<f32>;
 @group(0) @binding(9) var u_material_maskMap_sampler: sampler;
+// The fog a transparent draw is seen through (chunks/transparentFog.wgsl, render/transparentFog.ts): the frame's.
+// Right after the maps: celInstanced's shelter map is at 12 and 13.
+@group(0) @binding(10) var u_fogVolume_texture: texture_2d<f32>;
+@group(0) @binding(11) var u_fogVolume_sampler: sampler;
+// What a refracting transparent draw sees through itself (chunks/materialExtrasTransparency.wgsl): the scene's
+// colour snapshot (render/transparentPlan.ts) and the opaque depth copy. The frame's, not material maps.
+@group(0) @binding(14) var u_sceneColor_texture: texture_2d<f32>;
+@group(0) @binding(15) var u_sceneColor_sampler: sampler;
+@group(0) @binding(16) var u_sceneDepth_texture: texture_depth_2d;
+@group(0) @binding(17) var u_sceneDepth_sampler: sampler;
 
 struct CelMaterial {
     diffuse: vec3<f32>,
@@ -73,6 +140,14 @@ struct CelMaterial {
     uvSpace: i32,
     uvWorldSize: f32,
     uvBlend: f32,
+    /**
+     * Which textures join a TRANSPARENT surface's coverage: 1 the base texture's alpha, 2 the mask's red as an
+     * opacity map (graphics/materialCoverage.ts). Written by MaterialBinder (not Material.Cel), 0 on every opaque
+     * draw, whose alpha is the bloom mask.
+     */
+    coverageMaps: i32,
+#include "./foliageSurfaceMembers.wgsl"
+#include "./materialExtrasMembers.wgsl"
 };
 @group(1) @binding(1) var<uniform> u_material: CelMaterial;
 
@@ -178,7 +253,7 @@ fn celRamp(t: f32) -> vec3<f32> {
 
 /** A hard-edged highlight: the Blinn lobe THRESHOLDED rather than used as a magnitude. */
 fn celSpecular(NoH: f32) -> f32 {
-    let lobe = pow(max(NoH, 0.0), max(u_material.shininess, 1.0));
+    let lobe = pow(max(NoH, 0.0), max(u_material.shininess * cleoShininessScale, 1.0));
     let w = celEdgeWidth();
     return smoothstep(u_material.specularThreshold - w, u_material.specularThreshold + w, lobe);
 }
@@ -195,10 +270,17 @@ fn computeDirectionalLight(fragPos: vec3<f32>, normal: vec3<f32>, viewDir: vec3<
                            light: DirectionalLight,
                            materialDiffuse: vec3<f32>, materialSpecular: vec3<f32>) -> vec3<f32> {
     if (dot(light.direction, light.direction) <= 1e-6) { return vec3<f32>(0.0); }
-    let radiance = light.color * light.intensity;
-
     let viewDepth = -(u_lighting.u_view * vec4<f32>(fragPos, 1.0)).z;
-    let visibility = 1.0 - directionalShadow(fragPos, normal, viewDepth);
+    let shadowN = cleoShadowNormal(normal, -light.direction);
+    // Coloured by the see-through casters it came through (chunks/shadowTint.wgsl); 1 with none.
+    let radiance = light.color * light.intensity * cleoSunTint(fragPos, shadowN, viewDepth);
+
+    let visibility = 1.0 - directionalShadow(fragPos, shadowN, viewDepth);
+#if CLEO_EXTRAS
+    if ((cleoExtrasLit.mask & 15) != 0) {
+        return radiance * celExtrasLight(normal, viewDir, -light.direction, visibility, materialDiffuse, materialSpecular);
+    }
+#endif
 
     let lambert = max(dot(normal, -light.direction), 0.0) * visibility;
     let halfwayDir = normalize(-light.direction + viewDir);
@@ -235,11 +317,16 @@ fn computePunctualLight(fragPos: vec3<f32>, normal: vec3<f32>, viewDir: vec3<f32
     let spec = celSpecular(dot(normal, halfwayDir)) * visibility;
 
     let radiance = light.color * (light.intensity * attenuation * cone);
+#if CLEO_EXTRAS
+    if ((cleoExtrasLit.mask & 15) != 0) {
+        return radiance * celExtrasLight(normal, viewDir, lightDir, visibility, materialDiffuse, materialSpecular);
+    }
+#endif
     return radiance * (celRamp(lambert) * materialDiffuse + spec * materialSpecular);
 }
 
 @fragment
-fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
+fn fs_main(in: VertexOutput, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
     // The shadow library reads the fragment coordinate through a module-scope global, because only an
     // entry point receives @builtin(position). Publish it before calling in.
     cleoFragCoord = in.position.xy;
@@ -256,11 +343,19 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     // `alphaCutoff`, the per-material threshold shared with Basic, Blinn-Phong and PBR. Material.Cel
     // defaults it to 0.5 whenever a mask is present and to 0 when there is none, and `parse` applies the
     // same rule, so a cutout behaves identically across every shading model.
-    if (u_material.hasMaskMap != 0 && u_material.alphaCutoff > 0.0) {
-        let mask = cutoutAlpha(sampleSurface(u_material_maskMap_texture, u_material_maskMap_sampler, su, su.uv0).r,
-                               su.dx0, su.dy0, textureDimensions(u_material_maskMap_texture, 0));
-        if (mask < u_material.alphaCutoff) { discard; }
+    // One mask fetch for both of its uses: a cutout, or a transparent surface's opacity map (coverageMaps bit 2), which
+    // does not cut. One fetch, not two: a second inlined sampleSurface is compile time under WebGL2.
+    var maskValue = 1.0;
+    let maskIsOpacity = (u_material.coverageMaps & 2) != 0;
+    if (u_material.hasMaskMap != 0 && (u_material.alphaCutoff > 0.0 || maskIsOpacity)) {
+        maskValue = sampleSurface(u_material_maskMap_texture, u_material_maskMap_sampler, su, su.uv0).r;
+        if (!maskIsOpacity && u_material.alphaCutoff > 0.0
+            && cutoutAlpha(maskValue, su.dx0, su.dy0, textureDimensions(u_material_maskMap_texture, 0)) < u_material.alphaCutoff) { discard; }
     }
+#if CLEO_EXTRAS
+    // Dissolve (chunks/materialExtras.wgsl): its discard with the others, before any further work.
+    let extrasEdge = extrasDissolve(in.objPos);
+#endif
 
     var normal = tbn[2];
     let viewDir = normalize(u_lighting.u_viewPos - fragPos);
@@ -268,22 +363,75 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     if (u_material.hasNormalMap != 0) {
         if (su.mode == UV_MESH) {
             var n = sampleSurface(u_material_normalMap_texture, u_material_normalMap_sampler, su, su.uv0).rgb;
-            n = normalize(n * 2.0 - 1.0);
+            n = normalize(normalMapDeadZone(n * 2.0 - 1.0));
             normal = normalize(tbn * n);
         } else {
             normal = projectedNormal(u_material_normalMap_texture, u_material_normalMap_sampler, su, su.uv0, tbn[2]);
         }
     }
+#if CLEO_EXTRAS
+    // Back faces first (graphics/materialExtras.ts): the far side of a closed transparent mesh, drawn first,
+    // is lit from inside -- its normal turned toward the eye, as PBR's getNormal turns every back face.
+    if (extraOn(4096) && !front) { normal = -normal; }
+#else
+    // Read in every variant, so the entry point's inputs do not depend on it (tests/shaderVariants.test.ts).
+    if (u_material.refractIor < -1e30 && !front) { normal = -normal; }
+#endif
 
     // Decode the sRGB base colour once to linear; reuse it for both diffuse and ambient tints.
     var baseTex = vec3<f32>(1.0);
+    var baseAlpha = 1.0;
     if (u_material.hasBaseTexture != 0) {
-        baseTex = toLinear(sampleSurface(u_material_baseTexture_texture, u_material_baseTexture_sampler, su, su.uv0).rgb);
+        let baseTexel = sampleSurface(u_material_baseTexture_texture, u_material_baseTexture_sampler, su, su.uv0);
+        baseTex = toLinear(baseTexel.rgb);
+        baseAlpha = baseTexel.a;
     }
+    // How much of a TRANSPARENT surface is there (graphics/materialCoverage.ts): its opacity, times its base
+    // texture's alpha and its opacity map where the material says so. `coverageMaps` is 0 on every opaque draw.
+    var surfCoverage = u_material.opacity;
+    if ((u_material.coverageMaps & 1) != 0) { surfCoverage *= baseAlpha; }
+    if (maskIsOpacity) { surfCoverage *= maskValue; }
 
-    let matAmbient = u_material.ambient * baseTex;
-    let matDiffuse = u_material.diffuse * baseTex;
-    let matSpecular = u_material.specular;
+    var matAmbient = u_material.ambient * baseTex;
+    var matDiffuse = u_material.diffuse * baseTex;
+    var matSpecular = u_material.specular;
+#if CLEO_FOLIAGE
+    // A Cel FOLIAGE material (the Foliage extra, graphics/materialExtras.ts), drawn instanced on a landscape
+    // (celInstanced.wgsl): the same per-plant variation, weather and gusts as a PBR plant, on both tints.
+    var foliageRoughness = 1.0;
+    var foliageTranslucency = 0.0;
+    foliageShade(&matDiffuse, &foliageRoughness, &foliageTranslucency, normal, fragPos, in.foliage, in.foliageWeather);
+    foliageShade(&matAmbient, &foliageRoughness, &foliageTranslucency, normal, fragPos, in.foliage, in.foliageWeather);
+#endif
+#if CLEO_EXTRAS
+    // The SURFACE extras (chunks/materialExtras.wgsl): wet darkens and sharpens, cover settles on top.
+    let wet = extrasWetness();
+    let wetDark = extrasWetDarkening(wet);
+    matDiffuse *= wetDark;
+    matAmbient *= wetDark;
+    matSpecular = mix(matSpecular, max(matSpecular, vec3<f32>(0.6)), wet);
+    cleoShininessScale = mix(1.0, 4.0, wet);
+    let cover = extrasCover(normal, fragPos);
+    matDiffuse = mix(matDiffuse, u_material.coverColor, cover);
+    matAmbient = mix(matAmbient, u_material.coverColor, cover);
+    matSpecular = mix(matSpecular, vec3<f32>((1.0 - u_material.coverRoughness) * 0.3), cover);
+    // The LIGHTING extras, gathered once for every light; Iridescence tints the highlight by the film.
+    cleoExtrasLit = extrasLitOfMaterial(normal, tbn[2], tbn[0], tbn[1], su.uv0, viewDir);
+    var extrasIrid = vec3<f32>(1.0);
+    if (extrasLitOn(cleoExtrasLit, 8)) {
+        extrasIrid = extrasIridescenceTint(cleoExtrasLit, max(dot(normal, viewDir), 0.0));
+        matSpecular *= extrasIrid;
+    }
+    // The TRANSPARENCY extras (chunks/materialExtrasTransparency.wgsl): the share of the surface its own colour
+    // covers; a refracting surface's bands scaled by it, so its highlight and rim stay whole.
+    let xCoverage = extrasCoverage(surfCoverage, normal, viewDir);
+    // Tinted by the diffuse colour as much as Refraction's `refractBaseTint` says (1 glTF-style, 0 a glass of its own colour).
+    let xTint = mix(vec3<f32>(1.0), matDiffuse, clamp(u_material.refractBaseTint, 0.0, 1.0));
+    if (extrasRefracts()) {
+        matDiffuse *= xCoverage;
+        matAmbient *= xCoverage;
+    }
+#endif
 
     // Single ambient term: the SCENE ambient plus its sky light, against the material's own ambient
     // tint. Zeroed when the scene sets neither. NOT quantized — it has no direction to band along, and
@@ -306,9 +454,13 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     for (var i = 0; i < count; i++) {
         let cl = cleoLight(cleoClusterLight(first + i));
         if (cleoLightReaches(cl.light, fragPos)) {
-            result += computePunctualLight(fragPos, normal, viewDir, cl.light,
+            // Its colour through see-through casters, when it has a spot shadow layer (chunks/shadowTint.wgsl).
+            let stSpotN = cleoShadowNormal(normal, cl.light.position - fragPos);
+            var stLight = cl.light;
+            stLight.color *= cleoSpotTint(cl.spotShadowLayer, fragPos, stSpotN, cl.light.position);
+            result += computePunctualLight(fragPos, normal, viewDir, stLight,
                                            cleoPunctualVisibility(cl.spotShadowLayer, cl.pointShadowSlot,
-                                                                  fragPos, normal, cl.light.position),
+                                                                  fragPos, stSpotN, cl.light.position),
                                            matDiffuse, matSpecular);
         }
     }
@@ -319,6 +471,10 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     let rimW = celEdgeWidth();
     let fresnel = pow(1.0 - max(dot(normal, viewDir), 0.0), max(u_material.rimPower, 0.001));
     var unlit = smoothstep(0.5 - rimW, 0.5 + rimW, fresnel) * u_material.rimStrength * u_material.rimColor;
+#if CLEO_EXTRAS
+    // Iridescence colours the rim as it colours the highlight: the film shows most at grazing angles.
+    unlit *= extrasIrid;
+#endif
 
     // Emissive (sRGB-decoded map). Output stays LINEAR HDR — tonemap and gamma happen at the present.
     var emission = u_material.emissive * 1.25 * u_material.emissiveIntensity;
@@ -326,8 +482,34 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
         emission *= toLinear(sampleSurface(u_material_emissiveMap_texture, u_material_emissiveMap_sampler, su, su.uv0).rgb);
     }
     unlit += emission;
+#if CLEO_EXTRAS
+    unlit += extrasEmission(normal, viewDir, extrasEdge);
+#endif
     // The rim and the emission are absolute; the lit result is already pre-exposed.
     result = min(result + unlit * u_lighting.u_preExposure, vec3<f32>(32768.0));
-
-    return vec4<f32>(result, u_material.opacity);
+    // A transparent draw fogs itself at its own depth: the fog passes ran before it (chunks/transparentFog.wgsl).
+    let fogHere = transparentFogAt(fragPos);
+#if CLEO_EXTRAS
+    // The transparency extras: the fades and their glow, what a refracting surface lets through, and the fog.
+    let xFade = extrasTransparentFade(fragPos, in.position.z);
+    result += xFade.rgb * u_lighting.u_preExposure;
+    var xSeen = vec3<f32>(0.0);
+    var xF = 0.0;
+    if (extrasRefracts()) {
+        let xIor = max(u_material.refractIor, 1.0);
+        let xF0 = pow((xIor - 1.0) / (xIor + 1.0), 2.0);
+        // Banded like everything else in Cel: the glass's edge reflects in a step, not a ramp.
+        xF = xF0 + (1.0 - xF0) * step(0.6, pow(1.0 - max(dot(normal, viewDir), 0.0), 2.0)) * 0.5;
+        xSeen = extrasRefraction(fragPos, normal, viewDir, in.position.z, 0.0, xTint);
+    }
+    return extrasTransparentOut(result, xCoverage, xSeen, xF, xFade.a, fogHere);
+#else
+    // The scene snapshot and depth copy the extras variant reads, read here behind a test no material passes:
+    // the two programs share one bind group, which WebGPU lays out from what the shader actually reads.
+    if (u_material.refractIor < -1e30) {
+        result += textureSampleLevel(u_sceneColor_texture, u_sceneColor_sampler, vec2<f32>(0.5), 0.0).rgb
+                * textureSampleLevel(u_sceneDepth_texture, u_sceneDepth_sampler, vec2<f32>(0.5), 0);
+    }
+    return vec4<f32>(transparentFogApply(result, fogHere), surfCoverage);
+#endif
 }

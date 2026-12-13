@@ -1,0 +1,43 @@
+{
+  "id": "5c07b4929ec8d54f0dff3f484c46e2bc",
+  "name": "Language Option",
+  "nodeJson": {
+    "id": "e7bdf14b-d536-4c7e-a464-856fda442bfb",
+    "name": "Language Option",
+    "type": "uiButton",
+    "position": [0, 0, 0],
+    "rotation": [0, 0, 0],
+    "scale": [1, 1, 1],
+    "children": [],
+    "variables": {},
+    "spawnOnStart": true,
+    "visible": true,
+    "ui": {
+      "anchorMin": [0, 0],
+      "anchorMax": [0, 0],
+      "offsetMin": [0, 0],
+      "offsetMax": [200, 48],
+      "pivot": [0, 0],
+      "rotationDeg": 0,
+      "scale2d": [1, 1],
+      "opacity": 1,
+      "tint": [0.2, 0.4, 0.8, 1],
+      "zOrder": 0,
+      "interactive": true,
+      "clip": false,
+      "sizing": "fixed",
+      "padding": [0, 0, 0, 0],
+      "borderRadius": 4,
+      "borderWidth": 0,
+      "borderColor": [0, 0, 0, 1],
+      "style": "Small Button",
+      "label": "language.en",
+      "disabled": false,
+      "hoverTint": [1, 1, 1, 0.15],
+      "pressedTint": [0, 0, 0, 0.2],
+      "disabledTint": [0.5, 0.5, 0.5, 0.4]
+    }
+  },
+  "textureIds": [],
+  "scripts": {}
+}

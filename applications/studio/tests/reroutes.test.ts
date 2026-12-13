@@ -7,7 +7,7 @@ import {
 import { layerView, writeLayer } from '../src/features/animation/stateGroups'
 import { tidyLayout } from '../src/features/animation/tidyLayout'
 
-// Reroute points on the animator graph (a Blueprint's reroute nodes): kept on each layer by the line they route, kept
+// Reroute points on the animator graph: kept on each layer by the line they route, kept
 // through renames, dropped with their line; and Tidy, the layered layout.
 
 const state = (name: string, x = 0, y = 0) => ({ name, clipName: '', speed: 1, loop: true, x, y } as any)

@@ -41,7 +41,7 @@ struct VertexOutput {
     @location(0) uv: vec2<f32>,
 };
 
-const MAX_BONES: i32 = 100;
+const MAX_BONES: i32 = 1024;   // objectData.ts MAX_SKIN_JOINTS
 const MAX_BONE_INFLUENCE: i32 = 4;
 
 // The caster's world matrix and bone palette come from the per-object table (chunks/objectData.wgsl).
@@ -56,8 +56,10 @@ fn vs_main(
     @location(1) texCoord: vec2<f32>,
     @location(2) boneIds: vec4<i32>,
     @location(3) weights: vec4<f32>,
+    @location(4) morphPosition: vec3<f32>,  // this frame's morph deltas (chunks/morphInput.wgsl)
     @builtin(instance_index) objectIndex: u32,
 ) -> VertexOutput {
+    let mPosition = position + morphPosition;
     let palette = u32(objectParams(objectIndex).z);
     var totalPosition = vec4<f32>(0.0);
 
@@ -65,12 +67,12 @@ fn vs_main(
         let id = boneIds[i];
         if (id == -1) { continue; }
         if (id >= MAX_BONES) { continue; }
-        totalPosition += (objectBone(palette, id) * vec4<f32>(position, 1.0)) * weights[i];
+        totalPosition += (objectBone(palette, id) * vec4<f32>(mPosition, 1.0)) * weights[i];
     }
 
     // If no bone influences were applied, fall back to the raw bind-pose position.
     if (all(totalPosition == vec4<f32>(0.0))) {
-        totalPosition = vec4<f32>(position, 1.0);
+        totalPosition = vec4<f32>(mPosition, 1.0);
     }
 
     var out: VertexOutput;

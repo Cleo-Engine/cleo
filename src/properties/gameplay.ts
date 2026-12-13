@@ -15,6 +15,7 @@ import { perceptionTuning, type PerceptionTuning } from '../ai/perceptionTuning'
 import { NavMeshNode } from '../core/scene/nodes/navMeshNode';
 import { SequenceNode } from '../core/scene/nodes/sequenceNode';
 import { navBakeSettings, type NavBakeSettings } from '../ai/navBake';
+import { navAgent2D, type NavAgent2D } from '../ai/navFollow2D';
 import { declareProperties, nodeIdAccess, type PropertyDeclaration } from './declare';
 
 const whole = (v: number) => v.toFixed(0);
@@ -145,16 +146,41 @@ const bakeSetting = <K extends keyof NavBakeSettings>(key: K, decl: Omit<Propert
     set: (n, v) => { n.bake = navBakeSettings({ ...n.bake, [key]: v }); },
 });
 
-// The bake itself, the fit and the terrain sampling (not saved with the node) are the card's own rows.
+/** A 2D agent setting: replaced whole through its reader, as the engine keeps the profile. */
+const agentSetting = <K extends keyof NavAgent2D>(key: K, decl: Omit<PropertyDeclaration<NavMeshNode>, 'key' | 'get' | 'set'>): PropertyDeclaration<NavMeshNode> => ({
+    key: `agent2D.${String(key)}`, ...decl,
+    set: (n, v) => { n.agent2D = navAgent2D({ ...n.agent2D, [key]: v }); },
+});
+const is2D = (n: NavMeshNode) => n.space === '2D';
+const walker2D = (n: NavMeshNode) => n.agent2D.movement === 'walk';
+
+// The bake itself, the fit and the terrain sampling (not saved with the node) are the card's own rows. A 2D one (its
+// space set to 2D) bakes a platform graph or an air grid for the agent under Agent 2D instead of a 3D mesh.
 declareProperties(NavMeshNode, 'Nav Mesh', [
     { title: '', props: [
+        { key: 'space', label: 'Space', type: Choice(['3D', '2D'], ['3D ground', '2D platforms and air']) },
         { key: 'size', type: Vec3, min: 0, step: 0.5 },
-        bakeSetting('maxSlope', { label: 'Max slope', type: Number, min: 0, max: 89, step: 1, readout: v => `${v.toFixed(0)}°` }),
-        bakeSetting('weldTolerance', { label: 'Weld', type: Number, min: 0.001, max: 0.5, step: 0.001, readout: v => v.toFixed(3) }),
-        bakeSetting('simplifyTolerance', { label: 'Simplify', type: Number, min: 0, max: 0.5, step: 0.001, readout: v => v.toFixed(3) }),
-        { key: 'agentRadius', label: 'Agent radius', type: Number, min: 0, max: 5, step: 0.05 },
-        bakeSetting('carve', { label: 'Carve obstacles', type: Boolean }),
-        bakeSetting('agentHeight', { label: 'Agent height', type: Number, min: 0.5, max: 5, step: 0.05, when: n => n.bake.carve }),
+        bakeSetting('maxSlope', { label: 'Max slope', type: Number, min: 0, max: 89, step: 1, readout: v => `${v.toFixed(0)}°`, when: n => !is2D(n) }),
+        bakeSetting('weldTolerance', { label: 'Weld', type: Number, min: 0.001, max: 0.5, step: 0.001, readout: v => v.toFixed(3), when: n => !is2D(n) }),
+        bakeSetting('simplifyTolerance', { label: 'Simplify', type: Number, min: 0, max: 0.5, step: 0.001, readout: v => v.toFixed(3), when: n => !is2D(n) }),
+        { key: 'agentRadius', label: 'Agent radius', type: Number, min: 0, max: 5, step: 0.05, when: n => !is2D(n) },
+        bakeSetting('carve', { label: 'Carve obstacles', type: Boolean, when: n => !is2D(n) }),
+        bakeSetting('agentHeight', { label: 'Agent height', type: Number, min: 0.5, max: 5, step: 0.05, when: n => !is2D(n) && n.bake.carve }),
+    ] },
+    { title: 'Agent 2D', when: is2D, props: [
+        agentSetting('movement', { label: 'Moves by', type: Choice(['walk', 'fly'], ['Walking and jumping', 'Flying']) }),
+        agentSetting('width', { label: 'Width', type: Number, min: 0.05, max: 20, step: 0.05 }),
+        agentSetting('height', { label: 'Height', type: Number, min: 0.05, max: 20, step: 0.05 }),
+        agentSetting('walkSpeed', { label: 'Speed', type: Number, min: 0.01, max: 50, step: 0.1 }),
+        agentSetting('acceleration', { label: 'Acceleration', type: Number, min: 0.01, max: 500, step: 1 }),
+        agentSetting('jumpHeight', { label: 'Jump height', type: Number, min: 0.01, max: 50, step: 0.05, when: walker2D }),
+        agentSetting('jumpTimeToApex', { label: 'Time to apex', type: Number, min: 0.01, max: 5, step: 0.01, when: walker2D }),
+        agentSetting('airControl', { label: 'Air control', type: Number, min: 0, max: 1, step: 0.05, when: walker2D }),
+        agentSetting('fallGravityMultiplier', { label: 'Fall gravity', type: Number, min: 0.01, max: 10, step: 0.05, when: walker2D }),
+        agentSetting('maxFallSpeed', { label: 'Max fall speed', type: Number, min: 0.01, max: 200, step: 0.5, when: walker2D }),
+        agentSetting('stepHeight', { label: 'Step height', type: Number, min: 0, max: 5, step: 0.05, when: walker2D }),
+        agentSetting('maxDrop', { label: 'Max drop', type: Number, min: 0, max: 200, step: 0.5, when: walker2D }),
+        agentSetting('oneWayPlatforms', { label: 'One-way platforms', type: Boolean }),
     ] },
 ], { docs: 'studio/ai-agents', section: 'navigation-meshes' });
 

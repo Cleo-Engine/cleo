@@ -1,7 +1,9 @@
 import { Game, Input, MathUtils, lerp } from 'cleo'
-import type { ColliderNode, Node, UIPanelNode, UITextNode } from 'cleo'
+import type { CameraNode, ColliderNode, Node } from 'cleo'
 import { animTrigger, attribute, child } from 'cleo/decorators'
 import SandboxCharacterNode from '@/Characters/Base/Scripts/SandboxCharacter'
+import type SandboxHudNode from '@/UI/Scripts/SandboxHud'
+import type { HudFacts } from '@/UI/Scripts/SandboxHud'
 
 /**
  * The Sandbox player: a Sandbox Character (SandboxCharacter: its body, its animator, its weapons, the car, its
@@ -15,22 +17,25 @@ import SandboxCharacterNode from '@/Characters/Base/Scripts/SandboxCharacter'
  *      ├─ Mannequin     the animated model: its Animator decides every pose
  *      ├─ Weapons       the pistol, the rifle and the shotgun, each on its grip socket on the right hand (SandboxGun)
  *      ├─ Sounds        the shots
- *      ├─ HUD           its own screen canvas: the crosshair, the ammunition, the reload (every copy has its own)
+ *      ├─ HUD           its own screen canvas (SandboxHud): the crosshair, the ammunition, the reload, the weapon wheel
  *      └─ Player Controller   crouch toggles on the Crouch action
  *
  * The Player Controller reads Move / Look / Jump / Sprint and writes the intent the base turns into the body. What is
  * the player's own:
  *
  *   - the WANTS the base asks for: Walk held walks, Aim held aims, Fire pulls the trigger, Reload reloads; the shot goes
- *     along the camera's aim;
+ *     along the camera's aim. Each key is read in the hook the base asks it from, and the base asks only when it
+ *     applies (View on foot, Trip and Shove on its feet), so they are not `@onAction`s;
  *   - the WEAPON WHEEL: Equip held (`wheelHoldSeconds`) opens it (the HUD's Weapon Wheel, SandboxWeaponWheel): the
- *     game slows, the camera stops turning, and the mouse or the right stick points at none, the pistol, the rifle or
- *     the shotgun; letting go of Equip takes out the one pointed at. A tap of Equip swaps back to the last weapon;
+ *     game slows (`wheelSlowMotion`), the camera stops turning, and the mouse or the right stick points at none, the
+ *     pistol, the rifle or the shotgun; letting go of Equip takes out the one pointed at. A tap of Equip swaps back to
+ *     the last weapon. Equip is read here by hand, not with @onHold and @onTap: the hold is timed in real time (the
+ *     open wheel slows the game) and its length is an attribute;
  *   - the CAMERA's part of a shot: each one kicks the camera up and a little aside, most of which comes back
  *     (`recoilRecovery`); in third person, Aim held also zooms the camera in and blurs everything but what the
  *     crosshair is on (`aimingDown`);
- *   - the HUD: its Crosshair shows where a shot goes, its ticks spread as the shot does; its Ammunition counts what is
- *     left; Reloading shows while it reloads;
+ *   - the HUD (SandboxHud, its child): told each frame what the crosshair, the ammunition and the reload show
+ *     (`HudFacts`), and asked to open, point and close the wheel. The HUD lays out its own widgets;
  *   - FIRST PERSON: View toggles it (`firstPerson`): the camera folds in to the eyes (`eyeHeight`), the body is drawn
  *     into the shadows alone, the weapon in the hands is its viewmodel, and the mechanics are Firing Line's: aiming
  *     down the sights (`ads`, a narrower lens and a slower mouse, the background softened), the Fire, AimFire, Pump,
@@ -40,16 +45,6 @@ import SandboxCharacterNode from '@/Characters/Base/Scripts/SandboxCharacter'
  *     from under it (the graph has the body until its Get Up state stands it up), Shove (G) pushes it back off balance.
  *     Shots do not move it (`reactsToShots` false): an enemy's rounds would take the game from the hands playing it.
  */
-/** The weapons' viewmodels under the camera: 1 the pistol, 2 the rifle, 3 the shotgun. */
-const WEAPON_VIEWMODELS = ['Pistol Viewmodel', 'AK-47 Viewmodel', 'SAPS-12 Viewmodel']
-
-/** What the player asks of the HUD's Weapon Wheel (SandboxWeaponWheel). */
-interface WeaponWheel {
-    openWheel(current: number, slots: { name: string, ammo: string }[]): void
-    closeWheel(): number
-    steer(x: number, y: number, stick: boolean): void
-}
-
 export default class SandboxPlayerNode extends SandboxCharacterNode {
     /** The share of the camera's kick that comes back, and how fast (per second, of what is left). */
     @attribute('Weapons', { min: 0, max: 1, step: 0.05 })
@@ -61,6 +56,13 @@ export default class SandboxPlayerNode extends SandboxCharacterNode {
     /** Seconds Equip is held before the weapon wheel opens (real time); a shorter press swaps back to the last weapon. */
     @attribute('Weapons', { min: 0.05, max: 1, step: 0.01 })
     private wheelHoldSeconds: number = 0.2
+
+    /** The game's speed while the weapon wheel is open (1: it does not slow), and the seconds it eases in and out over (real time). */
+    @attribute('Weapons', { min: 0.05, max: 1, step: 0.05 })
+    private wheelSlowMotion: number = 0.3
+
+    @attribute('Weapons', { min: 0.01, max: 1, step: 0.01 })
+    private wheelSlowSeconds: number = 0.12
 
     /** First person: the eye's height over the feet standing, and crouched (m). The character's own, so public. */
     @attribute('First Person', { min: 0.3, max: 2.5, step: 0.01 })
@@ -141,18 +143,36 @@ export default class SandboxPlayerNode extends SandboxCharacterNode {
      * everything but what the crosshair is on.
      */
     public aimingDown: boolean = false
+    /** The camera under the rig, the viewmodels under it, and the weapons' viewmodels: the pistol, the rifle, the shotgun. */
+    @child('Camera Rig/Camera')
+    private _camera?: CameraNode
+    @child('Camera Rig/Camera/Viewmodels')
+    private _viewmodels?: Node
+    @child('Viewmodels/Pistol Viewmodel')
+    private _pistolView?: any
+    @child('Viewmodels/AK-47 Viewmodel')
+    private _rifleView?: any
+    @child('Viewmodels/SAPS-12 Viewmodel')
+    private _shotgunView?: any
     private _views: any[] = []
-    private _viewmodels: Node | null = null
     /** Where the Viewmodels group sits, before the aim brings it in. */
     private _vmBase: number[] = [0, 0, 0]
     /** The share of its true distance the viewmodel is drawn at (kept out of walls). */
     private _vmDepth: number = 1
     /** The viewmodels' animator bools as last sent. */
     private _viewParams: Record<string, boolean> = {}
-    /** The weapon wheel (the HUD's, SandboxWeaponWheel): open while Equip is held past `wheelHoldSeconds`. */
-    @child('HUD/Weapon Wheel')
-    private _weaponWheel: (Node & WeaponWheel) | null = null
+    /** Its own HUD (the canvas under it, not the scene's): the crosshair, the ammunition, the reload, the weapon wheel. */
+    @child('HUD')
+    private _hud?: SandboxHudNode
+    /** What it tells the HUD each frame (one object, filled again each time). */
+    private readonly _hudFacts: HudFacts = {
+        out: 0, aim: 0, firstPerson: false, ads: 0, sights: false, sprinting: false, spread: 0, fov: 60, gun: null, reloading: false,
+    }
+    /** The weapon wheel is open: Equip held past `wheelHoldSeconds`. */
     public weaponWheelOpen: boolean = false
+    /** How far the game is slowed for the wheel (0..1, eased in real time), and whether it has the game's speed to give back. */
+    private _wheelSlow: number = 0
+    private _slowedTime: boolean = false
     /** Equip down (since its press), and for how long (real seconds). */
     private _equipDown: boolean = false
     private _equipHeldFor: number = 0
@@ -171,31 +191,6 @@ export default class SandboxPlayerNode extends SandboxCharacterNode {
     private _dofFocus: number = 20
     /** The camera's kick still to come back, degrees. */
     private _recoilBack: number = 0
-    /**
-     * Its own HUD (the HUD canvas under it, not the scene's): the crosshair and its four ticks, the ammunition (the
-     * magazine, the reserve, the weapon's name) and the reload. And the crosshair's gap as last laid out.
-     */
-    @child('HUD/Crosshair')
-    private _crosshair: UIPanelNode | null = null
-    @child('HUD/Crosshair Top')
-    private _tickTop: UIPanelNode | null = null
-    @child('HUD/Crosshair Bottom')
-    private _tickBottom: UIPanelNode | null = null
-    @child('HUD/Crosshair Left')
-    private _tickLeft: UIPanelNode | null = null
-    @child('HUD/Crosshair Right')
-    private _tickRight: UIPanelNode | null = null
-    @child('HUD/Ammunition')
-    private _ammunition: UIPanelNode | null = null
-    @child('HUD/Ammo')
-    private _ammoText: UITextNode | null = null
-    @child('HUD/Reserve')
-    private _reserveText: UITextNode | null = null
-    @child('HUD/Weapon Name')
-    private _weaponName: UITextNode | null = null
-    @child('HUD/Reloading')
-    private _reloadingText: UITextNode | null = null
-    private _gap: number = -1
 
     public get team(): string { return 'player' }
     public get canDrive(): boolean { return true }
@@ -228,10 +223,9 @@ export default class SandboxPlayerNode extends SandboxCharacterNode {
         if (this._equipDown && Input.pressed('Equip')) {
             this._equipHeldFor += real
             if (!this.weaponWheelOpen && this._equipHeldFor >= this.wheelHoldSeconds) this._openWeaponWheel(current)
-            const wheel = this._weaponWheel
-            if (this.weaponWheelOpen && wheel) {
+            if (this.weaponWheelOpen) {
                 const look = Input.vector('Look')
-                wheel.steer(look[0], look[1], Input.device('Look') === 'gamepadAxis')
+                this._hud?.steerWheel(look[0], look[1], Input.device('Look') === 'gamepadAxis')
             }
             return current
         }
@@ -246,14 +240,10 @@ export default class SandboxPlayerNode extends SandboxCharacterNode {
         return next
     }
 
-    /** The wheel opens on the weapon in the hands; the camera stops turning (Look points the wheel). */
+    /** The wheel opens on the weapon in the hands, showing each gun; the camera stops turning (Look points the wheel). */
     private _openWeaponWheel(current: number) {
-        const wheel = this._weaponWheel
-        if (!wheel) return
-        const guns = this._weaponGuns()
-        const slots = [{ name: 'Unarmed', ammo: 'Holster' }]
-        for (const gun of guns) slots.push({ name: gun?.displayName ?? '', ammo: gun ? `${gun.ammo} / ${gun.reserve}` : '' })
-        wheel.openWheel(current, slots)
+        if (!this._hud) return
+        this._hud.openWheel(current, (this._weaponNodes ?? []) as any[])
         this.weaponWheelOpen = true
         const controller: any = this.controller
         if (controller && controller.driveAimTarget) { controller.driveAimTarget = false; this._wheelController = controller }
@@ -263,22 +253,43 @@ export default class SandboxPlayerNode extends SandboxCharacterNode {
     private _closeWeaponWheel(): number {
         this.weaponWheelOpen = false
         if (this._wheelController) { this._wheelController.driveAimTarget = true; this._wheelController = null }
-        return this._weaponWheel ? this._weaponWheel.closeWheel() : this.weapon
+        return this._hud?.closeWheel() ?? this.weapon
     }
 
-    /** The SandboxGun of each weapon (the pistol, the rifle, the shotgun), or null. */
-    private _weaponGuns(): any[] {
-        const weapons = this.getChildByName('Weapons')[0]
-        return ['Pistol Grip', 'Rifle Grip', 'Shotgun Grip'].map(n => weapons?.getChildByName(n)[0] ?? null)
-    }
-
-    /** Out of the hands' reach (in a car, knocked down): the wheel closes, picking nothing. */
+    /** Out of the hands' reach (in a car, knocked down): the wheel closes, picking nothing. The game slows while it is open. */
     onUpdate(delta: number) {
         super.onUpdate(delta)
         if (this.weaponWheelOpen && (this._carPhase !== 'none' || !Input.pressed('Equip'))) {
             this._closeWeaponWheel()
             this._equipDown = false
         }
+        this._slowForWheel(delta)
+    }
+
+    onDespawn() {
+        super.onDespawn?.()
+        this._giveTimeBack()
+    }
+
+    /**
+     * The game slowed to `wheelSlowMotion` while the wheel is open, eased in and out over `wheelSlowSeconds` of real
+     * time. Not `Game.slowMotion`: that runs for a set time, and the wheel stays open as long as Equip is held.
+     */
+    private _slowForWheel(delta: number) {
+        const real = Game.unscaledDelta > 0 ? Game.unscaledDelta : delta
+        const step = real / Math.max(0.01, this.wheelSlowSeconds)
+        this._wheelSlow = this.weaponWheelOpen ? Math.min(1, this._wheelSlow + step) : Math.max(0, this._wheelSlow - step)
+        if (this._wheelSlow <= 0) { this._giveTimeBack(); return }
+        if (this.wheelSlowMotion >= 1) return
+        Game.timeScale = 1 + (this.wheelSlowMotion - 1) * MathUtils.smoothstep(0, 1, this._wheelSlow)
+        this._slowedTime = true
+    }
+
+    /** The game's speed back, if the wheel slowed it. */
+    private _giveTimeBack() {
+        if (!this._slowedTime) return
+        this._slowedTime = false
+        Game.timeScale = 1
     }
 
     protected firstPersonView(): boolean { return this.firstPerson }
@@ -302,10 +313,7 @@ export default class SandboxPlayerNode extends SandboxCharacterNode {
     /** The weapons, and their viewmodels under the camera. */
     protected resolveWeapons(): void {
         super.resolveWeapons()
-        const rig = this.cameraRig()
-        const camera = rig?.children.find(c => c.nodeType === 'camera') ?? null
-        this._viewmodels = camera?.getChildByName('Viewmodels')[0] ?? null
-        this._views = WEAPON_VIEWMODELS.map(n => this._viewmodels?.getChildByName(n)[0] ?? null)
+        this._views = [this._pistolView ?? null, this._rifleView ?? null, this._shotgunView ?? null]
         for (const v of this._views) if (v) { v.viewmodel = true; v.motionBlur = 'none' }
         if (this._viewmodels) this._vmBase = [this._viewmodels.position[0], this._viewmodels.position[1], this._viewmodels.position[2]]
     }
@@ -313,7 +321,7 @@ export default class SandboxPlayerNode extends SandboxCharacterNode {
     /** A shot goes from the camera along its aim. */
     protected aimRay(eye: number[], look: number[]): boolean {
         const rig = this.cameraRig()
-        const camera = rig?.children.find(c => c.nodeType === 'camera') ?? rig
+        const camera = this._camera ?? rig
         if (!rig || !camera) return false
         camera.updateTransforms(camera.parent ? camera.parent.worldTransform : null)
         const p = camera.worldPosition
@@ -334,7 +342,7 @@ export default class SandboxPlayerNode extends SandboxCharacterNode {
 
     protected afterWeapons(delta: number, fp: boolean): void {
         this._firstPersonToward(delta, fp)
-        this._hudToward(fp)
+        this._tellHud(fp)
     }
 
     /** In first person the viewmodel plays the shot (its Fire clip, or AimFire down the sights; the shotgun pumps after). */
@@ -495,8 +503,8 @@ export default class SandboxPlayerNode extends SandboxCharacterNode {
      * of its true distance, so its muzzle is not where its node is. The tracer starts there.
      */
     private _muzzleDrawn(): number[] | null {
-        const muzzle = this._view?.getChildByName('Muzzle')[0]
-        const camera: any = this.cameraRig()?.children.find(c => c.nodeType === 'camera')
+        const muzzle = this._view?.getNode('Muzzle')
+        const camera = this._camera
         if (!muzzle || !camera) return null
         const w = muzzle.worldPosition, t = camera.worldTransform
         const dx = w[0] - t[12], dy = w[1] - t[13], dz = w[2] - t[14]
@@ -512,7 +520,7 @@ export default class SandboxPlayerNode extends SandboxCharacterNode {
      * ahead of the camera. It shrinks toward the camera along every view ray, so it stays the same size on the screen.
      */
     private _viewmodelClearance(delta: number) {
-        const camera: any = this.cameraRig()?.children.find(c => c.nodeType === 'camera')
+        const camera: any = this._camera
         const physics: any = this.scene?.physics
         if (!camera || !physics) return
         camera.viewmodelFov = this.viewmodelFov
@@ -546,7 +554,7 @@ export default class SandboxPlayerNode extends SandboxCharacterNode {
             if (this._dofOn) { Game.updateRenderSettings({ dofEnabled: false }); this._dofOn = false }
             return
         }
-        const camera: any = this.cameraRig()?.children.find(c => c.nodeType === 'camera')
+        const camera = this._camera
         const physics: any = this.scene?.physics
         let focus = this.dofFarFocus
         if (camera && physics) {
@@ -572,39 +580,24 @@ export default class SandboxPlayerNode extends SandboxCharacterNode {
     }
 
     /**
-     * The HUD: the crosshair (shown with a weapon out, brighter aimed, its ticks as far out as the shot spreads; gone
-     * down the sights in first person), the ammunition (the magazine, the reserve, the weapon's name) and the reload.
+     * The HUD, every frame: how far a weapon is out and aimed, the view, the shot's spread and the lens, the weapon to
+     * count (none in a car) and the reload. What it shows of them is the HUD's.
      */
-    private _hudToward(fp: boolean) {
+    private _tellHud(fp: boolean) {
+        const hud = this._hud
+        if (!hud) return
         const gun = this._gun
-        const out = Math.max(this.pistolWeight, this.rifleWeight, this.shotgunWeight, fp && gun ? 1 : 0)
-        const crosshair = this._crosshair
-        if (crosshair) {
-            const aimed = fp && this.ads > 0.6 && !!gun?.aimClips
-            crosshair.opacity = aimed || (fp && this.sprinting) ? 0 : out * (fp ? 0.9 : 0.5 + 0.5 * this._aim)
-            // Pixels from the middle: the spread's angle at the screen's scale (1080 px over the field of view).
-            const fov = fp ? this.viewFov : ((this.cameraRig() as any)?.fov ?? 60)
-            const perDegree = 540 / Math.tan(fov * Math.PI / 360) * Math.PI / 180
-            const gap = Math.round(4 + this.spreadNow * perDegree)
-            if (gap !== this._gap) {
-                this._gap = gap
-                const top = this._tickTop, bottom = this._tickBottom, left = this._tickLeft, right = this._tickRight
-                if (top) { top.offsetMin = [-1, -gap - 7]; top.offsetMax = [1, -gap] }
-                if (bottom) { bottom.offsetMin = [-1, gap]; bottom.offsetMax = [1, gap + 7] }
-                if (left) { left.offsetMin = [-gap - 7, -1]; left.offsetMax = [-gap, 1] }
-                if (right) { right.offsetMin = [gap, -1]; right.offsetMax = [gap + 7, 1] }
-            }
-        }
-        const shown = !!gun && this._carPhase === 'none'
-        const ammunition = this._ammunition
-        if (ammunition && ammunition.visible !== shown) ammunition.visible = shown
-        if (shown) {
-            if (this._ammoText) this._ammoText.text = String(gun.ammo)
-            if (this._reserveText) this._reserveText.text = `/ ${gun.reserve}`
-            if (this._weaponName) this._weaponName.text = gun.displayName
-        }
-        const reloading = shown && this.reloading
-        const reload = this._reloadingText
-        if (reload && reload.visible !== reloading) reload.visible = reloading
+        const facts = this._hudFacts
+        facts.out = Math.max(this.pistolWeight, this.rifleWeight, this.shotgunWeight, fp && gun ? 1 : 0)
+        facts.aim = this._aim
+        facts.firstPerson = fp
+        facts.ads = this.ads
+        facts.sights = !!gun?.aimClips
+        facts.sprinting = this.sprinting
+        facts.spread = this.spreadNow
+        facts.fov = fp ? this.viewFov : ((this.cameraRig() as any)?.fov ?? 60)
+        facts.gun = gun && this._carPhase === 'none' ? gun : null
+        facts.reloading = this.reloading
+        hud.show(facts)
     }
 }

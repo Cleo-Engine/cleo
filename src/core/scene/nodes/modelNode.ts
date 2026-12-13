@@ -1,6 +1,9 @@
 import { AnimatedModel, type Skin } from "../../../animation/animatedModel";
+import { MorphState, MorphWeights } from "../../../animation/morphState";
+import { morphBoundsGrowth } from "../../../animation/morphTargets";
 import { AnimationMapping, AnimationStateMachine, Animator } from "../../../animation/animator";
-import { Model } from "../../../graphics/model";
+import { Model, submeshOfTriangle, type Submesh } from "../../../graphics/model";
+import { drawRanges, rangeBounds } from "../../../graphics/modelSplit";
 import { ShaderManager } from "../../../graphics/systems/shaderManager";
 import { geometryAttributesFor } from '../../../graphics/rhi/vertexLayouts';
 import type { RagdollOptions } from "../../../physics/ragdoll";
@@ -22,6 +25,18 @@ import type { NodeType } from "./nodeType";
  */
 export const SKINNED_BOUNDS_MARGIN = 1.75;
 
+/** A hit on a model's own geometry (ModelNode.raycastGeometry). */
+export interface ModelGeometryHit {
+    /** World units along the ray. */
+    distance: number;
+    /** World-space point. */
+    point: vec3;
+    /** The triangle hit: its index-buffer offset / 3. */
+    triangle: number;
+    /** The sub-mesh (index range) the triangle lies in; 0 for a model drawn in one range. */
+    submesh: number;
+}
+
 /** Per skin: where its mesh's raw vertices are DRAWN at rest, or null when that is where they sit. */
 const bindToModel = new WeakMap<Skin, mat4 | null>();
 
@@ -29,7 +44,7 @@ const bindToModel = new WeakMap<Skin, mat4 | null>();
  * The transform a skin applies to its mesh at rest: the first joint's rest global (its node transforms
  * multiplied down from the top of the hierarchy, as the animator accumulates them) times its inverse
  * bind matrix. Identity for most models; not for an export whose mesh sits in other units than its
- * skeleton -- a Sketchfab glTF of an FBX keeps centimetre vertices under a 0.01 armature node -- whose
+ * skeleton -- a glTF converted from an FBX can keep centimetre vertices under a 0.01 armature node -- whose
  * raw vertex bounds would otherwise cull the drawn mesh from where it is not.
  */
 export function skinRestTransform(skin: Skin | null | undefined): mat4 | null {
@@ -82,6 +97,11 @@ export class ModelNode extends Node {
     public cameraVisible = true;
     public cameraDistance = 0;
     /**
+     * The wrinkle maps a face fades in on this model now (its Face node's controller writes it each frame; null
+     * when none): graphics/systems/wrinkleMaps.ts blends them into a normal map of this model's own. Runtime only.
+     */
+    public wrinkle: { normal: string; mask?: string; base?: string; weights: number[] } | null = null;
+    /**
      * Set by `LandscapeNode` on the chunk nodes it generates. The shadow caster gather takes those per
      * landscape, from a cache, rather than one node at a time: a large terrain is a thousand of them.
      */
@@ -112,6 +132,8 @@ export class ModelNode extends Node {
         const geometry = this._model.geometry;
         this._vertexAttributes = attributes;
         this._model.mesh.create(geometry.getData(attributes), geometry.vertexCount, geometry.indices);
+        // The lightmap uvs in a buffer of their own (Mesh.lightmapBuffer): read by the static G-buffer only.
+        this._model.mesh.setLightmapUVs(geometry.hasLightmapUVs ? geometry.lightmapUVs : null);
         this._initialized = true;
         this._initializedType = this._model.material.type;
         this._initializedGeometry = this._model.geometryVersion;
@@ -125,11 +147,14 @@ export class ModelNode extends Node {
                 animationMappings = this._animator.getAnimationMappings();
                 stateMachine = this._animator.getStateMachine();
             }
+        const morphs = this._morphState?.overrides.size ? Object.fromEntries(this._morphState.overrides) : null;
         return {
                     model: model,
                     animationMappings: animationMappings,
                     stateMachine: stateMachine,
                     ragdoll: this._ragdollConfig,
+                    // This placement's own morph values (setMorph, the inspector), only when it has any.
+                    ...(morphs ? { morphOverrides: morphs } : {}),
         };
     }
 
@@ -148,11 +173,105 @@ export class ModelNode extends Node {
         }
 
         if (json.ragdoll) node.ragdollConfig = json.ragdoll;
+        if (json.morphOverrides && typeof json.morphOverrides === 'object')
+            for (const [name, w] of Object.entries(json.morphOverrides)) if (typeof w === 'number') node.setMorph(name, w);
 
         Node.finishParse(node, parent, json);
     }
 
     public get model(): Model | AnimatedModel { return this._model; }
+
+    // ---- Morphs ------------------------------------------------------------------------------------------------
+    // Weights by NAME (see animation/morphState.ts for what wins over what). Drawn by the renderer's morph pass,
+    // which calls resolveMorphs() once a frame.
+
+    private _morphState: MorphState | null = null;
+    private _morphWeights: MorphWeights | null = null;
+    /** How far (model space) the resolved morphs can move a vertex: the bounds grow by it. */
+    private _morphGrowth = 0;
+    /** This model's update count: what a frame write to its morphs is stamped with (see MorphState.resolve). */
+    private _morphTick = 0;
+
+    /** This model's morph state, or null when its mesh has no morphs. */
+    public get morphState(): MorphState | null {
+        const morphs = this._model instanceof AnimatedModel ? this._model.morphTargets : null;
+        if (!morphs && !this._morphState) return null;
+        (this._morphState ??= new MorphState()).sync(morphs);
+        return morphs ? this._morphState : null;
+    }
+
+    /** The names of this model's morphs (empty when it has none). */
+    public get morphNames(): readonly string[] { return this.morphState?.names ?? []; }
+
+    /**
+     * Hold morph `name` at `weight` (usually 0..1) until cleared — over the asset's default and whatever the
+     * animation does. `null` (or a non-finite number) clears it. A name the mesh lacks is kept and does nothing.
+     *
+     *   face.setMorph('smile', 0.8)
+     *   face.setMorph('smile', null)   // back to the animation
+     */
+    public setMorph(name: string, weight: number | null): void {
+        if (weight === null || !Number.isFinite(weight)) { this._morphState?.overrides.delete(name); return; }
+        (this._morphState ??= new MorphState()).overrides.set(name, weight);
+    }
+
+    /** Morph `name`'s weight as it will be drawn: this frame's write, else the held value, else the last resolved one. */
+    public getMorph(name: string): number {
+        const s = this.morphState;
+        if (!s) return 0;
+        return s.frameWeight(name, this._morphTick) ?? s.preview.get(name) ?? s.overrides.get(name) ?? s.weightOf(name);
+    }
+
+    /**
+     * Show morph `name` at `weight` for an editor's preview (Studio's Model tab): over the held values, never
+     * saved. `null` ends it.
+     */
+    public previewMorph(name: string, weight: number | null): void {
+        if (weight === null || !Number.isFinite(weight)) { this._morphState?.preview.delete(name); return; }
+        (this._morphState ??= new MorphState()).preview.set(name, weight);
+    }
+
+    /** End every preview ({@link previewMorph}). */
+    public clearMorphPreview(): void { this._morphState?.preview.clear(); }
+
+    /** Let go of one held morph, or of every one. */
+    public clearMorph(name?: string): void {
+        if (name === undefined) this._morphState?.overrides.clear();
+        else this._morphState?.overrides.delete(name);
+    }
+
+    /** The held values by name (what {@link setMorph} set). */
+    public get morphOverrides(): ReadonlyMap<string, number> { return this._morphState?.overrides ?? EMPTY_MORPHS; }
+
+    /**
+     * The morph weights as a Map by name: `get` is the weight drawn now, `set` writes THIS FRAME's value (what a
+     * Sequencer track keying `morphs.jawOpen` does). Use {@link setMorph} for a value that stays.
+     */
+    public get morphs(): MorphWeights {
+        return this._morphWeights ??= new MorphWeights(() => this.morphState, () => this._morphTick);
+    }
+
+    /**
+     * Resolve this frame's morph weights (defaults, the Animator's curves, held values, this frame's writes).
+     * True when any changed. The renderer's morph pass calls it once a frame; calling it again is harmless.
+     */
+    public resolveMorphs(): boolean {
+        const s = this.morphState;
+        if (!s) return false;
+        const model = this._model as AnimatedModel;
+        // The skeleton's corrective shapes, as the last pose measured them.
+        s.correctives = this._animator && this._animator.correctiveValues.size ? this._animator.correctiveValues : null;
+        const changed = s.resolve(model.morphDefaults, this._animator ? this._animator.curveValues : null, this._morphTick);
+        if (changed) {
+            const g = morphBoundsGrowth(model.morphMaxLengths, s.drawnWeights);
+            // Grow at once, shrink only once well inside: a talking face must not re-dirty its bounds every frame.
+            if (g > this._morphGrowth || g < this._morphGrowth * 0.5) {
+                this._morphGrowth = g > this._morphGrowth ? g * 1.25 : g;
+                this.markDirty('bounds');
+            }
+        }
+        return changed;
+    }
     // Reports uninitialized when the material type changed since the mesh was built, so the renderer
     // rebuilds the VAO for the new material's attribute layout.
     public get initialized(): boolean {
@@ -266,9 +385,11 @@ export class ModelNode extends Node {
         // Skinned meshes deform on the GPU, so inflate the bind-pose box about its centre by the same
         // factor getBoundingSphere uses, or a limb reaches outside it.
         if (this._model instanceof AnimatedModel) {
+            // Morphs move vertices too: by at most their growth, scaled like the mesh.
+            const grow = this._morphGrowth > 0 ? this._morphGrowth * maxAxisScale(transform) : 0;
             for (let a = 0; a < 3; a++) {
                 const centre = (min[a] + max[a]) * 0.5;
-                const half = (max[a] - min[a]) * 0.5 * 1.75;
+                const half = (max[a] - min[a]) * 0.5 * 1.75 + grow;
                 min[a] = centre - half;
                 max[a] = centre + half;
             }
@@ -303,10 +424,106 @@ export class ModelNode extends Node {
         return bvh.triangleCount > 0 ? bvh : null;
     }
 
+    // ---- Studio's hidden sub-meshes (a model tab's Hide / Isolate on a part) ----
+
+    private _hiddenSubmeshes: Set<number> | null = null;
+    private _hiddenSubmeshesVersion = 0;
+
+    /**
+     * The sub-meshes (index ranges of a multi-material model) the editor has hidden: they are not drawn, cast
+     * no shadow and are not picked. Null when none is. Studio-only, like {@link Node.editorHidden}: no event,
+     * never saved. A model drawn in one range is hidden whole with `editorHidden` instead.
+     */
+    public get hiddenSubmeshes(): ReadonlySet<number> | null { return this._hiddenSubmeshes; }
+    /** Goes up on every change of {@link hiddenSubmeshes}, so a cache keyed on what is drawn (shadows) notices. */
+    public get hiddenSubmeshesVersion(): number { return this._hiddenSubmeshesVersion; }
+    /** Hide exactly `indices` (an empty or null list shows them all). */
+    public setHiddenSubmeshes(indices: Iterable<number> | null): void {
+        const next = indices ? new Set([...indices].filter(i => Number.isInteger(i) && i >= 0)) : null;
+        const same = (next?.size ?? 0) === (this._hiddenSubmeshes?.size ?? 0)
+            && (!next || [...next].every(i => this._hiddenSubmeshes!.has(i)));
+        if (same) return;
+        this._hiddenSubmeshes = next && next.size ? next : null;
+        this._hiddenSubmeshesVersion++;
+    }
+    /** Whether sub-mesh `i` is hidden by the editor. */
+    public isSubmeshHidden(i: number): boolean {
+        return this._hiddenSubmeshes !== null && this._hiddenSubmeshes.has(i);
+    }
+    /**
+     * A test that keeps the triangles a pick may hit -- those outside every hidden sub-mesh -- or undefined
+     * when none is hidden (every triangle counts). Raycaster.raycast and {@link raycastGeometry} pass it to
+     * BVH.raycast, so a click goes through a hidden part to what is behind it.
+     */
+    public triangleFilter(): ((triangle: number) => boolean) | undefined {
+        const hidden = this._hiddenSubmeshes;
+        if (!hidden || !this._model.submeshes.length) return undefined;
+        const ranges = this._model.submeshes;
+        return (triangle: number) => !hidden.has(submeshOfTriangle(ranges, triangle));
+    }
+
+    /**
+     * The transform the GPU carries this model's raw vertices by: the world matrix, and for a skinned model the
+     * skin's matrix as the animator holds it (the first joint's; at rest every joint holds the same one).
+     * Exact for a static model and for a skinned one at rest or unposed -- the pose a model tab shows -- and
+     * a rigid approximation of a posed one.
+     */
+    public drawnTransform(out: mat4 = mat4.create()): mat4 {
+        const bone = this._model instanceof AnimatedModel ? this._animator?.getFinalBoneMatrices()[0] : undefined;
+        return bone ? mat4.multiply(out, this.worldTransform, bone) : mat4.copy(out, this.worldTransform);
+    }
+
+    /**
+     * The nearest triangle of this model's OWN geometry under a world-space ray, skinned models included (see
+     * {@link drawnTransform}), with the sub-mesh it lies in. Hidden sub-meshes are passed through unless
+     * `includeHidden`; a node the editor hid, or one not drawn, is never hit. `distance` is world units.
+     */
+    public raycastGeometry(ray: { origin: vec3; direction: vec3 }, options: { includeHidden?: boolean } = {}): ModelGeometryHit | null {
+        if (!this.visible || this._model.geometry.indices.length === 0) return null;
+        const transform = this.drawnTransform(ModelNode._raycastScratch);
+        const inv = mat4.invert(mat4.create(), transform);
+        if (!inv) return null;
+        // As Raycaster.raycastBVH: the origin as a point, the direction as a vector with its scale kept and never
+        // renormalized, so the hit's `t` is already a world distance.
+        const origin = vec3.transformMat4(vec3.create(), ray.origin, inv);
+        const linear = mat4.clone(inv);
+        linear[12] = 0; linear[13] = 0; linear[14] = 0;
+        const direction = vec3.transformMat4(vec3.create(), ray.direction, linear);
+        const hit = this._model.geometry.bvh.raycast(origin, direction, options.includeHidden ? undefined : this.triangleFilter());
+        if (!hit) return null;
+        const point = vec3.scaleAndAdd(vec3.create(), ray.origin, ray.direction, hit.t);
+        return { distance: hit.t, point, triangle: hit.triangle, submesh: submeshOfTriangle(this._model.submeshes, hit.triangle) };
+    }
+
+    /**
+     * The world-space box of sub-meshes `indices` (every range when absent) as drawn (see
+     * {@link drawnTransform}): the corners of their own-space box carried to the world. Null when they hold
+     * no triangle.
+     */
+    public getSubmeshBounds(indices?: readonly number[]): { min: vec3; max: vec3 } | null {
+        const all = drawRanges(this._model);
+        const ranges = indices ? indices.map(i => all[i]).filter((r): r is Submesh => !!r) : all;
+        const local = rangeBounds(this._model.geometry, ranges);
+        if (!local) return null;
+        const transform = this.drawnTransform(ModelNode._raycastScratch);
+        const min = vec3.fromValues(Infinity, Infinity, Infinity);
+        const max = vec3.fromValues(-Infinity, -Infinity, -Infinity);
+        const corner = vec3.create();
+        for (let i = 0; i < 8; i++) {
+            vec3.set(corner, (i & 1) ? local.max[0] : local.min[0], (i & 2) ? local.max[1] : local.min[1], (i & 4) ? local.max[2] : local.min[2]);
+            vec3.transformMat4(corner, corner, transform);
+            vec3.min(min, min, corner);
+            vec3.max(max, max, corner);
+        }
+        return { min, max };
+    }
+
+    private static readonly _raycastScratch: mat4 = mat4.create();
+
     /** What `_worldSphere` was last computed from: the transform version and the object-space bounds. */
     private _sphereVersion = -1;
-    private readonly _sphereSource: { local: object | null; radius: number; center: vec3; skinned: boolean } =
-        { local: null, radius: NaN, center: vec3.create(), skinned: false };
+    private readonly _sphereSource: { local: object | null; radius: number; center: vec3; skinned: boolean; growth: number } =
+        { local: null, radius: NaN, center: vec3.create(), skinned: false, growth: 0 };
 
     /** The factor the culling sphere's radius is inflated by; see {@link SKINNED_BOUNDS_MARGIN}. */
     public get boundsMargin(): number { return this._model instanceof AnimatedModel ? SKINNED_BOUNDS_MARGIN : 1; }
@@ -321,13 +538,14 @@ export class ModelNode extends Node {
         const lc = local.center, seen = this._sphereSource;
         if (this._sphereVersion === this.transformVersion && seen.local === local && seen.radius === local.radius
             && seen.center[0] === lc[0] && seen.center[1] === lc[1] && seen.center[2] === lc[2]
-            && seen.skinned === (this._model instanceof AnimatedModel)) {
+            && seen.skinned === (this._model instanceof AnimatedModel) && seen.growth === this._morphGrowth) {
             this._worldSphereDirty = false;
             return this._worldSphere;
         }
         this._sphereVersion = this.transformVersion;
         seen.local = local; seen.radius = local.radius; vec3.copy(seen.center, lc);
         seen.skinned = this._model instanceof AnimatedModel;
+        seen.growth = this._morphGrowth;
 
         const m = this._boundsTransform();
         vec3.transformMat4(this._worldSphere.center, local.center, m);
@@ -338,7 +556,7 @@ export class ModelNode extends Node {
         const sy = m[4] * m[4] + m[5] * m[5] + m[6] * m[6];
         const sz = m[8] * m[8] + m[9] * m[9] + m[10] * m[10];
         let radius = local.radius * Math.sqrt(Math.max(sx, sy, sz));
-        if (this._model instanceof AnimatedModel) radius *= SKINNED_BOUNDS_MARGIN;
+        if (this._model instanceof AnimatedModel) radius = radius * SKINNED_BOUNDS_MARGIN + this._morphGrowth * Math.sqrt(Math.max(sx, sy, sz));
 
         this._worldSphere.radius = radius;
         this._worldSphereDirty = false;
@@ -357,6 +575,7 @@ export class ModelNode extends Node {
     }
 
     public update(delta: number, time: number): void {
+        this._morphTick++;
         super.update(delta, time);
         // Skip animator playback when the scene has animations disabled (editor scenes), so skinned
         // meshes hold their bind pose.
@@ -385,4 +604,28 @@ export function disposeModelSubtree(root: Node | null | undefined): void {
     if (!root) return;
     if (root instanceof ModelNode) root.dispose();
     for (const child of root.children) disposeModelSubtree(child);
+}
+
+const EMPTY_MORPHS: ReadonlyMap<string, number> = new Map();
+
+/** The largest axis scale of a matrix, from its basis columns. */
+function maxAxisScale(m: mat4): number {
+    return Math.sqrt(Math.max(m[0] * m[0] + m[1] * m[1] + m[2] * m[2], m[4] * m[4] + m[5] * m[5] + m[6] * m[6], m[8] * m[8] + m[9] * m[9] + m[10] * m[10]));
+}
+
+/**
+ * Hold morph `name` at `weight` on every model at or under `root` (a placed character: its head, teeth and
+ * lashes are often separate models sharing the morph names). `null` lets go. Returns how many models have it.
+ */
+export function setMorphs(root: Node, name: string, weight: number | null): number {
+    let count = 0;
+    const visit = (n: Node) => {
+        if (n instanceof ModelNode) {
+            n.setMorph(name, weight);
+            if (n.morphState?.has(name)) count++;
+        }
+        for (const c of n.children) visit(c);
+    };
+    visit(root);
+    return count;
 }

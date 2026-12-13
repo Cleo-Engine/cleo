@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { SequenceNode } from 'cleo'
 import Collapsable from '@cleo/app-kit/ui/Collapsable'
-import { PropertyTable, PropertyRow } from '@cleo/app-kit/ui'
+import { PropertyTable, PropertyRow, ICON_CATEGORY_TEXT } from '@cleo/app-kit/ui'
 import { useEventBus } from '../../EventBusContext'
 import { useCleoEngine } from '../../EngineContext'
 import NodeRefInput from '../NodeRefInput'
@@ -38,7 +38,7 @@ export default function SequenceEditor(props: { node: SequenceNode }) {
   const slotNode = (id: string | undefined) => (id ? editorScene.getNodeById(id) : undefined)
 
   return (
-    <Collapsable title='Sequence' icon={<SequenceIcon />} persistKey='sequence'>
+    <Collapsable title='Sequence' icon={<SequenceIcon />} iconClassName={ICON_CATEGORY_TEXT.cinematics} persistKey='sequence'>
       <div className='w-full p-2 flex flex-col gap-2'>
         <SequenceSlot node={node} onChange={bump} />
         <DeclaredSection node={node} title='' disabled={lock.locked} />

@@ -46,6 +46,7 @@ function modelNodes(root: Node, out: ModelNode[] = []): ModelNode[] {
 const buffersOf = (g: Geometry, submeshes?: { start: number; count: number }[]): SimplifyBuffers => ({
     positions: g.positions, normals: g.normals, uvs: g.uvs,
     tangents: g.tangents, bitangents: g.bitangents, indices: g.indices,
+    ...(g.hasLightmapUVs ? { lightmapUVs: g.lightmapUVs } : {}),
     submeshes,
 })
 
@@ -154,6 +155,8 @@ export async function generateLodLevel(
             reduced.positions, reduced.normals, reduced.uvs,
             reduced.tangents, reduced.bitangents, reduced.indices, false,
         )
+        // The level keeps the lightmap charts of the one it came from (a baked occlusion map lines up with both).
+        if (reduced.lightmapUVs?.length) reducedGeometry.setLightmapUVs(reduced.lightmapUVs)
 
         // A range that decimated to nothing must lose its MATERIAL too: a Model whose submesh and material
         // counts disagree silently drops the whole submesh list and draws everything with materials[0].

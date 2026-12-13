@@ -58,7 +58,7 @@ export async function writeBundleFolder(dir, bundle) {
   return largest
 }
 
-const FLOAT_ATTRS = ['positions', 'normals', 'tangents', 'bitangents', 'texCoords']
+const FLOAT_ATTRS = ['positions', 'normals', 'tangents', 'bitangents', 'texCoords', 'lightmapUVs']
 
 /**
  * Every model geometry as typed arrays, the shape Studio itself serializes a mesh in (serializeGeometry

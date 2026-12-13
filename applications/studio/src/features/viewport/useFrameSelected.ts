@@ -1,31 +1,53 @@
 import { useCallback, useEffect, useRef } from 'react';
 import { CameraNode, isTextEntryEvent } from 'cleo';
 import { useCleoEngine } from '../EngineContext';
-import { frameKeepingView } from './frameNode';
+import { frameAll, frameBoundsKeepingView, frameKeepingView } from './frameNode';
+import { getPartState } from '../models/partStore';
+import { partsBounds } from '../models/partPick';
+import { actionTargets } from '../sceneInspector/panelSelection';
+import { matchesKey } from '../keymap/studioKeymap';
 
 /**
- * View ▸ Frame Selected, and its F key: bring the selected node into the middle of the editing camera's
+ * View ▸ Frame Selected, and its F key: bring the selection (every selected node) into the middle of the editing camera's
  * view without turning the camera (`frameKeepingView`). The editing camera is the scene's active camera --
  * in a split viewport, the camera of the pane being edited. Only a Studio camera moves: not in Play,
  * where the game's camera is in charge. In Simulate the node is looked up in the running scene.
  *
  * `listen` installs the F key; mount it once (the menu bar does).
  */
-export function useFrameSelected(listen = false): { canFrame: boolean; frameSelected: () => void } {
-  const { instance, inspectedScene, selectedNode, isPlayMode, isSimulating } = useCleoEngine();
+export function useFrameSelected(listen = false): { canFrame: boolean; frameSelected: () => void; canFrameAll: boolean; frameEverything: () => void } {
+  const { instance, inspectedScene, selectedNode, isPlayMode, isSimulating, activeTab } = useCleoEngine();
   const canFrame = !!selectedNode && (!isPlayMode || isSimulating);
+  const canFrameAll = !isPlayMode || isSimulating;
+
+  // View ▸ Frame All (Home, in the viewport: useViewportKeys): the whole scene, keeping the camera's direction.
+  const frameEverything = useCallback(() => {
+    if (isPlayMode && !isSimulating) return;
+    const scene = instance?.scene;
+    const camera = scene?.activeCamera;
+    if (!scene || !inspectedScene || !(camera instanceof CameraNode) || !camera.isEditorOwned) return;
+    scene.root.updateTransforms(null);
+    frameAll(camera, inspectedScene.root);
+  }, [instance, inspectedScene, isPlayMode, isSimulating]);
 
   const frameSelected = useCallback(() => {
     if (!selectedNode || (isPlayMode && !isSimulating)) return;
     const scene = instance?.scene;
     const camera = scene?.activeCamera;
     if (!scene || !(camera instanceof CameraNode) || !camera.isEditorOwned) return;
-    const node = inspectedScene?.getNodeById(selectedNode);
-    if (!node) return;
+    // A model tab's selected parts: a sub-mesh is framed alone, not its whole mesh.
+    const parts = activeTab.kind === 'model' ? getPartState(activeTab.id).sel : null;
+    if (parts?.parts.length && inspectedScene) {
+      scene.root.updateTransforms(null);
+      const b = partsBounds(inspectedScene, parts);
+      if (b) { frameBoundsKeepingView(camera, b); return; }
+    }
+    const nodes = actionTargets(selectedNode).map(id => inspectedScene?.getNodeById(id)).filter((n): n is NonNullable<typeof n> => !!n);
+    if (!nodes.length) return;
     // World matrices and bounds catch up with an edit only in the next frame's update.
     scene.root.updateTransforms(null);
-    frameKeepingView(camera, node);
-  }, [instance, inspectedScene, selectedNode, isPlayMode, isSimulating]);
+    frameKeepingView(camera, nodes);
+  }, [instance, inspectedScene, selectedNode, isPlayMode, isSimulating, activeTab]);
 
   // The F key: not while typing (a field, a dropdown, the code editor), with a modifier, or while a mouse
   // button is held (the camera flies then).
@@ -37,7 +59,7 @@ export function useFrameSelected(listen = false): { canFrame: boolean; frameSele
     const trackButtons = (e: MouseEvent) => { buttons = e.buttons; };
     const onBlur = () => { buttons = 0; };
     const onKey = (e: KeyboardEvent) => {
-      if (e.code !== 'KeyF' || e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
+      if (e.repeat || !matchesKey(e, 'frame')) return;
       if (isTextEntryEvent(e) || buttons) return;
       run.current();
       e.preventDefault();
@@ -54,5 +76,5 @@ export function useFrameSelected(listen = false): { canFrame: boolean; frameSele
     };
   }, [listen]);
 
-  return { canFrame, frameSelected };
+  return { canFrame, frameSelected, canFrameAll, frameEverything };
 }

@@ -18,6 +18,9 @@
 //   npm run examples:publish <slug…> [--dry-run] [--to <dir>]   upload the packs not uploaded yet, fill the lock
 //   npm run examples:prune   [--yes]                            list (and with --yes delete) unreferenced packs
 //
+// With --prefabs, the same for Cleo's prefabs (prefabs/<slug>/, the Prefabs tab's sources), whose packs are on the
+// `prefab-data` release: npm run prefabs:fetch | prefabs:lock | prefabs:check | prefabs:publish.
+//
 // An example is edited in desktop Studio, which writes its data straight into the folder. `lock` (which each
 // example's npm test runs first) brings the lock up to the folder: what the text references is locked, what nothing
 // references any more leaves, and a bucket whose files changed gets a new pack, not uploaded yet (no sha in the lock).
@@ -38,6 +41,12 @@ import { folderModules } from '../exampleKit/editorModules.mjs'
 import { EXAMPLES_DIR, LOCK_FILE, ROOT, isDataFile, listExamples } from '../exampleKit/folder.mjs'
 
 export const RELEASE = 'example-data'
+
+/** Which folders the commands act on: the examples, or (--prefabs) Cleo's prefabs, each with its own release. */
+let DATA = { dir: EXAMPLES_DIR, release: RELEASE, top: 'examples', title: 'Example data',
+  notes: 'Binary data of the example projects in examples/ (see examples/README.md). Fetched by `npm run ${DATA.top}:fetch`; never the latest release.' }
+const PREFAB_DATA = { dir: path.join(ROOT, 'prefabs'), release: 'prefab-data', top: 'prefabs', title: 'Prefab data',
+  notes: "Binary data of Cleo's prefabs in prefabs/ (see prefabs/README.md). Fetched by `npm run prefabs:fetch`; never the latest release." }
 const PACK_TARGET = 32 * 1024 * 1024
 const CACHE = path.join(ROOT, 'build', 'example-packs')
 const OWNED = ['Assets', 'Derived', 'Baked', 'Blobs']
@@ -209,7 +218,7 @@ function bucketsFor(total) {
 function packsFor(slug, files, buckets, previous) {
   const byBucket = membersByBucket(files, buckets)
   const previousPacks = new Map((previous?.packs ?? []).map(p => [p[0], p]))
-  const release = previous?.packs?.at(-1)?.[1] ?? RELEASE
+  const release = previous?.packs?.at(-1)?.[1] ?? DATA.release
   const packs = []
   const members = new Map()
   for (const b of [...byBucket.keys()].sort((x, y) => x - y)) {
@@ -297,12 +306,12 @@ export function lockSummary(slug, r) {
     r.removed.length && `${r.removed.length} removed`,
   ].filter(Boolean)
   const notes = [
-    r.elsewhere.length && `${r.elsewhere.length} newer in the lock than on disk (npm run examples:fetch ${slug})`,
-    r.conflicts.length && `${r.conflicts.length} changed both here and in the lock (npm run examples:lock -- --take ${slug} keeps yours)`,
+    r.elsewhere.length && `${r.elsewhere.length} newer in the lock than on disk (npm run ${DATA.top}:fetch ${slug})`,
+    r.conflicts.length && `${r.conflicts.length} changed both here and in the lock (npm run ${DATA.top}:lock -- --take ${slug} keeps yours)`,
     r.unknown.length && `${r.unknown.length} referenced but nowhere: ${r.unknown.slice(0, 3).join(', ')}`,
   ].filter(Boolean)
   if (!r.changed && !notes.length) return null
-  const pending = r.pending.length ? `; ${r.pending.length} pack(s) to upload (npm run examples:publish ${slug})` : ''
+  const pending = r.pending.length ? `; ${r.pending.length} pack(s) to upload (npm run ${DATA.top}:publish ${slug})` : ''
   const what = parts.length ? `data locked: ${parts.join(', ')}${pending}` : r.changed ? `lock written${pending}` : 'lock unchanged'
   return `${slug}: ${what}${notes.length ? `; ${notes.join('; ')}` : ''}`
 }
@@ -347,7 +356,7 @@ async function fetchPack(repo, [name, release, sha], from) {
   }
 }
 
-const DATA_NOTES = 'Binary data of the example projects in examples/ (see examples/README.md). Fetched by `npm run examples:fetch`; never the latest release.'
+const DATA_NOTES = 'Binary data of the example projects in examples/ (see examples/README.md). Fetched by `npm run ${DATA.top}:fetch`; never the latest release.'
 
 /** A prerelease that is never the latest (the desktop updater reads the latest). Example data's title and notes by default. */
 export function createRelease(repo, release, { title = 'Example data', notes = DATA_NOTES } = {}) {
@@ -430,7 +439,7 @@ export function check(slug, dir) {
   const isDataRel = (rel) => isDataFile(dir, rel)
   const problems = []
   const theLock = readLockFile(dir)
-  if (!theLock) return [`${slug}: no ${LOCK_FILE} (run npm run examples:lock ${slug})`]
+  if (!theLock) return [`${slug}: no ${LOCK_FILE} (run npm run ${DATA.top}:lock ${slug})`]
   const relDir = path.relative(ROOT, dir).split(path.sep).join('/')
   // No data file is tracked by git, and no text file is swallowed by an ignore rule.
   let tracked = []
@@ -458,7 +467,7 @@ export function check(slug, dir) {
   if (data.length && fs.existsSync(path.join(ROOT, '.git'))) {
     const r = spawnSync('git', ['check-ignore', '--stdin', '-z'], { cwd: ROOT, input: data.map(t => `${relDir}/${t}`).join('\0'), encoding: 'utf8' })
     const ignored = new Set((r.stdout ?? '').split('\0').filter(Boolean).map(f => f.slice(relDir.length + 1)))
-    for (const rel of data) if (!ignored.has(rel)) problems.push(`${slug}: ${rel} is data but not ignored by git (npm run examples:lock ${slug} lists it)`)
+    for (const rel of data) if (!ignored.has(rel)) problems.push(`${slug}: ${rel} is data but not ignored by git (npm run ${DATA.top}:lock ${slug} lists it)`)
   }
   // Every blob the text references, and every image or sound a meta names, is locked.
   const locked = theLock.files ?? {}
@@ -467,11 +476,11 @@ export function check(slug, dir) {
     const content = fs.readFileSync(path.join(dir, ...rel.split('/')), 'utf8')
     for (const m of content.matchAll(/"h":\s*"([0-9a-f]{64})"/g)) {
       const blob = `Blobs/${m[1].slice(0, 2)}/${m[1]}.bin`
-      if (!locked[blob]) problems.push(`${slug}: ${rel} references ${blob}, which is not in the lock (npm run examples:lock ${slug})`)
+      if (!locked[blob]) problems.push(`${slug}: ${rel} references ${blob}, which is not in the lock (npm run ${DATA.top}:lock ${slug})`)
     }
     if (rel.endsWith('.meta')) {
       const asset = rel.slice(0, -5)
-      if (isDataRel(asset) && !locked[asset]) problems.push(`${slug}: ${asset} has a meta but is not in the lock (npm run examples:lock ${slug})`)
+      if (isDataRel(asset) && !locked[asset]) problems.push(`${slug}: ${asset} has a meta but is not in the lock (npm run ${DATA.top}:lock ${slug})`)
     }
   }
   // Every locked file's bucket has a pack (uploaded or not: `check --remote` is what refuses one not uploaded).
@@ -485,7 +494,7 @@ export async function checkRemote(slug, dir) {
   const theLock = readLockFile(dir)
   const problems = []
   for (const [name, release, sha, size] of theLock?.packs ?? []) {
-    if (!sha) { problems.push(`${slug}: ${name} is not uploaded yet (npm run examples:publish ${slug})`); continue }
+    if (!sha) { problems.push(`${slug}: ${name} is not uploaded yet (npm run ${DATA.top}:publish ${slug})`); continue }
     const res = await fetch(downloadUrl(theLock.repo, release, name), { method: 'HEAD', redirect: 'follow' })
     if (!res.ok) problems.push(`${slug}: ${name} is not in the ${release} release (HTTP ${res.status})`)
     else if (size && Number(res.headers.get('content-length')) !== size) problems.push(`${slug}: ${name} in the release has the wrong size`)
@@ -513,9 +522,9 @@ export async function publish(slug, dir, { dryRun = false, to } = {}) {
   }
   let remote = null
   if (!to && !dryRun) {
-    const release = theLock.packs.at(-1)?.[1] ?? RELEASE
+    const release = theLock.packs.at(-1)?.[1] ?? DATA.release
     remote = await releaseAssets(theLock.repo, release)
-    if (!remote) { await createRelease(theLock.repo, release); remote = await releaseAssets(theLock.repo, release) }
+    if (!remote) { await createRelease(theLock.repo, release, { title: DATA.title, notes: DATA.notes }); remote = await releaseAssets(theLock.repo, release) }
   }
   const there = (name) => to ? fs.existsSync(path.join(to, name)) : !!remote?.assets.has(name)
   fs.mkdirSync(CACHE, { recursive: true })
@@ -528,7 +537,7 @@ export async function publish(slug, dir, { dryRun = false, to } = {}) {
     let bytes = fs.existsSync(file) ? fs.readFileSync(file) : null
     if (!bytes || (pack[2] && sha256(bytes) !== pack[2])) {
       for (const [sha] of members.get(name)) if (!shaToRel.has(sha) || !fs.existsSync(fileOf(dir, shaToRel.get(sha))))
-        throw new Error(`${slug}: ${name} needs data that is not on disk (npm run examples:fetch ${slug})`)
+        throw new Error(`${slug}: ${name} needs data that is not on disk (npm run ${DATA.top}:fetch ${slug})`)
       bytes = packBytes(members.get(name), read)
       fs.writeFileSync(file, bytes)
     }
@@ -578,18 +587,20 @@ export function syncIgnores(dir) {
 // ---------------------------------------------------------------------------------------------------
 
 function selected(args) {
-  const all = listExamples()
+  const all = listExamples(DATA.dir)
   const named = args.filter(a => !a.startsWith('--') && !args[args.indexOf(a) - 1]?.match(/^--(from|to)$/))
   if (!named.length) return all
   return named.map(slug => {
     const ex = all.find(e => e.slug === slug)
-    if (!ex) throw new Error(`no example folder examples/${slug}`)
+    if (!ex) throw new Error(`no folder ${DATA.top}/${slug}`)
     return ex
   })
 }
 const option = (args, name) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : undefined }
 
-async function main([command, ...args]) {
+async function main([command, ...rest]) {
+  if (rest.includes('--prefabs')) DATA = PREFAB_DATA
+  const args = rest.filter(a => a !== '--prefabs')
   const examples = selected(args)
   if (command === 'fetch') {
     const from = option(args, '--from')
@@ -600,7 +611,7 @@ async function main([command, ...args]) {
   } else if (command === 'lock') {
     for (const { slug, dir } of examples) {
       const r = lock(slug, dir, { take: args.includes('--take') })
-      log(lockSummary(slug, r) ?? `${slug}: lock up to date${r.pending.length ? ` (${r.pending.length} pack(s) to upload: npm run examples:publish ${slug})` : ''}`)
+      log(lockSummary(slug, r) ?? `${slug}: lock up to date${r.pending.length ? ` (${r.pending.length} pack(s) to upload: npm run ${DATA.top}:publish ${slug})` : ''}`)
       if (r.orphans.length) log(`  ${r.orphans.length} data file(s) nothing references (left out of the lock): ${r.orphans.slice(0, 3).join(', ')}`)
       if (r.conflicts.length || r.unknown.length) process.exitCode = 1
     }
@@ -621,7 +632,7 @@ async function main([command, ...args]) {
       if (args.includes('--remote')) problems.push(...await checkRemote(slug, dir))
       else {
         const pending = pendingPacks(readLockFile(dir))
-        if (pending.length) log(`${slug}: ${pending.length} pack(s) not uploaded yet (npm run examples:publish ${slug}; CI refuses them)`)
+        if (pending.length) log(`${slug}: ${pending.length} pack(s) not uploaded yet (npm run ${DATA.top}:publish ${slug}; CI refuses them)`)
       }
     }
     for (const p of problems) log(p)
@@ -647,20 +658,20 @@ async function prune(yes) {
   const repo = repoSlug()
   const referenced = new Set()
   const add = (text) => { try { for (const p of JSON.parse(text).packs ?? []) referenced.add(p[0]) } catch { /* not a lock */ } }
-  for (const { dir } of listExamples()) { const f = path.join(dir, LOCK_FILE); if (fs.existsSync(f)) add(fs.readFileSync(f, 'utf8')) }
+  for (const { dir } of listExamples(DATA.dir)) { const f = path.join(dir, LOCK_FILE); if (fs.existsSync(f)) add(fs.readFileSync(f, 'utf8')) }
   const refs = execFileSync('git', ['for-each-ref', '--format=%(refname)', 'refs/heads', 'refs/remotes', 'refs/tags'], { cwd: ROOT, encoding: 'utf8' }).split('\n').filter(Boolean)
   for (const ref of refs) {
-    const files = spawnSync('git', ['ls-tree', '-r', '--name-only', ref, '--', 'examples'], { cwd: ROOT, encoding: 'utf8' }).stdout.split('\n').filter(f => f.endsWith(`/${LOCK_FILE}`))
+    const files = spawnSync('git', ['ls-tree', '-r', '--name-only', ref, '--', DATA.top], { cwd: ROOT, encoding: 'utf8' }).stdout.split('\n').filter(f => f.endsWith(`/${LOCK_FILE}`))
     for (const f of files) add(spawnSync('git', ['show', `${ref}:${f}`], { cwd: ROOT, encoding: 'utf8', maxBuffer: 1 << 28 }).stdout)
   }
-  const rel = await releaseAssets(repo, RELEASE)
+  const rel = await releaseAssets(repo, DATA.release)
   if (!rel) { log('no release yet'); return }
   const unused = [...rel.assets.keys()].filter(n => !referenced.has(n))
   for (const n of unused) log(`unreferenced: ${n}`)
   if (!unused.length) { log('every pack is referenced'); return }
   if (!yes) { log(`${unused.length} pack(s) unreferenced; run again with --yes to delete them from the release`); return }
   if (!hasGh()) throw new Error('deleting release assets needs gh')
-  for (const n of unused) spawnSync('gh', ['release', 'delete-asset', RELEASE, n, '--repo', repo, '--yes'], { stdio: 'inherit' })
+  for (const n of unused) spawnSync('gh', ['release', 'delete-asset', DATA.release, n, '--repo', repo, '--yes'], { stdio: 'inherit' })
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

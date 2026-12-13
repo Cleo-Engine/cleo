@@ -12,7 +12,7 @@
     "variables": {
       "__materialId": {
         "type": "string",
-        "value": "e98a7fefebadc93fdd918e47d04bb5a8",
+        "value": "d457aa76f4b858ac43ab571419d88a56",
         "access": "public"
       }
     },
@@ -87,7 +87,7 @@
     "brass_pot_02_nor_gl_1k.jpg"
   ],
   "materialIds": [
-    "e98a7fefebadc93fdd918e47d04bb5a8"
+    "d457aa76f4b858ac43ab571419d88a56"
   ],
   "thumbnail": "",
   "provenance": {

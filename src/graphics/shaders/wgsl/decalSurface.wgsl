@@ -1,4 +1,4 @@
-// Surface decals — the DBuffer write, Unreal's DBuffer decal pass.
+// Surface decals — the DBuffer write.
 //
 // Runs after the geometry pass and before SSAO and lighting, drawing each decal box's back faces into
 // three RGBA8 targets cleared to (0, 0, 0, 1). Every output is PREMULTIPLIED — (value * a, a) — and the
@@ -10,10 +10,10 @@
 // Why not blend straight into the G-buffer, as a forward engine would: the normal is octahedral-packed
 // (a lerp of two encodings is not the encoding of the lerp) and metallic, roughness and AO live in alpha
 // channels, so there is no alpha left to blend BY. The DBuffer keeps every attribute in rgb with its
-// own coverage, in a blendable encoding — the normal as n * 0.5 + 0.5, exactly Unreal's DBufferB.
+// own coverage, in a blendable encoding — the normal as n * 0.5 + 0.5.
 //
 // Targets: 0 = albedo (A), 1 = normal (B), 2 = roughness, metallic, AO (C) — one coverage for the
-// three, as DBufferC has.
+// three.
 
 #include "./chunks/octNormal.wgsl"
 #include "./chunks/decal.wgsl"
@@ -95,9 +95,11 @@ fn fs_main(in: VertexOutput) -> DBuffer {
                                               decalCellUv(s.uv, u_decal.u_flipB, textureDimensions(u_material_ormTexture_texture, 0)),
                                               s.ddx * u_decal.u_flipB.zw, s.ddy * u_decal.u_flipB.zw).rgb,
                              u_decal.u_flipBlend);
+        // glTF: a factor scales its map (factorsScaleMaps); without it the map replaces the factor.
+        let scaled = u_material.factorsScaleMaps != 0;
         if (u_material.hasOcclusionMap != 0) { ao = orm.r; }
-        if (u_material.hasRoughnessMap != 0) { roughness = orm.g; }
-        if (u_material.hasMetallicMap != 0) { metallic = orm.b; }
+        if (u_material.hasRoughnessMap != 0) { roughness = select(orm.g, roughness * orm.g, scaled); }
+        if (u_material.hasMetallicMap != 0) { metallic = select(orm.b, metallic * orm.b, scaled); }
     }
 
     // The decal's normal map, decoded in a frame laid on the RECEIVING surface: tangent = the decal's

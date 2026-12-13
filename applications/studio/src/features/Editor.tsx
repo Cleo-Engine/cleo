@@ -3,21 +3,29 @@ import { InputSystem, isTextEntryEvent } from "cleo";
 import MenuBar from "./MenuBar";
 import TabBar from "./TabBar";
 import WorkspaceBar from "./characterAnimation/WorkspaceBar";
-import StaleDependencyBanner from './StaleDependencyBanner';
 import DockLayout from "./layout/DockLayout";
 import MotionPreference from "./options/MotionPreference";
 import ModelImportModal from "./models/ModelImportModal";
+import ImageImportModal from "./sprites/ImageImportModal";
+import AudioImportModal from "./sound/AudioImportModal";
 import ProgressWindow from "@cleo/app-kit/feedback/ProgressWindow";
 import BackgroundWorkReporter from "./backgroundWork/BackgroundWorkReporter";
 import AnimationImportModal from "./animation/AnimationImportModal";
+import NewAnimatorDialog from './characterAnimation/NewAnimatorDialog';
 import RigPickerModal from "./animation/RigPickerModal";
 import UnsavedSceneModal from "./dialogs/UnsavedSceneModal";
+import SourceSignInModal from "./assetSources/SourceSignInModal";
 import { StateMachineProvider } from "./animation/StateMachineContext";
 import { AnimationFieldProvider } from "./animationField/AnimationFieldContext";
 import { TilesetProvider } from "./tileset/TilesetContext";
 import { TextureProvider } from "./texture/TextureContext";
 import { SoundProvider } from "./sound/SoundContext";
 import { AiEditorProvider } from './ai/AiEditorContext';
+import { SurfaceEditorProvider } from './surfaces/SurfaceEditorContext';
+import { FaceEditorProvider } from './faces/FaceEditorContext';
+import { MusicEditorProvider } from './music/MusicEditorContext';
+import { DialogueEditorProvider } from './dialogue/DialogueEditorContext';
+import { SpriteAnimProvider } from './spriteAnimation/SpriteAnimContext';
 import { RigProvider } from './rig/RigContext';
 import { ClipProvider } from './clip/ClipContext';
 import { ParticleEditorProvider } from './particles/ParticleEditorContext';
@@ -102,17 +110,14 @@ function Shell() {
             <TextureProvider>
               <SoundProvider>
                 <AiEditorProvider>
-                  <RigProvider><ClipProvider><ParticleEditorProvider><SequenceEditorProvider>
+                  <RigProvider><ClipProvider><ParticleEditorProvider><SequenceEditorProvider><SurfaceEditorProvider><MusicEditorProvider><DialogueEditorProvider><SpriteAnimProvider><FaceEditorProvider>
                   <MotionPreference />
                   <TabBar />
                   {/* A skeleton's animation editors read as one document: its part switcher and Save. */}
                   <WorkspaceBar />
-                  {/* "An asset you depend on changed" — one mount for every tab kind, so a full-panel
-                      editor cannot go silently stale the way a per-view banner would let it. */}
-                  <StaleDependencyBanner />
                   <DockLayout />
                   <RenderMovieHost />
-                  </SequenceEditorProvider></ParticleEditorProvider></ClipProvider></RigProvider>
+                  </FaceEditorProvider></SpriteAnimProvider></DialogueEditorProvider></MusicEditorProvider></SurfaceEditorProvider></SequenceEditorProvider></ParticleEditorProvider></ClipProvider></RigProvider>
                 </AiEditorProvider>
               </SoundProvider>
             </TextureProvider>
@@ -124,6 +129,9 @@ function Shell() {
       </div>
       {/* Global mesh-import review modal — overlays all of Studio while an import awaits the user. */}
       <ModelImportModal />
+      {/* ...and its 2D sibling: what an image becomes (texture, sprite, sheet), how it is cut and sized. */}
+      <ImageImportModal />
+      <AudioImportModal />
       {/* Studio's one progress surface — import, publish, export, save, thumbnail refresh, bakes all report
           here. A floating card stack, not a modal, so it can stay up underneath the review modal. */}
       <ProgressWindow />
@@ -132,8 +140,12 @@ function Shell() {
       {/* Global animation-import review modal (compatibility vs the skeleton). */}
       <RigPickerModal />
       <AnimationImportModal />
+      {/* A new animator from a starting point: the workspace's "+ New animator…", its Overview, a character's Set up. */}
+      <NewAnimatorDialog />
       {/* Save/Discard/Cancel prompt when unsaved edits would be lost (scene switch, or closing a tab). */}
       <UnsavedSceneModal />
+      {/* An asset source's sign-in, asked for by a download that needs the user's account (Sketchfab). */}
+      <SourceSignInModal />
       {/* Warns when switching a scene's dimension would strand the other dimension's authoring. */}
       <DimensionSwitchModal />
       {/* The addons' background services: the Claude Code addon's link to a Cleo MCP server (applications/mcp),

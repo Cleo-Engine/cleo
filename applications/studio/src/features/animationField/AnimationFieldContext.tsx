@@ -35,7 +35,8 @@ interface AnimationFieldContextValue {
   setAxis: (which: 'x' | 'y', patch: Partial<AnimationFieldAxis>) => void
   /** Undefined clears the override, restoring the engine default — not the same as 0, which is rigid. */
   setWeightSmoothing: (seconds: number | undefined) => void
-  addSample: (at?: { x: number; y: number }) => void
+  /** Add a sample at `at` (the plot's middle by default) playing `clip` (the first clip no sample plays yet by default). */
+  addSample: (at?: { x: number; y: number }, clip?: string) => void
   setSample: (i: number, patch: Partial<AnimationFieldSample>) => void
   removeSample: (i: number) => void
 
@@ -131,11 +132,11 @@ export function AnimationFieldProvider({ children }: { children: ReactNode }) {
     update(f => which === 'x' ? { ...f, xAxis: { ...f.xAxis, ...patch } } : { ...f, yAxis: { ...f.yAxis, ...patch } })
   const setWeightSmoothing = (seconds: number | undefined) => update(f => ({ ...f, weightSmoothing: seconds }))
 
-  const addSample = (at?: { x: number; y: number }) => {
+  const addSample = (at?: { x: number; y: number }, clip?: string) => {
     if (!field) return
     const x = at?.x ?? (field.xAxis.min + field.xAxis.max) / 2
     const y = at?.y ?? (field.yAxis.min + field.yAxis.max) / 2
-    const sample: AnimationFieldSample = { clipName: firstUnusedClip(clips, field.samples), x }
+    const sample: AnimationFieldSample = { clipName: clip && clips.includes(clip) ? clip : firstUnusedClip(clips, field.samples), x }
     if (field.mode === '2d') sample.y = y
     update(f => ({ ...f, samples: [...f.samples, sample] }))
     setSelected(field.samples.length)

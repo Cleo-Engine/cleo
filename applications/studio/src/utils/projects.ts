@@ -7,7 +7,8 @@
 
 import { Logger } from 'cleo';
 import { idbGet, idbSet, idbDelete, idbKeysByPrefix } from '@cleo/app-kit/utils/idb';
-import { KEYS, MIGRATABLE_KEYS, libKey, metaKey, scenePrefix, vfsKey, projectSettingsKey } from './storageKeys';
+import { KEYS, MIGRATABLE_KEYS, PROJECT_REGISTRY_KEY, libKey, metaKey, scenePrefix, vfsKey, projectSettingsKey } from './storageKeys';
+import { scheduleProjectDirectory } from '../features/creator/creatorProjects';
 import type { ProjectSettings } from '../features/options/projectSettings';
 import { projectPrefix, setActiveProjectId } from './projectScope';
 import { MIGRATABLE_LS_KEYS, lsKey, projectLsKeys } from './lsScope';
@@ -49,7 +50,7 @@ export type ProjectRecord = {
 };
 
 /** Registry of all projects. Unscoped — this is what defines the scopes. */
-const REGISTRY_KEY = 'cleo_projects';
+const REGISTRY_KEY = PROJECT_REGISTRY_KEY;
 /**
  * The open project's id. localStorage because it must be readable SYNCHRONOUSLY — every scoped key is
  * produced during render or from sync module code. Mirrored into IndexedDB so a cleared localStorage
@@ -160,6 +161,8 @@ export async function loadProjects(): Promise<ProjectRecord[]> {
 
 export async function saveProjects(list: ProjectRecord[]): Promise<void> {
   await idbSet(REGISTRY_KEY, list);
+  // Cleo Creator lists the projects it can send assets to from Studio's copy (features/creator/creatorProjects.ts).
+  scheduleProjectDirectory();
 }
 
 async function writeActiveId(id: string): Promise<void> {
@@ -308,6 +311,8 @@ export async function initProjects(): Promise<{ projects: ProjectRecord[]; activ
   }
 
   let projects = await loadProjects();
+  // Cleo Creator's copy of the list, current from the start (features/creator/creatorProjects.ts).
+  scheduleProjectDirectory();
 
   const interrupted = projects.find(p => p.migrating);
   if (interrupted) {

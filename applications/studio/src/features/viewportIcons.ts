@@ -4,8 +4,8 @@ import { VIEWPORT_ICON_KINDS, iconTextureId, type ViewportIconKind } from '../ut
 import {
   AmbientSoundIcon, AreaLightIcon, CloudsIcon, DecalIcon, DirectionalLightIcon, ExposureVolumeIcon, FluidVolumeIcon,
   ForceFieldIcon, GiVolumeIcon, LightProbeIcon, NavMeshIcon, OcclusionVolumeIcon, ParticlesIcon, PointLightIcon,
-  SkyAtmosphereIcon, SkyboxIcon, SkyLightIcon, SoundIcon, SpotlightIcon, TriggerIcon, VolumetricFogIcon,
-  WaterVolumeIcon, WeatherIcon, WindIcon,
+  ReverbZoneIcon, FootstepsIcon, MusicIcon, DialogueIcon, SkyAtmosphereIcon, SkyboxIcon, SkyLightIcon, SoundIcon, SpotlightIcon, TriggerIcon, VolumetricFogIcon,
+  WaterVolumeIcon, WeatherIcon, WindIcon, InstancedModelIcon,
 } from './sceneInspector/nodeIcons'
 
 // Studio's viewport icons: one per kind of placed node that has nothing (or nothing small enough) to click on in
@@ -26,8 +26,9 @@ export const VIEWPORT_ICON_GLYPHS: Record<ViewportIconKind, ComponentType> = {
   volumetricFog: VolumetricFogIcon, skyAtmosphere: SkyAtmosphereIcon, skybox: SkyboxIcon, skyLight: SkyLightIcon,
   volumetricClouds: CloudsIcon, wind: WindIcon, weather: WeatherIcon,
   navMesh: NavMeshIcon, trigger: TriggerIcon,
-  sound: SoundIcon, ambientSound: AmbientSoundIcon,
+  sound: SoundIcon, ambientSound: AmbientSoundIcon, reverbZone: ReverbZoneIcon, footsteps: FootstepsIcon, music: MusicIcon, dialogue: DialogueIcon,
   particleSystem: ParticlesIcon, forceField: ForceFieldIcon, decal: DecalIcon,
+  instancedModel: InstancedModelIcon,
 }
 
 // ---------------------------------------------------------------------------------------------------

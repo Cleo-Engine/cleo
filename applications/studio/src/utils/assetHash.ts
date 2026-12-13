@@ -9,6 +9,12 @@ import type { TilesetAsset } from './tilesets'
 import type { AiBrainAsset } from './aiBrains'
 import type { ParticleSystemAsset } from './particleSystems'
 import type { SequenceAsset } from './sequenceAssets'
+import type { SurfaceAsset } from './surfaces'
+import type { FaceAsset } from './faces'
+import type { MusicAsset } from './musicAssets'
+import type { DialogueAsset } from './dialogueAssets'
+import type { LandscapeGeometryAsset } from './landscapeGeometry'
+import type { SpriteAnimAsset } from './spriteAnimAssets'
 import type { AnimControllerAsset } from './animationControllers'
 import type { BoneMaskAsset } from './boneMasks'
 import type { PoseAsset } from './poseAssets'
@@ -37,7 +43,8 @@ function fnv1a(str: string): string {
  * The bar for this list: changing the field cannot alter what instantiating the asset produces
  * STRUCTURALLY. Geometry, materials, hierarchy and clip lists all fail it and must stay hashed.
  */
-const NON_STRUCTURAL_KEYS = new Set(['thumbnail', 'ikRig', 'nodeNames', 'sockets', 'ragdollProfile', 'reactionSets'])
+// `morphDefaults`: the weights a model's morphs rest at, pushed to live instances like the rest of this list.
+const NON_STRUCTURAL_KEYS = new Set(['thumbnail', 'ikRig', 'nodeNames', 'sockets', 'ragdollProfile', 'reactionSets', 'morphDefaults', 'face', 'faceHeld', 'faceAsset'])
 
 /**
  * Bump this whenever {@link hashAsset} changes what it hashes — including anything that changes the
@@ -182,6 +189,18 @@ export interface AssetLibs {
   particleSystems?: ParticleSystemAsset[]
   /** Sequences, embedded by value into SequenceNodes. Carried and not hashed, exactly like particle systems. */
   sequences?: SequenceAsset[]
+  /** Sound surfaces: named by id and shipped as `config.audio.surfaces`. Carried and not hashed: nothing embeds one. */
+  surfaces?: SurfaceAsset[]
+  /** Music: embedded into Music nodes (re-embedded on save and when a scene is resynced). Carried and not hashed. */
+  musicAssets?: MusicAsset[]
+  /** Dialogue: embedded into Dialogue nodes (re-embedded on save and on resync). Carried and not hashed. */
+  dialogueAssets?: DialogueAsset[]
+  /** Landscape Geometry: linked landscapes rebase by its revision (sceneResync), not by a hash. Carried and not hashed. */
+  landscapeGeometries?: LandscapeGeometryAsset[]
+  /** Sprite animations: embedded into Animated Sprites (re-embedded on save and on resync). Carried and not hashed. */
+  spriteAnimAssets?: SpriteAnimAsset[]
+  /** Faces: named by id and shipped as `config.faces`. Carried and not hashed, like surfaces: nothing embeds one. */
+  faces?: FaceAsset[]
 }
 
 /** The hash-map key for an asset of a given kind. Kept in one place so save and resync agree. */

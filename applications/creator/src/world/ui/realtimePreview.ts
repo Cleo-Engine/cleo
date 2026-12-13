@@ -9,7 +9,7 @@ import { RealtimeGpu, gpuRealtimeAvailable } from '../graph/gpuExecutor';
 import { planRealtime, type RealtimePlan } from '../graph/realtime';
 import type { PaintPixels } from '../paint';
 import type { WorldClient } from '../worldClient';
-import type { WorldDoc } from '../worldDoc';
+import { evaluatedGraph, type WorldDoc } from '../worldDoc';
 
 /** Realtime grids: the GPU runs at the draft preview's 257², the CPU fallback at 129². */
 export const REALTIME_RES_GPU = 257;
@@ -46,7 +46,7 @@ export class RealtimePreview {
     const res = Math.min(this.backend === 'gpu' ? REALTIME_RES_GPU : REALTIME_RES_CPU, doc.settings.resolution);
     const frame = { resolution: res, size: doc.settings.size, heightScale: doc.settings.heightScale };
     let plan: RealtimePlan | null = null;
-    try { plan = planRealtime(doc.graph, root, { frame, seed: doc.settings.seed, seaLevel: doc.settings.seaLevel, paintMeta: doc.paint }); } catch { plan = null; }
+    try { plan = planRealtime(evaluatedGraph(doc), root, { frame, seed: doc.settings.seed, seaLevel: doc.settings.seaLevel, paintMeta: doc.paint }); } catch { plan = null; }
     if (!plan) return false;
     this.next = { doc, paint, plan, res, gen: this.gen };
     void this.pump();
@@ -105,7 +105,7 @@ export class RealtimePreview {
     if (!this.gpu) return null;
     const res = Math.min(REALTIME_RES_GPU, doc.settings.resolution);
     const frame = { resolution: res, size: doc.settings.size, heightScale: doc.settings.heightScale };
-    const plan = planRealtime(doc.graph, root, { frame, seed: doc.settings.seed, seaLevel: doc.settings.seaLevel, paintMeta: doc.paint });
+    const plan = planRealtime(evaluatedGraph(doc), root, { frame, seed: doc.settings.seed, seaLevel: doc.settings.seaLevel, paintMeta: doc.paint });
     if (!plan) return null;
     const probe = new RealtimeGpu();
     try {

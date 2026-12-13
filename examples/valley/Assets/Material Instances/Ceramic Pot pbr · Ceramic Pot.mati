@@ -1,0 +1,47 @@
+{
+  "id": "7c6d3719131e4acc12def65f8ad6e8dd",
+  "name": "Ceramic Pot pbr · Ceramic Pot",
+  "material": {
+    "type": "pbr",
+    "baseColor": [1, 1, 1],
+    "metallic": 1,
+    "roughness": 1,
+    "reflectance": 0.5,
+    "opacity": 1,
+    "alphaCutoff": 0,
+    "emissiveFactor": [0, 0, 0],
+    "emissiveIntensity": 1,
+    "displacementScale": 0.05,
+    "depthSpace": "world",
+    "invertHeight": false,
+    "clipSilhouette": false,
+    "textures": {
+      "baseColorTexture": "ceramic_pot_diff_1k.jpg",
+      "metallicMap": "ceramic_pot_arm_1k.jpg",
+      "roughnessMap": "ceramic_pot_arm_1k.jpg",
+      "normalMap": "ceramic_pot_nor_gl_1k.jpg"
+    },
+    "config": {
+      "side": "double",
+      "wireframe": false,
+      "transparent": false,
+      "castShadow": true,
+      "probeable": true
+    }
+  },
+  "textureIds": [
+    "ceramic_pot_diff_1k.jpg",
+    "ceramic_pot_arm_1k.jpg",
+    "ceramic_pot_nor_gl_1k.jpg"
+  ],
+  "thumbnail": "",
+  "instance": {
+    "parentMaterialId": "0b4a5cc5537e1d4b92fcea7a96baf73f",
+    "overrides": {},
+    "owner": {
+      "kind": "model",
+      "id": "c0045f5709a53aaf782be399dfafdab4",
+      "name": "Ceramic Pot"
+    }
+  }
+}

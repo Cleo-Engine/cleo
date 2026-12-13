@@ -271,7 +271,7 @@ fn parallaxFrame(fragPos: vec3<f32>, du1: vec2<f32>, du2: vec2<f32>,
 
     // The reciprocal basis, in the SHADING normal's plane.
     //
-    // `tp`/`bp` are the chart axes with the normal component removed — glTF's, UE's and Unity's habit
+    // `tp`/`bp` are the chart axes with the normal component removed — the usual habit, glTF's included,
     // of resolving the tangent frame against the shading normal rather than the geometric one, so the
     // relief agrees with the lighting on a smooth-shaded surface. `jac` is the signed area they span,
     // and it carries the chart's HANDEDNESS, so a mirrored uv island needs no separate correction:

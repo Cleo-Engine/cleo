@@ -1,6 +1,6 @@
 import { ForceFieldNode, FORCE_FIELD_PRESETS, type ForceFieldPreset } from 'cleo'
 import Collapsable from '@cleo/app-kit/ui/Collapsable'
-import { PresetMenu } from '@cleo/app-kit/ui'
+import { PresetMenu, ICON_CATEGORY_TEXT } from '@cleo/app-kit/ui'
 import { ForceFieldIcon } from '../sectionIcons'
 import { useEventBus } from '../../EventBusContext'
 import DeclaredSections from '../../properties/DeclaredSections'
@@ -17,7 +17,7 @@ export default function ForceFieldEditor(props: { node: ForceFieldNode }) {
     eventEmitter.emit('SCENE_CHANGED', { kind: 'component', node: props.node })
   }
   return (
-    <Collapsable title='Force Field' icon={<ForceFieldIcon />} persistKey='forceFieldEditor'
+    <Collapsable title='Force Field' icon={<ForceFieldIcon />} iconClassName={ICON_CATEGORY_TEXT.effects} persistKey='forceFieldEditor'
       right={<PresetMenu presets={FORCE_FIELD_PRESETS} onApply={applyPreset} title='Force presets — kind, shape and strength (the Wind ones move the air); size and aim stay yours' />}>
       <div className='w-full p-2'>
         <DeclaredSections node={props.node} />

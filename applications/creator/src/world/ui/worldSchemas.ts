@@ -18,5 +18,5 @@ export const SETTINGS_SCHEMA: GenericParamSpec[] = [
 ];
 
 /** Node types with a centre or spline points to drag on the map. */
-export const HAS_CENTER: ReadonlySet<string> = new Set(['mountain', 'plateau', 'crater', 'gradient']);
-export const HAS_POINTS: ReadonlySet<string> = new Set(['ridge', 'valley', 'river', 'road']);
+export const HAS_CENTER: ReadonlySet<string> = new Set(['mountain', 'plateau', 'crater', 'gradient', 'volcano', 'mesa', 'island']);
+export const HAS_POINTS: ReadonlySet<string> = new Set(['ridge', 'valley', 'river', 'road', 'canyon']);

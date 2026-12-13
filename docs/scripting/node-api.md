@@ -100,12 +100,43 @@ scene is already running.
 findNode(name: string): Node | undefined        // whole scene
 getNodesByName(name: string): Node[]            // whole scene
 getNodeById(id: string): Node | undefined       // whole scene
+getNode<T>(path: string): T | undefined         // a path from THIS node: '../Gate/Lamp'
+find<T>(name: string, type?): T | undefined     // the nearest under THIS node: 'Muzzle', 'Bar/Fill'
 getChildByName(name: string): Node[]            // DIRECT CHILDREN ONLY
 getChildById(id: string): Node | null           // DIRECT CHILDREN ONLY
 get scene: Scene | null
 ```
 
 These are real methods on `Node`, which is what makes them available inside a class script.
+
+### Under this node: `find`
+
+`find` is the nearest node with the name under this one, breadth first, so a direct child wins over a deeper
+one; a path of names (`'Bar/Fill'`) finds each one nearest under the one before. Give a node class and only a
+node of that class is taken, typed by it. It is the lookup [`@child`](decorators.md#finding-nodes-child-find-and-node)
+makes once; `find` makes it on every call.
+
+```ts
+this.find('Muzzle')
+this.find('Health', UIProgressBarNode)?.value      // a progress bar, or undefined
+```
+
+### Paths: `getNode`
+
+`getNode` follows a path of node names from this node: `..` steps up to the parent, `.` is this node, and
+`Torch#1` is the second child named Torch (names are not unique). It is the form a node-typed `@attribute`
+stores and `@node` takes, so the path keeps pointing at the same node in a copy of the tree, such as a
+template instance.
+
+```ts
+this.getNode('Muzzle')                            // a child
+this.getNode('../Gate/Lamp')                      // the Lamp under the parent's Gate
+this.getNode<LightNode>('../Gate/Lamp').intensity = 2
+```
+
+It walks the path on every call. For a node you use every frame, keep it in a field with
+[`@node('../Gate/Lamp')`](decorators.md#finding-nodes-child-find-and-node), which is filled once before
+`onStart`: dragging the node from the Scene panel into the script writes one.
 
 To search your own subtree, walk it:
 
@@ -122,6 +153,29 @@ private _find(name: string): Node | null {
   return walk(this)
 }
 ```
+
+## Groups
+
+A node can be in any number of **groups**: names it shares with other nodes (the **Groups** row in Studio's Node
+Information, comma separated, or from a script). They are saved with the node.
+
+```ts
+addToGroup(name: string): void
+removeFromGroup(name: string): void
+isInGroup(name: string): boolean
+setGroups(names: string[]): void
+get groups: readonly string[]
+```
+
+The scene finds a group's **spawned** nodes, in tree order, or calls a method on each of them:
+
+```ts
+for (const enemy of this.scene.nodesInGroup('enemies')) enemy.despawn()
+const boss = this.scene.firstInGroup('boss')
+this.scene.callGroup('guards', 'alert', this.worldPosition)   // returns how many were called
+```
+
+A node without the method is skipped; one that throws is reported and the rest still run.
 
 ## Visibility
 

@@ -10,9 +10,624 @@ Sections written before that are generated commit lists.
 
 ## Unreleased
 
+- **Fix: Cleo Creator assets filed in their own folder.** A synced asset's materials and the textures its .glb brought
+  were filed in the project's root folder instead of `/Creator/<Kind>/<Name>` (only the model and impostor landed
+  there), because the explorer indexed them before the sync published where they belong. Everything a sync makes is
+  now placed in its folder from the first index, and a texture indexed early is moved there once. Parts filed at the
+  root by earlier syncs stay where they are.
+
+- **Cleo Creator: Settings, and which Studio projects receive its assets.** The Creator has a **Settings** window
+  (**File ▸ Settings…**, **Ctrl+,**, or the gear at the right of the menu bar), over any tool or the home page. Its
+  **Studio projects** section lists Studio's projects (picture, folder or browser, last edited, Creator assets held)
+  with a switch each, a search, a filter and Link all / Unlink all: a saved asset now goes only to the **linked**
+  projects. New projects start unlinked; the first Studio to start after this links every project that already held
+  Creator assets, so nothing that synced stops. An unlinked project keeps its Creator assets **frozen**: neither
+  updated nor removed, still read-only; linking it again brings them up to date, deletions included. One asset can
+  be limited to some of the linked projects (**Studio Projects…** on its menu in Assets, or File ▸ Studio Projects
+  for This Asset…), listed under **Limited assets**. Studio has the same switch in **Options ▸ Project ▸ General ▸
+  Cleo Creator** and on the `/Creator` folder's menu, and its Creator button shows a broken link while the project
+  is not linked. Studio publishes its project list for the Creator (at start, on every change to the list, and from
+  the storage frame for the Creator on its own site). A **Graphics** section holds the WebGL 2 / WebGPU choice. The
+  shared library's database goes to version 2 (a `settings` store): a window still open on an older build loses the
+  library until it is reloaded.
+
+- **Motion Creator: rig a static model (Rig mode).** A model dropped without a skeleton is no longer refused: it
+  becomes a character to rig and opens in Rig mode (the toolbar's bone button, or **B**), with a Rig tab and an undo
+  history of its own. Its **Model** step stands it the way a character stands: turned to face you, stood up if it
+  lay down, in metres (centimetres and millimetres found from its size, or said) and on the floor. Copied vertices
+  (an `.fbx` arrives with three per triangle) are merged and missing normals made. **Assets ▸ + Add ▸ Character…**
+  (was Rigged character…) takes either kind, and now `.obj` models (with their `.mtl`) too. Its **Skeleton** step makes the bones: a **Humanoid**, fitted from
+  five clicks (chin, groin, and the left wrist, elbow and knee, mirrored), with Mixamo's bone names and none, three
+  or five fingers, so every humanoid clip plays on it; or a **Custom** skeleton grown bone by bone. Joints are
+  dragged (Shift: with what hangs from them), grown (Ctrl-drag), deleted, renamed, re-parented and mirrored, and go
+  to the middle of the limb when let go. The figure can be posed as soon as it has bones. **Weights** are made
+  automatically in the background (Draft, Normal or Fine): the model is made solid and each bone's reach measured
+  through it, so no bone claims what it could only reach through the air (a thigh the other thigh, an arm the
+  ribs), then the nearest bones share each vertex, smoothed over the mesh. A part can follow one bone wholly. The
+  weights are saved with the character and undo as one step; a deleted bone's weights pass to its parent. **Test
+  motion** puts the figure through its range (arms, reach, kicks, spine, head, fists) to see how it bends. A
+  **weight brush** (**V**) shows the picked bone's weights as heat and paints them (Add, Remove, Smooth; radius,
+  strength, mirrored, front faces only), on the figure as posed, so a bend is fixed where it shows; each stroke is
+  one undo step. The rigged character is written as a skinned **.glb** (Download .glb, and with the character's
+  files): its skeleton, weights and the model's own materials and textures, read back by any glTF reader. Studio
+  imports it with the character, as a model on the same rig as its clips and poses, wearing its own instance of each
+  of its materials; a skeleton edited in the Creator moves it to the new rig and retires the old one.
+- **Engine: skin weights can change after a model is made.** `AnimatedModel.setJointWeights(indices, weights,
+  firstVertex)` rewrites the weights of a range of vertices in place, normalised as on load (`packBoneStreams`), and
+  `Mesh.updateBoneData` re-uploads just those vertices' bone streams. `Loader.assembleGltfMaterials` makes a parsed
+  glTF's materials on their own, and `GLTFLoader.parseDescriptorsFromFiles(files, animated, { keepMaterialJson })` also
+  returns each material as the file wrote it, for writers that re-emit a model's materials as authored.
+- **Instanced Models: many copies of one model, placed by hand.** A new node (Add ▸ Complex Geometries ▸ Instanced
+  Model) draws every copy of its model at once through the foliage renderer, with the model's LOD levels and impostor:
+  thousands of rocks, crates or posts in a few draws, the model held once and each copy 32 bytes in the scene. Its card
+  picks the model (or take a model dropped on it) and places copies with **Place** (click a surface), **Paint** (drag to
+  scatter at a density, kept apart by a spacing) and **Erase**; new copies take a size range, a random turn and,
+  optionally, the surface's up. With the node selected, a click picks one instance and the transform gizmo moves,
+  turns and scales it (**Shift**/**Ctrl** for several, **Del**, **Ctrl+D**, **Ctrl** as a move begins drags copies).
+  **Alt** as a model is dropped into the view, or a model's **Place as Instanced Model**, puts it down as an instance;
+  **Merge into Instanced Model** turns placed copies of a model into one, and **Break out** turns instances back into
+  copies. One collider shape stands in for every instance, rays report the instance they hit, the navigation mesh
+  bakes round them, an edit to the model reaches every instance, and it works in templates. Scripts get
+  `InstancedModelNode` (add, move, remove and read instances).
+- **Foliage & instancing is a feature of its own** (Project ▸ Features): the foliage renderer, which Instanced Models,
+  a landscape's plants and the impostors of placed models with LODs draw through. Landscape now needs it; the 2D and
+  2.5D presets leave it out. Player contract 86.
+
+- **Motion Creator: Map mode, the figure beside its video.** **M** (or the link button beside the video list) splits
+  the viewport: the figure on the left, the video's frame on the right, whole, opaque and zoomable. Pick a joint on the
+  figure and click where it is on the video: the link is drawn as a dot in the joint's colour, a ring of the same colour
+  on the handle and a line between them, and the next joint not yet placed on the frame is picked for you. A link is
+  corrected by dragging its dot on any frame and is followed again on its own; **Alt-click** takes back what was set on
+  a frame, and every change to the links is a step of **Ctrl+Z**. **Match camera** finds the video's camera from the
+  links on a posed frame, and **Fit this frame** / **Fit every key** pose the figure onto its links through that camera,
+  the figure placed first (where it stands, how far, which way it faces) and every bone keeping its length and natural
+  limits.
+- **Motion Creator tracking links joints, not roles,** and comes up front in the Video tab. Any joint can be linked;
+  tracks made before keep their meaning (a Left foot track is the left ankle's link, a Head track the top of the
+  head's), and **Plant feet** now plants a linked ankle at the foot's height. Tracking again after a correction follows
+  only the links that changed, from the clip's frames kept after the first run. The tracks file keeps rounded points
+  and no per-frame error, so it stays small.
+- **Motion Creator: Reset the camera** (the house beside the Move / Rotate switch) puts the view back in front of the
+  figure, framing all of it. It and **Frame** (F) also end Look through, whose switch used to stay on after the view
+  had left the video's camera.
+- **The music tab's Clock card shows the tempo or meter you select:** click a tempo or meter change in the tempo lane
+  and the card shows only that one, where it starts and its value (✕ deletes it); with none selected, the opening
+  tempo and meter. The lists of every change are gone: changes are added, moved and deleted in the lane, and the
+  Delete key deletes the selected one.
+- **The music's transitions have a dock tab of their own,** **Transitions**, beside **Music**, so their rules keep the
+  rail's height while the music's cards are open (**+ Rule** adds one).
+- **Fixed: a music, dialogue, surface or sound tab was marked unsaved by a change to the scene shown behind it,** an
+  agent's edit or a panel's "something changed" included, so a saved asset could show as unsaved again at once. A
+  change to that scene now marks the scene's own tab. With dirty logging on and verbose (`cleoDirtyDebug`), each mark
+  names where it came from.
+- **Scene Elements and UI Elements, redesigned:** one list of every element under a heading per category, with a
+  rail of the categories down the left (each in its colour; a click scrolls the list there, and the rail lights the
+  category you are in) in place of the grid of category buttons over large tiles. Each element is a row with its
+  whole name. A search field finds elements in every category at once, by name or by category ("lights"); Enter adds
+  the best match, the arrow keys move through the matches, Esc clears, and Ctrl+F in the palette goes to the field.
+  **Recent** lists the last eight elements you added (from a palette, an Add menu, a drop or the command palette) and
+  ranks them first in a search; **Favourites** holds the ones you pin with a right-click. Both palettes remember where
+  their list was, in each view.
+- **Help ▸ Keyboard Shortcuts shows the keys of what is open:** the keys of the open tab or mode come first, then the
+  ones that work everywhere (save, undo, the command palette, help, the debugger). A scene gives the gizmo, selection
+  and camera keys; the Sequencer adds its timeline's, Landscape its brushes', Tilemap its painting and tile-selection
+  keys, and a music tab only the music's own. The music tab's keyboard hint moved there, and it now lists the wheel's
+  zoom too.
+- **Icons coloured by category, nodes and assets alike:** a node's icon is coloured by what the node is and an
+  asset's by the same rule, so a Sound node and the sound it plays are the same pink wherever they appear: the scene
+  tree, the graph view, the Add palette and menus, the viewport icons, the node's inspector card and the asset slots,
+  the Assets panel and the document tabs. Audio is pink, the environment (sky, fog, probes, volumes, landscape, wind,
+  weather, water) blue, models and materials mint, effects coral, physics steel, gameplay and scripts green, cameras
+  and sequences peach, animation gold, 2D lime, UI cyan, scenes and templates violet. A light's icon wears the light's
+  own colour and follows it as it changes, from the inspector, a script, a Sequencer key or the agent (its viewport
+  icon used to keep its first colour unless the Light inspector was open). The Sequencer's audio, animation, script,
+  foliage and camera cut tracks and the Creator's Assets panel use the same colours.
+- **The Motion Creator's Move / Rotate switch:** top-right of the viewport (or **W** and **E**), it says what the picked
+  joint's gizmo is and what a drag on a joint does. **Move** puts arrows on the world's axes on the joint, to pull it
+  along one axis or across one plane with the figure following (on the hips, the body moves and the bar about the feet
+  follows), and a drag pulls the joint as before. **Rotate** puts the rings on the joint's bone, and a drag turns the
+  bone above the joint, as Alt did; Alt then pulls. The choice is kept.
+- **Fixed: a right-drag in the Creator's viewport opened the browser's menu:** a drag in any Creator tool now captures
+  the mouse as the Editor's viewport does, whichever button turns or pans the view (the cursor hides once the press
+  has moved a few pixels and comes back when the button is let go), and a right-click over the view opens no menu.
+  A drag on a joint, a gizmo or a brush is left to it. The app kit gains `useViewportDragCapture`.
+- **The music tab's tempo lane:** a lane of its own under the ruler for the music's tempo and meter changes, the tempo
+  along its top row and the meter along its bottom one. Click a row to add a change there (a tempo change on the grid,
+  a meter change on the nearest bar), drag one to move it, double-click one to set it (the opening tempo and meter at
+  bar 1 too), right-click for its menu. The timeline app kit gains `MarkerLane` for lanes like it.
+- **A looping section can loop part of its bars:** with **Loop** on, its **Loop bars** (in the Section card, or by
+  dragging the edges of its loop in the music tab's new **Loops** lane) say which bars go round, so the bars before
+  them play once as an intro and only the rest repeats. A move on the section's end lands where the loop goes round,
+  and the beats, bars, `Loop` and track events follow the loop. A `.music` section writes `loopFrom` and `loopTo` when
+  it loops part of its bars. Player contract 85.
+- **Fixed: the music tab kept its unsaved mark after a save:** any touch that changed nothing (a section or event
+  nudged and let go where it was, a field set to what it held) marked the music unsaved again. Now only a real change
+  does, an undo back to what was saved clears the mark, and unsaved edits are no longer lost when the tab is left (for
+  another tab or a Play) and come back.
+- **The Assets panel looks like the rest of Studio:** card names in the UI's caption size and weight (they were
+  14px semibold), the folder tree drawn as the scene tree is (its row height, hover and selection, long names ending
+  in an ellipsis with the full name on hover), the table's rows at a list's height instead of 42px, the details pane
+  as the asset browser's, and the right-click menu as Studio's other menus (compact rows, small muted shortcuts,
+  **Delete** in red with the trash). **Rename** and **Delete** ask in Studio's own dialogs, over the whole window,
+  where they were drawn inside the panel and a short bottom bar cut them off; **F2** renames (Ctrl+R still does) and
+  the **Delete** key deletes. The toolbar's controls are the other panels' height and text size, with the view
+  buttons in one strip, and the panel scrolls and shows focus as the rest of the app does. The project browser and
+  the Creator's **Assets** tab share it; the project browser's rename dialog reads **Rename the project**.
+- **The Motion Creator, posed like an action figure:** drop any rigged model (`.glb`, `.gltf`, `.fbx`) or a video
+  on the viewport, then move the playhead to a frame and drag the figure's joints. Every bone keeps its length,
+  elbows and knees bend only the way they bend, a hand pulled out of reach leans the shoulder and the spine (each only
+  so far), and the pose stays where it is let go, as a key at that frame: there is no pose list or Pose/Motion
+  switch any more. The handles are drawn over the reference video, which sits on top of the view, see-through.
+  **Alt**-drag turns a limb at its joint, a double-click resets a joint, **P** pins a hand or foot, and after a hips
+  drag a bar asks whether the feet stay planted or move with the body. Every edit undoes with **Ctrl+Z**. Rigs named
+  in the VRM, Character Creator and Daz styles, or named nothing recognisable, are found by the skeleton's shape (and
+  by six clicks, **Show me the figure**, when even that fails); Unreal's floor `root` no longer takes the hips. The
+  power tools (blend curves and parts, calibration, analysis, tracking, grips, poles, stretch) sit under
+  **Advanced**, and existing motions bake exactly as before.
+- **The music tab, easier to work in:** a transport with **pause** and a cursor (Play starts from it, a pause holds the
+  music there, Stop returns to where the playback began; the readout shows the time and the bar and beat), **Space** to
+  play and pause, and keys for the rest (Home/End, a beat back and forward, Delete, Ctrl+D, Ctrl+A, arrows to nudge
+  events, N snap, M metronome, F follow, + − 0 zoom). The mouse wheel zooms about the pointer, and a fit button shows
+  the whole music. A **Snap** switch lets events go anywhere. An event stretches from its edges: a moment's right
+  edge makes it last, a lasting one's left edge moves its start. Right-click menus on sections (play from it, start
+  the music there, loop, rename, duplicate, delete), events (play, duplicate, make it last or a moment, delete), track
+  lanes, stems and the ruler. **Follow** keeps the playhead in view.
+- **Fixed: music kept playing after Stop**, forever in a looping section, and **saving music never cleared its tab's
+  unsaved mark** while a Music node linked it (dialogue and sprite animations too).
+- **Audio is asked about as it comes in:** importing an audio file (a drop on Assets, **Import**, **+ Add ▸ Sound**)
+  opens a window, built like a model's review, that asks what it is for before anything is made: a **sound effect**
+  (looping, or each separate sound in it a slice), a **UI sound**, **music** (a stem of new music at its tempo with
+  bar 1 on its first sound, or of music the project has; several files become one music) or a **voice line** (a line
+  of new or existing dialogue, with its text and speaker). Each sound goes on the bus its use plays on. The window
+  plays the file and starts on what it most likely is; **Cancel** makes nothing. The agent's `asset_import` names the
+  use in its call (`audio: {as: "music"}`).
+- **Fixed: importing a sound could fail** with "cannot connect to an AudioNode belonging to a different audio
+  context" on any machine whose sound runs at 48 kHz: the audio library threw its context away on the first sound.
+- **An AI agent can build a whole game (cleo-mcp 0.8):** the agent tools reach what used to need hand-written
+  JavaScript, each change one undo step. **asset_write** makes and changes data assets (pieces of music and their event tracks,
+  dialogue, AI brains, particle effects, sequences, sprite animations, tilesets, sound surfaces, landscape materials,
+  animators), checked by Studio's own parsers with a misspelt field named, and links them to nodes. **project** sets
+  input actions (keys, mouse, gamepad and sticks in one short form), collision layers, physics, audio, render, the UI
+  theme and strings, autoloads and the publish settings, and reads the publish checks. **world_edit** paints a
+  tilemap from a picture of rows and autotiles its terrains, sculpts and paints a landscape and grows its foliage, and
+  bakes nav meshes, light probes and GI. **asset_import** brings in images, sounds and models from the computer or a
+  link, or from Poly Haven and ambientCG with their licence. Play tests press a gamepad and the touch screen; scripts
+  are written several at a time, a base class with what extends it; `material_write` makes material instances;
+  `scene_edit` places many copies at once. Everything the agent makes is filed in a folder, never at the project root.
+- **The agent builds the way Cleo is meant to be used:** one job per script on the node it is about, shared behaviour
+  in base classes, repeated things as templates and their kinds as variants, all in feature folders; its tools add a
+  note when a call goes the other way (a script grown too large, plain copies that want a template). A new
+  [Cookbook](docs/scripting/cookbook.md) shows common mechanics built that way (health and damage, pickups, a HUD,
+  spawning, doors, checkpoints, scene flow, timers, enemies with a base class, music-driven events, a tilemap level),
+  every script in it type-checked against the engine by a test. The agent's `engine_api` lookup now searches the
+  example projects' scripts as well as the API and docs.
+- **Listen to a whole channel, or several events at once:** `'lights:*'` hears every event on the lights channel
+  (`Events.current.name` says which), and a list hears each of its names: `@onEvent(['lights:Flash', 'fx:Flash'])`.
+  Both work in `@onEvent`, `@eventListener`, `Events.on` / `once` / `off`, `this.listen`, `this.addEventListener` and
+  `GameEvents.on`. Whole-channel listeners run with the event's own listeners by priority (the event's own first on a
+  tie). `'*'` itself can't be sent, and `Events.route('lights:*', 'stage:*')` forwards a whole channel. A channel
+  with no whole-channel listener costs what it did before.
+- **Event names in the script editor:** inside `@onEvent('…')`, `@eventListener('…')`, `Events.on('…')`,
+  `this.listen('…')` and the calls that send an event, the completion list offers the events the scene fires as
+  `channel:Name` (its Music nodes' events and event tracks, its Dialogue nodes', its animators' events and clip
+  markers), and `channel:*` where a listener can take a whole channel; a string inside a list is offered the same,
+  which also brings typed names (`ClipName[]`) to lists.
+- **Event tracks in music:** a music asset (`.music`) holds event tracks, each a lane of events sent on a channel of its
+  choosing: a light show on `lights`, spawns on `enemies`. Each event sits at any beat, has a name and may last some
+  beats or carry a value; it fires as the music is heard passing it, on every pass of a looping section, and a script
+  hears it with `@onEvent('lights:Flash')` or the whole track with `@onEvent('lights:*')`. The Music tab draws a lane
+  per track under the sections (click for an event, drag for one that lasts, drag across lanes to move it to another
+  track), and Properties gains the Event tracks and Event cards. Markers are gone: older music's markers read as a
+  Markers track on the Music node's channel, so `@onEvent('music:Drop')` still hears them. Player contract 84.
+- **Sound nodes fire on channels of their own:** the Music and Dialogue nodes fire on `music` and `dialogue` (the
+  shared `audio` channel is gone), or on the channel their new **Channel** field names, so two pieces of music playing at once
+  each keep to their own; a dialogue line's event can name one itself (`fx:Reveal`). Scripts hear them with
+  `@onEvent` and `@eventListener` and narrow them with `where`: `@onEvent('music:Bar', { where: { section: 'Combat'
+  } })`.
+- **Removed: `@onClipEvent`** (and the unreleased `@onMusicEvent` and `@onDialogueEvent`). They were `@eventListener`
+  and `@onEvent` with a channel and a filter: write `@eventListener('animation:hit')`, and for one clip
+  `@eventListener('animation:hit', { where: { clip: 'Swing' } })`.
+- **Tempo and meter changes, and music tools:** a piece of music's tempo and meter can change along the way (Properties ▸ Clock
+  lists the changes; every beat, bar, section and event follows), **Tap tempo** sets the tempo from taps and **Fit
+  offset** puts bar 1 on the first sound. In the Music tab, **Metronome** ticks every beat on the audio clock,
+  **Onsets** marks where each stem's sounds start, a click on the ruler plays from there, and the ruler follows the
+  tempo map. The playhead no longer jumps back when a loop goes round. Player contract 84.
+- **Presses at their own time, music as heard:** a key, mouse button or on-screen button tapped and let go between two
+  frames is no longer lost (it starts on the next frame and releases on the one after; a rebind capture takes it too),
+  and `Input.presses(action)` lists each press and release of the frame with the moment the device reported it, so a
+  timed parry or a press on the beat is judged by the press, not the frame. Music now keeps time by the audio clock as
+  the player hears it (the new `AudioClock`, from the output timestamp, smooth and never running back): its events fire
+  when heard, a few ms (wired) to 100 ms or more (Bluetooth) later than before, and the Music node reads `musicTime`,
+  `musicBeat`, `beatPhase`, `timeline()`, `timeOfPress(press)` and `offBeat(press)`. A game whose only sound is music
+  no longer falls silent after 30 seconds (Howler suspended the context under it).
+- **Creator foliage arrives ready:** a Cleo Creator tree, bush or grass reaches Studio as a model wearing its own
+  material instance of each Creator material (the parents read-only in /Creator, the instances in Material Instances,
+  kept with what was changed on them across re-publishes); projects synced before upgrade on their own. Far levels
+  keep the bark's roughness and metallic, and a placed model that came with an octahedral impostor draws it past the
+  impostor distance, batched, lit and shadowed. Player contract 77.
+- **FX from more than one side:** the FX Creator bakes a gas effect from 4 or 8 views round it, a ring at 45° and a
+  view from the top, and a camera-facing particle blends the views nearest its camera, so a plume seen from above
+  shows its top. Synced effects are lit by their six-way lightmaps, and a flipbook baked with tall or wide tiles draws
+  as a tall or wide card (Render ▸ **Aspect**). Player contracts 78 and 79.
+- **Landscape Geometry:** a Creator world arrives as a `.landscape` asset with a landscape material made from its own
+  surfaces. Dropped in a scene it makes a landscape that follows it, keeping its own sculpting and paint across every
+  re-publish (Save edits to asset, Save as new geometry, Follow, Unlink); a published game carries only the final
+  heights. A landscape material dropped on a landscape paints it.
+- **Landscape materials from the World Creator:** each World surface has a **Material** (a generated kind or your own
+  albedo, normal, ORM and height maps, tint, tiling and blending), the same in the Creator's preview and in Studio; a
+  look edit reaches Studio without regenerating the terrain. A surface placed by Height, Height above water and Slope
+  can be a **Live rule** that follows the landscape as it is sculpted in Studio. Creator materials open read-only in
+  Studio, with **Duplicate to edit**.
+- **World layers, landforms and world shape:** the World Creator's **Layers** tab reads the graph as a stack and edits
+  it by rewiring (add, move, switch off, remove, blend, opacity, mask; landforms take a mask); **World shape** sliders
+  scale relief, roughness, feature size and erosion across every node, changing nothing at 1; new landforms: volcano,
+  mesa, canyon, dunes and island.
+- **Palm trees:** the Foliage Creator grows **Palm fronds**, feather (coconut) or fan (Washingtonia), in a crown of
+  arching fronds; trunks take a **Lean** and a **Taper**, bark a **Ringed** pattern; **Coconut palm** and **Fan palm**
+  presets.
+- **Publish window:** every publish (Web, Desktop or Desktop installer) opens first on the project's Published game
+  options, the same page as Options ▸ Project ▸ Published game, with what the game will be made of checked above them:
+  an error (no scene open) keeps Publish off; warnings say what to look at (no start scene, a script loading a scene
+  left out, an autoload's template gone, WebGPU with no WebGL 2 fallback on the web, a desktop version that is not one,
+  an icon image gone, not square or too small, online play's player template gone); notes say what a publish fills in.
+  Publish builds with the settings as the window leaves them; Cancel or Esc publishes nothing.
+- **Options sections dock inside their panel:** each Options panel's sections (Engine's Renderer, Performance and
+  Runtime; Studio's four; Project's General, Published game, NetSync, Input, Layers, Audio, UI theme and Text) are tabs
+  of a dock of their own inside the panel instead of a switcher row the panel's width cut off: stack them, split them
+  side by side or one above the other, or float one, always within its panel, which keeps the arrangement on this
+  machine. Tabs that do not fit are listed under the arrow at the end of the strip. Reset Layout puts them back.
+  Performance samples, and the Input section's touch-control preview shows, only while their section is on screen.
+- **Narrower Scene panel for scripts:** a script tab opens with the Scene panel at 15% of the width (200 to 280 px)
+  instead of Scene mode's 20%, so the code has the room; a width you drag is kept. Layout 35: only Script mode's stored
+  arrangement is rebuilt.
+
+- **Room camera zoom:** a 2D Room can set the Camera 2D's zoom while the followed node is in it (Set camera zoom,
+  Camera zoom), changing Instant, Linear (even in scale), Ease in, Ease out or Ease in and out over Zoom time, and
+  back the same way into a room that sets none. A pixel-perfect camera glides through the fractional scales between its
+  whole-number ones on the way, from the scale on screen to the one it lands on, rather than stepping a whole pixel
+  scale at a time. The view stays confined to the room through the change; the camera's own Zoom is untouched
+  (`viewZoom` is the zoom on screen). Studio draws the view a room's zoom covers inside it. Player contract 69. An unlit sprite in a scene with Light Occluder 2Ds says in its Appearance that
+  lights and their shadows pass it by until it is Lit.
+- **Landscape and Tilemap mode layout:** in Landscape mode the middle button turns the view (the left one paints),
+  the viewport splits as in Scene mode, and Landscape Layers is the tab next to Landscape Tools, whose Shortcuts
+  section is gone (the keys are in Options ▸ Studio ▸ Keyboard and the docs). Both modes' toolbars sit at the bottom
+  of the view, clear of the pane headers. **Saves** moved out of the bottom strip to the tab after Scene Elements,
+  stacking its list over the selected save's document when narrow; arrangements saved by an earlier Studio keep
+  everything else.
+- **2D Studio:** the 2D view pans and zooms under the cursor on its map's grid, which takes the tilemap's cell shape
+  (squares, isometric diamonds or hexagons), and moves land in its cells. Images turn into sprites and tilesets as
+  they enter a 2D scene, and Tilemap mode works like Landscape mode: gap-free strokes, stamps that turn as a block,
+  Line, Select and Room tools, a palette and atlases that zoom with the wheel and pan with a right drag, and the grid
+  glowing round the hovered cell. Tilesets re-slice without scrambling what uses them, cut into regions, and gain a
+  terrain editor, collision outlines, tags and properties. Sprite animations are `.spriteanim` assets with their own
+  tab (frame strip, onion skin, pivots, events, hitboxes, and a state machine on a graph). Rooms, colliders, bodies,
+  triggers, the camera frame and nav box get rect grips with smart guides; Collider 2Ds take circle, capsule and
+  polygon shapes (traced from a sprite), and tiles take custom collision shapes. **2D lighting:** the same Light
+  nodes as 3D light tilemap layers and sprites over a 2D ambient, with normal maps made from the atlas, and a new
+  **Light Occluder 2D** casts hard shadows that lit tiles and sprites receive by an intensity. **Duskwell** is made
+  with Studio's tools throughout, starts outside the ruins in The Approach, and its torches light a brick back wall.
+  **Fixes:** a pixel-perfect 2D camera no longer draws tiles a pixel off with lines of background between them at
+  some window sizes, and a scene saved mid-animation keeps its sprites' own pivots.
+- **Material Extras:** the material editor has an Extras card of toggleable categories, each switching on a part of
+  the material's shaders, on PBR, Blinn-Phong and Cel materials alike, with presets in each header. **Simulation:**
+  Foliage, moved here from the Shader dropdown and no longer PBR-only (a Cel foliage plant keeps its bands). **Lighting:**
+  Subsurface (Skin, Wax, Marble, Jade, Milk, Soap, Cream), Clearcoat (Car paint, Lacquer, Varnished wood, Glazed
+  ceramic, Polished plastic), Anisotropy (Brushed metal, Hair, Satin, Vinyl, Brushed disc) and Iridescence (Soap
+  bubble, Oil slick, Beetle shell, Pearl, Anodized titanium). **Surface:** Wetness and Cover (Snow, Frost, Dust, Sand,
+  Moss, Ash), either of which can follow the Weather volumes, Rim glow, and Dissolve, whose shadow dissolves with it.
+  A material with none switched on draws exactly as before; a deferred material keeps SSAO, decals and screen-space
+  reflections through a fourth G-buffer target, shown by the new Extras debug channel. glTF clearcoat, anisotropy and
+  iridescence import into them.
+- **Transparency extras:** the Extras card gains a Transparency section for transparent materials, on PBR,
+  Blinn-Phong, Cel and now Basic materials. **Refraction** bends, blurs, splits and tints what is seen through the
+  surface (Window glass, Thick glass, Frosted glass, Water, Ice, Diamond, Crystal, Bottle glass, Heat haze), with its
+  highlights and reflections kept whole however clear it is; a Basic material bends the view by an animated ripple and
+  its texture. **Static ripple** holds the ripple still, for rippled glass or a frozen pond. **Depth fade** softens where a surface meets the geometry behind it, with a glow line for shields;
+  **Fresnel opacity** makes it more opaque toward its silhouette; **Distance fade** fades it near the camera or far
+  away; **Back faces first** draws a closed mesh's far side before its near one. Switching one on makes the material
+  transparent. glTF transmission (with volume, ior and dispersion) imports as Refraction.
+- **Transparents in fog:** transparent surfaces and particles are fogged at their own depth by the sky's height fog,
+  the volumetric fog and the fog under water, instead of standing out of it crisp; smoke-and-fire volumes draw in
+  depth order with the transparents, so glass behind smoke is seen through it.
+- **Translucent shadows:** a material's new **Translucent shadow** option (off by default) lets light through its
+  shadow from the sun and spot lights instead of casting it black: lighter by its opacity, coloured by its
+  translucency (stained glass, back-lit leaves), tinted by its Refraction, and focused into caustics by a refracting
+  solid: a glass ball throws a bright spot inside its shadow, a rippling one a moving net of light, and Dispersion
+  splits it into colours. The light it lets through also colours the volumetric fog. Renderer settings switch it off,
+  set its resolution and turn the caustics off; a scene with no such material allocates nothing. Point lights still
+  take the plain shadow.
+- **Consistent model imports, glass first:** glTF, FBX and OBJ materials all come in as PBR through the same import
+  rules, read as each format's standard reads them. glTF: a BLEND material's texture alpha is its coverage, the
+  metallic and roughness factors scale their maps, transmission refracts tinted by the base colour (a metal's is
+  dropped, a transmission map is baked into an opacity map, and a solid one writes depth), `KHR_materials_specular`
+  and `_ior` set the Reflectance (their maps baked into a new **Specular** map), spec/gloss materials are converted to
+  metal/roughness texel by texel, and unlit ones come in Basic. FBX: opacity by the exporter's rule, the opacity map, 3ds
+  Max / Maya / Arnold transmission as glass in its own colour, and a specular map as a specular level. OBJ: `d`/`Tr`,
+  `map_d`, the PBR keys and the glass `illum` models with `Ni` and `Tf`. Files that lost their transparency are
+  repaired: an opacity map beside a texture whose alpha a JPEG dropped (Poly Haven's glTFs, which now also download
+  their opacity maps), a base colour texture that is really an opacity map, glass named as glass imported as clear
+  refracting glass, BLEND that hides nothing imported opaque or as a cutout. Every see-through import gets a
+  Translucent shadow and, two-sided, Back faces first; the import review lists each change under **Materials**, and
+  material assets take the file's material names. Transparents sort by where they are drawn, not their origin.
+  Material editor: **Use texture alpha**, **Write depth**, the Mask's **Cutout / Opacity** use, **Sliders scale
+  maps**, the **Specular** slot, and Refraction's **Tint by base colour**; materials made before keep their look.
+  Player contract 80.
+- **Light probes captured as the view is lit:** a Light Probe's capture gets three switches, all on by default.
+  **Capture Shadows** shadows it from the sun and from the spot and point lights that reach the probe, through maps of
+  its own, whether or not the camera is near those lamps. **Capture Occlusion** traces ambient occlusion on each face,
+  as SSAO does on screen. **Capture Indirect Light** lights it with the GI Volumes as the view is lit: a volume that
+  replaces the sky and ambient fill replaces them in the capture too, and metal in the capture reflects the volume's
+  light rather than the sky. The probe relights by itself once the volumes in its box have relit. A room seen in a
+  mirror is now as dark, and as shadowed, as the room, so the probe's reflection meets the screen-space reflection at
+  its edge. A large probe spreads the extra work over two or three frames. Player contract 83.
+- **High-fidelity screenshots:** View ▸ **High-Fidelity Screenshot** renders the view being edited at 1080p, 1440p,
+  4K (the default) or 8K in the view's shape, picked under **Screenshot Size**, and saves it as a PNG. Nothing of
+  Studio is in it. Everything that only costs time is at its ceiling: resolution scales, the volumetric fog's grid,
+  SSR and ambient occlusion, every shadow map, the clouds' march (192 steps, 12 light steps, full resolution), the god
+  rays and fluid volumes, detail distances. The light settles before 64 jittered renders are averaged. The look and
+  which effects are on stay the scene's, and the scene's nodes and settings are not changed. A volumetric fog grid too
+  fine for the GPU at a large size is made coarser instead of failing.
+- **Baked indirect lighting:** for scenes whose lighting stays as it is, a GI Volume also bakes each static model's
+  indirect light (Baked maps ▸ **Bake indirect lighting**, off by default). Each lighting texel casts rays into the
+  scene and what they meet is lit on the GPU by the same code that lights the volume's probes, so baked surfaces and
+  moving characters match; the lamps' bounce comes as photons shot from each lamp, so it stays even rather than
+  speckled, and glowing materials join in with **Glowing surfaces light**. The light that leaked through thin walls
+  and blurred into corners stays where it belongs. It is used in the probes' place per texel, through the G-buffer,
+  with the surface's albedo and occlusion and the screen-space shading applied, and the new **Baked Light** debug
+  channel shows it. When a baked lamp or the sun changes, the models drop it at once and the probes light them until
+  the next bake, which keeps the occlusion when nothing it covers changed. The probes' relight and the gather now
+  share one lighting chunk. Player contract 82.
+- **Baked occlusion maps:** a GI Volume bakes ambient occlusion per texel for the static PBR models in its box
+  (**Bake maps**, cancellable), traced against every static model and the landscape round it on a pool of
+  workers. The foot of a wall, the floor under a crate and the joints between stones darken; direct light and
+  emission do not, and it holds as the sun moves. It is applied in the G-buffer's AO, so the probes, the ambient,
+  the sky and the screen-space bounce all take it, and the AO debug channel shows it. A model's second uv set is
+  read as its lightmap uvs (glTF `TEXCOORD_1`, FBX/OBJ channel 2) and kept by LOD generation, splitting and
+  merging; one without is given one by xatlas, carried in the bake. Saved and published like the volume's probe
+  bake; a moved or edited model reads as outdated. Saving a new GI, water or occlusion bake no longer deletes the
+  one it replaces before the scene is saved. Player contract 81.
+- **Smaller published games, losslessly:** a publish compresses `game.bin` part by part, so the game still reads only
+  the parts it needs: meshes through meshoptimizer's index and vertex codecs, animation clips, skins and the rest of
+  the manifest with DEFLATE, and opaque PNG textures re-encoded as lossless WebP when that is smaller and decodes to
+  the same pixels (remembered between publishes, so each texture is encoded once). Images, sounds and GI bakes ship
+  as they are. Every byte the game reads back is the one it would have read before; the Console says how much was
+  saved. The browser's .zip compresses the page and the scripts. Play in window is unchanged. Player contract 80:
+  republish games built before.
+- **Docking guides:** while a panel is on the move, in Studio and in Cleo Creator, drop targets appear: four at the
+  middle of the workspace's edges, which dock it along that whole side, and a compass on the group under the
+  pointer, which puts it beside that group or in it as a tab. Hovering one previews the area it takes; letting go
+  on it docks there. A floating window now docks back with a plain drag of its title. A panel docked on a
+  workspace edge takes the strip the preview showed, and the other columns keep their proportions.
+- **Multi-selection in the viewport:** every selected node is outlined, the last one clicked in the brighter
+  orange and the others in a darker one. Ctrl+click (Cmd on a Mac) adds a node to the selection or takes it out
+  and Shift+click adds it, in the viewport as in the Scene tree and graph, which now stay in step with it;
+  Ctrl+drag draws a box that adds what it takes, Ctrl+A selects everything at the top level and Esc deselects. A
+  right-click inside the selection acts on all of it. F frames the whole selection.
+- **Moving several nodes at once:** with several nodes selected the gizmo moves, turns and scales them all about
+  the last one clicked, as one undo step, and Ctrl+drag on the Move gizmo (Ctrl held as the drag starts)
+  duplicates the selection and moves the copies; that Ctrl is not a fine drag until it is let go.
+- **Gizmo keys:** every gizmo and handle now drags finely while Ctrl is held (a tenth of the pointer's speed, set
+  in Options ▸ Studio ▸ Viewport ▸ Fine drag) and snaps while Alt is held. Snapping was on Ctrl; the box, collision
+  shape and water handles' "grow both sides" moves from Alt to Shift.
+- **Rotation wheels:** the rotate gizmo's thin rings are wide see-through wheels now, grabbable anywhere across
+  their band, their far side included, and still when seen edge-on. Each wheel is a band only on its quarter facing
+  the camera, between the points where the wheels cross (the quadrant the plane handles take), and a thin ring on
+  the rest; the wheel under the cursor or being dragged is drawn whole and the other two fade.
+- **Convex hull from models:** right-click selected models for **Add convex hull** (into the Collider they are
+  under, covering just them) or **Group under collider and add convex hull** (a new static Collider holding them
+  and a hull of them). Hulls start at Very High definition, in the inspector too.
+- **Viewport keys:** Delete deletes the selection from the viewport (or the picked collision shape), H hides the
+  selection and Alt+H shows what H hid, End drops the selection onto what is below it, and Ctrl+1..9 keeps the
+  camera's view for 1..9 to glide back to, per scene. Shift speeds the Studio camera up (Options ▸ Studio ▸
+  Viewport ▸ Shift speed-up, 4× by default).
+- **Sun direction:** a selected directional light shows an arrow the way its light travels, and whenever one turns,
+  by any means, a small sphere in the top-left of the view shows where it shines from, the path it moved along,
+  and its elevation and heading.
+- **Hide and Show** from the node menu are one undo step however many nodes they hide.
+- **Keyboard shortcuts you choose:** Options ▸ Studio ▸ Keyboard rebinds Studio's editing shortcuts (gizmo keys,
+  selecting, hiding and isolating, Delete, the Ctrl edits, the palette), flags two on the same keys, and the menus
+  show the keys as they are now.
+- **Command palette** (Ctrl+Shift+P, View ▸ Command Palette…): finds any menu row, any action on the selection, any
+  node to add, the gizmo switches and the modes by typing part of their names.
+- **More gizmo tools:** a pivot switch beside the gizmo modes turns and scales several nodes about their middle;
+  surface snap drops what the Move gizmo's centre drags onto the surface under the pointer; V held while moving
+  snaps the pivot onto the nearest mesh corner; a number typed during a drag moves, turns or scales by exactly that.
+- **More on the node menu:** Copy and Paste transform (Ctrl+Shift+C / V, in the world, across parents), Align and
+  Distribute, Select same template and Select same model, Isolate (Shift+H: only the selection is drawn), and Lock in
+  viewport (clicks go through the node; its row shows a padlock). Alt+← and Alt+→ step through earlier selections.
+- **Aim the sun:** while a directional light is selected the sun widget stays up, and its sun can be dragged across
+  the sphere to aim the light.
+- **Fixes:** a click in the viewport left the keyboard with the dock's wrapper, so Ctrl+D, C, V and G only worked
+  there by luck; the node menu's Paste at the top level and Select all read an empty root after a scene opened.
+
 - **License:** Cleo is released under the MIT License, in `LICENSE` at the root of the repository. It covers Cleo's
   own code, docs and content; libraries, adapted code, fonts and assets made by others keep their own terms (see
   ATTRIBUTIONS.md). Cleo's packages now say MIT in their license fields instead of npm's default ISC.
+- **Creator button in the desktop app:** the built desktop Studio opens Cleo Creator in its own window again. Its
+  click did nothing: the shell checked the address against Studio's own with Node's `URL.origin`, which gives an
+  `app://` address no origin at all, so the window was refused. A dev run (`desktop:dev`) was never affected.
+- **Camera model in the viewport:** a camera's model in Studio hides its own far side. Seen from behind, the lens no
+  longer shows through the body: the model now writes depth in the overlay layer (`overlayDepthWrite`), where
+  before its parts were drawn in the order the mesh lists them.
+- **Material instances:** a new asset, `.mati`: a material that takes everything from a parent material except the
+  properties it changes. Every model now wears an instance of its materials: linking, dropping or creating a
+  material on a model, or importing one, makes an instance beside the material (in **Material Instances** for a
+  Poly Haven or Creator material), so each model can change its look without changing the material; models that
+  share an instance change together. An instance is edited in the material editor or right in the model's
+  inspector (**Edit here**), with a revert mark on each property it changes; the slot's **New instance** gives a
+  model one of its own, and a placed copy of a model keeps its own instance when the model asset changes. In a
+  material's editor a padlock per property locks it to the parent's value in every instance. A parent's save
+  reaches its instances, and deleting it turns them into plain materials. Opening a project converts its existing
+  links: each model asset, template and scene gets one instance per material it uses. A published game sees only
+  materials.
+- **Assets explorer:** it reopens in the folder it was showing when a mode change, Options or Play rebuilds the
+  panel, instead of jumping to the root.
+- **Mixer:** the project now has a mixer of its own, kept in `ProjectSettings/audio.json`, in place of four fixed
+  buses. A project adds buses of its own (an id that never changes, a name, a colour), nests them (each feeds
+  another, down to **Master**), gives each a fader in dB, inserts and sends to aux returns, and marks the ones whose
+  sounds pause with the game. A new project also has **Voice**, the **Environment** aux and voice ducking music,
+  all silent until something uses them. **Master** is now a bus with its own fader and inserts; the volume after it
+  is the game's output volume (**Options ▸ Engine ▸ Audio ▸ Output volume**, formerly Master volume). A sample's bus
+  is picked from the project's buses; one on a bus the project no longer has plays on SFX, with a warning. Scripts
+  reach it as `Audio.mixer` (faders in dB, moved over a time, sends, mutes) and `Audio.outputVolume`. Every move is
+  smoothed, so a fader dragged under a playing sound never clicks. A published game carries the mixer
+  (`config.audio.mixer`, player contract 60).
+- **EQ insert:** a three-band EQ (low shelf, peak, high shelf) for a sample's effect rack and a bus's inserts.
+- **Mixer panel:** a new **Mixer** tab beside Logger and Assets shows the project's buses as channel strips, Master
+  pinned on the right: inserts (drag to reorder, with a response curve for a filter, an EQ or a compressor), sends
+  with their tap, the output, mute and solo, a fader on the audio taper (drag, scroll, double-click for 0 dB, type
+  a level) and a live meter with peak hold and a clip light. Each edit is one undo step; solo is an audition and is
+  never saved. A lock keeps the Mixer under the viewport in Play, with the game's levels live.
+- **Ducking:** a bus turned down while another plays, by rules in the Mixer: a trigger, a target, an amount, a
+  threshold, attack, hold and release, with the envelope drawn. Voice ducks Music by default. Rules follow what the
+  trigger's sounds are playing, so they work the same in a movie render.
+- **Snapshots:** saved mixes a game crossfades between (`Audio.mixer.snapshot('Combat', 2)`), and overlays laid over
+  the mix at an intensity (`Audio.mixer.overlay('Underwater', depth)`). A snapshot holds only the faders, mutes,
+  sends and insert parameters it changes. Captured, auditioned and edited in the Mixer; leaving Play puts the
+  project's mix back. A movie render hears them, insert changes included.
+- **Movie sound:** a movie's mix goes through the master bus: its fader and mute were heard in Play but not in a
+  render. A render now mixes through the same bus graph the game plays through, and a sample's reverb rings the same
+  in both (its impulse is seeded).
+- **Reverb zones:** a new **Reverb Zone** (Audio ▸ Reverb Zone) gives a box a sound of its own: while the listener
+  is inside, the place's reverb rings as the zone says (a preset, Room, Hall, Corridor, Cave, Cathedral, Forest or
+  Underwater, or its own decay, pre-delay, damping and level), eased in at its faces, and its mixer snapshot lies
+  over the mix as strongly. Zones overlap by priority over the project's own environment (Options ▸ Project ▸
+  Audio). The reverb plays on the Environment aux, which SFX sends to; a new decay crossfades its impulse over 0.4 s,
+  so walking from a room into a hall never clicks, and with no reverb anywhere the aux runs no convolver. A movie
+  render rings as the game did.
+- **Dialogue and captions:** a new **Dialogue** asset (Assets ▸ + Add ▸ Dialogue) holds a conversation or a set of
+  barks: lines with speakers, captions and the recorded voices that say them. Its tab lists the lines (type them in
+  place, drag to reorder, hear one) and lays the selected line's caption over its voice in timed parts (✂ cuts it at
+  its sentences). A new **Dialogue** node (Audio ▸ Dialogue) plays one, each voice at its speaker, and fires its lines
+  as events on its channel (`@onEvent('dialogue:Line')`). **Captions** show what is said and, from a sample's new **Caption**, what is heard
+  ("[door creaks]", with the side it came from and a count when it repeats). The project sets how they start (Options ▸
+  Project ▸ Audio ▸ Captions); the player's own choice is kept in the game's save storage, and a settings menu changes
+  it through `Captions`. Player contract 64.
+- **Adaptive music:** a new **Music** asset (Assets ▸ + Add ▸ Music) is stems on one clock, cut into
+  sections that loop or lead on, with rules for moving between them on the beat, the bar or a section's end (with a
+  fade), stingers laid over on the beat, and markers. Its tab lays the music out along its bars: drag sections to shape
+  them, hear it from any section, move between them as a game would, try the stingers and the intensity. A new
+  **Music** node (Audio ▸ Music) plays one; scripts move it (`goTo`, `stinger`, `intensity`, `setLayer`), and follow it
+  with `@onEvent('music:Beat')`: its sections, bars, beats, markers and stingers fire on its channel as the audio
+  clock passes them. Stems play through their samples' buses, so the mixer and its ducking apply. Player
+  contract 63.
+- **Surfaces, footsteps and impacts:** a new **Surface** asset (Assets ▸ + Add ▸ Surface) says what something is
+  made of, for sound: the footstep a step on it makes and the knock something hitting it makes, each a sample (or a
+  random slice of one, never the same twice) with its level and a little random pitch and volume. Its tab plays them
+  on pads at a speed you pick. Colliders (**Surface**, and the friction presets pick the surface of the same name),
+  the Ground and slots of a landscape material and Water name one; the project names a default (Options ▸ Project ▸
+  Audio). A new **Footsteps** node (Audio ▸ Footsteps), under a character, plays the surface it stands on at each
+  `footstep` clip marker, as loud as the character moves; and a moving collider plays the impact of what it strikes,
+  as loud as it struck, a body at most once every 80 ms and six a frame. Scripts get `Surfaces` (`footstep`, `impact`,
+  `at`) and `AudioManager.playAt` for any one-shot at a point. Player contract 62.
+- **Ambient sound areas:** an Ambient Sound is now heard within an area, a box you place where you drop it and size
+  with its face handles, instead of over the whole scene: inside at its full level, fading in over its blend distance
+  at the faces, silent outside (its voices keep going, so a bed carries on where it was). A forest's birdsong over the
+  forest, a room's tone in the room. **Whole scene** on its new Area card keeps the old behaviour for music and menus,
+  and every ambient sound saved before is the whole scene's.
+- **Occlusion:** a spatial Sound node can be muffled through walls: with **Occlusion** on, a ray from the listener
+  tests it a few times a second through what stands still (on the layers it names), and while it is blocked its
+  voices are low-passed and quieter, eased in and out. The rays a frame casts are a budget shared by every emitter,
+  the nearest and longest-untested first. Also new: only the nearest spatial voices are placed with HRTF (24 by
+  default), the rest pan with equal power, which costs far less in a busy scene. Both budgets are in Options ▸
+  Project ▸ Audio. Player contract 61.
+- **Sound tab:** a sample opens as a timeline: an overview of the whole file with the part in view, a ruler, a
+  waveform that zooms down to single samples (Ctrl + wheel, fit with F), the fades drawn with a handle each, a lane
+  for the loop region and one for the slices (drag across to make one, drag to move, double-click to rename,
+  right-click to play or delete), and a transport. Click puts the cursor (where play starts), a drag selects a span
+  that plays on its own and becomes a slice (S) or the loop region (L); Space plays and pauses. Every change is an
+  undo step. Properties are cards: the sample's file (with **Replace file**), playback with the volume in dB and the
+  pitch in semitones, the loop, the fades, the bus (with a way into the Mixer), the slices as a table with Detect, and
+  the effects as reorderable cards that draw their curves.
+- **Sound node inspector:** the sample shows as a card with its waveform, its bus, length, slices and effects; play
+  and stop sit beside a live meter of how loud the emitter is where the listener is, and a count of its voices; the
+  volume reads in dB; the falloff is a plot whose reference and maximum distances drag on it, with a line at the
+  listener's distance while the game plays; the overlap rows read in semitones, percent and seconds. Auditioning an
+  emitter sounds while authoring again (it is heard from up close, unplaced): before, the button did nothing outside
+  Play.
+- **Sample effects:** a sample's effect rack no longer mixes in the untouched sound beside its inserts. Every
+  rack with an insert passed the dry signal through at full level as well, so a low-pass let the highs through and a
+  reverb could never be made fully wet.
+- **The Sandbox's footsteps are surfaces:** every character steps with a Footsteps node, on **Ground**, the project's
+  default surface, whose footsteps are one recording cut into a slice a step (22 of them, levelled to play evenly),
+  a different one each step. The six step sounds and the script that played them are gone.
+- **Copies point at their own nodes:** a spawned or placed copy of a template, a duplicate, a template variant and a
+  rebuilt copy now re-point every reference between their nodes, through one list the engine keeps. A vehicle's
+  hitch, a river's surface, a node attached to a socket and an animator variable bound to a node by id used to keep
+  pointing at the nodes they were copied from, and a camera's focus target, a sequence's bindings and those four
+  were not followed when a template rebuild gave a copy new ids.
+- **A rebuilt copy keeps its ids:** saving a template, reverting a copy's overrides or opening a scene after its
+  templates or models changed rebuilds the copies, and each copy now comes back on the id it had, with every node
+  inside it on the id its place in the copy gives it. Undo steps taken on a copy before its template was saved still
+  work, the selection stays on the same node, and whatever points into a copy from elsewhere still finds it. Before,
+  every rebuild gave the whole copy new random ids.
+- **Scenes store placed copies as links:** a saved scene keeps each placed copy of a template as its id, name and
+  placement plus what it changes from its template, not as the copy's whole subtree, and rebuilds it from the
+  template when the scene is read. A template edit no longer rewrites every scene that places it, and scene files
+  shrink: the Sandbox's scene to about a twenty-fifth in Studio's storage, the Dungeon's to half. A copy whose link
+  would not give it back exactly is still saved whole. A scene holding links is `.scene` format 2 (and an exported
+  project, bundle format 3), which an older Cleo refuses instead of showing the copies empty. Deleting a template
+  unpacks its copies in every scene, as it did in the open one; a copy whose template is missing (a file not pulled
+  yet) stands in empty and keeps its link until the template is back.
+- **A copy's own values are simply its values:** a placed copy no longer keeps a record of what it overrides. Saving a
+  template rebuilds each open copy from what it changes against the template as it was, so everything a copy set
+  survives and everything else follows the template. The inspector marks a value as the copy's own when it differs
+  from the template's, and its revert button writes the template's value back (one undo step, no rebuild). A value a
+  copy set stays set when the template stops exposing that property. **Revert overrides** in the scene tree's menu
+  is now **Revert to template**, and the template notice counts the nodes the copy changed.
+- **Editable children:** right-click a placed copy (or use its banner) for **Editable children**, and the copy's inside
+  opens in the scene: every node in it shows in the tree and is picked in the viewport, its properties,
+  transforms, materials, colliders and scripts can be edited, and nodes can be added under them. The template's own
+  nodes keep their names and places (shown in italics) and private script attributes stay the template's; nodes the
+  copy added are its own. All of it is kept with the copy through every template edit. **Lock children** closes it
+  again, keeping what was changed. A node inside a locked copy no longer takes a transform edit it would lose on the
+  next rebuild.
+- **Groups:** a node can be in any number of groups, names it shares with other nodes (the **Groups** row in Node
+  Information, or `addToGroup` / `removeFromGroup` / `setGroups` from a script), saved with it.
+  `scene.nodesInGroup(name)` lists a group's spawned nodes in tree order, `scene.firstInGroup(name)` the first, and
+  `scene.callGroup(name, method, ...args)` calls a method on every one that has it.
+- **Process mode:** each node says whether it runs while the game is paused (`node.processMode`, the **While paused**
+  row): as its parent (the default), stops (the game's default), only while paused (a pause menu), keeps running, or
+  never. It covers the node's `onUpdate`, actions, timers and a controller's brain; a timer waits while its node does
+  not run. A pause menu no longer needs a late update to hear the key that closes it.
+- **Autoloads:** Options ▸ Project ▸ Published game ▸ **Autoloads** lists templates the game makes once, when it
+  starts, and carries alive into every scene it loads after: a music director, an inventory, a quest log. Their
+  state, timers and input handlers survive `Game.loadScene`, and they neither start nor spawn again;
+  `Game.autoload('Quest Log')` finds one. The same in Play, in a published game and on a NetSync host, on ids derived
+  from their templates so every peer agrees.
+- **Hot reload:** a script saved while the game runs (in Play, in a window from Play in window, or from VS Code) is
+  put on every node running it at once, with no restart. Fields keep their values and new ones get their defaults,
+  the node neither spawns nor starts again, decorators are bound again from the new version, and a new `onReload()`
+  hook runs. Copies spawned later and scenes loaded later run it too. A changed module is evaluated again with the
+  scripts that import it; a script that does not compile leaves its nodes on the version they had.
+- **Game tree:** while a game plays in a window, the Scene panel's **Game tree** button lists the running game's
+  nodes, live (spawns, despawns, renames, scene switches), with the script each one runs. Pick one and the Properties
+  panel shows it as the game has it now: its name, visibility, process mode, groups, transform and script fields,
+  all changeable in the running game without touching the scene being edited.
+- **Number fields:** every number box steps with ‹ › arrows at its ends, shown while the pointer is over it and
+  repeating while held, in place of the browser's up/down spinner. A read-only vector (World Position, Quaternion, a
+  node locked in a copy) no longer changes when its label is dragged. A vector's fourth value (W, or A of a colour) is
+  yellow, and a value too long for its box is shown shorter (fewer decimals, then `1.2e6`) instead of disappearing,
+  with the whole number on hover.
+- **No row lines in the inspectors:** the blue rules that ended a group of rows inside a section (Transform, particle
+  modules, water, weather, materials, tilesets...) are gone; a little space keeps the groups apart.
+- **Template-instance banner:** a slim row of a template icon and the copy's actions (Editable children, Revert all,
+  Make variant). The long sentence about what a copy may change is the icon's tooltip now.
+- **Scene Elements help:** pointing at any button in Scene Elements or UI Elements shows a card saying what it adds
+  (F1 opens the docs there). The Add catalog docs have a row for every button, the geometries, lights, cameras, audio,
+  sprite and UI entries included.
+- **Saved camera views:** going back to a view kept with Ctrl+1..9 no longer turns the camera's mouse-look the wrong
+  way when the view faced away from the scene's +Z (Studio's own starting view among them). **View ▸ Saved Views**
+  lists the kept views to go back to, saves the current one under a digit and clears them, from the menu or the
+  command palette.
+- **Pivot switch:** the gizmo's pivot choice (last clicked or middle of the selection) shows only while two or more
+  nodes are selected, the only time it does anything.
+- **View axes:** a gizmo in the bottom-left corner of the 3D view shows which way the world's X, Y and Z point from
+  the camera, turning with it. Clicking an axis end glides the camera round to look along it from that side, round
+  the selection (or the point ahead of the camera).
+- **Sun behind clouds:** the Sky Atmosphere's sun disc no longer shows sharp and white through clouds. A cloud now
+  hides the disc far more than it hides the sky (a cloud that lets half the sky through hides it, a thin wisp dims
+  it), leaving the glow it scatters, also behind hazy clouds near the horizon and in a sky with its clouds baked in.
 
 ## v1.2.3.1 — 2026-12-02
 
@@ -347,7 +962,7 @@ loading, script debugging, and the Sandbox and Duskwell examples.
 - **The agent link.** Claude Code inside Studio through the Cleo MCP server, and the Cleo Companion, a tray app
   that runs the agent host for web Studio, with installers of its own.
 - **Examples** are project folders: the Sandbox (weapons, a car, NPCs, day and night), Duskwell (a 2D
-  metroidvania), the Valley, the Island and the Hollow Keep.
+  action platformer), the Valley, the Island and the Hollow Keep.
 
 The full list follows in CHANGELOG.md under this version.
 
@@ -411,8 +1026,7 @@ in a hand. Turn-in-place picks the right clip when the camera swings behind.
 - **The Firing Line example is gone.** Its shooter lives on in the Sandbox (the pistol, the AK-47 and the SAPS-12, in
   first or third person); the docs that pointed at it point at the Sandbox, and Multiplayer's walk to a VPS is for
   any online game.
-- **Asset sources, and Poly Haven as the first.** An online asset library in a dock tab, the way Unreal's Bridge and
-  Fab work. Drag a card onto the viewport or the Assets explorer and it is downloaded, imported and placed.
+- **Asset sources, and Poly Haven as the first.** An online asset library in a dock tab. Drag a card onto the viewport or the Assets explorer and it is downloaded, imported and placed.
   - A model goes through the model import wizard, with Normalize size off: a source's models are in metres.
   - A material lands on the part of the model it is dropped on.
   - An HDRI is cut into a Skybox's six faces and becomes the scene's sky and reflections.
@@ -427,7 +1041,7 @@ in a hand. Turn-in-place picks the right clip when the camera swings behind.
 
 - **Reactive ragdolls: characters take hits, stagger, fall, protect themselves and get up, with their whole body.**
   - A powered ragdoll: physics moves the body, and a muscle in every joint pulls it toward the animation the character
-    was playing, the way NaturalMotion's Euphoria does. Behaviours run when their moment comes, each on the parts it
+    was playing. Behaviours run when their moment comes, each on the parts it
     moves: a hit reaction (the struck part goes weak, a hand goes to the wound), stepping to balance by the capture
     point, catching the fall on the hands, protecting the head, landing on bent knees, flailing on a long drop,
     tumbling down stairs and slopes, bailing out of a moving vehicle, writhing, relaxing, and getting up face up or
@@ -479,7 +1093,7 @@ in a hand. Turn-in-place picks the right clip when the camera swings behind.
   - A NavMesh over the course with the patrol routes, and Look Points and Cover Points to look at and hide behind.
   - The car knocks down whoever it hits faster than 2.5 m/s, warns whoever is ahead of it (an NPC steps off its line),
     and lets only the player drive.
-  - Every body gets up on Mixamo's *Getting Up* (face down) and *Stand Up* (face up), the Mannequin rig's Default set.
+  - Every body gets up on a *Getting Up* (face down) and a *Stand Up* (face up) clip, the Mannequin rig's Default set.
   - tests/npcs.test.ts plays them headless on every physics backend.
   - Their brains are AI Brain assets (**Civilian Brain**, **Enemy Brain** in `/Characters/NPCs/AI`): behaviour
     machines whose states set the AI Controller's goal and whose transitions read its senses of the player and the
@@ -544,17 +1158,17 @@ in a hand. Turn-in-place picks the right clip when the camera swings behind.
     it is hurt, fired one-handed.
   - The player driving, in sight, an enemy strafes off the car's path, away from where it is going, keeping 9 m and
     firing at the cabin (**car engage**).
-  - Every body gets up on Mixamo's *Stand Up*, rolling onto its back first when it lies on its front.
+  - Every body gets up on a *Stand Up* clip, rolling onto its back first when it lies on its front.
 - **Reactions with muscles and a nervous system: arms that no longer wobble after a hit, and a stagger that stays up.**
-  What Endorphin and Euphoria publish of their muscles and their "motor nervous system", and what Cleo does with it,
-  is in the Reactive ragdolls reference.
+  How muscles and a "motor nervous system" work, and what Cleo does with them, is in the Reactive ragdolls
+  reference.
   - An animator layer can be **drawn over the body** (`AnimationLayer.body: 'overlay'`): while a character reacts,
     its muscles reach for the pose without it and the layer is drawn over the simulated body. Recoil and flinch clips
     no longer set the arms ringing. The Hit reaction preset's layer has it on.
   - The animation's own turning reaches the muscles smoothed and scaled (**Follow spin**), led once instead of twice;
     a part drawn partly simulated is blended against its parent as drawn, so a hand on a weapon rides a swaying chest.
-  - Muscles are sized to what they hold up against the rest of the body (PhysX articulations' way, morpheme's "drive
-    compensation"), knee and elbow targets turn about their hinge alone, inside their range, and arms pass through
+  - Muscles are sized to what they hold up against the rest of the body (drive compensation), knee and elbow
+    targets turn about their hinge alone, inside their range, and arms pass through
     the body while it stands.
   - A nervous system (`nerves.ts`): gains move with a muscle's time constants, the upper body tenses after a hit
     (**Tense**), and the look, the pain and the reaching hand come at a body's latencies. Hits add up as looseness on
@@ -607,7 +1221,7 @@ in a hand. Turn-in-place picks the right clip when the camera swings behind.
 - **Fix: an enemy could start moving before its get-up had finished.** Its control came back the moment the reaction
   left getUp, with the clip's last moments and the blend onto the animation still to play; `isDown` (and
   `hasControl`) now cover the whole get-up. The Sandbox's NPCs no longer count a get-up under way toward their stuck
-  rescue, which put them back on their feet, and moving, in the middle of Mixamo's eight-second clip.
+  rescue, which put them back on their feet, and moving, in the middle of the eight-second clip.
 - **Fix: a character reacting on its feet had its legs snap and leap.** Its legs, kinematic on the animation, counted
   as ground to every ground-only ray (`groundOnly` passes kinematic bodies): foot placement stood each foot on its own
   shin, 60 cm up, again and again. A ragdoll's parts are never ground now. Shoved (a stagger), its feet are no longer
@@ -750,9 +1364,8 @@ in a hand. Turn-in-place picks the right clip when the camera swings behind.
     feet-first in one collider rebuild (`ColliderNode.reshape`, `PhysicsBody.setColliders`, every backend and the
     worker). It stands only where the standing capsule fits, and it publishes `crouched`. The Controller gains
     `crouchToggle`. `MathUtils.directionFromAim` and `MathUtils.randomInCone` are new. Player contract 53.
-- **The Sandbox moves armed on Mixamo's rifle and pistol motion capture.**
-  - Mixamo's Rifle 8-Way Locomotion, Pistol Handgun Locomotion, Shooter and Slim Shooter packs, retargeted onto the
-    Mannequin. With the rifle or the shotgun out, the body idles, walks, jogs and sprints in eight directions,
+- **The Sandbox moves armed on rifle and pistol motion capture.**
+  - Rifle and pistol locomotion packs and two shooter packs, retargeted onto the Mannequin. With the rifle or the shotgun out, the body idles, walks, jogs and sprints in eight directions,
     crouches, turns in place and jumps on the rifle pack's clips. With the pistol it does so on the pistol pack's,
     kneeling down, holding the kneel and getting up. They replace the generated Carry, Sprint and Reload poses and
     Firing Line's crouch clips.
@@ -804,7 +1417,7 @@ in a hand. Turn-in-place picks the right clip when the camera swings behind.
 - **The animator graph picks its layer from a dropdown, routes lines through reroute points, and tidies itself.**
   - The toolbar's row of layer buttons (Base, then one per layer) is one dropdown beside **+ Layer**, so a machine
     with many layers (the Sandbox has 13) no longer scrolls the toolbar.
-  - **Reroute points**, as in a Blueprint: double-click a line to add one where you clicked, drag it, and from its
+  - **Reroute points**: double-click a line to add one where you clicked, drag it, and from its
     hover buttons turn how the line passes through it (left to right, or top to bottom) or delete it. Saved with
     the animator by layer and view (authoring only: `AnimationStateMachine.reroutes`, `AnimationLayer.reroutes`);
     a rename keeps them, a line that goes away takes its points.
@@ -1095,8 +1708,8 @@ in a hand. Turn-in-place picks the right clip when the camera swings behind.
     (what it changes from it), so editing Aim moves every direction and editing one moves only it; the bore points
     where the camera looks (within 4 degrees standing, 6 walking, in the tests).
   - *Solved, then editable.* The poses are first solved at build time by two-bone IK onto the placed weapon
-    (`tools/sandbox/weapons`), the right hand closing round each grip as Mixamo's Pro Rifle Pack's does round its
-    rifle's, each elbow where its wrist bends least and kept down: the wrists bend 3 to 25 degrees, as the pack's
+    (`tools/sandbox/weapons`), the right hand closing round each grip as the rifle pack's clips do round their
+    rifle, each elbow where its wrist bends least and kept down: the wrists bend 3 to 25 degrees, as the pack's
     own holds do. The rifle is carried low across the body as the pack's idle carries it, and the pistol at the low
     ready with the arms out. There are no weapon clips at all.
   - *Layers in step with the legs.* A layer's state in the sync group of the base layer's current state now follows
@@ -1126,7 +1739,7 @@ in a hand. Turn-in-place picks the right clip when the camera swings behind.
 
 - **A car in the Sandbox, and Controllers that drive vehicles.**
   - *The car.* The Sandbox has a car to get into by its door (Interact, E), drive and get out of again: the vehicle
-    simulation with the Car preset, on a model's own wheels ("Dirty car" by 3D Error 404, CC-BY-4.0), with Mixamo
+    simulation with the Car preset, on a model's own wheels ("Dirty car" by 3D Error 404, CC-BY-4.0), with
     clips for getting in, driving and getting out. It is the **Car** template: its chassis, body and windows, four
     wheels each turning its tyre, a seat with where getting in starts and getting out ends, a door zone, its own
     camera rig and its own Controller. Getting in switches the Controller in possession: the character lets go of
@@ -1445,12 +2058,12 @@ in a hand. Turn-in-place picks the right clip when the camera swings behind.
     follower and body step before it is kept — or an air grid for a flier. `path`, `investigate` and
     `patrol` plan on it and the agent jumps where its path says; patrol routes may stand on different
     platforms.
-- **Duskwell, a 2D metroidvania example.** A new example project in the gallery, built on the flat 2D frame,
+- **Duskwell, a 2D action-platformer example.** A new example project in the gallery, built on the flat 2D frame,
   the 2D physics and the sprite clips from the art in `build/platformer`: a warrior with a three-hit sword
   combo (a press during a swing, or just after it, chains the next), bats that wake as you pass and swoop,
   two rooms the camera slides between, one-way stone platforms, checkpoint lamps that bring you back whole,
   diamonds, and a dash relic that is the only way across a pit. Pixel-perfect at 480 × 270 under five
-  parallax backdrops. Generated by `tools/duskwell/build.ts`; see **Duskwell (the 2D metroidvania example)**
+  parallax backdrops. Generated by `tools/duskwell/build.ts`; see **Duskwell (the 2D action-platformer example)**
   in the docs.
   - *Enemies with brains.* The enemies are AI Controllers running AI Brain assets (in the AI tab), on the
     scene's two 2D Nav Meshes. A **Ruin Guard** (the Pixel Platformer knight, darkened) walks its route on
@@ -1578,7 +2191,7 @@ in a hand. Turn-in-place picks the right clip when the camera swings behind.
   - *Renderer.* **Rain & Snow** (`precipitationDensity`) is how much of it is drawn: 1 on Ultra and High,
     0.7 on Medium, 0.4 on Low. Player contract 26.
 - **Wind as a vector field.** The Wind node's air now has a speed and a direction at every point, the
-  same function on the CPU and the GPU, built the way Ghost of Tsushima built its wind.
+  same function on the CPU and the GPU.
   - *Gusts that roll and veer.* One authored wind whose strength rides Perlin noise scrolled along it, so
     gusts sweep across a meadow, and a broader noise that turns it by up to **Veer** degrees from one
     meadow to the next. **Gustiness** says how much of the air the gusts carry. Each plant leans the way
@@ -1658,7 +2271,7 @@ in a hand. Turn-in-place picks the right clip when the camera swings behind.
     Fireflies at night are gone: the Karis weight uses exposed luma.
   - *Night Vision* (`purkinjeStrength`). Below a few cd/m² colour drains toward a bluish grey and reds
     darken, per pixel on absolute luminance, so moonlight reads as night while a torch pool stays warm.
-  - *AgX Punchy.* A new tone mapper: AgX with Blender's Punchy look, more contrast and saturated colour
+  - *AgX Punchy.* A new tone mapper: AgX with a punchy look, more contrast and saturated colour
     kept rich, so a clear sky stays blue where plain AgX turns it steel-grey. Middle grey is held where
     AgX puts it, so switching keeps the exposure. Player contract 21.
   - *Local Exposure.* Exposure fusion gives each region of the frame its own exposure (Shadow Lift,
@@ -1806,7 +2419,7 @@ in a hand. Turn-in-place picks the right clip when the camera swings behind.
 - **The FX region is room, not scale.** A gas effect's emitter position, radius and turbulence size are in metres (saves migrate once, keeping the same effect; every preset is rewritten), and its noise is anchored on the emitter, so growing a face gives an explosion room to bloom past its old bounds instead of a bigger explosion. A face drag keeps the emitter where it stands in the world, and the fire light measures what burns, not how big the region is. The toolbar's voxel count turns amber when the region outgrew the voxel budget.
 - **Stage floors in the Foliage and FX Creators.** The Stage menu's **Floor** wears any PBR set from `build/terrain_textures` (served in dev, shipped in builds) with a **Tile size**. The floor is a stochastic, non-repeating re-make of the set and its height map is drawn as parallax relief. In the Foliage Creator, **Wetness** and **Snow** also reach the floor: it darkens, glosses and puddles, and snow covers low spots first, textured by `snow_02`.
 - **Gas no longer drifts sideways in still air.** Turbulence and disturbance pushed the whole plume one way (it is about one eddy wide), shredding -- which stretches the flow it finds -- grew that lean step after step, and the effect slid off: the same way every time for a seed, the realistic campfire's smoke half a metre in ten seconds. Shredding now stretches the flow's own detail (the velocity less its neighbours' mean) rather than the whole velocity, with its net push taken back out (`fxShred`), and the random forcing only stirs: each step its net push over the domain is taken back out in proportion to each voxel's share (`removeNetForce`; on the GPU three small passes, `fxForcing`, `fxForcingSum` and `fxForcingApply`, summing in a fixed order). And with open boundaries the air flowing in through a side is still air: it used to carry the edge voxel's own velocity in, so any sideways flow fed itself through the box. A test pins that the solver has no side.
-- **Lit sprites: six-way smoke and surface-lit liquids.** A sprite or animated sprite can be **Lit** (`Sprite.lit`): it takes the scene's light instead of showing its texture as it is -- the key light (sun or moon) with the cascaded shadow it casts on the sprite and the cloud shadow, the ambient and sky fill, and the strongest light near it, as lit particles take them. How is its tileset's: the new **Lighting maps** (`Tileset` `sixWayPositiveTextureId`/`sixWayNegativeTextureId`, `normalTextureId`/`ormTextureId`). With the FX Creator's six-way lightmaps (smoke) each light's direction blends the six baked responses, Unity VFX Graph's six-way lighting, so self-shadowing, back-lit glow and the fire's underside light come from the bake and the direction from the scene; with a normal and an ORM map (a liquid's Surface maps) it is shaded as a surface, diffuse plus GGX highlights; with neither, flat. A new program, `spriteLit.wgsl`; unlit sprites draw exactly as before. The Tileset editor has a **Lighting maps** section and the sprite's Appearance a **Lit** toggle.
+- **Lit sprites: six-way smoke and surface-lit liquids.** A sprite or animated sprite can be **Lit** (`Sprite.lit`): it takes the scene's light instead of showing its texture as it is -- the key light (sun or moon) with the cascaded shadow it casts on the sprite and the cloud shadow, the ambient and sky fill, and the strongest light near it, as lit particles take them. How is its tileset's: the new **Lighting maps** (`Tileset` `sixWayPositiveTextureId`/`sixWayNegativeTextureId`, `normalTextureId`/`ormTextureId`). With the FX Creator's six-way lightmaps (smoke) each light's direction blends the six baked responses (six-way lighting), so self-shadowing, back-lit glow and the fire's underside light come from the bake and the direction from the scene; with a normal and an ORM map (a liquid's Surface maps) it is shaded as a surface, diffuse plus GGX highlights; with neither, flat. A new program, `spriteLit.wgsl`; unlit sprites draw exactly as before. The Tileset editor has a **Lighting maps** section and the sprite's Appearance a **Lit** toggle.
 - **A looping smoke's six-way negative map keeps its light.** The FX Creator cross-faded the loop premultiplied by each atlas's own alpha, and the six-way negative map's alpha is the emission, zero for plain smoke: the light from the left, bottom and front was wiped out of the first loop-blend frames (a quarter of the Valley's smoke loop). It now loops by the positive map's coverage and blends its emission as a plain value (`loopBlend` `cover`).
 - **Sparks only where a blade meets a wall; blood where it meets a body.** `SoulsWeapon.strike` no longer spawns Hit Spark on a landed hit (a barrel's included): sparks are the wall bounce's alone. `receiveHit(damage, poise, from, point)` carries the contact point -- a blade's, an enemy's blade's, a bolt's -- to `GameManager.bleed`, which spawns the blood spray there (chest height without one) and scales it with the hit.
 - **Sprite soft fade is a real fade.** `Sprite.softness` used to depth-test the sprite that many metres nearer the camera, so a torch flame (0.25-0.4 m) showed through its own torch head from below. A sprite now keeps the plain depth test (whatever is in front of it hides it) and fades out over `softness` metres as it nears the opaque surface behind it, against the scene's depth snapshot, as soft particles do (`chunks/basicForward.wgsl`).
@@ -1858,11 +2471,10 @@ in a hand. Turn-in-place picks the right clip when the camera swings behind.
   - The Valley's player and every enemy type play all their one-shots this way: an **Actions** layer
     per animator whose states their triggers enter directly (the enemies now have one animator per
     type), no `playAction` left in the scripts, and moves and attacks naming an `animTrigger`.
-- **Lights keep one intensity; exposure does the rest.** The way Frostbite, Unreal and HDRP treat
-  light: a light's lux or lumens never change with the time of day or the room, and auto exposure
+- **Lights keep one intensity; exposure does the rest.** A light's lux or lumens never change with the time of day or the room, and auto exposure
   adapts to them as an eye does. The artistic control moved to the exposure:
   - `exposureCompensationCurve` (renderer setting, *Compensation curve* in the Renderer panel) adds
-    stops keyed on the metered scene EV100, Unreal's exposure compensation curve. A negative key at the
+    stops keyed on the metered scene EV100: an exposure compensation curve. A negative key at the
     dark end keeps a night or a cave darker than a fully adapted eye would show it. The *Day–Night
     Cycle* and *Cave / Dungeon* exposure presets carry one.
   - Materials gained an **Exposure weight** (`setEmissiveExposureWeight`, 0..1, default 1), like
@@ -1909,8 +2521,8 @@ in a hand. Turn-in-place picks the right clip when the camera swings behind.
   `Material.displaceLevel`, the Subdivision/Cost rows in the material editor and the `MAX_TESS_LEVEL`
   family of exports are gone. A stored `displaceLevel` is ignored and dropped on the next save.
 - **Animation Controller assets (`.controller`).** A state machine — parameters, states,
-  transitions, layers, action slots — as an asset any number of characters share, like Unity's
-  Animator Controller. Create one from **+ Add**, or with **Save as Controller…** in the state
+  transitions, layers, action slots — as an asset any number of characters share.
+  Create one from **+ Add**, or with **Save as Controller…** in the state
   machine editor; double-click one to edit it on a character built on its rig. A character's
   **Animation** section picks its own machine or a controller, and **Clip overrides (this character
   only)** swaps clips by name. **Apply to Controller** updates every character using it; **Detach**
@@ -2097,7 +2709,7 @@ in a hand. Turn-in-place picks the right clip when the camera swings behind.
 
 ### Fixes & refactors
 
-- **Possess is now control** (scripts must change). Unreal's words are gone: a Controller controls a Character, a
+- **Possess is now control** (scripts must change). The old words are gone: a Controller controls a Character, a
   Character Body 2D or a Vehicle. `controller.possess(node)` is `controller.control(node)`, `possessed` is
   `controlled`, `possessedId` is `controlledId`, the aim source `'possessed'` is `'controlled'`,
   `driveWhenUnpossessed` is `driveWithoutController`, the types `Pawn` and `Possessable` are `AnyCharacter` and
@@ -2221,13 +2833,13 @@ in a hand. Turn-in-place picks the right clip when the camera swings behind.
   write-back changed (a decorative script turning a windmill's sails) reached Studio as an edit.
   Those writes are now counted as the scene ticking (`authoring.derived`), not as authoring, and setting
   `visible` to the value it already has no longer reports a change.
-- **Fixed: bones with exporter numbers did not match.** Sketchfab numbers every node in its glTF
+- **Fixed: bones with exporter numbers did not match.** Some exporters number every node in their glTF
   exports (`mixamorig:Hips_01`), so those rigs matched nothing on retarget, implicit hand sockets or bone
   masks. A trailing `_NN` is now ignored under a namespace. A bare `spine_01` is still its own bone,
-  because it is Unreal's real name. Bone masks and pose states also accept another exporter's spelling
+  because it is a real bone name in a common convention. Bone masks and pose states also accept another exporter's spelling
   of a bone.
 - **Fixed: retargeting from a root hips onto a child hips laid the character down.** When one skeleton's
-  hips is its root joint and the other's sits under a parent joint (Sketchfab's `_rootJoint`), the
+  hips is its root joint and the other's sits under a parent joint (a converter's `_rootJoint`), the
   correction compared bones posed under different parent frames. It now bridges the two parent frames.
 - **Fixed: retargeting between rigs bound in different poses folded the arms into the chest.** The
   correction re-applied the source's motion relative to the target's own bind, so an arm a clip lowers
@@ -2464,7 +3076,7 @@ BRDF, and the model pipeline gained LOD generation and a storage format that sur
   switching SSAO off left the previous frame's occlusion bound, so the kill switch stopped the work
   and left the effect.
 - **Auto-exposure** readback placement was causing context loss, and its adaptation speeds carried
-  Unreal's names with the meaning inverted, adapting nine times slower than the numbers implied.
+  names with the meaning inverted, adapting nine times slower than the numbers implied.
 - Empty and degenerate draws are skipped rather than recorded; the Performance panel's Physics and
   Scene rows read a field that did not exist and always showed 0.00 ms.
 - Internally: comment volume across `src/` and `editor/src/` cut ~37%, `EngineContext.tsx` split into

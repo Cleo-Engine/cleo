@@ -97,6 +97,16 @@ export const RestartUpdateIcon = (props: IconProps) => (
   <Glyph {...props}><path d='M19.5 12a7.5 7.5 0 1 1-2.2-5.3' /><path d='M20 3.5v4.5h-4.5' /><path d='M12 15.5v-7' /><path d='M9 11.5l3-3 3 3' /></Glyph>
 );
 
+/** A closed padlock: locked, here by a parent material its instances cannot change (Studio's material editor). */
+export const LockIcon = (props: IconProps) => (
+  <Glyph {...props}><rect x='5' y='11' width='14' height='9.5' rx='2' /><path d='M8.5 11V7.5a3.5 3.5 0 0 1 7 0V11' /></Glyph>
+);
+
+/** An open padlock: free to change (a material property its instances may override). */
+export const UnlockIcon = (props: IconProps) => (
+  <Glyph {...props}><rect x='5' y='11' width='14' height='9.5' rx='2' /><path d='M8.5 11V7.5a3.5 3.5 0 0 1 6.6-1.6' /></Glyph>
+);
+
 /** Two chain links: linked to an item of a library rather than owned. */
 export const LinkIcon = (props: IconProps) => (
   <Glyph {...props}>
@@ -135,6 +145,11 @@ export const ChevronLeftIcon = (props: IconProps) => (
   <Glyph {...props}><path d='M15 5l-7 7 7 7' /></Glyph>
 );
 
+/** A chevron pointing down: an open section (rotated a quarter turn back when closed). */
+export const ChevronDownIcon = (props: IconProps) => (
+  <Glyph {...props}><path d='M5 9l7 7 7-7' /></Glyph>
+);
+
 /** A chevron pointing right: forward. */
 export const ChevronRightIcon = (props: IconProps) => (
   <Glyph {...props}><path d='M9 5l7 7-7 7' /></Glyph>
@@ -160,9 +175,34 @@ export const CopyIcon = (props: IconProps) => (
   <Glyph {...props}><rect x='8.5' y='8.5' width='11' height='11' rx='1.5' /><path d='M15.5 8.5V6a1.5 1.5 0 0 0-1.5-1.5H6A1.5 1.5 0 0 0 4.5 6v8A1.5 1.5 0 0 0 6 15.5h2.5' /></Glyph>
 );
 
+/** A head and shoulders: an account on an online service (signed in or not). */
+export const AccountIcon = (props: IconProps) => (
+  <Glyph {...props}><circle cx='12' cy='8.5' r='3.5' /><path d='M5 20c.8-3.6 3.6-5.5 7-5.5s6.2 1.9 7 5.5' /></Glyph>
+);
+
+/** An arrow leaving a door: sign out. */
+export const SignOutIcon = (props: IconProps) => (
+  <Glyph {...props}><path d='M10 4.5H5.5a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1H10' /><path d='M14 8l4 4-4 4M18 12H9' /></Glyph>
+);
+
+/** A triangle with an exclamation mark: a caution (a license that limits what a game may do with an asset). */
+export const WarningIcon = (props: IconProps) => (
+  <Glyph {...props}><path d='M12 3.5 21 19.5H3Z' /><path d='M12 10v4' /><path d='M12 17h.01' /></Glyph>
+);
+
 /** A magnifying glass: search. */
 export const SearchIcon = (props: IconProps) => (
   <Glyph {...props}><circle cx='10.5' cy='10.5' r='6' /><path d='M15 15l5 5' /></Glyph>
+);
+
+/** A clock face: recent (what was used lately). */
+export const ClockIcon = (props: IconProps) => (
+  <Glyph {...props}><circle cx='12' cy='12' r='8.5' /><path d='M12 7.5V12l3 2' /></Glyph>
+);
+
+/** A five-pointed star: a favourite (pass `fill='currentColor'` for a pinned one). */
+export const FavouriteIcon = (props: IconProps) => (
+  <Glyph {...props}><path d='M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z' /></Glyph>
 );
 
 /** A framed landscape: a picture (the docs viewer shows its caption in its place). */
@@ -180,6 +220,11 @@ export const DownloadIcon = (props: IconProps) => (
   <Glyph {...props}><path d='M12 4v11' /><path d='M7.5 10.5 12 15l4.5-4.5' /><path d='M4.5 15.5v3a1.5 1.5 0 0 0 1.5 1.5h12a1.5 1.5 0 0 0 1.5-1.5v-3' /></Glyph>
 );
 
+/** A monitor on its stand: the desktop app (something that works there only). */
+export const DesktopIcon = (props: IconProps) => (
+  <Glyph {...props}><rect x='3' y='4' width='18' height='12' rx='1.5' /><path d='M9 20h6' /><path d='M12 16v4' /></Glyph>
+);
+
 /** A crosshair over a point: place in the scene. */
 export const PlaceIcon = (props: IconProps) => (
   <Glyph {...props}><circle cx='12' cy='12' r='6.5' /><path d='M12 2.5v4M12 17.5v4M2.5 12h4M17.5 12h4' /><circle cx='12' cy='12' r='1.6' fill='currentColor' stroke='none' /></Glyph>
@@ -193,4 +238,141 @@ export const ExternalLinkIcon = (props: IconProps) => (
 /** A tick in a circle: done, or already here. */
 export const CheckCircleIcon = (props: IconProps) => (
   <Glyph {...props}><circle cx='12' cy='12' r='8.5' /><path d='M8 12.5l2.7 2.7L16.5 9.5' /></Glyph>
+);
+
+// --- Audio --------------------------------------------------------------------------------------------
+
+/** A speaker: a sound, or a bus's output. */
+export const SpeakerIcon = (props: IconProps) => (
+  <Glyph {...props}><path d='M4 9.5h3.5L12 5.5v13l-4.5-4H4z' /><path d='M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11' /></Glyph>
+);
+/** A speaker struck through: mute. */
+export const MuteIcon = (props: IconProps) => (
+  <Glyph {...props}><path d='M4 9.5h3.5L12 5.5v13l-4.5-4H4z' /><path d='M16 9.5l5 5M21 9.5l-5 5' /></Glyph>
+);
+/** An S in a ring: solo. */
+export const SoloIcon = (props: IconProps) => (
+  <Glyph {...props}><circle cx='12' cy='12' r='8.5' /><path d='M14.6 9.2c-.5-.9-1.5-1.4-2.6-1.4-1.5 0-2.6.8-2.6 2s1.1 1.7 2.6 2.1 2.7 1 2.7 2.2-1.2 2.1-2.7 2.1c-1.2 0-2.2-.5-2.7-1.4' /></Glyph>
+);
+/** Three lines merging into one: a bus. */
+export const BusIcon = (props: IconProps) => (
+  <Glyph {...props}><path d='M3 6h5l4 6M3 12h9M3 18h5l4-6' /><path d='M12 12h9' /><path d='M18 9l3 3-3 3' /></Glyph>
+);
+/** A line branching off to the side: a send. */
+export const SendIcon = (props: IconProps) => (
+  <Glyph {...props}><path d='M3 17h18' /><path d='M8 17c0-5 3-8 8-8h4' /><path d='M17 6l3 3-3 3' /></Glyph>
+);
+/** A level pushed down under a second signal: ducking. */
+export const DuckIcon = (props: IconProps) => (
+  <Glyph {...props}><path d='M3 7h5l3 6h5l3-6h2' /><path d='M3 19h4l2-4 2 4 2-4 2 4 2-4 2 4h2' strokeOpacity='0.6' /></Glyph>
+);
+/** A camera aperture over faders: a snapshot of the mix. */
+export const SnapshotIcon = (props: IconProps) => (
+  <Glyph {...props}><rect x='3' y='6' width='18' height='14' rx='2' /><path d='M8 6l1.5-2.5h5L16 6' /><path d='M8 16v-4M12 16v-6M16 16v-3' /></Glyph>
+);
+/** A flag on a pole: a marker. */
+export const MarkerIcon = (props: IconProps) => (
+  <Glyph {...props}><path d='M6 21V4' /><path d='M6 4h11l-2.5 3.5L17 11H6' /></Glyph>
+);
+/** A note with a spark: a stinger. */
+export const StingerIcon = (props: IconProps) => (
+  <Glyph {...props}><path d='M9 18V6l8-2v10' /><circle cx='7' cy='18' r='2.2' /><circle cx='15' cy='14' r='2.2' /><path d='M19.5 3.5l1 2M21.5 8h-2' /></Glyph>
+);
+/** A waveform. */
+export const WaveformIcon = (props: IconProps) => (
+  <Glyph {...props}><path d='M3 12h1.5M6 8v8M9 5v14M12 9v6M15 6v12M18 10v4M20.5 12H21' /></Glyph>
+);
+/** Bars of a level meter. */
+export const MeterIcon = (props: IconProps) => (
+  <Glyph {...props}><path d='M6 20V10M10 20V6M14 20V12M18 20V8' /><path d='M4 20h16' strokeOpacity='0.6' /></Glyph>
+);
+/** A metronome: the tempo. */
+export const MetronomeIcon = (props: IconProps) => (
+  <Glyph {...props}><path d='M8.5 3.5h7L19 20.5H5z' /><path d='M12 16l5-9' /><path d='M7 16.5h10' strokeOpacity='0.6' /></Glyph>
+);
+/** A speech bubble with lines: a caption. */
+export const CaptionIcon = (props: IconProps) => (
+  <Glyph {...props}><rect x='3' y='5' width='18' height='12' rx='2' /><path d='M7 9.5h10M7 13h6' /><path d='M9 17l-2 3.5L12 17' /></Glyph>
+);
+/** A waveform with a mark where a sound starts: an onset. */
+export const OnsetIcon = (props: IconProps) => (
+  <Glyph {...props}><path d='M3 12h3M9 7v10M12 4v16M15 9v6M18 11v2M21 12h0' /><path d='M7.5 3v18' strokeDasharray='2 2' strokeOpacity='0.7' /></Glyph>
+);
+
+/** A keyboard: the keys a panel binds (its tooltip lists them). */
+export const KeyboardIcon = (props: IconProps) => (
+  <Glyph {...props}><rect x='2.5' y='6' width='19' height='12' rx='2' /><path d='M6 10h.01M9.5 10h.01M13 10h.01M16.5 10h.01M7 14h10' /></Glyph>
+);
+
+/** A playhead with an arrow running on: the view follows what is playing. */
+export const FollowIcon = (props: IconProps) => (
+  <Glyph {...props}><path d='M8 3v18' /><path d='M6 3h4' /><path d='M12 12h8M17 9l3 3-3 3' /></Glyph>
+);
+
+/** Two arrows out to the edges: fit the whole of it in view. */
+export const FitWidthIcon = (props: IconProps) => (
+  <Glyph {...props}><path d='M3 5v14M21 5v14' /><path d='M7 12h10M10 9l-3 3 3 3M14 9l3 3-3 3' /></Glyph>
+);
+
+/** Two chain links pulled apart: undo a link. */
+export const UnlinkIcon = (props: IconProps) => (
+  <Glyph {...props}>
+    <path d='M9.5 14.5 7.6 16.4a3.2 3.2 0 0 1-4.5-4.5L5 10' />
+    <path d='M14.5 9.5l1.9-1.9a3.2 3.2 0 0 1 4.5 4.5L19 14' />
+    <path d='M8 3.5 9 6M3.5 8 6 9M16 20.5 15 18M20.5 16 18 15' />
+  </Glyph>
+);
+
+/** A point's path through the frames, dotted, to where it is now: follow points through a clip. */
+export const TrackPointsIcon = (props: IconProps) => (
+  <Glyph {...props}>
+    <path d='M3.5 19c2.5-.5 4-3 5.5-5.5S12.5 9 15 8.5' strokeDasharray='2 2.6' />
+    <circle cx='18' cy='7.5' r='2.6' />
+  </Glyph>
+);
+
+/** A target: points offered to pick from. */
+export const TargetIcon = (props: IconProps) => (
+  <Glyph {...props}><circle cx='12' cy='12' r='7' /><circle cx='12' cy='12' r='2.2' /><path d='M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3' /></Glyph>
+);
+
+/** A camera: the camera a video was filmed with. */
+export const CameraIcon = (props: IconProps) => (
+  <Glyph {...props}>
+    <path d='M4 8h3l1.5-2h7L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1Z' />
+    <circle cx='12' cy='13.5' r='3.5' />
+  </Glyph>
+);
+
+/** A jointed figure: pose a figure (fit it to what it is matched against). */
+export const FigureIcon = (props: IconProps) => (
+  <Glyph {...props}>
+    <circle cx='12' cy='4.8' r='2' />
+    <path d='M12 7v6.5M6.5 9.5 12 8.5l5.5 1M12 13.5l-3.5 7M12 13.5l3.5 7' />
+  </Glyph>
+);
+
+/** A bone, lying across: a skeleton to make (the Motion Creator's Rig mode). */
+export const BoneIcon = (props: IconProps) => (
+  <Glyph {...props}>
+    <path d='M8.3 15.7 15.7 8.3' />
+    <circle cx='15.4' cy='5.8' r='2.1' /><circle cx='18.2' cy='8.6' r='2.1' />
+    <circle cx='5.8' cy='15.4' r='2.1' /><circle cx='8.6' cy='18.2' r='2.1' />
+  </Glyph>
+);
+
+/** Three keys on a line: every key of a timeline. */
+export const KeysIcon = (props: IconProps) => (
+  <Glyph {...props}>
+    <path d='M2 12h20' strokeOpacity='0.45' />
+    <path d='M5.5 8.5 9 12l-3.5 3.5L2 12ZM12 8.5l3.5 3.5-3.5 3.5L8.5 12ZM18.5 8.5 22 12l-3.5 3.5L15 12Z' />
+  </Glyph>
+);
+
+/** A gear: settings (Studio's Options mode, the Creator's Settings). */
+export const SettingsIcon = (props: IconProps) => (
+  <Glyph {...props}>
+    <circle cx='12' cy='12' r='3' />
+    <path d='M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z' />
+  </Glyph>
 );
