@@ -3,7 +3,7 @@
   "repo": "arielriveros/cleo",
   "buckets": 1,
   "packs": [
-    ["duskwell.0.b32fb2c56cf75d34.pack","example-data",null,null]
+    ["duskwell.0.b32fb2c56cf75d34.pack","example-data","6df0ce1b826db5587948828978424c57c7cfcf50f1ac1b461ea8679dc02b0bc0",647783]
   ],
   "files": {
     "Assets/Characters/Bat/Textures/Source/Bat.png": ["0758932ad072784e3877a828be075f392470269252aae7e703c5964bc5413114",6407,0],

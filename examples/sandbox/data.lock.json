@@ -3,7 +3,7 @@
   "repo": "arielriveros/cleo",
   "buckets": 1,
   "packs": [
-    ["sandbox.0.3e9c2e89587282f5.pack","example-data",null,null]
+    ["sandbox.0.3e9c2e89587282f5.pack","example-data","0b968abb0689528a3ed32141abaf7de2cc383ea074d66d5df219c90587b8d361",61880730]
   ],
   "files": {
     "Assets/Characters/Base/Audio/Source/freesound_community-step_soundwav-14903.mp3": ["645d2de6c3fd7d7bbca692e646c9cf4dd492f6f9911e6cea9d797f94b8595a65",310080,0],
