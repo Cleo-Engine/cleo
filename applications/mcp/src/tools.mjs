@@ -203,11 +203,11 @@ export function toolDefinitions(bridge, opts = {}) {
     relay('node_get', 'node.get', {
         title: 'Get node',
         description: 'One node or several: path, id, type, transform (metres, Euler degrees), world position and world bounds '
-            + '(center, size, min, max of it and its children), children, script and its field values, shapes, variables, '
-            + 'material (type, properties, textures), linked assets, sprite clips, and `props`: its settable properties with '
-            + 'current values, by the names scene_edit `props` takes (dotted paths reach into objects, e.g. "light.intensity"), '
-            + 'and `inspector`: the rows its inspector shows, by the same keys, each with its label there, its type (Color, Vec3, '
-            + 'Material, a node class, ...) and its value. '
+            + '(center, size, min, max, children included), children, script and its field values, shapes, variables, '
+            + 'material (type, properties, textures), linked assets, sprite clips, and `props`: its settable properties and '
+            + 'values, by the names scene_edit `props` takes (dotted paths reach into objects, e.g. "light.intensity"), '
+            + 'and `inspector`: its inspector rows by the same keys, each with its label, type (Color, Vec3, '
+            + 'Material, a node class, ...) and value. '
             + '`fields` picks parts (cheaper for many nodes); `json: true` adds the serialized node.',
         inputSchema: {
             node: ref.optional(),
@@ -244,10 +244,10 @@ export function toolDefinitions(bridge, opts = {}) {
             + '[{type: box|sphere|capsule|cylinder|plane, width/height/depth or radius/height, offset}], or "fit" (boxes the meshes '
             + 'under it). Collider props: mass (0 = static), friction, layer, mask. 2D: props size/offset.'),
         assets: z.partialRecord(z.enum(/** @type {[string, ...string[]]} */ (LINK_KINDS)), z.string().nullable()).optional()
-            .describe('Link library assets by name (null unlinks): a sprite\'s tileset, an animated sprite\'s spriteAnim, a node\'s sequence, particleSystem, music, dialogue, a controller\'s aiBrain, a collider\'s surface, an instancedModel\'s model, a player spawn\'s playerTemplate, a Face node\'s face.'),
+            .describe('Link by name (null unlinks): a sprite tileset, an animated sprite spriteAnim, a controller aiBrain, a collider surface, an instancedModel model, a player spawn playerTemplate, a Face node face; any node sequence, particleSystem, music, dialogue.'),
         layers: z.array(z.record(z.string(), z.any())).optional().describe('tilemap: [{layer: id or name, lit, collision, '
             + 'visible, opacity, ySorted, locked, order, zOffset, parallax, tileset, name}], {add: name, ...}, {layer, remove: true}.'),
-        replace: z.boolean().optional().describe('makeTemplate: swap the node for an instance of the new template (default true).'),
+        replace: z.boolean().optional().describe('makeTemplate: replace the node with an instance of it (default true).'),
         field: z.string().optional().describe('revertOverrides: one script field or "name" (default all).'),
     });
 
@@ -532,7 +532,7 @@ export function toolDefinitions(bridge, opts = {}) {
 
     relay('play_control', 'play.control', {
         title: 'Play / stop',
-        description: 'Run the game in Studio to test it (always in Studio, whatever the Play target; a game in its own '
+        description: 'Run the game in Studio to test it (whatever the Play target; a game in its own '
             + 'window is only stopped or paused). play = the player in control; simulate = physics and scripts with '
             + 'the Studio camera free; run = keep a running game going (more input, watch, capture); pause; stop (edits '
             + 'made during play are discarded). play/simulate/run last `runSeconds` (or until the last input ends), return '
