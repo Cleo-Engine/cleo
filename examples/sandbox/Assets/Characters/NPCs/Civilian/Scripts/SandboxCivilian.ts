@@ -133,7 +133,7 @@ export default class SandboxCivilianNode extends SandboxNpcNode {
                 // The head sweeps round what it looks at, slowly, without turning the body.
                 const t = this._stateTime
                 if (this._waitAt) this.lookAt([this._waitAt[0], this._waitAt[1] + Math.sin(t * 0.7) * 0.4, this._waitAt[2]])
-                else this.face(this._sweepYaw + Math.sin(t * 0.5) * 55, Math.sin(t * 0.3) * 6)
+                else this.turnTo(this._sweepYaw + Math.sin(t * 0.5) * 55, Math.sin(t * 0.3) * 6)
                 break
             }
             case 'watch': {

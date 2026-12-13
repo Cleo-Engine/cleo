@@ -264,7 +264,7 @@ export class DialogueNode extends Node {
         const caption = this.captions && (line.text || line.segments.length)
             ? captionStore.show(captionAt(line, 0), { kind: 'dialogue', ...(speaker ? { speaker: speaker.name, color: speaker.color } : {}) })
             : null;
-        this._playing = { index, line, sampleId: line.sampleId, voice, elapsed: 0, duration: lineDuration(line, voiceSeconds), caption, face: speakerNode?.face ?? null };
+        this._playing = { index, line, sampleId: line.sampleId, voice, elapsed: 0, duration: lineDuration(line, voiceSeconds), caption, face: speakerNode ? Node.faceControllerOf(speakerNode) : null };
         this._fire('Line', line, index);
         if (line.event) this._fire(line.event, line, index);
     }

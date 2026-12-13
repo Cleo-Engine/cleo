@@ -1803,14 +1803,20 @@ export class Node {
    * if it is one, else one under this node or an ancestor: a Face node drives its parent's models), else the first
    * one under it. `face.set('happy', 1)`, `face.lookAt(player)`, `face.play('Laugh')`. Null when there is none.
    */
-  public get face(): FaceController | null {
+  public get face(): FaceController | null { return Node.faceControllerOf(this); }
+
+  /**
+   * @internal What {@link face} answers, for the engine's own readers (a Dialogue node's speaker): a script may
+   * declare a `face` member of its own, which hides the getter on the nodes it runs on.
+   */
+  public static faceControllerOf(node: Node): FaceController | null {
     const faceOf = (n: Node): FaceController | null => (n.nodeType === 'face' ? (n as unknown as { controller: FaceController }).controller : null);
-    for (let n: Node | null = this; n; n = n._parent) {
+    for (let n: Node | null = node; n; n = n._parent) {
       const own = faceOf(n);
       if (own) return own;
       for (const c of n._children) { const f = faceOf(c); if (f) return f; }
     }
-    const queue: Node[] = [...this._children];
+    const queue: Node[] = [...node._children];
     for (let i = 0; i < queue.length; i++) {
       const f = faceOf(queue[i]);
       if (f) return f;

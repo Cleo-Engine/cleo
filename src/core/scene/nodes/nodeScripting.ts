@@ -361,6 +361,7 @@ function attachClassScript(node: Node, Ctor: new (...args: any[]) => any): void 
     // most-derived definition of a name wins; `super.x()` inside it still reaches the base's version,
     // because a copied method keeps the home object it was defined on.
     const seen = new Set<string>();
+    const className = Ctor.name || 'Script';
     for (const level of levels)
     for (const name of Object.getOwnPropertyNames(level)) {
         if (name === 'constructor' || name.startsWith('__') || seen.has(name)) continue;
@@ -368,21 +369,34 @@ function attachClassScript(node: Node, Ctor: new (...args: any[]) => any): void 
         const desc = Object.getOwnPropertyDescriptor(level, name);
         if (!desc) continue;
 
-        // ACCESSORS are copied as accessors. A getter's descriptor has no `value`, so the function test
-        // below skipped it and the property simply never arrived on the node — `this.progress` read
-        // `undefined`, and a script that fed that into arithmetic spread NaN through everything
-        // downstream with no error at the point of failure. Defining the descriptor keeps `this` bound
-        // to the node, exactly as a copied method is.
-        //
-        // It also makes a script getter an OWN property, which is what `Animator._refreshVariableParams`
-        // requires before it will read a bound node property — so a computed value can now back an
-        // animation parameter, where before it silently reported its default forever.
-        if (desc.get || desc.set) { Object.defineProperty(n, name, { ...desc, configurable: true }); copied.push(name); continue; }
+        // One member that cannot go on must not cost the script every member after it: the copy used to stop at
+        // the first throw, and a script whose `face()` met the engine's getter-only `Node.face` kept its
+        // `onUpdate` but lost every helper that `onUpdate` called.
+        try {
+            // ACCESSORS are copied as accessors. A getter's descriptor has no `value`, so the function test
+            // below skipped it and the property simply never arrived on the node — `this.progress` read
+            // `undefined`, and a script that fed that into arithmetic spread NaN through everything
+            // downstream with no error at the point of failure. Defining the descriptor keeps `this` bound
+            // to the node, exactly as a copied method is.
+            //
+            // It also makes a script getter an OWN property, which is what `Animator._refreshVariableParams`
+            // requires before it will read a bound node property — so a computed value can now back an
+            // animation parameter, where before it silently reported its default forever.
+            if (desc.get || desc.set) { Object.defineProperty(n, name, { ...desc, configurable: true }); copied.push(name); continue; }
 
-        if (typeof desc.value !== 'function') continue;
-        if ((SCRIPT_HANDLERS as readonly string[]).includes(name)) n[name] = guard(name, desc.value);
-        else n[name] = desc.value; // helper method, runs on the node
-        copied.push(name);
+            if (typeof desc.value !== 'function') continue;
+            // DEFINED, not assigned: assigning a name the engine has only a getter for throws in strict mode, and
+            // an own data property shadows an inherited accessor just as a subclass method overrides its base's
+            // getter. The script's member wins on its own node; every other node keeps the engine's.
+            const hidden = engineAccessorClass(node, name);
+            // Named by the class that declares it (a base script's, when the node runs a subclass of it).
+            if (hidden) warnHiddenAccessor(level.constructor?.name || className, name, hidden);
+            const value = (SCRIPT_HANDLERS as readonly string[]).includes(name) ? guard(name, desc.value) : desc.value; // a helper runs on the node
+            Object.defineProperty(n, name, { value, writable: true, configurable: true, enumerable: true });
+            copied.push(name);
+        } catch (e) {
+            logScriptError(`${className}'s '${name}' could not be put on node ${node.name}; its other members are`, e, 'Script');
+        }
     }
 
     // What the class's decorators declared (`@child`, `@onAction`, ...): the node is not an instance of the
@@ -390,6 +404,29 @@ function attachClassScript(node: Node, Ctor: new (...args: any[]) => any): void 
     setNodeScriptMembers(node, scriptMembersOf(Ctor));
     // `@observable` fields become accessors now, holding the value the defaults (or scriptVars) gave them.
     installObservables(node);
+}
+
+/**
+ * The engine class whose accessor (a getter or setter) `name` is on `node`, or null when it is none. A script
+ * method of that name hides it on the node: the engine's own code reading it there gets the method instead.
+ */
+function engineAccessorClass(node: Node, name: string): string | null {
+    for (let p = Object.getPrototypeOf(node); p && p !== Object.prototype; p = Object.getPrototypeOf(p)) {
+        const desc = Object.getOwnPropertyDescriptor(p, name);
+        if (desc) return desc.get || desc.set ? (p.constructor?.name || 'Node') : null;
+    }
+    return null;
+}
+
+/** Script methods reported hiding an engine accessor, `Class:name`: once each per session. */
+const reportedHidden = new Set<string>();
+
+function warnHiddenAccessor(className: string, name: string, engineClass: string): void {
+    const key = `${className}:${name}`;
+    if (reportedHidden.has(key)) return;
+    reportedHidden.add(key);
+    Logger.warn(`${className}'s method '${name}' hides the engine's ${engineClass}.${name} on the nodes it runs on: `
+        + `rename it, or the engine's '${name}' is out of reach there.`, 'Script');
 }
 
 /* -------------------------------------------------------------------------- */

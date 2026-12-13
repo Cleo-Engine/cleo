@@ -179,13 +179,13 @@ export default class SandboxNpcNode extends SandboxCharacterNode {
             this._stateFor = Infinity
             this._nowhere = false
             this.crouch(false)
-            this.face(null)
+            this.turnTo(null)
             this.enterState(state, from)
         }
         if (this._now < this._dodgeUntil && !this.isKnocked) {
             // Out of a car's way: a sideways sprint, whatever the brain is doing.
             this.crouch(false)
-            this.face(null)
+            this.turnTo(null)
             this.moveWorld(this._dodgeDir[0], this._dodgeDir[1], 'sprint')
         } else this.inState(state, delta)
         this._drive()
@@ -237,7 +237,7 @@ export default class SandboxNpcNode extends SandboxCharacterNode {
     }
 
     /** Face heading `yaw` (degrees) standing, looking `pitch` (down +); null: face as it goes. */
-    protected face(yaw: number | null, pitch: number = 0): void {
+    protected turnTo(yaw: number | null, pitch: number = 0): void {
         this._faceYaw = yaw
         this._lookPitch = pitch
     }
@@ -247,7 +247,7 @@ export default class SandboxNpcNode extends SandboxCharacterNode {
         const p = this.worldPosition
         const dx = point[0] - p[0], dz = point[2] - p[2]
         const eye = p[1] + (this.crouched ? 1.0 : 1.55)
-        this.face(Math.atan2(dx, dz) * 180 / Math.PI, Math.atan2(eye - point[1], Math.max(0.1, Math.hypot(dx, dz))) * 180 / Math.PI)
+        this.turnTo(Math.atan2(dx, dz) * 180 / Math.PI, Math.atan2(eye - point[1], Math.max(0.1, Math.hypot(dx, dz))) * 180 / Math.PI)
     }
 
     /** Crouch (or stand up). */

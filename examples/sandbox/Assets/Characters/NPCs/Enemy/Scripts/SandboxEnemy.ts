@@ -239,7 +239,7 @@ export default class SandboxEnemyNode extends SandboxNpcNode {
         if (!COVERED.has(state)) this.crouch(false)
         switch (state) {
             case 'patrol': this._patrol(); break
-            case 'look': this.face(this._sweepYaw + Math.sin(this._stateTime * 0.8) * 70); break
+            case 'look': this.turnTo(this._sweepYaw + Math.sin(this._stateTime * 0.8) * 70); break
             case 'alert': if (this._threatAt) this.lookAt([this._threatAt[0], this._threatAt[1] + 1.2, this._threatAt[2]]); break
             case 'engage': this._fight(delta); break
             case 'close in': case 'back off': case 'car engage': this._faceTarget(); this._shoot(delta); break
@@ -251,7 +251,7 @@ export default class SandboxEnemyNode extends SandboxNpcNode {
                     this._exposed = !this._hidden(this.worldPosition)
                 break
             case 'peek': this._faceThreat(); if (this._sees) this._shoot(delta); break
-            case 'scan': this.face(this._sweepYaw + Math.sin(this._stateTime * 1.2) * 80); break
+            case 'scan': this.turnTo(this._sweepYaw + Math.sin(this._stateTime * 1.2) * 80); break
         }
     }
 
@@ -273,8 +273,8 @@ export default class SandboxEnemyNode extends SandboxNpcNode {
         const lp = leader.worldPosition, lf = leader.worldForward
         const spot = [lp[0] - lf[0] * 2.5 - lf[2] * 1.2, lp[1], lp[2] - lf[2] * 2.5 + lf[0] * 1.2]
         // Its goal radius 0: it is never "there" (that is the leader's to say), it only keeps up.
-        if (this.planar(this.worldPosition, spot) > 1.2) { this.face(null); this.goTo(spot, 'walk', 0) }
-        else { this.stop(); this.face(leader.yawNow() + Math.sin(this._now * 0.6) * 60) }
+        if (this.planar(this.worldPosition, spot) > 1.2) { this.turnTo(null); this.goTo(spot, 'walk', 0) }
+        else { this.stop(); this.turnTo(leader.yawNow() + Math.sin(this._now * 0.6) * 60) }
     }
 
     private _following(): boolean {
