@@ -321,6 +321,10 @@ export default class ExitNode extends TriggerNode {
 }
 ```
 
+To skip the wait, build the next scene before the player reaches the exit: a trigger in the room before it
+calls `Game.preloadScene(this.next)`, and the exit's `Game.loadScene` then enters it at once (see
+[Preloading the next scene](scene-and-game.md#preloading-the-next-scene)).
+
 ## Timers and simple states
 
 `this.after(seconds, fn)` runs `fn` once (and returns a cancel); a field says which state the node is in. A
@@ -353,10 +357,6 @@ export default class SpikeTrapNode extends Node {
 What every enemy shares (taking hits, dying, its reward) is a base script; each kind extends it with its own
 numbers. Where it goes and when it attacks is an AI brain asset on its Controller, not script code: the brain is
 data the AI editor shows, and the same brain drives every copy.
-To skip the wait, build the next scene before the player reaches the exit: a trigger in the room before it
-calls `Game.preloadScene(this.next)`, and the exit's `Game.loadScene` then enters it at once (see
-[Preloading the next scene](scene-and-game.md#preloading-the-next-scene)).
-
 
 ```text
 asset_read  {"kind":"aiBrain","example":true}
