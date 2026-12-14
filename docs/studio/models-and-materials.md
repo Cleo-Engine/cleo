@@ -817,10 +817,19 @@ the world.
 - **Object** follows the object, including its scale, and keeps the texture still when the object moves.
 - **World** lines neighbouring pieces up into one continuous pattern, which suits modular walls.
 
+**Anti-tiling** — Box and Triplanar: hides the grid a repeated texture shows across a large surface.
+The surface is split into patches a few repeats wide, each reading the texture at an offset of its own,
+blended into its neighbours across a soft band. 0 is off; higher shifts the patches further apart in the
+texture. It suits natural textures (rock, concrete, plaster, ground); on bricks or tiles the blend bands
+show doubled joints. Where patches blend, each map is read twice instead of once, and identical copies of
+the model are drawn one by one instead of batched. Its shaders are built the first time a project uses it,
+so a surface can show plain for a moment the first time. Instanced Model nodes and landscape foliage do
+not anti-tile.
+
 Tiling and Offset still apply on top of a projection. Projections ignore the model's UVs entirely, and
 normal maps keep working (their tangent frame is rebuilt per face). Parallax relief runs in Mesh UV and
-Box modes but not Triplanar. Cutout shadows still use the model's UVs. The material preview's **Box**
-shape (a stretched 2 × 1 × 0.5 m block) is the quickest way to compare modes.
+Box modes, but not in Triplanar and not while Anti-tiling is on. Cutout shadows still use the model's UVs.
+The material preview's **Box** shape (a stretched 2 × 1 × 0.5 m block) is the quickest way to compare modes.
 
 ### Height and parallax
 

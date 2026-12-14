@@ -202,24 +202,43 @@ export function opaqueEligible(materials: readonly { properties: Map<string, unk
 
 /**
  * Whether any of `materials` runs the parallax march — the condition chunks/pbrForward.wgsl and
- * chunks/pbrGBuffer.wgsl test, read off the material's properties: a height map, and not triplanar
- * (uvProjection 2), which has no single surface to march. There is no on/off flag: the map being there
- * IS the request. Such a model draws with the `Pom` variant, which keeps that same test inside, so one
- * marching submesh is enough to choose it.
+ * chunks/pbrGBuffer.wgsl test, read off the material's properties: a height map, not triplanar
+ * (uvProjection 2), which has no single surface to march, and not anti-tiled (a projection with
+ * `uvAntiTiling` above 0), whose colour blends two offset reads that one marched height field cannot follow.
+ * There is no on/off flag: the map being there IS the request. Such a model draws with the `Pom` variant,
+ * which keeps that same test inside, so one marching submesh is enough to choose it.
  */
 export function usesParallax(materials: readonly { properties: Map<string, unknown> }[]): boolean {
     return materials.some(m => !!m.properties.get('hasDisplacementMap')
-                               && m.properties.get('uvProjection') !== 2);
+                               && m.properties.get('uvProjection') !== 2
+                               && !antiTiled(m.properties));
 }
 
 /**
- * Whether any of `materials` has a material EXTRA that draws (graphics/materialExtras.ts `activeExtrasMask`: on,
- * drawable by its shading model, and a transparency extra only while the material is transparent): the model
- * draws through its program's `extras` variant, which keeps every extra behind its own runtime bit, so one
- * submesh with an extra is enough to choose it. Foliage is not counted: it has variants of its own.
+ * Whether a material's textures anti-tile (chunks/uvProjection.wgsl `SurfaceUv.antiTiled`): a box or triplanar
+ * projection with Anti-tiling above 0. Mesh uv ignores the setting.
+ */
+export function antiTiled(properties: Map<string, unknown>): boolean {
+    return ((properties.get('uvProjection') as number) ?? 0) > 0 && ((properties.get('uvAntiTiling') as number) ?? 0) > 0;
+}
+
+/**
+ * Whether any of `materials` draws through its program's `extras` variant (see {@link drawsExtras}), which keeps
+ * every extra behind its own runtime bit, so one submesh that needs it is enough to choose it.
  */
 export function usesExtras(materials: readonly ExtrasMaterial[]): boolean {
-    return materials.some(hasExtras);
+    return materials.some(drawsExtras);
+}
+
+/**
+ * Whether a material needs the `extras` programs: it has a material EXTRA that draws (graphics/materialExtras.ts
+ * `activeExtrasMask`: on, drawable by its shading model, and a transparency extra only while the material is
+ * transparent), or it anti-tiles ({@link antiTiled}), whose reads only those programs compile
+ * (chunks/uvProjection.wgsl). Foliage is not counted: it has variants of its own. Such a material is not
+ * instanced either: the instanced programs have no `extras` variant.
+ */
+export function drawsExtras(m: ExtrasMaterial): boolean {
+    return hasExtras(m) || antiTiled(m.properties);
 }
 
 // --- Particle simulation ----------------------------------------------------------------------------

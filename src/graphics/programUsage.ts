@@ -61,7 +61,15 @@ function declaresCubemap(m: any): boolean {
 
 /** The serialized form of the parallax test in `usesParallax` (programVariants.ts). */
 function marches(m: any): boolean {
-    return m?.type === 'pbr' && !!m.textures?.displacementMap && m.uvProjection !== 'triplanar';
+    return m?.type === 'pbr' && !!m.textures?.displacementMap && m.uvProjection !== 'triplanar' && !antiTiledJson(m);
+}
+
+/**
+ * The serialized form of `antiTiled` (programVariants.ts): a box or triplanar projection with Anti-tiling above 0.
+ * Its reads are compiled into the `extras` programs only (chunks/uvProjection.wgsl), so it takes them as an extra does.
+ */
+function antiTiledJson(m: any): boolean {
+    return (m?.uvProjection === 'box' || m?.uvProjection === 'triplanar') && Number(m?.uvAntiTiling) > 0;
 }
 
 /**
@@ -111,9 +119,10 @@ function addModel(model: any, use: ProgramUsage, shadows: boolean): void {
     const skinned = !!model?.skin;
     const mats = materialsOf(model);
     const pom = mats.some(marches) ? 'Pom' : '';
-    // One submesh with an extra puts the whole model on the extras variants, as usesExtras does at draw time.
-    const extras = mats.some(hasExtrasJson) ? 'Extras' : '';
-    const geometryExtras = mats.some(geometryExtrasJson) ? 'Extras' : '';
+    // One submesh with an extra (or anti-tiling) puts the whole model on the extras variants, as usesExtras does at
+    // draw time.
+    const extras = mats.some(m => hasExtrasJson(m) || antiTiledJson(m)) ? 'Extras' : '';
+    const geometryExtras = mats.some(m => geometryExtrasJson(m) || antiTiledJson(m)) ? 'Extras' : '';
     const add = (n: string) => use.names.add(n);
     for (const m of mats) {
         const type: string = typeof m?.type === 'string' ? m.type : 'pbr';

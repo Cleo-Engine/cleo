@@ -57,6 +57,22 @@ describe('programsFor', () => {
         expect(programsFor(pom)).toContain('pbrGeometry~pom');
     });
 
+    it('draws an anti-tiled projection with the extras programs and no march; mesh uv ignores the setting', () => {
+        const model = (material: object) => ({ type: 'model', model: { material } });
+        const tiled = createProgramUsage();
+        usageFromSceneJson(model({ type: 'pbr', textures: { displacementMap: 'h' }, uvProjection: 'box', uvAntiTiling: 0.5 }), tiled);
+        expect(programsFor(tiled)).toContain('pbr~pcf.extras');
+        expect(programsFor(tiled)).toContain('pbrGeometry~extras');
+        expect(programsFor(tiled).filter(n => n.includes('pom'))).toEqual([]);
+        const cel = createProgramUsage();
+        usageFromSceneJson(model({ type: 'cel', uvProjection: 'triplanar', uvAntiTiling: 1 }), cel);
+        expect(programsFor(cel)).toContain('cel~pcf.extras');
+        const mesh = createProgramUsage();
+        usageFromSceneJson(model({ type: 'pbr', textures: { displacementMap: 'h' }, uvAntiTiling: 0.5 }), mesh);
+        expect(programsFor(mesh)).toContain('pbr~pcf.pom');
+        expect(programsFor(mesh).filter(n => n.includes('extras'))).toEqual([]);
+    });
+
     it('builds the material-extras variants only for a model with an extra switched on', () => {
         const model = (material: object, skin?: boolean) => ({ type: 'model', model: { material, ...(skin ? { skin: {} } : {}) } });
         const plain = createProgramUsage();

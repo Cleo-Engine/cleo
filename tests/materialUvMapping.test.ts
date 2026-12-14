@@ -16,6 +16,7 @@ describe('uv mapping defaults', () => {
             expect(m.properties.get('uvSpace')).toBe(0);
             expect(m.properties.get('uvWorldSize')).toBe(1);
             expect(m.properties.get('uvBlend')).toBe(4);
+            expect(m.properties.get('uvAntiTiling')).toBe(0);
         }
     });
 
@@ -31,6 +32,7 @@ describe('uv mapping defaults', () => {
         const m = Material.parse(old);
         expect(uvConfigOf(m)).toEqual({
             uvProjection: 'mesh', uvSpace: 'object', uvTiling: [1, 1], uvOffset: [0, 0], uvWorldSize: 1, uvBlend: 4,
+            uvAntiTiling: 0,
         });
     });
 });
@@ -38,10 +40,10 @@ describe('uv mapping defaults', () => {
 describe('uv mapping round trip', () => {
     it('survives serialize/parse on every lit type', () => {
         for (const m of lit()) {
-            applyUvMapping(m, { uvProjection: 'box', uvSpace: 'world', uvTiling: [2, 3], uvOffset: [0.25, 0.5], uvWorldSize: 2.5, uvBlend: 8 });
+            applyUvMapping(m, { uvProjection: 'box', uvSpace: 'world', uvTiling: [2, 3], uvOffset: [0.25, 0.5], uvWorldSize: 2.5, uvBlend: 8, uvAntiTiling: 0.6 });
             const back = Material.parse(JSON.parse(JSON.stringify(m.serialize())));
             expect(uvConfigOf(back)).toEqual({
-                uvProjection: 'box', uvSpace: 'world', uvTiling: [2, 3], uvOffset: [0.25, 0.5], uvWorldSize: 2.5, uvBlend: 8,
+                uvProjection: 'box', uvSpace: 'world', uvTiling: [2, 3], uvOffset: [0.25, 0.5], uvWorldSize: 2.5, uvBlend: 8, uvAntiTiling: 0.6,
             });
             expect(back.properties.get('uvTransform')).toEqual([2, 3, 0.25, 0.5]);
             expect(back.properties.get('uvProjection')).toBe(1);
@@ -55,5 +57,25 @@ describe('uv mapping round trip', () => {
         expect(m.properties.get('uvBlend')).toBeGreaterThanOrEqual(1);
         expect(m.properties.get('uvTransform')).toEqual([1, 2, 0, 0]);
         expect(Material.parse({ type: 'pbr', uvProjection: 'sideways' }).properties.get('uvProjection')).toBe(0);
+    });
+});
+
+describe('anti-tiling', () => {
+    it('clamps to 0..1 and reads nonsense as off', () => {
+        const at = (v: unknown) => Material.parse({ type: 'pbr', uvProjection: 'box', uvAntiTiling: v }).properties.get('uvAntiTiling');
+        expect(at(-1)).toBe(0);
+        expect(at(5)).toBe(1);
+        expect(at('a')).toBe(0);
+        expect(at(0.35)).toBe(0.35);
+    });
+
+    it('is written only when on, and kept in mesh mode so switching projections back loses nothing', () => {
+        const m = Material.PBR({});
+        applyUvMapping(m, { uvProjection: 'box', uvAntiTiling: 0 });
+        expect(m.serialize()).not.toHaveProperty('uvAntiTiling');
+        applyUvMapping(m, { ...uvConfigOf(m), uvAntiTiling: 0.5 });
+        applyUvMapping(m, { ...uvConfigOf(m), uvProjection: 'mesh' });
+        expect(m.serialize()).toMatchObject({ uvAntiTiling: 0.5 });
+        expect(uvConfigOf(Material.parse(JSON.parse(JSON.stringify(m.serialize())))).uvAntiTiling).toBe(0.5);
     });
 });

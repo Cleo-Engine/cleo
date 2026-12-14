@@ -52,12 +52,22 @@ export default function UvMappingSection({ material, onChange }: { material: Mat
           <VectorInput value={cfg.uvTiling} labels={['U', 'V']} axisColors={false} step={0.1}
             onChange={(v: number[]) => write({ uvTiling: [v[0], v[1]] })} />
         </PropertyRow>
+        {projected && (
+          <PropertyRow label='Anti-tiling' marks='uvAntiTiling'
+            hint='Hides the repeating pattern across a large surface by shifting the texture in patches a few repeats wide.'>
+            <Slider min={0} max={1} step={0.05} value={cfg.uvAntiTiling} readout={(v) => (v > 0 ? v.toFixed(2) : 'off')}
+              onChange={(v) => write({ uvAntiTiling: v })} />
+          </PropertyRow>
+        )}
         <PropertyRow label='Offset' marks='uvOffset' divider={false}>
           <VectorInput value={cfg.uvOffset} labels={['U', 'V']} axisColors={false} step={0.05}
             onChange={(v: number[]) => write({ uvOffset: [v[0], v[1]] })} />
         </PropertyRow>
       </PropertyTable>
       {projected && <Hint className='mt-1'>Ignores the model's UVs; the texture is projected in {cfg.uvSpace} space.</Hint>}
+      {cfg.uvProjection === 'box' && cfg.uvAntiTiling > 0 && material.type === 'pbr' && !!material.properties.get('hasDisplacementMap') && (
+        <Hint className='mt-1'>Parallax relief is off while Anti-tiling is on.</Hint>
+      )}
     </Section>
   )
 }

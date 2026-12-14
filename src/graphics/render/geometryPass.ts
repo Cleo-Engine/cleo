@@ -3,8 +3,7 @@ import { AnimatedModel } from '../../animation/animatedModel';
 import { isEditorOnlyNode } from '../../core/scene/editorNodes';
 import { ModelNode } from '../../core/scene/nodes/modelNode';
 import { Scene } from '../../core/scene/scene';
-import { usesParallax, usesExtras, opaqueEligible } from '../programVariants';
-import { hasExtras } from '../materialExtras';
+import { usesParallax, usesExtras, drawsExtras, opaqueEligible } from '../programVariants';
 import { frameStats } from '../renderStats';
 import type { RenderPassEncoder } from '../rhi/device';
 import { device } from '../rhi/deviceHandle';
@@ -190,7 +189,7 @@ export class GeometryPass {
             // Only non-animated pbr/blinn_phong materials (14-float layout) can be instanced.
             // Multi-material models never instance: the key is one mesh + one material, and an
             // instanced draw covers the whole index buffer rather than a range.
-            if (!animated && !node.model.hasSubmeshes && (mat.type === 'pbr' || mat.type === 'blinn_phong') && !hasExtras(mat)
+            if (!animated && !node.model.hasSubmeshes && (mat.type === 'pbr' || mat.type === 'blinn_phong') && !drawsExtras(mat)
                 && !BakedOcclusion.get(node)) {
                 // Two object ids packed into one exact integer, not a string built per node per frame.
                 const key = this._modelDraw.objectId(node.model.mesh) * INSTANCE_KEY_SPAN + this._modelDraw.objectId(mat);
@@ -279,7 +278,7 @@ export class GeometryPass {
             if (!node.initialized) node.initializeModel();
             const mat = node.model.material;
             const animated = node.model instanceof AnimatedModel;
-            if (!animated && !node.model.hasSubmeshes && (mat.type === 'pbr' || mat.type === 'blinn_phong') && !hasExtras(mat)
+            if (!animated && !node.model.hasSubmeshes && (mat.type === 'pbr' || mat.type === 'blinn_phong') && !drawsExtras(mat)
                 && !BakedOcclusion.get(node)) {
                 const key = this._modelDraw.objectId(node.model.mesh) * INSTANCE_KEY_SPAN + this._modelDraw.objectId(mat);
                 let group = groups.get(key);

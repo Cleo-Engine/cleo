@@ -453,6 +453,14 @@ export interface UvConfig {
     uvWorldSize?: number;
     /** Triplanar blend sharpness (1 = soft, 16 = nearly a box). Default 4. */
     uvBlend?: number;
+    /**
+     * Break up the visible repetition of a projected texture, 0 (off, the default) .. 1: regions a few repeats
+     * wide each read the texture at an offset of their own, blended across a soft band (chunks/antiTile.wgsl,
+     * the landscape's technique). Box and triplanar only; kept but ignored in mesh mode, whose uv may be an
+     * atlas. Its reads are compiled into the `extras` programs only, which an anti-tiled material draws through
+     * (programVariants.ts `drawsExtras`), and parallax relief does not run while it is on (`usesParallax`).
+     */
+    uvAntiTiling?: number;
 }
 
 const UV_PROJECTION_CODE: Record<UvProjection, number> = { mesh: 0, box: 1, triplanar: 2 };
@@ -469,6 +477,7 @@ export function applyUvMapping(material: Material, cfg: UvConfig = {}): void {
     material.properties.set('uvSpace', cfg.uvSpace === 'world' ? 1 : 0);
     material.properties.set('uvWorldSize', Math.max(1e-3, finiteOr(cfg.uvWorldSize, 1)));
     material.properties.set('uvBlend', Math.max(1, finiteOr(cfg.uvBlend, 4)));
+    material.properties.set('uvAntiTiling', Math.min(1, Math.max(0, finiteOr(cfg.uvAntiTiling, 0))));
 }
 
 /** The mapping a material holds, as authoring config. */
@@ -481,6 +490,7 @@ export function uvConfigOf(material: Material): Required<UvConfig> {
         uvOffset: [t[2], t[3]],
         uvWorldSize: material.properties.get('uvWorldSize') ?? 1,
         uvBlend: material.properties.get('uvBlend') ?? 4,
+        uvAntiTiling: material.properties.get('uvAntiTiling') ?? 0,
     };
 }
 
@@ -498,6 +508,7 @@ function uvJson(material: Material): UvConfig {
     if (c.uvOffset[0] !== 0 || c.uvOffset[1] !== 0) out.uvOffset = c.uvOffset;
     if (c.uvWorldSize !== 1) out.uvWorldSize = c.uvWorldSize;
     if (c.uvBlend !== 4) out.uvBlend = c.uvBlend;
+    if (c.uvAntiTiling > 0) out.uvAntiTiling = c.uvAntiTiling;
     return out;
 }
 
@@ -761,6 +772,7 @@ function uvFieldsOf(m: any): UvConfig {
         uvProjection: UV_PROJECTION_NAME.includes(m?.uvProjection) ? m.uvProjection : undefined,
         uvSpace: m?.uvSpace === 'world' ? 'world' : undefined,
         uvTiling: m?.uvTiling, uvOffset: m?.uvOffset, uvWorldSize: m?.uvWorldSize, uvBlend: m?.uvBlend,
+        uvAntiTiling: m?.uvAntiTiling,
     };
 }
 

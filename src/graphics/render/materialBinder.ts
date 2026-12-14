@@ -121,6 +121,10 @@ export class MaterialBinder {
             this._shaderManager.setUniform('u_material.uvWorldSize', 1);
             this._shaderManager.setUniform('u_material.uvBlend', 4);
         }
+        // Anti-tiling apart: a material whose mapping was written before the setting existed has no such key.
+        if (!material.properties.has('uvAntiTiling')) {
+            this._shaderManager.setUniform('u_material.uvAntiTiling', 0);
+        }
         // And for translucency: a PBR material built by hand (not through Material.PBR) would otherwise
         // inherit the last leaf's, and carry it into the G-buffer as a negative metallic.
         if (material.type === 'pbr' && !material.properties.has('translucency'))
