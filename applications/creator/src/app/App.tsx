@@ -16,6 +16,7 @@ import { APPS, CreatorShellContext, appLabel, type AppId, type Tool } from './sh
 import { Home } from './Home';
 import { creatorMenu } from './menuStore';
 import { openNewTabMenu } from './DocumentTabs';
+import CreatorStatusBar from './CreatorStatusBar';
 import { APP_CHANGELOG, VERSION_LABEL } from '../version';
 const TOOL_KEY = 'cleo_creator_tool';
 
@@ -227,6 +228,8 @@ function Shell() {
         {tool === 'home' ? <Home /> : instance && Component && <Component key={tool} />}
         <LoadingScreen variant='overlay' subtitle='Creator' logo={LOGO} logoPixels={LOGO_PIXELS} clearGlass logoBuild />
       </div>
+      {/* Errors and warnings, the open asset's state, the progress cards minimized into it and the notices raised lately. */}
+      <CreatorStatusBar />
       <SettingsHost />
     </div>
     </CreatorShellContext.Provider>

@@ -1,6 +1,6 @@
 # The Studio interface
 
-The shell: a menu bar, a strip of document tabs, and a dockable workspace of panels.
+The shell: a menu bar, a strip of document tabs, a dockable workspace of panels, and a status bar along the bottom.
 
 ![Studio with the Valley example open: scene tree, viewport, inspector and asset explorer](../media/editor-overview.jpg)
 
@@ -18,6 +18,8 @@ The shell: a menu bar, a strip of document tabs, and a dockable workspace of pan
 │ Scene tree    │                                  │                   │
 ├───────────────┴──────────────────────────────────┴───────────────────┤
 │ Logger │ Assets                                                      │
+├──────────────────────────────────────────────────────────────────────┤
+│ (x)0 (!)2  Playing  Crate    Agent  Claude  1 unsaved  Import 40% (o)│
 └──────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -86,9 +88,7 @@ After the menus come, when there is something to say:
 
 | Item | Shows |
 |---|---|
-| **Status** | What Save, Save All or Publish did last: *Saving…*, *Saved*, *Save failed*, *Publishing web build…*. |
 | **Folder chip** | Desktop. Appears only when the [project folder](project-folders.md#changes-outside-cleo) needs attention: files changed on disk (**Reload from disk**), files Cleo cannot read, a write the folder refused, deletions waiting for a yes, or a folder gone missing. |
-| **Agent chip** | The agent link: shown while the MCP server addon is on. See [The AI agent link](ai-agent-link.md). |
 
 **Centre** — the transport.
 
@@ -396,12 +396,44 @@ pivot, a state machine that is ping-ponging between two states.
 `Logger.debug` also raises a short-lived toast in the bottom-left of the viewport, for things you
 want to see without watching the console.
 
+## Status bar
+
+A thin bar along the bottom of Studio, in every mode and during Play. It says what is going on now and gives a
+way to it. An item with nothing to say is not shown.
+
+**Left:**
+
+| Item | Shows | A click |
+|---|---|---|
+| **Errors and warnings** | How many errors and warnings the [console](#the-console) holds (its last 500 entries). Dimmed at zero, so it stays in place. | Shows the Console. |
+| **Game** | *Playing*, *Simulating* or *Paused* in the viewport, with the time scale when the game's scripts slow or speed time (*Playing ×0.5*). For a game in its own window: *In window · Dungeon*, *Paused in window*, *Building the game…*, *Stopped at a breakpoint*. | At a breakpoint, shows the line. |
+| **Selection** | The selected node's name, or *3 selected · Crate* (Crate is the one the inspector shows). The tooltip lists them. | — |
+
+**Right:**
+
+| Item | Shows | A click |
+|---|---|---|
+| **Agent** | The agent link, while the MCP server addon is on. See [The AI agent link](ai-agent-link.md). | Opens its card: what the link is doing, Connect, Disconnect. |
+| **Claude**, **Codex** | Each agent whose session runs: *Claude* while it waits for you, *Claude working* while it works on a turn, even with the Agent window closed. | Shows that agent in the [Agent window](ai-agent-link.md#ai-agents-in-studio). |
+| **Save** | *Saving…*, then *Saved* or *Save failed*; otherwise how many tabs hold unsaved changes (*2 unsaved*). | Lists the unsaved tabs: click one to go to it, or **Save all**. |
+| **Tasks** | The work in the [progress window](#progress-and-notifications): one task's name and how far it is, or *3 tasks*. Red when a minimized card failed. | Brings back the minimized cards, or minimizes every card when all of them show. |
+| **Notices** | A bell, with how many notices came since you last looked. | Lists the last 30 notices, newest first, and how long ago each came. **Clear** empties it. |
+
+A publish under way shows as its card in the progress window.
+
 ## Progress and notifications
 
 Long operations — importing, publishing, exporting, saving, refreshing thumbnails, bakes — report into a
 single floating progress window as a stack of step cards (running, paused, done, failed). An import
 that is waiting on you shows as **paused**, which is how you tell "stalled on a decision" from
-"still working". Shorter notices appear as toasts.
+"still working". Shorter notices appear as toasts, and stay listed under the status bar's bell after they go.
+
+Every card has a **Minimize** button. A minimized card leaves the window and goes on working; the status bar's
+**Tasks** item shows how far it is, and a click there brings it back. Finished, it goes away as it would have;
+failed or cancelled, it stays, and the Tasks item turns red until you look. The work Studio does on its own
+(**Compiling shaders**, **Capturing GI**, **Baking light probes**) remembers it: minimize its card once and the next
+ones start minimized too, until you bring one back. Work you start (an import, a bake, a publish) opens its card
+each time.
 
 The bakes there:
 

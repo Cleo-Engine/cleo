@@ -240,6 +240,26 @@ export const CheckCircleIcon = (props: IconProps) => (
   <Glyph {...props}><circle cx='12' cy='12' r='8.5' /><path d='M8 12.5l2.7 2.7L16.5 9.5' /></Glyph>
 );
 
+/** A cross in a circle: an error (the console's errors). */
+export const ErrorIcon = (props: IconProps) => (
+  <Glyph {...props}><circle cx='12' cy='12' r='8.5' /><path d='M9 9l6 6M15 9l-6 6' /></Glyph>
+);
+
+/** A bar along the bottom: minimize (put a card away into the bottom bar). */
+export const MinimizeIcon = (props: IconProps) => (
+  <Glyph {...props}><path d='M6 17h12' /></Glyph>
+);
+
+/** An "i" in a circle: information (a notice that is neither good nor bad news). */
+export const InfoIcon = (props: IconProps) => (
+  <Glyph {...props}><circle cx='12' cy='12' r='8.5' /><path d='M12 11v5.5' /><path d='M12 7.8h.01' /></Glyph>
+);
+
+/** A bell: notices (the ones raised lately). */
+export const BellIcon = (props: IconProps) => (
+  <Glyph {...props}><path d='M6.5 16.5V11a5.5 5.5 0 0 1 11 0v5.5l1.5 2H5z' /><path d='M10.2 20.5a2 2 0 0 0 3.6 0' /></Glyph>
+);
+
 // --- Audio --------------------------------------------------------------------------------------------
 
 /** A speaker: a sound, or a bus's output. */

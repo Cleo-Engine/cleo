@@ -2,14 +2,15 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { Button } from '@cleo/app-kit/ui/Button'
 import { Toggle } from '@cleo/app-kit/ui/Toggle'
 import { cn } from '@cleo/app-kit/ui/cn'
+import { STATUS_BUTTON_CLASS } from '@cleo/app-kit/ui/StatusBar'
 import { agentBridge } from './bridgeClient'
 import { agentHostStore, ensureHost } from './agentHost'
 import CompanionCard, { showsCompanionCard } from './CompanionCard'
 
-// The agent link in the menu bar: the MCP server addon's chip. Shown whenever the addon is on, whatever the link
-// is doing, and always clickable: its popover tells what the link is up to and offers what fits (Connect, Use
-// this tab, Retry, Disconnect). Where the host is the Cleo Companion (the web, the installed desktop app) and there
-// is no link, the popover is the companion's card (CompanionCard).
+// The agent link in the bottom bar (StudioStatusBar): the MCP server addon's item. Shown whenever the addon is on,
+// whatever the link is doing, and always clickable: its popover, opening upward, tells what the link is up to and
+// offers what fits (Connect, Use this tab, Retry, Disconnect). Where the host is the Cleo Companion (the web, the
+// installed desktop app) and there is no link, the popover is the companion's card (CompanionCard).
 
 type Shown = 'connected' | 'connecting' | 'searching' | 'standby' | 'rejected' | 'off' | 'failed' | 'approval' | 'companion'
 
@@ -77,19 +78,17 @@ export default function AgentBridgeChip() {
   const grant = status.grant
 
   return (
-    <div className='relative flex items-center' ref={ref}>
-      <Button
-        variant='ghost' size='sm' title={title}
+    <div className='relative flex items-stretch' ref={ref}>
+      <button type='button' title={title} aria-label={title}
         onClick={() => setOpen(v => !v)}
-        className={cn('gap-1.5 px-2 py-0 h-[22px] font-normal text-ui-sm border-border text-muted hover:text-fg hover:bg-control',
-          shown === 'connected' && 'text-fg')}
+        className={cn(STATUS_BUTTON_CLASS, 'gap-1.5', (shown === 'connected' || open) && 'text-fg', open && 'bg-control')}
       >
         <span className={cn('w-1.5 h-1.5 rounded-full', DOT[shown], busy && 'animate-pulse bg-highlight')} />
         {LABEL[shown]}
-      </Button>
+      </button>
 
       {open && (
-        <div className='absolute top-[26px] left-0 z-40 w-[300px] p-3 rounded border border-control bg-surface-raised shadow-lg text-ui-sm'>
+        <div className='absolute bottom-[24px] right-0 z-40 w-[300px] p-3 rounded border border-control bg-surface-raised shadow-lg text-ui-sm'>
           {shown === 'connected' ? (
             <>
               <div className='text-fg mb-1'>Linked to {status.server?.name} {status.server?.version}</div>

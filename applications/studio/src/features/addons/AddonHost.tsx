@@ -20,14 +20,15 @@ type Mounted = { id: string; Component: ComponentType }
 const SlotsContext = createContext<Partial<Record<AddonSlotName, Mounted[]>>>({})
 const PanelsContext = createContext<ReadonlyMap<string, ComponentType<AddonPanelProps>>>(new Map())
 
-/** The agents of the agent addons that run, and the Agent window and top-bar button they hand over. */
+/** The agents of the agent addons that run, and the Agent window, top-bar button and bottom-bar item they hand over. */
 export interface RunningAgents {
   /** In the selector's order. */
   readonly providers: readonly AgentProviderId[]
   readonly Panel: ComponentType<AgentViewProps> | null
   readonly Toggle: ComponentType<AgentViewProps> | null
+  readonly Status: ComponentType<AgentViewProps> | null
 }
-const NO_AGENTS: RunningAgents = { providers: [], Panel: null, Toggle: null }
+const NO_AGENTS: RunningAgents = { providers: [], Panel: null, Toggle: null, Status: null }
 const AgentsContext = createContext<RunningAgents>(NO_AGENTS)
 
 export function AddonHost({ children }: { children: ReactNode }) {
@@ -118,8 +119,8 @@ export function AddonHost({ children }: { children: ReactNode }) {
     const contributed = Object.values(active).flatMap(c => c.agent ? [c.agent] : [])
     if (!contributed.length) return NO_AGENTS
     const providers = AGENT_PROVIDER_IDS.filter(id => contributed.some(a => a.provider === id))
-    // Every agent addon hands over the same window and button; the first one's are taken.
-    return { providers, Panel: contributed[0].Panel, Toggle: contributed[0].Toggle }
+    // Every agent addon hands over the same window, button and bar item; the first one's are taken.
+    return { providers, Panel: contributed[0].Panel, Toggle: contributed[0].Toggle, Status: contributed[0].Status }
   }, [active])
 
   return (
@@ -140,6 +141,12 @@ export function useAgents(): RunningAgents {
 export function AgentToggleSlot() {
   const { providers, Toggle } = useAgents()
   return Toggle ? <Toggle providers={providers} /> : null
+}
+
+/** The bottom bar's agents (whether each runs, and is working), while an agent addon runs. */
+export function AgentStatusSlot() {
+  const { providers, Status } = useAgents()
+  return Status ? <Status providers={providers} /> : null
 }
 
 /** What a running addon renders in its dock panel `panelId`, or undefined while it is off or still loading. */

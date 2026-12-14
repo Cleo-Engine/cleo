@@ -5,6 +5,7 @@ import { spriteQuadInto } from '../src/core/math';
 import { Sprite } from '../src/graphics/sprite';
 import { Tileset } from '../src/graphics/tilemap/tileset';
 import { SpriteNode } from '../src/core/scene/nodes/spriteNode';
+import { Node } from '../src/core/scene/nodes/node';
 
 // 2D sprites: sized by their tileset's pixels per unit, placed by a pivot, mirrored by a flip, and cut from
 // free-form regions as well as a grid.
@@ -121,6 +122,25 @@ describe('SpriteNode.quadMatrixInto', () => {
         expect(y0).toBeCloseTo(1, 5);
         expect(y1 - y0).toBeCloseTo(135 / 16, 5);
         expect((x0 + x1) / 2).toBeCloseTo(3, 5);
+    });
+
+    it("keeps a viewport icon square under its node's non-uniform or negative scale; a scene sprite stretches with it", () => {
+        const holder = new Node('Volume');
+        holder.setScale([4, 1, -0.25]);
+        const icon = new SpriteNode('__editor__icon', new Sprite());
+        icon.setUniformScale(0.5);
+        icon.editorIcon = true;
+        const card = new SpriteNode('card', new Sprite());
+        card.setUniformScale(0.5);
+        holder.addChild(icon);
+        holder.addChild(card);
+        holder.updateTransforms(null);
+        const columns = (m: mat4) => [Math.hypot(m[0], m[1], m[2]), Math.hypot(m[4], m[5], m[6]), Math.hypot(m[8], m[9], m[10])];
+        const iconM = icon.quadMatrixInto(mat4.create(), ortho());
+        // The largest of the node's scales on every axis: a 2 m badge, square, facing the camera unmirrored.
+        expect(columns(iconM).map(v => +v.toFixed(6))).toEqual([2, 2, 2]);
+        expect(iconM[0]).toBeGreaterThan(0);
+        expect(columns(card.quadMatrixInto(mat4.create(), ortho())).map(v => +v.toFixed(6))).toEqual([2, 0.5, 0.125]);
     });
 
     it('mirrors the pivot with the image', () => {

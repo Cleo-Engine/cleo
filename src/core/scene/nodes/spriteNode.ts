@@ -139,8 +139,8 @@ export class SpriteNode extends Node {
      * the draw, the selection outline and the selection bounds all go through. A parallax layer overrides it.
      */
     public quadMatrixInto(out: mat4, camera: Camera): mat4 {
-        billboardMatrix(out, this.worldTransform, this.worldScale, this._constraints, camera.viewMatrix, camera.position,
-                        camera.type !== 'orthographic');
+        billboardMatrix(out, this.worldTransform, this.editorIcon ? uniformIconScale(this.worldScale) : this.worldScale,
+                        this._constraints, camera.viewMatrix, camera.position, camera.type !== 'orthographic');
         return this._sizeQuad(out);
     }
 
@@ -222,6 +222,19 @@ export class SpriteNode extends Node {
 /** Scratch for {@link SpriteNode.quadMatrixInto} and the bounds. */
 const _quadSize: [number, number] = [1, 1];
 const _boundsMatrix = mat4.create();
+const _iconScale = vec3.create();
+
+/**
+ * The scale a viewport icon (SpriteNode.editorIcon) draws at: the same on every axis, the largest of its world
+ * scale's. An icon hangs under the node it stands for, so it inherits that node's scale; a volume stretched to
+ * 10 × 2 × 5 or a decal flattened on one axis would otherwise stretch or squash its badge, or mirror it under a
+ * negative scale. Uniformly scaled, it draws at the same size as before; its on-screen size is clamped anyway
+ * (min/maxScreenSize).
+ */
+export function uniformIconScale(worldScale: ArrayLike<number>, out: vec3 = _iconScale): vec3 {
+    const s = Math.max(Math.abs(worldScale[0]), Math.abs(worldScale[1]), Math.abs(worldScale[2]));
+    return vec3.set(out, s, s, s);
+}
 
 /** The sprite payload to hand `Sprite.parse`. Legacy saves nest the material one level deeper. */
 export function spritePayload(json: any): any {

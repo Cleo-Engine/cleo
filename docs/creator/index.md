@@ -98,7 +98,12 @@ Every tool is laid out the same way, so what you learn in one carries to the oth
 - **Progress** — a job that takes more than a moment (a bake, an export, the World's preview or its save to the
   library, reading a clip in the Motion Creator) gets a card in the [progress window](../studio/interface.md#progress-and-notifications)
   at the bottom right, as in Studio: its bar, what it is doing and **Cancel**. A finished card goes on its own; a
-  failed or cancelled one stays until you close it.
+  failed or cancelled one stays until you close it. **Minimize** puts a card away into the status bar, whose
+  **Tasks** item shows how far it is and brings it back.
+- **Status bar** — along the bottom, as in the [Studio](../studio/interface.md#status-bar): the console's errors and
+  warnings (a click shows the Console), the open asset's state (*Draft*: no Studio project has it until
+  **Save as Asset…**; *Unbaked*: edits its last bake does not have; *Saved*), the progress cards' **Tasks** and the
+  notices raised lately under the bell.
 
 Panels dock as in the Editor: drag a tab to move it, and the [docking guides](../studio/interface.md#the-dockable-workspace)
 show where it can land, a floating window's included.

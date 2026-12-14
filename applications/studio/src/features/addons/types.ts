@@ -12,8 +12,8 @@ import type { AgentProviderId } from '../agentChat/agentDock'
 
 /** Where an addon's components go in Studio. */
 export type AddonSlotName =
-  /** The top bar's status chips. */
-  | 'topbarChips'
+  /** The bottom bar's items (StudioStatusBar), before Studio's own on its right: the MCP server addon's agent link. */
+  | 'statusbar'
   /** Mounted once, rendering nothing: a background service with access to Studio's contexts. */
   | 'background'
 
@@ -51,6 +51,8 @@ export interface AgentContribution {
   readonly provider: AgentProviderId
   readonly Panel: ComponentType<AgentViewProps>
   readonly Toggle: ComponentType<AgentViewProps>
+  /** Its item in the bottom bar: whether it runs, and is working (agentChat/AgentStatus.tsx). */
+  readonly Status: ComponentType<AgentViewProps>
 }
 
 /** What an addon is handed when it is turned on. */

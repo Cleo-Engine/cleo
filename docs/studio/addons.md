@@ -50,7 +50,7 @@ Addons that let an AI agent work on the project.
 
 - **MCP server** — the Cleo MCP server and the agent link, through which an AI agent reads and edits the
   open project: Claude Code or Codex in Studio, in a terminal or in an IDE, or Claude Desktop. While it is on, the
-  **Agent** chip in the menu bar shows the link. Turning it off closes the link, so no agent can reach the
+  **Agent** chip in the [status bar](interface.md#status-bar) shows the link. Turning it off closes the link, so no agent can reach the
   project. In web Studio and the desktop app, the agent host runs in the Cleo Companion, a small app you
   install once. See [AI agent link](ai-agent-link.md).
 - **Claude Code** *(experimental)* — Claude Code in the Agent window beside Studio, signed in with your Claude account,

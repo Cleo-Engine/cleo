@@ -20,6 +20,7 @@ export default mergeConfig(engineConfig, defineConfig({
                 'src/feedback/jobCard.ts',
                 'src/feedback/loadQueue.ts',
                 'src/feedback/pixelBuild.ts',
+                'src/feedback/progressStore.ts',
                 'src/feedback/toastStore.ts',
                 'src/engine/cursorZoom.ts',
                 'src/engine/scaleBarMath.ts',

@@ -82,7 +82,7 @@ export default defineAddon({
 
 `addon.tsx` exports an `AddonModule`. Studio calls `activate(context)` when the addon is turned on and
 `deactivate(reason)` when it is turned off or the project closes. `activate` returns what the addon brings: its asset
-sources, the components of the panels its manifest declares, and components for Studio's slots (a top-bar chip, a
+sources, the components of the panels its manifest declares, and components for Studio's slots (an item in the status bar, a
 side panel, a background service).
 
 ```tsx

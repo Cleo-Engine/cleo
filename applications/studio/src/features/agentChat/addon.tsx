@@ -1,5 +1,6 @@
 import type { AddonModule } from '../addons/types'
 import AgentPanel, { AgentToggle } from './AgentPanel'
+import AgentStatus from './AgentStatus'
 import { terminalFor } from './terminalStore'
 
 // The Claude Code addon (Project ▸ Addons): Claude Code in the Agent window. It runs on the MCP server addon
@@ -8,7 +9,7 @@ import { terminalFor } from './terminalStore'
 // open -- and xterm stay out of a project without an agent addon.
 
 const addon: AddonModule = {
-  activate: () => ({ agent: { provider: 'claude', Panel: AgentPanel, Toggle: AgentToggle } }),
+  activate: () => ({ agent: { provider: 'claude', Panel: AgentPanel, Toggle: AgentToggle, Status: AgentStatus } }),
   // Turned off: end the Claude Code session (the agent link stays up with the MCP server addon). A project closing
   // leaves it running: Claude Code lives in the agent host, not the page, so the next project's window shows the
   // same session. A next project with this addon off has it stopped by the agent link (agentBridge/AgentBridgeHost.tsx).

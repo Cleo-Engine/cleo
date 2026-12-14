@@ -16,7 +16,7 @@ import { openFolderDialog, openProjectInCodeEditor, showProjectFolder } from "./
 import { folderSession } from "./projectFolder/folderSession";
 import { LocationModal } from "./projectFolder/LocationField";
 import { installBundleToFolder } from "./projectFolder/openFolder";
-import { AddonSlot, AgentToggleSlot } from "./addons/AddonHost";
+import { AgentToggleSlot } from "./addons/AddonHost";
 import AddonsModal from "./addons/AddonsModal";
 import { importBundleJob } from "../workers/workerClient";
 import { exportBundle } from "../utils/bundleExport";
@@ -53,7 +53,7 @@ import { openDocumentation } from "@cleo/app-kit/docs/viewer/DocsViewerHost";
 import { startWhatsThis } from "@cleo/app-kit/docs/whatsThis";
 import {
   SaveIcon, ImportIcon, ExportIcon, PublishIcon, ChevronDownIcon,
-  SpinnerIcon, CheckIcon, AlertIcon, LayoutIcon, ReloadIcon,
+  SpinnerIcon, LayoutIcon, ReloadIcon,
   PlayGlyph, SimulateGlyph, PauseGlyph, StopGlyph, RestartGlyph, PlayWindowIcon, PlayEditorIcon,
   FrameIcon, DeleteIcon, KeyboardIcon, InfoIcon, WebIcon, DesktopIcon, InstallerIcon, FeaturesIcon, AddonsIcon,
   SavedViewsIcon, ScreenshotIcon,
@@ -525,13 +525,6 @@ export default function MenuBar() {
     : windowSession.status === 'failed' ? 'Failed'
     : '';
 
-  // What the old Save / Publish buttons said on their face, now that they live in the menus: the last
-  // save's outcome and a publish under way. Status only; the menus hold the commands.
-  const status = publishing ? { icon: <SpinnerIcon />, text: `${publishing}…`, tone: 'text-muted' }
-    : savingState === 'saving' ? { icon: <SpinnerIcon />, text: 'Saving…', tone: 'text-muted' }
-    : savingState === 'saved' ? { icon: <CheckIcon />, text: 'Saved', tone: 'text-success-fg' }
-    : savingState === 'error' ? { icon: <AlertIcon />, text: 'Save failed', tone: 'text-danger-fg' }
-    : null;
 
   // View ▸ Reload Studio. The unsaved work is kept and comes back with the page (features/recovery), so nothing is
   // asked; with recovery off it is asked in Studio's own dialog. Either way reloaded with the page's guard stood
@@ -771,15 +764,9 @@ export default function MenuBar() {
         {paletteOpen && <CommandPalette commands={paletteCommands()} onClose={() => setPaletteOpen(false)} />}
         {/* Read by Project ▸ Import Project…: a file picker needs an input to open. */}
         <input ref={importInput} className="hidden" type='file' accept='.zip' id='load-project-file' name='file' onChange={(e) => { onImport(e.target.files); e.currentTarget.value = ''; }} />
-        {status && (
-          <span className={cn('flex items-center gap-1 px-1.5 text-ui-xs whitespace-nowrap', status.tone)} role='status'>
-            {status.icon}{status.text}
-          </span>
-        )}
+        {/* The save's outcome, a publish under way and the agent link are the bottom bar's (StudioStatusBar). */}
         {/* A folder project's folder, only when it needs attention (changed on disk, unreadable files, a refused write). */}
         <FolderStatusChip />
-        {/* The addons' status chips: the MCP server addon's agent link. */}
-        <AddonSlot name="topbarChips" />
         {/* The bundle is dropped only once the import commits. New project and Merge ask about
             unsaved work first (see bundleImport), and a declined confirm leaves this modal up so the
             choice can be made again rather than dumping the user back into Studio. A successful

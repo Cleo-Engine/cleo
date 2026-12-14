@@ -72,7 +72,7 @@ A web page cannot start programs on your computer, so web Studio cannot run the 
 itself. The **Cleo Companion** runs them for it: a small app that sits in the tray (the notification area)
 with no window of its own. The desktop app uses it too.
 
-**Installing it.** Click the **Agent** chip in the menu bar, or open the Agent window: both offer
+**Installing it.** Click the **Agent** chip in the status bar, or open the Agent window: both offer
 **Download the Cleo Companion** for Windows or Linux. On Windows, run the installer; it installs for you
 alone and starts the companion. On Linux it is an AppImage: make it executable and run it (it needs libfuse2,
 as AppImages do). The installers are not signed yet, so Windows SmartScreen asks before running one: choose
@@ -125,7 +125,9 @@ yourself.
 - **Docking it.** The window opens as a column of its own at the right edge of the workspace. Drag its tab to
   dock it elsewhere, tab it in with another panel, or float it (Shift+drag); each mode remembers where you put it.
   It stays up in every mode and during Play. Its button in the menu bar, or **Close** in its header, opens and
-  closes it.
+  closes it. With the window closed, the [status bar](interface.md#status-bar) still shows each agent whose
+  session runs: *Claude* while it waits for you, *Claude working* while it works on a turn. A click there shows
+  that agent in the window.
 - **Using it.** Type to the agent as in any terminal. Its changes to the project show up in the viewport as
   they happen, and each request is one undo step. The Cleo tools run without asking each time, its own
   JavaScript in Studio included (Ctrl+Z undoes any of it; the Agent chip can turn the JavaScript off).
@@ -196,7 +198,8 @@ it starts the agent host when the project opens, and starts it again if it stops
 terminal or an IDE with the Cleo MCP server reaches Studio the same way. With the addon off, Studio
 makes no call to the agent host at all.
 
-**Agent** sits in the menu bar whenever the MCP server addon is on, and you can always click it. Its dot
+**Agent** sits in the [status bar](interface.md#status-bar) at the bottom of Studio whenever the MCP server addon
+is on, and you can always click it: its menu opens upward. Its dot
 shows the state of the link:
 
 | State | Meaning |

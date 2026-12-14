@@ -455,7 +455,8 @@ volume picks what you clicked, never the volume around it. Each icon is that nod
 picture on a round badge, coloured by kind: a light's badge in the light's colour; probes and GI in
 cyans; water blue; the sky and weather pale blue; sounds green; effects orange; navmeshes and
 triggers lime. Icons draw over the scene, between 28 and 64 pixels tall, so a probe inside a house or
-the sky at the origin can be seen and clicked from anywhere. Two icons on the same spot sit side by
+the sky at the origin can be seen and clicked from anywhere. A badge stays round however its node is scaled:
+a volume stretched long and flat, or mirrored, keeps the same badge. Two icons on the same spot sit side by
 side. Three or more (the environment nodes usually all sit at the origin, and a village's lamps seen
 from across the map land on one spot) fold into one dark **+n** badge that counts them, up to 99+.
 Point at the badge and its icons glide out of it into a row, or a small block for a big crowd, where

@@ -10,6 +10,7 @@ import ImageImportModal from "./sprites/ImageImportModal";
 import AudioImportModal from "./sound/AudioImportModal";
 import ProgressWindow from "@cleo/app-kit/feedback/ProgressWindow";
 import BackgroundWorkReporter from "./backgroundWork/BackgroundWorkReporter";
+import StudioStatusBar from "./statusBar/StudioStatusBar";
 import AnimationImportModal from "./animation/AnimationImportModal";
 import NewAnimatorDialog from './characterAnimation/NewAnimatorDialog';
 import RigPickerModal from "./animation/RigPickerModal";
@@ -123,13 +124,17 @@ function Shell() {
         </AnimationFieldProvider>
       </StateMachineProvider>
       </div>
+      {/* The bottom bar: errors and warnings, the game running, the selection, the agents, the save, the progress
+          cards minimized into it and the notices raised lately. Up in every mode and in Play. */}
+      <StudioStatusBar />
       {/* Global mesh-import review modal — overlays all of Studio while an import awaits the user. */}
       <ModelImportModal />
       {/* ...and its 2D sibling: what an image becomes (texture, sprite, sheet), how it is cut and sized. */}
       <ImageImportModal />
       <AudioImportModal />
       {/* Studio's one progress surface — import, publish, export, save, thumbnail refresh, bakes all report
-          here. A floating card stack, not a modal, so it can stay up underneath the review modal. */}
+          here. A floating card stack, not a modal, so it can stay up underneath the review modal. A card can be
+          minimized into the bottom bar's Tasks item. */}
       <ProgressWindow />
       {/* ...and the engine's own background work: shader builds, GI captures, light probe bakes. */}
       <BackgroundWorkReporter />
@@ -152,9 +157,9 @@ function Shell() {
   );
 }
 
-// Editor shell: a plain flex column of MenuBar (30px), the document TabBar (30px) and the Dockview
-// workspace. All panel geometry — sidebars, bottom bar, floating groups, per-mode visibility and
-// layout persistence — lives in DockLayout; the viewport and its overlays are dock panels there.
+// Editor shell: a plain flex column of MenuBar (30px), the document TabBar (30px), the Dockview workspace and
+// the status bar (22px, StudioStatusBar). All panel geometry — sidebars, the bottom panel group, floating groups,
+// per-mode visibility and layout persistence — lives in DockLayout; the viewport and its overlays are dock panels there.
 export default function Editor() {
   return (
     <HistoryProvider>

@@ -2,7 +2,8 @@ import type { CreatorAssetState } from '../core/useCreatorAsset';
 import type { PrimaryAction } from './workspace';
 
 // What the open app offers the Creator's menu bar (App.tsx): its saved asset (File ▸ Save as / Rename /
-// Close), its output action (File ▸ the export), Undo and Redo (Edit), Frame and Reset Layout (View). The workspace an app is
+// Close), its output action (File ▸ the export), Undo and Redo (Edit), Frame and Reset Layout (View). The bottom bar
+// (CreatorStatusBar) reads the asset's state and shows the Console from it too. The workspace an app is
 // built from (workspace.tsx) publishes them here every render and clears them when it closes; the home
 // page offers none.
 
@@ -17,6 +18,8 @@ export interface CreatorMenuSource {
   resetLayout?: () => void;
   /** Edit ▸ Undo / Redo, for an app that keeps a history (the World). */
   undo?: UndoSource;
+  /** Bring one of the mode's dock panels to the front (the bottom bar's errors and warnings: the Console). */
+  showPanel?: (id: string) => void;
 }
 
 export interface UndoSource {

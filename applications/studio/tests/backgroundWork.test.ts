@@ -60,10 +60,10 @@ describe('the bake rows', () => {
 
 /** A progress store stand-in: the card's rows as they are now. */
 function fakeStore() {
-  const cards: { title: string; steps: TaskStep[]; finished: boolean; indeterminate: boolean }[] = []
+  const cards: { title: string; steps: TaskStep[]; finished: boolean; indeterminate: boolean; group?: string }[] = []
   let publishes = 0
   const start = (o: StartTaskOptions): TaskHandle => {
-    const card = { title: o.title, steps: [] as TaskStep[], finished: false, indeterminate: !!o.indeterminate }
+    const card = { title: o.title, steps: [] as TaskStep[], finished: false, indeterminate: !!o.indeterminate, group: o.group }
     cards.push(card)
     return {
       id: String(cards.length), cancelled: false,
@@ -95,7 +95,8 @@ describe('a card for watched work', () => {
     task.update([{ key: 'a', name: 'Sketch', detail: 'Building' }])
     now = 600; task.update([{ key: 'a', name: 'Sketch', detail: 'Building' }, { key: 'b', name: 'Water', detail: 'Building' }])
     expect(store.cards).toHaveLength(1)
-    expect(store.cards[0]).toMatchObject({ title: 'Compiling shaders', indeterminate: true, finished: false })
+    // Its title is its group: minimized once, the next shader builds start minimized.
+    expect(store.cards[0]).toMatchObject({ title: 'Compiling shaders', indeterminate: true, finished: false, group: 'Compiling shaders' })
     // Nothing changed: the store is not touched again.
     const before = store.publishes
     now = 850; task.update([{ key: 'a', name: 'Sketch', detail: 'Building' }, { key: 'b', name: 'Water', detail: 'Building' }])
