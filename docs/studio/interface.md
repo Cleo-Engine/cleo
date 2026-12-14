@@ -32,7 +32,7 @@ screen's pixel scan across it, and its tooltip names the open project.
 |---|---|
 | **File** | **Save** (Ctrl+S) the active tab, **Save All** (Ctrl+Shift+S) every tab with unsaved changes, **New 3D Scene** (a sun, the free-fly view) and **New 2D Scene** (a [Camera 2D](tilemap-2d.md#camera-2d), the 2D view). |
 | **Edit** | **Undo** and **Redo** (named after what they undo), **Delete** the selected node. |
-| **View** | **Frame Selected** (F), **Saved Views** (the camera views kept with Ctrl+1…9: go to one, save the current one, clear them; see [Saved views](scene-authoring.md#selecting-and-moving)), **High-Fidelity Screenshot** and its **Screenshot Size** (see [High-fidelity screenshots](#high-fidelity-screenshots)), **Reset Layout** and, in the desktop app, **Reload Studio** (it asks about unsaved changes first; the desktop app has no Ctrl+R). |
+| **View** | **Frame Selected** (F), **Saved Views** (the camera views kept with Ctrl+1…9: go to one, save the current one, clear them; see [Saved views](scene-authoring.md#selecting-and-moving)), **High-Fidelity Screenshot** and its **Screenshot Size** (see [High-fidelity screenshots](#high-fidelity-screenshots)), **Reset Layout** and, in the desktop app, **Reload Studio** (unsaved changes come back with it, still unsaved: see [Recovering unsaved work](projects.md#recovering-unsaved-work); the desktop app has no Ctrl+R). |
 | **Project** | **Import Project…** (a project `.zip`), **Export Project** (the whole project to a `.zip`), **Features…** (the engine features the games ship, see [Project features](project-features.md)), **Addons…** (editor addons: the MCP server and Claude Code, see [Addons](addons.md)), and **Publish ▸** Web (HTML), Desktop (Electron) or Desktop installer. See [Projects](projects.md) and [Publishing](publishing.md). |
 | **Help** | **Documentation** (F1), **What's This?** (Shift+F1), **Keyboard Shortcuts…** (the keys of what is open, see [Keyboard shortcuts](#keyboard-shortcuts)), **Check for Updates…** (desktop, see [Updates](#updates)) and **About Cleo Engine…** (the version and what changed in it). See [Help and the docs](#help-and-the-docs). |
 
@@ -112,7 +112,8 @@ In the desktop app on Windows and Linux the menu bar is also the window's title 
 - *Move the window* by dragging the bar anywhere but its buttons and menus. Let go at the top of the screen
   to maximize; drag a maximized window to restore it under the pointer.
 - *Double-click* the bar to maximize or restore.
-- *Close* asks about unsaved work, as closing the window always has.
+- *Close* asks about unsaved work, as closing the window always has. **Discard and continue** throws it away for
+  good; if Studio stops responding instead, the work is recovered when it opens again.
 
 On macOS the window keeps its own title bar.
 
@@ -152,7 +153,7 @@ while it runs, it looks for a newer version; when there is one it downloads it i
 | Update button | Means |
 |---|---|
 | **Download arrow**, a line filling under it | A newer version is downloading. |
-| **Restart arrow** and the new version's number | It is downloaded. Click for its release notes and **Restart now**, which saves nothing for you: it asks about unsaved edits first, waits for a save that is running and for the project's files to be written, then restarts into the new version. **Later** leaves it; quitting the app installs it too. |
+| **Restart arrow** and the new version's number | It is downloaded. Click for its release notes and **Restart now**, which saves nothing for you: it keeps the unsaved edits for the new version to bring back (see [Recovering unsaved work](projects.md#recovering-unsaved-work)), waits for a save that is running and for the project's files to be written, then restarts into the new version. **Later** leaves it; quitting the app installs it too. |
 | **Warning colour** | The download failed, or a check you asked for did. **Retry**, or open the release page. |
 
 **Help ▸ Check for Updates…** looks right away, and says so when you are up to date. **Help ▸ About Cleo

@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import {
-  clearToasts, dismissToast, getSnapshot, showToast, subscribe, toast,
+  clearToasts, dismissToast, getSnapshot, runToastAction, showToast, subscribe, toast,
 } from '../src/feedback/toastStore';
 
 // Toasts replaced the two window.alert() validation guards. They dismiss themselves on a timer, which is
@@ -105,5 +105,18 @@ describe('toastStore', () => {
 
     toast.info('Two', { duration: 5000 });
     expect(getSnapshot()).not.toBe(before);
+  });
+
+  // The recovery notice: "Discard all" runs from the toast, and answering it takes the notice down.
+  it('runs an action and dismisses its toast', () => {
+    const ran: string[] = [];
+    const id = toast.info('Recovered unsaved changes in 2 tabs', {
+      duration: 0,
+      actions: [{ label: 'Show', run: () => ran.push('show') }, { label: 'Discard all', run: () => ran.push('discard') }],
+    });
+    expect(getSnapshot()[0].actions?.map(a => a.label)).toEqual(['Show', 'Discard all']);
+    runToastAction(id, 1);
+    expect(ran).toEqual(['discard']);
+    expect(getSnapshot()).toHaveLength(0);
   });
 });

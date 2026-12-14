@@ -1,11 +1,12 @@
 import { webgpuAvailableInBrowser, type BackendKind } from 'cleo';
 import { readBackendPreference, writeBackendPreference } from '@cleo/app-kit/renderer/backendPreference';
 import { useCreatorEngine } from './CreatorEngine';
+import { reloadKeepingWork } from '../core/pendingMirror';
 
 /**
  * The graphics API the Creator renders with (View ▸ WebGL 2 / WebGPU, Settings ▸ Graphics). It is fixed when the
- * engine builds its device, so switching stores the preference and reloads. Every workspace keeps its document in
- * localStorage, so nothing is lost across the reload.
+ * engine builds its device, so switching stores the preference and reloads. Every project's latest edit is mirrored
+ * as it is made (core/pendingMirror.ts), so nothing is lost across the reload, and it comes back without a notice.
  */
 export function useBackendChoice() {
   const { instance, error, hasCompute } = useCreatorEngine();
@@ -16,7 +17,7 @@ export function useBackendChoice() {
   const choose = (b: BackendKind) => {
     if (b === preference) return;
     writeBackendPreference(b);
-    location.reload();
+    reloadKeepingWork();
   };
   // What is running: the backend, compute, and a WebGPU request that fell back.
   const status = error ? 'Engine failed'

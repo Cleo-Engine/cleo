@@ -5,6 +5,7 @@ import { useCleoEngine } from '../EngineContext'
 import { useDocument } from '../DocumentContext'
 import { useHistory } from '../HistoryContext'
 import type { SurfaceAsset } from '../../utils/surfaces'
+import { adoptDraft, useSessionDraft } from '../recovery/useSessionDraft'
 
 // The surface tab's working copy: edited here (every change an undo step), saved back into the library by Ctrl+S.
 // The game's surface library follows the SAVED library; an audition plays the working copy directly.
@@ -53,8 +54,9 @@ export function SurfaceEditorProvider({ children }: { children: React.ReactNode 
     const found = surfaces.find(s => s.id === editingSurfaceId)
     if (!found) return
     loadedIdRef.current = editingSurfaceId
-    setAsset(structuredClone(found))
+    setAsset(adoptDraft('surface', editingSurfaceId, () => structuredClone(found)))
   }, [editingSurfaceId, surfaces])
+  useSessionDraft('surface', asset?.id, asset)
 
   const tabId = activeTab.kind === 'surface' ? activeTab.id : null
   const dirty = useCallback(() => { if (tabId) markTabDirty(tabId, 'surface-edit') }, [tabId, markTabDirty])

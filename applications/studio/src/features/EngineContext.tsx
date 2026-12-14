@@ -174,7 +174,7 @@ import { requestScriptReveal, setScriptLineOpener } from "./nodeInspector/script
 import { clearRuntimeErrors } from "./nodeInspector/scriptEditor/runtimeErrors";
 import { setScriptSourceProvider } from "./scriptDebugger/debugSession";
 import { isDesktop } from "./publish/publishClient";
-import { assetIdOfTab, loadTabState, saveTabState, MAIN_MODES, MainMode } from "../utils/tabState";
+import { assetIdFieldOf, assetIdOfTab, isRestorableTab, loadTabState, saveTabState, MAIN_MODES, MainMode } from "../utils/tabState";
 import { activeProjectAllowsLegacyImport, loadProjects, setProjectCover, touchProject } from "../utils/projects";
 import { coverCardImage } from "./options/coverCapture";
 import { activeProjectId } from "../utils/projectScope";
@@ -222,6 +222,14 @@ import type {
 import { currentOrNoop } from './loading/bootLoad';
 import { hostForScriptOpen, shownSceneKey, shownTabOf } from './scriptHost';
 import { beginLoad, currentLoad, subscribeLoad, yieldToPaint, type LoadHandle } from '@cleo/app-kit/feedback/loadingStore';
+import {
+  adoptRecoveryRecord, discardRecovery, dropRecovery, flushRecovery, forgetRecoveryRecord, loadRecovery, startRecoveryJournal, touchRecovery,
+} from './recovery/recoveryJournal';
+import { sceneDocKey, sceneIdOfDocKey, type RecoveryRecord } from './recovery/recoveryStore';
+import { draftKey, draftKeyOfTab, dropDraft, getDraft, setDraft } from './recovery/sessionDrafts';
+import { showRecoveryNotice, type RecoveredItem } from './recovery/recoveryNotice';
+import type { RecoveredMaterial, RecoveredModel, RecoveredTemplate, RecoveredTerrainMaterial } from './recovery/payloads';
+import { reopenProject } from './projects/projectSwitch';
 
 // The types, constant tables and standalone helpers this file used to declare inline now live in sibling
 // modules. They are re-exported here verbatim so every consumer keeps importing them from EngineContext.
@@ -1335,6 +1343,8 @@ export function EngineProvider(props: { children: React.ReactNode }) {
   ));
   /** Boot restore has finished (pruned + active tab hydrated) — until then the session must not be re-saved. */
   const tabsRestoreDoneRef = useRef(false);
+  /** The same, as state: what the provider sessions wait for before adopting (see `sessionTab`). */
+  const [tabsRestored, setTabsRestored] = useState(false);
   const bootTabsDoneRef = useRef(false);
   /** Stops the open scene's shader build being waited on (utils/sceneShaders.ts) when this project closes. */
   const shaderPrepAbortRef = useRef(new AbortController());
@@ -1348,6 +1358,10 @@ export function EngineProvider(props: { children: React.ReactNode }) {
    */
   const commitTab = (tab: EditorTab, adoptTabId?: string) => {
     if (adoptTabId) {
+      // A tab rebuilt from a recovery copy (features/recovery) keeps the placeholder's title and asset: a rename not
+      // saved yet is part of the work, and a never-saved tab still names no asset.
+      const recovered = recoveredAdoptsRef.current.delete(adoptTabId);
+      const idField = assetIdFieldOf(tab.kind);
       // A template tab rebuilt in place (restored, reloaded) stays in the mode it was in, and a rig tab in its view
       // (the workspace's Overview or its Skeleton part).
       setTabs(prev => prev.map(t => (t.id === adoptTabId
@@ -1355,6 +1369,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
           ...tab, id: adoptTabId,
           ...(tab.kind === 'template' && t.templateMode ? { templateMode: t.templateMode } : {}),
           ...(tab.kind === 'rig' && t.rigView ? { rigView: t.rigView } : {}),
+          ...(recovered ? { title: t.title, ...(idField ? { [idField]: t[idField] ?? null } : {}) } : {}),
         }
         : t)));
       return;
@@ -1374,12 +1389,20 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     return tab ? `${id} (${tab.kind} "${tab.title}")` : id;
   };
   const markTabDirty = (id: string, reason = 'direct') => {
+    // Every edit, not only the first: crash recovery copies the tab once its editing settles (features/recovery). A
+    // tab recovery itself brought back is copied already.
+    if (reason !== 'recovered') touchRecovery(id);
     if (dirtyTabsRef.current[id]) return; // only the clean -> dirty transition, so the log stays one line
     dirtyTabsRef.current = { ...dirtyTabsRef.current, [id]: true };
     setDirtyTabs(dirtyTabsRef.current);
     logDirtyMark(labelForTab(id), reason);
   };
   const clearTabDirty = (id: string) => {
+    // Clean (saved, discarded, closed): its recovery copy and its provider's draft are no longer the user's work.
+    dropRecovery(id);
+    const cleanTab = tabsRef.current.find(t => t.id === id);
+    const cleanKey = cleanTab ? draftKeyOfTab(cleanTab) : null;
+    if (cleanKey) dropDraft(cleanKey);
     if (!dirtyTabsRef.current[id]) return;
     const next = { ...dirtyTabsRef.current };
     delete next[id];
@@ -1420,6 +1443,8 @@ export function EngineProvider(props: { children: React.ReactNode }) {
   // does is ever a user edit.
   setThumbnailDirtySuppressor(withoutDirty);
   const [savingState, setSavingState] = useState<SavingState>('idle');
+  const savingStateRef = useRef(savingState);
+  savingStateRef.current = savingState;
   // The rig the viewport is currently looking through. A ref as well as state because applyActiveTab
   // reads it off-render. The scene's AUTHORED dimension is a different thing — see setSceneDimension.
   const [viewDimension, setViewDimensionState] = useState<'2D' | '3D'>('3D');
@@ -1450,6 +1475,19 @@ export function EngineProvider(props: { children: React.ReactNode }) {
   const [openSceneId, setOpenSceneIdState] = useState<string>('');
   const openSceneIdRef = useRef<string>('');
   const scenesLoadedRef = useRef(false);
+  // ---- Crash recovery (features/recovery) ----
+  /** The open scene's stored `savedAt` when its editing began: its recovery copy's base stamp. */
+  const sceneBaseStampRef = useRef<number | null>(null);
+  /** The recovery copies this project opening brought back, until the boot restore has used them. */
+  const recoveredTabsRef = useRef<RecoveryRecord[]>([]);
+  /** The recovery copy the open scene was parsed from, until the boot restore marks it unsaved. */
+  const recoveredSceneRef = useRef<{ record: RecoveryRecord; conflict: boolean } | null>(null);
+  /** Recovered working copies by tab id, taken once when that tab's session is built (hydrateTab). */
+  const recoverySeedsRef = useRef(new Map<string, any>());
+  /** Tabs rebuilt from a recovery copy whose placeholder's title and asset the rebuild keeps (commitTab). */
+  const recoveredAdoptsRef = useRef(new Set<string>());
+  /** How a tab's recovery copy is taken (captureForRecovery, declared with the saves it shares code with). */
+  const captureForRecoveryRef = useRef<(tab: EditorTab) => unknown>(() => null);
   const isPlayModeRef = useRef(false);
   useEffect(() => {
     isPlayModeRef.current = isPlayMode;
@@ -3210,6 +3248,23 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     eventEmitter.current.emit('SCENE_CHANGED');
   };
 
+  // Crash recovery (features/recovery): copies of the open documents' unsaved work, kept as they are edited.
+  // Started before the boot restore below, which hands it the copies it brought back. Copies wait while that
+  // restore is under way, while Play runs (the edited documents do not change) and while a save runs.
+  useEffect(() => startRecoveryJournal({
+    tabs: () => tabsRef.current,
+    isDirty: id => !!dirtyTabsRef.current[id],
+    docKeyOf: tab => {
+      if (tab.kind === 'scene') return sceneDocKey(openSceneIdRef.current);
+      const assetId = assetIdOfTab(tab);
+      return assetId ? draftKey(tab.kind, assetId) : `new:${tab.id}`;
+    },
+    baseStampOf: tab => (tab.kind === 'scene' ? sceneBaseStampRef.current : null),
+    capture: tab => captureForRecoveryRef.current(tab),
+    // A scene being opened is half parsed until it is done.
+    busy: () => !tabsRestoreDoneRef.current || isPlayModeRef.current || savingStateRef.current === 'saving' || openingSceneRef.current,
+  }), []);
+
   useEffect(() => {
     if (initialResyncDoneRef.current || !assetsLoaded || !isSceneReady) return;
     const stashed = initialAssetHashesRef.current;
@@ -3309,7 +3364,10 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     const kept = tabsRef.current.filter(stillExists);
     const dropped = tabsRef.current.length - kept.length;
     if (dropped) Logger.info(`Closed ${dropped} restored tab${dropped === 1 ? '' : 's'} whose asset no longer exists`, 'Studio');
-    if (dropped) setTabs(kept);
+    // The unsaved work a crash or a reload took away (features/recovery): each copy back in its tab (reopened when it
+    // was not, as a never-saved tab never is), marked unsaved. Before any tab is built: the copies are what they build.
+    const recovered = restoreRecoveredTabs(kept, stillExists);
+    if (dropped || recovered.changed) setTabs(kept);
     tabsRef.current = kept;
     pendingHydrationRef.current = new Set(kept.filter(t => t.kind !== 'scene').map(t => t.id));
 
@@ -3323,7 +3381,9 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     if (active.id !== activeTabIdRef.current) setActiveTabId(active.id);
     applyActiveTab(active);
     tabsRestoreDoneRef.current = true;
+    setTabsRestored(true);
     tabsStep.done(`${kept.length} tab${kept.length === 1 ? '' : 's'}`);
+    showRecoveryNotice(recovered.items, discardRecoveredWork);
 
     // Last: every shader the open scene can draw with, built while the splash is still up (custom materials and
     // every camera's screen materials too), with the scene re-linked against the libraries and the tabs back. The
@@ -3490,27 +3550,31 @@ export function EngineProvider(props: { children: React.ReactNode }) {
   // The scene the source node lives in (main or a template tab) — used to enumerate accessible
   // node variables for the state machine's Variable parameters (the clone's scene is isolated).
   const stateMachineSourceScene = activeTab.kind === 'stateMachine' ? (activeRuntime?.sourceScene ?? null) : null;
+  // The tab a provider session (texture, sound, particle system...) adopts its working copy for: none until the boot
+  // restore is done, so a session never adopts the library's copy of an asset whose recovery copy is still on its way
+  // (features/recovery: it is handed over in that restore).
+  const sessionTab = tabsRestored ? activeTab : null;
   // Animation Field editor: the asset being edited and the skinned model previewing it. The tab's runtime
   // root is the holder Node the model asset instantiated under, so the ModelNode carrying the skin is found
   // beneath it rather than being the root itself.
-  const editingAnimationFieldId = activeTab.kind === 'animationField' ? (activeTab.animationFieldId ?? null) : null;
+  const editingAnimationFieldId = sessionTab?.kind === 'animationField' ? (sessionTab.animationFieldId ?? null) : null;
   const animationFieldTargetId = activeTab.kind === 'animationField' && activeRuntime
     ? (firstSkinnedModelNode(activeRuntime.scene.getNodeById(activeRuntime.rootId) ?? null)?.id ?? null)
     : null;
-  const editingRigId = activeTab.kind === 'rig' ? (activeTab.rigId ?? null) : null;
-  const editingAnimationId = activeTab.kind === 'animation' ? (activeTab.animationId ?? null) : null;
-  const editingTilesetId = activeTab.kind === 'tileset' ? (activeTab.tilesetId ?? null) : null;
-  const editingTextureId = activeTab.kind === 'texture' ? (activeTab.textureId ?? null) : null;
-  const editingSoundId = activeTab.kind === 'soundSample' ? (activeTab.soundId ?? null) : null;
-  const editingAiBrainId = activeTab.kind === 'aiBrain' ? (activeTab.aiBrainId ?? null) : null;
-  const editingParticleSystemId = activeTab.kind === 'particleSystem' ? (activeTab.particleSystemId ?? null) : null;
-  const editingSequenceId = activeTab.kind === 'sequence' ? (activeTab.sequenceId ?? null) : null;
-  const editingSurfaceId = activeTab.kind === 'surface' ? (activeTab.surfaceId ?? null) : null;
-  const editingFaceId = activeTab.kind === 'face' ? (activeTab.faceId ?? null) : null;
-  const editingMusicId = activeTab.kind === 'music' ? (activeTab.musicId ?? null) : null;
-  const editingDialogueId = activeTab.kind === 'dialogue' ? (activeTab.dialogueId ?? null) : null;
-  const editingSpriteAnimId = activeTab.kind === 'spriteAnim' ? (activeTab.spriteAnimId ?? null) : null;
-  const editingSpriteEffectId = activeTab.kind === 'spriteEffect' ? (activeTab.spriteEffectId ?? null) : null;
+  const editingRigId = sessionTab?.kind === 'rig' ? (sessionTab.rigId ?? null) : null;
+  const editingAnimationId = sessionTab?.kind === 'animation' ? (sessionTab.animationId ?? null) : null;
+  const editingTilesetId = sessionTab?.kind === 'tileset' ? (sessionTab.tilesetId ?? null) : null;
+  const editingTextureId = sessionTab?.kind === 'texture' ? (sessionTab.textureId ?? null) : null;
+  const editingSoundId = sessionTab?.kind === 'soundSample' ? (sessionTab.soundId ?? null) : null;
+  const editingAiBrainId = sessionTab?.kind === 'aiBrain' ? (sessionTab.aiBrainId ?? null) : null;
+  const editingParticleSystemId = sessionTab?.kind === 'particleSystem' ? (sessionTab.particleSystemId ?? null) : null;
+  const editingSequenceId = sessionTab?.kind === 'sequence' ? (sessionTab.sequenceId ?? null) : null;
+  const editingSurfaceId = sessionTab?.kind === 'surface' ? (sessionTab.surfaceId ?? null) : null;
+  const editingFaceId = sessionTab?.kind === 'face' ? (sessionTab.faceId ?? null) : null;
+  const editingMusicId = sessionTab?.kind === 'music' ? (sessionTab.musicId ?? null) : null;
+  const editingDialogueId = sessionTab?.kind === 'dialogue' ? (sessionTab.dialogueId ?? null) : null;
+  const editingSpriteAnimId = sessionTab?.kind === 'spriteAnim' ? (sessionTab.spriteAnimId ?? null) : null;
+  const editingSpriteEffectId = sessionTab?.kind === 'spriteEffect' ? (sessionTab.spriteEffectId ?? null) : null;
 
   // Non-reactive mirrors of the tab list, the mesh sessions and the asset libraries. The save + propagation
   // paths read these rather than the render-scoped state: Save All walks tabs sequentially with an await
@@ -3597,7 +3661,8 @@ export function EngineProvider(props: { children: React.ReactNode }) {
   });
 
   // Open (or focus) a template editor tab. Each template tab owns its own throwaway edit scene.
-  const enterTemplateEditor = (templateId?: string, adoptTabId?: string) => {
+  /** `recovered`: the tab's unsaved working copy a crash or a reload took away (features/recovery), built instead of the library's. */
+  const enterTemplateEditor = (templateId?: string, adoptTabId?: string, recovered?: RecoveredTemplate) => {
     const instance = instanceRef.current;
     if (!instance) return;
 
@@ -3628,10 +3693,10 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     let templateMode: TemplateMode = 'scene';
     // The view it opens in: what it holds says (a 2D body, a tilemap, a flat sprite), as a scene's own flag does.
     let dimension: '2D' | '3D' = '3D';
-    if (templateId) {
+    if (templateId || recovered) {
       // The ref, not the render-scoped array: hydration runs from a boot effect whose closure predates the
       // library arriving, and resolving against [] there would read as "template deleted".
-      const t = templatesRef.current.find(x => x.id === templateId);
+      const t = recovered?.template ?? templatesRef.current.find(x => x.id === templateId);
       if (!t) {
         Logger.error(`Template not found (id ${templateId})`, 'Studio');
         dirtyArmedRef.current = wasArmed; // no tab opens, so nothing else would re-arm the one still showing
@@ -3684,7 +3749,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     // while the tab was open is not mistaken for this variant's own change. See saveVariant.
     const opened = templateId ? templatesRef.current.find(x => x.id === templateId) : undefined;
     const base = opened?.variant ? templatesRef.current.find(x => x.id === opened.variant!.baseTemplateId) : undefined;
-    tabRuntimeRef.current.set(tabId, { scene, rootId, baseAtOpen: base ? cloneJson(base) : undefined, ownLighting, dimension });
+    tabRuntimeRef.current.set(tabId, { scene, rootId, baseAtOpen: recovered ? recovered.baseAtOpen : base ? cloneJson(base) : undefined, ownLighting, dimension });
     // the activate effect swaps the engine scene + dimension + selection
     commitTab({ id: tabId, kind: 'template', title: name, templateId: templateId ?? null, templateMode }, adoptTabId);
   };
@@ -4542,6 +4607,86 @@ export function EngineProvider(props: { children: React.ReactNode }) {
   };
 
 
+  // ---- Crash recovery: bringing the copies back (features/recovery) ----------------------------------------
+
+  /** Kinds whose never-saved tab ("New Material") can come back: its copy is all of it. */
+  const NEW_TAB_RECOVERABLE: ReadonlySet<TabKind> = new Set<TabKind>(['template', 'material', 'terrainMaterial']);
+
+  /** Hand a recovered working copy to whatever builds the tab's session, so it builds the copy (see hydrateTab). */
+  const seedRecoveredTab = (tab: EditorTab, payload: unknown) => {
+    switch (tab.kind) {
+      case 'template': case 'material': case 'terrainMaterial': case 'model':
+        recoverySeedsRef.current.set(tab.id, payload);
+        recoveredAdoptsRef.current.add(tab.id);
+        break;
+      case 'script':
+        recoverySeedsRef.current.set(tab.id, payload);
+        break;
+      case 'aiBrain': {
+        // Its session edits the library's record in place (AiEditorContext): the copy goes back there.
+        const record = aiBrainsRef.current.find(b => b.id === tab.aiBrainId);
+        if (record && payload && typeof payload === 'object') Object.assign(record, payload);
+        break;
+      }
+      case 'scene': case 'animation':
+        break;
+      default: {
+        const key = draftKeyOfTab(tab);
+        if (key) setDraft(key, payload);
+      }
+    }
+  };
+
+  /**
+   * Put the copies this project opening brought back into `kept` (the tabs being restored), reopening the ones not
+   * open, and mark every one unsaved. Mutates `kept`; `changed` says it differs from the restored strip.
+   */
+  const restoreRecoveredTabs = (kept: EditorTab[], exists: (tab: EditorTab) => boolean): { changed: boolean; items: RecoveredItem[] } => {
+    const items: RecoveredItem[] = [];
+    let changed = false;
+    const scene = recoveredSceneRef.current;
+    recoveredSceneRef.current = null;
+    if (scene) {
+      markTabDirty(SCENE_TAB_ID, 'recovered');
+      adoptRecoveryRecord(SCENE_TAB_ID, scene.record.docKey);
+      const name = projectMetaRef.current?.scenes.find(x => x.id === openSceneIdRef.current)?.name ?? 'Scene';
+      items.push({ title: name, kind: 'scene', capturedAt: scene.record.capturedAt, conflict: scene.conflict });
+    }
+    const records = recoveredTabsRef.current;
+    recoveredTabsRef.current = [];
+    for (const record of records) {
+      const saved = record.tab;
+      if (!saved || saved.kind === 'scene') { forgetRecoveryRecord(record.docKey); continue; }
+      const assetId = assetIdOfTab(saved);
+      let index = kept.findIndex(t => t.kind === saved.kind && (t.id === saved.id || (!!assetId && assetIdOfTab(t) === assetId)));
+      if (index < 0) {
+        // Not open: reopened from the copy, if what it edits is still there (a never-saved tab edits nothing stored).
+        const reopenable = assetId ? isRestorableTab(saved) && exists(saved) : NEW_TAB_RECOVERABLE.has(saved.kind);
+        if (!reopenable) { forgetRecoveryRecord(record.docKey); continue; }
+        kept.push({ ...saved, id: kept.some(t => t.id === saved.id) ? cryptoRandomId() : saved.id });
+        index = kept.length - 1;
+        changed = true;
+      } else if (kept[index].title !== saved.title) {
+        // A rename not saved yet is part of the work.
+        kept[index] = { ...kept[index], title: saved.title };
+        changed = true;
+      }
+      const tab = kept[index];
+      markTabDirty(tab.id, 'recovered');
+      seedRecoveredTab(tab, record.payload);
+      adoptRecoveryRecord(tab.id, record.docKey);
+      items.push({ title: tab.title, kind: tab.kind, capturedAt: record.capturedAt, conflict: false });
+    }
+    if (items.length) Logger.info(`Recovered unsaved changes: ${items.map(i => `"${i.title}"`).join(', ')}`, 'Studio');
+    return { changed, items };
+  };
+
+  /** The notice's Discard all: the recovered tabs back as saved, by opening the project again without the copies. */
+  const discardRecoveredWork = async () => {
+    await discardRecovery();
+    await reopenProject({ prepare: async () => {}, title: 'Discarding the recovered changes' });
+  };
+
   /**
    * Rebuild a restored tab's edit session, if it hasn't been built yet. Returns false when it can't be.
    * Every builder reached from here is SYNCHRONOUS and has written `tabRuntimeRef` by the time it returns,
@@ -4551,16 +4696,40 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     if (!pendingHydrationRef.current.has(tab.id)) return true;
     pendingHydrationRef.current.delete(tab.id);
     const assetId = assetIdOfTab(tab) ?? undefined;
+    // The working copy a crash or a reload took away (features/recovery), built instead of the library's. Taken
+    // once: a later rebuild of the tab (Reload from saved) is the saved asset's.
+    const seed = recoverySeedsRef.current.get(tab.id);
+    recoverySeedsRef.current.delete(tab.id);
     switch (tab.kind) {
-      case 'template': enterTemplateEditor(assetId, tab.id); break;
-      case 'material': enterMaterialEditor(assetId, tab.id); break;
-      case 'terrainMaterial': enterTerrainMaterialEditor(assetId, tab.id); break;
-      case 'model': enterModelEditor(assetId, tab.id); break;
+      case 'template': enterTemplateEditor(assetId, tab.id, seed as RecoveredTemplate | undefined); break;
+      case 'material': {
+        const recovered = seed as RecoveredMaterial | undefined;
+        if (!recovered) { enterMaterialEditor(assetId, tab.id); break; }
+        openMaterialTab(recovered.asset, tab.id);
+        // An instance's save measures against its parent as it was when the tab first opened, not now.
+        const runtime = tabRuntimeRef.current.get(tab.id);
+        if (runtime && recovered.parentMaterialAtOpen !== undefined) runtime.parentMaterialAtOpen = recovered.parentMaterialAtOpen;
+        break;
+      }
+      case 'terrainMaterial': {
+        const recovered = seed as RecoveredTerrainMaterial | undefined;
+        if (recovered) openTerrainMaterialTab(recovered.asset, tab.id); else enterTerrainMaterialEditor(assetId, tab.id);
+        break;
+      }
+      case 'model': {
+        const recovered = seed as RecoveredModel | undefined;
+        if (recovered && assetId) openMeshTab(recovered.asset, tab.id); else enterModelEditor(assetId, tab.id);
+        break;
+      }
       case 'animationField': enterAnimationFieldEditor(assetId, tab.id); break;
       case 'rig': enterRigEditor(assetId, tab.id); break;
       case 'animation': enterClipEditor(assetId, tab.id); break;
       case 'stateMachine': if (assetId) openAnimController(assetId, tab.id); break;
-      case 'script': enterScriptEditor(assetId, tab.id); break;
+      case 'script':
+        enterScriptEditor(assetId, tab.id);
+        // Its unsaved buffer, over the source the tab was just seeded with.
+        if (typeof seed === 'string' && tab.scriptId && scriptTabSourceRef.current.has(tab.scriptId)) scriptTabSourceRef.current.set(tab.scriptId, seed);
+        break;
       case 'particleSystem': if (assetId) enterParticleSystemEditor(assetId, tab.id); break;
       case 'spriteEffect': if (assetId) enterSpriteEffectEditor(assetId, tab.id); break;
       // A tileset tab is a pure 2D editor over the library record — nothing to build, so it is live already.
@@ -5572,103 +5741,118 @@ export function EngineProvider(props: { children: React.ReactNode }) {
       ?? (bands.length ? Math.round(Math.max(...bands) * 2) : DEFAULT_IMPOSTOR_DISTANCE);
   }
 
-  // Save a mesh tab back to the library and propagate to placed instances.
-  const saveModelTab = async (tabId: string) => {
-    const engine = instanceRef.current;
-    const tab = tabsRef.current.find(t => t.id === tabId);
-    if (!engine || !tab || tab.kind !== 'model' || !tab.modelId) return;
+  /**
+   * A model tab's working copy as the asset Save writes, written nowhere: Save's, and crash recovery's
+   * (features/recovery). Null when the tab has no content to save (said in the log unless `quiet`).
+   */
+  const buildModelTabAsset = async (tab: EditorTab, quiet = false): Promise<ModelAsset | null> => {
     const runtime = tabRuntimeRef.current.get(tab.id);
     const session = modelSessionsRef.current[tab.id];
-    if (!runtime || !session) return;
-    try {
-      // Only level 0 is authored here, so only it has to resolve to a live node; extra levels are saved as
-      // `{ modelId, distance }` references. The recorded id is a hint, not a contract — restructuring the
-      // mesh retires it, so fall back to reading the mesh out of its holder.
-      // A node the user deleted can still be in the tree: Node.remove() only marks it and the sweep runs on
-      // a later Scene.update, so treat marked nodes as gone everywhere this resolves a root.
-      const alive = (n: Node | null | undefined): n is Node => !!n && !n.markForRemoval;
+    if (!runtime || !session || !tab.modelId) return null;
+    // Only level 0 is authored here, so only it has to resolve to a live node; extra levels are saved as
+    // `{ modelId, distance }` references. The recorded id is a hint, not a contract — restructuring the
+    // mesh retires it, so fall back to reading the mesh out of its holder.
+    // A node the user deleted can still be in the tree: Node.remove() only marks it and the sweep runs on
+    // a later Scene.update, so treat marked nodes as gone everywhere this resolves a root.
+    const alive = (n: Node | null | undefined): n is Node => !!n && !n.markForRemoval;
 
-      let baseRoot: Node | null = null;
-      const recorded = runtime.scene.getNodeById(session.levelIds[0]);
-      if (alive(recorded)) baseRoot = recorded;
-      // Set when the content had to be wrapped: the nodes moved under a scratch root for serialization,
-      // and where each came from so the live tree can be put back exactly as the user left it.
-      let restore: { node: Node; parent: Node }[] = [];
+    let baseRoot: Node | null = null;
+    const recorded = runtime.scene.getNodeById(session.levelIds[0]);
+    if (alive(recorded)) baseRoot = recorded;
+    // Set when the content had to be wrapped: the nodes moved under a scratch root for serialization,
+    // and where each came from so the live tree can be put back exactly as the user left it.
+    let restore: { node: Node; parent: Node }[] = [];
 
-      if (!baseRoot) {
-        const previewIds = new Set(session.levelIds.slice(1));
-        const isContent = (n: Node) =>
-          alive(n) && !previewIds.has(n.id) && !isEditorOwnedName(n.name);
-        // Everything the user left at the scene root, minus the read-only LOD previews and Studio's
-        // own camera/light. This is the only place content can be.
-        const candidates = runtime.scene.root.children.filter(isContent);
+    if (!baseRoot) {
+      const previewIds = new Set(session.levelIds.slice(1));
+      const isContent = (n: Node) =>
+        alive(n) && !previewIds.has(n.id) && !isEditorOwnedName(n.name);
+      // Everything the user left at the scene root, minus the read-only LOD previews and Studio's
+      // own camera/light. This is the only place content can be.
+      const candidates = runtime.scene.root.children.filter(isContent);
 
-        if (candidates.length === 0) {
-          Logger.error(`Model "${tab.title}" has no content to save — its root node was deleted.`, 'Studio');
-          return;
-        }
-        if (candidates.length === 1) {
-          baseRoot = candidates[0];
-          // Re-pin the session so later saves (and the level radio buttons) track the new root.
-          const levelIds = [baseRoot.id, ...session.levelIds.slice(1)];
-          setModelSessions(prev => ({ ...prev, [tab.id]: { ...session, levelIds } }));
-          modelSessionsRef.current = { ...modelSessionsRef.current, [tab.id]: { ...session, levelIds } };
-        } else {
-          // Several content roots — the normal result of merging models into one mesh. A mesh asset
-          // serializes from ONE subtree, so they are reparented into a scratch root (serialize() reads the
-          // live tree). The finally below always puts them back.
-          const scratch = new Node(tab.title);
+      if (candidates.length === 0) {
+        if (!quiet) Logger.error(`Model "${tab.title}" has no content to save — its root node was deleted.`, 'Studio');
+        return null;
+      }
+      if (candidates.length === 1) {
+        baseRoot = candidates[0];
+        // Re-pin the session so later saves (and the level radio buttons) track the new root.
+        const levelIds = [baseRoot.id, ...session.levelIds.slice(1)];
+        setModelSessions(prev => ({ ...prev, [tab.id]: { ...session, levelIds } }));
+        modelSessionsRef.current = { ...modelSessionsRef.current, [tab.id]: { ...session, levelIds } };
+      } else {
+        // Several content roots — the normal result of merging models into one mesh. A mesh asset
+        // serializes from ONE subtree, so they are reparented into a scratch root (serialize() reads the
+        // live tree). The finally below always puts them back.
+        // Silently, as they are put back: the wrapper is not an edit (and a recovery copy is taken while the user
+        // keeps editing).
+        const scratch = new Node(tab.title);
+        withoutDirty(() => {
           for (const c of candidates) {
             const parent = c.parent;
             if (!parent) continue;
             restore.push({ node: c, parent });
             scratch.addChild(c);
           }
-          baseRoot = scratch;
-          Logger.info(`Model "${tab.title}": ${candidates.length} root nodes wrapped under a single root.`, 'Studio');
-        }
+        });
+        baseRoot = scratch;
+        if (!quiet) Logger.info(`Model "${tab.title}": ${candidates.length} root nodes wrapped under a single root.`, 'Studio');
       }
+    }
 
-      // Distances live on the session (the inspector edits them); the reference itself is carried through
-      // untouched, which is what preserves a legacy embedded level that has no mesh to point at.
-      const lodDefs: ModelLodDef[] = session.lodRefs.map((ref, i) => ({
-        ...ref,
-        distance: session.distances[i + 1] ?? ref.distance ?? 0,
-      }));
+    // Distances live on the session (the inspector edits them); the reference itself is carried through
+    // untouched, which is what preserves a legacy embedded level that has no mesh to point at.
+    const lodDefs: ModelLodDef[] = session.lodRefs.map((ref, i) => ({
+      ...ref,
+      distance: session.distances[i + 1] ?? ref.distance ?? 0,
+    }));
 
-      // materialIds is the informational list of library materials this mesh's own subtree references.
-      // Referenced LOD levels are not included — their materials belong to their own asset.
-      const materialIdSet = new Set<string>();
-      // Every submesh's link, not just slot 0 — a merged model's second material would otherwise read as
-      // unused by the explorer and the publisher.
-      const collectMats = (n: Node) => { for (const id of getMaterialIdsOf(n)) if (id) materialIdSet.add(id); n.children.forEach(collectMats); };
-      collectMats(baseRoot);
+    // materialIds is the informational list of library materials this mesh's own subtree references.
+    // Referenced LOD levels are not included — their materials belong to their own asset.
+    const materialIdSet = new Set<string>();
+    // Every submesh's link, not just slot 0 — a merged model's second material would otherwise read as
+    // unused by the explorer and the publisher.
+    const collectMats = (n: Node) => { for (const id of getMaterialIdsOf(n)) if (id) materialIdSet.add(id); n.children.forEach(collectMats); };
+    collectMats(baseRoot);
 
-      const prev = modelsRef.current.find(m => m.id === tab.modelId);
-      let asset: ModelAsset;
-      try {
-        asset = await buildModelAsset(
-          baseRoot, [...materialIdSet], prev?.thumbnail ?? '', tab.modelId,
-          // `prev` carries what a live subtree cannot express — above all `rigId`, the skeleton that owns
-          // the clips `AnimatedModel.serialize` filters out.
-          lodDefs, session.cullDistance, prev,
-        );
-      } finally {
-        // Put any wrapped nodes back where the user had them. The wrapper existed only to give
-        // serialize() a single root; the live scene must look exactly as it did, saved or not.
-        // withoutDirty: reparenting emits SCENE_CHANGED, which would re-dirty the tab we just saved.
-        if (restore.length) withoutDirty(() => { for (const r of restore) r.parent.addChild(r.node); });
-      }
-      asset.name = tab.title; // the tab title is the asset name (renames edit the title)
-      // A generated level's root ALWAYS sits where the model's root does: the levels were built from it,
-      // and moving the model after generating must move them too. (A hand-picked level is another asset,
-      // placed by its own root, and is left alone.)
-      if (asset.lods?.length) {
-        const { position, rotation, scale } = asset.nodeJson ?? {};
-        asset.lods = asset.lods.map(l => (l.generated && l.nodeJson)
-          ? { ...l, nodeJson: { ...l.nodeJson, position, rotation, scale } }
-          : l);
-      }
+    const prev = modelsRef.current.find(m => m.id === tab.modelId);
+    let asset: ModelAsset;
+    try {
+      asset = await buildModelAsset(
+        baseRoot, [...materialIdSet], prev?.thumbnail ?? '', tab.modelId,
+        // `prev` carries what a live subtree cannot express — above all `rigId`, the skeleton that owns
+        // the clips `AnimatedModel.serialize` filters out.
+        lodDefs, session.cullDistance, prev,
+      );
+    } finally {
+      // Put any wrapped nodes back where the user had them. The wrapper existed only to give
+      // serialize() a single root; the live scene must look exactly as it did, saved or not.
+      // withoutDirty: reparenting emits SCENE_CHANGED, which would re-dirty the tab we just saved.
+      if (restore.length) withoutDirty(() => { for (const r of restore) r.parent.addChild(r.node); });
+    }
+    asset.name = tab.title; // the tab title is the asset name (renames edit the title)
+    // A generated level's root ALWAYS sits where the model's root does: the levels were built from it,
+    // and moving the model after generating must move them too. (A hand-picked level is another asset,
+    // placed by its own root, and is left alone.)
+    if (asset.lods?.length) {
+      const { position, rotation, scale } = asset.nodeJson ?? {};
+      asset.lods = asset.lods.map(l => (l.generated && l.nodeJson)
+        ? { ...l, nodeJson: { ...l.nodeJson, position, rotation, scale } }
+        : l);
+    }
+    return asset;
+  };
+
+  // Save a mesh tab back to the library and propagate to placed instances.
+  const saveModelTab = async (tabId: string) => {
+    const engine = instanceRef.current;
+    const tab = tabsRef.current.find(t => t.id === tabId);
+    if (!engine || !tab || tab.kind !== 'model' || !tab.modelId) return;
+    if (!tabRuntimeRef.current.get(tab.id) || !modelSessionsRef.current[tab.id]) return;
+    try {
+      const asset = await buildModelTabAsset(tab);
+      if (!asset) return;
 
       // Refuse to persist a mesh with nothing in it: an empty asset renders as nothing and overwrites what
       // was saved before, so a save that produced one has read the wrong subtree. Returning leaves the
@@ -7486,55 +7670,67 @@ export function EngineProvider(props: { children: React.ReactNode }) {
    * keys are the open project's, read between awaits, so a project switch waits for it (projectLifecycle).
    */
   const saveCurrentScene = (): Promise<boolean> => trackProjectWrite(saveCurrentSceneNow());
+
+  /**
+   * The open scene as its stored blob holds it, written nowhere: what Save writes, and what crash recovery keeps a
+   * copy of (features/recovery). `compact`: placed copies stored as links to their templates (Save). A recovery
+   * copy skips that work and keeps them whole, which reads back the same.
+   */
+  const serializeOpenScene = async (compact: boolean) => {
+    const gameData = await buildGameData({
+      scene: editorSceneRef.current,
+      scripts: scriptsRef.current,
+      scriptAssets: scriptAssetsRef.current,
+      settings: instanceRef.current?.renderer.getRenderSettings(),
+      // Texture payloads live in the texture store; scene blobs never embed them.
+      useCache: true,
+    });
+    // Each placed copy stored as its link: its template and what it changes (templateInstances.ts). A copy whose
+    // link would not give it back exactly stays whole, as copies were stored before.
+    if (compact) try {
+      const bases = copyBasesRef.current ??= new CopyBases({ libs: currentLibs(), scriptAssets: scriptAssetsRef.current });
+      bases.update({ libs: currentLibs(), scriptAssets: scriptAssetsRef.current });
+      const stored = await compactSceneJson(gameData.scene, bases.baseFor);
+      const whole = stored.inline.filter(c => c.reason !== 'not-smaller');
+      if (whole.length) Logger.warn(`Saved ${whole.length} placed cop${whole.length === 1 ? 'y' : 'ies'} whole, not as a link to its template: ${whole.slice(0, 5).map(c => `"${c.name}"`).join(', ')}${whole.length > 5 ? '…' : ''}`, 'Studio');
+    } catch (e: any) {
+      Logger.warn(`Saved the placed copies whole: ${e?.message || e}`, 'Studio');
+    }
+    const scene = editorSceneRef.current;
+    // TWO material sets, and they must not be merged.
+    //
+    // `matSetWide` folds in every library model's materials, placed or not. That is what the SAVE-TIME
+    // HASHES want: a closed scene must be able to tell that a material changed while it was closed, and
+    // it reaches that material only through a model it places.
+    //
+    // `refs` is the scene's OWN reference list — only what its nodes literally name. Using the wide set
+    // there is what made every scene edge directly to almost every asset in the project.
+    const matSetWide = collectReferencedMaterialIds(scene, models);
+    const modelSet = collectReferencedModelIds(scene);
+    const tplSet = collectReferencedTemplateIds(scene);
+    const tmSet = collectReferencedTerrainMaterialIds(scene);
+    const scriptSet = collectReferencedScriptIds(scene);
+    const tilesetSet = collectReferencedTilesetIds(scene);
+    const refs: SceneRefs = buildSceneRefs(
+      scene, instanceRef.current?.renderer.getRenderSettings(), soundSamples, models, rigs,
+    );
+    // Per-asset content hashes let a *closed* scene tell, when reopened, which referenced assets
+    // changed while it was closed — so unchanged models/templates aren't needlessly re-instantiated.
+    const assetHashes = buildAssetHashes(
+      { materialIds: matSetWide, modelIds: modelSet, templateIds: tplSet, terrainMaterialIds: tmSet, scriptIds: scriptSet, tilesetIds: tilesetSet },
+      currentLibs(),
+    );
+    return { gameData, refs, assetHashes };
+  };
+
   const saveCurrentSceneNow = async (): Promise<boolean> => {
     const sceneId = openSceneIdRef.current;
     if (!sceneId) return false;
     try {
-      const gameData = await buildGameData({
-        scene: editorSceneRef.current,
-        scripts: scriptsRef.current,
-        scriptAssets: scriptAssetsRef.current,
-        settings: instanceRef.current?.renderer.getRenderSettings(),
-        // Texture payloads live in the texture store; scene blobs never embed them.
-        useCache: true,
-      });
-      // Each placed copy stored as its link: its template and what it changes (templateInstances.ts). A copy whose
-      // link would not give it back exactly stays whole, as copies were stored before.
-      try {
-        const bases = copyBasesRef.current ??= new CopyBases({ libs: currentLibs(), scriptAssets: scriptAssetsRef.current });
-        bases.update({ libs: currentLibs(), scriptAssets: scriptAssetsRef.current });
-        const stored = await compactSceneJson(gameData.scene, bases.baseFor);
-        const whole = stored.inline.filter(c => c.reason !== 'not-smaller');
-        if (whole.length) Logger.warn(`Saved ${whole.length} placed cop${whole.length === 1 ? 'y' : 'ies'} whole, not as a link to its template: ${whole.slice(0, 5).map(c => `"${c.name}"`).join(', ')}${whole.length > 5 ? '…' : ''}`, 'Studio');
-      } catch (e: any) {
-        Logger.warn(`Saved the placed copies whole: ${e?.message || e}`, 'Studio');
-      }
+      const { gameData, refs, assetHashes } = await serializeOpenScene(true);
       const now = Date.now();
-      const scene = editorSceneRef.current;
-      // TWO material sets, and they must not be merged.
-      //
-      // `matSetWide` folds in every library model's materials, placed or not. That is what the SAVE-TIME
-      // HASHES want: a closed scene must be able to tell that a material changed while it was closed, and
-      // it reaches that material only through a model it places.
-      //
-      // `refs` is the scene's OWN reference list — only what its nodes literally name. Using the wide set
-      // there is what made every scene edge directly to almost every asset in the project.
-      const matSetWide = collectReferencedMaterialIds(scene, models);
-      const modelSet = collectReferencedModelIds(scene);
-      const tplSet = collectReferencedTemplateIds(scene);
-      const tmSet = collectReferencedTerrainMaterialIds(scene);
-      const scriptSet = collectReferencedScriptIds(scene);
-      const tilesetSet = collectReferencedTilesetIds(scene);
-      const refs: SceneRefs = buildSceneRefs(
-        scene, instanceRef.current?.renderer.getRenderSettings(), soundSamples, models, rigs,
-      );
-      // Per-asset content hashes let a *closed* scene tell, when reopened, which referenced assets
-      // changed while it was closed — so unchanged models/templates aren't needlessly re-instantiated.
-      const assetHashes = buildAssetHashes(
-        { materialIds: matSetWide, modelIds: modelSet, templateIds: tplSet, terrainMaterialIds: tmSet, scriptIds: scriptSet, tilesetIds: tilesetSet },
-        currentLibs(),
-      );
       await saveSceneData(sceneId, { ...gameData, assetHashes, assetHashVersion: ASSET_HASH_VERSION, savedAt: now });
+      sceneBaseStampRef.current = now;
       // The AUTHORED dimension, never the view: saving while merely LOOKING at a 3D scene through the
       // orthographic camera must not rewrite it as 2D and make a publish discard its landscape.
       const authored = dimensionOfScene(sceneId);
@@ -7766,6 +7962,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
       // was never written (e.g. a fresh "Main" before its first save) opens empty.
       load.step('read').start();
       const data = (await loadSceneData(sceneId)) ?? { ...(await buildEmptySceneData(dimensionOfScene(sceneId))), savedAt: Date.now() };
+      sceneBaseStampRef.current = data.savedAt ?? null;
       // The copies it keeps as links, rebuilt from the current templates before anything reads it.
       const rebuiltCopies = expandStoredScene(data, { templates: templatesRef.current, materials: materialsRef.current });
       load.step('read').done();
@@ -7914,28 +8111,48 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     // parse the last-open scene's blob. A fresh install gets a meta with one empty "Main" scene — the
     // "a project always has ≥1 scene" invariant. The legacy import is gated per PROJECT.
     const sceneStep = boot.step('scene').start();
+    // Unsaved work a crash or a reload took away (features/recovery). The scene's copy replaces its stored blob
+    // below, so the links, the programs and the parse all see the recovered scene; the tabs' copies wait for the
+    // boot restore (the effect that rebuilds the tabs).
+    const recovery = await loadRecovery();
+    recoveredTabsRef.current = recovery.tabs;
+    const recoveredSceneId = recovery.scene ? sceneIdOfDocKey(recovery.scene.docKey) : null;
     let meta = await loadProjectMeta();
     if (!meta && activeProjectAllowsLegacyImport()) meta = await migrateLegacyProject();
     if (!meta) {
+      if (recovery.scene) forgetRecoveryRecord(recovery.scene.docKey);
       meta = createFreshProjectMeta();
       try { await saveProjectMeta(meta); } catch (e) { console.warn('Failed to persist fresh project meta:', e); }
       // Bracketed: the default light is part of the starting document, not an undo step.
       withoutDirty(() => createEmptyScene(editorSceneRef.current));
       pendingPrefsRef.current = null;
     } else {
-      // Prefer the last-open scene; fall back to main, then to any scene that still has a blob.
-      let targetId = meta.openSceneId;
+      // Prefer the last-open scene (the one a recovery copy was taken of, when it has one); fall back to main, then
+      // to any scene that still has a blob.
+      let targetId = recoveredSceneId && meta.scenes.some(s => s.id === recoveredSceneId) ? recoveredSceneId : meta.openSceneId;
       let data = await loadSceneData(targetId);
-      if (!data && targetId !== meta.mainSceneId) {
+      // A recovered scene never saved has no blob, and needs none: its copy is the scene.
+      const recovering = !!recovery.scene && recoveredSceneId === targetId;
+      if (!data && !recovering && targetId !== meta.mainSceneId) {
         targetId = meta.mainSceneId;
         data = await loadSceneData(targetId);
       }
-      if (!data) {
+      if (!data && !recovering) {
         for (const s of meta.scenes) {
           if (s.id === targetId) continue;
           const candidate = await loadSceneData(s.id);
           if (candidate) { targetId = s.id; data = candidate; break; }
         }
+      }
+      sceneBaseStampRef.current = data?.savedAt ?? null;
+      if (recovery.scene && recoveredSceneId === targetId) {
+        // Restored over the stored scene, and marked unsaved once the tabs are back. A stored scene saved since the
+        // copy's editing began (another window, a folder changed on disk) is a conflict the notice names.
+        recoveredSceneRef.current = { record: recovery.scene, conflict: (data?.savedAt ?? null) !== recovery.scene.baseStamp };
+        sceneBaseStampRef.current = recovery.scene.baseStamp;
+        data = recovery.scene.payload as NonNullable<typeof data>;
+      } else if (recovery.scene) {
+        forgetRecoveryRecord(recovery.scene.docKey); // its scene is gone
       }
       // The copies it keeps as links, rebuilt before anything reads it, from the libraries as stored (they are
       // still loading): the programs below must include what the copies draw.
@@ -9055,6 +9272,69 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     if (back.tabId !== SCENE_TAB_ID && tabsRef.current.some(t => t.id === back.tabId)) setActiveTab(back.tabId);
   }, [isPlayMode]);
 
+  /**
+   * A tab's working copy, for its crash-recovery copy (features/recovery): what reopening the tab after a crash
+   * builds it from (hydrateTab, the providers' drafts). Null when there is nothing to copy now: a tab not built yet
+   * (its stored copy stands), or one that cannot come back (a node's animator). Synchronous for a script: the
+   * journal's last chance runs as the page goes.
+   */
+  const captureForRecovery = (tab: EditorTab): unknown => {
+    const neverSaved = NEW_TAB_RECOVERABLE.has(tab.kind) && !assetIdOfTab(tab);
+    if (tab.kind !== 'scene' && !isRestorableTab(tab) && !neverSaved) return null;
+    if (pendingHydrationRef.current.has(tab.id)) return null;
+    switch (tab.kind) {
+      case 'scene':
+        if (!openSceneIdRef.current) return null;
+        return serializeOpenScene(false).then(({ gameData, assetHashes }) => (
+          { ...gameData, assetHashes, assetHashVersion: ASSET_HASH_VERSION, savedAt: sceneBaseStampRef.current ?? Date.now() }));
+      case 'template': {
+        const runtime = tabRuntimeRef.current.get(tab.id);
+        const root = runtime?.scene.getNodeById(runtime.rootId);
+        if (!runtime || !root) return null;
+        return buildTemplateFromNode(root, engineMaps(), scriptAssetsRef.current).then((template): RecoveredTemplate => ({
+          template: tab.templateId ? { ...template, id: tab.templateId } : template,
+          baseAtOpen: runtime.baseAtOpen,
+        }));
+      }
+      case 'model':
+        return buildModelTabAsset(tab, true).then((asset): RecoveredModel | null => (asset ? { asset } : null));
+      case 'material': {
+        const runtime = tabRuntimeRef.current.get(tab.id);
+        const sphere = runtime?.scene.getNodeById(runtime.rootId) as ModelNode | null | undefined;
+        if (!runtime || !sphere?.model) return null;
+        const material = sphere.model.material;
+        const record = tab.materialId ? materialsRef.current.find(m => m.id === tab.materialId) : undefined;
+        const graphLayout = shaderGraphLayoutOf(material);
+        const extras = { lockedKeys: [...(runtime.lockedKeys ?? [])], ...(graphLayout ? { shaderGraph: graphLayout } : {}) };
+        // An instance stays one (its save measures against its parent); anything else is built as Save builds it.
+        const asset: MaterialAsset = isMaterialInstance(record)
+          ? { ...record, name: tab.title, material: material.serialize() }
+          : { ...buildMaterialAsset(material, tab.title, '', tab.materialId ?? undefined), ...extras };
+        const recovered: RecoveredMaterial = { asset, parentMaterialAtOpen: runtime.parentMaterialAtOpen };
+        return recovered;
+      }
+      case 'terrainMaterial': {
+        const runtime = tabRuntimeRef.current.get(tab.id);
+        if (!runtime?.tm) return null;
+        const recovered: RecoveredTerrainMaterial = { asset: buildTerrainMaterialAsset(runtime.tm, tab.title, '', tab.terrainMaterialId ?? undefined) };
+        return recovered;
+      }
+      case 'script':
+        return tab.scriptId ? scriptTabSourceRef.current.get(tab.scriptId) ?? null : null;
+      // Its session edits the library's record in place (AiEditorContext): that record IS the working copy.
+      case 'aiBrain':
+        return aiBrainsRef.current.find(b => b.id === tab.aiBrainId) ?? null;
+      // A clip tab writes its edits as they are made: nothing is ever unsaved.
+      case 'animation':
+        return null;
+      default: {
+        const key = draftKeyOfTab(tab);
+        return key ? getDraft(key) ?? null : null;
+      }
+    }
+  };
+  captureForRecoveryRef.current = captureForRecovery;
+
   // Block a close or a reload while a save is in flight OR any tab has unsaved edits — dirty state is
   // only ever cleared by an explicit Save, so a reload would otherwise silently drop the work.
   //
@@ -9120,12 +9400,22 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     const shell = getShellBridge();
     if (!shell) return;
     return shell.onConfirmUnload(async (action) => {
+      // Alive and answering: the shell waits for the answer however long the question is up.
+      const hold = window.setInterval(() => shell.holdUnload?.(), 2000);
       try {
-        shell.respondToUnload(await confirmDiscard(action === 'close' ? 'Closing' : 'Reloading'));
+        // A reload keeps the unsaved work (features/recovery): it comes back with the page, so there is nothing to
+        // ask. When it cannot be kept (recovery off), the question is asked as before.
+        if (action === 'reload' && await flushRecovery()) { shell.respondToUnload(true); return; }
+        const discard = await confirmDiscard(action === 'close' ? 'Closing' : 'Reloading');
+        // Thrown away on purpose: the copies go too, or the next launch would bring the work back.
+        if (discard) await discardRecovery();
+        shell.respondToUnload(discard);
       } catch {
         // Never leave the shell on its watchdog: an unanswered request holds the window for five
         // seconds and then does the thing anyway, which is the one outcome nobody asked for.
         shell.respondToUnload(false);
+      } finally {
+        window.clearInterval(hold);
       }
     });
   }, []);

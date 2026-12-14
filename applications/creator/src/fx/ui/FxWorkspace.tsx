@@ -26,6 +26,7 @@ import { GizmoModeControls } from '@cleo/app-kit/gizmo/GizmoModeControls';
 import { FxStage } from './fxStage';
 import { FxStageSections, ScenePanel } from './ScenePanel';
 import { BakePanel } from './BakePanel';
+import { reloadKeepingWork } from '../../core/pendingMirror';
 
 // FX Creator: fire and smoke simulated on a voxel grid, shown live in the 3D viewport as an engine
 // FluidVolumeNode -- every parameter change reaches the next simulation step, so there is nothing to
@@ -136,7 +137,7 @@ export function FxWorkspace() {
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(paramsRef.current)); } catch { /* quota */ }
     saveScene(stageRef.current);
     writeBackendPreference('webgpu');
-    location.reload();
+    reloadKeepingWork();
   };
 
   const live = useRef<LiveFx | LiveLiquid | null>(null);

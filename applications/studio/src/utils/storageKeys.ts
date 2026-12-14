@@ -153,3 +153,16 @@ export function folderStateKey(projectId?: string): string {
 export function folderPendingKey(projectId?: string): string {
   return scoped('cleo_folder_pending', projectId);
 }
+
+/**
+ * `p:<project>:cleo_recovery:` — the recovery copies of open documents with unsaved edits, one key each
+ * (features/recovery). Deliberately not in MIGRATABLE_KEYS: a duplicate, an export or a bundle never carries
+ * someone's unsaved work. Deleting the project sweeps them with the rest of its prefix.
+ */
+export function recoveryPrefix(projectId?: string): string {
+  return scoped('cleo_recovery:', projectId);
+}
+
+export function recoveryKey(docKey: string, projectId?: string): string {
+  return recoveryPrefix(projectId) + docKey;
+}

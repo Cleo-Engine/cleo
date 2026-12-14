@@ -22,7 +22,7 @@ import { filterParams } from '../graph/nodes/erosionNodes';
 import { editedNode } from '../graph/realtime';
 import { newId } from '../ids';
 import { blankMask, decodeMask, encodeMask, paintFileName, paintHash, parsePaintFileName, type PaintMaskMeta, type PaintPixels } from '../paint';
-import { loadScratchMasks, pruneScratchMasks, saveScratchMask } from '../paintStore';
+import { dropPendingMask, loadPendingMask, loadScratchMasks, maskSource, pruneScratchMasks, savePendingMask, saveScratchMask } from '../paintStore';
 import { pipeErosionGpu } from '../pipeErosionGpu';
 import { WORLD_PRESETS } from '../presets';
 import { stockBiomeOf } from '../surfaces/presets';
@@ -273,6 +273,21 @@ export function WorldWorkspace() {
         const { pixels } = await decodeMask(new Uint8Array(await f.blob.arrayBuffer()), parsed.signed);
         paint.current[parsed.id] = pixels;
       }
+      // A stroke the crash or the reload took away before its mask was kept: the document (recovered) names the
+      // pixels by hash, and the pending copy (paintStore.ts) has them. Kept with the asset at the next keep.
+      let pendingUsed = false;
+      for (const m of docRef.current.paint) {
+        const held = paint.current[m.id];
+        const keptHash = held ? paintHash(held, m.signed) : null;
+        if (keptHash === m.hash) { void dropPendingMask(m.id); continue; }
+        const pending = await loadPendingMask(m.id);
+        const pendingHash = pending?.length === m.resolution ** 2 ? paintHash(pending, m.signed) : null;
+        if (pending && maskSource(m.hash, keptHash, pendingHash) === 'pending') {
+          paint.current[m.id] = pending;
+          pendingUsed = true;
+        }
+      }
+      if (pendingUsed) keptPaint.current = { id, key: '' };
       syncHashes();
       setPaintVersion(v => v + 1);
       if (seq === restoreSeq.current) setRestoredFor(id);
@@ -410,6 +425,7 @@ export function WorldWorkspace() {
     setHistoryTick(x => x + 1);
     setDoc({ ...d, paint: d.paint.map(m => (m.id === meta.id ? { ...m, hash } : m)) });
     if (!asset.active) void saveScratchMask(meta.id, pixels);
+    else void savePendingMask(meta.id, pixels);
   }, [selectedNode, brush, setDoc, asset.active]);
 
   const paintTools: PaintTools = {
@@ -429,6 +445,7 @@ export function WorldWorkspace() {
       }, 'New mask');
       setPaintActive(true);
       if (!asset.active) void saveScratchMask(id, pixels);
+      else void savePendingMask(id, pixels);
     },
     fill: (maskId, value) => {
       const d = docRef.current;
@@ -442,6 +459,7 @@ export function WorldWorkspace() {
       setHistoryTick(x => x + 1);
       setDoc({ ...d, paint: d.paint.map(m => (m.id === maskId ? { ...m, hash: paintHash(pixels, m.signed) } : m)) });
       if (!asset.active) void saveScratchMask(maskId, pixels);
+      else void savePendingMask(maskId, pixels);
     },
   };
   // The Scratch document's store keeps only its current masks.
@@ -459,7 +477,7 @@ export function WorldWorkspace() {
     setDoc(r.doc);
     if (r.mask) {
       setPaintVersion(v => v + 1);
-      if (!asset.active && paint.current[r.mask]) void saveScratchMask(r.mask, paint.current[r.mask]);
+      if (paint.current[r.mask]) void (asset.active ? savePendingMask : saveScratchMask)(r.mask, paint.current[r.mask]);
     }
   };
   const undo = {

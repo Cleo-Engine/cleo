@@ -30,6 +30,7 @@
       "devHostProcess.js",
       "agentCompanion.js",
       "windowControls.js",
+      "crashRecovery.js",
       "playDebugger.js",
       "debugPort.js",
       "desktopUpdater.js",

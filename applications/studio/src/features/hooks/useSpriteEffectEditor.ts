@@ -1,6 +1,7 @@
 import EventEmitter from '@cleo/app-kit/utils/eventEmitter';
 import { Logger, Scene, ModelNode, Model, Geometry, Material, SpriteEffectNode, CleoEngine, markEditorOwned, spriteEffectSystem } from 'cleo';
 import { cryptoRandomId } from '../../utils/ids';
+import { draftKey, getDraft } from '../recovery/sessionDrafts';
 import { buildParticleSystemAsset, type ParticleSystemAsset } from '../../utils/particleSystems';
 import {
   SPRITE_EFFECT_PREVIEW_NODE_NAME, buildSpriteEffectAsset, reembedSpriteEffects, toRuntimeEffect, type SpriteEffectAsset,
@@ -87,7 +88,9 @@ export function useSpriteEffectEditor(deps: {
       if (existing) { setActiveTab(existing.id); return; }
     }
     dirtyArmedRef.current = false;
-    const { scene, node } = buildPreviewScene(asset);
+    // The preview plays the tab's unsaved working copy when it has one (brought back after a crash).
+    const draft = getDraft<{ effect: SpriteEffectAsset['effect'] }>(draftKey('spriteEffect', asset.id));
+    const { scene, node } = buildPreviewScene(draft ? { ...asset, effect: draft.effect } : asset);
     scene.start();
     if (!node.isPlaying) node.play();
     const tabId = adoptTabId ?? cryptoRandomId();

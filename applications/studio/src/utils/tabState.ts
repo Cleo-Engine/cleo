@@ -59,6 +59,11 @@ const ID_FIELD: Partial<Record<TabKind, keyof EditorTab>> = {
   spriteEffect: 'spriteEffectId',
 };
 
+/** The `EditorTab` field naming the asset a restorable kind edits (`materialId`, `modelId`...), if it has one. */
+export function assetIdFieldOf(kind: TabKind): keyof EditorTab | undefined {
+  return ID_FIELD[kind];
+}
+
 /**
  * A state-machine tab opened on a controller ASSET rather than on a node. Unlike the node kind it has no
  * write-back target to capture — Apply writes the controller — so it restores like any asset tab.

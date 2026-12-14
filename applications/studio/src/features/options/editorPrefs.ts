@@ -85,6 +85,11 @@ export interface EditorPrefs {
    * project's, `pseudo` to test a layout against longer text, or empty for the default.
    */
   uiLocale: string;
+  /**
+   * Options ▸ Studio ▸ General ▸ Recover unsaved work: open documents with unsaved edits are copied as they are
+   * edited, so a crash or a reload brings them back (features/recovery). On by default.
+   */
+  recoverUnsavedWork: boolean;
 }
 
 export const DEFAULT_EDITOR_PREFS: EditorPrefs = {
@@ -113,6 +118,7 @@ export const DEFAULT_EDITOR_PREFS: EditorPrefs = {
   uiFrame: 'viewport',
   uiSafeArea: true,
   uiLocale: '',
+  recoverUnsavedWork: true,
 };
 
 const KEY = 'cleo_studio_prefs_v1';
@@ -165,6 +171,7 @@ export function parseEditorPrefs(raw: unknown): EditorPrefs {
     uiFrame: typeof o.uiFrame === 'string' && /^[A-Za-z0-9]{1,32}$/.test(o.uiFrame) ? o.uiFrame : d.uiFrame,
     uiSafeArea: o.uiSafeArea !== false,
     uiLocale: typeof o.uiLocale === 'string' && /^[A-Za-z0-9_-]{0,35}$/.test(o.uiLocale) ? o.uiLocale : d.uiLocale,
+    recoverUnsavedWork: o.recoverUnsavedWork !== false,
   };
 }
 

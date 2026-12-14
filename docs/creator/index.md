@@ -125,6 +125,13 @@ does reaches another.
 A new project is a **draft**: kept here, reopened as it was after a reload, but not in the Editor and not in
 the Assets tab. **File ▸ Save as Asset…** names it and shares it.
 
+**Recovering unsaved work** — every edit is also written down as you make it, before it is saved to the
+library. If the Creator closes without warning (a crash, a reload, a closed window), the project opens again
+with that edit, and a notice says so; **Discard** puts it back as the library had it. A world's painted strokes
+come back too. Undo starts over, and a bake that was running has to be started again. Switching the graphics
+backend reloads the Creator the same way, without the notice. In the desktop app a crashed Creator window loads
+again by itself.
+
 ## Saved assets
 
 A saved asset is shared with the Editor: it appears in each **linked** project

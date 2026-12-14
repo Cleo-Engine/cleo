@@ -17,6 +17,7 @@ const devHostProcess = require('./devHostProcess');
 const agentCompanion = require('./agentCompanion');
 const debugPort = require('./debugPort');
 const windowControls = require('./windowControls');
+const crashRecovery = require('./crashRecovery');
 const desktopUpdater = require('./desktopUpdater');
 const dataLocation = require('./dataLocation');
 const { createDialogFolders } = require('./dialogFolders');
@@ -189,6 +190,19 @@ function proceedWithUnload(win, id, action) {
   else win.webContents.reload();
 }
 
+// The renderer is alive and still answering (its dialog is up, or it is keeping the unsaved work for a reload):
+// the watchdog starts over. Only a renderer that stops saying so is taken for hung.
+ipcMain.on('shell:unload-hold', (event) => {
+  const id = event.sender.id;
+  const pending = awaitingAnswer.get(id);
+  if (!pending) return;
+  clearTimeout(pending.timer);
+  pending.timer = setTimeout(() => {
+    awaitingAnswer.delete(id);
+    proceedWithUnload(BrowserWindow.fromWebContents(event.sender), id, pending.action);
+  }, UNLOAD_ANSWER_TIMEOUT_MS);
+});
+
 ipcMain.on('shell:unload-response', (event, allow) => {
   const id = event.sender.id;
   const pending = awaitingAnswer.get(id);
@@ -269,10 +283,14 @@ function openCreatorWindows(win) {
     return { action: 'deny' };
   });
   // The Creator window can open Studio's links too.
-  win.webContents.on('did-create-window', (child) => {
+  win.webContents.on('did-create-window', (child, details) => {
     child.setMenuBarVisibility(false);
     windowControls.track(child);
     openCreatorWindows(child);
+    // A crashed Creator page loads again and brings its unsaved work back, as Studio's does.
+    let creator = false;
+    try { creator = new URL(details && details.url).pathname.startsWith('/creator'); } catch { /* not a URL */ }
+    crashRecovery.watch(child, creator ? 'Cleo Creator' : 'Cleo Studio');
   });
 }
 
@@ -347,6 +365,9 @@ function createWindow() {
     if (details && details.isMainFrame && !details.isSameDocument) play.closeOwnedBy(rendererId);
   });
   win.webContents.on('render-process-gone', () => play.closeOwnedBy(rendererId));
+  // ...and the page loads again, its unsaved work recovered. Not while a close or reload is waiting for an
+  // answer the crashed page will never give: the watchdog above carries that one out.
+  crashRecovery.watch(win, 'Cleo Studio', () => !awaitingAnswer.has(rendererId));
 
   // Dev: Studio's Vite dev server. Prod: the built editor bundle over app://.
   // `desktop:dev` starts Vite and Electron side by side, so on a cold start the window can open before the

@@ -12,6 +12,7 @@ import { putAudio } from '../../utils/audioStore'
 import { extractPeaks } from './waveform'
 import { forgetSamplePeaks } from './samplePeaks'
 import type { Peaks } from './waveform'
+import { adoptDraft, useSessionDraft } from '../recovery/useSessionDraft'
 
 // The sound editing session: one working copy of the open sample, shared by the timeline in the viewport slot and
 // the settings in Properties. The direct twin of TextureProvider.
@@ -106,8 +107,14 @@ export function SoundProvider({ children }: { children: React.ReactNode }) {
     const found = soundSamples.find(s => s.id === editingSoundId)
     if (!found) return
     loadedIdRef.current = editingSoundId
-    setAsset(structuredClone(found))
+    // Its unsaved working copy when it has one (left by a tab switch, or brought back after a crash), which the
+    // live sample follows as well: after a crash it still plays as saved.
+    let fresh = false
+    const adopted = adoptDraft('soundSample', editingSoundId, () => { fresh = true; return structuredClone(found) })
+    if (!fresh) previewSoundSettings(adopted)
+    setAsset(adopted)
   }, [editingSoundId, soundSamples])
+  useSessionDraft('soundSample', asset?.id, asset)
 
   const tabId = activeTab.kind === 'soundSample' ? activeTab.id : null
 

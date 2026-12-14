@@ -5,6 +5,10 @@ import { useDocument } from '../DocumentContext'
 import { useHistory } from '../HistoryContext'
 import { SPRITE_EFFECT_PREVIEW_NODE_NAME, type SpriteEffectAsset } from '../../utils/spriteEffects'
 import { renderParticleSystemThumbnail } from '../../utils/particleThumbnails'
+import { adoptDraft, useSessionDraft } from '../recovery/useSessionDraft'
+
+/** A sprite effect tab's unsaved working copy (sessionDrafts.ts). */
+export type SpriteEffectDraft = { effect: SpriteEffectDef; name: string }
 
 // The sprite effect authoring session: the working copy of the `.spritefx` open in the active tab. Shaped like the
 // particle editor's: an immutable working copy, every edit an undo step pushed into the tab's preview node at once,
@@ -39,6 +43,8 @@ export function SpriteEffectEditorProvider({ children }: { children: React.React
   const [effect, setEffect] = useState<SpriteEffectDef | null>(null)
   const [name, setName] = useState('')
   const loadedIdRef = useRef<string | null>(null)
+  /** The asset the working copy below is of, set in the same commit as it (the draft is filed under it). */
+  const [loadedId, setLoadedId] = useState<string | null>(null)
   const effectRef = useRef<SpriteEffectDef | null>(null)
   effectRef.current = effect
 
@@ -54,14 +60,20 @@ export function SpriteEffectEditorProvider({ children }: { children: React.React
   }, [instance])
 
   useEffect(() => {
-    if (!asset) { loadedIdRef.current = null; effectRef.current = null; setEffect(null); return }
+    if (!asset) { loadedIdRef.current = null; effectRef.current = null; setEffect(null); setLoadedId(null); return }
     if (loadedIdRef.current === asset.id) return
     loadedIdRef.current = asset.id
-    const copy: SpriteEffectDef = JSON.parse(JSON.stringify(asset.effect))
+    // Its unsaved working copy when it has one (left by a tab switch, or brought back after a crash).
+    const adopted = adoptDraft<SpriteEffectDraft>('spriteEffect', asset.id,
+      () => ({ effect: JSON.parse(JSON.stringify(asset.effect)), name: asset.name }))
+    const copy = adopted.effect
     effectRef.current = copy
     setEffect(copy)
-    setName(asset.name)
+    setName(adopted.name)
+    setLoadedId(asset.id)
   }, [asset])
+
+  useSessionDraft('spriteEffect', loadedId, useMemo<SpriteEffectDraft | null>(() => (effect ? { effect, name } : null), [effect, name]))
 
   const restore = useCallback((next: SpriteEffectDef, label: string) => {
     effectRef.current = next

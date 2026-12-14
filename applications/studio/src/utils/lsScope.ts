@@ -17,6 +17,8 @@ export const LS_KEYS = {
   scriptBreakpoints: 'cleo_script_breakpoints_v1',
   /** The Studio camera's nine bookmarked views per scene or template (features/viewport/cameraBookmarks.ts). */
   cameraBookmarks: 'cleo_camera_bookmarks_v1',
+  /** Script buffers written as the page went, not yet in the recovery copies (features/recovery/recoveryJournal.ts). */
+  recoveryLastChance: 'cleo_recovery_last_chance_v1',
 } as const;
 
 /** The names above, for the migration that moves an existing install's keys under its Default Project. */

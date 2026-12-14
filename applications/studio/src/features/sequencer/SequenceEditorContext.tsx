@@ -13,6 +13,7 @@ import type { SequenceAsset } from '../../utils/sequenceAssets'
 import { useSequencePreview, type SequencePreview } from './useSequencePreview'
 import { onSequencePreviewsResumed, registerSequencePreview, sequencePreviewsSuspended, setSequenceKeying } from './previewRegistry'
 import { registerSequenceWorkingCopies } from './workingCopies'
+import { draftKey, getDraft as getSessionDraft, setDraft as setSessionDraft } from '../recovery/sessionDrafts'
 import { conflictingTrack, keyProperties, type KeyChange } from './autoKey'
 
 // Sequencer mode: a `.sequence` asset edited in its own tab, over the OPEN scene.
@@ -98,7 +99,7 @@ const isFieldFocused = () => {
 export function SequenceEditorProvider({ children }: { children: React.ReactNode }) {
   const {
     activeTab, tabs, editorScene, withoutDirty, isDirtySuppressed, eventEmitter, markTabDirty, clearTabDirty,
-    registerSequenceApply, saveSequence, sequences, isPlayMode, selectedNode, dirtyTabs,
+    registerSequenceApply, saveSequence, sequences, isPlayMode, selectedNode, dirtyTabs, editingSequenceId,
   } = useCleoEngine()
   const history = useHistory()
 
@@ -107,7 +108,8 @@ export function SequenceEditorProvider({ children }: { children: React.ReactNode
   const bump = useCallback(() => setVersion(v => v + 1), [])
   const [revision, setRevision] = useState(0)
 
-  const tabId = activeTab.kind === 'sequence' ? activeTab.id : null
+  // Null until the boot restore is done (`editingSequenceId` waits for it): see `doc` below.
+  const tabId = activeTab.kind === 'sequence' && editingSequenceId ? activeTab.id : null
   const tabIdRef = useRef(tabId)
   tabIdRef.current = tabId
   const tabsRef = useRef(tabs)
@@ -126,14 +128,18 @@ export function SequenceEditorProvider({ children }: { children: React.ReactNode
     if (!doc || doc.assetId !== tab.sequenceId) {
       const asset = sequencesRef.current.find(q => q.id === tab.sequenceId)
       if (!asset) return null
-      doc = { assetId: asset.id, draft: toRuntimeSequence(asset), time: 0, contextNodeId: tab.sequenceContextNodeId ?? null }
+      // The tab's unsaved working copy when crash recovery brought one back.
+      const recovered = getSessionDraft<SequenceData>(draftKey('sequence', asset.id))
+      doc = { assetId: asset.id, draft: recovered ?? toRuntimeSequence(asset), time: 0, contextNodeId: tab.sequenceContextNodeId ?? null }
       docs.current.set(tab.id, doc)
     }
     if (tab.sequenceContextNodeId && doc.contextNodeId !== tab.sequenceContextNodeId) doc.contextNodeId = tab.sequenceContextNodeId
     return doc
   }, [])
 
-  const doc = docOf(activeTab)
+  // Not before the boot restore is done (`editingSequenceId` is null until then): a recovered working copy is handed
+  // over in it, and a doc made earlier would be the library's.
+  const doc = editingSequenceId ? docOf(activeTab) : null
   const asset = doc ? sequences.find(q => q.id === doc.assetId) ?? null : null
 
   // Closed tabs drop their working copies.
@@ -232,11 +238,15 @@ export function SequenceEditorProvider({ children }: { children: React.ReactNode
 
   // ---- editing the working copy -------------------------------------------------------------------------
 
-  /** Make `data` the working copy of `id` and show it. */
-  const setDraft = useCallback((id: string, data: SequenceData) => {
+  /**
+   * Make `data` the working copy of `id` and show it. An edit (`edited`) is also kept as the tab's draft
+   * (recovery/sessionDrafts.ts), which crash recovery copies; a clean copy following its asset is not one.
+   */
+  const setDraft = useCallback((id: string, data: SequenceData, edited = true) => {
     const d = docs.current.get(id)
     if (!d) return
     d.draft = data
+    if (edited) setSessionDraft(draftKey('sequence', d.assetId), data)
     const h = hostRef.current
     if (h && hostTabRef.current === id) {
       wrap(() => { h.sequence = data })
@@ -253,7 +263,7 @@ export function SequenceEditorProvider({ children }: { children: React.ReactNode
       const a = sequences.find(q => q.id === d.assetId)
       if (!a) continue
       const next = toRuntimeSequence(a)
-      if (JSON.stringify(next) !== JSON.stringify(d.draft)) setDraft(id, next)
+      if (JSON.stringify(next) !== JSON.stringify(d.draft)) setDraft(id, next, false)
     }
   }, [sequences]) // eslint-disable-line react-hooks/exhaustive-deps
 

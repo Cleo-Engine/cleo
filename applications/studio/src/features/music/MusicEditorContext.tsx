@@ -7,6 +7,7 @@ import { useHistory } from '../HistoryContext'
 import type { MusicAsset } from '../../utils/musicAssets'
 import { ClickScheduler } from './clickScheduler'
 import { metronomeTicks } from './previewClicks'
+import { draftMap } from '../recovery/sessionDrafts'
 
 // The music tab's working copy: edited here (every change an undo step; drags coalesce), saved back into the library by
 // Ctrl+S, which re-embeds it into the Music nodes that link it. A preview player plays the working copy as it is,
@@ -108,7 +109,8 @@ export function MusicEditorProvider({ children }: { children: React.ReactNode })
   const tabsRef = useRef(tabs)
   tabsRef.current = tabs
   /** Unsaved working copies by music id, so leaving the tab and coming back does not reload the library's copy. */
-  const workingCopiesRef = useRef(new Map<string, MusicAsset>())
+  // The tabs' drafts (recovery/sessionDrafts.ts), which crash recovery copies too.
+  const workingCopiesRef = useRef(draftMap<MusicAsset>('music'))
   /** What each piece of music was when it was last read from the library or saved (contentOf), to tell an edit from none. */
   const savedRef = useRef(new Map<string, string>())
 

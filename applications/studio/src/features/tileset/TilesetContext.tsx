@@ -9,6 +9,7 @@ import type { PixelRect } from '../../utils/spriteSheets'
 import { remapIndex, sameSlicing, sliceRemap } from '../../utils/sliceRemap'
 import { importAtlasImage } from './importAtlas'
 import { atlasTileSize } from './atlasGrid'
+import { draftMap } from '../recovery/sessionDrafts'
 
 // The tileset editing session: one working copy of the open tileset asset, shared by the atlas grid in the
 // viewport slot and the inspector in the Properties panel.
@@ -126,9 +127,10 @@ export function TilesetProvider({ children }: { children: React.ReactNode }) {
   const loadedIdRef = useRef<string | null>(null)
   /**
    * Unsaved working copies by tileset id. Switching to another tileset tab and back would otherwise reload
-   * the library's copy and silently throw the edits away while the tab still showed as dirty.
+   * the library's copy and silently throw the edits away while the tab still showed as dirty. Kept as the
+   * tabs' drafts (recovery/sessionDrafts.ts), which crash recovery copies too.
    */
-  const workingCopiesRef = useRef(new Map<string, TilesetAsset>())
+  const workingCopiesRef = useRef(draftMap<TilesetAsset>('tileset'))
 
   const tabId = activeTab.kind === 'tileset' ? activeTab.id : null
   const dirtyRef = useRef(dirtyTabs)

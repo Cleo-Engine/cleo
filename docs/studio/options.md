@@ -164,7 +164,7 @@ Shortcuts lists the defaults.
 
 ### Interface
 
-How Studio's own chrome moves.
+How Studio's own chrome moves, and what it keeps of work you have not saved.
 
 **Motion**
 
@@ -175,6 +175,15 @@ Whether panels, tabs and graph lines move into place or snap there.
   tabs at the top slide when you reorder, open or close them, and graph lines fade in and out as you hover states.
   Off, everything snaps. This is Studio's own switch: it does not follow the system's reduce-motion setting
   (Windows reports "reduce" whenever its own animation effects are off).
+
+**Unsaved work**
+
+What Studio keeps of edits you have not saved yet, should it close without asking.
+
+- **Recover after a crash** — on by default. While a tab has unsaved changes, Studio keeps a copy of them as you
+  work, so a crash, a reload or a closed browser tab loses a few seconds at most: the project opens again with
+  those tabs back and marked unsaved. See [Recovering unsaved work](projects.md#recovering-unsaved-work). Off,
+  nothing is copied and the copies kept so far are deleted; only Save keeps your edits.
 
 ## Project
 

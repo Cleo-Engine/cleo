@@ -100,6 +100,26 @@ top of one.
 **Unsaved changes** — asked before closing a tab or switching scenes would drop edits. **Save** writes
 them and carries on, **Discard** drops them and carries on, **Cancel** stays where you are.
 
+### Recovering unsaved work
+
+While a tab has unsaved changes, Studio keeps a copy of them as you work: a moment after you stop editing,
+and at least every 15 seconds while you keep going. If Studio closes without asking (a crash, the browser tab
+reloaded or closed, the computer switched off), the project opens again with those tabs as they were, each
+marked `●` (unsaved), a tab you never saved (a **New Material**) included. Undo starts over.
+
+A notice says which tabs came back. **Show** lists them, with the time each copy was taken; **Discard all**
+puts them back as last saved. To keep the changes, save them as usual.
+
+- **Reload Studio** (desktop) and restarting into an update keep the unsaved changes the same way, so they do
+  not ask about them. In the desktop app a page that crashes or stops responding loads again by itself, with
+  its unsaved work; after three crashes in a minute it asks first.
+- What you throw away stays thrown away: **Discard** in a close or switch question, **Don't Save** on a tab,
+  opening another project, all delete the copies.
+- A scene saved elsewhere after its copy was taken (another window, a project folder changed on disk) still
+  comes back, and the notice says so: saving replaces that version.
+- The project selector says which projects have unsaved changes waiting.
+- Turn it off in [Options ▸ Studio ▸ Interface](options.md#interface) (**Recover after a crash**).
+
 ## Storage
 
 In the desktop app a project is a folder on disk, and the app's own storage is only a cache of it: see

@@ -23,6 +23,7 @@ import { exportBundle } from "../utils/bundleExport";
 import { applyBundleReplace, applyBundleMerge, applyBundleAsNewProject, IMPORT_WRITE_STEPS } from "../utils/bundleImport";
 import { beginLoad, useLoad, type LoadStepSpec } from "@cleo/app-kit/feedback/loadingStore";
 import { confirmDiscard, reloadDiscarding } from "./unloadGuard";
+import { flushRecovery } from "./recovery/recoveryJournal";
 import type { BundleData } from "../utils/bundle";
 import ImportBundleModal from "./dialogs/ImportBundleModal";
 import { startTask } from "@cleo/app-kit/feedback/progressStore";
@@ -532,10 +533,11 @@ export default function MenuBar() {
     : savingState === 'error' ? { icon: <AlertIcon />, text: 'Save failed', tone: 'text-danger-fg' }
     : null;
 
-  // View ▸ Reload Studio. Asked in Studio's own dialog, then reloaded with the page's guard stood down, so the
-  // question is not asked a second time by the desktop shell's unload confirm.
+  // View ▸ Reload Studio. The unsaved work is kept and comes back with the page (features/recovery), so nothing is
+  // asked; with recovery off it is asked in Studio's own dialog. Either way reloaded with the page's guard stood
+  // down, so the desktop shell's unload confirm does not ask again.
   const reloadStudio = async () => {
-    if (await confirmDiscard('Reloading Studio')) reloadDiscarding();
+    if (await flushRecovery() || await confirmDiscard('Reloading Studio')) reloadDiscarding();
   };
 
   const stopped = playState === 'stopped';
@@ -628,7 +630,7 @@ export default function MenuBar() {
         ...(desktop ? [
           { kind: 'separator' as const },
           { kind: 'item' as const, label: 'Reload Studio', icon: <ReloadIcon />,
-            title: 'Reload Studio and reopen this project. Unsaved changes are asked about first',
+            title: 'Reload Studio and reopen this project. Unsaved changes come back with it, still unsaved',
             onSelect: () => void reloadStudio() },
         ] : []),
       ],

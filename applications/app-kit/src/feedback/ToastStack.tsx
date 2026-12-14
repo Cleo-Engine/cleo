@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react'
-import { dismissToast, getSnapshot, subscribe, type ToastTone } from './toastStore'
+import { dismissToast, getSnapshot, runToastAction, subscribe, type ToastTone } from './toastStore'
 import { Button, cn, hintClass, sectionTitleClass, valueClass } from '../ui'
 
 // The transient-notice surface. Top-right: ProgressWindow owns bottom-right (z-40) and the logger's
@@ -48,6 +48,13 @@ export default function ToastStack() {
           <div className='min-w-0 flex-1'>
             {t.title && <div className={sectionTitleClass}>{t.title}</div>}
             <div className={cn(valueClass, 'whitespace-pre-line break-words')}>{t.message}</div>
+            {t.actions && (
+              <div className='flex flex-wrap justify-end gap-1.5 pt-1.5'>
+                {t.actions.map((a, i) => (
+                  <Button key={a.label} size='sm' onClick={() => runToastAction(t.id, i)}>{a.label}</Button>
+                ))}
+              </div>
+            )}
           </div>
           {t.count > 1 && <span className={cn(hintClass, 'tabular-nums')}>×{t.count}</span>}
           <Button variant='remove' size='icon' className='leading-none' title='Dismiss' onClick={() => dismissToast(t.id)}>✕</Button>

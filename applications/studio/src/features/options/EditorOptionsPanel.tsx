@@ -323,6 +323,13 @@ function InterfaceOptions() {
           Studio's own switch: it does not follow the system's reduce-motion setting.
         </Hint>
       </Section>
+      <Section title='Unsaved work'>
+        <Field label='Recover after a crash' labelClassName={OPTION_LABEL}>
+          <span className='flex flex-1'>
+            <Toggle checked={prefs.recoverUnsavedWork} onChange={v => editorPrefsStore.set({ recoverUnsavedWork: v })} />
+          </span>
+        </Field>
+      </Section>
     </OptionsPageBody>
   )
 }

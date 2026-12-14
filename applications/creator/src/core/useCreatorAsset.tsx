@@ -30,10 +30,13 @@ import { Button, cn } from '@cleo/app-kit/ui';
 import type { ExportFile } from './generator';
 import { subscribeOpen, takeOpen } from './creatorOpen';
 import { linkedCount, whereSavedAssetsGo } from '../app/settings/studioLinks';
+import { isOwnMirror, recoverablePendingMirror, recoveringQuietly, removePendingMirror, resolveMirror, writePendingMirror } from './pendingMirror';
 
 const PUBLISH_DEBOUNCE_MS = 800;
 /** How long an edit settles before its working copy is stored (`keep`). */
 const KEEP_DEBOUNCE_MS = 400;
+/** How often an edit in progress is mirrored for crash recovery (pendingMirror.ts). */
+const MIRROR_MS = 150;
 const activeKey = (kind: CreatorAssetKind) => `cleo_creator_active_${kind}`;
 const tabsKey = (kind: CreatorAssetKind) => `cleo_creator_tabs_${kind}`;
 /** A mode's tabs as stored, or null. */
@@ -227,6 +230,56 @@ export function useCreatorAsset<D>(kind: CreatorAssetKind, doc: D, setDoc: (d: D
   const docRef = useRef(doc);
   docRef.current = doc;
 
+  // --- crash recovery: the latest edit, mirrored to localStorage as it is made (pendingMirror.ts) ---
+  /** The document `open` showed: what the asset holds, so not an edit. */
+  const openedDoc = useRef<{ id: string; doc: unknown } | null>(null);
+  /** An edit waiting to be mirrored (written at most every MIRROR_MS while editing goes on, and at once as the page goes). */
+  const mirrorWaiting = useRef<{ id: string; doc: unknown } | null>(null);
+  /** The document the stored mirror holds, by identity: the write that lands it deletes the mirror. */
+  const mirrored = useRef<{ id: string; doc: unknown } | null>(null);
+  const mirrorTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const writeMirror = () => {
+    if (mirrorTimer.current) { clearTimeout(mirrorTimer.current); mirrorTimer.current = null; }
+    const m = mirrorWaiting.current;
+    mirrorWaiting.current = null;
+    if (!m) return;
+    if (writePendingMirror(m.id, m.doc)) mirrored.current = m;
+    else if (mirrored.current?.id === m.id) mirrored.current = null;
+  };
+  /** The library now holds `d` for `id`: a mirror of exactly that document is no longer ahead of it. */
+  const landed = (id: string, d: unknown) => {
+    const waiting = mirrorWaiting.current;
+    if (waiting?.id === id && waiting.doc === d) {
+      mirrorWaiting.current = null;
+      if (mirrorTimer.current) { clearTimeout(mirrorTimer.current); mirrorTimer.current = null; }
+    }
+    if (mirrored.current?.id === id && mirrored.current.doc === d) { removePendingMirror(id); mirrored.current = null; }
+  };
+  /** Forget `id`'s unsaved edits on purpose (its draft thrown away, the asset deleted, Discard). */
+  const forgetMirror = (id: string) => {
+    if (mirrorWaiting.current?.id === id) mirrorWaiting.current = null;
+    if (mirrored.current?.id === id) mirrored.current = null;
+    removePendingMirror(id);
+  };
+  useEffect(() => {
+    const id = activeRef.current;
+    const opened = openedDoc.current;
+    if (!id || !opened || opened.id !== id || doc === opened.doc) return;
+    mirrorWaiting.current = { id, doc };
+    // A throttle, not a debounce: a drag that never pauses is still mirrored as it goes.
+    if (!mirrorTimer.current) mirrorTimer.current = setTimeout(writeMirror, MIRROR_MS);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [doc]);
+  useEffect(() => {
+    // As the page goes (a reload, a closed window, a hidden tab that may be discarded): the last edit, now.
+    const now = () => writeMirror();
+    const hidden = () => { if (document.visibilityState === 'hidden') writeMirror(); };
+    window.addEventListener('pagehide', now);
+    document.addEventListener('visibilitychange', hidden);
+    return () => { writeMirror(); window.removeEventListener('pagehide', now); document.removeEventListener('visibilitychange', hidden); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const refresh = useCallback(async () => {
     const list = (await listCreatorAssets()).filter(a => a.kind === kind && !a.deleted).sort((a, b) => a.name.localeCompare(b.name));
     allRef.current = list;
@@ -269,9 +322,11 @@ export function useCreatorAsset<D>(kind: CreatorAssetKind, doc: D, setDoc: (d: D
       });
       setSynced(written?.revision ?? meta.revision);
       if (written) optionsRef.current.onPublished?.(written);
+      landed(job.id, job.input.from);
     } catch (e) {
       toast.error(String((e as Error)?.message ?? e), { title: 'Could not save the asset' });
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [kind]);
   const flushNow = async () => { if (timer.current) { clearTimeout(timer.current); await flush(); } };
 
@@ -297,7 +352,10 @@ export function useCreatorAsset<D>(kind: CreatorAssetKind, doc: D, setDoc: (d: D
     keepJob.current = null;
     if (!job) return;
     const files = job.privateFiles?.map(toFile);
-    if (await saveCreatorWorkingDoc(job.id, job.dirty ? job.doc : null, files)) noteWorking(job.id, job.dirty ? job.doc : undefined);
+    if (await saveCreatorWorkingDoc(job.id, job.dirty ? job.doc : null, files)) {
+      noteWorking(job.id, job.dirty ? job.doc : undefined);
+      landed(job.id, job.doc);
+    }
   };
   const keepNow = async () => { if (keepTimer.current) { clearTimeout(keepTimer.current); await writeKept(); } };
   const keep = useCallback((d: D, opts: { id?: string; signature?: string; privateFiles?: ExportFile[] } = {}) => {
@@ -310,7 +368,8 @@ export function useCreatorAsset<D>(kind: CreatorAssetKind, doc: D, setDoc: (d: D
     const dirty = b.sig !== sig;
     setUnbaked(dirty);
     const was = allRef.current.find(a => a.id === id)?.working !== undefined;
-    if (!dirty && !was && !opts.privateFiles) return;
+    // Nothing to write: the library holds this document already, so its mirror is not ahead of it.
+    if (!dirty && !was && !opts.privateFiles) { landed(id, d); return; }
     // Private files waiting from an earlier edit still go, unless this one brings newer.
     const waiting = keepJob.current?.id === id ? keepJob.current.privateFiles : undefined;
     keepJob.current = { id, doc: d, dirty, privateFiles: opts.privateFiles ?? waiting };
@@ -339,6 +398,7 @@ export function useCreatorAsset<D>(kind: CreatorAssetKind, doc: D, setDoc: (d: D
       if (written) optionsRef.current.onPublished?.(written);
       // A bake the library already had (the same document and files) writes nothing: its working copy goes all the same.
       else await saveCreatorWorkingDoc(id, null);
+      landed(id, input.from);
     } catch (e) {
       toast.error(String((e as Error)?.message ?? e), { title: 'Could not bake the asset' });
       return false;
@@ -401,11 +461,54 @@ export function useCreatorAsset<D>(kind: CreatorAssetKind, doc: D, setDoc: (d: D
     baked.current = { id, sig: working || never ? null : undefined };
     setUnbaked(working || never);
     if (manualBake) setSynced(meta.revision);
-    const shown = working ? meta.working : meta.doc;
+    let shown = working ? meta.working : meta.doc;
+    const held = shown;
+    // Edits the library never got (a crash, a reload, a mode not ready to write them): the project opens with them,
+    // unbaked, and they are written as any edit is.
+    const mirror = await recoverablePendingMirror(id);
+    if (seq !== openSeq.current) return;
+    const verdict = resolveMirror(shown, mirror);
+    if (mirror && verdict === 'recover') {
+      shown = mirror.doc;
+      mirrored.current = { id, doc: shown };
+      if (manualBake) { baked.current = { id, sig: null }; setUnbaked(true); }
+      if (!isOwnMirror(mirror) && !recoveringQuietly()) announceRecovered(id, meta.name, held, meta.working);
+    } else if (verdict === 'stale') {
+      forgetMirror(id);
+    }
+    openedDoc.current = { id, doc: shown };
     if (shown) setDoc(shown as D);
     if (!restore) return;
     const files = meta.privateFileNames.length ? await getCreatorFiles(id, meta.privateFileNames) : [];
     if (seq === openSeq.current) restore(files, id);
+  };
+
+  /**
+   * Say that `id` opened with edits a crash or a reload took away, with a way back to what the library held (`held`:
+   * the document it showed; `heldWorking`: a manual-bake mode's working copy then).
+   */
+  const announceRecovered = (id: string, name: string, held: unknown, heldWorking: unknown) => {
+    toast.info(`${name} is back as it was before Cleo Creator closed.`, {
+      title: 'Recovered unsaved changes',
+      duration: 0,
+      actions: [{
+        label: 'Discard',
+        run: () => void (async () => {
+          forgetMirror(id);
+          if (activeRef.current !== id) return;
+          if (manualBake) {
+            // The working copy back as it was, then the project opened again from it.
+            await keepNow();
+            await saveCreatorWorkingDoc(id, heldWorking ?? null);
+            await refresh();
+            await open(id);
+          } else if (held) {
+            // Written back as an edit is.
+            setDoc(held as D);
+          }
+        })(),
+      }],
+    });
   };
 
   // --- tabs ---
@@ -445,7 +548,7 @@ export function useCreatorAsset<D>(kind: CreatorAssetKind, doc: D, setDoc: (d: D
     }
     if (activeRef.current === id) { await flushNow(); await keepNow(); }
     await dropTab(id);
-    if (discard) await deleteCreatorAsset(id);
+    if (discard) { forgetMirror(id); await deleteCreatorAsset(id); }
     await refresh();
   };
   const newTab = async (start: TabStart<D>) => {
@@ -490,6 +593,7 @@ export function useCreatorAsset<D>(kind: CreatorAssetKind, doc: D, setDoc: (d: D
       if (!isAssetMessage(msg)) return;
       void refresh().then(list => {
         if (msg.type !== 'delete' || list.some(a => a.id === msg.id)) return;
+        forgetMirror(msg.id);
         // Deleted (in the Assets explorer, or another window): its tab closes; without tabs, back to Scratch.
         if (tabbed) { if (tabsRef.current.open.includes(msg.id)) void dropTab(msg.id); }
         else if (msg.id === activeRef.current) choose(null);

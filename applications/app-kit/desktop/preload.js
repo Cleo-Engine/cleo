@@ -22,6 +22,11 @@ contextBridge.exposeInMainWorld('cleoDesktop', {
       return () => ipcRenderer.removeListener('shell:confirm-unload', listener);
     },
     respondToUnload: (allow) => ipcRenderer.send('shell:unload-response', !!allow),
+    /**
+     * Still answering (the question is on screen, or the unsaved work is being kept for the reload): the shell
+     * waits a few more seconds before it proceeds on its own. Sent again and again while that lasts.
+     */
+    holdUnload: () => ipcRenderer.send('shell:unload-hold'),
   },
 
   // The title bar's buttons, in a window with no OS frame (windowControls.js): the menu bar stands in for it.

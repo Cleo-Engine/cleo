@@ -10,11 +10,21 @@
 
 export type ToastTone = 'info' | 'success' | 'warning' | 'error'
 
+/**
+ * A button on a notice: a verdict the user can act on from where they read it ("Discard all" on the notice
+ * that work was recovered). Running one dismisses the toast.
+ */
+export interface ToastAction {
+  label: string
+  run: () => void
+}
+
 export interface Toast {
   id: string
   tone: ToastTone
   message: string
   title?: string
+  actions?: readonly ToastAction[]
   /** ms until it dismisses itself; 0 means it stays until the user closes it. */
   duration: number
   /** How many times this same notice was raised while it was up — see the dedupe in showToast. */
@@ -26,6 +36,7 @@ export interface ToastInput {
   title?: string
   tone?: ToastTone
   duration?: number
+  actions?: readonly ToastAction[]
 }
 
 /** Beyond this the oldest is dropped: a stack tall enough to hide Studio is worse than no toast. */
@@ -90,7 +101,10 @@ export function showToast(input: string | ToastInput): string {
   }
 
   const id = `toast-${nextId++}`
-  const next = [...toasts, { id, tone, message: options.message, title: options.title, duration, count: 1 }]
+  const next = [...toasts, {
+    id, tone, message: options.message, title: options.title, duration, count: 1,
+    ...(options.actions?.length ? { actions: options.actions } : {}),
+  }]
   // Dropping the oldest silently would leak its timer, which then fires against an id that is gone.
   for (const dropped of next.slice(0, Math.max(0, next.length - MAX_TOASTS))) clearTimer(dropped.id)
   toasts = next.slice(-MAX_TOASTS)
@@ -104,6 +118,13 @@ export function dismissToast(id: string): void {
   clearTimer(id)
   toasts = toasts.filter(t => t.id !== id)
   publish()
+}
+
+/** Run one of a toast's actions, then take the toast down: the notice has been answered. */
+export function runToastAction(id: string, index: number): void {
+  const action = toasts.find(t => t.id === id)?.actions?.[index]
+  dismissToast(id)
+  action?.run()
 }
 
 export function clearToasts(): void {

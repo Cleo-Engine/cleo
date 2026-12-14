@@ -29,6 +29,7 @@ import { clearView, pruneReroutes, renameInReroutes, withPoints, type ReroutePoi
 import { addHitLayer as addHitLayerTo, addKnockDown as addKnockDownTo } from './reactionPresets'
 import { machineRecorder, selectionHolds, viewIn, type MachineEditOpts, type MachineView } from './machineHistory'
 import { useHistory } from '../HistoryContext'
+import { draftMap } from '../recovery/sessionDrafts'
 
 export { layerView, writeLayer }
 
@@ -350,7 +351,8 @@ export function StateMachineProvider({ children }: { children: ReactNode }) {
 
   // Un-applied working copies, per animation tab. Only ONE session is live at a time, so this cache is what
   // keeps un-applied edits alive across a tab switch.
-  const smCacheRef = useRef(new Map<string, AnimationStateMachine>())
+  // The tabs' drafts (recovery/sessionDrafts.ts), which crash recovery copies too.
+  const smCacheRef = useRef(draftMap<AnimationStateMachine>('stateMachine'))
 
   // Load the tab's un-applied working copy if it has one, else the model's.
   useEffect(() => {

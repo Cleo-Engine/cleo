@@ -5,6 +5,10 @@ import { useDocument } from '../DocumentContext'
 import { useHistory } from '../HistoryContext'
 import { PARTICLE_PREVIEW_NODE_NAME, type ParticleSystemAsset } from '../../utils/particleSystems'
 import { renderParticleSystemThumbnail } from '../../utils/particleThumbnails'
+import { adoptDraft, useSessionDraft } from '../recovery/useSessionDraft'
+
+/** A particle tab's unsaved working copy (sessionDrafts.ts). */
+export type ParticleDraft = { system: ParticleSystemDef; name: string }
 
 // The particle authoring session: the working copy of the `.vfx` asset open in the active tab.
 //
@@ -59,6 +63,8 @@ export function ParticleEditorProvider({ children }: { children: React.ReactNode
   const [name, setName] = useState('')
   const [emitterId, setEmitterId] = useState<string | null>(null)
   const loadedIdRef = useRef<string | null>(null)
+  /** The asset the working copy below is of, set in the same commit as it (the draft is filed under it). */
+  const [loadedId, setLoadedId] = useState<string | null>(null)
   // The working copy right now, for mutators that run between renders (see ClipContext.assetRef).
   const systemRef = useRef<ParticleSystemDef | null>(null)
   systemRef.current = system
@@ -79,15 +85,21 @@ export function ParticleEditorProvider({ children }: { children: React.ReactNode
   // Adopt the tab's asset when the tab changes to a different one — not on every library update, or a
   // save would throw away the working copy that produced it.
   useEffect(() => {
-    if (!asset) { loadedIdRef.current = null; systemRef.current = null; setSystem(null); return }
+    if (!asset) { loadedIdRef.current = null; systemRef.current = null; setSystem(null); setLoadedId(null); return }
     if (loadedIdRef.current === asset.id) return
     loadedIdRef.current = asset.id
-    const copy: ParticleSystemDef = JSON.parse(JSON.stringify(asset.system))
+    // Its unsaved working copy when it has one (left by a tab switch, or brought back after a crash).
+    const adopted = adoptDraft<ParticleDraft>('particleSystem', asset.id,
+      () => ({ system: JSON.parse(JSON.stringify(asset.system)), name: asset.name }))
+    const copy = adopted.system
     systemRef.current = copy
     setSystem(copy)
-    setName(asset.name)
+    setName(adopted.name)
+    setLoadedId(asset.id)
     setEmitterId(prev => (prev && copy.emitters.some(e => e.id === prev) ? prev : copy.emitters[0]?.id ?? null))
   }, [asset])
+
+  useSessionDraft('particleSystem', loadedId, useMemo<ParticleDraft | null>(() => (system ? { system, name } : null), [system, name]))
 
   /** Adopt a working copy without recording it — undo and redo use this too. */
   const restore = useCallback((next: ParticleSystemDef, label: string) => {
