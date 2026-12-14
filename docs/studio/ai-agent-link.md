@@ -161,9 +161,12 @@ yourself.
 
 ### Claude Code
 
-- **Signing in.** Claude Code signs in on its own, through Anthropic: the first time, it opens your browser
-  to log in. Type `/login` to sign in or switch accounts, and `/status` to see which account it uses. Cleo
-  never sees your login.
+- **Signing in.** While Claude Code is signed out, the window shows its sign-in instead: **Claude subscription**
+  (a Pro, Max, Team or Enterprise plan) or **Anthropic Console** (pay as you go). Either one runs Claude Code's own
+  sign-in, which opens your browser; if the page shows a code, paste it into the window. Claude Code starts as soon
+  as it is signed in. **Check again** is for after signing in some other way, in a terminal or through Claude Code's
+  settings. In a running session, `/login` switches accounts and `/status` shows which one it uses. Cleo never
+  sees your password or tokens.
 - **Cost.** With a Claude subscription, it counts toward your plan's usage limits. Nothing extra is billed.
   (If `ANTHROPIC_API_KEY` is set where Studio started, Claude Code asks whether to use that key
   instead.)
@@ -176,8 +179,11 @@ The **Codex** addon runs Codex, OpenAI's coding agent, in the Agent window, sign
 - **Where it is found.** A `codex` on the PATH (the Codex CLI, `npm install -g @openai/codex`), then where an npm
   install puts it, and last the one the Codex extension for VS Code ships with: with that extension installed, there
   is nothing else to install. While none is found, the window says so, with **Check again**.
-- **Signing in.** Codex signs in on its own, with your ChatGPT account (or an API key): the first time, it opens
-  your browser to log in. `/status` shows which account it uses, and `/logout` signs out. Cleo never sees your login.
+- **Signing in.** While Codex is signed out, the window shows **Sign in with ChatGPT**, which runs Codex's own
+  sign-in in your browser; Codex starts as soon as it is signed in. To use an OpenAI API key instead, run
+  `codex login --with-api-key` once in a terminal, then **Check again**: the window never takes a key. In a running
+  session, `/status` shows which account it uses, and `/logout` signs out. Cleo never sees your password or
+  tokens.
 - **Cost.** With a ChatGPT plan, it counts toward your plan's usage limits. Nothing extra is billed.
 - **First start.** It starts in the engine folder and asks once whether you trust that folder.
 - **Its settings.** Codex runs with your own settings (model, sandbox, approvals), plus a profile Studio writes

@@ -91,7 +91,8 @@ async function main() {
         strictPort: !!companion,
         serverInfo: { name: 'cleo-agent-host', version: PKG.version },
         // 'agents': each `term` frame names its agent (terminal.mjs); a host without it runs Claude Code alone.
-        capabilities: ['terminal', 'sessions', 'agents'],
+        // 'login': each agent's state says whether it is signed in, and the agent signs in through Studio's screen.
+        capabilities: ['terminal', 'sessions', 'agents', 'login'],
         log,
     });
     // Ready before Studio can connect: its first attach must find each terminal's state.

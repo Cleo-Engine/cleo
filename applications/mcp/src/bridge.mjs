@@ -39,7 +39,7 @@
 // (the companion's main process, which asks the user natively) and the page's Origin header -- never what the
 // hello says -- is one the companion was built to ask about, or a loopback one. The socket waits, unauthenticated,
 // for the answer; frames sent meanwhile are ignored. The terminal is a permission of its own: a link without it
-// gets no 'terminal'/'sessions'/'agents' capability, its `term` frames are dropped, and no `term-event` reaches it,
+// gets no 'terminal'/'sessions'/'agents'/'login' capability, its `term` frames are dropped, and no `term-event` reaches it,
 // because holding a hosted agent (Claude Code, Codex) is holding this computer. A token-holder (the dev server's page, the desktop app,
 // a peer) is trusted as before.
 
@@ -59,6 +59,9 @@ export const PROTOCOL = 2;
 
 /** How long a tokenless editor waits for the user's answer before it is told nobody answered. */
 const APPROVAL_TIMEOUT_MS = 120_000;
+
+/** What only a link with the terminal is offered: the hosted agents, their conversations, and signing them in. */
+const TERMINAL_CAPABILITIES = new Set(['terminal', 'sessions', 'agents', 'login']);
 
 /** The longest a call may run in all, however much progress it reports (a large download, a long bake). */
 export const MAX_CALL_MS = 30 * 60_000;
@@ -402,7 +405,7 @@ export class EditorBridge extends EventEmitter {
 
     /** What a link with `grant` is offered: without the terminal, nothing of it. @param {Grant} grant */
     capabilitiesFor(grant) {
-        return grant.terminal ? this.capabilities : this.capabilities.filter(c => c !== 'terminal' && c !== 'sessions' && c !== 'agents');
+        return grant.terminal ? this.capabilities : this.capabilities.filter(c => !TERMINAL_CAPABILITIES.has(c));
     }
 
     /**

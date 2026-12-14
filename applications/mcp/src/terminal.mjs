@@ -20,6 +20,9 @@
 //   editor -> host   {type:'term', provider, op:'start', cols, rows, resume?, auto?}   start the agent (see start())
 //   editor -> host   {type:'term', provider, op:'input', data} | {op:'resize', cols, rows} | {op:'stop'}
 //   editor -> host   {type:'term', provider, op:'sessions', reqId}         the saved conversations, for the picker
+//   editor -> host   {type:'term', provider, op:'auth'}                    check again whether the agent is signed in
+//   editor -> host   {type:'term', provider, op:'login', method} | {op:'login-code', code} | {op:'login-cancel'}
+//                                                                         sign it in through its own login (agentLogin.mjs)
 //   host -> editor   {type:'term-event', event: {provider, kind:'snapshot', data, state} | {provider, kind:'output', data}
 //                                                | {provider, kind:'state', ...state}
 //                                                | {provider, kind:'sessions', reqId, sessions, error?}}
@@ -27,6 +30,10 @@
 // The conversation a session is on is followed and remembered in the host's data folder, so a host that starts
 // again (Studio's dev server restarted, the machine rebooted) picks the window's conversation back up instead of
 // opening a blank one.
+//
+// Whether each agent is signed in is its own status command's answer (`auth` in the state), asked when the program
+// is found, after a session or a sign-in ends, and when Studio asks. Signed out, Studio shows its sign-in screen
+// instead of starting the agent; the screen's buttons run the agent's own login command (`login`).
 
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -35,6 +42,7 @@ import path from 'node:path';
 import { execFile } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { withoutAgentSession } from './env.mjs';
+import { LoginRun, UNKNOWN_AUTH, cleanTerminalText, lastLine, parseClaudeAuth } from './agentLogin.mjs';
 import {
     SESSION_ID, claudeConfigDir, isClaudeProcess, isSaved, listConversations, liveSessions, openElsewhere, processRecord,
 } from './claudeSessions.mjs';
@@ -53,6 +61,9 @@ export const IS_WIN = process.platform === 'win32';
 const SESSION_POLL_MS = 1500;
 /** The window's own conversations remembered for the picker (the newest). */
 export const HOSTED_KEPT = 300;
+
+/** How long a status command may take: a program that starts cold takes a second or two. */
+const AUTH_TIMEOUT_MS = 15000;
 
 /** The agents Studio can host, by the `provider` its frames carry. */
 export const PROVIDERS = /** @type {const} */ (['claude', 'codex']);
@@ -147,7 +158,11 @@ export const claudeCommand = cliCommand;
  * @typedef {{ provider: string, available: boolean, problem: Problem | null, running: boolean, pid: number | null, started: boolean,
  *   exitCode: number | null, cols: number, rows: number, cwd: string, program: { path: string, version: string | null } | null,
  *   claude?: { path: string, version: string | null } | null,
- *   windowsBuild: number | null, sessionId: string | null, resumable: boolean, busy: boolean, title: string | null }} TerminalState
+ *   windowsBuild: number | null, sessionId: string | null, resumable: boolean, busy: boolean, title: string | null,
+ *   auth: import('./agentLogin.mjs').AgentAuth, login: LoginState | null }} TerminalState
+ * @typedef {{ method: string, url: string | null, needsCode: boolean, error: string | null, running: boolean }} LoginState
+ *   A sign-in through the agent's own login: running (the sign-in page's address once printed, whether it asks for
+ *   a code from that page), or ended without signing in (`error`).
  * @typedef {{ spawn: (file: string, args: string[] | string, opts: object) => any }} PtyModule
  * @typedef {{ pty: PtyModule, Terminal: any, SerializeAddon: any }} TerminalModules
  * @typedef {{ bridge: import('./bridge.mjs').EditorBridge, dataDir: string, discoveryFile: string,
@@ -215,6 +230,18 @@ export class AgentTerminal {
         this.busy = false;
         /** @type {string | null} the terminal title the agent set last: Studio's header after a reload */
         this.title = null;
+        /**
+         * @type {import('./agentLogin.mjs').AgentAuth} whether it is signed in. Checking from the start: Studio waits
+         * for the answer before it starts the agent.
+         */
+        this.auth = { state: 'checking' };
+        /** Bumped per status check: only the last one's answer counts. */
+        this.authCheck = 0;
+        /** @type {LoginState | null} */
+        this.loginState = null;
+        /** @type {LoginRun | null} the login command running for Studio's sign-in screen */
+        this.loginRun = null;
+        this.disposed = false;
         this.bridge.on('term', msg => {
             if (providerOf(msg) !== this.provider) return;
             this.onMessage(msg).catch(err => this.log(`${this.provider} terminal: ${err?.stack ?? err}`));
@@ -256,6 +283,19 @@ export class AgentTerminal {
     /** Extra fields of its state. @returns {Record<string, unknown>} */
     extraState() { return {}; }
 
+    /** The arguments of its status command, or null when it has none (its auth then stays unknown). @returns {string[] | null} */
+    authCommand() { return null; }
+
+    /**
+     * What its status command said.
+     * @param {string} _stdout @param {string} _stderr @param {number | null} _code
+     * @returns {import('./agentLogin.mjs').AgentAuth}
+     */
+    parseAuth(_stdout, _stderr, _code) { return UNKNOWN_AUTH; }
+
+    /** The arguments of its login command for a sign-in `method`, or null for one it does not have. @param {string} _method @returns {string[] | null} */
+    loginArgs(_method) { return null; }
+
     // --- the terminal --------------------------------------------------------------------------------------
 
     /** Load node-pty and the headless terminal, and find the program. Never throws: problems go in the state. */
@@ -287,10 +327,12 @@ export class AgentTerminal {
         this.programPath = this.fixedPath ?? this.findProgram();
         if (!this.programPath) {
             this.problem = missing;
+            this.auth = UNKNOWN_AUTH;
             return;
         }
         if (this.problem?.code === missing.code) this.problem = null;
         const found = this.programPath;
+        this.checkAuth();
         const { file, args } = cliCommand(found, ['--version']);
         execFile(file, typeof args === 'string' ? [args] : args,
             { windowsHide: true, timeout: 15000, env: withoutAgentSession(this.env), windowsVerbatimArguments: typeof args === 'string' },
@@ -323,8 +365,92 @@ export class AgentTerminal {
             resumable: this.resumable(),
             busy: !!this.proc && this.busy,
             title: this.title,
+            auth: this.auth,
+            login: this.loginState,
             ...this.extraState(),
         };
+    }
+
+    // --- signing in (agentLogin.mjs) -------------------------------------------------------------------------
+
+    /**
+     * Ask the program whether it is signed in, with its own status command. Signed in, it stays so while it is
+     * asked again (nothing flickers, nothing waits); otherwise the state says it is checking. A failed or slow
+     * check says `unknown`, which never stops a start.
+     */
+    checkAuth() {
+        if (this.disposed || !this.modules) return;
+        const args = this.authCommand();
+        const program = this.programPath;
+        if (!args || !program) { this.auth = UNKNOWN_AUTH; this.sendState(); return; }
+        const check = ++this.authCheck;
+        if (this.auth.state !== 'signed-in') { this.auth = { state: 'checking' }; this.sendState(); }
+        const { file, args: argv } = cliCommand(program, args);
+        execFile(file, typeof argv === 'string' ? [argv] : argv,
+            { windowsHide: true, timeout: AUTH_TIMEOUT_MS, cwd: this.cwd, env: this.spawnEnv(), windowsVerbatimArguments: typeof argv === 'string' },
+            (err, stdout, stderr) => {
+                if (check !== this.authCheck || this.programPath !== program || this.disposed) return;
+                const e = /** @type {any} */ (err);
+                const code = !e ? 0 : typeof e.code === 'number' ? e.code : null;
+                this.auth = e?.killed ? UNKNOWN_AUTH : this.parseAuth(String(stdout ?? ''), String(stderr ?? ''), code);
+                this.log(`${this.label} sign-in: ${this.auth.state}${this.auth.method ? ` (${this.auth.method})` : ''}`);
+                this.sendState();
+            });
+    }
+
+    /**
+     * Sign in through the program's own login command, for Studio's sign-in screen: it opens the browser and
+     * finishes on its own; the state carries the page's address (to offer it again) and whether it wants a code.
+     * Not while a session or another sign-in runs.
+     * @param {string} method
+     */
+    startLogin(method) {
+        if (this.proc || this.loginRun || !this.modules || !this.programPath) { this.sendState(); return; }
+        const args = this.loginArgs(method);
+        if (!args) {
+            this.loginState = { method, url: null, needsCode: false, error: `${this.label} has no "${method}" sign-in.`, running: false };
+            this.sendState();
+            return;
+        }
+        const { file, args: argv } = cliCommand(this.programPath, args);
+        this.loginState = { method, url: null, needsCode: false, error: null, running: true };
+        try {
+            this.loginRun = new LoginRun({
+                pty: this.modules.pty, file, args: argv, cwd: this.cwd, env: this.spawnEnv(), release: releaseExited,
+                onChange: run => {
+                    if (this.loginRun !== run || !this.loginState) return;
+                    this.loginState = { ...this.loginState, url: run.url, needsCode: run.needsCode };
+                    this.sendState();
+                },
+                onExit: (code, run) => this.onLoginExit(code, run),
+            });
+        } catch (err) {
+            this.loginRun = null;
+            this.loginState = { method, url: null, needsCode: false, error: `Could not start the ${this.label} sign-in: ${/** @type {any} */ (err)?.message ?? err}`, running: false };
+            this.log(this.loginState.error ?? '');
+            this.sendState();
+            return;
+        }
+        this.log(`${this.label} sign-in started (${method}): ${args.join(' ')}`);
+        this.sendState();
+    }
+
+    /** @param {number | null} code @param {LoginRun} run */
+    onLoginExit(code, run) {
+        if (this.loginRun !== run) return;
+        this.loginRun = null;
+        const method = this.loginState?.method ?? '';
+        if (run.cancelled || code === 0) {
+            this.loginState = null;
+            this.log(`${this.label} sign-in ${run.cancelled ? 'cancelled' : 'finished'}`);
+        } else {
+            const why = lastLine(cleanTerminalText(run.output));
+            this.loginState = { method, url: null, needsCode: false, running: false,
+                error: why || `The ${this.label} sign-in ended without signing in (code ${code ?? '?'}).` };
+            this.log(`${this.label} sign-in failed (code ${code}): ${why}`);
+        }
+        this.sendState();
+        if (!this.disposed) this.checkAuth();
     }
 
     /** @param {any} msg */
@@ -336,6 +462,15 @@ export class AgentTerminal {
             case 'resize': this.resize(msg.cols, msg.rows); return;
             case 'stop': this.stop('stopped from Studio'); return;
             case 'sessions': await this.sendSessions(msg.reqId); return;
+            case 'auth':
+                // Check again (the sign-in screen's button): a sign-in that failed is put away first.
+                if (this.loginState && !this.loginState.running) this.loginState = null;
+                if (!this.programPath) this.locate(); else this.checkAuth();
+                this.sendState();
+                return;
+            case 'login': this.startLogin(String(msg.method ?? '')); return;
+            case 'login-code': if (typeof msg.code === 'string') this.loginRun?.submitCode(msg.code); return;
+            case 'login-cancel': this.loginRun?.cancel(); return;
             default: return;
         }
     }
@@ -390,7 +525,8 @@ export class AgentTerminal {
      * @param {{ cols?: unknown, rows?: unknown, resume?: unknown, auto?: boolean }} opts
      */
     start(opts = {}) {
-        if (this.proc) { this.sendState(); return; }
+        // Not over a sign-in that runs: the session starts once it is done (Studio asks then).
+        if (this.proc || this.loginRun) { this.sendState(); return; }
         // Not found, or gone since (an extension that ships the program updated, and took the old folder with it).
         const gone = !!this.programPath && !this.fixedPath && !isFile(this.programPath);
         if (this.modules && (!this.programPath || gone || this.problem?.code === this.missingProblem().code)) this.locate();
@@ -436,6 +572,8 @@ export class AgentTerminal {
             this.onExit();
             this.log(`${this.label} exited (code ${this.exitCode})`);
             this.sendState();
+            // It may have signed out on the way (its own /logout): Studio then shows its sign-in screen.
+            this.checkAuth();
         });
         // A clean screen for the new session, then its output.
         this.send({ kind: 'snapshot', data: '', state: this.state() });
@@ -478,6 +616,8 @@ export class AgentTerminal {
     }
 
     dispose() {
+        this.disposed = true;
+        this.loginRun?.cancel();
         this.stop('the agent host is shutting down');
         this.onExit();
         this.proc = null;
@@ -558,6 +698,18 @@ export class TerminalManager extends AgentTerminal {
 
     /** The state, with `claude` for a Studio from before there were two agents. */
     extraState() { return { claude: this.programPath ? { path: this.programPath, version: this.programVersion } : null }; }
+
+    authCommand() { return ['auth', 'status', '--json']; }
+
+    /** @param {string} stdout */
+    parseAuth(stdout) { return parseClaudeAuth(stdout); }
+
+    /** A Claude subscription, or an Anthropic Console account (API billing). @param {string} method */
+    loginArgs(method) {
+        if (method === 'claudeai') return ['auth', 'login', '--claudeai'];
+        if (method === 'console') return ['auth', 'login', '--console'];
+        return null;
+    }
 
     /**
      * A conversation open in another Claude Code is not picked up: two programs would write it at once.

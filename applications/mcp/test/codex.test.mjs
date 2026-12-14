@@ -167,7 +167,7 @@ test('the host follows the thread through the title, remembers it, and a host th
     const q = await until(() => again.pty.spawned[0]);
     assert.deepEqual(q.args, ['resume', '-p', CODEX_PROFILE, '-C', dataDir, ID]);
     q.exitCb({ exitCode: 0 });
-    await until(() => again.bridge.events('state', 'codex').some(s => !s.running));
+    await until(() => again.bridge.events('state', 'codex').some(s => s.started && !s.running));
     again.bridge.op('start', { provider: 'codex', resume: true });
     assert.equal((await until(() => again.pty.spawned[1])).args.at(-1), ID, 'Continue last');
     again.mgr.dispose();
@@ -259,7 +259,7 @@ test('two stops kill the process once: a second kill of a closing pty ends the h
     // Turning the addon off: its own stop, then the agent link's.
     bridge.op('stop', { provider: 'codex' });
     bridge.op('stop', { provider: 'codex' });
-    await until(() => bridge.events('state', 'codex').some(s => !s.running));
+    await until(() => bridge.events('state', 'codex').some(s => s.started && !s.running));
     assert.equal(p.kills, 1);
     // A new session is a new process, which a stop kills again.
     bridge.op('start', { provider: 'codex' });

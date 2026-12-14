@@ -3,7 +3,7 @@ import { Popover } from '@cleo/app-kit/ui/Popover'
 import { controlClass } from '@cleo/app-kit/ui/inputs'
 import { cn } from '@cleo/app-kit/ui/cn'
 import { confirmDialog } from '@cleo/app-kit/feedback/dialogStore'
-import { terminalFor, type Conversation } from './terminalStore'
+import { showsSignIn, terminalFor, type Conversation } from './terminalStore'
 import { conversationOrigin, filterConversations, ORIGIN_LABEL, whenLabel, type ConversationOrigin } from './conversations'
 import { ChatIcon, ChevronDownIcon, CurrentIcon, IdeIcon, NewChatIcon, TerminalIcon } from './chatIcons'
 import { AGENT_PROVIDERS, type AgentProvider } from './providers'
@@ -61,7 +61,8 @@ export default function ConversationButton({ provider, className }: { provider: 
   }
 
   const term = t.term
-  const usable = t.link === 'ready' && !!term?.available
+  // Signed out, nothing can be picked up: the window shows the agent's sign-in instead.
+  const usable = t.link === 'ready' && !!term?.available && !showsSignIn(term)
 
   const pick = async (c: Conversation | null) => {
     setOpen(false)

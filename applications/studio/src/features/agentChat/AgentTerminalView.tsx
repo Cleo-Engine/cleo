@@ -11,7 +11,8 @@ import { clamp } from '@cleo/app-kit/utils/math'
 import { panelActions, panelStore } from './panelStore'
 import { agentBridge } from '../agentBridge/bridgeClient'
 import CompanionCard, { showsCompanionCard } from '../agentBridge/CompanionCard'
-import { NEWLINE, terminalFor, terminalKeyAction, type TerminalActions, type TerminalSink } from './terminalStore'
+import { NEWLINE, showsSignIn, terminalFor, terminalKeyAction, type TerminalActions, type TerminalSink } from './terminalStore'
+import LoginScreen from './LoginScreen'
 import { AGENT_PROVIDERS } from './providers'
 import type { AgentProviderId } from './agentDock'
 import { ChatIcon, ContinueIcon, NewChatIcon } from './chatIcons'
@@ -283,6 +284,11 @@ export default function AgentTerminalView({ provider }: { provider: AgentProvide
         <Button size='sm' variant='primary' onClick={() => actions.start()}>Check again</Button>
       </Notice>
     )
+  } else if (showsSignIn(s)) {
+    // Signed out: its sign-in screen, not the agent's own sign-in prompts in the terminal.
+    notice = <LoginScreen provider={provider} term={s} actions={actions} />
+  } else if (s.auth?.state === 'checking' && !s.running && !s.started) {
+    notice = <Notice busy><div>Checking whether {agent.tool} is signed in…</div></Notice>
   }
 
   const stopped = !notice && s && !s.running

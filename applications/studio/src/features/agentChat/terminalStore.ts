@@ -37,6 +37,42 @@ export interface TerminalState {
   busy?: boolean
   /** The terminal title the agent set last (the header's title after a reload). */
   title?: string | null
+  // From a host that signs the agents in (the `login` capability, cleo-mcp 0.12); left out by older ones.
+  /** Whether the agent is signed in, as its own status command says. */
+  auth?: AgentAuth
+  /** A sign-in through the agent's own login, running or just failed; null otherwise. */
+  login?: LoginState | null
+}
+
+/**
+ * - `checking`: its status command runs (the window waits before it starts the agent);
+ * - `signed-in` / `signed-out`: what it said (signed out, the window shows its sign-in screen);
+ * - `unknown`: it could not say; the agent starts and signs in on its own, in its terminal.
+ */
+export interface AgentAuth {
+  state: 'checking' | 'signed-in' | 'signed-out' | 'unknown'
+  /** How it is signed in ('Claude subscription', 'ChatGPT', ...). */
+  method?: string | null
+  /** The account, where the agent says (an email). */
+  account?: string | null
+}
+
+export interface LoginState {
+  /** The sign-in picked on the screen (AgentProvider.signInMethods). */
+  method: string
+  /** The sign-in page's address, once the agent's login printed it: the screen offers it again. */
+  url: string | null
+  /** The login asks for a code from that page. */
+  needsCode: boolean
+  /** Why it ended without signing in. */
+  error: string | null
+  running: boolean
+}
+
+/** Whether the window shows the agent's sign-in screen instead of the agent. */
+export function showsSignIn(term: TerminalState | null | undefined): boolean {
+  if (!term || term.running) return false
+  return term.auth?.state === 'signed-out' || !!term.login
 }
 
 /** A conversation an agent saved for the folder it runs in, as the picker lists it. */
@@ -112,6 +148,13 @@ export interface TerminalActions {
   stop(): void
   /** Stop the running session and start another: a fresh one unless `how` says otherwise. */
   restart(how?: StartHow): void
+  /** Sign the agent in through its own login (`method`: one of its AgentProvider.signInMethods). */
+  login(method: string): void
+  /** Type the code the sign-in page showed into the login that asks for it. */
+  loginCode(code: string): void
+  cancelLogin(): void
+  /** Ask the agent again whether it is signed in (signed in elsewhere, in a terminal). */
+  checkAuth(): void
 }
 
 export interface AgentTerminal {
@@ -156,6 +199,10 @@ function createTerminal(provider: AgentProviderId): AgentTerminal {
   const titleOf = TITLE_OF[provider]
   /** The host follows conversations (lists them, resumes by id, remembers the last). */
   const hostHasSessions = () => agentBridge.getSnapshot().capabilities.includes('sessions')
+  /** The host says whether the agent is signed in, and signs it in for the sign-in screen. */
+  const hostSignsIn = () => agentBridge.getSnapshot().capabilities.includes('login')
+  /** The agent was seen signed out: once it is signed in again (the sign-in screen, or elsewhere), it starts. */
+  let signedOut = false
 
   const sendStart = (extra: Record<string, unknown>) => {
     const size = sink?.size() ?? { cols: 100, rows: 30 }
@@ -165,6 +212,9 @@ function createTerminal(provider: AgentProviderId): AgentTerminal {
 
   const maybeAutoStart = (term: TerminalState) => {
     if (!sink || term.running || term.started || !term.available) return
+    // Not before the agent said it is signed in: signed out, the window shows its sign-in screen instead, and a
+    // host older than the sign-in says nothing (it starts as it always did).
+    if (term.auth?.state === 'checking' || term.auth?.state === 'signed-out' || term.login) return
     const link = agentBridge.getSnapshot().link
     if (link === autoStartedLink) return
     autoStartedLink = link
@@ -172,6 +222,24 @@ function createTerminal(provider: AgentProviderId): AgentTerminal {
     // ignores it and starts a fresh one (its `resume` would be --continue: the folder's latest conversation,
     // which may belong to another program).
     sendStart({ auto: true })
+  }
+
+  /**
+   * After each state the host sends: an agent that was signed out and is signed in now (the sign-in screen just
+   * finished, or it was signed in elsewhere) starts, carrying on with the window's conversation, even on a host
+   * that ran a session before; otherwise the first-start rule (maybeAutoStart).
+   */
+  const followAuth = (term: TerminalState) => {
+    const auth = term.auth?.state
+    if (auth === 'signed-out') signedOut = true
+    if (auth === 'signed-in' && term.running) signedOut = false
+    if (auth === 'signed-in' && signedOut && sink && !term.running && term.available && !term.login) {
+      signedOut = false
+      autoStartedLink = agentBridge.getSnapshot().link
+      sendStart({ auto: true })
+      return
+    }
+    maybeAutoStart(term)
   }
 
   const attach = () => {
@@ -195,7 +263,7 @@ function createTerminal(provider: AgentProviderId): AgentTerminal {
         if (sink) { sink.configure(term); sink.reset(String(ev.data ?? '')) }
         // The xterm title is not part of the screen: the host's copy of it names the session after a reload.
         set({ link: 'ready', term, ...(term.title !== undefined ? { title: term.title ? titleOf(term.title) : null } : {}) })
-        maybeAutoStart(term)
+        followAuth(term)
         return
       }
       case 'output':
@@ -204,6 +272,8 @@ function createTerminal(provider: AgentProviderId): AgentTerminal {
       case 'state': {
         const { kind: _kind, ...term } = ev
         set({ term: term as TerminalState })
+        // A sign-in check that answers after the screen came back can be what lets the agent start.
+        if (state.link === 'ready') followAuth(term as TerminalState)
         return
       }
       case 'sessions': {
@@ -268,6 +338,10 @@ function createTerminal(provider: AgentProviderId): AgentTerminal {
       })
       actions.stop()
     },
+    login(method) { if (hostSignsIn()) send('login', { method }) },
+    loginCode(code) { if (hostSignsIn()) send('login-code', { code }) },
+    cancelLogin() { if (hostSignsIn()) send('login-cancel') },
+    checkAuth() { if (hostSignsIn()) send('auth') },
   }
 
   agentBridge.subscribe(() => {

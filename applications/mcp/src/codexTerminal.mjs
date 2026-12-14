@@ -19,6 +19,7 @@ import { AgentTerminal, HOSTED_KEPT, IS_WIN, firstIn, isFile, pathDirs, samePath
 import { SESSION_ID } from './claudeSessions.mjs';
 import { listCodexThreads, threadConversation } from './codexThreads.mjs';
 import { withoutAgentSession } from './env.mjs';
+import { parseCodexAuth } from './agentLogin.mjs';
 
 /** The profile the hosted Codex runs with (`-p`): `$CODEX_HOME/<name>.config.toml`. */
 export const CODEX_PROFILE = 'cleo-studio';
@@ -192,6 +193,17 @@ export class CodexTerminal extends AgentTerminal {
     }
 
     resumable() { return !!this.sessionId && this.saved; }
+
+    authCommand() { return ['login', 'status']; }
+
+    /** @param {string} stdout @param {string} stderr @param {number | null} code */
+    parseAuth(stdout, stderr, code) { return parseCodexAuth(`${stdout}\n${stderr}`, code); }
+
+    /**
+     * With the user's ChatGPT account, in the browser. An API key is not taken here: it would pass through Studio
+     * (`codex login --with-api-key` in a terminal does it). @param {string} method
+     */
+    loginArgs(method) { return method === 'chatgpt' ? ['login'] : null; }
 
     /** The profile's file. */
     get profileFile() { return path.join(this.home, `${CODEX_PROFILE}.config.toml`); }

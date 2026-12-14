@@ -7,7 +7,7 @@ import { JOINED_DIVIDER_CLASS, JOINED_GROUP_CLASS } from '@cleo/app-kit/ui/Segme
 import AgentTerminalView from './AgentTerminalView'
 import ConversationButton, { SessionTitle } from './ConversationPicker'
 import { panelActions, panelStore } from './panelStore'
-import { terminalFor, type TerminalSnapshot } from './terminalStore'
+import { showsSignIn, terminalFor, type TerminalSnapshot } from './terminalStore'
 import { AGENT_PROVIDER_IDS, agentDock, effectiveProvider, type AgentProviderId } from './agentDock'
 import { AGENT_PROVIDERS } from './providers'
 import { ChevronDownIcon, CurrentIcon, NewChatIcon, StopSessionIcon } from './chatIcons'
@@ -31,7 +31,8 @@ function sessionState(t: TerminalSnapshot, linkError: string | null, panelLinkEr
   const ready = t.link === 'ready'
   const dot = panelLinkError && !card ? 'bg-danger' : card || t.link === 'not-allowed' ? 'bg-dim' : !ready ? 'bg-dim animate-pulse' : term?.running ? 'bg-success-fg' : 'bg-dim'
   const state = card ? 'Not linked to the Cleo Companion' : t.link === 'not-allowed' ? 'Not allowed for this Studio' : t.link === 'outdated' ? 'The agent host is out of date'
-    : panelLinkError ? (linkError ?? 'No agent host') : !ready ? 'Connecting to the agent host' : term?.running ? (term.busy ? 'Working' : 'Running') : 'Not running'
+    : panelLinkError ? (linkError ?? 'No agent host') : !ready ? 'Connecting to the agent host' : term?.running ? (term.busy ? 'Working' : 'Running')
+    : term?.login?.running ? 'Signing in' : showsSignIn(term) ? 'Signed out' : 'Not running'
   return { dot, state }
 }
 
@@ -71,8 +72,9 @@ function AgentWindow({ provider, providers }: { provider: AgentProviderId; provi
         <div className='ml-auto flex items-center gap-1 shrink-0'>
           <div className={JOINED_GROUP_CLASS}>
             <ConversationButton key={provider} provider={provider} className={ITEM} />
-            <button type='button' className={cn(ITEM, JOINED_DIVIDER_CLASS)} title={`New session: end the running one and start a fresh ${agent.tool}`}
-              disabled={t.link !== 'ready' || !term?.available} onClick={() => actions.restart()}>
+            <button type='button' className={cn(ITEM, JOINED_DIVIDER_CLASS)}
+              title={showsSignIn(term) ? `Sign in to ${agent.tool} first` : `New session: end the running one and start a fresh ${agent.tool}`}
+              disabled={t.link !== 'ready' || !term?.available || showsSignIn(term)} onClick={() => actions.restart()}>
               <span className='w-3.5 h-3.5'><NewChatIcon /></span>
             </button>
             <button type='button' className={cn(ITEM, JOINED_DIVIDER_CLASS)} title={`Stop ${agent.tool} (the conversation is kept: Continue last, or the conversations list, picks it up)`}
@@ -139,7 +141,7 @@ function ProviderRow({ id, current, on, onPick }: { id: AgentProviderId; current
       <span className='w-4 h-4 shrink-0'><agent.Icon /></span>
       <span className='min-w-0 flex-1 flex flex-col'>
         <span className={cn('text-ui truncate', current ? 'text-primary' : 'text-fg')}>{agent.name}</span>
-        <span className='text-ui-xs text-dim truncate'>{on ? agent.detail : `${agent.detail} · addon off`}</span>
+        <span className='text-ui-xs text-dim truncate'>{!on ? `${agent.detail} · addon off` : showsSignIn(t.term) ? `${agent.detail} · signed out` : agent.detail}</span>
       </span>
       {running && <span className={cn('w-1.5 h-1.5 rounded-full shrink-0 bg-success-fg', t.term?.busy && 'animate-pulse')} title={t.term?.busy ? 'Working' : 'Running'} />}
       {current && <span className='w-3.5 h-3.5 shrink-0 text-primary'><CurrentIcon /></span>}

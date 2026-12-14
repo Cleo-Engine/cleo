@@ -173,7 +173,7 @@ test('start runs claude with the cleo MCP server, a clean environment and Studio
     assert.equal(pty.spawned.length, 1, 'a second start while running only reports the state');
 
     mgr.stop('test');
-    await until(() => bridge.events('state').some(s => !s.running));
+    await until(() => bridge.events('state').some(s => s.started && !s.running));
 });
 
 test('output streams in batches, input and resizes reach the terminal, and an exit is reported', async () => {
@@ -194,7 +194,7 @@ test('output streams in batches, input and resizes reach the terminal, and an ex
     assert.deepEqual(p.sizes, [[90, 30]], 'an unchanged size is not passed on');
 
     p.exitCb({ exitCode: 3 });
-    const st = await until(() => bridge.events('state').find(s => !s.running));
+    const st = await until(() => bridge.events('state').find(s => s.started && !s.running));
     assert.equal(st.exitCode, 3);
     assert.equal(st.started, true);
     bridge.op('input', { data: 'ignored' });
@@ -264,7 +264,7 @@ test('a host that starts again picks the panel\'s conversation back up, and Cont
     assert.equal(flagOf(p.args, '--session-id'), undefined);
     assert.ok(!p.args.includes('--continue'), 'never the folder\'s most recent conversation: it may be another program\'s');
     p.exitCb({ exitCode: 0 });
-    await until(() => again.bridge.events('state').some(s => !s.running));
+    await until(() => again.bridge.events('state').some(s => s.started && !s.running));
 
     again.bridge.op('start', { resume: true });
     assert.equal(flagOf((await until(() => again.pty.spawned[1])).args, '--resume'), id);
@@ -283,7 +283,7 @@ test('auto starts fresh when there is nothing to pick up; asking for a conversat
     assert.ok(flagOf(p.args, '--session-id'));
     assert.equal(mgr.state().problem, null);
     p.exitCb({ exitCode: 0 });
-    await until(() => bridge.events('state').some(s => !s.running));
+    await until(() => bridge.events('state').some(s => s.started && !s.running));
 
     // Open in another Claude Code (this test's own process stands in for it: a pid that is alive).
     const other = 'c38208c2-d337-4637-8ef7-08e368d3dca4';
