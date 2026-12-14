@@ -22,13 +22,15 @@ import { device } from '../rhi/deviceHandle';
 import type { RenderPipeline } from '../rhi/resources';
 import { ADDITIVE_BLEND } from '../rhi/types';
 import type { DepthStencilState, CullMode } from '../rhi/types';
-import { TerrainFloorGrid, ShadowLayerCache, shadowReach, sliceCornerFactor, cascadeSphereAroundEye, staggeredCascadeDue, EYE_FIT_MARGIN, receiverInnerRadius, isFreeShadowSlot } from '../shadowCasters';
+import { TerrainFloorGrid, ShadowLayerCache, shadowReach, sliceCornerFactor, cascadeSphereAroundEye, staggeredCascadeDue, EYE_FIT_MARGIN, receiverInnerRadius, isFreeShadowSlot, shadowTouchesSphere } from '../shadowCasters';
 import { AREA_SHADOW_HALF_FOV, MAX_CASCADES, CascadeSphere, ShadowCasterBounds, SpotShadowSlots, MAX_POINT_SHADOWS, PointShadowCache, CasterMotion, lightViewMatrix, mixNumber, HASH_SEED, pushCasterBounds, mixTransform, spotShadowFar, pointShadowFov, POINT_SHADOW_FACES, assignProbeShadowSlots, type ProbeShadowCandidate, mixString, computeCascadeSplits, staleCascadeCovers, STAGGER_MARGIN, quantizeRadius, cascadeDepthScale, cascadeSphereFromPerspective, cascadeSphereFromCorners, buildCascadeMatrix, SHADOW_DEPTH_BIAS_DEFAULT, SHADOW_NORMAL_BIAS_DEFAULT } from '../shadowMath';
 import { godRaySamples } from './nodeQuality';
 import { keyLight } from '../skyNight';
 import { TextureManager } from '../systems/textureManager';
 import { Texture } from '../texture';
-import { VolumetricGodRaysProgram, ScreenProgram, SHADOW_PROGRAMS, TINT_PROGRAMS } from './programs';
+import { VolumetricGodRaysProgram, ScreenProgram, SHADOW_PROGRAMS, TINT_PROGRAMS, ShadowMapCardProgram } from './programs';
+import { castsShadowCards, makeShadowCard, type ShadowCard } from '../shadowCard';
+import { Geometry } from '../../core/geometry';
 import { ShadowTintAtlas, TINT_CAUSTIC_BLEND, TINT_MULTIPLY_BLEND } from './translucentShadows';
 import { castsTranslucentShadow, shadowTintOf, tintAnimates, TINT_SPOT_VIEW, type ShadowTintInputs } from '../translucentShadow';
 import type { FrameView } from './frameView';
@@ -325,6 +327,19 @@ export class ShadowPasses {
     /** The casters one layer draws, picked from `_casterRecords` by `_selectLayerCasters`. */
     private readonly _layerCasters: ShadowCasterRecord[] = [];
     private _layerCasterCount: number = 0;
+
+    // ---- Shadow cards (graphics/shadowCard.ts): a sprite effect casts its frame on a card turned to the sun ----------
+    /** This frame's cards, gathered once by `_gatherShadowCards`; valid up to `_cardCount`, each with its reach. */
+    private readonly _cards: ShadowCard[] = [];
+    private _cardReach: Float32Array = new Float32Array(8);
+    private _cardCount: number = 0;
+    /** The cards one cascade draws, picked by `_selectLayerCards`. */
+    private readonly _layerCards: ShadowCard[] = [];
+    private _layerCardCount: number = 0;
+    /** The unit quad a card is drawn on (position + uv, as a sprite's), built outside any pass. */
+    private _cardQuad: Mesh | null = null;
+    private readonly _toSun: vec3 = vec3.create();
+    private readonly _cardVec: number[][] = [[0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]];
 
     /** The unit direction the sun's light travels this frame. */
     public readonly shadowLightUnit: vec3 = vec3.fromValues(0, -1, 0);
@@ -1345,6 +1360,92 @@ export class ShadowPasses {
         if (entry) { entry.frame = this._view.frameIndex; entry.cut = cut; }
         else this._shadowCutoutMemo.set(material, { frame: this._view.frameIndex, cut });
         return cut;
+    }
+
+    /**
+     * This frame's shadow cards (graphics/shadowCard.ts): each particle system that casts one -- a sprite effect playing
+     * with Cast Shadow on -- asked for its card, turned to the sun, once for every cascade. Only those whose atlas is
+     * loaded, as the colour pass draws nothing without it.
+     */
+    private _gatherShadowCards(scene: Scene): void {
+        vec3.negate(this._toSun, this.shadowLightUnit);
+        let n = 0;
+        for (const node of scene.particleSystems) {
+            if (!castsShadowCards(node) || isEditorOnlyNode(node)) continue;
+            const card = this._cards[n] ?? (this._cards[n] = makeShadowCard());
+            if (!node.shadowCard(this._toSun, card) || !TextureManager.Instance.getTexture(card.textureId)) continue;
+            if (this._cardReach.length <= n) {
+                const grown = new Float32Array(this._cardReach.length * 2);
+                grown.set(this._cardReach);
+                this._cardReach = grown;
+            }
+            const c = card.centre;
+            this._cardReach[n] = this.shadowReachOf(c[0], c[1], c[2], card.radius);
+            n++;
+        }
+        this._cardCount = n;
+        // Built here, outside any pass, the first time a card is cast.
+        if (n > 0 && !this._cardQuad) {
+            const quad = Geometry.Quad();
+            this._cardQuad = new Mesh().create(quad.getData(['position', 'uv']), quad.vertexCount, quad.indices);
+        }
+    }
+
+    /**
+     * The cards whose shadow reaches a cascade's `sphere`, into `_layerCards`, their bounds into the near plane's;
+     * returns what they are now (frame, place, turn), so a layer is redrawn when a card in it changes.
+     */
+    private _selectLayerCards(sphere: CascadeSphere): number {
+        let n = 0, hash = 0;
+        const d = this.shadowLightUnit;
+        for (let i = 0; i < this._cardCount; i++) {
+            const card = this._cards[i], c = card.centre;
+            if (!shadowTouchesSphere(c[0], c[1], c[2], card.radius, d, this._cardReach[i], sphere)) continue;
+            this._layerCards[n++] = card;
+            pushCasterBounds(this._casterBounds, this._casterLightView, c[0], c[1], c[2], card.radius);
+            hash = mixString(hash || HASH_SEED, card.textureId);
+            for (let k = 0; k < 3; k++) hash = mixNumber(mixNumber(mixNumber(hash, c[k]), card.right[k]), card.up[k]);
+            // The cross-fade in eighths: a layer redrawn for each would be redrawn every frame for nothing anyone sees.
+            hash = mixNumber(mixNumber(mixNumber(hash, card.cellA), card.cellB), Math.round(card.blend * 8));
+            hash = mixNumber(hash, card.coverage);
+        }
+        this._layerCardCount = n;
+        return hash;
+    }
+
+    /**
+     * Draw the layer's cards into the open cascade pass: each one quad, its frame's coverage cut by an ordered dither
+     * (shadowMapCard.wgsl), so a thin plume casts a thin shadow.
+     */
+    private _drawShadowCards(pass: RenderPassEncoder, lightSpace: mat4): void {
+        if (this._layerCardCount === 0 || !this._cardQuad) return;
+        const pipeline = this._pipelines.get('shadowMapCard', ShadowMapCardProgram, {
+            // Turned to the light in the vertex stage: never seen from behind.
+            cullMode: 'none',
+            depthStencil: DEPTH_WRITE,
+            targets: 0,
+            vertex: 'model',
+            builtFor: 'shadowMapCard',
+        });
+        pass.setPipeline(pipeline);
+        this._shaderManager.setUniform('u_lightSpace', this._projection.clipProjection(lightSpace));
+        const v = this._cardVec;
+        for (let i = 0; i < this._layerCardCount; i++) {
+            const card = this._layerCards[i];
+            const texture = TextureManager.Instance.getTexture(card.textureId);
+            if (!texture) continue;
+            const c = card.centre, r = card.right, u = card.up;
+            v[0][0] = c[0]; v[0][1] = c[1]; v[0][2] = c[2]; v[0][3] = card.coverage;
+            v[1][0] = r[0]; v[1][1] = r[1]; v[1][2] = r[2]; v[1][3] = 0;
+            v[2][0] = u[0]; v[2][1] = u[1]; v[2][2] = u[2]; v[2][3] = card.blend;
+            v[3][0] = card.columns; v[3][1] = card.rows; v[3][2] = card.cellA; v[3][3] = card.cellB;
+            this._shaderManager.setUniform('u_cardCentre', v[0]);
+            this._shaderManager.setUniform('u_cardRight', v[1]);
+            this._shaderManager.setUniform('u_cardUp', v[2]);
+            this._shaderManager.setUniform('u_cardCells', v[3]);
+            pass.setBindGroup(0, this._bindGroups.textureGroup(pipeline, 0, [texture]));
+            this._passes.recordDraw(pass, this._cardQuad, 0, 0);
+        }
     }
 
     /**
@@ -2472,6 +2573,7 @@ export class ShadowPasses {
         // keeps a small bias from producing acne.
 
         this._ensureShadowCasters(scene);
+        this._gatherShadowCards(scene);
 
         // The camera-centred fit and the receiver shell are perspective geometry. An orthographic (2D)
         // camera keeps the corner fit, and its cascades draw every caster that reaches them.
@@ -2522,6 +2624,8 @@ export class ShadowPasses {
             // past those pixels at its coarsest level.
             const inner = perspective ? receiverInnerRadius(splits, i, this.cascadeBlend, travel) : 0;
             this._selectLayerCasters(this._csmSphere, eye, inner);
+            // The sprite effects' cards too (after the casters: they add to the bounds the near plane is fit to).
+            const cards = this._selectLayerCards(this._csmSphere);
             this._layerLodMode = perspective && i > 0 ? 'beyond' : 'camera';
             this._layerLodRadius = farD * corner + travel;
 
@@ -2543,7 +2647,7 @@ export class ShadowPasses {
 
             // A layer that would come out exactly as it is — same matrix, same casters where they were,
             // same foliage — is kept. Shadows from a still sun over still things cost nothing.
-            const hash = mixNumber(mixNumber(this._layerHash(this.cascadeMatrices[i]), foliage), skipTint ? 1 : 0);
+            const hash = mixNumber(mixNumber(mixNumber(this._layerHash(this.cascadeMatrices[i]), foliage), skipTint ? 1 : 0), cards);
             const changed = this._shadowLayerCache.changed(i, hash);
             if (!changed && !this._shadowFullUpdate
                 && this._view.frameIndex - this._shadowLayerDrawn[i] < ShadowPasses.SHADOW_LAYER_MAX_AGE) {
@@ -2557,6 +2661,7 @@ export class ShadowPasses {
                 // Inside the cascade pass, not after it: a caster recorded after the encoder closed is not
                 // recorded at all on a deferred backend.
                 this._foliage.foliageShadowPass(scene, this.cascadeMatrices[i], i, pass);
+                this._drawShadowCards(pass, this.cascadeMatrices[i]);
                 this._passes.endDepthPass(pass);
             }
             if (skipTint) {

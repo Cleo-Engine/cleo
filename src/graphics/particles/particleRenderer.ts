@@ -1384,7 +1384,7 @@ export class ParticleRenderer {
                     const fillUp = render.lit ? hemisphereFill(ambient, frame.ambient, frame.ambientUp ?? frame.ambient) : frame.ambient;
                     shaders.setUniform('u_ambientUp', [fillUp[0] + lights.fill[0] / Math.PI, fillUp[1] + lights.fill[1] / Math.PI,
                                                        fillUp[2] + lights.fill[2] / Math.PI, perPixel ? 1 : 0]);
-                    shaders.setUniform('u_lightParams', [render.occlusion ?? 1, 0, 0, 0]);
+                    shaders.setUniform('u_lightParams', [render.occlusion ?? 1, render.lit ? node.sunShadowReach : 0, 0, 0]);
                     shaders.setUniform('u_sunDir', [frame.sunDirection[0], frame.sunDirection[1], frame.sunDirection[2], render.nearFade ?? 0]);
                     shaders.setUniform('u_sunColor', [frame.sunColor[0], frame.sunColor[1], frame.sunColor[2], render.lit ? render.translucency ?? 0 : 0]);
                     shaders.setUniform('u_keyDir', [lights.keyDirection[0], lights.keyDirection[1], lights.keyDirection[2], 0]);

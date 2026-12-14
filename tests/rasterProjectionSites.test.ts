@@ -136,6 +136,7 @@ describe('the camera projection reaches every pass through one wrapper', () => {
             'convolveCubeFaces',      // _captureProj
             '_drawImpostorShadows',   // lightSpace
             '_drawLodImpostorShadows', // lightSpace (placed LOD groups' impostors)
+            '_drawShadowCards',       // lightSpace (sprite effects' shadow cards)
             'foliageShadowPass',      // lightSpace
             'rasterProjection',       // the wrapper's own two returns
             '_renderAtmosphereFaces', // _captureProj (the sky bake and the cloud-sky bake)

@@ -8,7 +8,8 @@
 // HOW A LIT PARTICLE TAKES LIGHT. One description of its surface (`ParticleShade`) and one response to a light
 // (`particleLightResponse`), used by the sun, the strongest local light the CPU picked, and — in the `lit`
 // build variant (PARTICLE_LIT, see particleBillboard.wgsl) — by every point and spot light the frame's cluster
-// grid holds, per pixel, with the sun's cascaded shadow and the clouds' on the sun's term. Four modes:
+// grid holds, per pixel, each through its shadow map when it casts one, with the sun's cascaded shadow and the
+// clouds' on the sun's term. Four modes:
 //   standard  a card, half-Lambert (Lambert, softened by the translucency, once a normal map gives it relief);
 //   pbr       the same with a GGX highlight and the probe or sky reflected (an ORM map, metallic, roughness < 1);
 //   rain      a drop: the light round it and a glint where a light is behind it;
@@ -61,7 +62,8 @@ struct ParticleDrawFragment {
     u_surface: vec4<f32>,         // lit: roughness, metallic, normal strength, SURFACE_* bits
     u_viewPos: vec4<f32>,         // lit: camera xyz; w = reflections: 0 the ambient, 1 sRGB cube, 2 linear cube
     u_ambientUp: vec4<f32>,       // lit: the fill a surface facing straight up gets (rgb); w = 1 when local lights are per pixel
-    u_lightParams: vec4<f32>,     // x = occlusion: how much of what is behind an alpha-blended particle it hides (1 ordinary); yzw unused
+    u_lightParams: vec4<f32>,     // x = occlusion: how much of what is behind an alpha-blended particle it hides (1 ordinary);
+                                  // y = lit: how far toward the sun it takes the sun's shadow from (m; ParticleSystemNode.sunShadowReach); zw unused
 };
 @group(1) @binding(1) var<uniform> u_frag: ParticleDrawFragment;
 
@@ -526,8 +528,10 @@ fn particleAmbient(s: ParticleShade) -> vec3<f32> {
 fn particleSunVisibility(worldPos: vec3<f32>, viewDepth: f32, fragXY: vec2<f32>) -> f32 {
 #ifdef PARTICLE_LIT
     cleoFragCoord = fragXY;
-    // A single tap at the particle (smoke is soft), at the shadow strength the scene sets, and the clouds'.
-    let tap = shadowVisibility(worldPos, viewDepth);
+    // A single tap at the particle (smoke is soft), at the shadow strength the scene sets, and the clouds'. Taken
+    // `u_lightParams.y` toward the sun: a sprite effect that casts the sun's shadow (shadowMapCard.wgsl) is lifted out
+    // of its own card. Along the light, so the tap lands on the same shadow texel, only nearer the sun.
+    let tap = shadowVisibility(worldPos + u_frag.u_sunDir.xyz * u_frag.u_lightParams.y, viewDepth);
     return (1.0 - (1.0 - tap) * u_shadow.u_shadowStrength) * cleoCloudShadow(worldPos);
 #else
     return 1.0;
@@ -553,7 +557,10 @@ fn particleLocalLights(s: ParticleShade, worldPos: vec3<f32>, viewDepth: f32, fr
             let d2 = max(dot(toLight, toLight), floorRadius * floorRadius);
             let L = toLight * inverseSqrt(max(dot(toLight, toLight), 1e-8));
             let cone = spotAttenuation(dot(-L, cl.light.direction), cl.light.coneScale, cl.light.coneOffset);
-            let E = cl.light.color * (cl.light.intensity * distanceAttenuation(d2, cl.light.invRangeSquared) * cone * k);
+            // Through the light's shadow map when it casts one: a lamp behind a pillar leaves the smoke past it
+            // dark. Offset toward the light, as a medium has no surface normal.
+            let seen = cleoPunctualVisibility(cl.spotShadowLayer, cl.pointShadowSlot, worldPos, L, cl.light.position);
+            let E = cl.light.color * (cl.light.intensity * distanceAttenuation(d2, cl.light.invRangeSquared) * cone * k * seen);
             sum += particleLightResponse(s, L, E, false);
         }
     }

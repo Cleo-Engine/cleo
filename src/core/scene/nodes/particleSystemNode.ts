@@ -156,6 +156,12 @@ export class ParticleSystemNode extends Node {
     /** The light this effect follows (`followLight`), or null: its colour is the fog glow's. */
     public get followedLight(): LightNode | null { return this._followed.resolve(this, this._followLight); }
 
+    /**
+     * How far toward the sun its particles take the sun's shadow from, metres: 0, where they are. A system that casts
+     * its own shadow card (SpriteEffectNode) lifts its pixels out of it, so it never shades itself.
+     */
+    public get sunShadowReach(): number { return 0; }
+
     // -----------------------------------------------------------------------------------------------
     // Definition
     // -----------------------------------------------------------------------------------------------

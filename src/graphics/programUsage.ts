@@ -270,8 +270,14 @@ export function usageFromSceneJson(node: any, use: ProgramUsage, shadows = true)
         case 'lightProbe': add('prefilterOct'); add('skyProject'); break;
         case 'giVolume': add('giReduce'); add('giVisibility'); add('giRadiance'); add('giIntegrate'); add('giResolve'); add('giAmbientCube'); add('giRescale'); add('giStateStamp'); break;
         case 'particleSystem': addParticles(node.particleSystem, use); break;
-        // Drawn as the one-particle system it stands for (particles/spriteEffectSystem.ts).
-        case 'spriteEffect': addParticles({ system: spriteEffectSystem(parseSpriteEffect(node.spriteEffect?.effect)) }, use); break;
+        // Drawn as the one-particle system it stands for (particles/spriteEffectSystem.ts), and the card it casts into
+        // the sun's shadow when it casts one (render/shadows.ts, shadowMapCard.wgsl).
+        case 'spriteEffect': {
+            const effect = parseSpriteEffect(node.spriteEffect?.effect);
+            addParticles({ system: spriteEffectSystem(effect) }, use);
+            if (shadows && effect.castShadow && effect.spray) add('shadowMapCard');
+            break;
+        }
         // Rain or snow falls from it: the scene's precipitation runs it as a particle system (Scene.precipitation).
         case 'weather': {
             const w = node.weather ?? {};

@@ -124,6 +124,7 @@ import GeometryFoliageBillboardProgram from '../shaders/wgsl/geometryFoliageBill
 import GeometryFoliageImpostorProgram from '../shaders/wgsl/geometryFoliageImpostor.wgsl';
 import OcclusionBoxProgram from '../shaders/wgsl/occlusionBox.wgsl';
 import ShadowMapImpostorProgram from '../shaders/wgsl/shadowMapImpostor.wgsl';
+import ShadowMapCardProgram from '../shaders/wgsl/shadowMapCard.wgsl';
 import GeometryBasicProgram from '../shaders/wgsl/geometryBasic.wgsl';
 import GeometryBasicSkinnedProgram from '../shaders/wgsl/geometryBasicSkinned.wgsl';
 import DeferredLightingProgram from '../shaders/wgsl/deferredLighting.wgsl';
@@ -203,7 +204,7 @@ export {
     WaterFlowGroundProgram, WaterFlowShiftProgram, WaterFlowAdvectProgram, WaterFlowLimitProgram, WaterFlowDepthProgram,
     WaterFlowAccelerateProgram, WaterFlowWavesProgram, WaterFlowSurfaceProgram, ReferenceBackdropProgram,
     TransparentFogBuildProgram, LightmapRadianceProgram, LightmapReduceProgram,
-    SubsurfaceBlurProgram, SubsurfaceCompositeProgram,
+    SubsurfaceBlurProgram, SubsurfaceCompositeProgram, ShadowMapCardProgram,
 };
 
 // Every program the renderer registers, by the name `ShaderManager` knows it as. Built through
@@ -422,6 +423,8 @@ export function programTable(): ReadonlyArray<readonly [string, Omit<ShaderProgr
         // The Subsurface extra's screen-space scattering, horizontal then vertical (render/subsurface.ts). APPENDED.
         ['subsurfaceBlur',               SubsurfaceBlurProgram],
         ['subsurfaceComposite',          SubsurfaceCompositeProgram],
+        // A sprite effect's sun shadow: its frame on a card turned to the light (render/shadows.ts). APPENDED.
+        ['shadowMapCard',                ShadowMapCardProgram],
     ];
 }
 

@@ -939,9 +939,10 @@ export class Sprite2DPasses {
         this._materials.applyProperties(material);
         pass.setBindGroup(0, this._bindGroups.materialGroup(pipeline, material));
         if (lit && this._bindGroups.declaresShadowGroup(pipeline)) {
-            // The key light's cascades: a lit sprite takes the shadows the sun casts on it. Once per batch.
+            // The key light's cascades and the spot and point lights' maps: a lit sprite takes the shadows they
+            // cast on it. Once per batch.
             this._sys.shadows.uploadShadowUniforms('spriteLit');
-            pass.setBindGroup(3, this._bindGroups.frameLightingGroup(pipeline, false));
+            pass.setBindGroup(3, this._bindGroups.frameLightingGroup(pipeline));
         }
         // Anything appended since is uploaded, and a grown table rebinds.
         const objects = this._sys.objects;

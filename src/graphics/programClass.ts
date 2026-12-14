@@ -21,6 +21,8 @@ export const PROGRAM_CLASS: Readonly<Record<string, 'core' | 'feature' | 'editor
     cel: 'feature', celSkinned: 'feature', celInstanced: 'feature',
     terrain: 'feature', terrainGeometry: 'feature', terrainForward: 'feature', foliageBillboardInstanced: 'feature', occlusionBox: 'core',
     foliageImpostorInstanced: 'feature', shadowMapImpostorInstanced: 'feature',
+    // A sprite effect's sun shadow (render/shadows.ts): with a sprite effect that casts one.
+    shadowMapCard: 'feature',
     tilemap: 'feature',
     ssil: 'feature', ssilTemporal: 'feature', ssilBlur: 'feature', ssilHistory: 'feature',
     ssr: 'feature', ssrResolve: 'feature', ssrTemporal: 'feature',

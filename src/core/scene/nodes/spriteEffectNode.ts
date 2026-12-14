@@ -10,6 +10,9 @@ import {
     cloneSpriteEffect, parseSpriteEffect, serializeSpriteEffect, spriteEffectDuration, SpriteEffect, type SpriteEffectDef,
 } from "../../../particles/spriteEffect";
 import { spriteEffectSystem } from "../../../particles/spriteEffectSystem";
+import { spriteEffectSelfShadowReach, spriteEffectShadowCard } from "../../../particles/spriteEffectShadow";
+import { seedSalt } from "../../../particles/particleRuntime";
+import type { ShadowCard, ShadowCardCaster } from "../../../graphics/shadowCard";
 
 export interface SpriteEffectNodeOptions {
     /** The effect. Embedded, so a scene plays without its asset library. */
@@ -48,7 +51,7 @@ const UP = vec3.fromValues(0, 1, 0);
  * Scripts play one where something happens with {@link SpriteEffectNode.spawn}:
  * `SpriteEffectNode.spawn(this.hit, this.scene!.root, point, { normal })`.
  */
-export class SpriteEffectNode extends ParticleSystemNode {
+export class SpriteEffectNode extends ParticleSystemNode implements ShadowCardCaster {
     private _effect: SpriteEffectDef;
     private _spriteEffectId: string | null;
     private _speed: number;
@@ -140,6 +143,23 @@ export class SpriteEffectNode extends ParticleSystemNode {
 
     /** Seconds since it started playing, scaled by its speed; -1 before it has. Read by the shadow pass. */
     public get age(): number { return this._age; }
+
+    /**
+     * The card it casts into the sun's shadow (particles/spriteEffectShadow.ts), while it plays and casts one: its
+     * frame, turned to the light. Asked by the shadow pass (render/shadows.ts) once a frame.
+     */
+    public shadowCard(toSun: ArrayLike<number>, out: ShadowCard): boolean {
+        if (!this.castsShadow || !this.isAlive || this.previewSuppressed) return false;
+        // Its own random start for a loop's frame, the same every frame: from its id, as its emitters' seeds are.
+        const phase = (seedSalt(this.id) & 0xffff) / 0x10000;
+        return spriteEffectShadowCard(this._effect, this.worldTransform, toSun, this._age, phase,
+                                      this.tint[3] * this.effectiveFade, out);
+    }
+
+    /** While it casts a shadow, its pixels take the sun's from beyond its own card (see spriteEffectSelfShadowReach). */
+    public get sunShadowReach(): number {
+        return this.castsShadow ? spriteEffectSelfShadowReach(this._effect, this.worldTransform) : 0;
+    }
 
     // -----------------------------------------------------------------------------------------------
     // Playback
