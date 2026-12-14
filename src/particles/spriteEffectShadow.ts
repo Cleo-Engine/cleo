@@ -37,11 +37,12 @@ export function spriteEffectSelfShadowReach(def: SpriteEffectDef, matrix: ArrayL
     return Math.hypot(w, h) * 0.5 * scaleOf(matrix);
 }
 
-/** A bake seen only from the side: stretched to the column's outline from the sun (see the top of this file). */
+/**
+ * A bake seen only from the side (one view, or eye-level views alone): stretched to the column's outline from the sun
+ * (see the top of this file), however its card faces the camera. One with views from above casts those.
+ */
 function sideOnly(def: SpriteEffectDef): boolean {
-    if (def.views) return !def.views.ring45 && !def.views.top;
-    // One view drawn facing the camera is a puff, round from everywhere.
-    return def.facing !== 'camera';
+    return !def.views || (!def.views.ring45 && !def.views.top && !def.views.octahedral);
 }
 
 const VIEW_SCRATCH = [0, 0, 0];

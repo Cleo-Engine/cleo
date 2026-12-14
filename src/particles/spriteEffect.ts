@@ -14,7 +14,10 @@ export const SPRITE_EFFECT_VERSION = 1;
 
 /** How the effect takes the scene's light. */
 export type SpriteEffectLighting = 'unlit' | 'lit' | 'sixWay' | 'surface';
-/** `upright`: turns about the vertical to face the camera (a flame, a plume). `camera`: faces it fully. */
+/**
+ * `camera`: faces the camera fully, as an octahedral impostor's card does; a multi-view bake turns through its views
+ * on it. `upright`: turns about the vertical only (a one-view flame that must never lean back).
+ */
 export type SpriteEffectFacing = 'upright' | 'camera';
 
 /** The views a multi-view bake holds (the FX Creator's `views`): see particles/particleViews.ts. */
@@ -23,7 +26,12 @@ export interface SpriteEffectViews {
     ring45: boolean;
     top: boolean;
     yaw: number;
+    /** An octahedral set's views per side (N x N from every angle above the horizon), in place of the rings. */
+    octahedral?: number;
 }
+
+/** The octahedral sets a bake makes (particleViews.ts OCTAHEDRAL_VIEW_SIDES), here so this module needs no particle code. */
+const OCTAHEDRAL_SIDES = [4, 6, 8];
 
 /** A liquid's stain: a decal flipbook laid on the ground under the effect, as it lands. */
 export interface SpriteEffectStain {
@@ -102,7 +110,7 @@ export interface SpriteEffectDef {
 export function defaultSpriteEffect(): SpriteEffectDef {
     return {
         version: SPRITE_EFFECT_VERSION, textureId: null, columns: 1, rows: 1, frames: 1, fps: 24, loop: true, crossFade: true,
-        randomStart: true, views: null, size: 1, aspect: 1, pivot: [0.5, 0], facing: 'upright', lighting: 'unlit',
+        randomStart: true, views: null, size: 1, aspect: 1, pivot: [0.5, 0], facing: 'camera', lighting: 'unlit',
         sixWayPositiveTextureId: null, sixWayNegativeTextureId: null, albedoTextureId: null, normalTextureId: null,
         ormTextureId: null, roughness: 1, metallic: 0, color: [1, 1, 1], opacity: 1, brightness: 1, emissive: 1,
         blend: 'alpha', softness: 0.3, castShadow: false, spray: true, stain: null,
@@ -117,14 +125,21 @@ const pair = (v: unknown, fallback: [number, number]): [number, number] =>
 function parseViews(raw: any): SpriteEffectViews | null {
     if (!raw || typeof raw !== 'object') return null;
     const ring = [1, 4, 8].includes(Math.round(Number(raw.ring))) ? Math.round(Number(raw.ring)) : 1;
-    const views = { ring, ring45: raw.ring45 === true, top: raw.top === true, yaw: finiteOr(raw.yaw, 0) };
-    return ring * (views.ring45 ? 2 : 1) + (views.top ? 1 : 0) > 1 ? views : null;
+    const side = Math.round(Number(raw.octahedral));
+    const views: SpriteEffectViews = {
+        ring, ring45: raw.ring45 === true, top: raw.top === true, yaw: finiteOr(raw.yaw, 0),
+        ...(OCTAHEDRAL_SIDES.includes(side) ? { octahedral: side } : {}),
+    };
+    return spriteEffectViewCount({ views }) > 1 ? views : null;
 }
 
 /** How many views an effect's atlas holds (1 without `views`). */
 export function spriteEffectViewCount(def: Pick<SpriteEffectDef, 'views'>): number {
     const v = def.views;
-    return v ? Math.max(1, Math.round(v.ring)) * (v.ring45 ? 2 : 1) + (v.top ? 1 : 0) : 1;
+    if (!v) return 1;
+    const side = Math.round(Number(v.octahedral) || 0);
+    if (side >= 2) return side * side;
+    return Math.max(1, Math.round(v.ring)) * (v.ring45 ? 2 : 1) + (v.top ? 1 : 0);
 }
 
 function parseStain(raw: any): SpriteEffectStain | null {

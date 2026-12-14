@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { spriteEffectDuration, type SpriteEffectDef } from 'cleo'
+import { spriteEffectDuration, spriteEffectViewCount, type SpriteEffectDef } from 'cleo'
 import {
   Button, Collapsable, ColorInput, DocScope, Field, Hint, Select, Slider, TextInput, Toggle, colorToHex,
 } from '@cleo/app-kit/ui'
@@ -29,7 +29,7 @@ export default function SpriteEffectPanel() {
   const setStain = (patch: Partial<NonNullable<SpriteEffectDef['stain']>>, label: string, drag = false) =>
     effect.stain && commit({ ...effect, stain: { ...effect.stain, ...patch } }, label, drag ? `sfx.stain.${Object.keys(patch)[0]}` : undefined)
   const duration = spriteEffectDuration(effect)
-  const views = effect.views ? effect.views.ring * (effect.views.ring45 ? 2 : 1) + (effect.views.top ? 1 : 0) : 1
+  const views = spriteEffectViewCount(effect)
   const fromCreator = !!asset.creatorDefaults
 
   return (
@@ -78,12 +78,13 @@ export default function SpriteEffectPanel() {
               onChange={v => set('aspect', v, 'Aspect', true)} />}
             <Slider label='Foot height' min={0} max={1} step={0.01} value={effect.pivot[1]} readout={v => `${Math.round(v * 100)}%`}
               onChange={v => set('pivot', [effect.pivot[0], v], 'Foot height', true)} />
-            <Field label='Facing'>
+            {/* A multi-view bake always faces the camera: its views are what turn. */}
+            {!effect.views && <Field label='Facing'>
               <Select value={effect.facing} onChange={e => set('facing', e.target.value as SpriteEffectDef['facing'], 'Facing')}>
-                <option value='upright'>Upright</option>
                 <option value='camera'>Camera</option>
+                <option value='upright'>Upright</option>
               </Select>
-            </Field>
+            </Field>}
           </div>
         </Collapsable>
 

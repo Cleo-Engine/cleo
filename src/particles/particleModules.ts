@@ -468,6 +468,13 @@ export interface RenderSettings {
      * velocity streak and a multi-view flipbook (always square) ignore it.
      */
     aspect?: number;
+    /**
+     * Where a single-view billboard's particle sits in its tile, 0..1 across and up: [0.5, 0] stands the card on its
+     * foot, so a camera-facing one leans back from where the particle is rather than turning about its middle (and
+     * never dips under the ground it stands on). Absent: [0.5, 0.5], the middle. A streak and a multi-view flipbook,
+     * whose views turn about the effect's middle, ignore it.
+     */
+    pivot?: [number, number];
 }
 
 /** The narrowest and widest a billboard's aspect may be. */

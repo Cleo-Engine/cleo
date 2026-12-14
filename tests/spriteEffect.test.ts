@@ -59,7 +59,7 @@ describe('the effect', () => {
 });
 
 describe('drawn as one particle', () => {
-    it('stands upright, sized by its longer side, its foot at the node', () => {
+    it('faces the camera on a card standing on its foot, sized by its longer side', () => {
         const d = smoke();
         expect(spriteEffectExtent(d)).toEqual([1, 2]);
         // Pivot at the bottom centre: the quad's centre is half its height up.
@@ -67,13 +67,20 @@ describe('drawn as one particle', () => {
         const sys = parseParticleSystem(spriteEffectSystem(d));
         const e = sys.emitters[0];
         expect(e.capacity).toBe(1);
-        expect(e.render.alignment).toBe('vertical');
+        // Facing the camera by default, its particle at the foot it leans back from: never under the ground.
+        expect(e.render.alignment).toBe('camera');
+        expect(e.render.pivot).toEqual([0.5, 0]);
+        expect(e.init.find(m => m.type === 'shape')!.params.offset).toEqual([0, 0, 0]);
+        // Its bounds hold the card however it leans: from the ground to its height, out as far as its top corner.
+        expect(sys.bounds.center).toEqual([0, 1, 0]);
+        sys.bounds.extents.forEach((e, i) => expect(e).toBeCloseTo([Math.hypot(0.5, 2), 1, Math.hypot(0.5, 2)][i], 6));
+        // Upright on request: turned about the vertical only, still standing on its foot.
+        expect(parseParticleSystem(spriteEffectSystem({ ...d, facing: 'upright' })).emitters[0].render.alignment).toBe('vertical');
         expect(e.render.lit).toBe(true);
         expect(e.render.shading).toBe('sixWay');
         expect(e.render.sixWayPositiveTextureId).toBe('fx_pos');
         expect(e.render.flipbook).toMatchObject({ columns: 8, rows: 8, frames: 64, mode: 'fps', fps: 32, randomStart: true });
         expect(e.render.aspect).toBe(0.5);
-        expect(e.init.find(m => m.type === 'shape')!.params.offset).toEqual([0, 1, 0]);
         expect(e.init.find(m => m.type === 'color')!.params.colorA).toEqual([0.4, 0.4, 0.42, 1]);
     });
 

@@ -6,7 +6,7 @@
 // simulation step for the parts that move with the emitter (matrices, spawn window, gravity in local
 // space). GL-free, so both halves are unit tested.
 
-import { hasViews } from './particleViews';
+import { hasViews, octahedralSide } from './particleViews';
 import { mat4 } from 'gl-matrix';
 import {
     LUT_ROW, bakeCurveChannel, bakeGradientRow, identityLut, type Curve, type Gradient,
@@ -264,12 +264,17 @@ export function packEmitter(def: EmitterDef, flat2D = false): PackedEmitter {
     draw.u_stretchRange = [render.stretchRange[0], render.stretchRange[1],
                            Math.max(0, finiteOr(render.streakShutter, 0)), Math.max(0, finiteOr(render.minPixelWidth, 0))];
     draw.alignment = [ALIGNMENT[render.alignment] ?? 0];
-    // A multi-view flipbook (particleViews.ts), drawn only by a camera-facing billboard: x 0 = one view.
+    // A multi-view flipbook (particleViews.ts), drawn only by a camera-facing billboard: x 0 = one view. An octahedral
+    // set is x = its views per side and bit 4 of y.
     const views = render.mode === 'billboard' && render.alignment === 'camera' && hasViews(render.views) ? render.views! : null;
-    draw.u_views = views
-        ? [Math.max(1, Math.round(views.ring)), (views.ring45 ? 1 : 0) | (views.top ? 2 : 0), (views.yaw * Math.PI) / 180, (views.randomYaw * Math.PI) / 180]
-        : [0, 0, 0, 0];
+    const side = octahedralSide(views);
+    draw.u_views = !views ? [0, 0, 0, 0]
+        : side ? [side, 4, 0, (views.randomYaw * Math.PI) / 180]
+        : [Math.max(1, Math.round(views.ring)), (views.ring45 ? 1 : 0) | (views.top ? 2 : 0), (views.yaw * Math.PI) / 180, (views.randomYaw * Math.PI) / 180];
     draw.stretch = [render.stretch];
+    // A single-view billboard's pivot, as its offset from the tile's middle in half-tiles (0, 0: the middle).
+    const pivot = render.mode === 'billboard' && !views && render.pivot ? render.pivot : null;
+    draw.u_pivot = pivot ? [(0.5 - pivot[0]) * 2, (0.5 - pivot[1]) * 2, 0, 0] : [0, 0, 0, 0];
     // Width over height of a billboard's quad (its tiles' shape); a multi-view one is square.
     draw.aspect = [render.mode === 'billboard' && !views ? billboardAspect(render) : 1];
     frag.u_fragParams = [BLEND[render.blend] ?? 0, render.cutoff, render.softness, render.emissive];

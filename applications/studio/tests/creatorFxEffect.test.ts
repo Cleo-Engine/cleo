@@ -44,7 +44,8 @@ describe('a bake as a sprite effect', () => {
     expect(e.size).toBeCloseTo(2.2)
     expect(e.aspect).toBeCloseTo(0.5)
     expect(e.pivot).toEqual([0.5, 0.05])
-    expect(e.facing).toBe('upright')
+    // A camera-facing card, standing on its foot (one view).
+    expect(e.facing).toBe('camera')
   })
 
   it('makes a glowing fire unlit, brighter than white, and shadowless', () => {
@@ -70,6 +71,13 @@ describe('a bake as a sprite effect', () => {
     expect(e.views).toEqual({ ring: 8, ring45: false, top: true, yaw: 0 })
     expect(e.frames).toBe(7) // 64 cells over 9 views
     expect(e.facing).toBe('camera')
+  })
+
+  it('takes a bake from every angle as its octahedral set, as an impostor\'s', () => {
+    const e = spriteEffectFromBake('o', { ...smokeBake, output: { ...smokeBake.output,
+      views: { ring: 1, ring45: false, top: false, yaw: 0, octahedral: 4, framesPerView: 4 } } })
+    expect(e.views).toEqual({ ring: 1, ring45: false, top: false, yaw: 0, octahedral: 4 })
+    expect(e.frames).toBe(4) // 64 cells over 16 views
   })
 
   it('frames a bake made before the sidecar said its size round its region', () => {

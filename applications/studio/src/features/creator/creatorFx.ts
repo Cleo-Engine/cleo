@@ -19,7 +19,7 @@ type Sidecar = {
     tileWidth?: number; tileHeight?: number; glows?: boolean
     particleFlipbook?: { columns?: number; rows?: number; frames?: number; mode?: string; fps?: number }
     frame?: { size?: [number, number]; pivot?: [number, number] }
-    views?: { ring?: number; ring45?: boolean; top?: boolean; yaw?: number; framesPerView?: number }
+    views?: { ring?: number; ring45?: boolean; top?: boolean; yaw?: number; octahedral?: number; framesPerView?: number }
     outputs?: {
       sixWay?: { positive?: string; negative?: string }
       surface?: { albedo?: string; normal?: string; orm?: string }
@@ -58,8 +58,10 @@ export function spriteEffectFromBake(cid: string, sidecar: Sidecar | undefined):
   const surface = out.outputs?.surface
   const hasSixWay = !!(sixWay?.positive && sixWay?.negative)
   const hasSurface = !!(surface?.albedo && surface?.normal && surface?.orm)
-  const views = out.views && (num(out.views.ring, 1) > 1 || out.views.ring45 || out.views.top)
-    ? { ring: num(out.views.ring, 1), ring45: !!out.views.ring45, top: !!out.views.top, yaw: num(out.views.yaw, 0) }
+  const octahedral = num(out.views?.octahedral, 0)
+  const views = out.views && (octahedral > 1 || num(out.views.ring, 1) > 1 || out.views.ring45 || out.views.top)
+    ? { ring: num(out.views.ring, 1), ring45: !!out.views.ring45, top: !!out.views.top, yaw: num(out.views.yaw, 0),
+        ...(octahedral > 1 ? { octahedral } : {}) }
     : null
 
   // The tile in the world: the sidecar says; an older bake is framed round its region.
@@ -101,7 +103,9 @@ export function spriteEffectFromBake(cid: string, sidecar: Sidecar | undefined):
     size: Math.max(width, height),
     aspect: width / height,
     pivot,
-    facing: views?.top ? 'camera' : 'upright',
+    // A camera-facing card, as an octahedral impostor's: a multi-view bake turns through its views on it, a single view
+    // leans back from its foot.
+    facing: 'camera',
     lighting: hasSixWay ? 'sixWay' : hasSurface ? 'surface' : liquid ? 'lit' : 'unlit',
     sixWayPositiveTextureId: hasSixWay ? tex(sixWay!.positive) : null,
     sixWayNegativeTextureId: hasSixWay ? tex(sixWay!.negative) : null,

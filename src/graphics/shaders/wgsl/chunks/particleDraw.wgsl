@@ -44,9 +44,12 @@ struct ParticleDrawVertex {
     u_stretchRange: vec4<f32>,    // velocity stretch multiplier: min, max (random per particle), shutter (s), min width (px)
     u_viewport: vec4<f32>,        // the target's width, height (px), a billboard's width over height (0 or 1 square), 0
     // A flipbook baked from several directions (particles/particleViews.ts): x = eye-level views (0: one view, the
-    // plain flipbook), y = bits (1 a ring at 45°, 2 a view from the top), z = view 0's yaw (rad, about the effect's
-    // +Y), w = each particle's random turn of them, ± (rad).
+    // plain flipbook), y = bits (1 a ring at 45°, 2 a view from the top, 4 an octahedral set of x views per side),
+    // z = view 0's yaw (rad, about the effect's +Y), w = each particle's random turn of them, ± (rad).
     u_views: vec4<f32>,
+    // A single-view billboard's pivot (RenderSettings.pivot) as its offset from the tile's middle, in half-tiles: xy;
+    // zw unused. Zero: the middle.
+    u_pivot: vec4<f32>,
 };
 @group(1) @binding(0) var<uniform> u_draw: ParticleDrawVertex;
 
@@ -250,8 +253,39 @@ struct ParticleViewPick {
     weights: vec4<f32>,
 };
 
-/** View `index`'s camera: yaw and pitch, radians (the eye-level ring, the 45° ring, the top). */
+/** Views per side of an octahedral set (bit 4 of u_views.y), or 0 for the rings. */
+fn particleOctSide() -> f32 {
+    let flags = u32(u_draw.u_views.y + 0.5);
+    return select(0.0, max(2.0, u_draw.u_views.x), (flags & 4u) != 0u);
+}
+
+/** A direction -> its hemi-octahedral uv in [0, 1]² (below the horizon folds up). As particleViews.ts `hemiOctEncode`. */
+fn particleHemiOctEncode(d: vec3<f32>) -> vec2<f32> {
+    let s = max(abs(d.x) + abs(d.y) + abs(d.z), 1e-6);
+    let px = d.x / s;
+    let pz = d.z / s;
+    return vec2<f32>((px + pz) * 0.5 + 0.5, (px - pz) * 0.5 + 0.5);
+}
+
+/** Hemi-octahedral uv -> the unit direction, y >= 0. As particleViews.ts `hemiOctDecode`. */
+fn particleHemiOctDecode(uv: vec2<f32>) -> vec3<f32> {
+    let a = uv.x * 2.0 - 1.0;
+    let b = uv.y * 2.0 - 1.0;
+    let x = (a + b) * 0.5;
+    let z = (a - b) * 0.5;
+    return normalize(vec3<f32>(x, max(0.0, 1.0 - abs(x) - abs(z)), z));
+}
+
+/** View `index`'s camera: yaw and pitch, radians (the eye-level ring, the 45° ring, the top; or an octahedral cell). */
 fn particleViewOf(index: f32) -> vec2<f32> {
+    let n = particleOctSide();
+    if (n > 0.5) {
+        // Cell (index mod n, index div n); its direction points at the camera, which looks back along it.
+        let row = floor(index / n);
+        let d = particleHemiOctDecode(vec2<f32>(index - row * n, row) / (n - 1.0));
+        let yaw = select(0.0, atan2(-d.x, -d.z), length(d.xz) > 1e-5);
+        return vec2<f32>(yaw, asin(clamp(d.y, -1.0, 1.0)));
+    }
     let ring = max(1.0, u_draw.u_views.x);
     let flags = u32(u_draw.u_views.y + 0.5);
     let ringViews = ring * select(1.0, 2.0, (flags & 1u) != 0u);
@@ -286,6 +320,27 @@ fn particleViewTier(pick: ptr<function, ParticleViewPick>, slot: i32, tier: i32,
 
 fn particleViewsPick(toEye: vec3<f32>) -> ParticleViewPick {
     var pick: ParticleViewPick;
+    let n = particleOctSide();
+    if (n > 0.5) {
+        // An octahedral set: the three cells of the grid triangle round the direction, by barycentric weight (as an
+        // octahedral impostor picks its frames), so the views blend smoothly through every yaw and elevation.
+        let g = clamp(particleHemiOctEncode(toEye) * (n - 1.0), vec2<f32>(0.0), vec2<f32>(n - 1.0 - 1e-4));
+        let c = floor(g);
+        let f = g - c;
+        var c0 = c;
+        var c1 = c + vec2<f32>(1.0, 0.0);
+        var c2 = c + vec2<f32>(0.0, 1.0);
+        var w = vec3<f32>(1.0 - f.x - f.y, f.x, f.y);
+        if (f.x + f.y >= 1.0) {
+            c0 = c + vec2<f32>(1.0, 1.0);
+            c1 = c + vec2<f32>(0.0, 1.0);
+            c2 = c + vec2<f32>(1.0, 0.0);
+            w = vec3<f32>(f.x + f.y - 1.0, 1.0 - f.x, 1.0 - f.y);
+        }
+        pick.ids = vec4<f32>(c0.y * n + c0.x, c1.y * n + c1.x, c2.y * n + c2.x, 0.0);
+        pick.weights = vec4<f32>(w, 0.0);
+        return pick;
+    }
     let flags = u32(u_draw.u_views.y + 0.5);
     let has45 = (flags & 1u) != 0u;
     let hasTop = (flags & 2u) != 0u;

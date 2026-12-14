@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { hasViews, viewBasisOf, viewCount, viewDirection, viewTiers, viewWeights, type ParticleViews } from '../src/particles/particleViews';
+import { hasViews, hemiOctDecode, hemiOctEncode, viewBasisOf, viewCount, viewDirection, viewTiers, viewWeights, type ParticleViews } from '../src/particles/particleViews';
 import { parseEmitter, parseViews } from '../src/particles/particleSystemAsset';
 import { billboardAspect } from '../src/particles/particleModules';
 import { packEmitter } from '../src/particles/particlePack';
@@ -125,5 +125,88 @@ describe("a billboard's aspect", () => {
         e.render.views = undefined;
         e.render.mode = 'mesh';
         expect(packEmitter(e).draw.aspect).toEqual([1]);
+    });
+});
+
+describe('views from every angle (an octahedral set)', () => {
+    const oct = (n: number) => views({ ring: 1, top: false, octahedral: n });
+
+    it('holds N x N views over the upper hemisphere, its border on the horizon and its middle looking down', () => {
+        expect(viewCount(oct(4))).toBe(16);
+        expect(viewCount(oct(8))).toBe(64);
+        expect(hasViews(oct(4))).toBe(true);
+        // The corners and edges of the map lie on the horizon; the middle of an odd map straight above.
+        for (const k of [0, 1, 2, 3, 4, 7, 8, 11, 12, 15]) expect(viewDirection(oct(4), k).pitch).toBeCloseTo(0, 6);
+        expect(viewDirection(oct(4), 5).pitch).toBeGreaterThan(30);
+        expect(viewDirection(views({ ring: 1, top: false, octahedral: 5 }), 12)).toEqual({ yaw: 0, pitch: 90 });
+        // Each view is a camera whose direction encodes back to its own cell.
+        for (let k = 0; k < 36; k++) {
+            const d = viewDirection(oct(6), k);
+            const [u, v] = hemiOctEncode(eyeOf(d.yaw, d.pitch));
+            expect(Math.round(u * 5) + Math.round(v * 5) * 6).toBe(k);
+        }
+    });
+
+    it('draws a baked direction from that view alone, and anywhere else blends the three round it', () => {
+        const v = oct(6);
+        for (let k = 0; k < viewCount(v); k++) {
+            const d = viewDirection(v, k);
+            const w = viewWeights(v, eyeOf(d.yaw, d.pitch));
+            const best = w.reduce((a, b) => (b.weight > a.weight ? b : a));
+            expect(best.index).toBe(k);
+            // The far edge of the map is held a hair inside it, as the shader's is.
+            expect(best.weight).toBeCloseTo(1, 3);
+        }
+        for (let pitch = -20; pitch <= 90; pitch += 6.5)
+            for (let yaw = -180; yaw < 180; yaw += 11) {
+                const w = viewWeights(v, eyeOf(yaw, Math.max(pitch, -89)));
+                expect(w.length).toBeLessThanOrEqual(3);
+                expect(total(w)).toBeCloseTo(1, 6);
+            }
+    });
+
+    it('turns smoothly: a small turn of the camera moves the weights a little, at every yaw and elevation', () => {
+        const v = oct(6);
+        const at = (yaw: number, pitch: number) => {
+            const w = viewWeights(v, eyeOf(yaw, pitch));
+            return Array.from({ length: viewCount(v) }, (_, k) => w.find(x => x.index === k)?.weight ?? 0);
+        };
+        for (let pitch = 0; pitch < 89; pitch += 9)
+            for (let yaw = -180; yaw < 180; yaw += 17) {
+                const a = at(yaw, pitch), b = at(yaw + 0.05, pitch + 0.05);
+                a.forEach((x, i) => expect(Math.abs(x - b[i])).toBeLessThan(0.02));
+            }
+    });
+
+    it('decodes and encodes the hemisphere as each other\'s inverse', () => {
+        for (const [u, v] of [[0.5, 0.5], [0, 0], [1, 0.25], [0.3, 0.7]]) {
+            const d = hemiOctDecode(u, v);
+            expect(Math.hypot(...d)).toBeCloseTo(1, 6);
+            expect(d[1]).toBeGreaterThanOrEqual(0);
+            const back = hemiOctEncode(d);
+            expect(back[0]).toBeCloseTo(u, 6);
+            expect(back[1]).toBeCloseTo(v, 6);
+        }
+    });
+
+    it('parses only the sides a bake makes, and reaches the shader as its side and bit 4', () => {
+        expect(parseViews({ octahedral: 6, randomYaw: 10 })).toEqual({ ring: 1, ring45: false, top: false, yaw: 0, randomYaw: 10, octahedral: 6 });
+        expect(parseViews({ octahedral: 5 })).toBeNull();
+        const e = defaultEmitter();
+        e.render.views = { ring: 1, ring45: false, top: false, yaw: 0, randomYaw: 30, octahedral: 8 };
+        close(packEmitter(e).draw.u_views, [8, 4, 0, Math.PI / 6]);
+    });
+});
+
+describe("a billboard's pivot", () => {
+    it('turns a single-view card about the tile point it names, and leaves a multi-view one about its middle', () => {
+        expect('pivot' in parseEmitter({ render: { pivot: [0.5, 0.5] } }).render).toBe(false);
+        expect(parseEmitter({ render: { pivot: [0.5, -2] } }).render.pivot).toEqual([0.5, 0]);
+        const e = defaultEmitter();
+        expect(packEmitter(e).draw.u_pivot).toEqual([0, 0, 0, 0]);
+        e.render.pivot = [0.5, 0];
+        expect(packEmitter(e).draw.u_pivot).toEqual([0, 1, 0, 0]);
+        e.render.views = { ring: 4, ring45: false, top: true, yaw: 0, randomYaw: 0 };
+        expect(packEmitter(e).draw.u_pivot).toEqual([0, 0, 0, 0]);
     });
 });

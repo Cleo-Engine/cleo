@@ -485,6 +485,7 @@ set up the whole tab: Game-ready (8 × 8 frames of 128 px), Hero (8 × 8 of 256 
 | **Tile size** | Pixels per frame (along the short side of a tall or wide tile). |
 | **Tile shape** | Square, tall (twice as tall as wide: a flame) or wide. The atlas packs them into the squarest image: 32 tall frames are 8 × 4. Synced into Studio, the Sprite Effect's card follows it, so a tall flame draws as a tall card. |
 | **View** | The camera: front, side, top, or an angle around the vertical axis (**Yaw**). Orthographic, framing the whole domain. |
+| **Views from every angle** | Gas only. Off, or 4 × 4, 6 × 6 or 8 × 8 views spread evenly over the upper hemisphere, from the horizon to straight above, as an [octahedral impostor](../studio/terrain.md)'s are. A camera anywhere sees the three views nearest it blended, so the effect turns smoothly as the camera goes round it and over it, with no view snapping to the next. It replaces the three rows below. Each view is rendered for every frame: 6 × 6 is 36 renders a frame, and the tile size drops to fit the atlas. |
 | **Views around** | Gas only. One: the **View** alone, as always. 4 or 8: that many eye-level views evenly round the effect, starting from the **View**. With several views, or either option below, the bake renders every captured frame from each view (one simulation, so the views agree frame for frame), all framed alike, and packs them in one atlas, view after view. A particle drawing it shows the views nearest its camera, so a plume seen from above is its top, not its side lying flat. Tiles are square; the tile size drops (down to 64 px) until the atlas fits 4096 px. |
 | **Views from 45°** | Gas only. A second ring at the same yaws, 45° above the horizon, for a smoother turn from the side to the top. |
 | **View from the top** | Gas only. One view straight down. |
@@ -536,9 +537,9 @@ each from a Creator preset, a seed and a few overrides, baked with **Export flip
 
 A flipbook of one view reads best from about that view: a flame's tall tile turns to face the camera about its
 vertical axis, and a decal lies flat on whatever is under it. A plume the camera may see from above takes
-**Views around**, **Views from 45°** and **View from the top**. Its sidecar's `views` block (`ring`, `ring45`, `top`,
-`yaw`, `framesPerView`) lays out the atlas, and a particle system drawing it as a Face camera billboard blends the
-views nearest the camera. By hand, size the sprite to the effect's region as the tile frames it, and the decal box to the decal block's
+**Views from every angle** (or **Views around**, **Views from 45°** and **View from the top**). Its sidecar's `views`
+block (`ring`, `ring45`, `top`, `yaw`, or `octahedral`: the views per side, and `framesPerView`) lays out the atlas, and
+a particle system drawing it as a Face camera billboard blends the views nearest the camera. By hand, size the sprite to the effect's region as the tile frames it, and the decal box to the decal block's
 `size`, and the effect keeps its real proportions in the game.
 
 In Studio none of that is needed: a bake synced into a project becomes a

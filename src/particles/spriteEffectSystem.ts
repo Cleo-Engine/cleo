@@ -54,7 +54,12 @@ function renderOf(def: SpriteEffectDef): RenderSettings {
         r.sixWayNegativeTextureId = def.sixWayNegativeTextureId;
     }
     if (multiView && def.views) r.views = { ...def.views, randomYaw: 0 };
-    else if (def.aspect !== 1) r.aspect = def.aspect;
+    else {
+        if (def.aspect !== 1) r.aspect = def.aspect;
+        // One view: the card stands on the effect's foot and leans back from it as it turns to the camera, so its
+        // base never dips under the ground it stands on.
+        r.pivot = [def.pivot[0], def.pivot[1]];
+    }
     return r;
 }
 
@@ -68,7 +73,10 @@ export function spriteEffectSystem(def: SpriteEffectDef): ParticleSystemDef {
     burst.params.bursts = [{ time: 0, count: 1, cycles: 1, interval: 0, probability: 1 }];
     const shape = makeModule('shape');
     shape.params.shape = 'point';
-    shape.params.offset = [cx, cy, 0];
+    // A multi-view bake turns its views about the effect's middle, so its particle is there (an octahedral impostor's
+    // card is the sphere round its centre); a single view's particle is the foot its card stands on (its pivot).
+    const multiView = spriteEffectViewCount(def) > 1;
+    shape.params.offset = multiView ? [cx, cy, 0] : [0, 0, 0];
     const lifetime = makeModule('lifetime');
     const life = def.loop ? FOREVER : Math.max(0.01, duration);
     lifetime.params.range = [life, life];
@@ -86,7 +94,14 @@ export function spriteEffectSystem(def: SpriteEffectDef): ParticleSystemDef {
     color.params.colorA = [def.color[0], def.color[1], def.color[2], def.opacity];
     color.params.intensity = def.brightness;
 
-    const reach = Math.max(w, h) * 0.5;
+    // What the card can cover, for culling and selection. A multi-view card faces the camera about the middle: its
+    // corners reach half a diagonal from it. A single view's leans back from its foot as the camera rises: from the
+    // ground to its height, and as far out as its top corner reaches when the camera looks straight down.
+    const half = Math.max(w, h) * 0.5;
+    const lean = Math.hypot(w * 0.5, h);
+    const bounds = multiView
+        ? { center: [cx, cy, 0] as [number, number, number], extents: [half * Math.SQRT2, half * Math.SQRT2, half * Math.SQRT2] as [number, number, number] }
+        : { center: [0, h * 0.5, 0] as [number, number, number], extents: [lean, h * 0.5, lean] as [number, number, number] };
     return {
         version: PARTICLE_SYSTEM_VERSION,
         emitters: [{
@@ -101,7 +116,7 @@ export function spriteEffectSystem(def: SpriteEffectDef): ParticleSystemDef {
             update: [],
             render: renderOf(def),
         }],
-        bounds: { center: [cx, cy, 0], extents: [reach, reach, reach] },
+        bounds,
         lod: defaultParticleLod(),
     };
 }

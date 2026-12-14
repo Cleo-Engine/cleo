@@ -40,8 +40,9 @@ const VIEWS_PARAMS: ParamSpec[] = [
     hint: 'Each particle turns the baked views by a random angle within this, so a cloud of plumes is not one plume repeated.' },
 ]
 
-/** "4 around, 45°, top": a multi-view flipbook's views, as the bake made them. */
+/** "4 around, 45°, top" or "every angle, 6 × 6": a multi-view flipbook's views, as the bake made them. */
 function viewsLabel(v: NonNullable<EmitterDef['render']['views']>): string {
+  if (v.octahedral) return `every angle, ${v.octahedral} × ${v.octahedral}`
   return [v.ring > 1 ? `${v.ring} around` : 'one around', ...(v.ring45 ? ['45°'] : []), ...(v.top ? ['top'] : [])].join(', ')
 }
 

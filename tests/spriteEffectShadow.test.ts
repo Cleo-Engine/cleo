@@ -76,9 +76,13 @@ describe('the card a sprite effect casts', () => {
         expect(len(card.up)).toBeCloseTo(w / 2, 5);
         expect(len(card.right)).toBeCloseTo(w / 2, 5);
         expect(card.right[1]).toBeCloseTo(0, 5);
-        // A puff facing the camera is round from everywhere: never stretched.
-        spriteEffectShadowCard(smoke({ facing: 'camera' }), at(), dir(1, 1, 0), 0, 0, 1, card);
-        expect(len(card.up)).toBeCloseTo(h / 2, 5);
+        // However its card faces the camera: the bake is still seen from the side alone.
+        spriteEffectShadowCard(smoke({ facing: 'upright' }), at(), dir(1, 1, 0), 0, 0, 1, card);
+        expect(len(card.up)).toBeCloseTo((h / 2) * Math.SQRT1_2 + (w / 2) * Math.SQRT1_2, 5);
+        // A bake with views from every angle casts the view nearest the sun as it is: never stretched.
+        spriteEffectShadowCard(smoke({ views: { ring: 1, ring45: false, top: false, yaw: 0, octahedral: 4 }, frames: 4 }),
+                               at(), dir(1, 1, 0), 0, 0, 1, card);
+        expect(len(card.up)).toBeCloseTo(1, 5);
     });
 
     it('casts the view nearest the sun of a bake seen from several sides', () => {
@@ -163,15 +167,15 @@ describe('the sprite effect node', () => {
 });
 
 describe('the shaders', () => {
-    it('cast the card: depth only, its body whole and its edge dithered, never its haze', async () => {
+    it('cast the card: depth only, its body whole and never its haze, with no dither to show as dots', async () => {
         const out = await compile('shadowMapCard.wgsl', null);
         expect(out.vertex).toBeTruthy();
         expect(out.fragment).toBeTruthy();
         expect(out.fragment).not.toMatch(/layout\(location = \d+\) out vec4/);
         const src = read('shadowMapCard.wgsl');
-        expect(src).toMatch(/if \(coverage < cardThreshold\(in\.position\.xy\)\) \{ discard; \}/);
-        expect(src).toContain('const CARD_CAST_FROM: f32 = 0.3;');
-        expect(src).toContain('const CARD_CAST_SOLID: f32 = 0.6;');
+        expect(src).toMatch(/if \(coverage < CARD_CAST\) \{ discard; \}/);
+        expect(src).toContain('const CARD_CAST: f32 = 0.5;');
+        expect(src).not.toMatch(/Dither\w*\(/);
         // The atlas read as the particle renderer reads it, so the shadow is the frame that is drawn.
         expect(src).toContain('(rows - row - 1.0 + inside.y) / rows');
         expect(read('chunks/particleDraw.wgsl')).toContain('(rows - row - 1.0 + uv.y) / rows');

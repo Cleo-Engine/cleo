@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { blackbodyRgb } from '../src/fx/blackbody';
 import { FluidCpu, fluidDims } from '../src/fx/fluidCpu';
-import { DEFAULT_FX, FX_SCHEMA, normaliseFx, type FxParams } from '../src/fx/fxParams';
+import { DEFAULT_FX, FX_SCHEMA, isMultiView, normaliseFx, type FxParams } from '../src/fx/fxParams';
 import { BAKE_PRESETS } from '../src/fx/fxPresets';
 import { bakeFrame, exportFx, generateFx, litFrom } from '../src/fx/generateFx';
 import { bakeFireLut, renderTile, viewBasis } from '../src/fx/volumeRender';
@@ -184,6 +184,24 @@ describe('multi-view bakes', () => {
     // The most the Bake tab allows (17 views of 256 frames) fits at 64 px; only more could not.
     expect(planViewAtlas(17, 256, 512)).toMatchObject({ tile: 64 });
     expect(planViewAtlas(100, 256, 512)).toBeNull();
+  });
+
+  it('from every angle: N x N views over the hemisphere, framed alike, named in the sidecar for the engine to blend', async () => {
+    const p = small({ frames: 1, warmup: 1, loopBlend: 0, tileSize: 64, viewOctahedral: 4, viewRing: 8, viewTop: true });
+    expect(isMultiView(p)).toBe(true);
+    const out = await generateFx(p);
+    // The rings and the top are not baked beside it: the octahedral set is the whole of the views.
+    expect(out.views).toMatchObject({ count: 16, framesPerView: 1, set: { octahedral: 4 } });
+    expect(out.frames).toHaveLength(16);
+    const files = await exportFx(out, p, 'puff');
+    const meta = JSON.parse(new TextDecoder().decode(files.find(f => f.name === 'puff.json')!.bytes));
+    expect(meta.output.views).toMatchObject({ octahedral: 4, count: 16, framesPerView: 1, order: 'view-major' });
+    // A view from above is not a view from the side.
+    expect(out.frames[5]).not.toEqual(out.frames[0]);
+    // Gas only, and only the sides it offers.
+    expect(normaliseFx({ ...DEFAULT_FX, medium: 'liquid', viewOctahedral: 6 } as FxParams).viewOctahedral).toBe(0);
+    expect(normaliseFx({ ...DEFAULT_FX, viewOctahedral: 5 } as FxParams).viewOctahedral).toBe(0);
+    expect(normaliseFx({ ...DEFAULT_FX, viewOctahedral: 8, tileAspect: 'tall' } as FxParams).tileAspect).toBe('square');
   });
 
   it('are gas only, square, and never start from the top', () => {

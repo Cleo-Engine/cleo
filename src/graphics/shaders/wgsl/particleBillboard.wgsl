@@ -122,7 +122,9 @@ fn vs_main(@builtin(vertex_index) vertexIndex: u32,
         let s = sin(look.rotation);
         // Its tiles' shape (u_viewport.z, width over height): the longer side is the particle's size.
         let aspect = select(1.0, u_draw.u_viewport.z, u_draw.u_viewport.z > 0.0);
-        let shaped = vec2<f32>(corner.x * min(1.0, aspect), corner.y / max(1.0, aspect));
+        // Turned about its pivot: the tile point the particle stands for (u_pivot), the middle unless set.
+        let pivoted = corner + u_draw.u_pivot.xy;
+        let shaped = vec2<f32>(pivoted.x * min(1.0, aspect), pivoted.y / max(1.0, aspect));
         let rotated = vec2<f32>(shaped.x * c - shaped.y * s, shaped.x * s + shaped.y * c);
         offset = (right * rotated.x + up * rotated.y) * half;
         // u runs along (c, s) in the plane, v along (-s, c).

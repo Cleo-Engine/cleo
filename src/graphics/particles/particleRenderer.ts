@@ -1372,6 +1372,7 @@ export class ParticleRenderer {
                     shaders.setUniform('u_stretchRange', packed.draw.u_stretchRange);
                     shaders.setUniform('u_viewport', [frame.width, frame.height, packed.draw.aspect?.[0] ?? 1, 0]);
                     shaders.setUniform('u_views', packed.draw.u_views ?? NO_VIEWS);
+                    shaders.setUniform('u_pivot', packed.draw.u_pivot ?? NO_VIEWS);
                     shaders.setUniform('u_fragParams', packed.frag.u_fragParams);
                     shaders.setUniform('u_depthParams', [frame.near, frame.far, frame.orthographic ? 1 : 0, frame.depth ? 1 : 0]);
                     shaders.setUniform('u_fragMask', [sprite ? 1 : 0, render.lit ? 1 : 0, 1 / frame.width, 1 / frame.height]);

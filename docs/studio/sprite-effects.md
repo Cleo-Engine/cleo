@@ -10,7 +10,10 @@ project becomes a sprite effect under `/Creator/FX/<name>`, set up from what the
 - a bake with **six-way lightmaps** is lit by the scene's lights from every side, darkened by the sun's shadow and by the
   shadows of point and spot lights, and casts a soft shadow of its own (unless it glows, like a fire);
 - a liquid's **surface maps** shade it as a lit, glossy surface, and its **floor decal** becomes its stain;
-- a **multi-view** bake shows the view nearest the camera, blended, so a plume seen from above is not its side turned flat;
+- a **multi-view** bake is drawn as an octahedral impostor is: on a card facing the camera, the views nearest the camera
+  blended, so a plume seen from above is not its side turned flat. A bake with **Views from every angle** turns
+  smoothly through every yaw and elevation;
+- a one-view bake stands on its foot on a card facing the camera, and leans back from it as the camera rises;
 - the effect stands at the size it was simulated at, its foot where the region's floor was.
 
 A new bake replaces the atlas and keeps whatever you changed in Studio. **+ Add ▸ Sprite Effect** in the Assets panel
@@ -46,7 +49,7 @@ see a multi-view bake turn. Its settings are in Properties; every change is an u
 | **Size** | Metres: the tile's longer side. |
 | **Aspect** | The tile's width over its height. |
 | **Foot height** | Where the effect's foot (the node's position) is in the tile, from its bottom. |
-| **Facing** | **Upright** turns about the vertical to face the camera (a flame, a plume); **Camera** faces it fully. |
+| **Facing** | One view only. **Camera** faces the camera fully, leaning back from the effect's foot as the camera rises. **Upright** turns about the vertical only, for a flame that must never lean. A multi-view bake always faces the camera: its views are what turn. |
 
 ### Lighting
 
@@ -59,7 +62,7 @@ see a multi-view bake turn. Its settings are in Properties; every change is an u
 | **Glow** | Multiplies what it draws: above 1 a fire burns brighter than white and blooms. |
 | **Blend** | **Alpha** layers it over what is behind; **Additive** only adds light. |
 | **Softness** | Metres over which it fades where it meets a surface. |
-| **Cast shadow** | It casts a sun shadow from its silhouette: smoke shades the ground under it. The shadow is the playing frame on a card turned to the sun, as thick as the frame is: a dense plume casts a dark shadow, its thin edges a faint one. A bake seen only from the side casts the outline a column of it would, long at sunset and short at noon; a bake with a view from above casts that view. The effect is never shadowed by its own card. |
+| **Cast shadow** | It casts a sun shadow from its silhouette: smoke shades the ground under it. The shadow is the playing frame on a card turned to the sun: where the frame is dense it casts, its thin haze does not, and the shadow's edge is as soft as the scene's shadows. A bake seen only from the side casts the outline a column of it would, long at sunset and short at noon; a bake with a view from above casts that view. The effect is never shadowed by its own card. |
 | **Roughness** | Surface maps: multiplies the maps' roughness. |
 | **Metallic** | Surface maps: multiplies the maps' metal. |
 

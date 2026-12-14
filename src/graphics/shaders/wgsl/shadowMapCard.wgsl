@@ -1,12 +1,11 @@
 // Depth-only pass that casts a sprite effect's shadow into the sun's cascades (render/shadows.ts `_drawShadowCards`):
 // its flipbook frame on one card turned to the light, as particles/spriteEffectShadow.ts builds it on the CPU.
 //
-// The card casts where the frame is dense: its coverage (the atlas's alpha, times the effect's opacity) against a
-// threshold. Faint haze casts nothing, the body of the plume casts whole, and between the two an ordered dither on a
-// 2 x 2 pattern of shadow texels writes depth on some of them, which the receivers' shadow filter averages into a soft
-// edge. A wider band, or a pattern wider than the filter's footprint (4 x 4), shows on the ground as a screen of dots.
-// Two cells are read and mixed by weight: two views of a multi-view bake round the light's direction, or a frame and
-// the next.
+// The card casts where the frame is dense: its coverage (the atlas's alpha, times the effect's opacity) against one
+// threshold. The body of the plume casts whole and its haze nothing; the receivers' shadow filter softens the edge.
+// No dither between the two: a shadow texel covers many pixels, and a faint puff dithered across the whole of it
+// shows on the ground as a screen of dots or stripes, which no filter that size averages out. Two cells are read and
+// mixed by weight: two views of a multi-view bake round the light's direction, or a frame and the next.
 //
 // The card passes through the effect's centre. The effect's own pixels take the sun's shadow from a point pushed
 // toward the sun by its extent (chunks/particleDraw.wgsl `particleSunVisibility`), so it never shades itself with
@@ -17,9 +16,8 @@
 @group(0) @binding(0) var u_coverage_texture: texture_2d<f32>;
 @group(0) @binding(1) var u_coverage_sampler: sampler;
 
-/** Coverage below which a texel never casts, and from which it always does (see the top of this file). */
-const CARD_CAST_FROM: f32 = 0.3;
-const CARD_CAST_SOLID: f32 = 0.6;
+/** The coverage a texel needs to cast (see the top of this file). */
+const CARD_CAST: f32 = 0.5;
 
 struct CardDepthUniforms {
     u_lightSpace: mat4x4<f32>,
@@ -73,19 +71,11 @@ fn cardCellUv(cell: f32, uv: vec2<f32>, grid: vec2<f32>) -> vec2<f32> {
     return vec2<f32>((column + inside.x) / columns, (rows - row - 1.0 + inside.y) / rows);
 }
 
-/** The coverage a shadow texel needs to cast: 0.3 to 0.6, by a 2 x 2 ordered dither. */
-fn cardThreshold(fragCoord: vec2<f32>) -> f32 {
-    let x = i32(floor(fragCoord.x)) & 1;
-    let y = i32(floor(fragCoord.y)) & 1;
-    let order = f32(((x ^ y) * 2 + y)) * 0.25 + 0.125;
-    return mix(CARD_CAST_FROM, CARD_CAST_SOLID, order);
-}
-
 @fragment
 fn fs_main(in: CardDepthVarying) {
     // Both cells, unconditionally, in uniform control flow.
     let a = textureSample(u_coverage_texture, u_coverage_sampler, cardCellUv(in.cells.z, in.uv, in.cells.xy)).a;
     let b = textureSample(u_coverage_texture, u_coverage_sampler, cardCellUv(in.cells.w, in.uv, in.cells.xy)).a;
     let coverage = mix(a, b, in.params.x) * in.params.y;
-    if (coverage < cardThreshold(in.position.xy)) { discard; }
+    if (coverage < CARD_CAST) { discard; }
 }

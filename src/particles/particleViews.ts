@@ -11,6 +11,11 @@
 //
 // The views are stored view-major in one atlas: view k's frame f is cell `k * framesPerView + f`. Order: the eye-level
 // ring (`ring` yaws, from `yaw` round), then the 45° ring (same yaws) when `ring45`, then the top when `top`.
+//
+// OR an octahedral set (`octahedral`: N), as an octahedral impostor's (terrain/octahedralImpostor.ts): N x N views over
+// the upper hemisphere, view k at cell (k mod N, k div N) of a hemi-octahedral map, so they are spread evenly from the
+// horizon to straight above. A camera anywhere sees the three views of the grid triangle round its direction, blended by
+// their barycentric weights: the effect turns smoothly through every yaw and every elevation, with no tier or seam.
 
 /** A flipbook's views, as a particle emitter's render settings carry them (`RenderSettings.views`). */
 export interface ParticleViews {
@@ -24,18 +29,49 @@ export interface ParticleViews {
     yaw: number;
     /** Each particle turns its views by a random angle within ±this (degrees), so a puff of plumes is not one plume. */
     randomYaw: number;
+    /**
+     * Views per side of an octahedral set (see the header): N x N views from every angle above the horizon, in place
+     * of the ring, the 45° ring and the top (which it ignores, as it does `yaw`). Absent or 0: the rings.
+     */
+    octahedral?: number;
+}
+
+/** The octahedral sets a bake makes: views per side. */
+export const OCTAHEDRAL_VIEW_SIDES = [4, 6, 8] as const;
+
+/** Views per side of `v`'s octahedral set, or 0 for a ring set. */
+export function octahedralSide(v: Pick<ParticleViews, 'octahedral'> | null | undefined): number {
+    const n = Math.round(Number(v?.octahedral) || 0);
+    return n >= 2 ? Math.min(16, n) : 0;
+}
+
+/** A direction -> its hemi-octahedral uv in [0, 1]² (below the horizon folds up onto the one above). */
+export function hemiOctEncode(d: readonly number[]): [number, number] {
+    const s = Math.max(Math.abs(d[0]) + Math.abs(d[1]) + Math.abs(d[2]), 1e-6);
+    const px = d[0] / s, pz = d[2] / s;
+    return [(px + pz) * 0.5 + 0.5, (px - pz) * 0.5 + 0.5];
+}
+
+/** Hemi-octahedral uv -> the unit direction it stands for, y >= 0. */
+export function hemiOctDecode(u: number, v: number): [number, number, number] {
+    const a = u * 2 - 1, b = v * 2 - 1;
+    const x = (a + b) * 0.5, z = (a - b) * 0.5, y = Math.max(0, 1 - Math.abs(x) - Math.abs(z));
+    const l = Math.hypot(x, y, z) || 1;
+    return [x / l, y / l, z / l];
 }
 
 type V3 = [number, number, number];
 
 /** How many views the set holds. */
-export function viewCount(v: Pick<ParticleViews, 'ring' | 'ring45' | 'top'>): number {
+export function viewCount(v: Pick<ParticleViews, 'ring' | 'ring45' | 'top' | 'octahedral'>): number {
+    const n = octahedralSide(v);
+    if (n) return n * n;
     const ring = Math.max(1, Math.round(v.ring));
     return ring * (v.ring45 ? 2 : 1) + (v.top ? 1 : 0);
 }
 
 /** More than the plain single view: anything the renderer must blend. */
-export function hasViews(v: Pick<ParticleViews, 'ring' | 'ring45' | 'top'> | null | undefined): boolean {
+export function hasViews(v: Pick<ParticleViews, 'ring' | 'ring45' | 'top' | 'octahedral'> | null | undefined): boolean {
     return !!v && viewCount(v) > 1;
 }
 
@@ -45,7 +81,18 @@ export function viewTiers(v: Pick<ParticleViews, 'ring45' | 'top'>): number[] {
 }
 
 /** View `index`'s camera: yaw and pitch, degrees. */
-export function viewDirection(v: Pick<ParticleViews, 'ring' | 'ring45' | 'top' | 'yaw'>, index: number): { yaw: number; pitch: number } {
+export function viewDirection(v: Pick<ParticleViews, 'ring' | 'ring45' | 'top' | 'yaw' | 'octahedral'>, index: number): { yaw: number; pitch: number } {
+    const n = octahedralSide(v);
+    if (n) {
+        // The cell's direction d points at the camera, which looks along -d (viewBasisOf's `dir`). Straight above, the
+        // yaw is 0: the top view continues view 0's frame, as a ring set's does.
+        const d = hemiOctDecode((index % n) / (n - 1), Math.floor(index / n) / (n - 1));
+        const level = Math.hypot(d[0], d[2]);
+        return {
+            yaw: level > 1e-5 ? (Math.atan2(-d[0], -d[2]) * 180) / Math.PI : 0,
+            pitch: (Math.asin(Math.min(1, d[1])) * 180) / Math.PI,
+        };
+    }
     const ring = Math.max(1, Math.round(v.ring));
     const ringViews = ring * (v.ring45 ? 2 : 1);
     if (v.top && index >= ringViews) return { yaw: v.yaw, pitch: 90 };
@@ -70,7 +117,9 @@ export function viewBasisOf(yawDeg: number, pitchDeg: number): { dir: V3; right:
  * yaws of each blend by elevation; within a ring the two yaws round the camera blend by angle. Below the horizon
  * reads as level: nothing is baked from underneath.
  */
-export function viewWeights(v: Pick<ParticleViews, 'ring' | 'ring45' | 'top' | 'yaw'>, toEye: readonly number[]): { index: number; weight: number }[] {
+export function viewWeights(v: Pick<ParticleViews, 'ring' | 'ring45' | 'top' | 'yaw' | 'octahedral'>, toEye: readonly number[]): { index: number; weight: number }[] {
+    const n = octahedralSide(v);
+    if (n) return octahedralWeights(n, toEye);
     const ring = Math.max(1, Math.round(v.ring));
     const tiers = viewTiers(v);
     const elevation = (Math.asin(Math.min(1, Math.max(0, toEye[1]))) * 180) / Math.PI;
@@ -98,4 +147,20 @@ export function viewWeights(v: Pick<ParticleViews, 'ring' | 'ring45' | 'top' | '
     tier(t, 1 - f);
     if (f > 0 && t + 1 < tiers.length) tier(t + 1, f);
     return out;
+}
+
+/**
+ * An octahedral set's three views round `toEye` and their barycentric weights: the grid triangle the direction falls in,
+ * as an octahedral impostor picks its frames (geometryFoliageImpostor.wgsl). Below the horizon folds up.
+ */
+function octahedralWeights(n: number, toEye: readonly number[]): { index: number; weight: number }[] {
+    const [u, v] = hemiOctEncode(toEye);
+    const top = n - 1 - 1e-4;
+    const gx = Math.min(top, Math.max(0, u * (n - 1))), gy = Math.min(top, Math.max(0, v * (n - 1)));
+    const cx = Math.floor(gx), cy = Math.floor(gy), fx = gx - cx, fy = gy - cy;
+    const at = (x: number, y: number) => y * n + x;
+    const tri: [number, number][] = fx + fy < 1
+        ? [[at(cx, cy), 1 - fx - fy], [at(cx + 1, cy), fx], [at(cx, cy + 1), fy]]
+        : [[at(cx + 1, cy + 1), fx + fy - 1], [at(cx, cy + 1), 1 - fx], [at(cx + 1, cy), 1 - fy]];
+    return tri.filter(([, w]) => w > 0).map(([index, weight]) => ({ index, weight }));
 }

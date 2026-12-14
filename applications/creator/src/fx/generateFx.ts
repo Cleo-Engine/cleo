@@ -6,7 +6,7 @@ import { encodePngRgba8 } from '../core/png';
 import { SILENT_CONTEXT, sidecar, yieldToUi, GenerationCancelled, type ExportFile, type GenerateContext } from '../core/generator';
 import { FluidCpu, fluidDims, type FluidDims, type SceneWind } from './fluidCpu';
 import { atlasLayout, blitTile, fadeEdges, loopBlend, particleFlipbook, planViewAtlas, tilesetJson, VIEW_ATLAS_MAX, type AtlasLayout } from './flipbook';
-import { isMultiView, liquidVoxelSize, MAX_VOXELS, normaliseFx, tileDims, type FxParams } from './fxParams';
+import { isMultiView, liquidVoxelSize, MAX_VOXELS, normaliseFx, octahedralSideOf, tileDims, type FxParams } from './fxParams';
 import { viewCount, viewDirection, type ParticleViews } from 'cleo/particles/particleViews';
 import { bakeFireLut, cropTile, renderTile, tileAspectOf, viewBasis, type RenderMode } from './volumeRender';
 import { LiquidCpu } from './liquidCpu';
@@ -137,8 +137,13 @@ export interface FxViewsInfo {
   reducedTile?: number;
 }
 
-/** The views a multi-view bake of `p` renders: its eye-level ring from `view` (and `yaw`) round, the 45° ring, the top. */
-export function fxViewSet(p: Pick<FxParams, 'view' | 'yaw' | 'viewRing' | 'viewRing45' | 'viewTop'>): Omit<ParticleViews, 'randomYaw'> {
+/**
+ * The views a multi-view bake of `p` renders: its eye-level ring from `view` (and `yaw`) round, the 45° ring, the top;
+ * or its views from every angle (an octahedral set, which has no rings and no yaw of its own).
+ */
+export function fxViewSet(p: Pick<FxParams, 'view' | 'yaw' | 'viewRing' | 'viewRing45' | 'viewTop' | 'viewOctahedral'>): Omit<ParticleViews, 'randomYaw'> {
+  const side = octahedralSideOf(p);
+  if (side) return { ring: 1, ring45: false, top: false, yaw: 0, octahedral: side };
   return {
     ring: p.viewRing === 4 || p.viewRing === 8 ? p.viewRing : 1, ring45: !!p.viewRing45, top: !!p.viewTop,
     yaw: p.view === 'side' ? 90 : p.view === 'angle' ? p.yaw : 0,
@@ -540,8 +545,9 @@ export async function exportFx(out: FxOutput, params: FxParams, name = 'fx'): Pr
     particleFlipbook: particleFlipbook(out.layout, framesPerView, out.fps, params.loopBlend > 0),
     ...(Object.keys(extras).length ? { outputs: extras } : {}),
     ...(out.views ? { views: {
-      convention: 'View-major blocks of `frames` cells: the eye-level ring (`ring` yaws from `yaw` round, degrees about +Y, 0 looking along +Z), then a ring at 45° when `ring45`, then one view straight down when `top`; every atlas (six-way included, each view lit from its own sides) in the same cells. A camera-facing particle draws the views nearest its camera, blended (Cleo engine particles/particleViews.ts).',
+      convention: 'View-major blocks of `frames` cells: the eye-level ring (`ring` yaws from `yaw` round, degrees about +Y, 0 looking along +Z), then a ring at 45° when `ring45`, then one view straight down when `top`; or, with `octahedral` (N), N x N views from every angle, view k at cell (k mod N, k div N) of a hemi-octahedral map of the upper hemisphere. Every atlas (six-way included, each view lit from its own sides) in the same cells. A camera-facing particle draws the views nearest its camera, blended (Cleo engine particles/particleViews.ts).',
       ring: out.views.set.ring, ring45: out.views.set.ring45, top: out.views.set.top, yaw: out.views.set.yaw,
+      ...(out.views.set.octahedral ? { octahedral: out.views.set.octahedral } : {}),
       count: out.views.count, framesPerView: out.views.framesPerView, order: 'view-major',
     } } : {}),
   });
