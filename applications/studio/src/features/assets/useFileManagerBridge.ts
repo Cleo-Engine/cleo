@@ -40,7 +40,7 @@ import {
   collectReferencedAudioIds, collectReferencedScriptIds,
   collectReferencedAnimationFieldIds,
   collectReferencedTilesetIds,
-  collectReferencedAiBrainIds, collectReferencedParticleSystemIds, collectReferencedSequenceIds, collectReferencedSurfaceIds, collectReferencedFaceIds, collectReferencedMusicIds, collectReferencedDialogueIds, collectReferencedSpriteAnimIds, collectReferencedLandscapeGeometryIds,
+  collectReferencedAiBrainIds, collectReferencedParticleSystemIds, collectReferencedSpriteEffectIds, collectReferencedSequenceIds, collectReferencedSurfaceIds, collectReferencedFaceIds, collectReferencedMusicIds, collectReferencedDialogueIds, collectReferencedSpriteAnimIds, collectReferencedLandscapeGeometryIds,
   collectReferencedAnimControllerIds, collectReferencedBoneMaskIds, collectReferencedPoseAssetIds,
 } from '../../utils/references'
 
@@ -150,6 +150,7 @@ export function useFileManagerBridge() {
       case 'tileset': return collectReferencedTilesetIds(scene).has(entry.assetId)
       case 'aiBrain': return collectReferencedAiBrainIds(scene).has(entry.assetId)
       case 'particleSystem': return collectReferencedParticleSystemIds(scene).has(entry.assetId)
+      case 'spriteEffect': return collectReferencedSpriteEffectIds(scene).has(entry.assetId)
       case 'sequence': return collectReferencedSequenceIds(scene).has(entry.assetId)
       case 'surface': return collectReferencedSurfaceIds(scene).has(entry.assetId)
       case 'face': return collectReferencedFaceIds(scene).has(entry.assetId)

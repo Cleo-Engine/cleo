@@ -753,6 +753,7 @@ export function hiddenPanelIds(
     // A particle tab previews ONE editor-owned node: there is no tree worth browsing, and Properties hosts
     // the emitter/module stack (see PropertiesPanel) rather than a node inspector.
     case 'particleSystem':
+    case 'spriteEffect':
       hide(...ADD_PANELS, 'scene', 'scripts');
       break;
     // A script tab is a code editor rendered over the viewport. The Scene panel stays: a node dragged from it

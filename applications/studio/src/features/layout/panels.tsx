@@ -17,6 +17,7 @@ import BoneMasksPanel from '../rig/BoneMasksPanel';
 import ClipInspector from '../clip/ClipInspector';
 import ClipTimeline from '../clip/ClipTimeline';
 import ParticleStackPanel from '../particles/ParticleStackPanel';
+import SpriteEffectPanel from '../spriteEffects/SpriteEffectPanel';
 import ParticleTransportPanel from '../particles/ParticleTransportPanel';
 import SequencerPanel from '../sequencer/SequencerPanel';
 import SequenceProperties from '../sequencer/SequenceProperties';
@@ -212,6 +213,8 @@ function PropertiesPanel(_: IDockviewPanelProps) {
   // The particle tab's Properties is the effect itself — its emitters and module stacks — never the
   // editor-owned preview node, which carries nothing the author should edit.
   if (editorMode === 'particleSystem') return <SidePanel><ParticleStackPanel /></SidePanel>;
+  // A sprite effect tab's Properties is the effect, never its editor-owned preview node.
+  if (editorMode === 'spriteEffect') return <SidePanel><SpriteEffectPanel /></SidePanel>;
   // Sequencer mode: the node inspector over the open scene, every change a key (see SequenceProperties).
   if (editorMode === 'sequence') return <SidePanel><SequenceProperties node={node} /></SidePanel>;
   // Model mode keeps the model's own controls (name, LOD levels, cull) above what is selected in it: the model or a

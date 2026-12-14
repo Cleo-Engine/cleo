@@ -118,6 +118,38 @@ export default class HazardNode extends TriggerNode {
 A character's own script hears its death with `@eventListener('Died')` (events at it or beneath it); a game
 manager hears every death with `@onEvent('Died')`.
 
+## Blood on hit
+
+A hit sprays and leaves a stain where it lands: a [sprite effect](../studio/sprite-effects.md) (a liquid baked in Cleo
+Creator, or one made in Studio; `asset_list {"kind":"spriteEffect"}`) named by a field on what takes the hits, played
+once where the blow lands, turned to the surface it struck. It lights itself as its bake allows, lays its stain and goes
+when it is done.
+
+```text
+scene_edit {"folder":"/Characters/Enemies/Goblin","ops":[
+  {"op":"create","type":"empty","name":"Hit Effects","parent":"/Goblin","script":"HitEffects","scriptFields":{"blood":"Blood Splatter"}}]}
+```
+
+```ts
+// @/Core/Scripts/HitEffects
+import { Node, SpriteEffect, SpriteEffectNode } from 'cleo'
+import { attribute } from 'cleo/decorators'
+
+/** Shows where a blow lands on its parent: whatever lands it calls `showHit` with the point and the surface normal. */
+export default class HitEffectsNode extends Node {
+  @attribute blood: SpriteEffect | null = null
+
+  showHit(point: [number, number, number], normal: [number, number, number]) {
+    const scene = this.scene
+    if (!this.blood || !scene) return
+    SpriteEffectNode.spawn(this.blood, scene.root, point, { normal })
+  }
+}
+```
+
+A melee swing or a bullet that finds `Hit Effects` beside the `Health` it damages calls both. A fire or a torch's smoke
+needs no script: drag the sprite effect onto the level.
+
 ## Pickups
 
 A base class for "lying in the world, taken by the player", and a subclass per kind that says what it gives.

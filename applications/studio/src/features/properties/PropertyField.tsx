@@ -17,6 +17,7 @@ import { pickChoices, PICK_LABEL, PICK_ONLY, type PickContext } from '../nodeIns
 import SurfacePicker from '../surfaces/SurfacePicker'
 import { LayerDropdown, LayerMaskDropdown } from '../nodeInspector/physicsEditors/layerPickers'
 import { useAssetDrop } from '../../utils/useAssetDrop'
+import { SPRITE_EFFECT_DRAG_MIME } from '../../utils/spriteEffects'
 import type { ScriptAsset } from '../../utils/scripts'
 
 // THE editor of a value, by its property type (src/core/properties/types.ts): a script's `@attribute` field
@@ -113,16 +114,22 @@ function NodeField(props: { type: Extract<PropertyType, { kind: 'node' }>; value
 }
 
 /** A sound sample or a tileset: the library's list, a drop target, and none. */
-function LibraryAssetField(props: { kind: 'sound' | 'tileset'; value: unknown; onChange: (v: unknown) => void }) {
-  const { soundSamples, tilesets } = useAssetLibrary()
-  const list: readonly { id: string; name: string }[] = props.kind === 'sound' ? soundSamples : tilesets
+const LIBRARY_FIELD: Record<'sound' | 'tileset' | 'spriteEffect', { mime: string; noun: string }> = {
+  sound: { mime: 'text/cleo-sound-sample', noun: 'sound sample' },
+  tileset: { mime: 'text/cleo-tileset', noun: 'tileset' },
+  spriteEffect: { mime: SPRITE_EFFECT_DRAG_MIME, noun: 'sprite effect' },
+}
+
+function LibraryAssetField(props: { kind: 'sound' | 'tileset' | 'spriteEffect'; value: unknown; onChange: (v: unknown) => void }) {
+  const { soundSamples, tilesets, spriteEffects } = useAssetLibrary()
+  const list: readonly { id: string; name: string }[] = props.kind === 'sound' ? soundSamples : props.kind === 'tileset' ? tilesets : spriteEffects
   const id = isAssetRef(props.value) ? props.value.id : ''
   const set = (next: string) => props.onChange(next ? assetRef(props.kind, next) : null)
-  const mime = props.kind === 'sound' ? 'text/cleo-sound-sample' : 'text/cleo-tileset'
+  const { mime, noun } = LIBRARY_FIELD[props.kind]
   const { dragOver, dropProps } = useAssetDrop(mime, set, { stopPropagation: true })
   const missing = !!id && !list.some(a => a.id === id)
   return (
-    <div {...dropProps} className='w-full' title={`Pick a ${props.kind === 'sound' ? 'sound sample' : 'tileset'}, or drop one from the Assets panel`}>
+    <div {...dropProps} className='w-full' title={`Pick a ${noun}, or drop one from the Assets panel`}>
       <Select className={cn('w-full', dragOver && 'border-primary', missing && 'border-danger-border')} value={id}
         onChange={e => set(e.target.value)}>
         <option value=''>— None —</option>

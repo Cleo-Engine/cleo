@@ -12,6 +12,7 @@ import type { AnimationFieldAsset } from './animationFields'
 import type { TilesetAsset } from './tilesets'
 import type { AiBrainAsset } from './aiBrains'
 import type { ParticleSystemAsset } from './particleSystems'
+import type { SpriteEffectAsset } from './spriteEffects'
 import type { SequenceAsset } from './sequenceAssets'
 import type { SurfaceAsset } from './surfaces'
 import type { FaceAsset } from './faces'
@@ -74,6 +75,8 @@ export interface BundleLibraries {
   aiBrains?: AiBrainAsset[]
   /** Optional, so a bundle written before particle systems existed still reads. */
   particleSystems?: ParticleSystemAsset[]
+  /** Optional, so a bundle written before sprite effects existed still reads. */
+  spriteEffects?: SpriteEffectAsset[]
   /** Optional, so a bundle written before sequence assets existed still reads. */
   sequences?: SequenceAsset[]
   /** Optional, so a bundle written before sound surfaces existed still reads. */

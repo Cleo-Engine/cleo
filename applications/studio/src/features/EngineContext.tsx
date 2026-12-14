@@ -74,6 +74,7 @@ import { AnimationFieldAsset, firstSkinnedModelNode, modelAssetIsSkinned, reembe
 import { TilesetAsset, reembedTilesets, detachTileset, normalizeTilesetAsset } from "../utils/tilesets";
 import { AiBrainAsset, AiBrainKind, buildAiBrainAsset, reembedBrains, detachBrain } from "../utils/aiBrains";
 import { ParticleSystemAsset, buildParticleSystemAsset, reembedParticleSystems, detachParticleSystem } from "../utils/particleSystems";
+import { detachSpriteEffect, parseSpriteEffectAsset, reembedSpriteEffects, spriteEffectIdsInScene, type SpriteEffectAsset } from "../utils/spriteEffects";
 import { SequenceAsset, buildSequenceAsset, detachSequence, reembedSequences } from "../utils/sequenceAssets";
 import type { SurfaceAsset } from "../utils/surfaces";
 import { facesAsTextureUsers, readFaceAsset, runtimeFaces, type FaceAsset } from "../utils/faces";
@@ -92,7 +93,7 @@ import { actionNamesOf, machinesInNodeJson, projectTypesDeclaration, triggerName
 import { setProjectTypes } from "@cleo/app-kit/code/projectTypes";
 import type { BoneMaskAsset } from "../utils/boneMasks";
 import type { PoseAsset } from "../utils/poseAssets";
-import type { ControllerNode, ParticleSystemNode, SequenceNode } from "cleo";
+import type { ControllerNode, ParticleSystemNode, SequenceNode, SpriteEffectNode } from "cleo";
 import type { ImageAsset } from "../utils/images";
 import type { AudioSourceAsset } from "../utils/audioSources";
 import type { SoundSampleAsset } from "../utils/soundSamples";
@@ -195,6 +196,7 @@ import { usePendingDecisions } from './hooks/usePendingDecisions';
 import { useTilesetEditor } from './hooks/useTilesetEditor';
 import { useAiBrainEditor } from './hooks/useAiBrainEditor';
 import { useParticleSystemEditor } from './hooks/useParticleSystemEditor';
+import { useSpriteEffectEditor } from './hooks/useSpriteEffectEditor';
 import { useSequenceEditor } from './hooks/useSequenceEditor';
 import { useSurfaceEditor } from './hooks/useSurfaceEditor';
 import { useFaceEditor } from './hooks/useFaceEditor';
@@ -303,6 +305,8 @@ const EngineContext = createContext<{
   registerRigApply: (reg: { tabId: string; apply: () => void } | null) => void;
   /** ParticleEditorProvider hands its save back here, so Ctrl+S and Save All can reach a particle tab by id. */
   registerParticleSystemApply: (reg: { tabId: string; apply: () => void } | null) => void;
+  /** SpriteEffectEditorProvider hands its save back here, so Ctrl+S and Save All can reach a sprite effect tab. */
+  registerSpriteEffectApply: (reg: { tabId: string; apply: () => void } | null) => void;
   /** Open (or focus) a rig's edit tab. */
   enterRigEditor: (rigId?: string, adoptTabId?: string, view?: RigView) => void;
   /** Open an animation controller asset for editing. */
@@ -590,6 +594,22 @@ const EngineContext = createContext<{
   linkParticleSystemToNode: (node: ParticleSystemNode, id: string | null) => void;
   /** Copy a node's embedded effect into a new library asset and link it. */
   extractParticleSystemFromNode: (node: ParticleSystemNode, name?: string) => ParticleSystemAsset;
+  // Sprite effect assets (`.spritefx`: one baked flipbook played in place, embedded into SpriteEffectNodes)
+  spriteEffects: SpriteEffectAsset[];
+  addSpriteEffect: (e: SpriteEffectAsset) => void;
+  /** Drops the library entry, unlinks every node in every live scene (they keep their copy) and closes its tab. */
+  removeSpriteEffect: (id: string) => void;
+  updateSpriteEffect: (id: string, e: SpriteEffectAsset) => void;
+  /** The sprite effect the active tab edits, or null. */
+  editingSpriteEffectId: string | null;
+  /** Open (or focus) a sprite effect's tab, minting a new asset when called with no id. */
+  enterSpriteEffectEditor: (id?: string | null, adoptTabId?: string) => void;
+  /** Persist an edited sprite effect and push it into every node in every live scene that links it. */
+  saveSpriteEffect: (asset: SpriteEffectAsset) => void;
+  /** Copy a library effect onto a node and record the link, or pass null to unlink keeping the copy. */
+  linkSpriteEffectToNode: (node: SpriteEffectNode, id: string | null) => void;
+  /** A new particle system drawing a sprite effect's flipbook, emitted as puffs (the Creator's old default). */
+  particleSystemFromSpriteEffect: (asset: SpriteEffectAsset) => ParticleSystemAsset;
   // Sequence assets (`.sequence`: a cinematic timeline, embedded into SequenceNodes)
   sequences: SequenceAsset[];
   addSequence: (q: SequenceAsset) => void;
@@ -897,6 +917,7 @@ const EngineContext = createContext<{
     registerAiBrainApply: () => {},
     registerRigApply: () => {},
     registerParticleSystemApply: () => {},
+    registerSpriteEffectApply: () => {},
     enterRigEditor: () => {},
     openAnimController: () => {},
     createAnimatorForRig: () => null,
@@ -1048,6 +1069,15 @@ const EngineContext = createContext<{
     saveParticleSystem: () => {},
     linkParticleSystemToNode: () => {},
     extractParticleSystemFromNode: () => buildParticleSystemAsset(),
+    spriteEffects: [],
+    addSpriteEffect: () => {},
+    removeSpriteEffect: () => {},
+    updateSpriteEffect: () => {},
+    editingSpriteEffectId: null,
+    enterSpriteEffectEditor: () => {},
+    saveSpriteEffect: () => {},
+    linkSpriteEffectToNode: () => {},
+    particleSystemFromSpriteEffect: () => buildParticleSystemAsset(),
     sequences: [],
     addSequence: () => {},
     removeSequence: () => {},
@@ -2166,6 +2196,39 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     if (open) removeTabById(open.id);
   };
 
+  // SPRITE EFFECTS. The particle arrangement again: a SpriteEffectNode keeps a full copy of the effect it plays, so
+  // this library is the authoring source of truth and the copies are refreshed from it on SAVE (saveSpriteEffect /
+  // reembedSpriteEffects) and when the Creator links a new bake.
+  const [spriteEffects, setSpriteEffects] = useState<SpriteEffectAsset[]>([]);
+  const spriteEffectsLoadedRef = useRef(false);
+  useEffect(() => {
+    (async () => {
+      try {
+        const list = await idbGet<SpriteEffectAsset[]>(libKey('spriteEffects'));
+        const read = (list ?? []).map(parseSpriteEffectAsset).filter((a): a is SpriteEffectAsset => !!a);
+        if (read.length) setSpriteEffects(prev => prev.length ? prev : read);
+      } catch (e) { console.warn('Failed to load sprite effects:', e); }
+      finally { spriteEffectsLoadedRef.current = true; }
+    })();
+  }, []);
+  usePersistedLibrary(libKey('spriteEffects'), spriteEffects, spriteEffectsLoadedRef);
+
+  const spriteEffectsRef = useRef<SpriteEffectAsset[]>([]);
+  spriteEffectsRef.current = spriteEffects;
+
+  const addSpriteEffect = (e: SpriteEffectAsset) => setSpriteEffects(prev => [...prev, e]);
+  const updateSpriteEffect = (id: string, e: SpriteEffectAsset) => setSpriteEffects(prev => prev.map(x => x.id === id ? e : x));
+  const removeSpriteEffect = (id: string) => {
+    setSpriteEffects(prev => prev.filter(x => x.id !== id));
+    spriteEffectsRef.current = spriteEffectsRef.current.filter(x => x.id !== id);
+    // Drop the LINK only: every node keeps the effect it copied and goes on playing it.
+    let changed = false;
+    for (const scene of liveScenes()) if (detachSpriteEffect(scene, id)) changed = true;
+    if (changed) eventEmitter.current.emit('SCENE_CHANGED');
+    const open = tabsRef.current.find(t => t.kind === 'spriteEffect' && t.spriteEffectId === id);
+    if (open) removeTabById(open.id);
+  };
+
   // SEQUENCES. The particle arrangement again: a SequenceNode keeps a full copy of the timeline it plays, so
   // this library is the authoring source of truth and the copies are refreshed from it on SAVE (see
   // saveSequence / reembedSequences) and when a scene is opened or published (resyncScene).
@@ -2994,7 +3057,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     const flags = [templatesLoadedRef, materialsLoadedRef, terrainMaterialsLoadedRef, modelsLoadedRef, scriptAssetsLoadedRef,
       animationFieldsLoadedRef, animationsLoadedRef, rigsLoadedRef, scenesLoadedRef, imagesLoadedRef, texturesLoadedRef,
       audioSourcesLoadedRef, soundSamplesLoadedRef, aiBrainsLoadedRef, particleSystemsLoadedRef, sequencesLoadedRef, surfacesLoadedRef, musicAssetsLoadedRef, dialogueAssetsLoadedRef, spriteAnimAssetsLoadedRef, landscapeGeometriesLoadedRef, animControllersLoadedRef,
-      boneMasksLoadedRef, poseAssetsLoadedRef, facesLoadedRef];
+      boneMasksLoadedRef, poseAssetsLoadedRef, facesLoadedRef, spriteEffectsLoadedRef];
     const step = bootLoadRef.current.step('libraries').start();
     const timer = window.setInterval(() => {
       const ready = flags.filter(f => f.current).length;
@@ -3224,6 +3287,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
         case 'music': return musicAssetsRef.current.some(m => m.id === id);
         case 'dialogue': return dialogueAssetsRef.current.some(d => d.id === id);
         case 'spriteAnim': return spriteAnimAssetsRef.current.some(a => a.id === id);
+        case 'spriteEffect': return spriteEffectsRef.current.some(e => e.id === id);
         case 'texture': return texturesRef.current.some(t => t.id === id);
         case 'soundSample': return soundSamplesRef.current.some(x => x.id === id);
         case 'rig': return rigsRef.current.some(r => r.id === id);
@@ -3446,6 +3510,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
   const editingMusicId = activeTab.kind === 'music' ? (activeTab.musicId ?? null) : null;
   const editingDialogueId = activeTab.kind === 'dialogue' ? (activeTab.dialogueId ?? null) : null;
   const editingSpriteAnimId = activeTab.kind === 'spriteAnim' ? (activeTab.spriteAnimId ?? null) : null;
+  const editingSpriteEffectId = activeTab.kind === 'spriteEffect' ? (activeTab.spriteEffectId ?? null) : null;
 
   // Non-reactive mirrors of the tab list, the mesh sessions and the asset libraries. The save + propagation
   // paths read these rather than the render-scoped state: Save All walks tabs sequentially with an await
@@ -3524,6 +3589,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     musicAssets: musicAssetsRef.current,
     dialogueAssets: dialogueAssetsRef.current,
     spriteAnimAssets: spriteAnimAssetsRef.current,
+    spriteEffects: spriteEffectsRef.current,
     landscapeGeometries: landscapeGeometriesRef.current,
     rigs: rigsRef.current,
     animControllers: animControllersRef.current, boneMasks: boneMasksRef.current, poseAssets: poseAssetsRef.current,
@@ -4496,6 +4562,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
       case 'stateMachine': if (assetId) openAnimController(assetId, tab.id); break;
       case 'script': enterScriptEditor(assetId, tab.id); break;
       case 'particleSystem': if (assetId) enterParticleSystemEditor(assetId, tab.id); break;
+      case 'spriteEffect': if (assetId) enterSpriteEffectEditor(assetId, tab.id); break;
       // A tileset tab is a pure 2D editor over the library record — nothing to build, so it is live already.
       case 'tileset': return !!tab.tilesetId && tilesetsRef.current.some(t => t.id === tab.tilesetId);
       case 'aiBrain': return !!tab.aiBrainId && aiBrainsRef.current.some(b => b.id === tab.aiBrainId);
@@ -6130,6 +6197,15 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     addParticleSystem, updateParticleSystem,
   });
 
+  // ---- Sprite effect editor --------------------------------------------------------------------------
+  const {
+    enterSpriteEffectEditor, linkSpriteEffectToNode, saveSpriteEffect, particleSystemFromSpriteEffect,
+  } = useSpriteEffectEditor({
+    instanceRef, spriteEffectsRef, tabRuntimeRef, editorSceneRef, dirtyArmedRef, eventEmitter,
+    tabsRef, setTabs, setActiveTab, commitTab, withoutDirty, markTabDirty, clearTabDirty,
+    addSpriteEffect, updateSpriteEffect, addParticleSystem, particleSystemsRef,
+  });
+
   // ---- Sequencer (sequence assets) --------------------------------------------------------------------
   const { enterSequenceEditor, linkSequenceToNode, extractSequenceFromNode, saveSequence } = useSequenceEditor({
     instanceRef, sequencesRef, tabRuntimeRef, editorSceneRef, eventEmitter,
@@ -6586,6 +6662,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
       models: () => modelsRef.current,
       materials: () => materialsRef.current,
       particleSystems: () => particleSystemsRef.current,
+      spriteEffects: () => spriteEffectsRef.current,
       putMaterial: asset => {
         // The ref first: the model built next resolves its parts' materials through it, this same tick.
         const exists = materialsRef.current.some(m => m.id === asset.id);
@@ -6660,6 +6737,15 @@ export function EngineProvider(props: { children: React.ReactNode }) {
       removeModel: id => { modelsRef.current = modelsRef.current.filter(m => m.id !== id); removeModel(id); },
       removeMaterial: id => { materialsRef.current = materialsRef.current.filter(m => m.id !== id); removeMaterial(id); },
       removeParticleSystem: id => { particleSystemsRef.current = particleSystemsRef.current.filter(p => p.id !== id); removeParticleSystem(id); },
+      commitSpriteEffect: asset => {
+        const exists = spriteEffectsRef.current.some(e => e.id === asset.id);
+        spriteEffectsRef.current = exists ? spriteEffectsRef.current.map(e => (e.id === asset.id ? asset : e)) : [...spriteEffectsRef.current, asset];
+        if (exists) updateSpriteEffect(asset.id, asset); else addSpriteEffect(asset);
+        let changed = 0;
+        withoutDirty(() => { for (const scene of liveScenes()) changed += reembedSpriteEffects(scene, spriteEffectsRef.current); });
+        if (changed) eventEmitter.current.emit('SCENE_CHANGED');
+      },
+      removeSpriteEffect: id => { spriteEffectsRef.current = spriteEffectsRef.current.filter(e => e.id !== id); removeSpriteEffect(id); },
       animations: () => animationsRef.current,
       putAnimation: asset => {
         // The ref first: linkAnimationToRig looks the asset up in it, this same tick.
@@ -6707,6 +6793,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
             || terrainMaterialsRef.current.some(tm => allTerrainFoliageRules(tm.material).some((r: any) => r?.modelId === id));
           case 'material': return scenes.some(s => collectReferencedMaterialIds(s, modelsRef.current.filter(m => !m.id.startsWith('cr_'))).has(id));
           case 'particleSystem': return scenes.some(s => collectReferencedParticleSystemIds(s).has(id));
+          case 'spriteEffect': return scenes.some(s => spriteEffectIdsInScene(s).has(id));
           // A state holding one of its poses (`poseRef`), in a scene not saved since — the graph has the rest.
           case 'pose': return scenes.some(s => collectReferencedPoseAssetIds(s).has(id));
           case 'landscapeGeometry': return scenes.some(s => collectReferencedLandscapeGeometryIds(s).has(id));
@@ -7477,7 +7564,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
   // ---- Saving: one action per tab, plus Save All ------------------------------------------------
   const {
     registerAnimationApply, registerTilesetApply, registerTextureApply, registerSoundApply,
-    registerAiBrainApply, registerSurfaceApply, registerFaceApply, registerMusicApply, registerDialogueApply, registerSpriteAnimApply, registerParticleSystemApply, registerRigApply, registerSequenceApply, saveTabById, runSave,
+    registerAiBrainApply, registerSurfaceApply, registerFaceApply, registerMusicApply, registerDialogueApply, registerSpriteAnimApply, registerParticleSystemApply, registerSpriteEffectApply, registerRigApply, registerSequenceApply, saveTabById, runSave,
     saveActiveTab, saveAll, saveProjectToStorage,
   } = useSaving({
     tabsRef, dirtyTabsRef, activeTabIdRef, setSavingState,
@@ -8036,7 +8123,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
       // Particle preview is a property of the authored scene; the particle editor's own stage always
       // previews (that is its whole job), and play mode always simulates regardless of the flag.
       const liveScene = instanceRef.current?.scene;
-      if (liveScene && !isPlayMode && editorMode !== 'particleSystem') liveScene.particlePreview = vis.particles.editor;
+      if (liveScene && !isPlayMode && editorMode !== 'particleSystem' && editorMode !== 'spriteEffect') liveScene.particlePreview = vis.particles.editor;
       // A STAGING scene — the animation editors' preview stage — is lit and framed by Studio, not
       // authored, so it gets no helper icons at all: an exhaustive table, so a new mode has to decide
       // (see MODE_SHOWS_SCENE_HELPERS). Play is always the game's own scene.
@@ -8479,6 +8566,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
       templates: templatesRef.current,
       materials: materialsRef.current,
       tilesets: tilesetsRef.current,
+      spriteEffects: spriteEffectsRef.current,
       // Play mode has no top-level animation table for a player to resolve, so the shared clips are
       // baked straight into the JSON — into the templates too, or a spawned enemy T-poses.
       models: modelsRef.current,
@@ -8543,7 +8631,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     } else tmp.parse({ scene: clone.scene, textures: [] }, true);
     resyncScene(tmp, maps, currentLibs(), data.assetHashes, data.assetHashVersion, rebuiltCopies);
     await stage(0.5, 'Preparing scripts and models');
-    const gd = await buildGameData({ scene: tmp, scripts: maps.scripts, scriptAssets: scriptAssetsRef.current, scriptPaths: scriptPathsRef.current, templates: templatesRef.current, materials: materialsRef.current, tilesets: tilesetsRef.current, models: modelsRef.current, animations: animationsRef.current, useCache: true });
+    const gd = await buildGameData({ scene: tmp, scripts: maps.scripts, scriptAssets: scriptAssetsRef.current, scriptPaths: scriptPathsRef.current, templates: templatesRef.current, materials: materialsRef.current, tilesets: tilesetsRef.current, spriteEffects: spriteEffectsRef.current, models: modelsRef.current, animations: animationsRef.current, useCache: true });
     // `tmp` existed only to be resynced and serialized; `gd` is plain JSON, so its GPU meshes and bus
     // subscription can go now.
     tmp.dispose();
@@ -9070,6 +9158,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     addTileset, removeTileset, updateTileset,
     addAiBrain, removeAiBrain, updateAiBrain,
     addParticleSystem, removeParticleSystem, updateParticleSystem,
+    addSpriteEffect, removeSpriteEffect, updateSpriteEffect,
     addSequence, removeSequence, updateSequence,
     addSurface, removeSurface, updateSurface,
     addFace, removeFace, updateFace,
@@ -9087,10 +9176,10 @@ export function EngineProvider(props: { children: React.ReactNode }) {
   });
   const assetLibraryValue = useMemo<AssetLibraryContextValue>(() => ({
     templates, materials, terrainMaterials, models, scriptAssets, animationFields, animations, rigs, tilesets, aiBrains,
-    particleSystems, sequences, surfaces, faces, musicAssets, dialogueAssets, spriteAnimAssets, landscapeGeometries, animControllers, boneMasks, poseAssets,
+    particleSystems, spriteEffects, sequences, surfaces, faces, musicAssets, dialogueAssets, spriteAnimAssets, landscapeGeometries, animControllers, boneMasks, poseAssets,
     images, textures, audioSources, soundSamples, assetsLoaded, ...libraryActions,
   }), [templates, materials, terrainMaterials, models, scriptAssets, animationFields, animations, rigs, tilesets, aiBrains,
-       particleSystems, sequences, surfaces, faces, musicAssets, dialogueAssets, spriteAnimAssets, landscapeGeometries, animControllers, boneMasks, poseAssets,
+       particleSystems, spriteEffects, sequences, surfaces, faces, musicAssets, dialogueAssets, spriteAnimAssets, landscapeGeometries, animControllers, boneMasks, poseAssets,
        images, textures, audioSources, soundSamples, assetsLoaded, libraryActions]);
 
   const documentActions = useStableActions({
@@ -9144,6 +9233,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     enterAiBrainEditor, saveAiBrain, extractBrainFromController, linkBrainToController, registerAiBrainApply,
     enterParticleSystemEditor, saveParticleSystem, linkParticleSystemToNode, extractParticleSystemFromNode,
     registerParticleSystemApply,
+    enterSpriteEffectEditor, saveSpriteEffect, linkSpriteEffectToNode, particleSystemFromSpriteEffect, registerSpriteEffectApply,
     enterSequenceEditor, saveSequence, linkSequenceToNode, extractSequenceFromNode, registerSequenceApply,
     enterSurfaceEditor, saveSurface, registerSurfaceApply,
     enterFaceEditor, saveFace, registerFaceApply, setFacePreviewModel, facePreviewModelId,
@@ -9163,6 +9253,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     editingSoundId,
     editingAiBrainId,
     editingParticleSystemId,
+    editingSpriteEffectId,
     editingSequenceId,
     editingSurfaceId,
     editingFaceId,
@@ -9182,7 +9273,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     editingTemplateName, editingTemplateVariant, templateRootId, editingMaterialName,
     editingTerrainMaterialName, editingTerrainMaterialNode,
     stateMachineTargetId, stateMachineSourceId, stateMachineSourceScene, pendingAnimationImport, pendingRigPick,
-    editingAnimationFieldId, animationFieldTargetId, editingSoundId, editingAiBrainId, editingParticleSystemId, editingSequenceId, editingSurfaceId, editingFaceId, editingMusicId, editingDialogueId, editingSpriteAnimId, editingRigId,
+    editingAnimationFieldId, animationFieldTargetId, editingSoundId, editingAiBrainId, editingParticleSystemId, editingSpriteEffectId, editingSequenceId, editingSurfaceId, editingFaceId, editingMusicId, editingDialogueId, editingSpriteAnimId, editingRigId,
     editingAnimationId,
     activeTab, modelSessions, pendingModelImport, sessionActions,
   ]);
@@ -9370,6 +9461,16 @@ export function EngineProvider(props: { children: React.ReactNode }) {
       linkParticleSystemToNode,
       extractParticleSystemFromNode,
       registerParticleSystemApply,
+      spriteEffects,
+      addSpriteEffect,
+      removeSpriteEffect,
+      updateSpriteEffect,
+      editingSpriteEffectId,
+      enterSpriteEffectEditor,
+      saveSpriteEffect,
+      linkSpriteEffectToNode,
+      particleSystemFromSpriteEffect,
+      registerSpriteEffectApply,
       sequences,
       addSequence,
       removeSequence,

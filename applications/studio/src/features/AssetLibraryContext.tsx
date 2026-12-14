@@ -27,6 +27,7 @@ export type AssetLibraryContextValue = Pick<EngineValue,
   | 'spriteAnimAssets' | 'addSpriteAnimAsset' | 'removeSpriteAnimAsset' | 'updateSpriteAnimAsset'
   | 'landscapeGeometries' | 'addLandscapeGeometry' | 'removeLandscapeGeometry' | 'updateLandscapeGeometry' | 'commitLandscapeGeometry'
   | 'particleSystems' | 'addParticleSystem' | 'removeParticleSystem' | 'updateParticleSystem'
+  | 'spriteEffects' | 'addSpriteEffect' | 'removeSpriteEffect' | 'updateSpriteEffect'
   | 'sequences' | 'addSequence' | 'removeSequence' | 'updateSequence'
   | 'animControllers' | 'addAnimController' | 'removeAnimController' | 'updateAnimController'
   | 'boneMasks' | 'addBoneMask' | 'removeBoneMask' | 'updateBoneMask'

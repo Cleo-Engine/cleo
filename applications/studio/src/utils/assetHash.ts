@@ -15,6 +15,7 @@ import type { MusicAsset } from './musicAssets'
 import type { DialogueAsset } from './dialogueAssets'
 import type { LandscapeGeometryAsset } from './landscapeGeometry'
 import type { SpriteAnimAsset } from './spriteAnimAssets'
+import type { SpriteEffectAsset } from './spriteEffects'
 import type { AnimControllerAsset } from './animationControllers'
 import type { BoneMaskAsset } from './boneMasks'
 import type { PoseAsset } from './poseAssets'
@@ -201,6 +202,8 @@ export interface AssetLibs {
   spriteAnimAssets?: SpriteAnimAsset[]
   /** Faces: named by id and shipped as `config.faces`. Carried and not hashed, like surfaces: nothing embeds one. */
   faces?: FaceAsset[]
+  /** Sprite effects: embedded into Sprite Effect nodes (re-embedded on save and on resync). Carried and not hashed. */
+  spriteEffects?: SpriteEffectAsset[]
 }
 
 /** The hash-map key for an asset of a given kind. Kept in one place so save and resync agree. */

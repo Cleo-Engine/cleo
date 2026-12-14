@@ -22,6 +22,7 @@ import { captureAnimationState, restoreAnimationState, applyIkRig, applySockets,
 import { disposeModelSubtree, ModelNode } from 'cleo'
 import { reembedMachine } from './animationControllers'
 import { reembedParticleSystems } from './particleSystems'
+import { reembedSpriteEffects, spriteEffectIdsInScene, detachSpriteEffect } from './spriteEffects'
 import { reembedSequences, sequenceNodesOf } from './sequenceAssets'
 
 // Pull-based cross-scene propagation: re-resolves every asset link a stored scene carries (__materialId /
@@ -462,6 +463,13 @@ export function resyncScene(
       if (node.particleSystemId && !known.has(node.particleSystemId)) { node.particleSystemId = null; changed = true }
     }
     if (reembedParticleSystems(scene, libs.particleSystems)) changed = true
+  }
+
+  // --- Sprite effects: the same pull-side refresh of each linked Sprite Effect node ---
+  if (libs.spriteEffects) {
+    const known = new Set(libs.spriteEffects.map(e => e.id))
+    for (const id of spriteEffectIdsInScene(scene)) if (!known.has(id) && detachSpriteEffect(scene, id)) changed = true
+    if (reembedSpriteEffects(scene, libs.spriteEffects)) changed = true
   }
 
   // --- Sequences: the same pull-side refresh of each linked Sequence node's timeline ---

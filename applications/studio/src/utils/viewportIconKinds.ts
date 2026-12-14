@@ -17,7 +17,7 @@ const KINDS = [
   'volumetricFog', 'skyAtmosphere', 'skybox', 'skyLight', 'volumetricClouds', 'wind', 'weather',
   'navMesh', 'trigger',
   'sound', 'ambientSound', 'reverbZone', 'footsteps', 'music', 'dialogue',
-  'particleSystem', 'forceField', 'decal',
+  'particleSystem', 'spriteEffect', 'forceField', 'decal',
   // At its origin: a handle on the whole set (an empty one draws nothing at all), its instances picked as drawn.
   'instancedModel',
 ] as const

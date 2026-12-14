@@ -44,6 +44,8 @@ export interface SceneRefs {
   audioSourceIds?: string[];
   /** ParticleSystemNode links (`particleSystemId`). Added at SCENE_REFS_VERSION 2. */
   particleSystemIds?: string[];
+  /** Sprite Effect node links (`spriteEffectId`). Added at SCENE_REFS_VERSION 13. */
+  spriteEffectIds?: string[];
   /** SequenceNode links (`sequenceId`). Added at SCENE_REFS_VERSION 4. */
   sequenceIds?: string[];
   /** Sound surface links (colliders, water, Footsteps, landscape surfaces). Added at SCENE_REFS_VERSION 7. */

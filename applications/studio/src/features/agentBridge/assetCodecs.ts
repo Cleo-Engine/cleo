@@ -4,6 +4,7 @@ import { buildMusicAsset, type MusicAsset } from '../../utils/musicAssets'
 import { buildDialogueAsset, type DialogueAsset } from '../../utils/dialogueAssets'
 import { buildAiBrainAsset, type AiBrainAsset } from '../../utils/aiBrains'
 import { buildParticleSystemAsset, type ParticleSystemAsset } from '../../utils/particleSystems'
+import { buildSpriteEffectAsset, type SpriteEffectAsset } from '../../utils/spriteEffects'
 import { buildSequenceAsset, type SequenceAsset } from '../../utils/sequenceAssets'
 import { buildSpriteAnimAsset, readSpriteAnimAsset, type SpriteAnimAsset } from '../../utils/spriteAnimAssets'
 import { buildSurfaceAsset, type SurfaceAsset } from '../../utils/surfaces'
@@ -331,6 +332,18 @@ export const CODECS: Record<string, AssetCodec> = {
     save: (e, a) => e.saveParticleSystem(a),
     remove: (e, id) => e.removeParticleSystem(id),
   } satisfies AssetCodec<ParticleSystemAsset>,
+  spriteEffect: {
+    label: 'sprite effect',
+    list: e => e.spriteEffects,
+    data: (_e, a: SpriteEffectAsset) => clone(a.effect),
+    example: () => cleo.defaultSpriteEffect(),
+    build: (_e, name, data) => buildSpriteEffectAsset(name, cleo.parseSpriteEffect(clone(data))),
+    with: (_e, a: SpriteEffectAsset, data) => ({ ...a, effect: cleo.parseSpriteEffect(clone(data)) }),
+    rename: (a, name) => ({ ...a, name }),
+    add: (e, a) => e.addSpriteEffect(a),
+    save: (e, a) => e.saveSpriteEffect(a),
+    remove: (e, id) => e.removeSpriteEffect(id),
+  } satisfies AssetCodec<SpriteEffectAsset>,
   sequence: {
     label: 'sequence',
     list: e => e.sequences,
@@ -560,6 +573,12 @@ export const LINKS: Record<string, AssetLink> = {
     fits: n => n instanceof cleo.ParticleSystemNode,
     list: e => e.particleSystems,
     apply: (e, node, asset) => { e.linkParticleSystemToNode(node as cleo.ParticleSystemNode, asset?.id ?? null); return `particles=${asset?.name ?? 'none'}` },
+  },
+  spriteEffect: {
+    takes: 'a Sprite Effect node',
+    fits: n => n instanceof cleo.SpriteEffectNode,
+    list: e => e.spriteEffects,
+    apply: (e, node, asset) => { e.linkSpriteEffectToNode(node as cleo.SpriteEffectNode, asset?.id ?? null); return `spriteEffect=${asset?.name ?? 'none'}` },
   },
   spriteAnim: {
     takes: 'an Animated Sprite',

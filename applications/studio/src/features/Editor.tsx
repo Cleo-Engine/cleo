@@ -29,6 +29,7 @@ import { SpriteAnimProvider } from './spriteAnimation/SpriteAnimContext';
 import { RigProvider } from './rig/RigContext';
 import { ClipProvider } from './clip/ClipContext';
 import { ParticleEditorProvider } from './particles/ParticleEditorContext';
+import { SpriteEffectEditorProvider } from './spriteEffects/SpriteEffectEditorContext';
 import { SequenceEditorProvider } from './sequencer/SequenceEditorContext';
 import RenderMovieHost from './sequencer/movie/RenderMovieHost';
 import { HistoryProvider, useHistory } from "./HistoryContext";
@@ -110,14 +111,14 @@ function Shell() {
             <TextureProvider>
               <SoundProvider>
                 <AiEditorProvider>
-                  <RigProvider><ClipProvider><ParticleEditorProvider><SequenceEditorProvider><SurfaceEditorProvider><MusicEditorProvider><DialogueEditorProvider><SpriteAnimProvider><FaceEditorProvider>
+                  <RigProvider><ClipProvider><ParticleEditorProvider><SpriteEffectEditorProvider><SequenceEditorProvider><SurfaceEditorProvider><MusicEditorProvider><DialogueEditorProvider><SpriteAnimProvider><FaceEditorProvider>
                   <MotionPreference />
                   <TabBar />
                   {/* A skeleton's animation editors read as one document: its part switcher and Save. */}
                   <WorkspaceBar />
                   <DockLayout />
                   <RenderMovieHost />
-                  </FaceEditorProvider></SpriteAnimProvider></DialogueEditorProvider></MusicEditorProvider></SurfaceEditorProvider></SequenceEditorProvider></ParticleEditorProvider></ClipProvider></RigProvider>
+                  </FaceEditorProvider></SpriteAnimProvider></DialogueEditorProvider></MusicEditorProvider></SurfaceEditorProvider></SequenceEditorProvider></SpriteEffectEditorProvider></ParticleEditorProvider></ClipProvider></RigProvider>
                 </AiEditorProvider>
               </SoundProvider>
             </TextureProvider>

@@ -37,6 +37,7 @@ If you are new, read [Core concepts](../concepts.md) first, then
 | [Music](music.md) | Adaptive music: stems, sections that move on the beat or the bar, stingers, markers |
 | [Surfaces](surfaces.md) | What things are made of: footsteps that follow the ground, impacts as hard as the hit |
 | [Particles](particles.md) | `.vfx` effects, the module stack, collision, force fields, sub-emitters, custom code |
+| [Sprite Effects](sprite-effects.md) | `.spritefx`: baked flipbooks played in place, lit from their bake, with a liquid's stain |
 
 ### Behaviour
 

@@ -435,6 +435,28 @@ const OUTPUT_FILES: Record<Exclude<FxOutputKind, 'color'>, string> = {
   decal: 'decal_flipbook', decalNormal: 'decal_normal_flipbook', decalOrm: 'decal_orm_flipbook',
 };
 
+/**
+ * What a tile of `out` shows of the world: its width and height in metres, and where the region's floor centre (the
+ * effect's foot) lies in it, 0..1 across and up. The bake's own framing (`viewBasis`), measured on the region in
+ * millimetres, so Studio places a sprite effect at the size and height it was simulated at with nothing to set.
+ * A multi-view bake's tiles share the widest view's framing; a view from the top has its foot at the centre.
+ */
+export function bakeFrame(params: FxParams, out: Pick<FxOutput, 'views'>): { size: [number, number]; pivot: [number, number] } {
+  const p = normaliseFx(params);
+  const v = 0.001;
+  const dims = { nx: p.regionSize[0] / v + 1, ny: p.regionSize[1] / v + 1, nz: p.regionSize[2] / v + 1 };
+  const aspect = out.views ? 1 : tileAspectOf(p);
+  const half = out.views
+    ? Math.max(...Array.from({ length: out.views.count }, (_, k) => viewDirection(out.views!.set, k))
+        .map(d => viewBasis(dims, 'angle', d.yaw, 1, d.pitch).half))
+    : viewBasis(dims, p.view, p.yaw, aspect).half;
+  const square = 2 * half * v;
+  const width = square * Math.min(1, aspect), height = square * Math.min(1, 1 / aspect);
+  const round = (x: number) => Math.round(x * 1e4) / 1e4;
+  const foot = p.view === 'top' && !out.views ? 0.5 : 0.5 - p.regionSize[1] / 2 / height;
+  return { size: [round(width), round(height)], pivot: [0.5, round(Math.min(1, Math.max(0, foot)))] };
+}
+
 /** The atlas PNG, a `.tileset` for it, and the sidecar with the particle flipbook block to paste. */
 export async function exportFx(out: FxOutput, params: FxParams, name = 'fx'): Promise<ExportFile[]> {
   const png = `${name}_flipbook.png`;
@@ -511,6 +533,9 @@ export async function exportFx(out: FxOutput, params: FxParams, name = 'fx'): Pr
     fps: out.fps,
     voxels: out.dims,
     solver: out.backend,
+    // The tile's size in the world and where the effect's foot is in it (a Studio sprite effect stands so).
+    frame: bakeFrame(params, out),
+    glows,
     // Paste into a particle system's Render module (`flipbook`), with `textureId` set to the tileset.
     particleFlipbook: particleFlipbook(out.layout, framesPerView, out.fps, params.loopBlend > 0),
     ...(Object.keys(extras).length ? { outputs: extras } : {}),

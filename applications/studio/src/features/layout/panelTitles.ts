@@ -34,6 +34,7 @@ export function panelTitle(id: string, mode: EditorMode): string {
     if (mode === 'tileset') return 'Tileset';
     if (mode === 'aiBrain') return 'Brain';
     if (mode === 'particleSystem') return 'Particle System';
+    if (mode === 'spriteEffect') return 'Sprite Effect';
     if (mode === 'texture') return 'Texture';
     if (mode === 'soundSample') return 'Sound';
     if (mode === 'surface') return 'Surface';
@@ -80,6 +81,7 @@ export const MODE_DOC_PAGE: Record<EditorMode, string> = {
   dialogue: 'studio/dialogue',
   spriteAnim: 'studio/sprite-animation',
   face: 'studio/faces',
+  spriteEffect: 'studio/sprite-effects',
 };
 
 const PANEL_DOC_PAGE: Record<string, string> = {

@@ -82,7 +82,7 @@ export default function AssetsExplorer({ active = true }: { active?: boolean }) 
 function AssetsExplorerHost({ active }: { active: boolean }) {
   const {
     enterMaterialEditor, enterFoliageMaterialEditor, enterTerrainMaterialEditor, enterTemplateEditor, enterScriptEditor, createScriptModule, createTilesetFromImage, importAnimationFiles,
-    enterAiBrainEditor, enterParticleSystemEditor, enterSequenceEditor, enterSurfaceEditor, enterFaceEditor, enterMusicEditor, enterDialogueEditor, enterSpriteAnimEditor, addAnimController,
+    enterAiBrainEditor, enterParticleSystemEditor, enterSpriteEffectEditor, enterSequenceEditor, enterSurfaceEditor, enterFaceEditor, enterMusicEditor, enterDialogueEditor, enterSpriteAnimEditor, addAnimController,
     importModelFiles, addTemplate, createScene, editorScene, scripts, eventEmitter, scriptAssets,
     createMaterialInstance, viewDimension,
   } = useCleoEngine()
@@ -505,6 +505,8 @@ function AssetsExplorerHost({ active }: { active: boolean }) {
     // Minted from `buildParticleSystemAsset`'s default effect (one soft rising emitter) and opened at once,
     // so there is something on screen to start shaping rather than an empty stack.
     { label: 'Particle System', icon: <img src={iconFor('particleSystem')} className='w-3.5 h-3.5' alt='' draggable={false} />, run: () => enterParticleSystemEditor(), title: 'Create a GPU particle effect: emitters, their module stacks and renderers' },
+    // Usually made by Cleo Creator's FX bakes; an empty one takes an atlas picked by hand.
+    { label: 'Sprite Effect', icon: <img src={iconFor('spriteEffect')} className='w-3.5 h-3.5' alt='' draggable={false} />, run: () => enterSpriteEffectEditor(), title: 'Create a sprite effect: one flipbook played in place (a fire, a plume, a splash)' },
     // Opened at once in its Sequencer tab, over the open scene: the first change to a node there keys it.
     { label: 'Sequence', icon: <img src={iconFor('sequence')} className='w-3.5 h-3.5' alt='' draggable={false} />, run: () => enterSequenceEditor(), title: 'Create a cinematic timeline, opened in Sequencer mode over the open scene' },
     // What a footstep on it and a hit against it sound like: colliders, a landscape's surfaces and water name one.

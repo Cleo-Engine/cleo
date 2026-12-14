@@ -22,6 +22,8 @@ import { LANDSCAPE_GEOMETRY_DRAG_MIME, type LandscapeGeometryAsset } from '../..
 import { SPRITE_ANIM_DRAG_MIME, type SpriteAnimAsset } from '../../utils/spriteAnimAssets'
 import { FACE_DRAG_MIME, type FaceAsset } from '../../utils/faces'
 import { renderParticleSystemThumbnail } from '../../utils/particleThumbnails'
+import { SPRITE_EFFECT_DRAG_MIME, toRuntimeEffect, type SpriteEffectAsset } from '../../utils/spriteEffects'
+import { spriteEffectSystem } from 'cleo'
 import type { SceneMeta } from '../../utils/sceneStorage'
 import {
   renderMaterialAssetThumbnail, renderModelAssetThumbnail, renderTerrainMaterialAssetThumbnail,
@@ -64,6 +66,7 @@ export type AssetDeps = {
   audioSources: AudioSourceAsset[]
   soundSamples: SoundSampleAsset[]
   particleSystems: ParticleSystemAsset[]
+  spriteEffects: SpriteEffectAsset[]
   sequences: SequenceAsset[]
   surfaces: SurfaceAsset[]
   musicAssets: MusicAsset[]
@@ -127,6 +130,9 @@ export type AssetDeps = {
   addParticleSystem: (p: ParticleSystemAsset) => void
   updateParticleSystem: (id: string, p: ParticleSystemAsset) => void
   removeParticleSystem: (id: string) => void
+  addSpriteEffect: (e: SpriteEffectAsset) => void
+  updateSpriteEffect: (id: string, e: SpriteEffectAsset) => void
+  removeSpriteEffect: (id: string) => void
   addSequence: (q: SequenceAsset) => void
   updateSequence: (id: string, q: SequenceAsset) => void
   removeSequence: (id: string) => void
@@ -170,6 +176,7 @@ export type AssetDeps = {
   enterTextureEditor: (id?: string) => void
   enterSoundEditor: (id?: string) => void
   enterParticleSystemEditor: (id?: string) => void
+  enterSpriteEffectEditor: (id?: string) => void
   enterSequenceEditor: (id?: string) => void
   enterSurfaceEditor: (id?: string) => void
   enterMusicEditor: (id?: string) => void
@@ -180,7 +187,7 @@ export type AssetDeps = {
   emit: (event: string, payload?: any) => void
 }
 
-type AnyAsset = MaterialAsset | TerrainMaterialAsset | Template | ModelAsset | ScriptAsset | AnimationFieldAsset | AnimationAsset | RigAsset | TilesetAsset | AiBrainAsset | AnimControllerAsset | BoneMaskAsset | PoseAsset | SceneMeta | ImageAsset | TextureAsset | AudioSourceAsset | SoundSampleAsset | ParticleSystemAsset | SequenceAsset | SurfaceAsset | MusicAsset | DialogueAsset | SpriteAnimAsset | LandscapeGeometryAsset | FaceAsset
+type AnyAsset = MaterialAsset | TerrainMaterialAsset | Template | ModelAsset | ScriptAsset | AnimationFieldAsset | AnimationAsset | RigAsset | TilesetAsset | AiBrainAsset | AnimControllerAsset | BoneMaskAsset | PoseAsset | SceneMeta | ImageAsset | TextureAsset | AudioSourceAsset | SoundSampleAsset | ParticleSystemAsset | SequenceAsset | SurfaceAsset | MusicAsset | DialogueAsset | SpriteAnimAsset | LandscapeGeometryAsset | FaceAsset | SpriteEffectAsset
 
 /** The asset record behind an entry, or undefined. Every kind has one now, textures included. */
 export function findAsset(kind: AssetKind, id: string, deps: AssetDeps): AnyAsset | undefined {
@@ -204,6 +211,7 @@ export function findAsset(kind: AssetKind, id: string, deps: AssetDeps): AnyAsse
     case 'audioSource': return deps.audioSources.find(a => a.id === id)
     case 'soundSample': return deps.soundSamples.find(s => s.id === id)
     case 'particleSystem': return deps.particleSystems.find(p => p.id === id)
+    case 'spriteEffect': return deps.spriteEffects.find(e => e.id === id)
     case 'sequence': return deps.sequences.find(q => q.id === id)
     case 'surface': return deps.surfaces.find(s => s.id === id)
     case 'music': return deps.musicAssets.find(m => m.id === id)
@@ -416,6 +424,11 @@ export function renameAsset(kind: AssetKind, id: string, stem: string, deps: Ass
       if (a) deps.updateParticleSystem(id, { ...a, name: stem })
       break
     }
+    case 'spriteEffect': {
+      const a = deps.spriteEffects.find(e => e.id === id)
+      if (a) deps.updateSpriteEffect(id, { ...a, name: stem })
+      break
+    }
   }
 }
 
@@ -436,6 +449,7 @@ export function deleteAsset(kind: AssetKind, id: string, deps: AssetDeps): void 
     case 'boneMask': deps.removeBoneMask(id); break
     case 'pose': deps.removePoseAsset(id); break
     case 'particleSystem': deps.removeParticleSystem(id); break
+    case 'spriteEffect': deps.removeSpriteEffect(id); break
     case 'sequence': deps.removeSequence(id); break
     case 'surface': deps.removeSurface(id); break
     case 'face': deps.removeFace(id); break
@@ -671,6 +685,14 @@ export function duplicateAsset(kind: AssetKind, id: string, stem: string, deps: 
       deps.addParticleSystem({ ...copyOf(a), id: newId, name: stem })
       return newId
     }
+    case 'spriteEffect': {
+      const a = deps.spriteEffects.find(e => e.id === id)
+      if (!a) return null
+      // A copy is the user's: it stops following the Creator's bakes (its defaults go with the link).
+      const { creatorDefaults: _was, ...own } = copyOf(a)
+      deps.addSpriteEffect({ ...own, id: newId, name: stem })
+      return newId
+    }
     case 'scene': {
       const a = deps.scenes.find(s => s.id === id)
       if (!a) return null
@@ -784,6 +806,15 @@ export async function regenerateThumbnail(
       deps.updateParticleSystem(id, { ...a, thumbnail })
       return true
     }
+    case 'spriteEffect': {
+      // Drawn as the one-particle system it stands for, a moment into its flipbook.
+      const a = deps.spriteEffects.find(e => e.id === id)
+      if (!a) return false
+      const thumbnail = await renderParticleSystemThumbnail(engine, { id: a.id, name: a.name, system: spriteEffectSystem(toRuntimeEffect(a)) })
+      if (!thumbnail) return false
+      deps.updateSpriteEffect(id, { ...a, thumbnail })
+      return true
+    }
     case 'scene':
       return false
     case 'template':
@@ -846,6 +877,7 @@ export function openAsset(kind: AssetKind, id: string, deps: AssetDeps): boolean
     case 'texture': deps.enterTextureEditor(id); return true
     case 'soundSample': deps.enterSoundEditor(id); return true
     case 'particleSystem': deps.enterParticleSystemEditor(id); return true
+    case 'spriteEffect': deps.enterSpriteEffectEditor(id); return true
     case 'sequence': deps.enterSequenceEditor(id); return true
     case 'surface': deps.enterSurfaceEditor(id); return true
     case 'face': deps.enterFaceEditor(id); return true
@@ -905,6 +937,7 @@ export function deleteConsequence(kind: AssetKind): string {
     case 'pose': return 'states holding its poses hold nothing, and clip pose offsets using them are skipped'
     // Embedded like a brain: the node keeps the effect it copied and goes on playing it.
     case 'particleSystem': return 'particle systems keep the effect they copied, but stop tracking this asset'
+    case 'spriteEffect': return 'sprite effects keep the effect they copied, but stop tracking this asset'
     // Embedded like an effect: a Sequence node keeps the timeline it copied and goes on playing it.
     case 'sequence': return 'sequence nodes keep the timeline they copied, but stop tracking this asset'
     // Named by id, never copied: what named it falls back to the default surface.
@@ -941,6 +974,7 @@ export function dragPayload(kind: AssetKind, assetId: string): [string, string][
     case 'boneMask': return [['text/cleo-bone-mask', assetId]]
     case 'pose': return [['text/cleo-pose', assetId]]
     case 'particleSystem': return [['text/cleo-particle-system', assetId]]
+    case 'spriteEffect': return [[SPRITE_EFFECT_DRAG_MIME, assetId]]
     case 'sequence': return [['text/cleo-sequence', assetId]]
     case 'surface': return [['text/cleo-surface', assetId]]
     case 'face': return [[FACE_DRAG_MIME, assetId]]
@@ -998,7 +1032,7 @@ export const ASSET_CATEGORY: Record<AssetKind, IconCategory> = {
   audioSource: 'audio', soundSample: 'audio', music: 'audio', dialogue: 'audio', surface: 'audio',
   landscapeGeometry: 'environment', terrainMaterial: 'environment',
   model: 'geometry', material: 'geometry', texture: 'geometry', image: 'geometry',
-  particleSystem: 'effects',
+  particleSystem: 'effects', spriteEffect: 'effects',
   script: 'gameplay', aiBrain: 'gameplay',
   sequence: 'cinematics',
   animation: 'animation', animationField: 'animation', animController: 'animation', rig: 'animation',
@@ -1042,6 +1076,8 @@ const GLYPHS: Record<AssetKind | 'folder', Glyph> = {
   pose: glyph('animation', c => `<circle cx="12" cy="4.5" r="2" fill="${c}" fill-opacity=".5"/><path d="M12 6.5v7M12 9l-5-2.5M12 9l4.5 3.5M12 13.5l-4 6.5M12 13.5l4 6" stroke-opacity=".85"/>`),
   // Sparks rising from one point — the scene tree's ParticlesIcon.
   particleSystem: glyph('effects', c => `<circle cx="12" cy="19.5" r="1.6" fill="${c}" stroke="none"/><circle cx="7" cy="11" r="1.5"/><circle cx="12" cy="7" r="1.9" fill="${c}" fill-opacity=".35"/><circle cx="17" cy="10.5" r="1.4"/><circle cx="9.5" cy="4" r="0.9" fill="${c}" stroke="none"/><circle cx="15.5" cy="4.5" r="1" fill="${c}" stroke="none"/><path d="M12 17.5 7.8 12.6M12 17.5V9.2M12 17.5l4.3-5.5" stroke-dasharray="1.6 1.6" stroke-opacity=".75"/>`),
+  // A flame in a frame: one baked flipbook played in place.
+  spriteEffect: glyph('effects', c => `<rect x="3.5" y="3.5" width="17" height="17" rx="2" fill="${c}" fill-opacity=".15" stroke-opacity=".6"/><path d="M12 18.5c-2.8 0-4.5-1.9-4.5-4.3 0-2.6 2.3-3.9 2.6-6.7 1.6 1 2.2 2.6 2.1 3.9.9-.7 1.5-1.8 1.6-3 1.8 1.6 2.7 3.6 2.7 5.6 0 2.6-1.8 4.5-4.5 4.5z" fill="${c}" fill-opacity=".45"/>`),
   // A sequence: a film strip, the cinematic laid out over time.
   sequence: glyph('cinematics', c => `<rect x="3" y="5" width="18" height="14" rx="2" fill="${c}" fill-opacity=".2"/><path d="M3 9h18M3 15h18M7.5 5v4M12 5v4M16.5 5v4M7.5 15v4M12 15v4M16.5 15v4"/>`),
   // A sprite animation: three frames of a strip, the figure in them stepping forward.

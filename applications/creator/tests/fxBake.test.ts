@@ -3,7 +3,7 @@ import { blackbodyRgb } from '../src/fx/blackbody';
 import { FluidCpu, fluidDims } from '../src/fx/fluidCpu';
 import { DEFAULT_FX, FX_SCHEMA, normaliseFx, type FxParams } from '../src/fx/fxParams';
 import { BAKE_PRESETS } from '../src/fx/fxPresets';
-import { exportFx, generateFx, litFrom } from '../src/fx/generateFx';
+import { bakeFrame, exportFx, generateFx, litFrom } from '../src/fx/generateFx';
 import { bakeFireLut, renderTile, viewBasis } from '../src/fx/volumeRender';
 import { planViewAtlas } from '../src/fx/flipbook';
 
@@ -120,6 +120,24 @@ describe('bake outputs', () => {
     const meta = JSON.parse(new TextDecoder().decode(files.find(f => f.name === 'fire.json')!.bytes));
     expect(JSON.stringify(meta)).toContain('6way_pos');
     expect(JSON.stringify(meta)).toContain('motionScale');
+  });
+
+  it('tells Studio the tile\'s size in metres and where the effect\'s foot stands in it', async () => {
+    // A 1 x 2 x 1 m region from the front: a square tile framed round its height (2% spare), its floor near the bottom.
+    const square = bakeFrame(small({ regionSize: [1, 2, 1], view: 'front' }), {});
+    expect(square.size).toEqual([2.04, 2.04]);
+    expect(square.pivot[0]).toBe(0.5);
+    expect(square.pivot[1]).toBeCloseTo(0.5 - 1 / 2.04, 4);
+    // A tall tile is as tall, half as wide.
+    expect(bakeFrame(small({ regionSize: [1, 2, 1], view: 'front', tileAspect: 'tall' }), {}).size).toEqual([1.02, 2.04]);
+    // Seen from above, the foot is the middle of the picture.
+    expect(bakeFrame(small({ regionSize: [1, 2, 1], view: 'top' }), {}).pivot).toEqual([0.5, 0.5]);
+    // The sidecar carries it, and whether the effect glows (a lit sprite effect casts no shadow then).
+    const p = small({ frames: 1, warmup: 0, loopBlend: 0, tileSize: 64 });
+    const files = await exportFx(await generateFx(p), p, 'puff');
+    const meta = JSON.parse(new TextDecoder().decode(files.find(f => f.name === 'puff.json')!.bytes));
+    expect(meta.output.frame).toEqual(bakeFrame(p, {}));
+    expect(typeof meta.output.glows).toBe('boolean');
   });
 
   it('bakes only the colour flipbook by default', async () => {

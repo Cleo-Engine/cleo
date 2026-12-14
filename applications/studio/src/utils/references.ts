@@ -1,4 +1,4 @@
-import { Scene, CameraNode, isDerivedTextureId, isInlineTilesetId, isBuiltinTextureId, particleSystemReferences, allTerrainFoliageRules, isAssetRef } from 'cleo'
+import { Scene, CameraNode, isDerivedTextureId, isInlineTilesetId, isBuiltinTextureId, particleSystemReferences, allTerrainFoliageRules, isAssetRef, SpriteEffectNode, spriteEffectTextureIds, parseSpriteEffect } from 'cleo'
 import type { AssetFieldKind } from 'cleo'
 import { getNodeMaterial, getMaterialIdsOf, MaterialAsset } from './materials'
 import { getScreenMaterialIds } from './screenMaterials'
@@ -133,6 +133,8 @@ export function collectSceneTextureIds(
     for (const pn of scene.particleSystems ?? []) {
       if (pn.isEditorOwned) continue
       for (const id of particleSystemReferences(pn.system).textures) set.add(id)
+      // A sprite effect's stain draws from a decal the system does not name.
+      if (pn instanceof SpriteEffectNode) for (const id of spriteEffectTextureIds(pn.effect)) set.add(id)
     }
     // A script field's texture (`icon: Texture`).
     collectFieldAssetIds(scene, 'texture', set)
@@ -183,6 +185,9 @@ export function collectPublishedTextureIds(node: any, set: Set<string>): void {
                         e?.render?.sixWayPositiveTextureId, e?.render?.sixWayNegativeTextureId])
         if (typeof id === 'string' && id && !isBuiltinTextureId(id)) set.add(id)
     }
+    // A sprite effect's atlas, lighting maps and stain, on its embedded effect.
+    if (n?.type === 'spriteEffect' && n.spriteEffect?.effect)
+      for (const id of spriteEffectTextureIds(parseSpriteEffect(n.spriteEffect.effect))) set.add(id)
     // A placed model's far impostor (a LOD group's `impostor`): its atlas and normals, bare ids.
     if (n?.type === 'lodGroup' && n.impostor)
       for (const id of [n.impostor.textureId, n.impostor.normalId]) if (typeof id === 'string' && id) set.add(id)
@@ -441,6 +446,14 @@ export function collectReferencedFaceIds(scene: Scene | null | undefined): Set<s
  * entries the scene still points at. Editor-owned nodes are skipped — the particle tab's preview node is
  * never linked, but nothing Studio put in a scene may count as the scene using an asset.
  */
+export function collectReferencedSpriteEffectIds(scene: Scene | null | undefined): Set<string> {
+  const set = new Set<string>()
+  for (const node of scene?.particleSystems ?? [])
+    if (node instanceof SpriteEffectNode && node.spriteEffectId && !node.isEditorOwned) set.add(node.spriteEffectId)
+  return set
+}
+
+/** PARTICLE SYSTEM asset ids a scene references (see the note above {@link collectReferencedSpriteEffectIds}'s twin). */
 export function collectReferencedParticleSystemIds(scene: Scene | null | undefined): Set<string> {
   const set = new Set<string>()
   for (const node of scene?.particleSystems ?? []) {
@@ -698,7 +711,8 @@ export function collectFieldAssetIds(scene: Scene | null | undefined, kind: Asse
 // 10: sprite animation links (`spriteAnimIds`).
 // 11: landscape links to Landscape Geometry (`landscapeGeometryIds`).
 // 12: face links (`faceIds`): placed models' faces and Face nodes' assets.
-export const SCENE_REFS_VERSION = 12
+// 13: sprite effect links (`spriteEffectIds`).
+export const SCENE_REFS_VERSION = 13
 
 /**
  * Everything a scene DIRECTLY references: what its placed nodes, terrain layers, tilemaps, sounds and
@@ -732,6 +746,7 @@ export function buildSceneRefs(
     tilesetIds: [...collectReferencedTilesetIds(scene)],
     aiBrainIds: [...collectReferencedAiBrainIds(scene)],
     particleSystemIds: [...collectReferencedParticleSystemIds(scene)],
+    spriteEffectIds: [...collectReferencedSpriteEffectIds(scene)],
     sequenceIds: [...collectReferencedSequenceIds(scene)],
     surfaceIds: [...collectReferencedSurfaceIds(scene)],
     faceIds: [...collectReferencedFaceIds(scene)],
@@ -770,6 +785,8 @@ export type SceneRefsShape = {
   tilesetIds: string[]
   aiBrainIds: string[]
   particleSystemIds: string[]
+  /** Absent in refs from before sprite effects (version < 13). */
+  spriteEffectIds?: string[]
   sequenceIds: string[]
   surfaceIds: string[]
   faceIds: string[]

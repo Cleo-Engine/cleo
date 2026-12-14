@@ -27,6 +27,7 @@ export const DEFAULT_FOLDERS: Record<string, string> = {
   surface: '/Audio/Surfaces',
   aiBrain: '/AI',
   particleSystem: '/Effects',
+  spriteEffect: '/Effects',
   sequence: '/Cinematics',
   spriteAnim: '/Sprites/Animations',
   tileset: '/Sprites/Tilesets',

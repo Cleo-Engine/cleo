@@ -29,7 +29,7 @@ export const NODE_CATEGORY: Record<NodeType, IconCategory> = {
   // Geometry
   model: 'geometry', instancedModel: 'geometry', lodGroup: 'geometry',
   // Effects
-  decal: 'effects', particleSystem: 'effects', forceField: 'effects',
+  decal: 'effects', particleSystem: 'effects', spriteEffect: 'effects', forceField: 'effects',
   // Physics
   collider: 'physics', trigger: 'physics', cloth: 'physics', vehicle: 'physics', wheel: 'physics', joint: 'physics',
   // 2D

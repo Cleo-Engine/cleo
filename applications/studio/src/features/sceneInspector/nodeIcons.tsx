@@ -206,6 +206,10 @@ export const DecalIcon = () => (
 export const ParticlesIcon = () => (
   <S><circle cx="12" cy="19.5" r="1.6" fill="currentColor" stroke="none" /><circle cx="7" cy="11" r="1.5" /><circle cx="12" cy="7" r="1.9" /><circle cx="17" cy="10.5" r="1.4" /><circle cx="9.5" cy="4" r="0.9" fill="currentColor" stroke="none" /><circle cx="15.5" cy="4.5" r="1" fill="currentColor" stroke="none" /><path d="M12 17.5 7.8 12.6M12 17.5V9.2M12 17.5l4.3-5.5" strokeDasharray="1.6 1.6" /></S>
 );
+/** Sprite effect: a flame in a frame, one baked flipbook played in place. Also its viewport icon. */
+export const SpriteEffectIcon = () => (
+  <S><path d="M3.5 3.5h17v17h-17Z" strokeOpacity="0.6" /><path d="M12 18.5c-2.8 0-4.5-1.9-4.5-4.3 0-2.6 2.3-3.9 2.6-6.7 1.6 1 2.2 2.6 2.1 3.9.9-.7 1.5-1.8 1.6-3 1.8 1.6 2.7 3.6 2.7 5.6 0 2.6-1.8 4.5-4.5 4.5z" fill="currentColor" fillOpacity="0.35" /></S>
+);
 /** Occlusion volume: a dashed box around a solid block, struck through — what is inside goes unseen. */
 export const OcclusionVolumeIcon = () => (
   <S><path d="M3.5 3.5h17v17h-17Z" strokeDasharray="2.6 2.2" /><path d="M8 11h8v6.5H8Z" fill="currentColor" fillOpacity="0.35" /><path d="M6 18.5 18 6.5" /></S>

@@ -66,6 +66,7 @@ export const LIVE: Record<PackKind, Live> = {
   boneMask: live('addBoneMask', 'updateBoneMask'),
   pose: live('addPoseAsset', 'updatePoseAsset'),
   particleSystem: live('addParticleSystem', 'updateParticleSystem'),
+  spriteEffect: live('addSpriteEffect', 'updateSpriteEffect'),
   sequence: live('addSequence', 'updateSequence'),
   surface: live('addSurface', 'updateSurface'),
   music: live('addMusicAsset', 'updateMusicAsset'),

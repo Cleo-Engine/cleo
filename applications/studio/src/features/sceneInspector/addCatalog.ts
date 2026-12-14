@@ -59,6 +59,7 @@ import {
   ControllerNode,
   NavMeshNode,
   ParticleSystemNode,
+  SpriteEffectNode,
   ForceFieldNode,
   ClothNode,
   WaterVolumeNode,
@@ -99,7 +100,7 @@ import {
   DirectionalLightIcon, PointLightIcon, SpotlightIcon, AreaLightIcon, LightProbeIcon, ExposureVolumeIcon, ReverbZoneIcon, FootstepsIcon, FaceIcon, MusicIcon, DialogueIcon, GiVolumeIcon, VolumetricFogIcon,
   SpriteIcon, AnimatedSpriteIcon, TilemapIcon, NavMeshIcon,
   SkyboxIcon, SkyAtmosphereIcon, SkyLightIcon, CloudsIcon, LandscapeIcon, WindIcon, WeatherIcon,
-  InstancedModelIcon, SoundIcon, AmbientSoundIcon, DecalIcon, ParticlesIcon, ForceFieldIcon, WaterVolumeIcon, OcclusionVolumeIcon, ClothIcon, VehicleIcon, JointIcon,
+  InstancedModelIcon, SoundIcon, AmbientSoundIcon, DecalIcon, ParticlesIcon, SpriteEffectIcon, ForceFieldIcon, WaterVolumeIcon, OcclusionVolumeIcon, ClothIcon, VehicleIcon, JointIcon,
   SequenceIcon, Camera2DIcon, Room2DIcon, ParallaxLayerIcon, CharacterBody2DIcon, Collider2DIcon, LightOccluder2DIcon, ColliderIcon,
 } from './nodeIcons'
 import { createLandscapeNode } from '../../utils/landscapeSlots'
@@ -636,6 +637,12 @@ export const ADD_ITEMS: AddItem[] = [
     // reusable .vfx.
     id: 'particleSystem', label: 'Particle System', icon: ParticlesIcon, category: 'effects',
     create: async () => new ParticleSystemNode('particles'),
+  },
+  {
+    // Placeable: a baked flipbook (a fire, a plume, a splash) standing where it is dropped. Starts empty; its slot
+    // picks a sprite effect, which most often comes from Cleo Creator's FX bakes (or drag one from the Assets tab).
+    id: 'spriteEffect', label: 'Sprite Effect', icon: SpriteEffectIcon, category: 'effects', dimension: '3D',
+    create: async () => new SpriteEffectNode('Sprite Effect'),
   },
   {
     // An occlusion volume: what lies wholly inside the box is not rendered while the box cannot be seen

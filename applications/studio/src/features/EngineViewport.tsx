@@ -1,8 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useEngineViewport } from '@cleo/app-kit/engine/useEngineViewport';
 import { useCleoEngine } from "./EngineContext";
-import { Raycaster, Node, Vec, Logger, SequenceNode, ModelNode, LandscapeNode, SpriteNode, InputSystem, isEditorOnlyNode, isUINodeType, allTerrainFoliageRules, foliageRuleKey, UINode, Terrain } from "cleo";
+import { Raycaster, Node, Vec, Logger, SequenceNode, SpriteEffectNode, ModelNode, LandscapeNode, SpriteNode, InputSystem, isEditorOnlyNode, isUINodeType, allTerrainFoliageRules, foliageRuleKey, UINode, Terrain } from "cleo";
 import { LANDSCAPE_GEOMETRY_DRAG_MIME, landscapeConfigFor, linkLandscape } from "../utils/landscapeGeometry";
+import { SPRITE_EFFECT_DRAG_MIME } from "../utils/spriteEffects";
 import { assignLandscapeMaterial } from "../utils/terrainMaterials";
 import { arrangeTargets, clientToUI, endUINudge, nudgeUI, placeUIAt } from "./gameUi/uiArrange";
 import { uiAuthoring } from "./gameUi/uiAuthoring";
@@ -131,7 +132,7 @@ const LANDING_LOOK: LandingLook<Node> = {
 export default function EngineViewport() {
     const { instance, editorScene, eventEmitter, editorMode, editingTemplate, viewDimension, setViewDimension, isSceneReady,
             templateRootId, modelEditTargetId, templates, models, materials, animations, scripts,
-            animationFieldTargetId, adoptRigController, inspectedScene, sequences, linkSequenceToNode,
+            animationFieldTargetId, adoptRigController, inspectedScene, sequences, linkSequenceToNode, spriteEffects, linkSpriteEffectToNode,
             mainScene, openSceneId, activeTabId, linkMaterialToNode, withoutDirty, projectSettings, tilesets, addTileset,
             terrainMaterials, landscapeGeometries, setProjectSettings, rigs } = useCleoEngine();
     // Images dropped on the 2D view are asked about (texture, sprite, sheet) on their way in, as in Assets.
@@ -996,7 +997,7 @@ export default function EngineViewport() {
         if (types.includes('text/cleo-template') || types.includes('text/cleo-model') || types.includes(NEW_NODE_MIME)
             || types.includes('text/cleo-sequence') || types.includes('text/cleo-material') || types.includes(SOURCE_ASSET_MIME)
             || types.includes(LANDSCAPE_GEOMETRY_DRAG_MIME) || types.includes('text/cleo-terrain-material')
-            || types.includes('text/cleo-tileset') || twoD) {
+            || types.includes('text/cleo-tileset') || types.includes(SPRITE_EFFECT_DRAG_MIME) || twoD) {
             e.preventDefault();
             e.dataTransfer.dropEffect = 'copy';
         }
@@ -1158,6 +1159,21 @@ export default function EngineViewport() {
             const node = new SequenceNode(asset.name);
             linkSequenceToNode(node, asset.id);
             dropParent.addChild(node);
+            eventEmitter.emit('SCENE_CHANGED');
+            eventEmitter.emit('SELECT_NODE', node.id);
+            return;
+        }
+
+        // A sprite effect stands where it is dropped, playing the effect (a Sprite Effect node linked to it).
+        const spriteEffectId = e.dataTransfer.getData(SPRITE_EFFECT_DRAG_MIME);
+        if (spriteEffectId) {
+            e.preventDefault();
+            const asset = spriteEffects.find(x => x.id === spriteEffectId);
+            if (!asset) return;
+            const node = new SpriteEffectNode(asset.name);
+            linkSpriteEffectToNode(node, asset.id);
+            dropParent.addChild(node);
+            if (point) placeNewAt(node, point, dropParent);
             eventEmitter.emit('SCENE_CHANGED');
             eventEmitter.emit('SELECT_NODE', node.id);
             return;

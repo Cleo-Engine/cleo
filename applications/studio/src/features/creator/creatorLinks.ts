@@ -15,7 +15,7 @@ import { CREATOR_ROOT } from './creatorPins'
  * and draws its baked views; world 2: a Landscape Geometry and its landscape material). A link made by an older sync is re-applied once,
  * so a project upgrades without the asset being edited in the Creator again. Kinds not listed are at 1.
  */
-export const CREATOR_SYNC_VERSIONS: Partial<Record<CreatorAssetKind, number>> = { foliage: 2, fx: 2, world: 2, character: 2 }
+export const CREATOR_SYNC_VERSIONS: Partial<Record<CreatorAssetKind, number>> = { foliage: 2, fx: 3, world: 2, character: 2 }
 
 /** The sync version this Studio applies a kind at. */
 export const syncVersionOf = (kind: CreatorAssetKind): number => CREATOR_SYNC_VERSIONS[kind] ?? 1
@@ -28,7 +28,10 @@ export interface CreatorLink {
   /** The folder they are kept in (/Creator/<Kind>/<Name>). */
   folder: string
   modelId?: string
+  /** An FX bake's particle system, made by syncs before sprite effects (fx sync 3); kept up to date, never made now. */
   particleSystemId?: string
+  /** An FX bake's sprite effect. */
+  spriteEffectId?: string
   /** A Motion Creator clip's `.anim` asset. */
   animationId?: string
   /** A Character's clips (one `.anim` each). */
@@ -124,6 +127,7 @@ const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(
 export const creatorIds = {
   model: (cid: string) => `cr_${cid}`,
   particleSystem: (cid: string) => `cr_${cid}`,
+  spriteEffect: (cid: string) => `cr_${cid}`,
   animation: (cid: string) => `cr_${cid}`,
   /** One `.anim` per kept clip of a Character, by clip name. */
   characterClip: (cid: string, clip: string) => `cr_${cid}_${slug(clip)}`,

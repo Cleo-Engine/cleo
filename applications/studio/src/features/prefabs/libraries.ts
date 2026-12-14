@@ -29,6 +29,7 @@ export const LIBRARY_OF: Record<PackKind, keyof BundleLibraries> = {
   boneMask: 'boneMasks',
   pose: 'poseAssets',
   particleSystem: 'particleSystems',
+  spriteEffect: 'spriteEffects',
   sequence: 'sequences',
   surface: 'surfaces',
   music: 'musicAssets',
@@ -49,7 +50,7 @@ export const PACK_KINDS = Object.keys(LIBRARY_OF) as PackKind[]
 export const INSTALL_ORDER: readonly PackKind[] = [
   'image', 'texture', 'audioSource', 'soundSample', 'surface', 'material', 'terrainMaterial', 'tileset',
   'rig', 'animation', 'boneMask', 'pose', 'face', 'animationField', 'animController', 'model', 'landscapeGeometry',
-  'particleSystem', 'aiBrain', 'spriteAnim', 'music', 'dialogue', 'sequence', 'script', 'template',
+  'particleSystem', 'spriteEffect', 'aiBrain', 'spriteAnim', 'music', 'dialogue', 'sequence', 'script', 'template',
 ]
 
 export type AnyRecord = { id: string; name?: string; provenance?: AssetProvenance; prefab?: PrefabStamp; [key: string]: any }
@@ -67,7 +68,7 @@ export const KIND_FOLDER_NAME: Record<PackKind, string> = {
   image: 'Textures', texture: 'Textures', audioSource: 'Audio', soundSample: 'Audio', material: 'Materials',
   terrainMaterial: 'Materials', template: 'Templates', model: 'Models', script: 'Scripts',
   animationField: 'Animation', animation: 'Animation', rig: 'Animation', tileset: 'Tilesets', aiBrain: 'AI',
-  animController: 'Animation', boneMask: 'Animation', pose: 'Animation', particleSystem: 'Effects',
+  animController: 'Animation', boneMask: 'Animation', pose: 'Animation', particleSystem: 'Effects', spriteEffect: 'Effects',
   sequence: 'Sequences', surface: 'Surfaces', music: 'Audio', dialogue: 'Dialogue', spriteAnim: 'Animation',
   landscapeGeometry: 'Landscapes', face: 'Animation',
 }
@@ -87,7 +88,7 @@ export const isRandomId = (id: string) => /^[0-9a-f]{32}$/.test(id)
 export const REMAP_OF: Record<PackKind, keyof Remaps> = {
   image: 'tex', texture: 'tex', audioSource: 'audio', soundSample: 'sound', material: 'mat', terrainMaterial: 'tmat',
   template: 'tpl', model: 'model', script: 'script', animationField: 'afield', animation: 'anim', rig: 'rig',
-  tileset: 'tileset', aiBrain: 'brain', animController: 'ctrl', boneMask: 'mask', pose: 'pose', particleSystem: 'vfx',
+  tileset: 'tileset', aiBrain: 'brain', animController: 'ctrl', boneMask: 'mask', pose: 'pose', particleSystem: 'vfx', spriteEffect: 'sfx',
   sequence: 'seq', surface: 'surface', music: 'music', dialogue: 'dialogue', spriteAnim: 'spriteAnim',
   landscapeGeometry: 'landscapeGeometry', face: 'face',
 }

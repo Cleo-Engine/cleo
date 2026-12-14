@@ -127,7 +127,7 @@ export type { ShapeDescription } from '@cleo/app-kit/gizmo/shapeDescription';
 export const EDITOR_CLEAR_COLOR: [number, number, number, number] = [0.68, 0.80, 0.90, 1.0];
 export const LEGACY_CLEAR_COLOR = [0.65, 0.65, 0.71];
 
-export type EditorMode = 'scene' | 'landscape' | 'tilemap' | 'ui' | 'template' | 'options' | 'material' | 'terrainMaterial' | 'stateMachine' | 'animation' | 'animationField' | 'model' | 'script' | 'tileset' | 'texture' | 'soundSample' | 'aiBrain' | 'rig' | 'animOverview' | 'particleSystem' | 'sequence' | 'surface' | 'music' | 'dialogue' | 'spriteAnim' | 'face';
+export type EditorMode = 'scene' | 'landscape' | 'tilemap' | 'ui' | 'template' | 'options' | 'material' | 'terrainMaterial' | 'stateMachine' | 'animation' | 'animationField' | 'model' | 'script' | 'tileset' | 'texture' | 'soundSample' | 'aiBrain' | 'rig' | 'animOverview' | 'particleSystem' | 'sequence' | 'surface' | 'music' | 'dialogue' | 'spriteAnim' | 'face' | 'spriteEffect';
 
 /**
  * Whether a mode paints the 3D viewport, or replaces it with a full-panel editor of its own; the
@@ -163,6 +163,7 @@ export const MODE_RENDERS_VIEWPORT: Record<EditorMode, boolean> = {
   dialogue: false,       // the lines and the selected one's voice fill the panel
   spriteAnim: false,     // the preview, frames and state graph fill the panel
   face: true,            // a character the face is tried on
+  spriteEffect: true,    // the effect plays in a staging scene over a ground plane
 };
 
 /**
@@ -199,6 +200,7 @@ export const MODE_SHOWS_SCENE_HELPERS: Record<EditorMode, boolean> = {
   dialogue: false,
   spriteAnim: false,
   face: false,
+  spriteEffect: false,
 };
 
 /**
@@ -236,6 +238,7 @@ export const MODE_SKELETON_OWNER: Record<EditorMode, boolean> = {
   dialogue: false,
   spriteAnim: false,
   face: false,
+  spriteEffect: false,
 };
 // The gizmo types live with the gizmo math in the app-kit; re-exported so editor code keeps one import.
 export type { GizmoMode, GizmoSpace } from '@cleo/app-kit/gizmo/types';
@@ -244,7 +247,7 @@ export type SavingState = 'idle' | 'saving' | 'saved' | 'error';
 // Browser-style editor tabs. `editorMode` is derived from the active tab (see EngineProvider). The scene
 // tab hosts the open scene asset; the library tabs each own a live edit session (a throwaway Scene in
 // tabRuntimeRef), except 'script' and 'tileset', which own no 3D scene and get no tabRuntimeRef entry.
-export type TabKind = 'scene' | 'template' | 'material' | 'terrainMaterial' | 'stateMachine' | 'animation' | 'animationField' | 'model' | 'script' | 'tileset' | 'texture' | 'soundSample' | 'aiBrain' | 'rig' | 'particleSystem' | 'sequence' | 'surface' | 'music' | 'dialogue' | 'spriteAnim' | 'face';
+export type TabKind = 'scene' | 'template' | 'material' | 'terrainMaterial' | 'stateMachine' | 'animation' | 'animationField' | 'model' | 'script' | 'tileset' | 'texture' | 'soundSample' | 'aiBrain' | 'rig' | 'particleSystem' | 'sequence' | 'surface' | 'music' | 'dialogue' | 'spriteAnim' | 'face' | 'spriteEffect';
 
 /**
  * The Studio mode a library tab puts Studio into. Exhaustive, like `MODE_RENDERS_VIEWPORT` above — a
@@ -275,6 +278,7 @@ export const TAB_EDITOR_MODE: Record<Exclude<TabKind, 'scene'>, EditorMode> = {
   dialogue: 'dialogue',
   spriteAnim: 'spriteAnim',
   face: 'face',
+  spriteEffect: 'spriteEffect',
 };
 
 /**
@@ -352,6 +356,7 @@ export const TAB_METERS_EXPOSURE: Record<TabKind, boolean> = {
   dialogue: false,       // no viewport at all
   spriteAnim: false,
   face: false,           // no viewport at all
+  spriteEffect: false,
 };
 
 /**
@@ -408,6 +413,7 @@ export const TAB_RUNS_POST_PROCESSING: Record<TabKind, boolean> = {
   dialogue: false,
   spriteAnim: false,
   face: false,
+  spriteEffect: true,
 };
 
 /**
@@ -446,6 +452,7 @@ export const TAB_ASSET_KIND: Record<TabKind, AssetKind | null> = {
   dialogue: 'dialogue',
   spriteAnim: 'spriteAnim',
   face: 'face',
+  spriteEffect: 'spriteEffect',
 };
 
 /**
@@ -478,6 +485,7 @@ export const KIND_LABEL: Record<TabKind, string> = {
   dialogue: 'Dialogue',
   spriteAnim: 'Sprite animation',
   face: 'Face',
+  spriteEffect: 'Sprite Effect',
 };
 
 // Reactive per-mesh-tab edit state (the tab's Scene itself lives in tabRuntimeRef). levelIds[i] is the
@@ -553,6 +561,8 @@ export interface EditorTab {
   musicId?: string | null;
   /** Dialogue tabs: the edited `.dialogue` asset id. */
   dialogueId?: string | null;
+  /** Sprite effect tabs: the edited `.spritefx` asset id. */
+  spriteEffectId?: string | null;
   /** Sprite animation tabs: the edited `.spriteanim` asset id. */
   spriteAnimId?: string | null;
   /** Face tabs: the edited `.face` asset id. */

@@ -214,7 +214,7 @@ export async function buildMultiSceneGameData(src: MultiSceneSources): Promise<a
   // The game's one asset table: the materials and tilesets script fields name, each once, and so the
   // textures they draw.
   const assets = buildFieldAssetTable([...Object.values(scenes).map(e => e.scene), ...templates.map((t: any) => t.node)],
-    { materials: src.libs.materials, tilesets: (src.libs as any).tilesets })
+    { materials: src.libs.materials, tilesets: (src.libs as any).tilesets, spriteEffects: (src.libs as any).spriteEffects })
   collectAssetTableTextureIds(assets, wanted, collectTextureIds)
   // The faces' wrinkle maps: a face is not a node, so the walks above cannot see them.
   for (const f of src.libs.faces ?? []) for (const id of faceTextureIds(f)) wanted.add(id)

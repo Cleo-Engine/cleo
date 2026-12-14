@@ -49,6 +49,9 @@ export type EditorSessionsContextValue = Pick<EngineValue,
   // Particle system (a `.vfx` effect: emitters and their module stacks, previewed on a ground plane)
   | 'enterParticleSystemEditor' | 'saveParticleSystem' | 'editingParticleSystemId'
   | 'linkParticleSystemToNode' | 'extractParticleSystemFromNode' | 'registerParticleSystemApply'
+  // Sprite effect (a `.spritefx` baked flipbook played in place, previewed on a ground plane)
+  | 'enterSpriteEffectEditor' | 'saveSpriteEffect' | 'editingSpriteEffectId'
+  | 'linkSpriteEffectToNode' | 'particleSystemFromSpriteEffect' | 'registerSpriteEffectApply'
   // Sequence (a `.sequence` timeline, edited in a Sequencer tab over the open scene)
   | 'enterSequenceEditor' | 'saveSequence' | 'editingSequenceId'
   | 'linkSequenceToNode' | 'extractSequenceFromNode' | 'registerSequenceApply'

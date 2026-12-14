@@ -121,7 +121,7 @@ function storedValue(ctx: EditCtx, node: Node, name: string, type: cleo.Property
       const engine = ctx.h.engine as any
       const lists: Record<string, { id: string; name: string }[]> = {
         material: engine.materials ?? [], sound: engine.soundSamples ?? [], tileset: engine.tilesets ?? [],
-        texture: engine.textures ?? [],
+        texture: engine.textures ?? [], spriteEffect: engine.spriteEffects ?? [],
       }
       const list = lists[item.asset] ?? []
       const found = list.find(a => a.id === x) ?? list.find(a => a.name === x)

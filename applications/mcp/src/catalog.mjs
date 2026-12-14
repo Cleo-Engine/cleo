@@ -17,7 +17,7 @@ export const ADD_TYPES = {
     complex: ['instancedModel', 'ramp', 'cornerRamp', 'stairs', 'spiralStairs', 'quarterPipe', 'arch', 'doorway', 'windowWall', 'curvedWall', 'column',
         'hollowBox', 'tube', 'pipeBend', 'ladder', 'railing', 'spring', 'torusKnot', 'gear', 'star'],
     environment: ['skybox', 'skyAtmosphere', 'lightProbe', 'exposureVolume', 'giVolume', 'volumetricFog', 'occlusionVolume', 'volumetricClouds', 'landscape'],
-    effects: ['decal', 'particleSystem', 'forceField'],
+    effects: ['decal', 'particleSystem', 'spriteEffect', 'forceField'],
     simulation: ['collider', 'trigger', 'waterVolume', 'wind', 'weather', 'vehicle', 'joint', 'cloth'],
     ui: ['uiCanvas', 'uiWorldRoot', 'uiStackColumn', 'uiStackRow', 'uiSpacer', 'uiGrid', 'uiScroll', 'uiList', 'uiPanel', 'uiText', 'uiImage', 'uiButton', 'uiProgressBar', 'uiSlider', 'uiToggle', 'uiTextInput', 'uiKeyCapture',
         'uiMenu', 'uiDialog', 'uiLabelSlider', 'uiLabelToggle', 'uiLabelBar'],
@@ -46,7 +46,7 @@ export function addTypesText() {
 /** The asset libraries asset_list reads, by the names it takes as `kind`. */
 export const ASSET_KINDS = [
     'template', 'model', 'material', 'terrainMaterial', 'script', 'animation', 'animationField', 'animController',
-    'rig', 'aiBrain', 'particleSystem', 'sequence', 'surface', 'music', 'dialogue', 'sound', 'texture', 'tileset',
+    'rig', 'aiBrain', 'particleSystem', 'spriteEffect', 'sequence', 'surface', 'music', 'dialogue', 'sound', 'texture', 'tileset',
     'spriteAnim', 'face',
 ];
 
@@ -55,13 +55,13 @@ export const ASSET_KINDS = [
  * come from asset_import; asset_write edits their settings.
  */
 export const WRITABLE_KINDS = [
-    'music', 'dialogue', 'aiBrain', 'particleSystem', 'sequence', 'spriteAnim', 'surface', 'tileset', 'terrainMaterial',
+    'music', 'dialogue', 'aiBrain', 'particleSystem', 'spriteEffect', 'sequence', 'spriteAnim', 'surface', 'tileset', 'terrainMaterial',
     'animController', 'animationField', 'texture', 'sound', 'face',
 ];
 
 /** What a node links by kind: scene_edit `assets` and asset_write `assignTo` (Studio: assetCodecs.ts LINKS). */
 export const LINK_KINDS = [
-    'tileset', 'sequence', 'particleSystem', 'spriteAnim', 'music', 'dialogue', 'aiBrain', 'surface', 'model', 'playerTemplate', 'face',
+    'tileset', 'sequence', 'particleSystem', 'spriteEffect', 'spriteAnim', 'music', 'dialogue', 'aiBrain', 'surface', 'model', 'playerTemplate', 'face',
 ];
 
 /**

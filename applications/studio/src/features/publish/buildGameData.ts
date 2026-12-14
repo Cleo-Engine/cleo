@@ -13,6 +13,7 @@ import type { AnimationAsset } from '../../utils/animationAssets';
 import { reembedMachine, type AnimControllerAsset, type MachineLibs } from '../../utils/animationControllers';
 import { buildFieldAssetTable } from '../../utils/fieldAssets';
 import type { TilesetAsset } from '../../utils/tilesets';
+import type { SpriteEffectAsset } from '../../utils/spriteEffects';
 
 // Sources needed to assemble a complete, self-contained game JSON.
 export interface GameDataSources {
@@ -36,6 +37,8 @@ export interface GameDataSources {
   // Passed by the RUNTIME builders only, so a saved scene never carries a table.
   materials?: MaterialAsset[];
   tilesets?: TilesetAsset[];
+  /** The sprite effects script fields may name (`hit: SpriteEffect`), for the same asset table. */
+  spriteEffects?: SpriteEffectAsset[];
   // The model and animation libraries, for baking each character's SHARED clips into the JSON — see
   // `attachSharedClips`. Passed by editor PLAY only. The publish path deliberately leaves them out: it
   // ships the clips once at the top level and the player retargets them at load, so baking them here
@@ -313,9 +316,9 @@ export async function buildGameData(sources: GameDataSources): Promise<any> {
     attachScriptModules(json, sources.scriptAssets, sources.scriptPaths);
   // The game's one asset table: each material or tileset a script field names, stored once for every
   // field and node naming it (src/core/properties/fieldRefs.ts), not inside each node's data.
-  if (sources.materials || sources.tilesets) {
+  if (sources.materials || sources.tilesets || sources.spriteEffects) {
     const assets = buildFieldAssetTable([json.scene, ...(json.templates ?? []).map((t: any) => t.node)],
-      { materials: sources.materials, tilesets: sources.tilesets });
+      { materials: sources.materials, tilesets: sources.tilesets, spriteEffects: sources.spriteEffects });
     if (assets) json.assets = assets;
   }
   // What a save keeps of each script: its `@save` fields, scene and templates alike (a spawned copy saves

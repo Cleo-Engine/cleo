@@ -36,7 +36,7 @@ icons, the node's card in the inspector, the [Assets](assets.md) panel and the d
 | Blue | Environment | Sky Light, Light Probe, GI, Exposure and Occlusion Volumes, Volumetric Fog, Skybox, Sky Atmosphere, Clouds, Landscape, Wind, Weather, Water, Fluid | Landscape Geometry, Landscape Material |
 | The light's own | Lights | Lights (warm white in the Add palette) | — |
 | Mint | Geometry & materials | Models and shapes | Model, Material, Material Instance, Texture, Image |
-| Coral | Effects | Decal, Particle System, Force Field | Particle System |
+| Coral | Effects | Decal, Particle System, Sprite Effect, Force Field | Particle System |
 | Steel | Physics | Collider, Trigger, Cloth, Vehicle, Wheel | — |
 | Green | Gameplay & logic | Empty, Character, Controller, Player Spawn, Nav Mesh | Script, AI Brain |
 | Peach | Cameras & cinematics | Camera, Camera Rig, Sequence | Sequence |
@@ -306,6 +306,7 @@ effects, and the force fields that push particles around.
 |---|---|
 | **Decal** | A material projected straight down onto what is under it, inside a `2 × 1 × 2` box: a stain, a crack, a painted line. |
 | **Particle System** | Starts with the default effect (soft rising puffs) so it is visibly doing something; **Create asset** on its slot turns that into a reusable `.vfx`. |
+| **Sprite Effect** | Plays a [sprite effect](sprite-effects.md) where it stands: pick one in its slot, or drag one from the Assets panel onto the viewport instead. |
 | **Force Field** | A spherical vortex that pushes the particles of emitters with the Force Fields module. |
 
 > **Decals land on PBR surfaces.** A decal's colour, normal and roughness only reach deferred-shaded

@@ -1,4 +1,4 @@
-import { isBuiltinTextureId, isDerivedTextureId, isInlineTilesetId, isAssetRef, particleSystemReferences, STANDARD_FACE_ID } from 'cleo'
+import { isBuiltinTextureId, isDerivedTextureId, isInlineTilesetId, isAssetRef, particleSystemReferences, STANDARD_FACE_ID, parseSpriteEffect, spriteEffectTextureIds } from 'cleo'
 import type { AssetRef } from 'cleo'
 import { isBinaryPayload } from './binaryPayload'
 import type { AssetKind } from './vfs'
@@ -78,7 +78,9 @@ export function walkRefs(obj: any, out: EdgeSpec[]): void {
     // Lit sprites and particle emitters keep their lighting maps beside `textureId` (a tileset's six-way,
     // normal and ORM maps, embedded in every sprite and tilemap that draws from it).
     if (key === 'textureId' || key === 'displacementMap' || key === 'normalTextureId' || key === 'ormTextureId'
-        || key === 'sixWayPositiveTextureId' || key === 'sixWayNegativeTextureId') { push(out, 'texture', val, key); continue }
+        || key === 'sixWayPositiveTextureId' || key === 'sixWayNegativeTextureId'
+        // A sprite effect's surface base colour, and its stain's colour atlas.
+        || key === 'albedoTextureId' || key === 'colorTextureId') { push(out, 'texture', val, key); continue }
     // A terrain paint layer's `materialId` names a TERRAIN material, not a material. The two libraries are
     // separate and the ids are not interchangeable.
     if (key === 'materialId') { push(out, 'terrainMaterial', val, key); continue }
@@ -111,6 +113,8 @@ export function walkRefs(obj: any, out: EdgeSpec[]): void {
     // A particle node's link to the `.vfx` asset it copied. Same shape as `brainId`: the `system` beside
     // it is the embedded copy, walked on for the sprite textures and mesh models its emitters draw.
     if (key === 'particleSystemId') { push(out, 'particleSystem', val, key); continue }
+    // A Sprite Effect node's link to the `.spritefx` it copied; the `effect` beside it is the embedded copy.
+    if (key === 'spriteEffectId') { push(out, 'spriteEffect', val, key); continue }
     // A Sequence node's link to the `.sequence` asset it copied. The `sequence` beside it is the embedded
     // copy; its slots name scene NODES (`nodeId`), never assets.
     if (key === 'sequenceId') { push(out, 'sequence', val, key); continue }
@@ -297,6 +301,10 @@ export function edgesOfAsset(kind: AssetKind, asset: any): EdgeSpec[] {
       for (const id of refs.models) push(out, 'model', id, 'render.modelId')
       break
     }
+    // Its atlas, lighting maps and a liquid's stain.
+    case 'spriteEffect':
+      for (const id of spriteEffectTextureIds(parseSpriteEffect(asset.effect))) push(out, 'texture', id, 'effect.textureId')
+      break
     // A controller's skeleton, plus what its machine names: blend spaces and poses on any state (base and
     // layers alike) and masks on layers and slots. walkRefs reaches all of it — a machine carries no
     // keyframe payload, so the generic walk is cheap here.
@@ -457,6 +465,7 @@ export function edgesOfScene(refs: SceneRefs | null | undefined): EdgeSpec[] {
   each(refs.tilesetIds, 'tileset', SCENE_LINK_FIELD.tileset)
   each(refs.aiBrainIds, 'aiBrain', SCENE_LINK_FIELD.aiBrain)
   each(refs.particleSystemIds, 'particleSystem', SCENE_LINK_FIELD.particleSystem)
+  each(refs.spriteEffectIds, 'spriteEffect', SCENE_LINK_FIELD.spriteEffect)
   each(refs.sequenceIds, 'sequence', SCENE_LINK_FIELD.sequence)
   each(refs.surfaceIds, 'surface', SCENE_LINK_FIELD.surface)
   each(refs.faceIds, 'face', SCENE_LINK_FIELD.face)
@@ -498,6 +507,7 @@ const SCENE_LINK_FIELD: Record<AssetKind, string> = {
   tileset: 'tilesetId',
   aiBrain: 'brainId',
   particleSystem: 'particleSystemId',
+  spriteEffect: 'spriteEffectId',
   sequence: 'sequenceId',
   surface: 'collider.surface',
   face: 'faceAsset',
