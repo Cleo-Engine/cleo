@@ -36,7 +36,7 @@ const WARM_SCALE = 0.001;
  * so a copy cannot take the camera, change the sky, play a sound, run physics or a sequence.
  */
 const DRAWN_TYPES = new Set([
-    'node', 'model', 'lodGroup', 'light', 'decal', 'particleSystem', 'sprite', 'animatedSprite', 'cloth',
+    'node', 'model', 'lodGroup', 'light', 'decal', 'particleSystem', 'spriteEffect', 'sprite', 'animatedSprite', 'cloth',
     'volumetricFog', 'fluidVolume', 'tilemap', 'parallaxLayer', 'instancedModel',
 ]);
 

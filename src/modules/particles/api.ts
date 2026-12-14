@@ -3,6 +3,9 @@
 export { ParticleSystemNode } from "../../core/scene/nodes/particleSystemNode";
 export type { ParticleSystemNodeOptions, ParticleCullingMode } from "../../core/scene/nodes/particleSystemNode";
 export { ForceFieldNode, MAX_FORCE_FIELDS } from "../../core/scene/nodes/forceFieldNode";
+export { SpriteEffectNode, SPRITE_EFFECT_FINISHED } from "../../core/scene/nodes/spriteEffectNode";
+export type { SpriteEffectNodeOptions } from "../../core/scene/nodes/spriteEffectNode";
+export { spriteEffectSystem, spriteEffectExtent, spriteEffectCentre } from "../../particles/spriteEffectSystem";
 export type { ForceFieldOptions, ForceFieldKind, ForceFieldShape } from "../../core/scene/nodes/forceFieldNode";
 export * from "../../particles/particleSystemAsset";
 export { selectParticleLod, particleLodDistance, particleLodFactors, PARTICLE_LOD_HYSTERESIS, type ParticleLodState } from "../../particles/particleLod";

@@ -16,6 +16,8 @@
 import { physicalFor, particleSimProgram, type ShadowFilter } from './programVariants';
 import { packEmitter, simStripMask } from '../particles/particlePack';
 import { parseParticleSystem } from '../particles/particleSystemAsset';
+import { spriteEffectSystem } from '../particles/spriteEffectSystem';
+import { parseSpriteEffect } from '../particles/spriteEffect';
 import { resolveSubEmitters } from '../particles/particleRuntime';
 import { precipitationSystem, type FallingKind } from '../particles/precipitation';
 import { SPRAY_LOOKS, sprayLookSystem } from '../water/spray/sprayParticles';
@@ -268,6 +270,8 @@ export function usageFromSceneJson(node: any, use: ProgramUsage, shadows = true)
         case 'lightProbe': add('prefilterOct'); add('skyProject'); break;
         case 'giVolume': add('giReduce'); add('giVisibility'); add('giRadiance'); add('giIntegrate'); add('giResolve'); add('giAmbientCube'); add('giRescale'); add('giStateStamp'); break;
         case 'particleSystem': addParticles(node.particleSystem, use); break;
+        // Drawn as the one-particle system it stands for (particles/spriteEffectSystem.ts).
+        case 'spriteEffect': addParticles({ system: spriteEffectSystem(parseSpriteEffect(node.spriteEffect?.effect)) }, use); break;
         // Rain or snow falls from it: the scene's precipitation runs it as a particle system (Scene.precipitation).
         case 'weather': {
             const w = node.weather ?? {};

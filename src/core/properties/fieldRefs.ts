@@ -85,16 +85,17 @@ export function rememberAssetRef(obj: object, kind: AssetFieldKind, id: string):
 export interface AssetTable {
     materials?: Record<string, unknown>;
     tilesets?: Record<string, unknown>;
+    spriteEffects?: Record<string, unknown>;
 }
 
-type TableKind = 'material' | 'tileset';
-const TABLE_KEYS: Record<TableKind, keyof AssetTable> = { material: 'materials', tileset: 'tilesets' };
+type TableKind = 'material' | 'tileset' | 'spriteEffect';
+const TABLE_KEYS: Record<TableKind, keyof AssetTable> = { material: 'materials', tileset: 'tilesets', spriteEffect: 'spriteEffects' };
 
-const tableJson: Record<TableKind, Map<string, unknown>> = { material: new Map(), tileset: new Map() };
-const tableParsed: Record<TableKind, Map<string, object>> = { material: new Map(), tileset: new Map() };
+const tableJson: Record<TableKind, Map<string, unknown>> = { material: new Map(), tileset: new Map(), spriteEffect: new Map() };
+const tableParsed: Record<TableKind, Map<string, object>> = { material: new Map(), tileset: new Map(), spriteEffect: new Map() };
 const tableParsers = new Map<TableKind, (json: any) => object>();
 
-/** How a table kind's JSON becomes its object (assetKinds.ts: Material.parse, Tileset.parse). */
+/** How a table kind's JSON becomes its object (assetKinds.ts: Material.parse, Tileset.parse, SpriteEffect.parse). */
 export function registerAssetParser(kind: TableKind, parse: (json: any) => object): void {
     tableParsers.set(kind, parse);
     registerAssetResolver(kind, id => tableAsset(kind, id));

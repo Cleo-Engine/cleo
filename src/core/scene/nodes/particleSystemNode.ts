@@ -10,6 +10,7 @@ import { ParticleSystemRuntime, seedSalt } from "../../../particles/particleRunt
 import { packSpawnSources, type SpawnSource } from "../../../particles/particleSources";
 import { FULL_DETAIL, particleLodFactors, type ParticleLodState } from "../../../particles/particleLod";
 import { finiteOr } from "../../math";
+import type { NodeType } from "./nodeType";
 
 export interface ParticleSystemNodeOptions {
     /** The system definition. Embedded, so a scene plays without its asset library. */
@@ -103,8 +104,9 @@ export class ParticleSystemNode extends Node {
     public forcedLod = -1;
     private _lodEnabled: boolean;
 
-    constructor(name: string, options: ParticleSystemNodeOptions = {}, id: string = uuidv4()) {
-        super(name, 'particleSystem', id);
+    /** `type` is for subclasses drawn as a particle system but saved as their own kind (SpriteEffectNode). */
+    constructor(name: string, options: ParticleSystemNodeOptions = {}, id: string = uuidv4(), type: NodeType = 'particleSystem') {
+        super(name, type, id);
         this._system = options.system ? parseParticleSystem(options.system) : defaultParticleSystem();
         this._particleSystemId = typeof options.particleSystemId === 'string' ? options.particleSystemId : null;
         this._playOnStart = options.playOnStart !== false;

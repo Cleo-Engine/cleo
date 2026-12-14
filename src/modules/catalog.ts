@@ -184,10 +184,10 @@ export const FEATURES: readonly FeatureDef[] = [
     // --- Effects ---------------------------------------------------------------------------------------------
     {
         id: 'particles', label: 'Particles', group: 'effects',
-        description: 'GPU particle systems and force fields.',
-        nodeTypes: ['particleSystem', 'forceField'],
+        description: 'GPU particle systems, sprite effects and force fields.',
+        nodeTypes: ['particleSystem', 'spriteEffect', 'forceField'],
         shaderModules: wgsl('particleSim', 'particleSimCompute', 'particleBillboard', 'particleMesh', 'particleSort', 'particleSortCompute'),
-        apiNames: ['ParticleSystemNode', 'ForceFieldNode'],
+        apiNames: ['ParticleSystemNode', 'SpriteEffectNode', 'ForceFieldNode'],
     },
     {
         id: 'fluids', label: 'Fire & smoke volumes', group: 'effects',

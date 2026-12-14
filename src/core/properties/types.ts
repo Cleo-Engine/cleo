@@ -24,9 +24,9 @@ export const NAME_KINDS: readonly NameKind[] = [
  * The assets a field can hold as the engine object itself. Stored as the asset's id (`{ $asset, id }`), turned
  * into the object when the script attaches (fieldRefs.ts).
  */
-export type AssetFieldKind = 'material' | 'texture' | 'sound' | 'tileset';
+export type AssetFieldKind = 'material' | 'texture' | 'sound' | 'tileset' | 'spriteEffect';
 
-export const ASSET_FIELD_KINDS: readonly AssetFieldKind[] = ['material', 'texture', 'sound', 'tileset'];
+export const ASSET_FIELD_KINDS: readonly AssetFieldKind[] = ['material', 'texture', 'sound', 'tileset', 'spriteEffect'];
 
 /** A property's type. Plain JSON, so a reflected script schema can store it. */
 export type PropertyType =
@@ -142,6 +142,7 @@ const NAMED: Record<string, PropertyType> = {
     collisionlayer: { kind: 'layers' }, collisionmask: { kind: 'layers', mask: true },
     material: { kind: 'asset', asset: 'material' }, texture: { kind: 'asset', asset: 'texture' },
     sound: { kind: 'asset', asset: 'sound' }, tileset: { kind: 'asset', asset: 'tileset' },
+    spriteeffect: { kind: 'asset', asset: 'spriteEffect' },
 };
 
 /**
@@ -226,7 +227,7 @@ const NAME_LABEL: Record<NameKind, string> = {
     trigger: 'TriggerName', spriteClip: 'SpriteClipName', action: 'ActionName', scene: 'SceneName',
     layer: 'LayerName', param: 'ParamName', slice: 'SliceName', surface: 'SurfaceName',
 };
-const ASSET_LABEL: Record<AssetFieldKind, string> = { material: 'Material', texture: 'Texture', sound: 'Sound', tileset: 'Tileset' };
+const ASSET_LABEL: Record<AssetFieldKind, string> = { material: 'Material', texture: 'Texture', sound: 'Sound', tileset: 'Tileset', spriteEffect: 'SpriteEffect' };
 
 /** How a type is written in a script: `number`, `Color`, `Material`, `LightNode`, `ClipName[]`, `'a' | 'b'`. */
 export function propertyTypeLabel(type: PropertyType): string {

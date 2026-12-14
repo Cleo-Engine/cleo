@@ -824,7 +824,7 @@ export class Node {
   /** What a dissolve reaches: things that draw. Typed by `nodeType`, since this module sits beneath them all. */
   private static _fadeable(n: Node): boolean {
     const t = n._nodeType;
-    return t === 'model' || t === 'character' || t === 'light' || t === 'particleSystem' || t === 'decal'
+    return t === 'model' || t === 'character' || t === 'light' || t === 'particleSystem' || t === 'spriteEffect' || t === 'decal'
       || t === 'sprite' || t === 'animatedSprite';
   }
 

@@ -590,6 +590,9 @@ export { TERRAIN_LAYER_TEXTURE_SIZES, DEFAULT_TERRAIN_LAYER_TEXTURE_SIZE } from 
 // Where a plant's collider sits on it: shared with the navmesh bake (AI), so it stays with the engine.
 export { foliageColliderPose } from "./terrain/foliageColliderPose";
 export { Tileset, MAX_TILESET_OVERDRIVE } from "./graphics/tilemap/tileset";
+// A sprite effect asset (`.spritefx`), as a script field names it; the Particles feature plays it (SpriteEffectNode).
+export { SpriteEffect, SPRITE_EFFECT_VERSION, defaultSpriteEffect, parseSpriteEffect, cloneSpriteEffect, serializeSpriteEffect, spriteEffectTextureIds, spriteEffectDuration, spriteEffectViewCount } from "./particles/spriteEffect";
+export type { SpriteEffectDef, SpriteEffectStain, SpriteEffectViews, SpriteEffectLighting, SpriteEffectFacing } from "./particles/spriteEffect";
 export { generateNormalMap, DEFAULT_NORMAL_MAP_OPTIONS } from "./graphics/tilemap/normalMapGen";
 export type { NormalMapOptions } from "./graphics/tilemap/normalMapGen";
 export type { TilesetConfig, TileMeta, TileAnimation, TerrainSet, VariantSet, WangKind } from "./graphics/tilemap/tileset";
