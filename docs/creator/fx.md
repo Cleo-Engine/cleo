@@ -483,7 +483,7 @@ set up the whole tab: Game-ready (8 × 8 frames of 128 px), Hero (8 × 8 of 256 
 | **Warm-up frames** | Frames simulated before the first captured one, so the fire is established. |
 | **Frames** | Frames in the flipbook. The atlas is the squarest grid that holds them. |
 | **Tile size** | Pixels per frame (along the short side of a tall or wide tile). |
-| **Tile shape** | Square, tall (twice as tall as wide: a flame) or wide. The atlas packs them into the squarest image: 32 tall frames are 8 × 4. Synced into Studio, the emitter's **Aspect** follows it, so a tall flame draws as a tall card. |
+| **Tile shape** | Square, tall (twice as tall as wide: a flame) or wide. The atlas packs them into the squarest image: 32 tall frames are 8 × 4. Synced into Studio, the Sprite Effect's card follows it, so a tall flame draws as a tall card. |
 | **View** | The camera: front, side, top, or an angle around the vertical axis (**Yaw**). Orthographic, framing the whole domain. |
 | **Views around** | Gas only. One: the **View** alone, as always. 4 or 8: that many eye-level views evenly round the effect, starting from the **View**. With several views, or either option below, the bake renders every captured frame from each view (one simulation, so the views agree frame for frame), all framed alike, and packs them in one atlas, view after view. A particle drawing it shows the views nearest its camera, so a plume seen from above is its top, not its side lying flat. Tiles are square; the tile size drops (down to 64 px) until the atlas fits 4096 px. |
 | **Views from 45°** | Gas only. A second ring at the same yaws, 45° above the horizon, for a smoother turn from the side to the top. |
@@ -495,11 +495,11 @@ set up the whole tab: Game-ready (8 × 8 frames of 128 px), Hero (8 × 8 of 256 
 
 | Field | Meaning |
 |---|---|
-| **Six-way lightmaps** | The smoke lit from six directions, so a game can relight the flipbook with its own lights (six-way lighting). Two atlases: `_6way_pos` holds the light from the right, top and back in RGB with the alpha in A; `_6way_neg` the left, bottom and front in RGB with the fire's emission in A. Directions are the tile's own: back is away from the camera. In the engine, put both on the flipbook's tileset (**Lighting maps**) and turn on **Lit** on its sprites: the scene's sun, its shadows and nearby lights then light the smoke (see [Tilemaps and 2D](../studio/tilemap-2d.md)). |
+| **Six-way lightmaps** | The smoke lit from six directions, so a game can relight the flipbook with its own lights (six-way lighting). Two atlases: `_6way_pos` holds the light from the right, top and back in RGB with the alpha in A; `_6way_neg` the left, bottom and front in RGB with the fire's emission in A. Directions are the tile's own: back is away from the camera. Synced into Studio, the bake's [Sprite Effect](../studio/sprite-effects.md) is lit by them and casts the sun's shadow. On a sprite, put both on the flipbook's tileset (**Lighting maps**) and turn on **Lit**: the scene's sun, its shadows and nearby lights then light the smoke (see [Tilemaps and 2D](../studio/tilemap-2d.md)). |
 | **Motion vectors** | The flow on screen, for flipbook frame blending that morphs instead of cross-fading. R and G are 0.5 plus the motion to the right and up, in tile widths per frame, times **Motion scale**; a blend shader divides it back out. |
 | **Motion scale** | That encoding's scale, written to the sidecar. |
 | **Emission only** | The fire's light alone, behind the smoke in front of it, for an additive particle layer. |
-| **Surface maps** | A liquid's surface for a lit particle, so the engine lights the sprite with the scene's own lights rather than the bake's. Three atlases cut like the colour atlas: the unlit base colour, with the body's opacity in alpha (`_albedo_flipbook`); a tangent-space normal map, OpenGL convention -- R right, G up, B toward the viewer (`_normal_flipbook`); and an ORM map -- occlusion, roughness and metallic (`_orm_flipbook`). Synced into Studio, the effect's emitter draws them, lit. On a sprite, put the albedo in the tileset's atlas and the normal and ORM maps under its **Lighting maps**, and turn on **Lit**. Suited to liquids you cannot see through (blood, mercury, oil, paint); a clear one like water still reads best from the colour atlas, whose reflections are baked in. |
+| **Surface maps** | A liquid's surface for a lit particle, so the engine lights the sprite with the scene's own lights rather than the bake's. Three atlases cut like the colour atlas: the unlit base colour, with the body's opacity in alpha (`_albedo_flipbook`); a tangent-space normal map, OpenGL convention -- R right, G up, B toward the viewer (`_normal_flipbook`); and an ORM map -- occlusion, roughness and metallic (`_orm_flipbook`). Synced into Studio, the Sprite Effect draws them, lit. On a sprite, put the albedo in the tileset's atlas and the normal and ORM maps under its **Lighting maps**, and turn on **Lit**. Suited to liquids you cannot see through (blood, mercury, oil, paint); a clear one like water still reads best from the colour atlas, whose reflections are baked in. |
 | **Floor decal** | A liquid on a solid floor: the film it leaves, seen from above, as a decal flipbook -- base colour with coverage in alpha (`_decal_flipbook`), a normal map of its relief (`_decal_normal_flipbook`) and an ORM map, wet glossy and soaked matte (`_decal_orm_flipbook`); and the settled last frame of each alone (`_decal`, `_decal_normal`, `_decal_orm`). |
 | **Decal max size** | Most pixels a side of a decal frame. A frame covers only where the liquid lies, drawn at the film's own cells (half a droplet), so the stain is as sharp in a 4 m region as in a 1 m one; past this size it is drawn at coarser cells. |
 | **Decal frames** | Frames of the decal flipbook, captured evenly from the release to the settle time. |
@@ -509,7 +509,9 @@ set up the whole tab: Game-ready (8 × 8 frames of 128 px), Hero (8 × 8 of 256 
 The colour atlas is straight-alpha RGBA, frames left to right then top to bottom. Fire carries at least
 its own brightness as alpha, so transparent flames still show in it. The `.tileset` describes its grid;
 `fx.json` carries a `particleFlipbook` block (columns, rows, frames, FPS) for a particle system's
-**Render** module, and an `outputs` block naming the extra atlases and their conventions.
+**Render** module, an `outputs` block naming the extra atlases and their conventions, a `frame` block (the
+tile's `size` in metres, width and height, and the `pivot`: where the region's floor centre lies in the tile, 0 to 1
+across and up) and `glows` (whether the effect gives light of its own).
 
 A floor decal's block (`outputs.decal`) is what a [Decal](../studio/node-inspector.md#decal) plays it by:
 the `size` of floor it covers (the decal box's X and Z: where the liquid lies, not the region), its
@@ -518,7 +520,7 @@ the `size` of floor it covers (the decal box's X and Z: where the liquid lies, n
 the effect's start and held on the settled frame) and its `albedoOpacity`. A clear liquid only
 darkens the ground, so its colour is near black and its albedo share small, while its roughness lands
 whole: wet ground. In Studio a synced liquid brings two decal materials, the settled frame and the
-animated atlases (give the decal the block's flipbook).
+animated atlases (give the decal the block's flipbook), and its Sprite Effect lays the stain itself.
 
 ### In the engine
 
@@ -536,10 +538,14 @@ A flipbook of one view reads best from about that view: a flame's tall tile turn
 vertical axis, and a decal lies flat on whatever is under it. A plume the camera may see from above takes
 **Views around**, **Views from 45°** and **View from the top**. Its sidecar's `views` block (`ring`, `ring45`, `top`,
 `yaw`, `framesPerView`) lays out the atlas, and a particle system drawing it as a Face camera billboard blends the
-views nearest the camera. In Studio a synced effect is set up that way, lit by its six-way lightmaps when the bake
-made them (see [Particles](../studio/particles.md#rendering)). Size
-the sprite to the effect's region as the tile frames it, and the decal box to the decal block's `size`,
-and the effect keeps its real proportions in the game.
+views nearest the camera. By hand, size the sprite to the effect's region as the tile frames it, and the decal box to the decal block's
+`size`, and the effect keeps its real proportions in the game.
+
+In Studio none of that is needed: a bake synced into a project becomes a
+[Sprite Effect](../studio/sprite-effects.md) in `/Creator/FX/<name>`, set up from the sidecar. It stands at the
+`frame` block's size with its foot on the node, turns through its views, is lit by its six-way or surface maps,
+casts the sun's shadow unless it glows, and a liquid lays its floor decal as its stain. Drag it into a scene, or
+spawn it from a script. What you change on it in Studio stays through the next bake; the atlases are the Creator's.
 
 ## References
 

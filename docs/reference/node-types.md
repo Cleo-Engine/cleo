@@ -11,7 +11,7 @@ type NodeType =
   | 'node' | 'model' | 'instancedModel' | 'light' | 'lightProbe' | 'skybox' | 'camera' | 'sprite' | 'animatedSprite'
   | 'landscape' | 'tilemap' | 'volumetricClouds' | 'skyAtmosphere' | 'skyLight' | 'wind' | 'weather' | 'lodGroup'
   | 'cameraRig' | 'sound' | 'character' | 'controller' | 'navMesh' | 'decal'
-  | 'particleSystem' | 'forceField' | 'waterVolume' | 'occlusionVolume' | 'exposureVolume' | 'volumetricFog'
+  | 'particleSystem' | 'spriteEffect' | 'forceField' | 'waterVolume' | 'occlusionVolume' | 'exposureVolume' | 'volumetricFog'
   | 'fluidVolume' | 'cloth' | 'giVolume' | 'reverbZone' | 'footsteps' | 'music' | 'dialogue' | 'sequence'
   | 'camera2D' | 'room2D' | 'parallaxLayer' | 'lightOccluder2D' | 'characterBody2D' | 'body2D' | 'area2D'
   | 'collider' | 'trigger' | 'vehicle' | 'wheel' | 'joint' | 'playerSpawn'
@@ -1180,6 +1180,27 @@ mirrors, or null), `playOnStart`, `simulationSpeed`, `spawnRateScale`, `tint` (l
 
 > While Studio is authoring, a system neither simulates nor draws when
 > `scene.particlePreview === false`.
+
+### SpriteEffectNode — `'spriteEffect'`
+
+Plays an embedded sprite effect (see [Sprite Effects](../studio/sprite-effects.md)): one baked flipbook in place, drawn
+by the particle renderer as one still particle, so it is lit as its bake allows and turns through a multi-view bake's
+views. A liquid's effect lays its stain, a decal flipbook, under it in the game (never saved, never in Studio's edit
+view). With `castShadow` on, it casts the sun's shadow: its frame on a card turned to the sun.
+
+```ts
+static spawn(effect: SpriteEffect | SpriteEffectDef, parent: Node, position: ArrayLike<number>,
+             options?: { normal?: ArrayLike<number>; scale?: number; name?: string }): SpriteEffectNode
+setEffect(effect: SpriteEffectDef): void   // plays the new effect from its start
+play(): void ; restart(): void ; stop(clear?: boolean): void
+get age: number                             // seconds since it started, scaled by its speed; -1 before
+```
+
+Properties: `effect` (read-only; replace through `setEffect`), `spriteEffectId` (the `.spritefx` it mirrors, or null),
+`speed`, `stain` (lay the stain), `removeWhenDone` (what `spawn` sets: gone once a one-shot has played and its stain
+faded), `castsShadow`, and a Particle System node's `tint` and `playOnStart`. A one-shot dispatches
+`spriteEffect:finished` (`SPRITE_EFFECT_FINISHED`) at itself when it has played. `spawn` turns the effect's up to
+`normal`, so a stain is laid on the surface hit.
 
 ### ForceFieldNode — `'forceField'`
 

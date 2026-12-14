@@ -70,6 +70,7 @@ between them. Search covers the root you are browsing.
 | **Blend Space** | `.blendspace` | The workspace's **Blend Spaces ▾ → + New Blend Space** | The Character Animation workspace | a state in an animator |
 | **AI Brain** | `.brain` | **+ Add ▸ AI Brain (Machine \| Goals)** | [AI Brain mode](ai-brains.md) | linked from a Controller |
 | **Particle System** | `.vfx` | **+ Add ▸ Particle System**, or **Create asset from this effect** on a Particle System node | [Particle System mode](modes.md) | linked from a Particle System node, which embeds a copy |
+| **Sprite Effect** | `.spritefx` | **+ Add ▸ Sprite Effect**, or a bake from the [FX Creator](../creator/fx.md) | [Its tab](sprite-effects.md): the effect playing on a stage, its playback, placement, lighting and stain | linked from a Sprite Effect node, which embeds a copy; a script field of type `SpriteEffect` |
 | **Dialogue** | `.dialogue` | **+ Add ▸ Dialogue**, or the pencil on a Dialogue node | Its tab: the lines, each voice with its timed caption | linked from a Dialogue node, which embeds a copy |
 | **Music** | `.music` | **+ Add ▸ Music**, or the pencil on a Music node | Its tab: the music's arrangement, heard as you shape it | linked from a Music node, which embeds a copy |
 | **Surface** | `.surface` | **+ Add ▸ Surface** | Its tab: the footstep and impact sounds, heard on pads | named by id from colliders, landscape surfaces, water and Footsteps nodes |
@@ -205,6 +206,8 @@ to acquire either.
 | Image files from the desktop | The 2D view, or the Assets panel in the 2D view | Asks what each becomes (texture, sprite, sheet), then makes it; on the view, places the sprites. See [Importing images](tilemap-2d.md#importing-images) |
 | A brain | A Controller's Brain slot | Links it |
 | A particle system | A Particle System node's **Effect** slot | Copies the effect onto the node and links it |
+| A sprite effect | The viewport | Places a Sprite Effect node playing it, at the point under the pointer |
+| A sprite effect | A Sprite Effect node's slot | Copies the effect onto the node and links it |
 | A sequence | The viewport | Adds a Sequence node playing it |
 | A sequence | A Sequence node's **Timeline** slot | Copies the sequence onto the node and links it |
 | An animation controller | A character's **Animator** row (its Skeleton section) | Runs it on that character |
@@ -223,7 +226,8 @@ Assets saved in [Cleo Creator](../creator/index.md#saved-assets) appear in each 
 [Settings ▸ Studio projects](../creator/index.md#studio-projects), or
 [Options ▸ Project ▸ General ▸ Cleo Creator](options.md#general)) under `/Creator/<Foliage|FX|World>/<name>`: a Foliage asset as a model with its LOD levels, materials,
 textures and impostor, wearing its own [instance](models-and-materials.md#material-instances) of each material; an
-FX asset as a particle system and its flipbook textures, lit by its six-way maps and drawing its baked views; a World
+FX asset as a [Sprite Effect](sprite-effects.md) and its flipbook textures, set up from the bake (its size, views,
+lighting, shadow and a liquid's stain); a World
 as a [Landscape Geometry](terrain.md#landscape-geometry) and the landscape material of its surfaces, with its heightmap
 and mask textures. Drag any of them into a scene. They follow every change made in the Creator, live.
 

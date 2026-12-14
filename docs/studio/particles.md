@@ -12,7 +12,8 @@ shows pool sizes rather than a live particle count.
 
 **+ Add ▸ Particle System** in the Assets panel creates a `.vfx` and opens it. You can also add a
 **Particle System** node from **Add ▸ Effects** in a scene, then use **Create asset from this effect**
-on its inspector slot.
+on its inspector slot. A [Sprite Effect](sprite-effects.md) (a baked flipbook played in place) makes one with
+**New particle system from it**: its flipbook emitted as many puffs, lit as the effect is.
 
 ## The particle editor
 
@@ -133,7 +134,7 @@ so one effect can mix additive sparks with alpha-blended smoke.
 | **Translucency** | Lit only. Light passing through the particle, as a leaf's: it glows when the sun or the strongest local light is behind it, tinted by the particle's colour, and looks faint from the side. 0 off, 1 a leaf. |
 | **Near fade** | Fades particles out this many metres from the camera or nearer, so one passing the lens never fills the view (rain, snow, dust). 0 is off. |
 | **Brightness** | Multiplies the colour's luminance (and, on a lit emitter, the lit result). |
-| **Lit** | Shaded by the scene's light, as surfaces are: the sky and scene ambient, the sun (or the moon at night) with its shadows, and every point and spot light reaching each pixel, half-Lambert so thin smoke is never black on its far side. A big puff lit by a lamp inside it never shows an orb: the light is kept a puff's radius away. Off, the emitter is emissive: it glows at its colour's luminance. In a 2D scene, a thumbnail or a capture, the sun's shadow and the lights are not taken per pixel: the effect takes the strongest light at its centre. |
+| **Lit** | Shaded by the scene's light, as surfaces are: the sky and scene ambient, the sun (or the moon at night) with its shadows, and every point and spot light reaching each pixel (through its shadow map, when it casts shadows), half-Lambert so thin smoke is never black on its far side. A big puff lit by a lamp inside it never shows an orb: the light is kept a puff's radius away. Off, the emitter is emissive: it glows at its colour's luminance. In a 2D scene, a thumbnail or a capture, the sun's shadow and the lights are not taken per pixel: the effect takes the strongest light at its centre. |
 | **Shading** | Lit only. **Standard**: a card, with relief if it has a normal map. **Six-way lightmaps**: smoke, mist and dust baked lit from six sides, so the side facing a light glows and the side facing away takes the sky's fill, as a lit sprite's lightmaps do. **Raindrop**: a lens that glints against the light. |
 | **Six-way +** | Six-way shading. A texture cut into the same flipbook cells as the **Texture** (set the flipbook settings after picking it): RGB is the light the particle takes from the right, the top and the back, alpha its coverage. Back is away from the camera. |
 | **Six-way −** | Six-way shading. The other half: RGB is the light from the left, the bottom and the front, alpha what glows by itself. Until both maps are set the effect draws with Standard shading. |
