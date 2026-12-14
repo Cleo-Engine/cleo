@@ -1,15 +1,15 @@
 import { agentBridge } from './bridgeClient'
 
 // The agent host (applications/mcp/src/host.mjs): the Cleo MCP server Studio's agent link connects to, which
-// also hosts the Claude panel's terminal. Who starts it depends on the build (bridgeClient.ts header):
+// also hosts the Agent window's terminals. Who starts it depends on the build (bridgeClient.ts header):
 //   - dev: the dev server (POST /__cleo/agent-host/start, app-kit/vite.preset.ts);
 //   - desktop: the installed app starts the Cleo Companion (cleoDesktop.agent.startCompanion), whose host it is;
 //   - web: nobody -- a page cannot start a program. The companion runs on its own (it starts at login, or from
 //     its link, cleo-companion://start), and the page only connects to it, once the user says so.
 // While the MCP server addon is on (./addon.tsx), its AgentBridgeHost keeps the host running and the link up,
-// panel or not, and brings the host back when it idles out or is replaced. Opening the Claude panel asks for it
-// too. A link to something that cannot host Claude Code (an older host, a standalone MCP server) goes through the
-// same start, which replaces it.
+// window or not, and brings the host back when it idles out or is replaced. Opening the Agent window asks for it
+// too. A link to something that cannot host the agent asked for (an older host, a standalone MCP server) goes
+// through the same start, which replaces it.
 
 export type AgentHostState = 'idle' | 'starting' | 'error'
 
@@ -37,7 +37,7 @@ export const agentHostStore = {
 /** Why there is no host to link to, for a build that cannot start one itself. */
 export function noHostMessage(): string {
   if (agentBridge.mode === 'unsupported') return "This browser does not let a web page reach programs on this computer (Safari blocks it). Use Chrome or Edge, or the desktop app."
-  if (agentBridge.mode === 'web') return 'The MCP server and Claude Code run in the Cleo Companion, a small app on this computer.'
+  if (agentBridge.mode === 'web') return 'The MCP server and the agents run in the Cleo Companion, a small app on this computer.'
   return ''
 }
 
@@ -49,13 +49,14 @@ let keepers = 0
 
 /**
  * Make sure the agent host runs and the bridge is linked to it. `connect`: link even if the user turned the link
- * off (opening the Claude panel, the chip's Connect); otherwise a Disconnect the user chose stands. `go`: the user
- * asked for it just now (a click), which a web page needs before it may knock on the companion.
+ * off (opening the Agent window, the chip's Connect); otherwise a Disconnect the user chose stands. `go`: the user
+ * asked for it just now (a click), which a web page needs before it may knock on the companion. `agents`: the host
+ * must run more than Claude Code (Codex): one that cannot is replaced, as one without the terminal is.
  */
-export function ensureHost(options: { connect?: boolean; go?: boolean } = {}): Promise<void> {
+export function ensureHost(options: { connect?: boolean; go?: boolean; agents?: boolean } = {}): Promise<void> {
   if (options.connect) pendingConnect = true
   const b = agentBridge.getSnapshot()
-  if (b.state === 'connected' && b.capabilities.includes('terminal')) { pendingConnect = false; return Promise.resolve() }
+  if (b.state === 'connected' && b.capabilities.includes(options.agents ? 'agents' : 'terminal')) { pendingConnect = false; return Promise.resolve() }
   if (!agentBridge.supported) {
     set({ state: 'error', error: noHostMessage(), noCompanion: false })
     return Promise.resolve()

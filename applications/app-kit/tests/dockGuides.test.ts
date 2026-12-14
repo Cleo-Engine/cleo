@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  GUIDE_SIZE, ROOT_SHARE, compassFor, compassFits, dockTo, guideButtons, hitGuide, previewRect, rootLayout, rootTargets,
+  GUIDE_SIZE, ROOT_SHARE, addPanelAtRootEdge, compassFor, compassFits, dockTo, guideButtons, hitGuide, previewRect, rootLayout, rootTargets,
   sameTarget, type CompassGroup, type DockTarget, type Rect,
 } from '../src/layout/dockGuidesModel';
 
@@ -198,5 +198,31 @@ describe('sizes after docking on the workspace edge', () => {
   it('changes nothing when the docked group is not a child of the top split', () => {
     const after = rootLayout({ orientation: 'HORIZONTAL', root: branch([leaf('scene', 800), leaf('viewport', 800)]) })!;
     expect(rootTargets(null, after, 'console', 0.3)).toEqual([]);
+  });
+});
+
+// A panel added as a column of its own (Studio's Agent window): dockview would share the width out evenly.
+describe('adding a panel along a whole side', () => {
+  it('gives the new column the width asked for and the others their old proportions of the rest', () => {
+    const leaf = (id: string, size: number) => ({ type: 'leaf', data: { id }, size });
+    let grid: any = { orientation: 'HORIZONTAL', root: { type: 'branch', data: [leaf('scene', 300), leaf('viewport', 900), leaf('props', 400)] } };
+    const sized: [string, number][] = [];
+    const panel = { id: 'agent', group: { id: 'g-agent' } };
+    const api: any = {
+      toJSON: () => ({ grid }),
+      addPanel: (o: any) => {
+        expect(o).toMatchObject({ id: 'agent', component: 'agent', position: { direction: 'right' } });
+        // dockview's even share.
+        grid = { orientation: 'HORIZONTAL', root: { type: 'branch', data: [leaf('scene', 400), leaf('viewport', 400), leaf('props', 400), leaf('g-agent', 400)] } };
+        return panel;
+      },
+      getGroup: (id: string) => ({ api: { setSize: (s: { width: number }) => sized.push([id, s.width]) } }),
+    };
+    expect(addPanelAtRootEdge(api, { id: 'agent', component: 'agent' } as any, 'right', 400)).toBe(panel);
+    const last = new Map(sized);
+    expect(last.get('g-agent')).toBeCloseTo(400);
+    expect(last.get('scene')).toBeCloseTo(225);
+    expect(last.get('viewport')).toBeCloseTo(675);
+    expect(last.get('props')).toBeCloseTo(300);
   });
 });

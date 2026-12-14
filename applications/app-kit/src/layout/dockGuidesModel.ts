@@ -1,4 +1,4 @@
-import type { DockviewApi, DockviewGroupPanel } from 'dockview-react';
+import type { AddPanelOptions, DockviewApi, DockviewGroupPanel, IDockviewPanel } from 'dockview-react';
 
 /**
  * The docking guides' geometry and their one action, apart from React and the DOM so they can be tested.
@@ -207,6 +207,20 @@ function applySizes(api: DockviewApi, axis: 'width' | 'height', sizes: [string, 
 /** dockview's absolute direction for a side of the workspace. */
 function rootDirection(side: DockSide): 'left' | 'right' | 'above' | 'below' {
   return side === 'top' ? 'above' : side === 'bottom' ? 'below' : side;
+}
+
+/**
+ * Add a panel as a column (or row) of its own along `side` of the whole workspace, `size` px across (at most 60% of
+ * it), the other columns keeping their shares. dockview's own edge add shares the workspace out evenly among the
+ * columns, which would squeeze the viewport.
+ */
+export function addPanelAtRootEdge(api: DockviewApi, options: AddPanelOptions, side: DockSide, size: number): IDockviewPanel {
+  const before = rootLayoutOf(api);
+  const panel = api.addPanel({ ...options, position: { direction: rootDirection(side) } } as AddPanelOptions);
+  const after = rootLayoutOf(api);
+  const total = after ? after.children.reduce((sum, c) => sum + c.size, 0) : 0;
+  if (after && total > 0) applySizes(api, after.axis, rootTargets(before, after, panel.group.id, Math.min(0.6, Math.max(0, size) / total)));
+  return panel;
 }
 
 /**

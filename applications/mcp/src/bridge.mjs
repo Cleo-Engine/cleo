@@ -14,7 +14,7 @@
 //   editor -> server   {type:'result', id, ok:true, result} | {type:'result', id, ok:false, error:{message}}
 //   server -> editor   {type:'cancel', id}                     (the agent gave up on call `id`: stop it)
 //   editor -> server   {type:'status', client:{...}}           (project switched, play state, ...)
-//   editor -> server   {type:'term', op, ...}                  (Claude Code hosted in Studio; terminal.mjs)
+//   editor -> server   {type:'term', provider, op, ...}        (the agents hosted in Studio; terminal.mjs)
 //   server -> editor   {type:'term-event', event}
 //
 // PEERS. When this bridge runs in the agent host (host.mjs), other processes -- the stdio MCP server each
@@ -33,8 +33,8 @@
 // (the companion's main process, which asks the user natively) and the page's Origin header -- never what the
 // hello says -- is one the companion was built to ask about, or a loopback one. The socket waits, unauthenticated,
 // for the answer; frames sent meanwhile are ignored. The terminal is a permission of its own: a link without it
-// gets no 'terminal'/'sessions' capability, its `term` frames are dropped, and no `term-event` reaches it, because
-// holding the hosted Claude Code is holding this computer. A token-holder (the dev server's page, the desktop app,
+// gets no 'terminal'/'sessions'/'agents' capability, its `term` frames are dropped, and no `term-event` reaches it,
+// because holding a hosted agent (Claude Code, Codex) is holding this computer. A token-holder (the dev server's page, the desktop app,
 // a peer) is trusted as before.
 
 import http from 'node:http';
@@ -331,7 +331,7 @@ export class EditorBridge extends EventEmitter {
 
     /**
      * Send a frame to the connected editor; false when there is none. The hosted terminal's events go only to a
-     * link allowed the terminal: they are the Claude Code screen and its saved conversations.
+     * link allowed the terminal: they are the agents' screens and their saved conversations.
      * @param {any} frame
      */
     sendToEditor(frame) {
@@ -343,7 +343,7 @@ export class EditorBridge extends EventEmitter {
 
     /** What a link with `grant` is offered: without the terminal, nothing of it. @param {Grant} grant */
     capabilitiesFor(grant) {
-        return grant.terminal ? this.capabilities : this.capabilities.filter(c => c !== 'terminal' && c !== 'sessions');
+        return grant.terminal ? this.capabilities : this.capabilities.filter(c => c !== 'terminal' && c !== 'sessions' && c !== 'agents');
     }
 
     /**

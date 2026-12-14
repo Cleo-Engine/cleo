@@ -20,6 +20,8 @@ export const PANEL_TITLES: Record<string, string> = {
   shaderGraph: 'Shader Graph',
   optionsEngine: 'Engine', optionsEditor: 'Studio', optionsProject: 'Project',
   sequencer: 'Sequencer',
+  // The AI agents (Claude Code, Codex), up in every mode and in Play while it is open (layout/DockLayout.tsx).
+  agent: 'Agent',
 };
 
 /** Every title `panelTitle` can return beyond PANEL_TITLES, for the coverage test. */
@@ -106,6 +108,7 @@ const PANEL_DOC_PAGE: Record<string, string> = {
   sequencer: 'studio/sequencer',
   // Each addon panel narrows this to its own page (AddonPanelSpec.docPage).
   addonPanel: 'studio/addons',
+  agent: 'studio/ai-agent-link',
 };
 
 /** The docs page a panel's content is described on, in a mode. */

@@ -12,7 +12,7 @@
 //   - web: a hosted page reads no file. It knocks on the companion's port with no token, and the companion asks
 //     the user whether to let it in (the first time per site). The browser itself asks too (Chrome's local
 //     network permission), so the web link knocks only once the user asked for it: a click on Connect or the
-//     Claude panel, or a site the browser already lets through.
+//     Agent window, or a site the browser already lets through.
 
 import { bridgeMode, COMPANION_PORT, loopbackPermission, type BridgeMode } from './companion'
 
@@ -55,7 +55,7 @@ export interface BridgeStatus {
   state: BridgeState
   /** Bumped on every new connection, so a listener can tell a reconnect from a re-render. */
   link: number
-  /** What the server offers beyond tool calls: 'terminal' when it is the agent host (the Claude panel's backend). */
+  /** What the server offers beyond tool calls: 'terminal' when it is the agent host (the Agent window's backend); 'agents' when it hosts more than Claude Code. */
   capabilities: string[]
   /** What this link was allowed (protocol 2); null from an older host, which allows a token link everything. */
   grant: BridgeGrant | null
@@ -101,7 +101,7 @@ export interface HelloClient {
   origin: string
   desktop: boolean
   project: { id: string | null; name: string | null }
-  /** What this Studio would like beyond tool calls: 'terminal' while the Claude Code addon is on. */
+  /** What this Studio would like beyond tool calls: 'terminal' while an agent addon (Claude Code, Codex) is on. */
   want?: string[]
 }
 
@@ -174,7 +174,7 @@ class AgentBridgeClient {
 
   // --- terminal channel ----------------------------------------------------------------------------------
 
-  /** Events from the Claude Code the agent host runs for Studio (applications/mcp/src/terminal.mjs). */
+  /** Events from the agents the agent host runs for Studio (applications/mcp/src/terminal.mjs), each naming its agent. */
   onTermEvent(cb: (event: any) => void): () => void {
     this.termListeners.add(cb)
     return () => { this.termListeners.delete(cb) }
@@ -189,7 +189,7 @@ class AgentBridgeClient {
   }
 
   /**
-   * Ask the companion for the terminal on a link the user allowed without it (the Claude panel opened): it puts
+   * Ask the companion for the terminal on a link the user allowed without it (the Agent window opened): it puts
    * the question to the user, and the answer comes back as a new grant. False when there is nothing to ask.
    */
   askTerminal(): boolean {
@@ -221,7 +221,7 @@ class AgentBridgeClient {
     this.schedule(0)
   }
 
-  /** Close the link and stop looking for a host: the Claude panel closed (AgentBridgeHost), or Studio did. */
+  /** Close the link and stop looking for a host: the MCP server addon went off (AgentBridgeHost), or Studio did. */
   stop() {
     this.running = false
     if (this.timer !== null) { window.clearTimeout(this.timer); this.timer = null }
@@ -302,7 +302,7 @@ class AgentBridgeClient {
     }
     if (!this.armed && !(await this.mayKnockUnasked())) {
       if (this.status.state !== 'idle') this.set({ state: 'idle', server: null })
-      return  // Connect (or the Claude panel) arms it and polls again
+      return  // Connect (or the Agent window) arms it and polls again
     }
     if (!this.running || this.socket) return
     const found: Discovery = { port: COMPANION_PORT, token: null }

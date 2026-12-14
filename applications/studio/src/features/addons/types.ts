@@ -1,20 +1,17 @@
 import type { ComponentType } from 'react'
 import type { AssetSource } from '../assetSources/types'
+import type { AgentProviderId } from '../agentChat/agentDock'
 
 // Studio's addon contract. An addon is a Studio extension a project turns on in Project ▸ Addons (stored
 // in its Project Settings, so it travels with the project). It is loaded only while on: its module, and
 // everything that module imports, stays out of Studio until then.
 //
-// Studio's own addons (the MCP server, Claude Code) are listed in registry.ts; every other addon is a folder of
+// Studio's own addons (the MCP server, Claude Code, Codex) are listed in registry.ts; every other addon is a folder of
 // src/addons, found there by its manifest (src/addons/index.ts) and written against src/addons/api only (see
 // docs/studio/writing-addons.md). All of them ship with Studio.
 
 /** Where an addon's components go in Studio. */
 export type AddonSlotName =
-  /** Beside the dock, full height: a side panel (the Claude panel). */
-  | 'editorAside'
-  /** The top bar's right end, beside the mode selector: a toggle for the addon's panel. */
-  | 'topbarRight'
   /** The top bar's status chips. */
   | 'topbarChips'
   /** Mounted once, rendering nothing: a background service with access to Studio's contexts. */
@@ -35,6 +32,25 @@ export interface AddonContributions {
   panels?: Record<string, ComponentType<AddonPanelProps>>
   /** Online asset libraries it brings (features/assetSources): their browser, drops and downloads. */
   assetSources?: readonly AssetSource[]
+  /** The AI agent it brings to the Agent window (AddonManifest.agent). */
+  agent?: AgentContribution
+}
+
+/** What the Agent window and its top-bar button are handed: the agents whose addons run, in the selector's order. */
+export interface AgentViewProps {
+  readonly providers: readonly AgentProviderId[]
+}
+
+/**
+ * An agent for the Agent window, a dock panel Studio keeps (layout/DockLayout.tsx): the agent itself, and the window
+ * and top-bar button that show it. Every agent addon hands over the same window and button (agentChat/AgentPanel.tsx),
+ * which list all the agents that run; they come from the addon so that they, and the terminals in them, load only
+ * while an agent addon is on.
+ */
+export interface AgentContribution {
+  readonly provider: AgentProviderId
+  readonly Panel: ComponentType<AgentViewProps>
+  readonly Toggle: ComponentType<AgentViewProps>
 }
 
 /** What an addon is handed when it is turned on. */
@@ -68,7 +84,7 @@ export interface AddonModule {
   activate(context: AddonContext): AddonContributions | Promise<AddonContributions>
   /**
    * Stopping it: end what it started (a session, a connection). On `unload`, something that outlives the page
-   * (Claude Code in the agent host) may keep running for the next project. Its slots are unmounted after
+   * (an agent in the agent host) may keep running for the next project. Its slots are unmounted after
    * this returns.
    */
   deactivate?(reason: AddonStopReason): void | Promise<void>
@@ -118,6 +134,11 @@ export interface AddonManifest {
   readonly requires?: readonly string[]
   /** The dock panels it brings while it runs. */
   readonly panels?: readonly AddonPanelSpec[]
+  /**
+   * The AI agent it brings (AddonContributions.agent): while it runs, the Agent window can be opened and lists it.
+   * Declared here so the dock keeps the window's place while the addon's code loads.
+   */
+  readonly agent?: AgentProviderId
   /**
    * The official mark of the service it is built on, unaltered (its folder's logo, `imageLogo` in addons/api): drawn
    * beside its name in Project ▸ Addons, the new-project list, its dock tabs and its asset browser's credit. Sized by

@@ -8,9 +8,7 @@ import { CONCURRENT_METHODS, projectInfo, runCommand, type BridgeHost } from './
 import { attachAgentLogs } from './agentLogs'
 import { keepAgentHost } from './agentHost'
 import { activeAddons } from '../addons/dependencies'
-
-/** The Claude Code addon (addons/registry.ts), whose session this link stops in a project that has it off. */
-const CLAUDE_CODE_ADDON = 'claude-code'
+import { AGENT_PROVIDER_IDS } from '../agentChat/agentDock'
 
 /**
  * Hands the agent bridge (bridgeClient.ts) Studio to act on. Renders nothing. Mounted by the MCP server
@@ -20,8 +18,8 @@ const CLAUDE_CODE_ADDON = 'claude-code'
  * The host is a ref refreshed on every render, read at call time: a command must see the libraries and
  * the play state as they are when it runs, not as they were when the link opened.
  *
- * The link runs while the MCP server addon is on, Claude panel or not: it starts the agent host (agentHost.ts)
- * and links to it, so Claude Code in a terminal or an IDE reaches the open project as the panel's does. Turning
+ * The link runs while the MCP server addon is on, Agent window or not: it starts the agent host (agentHost.ts)
+ * and links to it, so an agent in a terminal or an IDE reaches the open project as the window's do. Turning
  * the addon off unmounts this and closes the link; Studio then makes no call to the agent host at all.
  */
 export default function AgentBridgeHost() {
@@ -31,11 +29,12 @@ export default function AgentBridgeHost() {
   const hostRef = useRef<BridgeHost>({ engine, history, ingest })
   hostRef.current = { engine, history, ingest }
   // Read when the link says hello: the Cleo Companion offers the terminal in its question only to a Studio whose
-  // project has Claude Code on.
+  // project has an agent addon on (Claude Code, Codex).
   const { projectSettings, projectSettingsReady } = engine
-  const claudeCodeOn = activeAddons(projectSettings.addons.enabled).some(a => a.id === CLAUDE_CODE_ADDON)
-  const wantRef = useRef(claudeCodeOn)
-  wantRef.current = claudeCodeOn
+  const agentsOn = activeAddons(projectSettings.addons.enabled).flatMap(a => a.agent ? [a.agent] : [])
+  const agentsOff = AGENT_PROVIDER_IDS.filter(id => !agentsOn.includes(id))
+  const wantRef = useRef(agentsOn.length > 0)
+  wantRef.current = agentsOn.length > 0
 
   useEffect(() => {
     attachAgentLogs()
@@ -56,21 +55,25 @@ export default function AgentBridgeHost() {
     return () => { release(); agentBridge.setHost(null); agentBridge.stop() }
   }, [])
 
-  // A Claude Code session outlives the project it was started in (the agent host runs it, and the Claude Code
-  // addon leaves it running when a project closes, so the next one's panel carries on). A project with that
-  // addon off must not have it working on it unseen: once linked, it is stopped. Its conversation stays saved.
+  // An agent's session outlives the project it was started in (the agent host runs it, and its addon leaves it
+  // running when a project closes, so the next one's window carries on). A project with that addon off must not
+  // have it working on it unseen: once linked, it is stopped. Its conversation stays saved.
+  const offKey = agentsOff.join('|')
   useEffect(() => {
-    if (!projectSettingsReady || claudeCodeOn) return
+    if (!projectSettingsReady || !offKey) return
+    const off = offKey.split('|')
     let stoppedOn = -1
     const stopOnLink = () => {
       const b = agentBridge.getSnapshot()
       if (b.state !== 'connected' || b.link === stoppedOn || !b.capabilities.includes('terminal')) return
       stoppedOn = b.link
-      agentBridge.sendTerm('stop')
+      // A host that runs Claude Code alone takes a frame without a provider as Claude Code's: send Codex's only
+      // where there is one.
+      for (const provider of off) if (provider === 'claude' || b.capabilities.includes('agents')) agentBridge.sendTerm('stop', { provider })
     }
     stopOnLink()
     return agentBridge.subscribe(stopOnLink)
-  }, [projectSettingsReady, claudeCodeOn])
+  }, [projectSettingsReady, offKey])
 
   return null
 }

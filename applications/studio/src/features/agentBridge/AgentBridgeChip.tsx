@@ -100,7 +100,7 @@ export default function AgentBridgeChip() {
               {status.lastError && <div className='text-warning mb-2 break-words'>Last error: {status.lastError}</div>}
               {grant?.via === 'approval' && (
                 <div className='text-dim mb-2'>
-                  Allowed by you in the Cleo Companion{grant.terminal ? ', Claude Code included' : ', without Claude Code'}. Change it from the companion's tray.
+                  Allowed by you in the Cleo Companion{grant.terminal ? ', the agents included' : ', without the agents'}. Change it from the companion's tray.
                 </div>
               )}
               <Toggle

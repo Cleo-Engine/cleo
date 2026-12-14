@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { IDockviewPanelProps, IDockviewPanelHeaderProps } from 'dockview-react';
 import { ModelNode } from 'cleo';
 import EngineViewport from '../EngineViewport';
@@ -85,8 +85,9 @@ import { PANEL_TAB_DOC_PAGE, PANEL_TAB_DOC_SECTION, panelDocPage } from './panel
 import { parseAddonPanelId, type AddonPanelParams } from './addonPanels';
 import { AddonLogo } from '../addons/AddonLogo';
 import ProvenanceSection from '../assetSources/ProvenanceSection';
-import { useAddonPanel } from '../addons/AddonHost';
-import { addonById } from '../addons/registry';
+import { useAddonPanel, useAgents } from '../addons/AddonHost';
+import { agentDock, effectiveProvider } from '../agentChat/agentDock';
+import { addonById, BUILT_IN_ADDONS } from '../addons/registry';
 import LiveNodeInspector from '../nodeInspector/LiveNodeInspector';
 import { useLiveGame } from '../playWindow/liveGame';
 import { useWindowPlay } from '../playWindow/windowPlay';
@@ -450,6 +451,27 @@ function AddonDockPanel(props: IDockviewPanelProps<AddonPanelParams>) {
   );
 }
 
+/**
+ * The Agent window (agentChat/AgentPanel.tsx): the AI agents the agent addons bring, one shown at a time. The window
+ * itself comes from those addons, so it and its terminals load only while one is on; until then, a placeholder.
+ */
+function AgentDockPanel() {
+  const { providers, Panel } = useAgents();
+  return (
+    <div className="flex flex-col h-full w-full min-h-0 text-fg bg-surface overflow-hidden">
+      {Panel ? <Panel providers={providers} /> : <div className="m-auto text-ui-sm text-dim">Starting the agents…</div>}
+    </div>
+  );
+}
+
+/** The addon whose agent the Agent window shows, for its tab's mark. */
+function useShownAgentAddon() {
+  const { providers } = useAgents();
+  const dock = useSyncExternalStore(agentDock.subscribe, agentDock.getSnapshot);
+  const shown = effectiveProvider(providers, dock.selected);
+  return shown ? BUILT_IN_ADDONS.find(a => a.agent === shown) : undefined;
+}
+
 // Panels are movable but not closable, so the tab renders the title only; dockview's tab wrapper still
 // owns drag behavior and colors. The title's card is that panel's row in the docs' "Every panel" table.
 export function PanelTab(props: IDockviewPanelHeaderProps) {
@@ -459,7 +481,9 @@ export function PanelTab(props: IDockviewPanelHeaderProps) {
   const targetRef = useDocTargetRef<HTMLDivElement>(entry);
   // An addon's tab carries the mark of the service it is built on (Poly Haven, Sketchfab) before its title.
   const addonPanel = parseAddonPanelId(props.api.id);
-  const addon = addonPanel ? addonById(addonPanel.addonId) : undefined;
+  const agentAddon = useShownAgentAddon();
+  // The Agent window's tab carries the mark of the agent it shows.
+  const addon = addonPanel ? addonById(addonPanel.addonId) : props.api.id === 'agent' ? agentAddon : undefined;
   return (
     // data-dock-panel-id: a drag of an asset hovering the tab brings its panel up (DockLayout's useDragHoverActivatesTabs).
     <div ref={targetRef} data-dock-panel-id={props.api.id} className="flex items-center gap-1.5 h-full px-2 text-ui whitespace-nowrap select-none">
@@ -517,6 +541,7 @@ const panelComponents = {
   optionsEditor: EditorOptionsDockPanel,
   optionsProject: ProjectOptionsDockPanel,
   addonPanel: AddonDockPanel,
+  agent: AgentDockPanel,
 };
 
 export const dockComponents = Object.fromEntries(

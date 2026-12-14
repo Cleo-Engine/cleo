@@ -1,20 +1,20 @@
 import type { Conversation } from './terminalStore'
 
-// What the Claude panel's conversation picker (ConversationPicker.tsx) shows of a saved conversation: where it
+// What the Agent window's conversation picker (ConversationPicker.tsx) shows of a saved conversation: where it
 // was started, when it was last used, and which ones a search keeps. Pure, so the tests read it directly.
 
 export type ConversationOrigin = 'panel' | 'ide' | 'terminal' | 'other'
 
-/** Where a conversation was started: this panel, an IDE (VS Code), a terminal, or elsewhere (an app, the SDK). */
+/** Where a conversation was started: this window, an IDE (VS Code), a terminal, or elsewhere (an app, the SDK). */
 export function conversationOrigin(c: Pick<Conversation, 'hosted' | 'entrypoint'>): ConversationOrigin {
   if (c.hosted) return 'panel'
-  if (c.entrypoint === 'claude-vscode' || c.entrypoint?.includes('ide')) return 'ide'
+  if (c.entrypoint?.includes('vscode') || c.entrypoint?.includes('ide')) return 'ide'
   if (c.entrypoint === 'cli') return 'terminal'
   return 'other'
 }
 
 export const ORIGIN_LABEL: Record<ConversationOrigin, string> = {
-  panel: 'Started in this panel',
+  panel: 'Started in this window',
   ide: 'Started in VS Code',
   terminal: 'Started in a terminal',
   other: 'Started outside Studio',

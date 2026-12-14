@@ -16,7 +16,7 @@ import { openFolderDialog, openProjectInCodeEditor, showProjectFolder } from "./
 import { folderSession } from "./projectFolder/folderSession";
 import { LocationModal } from "./projectFolder/LocationField";
 import { installBundleToFolder } from "./projectFolder/openFolder";
-import { AddonSlot } from "./addons/AddonHost";
+import { AddonSlot, AgentToggleSlot } from "./addons/AddonHost";
 import AddonsModal from "./addons/AddonsModal";
 import { importBundleJob } from "../workers/workerClient";
 import { exportBundle } from "../utils/bundleExport";
@@ -652,7 +652,7 @@ export default function MenuBar() {
         { kind: 'separator' },
         { kind: 'item', label: 'Features…', icon: <FeaturesIcon />, title: "Choose the engine features this project's games ship with: presets for 2D, 3D and more",
           disabled: !stopped, onSelect: () => setShowFeatures(true) },
-        { kind: 'item', label: 'Addons…', icon: <AddonsIcon />, title: 'Turn editor addons on or off for this project, such as the Claude Code panel',
+        { kind: 'item', label: 'Addons…', icon: <AddonsIcon />, title: 'Turn editor addons on or off for this project, such as the AI agents of the Agent window',
           disabled: !stopped, onSelect: () => setShowAddons(true) },
         { kind: 'separator' },
         { kind: 'submenu', label: 'Publish', icon: <PublishIcon />, title: 'Publish an optimized build of your game',
@@ -776,7 +776,7 @@ export default function MenuBar() {
         )}
         {/* A folder project's folder, only when it needs attention (changed on disk, unreadable files, a refused write). */}
         <FolderStatusChip />
-        {/* The addons' status chips: the Claude Code addon's agent link, shown while its panel is open and started. */}
+        {/* The addons' status chips: the MCP server addon's agent link. */}
         <AddonSlot name="topbarChips" />
         {/* The bundle is dropped only once the import commits. New project and Merge ask about
             unsaved work first (see bundleImport), and a declined confirm leaves this modal up so the
@@ -944,8 +944,8 @@ export default function MenuBar() {
       </div>
       <ModeSelector />
       <div className='flex items-center h-full px-1.5 gap-1.5'>
-        {/* The addons' toggles: the Claude Code addon's opens its panel, docked at the right edge. */}
-        <AddonSlot name="topbarRight" />
+        {/* The Agent window's button, while an agent addon (Claude Code, Codex) runs: it opens and closes the window. */}
+        <AgentToggleSlot />
         {/* The last thing on the bar: a newer version found, downloading, or waiting for a restart (desktop). */}
         <UpdateButton appName='Cleo Engine' onInstall={restartToUpdate} />
       </div>

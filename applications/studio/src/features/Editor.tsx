@@ -99,9 +99,6 @@ function Shell() {
     <AddonHost>
     <div className="flex flex-col h-full w-full overflow-hidden">
       <MenuBar />
-      {/* Studio's work area beside the addons' side panels (Project ▸ Addons: the Claude panel), which
-          dock at the right edge, outside dockview, so they stay up in every mode and during Play. */}
-      <div className="flex flex-1 min-h-0">
       <div className="flex flex-col flex-1 min-w-0 min-h-0">
       {/* Each authoring session wraps the whole dock so its panels keep the working copy wherever the
           user drags them. Only one is ever live at a time — each keys off the active tab. */}
@@ -126,8 +123,6 @@ function Shell() {
         </AnimationFieldProvider>
       </StateMachineProvider>
       </div>
-      <AddonSlot name="editorAside" />
-      </div>
       {/* Global mesh-import review modal — overlays all of Studio while an import awaits the user. */}
       <ModelImportModal />
       {/* ...and its 2D sibling: what an image becomes (texture, sprite, sheet), how it is cut and sized. */}
@@ -149,7 +144,7 @@ function Shell() {
       <SourceSignInModal />
       {/* Warns when switching a scene's dimension would strand the other dimension's authoring. */}
       <DimensionSwitchModal />
-      {/* The addons' background services: the Claude Code addon's link to a Cleo MCP server (applications/mcp),
+      {/* The addons' background services: the MCP server addon's link to a Cleo MCP server (applications/mcp),
           where an AI agent's commands run. Render nothing. */}
       <AddonSlot name="background" />
     </div>

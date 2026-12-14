@@ -166,7 +166,7 @@ describe('the built-in addons', () => {
 
   it('shows the official mark of the service an addon is built on, and only then', () => {
     const withLogo = BUILT_IN_ADDONS.filter(a => a.logo).map(a => a.id).sort();
-    expect(withLogo).toEqual(['ambientcg', 'claude-code', 'poly-haven', 'sketchfab']);
+    expect(withLogo).toEqual(['ambientcg', 'claude-code', 'codex', 'poly-haven', 'sketchfab']);
     // The vendors' own files, unaltered: a symbol (no wordmark) in the vendor's colours, and nothing that runs or fetches.
     // Each lives in its addon's own folder (src/addons/<addon>/logo.*).
     for (const [file, colour] of [['polyHaven/logo.svg', '#3abbd9'], ['sketchfab/logo.svg', '#1faad8']]) {

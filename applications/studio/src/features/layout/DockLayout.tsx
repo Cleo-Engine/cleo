@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import {
   DockviewApi,
   DockviewReact,
@@ -14,6 +14,7 @@ import { LS_KEYS, lsKey } from '../../utils/lsScope';
 import { cleoDockTheme as cleoTheme, lockAnchorPanel } from '@cleo/app-kit/layout/DockShell';
 import { attachDockMotion } from '@cleo/app-kit/layout/dockMotion';
 import { DockGuides } from '@cleo/app-kit/layout/DockGuides';
+import { addPanelAtRootEdge } from '@cleo/app-kit/layout/dockGuidesModel';
 import { resetOptionsDocks } from '@cleo/app-kit/layout/OptionsDock';
 import { setOptionsPage } from '@cleo/app-kit/ui/OptionsShell';
 import { useEditorPrefs } from '../options/editorPrefs';
@@ -27,6 +28,7 @@ import {
   type WantedAddonPanel,
 } from './addonPanels';
 import { moveSavesInLayouts } from './layoutMigrations';
+import { agentDock } from '../agentChat/agentDock';
 
 // Per-project. Both live keys resolve through lsScope, so deleting a project takes them with it.
 const dockLayoutKey = () => lsKey(LS_KEYS.dockLayout);
@@ -443,6 +445,36 @@ function syncAddonPanels(api: DockviewApi, wanted: readonly WantedAddonPanel[] |
   }
 }
 
+/**
+ * The Agent window (agentChat/AgentPanel.tsx): the AI agents of the agent addons. Not a mode's panel: no mode and no
+ * Play hides it (hiddenPanelIds never names it), so it stays wherever the user docked or floated it in each mode's
+ * tree. It is there while it is open (the top bar's Agent button, agentDock) and an agent addon is on.
+ */
+const AGENT_PANEL = 'agent';
+
+/**
+ * Open or close the Agent window as `wanted` says (null while the project's settings are not read: a stored one stays
+ * as it is). A tree that has none gets it as a column of its own at the workspace's right edge, as wide as it was
+ * left.
+ */
+function syncAgentPanel(api: DockviewApi, wanted: boolean | null) {
+  if (wanted === null) return;
+  const panel = api.getPanel(AGENT_PANEL);
+  if (!wanted) { panel?.api.close(); return; }
+  if (panel) return;
+  addPanelAtRootEdge(api, { id: AGENT_PANEL, component: AGENT_PANEL, title: PANEL_TITLES[AGENT_PANEL] }, 'right', agentDock.getSnapshot().width);
+}
+
+/**
+ * The Agent window at the width it was left at. For Play, whose tree closes the panels around it: dockview shares the
+ * width they leave out among what stays, which would give the window half the screen beside the game.
+ */
+function sizeAgentPanel(api: DockviewApi) {
+  const group = api.getPanel(AGENT_PANEL)?.group;
+  if (!group || group.api.location.type !== 'grid') return;
+  group.api.setSize({ width: agentDock.getSnapshot().width });
+}
+
 /** How long a drag must hover a dock tab before that tab comes up (useDragHoverActivatesTabs). */
 const DRAG_HOVER_ACTIVATE_MS = 500;
 
@@ -815,6 +847,12 @@ export default function DockLayout() {
   const addonPanelsKey = projectSettingsReady ? enabledAddons.join('|') : null;
   const wantedAddonPanelsRef = useRef<readonly WantedAddonPanel[] | null>(null);
   wantedAddonPanelsRef.current = projectSettingsReady ? wantedAddonPanels(activeAddons(enabledAddons)) : null;
+  // The Agent window: open (the top bar's button) and an agent addon on; null until the project's settings are read.
+  // Through a ref as well, for the same reason as the addon tabs.
+  const agentOpen = useSyncExternalStore(agentDock.subscribe, () => agentDock.getSnapshot().open);
+  const agentWanted = projectSettingsReady ? agentOpen && activeAddons(enabledAddons).some(a => a.agent) : null;
+  const agentWantedRef = useRef(agentWanted);
+  agentWantedRef.current = agentWanted;
   const [api, setApi] = useState<DockviewApi | null>(null);
   // The controller's own memory of the last commit, not derived state: the effect needs the OUTGOING mode
   // to know which key to save the tree under before it swaps trees.
@@ -876,6 +914,9 @@ export default function DockLayout() {
       const mode = keyRef.current;
       if (playingRef.current || !mode) return;
       saveLayoutFor(api, mode);
+      // The width the Agent window was left at: it opens at it the next time it gets a column of its own.
+      const agent = api.getPanel(AGENT_PANEL);
+      if (agent && agent.api.width > 0) agentDock.setWidth(agent.api.width);
     };
     // Through the project's writes, so switching to another project lands a drag still inside the debounce
     // window, in this project's layout (utils/projectLifecycle.ts).
@@ -907,6 +948,9 @@ export default function DockLayout() {
     for (const id of hidden) dock.getPanel(id)?.api.close();
     syncDebugger(dock, !hidden.includes('debugger'));
     syncAddonPanels(dock, wantedAddonPanelsRef.current, hidden);
+    // A tree saved while the Agent window was open, restored after it was closed. Adding it waits until the tree is
+    // sized (the mode controller and Reset Layout), so it takes its own width.
+    if (agentWantedRef.current === false) dock.getPanel(AGENT_PANEL)?.api.close();
   }, [editorMode, isPlayMode, isSimulating, pinPerformanceInPlay, pinMixerInPlay]);
 
   // The Debugger comes and goes with window play and the script tabs, whatever the mode: add or close just that
@@ -935,6 +979,23 @@ export default function DockLayout() {
     // Only the addon set: a mode change runs applyRestriction, which reads the same list through the ref.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [api, addonPanelsKey]);
+
+  // The Agent window opened or closed, or an agent addon turned on or off: add or close that one panel. Not before
+  // the mode controller below has put a tree up (it syncs the window itself then).
+  const agentWasWantedRef = useRef(agentWanted);
+  useEffect(() => {
+    const was = agentWasWantedRef.current;
+    agentWasWantedRef.current = agentWanted;
+    if (!api || agentWanted === null || keyRef.current === null) return;
+    withProgrammaticLayout(() => {
+      syncAgentPanel(api, agentWanted);
+      // Opened just now (its button): show it, even where its tree keeps it as a tab behind another. Not when it
+      // comes back with the project's settings: setActive also takes the keyboard focus.
+      if (agentWanted && was === false) api.getPanel(AGENT_PANEL)?.api.setActive();
+    });
+    // Only the flip: a mode change syncs it too, reading the same value through the ref.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [api, agentWanted]);
 
   useDragHoverActivatesTabs(api);
 
@@ -1017,6 +1078,8 @@ export default function DockLayout() {
       const rigTab = pendingRigTabRef.current;
       pendingRigTabRef.current = null;
       if (editorMode === 'rig' && rigTab) api.getPanel(rigTab)?.api.setActive();
+      syncAgentPanel(api, agentWantedRef.current);
+      if (isPlayMode && !isSimulating) sizeAgentPanel(api);
       relayout(api); // opening/closing panels moves the always-rendered viewport and logger
     });
     keyRef.current = editorMode;
@@ -1124,6 +1187,7 @@ export default function DockLayout() {
         if (editorMode === 'options') sizeOptionsRail(api);
         if (editorMode === 'script') sizeScriptScene(api);
         sizeWorkspace(api, editorMode);
+        syncAgentPanel(api, agentWantedRef.current);
         restoreBottomTab(api);
         relayout(api);
       });

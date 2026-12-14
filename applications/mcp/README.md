@@ -8,13 +8,13 @@ gamepad or touch, and read its logs. It works live on the project you have open,
 folders, and each change is one step on Studio's undo stack.
 
 There are two ways in:
-- **Claude Code inside Studio.** Click **Claude** in the menu bar. The panel runs the user's own
-  `claude` CLI in a terminal, with these tools connected. It signs in with the user's Claude account, so it
-  runs on their plan.
-- **External agents** such as Claude Code in any terminal or IDE, or Claude Desktop, through the stdio MCP
+- **Agents inside Studio.** The Agent window (the **Claude** or **Codex** button in the menu bar) runs the user's
+  own `claude` (the Claude Code addon) or `codex` (the Codex addon) CLI in a terminal, with these tools connected,
+  both side by side. Each signs in with the user's own account, so it runs on their plan.
+- **External agents** such as Claude Code or Codex in any terminal or IDE, or Claude Desktop, through the stdio MCP
   server.
 
-Status: cleo-mcp 0.9. Dev builds of Studio run it from this checkout; web Studio and the installed desktop
+Status: cleo-mcp 0.10. Dev builds of Studio run it from this checkout; web Studio and the installed desktop
 app run it in the **Cleo Companion** (`applications/companion`), see [In the Cleo Companion](#in-the-cleo-companion).
 
 ## Quick start
@@ -24,26 +24,28 @@ cd applications/mcp && npm install          # once
 npm run studio:dev                          # engine root; open a project
 ```
 
-**Claude Code in Studio:** click **Claude** at the right end of the menu bar. That starts the agent host
-and then Claude Code (it must be installed: `claude` on the PATH). The first time, Claude Code asks you to
-trust the folder and, if needed, to log in.
+**Agents in Studio:** click **Claude** (or **Codex**, with that addon on) at the right end of the menu bar. That
+starts the agent host and then the agent (it must be installed: `claude` on the PATH; `codex` on the PATH or the one
+the Codex extension for VS Code ships). The first time, the agent asks you to trust the folder and, if needed, to log
+in.
 
-**Claude Code elsewhere / Claude Desktop:**
+**Claude Code or Codex elsewhere / Claude Desktop:**
 ```sh
 claude mcp add cleo -- node "<engine>/applications/mcp/src/index.mjs"
+codex mcp add cleo -- node "<engine>/applications/mcp/src/index.mjs"
 ```
 For Claude Desktop, put the same command in `claude_desktop_config.json` under `mcpServers`.
 
 ## How it works
 
 ```
- Claude panel ──┐                          Claude Code ── stdio ── index.mjs ─┐ (peer)
- (in Studio)│                          Claude Desktop ─ stdio ─ index.mjs ─┤ (peer)
+ Agent window ──┐                          Claude Code ── stdio ── index.mjs ─┐ (peer)
+ (in Studio)    │                          Claude Desktop ─ stdio ─ index.mjs ─┤ (peer)
                 ▼                                                               ▼
  Cleo Studio ◀──── ws://127.0.0.1 ────▶  agent host (host.mjs)  ◀─────────────┤
  features/agentBridge   (editor connects out)   ├─ bridge.mjs    the one editor link + peer relay
- runs each command,                             └─ terminal.mjs  the user's `claude` in a pty ──┐
- one undo step per call                                          its own index.mjs is a peer ───┘
+ runs each command,                             └─ terminal.mjs  the user's `claude` / `codex` in a pty ──┐
+ one undo step per call                                          each one's index.mjs is a peer ───────────┘
 ```
 
 - **The agent host** (`src/host.mjs`) is one long-lived background process that owns the Studio link.
@@ -57,9 +59,14 @@ For Claude Desktop, put the same command in `claude_desktop_config.json` under `
 - **Studio** runs every command against the live project
   (`applications/studio/src/features/agentBridge/commands.ts`). The project lives in its IndexedDB and
   React state.
-- **Claude Code in Studio** (`src/terminal.mjs`): the host runs the user's own `claude`, unmodified, in
-  a pseudo-terminal (node-pty) and streams it to an xterm.js terminal in the panel
-  (`features/agentChat/ClaudeCodeView.tsx`, `terminalStore.ts`, `panelStore.ts`).
+- **Agents in Studio** (`src/terminal.mjs`): the host runs each agent the Agent window shows in a terminal of its
+  own, side by side (`AgentTerminal`: the pty, the mirror, the wire; `TerminalManager` for Claude Code,
+  `CodexTerminal` in `src/codexTerminal.mjs` for Codex). Every `term` frame names its agent (`provider`:
+  `claude` | `codex`; none means `claude`, from a Studio older than the window), every `term-event` says whose it
+  is, and the host advertises the `agents` capability. Studio's end is `features/agentChat/` (`AgentPanel.tsx`,
+  `AgentTerminalView.tsx`, `terminalStore.ts`).
+- **Claude Code in Studio**: the host runs the user's own `claude`, unmodified, in a pseudo-terminal (node-pty) and
+  streams it to an xterm.js terminal in the Agent window.
   - It is started with `--mcp-config` naming this checkout's stdio server, so the session gets the Cleo
     tools whatever is configured, `--allowedTools "mcp__cleo__*"` so they run without a permission prompt
     each (every change is still one undo step; `execute_js` asks every time regardless), and a short
@@ -73,17 +80,31 @@ For Claude Desktop, put the same command in `claude_desktop_config.json` under `
   - A parent Claude Code session's variables (`CLAUDECODE`, its session id, its messaging socket) are
     removed from the host and from the hosted session: the host is often started by one such session's MCP
     server but outlives it (`src/env.mjs`).
-  - The session keeps running with the panel closed. It is stopped once no editor has been connected for
+  - The session keeps running with the window closed. It is stopped once no editor has been connected for
     `CLEO_AGENT_HOST_IDLE_MS`, since its own MCP server would otherwise keep the host up for good.
   - **Conversations** (`src/claudeSessions.mjs`). A fresh session gets an id the host chose
     (`--session-id`); the host then follows Claude Code's record of the process
     (`<config>/sessions/<pid>.json`, which /clear and /resume rewrite) and remembers the conversation in
     `~/.cleo/claude-code-session.json`. A host that starts again is asked by Studio to carry on
-    (`start {auto}` → `--resume <id>`), so a dev-server restart or a reboot does not lose the panel's
+    (`start {auto}` → `--resume <id>`), so a dev-server restart or a reboot does not lose the window's
     conversation. The `sessions` op lists the conversations Claude Code saved for the folder it runs in
     (`<config>/projects/<folder>/*.jsonl`: title, first prompt, where it was started, whether another
-    Claude Code has it open) for the panel's picker, which resumes one with `start {resume: id}`. These are
+    Claude Code has it open) for the window's picker, which resumes one with `start {resume: id}`. These are
     Claude Code's own files, read and never written; the host advertises the `sessions` capability.
+- **Codex in Studio** (`src/codexTerminal.mjs`): the host runs the user's own `codex`, unmodified, the same way.
+  - Found by `CLEO_CODEX_PATH`, then the PATH, then where an npm or a user install puts it, and last the newest
+    Codex extension for VS Code (`~/.vscode/extensions/openai.chatgpt-<version>-<platform>/bin/<platform>/codex`).
+  - It runs as `codex -p cleo-studio -C <cwd>`: a profile the host rewrites on every start in Codex's home
+    (`$CODEX_HOME/cleo-studio.config.toml`), which Codex layers over the user's own config.toml. It holds the `cleo`
+    server (`[mcp_servers.cleo]`, the same command and environment as Claude Code's, its tools on
+    `default_tools_approval_mode = "approve"`), the `developer_instructions` saying it runs inside Studio, and the
+    terminal title (`tui.terminal_title`) the host follows the conversation by. The user's own config and sign-in
+    are untouched; it signs in through its own login (a ChatGPT account or a key).
+  - **Conversations** (`src/codexThreads.mjs`). The title starts with the thread's id (Codex cuts it short once the
+    thread has a title; the full id is then looked up), then the spinner while it works, then the thread's title.
+    The host remembers the thread in `~/.cleo/codex-session.json` and resumes it with `codex resume <id>`. The
+    `sessions` op lists the threads Codex saved for the folder through Codex's own app server (`codex app-server`,
+    JSON-RPC over stdio: `initialize`, then `thread/list` by cwd), a short-lived one per question.
 - **Versions.** The host's version is in the discovery file. A stdio server or a dev server that finds an
   OLDER host running replaces it (`ensureHost({ replaceOutdated })`), never a newer one. The MCP server of a
   session the host runs itself (`CLEO_HOSTED_BY`) never replaces it: that would kill its own terminal.
@@ -253,9 +274,10 @@ server and the smoke script with `CLEO_AGENT_BRIDGE_FILE` and `CLEO_MCP_PORT` po
 | --- | --- | --- |
 | `CLEO_MCP_PORT` | `47615` | Bridge port. If it is busy, a free one is taken, and the discovery file says which. |
 | `CLEO_AGENT_BRIDGE_FILE` | `~/.cleo/agent-bridge.json` | The discovery file. The host's log and the hosted session's MCP config sit next to it. |
-| `CLEO_AGENT_HOST_IDLE_MS` | 15 min | How long the host waits with nothing connected before it exits; also how long a hosted Claude Code keeps running after the last editor left. |
-| `CLEO_CLAUDE_PATH` | (the PATH) | The `claude` Studio's Claude panel runs. |
-| `CLEO_CLAUDE_CWD` | the engine checkout | The folder it starts in. |
+| `CLEO_AGENT_HOST_IDLE_MS` | 15 min | How long the host waits with nothing connected before it exits; also how long a hosted agent keeps running after the last editor left. |
+| `CLEO_CLAUDE_PATH` | (the PATH) | The `claude` Studio's Agent window runs. |
+| `CLEO_CODEX_PATH` | (the PATH, else the Codex extension's) | The `codex` Studio's Agent window runs. |
+| `CLEO_CLAUDE_CWD` | the engine checkout | The folder the agents start in. |
 | `CLEO_MCP_STANDALONE` | (off) | `1`: the stdio server owns the Studio link itself, with no host. |
 | `CLEO_MCP_ALLOWED_ORIGINS` | (none) | Extra exact origins allowed to connect, comma-separated. |
 | `CLEO_COMPANION` | (off) | `1`: companion mode (set by the companion; see [In the Cleo Companion](#in-the-cleo-companion)). |

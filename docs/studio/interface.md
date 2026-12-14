@@ -105,7 +105,7 @@ Play, Simulate and Restart wait while a project, a scene or an import is still o
 Studio's scene is not the project's yet. Their tooltips say what they are waiting for. A game that is
 already running is never held.
 
-**Right** — the [mode selector](modes.md), then **Claude** (the Claude mark), which opens the [Claude panel](ai-agent-link.md). It is there while the Claude Code addon is on. Last, in the desktop app, the **Update** button, when there is a newer version (see [Updates](#updates)).
+**Right** — the [mode selector](modes.md), then the **Agent window**'s button (the mark and name of the agent it shows: **Claude** or **Codex**), which opens and closes the [Agent window](ai-agent-link.md#ai-agents-in-studio). It is there while an agent addon (Claude Code, Codex) is on. Last, in the desktop app, the **Update** button, when there is a newer version (see [Updates](#updates)).
 
 In the desktop app on Windows and Linux the menu bar is also the window's title bar, and **Minimize**,
 **Maximize** (**Restore** while maximized) and **Close** come last.
@@ -355,6 +355,7 @@ can always see, and close, what you are in.
 | **Prefabs** | Cleo's ready-made gameplay: a first-person or third-person player, a shooter, the kits they build on. Drag one onto the viewport to install it and place it. Shown while the project has the Cleo Prefabs addon on. See [Prefabs](prefabs.md). |
 | **Sketchfab** | Sketchfab's downloadable models, each under its own license, to drag onto the viewport or the Assets explorer. Shown while the project has the Sketchfab addon on. See [Sketchfab](sketchfab.md). |
 | **Sequencer** | The timeline of the sequence asset the tab edits: tracks, sections and keys, a scrubbable preview over the open scene. Sequencer mode only. See [Sequencer](sequencer.md). |
+| **Agent** | The AI agents of the agent addons, at work on the project: Claude Code or Codex, in a terminal, picked at its top left. Opened by its button in the menu bar; it stays up in every mode and during Play. See [AI agents in Studio](ai-agent-link.md#ai-agents-in-studio). |
 | **Overview** | A character's animation at a glance: its clips, animators and blend spaces, its setup checklist and the next thing to do (the Character Animation workspace's Overview). See [Animation](animation.md#the-overview). |
 | **Clips** | Every clip the skeleton owns, to play, drag onto a graph or a plot, or open in the clip player (the Clips, Animator and Blend Space parts). |
 | **Parameters** | The animator's parameters, action slots and event actions; while it is tested, the controls that drive it (Animator part). |
