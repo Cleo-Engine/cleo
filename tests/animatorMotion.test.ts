@@ -1,0 +1,161 @@
+import { describe, it, expect } from 'vitest';
+import { mat4, quat, vec3 } from 'gl-matrix';
+import { Animator } from '../src/animation/animator';
+import type { AnimationStateMachine } from '../src/animation/animator';
+import type { AnimatedModel, Animation } from '../src/animation/animatedModel';
+import { parseBvh } from '../src/animation/bvh';
+import type { MotionDatabase } from '../src/animation/motion/motionDatabase';
+import type { PredictedPath } from '../src/animation/motion/trajectory';
+
+// A motion-matching state inside the Animator: it plays the frame that fits the path the character asks for,
+// keeps the mesh on the character (the clips' own travel taken off), eases each switch, keeps to its tags, fades
+// out from what it shows, and in 'animation' drive moves the character by its frames' travel. The skeleton and
+// clips are synthetic captures (units: centimetres), and the Animator gets a duck-typed model, as in
+// animatorField.test.ts, plus a stand-in node whose parent says where the character means to go.
+
+function takeBvh(seconds: number, speed: number, swing = 30, fps = 60): string {
+    const lines = [
+        'HIERARCHY', 'ROOT Hips', '{', 'OFFSET 0 0 0', 'CHANNELS 6 Xposition Yposition Zposition Zrotation Xrotation Yrotation',
+        'JOINT Chest', '{', 'OFFSET 0 20 0', 'CHANNELS 3 Zrotation Xrotation Yrotation',
+        'JOINT Neck', '{', 'OFFSET 0 25 0', 'CHANNELS 3 Zrotation Xrotation Yrotation', 'End Site', '{', 'OFFSET 0 10 0', '}', '}', '}',
+    ];
+    for (const [side, x] of [['Left', 1], ['Right', -1]] as const) {
+        lines.push(`JOINT ${side}Hip`, '{', `OFFSET ${x * 10} 0 0`, 'CHANNELS 3 Zrotation Xrotation Yrotation',
+            `JOINT ${side}Knee`, '{', 'OFFSET 0 -45 0', 'CHANNELS 3 Zrotation Xrotation Yrotation',
+            `JOINT ${side}Ankle`, '{', 'OFFSET 0 -45 0', 'CHANNELS 3 Zrotation Xrotation Yrotation',
+            'End Site', '{', 'OFFSET 0 -5 10', '}', '}', '}', '}');
+    }
+    lines.push('}');
+    const n = Math.round(seconds * fps) + 1;
+    lines.push('MOTION', `Frames: ${n}`, `Frame Time: ${1 / fps}`);
+    for (let f = 0; f < n; f++) {
+        const t = f / fps, s = swing * Math.sin(2 * Math.PI * t);
+        lines.push([0, 90, speed * t, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, s, 0, 0, 0, 0, 0, 0, 0, 0, -s, 0, 0, 0, 0, 0, 0, 0].join(' '));
+    }
+    return lines.join('\n');
+}
+
+const walk = parseBvh(takeBvh(6, 150), 'Walk');
+const idle = parseBvh(takeBvh(6, 0, 3), 'Idle');
+const SKIN = walk.skin;
+const CLIPS: Animation[] = [walk.animations[0], idle.animations[0], { name: 'Wave', samplers: [{ input: [0, 1], output: [0, 0, 0, 1, 0, 0, 0, 1], interpolation: 'LINEAR' }], channels: [{ samplerIndex: 0, targetNodeIndex: 1, targetPath: 'rotation' }] }];
+const HIPS = 0;
+
+const DB: MotionDatabase = { entries: [{ clip: 'Walk', tags: ['walk'] }, { clip: 'Idle', tags: ['idle'] }] };
+
+/** Where the stand-in character means to go: `speed` model units a second, straight ahead. */
+function straight(speed: number): (times: readonly number[]) => PredictedPath {
+    return times => ({ positions: times.flatMap(t => [0, speed * t]), directions: times.flatMap(() => [0, 1]) });
+}
+
+interface Rig { animator: Animator; character: { predictMotionPath: (t: readonly number[]) => PredictedPath }; node: any }
+
+function rig(machine: AnimationStateMachine, speed = 0): Rig {
+    const animator = new Animator({ skin: SKIN, animations: CLIPS } as unknown as AnimatedModel);
+    const character = { predictMotionPath: straight(speed), parent: null, ownBody: null };
+    const node: any = {
+        parent: character, ownBody: null, position: vec3.create(),
+        worldTransform: mat4.create(), worldQuaternion: quat.create(), worldPosition: vec3.create(),
+        worldForward: vec3.fromValues(0, 0, 1), currentVelocity: vec3.create(), turnRate: 0,
+        setWorldPosition(p: vec3) { vec3.copy(this.worldPosition, p); },
+        setWorldQuaternion(q: quat) { quat.copy(this.worldQuaternion, q); },
+    };
+    (animator as unknown as { _node: unknown })._node = node;
+    animator.setStateMachine(machine);
+    return { animator, character, node };
+}
+
+function run(a: Animator, seconds: number, onFrame?: () => void): void {
+    for (let t = 0; t < seconds - 1e-9; t += 1 / 60) { a.checkTriggers(); a.update(1 / 60); onFrame?.(); }
+}
+
+const motionMachine = (motion: NonNullable<AnimationStateMachine['states'][number]['motion']>, extra: Partial<AnimationStateMachine> = {}): AnimationStateMachine => ({
+    parameters: [{ name: 'wave', type: 'bool', default: false }],
+    states: [
+        { name: 'Move', clipName: '', loop: true, speed: 1, isEntry: true, motion },
+        { name: 'Wave', clipName: 'Wave', loop: true, speed: 1 },
+    ],
+    transitions: [
+        { from: 'Move', to: 'Wave', conditions: [{ param: 'wave', op: 'true' }], blendTime: 0.2 } as any,
+    ],
+    ...extra,
+});
+
+const hipsWorld = (a: Animator) => mat4.getTranslation(vec3.create(), a.getJointModelMatrix(HIPS));
+
+describe('Animator — motion matching', () => {
+    it('plays the frames that fit the path: walking for a path ahead, standing for none', () => {
+        const ahead = rig(motionMachine({ database: DB }), 150);
+        run(ahead.animator, 1);
+        expect(ahead.animator.motionDebug?.clip).toBe('Walk');
+        const still = rig(motionMachine({ database: DB }), 0);
+        run(still.animator, 1);
+        expect(still.animator.motionDebug?.clip).toBe('Idle');
+    });
+
+    it('keeps the mesh on the character: the walk\'s travel is taken off the hips', () => {
+        const { animator } = rig(motionMachine({ database: DB }), 150);
+        let farthest = 0;
+        run(animator, 3, () => { const h = hipsWorld(animator); farthest = Math.max(farthest, Math.hypot(h[0], h[2])); });
+        expect(farthest).toBeLessThan(5);
+        expect(hipsWorld(animator)[1]).toBeCloseTo(90, 0);
+    });
+
+    it('eases a switch instead of jumping to the new pose', () => {
+        // These takes have no setting-off of their own, so a standing pose only leaves for a walk when the path counts
+        // for more than the pose's own motion: weight the path up, as a database short on starts would.
+        const r = rig(motionMachine({ database: { ...DB, trajectory: { position: 3 } } }), 0);
+        run(r.animator, 1);
+        expect(r.animator.motionDebug?.clip).toBe('Idle');
+        // Ask for a walk: the next search switches, and the knee moves no more in that frame than a stride does.
+        r.character.predictMotionPath = straight(150);
+        const knee = [...SKIN.joints.keys()].find(i => SKIN.nodeNames!.get(SKIN.joints[i].nodeIndex) === 'LeftKnee')!;
+        let before = mat4.getTranslation(vec3.create(), r.animator.getJointModelMatrix(knee));
+        let worst = 0, switched = false;
+        run(r.animator, 1, () => {
+            const now = mat4.getTranslation(vec3.create(), r.animator.getJointModelMatrix(knee));
+            worst = Math.max(worst, vec3.distance(now, before));
+            before = now;
+            if (r.animator.motionDebug?.inertializing) switched = true;
+        });
+        expect(r.animator.motionDebug?.clip).toBe('Walk');
+        expect(switched).toBe(true);
+        // A knee on a 45-unit thigh swinging 30 degrees once a second moves at most ~2.5 units a frame.
+        expect(worst).toBeLessThan(4);
+    });
+
+    it('keeps to the tags its state asks for', () => {
+        const { animator } = rig(motionMachine({ database: DB, tags: ['idle'] }), 150);
+        run(animator, 2, () => expect(animator.motionDebug?.clip).toBe('Idle'));
+    });
+
+    it('fades out of what it shows, on the character, when it leaves', () => {
+        const r = rig(motionMachine({ database: DB }), 150);
+        run(r.animator, 2);
+        r.animator.setBool('wave', true);
+        r.animator.checkTriggers();
+        r.animator.update(1 / 60);
+        // The first frames of the fade show the matched pose where it was: on the character, not at the clip's own place.
+        const h = hipsWorld(r.animator);
+        expect(Math.hypot(h[0], h[2])).toBeLessThan(5);
+        expect(r.animator.motionDebug).toBeNull();
+    });
+
+    it('moves the character by its frames\' own travel in animation drive', () => {
+        const r = rig(motionMachine({ database: DB, drive: 'animation' }), 150);
+        run(r.animator, 1);
+        const p = r.node.worldPosition as vec3;
+        // A second of walking at 150 units/s, give or take the start and the smoothing.
+        expect(p[2]).toBeGreaterThan(100);
+        expect(p[2]).toBeLessThan(200);
+        expect(Math.abs(p[0])).toBeLessThan(5);
+        // ...while the mesh stays on it.
+        expect(Math.hypot(hipsWorld(r.animator)[0], hipsWorld(r.animator)[2])).toBeLessThan(5);
+    });
+
+    it('says so, and holds the bind pose, when the database has nothing to play', () => {
+        const { animator } = rig(motionMachine({ database: { entries: [{ clip: 'Missing' }] } }), 150);
+        run(animator, 0.2);
+        expect(animator.motionDebug).toBeNull();
+    });
+});

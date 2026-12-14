@@ -459,6 +459,55 @@ runtime composes it, and on an additive layer adds what it changes from the base
 If two clips at a diagonal look like the legs are fighting rather than blending, they start at
 different points in the gait. Set `phaseOffset` to `0.5` on one of them.
 
+## Motion matching
+
+A motion-matching state plays neither one clip nor a blend space: it plays whichever frame of a **motion database**
+best fits the pose on screen and the path the character means to take, chosen again several times a second. Each
+switch is eased by inertialization (the difference between the pose on screen and the new one dies away over
+`blendHalfLife`), so the character can start, stop, turn and plant a foot exactly as the captured motion did, from
+long unedited captures rather than cut loops. Base layer only; layers, foot IK, sockets and actions apply on top as
+they do for any state.
+
+```ts
+interface AnimationState { motion?: AnimationMotionState /* ... */ }
+interface AnimationMotionState {
+  databaseId?: string            // the Motion Database asset (Studio)
+  database?: MotionDatabase      // its copy, embedded on Apply: what plays
+  tags?: string[]                // only frames with one of these tags; absent: all
+  drive?: 'character' | 'animation'
+  searchInterval?: number        // seconds between searches (the database's by default)
+  blendHalfLife?: number         // seconds for a switch's difference to halve
+}
+interface MotionDatabase {
+  entries: { clip: string; ranges?: [number, number][]; exclude?: [number, number][]; tags?: string[]; mirror?: boolean }[]
+  bones?: { slot: string; position?: number; velocity?: number }[]   // default: both feet
+  hipsVelocity?: number
+  trajectory?: { times?: number[]; position?: number; direction?: number }   // default 1/3, 2/3 and 1 s ahead
+  sampleRate?: number            // frames a second the clips are measured at (30)
+  searchInterval?: number        // 0.1
+  blendHalfLife?: number         // 0.1
+}
+get motionDebug   // the clip and time playing, its tags, switches a second, the last search's costs and path
+```
+
+**Where the path comes from.** A model under a Character asks it (`CharacterNode.predictMotionPath`): its locomotion
+step run forward from now with its intent as it is, so the path the state matches is the one the body will take.
+Anything else carries its body's measured motion on: its speed and its rate of turn held.
+
+**What moves the character.** With `drive: 'character'` (the default) the Character moves by its own locomotion and the
+mesh stays on it: the travel and heading of the frames are taken off the bone that carries them. With `'animation'`
+the frames' own travel moves the character (its body, if it has one), as root motion does, and the Character stops
+steering while the state plays, still saying where it wants to go.
+
+**The database is baked where it plays**, from the clips the character has (retargeted onto its skeleton), the
+first time a state needs it, and shared by every character with the same skeleton and clips. Clips it names that the
+character lacks are left out, with a warning; a state with nothing to play holds the bind pose.
+
+**Tags pick subsets.** Give each entry tags (`neutral`, `crouched`), and have each state ask for its own: a Stand state
+and a Crouch state on one database switch with an ordinary transition, and the switch is eased like any other.
+
+**Clip events** fire while a stretch plays on; a switch fires none for the time it skips.
+
 ## Foot IK
 
 An analytic two-bone solver that plants feet on uneven ground. The rig lives on the model's `Skin`

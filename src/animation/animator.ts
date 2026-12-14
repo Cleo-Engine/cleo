@@ -26,6 +26,12 @@ import { humanoidSlotOf, normalizeBoneName } from './boneNames';
 import { socketModelMatrix } from './sockets';
 import { footLockAt, footLockKey } from './footLockWindows';
 import { clipRiseStart } from './clipRiseStart';
+import { MotionPlayer, motionTableFor } from './motion/motionPlayer';
+import { rootAt, type MotionTable } from './motion/motionBake';
+import { motionTagMask } from './motion/motionSearch';
+import { extrapolatePath, type PredictedPath } from './motion/trajectory';
+import { angularVelocity, type BoneMotion } from './motion/inertialize';
+import type { MotionDatabase } from './motion/motionDatabase';
 import { FORK_DEPTH, forksFromAnywhere, isForkIn, pathsFrom, resolveIn, staticEnd, type MachinePath, type MachineView } from './machineForks';
 // The condition model and evaluator live in core/conditions.ts — they read a table of named values and
 // answer yes or no, which has nothing to do with animation, and the behavior state machine needs the
@@ -231,6 +237,12 @@ export interface AnimationState {
     field?: AnimationField;
     /** Names of the machine parameters feeding the field's axes. */
     fieldInputs?: { x?: string; y?: string };
+    /**
+     * MOTION MATCHING (base layer only): instead of one clip or a blend space, the state plays whichever frame of a
+     * motion database best fits the pose on screen and the path the character means to take, re-chosen several times
+     * a second and switched by inertialization. Ignored on a layer. See {@link AnimationMotionState}.
+     */
+    motion?: AnimationMotionState;
     loop: boolean;
     speed: number;
     /**
@@ -359,6 +371,26 @@ export interface AnimationState {
     /** Graph-editor layout coordinates (authoring only — ignored at runtime). */
     x?: number;
     y?: number;
+}
+
+/** How a motion-matching state plays (see {@link AnimationState.motion}). */
+export interface AnimationMotionState {
+    /** Link to the Motion Database asset. Authoring-side only; the runtime reads `database`. */
+    databaseId?: string;
+    /** Resolved copy of the database, embedded by Studio on Apply. What plays. */
+    database?: MotionDatabase;
+    /** Only frames carrying one of these tags (a style, a stance). Absent or empty: every frame. */
+    tags?: string[];
+    /**
+     * What moves the character. 'character' (the default): the Character steps by its own locomotion and the mesh
+     * stays on it, its clips' travel kept off. 'animation': the frames' own travel moves it, as root motion does,
+     * and the Character stops steering (as `holdMovement`) while still saying where it wants to go.
+     */
+    drive?: 'character' | 'animation';
+    /** Seconds between searches; the database's own when absent. */
+    searchInterval?: number;
+    /** Seconds for a switch's difference to halve; the database's own when absent. */
+    blendHalfLife?: number;
 }
 
 /** A trigger that enters a state directly (see {@link AnimationState.triggers}). */
@@ -2821,6 +2853,9 @@ export class Animator {
 
         // A field's weights track the probe continuously, so they are re-sampled before this frame is posed.
         if (this._fieldDef) this._refreshFieldWeights();
+        // Motion matching: switch frames (when the path asks for it) before the clock moves, so the events and the
+        // travel read below are those of the frame that plays.
+        if (this._motion) this._stepMotion(deltaTime);
 
         // Get animation duration (assuming it's the max timestamp in samplers)
         const duration = this._getAnimationDuration();
@@ -2854,6 +2889,12 @@ export class Animator {
                 }
             }
             this._currentTime = this._fieldPhase * duration;
+        } else if (this._motion) {
+            // The player keeps the clock inside its stretch; a search moves it on from the stretch's end.
+            const before = this._motion.time;
+            this._motion.advance(this._deltaTime);
+            this._currentTime = this._motion.time;
+            if (this._motionState?.drive === 'animation') this._driveMotion(before, this._motion.time);
         } else {
             this._currentTime += this._deltaTime;
 
@@ -2939,6 +2980,225 @@ export class Animator {
 
         // Turn the current bone local transforms into final skinning matrices.
         if (pose) this._recomputePose();
+    }
+
+    // ---- Motion matching -------------------------------------------------------------------------
+    //
+    // A motion state plays its database through the ordinary clip path: `_currentAnimation` and `_bones` are the clip
+    // of the stretch playing and `_currentTime` its time, kept by the player. On top: the player switches frames
+    // (`_stepMotion`), each switch is an inertialization (`_switchMotion`), and the clip's own travel is taken off the
+    // bone that carries it, so the mesh stays on the character (`_motionLocal`).
+
+    private _motion: MotionPlayer | null = null;
+    private _motionState: AnimationMotionState | null = null;
+    /** Bone maps of the clips the player has switched to, kept so a switch back does not rebuild one. */
+    private readonly _motionBones = new Map<Animation, Map<string, Bone>>();
+    private _motionRootParentInv: mat4 | null = null;
+    private readonly _motionRoot: number[] = [0, 0, 0];
+    private readonly _motionAlign = mat4.create();
+    private readonly _motionWarned = new Set<string>();
+
+    /** What the playing motion-matching state is doing, for a debugger; null when none plays. */
+    public get motionDebug(): {
+        clip: string; time: number; range: number; frames: number; tags: string[];
+        switchesPerSecond: number; inertializing: boolean;
+        search: MotionPlayer['lastSearch']; path: PredictedPath | null;
+    } | null {
+        const p = this._motion;
+        if (!p) return null;
+        const r = p.table.ranges[p.range];
+        return {
+            clip: p.clip.name, time: p.time, range: p.range, frames: p.table.frames,
+            tags: p.table.tags.filter((_, i) => r.tags & (1 << i)),
+            switchesPerSecond: p.switchesPerSecond, inertializing: p.inertia.active,
+            search: p.lastSearch, path: p.lastPath,
+        };
+    }
+
+    /** Start (or re-aim) a motion state's player. False when the database has nothing this character can play. */
+    private _startMotion(state: AnimationState, blendOverride?: number): boolean {
+        const m = state.motion!;
+        const db = m.database!;
+        if (!this._skin || !this._animatedModel) return false;
+        const table = motionTableFor(db, this._animatedModel.animations, this._skin);
+        if (table.missing.length) {
+            const key = `${state.name}:${table.missing.join(',')}`;
+            if (!this._motionWarned.has(key)) {
+                this._motionWarned.add(key);
+                Logger.warn(`Motion state "${state.name}" names clips this character does not have: ${table.missing.join(', ')}. They are left out.`, 'Animation');
+            }
+        }
+        const opts = {
+            tagMask: motionTagMask(table, m.tags),
+            searchInterval: m.searchInterval ?? table.settings.searchInterval,
+            blendHalfLife: m.blendHalfLife ?? table.settings.blendHalfLife,
+        };
+        this._noRootMotion = true;
+        // Another subset of the database already playing (Stand to Crouch): the next search moves there, inertialized.
+        if (this._motion && this._motion.table === table) {
+            this._motion.opts = opts;
+            this._motion.requestSearch();
+            this._motionState = m;
+            return true;
+        }
+        const player = new MotionPlayer(table, opts);
+        if (!player.playable) {
+            const key = `${state.name}:empty`;
+            if (!this._motionWarned.has(key)) {
+                this._motionWarned.add(key);
+                Logger.warn(`Motion state "${state.name}" has no frame this character can play${m.tags?.length ? ` with the tags ${m.tags.join(', ')}` : ''}.`, 'Animation');
+            }
+            if (this._motion) this._leaveMotion();
+            return false;
+        }
+        player.start(this._motionPath(table));
+        if (this._motion) this._leaveMotion();
+        this._motion = player;
+        this._motionState = m;
+        this._motionRootParentInv = mat4.invert(mat4.create(), table.rootParent) ?? mat4.create();
+        this._playClip(player.clip, false, true);
+        this._motionBones.clear();
+        this._motionBones.set(player.clip, this._bones);
+        if (blendOverride !== undefined) this._activeBlendTime = Math.max(0, blendOverride);
+        this._currentTime = player.time;
+        this._prevEventTime = player.time;
+        this._eventFromStart = false;
+        // Frames are matched at the speed they were captured; stop motion and loop counts mean nothing here.
+        this._speed = 1;
+        this._fps = 0;
+        this._loopLimit = 0;
+        this._loopsPlayed = 0;
+        return true;
+    }
+
+    /** Out of motion matching: what is on screen is frozen for the next state to fade out of. */
+    private _leaveMotion(): void {
+        this._freezeOutgoingPose();
+        this._currentBlendTime = 0;
+        this._motion = null;
+        this._motionState = null;
+        this._motionBones.clear();
+    }
+
+    /** Let the last switch ease off, and switch again if the player asks. */
+    private _stepMotion(deltaTime: number): void {
+        const player = this._motion!;
+        player.inertia.update(deltaTime, player.opts.blendHalfLife);
+        const fromRange = player.range, fromTime = player.time;
+        if (!player.update(deltaTime, () => this._motionPath(player.table))) return;
+        // Capture the pose on screen BEFORE the bones change, then the pose switched to, and ease between.
+        const from = this._motionCapture(fromRange, fromTime, true);
+        const clip = player.clip;
+        let bones = this._motionBones.get(clip);
+        if (!bones) { bones = this._buildBoneMapFor(clip); this._motionBones.set(clip, bones); }
+        this._currentAnimation = clip;
+        this._bones = bones;
+        this._currentTime = player.time;
+        this._prevEventTime = player.time;
+        player.inertia.begin(from, this._motionCapture(player.range, player.time, false));
+    }
+
+    /** Each bone of a stretch at a time, as shown (on the character), and how it is moving; with the switch's offset when asked. */
+    private _motionCapture(range: number, time: number, withOffsets: boolean): Map<number, BoneMotion> {
+        const player = this._motion!;
+        const table = player.table;
+        const r = table.ranges[range];
+        const clip = table.clips[r.clip];
+        let bones = this._motionBones.get(clip);
+        if (!bones) { bones = this._buildBoneMapFor(clip); this._motionBones.set(clip, bones); }
+        const h = 1 / 60;
+        const t0 = time + h <= r.end ? time : Math.max(r.start, time - h);
+        const t1 = t0 + h;
+        const out = new Map<number, BoneMotion>();
+        const m = mat4.create();
+        for (const bone of bones.values()) {
+            const node = bone.id;
+            if (node >= CURVE_NODE_BASE) continue;
+            const a = bone.sampleTR(t0), b = bone.sampleTR(t1);
+            if (node === table.rootNode) {
+                const align = (s: { t: vec3; r: quat }, at: number) => {
+                    this._motionAligned(m, mat4.fromRotationTranslation(m, s.r, s.t), range, at);
+                    mat4.getTranslation(s.t, m);
+                    quat.normalize(s.r, mat4.getRotation(s.r, m));
+                };
+                align(a, t0);
+                align(b, t1);
+            }
+            const w = angularVelocity(vec3.create(), a.r, b.r, h);
+            const v = vec3.scale(vec3.create(), vec3.sub(vec3.create(), b.t, a.t), 1 / h);
+            const shown = time === t0 ? a : { r: quat.clone(b.r), t: vec3.clone(b.t) };
+            if (withOffsets) {
+                const off = player.inertia.offsetOf(node), vel = player.inertia.offsetVelocity(node);
+                if (off) { quat.multiply(shown.r, off.r, shown.r); vec3.add(shown.t, shown.t, off.t); }
+                if (vel) { vec3.add(w, w, vel.w); vec3.add(v, v, vel.v); }
+            }
+            out.set(node, { r: shown.r, t: shown.t, w, v });
+        }
+        return out;
+    }
+
+    /** The root bone's local `local` with the stretch's travel and heading at `time` taken off, into `out`. */
+    private _motionAligned(out: mat4, local: mat4, range: number, time: number): mat4 {
+        const table = this._motion!.table;
+        const root = rootAt(table, range, time, this._motionRoot);
+        const A = this._motionAlign;
+        mat4.fromYRotation(A, -root[2]);
+        mat4.translate(A, A, [-root[0], 0, -root[1]]);
+        mat4.multiply(out, table.rootParent, local);
+        mat4.multiply(out, A, out);
+        return mat4.multiply(out, this._motionRootParentInv!, out);
+    }
+
+    /** A motion frame's bone as shown: on the character, and through the last switch. */
+    private _motionLocal(nodeIndex: number, local: mat4): mat4 {
+        const player = this._motion!;
+        let m = local;
+        if (nodeIndex === player.table.rootNode) m = this._motionAligned(arenaMat(), m, player.range, this._currentTime);
+        if (player.inertia.active) m = player.inertia.apply(nodeIndex, m, arenaMat());
+        return m;
+    }
+
+    /**
+     * The path the character means to take, in the model's units: from the Character that drives it (its locomotion
+     * run forward), else its body's measured motion carried on.
+     */
+    private _motionPath(table: MotionTable): PredictedPath | null {
+        const times = table.settings.trajectory.times;
+        const world = this._node?.worldTransform as mat4 | undefined;
+        const scale = world ? Math.cbrt(Math.abs(mat4.determinant(world))) || 1 : 1;
+        const toModel = (p: PredictedPath): PredictedPath => scale === 1 ? p : { positions: p.positions.map(x => x / scale), directions: p.directions };
+        for (let n: Node | null = this._node?.parent ?? null; n; n = n.parent) {
+            const predict = (n as unknown as { predictMotionPath?: (t: readonly number[]) => PredictedPath | null }).predictMotionPath;
+            if (typeof predict === 'function') {
+                const p = predict.call(n, times);
+                if (p) return toModel(p);
+                break;
+            }
+        }
+        const body = this._nearestBodiedNode() ?? this._node;
+        if (!body) return null;
+        const v = body.currentVelocity, f = body.worldForward;
+        return toModel(extrapolatePath([v[0], v[2]], body.turnRate, Math.atan2(f[0], f[2]) * 180 / Math.PI, times));
+    }
+
+    /** `drive: 'animation'`: move the character by the stretch's own travel between two of its times. */
+    private _driveMotion(before: number, after: number): void {
+        const player = this._motion!;
+        if (!this._node || after === before || this._characterFollowsBody()) return;
+        const a = rootAt(player.table, player.range, before, [0, 0, 0]);
+        const b = rootAt(player.table, player.range, after, [0, 0, 0]);
+        const dx = b[0] - a[0], dz = b[1] - a[1], c = Math.cos(a[2]), s = Math.sin(a[2]);
+        let turn = b[2] - a[2];
+        if (turn > Math.PI) turn -= 2 * Math.PI; else if (turn < -Math.PI) turn += 2 * Math.PI;
+        // The step in the character's frame, which the model node shows it in: into the world by the model node.
+        const step = vec3.fromValues(dx * c - dz * s, 0, dx * s + dz * c);
+        const world = this._node.worldTransform as mat4;
+        const scale = Math.cbrt(Math.abs(mat4.determinant(world))) || 1;
+        vec3.transformQuat(step, vec3.scale(step, step, scale), this._node.worldQuaternion);
+        const target = this._nearestBodiedNode() ?? this._node;
+        target.setWorldPosition(vec3.add(vec3.create(), target.worldPosition, step));
+        const spin = quat.setAxisAngle(quat.create(), [0, 1, 0], turn);
+        target.setWorldQuaternion(quat.normalize(quat.create(), quat.multiply(quat.create(), spin, target.worldQuaternion)));
     }
 
     // ---- Root motion -----------------------------------------------------------------------------
@@ -3395,8 +3655,10 @@ export class Animator {
     private _sourceLocal(nodeIndex: number): mat4 | null {
         const key = boneKey(nodeIndex);
         if (nodeIndex >= CURVE_NODE_BASE) return this._sourceCurve(key);
-        const current = this._currentLocal(key);
+        let current = this._currentLocal(key);
         if (!current) return null;
+        // A motion-matching state's frame, kept on the character and eased through its last switch.
+        if (this._motion) current = this._motionLocal(nodeIndex, current);
         const previous = this._isBlending ? this._previousLocal(key) : null;
         if (!previous) return current;
         // A zero blend duration is legal and means "instant"; dividing by it would give NaN.
@@ -3859,7 +4121,8 @@ export class Animator {
         const sm = this._stateMachine;
         const state = sm && this._currentStateName ? this._stateByName(sm, this._currentStateName) : null;
         // A Ragdoll or Get Up state holds it too: the body (the reactions) has it.
-        const hold = !!state?.holdMovement || !!state?.ragdoll || !!state?.getUp;
+        // So does a motion-matching state whose frames move the character.
+        const hold = !!state?.holdMovement || !!state?.ragdoll || !!state?.getUp || state?.motion?.drive === 'animation';
         let n: Node | null = this._node.parent;
         while (n && typeof (n as { animationHold?: unknown }).animationHold !== 'boolean') n = n.parent;
         if (n) (n as unknown as { animationHold: boolean }).animationHold = hold;
@@ -4691,6 +4954,9 @@ export class Animator {
         // Anything cached belongs to the old machine. This is also what makes a Studio field edit take.
         this._fieldBoneCache.clear();
         this._clearField();
+        this._motion = null;
+        this._motionState = null;
+        this._motionBones.clear();
         // Bands belong to the machine that authored them; an old latch would hold past a new release point.
         this._condLatch.clear();
         // Re-arm the dangling-binding reports: a re-apply is when someone has just fixed one.
@@ -4706,6 +4972,10 @@ export class Animator {
         this._setWhileClipsPending = !this._isOverlay && this._clipsPending();
         this._buildOverlays(sm);
         this.resetStateMachine();
+        // Every motion state's database is baked now, while the scene loads, not on the frame the state is first entered.
+        if (!this._isOverlay && this._skin && this._animatedModel && !this._setWhileClipsPending) {
+            for (const s of sm.states) if (s.motion?.database) motionTableFor(s.motion.database, this._animatedModel.animations, this._skin);
+        }
     }
 
     /**
@@ -4962,6 +5232,8 @@ export class Animator {
         if (!this._isOverlay) {
             this._reactionHold = false;
             this._noRootMotion = false;
+            // Out of a motion-matching state: what it shows (on the character, mid-switch) is what fades out.
+            if (this._motion && !state?.motion?.database) this._leaveMotion();
             const kind = reactionKindOf(state);
             if (kind) this._reactionEdge = kind;
             // The layers fade out over the transition into one, and back over the one out.
@@ -4969,6 +5241,9 @@ export class Animator {
             if (kind === 'ragdoll') { this._enterRagdollState(state!, blendOverride); return; }
             if (kind === 'getUp') { this._enterGetUpState(state!, blendOverride); return; }
         }
+
+        // A motion-matching state plays its database (base layer only); one it cannot play holds the bind pose below.
+        if (!this._isOverlay && state?.motion?.database && this._startMotion(state, blendOverride)) return;
 
         // A field state blends several clips instead of playing one; _startField arms the cross-fade itself.
         if (state?.field) {

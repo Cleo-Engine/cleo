@@ -511,7 +511,20 @@ export type {
     AnimatorReactionLink,
     GetUpClock,
     ReactionEffectsNow,
+    AnimationMotionState,
 } from "./animation/animator";
+// Motion matching: the database a motion state plays, its bake and search (Studio's database tab runs them too),
+// the path predictor, and the inertialization a switch eases by.
+export { MOTION_DATABASE_DEFAULTS, motionSettings, motionTags, entrySpans, motionDatabaseKey } from "./animation/motion/motionDatabase";
+export type { MotionDatabase, MotionDatabaseEntry, MotionFeatureBone, MotionTrajectory, MotionSettings } from "./animation/motion/motionDatabase";
+export { bakeMotionTable, frameAt, frameTime, rootAt, MIRROR_SUFFIX } from "./animation/motion/motionBake";
+export type { MotionTable, MotionRange, MotionGroup } from "./animation/motion/motionBake";
+export { searchMotion, searchMotionBrute, frameCost, frameCostByGroup, motionTagMask, setQueryTrajectory } from "./animation/motion/motionSearch";
+export { MotionPlayer, motionTableFor } from "./animation/motion/motionPlayer";
+export type { MotionPlayOptions, MotionSearchReport } from "./animation/motion/motionPlayer";
+export { predictLocomotionPath, extrapolatePath } from "./animation/motion/trajectory";
+export type { PredictedPath } from "./animation/motion/trajectory";
+export { Inertializer } from "./animation/motion/inertialize";
 export { Sprite, gridTileset, legacySheetTileset, remapLegacyFrame, isInlineTilesetId, INLINE_TILESET_PREFIX } from "./graphics/sprite";
 export type { SpriteOptions, SpriteSide, SpriteBlend } from "./graphics/sprite";
 export { DirectionalLight, PointLight, Spotlight, AreaLight, AREA_LIGHT_SHAPES, DEFAULT_AREA_LUMENS, DEFAULT_AREA_WIDTH,

@@ -17,6 +17,7 @@ import { readDriveWithoutController } from "./controlLegacy";
 import type { RigidBody } from "../../../physics/body";
 import type { ColliderNode, ColliderShape } from "./colliderNode";
 import { finiteOr, shortestAngle } from "../../math";
+import { predictLocomotionPath, type PredictedPath } from "../../../animation/motion/trajectory";
 
 /** Seconds a turn under way takes to ease off when a reaction holds the character (CharacterNode.reactionHold). */
 const HOLD_TURN_EASE = 0.06;
@@ -286,6 +287,20 @@ export class CharacterNode extends Node {
 
     /** Live locomotion state — coyote time left, whether a turn is in progress. For the inspector readout. */
     public get locomotionState(): Readonly<LocomotionState> { return this._locomotion; }
+
+    /**
+     * Where this character means to go, `times` seconds ahead: its locomotion step run forward on a copy of its
+     * state with its intent as it is now (slower while crouched), in its own frame: x to its left, z ahead, in world
+     * units, with the way it will face. What a motion-matching animator compares its database's paths against. An
+     * animation hold does not stop it: the path is where the character is asked to go, not where it is let go.
+     */
+    public predictMotionPath(times: readonly number[]): PredictedPath | null {
+        if (!this.body) return null;
+        const intent: Readonly<ControlIntent> = this.crouched
+            ? { ...this._intent, sprint: false, speedScale: this._intent.speedScale * Math.max(0, this.crouchSpeed) }
+            : this._intent;
+        return predictLocomotionPath(intent, this._sense(1 / 60), this.tuning, this._locomotion, times);
+    }
 
     // ----- the frame ------------------------------------------------------------------------------
 
