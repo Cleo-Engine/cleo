@@ -17,7 +17,8 @@ project becomes a sprite effect under `/Creator/FX/<name>`, set up from what the
 - the effect stands at the size it was simulated at, its foot where the region's floor was.
 
 A new bake replaces the atlas and keeps whatever you changed in Studio. **+ Add ▸ Sprite Effect** in the Assets panel
-makes an empty one.
+makes an empty one: give it an atlas under **Atlas**, and maps under **Lighting** and **Stain**, from any texture in the
+project or an image you upload.
 
 ## The sprite effect tab
 
@@ -32,6 +33,16 @@ see a multi-view bake turn. Its settings are in Properties; every change is an u
 | **Name** | What it is called everywhere it is picked. |
 | **Restart / Play / Pause** | The preview's playback. |
 | **New particle system from it** | A particle system that emits this flipbook as many puffs: a fire of many flames, a cloud of many plumes. |
+
+### Atlas
+
+| Setting | Meaning |
+|---|---|
+| **Flipbook** | The atlas of frames, left to right then top to bottom: drop a texture on it, pick one, or upload an image. |
+| **Columns** | Frames across the atlas. |
+| **Rows** | Frames down the atlas. |
+| **Frames** | Frames the flipbook plays (per view, for an effect from every angle), at most the atlas's cells. |
+| **Views** | **Single view**: one picture of the effect. **Every angle** (4 × 4, 6 × 6, 8 × 8): the atlas holds that many views from the horizon to straight above, view after view, as the FX Creator bakes them; the effect is drawn on one card facing the camera, the nearest views blended. |
 
 ### Playback
 
@@ -55,7 +66,12 @@ see a multi-view bake turn. Its settings are in Properties; every change is an u
 
 | Setting | Meaning |
 |---|---|
-| **Lighting** | **Unlit**: the colours as baked, glowing. **Lit**: flat, lit by the scene. **Six-way lightmaps**: relit from the light's direction, from the bake's six lightmaps. **Surface maps**: shaded as a surface, with its normal and ORM maps. |
+| **Lighting** | **Unlit**: the colours as baked, glowing. **Lit**: flat, lit by the scene. **Six-way lightmaps**: relit from the light's direction, from the bake's six lightmaps. **Surface maps**: shaded as a surface, with its normal and ORM maps. Without its maps, either draws lit flat. |
+| **Six-way +** | Six-way: the lightmap lit from the effect's right, top and back (RGB), its coverage in alpha, cut like the atlas. |
+| **Six-way −** | Six-way: the lightmap lit from its left, bottom and front (RGB), its emission (a fire inside the smoke) in alpha. |
+| **Albedo** | Surface maps: the unlit base colour, coverage in alpha, drawn in place of the flipbook. |
+| **Normal** | Surface maps: a tangent-space normal map (OpenGL: green up), cut like the atlas. |
+| **ORM** | Surface maps: occlusion, roughness and metallic in R, G and B. |
 | **Colour** | Six-way: the smoke's own colour. Otherwise a tint. |
 | **Opacity** | How much of what is behind it hides. |
 | **Brightness** | Luminance multiplier on the colour. |
@@ -69,13 +85,26 @@ see a multi-view bake turn. Its settings are in Properties; every change is an u
 ### Stain
 
 A liquid's bake leaves a stain where it lands: a decal flipbook laid on the ground under the effect, at the place the
-bake found, spreading as the spray falls. It is laid in the game; the edit view shows the spray only.
+bake found, spreading as the spray falls. It is laid in the game; the edit view shows the spray only. An effect without
+one gets one by picking its **Stain colour**.
 
 | Setting | Meaning |
 |---|---|
 | **Spray** | Draw the flipbook in the air. Off leaves the stain alone. |
 | **Lay stain** | Lay the stain at all. |
 | **Stays for** | Seconds the stain stays once it has spread, before it fades. 0 keeps it for good. |
+| **Stain colour** | The stain's colour atlas, coverage in alpha. |
+| **Stain normal** | Its relief: a tangent-space normal map cut like its atlas. |
+| **Stain ORM** | Occlusion, roughness and metallic, cut like its atlas: wet and glossy, or soaked in. |
+| **Stain columns** | Frames across the stain's atlas. |
+| **Stain rows** | Frames down the stain's atlas. |
+| **Stain frames** | Frames it spreads through, played once and held on the last. |
+| **Stain rate** | Its frames a second. |
+| **Stain width** | Metres it covers across (X). |
+| **Stain depth** | Metres it covers along Z. |
+| **Stain offset X** | Where its middle lies from the effect's foot, metres along X. |
+| **Stain offset Z** | The same along Z. |
+| **Remove stain** | The effect lays no stain. |
 
 ## In a scene
 
