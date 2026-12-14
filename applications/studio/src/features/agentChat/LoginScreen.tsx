@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Button } from '@cleo/app-kit/ui/Button'
 import { cn } from '@cleo/app-kit/ui/cn'
 import { TextInput } from '@cleo/app-kit/ui/inputs'
@@ -11,10 +11,34 @@ import type { TerminalActions, TerminalState } from './terminalStore'
 // and finishes the sign-in itself; the agent starts once it is signed in. Studio never sees a password or a token:
 // only the sign-in page's address, to offer it again, and a code from that page when the login asks for one.
 
+/** How often the screen asks whether the agent was signed in elsewhere (another editor, a terminal) meanwhile. */
+const WATCH_MS = 5000
+
+/**
+ * While the screen waits on the user (not on a sign-in it started), ask the agent quietly every few seconds, and at
+ * once when Studio comes back to the front, whether it is signed in now: a sign-in made elsewhere ends the screen
+ * and starts the agent without a click. Not while Studio is hidden.
+ */
+function useSignInWatch(actions: TerminalActions, active: boolean) {
+  useEffect(() => {
+    if (!active) return
+    const ask = () => { if (document.visibilityState === 'visible') actions.checkAuth({ quiet: true }) }
+    const timer = window.setInterval(ask, WATCH_MS)
+    window.addEventListener('focus', ask)
+    document.addEventListener('visibilitychange', ask)
+    return () => {
+      window.clearInterval(timer)
+      window.removeEventListener('focus', ask)
+      document.removeEventListener('visibilitychange', ask)
+    }
+  }, [actions, active])
+}
+
 export default function LoginScreen({ provider, term, actions }: { provider: AgentProviderId; term: TerminalState; actions: TerminalActions }) {
   const agent = AGENT_PROVIDERS[provider]
   const login = term.login ?? null
   const checking = term.auth?.state === 'checking'
+  useSignInWatch(actions, !login?.running)
   return (
     <div className='absolute inset-0 overflow-y-auto bg-surface/95'>
       <div className='min-h-full flex items-center justify-center p-6'>

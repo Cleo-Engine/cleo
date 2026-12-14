@@ -153,8 +153,11 @@ export interface TerminalActions {
   /** Type the code the sign-in page showed into the login that asks for it. */
   loginCode(code: string): void
   cancelLogin(): void
-  /** Ask the agent again whether it is signed in (signed in elsewhere, in a terminal). */
-  checkAuth(): void
+  /**
+   * Ask the agent again whether it is signed in (signed in elsewhere, in a terminal). `quiet`: the sign-in screen's
+   * own polling, which never shows a check under way and answers only when something changed.
+   */
+  checkAuth(opts?: { quiet?: boolean }): void
 }
 
 export interface AgentTerminal {
@@ -341,7 +344,7 @@ function createTerminal(provider: AgentProviderId): AgentTerminal {
     login(method) { if (hostSignsIn()) send('login', { method }) },
     loginCode(code) { if (hostSignsIn()) send('login-code', { code }) },
     cancelLogin() { if (hostSignsIn()) send('login-cancel') },
-    checkAuth() { if (hostSignsIn()) send('auth') },
+    checkAuth(opts = {}) { if (hostSignsIn()) send('auth', opts.quiet ? { quiet: true } : {}) },
   }
 
   agentBridge.subscribe(() => {

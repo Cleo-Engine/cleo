@@ -160,8 +160,9 @@ describe('signing an agent in', () => {
     actions.loginCode('abc')
     actions.cancelLogin()
     actions.checkAuth()
+    actions.checkAuth({ quiet: true })
     expect(sent).toEqual([['login', { provider: 'codex', method: 'chatgpt' }], ['login-code', { provider: 'codex', code: 'abc' }],
-      ['login-cancel', { provider: 'codex' }], ['auth', { provider: 'codex' }]])
+      ['login-cancel', { provider: 'codex' }], ['auth', { provider: 'codex' }], ['auth', { provider: 'codex', quiet: true }]])
     vi.restoreAllMocks()
     const none = linked(9005, ['terminal', 'sessions', 'agents'])
     actions.login('chatgpt')

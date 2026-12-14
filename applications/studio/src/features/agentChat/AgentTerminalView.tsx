@@ -299,9 +299,10 @@ export default function AgentTerminalView({ provider }: { provider: AgentProvide
   return (
     <div className='flex-1 min-h-0 flex flex-col'>
       {/* The terminal draws here: the padding keeps its text off the window's edges, and the frame lights up
-          while it has the keys. */}
+          while it has the keys. `isolate` keeps the terminal's own layers (its link layer, its scrollbar: raised
+          with z-index) inside it, under the notices and the sign-in screen drawn over it, which take the clicks. */}
       <div className='relative flex-1 min-h-0 bg-surface ring-inset focus-within:ring-1 focus-within:ring-primary/40'>
-        <div ref={ref} className='absolute inset-0 pl-2.5 pr-1 pt-2 pb-1 text-fg' onMouseDown={() => views.get(provider)?.term.focus()} />
+        <div ref={ref} className='absolute inset-0 isolate pl-2.5 pr-1 pt-2 pb-1 text-fg' onMouseDown={() => views.get(provider)?.term.focus()} />
         {notice}
       </div>
       {stopped && (

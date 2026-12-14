@@ -20,7 +20,8 @@
 //   editor -> host   {type:'term', provider, op:'start', cols, rows, resume?, auto?}   start the agent (see start())
 //   editor -> host   {type:'term', provider, op:'input', data} | {op:'resize', cols, rows} | {op:'stop'}
 //   editor -> host   {type:'term', provider, op:'sessions', reqId}         the saved conversations, for the picker
-//   editor -> host   {type:'term', provider, op:'auth'}                    check again whether the agent is signed in
+//   editor -> host   {type:'term', provider, op:'auth', quiet?}            check again whether the agent is signed in
+//                                                                         (quiet: the sign-in screen's own polling)
 //   editor -> host   {type:'term', provider, op:'login', method} | {op:'login-code', code} | {op:'login-cancel'}
 //                                                                         sign it in through its own login (agentLogin.mjs)
 //   host -> editor   {type:'term-event', event: {provider, kind:'snapshot', data, state} | {provider, kind:'output', data}
@@ -32,8 +33,9 @@
 // opening a blank one.
 //
 // Whether each agent is signed in is its own status command's answer (`auth` in the state), asked when the program
-// is found, after a session or a sign-in ends, and when Studio asks. Signed out, Studio shows its sign-in screen
-// instead of starting the agent; the screen's buttons run the agent's own login command (`login`).
+// is found, after a session or a sign-in ends, and when Studio asks: its sign-in screen asks every few seconds,
+// so a sign-in made elsewhere ends it. Signed out, Studio shows that screen instead of starting the agent; its
+// buttons run the agent's own login command (`login`).
 
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -237,6 +239,8 @@ export class AgentTerminal {
         this.auth = { state: 'checking' };
         /** Bumped per status check: only the last one's answer counts. */
         this.authCheck = 0;
+        /** A status check runs: a quiet one waits for the next turn instead of starting a second. */
+        this.authRunning = false;
         /** @type {LoginState | null} */
         this.loginState = null;
         /** @type {LoginRun | null} the login command running for Studio's sign-in screen */
@@ -377,23 +381,37 @@ export class AgentTerminal {
      * Ask the program whether it is signed in, with its own status command. Signed in, it stays so while it is
      * asked again (nothing flickers, nothing waits); otherwise the state says it is checking. A failed or slow
      * check says `unknown`, which never stops a start.
+     *
+     * `quiet`: the sign-in screen asking every few seconds, so a sign-in made elsewhere (another editor, a
+     * terminal) is seen without a click. It never says `checking`, never runs beside another check, and an
+     * answer that changes nothing is neither sent nor logged.
+     * @param {{ quiet?: boolean }} [opts]
      */
-    checkAuth() {
+    checkAuth(opts = {}) {
         if (this.disposed || !this.modules) return;
+        const quiet = !!opts.quiet;
+        if (quiet && (this.authRunning || this.loginRun)) return;
         const args = this.authCommand();
         const program = this.programPath;
         if (!args || !program) { this.auth = UNKNOWN_AUTH; this.sendState(); return; }
         const check = ++this.authCheck;
-        if (this.auth.state !== 'signed-in') { this.auth = { state: 'checking' }; this.sendState(); }
+        if (!quiet && this.auth.state !== 'signed-in') { this.auth = { state: 'checking' }; this.sendState(); }
+        this.authRunning = true;
         const { file, args: argv } = cliCommand(program, args);
         execFile(file, typeof argv === 'string' ? [argv] : argv,
             { windowsHide: true, timeout: AUTH_TIMEOUT_MS, cwd: this.cwd, env: this.spawnEnv(), windowsVerbatimArguments: typeof argv === 'string' },
             (err, stdout, stderr) => {
-                if (check !== this.authCheck || this.programPath !== program || this.disposed) return;
+                if (check !== this.authCheck) return;
+                this.authRunning = false;
+                if (this.programPath !== program || this.disposed) return;
                 const e = /** @type {any} */ (err);
                 const code = !e ? 0 : typeof e.code === 'number' ? e.code : null;
-                this.auth = e?.killed ? UNKNOWN_AUTH : this.parseAuth(String(stdout ?? ''), String(stderr ?? ''), code);
-                this.log(`${this.label} sign-in: ${this.auth.state}${this.auth.method ? ` (${this.auth.method})` : ''}`);
+                const auth = e?.killed ? UNKNOWN_AUTH : this.parseAuth(String(stdout ?? ''), String(stderr ?? ''), code);
+                const same = auth.state === this.auth.state && (auth.method ?? null) === (this.auth.method ?? null)
+                    && (auth.account ?? null) === (this.auth.account ?? null);
+                this.auth = auth;
+                if (quiet && same) return;
+                this.log(`${this.label} sign-in: ${auth.state}${auth.method ? ` (${auth.method})` : ''}`);
                 this.sendState();
             });
     }
@@ -463,6 +481,8 @@ export class AgentTerminal {
             case 'stop': this.stop('stopped from Studio'); return;
             case 'sessions': await this.sendSessions(msg.reqId); return;
             case 'auth':
+                // The sign-in screen watching for a sign-in made elsewhere: what it shows stays as it is.
+                if (msg.quiet) { if (this.programPath) this.checkAuth({ quiet: true }); return; }
                 // Check again (the sign-in screen's button): a sign-in that failed is put away first.
                 if (this.loginState && !this.loginState.running) this.loginState = null;
                 if (!this.programPath) this.locate(); else this.checkAuth();

@@ -213,6 +213,52 @@ test('a failed sign-in says why, Check again puts it away, and an unknown method
     mgr.dispose();
 });
 
+test("the sign-in screen's quiet checks see a sign-in made elsewhere, and change nothing on screen until then", async () => {
+    const dir = tmp();
+    const statusFile = path.join(dir, 'status.json');
+    const write = (/** @type {object} */ s) => fs.writeFileSync(statusFile, JSON.stringify(s));
+    write({ loggedIn: false, apiProvider: 'firstParty' });
+    const bridge = new FakeBridge();
+    const pty = fakePty();
+    class Fake extends TerminalManager {
+        authCommand() { return ['-e', `process.stdout.write(require('fs').readFileSync(${JSON.stringify(statusFile)}, 'utf8'))`]; }
+    }
+    const mgr = new Fake({
+        bridge, dataDir: dir, discoveryFile: path.join(dir, 'agent-bridge.json'), env: { PATH: process.env.PATH ?? '' }, cwd: dir,
+        modules: { pty: pty.module, ...XTERM }, claudePath: process.execPath, claudeDir: path.join(dir, 'claude'),
+    });
+    await mgr.init();
+    await until(() => mgr.auth.state === 'signed-out' && !mgr.authRunning);
+
+    // Still signed out: one check for two asks, and nothing sent.
+    const states = bridge.events('state').length;
+    const checks = mgr.authCheck;
+    bridge.op('auth', { quiet: true });
+    bridge.op('auth', { quiet: true });
+    assert.equal(mgr.authCheck, checks + 1, 'never two checks at once');
+    await until(() => !mgr.authRunning);
+    assert.equal(bridge.events('state').length, states, 'an answer that changes nothing is not sent');
+
+    // A failed sign-in stays on screen through them.
+    bridge.op('login', { method: 'claudeai' });
+    const p = await until(() => pty.spawned[0]);
+    p.emit('OAuth error: access denied\r\n');
+    p.exit(1);
+    await until(() => mgr.state().login?.error && !mgr.authRunning);
+    bridge.op('auth', { quiet: true });
+    await until(() => !mgr.authRunning);
+    assert.equal(mgr.state().login?.error, 'OAuth error: access denied');
+
+    // Signed in elsewhere: the next one says so, without a `checking` on the way.
+    const from = bridge.events('state').length;
+    write({ loggedIn: true, authMethod: 'claude.ai', apiProvider: 'firstParty', email: 'a@b.c' });
+    bridge.op('auth', { quiet: true });
+    const st = await until(() => bridge.events('state').slice(from).find(s => s.auth?.state === 'signed-in'));
+    assert.deepEqual(st.auth, { state: 'signed-in', method: 'Claude subscription', account: 'a@b.c' });
+    assert.ok(!bridge.events('state').slice(from).some(s => s.auth?.state === 'checking'), 'never shown as checking');
+    mgr.dispose();
+});
+
 test('Cancel ends the sign-in; a running session is never signed in over; another agent\'s frames are not its own', async () => {
     const { bridge, mgr, pty } = claude();
     await mgr.init();
