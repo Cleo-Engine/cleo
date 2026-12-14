@@ -5,6 +5,7 @@ import { getAnimationTarget } from '../animation/skeleton'
 import { applyPreviewClips } from './clipPreview'
 import { rememberPreviewHome, returnPreviewHome } from './previewHome'
 import { takeClipPlay } from './clipSelection'
+import { noteClipPlayhead } from './clipPlayhead'
 import ClipEventsTrack, { TRACK_GUTTER, TRACK_TAIL } from '../animation/ClipEventsTrack'
 import ClipFootLocksTrack from '../animation/ClipFootLocksTrack'
 import ClipFaceTrack from '../animation/ClipFaceTrack'
@@ -56,7 +57,7 @@ export default function ClipTimeline() {
   const target = getAnimationTarget(editorScene, skeletonTargetId)
 
   useEffect(() => { playingRef.current = playing }, [playing])
-  useEffect(() => { timeRef.current = time }, [time])
+  useEffect(() => { timeRef.current = time; noteClipPlayhead(time) }, [time])
   useEffect(() => { assetIdRef.current = asset?.id ?? null }, [asset?.id])
 
   /**

@@ -4,6 +4,9 @@
 
 // Formats the engine can actually load into a Model (GLTF via GLTFLoader, the rest via Assimp).
 export const MODEL_EXTS = ['.gltf', '.glb', '.obj', '.fbx']
+// Motion files: a skeleton and its animation in one self-contained file, with no mesh. Each is a bundle of its own
+// that claims nothing else, and it goes to the animation import, never the model import.
+export const MOTION_EXTS = ['.bvh']
 // Aux files that belong to a specific model (not shared across sibling models in the same folder).
 const COMPANION_EXTS = ['.mtl', '.bin']
 
@@ -20,6 +23,11 @@ function stemOf(name: string): string { const b = baseName(name); const i = b.la
 
 export function isModelFile(file: File): boolean {
   return MODEL_EXTS.includes(extOf(file.name))
+}
+
+/** A motion file (`.bvh`): its own bundle, for the animation import. */
+export function isMotionFile(file: File): boolean {
+  return MOTION_EXTS.includes(extOf(file.name))
 }
 
 /**
@@ -42,9 +50,13 @@ export function groupImportFiles(files: File[]): ImportBundle[] {
     return { file: f, dir: dirOf(path), ext: extOf(path), stem: stemOf(path) }
   })
 
+  // A motion file is complete on its own: one bundle each, claiming no textures or buffers.
+  const motions: ImportBundle[] = infos
+    .filter(i => MOTION_EXTS.includes(i.ext))
+    .map(i => ({ name: i.stem, files: [i.file] }))
   const models = infos.filter(i => MODEL_EXTS.includes(i.ext))
-  const aux = infos.filter(i => !MODEL_EXTS.includes(i.ext))
-  if (models.length === 0) return []
+  const aux = infos.filter(i => !MODEL_EXTS.includes(i.ext) && !MOTION_EXTS.includes(i.ext))
+  if (models.length === 0) return motions
 
   // How many model files sit directly in a given directory (drives companion-file disambiguation).
   const modelsPerDir = new Map<string, number>()
@@ -52,7 +64,7 @@ export function groupImportFiles(files: File[]): ImportBundle[] {
 
   const soleModel = models.length === 1
 
-  return models.map(m => {
+  const bundles = models.map(m => {
     // Only a model at least two levels deep has a parent worth looking sideways from: at depth 1 the
     // parent is the selection root, and `rock/rock.fbx` would swallow `tree/`'s textures. Over-claiming
     // is not free — an image a bundle claims but no material uses is never registered at all.
@@ -69,6 +81,7 @@ export function groupImportFiles(files: File[]): ImportBundle[] {
     }
     return { name: m.stem, files: bundleFiles }
   })
+  return [...bundles, ...motions]
 }
 
 /**

@@ -22,7 +22,7 @@ import { describeChange, logDirtyMark, logDirtyClear, logDirtySkip } from "../ut
 import { isEditorOwnedChange } from "../utils/editorOwned";
 import { ensureTranslatorFor, prepareSceneShaders, engineShaderProgress, ensureScenePrograms, sceneProgramSource, type CountedShaders, type SpawnableSource, type EffectSource } from "../utils/sceneShaders";
 import { setUITheme, setUIStrings, setUIHostLocale, resetScriptModules, addScriptModuleSources, nextFrame, ForceFieldNode, setMovieRender, engineEventBus, parseRuntimeScene, setSaveStore, resetSaveSession, beginSaveSessionFrom, particleCopiesOf, precompileTemplateScripts, effectsNamedIn } from "cleo";
-import type { SaveDocument, AnimationStateMachine, PreparedScene } from "cleo";
+import type { SaveDocument, AnimationStateMachine, PreparedScene, ExtractClipOptions } from "cleo";
 import { SharedGeometry, adoptResidentMeshes, uploadSceneMeshes, parseRuntimeSceneSliced } from "cleo";
 import { keyPlayGeometry } from "../utils/playGeometryKeys";
 import { playSaveStore, type PlaySavesConfig } from "./saves/playSaves";
@@ -69,6 +69,7 @@ import { buildScriptGraphCtx, deriveBaseType, resolveScriptVariables, dependents
 import { pushExternalSource } from "./scriptWorkspace/externalSourceStore";
 import { AnimationAsset, buildAnimationAsset, storeSkin, findEquivalentAnimation, withAnimationRef, withoutAnimationRef, extractEmbeddedClips } from "../utils/animationAssets";
 import type { StoredClip, StoredSkin } from "../utils/animationAssets";
+import { cutStoredClip, freeClipName } from "../utils/clipExtract";
 import { modelAssetSkin, applyModelAnimations, modelAnimationIds, invalidateAnimationCache, resolveAnimationAsset, registerRigResolver, registerPoseAssetResolver } from "../utils/animationResolve";
 import { AnimationFieldAsset, firstSkinnedModelNode, modelAssetIsSkinned, reembedFields, machineUsesField } from "../utils/animationFields";
 import { TilesetAsset, reembedTilesets, detachTileset, normalizeTilesetAsset } from "../utils/tilesets";
@@ -108,7 +109,7 @@ import { baseOf, joinPath } from "../utils/vfs";
 import { folderSegment } from "./assetSources/ingestFolders";
 import { copyBaseName } from "./assets/duplicatePlan";
 import type { TextureAsset } from "../utils/textureAssets";
-import { groupImportFiles } from "../utils/importGrouping";
+import { groupImportFiles, isMotionFile } from "../utils/importGrouping";
 import {
   normalizeRootScale, meshBoundsRadius, awaitSubtreeTexturesReady, captureMaterialSphere,
   renderModelAssetThumbnail,
@@ -790,6 +791,11 @@ const EngineContext = createContext<{
   /** Link a shared `.anim` to a RIG — every model on that rig plays it. */
   linkAnimationToRig: (rigId: string, animationId: string) => void;
   unlinkAnimationFromRig: (rigId: string, animationId: string) => void;
+  /**
+   * Cut a range of one of an `.anim`'s clips into a new `.anim` beside it, on the same source skeleton and linked to
+   * every skeleton that links the original (Clip Player ▸ Extract clip). Returns the new asset's id, or null.
+   */
+  extractAnimationClip: (animationId: string, clipName: string, opts: ExtractClipOptions) => string | null;
   /** Point a model at a different rig, re-resolving every clip it plays. `undefined` unlinks. */
   setModelRig: (modelId: string, rigId: string | undefined) => void;
   /** Give the rig's controller to a just-placed character that has no state machine. See adoptRigController. */
@@ -1184,6 +1190,7 @@ const EngineContext = createContext<{
     ensureRigForModel: () => null,
     linkAnimationToRig: () => {},
     unlinkAnimationFromRig: () => {},
+    extractAnimationClip: () => null,
     setModelRig: () => {},
     adoptRigController: () => 0,
     editSharedClip: () => {},
@@ -4204,6 +4211,31 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     Logger.info(`Linked "${anim.name}" to rig "${rig.name}"`, 'Studio');
   };
 
+  const extractAnimationClip = (animationId: string, clipName: string, opts: ExtractClipOptions): string | null => {
+    const source = animationsRef.current.find(a => a.id === animationId);
+    const clip = source?.clips.find(c => c.name === clipName);
+    if (!source || !clip) { Logger.warn(`Cannot extract: no clip "${clipName}" in that animation`, 'Studio'); return null; }
+    // Clips are addressed by name on a skeleton, so the cut's must be free on every skeleton that will play it.
+    const rigs = rigsRef.current.filter(r => r.animationIds?.includes(source.id));
+    const linked = new Set(rigs.flatMap(r => r.animationIds ?? []));
+    const taken = animationsRef.current.filter(a => linked.has(a.id) || a.id === source.id).flatMap(a => a.clips.map(c => c.name));
+    const name = freeClipName(opts.name, taken);
+    const cut = cutStoredClip(source, clip, { ...opts, name });
+    if (!cut) { Logger.warn(`Cannot extract from "${source.name}": it has no skeleton to cut on`, 'Studio'); return null; }
+    const asset: AnimationAsset = {
+      ...buildAnimationAsset(name, [cut], source.rigId ? null : source.sourceSkin),
+      ...(source.rigId ? { rigId: source.rigId } : {}),
+    };
+    // Mirrored eagerly: linkAnimationToRig looks the asset up in the ref, which is a render mirror.
+    animationsRef.current = [...animationsRef.current, asset];
+    const folder = folderOfAsset('animation', source.id);
+    if (folder) placeAssetsIn(folder, 'animation', [asset.id]);
+    addAnimation(asset);
+    for (const rig of rigs) linkAnimationToRig(rig.id, asset.id);
+    Logger.info(`Extracted "${name}" (${(opts.end - opts.start).toFixed(2)} s) from "${clipName}"`, 'Studio');
+    return asset.id;
+  };
+
   /** Drop a `.anim` link. Its clips disappear from every placement — applyModelAnimations removes them. */
   const unlinkAnimationFromRig = (rigId: string, animationId: string) => {
     const rig = rigsRef.current.find(r => r.id === rigId);
@@ -4255,7 +4287,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
   const importAnimationFiles = async (files: File[], opts?: { modelId?: string }) => {
     const bundles = groupImportFiles(files);
     if (bundles.length === 0) {
-      Logger.warn('No animation files (.gltf/.glb/.fbx) found in the selection', 'Studio');
+      Logger.warn('No animation files (.gltf/.glb/.fbx/.bvh) found in the selection', 'Studio');
       return;
     }
 
@@ -4325,7 +4357,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
 
       for (let i = 0; i < bundles.length; i++) {
         const bundle = bundles[i];
-        const fileName = bundle.files.find(f => /\.(gltf|glb|fbx)$/i.test(f.name))?.name ?? bundle.files[0]?.name ?? bundle.name;
+        const fileName = bundle.files.find(f => /\.(gltf|glb|fbx|bvh)$/i.test(f.name))?.name ?? bundle.files[0]?.name ?? bundle.name;
 
         // Checked between files: a parse is one long JS task and cannot be interrupted mid-flight, so
         // "Cancel" honestly means "stop after the current file".
@@ -6462,7 +6494,13 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     const engine = instanceRef.current;
     if (!engine) { Logger.error('Engine not ready for import', 'Studio'); return result; }
     let bundles = groupImportFiles(files);
-    if (bundles.length === 0) { Logger.warn('No model files (.gltf/.glb/.obj/.fbx) found in the selection', 'Studio'); return result; }
+    // A motion file has no mesh: it goes to the animation import, after the models in the same selection.
+    const motionFiles = bundles.filter(b => b.files.some(isMotionFile)).flatMap(b => b.files);
+    bundles = bundles.filter(b => !b.files.some(isMotionFile));
+    if (bundles.length === 0) {
+      if (motionFiles.length) { void importAnimationFiles(motionFiles); return result; }
+      Logger.warn('No model files (.gltf/.glb/.obj/.fbx) found in the selection', 'Studio'); return result;
+    }
     // A source's name for its one model ("Wooden Stool 02"), in place of the file's ("wooden_stool_02_1k").
     if (options?.name && bundles.length === 1) bundles = [{ ...bundles[0], name: options.name }];
     const provenance = options?.provenance;
@@ -6829,7 +6867,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
 
     task.finish();
     // An animation-only file dropped or imported as a model: its clips are matched to a skeleton, and reviewed.
-    if (animationOnly.length) void importAnimationFiles(animationOnly);
+    if (animationOnly.length || motionFiles.length) void importAnimationFiles([...animationOnly, ...motionFiles]);
     return result;
   };
 
@@ -9511,7 +9549,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     setPreviewShape, previewElevationLegend,
     enterStateMachineEditor, commitAnimationStateMachine, registerAnimationApply, registerTilesetApply,
     importAnimationFiles, importSkeletonNames, commitIkRig, currentIkRig, renameAnimationClip, removeAnimationClip, resolveAnimationImport, resolveRigPick,
-    enterModelEditor, adoptModelAsset, resolveModelAssetId, linkAnimationToRig, unlinkAnimationFromRig, ensureRigForModel, editSharedClip, setModelRig,
+    enterModelEditor, adoptModelAsset, resolveModelAssetId, linkAnimationToRig, unlinkAnimationFromRig, extractAnimationClip, ensureRigForModel, editSharedClip, setModelRig,
     setActiveModelName, saveModelParts, deleteModelParts, addModelLodFromAsset, generateModelLods, removeModelLod,
     setModelLodDistance, setModelCullDistance, setActiveModelLevel, importModelFiles, resolveModelImport,
     enterScriptEditor, setScriptTabSource, getScriptTabSource, saveScriptSource, syncScriptPaths, createScriptModule,
@@ -9875,6 +9913,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
       adoptModelAsset,
       resolveModelAssetId,
       linkAnimationToRig,
+      extractAnimationClip,
       ensureRigForModel,
       unlinkAnimationFromRig,
       editSharedClip,

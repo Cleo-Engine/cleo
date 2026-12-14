@@ -24,7 +24,7 @@ import { promptDialog } from '@cleo/app-kit/feedback/dialogStore'
 // - Blend Space: drag it onto the plot for a sample.
 // Double-click opens a clip in the Clips part from anywhere; right-click for the rest (unlink, rename, delete).
 
-export const ANIMATION_IMPORT_ACCEPT = '.gltf,.glb,.fbx,.bin'
+export const ANIMATION_IMPORT_ACCEPT = '.gltf,.glb,.fbx,.bin,.bvh'
 
 /** A clip's length in seconds: the last key of its longest curve. */
 export function storedClipLength(clip: Pick<StoredClip, 'samplers'> & Pick<Partial<StoredClip>, 'curves'>): number {

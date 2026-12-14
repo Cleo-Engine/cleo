@@ -436,16 +436,21 @@ export type { SkeletonTopology } from "./animation/skeletonTopology";
 export { solveTwoBone, applyTwoBone, ikTuning, validateIkRig, IK_DEFAULTS, DEFAULT_MAX_REACH } from "./animation/ik";
 export type { IkRig, IkFootChain, IkRigTuning, IkRigProblem, IkRigValidation, TwoBoneSolve, TwoBoneResult } from "./animation/ik";
 export type { AnimationCompatibility, HierarchyMismatch, BoneMapping, BoneMappingEntry, BoneMatchKind, RetargetPlan } from "./animation/animationRetarget";
-export { normalizeBoneName, humanoidSlotOf } from "./animation/boneNames";
+export { normalizeBoneName, humanoidSlotOf, humanoidSlotsOfSkeleton } from "./animation/boneNames";
 export { mirrorBoneName } from "./animation/boneNames";
+export { parseBvh, looksLikeBvh, BvhParseError } from "./animation/bvh";
+export type { BvhParseResult } from "./animation/bvh";
 // Non-destructive clip edits. Exported in full because three separate consumers need them: Studio's
 // resolve, the published player's resolve, and the clip editor's Bake command — and the individual ops
 // are what the unit tests pin.
 export {
     applyClipEdits, mirrorClip, bakeInPlace, applyPoseOffset, trimClip, timeScaleClip,
     mirrorPairs, mirrorAxisOf, rootMotionNodeOf, rootParentRotation, clipDuration, resetClipEditWarnings,
+    resampleClip, extractClip,
 } from "./animation/clipEdit";
-export type { ClipEdit, ClipEditContext, PoseBone, MirrorAxis } from "./animation/clipEdit";
+export type { ClipEdit, ClipEditContext, PoseBone, MirrorAxis, InPlaceMode, ExtractClipOptions } from "./animation/clipEdit";
+export { findLoop } from "./animation/loopFinder";
+export type { LoopFit, LoopSearchOptions } from "./animation/loopFinder";
 export { swingReleaseWeight, stepFootLock, footLockWeight, FOOT_LOCK_MAX_TWIST, FOOT_LOCK_CURVES } from "./animation/ik";
 export { footLockKey, footLockAt, normalizeFootLockSpans, shrinkFootLockSpans, detectFootLockWindows, humanoidFeet } from "./animation/footLockWindows";
 export type { FootLockWindows, FootLockDetectOptions } from "./animation/footLockWindows";

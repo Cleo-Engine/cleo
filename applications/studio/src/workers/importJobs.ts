@@ -9,6 +9,7 @@
 
 import { parseAssimpFiles, parseResultTransferables, convertToGltf2FromFiles, readAssimpMaterials } from 'cleo/graphics/utils/assimpLoader'
 import { GLTFLoader } from 'cleo/graphics/utils/gltfLoader'
+import { parseBvh } from 'cleo/animation/bvh'
 import type { AssimpParseResult, AssimpTextureSlots } from 'cleo/graphics/utils/assimpLoader'
 import type { GltfParseResult } from 'cleo/graphics/utils/gltfLoader'
 import type { Animation, Skin } from 'cleo/animation/animatedModel'
@@ -218,6 +219,14 @@ export async function runImportJob(job: ImportJob, onProgress: ProgressSink = ()
       return { result: { kind: 'parseGltf', parsed, recovered }, transfer: GLTFLoader.parseResultTransferables(parsed) }
     }
     case 'parseAnimations': {
+      // A motion-capture file is its own reader: a skeleton and one take, no conversion.
+      const motion = job.files.find(f => /\.bvh$/i.test(f.name))
+      if (motion) {
+        onProgress(0.1, 'Reading motion capture')
+        const parsed = parseBvh(await motion.text(), motion.name.replace(/\.[^.]+$/, ''))
+        onProgress(0.95, 'Parsed')
+        return { result: { kind: 'parseAnimations', parsed }, transfer: [] }
+      }
       // Mirrors Loader.loadAnimationsFromFile rather than calling it: importing `Loader` would drag in
       // the GL assembly half, which cannot exist in a worker.
       onProgress(0.05, 'Converting model')

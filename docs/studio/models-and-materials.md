@@ -131,7 +131,7 @@ why a model with both opaque and transparent parts cannot fully merge.
 Clips are shared assets (`.anim`), stored in their **source rig's space** and retargeted when used.
 One walk cycle can therefore drive several different characters.
 
-**+ Add ▸ Animation**, pick a `.fbx`/`.glb`/`.gltf`, then:
+**+ Add ▸ Animation**, pick a `.fbx`/`.glb`/`.gltf` or a `.bvh` motion-capture file, then:
 
 1. **Character picker**: which character are these clips for? Its skeleton is what the clips are
    matched and linked to, so every character built on it plays them. The clips themselves stay in the
@@ -141,6 +141,11 @@ One walk cycle can therefore drive several different characters.
    every later clip from the same source skeleton is matched the same way.
 3. **Clip list**: check the clips you want and rename them. Mixamo's `mixamo.com` and glTF's
    `Animation` are auto-named from the filename, because those names are useless.
+
+A `.bvh` dropped on Assets goes straight to this import. It holds one take and the skeleton it was captured on; its
+rest is the file's zero pose (every bone's offset with no rotation), and its clip is named after the file. A skeleton
+that names its clavicle *Collar* and its upper arm *Shoulder* is read that way, so the arms are matched by
+themselves. Units stay as captured: the hips' travel is scaled to the character's size by the retarget.
 
 > **A model with no bone names cannot be mapped by name**, only by index, and the import warns
 > about it. Fix the export if you can.

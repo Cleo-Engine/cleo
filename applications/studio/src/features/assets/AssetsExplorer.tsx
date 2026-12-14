@@ -41,7 +41,7 @@ import { PLACE_INSTANCED_MODEL } from '../instancedModels/placeInstanced'
 import { useProjectName } from '../projects/useProjectName'
 
 /** What the toolbar's Import button takes: models, textures and sounds. */
-const IMPORT_ACCEPT = '.obj,.mtl,.gltf,.glb,.fbx,.bin,.png,.jpg,.jpeg,.bmp,.tga,.tiff,.webp,.wav,.mp3,.ogg,.m4a,.flac,.aac,.opus'
+const IMPORT_ACCEPT = '.obj,.mtl,.gltf,.glb,.fbx,.bin,.bvh,.png,.jpg,.jpeg,.bmp,.tga,.tiff,.webp,.wav,.mp3,.ogg,.m4a,.flac,.aac,.opus'
 
 // The bottom bar's single "Assets" tab: one file-manager view over all five asset libraries, with real
 // folders. Folder layout lives in VfsContext, SVAR's store owns what is on screen, useFileManagerBridge
@@ -189,6 +189,7 @@ function AssetsExplorerHost({ active }: { active: boolean }) {
         emit: (event: string) => eventEmitter.emit(event as any),
         importImages: viewDimension === '2D' ? importImages : undefined,
         importAudio,
+        importAnimations: importAnimationFiles,
       })
     } catch (err) {
       Logger.error('Import failed: ' + err, 'Studio')
@@ -196,7 +197,7 @@ function AssetsExplorerHost({ active }: { active: boolean }) {
       importingRef.current = false
       setImporting(false)
     }
-  }, [importModelFiles, eventEmitter, viewDimension, importImages, importAudio])
+  }, [importModelFiles, eventEmitter, viewDimension, importImages, importAudio, importAnimationFiles])
 
   const onPick = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files ? Array.from(e.target.files) : []
@@ -561,7 +562,7 @@ function AssetsExplorerHost({ active }: { active: boolean }) {
         {/* Animation clips. Its own input: the result is a shared animation
             asset, not a model, and the flow asks which rig to retarget onto rather than placing anything. */}
         <input id='animation-clip-import' className='hidden' type='file' multiple
-          accept='.fbx,.glb,.gltf,.bin'
+          accept='.fbx,.glb,.gltf,.bin,.bvh'
           onChange={(e) => {
             const files = Array.from(e.target.files ?? [])
             e.target.value = ''   // picking the same file twice fires no change event otherwise

@@ -1,5 +1,5 @@
 import { TextureManager, AudioManager } from 'cleo'
-import { groupImportFiles, isModelFile } from '../../utils/importGrouping'
+import { groupImportFiles, isModelFile, isMotionFile } from '../../utils/importGrouping'
 import { AUDIO_EXTS } from '../../utils/vfs'
 
 // Routes a batch of OS files dropped on (or picked from) the asset explorer to the right ingestion path.
@@ -67,6 +67,11 @@ export type UploadDeps = {
    * effect, a UI sound, music, a voice line) before anything is made. Unset, each file becomes a plain sound at once.
    */
   importAudio?: (files: File[]) => Promise<unknown>
+  /**
+   * Where motion files (`.bvh`) go, when set: the animation import, which asks which character to retarget them onto.
+   * Unset, they go with the models, whose import hands them on to the same place.
+   */
+  importAnimations?: (files: File[]) => Promise<unknown>
 }
 
 /**
@@ -89,7 +94,15 @@ export async function runUpload(files: File[], deps: UploadDeps): Promise<void> 
     for (const file of sounds) addSound(file, () => deps.emit('SOUNDS_CHANGED'))
   }
 
-  const hasModel = files.some(isModelFile)
+  // Motion files have no mesh and no textures: straight to the animation import, and out of the batch below.
+  const motions = files.filter(isMotionFile)
+  if (motions.length && deps.importAnimations) {
+    await deps.importAnimations(motions)
+    files = files.filter(f => !isMotionFile(f))
+    if (!files.length) return
+  }
+
+  const hasModel = files.some(isModelFile) || files.some(isMotionFile)
   if (!hasModel) {
     const images = files.filter(isImageFile)
     if (!images.length) return

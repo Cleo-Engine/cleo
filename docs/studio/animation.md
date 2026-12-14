@@ -136,7 +136,8 @@ morph (its default, a clip, a face), kept within 0..1, and it reaches every mode
 The workspace's **Clips** part plays the skeleton's clips on the character, one at a time: pick one in the
 **Clips** list on the left (or double-click a clip anywhere in the workspace, or a `.anim` in Assets). Clips are not
 edited here: they are authored in [Cleo Creator ▸ Motion](../creator/motion.md). Here a clip is played on a
-character, given its [events](#events-on-the-clip) and its [root motion](#root-motion). Each change is written to
+character, given its [events](#events-on-the-clip) and its [root motion](#root-motion), and a range of it can be cut
+into a clip of its own ([Extract clip](#extract-clip)). Each change is written to
 the `.anim` as it is made — there is nothing to save — and **Ctrl+Z** undoes it.
 
 **Timeline**, in the bottom strip, plays and scrubs the clip on the character. Under the scrubber are the
@@ -151,6 +152,7 @@ clip's **Events** track and its [foot-lock rows](#foot-lock-windows).
 - **Shown on** — with more than one character on the skeleton, which one plays the clip.
 - **Root motion** — below.
 - **Used by** — the animators and blend spaces on the skeleton that play the clip, each a click from it.
+- **Extract clip** — [below](#extract-clip).
 
 A clip synced from Cleo Creator (in `/Creator`) belongs to the Creator, which re-makes it on every sync:
 only its events and foot-lock windows can be changed here, and those survive the next sync.
@@ -169,6 +171,30 @@ in place instead, in the Creator. A blend-space state ignores root motion entire
 layer applies it — never a layer or an action. A clip whose older edit stack includes **In place** has
 its travel removed already, so the choice stays locked until those edits are removed.
 
+### Extract clip
+
+Extract clip cuts a range of the clip on screen into a new clip of its own, saved as a `.anim` beside it. A long
+motion capture holds dozens of strides, where a game wants one: pick the range, snap its end to where the stride
+closes, take the travel away, and keep fewer keys. The new clip is on the same skeleton as the original, plays on
+every skeleton that plays the original, and opens in the player when it is made. Not offered for a clip synced from
+Cleo Creator.
+
+- **Name** — the new clip's name. A name already used on the skeleton gets a number.
+- **From** — where the cut starts, in seconds. **Here** sets it to the playhead.
+- **To** — where the cut ends, in seconds. **Here** sets it to the playhead.
+- **Snap to loop** — moves **To**, by up to 0.6 s either way, to the frame where the body is back in the pose and
+  the motion it has at **From**, measured over its own hips, so a walker that has travelled and turned still
+  matches. The panel says how close it came, in the clip's units: under a centimetre or two of a capture in
+  centimetres loops without a visible seam.
+- **In place** — takes the travel away, so the cut plays on the spot and the character's own movement carries it.
+  Only the steady travel goes (a straight line from the first frame to the last): the surge and sway within each
+  stride stay, which is what keeps the feet from sliding. The steady turn goes the same way, so a stride cut from a
+  gently curving path loops facing where it began.
+- **Keep turning** — with **In place**, keeps the turn instead, for a clip that is meant to turn.
+- **Keys per second** — the new clip's key rate: as the source, 60 or 30. A capture at 60 or 120 keys a second
+  rarely needs more than 30 once it is a loop, and half the keys is half the file.
+- **Extract** — makes the clip.
+
 ## The Clips panel
 
 The **Clips** panel, on the left of the Clips, Animator and Blend Space parts, lists every clip the skeleton
@@ -184,7 +210,7 @@ it. What a clip does there follows the part:
 Double-click a clip, in any part, to open it in the Clips part. Right-click for the rest: **Open in Clips**, and
 **Unlink** its `.anim` (every character on the skeleton stops playing its clips; the asset stays).
 
-- **Import…** — glTF, GLB or FBX, through the retargeting flow described in
+- **Import…** — glTF, GLB, FBX or BVH motion capture, through the retargeting flow described in
   [Models and materials](models-and-materials.md#animation-import-and-retargeting).
 - **Link…** — plays the clips of a `.anim` already in the library; dropping one on the list from Assets does
   the same.
@@ -1067,7 +1093,8 @@ rig's follow target instead.
 
 ## Debugging
 
-- The **Animation blend** debug overlay shows the live blend read-out, and works during Play.
+- The eye menu's **Animation cards**, switched on during Play, put a card over each character showing what it
+  plays, its blend and the layers and actions over it ([Debug overlays](scene-authoring.md#debug-overlays)).
 - The **Skeletons** overlay draws joints and bones.
 - The Animator's **Test** runs the machine without entering Play.
 - Warnings flag oscillating transition pairs and unreachable ones.

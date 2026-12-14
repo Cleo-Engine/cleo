@@ -5,13 +5,14 @@ import { useClip } from './ClipContext'
 import { useClipAssetEdit } from '../animation/useClipEvents'
 import { storedClipLength } from '../animation/ClipLibrary'
 import { machineClipNames } from '../../utils/animationControllers'
+import ExtractClipSection from './ExtractClipSection'
 import Collapsable from '@cleo/app-kit/ui/Collapsable'
 import { Button, DocScope, Hint, SegmentedControl, Select, hintClass } from '@cleo/app-kit/ui'
 
 // The Clips part's Properties: the clip on screen (picked in the Clips list on the left), which character plays it,
 // whether its root motion drives the character, and where it is used. Its events and foot-lock windows are on the
-// Timeline. Motion itself — keys, poses, retiming — is authored in Cleo Creator ▸ Motion; Studio only plays clips and
-// places their events.
+// Timeline. Motion itself — keys, poses, retiming — is authored in Cleo Creator ▸ Motion; Studio plays clips, places
+// their events, and cuts a range of one into a clip of its own (Extract clip, for long captures).
 //
 // A clip may still carry an edit stack from before (mirror, trim, pose offset…). It keeps resolving — the
 // engine's `applyClipEdits` is untouched — and this panel says so, with one way out: remove it.
@@ -122,6 +123,8 @@ export default function ClipInspector() {
             </div>
           </Collapsable>
         )}
+
+        {clip && !creatorManaged && <ExtractClipSection asset={asset} clip={clip} length={length} />}
 
         <Hint>Events and foot-lock windows are on the Timeline below. Motion is authored in Cleo Creator ▸ Motion.</Hint>
       </div>
