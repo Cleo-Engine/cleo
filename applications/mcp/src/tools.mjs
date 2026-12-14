@@ -14,7 +14,7 @@ import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
 import { BridgeError } from './bridge.mjs';
 import { discoveryFilePath } from './discovery.mjs';
-import { EngineApi } from './engineApi.mjs';
+import { BATCH_MAX, EngineApi } from './engineApi.mjs';
 import { readImport } from './importFiles.mjs';
 import { ASSET_KINDS, LINK_KINDS, PROJECT_SECTIONS, WRITABLE_KINDS, addTypesBrief } from './catalog.mjs';
 
@@ -57,6 +57,44 @@ export function toToolResult(r) {
     return { content, isError: !!r?.isError };
 }
 
+/**
+ * A script check's type errors about the engine's API, answered with what was probably meant: the closest members of
+ * the engine type, or the closest exports of 'cleo', from the engine_api index. So a misremembered call is fixed in
+ * the next write, not after a lookup. An error on a script's own class (`this.setPos` in a class extending Node) is
+ * looked up on the engine class it extends, read from the sources the call sent (`args`).
+ * @param {any} result Studio's answer to script.write @param {EngineApi} engineApi @param {any} [args]
+ */
+export async function withApiHints(result, engineApi, args = {}) {
+    const text = typeof result?.text === 'string' ? result.text : '';
+    if (!/TS(2339|2551|2305|2724) /.test(text)) return result;
+    try { await engineApi.load(); } catch { return result; }
+    /** @type {Set<string>} */
+    const hints = new Set();
+    // What each class the call wrote extends, followed up to an engine class (a script extending another script).
+    /** @type {Map<string, string>} */
+    const extendsOf = new Map();
+    const sources = [args.source, ...(Array.isArray(args.scripts) ? args.scripts.map((/** @type {any} */ x) => x?.source) : [])];
+    for (const src of sources) {
+        if (typeof src !== 'string') continue;
+        for (const m of src.matchAll(/class\s+([A-Za-z_]\w*)\s+extends\s+([A-Za-z_]\w*)/g)) extendsOf.set(m[1], m[2]);
+    }
+    const engineType = (/** @type {string} */ type) => {
+        let t = type;
+        for (let i = 0; i < 6 && extendsOf.has(t); i++) t = /** @type {string} */ (extendsOf.get(t));
+        return t;
+    };
+    for (const m of text.matchAll(/TS(?:2339|2551) error: Property '([^']+)' does not exist on type '([A-Za-z_][\w]*)/g)) {
+        const h = engineApi.memberHint(engineType(m[2]), m[1]);
+        if (h) hints.add(h);
+    }
+    for (const m of text.matchAll(/TS(?:2305|2724) error: (?:Module )?'"cleo"' has no exported member (?:named )?'([^']+)'/g)) {
+        const h = engineApi.exportHint(m[1]);
+        if (h) hints.add(h);
+    }
+    if (!hints.size) return result;
+    return { ...result, text: `${text}\nAPI hints (from the engine's declarations):\n${[...hints].slice(0, 6).map(h => `  ${h}`).join('\n')}` };
+}
+
 /** @param {unknown} err */
 export function toErrorResult(err) {
     const message = err instanceof BridgeError || err instanceof Error ? err.message : String(err);
@@ -80,15 +118,29 @@ const views = z.union([
     z.array(z.strictObject({ yaw: z.number(), pitch: z.number().optional() })).min(1).max(4),
 ]);
 
-/** A screenshot taken after the change, in the same call. */
-const capture = z.union([z.boolean(), z.strictObject({
+/** Which camera a screenshot looks through: Studio's, or the one the game starts with (what the player will see). */
+const camera = z.enum(['editor', 'game']).optional();
+/** The panes of a split viewport: the editing one, all of them as one image, or each as its own image. */
+const pane = z.enum(['editing', 'all', 'each']).optional();
+
+/** What every screenshot option takes. */
+const shotFields = {
     focus: z.string().optional(),
     yaw: z.number().optional(),
     pitch: z.number().optional(),
     views: views.optional(),
-    pane: z.enum(['editing', 'all']).optional(),
+    camera,
+    pane,
     maxSize: z.number().int().optional(),
-})]).optional().describe('Screenshot afterwards: true = the view as it is; {focus:"$alias"} frames that node first; {focus, views:"quad"} shows it from four sides in one image.');
+};
+
+/** A screenshot taken after the change, in the same call; `compare` puts the view before the change beside it. */
+const capture = z.union([z.boolean(), z.strictObject({ ...shotFields, compare: z.boolean().optional() })]).optional()
+    .describe('Screenshot after: true, or {focus:"$alias"}, views:"quad", camera:"game" (player\'s view), compare:true (before|after).');
+
+/** A running game's screenshot (play_control): `window` takes a game playing in its own window. */
+const playCapture = z.union([z.boolean(), z.strictObject({ ...shotFields, window: z.boolean().optional() })]).optional()
+    .describe('Screenshot at the end: true, or {focus}, camera:"game", window:true (a game in its own window).');
 
 /** A material as the tools describe it; material_write documents the fields. */
 const materialFields = {
@@ -163,14 +215,17 @@ export function toolDefinitions(bridge, opts = {}) {
     } });
     /**
      * @param {string} name @param {string} method @param {any} config
-     * @param {{ timeoutMs?: number | ((args: any) => number), prepare?: (args: any) => Promise<any> }} [opts]
+     * @param {{ timeoutMs?: number | ((args: any) => number), prepare?: (args: any) => Promise<any>,
+     *   after?: (result: any, args: any) => Promise<any> }} [opts]
      */
     const relay = (name, method, config, opts = {}) => defs.push({ name, config: { _meta: LOAD, ...config }, handler: async (/** @type {any} */ args, /** @type {any} */ ctx) => {
         try {
             const timeoutMs = typeof opts.timeoutMs === 'function' ? opts.timeoutMs(args) : opts.timeoutMs;
             // What Studio cannot do itself (read this machine's files, fetch a URL) is done here first.
             const params = opts.prepare ? await opts.prepare(args ?? {}) : args ?? {};
-            return toToolResult(await bridge.call(method, params, { timeoutMs, signal: ctx?.mcpReq?.signal }));
+            const result = await bridge.call(method, params, { timeoutMs, signal: ctx?.mcpReq?.signal });
+            // What this side knows better than Studio (the engine API index) is added to the answer here.
+            return toToolResult(opts.after ? await opts.after(result, args ?? {}) : result);
         } catch (err) {
             return toErrorResult(err);
         }
@@ -181,10 +236,13 @@ export function toolDefinitions(bridge, opts = {}) {
         description: 'Whether a Cleo Studio is connected and what it has open: the project, its scenes (open, main), the active '
             + 'tab and editor mode, the scene\'s dimension (2D/3D), play state (and a game running in its own window), the '
             + 'viewport\'s panes, unsaved changes, the selected node, the renderer. Cheap. Other tools already say when no '
-            + 'editor is connected, so call this when you need those facts.',
-        inputSchema: {},
+            + 'editor is connected, so call this when you need those facts. brief: the whole project in one answer, before '
+            + 'exploring: scenes, scripts (base, fields, handlers, actions, users), templates, input actions, layers, autoloads.',
+        inputSchema: {
+            brief: z.boolean().optional(),
+        },
         annotations: READ,
-    }, { timeoutMs: 10000 });
+    }, { timeoutMs: a => (a?.brief ? 30000 : 10000) });
 
     relay('scene_tree', 'scene.tree', {
         title: 'Scene tree',
@@ -256,16 +314,16 @@ export function toolDefinitions(bridge, opts = {}) {
 
     relay('scene_edit', 'scene.edit', {
         title: 'Edit scene',
-        description: 'Change the open scene (or the template/model tab): a list of ops applied in order as ONE undo step. If '
-            + 'an op fails, nothing is changed. Ops: create (a catalog type, template or model, plus every field update takes: '
+        description: 'Change the open scene (or the template/model tab): ops applied in order as ONE undo step; if one fails, '
+            + 'nothing changes. Ops: create (a catalog type, template or model, plus every field update takes: '
             + 'material, shapes, script, scriptFields, props, assets), update, delete, move, attachScript, detachScript, select; '
             + 'templates: makeTemplate (a node becomes a new template; later creates in the call can place it), unpack (an '
             + 'instance becomes plain nodes), revertOverrides, makeVariant. Node refs: "/A/B" path, "#id", unique name, '
-            + '"$alias" from an earlier create, "@selected". Inside a placed template instance is read-only: open the template '
-            + 'with workspace openAsset, edit it there, then scene_save. Batch a whole build in one call and add `capture`: '
+            + '"$alias" from an earlier create, "@selected". A placed template instance is read-only: edit the template (workspace '
+            + 'openAsset), then scene_save. Batch a whole build in one call and add `capture`: '
             + '{"ops":[{"op":"create","type":"collider","as":"$b","position":[0,2,0],"props":{"mass":1}},{"op":"create",'
             + '"type":"cube","parent":"$b","material":{"baseColor":[0.8,0.1,0.1]}},{"op":"update","node":"$b","shapes":"fit"}],'
-            + '"capture":{"focus":"$b"}}. Returns each op\'s paths and ids. Refused during Play.',
+            + '"capture":{"focus":"$b"}}. Answers with paths, ids and Effects. Refused in Play.',
         inputSchema: {
             ops: z.array(op).min(1).max(500),
             label: z.string().optional().describe('Undo label.'),
@@ -299,22 +357,26 @@ export function toolDefinitions(bridge, opts = {}) {
             check: z.boolean().optional().describe('Run the type-check (default true).'),
         },
         annotations: WRITE,
-    }, { timeoutMs: 90000 });
+    }, { timeoutMs: 90000, after: (result, args) => withApiHints(result, engineApi, args) });
 
     local('engine_api', {
-        title: 'Engine API',
-        description: 'Look up the Cleo scripting API (what `import ... from \'cleo\'` gives a script, read from the engine\'s type '
-            + 'declarations), its docs and the example projects\' scripts, in small answers, cheaper than reading files. '
-            + 'query: words ("play animation action") -> classes, members, doc sections, example scripts. symbol: "Animator" '
-            + '(members, inherited ones too, and examples using it) or "Animator.playAction" (signatures, full doc). doc: one '
-            + 'section ("scripting/cookbook.md#health-and-damage"), or a file to list its sections. example: words ("enemy '
-            + 'patrol") -> working scripts and their matching lines, or a path for one whole script.',
+        title: 'Engine API and docs',
+        description: 'The Cleo scripting API (what \'cleo\' gives a script, from the engine\'s declarations), the documentation and '
+            + 'the example scripts, in small answers, cheaper than reading files. One of: query: words -> classes, members, doc '
+            + 'sections, examples. docs: words -> the documentation alone (scripting guide, cookbook, Studio manual, reference), '
+            + 'passages that match and the best section whole; area: "studio", "scripting", "reference"... symbol: "Animator" '
+            + '(members) or "Animator.playAction" (signature, doc); symbols: several. doc: a section '
+            + '("scripting/cookbook.md#health-and-damage") or a file\'s sections; sections: several. example: words or a path.',
         inputSchema: {
             query: z.string().optional(),
+            docs: z.string().optional(),
+            area: z.string().optional(),
             symbol: z.string().optional(),
+            symbols: z.array(z.string()).min(1).max(BATCH_MAX).optional(),
             doc: z.string().optional(),
+            sections: z.array(z.string()).min(1).max(BATCH_MAX).optional(),
             example: z.string().optional(),
-            limit: z.number().int().min(1).max(40).optional().describe('query: most symbols to list (default 12).'),
+            limit: z.number().int().min(1).max(40).optional().describe('query: most symbols (default 12); docs: most sections (default 8).'),
         },
         annotations: READ,
     }, args => engineApi.answer(args));
@@ -509,15 +571,18 @@ export function toolDefinitions(bridge, opts = {}) {
     relay('view_capture', 'view.capture', {
         title: 'Capture viewport',
         description: 'A screenshot of the Studio viewport as rendered (during Play: the game view, its UI included). A split viewport gives its '
-            + 'editing pane (pane:"all" for every pane). Optionally frame a node first (moves the EDITOR camera, not the game '
-            + 'camera; in an orthographic pane it keeps its axis), from up to four angles in one image. Changing tools take '
+            + 'editing pane (pane:"all": every pane in one image, "each": one image each). camera:"game": through the camera the '
+            + 'game starts with, what the player will see. window: a game playing in its own window. focus frames a node first '
+            + '(moves the EDITOR camera; an orthographic pane keeps its axis), views from up to four angles. Changing tools take '
             + '`capture` too, which saves this call.',
         inputSchema: {
             focus: ref.optional().describe('Frame this node first.'),
             yaw: z.number().optional().describe('Orbit angle in degrees around it (0 = looking along +Z, default 35).'),
             pitch: z.number().optional().describe('Degrees above the horizon (default 25).'),
             views: views.optional().describe('With focus: "quad" (four sides) or [{yaw, pitch}] x4, in one 2x2 image.'),
-            pane: z.enum(['editing', 'all']).optional(),
+            camera,
+            pane,
+            window: z.boolean().optional(),
             maxSize: z.number().int().min(128).max(2048).optional().describe('Longest side in pixels (default 1024).'),
             format: z.enum(['jpeg', 'png']).optional(),
         },
@@ -569,7 +634,7 @@ export function toolDefinitions(bridge, opts = {}) {
             input: z.array(inputEvent).max(200).optional(),
             watch: z.array(z.union([ref, z.strictObject({ node: ref, props: z.array(z.string()).min(1).max(8) })])).max(8).optional()
                 .describe('Sampled 4x a second: world position, yaw, velocity, grounded, animation state, and props.'),
-            capture,
+            capture: playCapture,
             stopAfter: z.boolean().optional().describe('Stop the game before answering.'),
         },
         annotations: WRITE,

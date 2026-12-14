@@ -185,6 +185,10 @@ The **Codex** addon runs Codex, OpenAI's coding agent, in the Agent window, sign
 - **Earlier conversations.** The chevron's list is the conversations Codex saved for the engine folder, read
   through Codex itself.
 
+In the Cleo Companion (web Studio and the installed app), both agents start in the companion's engine folder. Its
+`CLAUDE.md` and `AGENTS.md` tell them to work through the Cleo tools rather than reading files there. They end with
+the engine API at a glance: the classes and members the scripting docs use most.
+
 ## The Agent chip
 
 Studio links to agents while the **MCP server** addon is on, whether or not the Agent window is open:
@@ -228,6 +232,34 @@ The agent builds a game the way Cleo is meant to be used, and its tools steer it
 
 The [Cookbook](../scripting/cookbook.md) shows these with working scripts, and the agent reads it, the API and
 the example projects' scripts through its `engine_api` tool.
+
+## What the agent learns from each change
+
+The agent sees the consequences of its work in the same answer, so it can fix a mistake before you notice it.
+
+- **Effects.** Every change the agent makes comes back with a few lines about what it does to the game, problems
+  first:
+  - A body with nothing under it will fall.
+  - A Collider or Trigger with no shapes touches nothing.
+  - A Character with no Collider over it has no body.
+  - The game camera will not see what was just placed.
+  - Nothing lights the scene.
+  - A script looks up a node the scene lacks, or a field is still empty.
+  - A template change reaches other scenes and variants.
+  - A script reads an input action the project lacks, or waits for an event nothing sends.
+  - A new default does not reach the nodes that already store a value.
+  - An action was removed while scripts still read it, or one key is bound to two actions.
+- **Screenshots.**
+  - It can look at the scene as the player will see it: through the game's own camera, with Studio's icons and grid
+    hidden.
+  - It can see before and after a change side by side.
+  - It can see every pane of a split viewport, one image each, or a game playing in its own window.
+- **API hints.** A script that misnames an engine member comes back with the members it probably meant, with their
+  signatures.
+- **The project at a glance.** Before exploring, the agent reads the whole project in one answer: scenes, each
+  script with what it does and where it is used, templates, input actions, layers and autoloads.
+- **The documentation.** The agent searches this documentation and reads the passages that match. A question about
+  how something works is answered from the manual and the scripting guide, without reading the engine's files.
 
 ## Asset sources
 

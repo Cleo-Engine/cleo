@@ -138,6 +138,9 @@ export class WindowPlayController {
   /** What Studio's Game tree watches: kept across sessions and restarts, and told to every new game page. */
   private live: { watch: boolean; inspect: string | null } = { watch: false, inspect: null };
   private readonly liveListeners = new Set<(event: LiveEvent) => void>();
+  /** Screenshots asked of the game, by request id. */
+  private readonly captures = new Map<number, (event: Extract<GameEvent, { type: 'capture-result' }>) => void>();
+  private nextCapture = 1;
 
   constructor(private readonly env: WindowPlayEnv) {
     this.offWindowEvents = env.onWindowEvent((sessionId, event, detail) => {
@@ -236,6 +239,27 @@ export class WindowPlayController {
 
   /** Ask the game for its state again: after the debugger let it go, whatever it said meanwhile was lost. */
   ping(): void { this.send({ type: 'ping' }); }
+
+  /**
+   * A screenshot of the game in its window (the agent's capture), its UI included. Rejects when no game runs in a
+   * window, or it does not answer in time (a game stopped at a breakpoint renders nothing).
+   */
+  capture(maxSize: number, format: 'jpeg' | 'png'): Promise<{ data: string; mimeType: string; width: number; height: number }> {
+    if (!this.session) return Promise.reject(new Error('No game is running in a window.'))
+    const reqId = this.nextCapture++
+    return new Promise((resolve, reject) => {
+      const timer = this.env.setTimeout(() => {
+        this.captures.delete(reqId)
+        reject(new Error('The game window did not answer within 10 s (a game paused at a breakpoint, or a minimised window, draws nothing).'))
+      }, 10_000)
+      this.captures.set(reqId, event => {
+        this.env.clearTimeout(timer)
+        if (event.error || !event.data) reject(new Error(event.error ?? 'The game window sent no image.'))
+        else resolve({ data: event.data, mimeType: event.mimeType ?? 'image/jpeg', width: event.width ?? 0, height: event.height ?? 0 })
+      })
+      this.send({ type: 'capture', reqId, maxSize, format })
+    })
+  }
 
   /** A command the game must hear: held while the debugger has it stopped (see WindowPlayDebugHooks). */
   private command(command: EditorCommand, reloads = false): void {
@@ -342,6 +366,12 @@ export class WindowPlayController {
       case 'live-node':
         for (const listener of this.liveListeners) listener(message);
         break;
+      case 'capture-result': {
+        const done = this.captures.get(message.reqId);
+        this.captures.delete(message.reqId);
+        done?.(message);
+        break;
+      }
       case 'bye':
         // Only a hint: the lock (or the desktop shell) decides. A goodbye that is not a reload shortens the
         // wait, and without Web Locks it is all there is to go on.

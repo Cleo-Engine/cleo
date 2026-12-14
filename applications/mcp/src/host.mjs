@@ -33,6 +33,7 @@ import { TerminalManager } from './terminal.mjs';
 import { CodexTerminal } from './codexTerminal.mjs';
 import { companionLink } from './companionLink.mjs';
 import { syncEngineFiles } from './engineFiles.mjs';
+import { EngineApi } from './engineApi.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PKG = JSON.parse(fs.readFileSync(path.join(HERE, '..', 'package.json'), 'utf8'));
@@ -55,6 +56,17 @@ const log = (/** @type {string} */ msg) => {
     try { fs.appendFileSync(logFile, line); } catch { /* best effort */ }
     if (process.stderr.isTTY) process.stderr.write(line);
 };
+
+/**
+ * The engine API at a glance, for the workspace guide the hosted agents read: from an engine_api index of the mirror
+ * (cached beside the stdio servers' own).
+ * @param {string} root
+ */
+async function engineDigest(root) {
+    const api = new EngineApi({ engineRoot: root, cacheDir: path.join(dataDir, 'engine-api'), log });
+    await api.load();
+    return api.apiDigest();
+}
 
 async function main() {
     // Two starters racing (an MCP server and the Studio panel at once): the second one bows out.
@@ -133,7 +145,7 @@ async function main() {
     bridge.on('connected', client => {
         editorGoneAt = null;
         log(`editor: ${describeClient(client)}`);
-        if (ENGINE_MIRROR) void syncEngineFiles(bridge, ENGINE_MIRROR, log);
+        if (ENGINE_MIRROR) void syncEngineFiles(bridge, ENGINE_MIRROR, log, { digest: root => engineDigest(root) });
         report();
     });
     bridge.on('disconnected', () => { editorGoneAt = Date.now(); report(); });

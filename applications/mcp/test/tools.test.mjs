@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { z } from 'zod';
-import { runLengthSeconds, toToolResult, toolDefinitions } from '../src/tools.mjs';
+import { runLengthSeconds, toToolResult, toolDefinitions, withApiHints } from '../src/tools.mjs';
 import { ALL_ADD_TYPES, ASSET_KINDS, TYPES_2D, addTypesText } from '../src/catalog.mjs';
 
 const defs = toolDefinitions({ call: async () => ({}) });
@@ -24,7 +24,8 @@ test('the whole catalog stays within budget', () => {
     // 0.8 (asset_read/asset_write, project, asset_import, world_edit, folders, batches): 37,500, with scene_edit's
     // type list cut to a brief one so that it shrinks.
     // asset_search (the asset-source addons, ~1,000 with asset_import's source fields): 39,500.
-    assert.ok(total < 39_500, `catalog: ${total} characters`);
+    // 0.11 (engine_api docs search and batches, capture camera/compare/pane each/window, editor_status brief): 40,500.
+    assert.ok(total < 40_500, `catalog: ${total} characters`);
     assert.ok(size(tool('scene_edit')) < 8_000, `scene_edit: ${size(tool('scene_edit'))} characters`);
     // Claude Code cuts up-front descriptions at 4,096 characters.
     for (const d of defs) assert.ok(d.config.description.length < 4096, d.name);
@@ -99,4 +100,28 @@ test('a relayed call carries the request\'s abort signal to the bridge', async (
 
 test('results are compact JSON', () => {
     assert.equal(toToolResult({ data: { a: 1, b: [1, 2] } }).content[0].text, '{"a":1,"b":[1,2]}');
+});
+
+test('type errors about the engine API come back with what was probably meant', async () => {
+    const api = {
+        load: async () => {},
+        memberHint: (type, member) => (type === 'CharacterNode' ? `${type} has no "${member}". Closest: CharacterNode.jump()` : null),
+        exportHint: name => `'cleo' exports no "${name}". Closest: ColliderNode.`,
+    };
+    const text = [
+        'Created script "Player".',
+        'Type check: 3 error(s), 0 warning(s). Fix them and call script_write again:',
+        "  4:10 TS2339 error: Property 'jmp' does not exist on type 'CharacterNode'.",
+        "  6:3 TS2339 error: Property 'speed' does not exist on type 'PlayerNode'.",
+        `  1:10 TS2305 error: Module '"cleo"' has no exported member 'ColliderNod'.`,
+    ].join('\n');
+    const out = await withApiHints({ text, isError: false }, /** @type {any} */ (api));
+    assert.match(out.text, /API hints \(from the engine's declarations\):\n {2}CharacterNode has no "jmp"\. Closest: CharacterNode\.jump\(\)\n {2}'cleo' exports no "ColliderNod"/);
+    assert.doesNotMatch(out.text, /PlayerNode has no/, 'a script\'s own class, with nothing said of what it extends, gets no hint');
+    // The class's own type: looked up on the engine class it extends, from the source the call sent.
+    const own = await withApiHints({ text: "  6:3 TS2339 error: Property 'jmp' does not exist on type 'PlayerNode'.", isError: false }, /** @type {any} */ (api),
+        { source: 'export default class PlayerNode extends CharacterNode {}' });
+    assert.match(own.text, /CharacterNode has no "jmp"/);
+    const clean = { text: 'Type check: no errors.', isError: false };
+    assert.equal(await withApiHints(clean, /** @type {any} */ (api)), clean);
 });

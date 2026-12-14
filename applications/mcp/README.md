@@ -14,7 +14,7 @@ There are two ways in:
 - **External agents** such as Claude Code or Codex in any terminal or IDE, or Claude Desktop, through the stdio MCP
   server.
 
-Status: cleo-mcp 0.10. Dev builds of Studio run it from this checkout; web Studio and the installed desktop
+Status: cleo-mcp 0.11. Dev builds of Studio run it from this checkout; web Studio and the installed desktop
 app run it in the **Cleo Companion** (`applications/companion`), see [In the Cleo Companion](#in-the-cleo-companion).
 
 ## Quick start
@@ -186,7 +186,7 @@ name, `"$alias"` from an earlier create in the same call, or `"@selected"` (Stud
 
 | Tool | What it does |
 | --- | --- |
-| `editor_status` | Project, scenes, active tab and its kind, the scene's dimension (2D/3D), play state (and a game in its own window), the viewport's split, unsaved work, selection. |
+| `editor_status` | Project, scenes, active tab and its kind, the scene's dimension (2D/3D), play state (and a game in its own window), the viewport's split, unsaved work, selection. `brief: true` adds the whole project in one answer (`agentBridge/brief.ts`): the scenes, each script on one line (base, fields, handlers, the actions it reads, the events it hears and sends, where it is used), templates and variants, input actions with their bindings, named layers, autoloads. |
 | `scene_tree` | Outline of the scene, or a type/name search returning paths and ids; the header names the selection and the dimension. `with` adds world position, size or id to each line. |
 | `node_get` | One node or several (`nodes`), with `fields` to pick parts: transform, world bounds, children, script fields, shapes, material (type, properties, textures by name), linked assets (tileset, sprite clips, sequence, effect, tilemap layers), variables, and its **settable props**. |
 | `scene_edit` | A batch of ops as one undo step, **all or nothing** (`atomic: false` keeps the ops before a failure): `create` (from the Add catalog, a template or a model, taking every field `update` does: material, shapes, script, script fields, props, asset links, tilemap layers), `update`, `delete`, `move`, `attachScript`, `detachScript`, `select`, and for templates `makeTemplate`, `unpack`, `revertOverrides`, `makeVariant`. `create` with `at: [[x,y,z], ...]` places numbered copies (three plain copies add a note to make it a template). Templates, variants and inline materials are filed in `folder`, never the root. Asset links (`assets`) take a tileset, sequence, effect, sprite animation, music, dialogue, brain, surface or player template by name. A tilemap's `layers` are set as the Tilemap Layers panel sets them, by the layer ids `node_get` reports or by name: lit, collision, visibility, opacity, order, parallax, tileset, a new layer (`add`) or `remove` (tiles are painted with `world_edit`). Every op's fields are checked before any op runs. `capture` returns a screenshot of the result. |
@@ -200,7 +200,7 @@ name, `"$alias"` from an earlier create in the same call, or `"@selected"` (Stud
 | `asset_search` | The asset-source addons the project has on (Poly Haven, Sketchfab, ambientCG, Prefabs, and any added later): with no arguments, the sources, their kinds and whether downloads need the user's sign-in; with `query` (and `kind`), every source with that kind searched at once, or one with `from`, paged by `offset`. A prefab result says what it places, its controls, the kits it brings, its docs page and the version the project has. Lists only licences a game may be sold with and changed in unless `restricted: true`; marks what the project already holds; `thumbnails: true` returns previews. Never turns an addon on. |
 | `asset_list` | Templates, models, materials, landscape materials, scripts, clips, animation fields, controllers, rigs, brains, particles, sequences, sound surfaces, music, dialogue, sounds, textures, tilesets, sprite animations; `ids` adds ids. `tree` (with `folder`) lists the Assets explorer's folders and files as paths. |
 | `asset_files` | Changes the Assets explorer as its own actions do: `move` (into a folder, or to a new path, which renames; scripts importing a moved script are rewritten, a template's root is renamed), `newFolder`, `delete` (an asset still in use only with `inUse: true`). `/Poly Haven` and `/Creator` are roots of their own: assets move out of them into the game's folders, never into them, and Creator assets are not renamed or deleted. Moves and new folders are one undo step; deletes are not undoable. |
-| `view_capture` | Screenshot of the viewport (the game view during Play): the editing pane of a split view (`pane: "all"` for every pane), optionally framing a node, from up to four angles in one image (`views: "quad"`). |
+| `view_capture` | Screenshot of the viewport (the game view during Play): the editing pane of a split view (`pane: "all"` for every pane in one image, `"each"` for one image per pane), optionally framing a node, from up to four angles in one image (`views: "quad"`); `camera: "game"` looks through the camera the game starts with (Studio's icons and grid hidden); `window: true` takes a game playing in its own window (`capture` in the play-window protocol). |
 | `play_control` | Play, Simulate, `run` (keep a running game going), pause, stop. A run lasts N seconds (returning early on the first error) with the new log lines; `input` presses keys, mouse buttons, gamepad buttons and sticks (a standard pad per player, read by the game as a real one), touches and swipes, and project actions in the game (a click over game UI reaches the element under the cursor, not the game), `watch` samples nodes as numbers (position, yaw, velocity, grounded, animation state, named props); `capture` and `stopAfter` make a test one call. A game in its own window is stopped or paused from here. |
 | `game_ui` | The game's menus and HUD: `tree` lists every UI element with its text or value, its rect in canvas pixels and whether it is interactive, disabled, focused or hidden, and during play the open screens and the focus. In a running game, `press` clicks an element through the page as a player would (a screen covering it takes the click, and is named), sets a slider's `value` or types into a text input (`submit` presses Enter); `navigate` plays the UI map's keys (`["down", "submit"]`) and says where the focus went. |
 | `workspace` | Scenes and tabs: list, open, create, rename, set main, duplicate, switch 2D/3D; open an asset in its tab (a template or model tab is then what `scene_edit` edits), switch and close tabs. Leaving unsaved work takes `unsaved: "save"` or `"discard"`. |
@@ -208,7 +208,7 @@ name, `"$alias"` from an earlier create in the same call, or `"@selected"` (Stud
 | `history` | Undo or redo whole steps (not during Play). |
 | `scene_save` | Save the active tab. |
 | `execute_js` | Escape hatch: async JavaScript in the Studio page; `await track(node)` before changing a node makes the change undoable. |
-| `engine_api` | The scripting API, the docs and the example projects' scripts as small lookups, answered by the server itself (no editor needed): a word search, a class with every member (inherited ones too) and the examples using it, one member's signatures and doc, one docs section (the [cookbook](../../docs/scripting/cookbook.md) among them), or `example` words for working scripts and their matching lines. |
+| `engine_api` | The scripting API, the docs and the example projects' scripts as small lookups, answered by the server itself (no editor needed): a word search, a class with every member (inherited ones too) and the examples using it, one member's signatures and doc, one docs section (the [cookbook](../../docs/scripting/cookbook.md) among them), or `example` words for working scripts and their matching lines. `docs: "<words>"` searches the documentation alone (`area` narrows to scripting, studio, reference...): each section with the passage that holds the words, and the best one whole when it clearly wins. `symbols` and `sections` answer up to 8 lookups at once. |
 
 So *"add a red cube and show me"* is one `scene_edit` (a create op with `material`, `as`, and `capture`),
 *"make the selected node spin"* is `script_write` with `attach: ["@selected"]` plus one `play_control`
@@ -249,6 +249,31 @@ headings.
 - When the engine source is newer than its declarations, answers say to run `npm run build`.
 
 Resources: `cleo://docs/...` (all of `docs/`) and `cleo://examples/...` (each example project folder's scripts and docs).
+
+## Effects, hints and the workspace guide
+
+Every change tool's answer ends with **Effects** (`applications/studio/src/features/agentBridge/effects/`): what the
+change does to the game, a few lines, problems first. Only what the call touched is looked at.
+- `scene_edit` and assignments: a body with nothing under its footprint (it falls), a Collider or Trigger with no
+  shapes, a Character with no Collider over it, a scale of 0, what the game camera does not see where it starts, a 3D
+  scene nothing lights, what an attached script runs, the names it looks up that the scene lacks, and its empty node
+  and asset fields; in a template tab, the scenes and variants the change reaches.
+- `script_write`: who runs it (nodes, other scenes, templates), the scripts built on it, added or removed fields and
+  changed defaults (stored values stay), input actions it reads that the project lacks, and events nobody sends.
+- `project`: actions scripts still read that are gone, actions with no binding on a device, a key on two actions,
+  renamed layers in use, and what reaches every scene (physics, autoloads) or only the open one (render).
+- `asset_write` and `material_write`: the scenes using the asset.
+
+`capture` on those tools also takes `camera: "game"` and `compare: true`: the view before the change is grabbed
+first, and the answer joins it and the view after, side by side.
+
+`script_write`'s type errors about the engine's API come back with **API hints** (`withApiHints` in `tools.mjs`): the
+closest members of the engine type, or exports of `cleo`, with their signatures, from the `engine_api` index.
+
+In the Cleo Companion, the hosted agents start in the engine mirror, whose `CLAUDE.md` and `AGENTS.md`
+(`engineFiles.mjs` `workspaceGuide`) say to work from the tools: `editor_status {brief}` first, `engine_api` for the API
+and the docs, Effects, captures. They end with an **API digest** (`EngineApi.apiDigest`): the classes and members the
+scripting docs and the reference mention most, rebuilt when Studio's engine files change.
 
 ## Testing
 

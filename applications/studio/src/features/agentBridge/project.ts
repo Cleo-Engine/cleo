@@ -2,7 +2,9 @@ import * as cleo from 'cleo'
 import { parseProjectSettings, type ProjectSettings } from '../options/projectSettings'
 import { checkPublishSettings, type PublishIconState, type PublishTarget } from '../publish/publishChecks'
 import { readBackendPreference } from '@cleo/app-kit/renderer/backendPreference'
-import { editScene, ready, type BridgeHost, type CommandResult, type GetHost } from './bridgeHost'
+import { editScene, readScene, ready, type BridgeHost, type CommandResult, type GetHost } from './bridgeHost'
+import { effectsBlock } from './effects/effects'
+import { projectEffects } from './effects/projectEffects'
 import { applySet, droppedFields } from './assetCodecs'
 import { applyActions, type ActionSpec } from './inputBinds'
 import { elide } from './inspect'
@@ -168,7 +170,18 @@ export async function project(p: any, getHost: GetHost): Promise<CommandResult> 
   const label = `Project ${p.section}`
   section.put(h, next)
   h.history.push({ label, undo: () => section.put(getHost(), before), redo: () => section.put(getHost(), next) })
+  // What the change does to the game (effects/projectEffects.ts).
+  let effects = ''
+  try {
+    const e = h.engine
+    effects = effectsBlock(projectEffects({
+      section: p.section, before, after: next, scripts: e.scriptAssets,
+      root: e.instance ? readScene(h).root : null,
+      openScene: e.sceneList.find(sc => sc.id === e.openSceneId)?.name ?? 'the open scene',
+      templates: e.templates,
+    }))
+  } catch { /* an effect that cannot be measured is left out */ }
   return {
-    text: [`Changed ${p.section}${lines.length ? `: ${lines.join('; ')}` : ''}. One undo step.`, section.note].filter(Boolean).join('\n'),
+    text: [`Changed ${p.section}${lines.length ? `: ${lines.join('; ')}` : ''}. One undo step.`, section.note, effects].filter(Boolean).join('\n'),
   }
 }

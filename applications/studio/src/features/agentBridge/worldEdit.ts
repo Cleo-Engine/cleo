@@ -10,7 +10,7 @@ import { saveGiBake } from '../../utils/giBakeStore'
 import { editScene, ready, refIn, sleep, throwIfAborted, type BridgeHost, type CommandResult, type GetHost } from './bridgeHost'
 import { findLayer } from './tilemapLayers'
 import { planTiles, type TilesSpec } from './tilePlan'
-import { withCapture } from './shots'
+import { captureBefore, withCapture } from './shots'
 import { nearestNames } from './inspect'
 
 // world_edit: the painted and baked world, as data. A tilemap's tiles (tilePlan.ts: a picture of rows and a legend,
@@ -207,10 +207,11 @@ export async function worldEdit(p: any, getHost: GetHost, signal?: AbortSignal):
   }
   const label = p.label || `World edit ${node.name}`
   const lines: string[] = []
+  const before = await captureBefore(getHost, p.capture)
   await h.history.transaction(label, async track => {
     if (p.tiles) lines.push(editTiles(h, scene, node, p.tiles, label))
     if (p.terrain) lines.push(...editTerrain(h, scene, node, p.terrain, label))
     if (p.bake) lines.push(await bake(h, getHost, scene, node, String(p.bake), track, signal))
   }, { atomic: true })
-  return withCapture({ text: `${lines.join('\n')}\nOne undo step.` }, p.capture, getHost, undefined, signal)
+  return withCapture({ text: `${lines.join('\n')}\nOne undo step.` }, p.capture, getHost, undefined, signal, before)
 }

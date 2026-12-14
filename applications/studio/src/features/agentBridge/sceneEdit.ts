@@ -27,8 +27,10 @@ import {
 import { nodePath, resolveNodeRef, userChildren } from './nodeRefs'
 import { applyProp, declaredRow, nearestNames } from './inspect'
 import { findMaterial, linkMaterialForAgent, uniqueMaterialName, upsertMaterial, type MadeMaterials, type MaterialAsset, type MaterialSpec } from './materials'
-import { withCapture } from './shots'
+import { captureBefore, withCapture } from './shots'
 import { addChildRefusal, copyAround, isLockedInCopy, isTemplateNode } from '../../utils/copyEditing'
+import { effectsBlock } from './effects/effects'
+import { sceneEffects, sceneEffectsInput } from './effects/sceneEffects'
 
 // scene_edit: a list of ops applied as ONE undo step, and by default all or nothing. Every op's fields are
 // checked before the first one runs; an op that fails later rolls the whole call back (HistoryContext's
@@ -96,6 +98,8 @@ export interface EditCtx {
   /** The call's folder: where the templates and materials it makes are filed (each kind's own folder without one). */
   folder?: string
   signal?: AbortSignal
+  /** The nodes the call created or changed: what its Effects look at (effects/sceneEffects.ts). */
+  touched: Set<Node>
 }
 
 function refOf(ctx: EditCtx, ref: string): Node { return resolveNodeRef(ctx.scene, ref, ctx.aliases, ctx.selectedId) }
@@ -458,6 +462,7 @@ async function opCreate(ctx: EditCtx, op: any): Promise<string> {
     scene.removeNode(node)
     throw err
   }
+  ctx.touched.add(node)
   return `create ${what} -> ${nodePath(node, scene.root)} (#${node.id})${op.as ? ` as ${op.as}` : ''}${extra.length ? `: ${extra.join(', ')}` : ''}`
 }
 
@@ -472,6 +477,7 @@ async function opUpdate(ctx: EditCtx, op: any): Promise<string> {
   if (!onlyExposed) assertEditable(ctx, node, 'edit')
   const did = await applyFields(ctx, node, op, false)
   if (!did.length) throw new Error('An update op needs at least one field to change.')
+  ctx.touched.add(node)
   return `update ${nodePath(node, scene.root)}: ${did.join(', ')}`
 }
 
@@ -491,6 +497,7 @@ async function opMove(ctx: EditCtx, op: any): Promise<string> {
   const shown = userChildren(parent).filter(c => c !== node)
   const anchor = op.index !== undefined ? shown[op.index] : undefined
   parent.addChild(node, anchor ? parent.children.indexOf(anchor) : undefined)
+  ctx.touched.add(node)
   return `move ${node.name} -> ${nodePath(node, ctx.scene.root)}`
 }
 
@@ -500,6 +507,7 @@ async function opAttachScript(ctx: EditCtx, op: any): Promise<string> {
   if (!byName(ctx.h.engine.scriptAssets, op.script)) throw notFound('script', op.script, ctx.h.engine.scriptAssets)
   await ctx.track(node)
   const name = attachScriptTo(ctx, node, op.script)
+  ctx.touched.add(node)
   return `attachScript ${name} -> ${nodePath(node, ctx.scene.root)}`
 }
 
@@ -753,7 +761,10 @@ export async function sceneEdit(p: any, getHost: GetHost, signal?: AbortSignal):
   const ctx: EditCtx = {
     h, getHost, scene, aliases: new Map(), track: async () => {}, label,
     selectedId: h.engine.selectedNode ?? null, made: new Map(), madeTemplates: new Map(), folder: p.folder, signal,
+    touched: new Set(),
   }
+  // The view before the change, for a compare capture: grabbed before anything moves.
+  const before = await captureBefore(getHost, p.capture)
   try {
     await h.history.transaction(label, async track => {
       ctx.track = track
@@ -779,6 +790,14 @@ export async function sceneEdit(p: any, getHost: GetHost, signal?: AbortSignal):
   if (!failure) head = `${done.length} op${done.length === 1 ? '' : 's'} applied as one undo step ("${label}").`
   else if (atomic) head = `${failure}\nNothing was changed: the whole call was rolled back. Fix that op and send the call again.`
   else head = `${failure}\n${done.length ? `Ops 1-${done.length} were applied (one undo step "${label}"); fix the failed op and send the rest again.` : 'Nothing was changed.'}`
-  const result: CommandResult = { text: [head, ...(failure && atomic ? [] : done), ...(failure ? [] : notes)].join('\n'), isError: !!failure }
-  return !failure || (!atomic && done.length) ? withCapture(result, p.capture, getHost, ctx.aliases, signal) : result
+  const lines = [head, ...(failure && atomic ? [] : done), ...(failure ? [] : notes)]
+  // What the change does to the game (effects/sceneEffects.ts), when it went in.
+  if (!failure || !atomic) {
+    try {
+      const block = effectsBlock(sceneEffects(sceneEffectsInput(getHost, scene, [...ctx.touched])))
+      if (block) lines.push(block)
+    } catch { /* an effect that cannot be measured is left out, never the edit's answer */ }
+  }
+  const result: CommandResult = { text: lines.join('\n'), isError: !!failure }
+  return !failure || (!atomic && done.length) ? withCapture(result, p.capture, getHost, ctx.aliases, signal, before) : result
 }

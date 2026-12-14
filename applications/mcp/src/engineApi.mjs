@@ -30,6 +30,16 @@ const SIG_SEP = '\n';
 const SEARCH_BUDGET = 3900;
 const SYMBOL_BUDGET = 8000;
 const DOC_BUDGET = 6000;
+/** A docs search's list of sections and their passages; the best section's whole text comes on top of it. */
+const DOCS_SEARCH_BUDGET = 6500;
+/** One matching passage of a section in a docs search. */
+const PASSAGE_MAX = 520;
+/** Several lookups in one call (symbols, sections), all of them together. */
+const BATCH_BUDGET = 14000;
+/** Most lookups in one call. */
+export const BATCH_MAX = 8;
+/** The API digest the hosted agents' workspace guide ends with. */
+const DIGEST_BUDGET = 6000;
 const EXAMPLE_BUDGET = 5000;
 const EXAMPLE_SOURCE_MAX = 12000;
 /** Cache files of other engine checkouts (or older formats) left untouched this long are deleted. */
@@ -421,6 +431,19 @@ function editDistance(a, b, max) {
     return prev[b.length];
 }
 
+/**
+ * How far a name is from one a script wrote (lower case): edits, less for a shared word, much less for a prefix
+ * either way (`setPos` meant `setPosition`). Lower is closer.
+ * @param {string} name @param {string} want @param {Set<string>} words the written name's tokens
+ */
+function nameDistance(name, want, words) {
+    const lower = name.toLowerCase();
+    let score = editDistance(lower, want, 8) - 2.5 * tokens(name).filter(t => words.has(t)).length;
+    if (lower.startsWith(want) || want.startsWith(lower)) score -= 4;
+    else if (lower.includes(want)) score -= 2;
+    return score;
+}
+
 // --- search ------------------------------------------------------------------------------------------------
 
 /** Words of an identifier or a sentence: camelCase and snake_case split, lowercased, plurals trimmed. @param {string} s */
@@ -667,15 +690,184 @@ export class EngineApi {
         return e.module ? `import from '${e.module}'; ${e.src}` : e.src;
     }
 
-    /** @param {{ query?: string, symbol?: string, doc?: string, example?: string, limit?: number }} args */
+    /**
+     * @param {{ query?: string, symbol?: string, symbols?: string[], doc?: string, sections?: string[], docs?: string,
+     *   area?: string, example?: string, limit?: number }} args
+     */
     async answer(args) {
-        const given = ['query', 'symbol', 'doc', 'example'].filter(k => typeof /** @type {any} */ (args)[k] === 'string' && /** @type {any} */ (args)[k].trim());
-        if (given.length !== 1) throw new Error('Give exactly one of query (words to search), symbol ("Animator" or "Animator.playAction"), doc ("scripting/node-api.md#transforms") or example (words, or an example script\'s path).');
+        const a = /** @type {any} */ (args);
+        const given = ['query', 'symbol', 'doc', 'docs', 'example'].filter(k => typeof a[k] === 'string' && a[k].trim())
+            .concat(['symbols', 'sections'].filter(k => Array.isArray(a[k]) && a[k].length));
+        if (given.length !== 1) {
+            throw new Error('Give exactly one of query (words: API, docs and examples), docs (words: the documentation alone), symbol ("Animator" or '
+                + '"Animator.playAction"), symbols (several), doc ("scripting/node-api.md#transforms"), sections (several) or example '
+                + '(words, or an example script\'s path).');
+        }
         await this.load();
         if (args.query) return { text: this.search(args.query, args.limit ?? 12) };
+        if (args.docs) return { text: this.searchDocs(args.docs, args.area, args.limit ?? 8) };
         if (args.symbol) return { text: this.symbol(args.symbol) };
+        if (args.symbols) return { text: this.batch(args.symbols, s => this.symbol(s)) };
+        if (args.sections) return { text: this.batch(args.sections, s => this.doc(s)) };
         if (args.example) return { text: this.example(args.example) };
         return { text: this.doc(/** @type {string} */ (args.doc)) };
+    }
+
+    /**
+     * Several lookups as one answer, each under its own heading and its share of the budget.
+     * @param {string[]} items @param {(item: string) => string} one
+     */
+    batch(items, one) {
+        const list = [...new Set(items.map(s => String(s).trim()).filter(Boolean))].slice(0, BATCH_MAX);
+        const each = Math.max(1500, Math.floor(BATCH_BUDGET / Math.max(1, list.length)));
+        return list.map(s => `=== ${s}\n${cut(one(s), each)}`).join('\n\n');
+    }
+
+    // --- the documentation --------------------------------------------------------------------------------------
+
+    /** The parts of the docs, by top folder ("scripting", "studio", "reference"...): what a docs search's `area` takes. */
+    docAreas() {
+        const sections = /** @type {IndexData} */ (this.data).sections;
+        return [...new Set(sections.map(s => s.file.split('/')[0]).filter(a => !a.endsWith('.md')))].sort();
+    }
+
+    /**
+     * The paragraphs (or list items) of `text` that hold the most of the query's words, as one passage: the best one,
+     * and the one after it when the best is short.
+     * @param {string} text @param {string[]} q the query's tokens
+     */
+    passage(text, q) {
+        const units = text.split(/\n\s*\n/).map(p => p.trim()).filter(Boolean)
+            .flatMap(p => (p.length > PASSAGE_MAX && /^\s*(?:[-*]|\d+\.)\s/m.test(p) ? p.split(/\n(?=\s*(?:[-*]|\d+\.)\s)/) : [p]))
+            .map(p => p.trim()).filter(Boolean);
+        if (!units.length) return '';
+        let best = 0;
+        let bestScore = -1;
+        units.forEach((u, i) => {
+            const have = new Set(tokens(u));
+            let score = 0;
+            for (const t of q) if (have.has(t)) score += this.docWeight(t);
+            // A code fence or a table carries the answer less often than the prose around it.
+            if (/^(```|\|)/.test(u)) score *= 0.8;
+            if (score > bestScore) { best = i; bestScore = score; }
+        });
+        let out = units[best];
+        if (out.length < 200 && units[best + 1]) out += `\n${units[best + 1]}`;
+        return cut(out.replace(/[ \t]+/g, ' '), PASSAGE_MAX);
+    }
+
+    /**
+     * The documentation alone, searched for `query`: the sections that match best, each with its passage that holds
+     * the words; and when one section clearly wins, that section whole, so a question is answered in one call.
+     * @param {string} query @param {string | undefined} area a top folder of the docs @param {number} limit
+     */
+    searchDocs(query, area, limit = 8) {
+        const areas = this.docAreas();
+        const part = area?.trim().replace(/^docs\//, '').replace(/\/$/, '').toLowerCase();
+        if (part && !areas.includes(part)) return `No docs area "${area}". The areas: ${areas.join(', ')}.`;
+        const hits = this.rankDocs(query).filter(h => !part || h.section.file.startsWith(`${part}/`)).slice(0, Math.max(1, Math.min(limit, 12)));
+        if (!hits.length) {
+            return `Nothing in the ${part ? `${part} ` : ''}docs matches "${query}". Try other words${part ? ' or no area' : ''}, or engine_api {query:"..."} for the API.${this.note()}`;
+        }
+        const q = [...new Set(tokens(query))];
+        const lines = [`Docs for "${query}"${part ? ` in ${part}/` : ''}: ${hits.length} section${hits.length === 1 ? '' : 's'} `
+            + '(engine_api {doc:"<id>"} reads one whole, {sections:[...]} several):'];
+        let used = lines[0].length;
+        for (const [i, h] of hits.entries()) {
+            const block = `${i + 1}. ${h.section.id} — ${h.section.title}\n${this.passage(h.section.text, q).split('\n').map(l => `   ${l}`).join('\n')}`;
+            if (used + block.length > DOCS_SEARCH_BUDGET && i > 0) break;
+            lines.push(block);
+            used += block.length + 1;
+        }
+        const clear = hits.length === 1 || hits[0].score >= 1.6 * hits[1].score;
+        if (clear) lines.push(`\nBest match, whole: ${this.doc(hits[0].section.id)}`);
+        return lines.join('\n') + this.note();
+    }
+
+    // --- hints ------------------------------------------------------------------------------------------------
+
+    /**
+     * What a script meant by `member` on the engine type `type` (a type-check error named it): the type's own and
+     * inherited members closest to it, with their signatures. Null when `type` is not an engine type (a script's own
+     * class, `this`).
+     * @param {string} type @param {string} member
+     */
+    memberHint(type, member) {
+        const entries = /** @type {IndexData} */ (this.data).entries;
+        const top = (/** @type {string | undefined} */ n) => (n ? entries.find(e => !e.container && e.name === n.replace(/<.*$/, '')) : undefined);
+        let cls = top(type);
+        if (!cls) return null;
+        /** @type {string[]} */
+        const chain = [];
+        for (let i = 0; cls && i < 6; i++) { chain.push(cls.id); cls = top(cls.base); }
+        const members = entries.filter(e => e.container && chain.includes(e.container) && e.kind !== 'constructor' && e.access !== 'protected');
+        if (!members.length) return null;
+        const want = member.toLowerCase();
+        const words = new Set(tokens(member));
+        const ranked = members.map(m => ({ m, score: nameDistance(m.name, want, words) })).sort((x, y) => x.score - y.score).slice(0, 5);
+        return `${type} has no "${member}". Closest: ${ranked.map(({ m }) => cut(this.qualified(m, m.sig.split(SIG_SEP)[0]), 160)).join('; ')}`;
+    }
+
+    /** What a script meant by importing `name` from 'cleo' (it is not exported): the closest exports. @param {string} name */
+    exportHint(name) {
+        const entries = /** @type {IndexData} */ (this.data).entries.filter(e => !e.container && !e.module);
+        const want = name.toLowerCase();
+        const words = new Set(tokens(name));
+        const ranked = entries.map(e => ({ e, score: nameDistance(e.name, want, words) })).sort((x, y) => x.score - y.score).slice(0, 5);
+        return ranked.length ? `'cleo' exports no "${name}". Closest: ${ranked.map(({ e }) => e.name).join(', ')}.` : null;
+    }
+
+    // --- the digest -----------------------------------------------------------------------------------------------
+
+    /**
+     * The engine API at a glance, for the hosted agents' workspace guide: the classes the scripting docs and the
+     * reference mention most, each with the members they mention most; the decorators; the functions. Built from the
+     * index alone, so it is the same with or without example projects (the Cleo Companion's mirror has none).
+     * @param {number} [budget]
+     */
+    apiDigest(budget = DIGEST_BUDGET) {
+        const data = /** @type {IndexData} */ (this.data);
+        /** Identifiers as the docs write them (members), and in any case (a class: `animator.playAction` is Animator's). */
+        /** @type {Map<string, number>} */
+        const said = new Map();
+        /** @type {Map<string, number>} */
+        const saidAnyCase = new Map();
+        for (const s of data.sections) {
+            if (!/^(scripting|reference)\//.test(s.file)) continue;
+            for (const m of s.text.matchAll(/\b[A-Za-z_][A-Za-z0-9_]{2,}\b/g)) {
+                said.set(m[0], (said.get(m[0]) ?? 0) + 1);
+                const lower = m[0].toLowerCase();
+                saidAnyCase.set(lower, (saidAnyCase.get(lower) ?? 0) + 1);
+            }
+        }
+        const classScore = (/** @type {Entry} */ e) => saidAnyCase.get(e.name.toLowerCase()) ?? 0;
+        const isMethod = (/** @type {Entry} */ m) => m.kind === 'method' || m.kind === 'function';
+        const name = (/** @type {Entry} */ m) => `${m.name}${isMethod(m) ? '()' : ''}`;
+        const classes = data.entries
+            .filter(e => !e.container && !e.module && (e.kind === 'class' || e.kind === 'namespace') && classScore(e) > 0)
+            .sort((a, b) => classScore(b) - classScore(a));
+        const lines = ['Most-used engine API (engine_api {symbol:"Name"} gives signatures and docs; {symbols:[...]} several):'];
+        let used = lines[0].length;
+        const push = (/** @type {string} */ l) => {
+            if (used + l.length + 1 > budget) return false;
+            lines.push(l);
+            used += l.length + 1;
+            return true;
+        };
+        // The decorators themselves, not the types their module also exports (AttributeOptions, ...).
+        const decorators = data.entries.filter(e => !e.container && e.module === 'cleo/decorators' && /^[a-z]/.test(e.name)).map(e => `@${e.name}`);
+        if (decorators.length) push(cut(`Decorators (from 'cleo/decorators'): ${decorators.join(', ')}`, 400));
+        for (const c of classes) {
+            const members = data.entries.filter(m => m.container === c.id && m.kind !== 'constructor' && m.access !== 'protected');
+            const mentioned = members.filter(m => (said.get(m.name) ?? 0) > 0).sort((a, b) => (said.get(b.name) ?? 0) - (said.get(a.name) ?? 0));
+            const shown = (mentioned.length ? mentioned : members.filter(isMethod)).slice(0, 12);
+            const base = c.base ? ` extends ${c.base.replace(/<.*$/, '')}` : '';
+            if (!push(cut(`${c.name}${base}: ${shown.map(name).join(', ') || '(no members)'}`, 300))) break;
+        }
+        const functions = data.entries.filter(e => !e.container && !e.module && e.kind === 'function' && (said.get(e.name) ?? 0) > 0)
+            .sort((a, b) => (said.get(b.name) ?? 0) - (said.get(a.name) ?? 0)).slice(0, 30);
+        if (functions.length) push(cut(`Functions: ${functions.map(f => `${f.name}()`).join(', ')}`, 500));
+        return lines.join('\n');
     }
 
     /** @param {string} query @param {number} limit */

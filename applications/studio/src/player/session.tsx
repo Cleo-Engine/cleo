@@ -18,6 +18,8 @@ import { playSaveStore, type PlaySavesConfig } from '../features/saves/playSaves
 import { blobSource, bufferSource } from './gameSource';
 import { readGameHeader } from './unpack';
 import { netsyncFromUrl } from './netsyncJoin';
+import { encode, grabFrame } from '../features/agentBridge/capture';
+import { UI_LAYER_SELECTOR, drawUILayerOver, elementCaptureSupported } from '../features/gameUi/uiElementCapture';
 
 const session = new URLSearchParams(location.search).get(SESSION_PARAM) ?? '';
 const channel = typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel(PLAY_CHANNEL);
@@ -307,8 +309,30 @@ if (channel) channel.onmessage = (event: MessageEvent) => {
       if (node && applyLiveEdit(node, message.edit)) liveNow(message.edit.key === 'name' || message.edit.key === 'visible');
       break;
     }
+    case 'capture':
+      void answerCapture(message.reqId, message.maxSize, message.format);
+      break;
   }
 };
+
+/**
+ * The agent's screenshot of this game (Studio's view_capture or play_control capture with `window`): the canvas right
+ * after a frame is presented, with the game UI drawn over it, as Studio's own captures are taken.
+ */
+async function answerCapture(reqId: number, maxSize: number, format: 'jpeg' | 'png'): Promise<void> {
+  try {
+    if (!handle) throw new Error('The game has not started yet.');
+    const frame = await grabFrame(handle.engine.renderer, { maxSize: Math.max(64, Math.min(2048, maxSize)), skipFrames: 1 });
+    const ctx = frame.getContext('2d');
+    const layer = document.querySelector(UI_LAYER_SELECTOR);
+    const box = layer?.getBoundingClientRect();
+    if (ctx && layer && box && elementCaptureSupported()) await drawUILayerOver(ctx, layer, box.width, box.height);
+    const shot = encode(frame, format);
+    send({ type: 'capture-result', reqId, data: shot.data, mimeType: shot.mimeType, width: shot.width, height: shot.height });
+  } catch (err) {
+    send({ type: 'capture-result', reqId, error: err instanceof Error ? err.message : String(err) });
+  }
+}
 
 window.addEventListener('pagehide', () => {
   flush();

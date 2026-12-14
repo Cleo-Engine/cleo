@@ -18,13 +18,14 @@ import { typecheckScript, warmTypecheck } from './scriptCheck'
 import { describeMaterial, formatMaterial, linkMaterialForAgent, materialKind, upsertInstance, upsertMaterial } from './materials'
 import { filedNote } from './placement'
 import type { MaterialAsset } from '../../utils/materials'
-import { takeCapture, withCapture } from './shots'
+import { captureBefore, takeCapture, withCapture } from './shots'
 import { normalizeShape, sceneEdit, scriptsMapStep } from './sceneEdit'
 import { playControl } from './play'
 import { gameUi } from './gameUi'
 import { workspace } from './workspace'
 import { LIBRARIES } from './libraries'
 import { statusData } from './status'
+import { projectBrief } from './brief'
 import { applyTextEdits } from './textEdits'
 import { enginePack } from './engineFiles'
 import { assetFiles, assetTree } from './assetFiles'
@@ -36,6 +37,9 @@ import { assetImport } from './imports'
 import { assetSearch } from './sources'
 import { playerSpawnStatus } from '../../utils/playerSpawnStatus'
 import { describeLayer } from './tilemapLayers'
+import { effectsBlock } from './effects/effects'
+import { assetUseEffects } from './effects/assetEffects'
+import { sceneEffects, sceneEffectsInput } from './effects/sceneEffects'
 
 // The Studio side of every MCP tool (applications/mcp/src/tools.mjs names the methods). The bigger
 // commands live beside this file (sceneEdit.ts, play.ts, workspace.ts, materials.ts, shots.ts); this is the
@@ -195,7 +199,9 @@ async function describeNode(h: BridgeHost, node: Node, fields: ReadonlySet<strin
 // --- commands ------------------------------------------------------------------------------------------
 
 const commands: Record<string, Command> = {
-  async status(_p, getHost) {
+  async status(p, getHost) {
+    // brief: the whole project in one answer (brief.ts), after the usual status.
+    if (p?.brief) return { data: await statusData(getHost), text: await projectBrief(getHost) }
     return { data: await statusData(getHost) }
   },
 
@@ -263,7 +269,9 @@ const commands: Record<string, Command> = {
     const label = `Material ${p.name}`
     let res!: { asset: MaterialAsset; created: boolean; retyped?: boolean }
     const assigned: string[] = []
+    const assignedNodes: Node[] = []
     const { name: _n, assignTo: _a, capture: _c, folder: _f, instanceOf: _i, ...spec } = p
+    const before = await captureBefore(getHost, p.capture)
     await h.history.transaction(label, async track => {
       res = p.instanceOf
         ? upsertInstance(h, getHost, p.name, p.instanceOf, spec, { label, folder: p.folder })
@@ -274,17 +282,27 @@ const commands: Record<string, Command> = {
         linkMaterialForAgent(h, getHost, node, res.asset, label, inSceneTab(h))
         h.engine.eventEmitter.emit('SCENE_CHANGED', { kind: 'material', node })
         assigned.push(nodePath(node, scene!.root))
+        assignedNodes.push(node)
       }
     }, { atomic: true })
     h.engine.eventEmitter.emit('TEXTURES_CHANGED')
+    // What the change reaches: the scenes using it, and the nodes it was assigned to.
+    let effects = ''
+    try {
+      effects = effectsBlock([
+        ...assetUseEffects('material', res.asset.id, !res.created, h.engine.sceneList as any),
+        ...(scene && assignedNodes.length ? sceneEffects(sceneEffectsInput(getHost, scene, assignedNodes)) : []),
+      ])
+    } catch { /* an effect that cannot be measured is left out */ }
     const kind = materialKind(res.asset.material)
     const filed = res.created ? `, ${await filedNote('material', res.asset.id)}` : ''
     return withCapture({
       text: `${res.created ? 'Created' : 'Updated'} material ${p.instanceOf ? 'instance ' : ''}"${res.asset.name}" (${kind}${p.instanceOf ? `, an instance of "${p.instanceOf}"` : ''}${res.retyped ? `, was another type: its colour was kept` : ''})${filed}; `
         + `${res.created ? '' : 'every node using it shows the change; '}one undo step.`
         + (assigned.length ? ` Assigned to ${assigned.join(', ')}.` : '')
-        + `\n${formatMaterial(describeMaterial(res.asset, h.engine.textures, h.engine.materials))}`,
-    }, p.capture, getHost, undefined, signal)
+        + `\n${formatMaterial(describeMaterial(res.asset, h.engine.textures, h.engine.materials))}`
+        + (effects ? `\n${effects}` : ''),
+    }, p.capture, getHost, undefined, signal, before)
   },
 
   async 'asset.list'(p, getHost) {
@@ -308,7 +326,7 @@ const commands: Record<string, Command> = {
     // After a camera jump, temporal AA and motion blur smear the old view in for a few frames: takeCapture
     // lets them settle when it frames a node.
     const shot = await takeCapture(getHost, p, { defaultMax: 1024, signal })
-    return { text: shot.text, images: [shot.image] }
+    return { text: shot.text, images: shot.images }
   },
 
   async 'logs.read'(p) {

@@ -34,7 +34,9 @@ export type EditorCommand =
    */
   | { type: 'live-watch'; watch: boolean; inspect: string | null }
   /** Change a node of the running game from the Game tree's inspector. */
-  | { type: 'live-edit'; id: string; edit: LiveEdit };
+  | { type: 'live-edit'; id: string; edit: LiveEdit }
+  /** A screenshot of the game as it runs, for the agent (agentBridge/shots.ts): answered with `capture-result`. */
+  | { type: 'capture'; reqId: number; maxSize: number; format: 'jpeg' | 'png' };
 
 // ---- The running game's tree (Studio's Game tree) ---------------------------------------------------
 
@@ -153,7 +155,9 @@ export type GameEvent =
   /** The running scene's tree, while Studio watches it and whenever it changes (see `live-watch`). */
   | { type: 'live-tree'; tree: LiveTree }
   /** The inspected node as it is now; null once it is gone. */
-  | { type: 'live-node'; id: string; node: LiveNodeDetail | null };
+  | { type: 'live-node'; id: string; node: LiveNodeDetail | null }
+  /** The screenshot `capture` asked for (base64 image data), or why there is none. */
+  | { type: 'capture-result'; reqId: number; data?: string; mimeType?: string; width?: number; height?: number; error?: string };
 
 /** What a game window joined to a NetSync host reports (see multiplayerPlay.PeerReport). */
 export interface NetSyncReport {
