@@ -404,7 +404,9 @@ Every texture the `.glb` files carry, at its export size. The Materials tab repl
 ## In Cleo Studio
 
 **Save as asset** puts the asset in the Creator's library, and every [linked](index.md#studio-projects) Studio project shows it in
-**Creator ▸ Foliage** within a second or two, ready to drop into a scene:
+**Creator ▸ Foliage** once it is baked: the toolbar's **Bake** builds the model (and a tree's impostor) and sends it.
+An edit after that marks the asset unbaked, and Studio keeps the last bake until the next **Bake** (see
+[Bake](index.md#bake)). Studio receives, ready to drop into a scene:
 
 - **The model**, its LOD levels and cull distance set from the build, and for a tree the impostor, which a
   foliage rule made from the model starts with.

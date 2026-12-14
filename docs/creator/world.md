@@ -400,7 +400,7 @@ Applied after the conditions and the breakup, in this order.
 
 What the surface looks like: the preview paints it, and a saved World sends it to Studio as a slot of
 its landscape material (the ground's own surface for the base). Edit it here and Studio's landscape
-follows on the next publish; Studio shows it read-only. None of it changes the export hash.
+follows on the next [Bake](index.md#bake); Studio shows it read-only. None of it changes the export hash.
 
 | Field | Meaning |
 |---|---|
@@ -509,7 +509,8 @@ Splat and weight maps are texel-centred over the map square; row 0 is the -Z edg
 | **16-bit masks** | Data masks at 16 bits rather than 8. |
 | **One zip** | Download a single `<name>.zip` rather than separate files. |
 
-`<name>` is the project's name. Saved assets sync to Studio with fixed
+`<name>` is the project's name. A saved World reaches Studio each time you **Bake** it (the toolbar's button,
+see [Bake](index.md#bake)): generated at full resolution, as **Generate & export** does. Saved assets sync with fixed
 `world_*` names, and with their surfaces' materials: `world_material.json` (each surface's look and
 map files), `world_surf_<kind>_<map>.png` (a generated kind's maps, once per kind) and
 `world_surfmap_<surface>_<map>.<ext>` (your own maps).

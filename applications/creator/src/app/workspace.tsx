@@ -61,7 +61,7 @@ export interface CreatorWorkspaceProps {
    */
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   assetState?: CreatorAssetState<any>;
-  /** Controls that go with the saved asset, beside its chip (FX's Auto-bake). */
+  /** Controls that go with the asset, beside its chip (the Bake button of a mode that bakes by hand). */
   asset?: ReactNode;
   /** Dim text before the primary action (what is running, which backend). */
   toolbarStatus?: ReactNode;

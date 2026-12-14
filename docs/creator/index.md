@@ -119,7 +119,7 @@ does reaches another.
 | In the tab strip | What it does |
 |---|---|
 | **+** | A new project in a new tab, from a start: Foliage's presets for each kind (Grass, Tree, Bush, Rock), the FX presets, the World presets, a new motion; or **Copy of** the project shown. **File ▸ New…** opens the same menu. |
-| A tab | Shows the project. Its dot is green once its last change is saved, amber while saving; a hollow dot and an italic name mark a **draft**. Double-click renames it. |
+| A tab | Shows the project. Its dot is green once its last change is saved, amber while saving; in Foliage, FX and World it is amber while the asset has **unbaked changes** (see [Bake](#bake)). A hollow dot and an italic name mark a **draft**. Double-click renames it. |
 | **×** (or middle-click) | Closes the tab. A saved asset stays in the library (the **Assets** tab opens it again); an edited draft asks first: **Save as Asset…** or **Discard**. Closing the last tab opens a fresh one. |
 
 A new project is a **draft**: kept here, reopened as it was after a reload, but not in the Editor and not in
@@ -129,17 +129,30 @@ the Assets tab. **File ▸ Save as Asset…** names it and shares it.
 
 A saved asset is shared with the Editor: it appears in each **linked** project
 (see [Settings ▸ Studio projects](#studio-projects)) under `/Creator/<Foliage|FX|World|Motion|Poses>/<name>`,
-and from then on every change you make in its tab reaches the Editor by itself, within a second or two. Nothing to export or import. The asset's name is the one name
+and from then on it follows the Creator: a Motion reaches the Editor by itself within a second or two of an edit,
+and a Foliage, FX or World asset each time you [Bake](#bake) it. Nothing to export or import. The asset's name is the one name
 there is: it is what the Editor calls the asset, and it names the files a Foliage or Motion download
 writes (a draft's name until it is saved).
 
 | Tool | Published when | Becomes, in the Editor |
 |---|---|---|
-| **Foliage** | Each rebuild (about a second after an edit). A tree's impostor is re-baked once edits pause for 3 s, and the previous one is kept until then (not for a draft). | A model with its LOD levels and cull distance, a material per part (Bark, Leaves…), and for a tree the octahedral impostor, which a foliage rule made from the model starts with. |
-| **FX** | Each finished bake. With **Auto-bake** on, a saved asset re-bakes 1.5 s after an edit (a draft is baked by hand). | The flipbook (and six-way, surface and motion maps) as textures, and a [Sprite Effect](../studio/sprite-effects.md) playing it, set up from the bake: its size and foot, its views, its lighting, its shadow, and a liquid's floor decal as its stain. A liquid's floor decal also comes as two decal materials: the settled pool, and its animated atlases; a decal using them stands at the sidecar's `outputs.decal.offset` from the effect's floor centre, `size` across. A particle system an earlier sync made keeps following the bake. |
-| **World** | Once edits pause for 2 s, at full resolution (an edit to how the preview looks only re-saves the document). A draft keeps only its document and masks until it is saved. | The data masks as textures. A landscape imports the world, heights and surfaces, with **Import world ▸ From Creator**: each surface maps onto a slot of the landscape's material. It offers **Re-apply** when the world's files change. |
+| **Foliage** | Each **Bake**: the model built from the plant as it is, and a tree's impostor baked with it. | A model with its LOD levels and cull distance, a material per part (Bark, Leaves…), and for a tree the octahedral impostor, which a foliage rule made from the model starts with. |
+| **FX** | Each **Bake** (the toolbar's, or **Bake flipbook** in the Bake tab). | The flipbook (and six-way, surface and motion maps) as textures, and a [Sprite Effect](../studio/sprite-effects.md) playing it, set up from the bake: its size and foot, its views, its lighting, its shadow, and a liquid's floor decal as its stain. A liquid's floor decal also comes as two decal materials: the settled pool, and its animated atlases; a decal using them stands at the sidecar's `outputs.decal.offset` from the effect's floor centre, `size` across. A particle system an earlier sync made keeps following the bake. |
+| **World** | Each **Bake**, at full resolution. A bake after an edit to the looks only (a surface's material) reuses the terrain this session already generated. | The data masks as textures. A landscape imports the world, heights and surfaces, with **Import world ▸ From Creator**: each surface maps onto a slot of the landscape's material. It offers **Re-apply** when the world's files change. |
 | **Motion** | Each re-bake (about a second after an edit), and when a library pose it uses changes. | An animation asset on its subject's rig. See [the Motion Creator](motion.md#in-the-editor). |
 | **Pose** | As it is saved or updated from the Motion Creator's Library tab. | A Pose asset on its subject's rig. |
+
+### Bake
+
+A plant, an effect or a world takes seconds, sometimes minutes, to bake, so Foliage, FX and World never bake
+on their own. An edit is kept with the asset (reopening it, after a reload or in another window, shows it as
+you left it) and marks it **unbaked**: an amber dot on its tab, and the toolbar's **Bake** button lit. The
+Editor keeps the last bake until you press **Bake**, which builds the files and sends them. A draft bakes the
+same way; saving it keeps its last bake, and its unbaked changes stay unbaked until the next.
+
+| Control | What it does |
+|---|---|
+| **Bake** | Builds the project shown and writes it to the library, where every linked project picks it up. Lit while the project has unbaked changes. |
 
 **File ▸ Rename Asset…** renames the asset shown, and **File ▸ Close Tab** closes its tab (it stays in the
 library). Everything else is the **Assets** tab's: open an asset there to edit it (in its tab, or a new one),

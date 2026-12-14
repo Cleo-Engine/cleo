@@ -4,7 +4,7 @@ import {
   type CreatorLinkSettings, type StudioProjectDirectory, type StudioProjectEntry,
 } from '@cleo/app-kit/creatorLibrary';
 import { confirmDialog } from '@cleo/app-kit/feedback/dialogStore';
-import { destinationLine } from './projectList';
+import { destinationLine, followsLine } from './projectList';
 
 // Studio's projects and which of them are linked, as the Creator sees them (app-kit creatorLibrary/links.ts): the
 // list Studio publishes and the link settings, kept live from the library's channel -- a project switched in
@@ -60,10 +60,10 @@ export async function linkedCount(): Promise<number | null> {
   } catch { return null; }
 }
 
-/** Where a saved asset goes, in a sentence: the Save as prompt's. */
-export async function whereSavedAssetsGo(): Promise<string> {
+/** Where a saved asset goes, in a sentence: the Save as prompt's (`manualBake`: the mode bakes by hand). */
+export async function whereSavedAssetsGo(manualBake?: boolean): Promise<string> {
   const n = await linkedCount();
   return n === null
-    ? 'Saved assets appear in Cleo Studio under /Creator, in each linked project, and follow every change you make here.'
-    : destinationLine(n);
+    ? `Saved assets appear in Cleo Studio under /Creator, in each linked project, and ${followsLine(manualBake).replace(/^follows/, 'follow')}.`
+    : destinationLine(n, manualBake);
 }
