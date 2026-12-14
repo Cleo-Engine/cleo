@@ -591,7 +591,7 @@ export { TERRAIN_LAYER_TEXTURE_SIZES, DEFAULT_TERRAIN_LAYER_TEXTURE_SIZE } from 
 export { foliageColliderPose } from "./terrain/foliageColliderPose";
 export { Tileset, MAX_TILESET_OVERDRIVE } from "./graphics/tilemap/tileset";
 // A sprite effect asset (`.spritefx`), as a script field names it; the Particles feature plays it (SpriteEffectNode).
-export { SpriteEffect, SPRITE_EFFECT_VERSION, defaultSpriteEffect, parseSpriteEffect, cloneSpriteEffect, serializeSpriteEffect, spriteEffectTextureIds, spriteEffectDuration, spriteEffectViewCount } from "./particles/spriteEffect";
+export { SpriteEffect, SPRITE_EFFECT_VERSION, SPRITE_EFFECT_VIEW_SIDES, defaultSpriteEffect, parseSpriteEffect, cloneSpriteEffect, serializeSpriteEffect, spriteEffectTextureIds, spriteEffectDuration, spriteEffectViewCount } from "./particles/spriteEffect";
 export type { SpriteEffectDef, SpriteEffectStain, SpriteEffectViews, SpriteEffectLighting, SpriteEffectFacing } from "./particles/spriteEffect";
 export { generateNormalMap, DEFAULT_NORMAL_MAP_OPTIONS } from "./graphics/tilemap/normalMapGen";
 export type { NormalMapOptions } from "./graphics/tilemap/normalMapGen";

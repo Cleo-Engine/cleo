@@ -161,21 +161,12 @@ export interface FxParams {
   /** Camera yaw for the `angle` view, degrees around the vertical axis. */
   yaw: number;
   /**
-   * Views baked round the effect at eye level: 1 (the `view` alone, as always), 4 or 8. With more than one, or with a
-   * 45° ring or a top view, the flipbook holds every view (particles/particleViews.ts) and a camera-facing particle
-   * draws the ones nearest its camera, so the plume seen from above is not its side turned flat. Gas only.
-   */
-  viewRing: number;
-  /** Also a ring of views 45° above the horizon, at the eye-level ring's yaws. */
-  viewRing45: boolean;
-  /** Also a view straight down. */
-  viewTop: boolean;
-  /**
    * Views from every angle, as an octahedral impostor's: N x N views (4, 6 or 8 a side) spread evenly over the upper
-   * hemisphere, from the horizon to straight above, in place of the rings and the top. A camera anywhere sees the three
-   * nearest blended, so the effect turns smoothly through every yaw and elevation. 0: off. Gas only.
+   * hemisphere, from the horizon to straight above (particles/particleViews.ts). Drawn on one card facing the camera,
+   * the three nearest blended, so the effect turns smoothly through every yaw and elevation. 0: a single view, the
+   * `view`. Gas only (a liquid's splashes are drawn from their bake view).
    */
-  viewOctahedral?: number;
+  viewOctahedral: number;
   /** Internal to a multi-view bake: the render camera's pitch (degrees down) and its shared framing (voxels). */
   viewPitch?: number;
   viewHalf?: number;
@@ -383,7 +374,7 @@ export const DEFAULT_FX: FxParams = {
   disturbance: 0, disturbanceScale: 0.09941, disturbanceInterval: 0.1439, shredding: 0, settling: 0, groundDrag: 0, cooling: 1.911,
   smokeDissipation: 0.4343, velocityDamping: 0.08686, coolingT4: 0, diffusion: 0, condensation: 0, dewPoint: 0.35, frameTime: 0.02399, substeps: 2,
   pressureIterations: 30, warmup: 24, advection: 'semi-lagrangian', pressureSolver: 'jacobi', boundaries: 'closed', frames: 32, tileSize: 128,
-  tileAspect: 'square', view: 'front', yaw: 30, viewRing: 1, viewRing45: false, viewTop: false, loopBlend: 8, edgeFade: 0, smokeColor: [0.32, 0.31, 0.3, 1], absorption: 2.2, emission: 2.2,
+  tileAspect: 'square', view: 'front', yaw: 30, viewOctahedral: 4, loopBlend: 8, edgeFade: 0, smokeColor: [0.32, 0.31, 0.3, 1], absorption: 2.2, emission: 2.2,
   emissionRange: 1.2, fireGradient: FIRE_GRADIENT, fireColorMode: 'gradient', blackbodyMin: 900, blackbodyMax: 2200, lightYaw: 35, lightElevation: 50, ambient: 0.35, anisotropy: 0,
   scatterOctaves: 1, fireGlow: 0, detailStrength: 0, detailScale: 6, albedo: 1, powder: 0, skyOcclusion: 0, fireIntensity: 1, fireOpacity: 0.6,
   blueCore: 0, blueCoreColor: [0.3, 0.45, 1, 1], absorptionColor: [1, 1, 1, 1], fireSootMask: 0, glowThreshold: 0, smoothSampling: false, sharpen: 0,
@@ -547,17 +538,12 @@ export const FX_SCHEMA: readonly FxSchemaGroup[] = [
       { key: 'tileAspect', label: 'Tile shape', kind: 'enum', options: [
         { value: 'square', label: 'Square' }, { value: 'tall', label: 'Tall (1:2)' }, { value: 'wide', label: 'Wide (2:1)' },
       ] },
-      { key: 'view', label: 'View', kind: 'enum', options: views },
-      { key: 'yaw', label: 'Yaw', kind: 'float', min: -180, max: 180, step: 1, unit: '°', when: p => p.view === 'angle' },
-      { key: 'viewOctahedral', label: 'Views from every angle', kind: 'enum', when: isGas, options: [
-        { value: '0', label: 'Off' }, { value: '4', label: '4 × 4 (16 views)' }, { value: '6', label: '6 × 6 (36 views)' },
-        { value: '8', label: '8 × 8 (64 views)' },
-      ], hint: 'Views spread evenly from the horizon to straight above, as an impostor\'s: the effect turns smoothly as the camera goes round it and over it. Each view is rendered for every frame.' },
-      { key: 'viewRing', label: 'Views around', kind: 'enum', when: p => isGas(p) && !octahedralSideOf(p), options: [
-        { value: '1', label: 'One (this view)' }, { value: '4', label: '4 around' }, { value: '8', label: '8 around' },
-      ] },
-      { key: 'viewRing45', label: 'Views from 45°', kind: 'bool', when: p => isGas(p) && !octahedralSideOf(p) },
-      { key: 'viewTop', label: 'View from the top', kind: 'bool', when: p => isGas(p) && !octahedralSideOf(p) },
+      { key: 'viewOctahedral', label: 'Views', kind: 'enum', when: isGas, options: [
+        { value: '0', label: 'Single view' }, { value: '4', label: 'Every angle, 4 × 4' }, { value: '6', label: 'Every angle, 6 × 6' },
+        { value: '8', label: 'Every angle, 8 × 8' },
+      ], hint: 'Every angle: views spread evenly from the horizon to straight above, as an impostor\'s, so the effect turns smoothly as the camera goes round it and over it. Each view is rendered for every frame.' },
+      { key: 'view', label: 'View', kind: 'enum', options: views, when: p => !octahedralSideOf(p as Pick<FxParams, 'viewOctahedral'>) },
+      { key: 'yaw', label: 'Yaw', kind: 'float', min: -180, max: 180, step: 1, unit: '°', when: p => p.view === 'angle' && !octahedralSideOf(p as Pick<FxParams, 'viewOctahedral'>) },
       { key: 'loopBlend', label: 'Loop blend', kind: 'int', min: 0, max: 64, hint: 'Frames cross-faded into the start so the flipbook loops seamlessly. 0 plays once.' },
       { key: 'edgeFade', label: 'Edge fade', kind: 'float', min: 0, max: 0.25, step: 0.01 },
     ],
@@ -653,13 +639,16 @@ export function normaliseFx(raw: FxParams): FxParams {
   p.tileAspect = raw.tileAspect === 'tall' || raw.tileAspect === 'wide' ? raw.tileAspect : 'square';
   p.decalTileSize = Number(raw.decalTileSize) || LIQUID_DEFAULTS.decalTileSize;
   // Views: a gas effect's (a liquid's splashes are drawn from their bake view). Several views share one square
-  // tile; the top cannot be the first of them -- it is a view of its own.
-  const ring = Math.round(Number(raw.viewRing));
-  p.viewRing = p.medium === 'gas' && (ring === 4 || ring === 8) ? ring : 1;
-  p.viewRing45 = p.medium === 'gas' && raw.viewRing45 === true;
-  p.viewTop = p.medium === 'gas' && raw.viewTop === true;
+  // tile. A save from before views from every angle that baked rings round the effect (eye level, 45°, the top)
+  // bakes 4 x 4 instead; one without views stays one view.
   const side = Math.round(Number(raw.viewOctahedral));
-  p.viewOctahedral = p.medium === 'gas' && (side === 4 || side === 6 || side === 8) ? side : 0;
+  const old = raw as FxParams & { viewRing?: number; viewRing45?: boolean; viewTop?: boolean };
+  const rings = (Number(old.viewRing) || 1) > 1 || old.viewRing45 === true || old.viewTop === true;
+  p.viewOctahedral = p.medium !== 'gas' ? 0 : side === 4 || side === 6 || side === 8 ? side : raw.viewOctahedral === undefined && rings ? 4 : 0;
+  const stale = p as FxParams & { viewRing?: number; viewRing45?: boolean; viewTop?: boolean };
+  delete stale.viewRing;
+  delete stale.viewRing45;
+  delete stale.viewTop;
   if (isMultiView(p)) {
     p.tileAspect = 'square';
     if (p.view === 'top') p.view = 'front';
@@ -714,12 +703,12 @@ export function liquidVoxelSize(p: Pick<FxParams, 'dropletSize'>): number {
   return p.dropletSize * 0.75;
 }
 
-/** Whether a bake of `p` holds several views (particles/particleViews.ts) rather than the one `view`. */
-export function isMultiView(p: Pick<FxParams, 'viewRing' | 'viewRing45' | 'viewTop' | 'viewOctahedral'>): boolean {
-  return octahedralSideOf(p) > 0 || (Number(p.viewRing) || 1) > 1 || !!p.viewRing45 || !!p.viewTop;
+/** Whether a bake of `p` holds views from every angle (particles/particleViews.ts) rather than the one `view`. */
+export function isMultiView(p: Pick<FxParams, 'viewOctahedral'>): boolean {
+  return octahedralSideOf(p) > 0;
 }
 
-/** Views per side of `p`'s views from every angle, or 0 when it bakes rings. */
+/** Views per side of `p`'s views from every angle, or 0 for a single view. */
 export function octahedralSideOf(p: Pick<FxParams, 'viewOctahedral'>): number {
   const n = Math.round(Number(p.viewOctahedral) || 0);
   return n === 4 || n === 6 || n === 8 ? n : 0;

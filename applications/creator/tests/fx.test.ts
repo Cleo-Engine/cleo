@@ -10,7 +10,7 @@ import { viewBasis } from '../src/fx/volumeRender';
 
 // Small enough to run in a second, big enough for a flame to form.
 const tiny = (p: Partial<FxParams> = {}): FxParams =>
-  normaliseFx({ ...DEFAULT_FX, regionSize: [1.6, 2.4, 1.6], voxelSize: 0.1, frames: 4, warmup: 6, tileSize: 16, loopBlend: 2, pressureIterations: 20, ...p });
+  normaliseFx({ ...DEFAULT_FX, regionSize: [1.6, 2.4, 1.6], voxelSize: 0.1, frames: 4, warmup: 6, tileSize: 16, loopBlend: 2, pressureIterations: 20, viewOctahedral: 0, ...p });
 
 describe('fluid solver', () => {
   it('projection removes most of the divergence of a smooth source', () => {

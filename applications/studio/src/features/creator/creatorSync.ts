@@ -552,7 +552,7 @@ export class CreatorSync {
   private async upsertFx(meta: CreatorAssetMeta, files: CreatorFile[], prev: CreatorLink | undefined): Promise<CreatorLink | null> {
     const output = (meta.sidecar?.output ?? {}) as {
       particleFlipbook?: Record<string, unknown>; outputs?: Record<string, unknown>; medium?: string
-      views?: { ring?: number; ring45?: boolean; top?: boolean; yaw?: number }
+      views?: { octahedral?: number }
     }
     // The colour atlas: `<name>_flipbook.png`, not one of the other atlases that share the suffix.
     const atlas = files.find(f => /_flipbook\.png$/i.test(f.name) && !/_(albedo|normal|orm|decal|decal_normal|decal_orm)_flipbook\.png$/i.test(f.name))
@@ -586,7 +586,7 @@ export class CreatorSync {
     // Six-way lightmaps: the emitter is lit by them (smoke that glows on the side facing the light).
     const sixWay = output.outputs?.sixWay as { positive?: string; negative?: string } | undefined
     const posId = mapId(sixWay?.positive), negId = mapId(sixWay?.negative)
-    // Several views baked (a plume from the side and from above): the camera-facing billboard draws the nearest.
+    // Views from every angle: the camera-facing billboard draws the nearest, blended on one card.
     const views = parseViews({ ...(output.views ?? {}), randomYaw: 0 })
     const tw = Number((output as { tileWidth?: unknown }).tileWidth), th = Number((output as { tileHeight?: unknown }).tileHeight)
     const tileAspect = tw > 0 && th > 0 ? Math.round((tw / th) * 1e4) / 1e4 : 1

@@ -465,7 +465,7 @@ describe('tile shapes', () => {
   });
 
   it('bakes a gas flipbook with tall tiles', async () => {
-    const out = await generateFx(normaliseFx({ ...DEFAULT_FX, regionSize: [1.6, 2.4, 1.6], voxelSize: 0.1, frames: 4, warmup: 6, tileSize: 16, tileAspect: 'tall', loopBlend: 0, pressureIterations: 12 }));
+    const out = await generateFx(normaliseFx({ ...DEFAULT_FX, regionSize: [1.6, 2.4, 1.6], voxelSize: 0.1, frames: 4, warmup: 6, tileSize: 16, tileAspect: 'tall', loopBlend: 0, pressureIterations: 12, viewOctahedral: 0 }));
     expect(out.layout).toMatchObject({ tileWidth: 16, tileHeight: 32 });
     expect(out.frames[0]).toHaveLength(16 * 32 * 4);
   });

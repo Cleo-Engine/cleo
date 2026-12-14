@@ -1,11 +1,13 @@
 import { describe, it, expect } from 'vitest';
 import {
-    frameBasis, frameBlend, frameDirection, frameUv, hemiOctDecode, hemiOctEncode, parseOctahedralInfo,
+    frameBasis, frameBlend, frameCardUv, frameDirection, frameUv, hemiOctDecode, hemiOctEncode, parseOctahedralInfo, pickDirection,
 } from '../src/terrain/octahedralImpostor';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import type { V3 } from '../src/terrain/octahedralImpostor';
 
 // The octahedral impostor's conventions are shared by the baker (editor) and the shader
-// (chunks/octahedralImpostor.wgsl). A disagreement between the two does not error — it draws the wrong
+// (geometryFoliageImpostor.wgsl, shadowMapImpostor.wgsl). A disagreement between the two does not error — it draws the wrong
 // side of the tree — so the conventions are pinned here.
 
 const norm = (v: V3): V3 => { const l = Math.hypot(...v); return [v[0] / l, v[1] / l, v[2] / l]; };
@@ -75,6 +77,59 @@ describe('frame basis and projection', () => {
         const [, v] = frameUv([c[0] + b[0] * 2, c[1] + b[1] * 2, c[2] + b[2] * 2], c, 2, d);
         expect(u).toBeCloseTo(1, 9);
         expect(v).toBeCloseTo(1, 9);
+    });
+});
+
+describe('drawn as one card', () => {
+    /** The card square to `view`, world-up aligned, as the shaders build it (frameRight). */
+    const card = (view: V3) => { const { t, b } = frameBasis(view); return { r: t, u: b }; };
+
+    it('shows the frame the camera looks along exactly as it was captured', () => {
+        for (const d of [norm([0, 0, 1]), norm([0.4, 0.6, -0.7]), [0, 1, 0] as V3]) {
+            const { r, u } = card(d);
+            for (const [x, y] of [[0.3, -0.7], [-1.5, 0.2]]) {
+                const q: V3 = [r[0] * x + u[0] * y, r[1] * x + u[1] * y, r[2] * x + u[2] * y];
+                const a = frameCardUv(q, d, r, 2, d), b = frameUv(q, [0, 0, 0], 2, d);
+                expect(a[0]).toBeCloseTo(b[0], 9);
+                expect(a[1]).toBeCloseTo(b[1], 9);
+            }
+        }
+    });
+
+    it('gives every blended frame the one card: the same scale, only turned, never re-projected', () => {
+        const view = norm([0.3, 0.5, -0.8]);
+        const { r, u } = card(view);
+        const { cells } = frameBlend(view, 8);
+        for (const [i, j] of cells) {
+            const d = frameDirection(i, j, 8);
+            const at = (x: number, y: number) => frameCardUv([r[0] * x + u[0] * y, r[1] * x + u[1] * y, r[2] * x + u[2] * y], view, r, 1, d);
+            const o = at(0, 0), ex = at(1, 0), ey = at(0, 1);
+            expect(o).toEqual([0.5, 0.5]);
+            // A rotation: both card axes land the same length apart, at right angles.
+            const a = [ex[0] - o[0], ex[1] - o[1]], b = [ey[0] - o[0], ey[1] - o[1]];
+            expect(Math.hypot(a[0], a[1])).toBeCloseTo(0.5, 9);
+            expect(Math.hypot(b[0], b[1])).toBeCloseTo(0.5, 9);
+            expect(a[0] * b[0] + a[1] * b[1]).toBeCloseTo(0, 9);
+            // And it keeps its hand: the frame's image is never mirrored.
+            expect(a[0] * b[1] - a[1] * b[0]).toBeGreaterThan(0);
+        }
+    });
+
+    it('picks frames from below the horizon as from the horizon, never the view from above', () => {
+        expect(pickDirection(norm([0.6, -0.5, 0.2]))[1]).toBe(0);
+        expect(pickDirection([0, -1, 0])).toEqual([0, 0, -1]);
+        const below = frameBlend(norm([0.6, -0.5, 0.2]), 8), level = frameBlend(norm([0.6, 0, 0.2]), 8);
+        expect(below).toEqual(level);
+    });
+
+    it('is what both impostor shaders draw: no frame re-projected onto its own plane', () => {
+        const dir = join(__dirname, '..', 'src', 'graphics', 'shaders', 'wgsl');
+        for (const f of ['geometryFoliageImpostor.wgsl', 'shadowMapImpostor.wgsl']) {
+            const src = readFileSync(join(dir, f), 'utf-8');
+            expect(src, f).not.toMatch(/frameUvOf|along = max\(dot\(view, d\)/);
+            expect(src, f).toMatch(/frameCardUv\(c0, q, view, cardRight\)/);
+            expect(src, f).toMatch(/hemiOctEncode\(pickDirection\(view\)\)/);
+        }
     });
 });
 

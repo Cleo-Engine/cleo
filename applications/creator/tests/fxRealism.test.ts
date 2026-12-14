@@ -10,7 +10,7 @@ import { BLUE_CORE_SOOT, BLUE_CORE_ZONE, blueCoreSource, detailBlend, emissionTe
 // The realism models (realism.ts) in the CPU reference solver, and the preset contracts.
 
 const small = (p: Partial<FxParams> = {}): FxParams =>
-  normaliseFx({ ...DEFAULT_FX, regionSize: [2, 3, 2], voxelSize: 0.1, frameTime: 1 / 24, pressureIterations: 16, ...p });
+  normaliseFx({ ...DEFAULT_FX, regionSize: [2, 3, 2], voxelSize: 0.1, frameTime: 1 / 24, pressureIterations: 16, viewOctahedral: 0, ...p });
 
 const run = (p: FxParams, steps: number, setup?: (f: FluidCpu) => void) => {
   const f = new FluidCpu(fluidDims(p));

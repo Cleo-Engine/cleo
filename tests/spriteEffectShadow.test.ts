@@ -10,6 +10,7 @@ import { resolveIncludes, listVariants } from '../tools/shaderIncludes.mjs';
 import { parseSpriteEffect } from '../src/particles/spriteEffect';
 import { spriteEffectExtent } from '../src/particles/spriteEffectSystem';
 import { spriteEffectCoverageTexture, spriteEffectSelfShadowReach, spriteEffectShadowCard } from '../src/particles/spriteEffectShadow';
+import { viewDirection } from '../src/particles/particleViews';
 import { makeShadowCard, castsShadowCards } from '../src/graphics/shadowCard';
 import { SpriteEffectNode } from '../src/core/scene/nodes/spriteEffectNode';
 import { ParticleSystemNode } from '../src/core/scene/nodes/particleSystemNode';
@@ -80,21 +81,24 @@ describe('the card a sprite effect casts', () => {
         spriteEffectShadowCard(smoke({ facing: 'upright' }), at(), dir(1, 1, 0), 0, 0, 1, card);
         expect(len(card.up)).toBeCloseTo((h / 2) * Math.SQRT1_2 + (w / 2) * Math.SQRT1_2, 5);
         // A bake with views from every angle casts the view nearest the sun as it is: never stretched.
-        spriteEffectShadowCard(smoke({ views: { ring: 1, ring45: false, top: false, yaw: 0, octahedral: 4 }, frames: 4 }),
+        spriteEffectShadowCard(smoke({ views: { octahedral: 4 }, frames: 4 }),
                                at(), dir(1, 1, 0), 0, 0, 1, card);
         expect(len(card.up)).toBeCloseTo(1, 5);
     });
 
-    it('casts the view nearest the sun of a bake seen from several sides', () => {
+    it('casts the views nearest the sun of a bake from every angle', () => {
         const card = makeShadowCard();
-        const fx = smoke({ views: { ring: 4, ring45: false, top: true, yaw: 0 }, frames: 8, columns: 8, rows: 5 });
-        // The top view (index 4) when the sun is overhead: its frame 3 of 8.
+        const v = { octahedral: 4 };
+        const fx = smoke({ views: v, frames: 4, columns: 8, rows: 8 });
+        const pitchOf = (cell: number) => viewDirection({ ...v, randomYaw: 0 }, Math.floor(cell / 4)).pitch;
+        // The sun overhead: views from high above, at its frame 3 of 4.
         spriteEffectShadowCard(fx, at(), [0, 1, 0], 3 / 32, 0, 1, card);
-        expect([card.cellA, card.blend]).toEqual([4 * 8 + 3, 0]);
-        // From the side: eye-level views, two of them mixed by the sun's yaw.
+        expect(card.cellA % 4).toBe(3);
+        expect(pitchOf(card.cellA)).toBeGreaterThan(30);
+        // From the side: eye-level views.
         spriteEffectShadowCard(fx, at(), dir(1, 0, 0.0001), 0, 0, 1, card);
-        expect(card.cellA % 8).toBe(0);
-        expect(card.cellA).toBeLessThan(4 * 8);
+        expect(card.cellA % 4).toBe(0);
+        expect(pitchOf(card.cellA)).toBeCloseTo(0, 6);
         // The effect turned: the views turn with it (the sun's direction is taken into its own frame).
         const turned = mat4.fromYRotation(mat4.create(), Math.PI / 2);
         const before = card.cellA;

@@ -72,10 +72,10 @@ fn vs_main(@builtin(vertex_index) vertexIndex: u32,
         axisU = side;
         axisV = axis;
     } else if (alignment == 0 && u_draw.u_views.x > 0.5) {
-        // A multi-view flipbook (particles/particleViews.ts): the quad faces the eye, upright, in the EFFECT's frame
+        // A multi-view flipbook (particles/particleViews.ts): ONE card square to the eye, upright, in the EFFECT's frame
         // -- world +Y up, the emitter's +Z (level) as the front view's axis, turned by this particle's random yaw --
-        // and each corner is reprojected into the views round the camera. Its own rotation does not apply: the
-        // views are what turn.
+        // and the views round the camera blended on it, each at the card's own uv turned to its image axes. Its own
+        // rotation does not apply: the views are what turn.
         var front = vec3<f32>(u_draw.u_emitter[2].x, 0.0, u_draw.u_emitter[2].z);
         if (dot(front, front) < 1e-8) { front = vec3<f32>(0.0, 0.0, 1.0); }
         front = normalize(front);
@@ -99,8 +99,8 @@ fn vs_main(@builtin(vertex_index) vertexIndex: u32,
         axisV = ex * qu.x + ey * qu.y + ez * qu.z;
         normal = eyeDir;
         let pick = particleViewsPick(toEye);
-        out.viewUv01 = vec4<f32>(particleViewUv(pick.ids.x, q, toEye, half), particleViewUv(pick.ids.y, q, toEye, half));
-        out.viewUv23 = vec4<f32>(particleViewUv(pick.ids.z, q, toEye, half), particleViewUv(pick.ids.w, q, toEye, half));
+        out.viewUv01 = vec4<f32>(particleViewCardUv(pick.ids.x, q, toEye, qr, half), particleViewCardUv(pick.ids.y, q, toEye, qr, half));
+        out.viewUv23 = vec4<f32>(particleViewCardUv(pick.ids.z, q, toEye, qr, half), vec2<f32>(0.5));
         let frame = particleFrame(look);
         let frames = max(1.0, u_draw.u_flipbook.z);
         out.viewCells = pick.ids * frames + vec4<f32>(frame.x);

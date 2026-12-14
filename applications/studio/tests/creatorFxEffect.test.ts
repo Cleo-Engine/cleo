@@ -66,18 +66,18 @@ describe('a bake as a sprite effect', () => {
     })
   })
 
-  it('turns with the camera when the bake has views, facing it fully with a top view', () => {
-    const e = spriteEffectFromBake('v', { ...smokeBake, output: { ...smokeBake.output, views: { ring: 8, ring45: false, top: true, yaw: 0, framesPerView: 8 } } })
-    expect(e.views).toEqual({ ring: 8, ring45: false, top: true, yaw: 0 })
-    expect(e.frames).toBe(7) // 64 cells over 9 views
+  it('takes a bake from every angle as its views, on a card facing the camera, as an impostor\'s', () => {
+    const e = spriteEffectFromBake('o', { ...smokeBake, output: { ...smokeBake.output, views: { octahedral: 4, framesPerView: 4 } } })
+    expect(e.views).toEqual({ octahedral: 4 })
+    expect(e.frames).toBe(4) // 64 cells over 16 views
     expect(e.facing).toBe('camera')
   })
 
-  it('takes a bake from every angle as its octahedral set, as an impostor\'s', () => {
-    const e = spriteEffectFromBake('o', { ...smokeBake, output: { ...smokeBake.output,
-      views: { ring: 1, ring45: false, top: false, yaw: 0, octahedral: 4, framesPerView: 4 } } })
-    expect(e.views).toEqual({ ring: 1, ring45: false, top: false, yaw: 0, octahedral: 4 })
-    expect(e.frames).toBe(4) // 64 cells over 16 views
+  it('plays an older bake of rings round the effect as its first view', () => {
+    const e = spriteEffectFromBake('v', { ...smokeBake, output: { ...smokeBake.output,
+      views: { ring: 8, ring45: false, top: true, yaw: 0, framesPerView: 7 } as never } })
+    expect(e.views).toBeNull()
+    expect(e.frames).toBe(7)
   })
 
   it('frames a bake made before the sidecar said its size round its region', () => {

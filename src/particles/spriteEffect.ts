@@ -20,18 +20,15 @@ export type SpriteEffectLighting = 'unlit' | 'lit' | 'sixWay' | 'surface';
  */
 export type SpriteEffectFacing = 'upright' | 'camera';
 
-/** The views a multi-view bake holds (the FX Creator's `views`): see particles/particleViews.ts. */
+/** The views a bake from every angle holds (the FX Creator's `views`): see particles/particleViews.ts. */
 export interface SpriteEffectViews {
-    ring: number;
-    ring45: boolean;
-    top: boolean;
-    yaw: number;
-    /** An octahedral set's views per side (N x N from every angle above the horizon), in place of the rings. */
-    octahedral?: number;
+    /** Views per side: N x N from every angle above the horizon, view-major in the atlas. */
+    octahedral: number;
 }
 
-/** The octahedral sets a bake makes (particleViews.ts OCTAHEDRAL_VIEW_SIDES), here so this module needs no particle code. */
-const OCTAHEDRAL_SIDES = [4, 6, 8];
+/** The sets a bake makes, views per side (particleViews.ts OCTAHEDRAL_VIEW_SIDES), here so this module needs no particle code. */
+export const SPRITE_EFFECT_VIEW_SIDES = [4, 6, 8] as const;
+const OCTAHEDRAL_SIDES: readonly number[] = SPRITE_EFFECT_VIEW_SIDES;
 
 /** A liquid's stain: a decal flipbook laid on the ground under the effect, as it lands. */
 export interface SpriteEffectStain {
@@ -122,24 +119,20 @@ const pick = <T extends string>(v: unknown, options: readonly T[], fallback: T):
 const pair = (v: unknown, fallback: [number, number]): [number, number] =>
     Array.isArray(v) ? [finiteOr(v[0], fallback[0]), finiteOr(v[1], fallback[1])] : [fallback[0], fallback[1]];
 
+/**
+ * Views from every angle, or null for one view. Only the sets a bake makes; an older bake's rings (eye-level, 45° and
+ * top views) read as one view, the first, which leads its view-major atlas.
+ */
 function parseViews(raw: any): SpriteEffectViews | null {
     if (!raw || typeof raw !== 'object') return null;
-    const ring = [1, 4, 8].includes(Math.round(Number(raw.ring))) ? Math.round(Number(raw.ring)) : 1;
     const side = Math.round(Number(raw.octahedral));
-    const views: SpriteEffectViews = {
-        ring, ring45: raw.ring45 === true, top: raw.top === true, yaw: finiteOr(raw.yaw, 0),
-        ...(OCTAHEDRAL_SIDES.includes(side) ? { octahedral: side } : {}),
-    };
-    return spriteEffectViewCount({ views }) > 1 ? views : null;
+    return OCTAHEDRAL_SIDES.includes(side) ? { octahedral: side } : null;
 }
 
 /** How many views an effect's atlas holds (1 without `views`). */
 export function spriteEffectViewCount(def: Pick<SpriteEffectDef, 'views'>): number {
-    const v = def.views;
-    if (!v) return 1;
-    const side = Math.round(Number(v.octahedral) || 0);
-    if (side >= 2) return side * side;
-    return Math.max(1, Math.round(v.ring)) * (v.ring45 ? 2 : 1) + (v.top ? 1 : 0);
+    const side = Math.round(Number(def.views?.octahedral) || 0);
+    return side >= 2 ? side * side : 1;
 }
 
 function parseStain(raw: any): SpriteEffectStain | null {

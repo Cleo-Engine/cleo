@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { blackbodyRgb } from '../src/fx/blackbody';
 import { FluidCpu, fluidDims } from '../src/fx/fluidCpu';
 import { DEFAULT_FX, FX_SCHEMA, isMultiView, normaliseFx, type FxParams } from '../src/fx/fxParams';
+import { viewDirection } from 'cleo/particles/particleViews';
 import { BAKE_PRESETS } from '../src/fx/fxPresets';
 import { bakeFrame, exportFx, generateFx, litFrom } from '../src/fx/generateFx';
 import { bakeFireLut, renderTile, viewBasis } from '../src/fx/volumeRender';
@@ -11,7 +12,7 @@ import { planViewAtlas } from '../src/fx/flipbook';
 // Bake tab's extra outputs (six-way lightmaps, motion vectors, emission).
 
 const small = (p: Partial<FxParams> = {}): FxParams =>
-  normaliseFx({ ...DEFAULT_FX, regionSize: [2, 2, 2], voxelSize: 0.1, pressureIterations: 12, ...p });
+  normaliseFx({ ...DEFAULT_FX, regionSize: [2, 2, 2], voxelSize: 0.1, pressureIterations: 12, viewOctahedral: 0, ...p });
 
 /** A ball of still smoke in the middle of the grid. */
 const smokeBall = (p: FxParams) => {
@@ -148,32 +149,46 @@ describe('bake outputs', () => {
 
 describe('multi-view bakes', () => {
   const views = (p: Partial<FxParams> = {}) =>
-    small({ frames: 2, warmup: 1, loopBlend: 0, tileSize: 64, viewRing: 4, viewTop: true, emitterPosition: [0.3, 0.4, 0.1], ...p });
+    small({ frames: 2, warmup: 1, loopBlend: 0, tileSize: 64, viewOctahedral: 4, emitterPosition: [0.3, 0.4, 0.1], ...p });
+
+  it('bake gas from every angle by default, 4 x 4, and a single view only when asked', () => {
+    expect(DEFAULT_FX.viewOctahedral).toBe(4);
+    expect(isMultiView(normaliseFx({ ...DEFAULT_FX }))).toBe(true);
+    expect(isMultiView(normaliseFx({ ...DEFAULT_FX, viewOctahedral: 0 }))).toBe(false);
+    // Views from the schema: Single view, or every angle.
+    const spec = FX_SCHEMA.flatMap(g => g.specs).find(s => s.key === 'viewOctahedral')!;
+    expect(spec.label).toBe('Views');
+    expect(FX_SCHEMA.flatMap(g => g.specs).some(s => ['viewRing', 'viewRing45', 'viewTop'].includes(s.key))).toBe(false);
+  });
 
   it('pack every view of every frame, view after view, and play a view\'s frames in the sidecar', async () => {
     const p = views();
     const out = await generateFx(p);
-    expect(out.views).toMatchObject({ count: 5, framesPerView: 2, set: { ring: 4, ring45: false, top: true, yaw: 0 } });
-    expect(out.frames).toHaveLength(10);
-    expect(out.layout.columns * out.layout.rows).toBeGreaterThanOrEqual(10);
+    expect(out.views).toMatchObject({ count: 16, framesPerView: 2, set: { octahedral: 4 } });
+    expect(out.frames).toHaveLength(32);
+    expect(out.layout.columns * out.layout.rows).toBeGreaterThanOrEqual(32);
     const files = await exportFx(out, p, 'plume');
     const meta = JSON.parse(new TextDecoder().decode(files.find(f => f.name === 'plume.json')!.bytes));
     expect(meta.output.frames).toBe(2);
     expect(meta.output.particleFlipbook.frames).toBe(2);
-    expect(meta.output.views).toMatchObject({ ring: 4, ring45: false, top: true, yaw: 0, count: 5, framesPerView: 2, order: 'view-major' });
+    expect(meta.output.views).toMatchObject({ octahedral: 4, count: 16, framesPerView: 2, order: 'view-major' });
+    expect('ring' in meta.output.views).toBe(false);
   });
 
-  it('render view 0 exactly as a one-view bake of the same camera and framing', async () => {
-    const p = views({ view: 'side' });
+  it('render each view exactly as a one-view bake of the same camera and framing', async () => {
+    const p = views();
     const out = await generateFx(p);
     const dims = fluidDims(normaliseFx(p));
     // The shared framing: the widest of the views, which every view of the bake keeps.
-    const half = Math.max(...[[90, 0], [180, 0], [270, 0], [0, 0], [90, 90]].map(([yaw, pitch]) => viewBasis(dims, 'angle', yaw, 1, pitch).half));
-    const one = await generateFx(small({ frames: 2, warmup: 1, loopBlend: 0, tileSize: 64, emitterPosition: [0.3, 0.4, 0.1], view: 'side', viewHalf: half }));
-    expect(out.frames[0]).toEqual(one.frames[0]);
-    expect(out.frames[1]).toEqual(one.frames[1]);
-    // The top view is another picture of the same frame.
-    expect(out.frames[8]).not.toEqual(out.frames[0]);
+    const set = { octahedral: 4 };
+    const dirs = Array.from({ length: 16 }, (_, k) => viewDirection(set, k));
+    const half = Math.max(...dirs.map(d => viewBasis(dims, 'angle', d.yaw, 1, d.pitch).half));
+    const d = dirs[1];
+    const one = await generateFx(small({ frames: 2, warmup: 1, loopBlend: 0, tileSize: 64, emitterPosition: [0.3, 0.4, 0.1], view: 'angle', yaw: d.yaw, viewPitch: d.pitch, viewHalf: half }));
+    expect(out.frames[2]).toEqual(one.frames[0]);
+    expect(out.frames[3]).toEqual(one.frames[1]);
+    // A view from above is another picture of the same frame.
+    expect(out.frames[5 * 2]).not.toEqual(out.frames[0]);
   });
 
   it('lower the tile size until the views fit one atlas, and refuse what cannot fit', () => {
@@ -186,30 +201,19 @@ describe('multi-view bakes', () => {
     expect(planViewAtlas(100, 256, 512)).toBeNull();
   });
 
-  it('from every angle: N x N views over the hemisphere, framed alike, named in the sidecar for the engine to blend', async () => {
-    const p = small({ frames: 1, warmup: 1, loopBlend: 0, tileSize: 64, viewOctahedral: 4, viewRing: 8, viewTop: true });
-    expect(isMultiView(p)).toBe(true);
-    const out = await generateFx(p);
-    // The rings and the top are not baked beside it: the octahedral set is the whole of the views.
-    expect(out.views).toMatchObject({ count: 16, framesPerView: 1, set: { octahedral: 4 } });
-    expect(out.frames).toHaveLength(16);
-    const files = await exportFx(out, p, 'puff');
-    const meta = JSON.parse(new TextDecoder().decode(files.find(f => f.name === 'puff.json')!.bytes));
-    expect(meta.output.views).toMatchObject({ octahedral: 4, count: 16, framesPerView: 1, order: 'view-major' });
-    // A view from above is not a view from the side.
-    expect(out.frames[5]).not.toEqual(out.frames[0]);
-    // Gas only, and only the sides it offers.
+  it('are gas only, the sides offered, square, and never start from the top', () => {
     expect(normaliseFx({ ...DEFAULT_FX, medium: 'liquid', viewOctahedral: 6 } as FxParams).viewOctahedral).toBe(0);
     expect(normaliseFx({ ...DEFAULT_FX, viewOctahedral: 5 } as FxParams).viewOctahedral).toBe(0);
-    expect(normaliseFx({ ...DEFAULT_FX, viewOctahedral: 8, tileAspect: 'tall' } as FxParams).tileAspect).toBe('square');
+    const gas = normaliseFx({ ...DEFAULT_FX, viewOctahedral: 8, tileAspect: 'tall', view: 'top' } as FxParams);
+    expect([gas.tileAspect, gas.view]).toEqual(['square', 'front']);
   });
 
-  it('are gas only, square, and never start from the top', () => {
-    const liquid = normaliseFx({ ...DEFAULT_FX, medium: 'liquid', viewRing: 8, viewTop: true } as FxParams);
-    expect([liquid.viewRing, liquid.viewTop]).toEqual([1, false]);
-    const gas = normaliseFx({ ...DEFAULT_FX, viewRing: 4, tileAspect: 'tall', view: 'top' } as FxParams);
-    expect([gas.tileAspect, gas.view]).toEqual(['square', 'front']);
-    expect(normaliseFx({ ...DEFAULT_FX, viewRing: 3 } as FxParams).viewRing).toBe(1);
+  it('take a save that baked rings round the effect as views from every angle; one without views stays one view', () => {
+    const { viewOctahedral: _none, ...before } = DEFAULT_FX;
+    const rings = normaliseFx({ ...before, viewRing: 4, viewTop: true } as unknown as FxParams);
+    expect(rings.viewOctahedral).toBe(4);
+    expect('viewRing' in rings || 'viewTop' in rings).toBe(false);
+    expect(normaliseFx({ ...before, viewRing: 1 } as unknown as FxParams).viewOctahedral).toBe(0);
   });
 });
 

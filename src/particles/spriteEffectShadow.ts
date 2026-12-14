@@ -1,11 +1,11 @@
 // The card a sprite effect casts into the sun's shadow (graphics/shadowCard.ts, drawn by render/shadows.ts through
 // shadowMapCard.wgsl): its flipbook frame, turned to face the light.
 //
-// The card is the effect's volume as the light sees it. A bake seen only from the side (one view, or a ring of eye-level
-// views) is a column: from the sun its outline is the image, foreshortened by the sun's height, plus the column's
-// width over its top -- h cos(e) + w sin(e) tall at elevation e, as a cylinder's -- so the card is the image stretched
-// to that height (the full image at sunset, a blob as wide as the plume at noon). A bake with views from above picks
-// the view nearest the light instead, as the particle renderer does for the camera (particleViews.ts `viewWeights`).
+// The card is the effect's volume as the light sees it. A bake seen only from the side (one view) is a column: from the
+// sun its outline is the image, foreshortened by the sun's height, plus the column's width over its top --
+// h cos(e) + w sin(e) tall at elevation e, as a cylinder's -- so the card is the image stretched to that height (the
+// full image at sunset, a blob as wide as the plume at noon). A bake from every angle picks the views nearest the
+// light instead, as the particle renderer does for the camera (particleViews.ts `viewWeights`).
 //
 // Which frame: a one-shot's by its age, exactly; a loop's by its age from its own first frame. The drawn particle
 // starts a loop on a random frame on the GPU, which a shadow as soft as smoke's never shows.
@@ -38,11 +38,11 @@ export function spriteEffectSelfShadowReach(def: SpriteEffectDef, matrix: ArrayL
 }
 
 /**
- * A bake seen only from the side (one view, or eye-level views alone): stretched to the column's outline from the sun
- * (see the top of this file), however its card faces the camera. One with views from above casts those.
+ * A bake seen only from the side (one view): stretched to the column's outline from the sun (see the top of this file),
+ * however its card faces the camera. One from every angle casts the view nearest the sun.
  */
 function sideOnly(def: SpriteEffectDef): boolean {
-    return !def.views || (!def.views.ring45 && !def.views.top && !def.views.octahedral);
+    return !def.views;
 }
 
 const VIEW_SCRATCH = [0, 0, 0];

@@ -137,17 +137,9 @@ export interface FxViewsInfo {
   reducedTile?: number;
 }
 
-/**
- * The views a multi-view bake of `p` renders: its eye-level ring from `view` (and `yaw`) round, the 45° ring, the top;
- * or its views from every angle (an octahedral set, which has no rings and no yaw of its own).
- */
-export function fxViewSet(p: Pick<FxParams, 'view' | 'yaw' | 'viewRing' | 'viewRing45' | 'viewTop' | 'viewOctahedral'>): Omit<ParticleViews, 'randomYaw'> {
-  const side = octahedralSideOf(p);
-  if (side) return { ring: 1, ring45: false, top: false, yaw: 0, octahedral: side };
-  return {
-    ring: p.viewRing === 4 || p.viewRing === 8 ? p.viewRing : 1, ring45: !!p.viewRing45, top: !!p.viewTop,
-    yaw: p.view === 'side' ? 90 : p.view === 'angle' ? p.yaw : 0,
-  };
+/** The views a bake of `p` from every angle renders: N x N over the upper hemisphere (particles/particleViews.ts). */
+export function fxViewSet(p: Pick<FxParams, 'viewOctahedral'>): Omit<ParticleViews, 'randomYaw'> {
+  return { octahedral: octahedralSideOf(p) };
 }
 
 export interface GenerateFxOptions {
@@ -545,9 +537,8 @@ export async function exportFx(out: FxOutput, params: FxParams, name = 'fx'): Pr
     particleFlipbook: particleFlipbook(out.layout, framesPerView, out.fps, params.loopBlend > 0),
     ...(Object.keys(extras).length ? { outputs: extras } : {}),
     ...(out.views ? { views: {
-      convention: 'View-major blocks of `frames` cells: the eye-level ring (`ring` yaws from `yaw` round, degrees about +Y, 0 looking along +Z), then a ring at 45° when `ring45`, then one view straight down when `top`; or, with `octahedral` (N), N x N views from every angle, view k at cell (k mod N, k div N) of a hemi-octahedral map of the upper hemisphere. Every atlas (six-way included, each view lit from its own sides) in the same cells. A camera-facing particle draws the views nearest its camera, blended (Cleo engine particles/particleViews.ts).',
-      ring: out.views.set.ring, ring45: out.views.set.ring45, top: out.views.set.top, yaw: out.views.set.yaw,
-      ...(out.views.set.octahedral ? { octahedral: out.views.set.octahedral } : {}),
+      convention: 'View-major blocks of `frames` cells: `octahedral` (N) x N views from every angle, view k at cell (k mod N, k div N) of a hemi-octahedral map of the upper hemisphere (the front view looks along +Z, +Y up). Every atlas (six-way included, each view lit from its own sides) in the same cells. Drawn on one card facing the camera, the views nearest it blended (Cleo engine particles/particleViews.ts).',
+      octahedral: out.views.set.octahedral,
       count: out.views.count, framesPerView: out.views.framesPerView, order: 'view-major',
     } } : {}),
   });

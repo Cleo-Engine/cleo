@@ -464,14 +464,14 @@ describe('FX Creator smoke', () => {
   it('is lit by its six-way lightmaps, casts a shadow and turns through the views it was baked from', async () => {
     const { sync, effect } = await setup();
     const m = meta({ id: 'fx_p', kind: 'fx', name: 'Plume', revision: 1, sidecar: output({
-      outputs: { sixWay }, views: { ring: 4, ring45: false, top: true, yaw: 90 } }) });
+      outputs: { sixWay }, views: { octahedral: 4 } }) });
     await sync.upsertFx(m, files, undefined);
     const fx = effect();
     expect(fx.lighting).toBe('sixWay');
     expect(fx.sixWayPositiveTextureId).toBe(creatorIds.texture('fx_p', sixWay.positive));
     expect(fx.sixWayNegativeTextureId).toBe(creatorIds.texture('fx_p', sixWay.negative));
-    expect(fx.views).toEqual({ ring: 4, ring45: false, top: true, yaw: 90 });
-    // Baked from above too: it faces the camera rather than standing upright.
+    expect(fx.views).toEqual({ octahedral: 4 });
+    // Baked from every angle: one card facing the camera.
     expect([fx.facing, fx.castShadow, fx.loop]).toEqual(['camera', true, true]);
   });
 
@@ -494,12 +494,12 @@ describe('FX Creator smoke', () => {
       system: { emitters: [{ render: { textureId: flipId, flipbook: {}, lit: false } }] } }];
     const { sync, render, set } = await setup(systems);
     const first = await sync.upsertFx(meta({ id: 'fx_p', kind: 'fx', name: 'Plume', revision: 1,
-      sidecar: output({ outputs: { sixWay }, views: { ring: 1, top: true, yaw: 0 } }) }), files, undefined);
+      sidecar: output({ outputs: { sixWay }, views: { octahedral: 6 } }) }), files, undefined);
     expect(first.particleSystemId).toBe(creatorIds.particleSystem('fx_p'));
     expect([render().lit, render().shading]).toEqual([true, 'sixWay']);
     set(r => { r.shading = undefined; r.views.randomYaw = 30; });
     const second = await sync.upsertFx(meta({ id: 'fx_p', kind: 'fx', name: 'Plume', revision: 2,
-      sidecar: output({ outputs: { sixWay }, views: { ring: 1, top: true, yaw: 0 } }) }), files, first);
+      sidecar: output({ outputs: { sixWay }, views: { octahedral: 6 } }) }), files, first);
     expect(render().shading).toBeUndefined();
     expect(render().views.randomYaw).toBe(30);
     // A bake with neither: the lightmaps and the views go, as they were the bake's.

@@ -51,10 +51,13 @@ describe('the effect', () => {
         expect(spriteEffectTextureIds(d)).toEqual(['fx_flipbook', 'fx_albedo', 'fx_normal', 'fx_orm', 'fx_decal', 'fx_decal_normal', 'fx_decal_orm']);
     });
 
-    it('caps frames at what a multi-view atlas holds per view', () => {
-        const d = parseSpriteEffect({ columns: 8, rows: 8, frames: 64, views: { ring: 8 } });
-        expect(d.views?.ring).toBe(8);
-        expect(d.frames).toBe(8);
+    it('caps frames at what a multi-view atlas holds per view, and reads an older bake\'s rings as one view', () => {
+        const d = parseSpriteEffect({ columns: 8, rows: 8, frames: 64, views: { octahedral: 4 } });
+        expect(d.views).toEqual({ octahedral: 4 });
+        expect(d.frames).toBe(4);
+        const old = parseSpriteEffect({ columns: 8, rows: 8, frames: 7, views: { ring: 8, top: true } });
+        expect(old.views).toBeNull();
+        expect(old.frames).toBe(7);
     });
 });
 
@@ -94,10 +97,10 @@ describe('drawn as one particle', () => {
     });
 
     it('faces the camera with a multi-view bake, so the views follow it round', () => {
-        const d = parseSpriteEffect({ textureId: 't', columns: 8, rows: 8, frames: 8, views: { ring: 8, top: false } });
+        const d = parseSpriteEffect({ textureId: 't', columns: 8, rows: 8, frames: 4, views: { octahedral: 4 }, facing: 'upright' });
         const e = parseParticleSystem(spriteEffectSystem(d)).emitters[0];
         expect(e.render.alignment).toBe('camera');
-        expect(e.render.views).toMatchObject({ ring: 8, randomYaw: 0 });
+        expect(e.render.views).toEqual({ octahedral: 4, randomYaw: 0 });
     });
 
     it('draws nothing in the air when it is the stain alone', () => {

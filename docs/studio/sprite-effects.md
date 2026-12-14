@@ -10,9 +10,9 @@ project becomes a sprite effect under `/Creator/FX/<name>`, set up from what the
 - a bake with **six-way lightmaps** is lit by the scene's lights from every side, darkened by the sun's shadow and by the
   shadows of point and spot lights, and casts a soft shadow of its own (unless it glows, like a fire);
 - a liquid's **surface maps** shade it as a lit, glossy surface, and its **floor decal** becomes its stain;
-- a **multi-view** bake is drawn as an octahedral impostor is: on a card facing the camera, the views nearest the camera
-  blended, so a plume seen from above is not its side turned flat. A bake with **Views from every angle** turns
-  smoothly through every yaw and elevation;
+- a bake from **every angle** is drawn as an octahedral impostor is: one card facing the camera, showing the views
+  nearest the camera blended, so the effect turns smoothly through every yaw and elevation, and from below shows
+  its side;
 - a one-view bake stands on its foot on a card facing the camera, and leans back from it as the camera rises;
 - the effect stands at the size it was simulated at, its foot where the region's floor was.
 

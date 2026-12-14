@@ -1,4 +1,4 @@
-import { defaultSpriteEffect, parseSpriteEffect, type SpriteEffectDef } from 'cleo'
+import { defaultSpriteEffect, parseSpriteEffect, SPRITE_EFFECT_VIEW_SIDES, type SpriteEffectDef } from 'cleo'
 import { creatorIds } from './creatorLinks'
 import type { SpriteEffectAsset } from '../../utils/spriteEffects'
 
@@ -19,7 +19,8 @@ type Sidecar = {
     tileWidth?: number; tileHeight?: number; glows?: boolean
     particleFlipbook?: { columns?: number; rows?: number; frames?: number; mode?: string; fps?: number }
     frame?: { size?: [number, number]; pivot?: [number, number] }
-    views?: { ring?: number; ring45?: boolean; top?: boolean; yaw?: number; octahedral?: number; framesPerView?: number }
+    // `octahedral`: views from every angle. An older bake's rings (`ring`, `ring45`, `top`) play as their first view.
+    views?: { octahedral?: number; framesPerView?: number }
     outputs?: {
       sixWay?: { positive?: string; negative?: string }
       surface?: { albedo?: string; normal?: string; orm?: string }
@@ -59,10 +60,7 @@ export function spriteEffectFromBake(cid: string, sidecar: Sidecar | undefined):
   const hasSixWay = !!(sixWay?.positive && sixWay?.negative)
   const hasSurface = !!(surface?.albedo && surface?.normal && surface?.orm)
   const octahedral = num(out.views?.octahedral, 0)
-  const views = out.views && (octahedral > 1 || num(out.views.ring, 1) > 1 || out.views.ring45 || out.views.top)
-    ? { ring: num(out.views.ring, 1), ring45: !!out.views.ring45, top: !!out.views.top, yaw: num(out.views.yaw, 0),
-        ...(octahedral > 1 ? { octahedral } : {}) }
-    : null
+  const views = (SPRITE_EFFECT_VIEW_SIDES as readonly number[]).includes(octahedral) ? { octahedral } : null
 
   // The tile in the world: the sidecar says; an older bake is framed round its region.
   let width: number, height: number, pivot: [number, number]

@@ -275,7 +275,7 @@ past the distance beside it, which a bake fills in.
 
 | Kind | What it is | Use for |
 |---|---|---|
-| **Octahedral** (default) | 8 × 8 views of the model over the upper hemisphere, with their normals, drawn on one camera-facing quad that blends the three nearest views. Lit by the scene like the mesh. | Trees and anything seen from several sides or from above. Holds up much closer than a card, so the mesh levels can hand over sooner. |
+| **Octahedral** (default) | 8 × 8 views of the model over the upper hemisphere, with their normals, drawn on one card facing the camera that shows the three nearest views blended (from below, the views from the horizon). Lit by the scene like the mesh. | Trees and anything seen from several sides or from above. Holds up much closer than a card, so the mesh levels can hand over sooner. |
 | **Flat card** | One front view on two crossed quads, lit into the texture. | Small plants, where one view is plenty and memory matters. |
 
 The octahedral bake is made from the rule's **last** LOD level — the one it takes over from — so the

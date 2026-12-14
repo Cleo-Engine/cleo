@@ -43,9 +43,8 @@ struct ParticleDrawVertex {
     u_speedRange: vec4<f32>,      // colour-by-speed min, max, size-by-speed min, max
     u_stretchRange: vec4<f32>,    // velocity stretch multiplier: min, max (random per particle), shutter (s), min width (px)
     u_viewport: vec4<f32>,        // the target's width, height (px), a billboard's width over height (0 or 1 square), 0
-    // A flipbook baked from several directions (particles/particleViews.ts): x = eye-level views (0: one view, the
-    // plain flipbook), y = bits (1 a ring at 45°, 2 a view from the top, 4 an octahedral set of x views per side),
-    // z = view 0's yaw (rad, about the effect's +Y), w = each particle's random turn of them, ± (rad).
+    // A flipbook baked from every angle (particles/particleViews.ts): x = views per side of its octahedral set (0: one
+    // view, the plain flipbook), yz unused, w = each particle's random turn of them, ± (rad).
     u_views: vec4<f32>,
     // A single-view billboard's pivot (RenderSettings.pivot) as its offset from the tile's middle, in half-tiles: xy;
     // zw unused. Zero: the middle.
@@ -246,6 +245,11 @@ fn applyFlipbook(out: ptr<function, ParticleVaryings>, look: ParticleLook, uv: v
 }
 
 // --- Multi-view flipbooks (particles/particleViews.ts is the TypeScript twin; change both or neither) ---------
+//
+// An octahedral set of N x N views over the upper hemisphere. The particle is ONE card square to the camera; the three
+// views round the camera's direction are blended on it, each sampled at the card's own uv turned to that view's image
+// axes as they lie on the card (`particleViewCardUv`), never re-projected onto the view's own plane: the views do not
+// part into crossing cards as the camera moves. Below the horizon the views are picked as from the horizon.
 
 /** The views a camera in direction `toEye` (unit, the effect's frame) is nearest to, and their weights. */
 struct ParticleViewPick {
@@ -253,13 +257,12 @@ struct ParticleViewPick {
     weights: vec4<f32>,
 };
 
-/** Views per side of an octahedral set (bit 4 of u_views.y), or 0 for the rings. */
+/** Views per side of the set (u_views.x), or 0: one view. */
 fn particleOctSide() -> f32 {
-    let flags = u32(u_draw.u_views.y + 0.5);
-    return select(0.0, max(2.0, u_draw.u_views.x), (flags & 4u) != 0u);
+    return select(0.0, max(2.0, u_draw.u_views.x), u_draw.u_views.x > 0.5);
 }
 
-/** A direction -> its hemi-octahedral uv in [0, 1]² (below the horizon folds up). As particleViews.ts `hemiOctEncode`. */
+/** A direction -> its hemi-octahedral uv in [0, 1]². As particleViews.ts `hemiOctEncode`. */
 fn particleHemiOctEncode(d: vec3<f32>) -> vec2<f32> {
     let s = max(abs(d.x) + abs(d.y) + abs(d.z), 1e-6);
     let px = d.x / s;
@@ -276,105 +279,57 @@ fn particleHemiOctDecode(uv: vec2<f32>) -> vec3<f32> {
     return normalize(vec3<f32>(x, max(0.0, 1.0 - abs(x) - abs(z)), z));
 }
 
-/** View `index`'s camera: yaw and pitch, radians (the eye-level ring, the 45° ring, the top; or an octahedral cell). */
+/** View `index`'s camera: yaw and pitch, radians. Cell (index mod n, index div n); it looks back along its direction. */
 fn particleViewOf(index: f32) -> vec2<f32> {
-    let n = particleOctSide();
-    if (n > 0.5) {
-        // Cell (index mod n, index div n); its direction points at the camera, which looks back along it.
-        let row = floor(index / n);
-        let d = particleHemiOctDecode(vec2<f32>(index - row * n, row) / (n - 1.0));
-        let yaw = select(0.0, atan2(-d.x, -d.z), length(d.xz) > 1e-5);
-        return vec2<f32>(yaw, asin(clamp(d.y, -1.0, 1.0)));
-    }
-    let ring = max(1.0, u_draw.u_views.x);
-    let flags = u32(u_draw.u_views.y + 0.5);
-    let ringViews = ring * select(1.0, 2.0, (flags & 1u) != 0u);
-    if ((flags & 2u) != 0u && index > ringViews - 0.5) { return vec2<f32>(u_draw.u_views.z, 1.570796327); }
-    let tier = floor(index / ring);
-    let j = index - tier * ring;
-    return vec2<f32>(u_draw.u_views.z + j * 6.283185307 / ring, select(0.0, 0.785398163, tier > 0.5));
+    let n = max(2.0, particleOctSide());
+    let row = floor(index / n);
+    let d = particleHemiOctDecode(vec2<f32>(index - row * n, row) / (n - 1.0));
+    let yaw = select(0.0, atan2(-d.x, -d.z), length(d.xz) > 1e-5);
+    return vec2<f32>(yaw, asin(clamp(d.y, -1.0, 1.0)));
 }
 
-/** One tier's two nearest yaws (a ring) or its one view (the top), into slots `slot` and `slot + 1`. */
-fn particleViewTier(pick: ptr<function, ParticleViewPick>, slot: i32, tier: i32, yaw: f32, weight: f32) {
-    let ring = max(1.0, u_draw.u_views.x);
-    let flags = u32(u_draw.u_views.y + 0.5);
-    let has45 = (flags & 1u) != 0u;
-    let hasTop = (flags & 2u) != 0u;
-    let tiers = 1 + select(0, 1, has45) + select(0, 1, hasTop);
-    if (hasTop && tier == tiers - 1) {
-        (*pick).ids[slot] = ring * select(1.0, 2.0, has45);
-        (*pick).weights[slot] = weight;
-        return;
-    }
-    var u = (yaw - u_draw.u_views.z) / (6.283185307 / ring);
-    u = u - floor(u / ring) * ring;
-    let j = floor(u);
-    let g = u - j;
-    let next = select(j + 1.0, 0.0, j + 1.0 >= ring);
-    (*pick).ids[slot] = f32(tier) * ring + j;
-    (*pick).weights[slot] = weight * (1.0 - g);
-    (*pick).ids[slot + 1] = f32(tier) * ring + next;
-    (*pick).weights[slot + 1] = weight * g;
+/** The direction views are picked by: `toEye` brought up to the horizon; straight up from below, the front view's. */
+fn particlePickDirection(toEye: vec3<f32>) -> vec3<f32> {
+    let lifted = vec3<f32>(toEye.x, max(toEye.y, 0.0), toEye.z);
+    if (dot(lifted, lifted) < 1e-8) { return vec3<f32>(0.0, 0.0, -1.0); }
+    return normalize(lifted);
 }
 
+/** The three cells of the grid triangle round the direction, by barycentric weight (as an octahedral impostor's). */
 fn particleViewsPick(toEye: vec3<f32>) -> ParticleViewPick {
     var pick: ParticleViewPick;
-    let n = particleOctSide();
-    if (n > 0.5) {
-        // An octahedral set: the three cells of the grid triangle round the direction, by barycentric weight (as an
-        // octahedral impostor picks its frames), so the views blend smoothly through every yaw and elevation.
-        let g = clamp(particleHemiOctEncode(toEye) * (n - 1.0), vec2<f32>(0.0), vec2<f32>(n - 1.0 - 1e-4));
-        let c = floor(g);
-        let f = g - c;
-        var c0 = c;
-        var c1 = c + vec2<f32>(1.0, 0.0);
-        var c2 = c + vec2<f32>(0.0, 1.0);
-        var w = vec3<f32>(1.0 - f.x - f.y, f.x, f.y);
-        if (f.x + f.y >= 1.0) {
-            c0 = c + vec2<f32>(1.0, 1.0);
-            c1 = c + vec2<f32>(0.0, 1.0);
-            c2 = c + vec2<f32>(1.0, 0.0);
-            w = vec3<f32>(f.x + f.y - 1.0, 1.0 - f.x, 1.0 - f.y);
-        }
-        pick.ids = vec4<f32>(c0.y * n + c0.x, c1.y * n + c1.x, c2.y * n + c2.x, 0.0);
-        pick.weights = vec4<f32>(w, 0.0);
-        return pick;
+    let n = max(2.0, particleOctSide());
+    let g = clamp(particleHemiOctEncode(particlePickDirection(toEye)) * (n - 1.0), vec2<f32>(0.0), vec2<f32>(n - 1.0 - 1e-4));
+    let c = floor(g);
+    let f = g - c;
+    var c0 = c;
+    var c1 = c + vec2<f32>(1.0, 0.0);
+    var c2 = c + vec2<f32>(0.0, 1.0);
+    var w = vec3<f32>(1.0 - f.x - f.y, f.x, f.y);
+    if (f.x + f.y >= 1.0) {
+        c0 = c + vec2<f32>(1.0, 1.0);
+        c1 = c + vec2<f32>(0.0, 1.0);
+        c2 = c + vec2<f32>(1.0, 0.0);
+        w = vec3<f32>(f.x + f.y - 1.0, 1.0 - f.x, 1.0 - f.y);
     }
-    let flags = u32(u_draw.u_views.y + 0.5);
-    let has45 = (flags & 1u) != 0u;
-    let hasTop = (flags & 2u) != 0u;
-    let tiers = 1 + select(0, 1, has45) + select(0, 1, hasTop);
-    let elevation = asin(clamp(toEye.y, 0.0, 1.0));
-    let yaw = atan2(-toEye.x, -toEye.z);
-    // The tiers' elevations: 0, then 45° where there is a ring there, then 90° where there is a top.
-    let e1 = select(1.570796327, 0.785398163, has45);
-    var lo = tiers - 1;
-    var f = 0.0;
-    if (tiers > 1 && elevation < e1) { lo = 0; f = elevation / e1; }
-    else if (tiers > 2 && elevation < 1.570796327) { lo = 1; f = (elevation - e1) / (1.570796327 - e1); }
-    particleViewTier(&pick, 0, lo, yaw, 1.0 - f);
-    if (f > 0.0) { particleViewTier(&pick, 2, lo + 1, yaw, f); }
+    pick.ids = vec4<f32>(c0.y * n + c0.x, c1.y * n + c1.x, c2.y * n + c2.x, 0.0);
+    pick.weights = vec4<f32>(w, 0.0);
     return pick;
 }
 
 /**
- * Where the quad point `q` (the effect's frame, from the particle's centre) lands in view `index`'s tile: the view
- * ray through it (along -toEye) meets that view's image plane through the centre, which projects into its image.
- * As geometryFoliageImpostor.wgsl's `frameUvOf`: affine in `q`, so exact per corner. `half` is the tile's half-size.
+ * Where the card point `q` (the effect's frame, from the card's centre, square to `toEye`) samples view `index`'s tile:
+ * the card's own position turned to the view's image axes as they lie on the card. Linear in `q`, so exact per corner.
+ * `cardRight` stands in where the view's right is edge-on to the card; `half` is the tile's half-size.
  */
-fn particleViewUv(index: f32, q: vec3<f32>, toEye: vec3<f32>, half: f32) -> vec2<f32> {
+fn particleViewCardUv(index: f32, q: vec3<f32>, toEye: vec3<f32>, cardRight: vec3<f32>, half: f32) -> vec2<f32> {
     let yp = particleViewOf(index);
-    let ca = cos(yp.x);
-    let sa = sin(yp.x);
-    let cp = cos(yp.y);
-    let sp = sin(yp.y);
-    let dir = vec3<f32>(cp * sa, -sp, cp * ca);
-    let right = vec3<f32>(-ca, 0.0, sa);
-    let up = cross(right, dir);
-    let along = max(dot(toEye, -dir), 0.05);
-    let p = q - toEye * (dot(q, -dir) / along);
-    return vec2<f32>(dot(p, right), dot(p, up)) / (2.0 * max(half, 1e-6)) + 0.5;
+    let right = vec3<f32>(-cos(yp.x), 0.0, sin(yp.x));
+    var r = right - toEye * dot(right, toEye);
+    if (dot(r, r) < 1e-6) { r = cardRight; }
+    r = normalize(r);
+    let u = cross(toEye, r);
+    return vec2<f32>(dot(q, r), dot(q, u)) / (2.0 * max(half, 1e-6)) + 0.5;
 }
 
 /** Atlas uv of `uv` (0..1 in a tile) in cell `cell` of a `grid.x` x `grid.y` atlas (row 0 the image's top). */
