@@ -167,7 +167,28 @@ const folder = z.string().optional().describe('Assets folder for what this makes
  */
 
 /** Anything that can run a Studio command: the Studio bridge itself, or a peer of the host that owns it. */
-/** @typedef {{ call(method: string, params: unknown, opts?: { timeoutMs?: number, signal?: AbortSignal }): Promise<any> }} Caller */
+/** @typedef {{ call(method: string, params: unknown, opts?: { timeoutMs?: number, signal?: AbortSignal, onProgress?: (p: import('./bridge.mjs').CallProgress) => void }): Promise<any> }} Caller */
+
+/**
+ * Studio's progress on a call, as the MCP client asked for it: `notifications/progress` under the request's
+ * progressToken, so a client that waits for a tool by its progress (and shows it) keeps waiting while a download
+ * moves. Nothing without a token, which is the client saying it does not want them. Progress must only grow, so it
+ * is a count of the reports; what Studio counted (bytes...) goes in the message.
+ * @param {any} ctx the handler's request context
+ * @returns {((p: import('./bridge.mjs').CallProgress) => void) | undefined}
+ */
+export function progressNotifier(ctx) {
+    const token = ctx?.mcpReq?._meta?.progressToken;
+    const notify = ctx?.mcpReq?.notify;
+    if ((typeof token !== 'string' && typeof token !== 'number') || typeof notify !== 'function') return undefined;
+    let n = 0;
+    return p => {
+        const counted = p.progress !== undefined && p.total ? ` (${Math.round(100 * Math.min(1, p.progress / p.total))}%)` : '';
+        const message = p.message ? `${p.message}${counted}` : undefined;
+        void Promise.resolve(notify({ method: 'notifications/progress', params: { progressToken: token, progress: ++n, ...(message ? { message } : {}) } }))
+            .catch(() => { /* a client that left: the call's own end says so */ });
+    };
+}
 
 /**
  * Register every tool on an MCP server (the stdio server Claude Code launches). The input shapes are wrapped
@@ -223,7 +244,8 @@ export function toolDefinitions(bridge, opts = {}) {
             const timeoutMs = typeof opts.timeoutMs === 'function' ? opts.timeoutMs(args) : opts.timeoutMs;
             // What Studio cannot do itself (read this machine's files, fetch a URL) is done here first.
             const params = opts.prepare ? await opts.prepare(args ?? {}) : args ?? {};
-            const result = await bridge.call(method, params, { timeoutMs, signal: ctx?.mcpReq?.signal });
+            const onProgress = progressNotifier(ctx);
+            const result = await bridge.call(method, params, { timeoutMs, signal: ctx?.mcpReq?.signal, ...(onProgress ? { onProgress } : {}) });
             // What this side knows better than Studio (the engine API index) is added to the answer here.
             return toToolResult(opts.after ? await opts.after(result, args ?? {}) : result);
         } catch (err) {
@@ -483,7 +505,8 @@ export function toolDefinitions(bridge, opts = {}) {
             + 'or of `music` by name; several files: one music), voice (a line of new or named `dialogue`, `text` its caption); '
             + 'a model (.glb .gltf .fbx .obj; its folder as path brings its .bin and textures) as a model and its materials, no '
             + 'review window (normalize: metres, default 2; false keeps its size). From path (a file or folder here), url, or '
-            + 'base64 {name, data}. source {from, id, kind}: download an asset_search result and import it (a source\'s model '
+            + 'base64 {name, data}. source {from, id, kind}: download an asset_search result and import it, under the source\'s own '
+            + 'folder as Studio\'s downloads are (`folder` is for files; asset_files move takes it into the game; a source\'s model '
             + 'normalizes to 2 m unless normalize says; sky: an hdri becomes the scene\'s sky; a prefab installs with its kits, and '
             + 'place puts its entry (or `entry`) in the scene at `at`, "replace" re-pointing the Player Spawn; restricted: a '
             + 'non-commercial, no-derivatives or editorial licence, only when the user asked). Not an undo step: asset_files delete removes an import.',

@@ -43,6 +43,8 @@ const isAbort = (e: unknown) => (e as Error)?.name === 'AbortError'
 export interface PrefabIngestOptions {
   readonly signal?: AbortSignal
   readonly throwErrors?: boolean
+  /** What the progress card says as it changes, for a caller waiting from elsewhere (useSourceIngest's IngestProgress). */
+  readonly onProgress?: (update: { stage: string; loaded?: number; total?: number }) => void
 }
 
 export function usePrefabIngest(): (source: AssetSource, payload: SourceDragPayload, options?: PrefabIngestOptions) => Promise<PrefabIngestResult | null> {
@@ -106,9 +108,14 @@ export function usePrefabIngest(): (source: AssetSource, payload: SourceDragPayl
       onCancel: () => abort.abort(),
     })
     try {
-      const packs = await downloadWithKits(source, payload, abort.signal, (detail, progress) => task.setStep(0, { status: 'running', detail, progress }))
+      const tell = (stage: string) => { try { options.onProgress?.({ stage }) } catch { /* the caller's listener is not the install's */ } }
+      const packs = await downloadWithKits(source, payload, abort.signal, (detail, progress) => {
+        task.setStep(0, { status: 'running', detail, progress })
+        tell(detail ? `Downloading: ${detail}` : 'Downloading')
+      })
       task.setStep(0, { status: 'done', progress: 1, detail: packs.length > 1 ? `${packs.length} prefabs` : 'Downloaded' })
       task.setStep(1, { status: 'running', detail: 'Adding its assets' })
+      tell('Installing')
 
       const plan = planPrefabInstall(packs.map((p): PackToInstall => ({ manifest: p.manifest, bundle: p.bundle, sourceId: source.id })), target())
       await applyPrefabInstall(plan, host())

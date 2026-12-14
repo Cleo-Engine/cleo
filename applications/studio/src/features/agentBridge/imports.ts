@@ -1,12 +1,14 @@
 import { TextureManager, uniqueTextureId } from 'cleo'
-import { isModelFile } from '../../utils/importGrouping'
+import { groupImportFiles, isModelFile } from '../../utils/importGrouping'
 import { AUDIO_EXTS } from '../../utils/vfs'
 import { IMAGE_EXTS } from '../assets/uploadRouter'
 import { ready, sleep, until, type BridgeHost, type CommandResult, type GetHost } from './bridgeHost'
+import type { ProgressReporter } from './bridgeClient'
 import { CODECS } from './assetCodecs'
 import { filedNote, folderFor } from './placement'
 import { importFromSource } from './sources'
-import { placeAssetsIn } from '../../utils/vfsPlacements'
+import { placeAssetsIn, uniqueChildFolder } from '../../utils/vfsPlacements'
+import { folderSegment } from '../assetSources/ingestFolders'
 import { AUDIO_USES, BATCH, audioImportOpen, defaultAudioChoice, type AudioImportChoice, type AudioUse } from '../sound/audioImport'
 import { importAudioFiles } from '../sound/importAudio'
 import { extractPeaks } from '../sound/waveform'
@@ -102,25 +104,36 @@ async function importSounds(h: BridgeHost, getHost: GetHost, files: File[], fold
     : `${d.file}: sound "${getHost().engine.soundSamples.find(s => s.id === d.sampleId)?.name ?? d.sampleId}" as ${d.made}, ${await filedNote('sound', d.sampleId)}`))
 }
 
+/**
+ * Where a model file's import goes: a folder of its own inside the one asked for (`/Props/Crate`), as Studio's import
+ * makes one inside the folder being browsed, so its materials' folders and Shared/ stay together. Several model files
+ * are each given theirs by the import itself, inside `parent`.
+ */
+export function modelImportFolder(parent: string, bundles: readonly { name: string }[], name?: string): string {
+  return bundles.length === 1 ? uniqueChildFolder(parent, folderSegment(name || bundles[0].name)) : parent
+}
+
 async function importModels(h: BridgeHost, files: File[], p: any): Promise<string[]> {
   if (h.engine.pendingModelImport) throw new Error('A model import is waiting for its review in Studio: the user finishes or cancels it first.')
   const normalize = p.normalize === false ? { normalize: false } : { normalize: true, targetSize: typeof p.normalize === 'number' ? p.normalize : 2 }
+  const parent = folderFor('model', p.folder)
+  const folder = modelImportFolder(parent, groupImportFiles(files), p.name)
   const res = await h.engine.importModelFiles(files, {
     ...(p.name ? { name: p.name } : {}),
-    folder: folderFor('model', p.folder),
+    folder,
     decision: { ...normalize, separate: !!p.separate, merge: !!p.merge },
   })
   if (!res.models.length) throw new Error('The model import made nothing (see logs_read for why).')
   return [
     ...res.models.map(m => `model "${m.name}" (scene_edit create {model:"${m.name}"} places it)`),
     ...(res.materials.length ? [`${res.materials.length} material${res.materials.length === 1 ? '' : 's'}: ${res.materials.map(m => m.name).slice(0, 8).join(', ')}`] : []),
-    `filed under ${folderFor('model', p.folder)}`,
+    `filed under ${folder}${folder === parent ? '' : ' (its materials in folders of their own inside it)'}`,
   ]
 }
 
-export async function assetImport(p: any, getHost: GetHost, signal?: AbortSignal): Promise<CommandResult> {
+export async function assetImport(p: any, getHost: GetHost, signal?: AbortSignal, progress?: ProgressReporter): Promise<CommandResult> {
   const h = ready(getHost)
-  if (p.source) return importFromSource(h, getHost, p, signal)
+  if (p.source) return importFromSource(h, getHost, p, signal, progress)
   const files: InFile[] = p.files ?? []
   if (!files.length) throw new Error('asset_import needs path, url, base64 or source.')
   const all = files.map(toFile)

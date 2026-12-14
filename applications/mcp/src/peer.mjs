@@ -4,7 +4,7 @@
 // catalog cannot tell the two apart.
 
 import WebSocket from 'ws';
-import { BridgeError } from './bridge.mjs';
+import { BridgeError, MAX_CALL_MS, progressOf } from './bridge.mjs';
 
 export class PeerBridge {
     /**
@@ -20,7 +20,7 @@ export class PeerBridge {
         /** @type {Promise<WebSocket> | null} */
         this.opening = null;
         this.nextId = 1;
-        /** @type {Map<number, { resolve: (v: any) => void, reject: (e: Error) => void, timer: NodeJS.Timeout }>} */
+        /** @type {Map<number, { resolve: (v: any) => void, reject: (e: Error) => void, timer: NodeJS.Timeout, progress?: (msg: any) => void }>} */
         this.pending = new Map();
     }
 
@@ -40,6 +40,7 @@ export class PeerBridge {
                     try { msg = JSON.parse(String(raw)); } catch { return; }
                     if (msg.type === 'welcome') resolve(undefined);
                     else if (msg.type === 'result') this._settle(msg);
+                    else if (msg.type === 'progress') this.pending.get(msg.id)?.progress?.(msg);
                 });
                 ws.once('close', code => reject(new BridgeError('no_host', `The agent host closed the link (${code}).`)));
             });
@@ -68,14 +69,17 @@ export class PeerBridge {
 
     /**
      * @param {string} method @param {unknown} params
-     * @param {{ timeoutMs?: number, waitForEditorMs?: number, signal?: AbortSignal }} [opts]
-     *   `signal` cancels the call: it rejects at once, and the host is told, which tells Studio.
+     * @param {{ timeoutMs?: number, maxMs?: number, waitForEditorMs?: number, signal?: AbortSignal,
+     *           onProgress?: (p: import('./bridge.mjs').CallProgress) => void }} [opts]
+     *   `signal` cancels the call: it rejects at once, and the host is told, which tells Studio. Progress the host
+     *   relays starts the wait again, as the host's own does (bridge.mjs TIMEOUTS), and goes to `onProgress`.
      */
     async call(method, params, opts = {}) {
         if (opts.signal?.aborted) throw new BridgeError('cancelled', `"${method}" was cancelled.`);
         const ws = await this._link();
         const id = this.nextId++;
         const timeoutMs = opts.timeoutMs ?? 30000;
+        const maxMs = Math.max(timeoutMs, opts.maxMs ?? MAX_CALL_MS);
         const signal = opts.signal;
         return new Promise((resolve, reject) => {
             const onAbort = () => {
@@ -88,14 +92,22 @@ export class PeerBridge {
             };
             const settle = (/** @type {(v: any) => void} */ fn) => (/** @type {any} */ v) => { signal?.removeEventListener('abort', onAbort); fn(v); };
             // A little longer than the host's own timeout, so its (more specific) message wins the race.
-            const timer = setTimeout(() => {
+            const arm = () => setTimeout(() => {
                 this.pending.delete(id);
                 signal?.removeEventListener('abort', onAbort);
                 reject(new BridgeError('timeout', `No answer to "${method}" from the agent host.`));
             }, timeoutMs + 5000);
-            this.pending.set(id, { resolve: settle(resolve), reject: settle(reject), timer });
+            const entry = {
+                resolve: settle(resolve), reject: settle(reject), timer: arm(),
+                progress: (/** @type {any} */ msg) => {
+                    clearTimeout(entry.timer);
+                    entry.timer = arm();
+                    try { opts.onProgress?.(progressOf(msg)); } catch { /* a listener's failure is not the call's */ }
+                },
+            };
+            this.pending.set(id, entry);
             signal?.addEventListener('abort', onAbort, { once: true });
-            ws.send(JSON.stringify({ type: 'call', id, method, params: params ?? {}, timeoutMs, waitForEditorMs: opts.waitForEditorMs }));
+            ws.send(JSON.stringify({ type: 'call', id, method, params: params ?? {}, timeoutMs, maxMs, waitForEditorMs: opts.waitForEditorMs }));
         });
     }
 

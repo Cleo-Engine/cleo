@@ -56,7 +56,15 @@ export interface IngestOptions {
   prompt?: boolean
   /** Reject with the failure (after the card and the log have it) instead of resolving to null. */
   throwErrors?: boolean
+  /**
+   * What the progress card says, as it changes (the download's bytes, each step): a caller that waits on the ingest
+   * from elsewhere (the agent's server) learns it is still moving.
+   */
+  onProgress?: (update: IngestProgress) => void
 }
+
+/** One change of an ingest's progress: its stage, and the bytes so far (and in all, when the source says). */
+export interface IngestProgress { stage: string; loaded?: number; total?: number }
 
 const KIND_NOUN: Record<SourceAssetKind, string> = { model: 'model', material: 'material', hdri: 'sky', prefab: 'prefab' }
 
@@ -101,7 +109,7 @@ export function useSourceIngest(): (payload: SourceDragPayload, options?: Ingest
       toast.warning(`"${payload.name}" comes from an asset source that is not on in this project (Project ▸ Addons).`)
       return null
     }
-    if (payload.kind === 'prefab') return ingestPrefab(source, payload, { signal: options.signal, throwErrors: options.throwErrors })
+    if (payload.kind === 'prefab') return ingestPrefab(source, payload, { signal: options.signal, throwErrors: options.throwErrors, onProgress: options.onProgress })
     const reuse = await reused(payload)
     if (reuse) return reuse
 
@@ -119,16 +127,21 @@ export function useSourceIngest(): (payload: SourceDragPayload, options?: Ingest
       onCancel: () => abort.abort(),
     })
     const mb = (n: number) => `${(n / 1048576).toFixed(n >= 10485760 ? 0 : 1)} MB`
+    const tell = (update: IngestProgress) => { try { options.onProgress?.(update) } catch { /* the caller's listener is not the ingest's */ } }
+    tell({ stage: 'Starting the download' })
     try {
       const details = await source.details(payload.kind, payload.itemId, abort.signal)
       // A source whose downloads need the user's account asks for the sign-in here, when there is none yet.
       const download = await withSourceCredentials(source, credentials => source.download(
         { kind: payload.kind, itemId: payload.itemId, variant: payload.variant },
-        (loaded, total) => task.setStep(0, {
-          status: 'running',
-          progress: total > 0 ? Math.min(1, loaded / total) : undefined,
-          detail: total > 0 ? `${mb(loaded)} of ${mb(total)}` : mb(loaded),
-        }),
+        (loaded, total) => {
+          task.setStep(0, {
+            status: 'running',
+            progress: total > 0 ? Math.min(1, loaded / total) : undefined,
+            detail: total > 0 ? `${mb(loaded)} of ${mb(total)}` : mb(loaded),
+          })
+          tell({ stage: 'Downloading', loaded, ...(total > 0 ? { total } : {}) })
+        },
         abort.signal,
         credentials,
       ), abort.signal, { prompt: options.prompt })
@@ -154,6 +167,7 @@ export function useSourceIngest(): (payload: SourceDragPayload, options?: Ingest
         : payload.kind === 'model' ? uniqueChildFolder(options.folder, folderSegment(details.name))
         : normalizeFolder(options.folder)
       task.setStep(1, { status: 'running', detail: payload.kind === 'model' ? 'Waiting for the import' : 'Working' })
+      tell({ stage: payload.kind === 'model' ? 'Importing' : payload.kind === 'hdri' ? 'Building the sky' : 'Building the material' })
 
       if (download.kind === 'model') {
         // The model's textures are registered under their file names where those are free: say where they came
@@ -183,7 +197,10 @@ export function useSourceIngest(): (payload: SourceDragPayload, options?: Ingest
 
       if (download.kind !== 'hdri') throw new Error(`${source.name} sent a ${download.kind} where a sky was asked for`)
       const sky = await addSourceSky(download.file, download.exposureEv, details.name, provenance, folder,
-        (fraction, stage) => task.setStep(1, { status: 'running', progress: fraction, detail: stage || 'Working' }))
+        (fraction, stage) => {
+          task.setStep(1, { status: 'running', progress: fraction, detail: stage || 'Working' })
+          tell({ stage: stage || 'Building the sky' })
+        })
       task.setStep(1, { status: 'done', detail: 'Sky built' })
       return sky
     } catch (e) {

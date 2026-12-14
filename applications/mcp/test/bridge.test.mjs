@@ -117,6 +117,63 @@ test('a call that Studio never answers times out with a reason', async () => {
     } finally { await b.close(); }
 });
 
+/** A fake editor that reports progress on each call every `everyMs` for `forMs`, then answers. */
+function progressingEditor(port, { everyMs, forMs, answerAfter = true }) {
+    return new Promise((resolve, reject) => {
+        const ws = new WebSocket(`ws://127.0.0.1:${port}`);
+        ws.on('open', () => ws.send(JSON.stringify({ type: 'hello', token: TOKEN, client: { app: 'cleo-studio' } })));
+        ws.on('message', raw => {
+            const msg = JSON.parse(String(raw));
+            if (msg.type === 'welcome') resolve(ws);
+            if (msg.type !== 'call') return;
+            let loaded = 0;
+            const tick = setInterval(() => {
+                loaded += 10;
+                ws.send(JSON.stringify({ type: 'progress', id: msg.id, message: 'Downloading', progress: loaded, total: 100 }));
+            }, everyMs);
+            setTimeout(() => {
+                clearInterval(tick);
+                if (answerAfter) ws.send(JSON.stringify({ type: 'result', id: msg.id, ok: true, result: { text: 'landed' } }));
+            }, forMs);
+        });
+        ws.on('error', reject);
+    });
+}
+
+test('progress keeps a call alive past its timeout, and is handed on', async () => {
+    const b = await bridge();
+    try {
+        await progressingEditor(b.port, { everyMs: 40, forMs: 400 });
+        const seen = [];
+        const res = await b.call('asset.import', {}, { timeoutMs: 150, onProgress: p => seen.push(p) });
+        assert.deepEqual(res, { text: 'landed' });
+        assert.ok(seen.length >= 3, `progress reached the caller (${seen.length})`);
+        assert.deepEqual(seen[0], { message: 'Downloading', progress: 10, total: 100 });
+    } finally { await b.close(); }
+});
+
+test('a call that goes quiet after progress times out, saying Studio may still finish', async () => {
+    const b = await bridge();
+    try {
+        await progressingEditor(b.port, { everyMs: 30, forMs: 100, answerAfter: false });
+        await assert.rejects(b.call('asset.import', {}, { timeoutMs: 150 }), err => {
+            assert.match(err.message, /stopped reporting progress on "asset\.import"/);
+            assert.match(err.message, /may still finish/);
+            return true;
+        });
+    } finally { await b.close(); }
+});
+
+test('progress never keeps a call past maxMs', async () => {
+    const b = await bridge();
+    try {
+        await progressingEditor(b.port, { everyMs: 20, forMs: 2000, answerAfter: false });
+        const started = Date.now();
+        await assert.rejects(b.call('asset.import', {}, { timeoutMs: 100, maxMs: 300 }), /ran past/);
+        assert.ok(Date.now() - started < 1000, 'capped near maxMs');
+    } finally { await b.close(); }
+});
+
 test('the discovery file is only removed by the server that wrote it', () => {
     const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'cleo-mcp-')), 'agent-bridge.json');
     writeDiscovery(file, { port: 1, token: 't', pid: 999999 });

@@ -23,8 +23,41 @@ export interface CommandResult {
   images?: { data: string; mimeType: string }[]
   isError?: boolean
 }
-/** `signal` aborts when the agent cancels the call (the server sends a `cancel` frame for it). */
-export type CommandHandler = (method: string, params: any, signal: AbortSignal) => Promise<CommandResult>
+/**
+ * A long call's sign of life (a download moving, an import's next step): sent to the server as a `progress` frame,
+ * which starts its wait for the answer again, so a call that keeps moving is never given up on as unanswered.
+ */
+export interface CallProgress { message?: string; progress?: number; total?: number }
+export type ProgressReporter = (update: CallProgress) => void
+
+/**
+ * `signal` aborts when the agent cancels the call (the server sends a `cancel` frame for it). `progress` reports the
+ * call is still moving (throttled here: report as often as there is news).
+ */
+export type CommandHandler = (method: string, params: any, signal: AbortSignal, progress: ProgressReporter) => Promise<CommandResult>
+
+/** The most often a call's progress goes to the server. */
+export const PROGRESS_EVERY_MS = 1000
+
+/**
+ * A reporter that sends at most one frame every `everyMs` (`send` given the newest update; the first at once), and
+ * none once `done()` says the call answered. Pure, for the tests.
+ */
+export function throttledProgress(send: (update: CallProgress) => void, everyMs: number = PROGRESS_EVERY_MS,
+                                  now: () => number = () => Date.now()): { report: ProgressReporter; done: () => void } {
+  let last = -Infinity
+  let finished = false
+  return {
+    report: update => {
+      if (finished) return
+      const t = now()
+      if (t - last < everyMs) return
+      last = t
+      send(update)
+    },
+    done: () => { finished = true },
+  }
+}
 
 export type BridgeState =
   /** Turned off by the user (or a build that cannot link). */
@@ -433,16 +466,27 @@ class AgentBridgeClient {
     const activity = { method, startedAt: Date.now() }
     this.inflight.push(activity)
     this.set({ activity })
+    // A sign of life for the server's wait (a download that keeps moving is never given up on); a server older than
+    // the frame ignores it.
+    const progress = throttledProgress(update => {
+      if (socket.readyState !== WebSocket.OPEN) return
+      const frame: Record<string, unknown> = { type: 'progress', id }
+      if (update.message) frame.message = update.message
+      if (typeof update.progress === 'number' && Number.isFinite(update.progress)) frame.progress = update.progress
+      if (typeof update.total === 'number' && Number.isFinite(update.total) && update.total > 0) frame.total = update.total
+      socket.send(JSON.stringify(frame))
+    })
     let reply: object
     try {
       if (!this.handler) throw new Error('Studio is still starting up; try again in a moment.')
-      reply = { type: 'result', id, ok: true, result: await this.handler(method, params, signal) }
+      reply = { type: 'result', id, ok: true, result: await this.handler(method, params, signal, progress.report) }
       this.set({ lastError: null })
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err)
       reply = { type: 'result', id, ok: false, error: { message } }
       this.set({ lastError: message })
     }
+    progress.done()
     this.controllers.delete(id)
     this.inflight.splice(this.inflight.indexOf(activity), 1)
     this.set({ activity: this.inflight.at(-1) ?? null, calls: this.status.calls + 1, lastMethod: method })

@@ -6,6 +6,7 @@ import { makeBody, sphere } from './helpers/physicsBodies';
 import { CleoEngine } from '../src/core/engine';
 import { GiSystem } from '../src/graphics/render/gi/giSystem';
 import { ProbeBaker } from '../src/graphics/render/probeBaker';
+import { GiCaptureMemory } from '../src/graphics/render/gi/giCaptureMemory';
 
 // What Studio needs of the engine to open another project in the same window (applications/studio's
 // features/projects/projectSwitch.ts): a physics system it can let go of, a renderer that stops the old scene's GI and
@@ -59,14 +60,20 @@ describe('closing a project in a running engine', () => {
     const node = { id: 'hamlet', name: 'Hamlet GI' };
     const volume = { node, hit: store('hit'), radiance: store('radiance'), cubes: store('cubes'), shadow: store('shadow'),
       probes: 8, base: 0, states: [], sweep: { idle: false } };
+    // A capture kept in memory for a volume of the released project lights nothing in the next one.
+    const memory = new GiCaptureMemory();
+    memory.set('hamlet', 'key', [1, 2], { counts: [1, 1, 1], rays: 64, captureResolution: 32, maxRayDistance: 50, size: [1, 1, 1],
+      signature: [1, 2], probeData: new Float32Array(4), hitA: new Uint8Array(4), hitB: new Uint8Array(4), hitC: new Uint8Array(4) });
     const gi = Object.assign(Object.create(GiSystem.prototype), {
       _volumes: new Map([[node, volume]]), _batch: { volume }, staleBakes: new Set(['hamlet']), outdatedBakes: new Set(['hamlet']),
+      _memory: memory,
     });
     expect(gi.describe()).toHaveLength(1);
     gi.releaseAll();
     expect(gi.describe()).toEqual([]);
     expect(freed.sort()).toEqual(['cubes', 'hit', 'radiance', 'shadow']);
     expect(gi.staleBakes.size + gi.outdatedBakes.size).toBe(0);
+    expect(memory.size).toBe(0);
 
     // The probe job in flight is dropped, and every probe's reflection layer and faces given back.
     const released: number[] = [];

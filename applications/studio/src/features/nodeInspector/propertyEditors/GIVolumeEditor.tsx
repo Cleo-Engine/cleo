@@ -21,7 +21,8 @@ export default function GIVolumeEditor(props: { node: GIVolumeNode }) {
 
   // How far the capture has got: polled, since it runs a batch at a time on render frames.
   const [status, setStatus] = useState<{ probes: number, captured: number, active: number, idle: boolean,
-                                         complete: boolean, saved: boolean, stale: boolean, outdated: boolean } | null>(null)
+                                         complete: boolean, saved: boolean, stale: boolean, outdated: boolean,
+                                         lightFrom: 'capture' | 'bake' | 'memory' } | null>(null)
   const [saving, setSaving] = useState(false)
   useEffect(() => {
     if (!renderer) return
@@ -32,6 +33,7 @@ export default function GIVolumeEditor(props: { node: GIVolumeNode }) {
         complete: renderer.gi.isCaptured(props.node),
         saved: GiBakeRegistry.has(props.node.bakeId), stale: renderer.gi.staleBakes.has(props.node.id),
         outdated: renderer.gi.outdatedBakes.has(props.node.id),
+        lightFrom: entry.lightFrom,
       } : null)
     }
     poll()
@@ -148,10 +150,14 @@ export default function GIVolumeEditor(props: { node: GIVolumeNode }) {
         <Hint>{`Spacing ${spacing.map(s => s.toFixed(2)).join(' x ')} m · ${props.node.probeCount} probes`}</Hint>
         <Hint>{statusText}</Hint>
         <Hint>{status?.stale
-          ? 'The saved bake no longer matches this volume or the geometry round it: captured again. Save a new bake.'
+          ? status.lightFrom === 'memory'
+            ? 'The saved bake no longer matches the geometry round this volume. It is lit by a capture of the scene as it is now, kept until Studio closes: Save bake keeps it.'
+            : 'The saved bake no longer matches this volume or the geometry round it: captured again. Save a new bake.'
           : status?.outdated
             ? 'The saved bake is from an older format: it loads, but Capture again and Save bake to take lamps and other small glowing things in evenly.'
-          : status?.saved ? 'Saved bake: loads instead of capturing.' : 'No saved bake: captured each time the scene opens.'}</Hint>
+          : status?.saved ? 'Saved bake: loads instead of capturing.'
+          : status?.lightFrom === 'memory' ? 'No saved bake: lit by this session\'s capture, kept until Studio closes. Save bake keeps it.'
+          : 'No saved bake: captured each time the scene opens.'}</Hint>
         <div className='flex gap-2'>
           <Button size='sm' disabled={!status?.complete || saving}
             title='Save the capture with the project, so it loads instead of capturing again (and ships with a published game)'

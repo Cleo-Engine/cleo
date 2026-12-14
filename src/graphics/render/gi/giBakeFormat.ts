@@ -13,7 +13,8 @@ import { GI_HIT_PROBES_PER_ROW, hitCacheSize } from './giLayout';
  *
  *   0   'CGIB'                     magic
  *   4   u32 version                GI_BAKE_VERSION
- *   8   u32 flags                  bit 0: the sections are deflated (GI_BAKE_DEFLATED)
+ *   8   u32 flags                  bit 0: the sections are deflated (GI_BAKE_DEFLATED); bit 1: the signature
+ *                                  is SCOPED to the volume's reach (GI_BAKE_SCOPED_SIGNATURE)
  *   12  u32 nx, ny, nz             probe counts
  *   24  u32 rays                   64 | 256
  *   28  u32 captureResolution      16 | 32
@@ -32,6 +33,11 @@ import { GI_HIT_PROBES_PER_ROW, hitCacheSize } from './giLayout';
  * VERSIONS: 1 point-sampled each ray's emissive and albedo; 2 averages them over the ray's cell (giReduce.wgsl).
  * A version-1 bake still loads (its hits are as good as they were), and the host is told it is outdated.
  *
+ * SCOPED SIGNATURE (flags bit 1): the signature counts the Instanced Models' instances and the landscape's plants
+ * within the volume's reach only, Instanced Models by what they are rather than their node id. A bake without the bit
+ * was signed over the whole scene's, and is still checked that way (GiSystem `_signature`), so no bake taken before
+ * goes stale for it.
+ *
  * PACKED: a saved bake is stored with everything after the header deflated (zlib, `packGiBake`), a third to
  * a sixth of its size; the header stays as it is, so a load checks the shape and the signature before it
  * inflates anything. The offsets in the header are those of the inflated layout (`unpackGiBake`).
@@ -43,6 +49,8 @@ export const GI_BAKE_VERSION = 2;
 export const GI_BAKE_MIN_VERSION = 1;
 /** `flags` bit: everything after the header is deflated (zlib). */
 export const GI_BAKE_DEFLATED = 1;
+/** `flags` bit: the signature is scoped to the volume's reach (see the header's SCOPED SIGNATURE). */
+export const GI_BAKE_SCOPED_SIGNATURE = 2;
 const HEADER_BYTES = 104;
 const SECTIONS = 4;
 
@@ -58,6 +66,8 @@ export interface GiBakeHeader {
     packed: boolean;
     /** The format version it was written in: older than {@link GI_BAKE_VERSION} loads, but is outdated. */
     version: number;
+    /** The signature is scoped to the volume's reach (GI_BAKE_SCOPED_SIGNATURE); false: signed the older way. */
+    scoped: boolean;
 }
 
 export interface GiBake {
@@ -68,6 +78,8 @@ export interface GiBake {
     size: [number, number, number];
     /** The geometry signature, two u32 (see {@link GiSignature}). */
     signature: [number, number];
+    /** The signature is scoped to the volume's reach (see the header's SCOPED SIGNATURE). Absent: not. */
+    scoped?: boolean;
     /** Four floats a probe: offset xyz, state. */
     probeData: Float32Array;
     hitA: Uint8Array;
@@ -101,7 +113,7 @@ export function encodeGiBake(bake: GiBake): Uint8Array {
     const view = new DataView(out.buffer);
     view.setUint32(0, GI_BAKE_MAGIC, true);
     view.setUint32(4, GI_BAKE_VERSION, true);
-    view.setUint32(8, 0, true);
+    view.setUint32(8, bake.scoped ? GI_BAKE_SCOPED_SIGNATURE : 0, true);
     view.setUint32(12, bake.counts[0], true);
     view.setUint32(16, bake.counts[1], true);
     view.setUint32(20, bake.counts[2], true);
@@ -154,6 +166,7 @@ export function readGiBakeHeader(bytes: Uint8Array | ArrayBuffer): GiBakeHeader 
         signature: [view.getUint32(52, true), view.getUint32(56, true)],
         packed: (view.getUint32(8, true) & GI_BAKE_DEFLATED) !== 0,
         version,
+        scoped: (view.getUint32(8, true) & GI_BAKE_SCOPED_SIGNATURE) !== 0,
     };
 }
 
@@ -229,6 +242,7 @@ export function decodeGiBake(bytes: Uint8Array | ArrayBuffer): GiBake {
         maxRayDistance: view.getFloat32(32, true),
         size: [view.getFloat32(36, true), view.getFloat32(40, true), view.getFloat32(44, true)],
         signature: [view.getUint32(52, true), view.getUint32(56, true)],
+        scoped: header.scoped,
         probeData,
         hitA: section(1, w * h * 4), hitB: section(2, w * h * 4), hitC: section(3, w * h * 4),
     };

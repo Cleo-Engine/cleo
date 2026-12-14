@@ -8,10 +8,13 @@ import { gatherNavSoup } from '../../utils/navBakeSources'
 import { bakeNav2D } from '../../utils/navBake2D'
 import { saveGiBake } from '../../utils/giBakeStore'
 import { editScene, ready, refIn, sleep, throwIfAborted, type BridgeHost, type CommandResult, type GetHost } from './bridgeHost'
+import type { ProgressReporter } from './bridgeClient'
 import { findLayer } from './tilemapLayers'
 import { planTiles, type TilesSpec } from './tilePlan'
 import { captureBefore, withCapture } from './shots'
 import { nearestNames } from './inspect'
+import { effectsBlock } from './effects/effects'
+import { giBakeEffects, giBakeStates } from './effects/sceneEffects'
 
 // world_edit: the painted and baked world, as data. A tilemap's tiles (tilePlan.ts: a picture of rows and a legend,
 // cells, filled rectangles, terrains autotiled), a landscape's ground (sculpt strokes, painted layers, foliage
@@ -134,7 +137,8 @@ function editTerrain(h: BridgeHost, scene: Scene, node: Node, spec: TerrainSpec,
 
 // --- bakes ---------------------------------------------------------------------------------------------------------
 
-async function bake(h: BridgeHost, getHost: GetHost, scene: Scene, node: Node, what: string, track: (n: Node) => Promise<void>, signal?: AbortSignal): Promise<string> {
+async function bake(h: BridgeHost, getHost: GetHost, scene: Scene, node: Node, what: string, track: (n: Node) => Promise<void>, signal?: AbortSignal,
+                    progress?: ProgressReporter): Promise<string> {
   switch (what) {
     case 'navmesh': {
       if (!(node instanceof cleo.NavMeshNode)) throw new Error(`"${node.name}" is a ${node.nodeType}: a nav mesh bake runs on a Nav Mesh node.`)
@@ -168,14 +172,20 @@ async function bake(h: BridgeHost, getHost: GetHost, scene: Scene, node: Node, w
       const renderer = h.engine.instance?.renderer
       const live = h.engine.instance?.scene
       if (!renderer || !live) throw new Error('The renderer is not ready.')
-      // The renderer captures a volume over some frames; the bake saves it once it is complete.
-      const end = Date.now() + 90_000
+      // The renderer captures a volume over some frames; the bake saves it once it is complete. A big volume takes
+      // minutes: what is given up on is a capture that has not moved for 90 s.
+      let end = Date.now() + 90_000
+      let captured = -1
       let bytes: Uint8Array | ArrayBuffer | null = null
       while (!bytes) {
         throwIfAborted(signal)
         bytes = await renderer.gi.exportBake(node, live) as any
         if (bytes) break
-        if (Date.now() > end) throw new Error('The GI capture did not complete within 90 s: try again in a moment.')
+        const state = renderer.gi.describe().find(d => d.id === node.id)
+        if (state && state.captured > captured) { captured = state.captured; end = Date.now() + 90_000 }
+        if (Date.now() > end) throw new Error('The GI capture made no progress for 90 s: try again in a moment.')
+        // The capture moving is the call moving: the agent's server keeps waiting for it.
+        if (state) progress?.({ message: state.loading ? 'Loading the saved capture' : 'Capturing the probes', progress: state.captured, total: state.probes })
         await sleep(1000)
       }
       await track(node)
@@ -192,7 +202,7 @@ async function bake(h: BridgeHost, getHost: GetHost, scene: Scene, node: Node, w
 
 // --- the command -------------------------------------------------------------------------------------------------
 
-export async function worldEdit(p: any, getHost: GetHost, signal?: AbortSignal): Promise<CommandResult> {
+export async function worldEdit(p: any, getHost: GetHost, signal?: AbortSignal, progress?: ProgressReporter): Promise<CommandResult> {
   const h = ready(getHost)
   const scene = editScene(h)
   const node = refIn(h, scene, p.node)
@@ -211,7 +221,12 @@ export async function worldEdit(p: any, getHost: GetHost, signal?: AbortSignal):
   await h.history.transaction(label, async track => {
     if (p.tiles) lines.push(editTiles(h, scene, node, p.tiles, label))
     if (p.terrain) lines.push(...editTerrain(h, scene, node, p.terrain, label))
-    if (p.bake) lines.push(await bake(h, getHost, scene, node, String(p.bake), track, signal))
+    if (p.bake) lines.push(await bake(h, getHost, scene, node, String(p.bake), track, signal, progress))
   }, { atomic: true })
-  return withCapture({ text: `${lines.join('\n')}\nOne undo step.` }, p.capture, getHost, undefined, signal, before)
+  // A sculpt or a repaint of the plants is a change a GI bake saw (effects/sceneEffects.ts).
+  let effects = ''
+  if (p.terrain) {
+    try { effects = effectsBlock(giBakeEffects(giBakeStates(getHost, scene))) } catch { /* an effect that cannot be measured is left out */ }
+  }
+  return withCapture({ text: `${lines.join('\n')}\nOne undo step.${effects ? `\n${effects}` : ''}` }, p.capture, getHost, undefined, signal, before)
 }

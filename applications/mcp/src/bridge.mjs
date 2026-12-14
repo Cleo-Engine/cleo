@@ -12,6 +12,7 @@
 //   editor -> server   {type:'ask', want:['terminal']}         (an allowed editor asks for the terminal too)
 //   server -> editor   {type:'call', id, method, params}
 //   editor -> server   {type:'result', id, ok:true, result} | {type:'result', id, ok:false, error:{message}}
+//   editor -> server   {type:'progress', id, message?, progress?, total?}   (call `id` is still moving: a download)
 //   server -> editor   {type:'cancel', id}                     (the agent gave up on call `id`: stop it)
 //   editor -> server   {type:'status', client:{...}}           (project switched, play state, ...)
 //   editor -> server   {type:'term', provider, op, ...}        (the agents hosted in Studio; terminal.mjs)
@@ -21,7 +22,12 @@
 // Claude Code session launches -- connect as peers ({type:'hello', role:'peer', token}) and send
 // {type:'call', id, method, params, timeoutMs}; the host runs each through its one editor link and answers
 // {type:'result', ...}. So any number of agents share Studio without fighting over its single socket.
-// A peer's {type:'cancel', id} cancels its call, and the host passes the cancel on to Studio.
+// A peer's {type:'cancel', id} cancels its call, and the host passes the cancel on to Studio. The host passes
+// Studio's progress on to the peer as {type:'progress', id, ...} with the peer's own id.
+//
+// TIMEOUTS. A call's `timeoutMs` is how long it may go without a sign of life: a progress frame starts it again, so
+// a download that keeps moving is never given up on, up to `maxMs` in all. A call that goes quiet past it is given
+// up on HERE only: Studio is not told to stop, and what it was doing may still finish.
 //
 // Security (the holes behind CVE-2025-52882 / CVE-2025-49596 were exactly an unauthenticated localhost
 // socket): bound to 127.0.0.1 only; the Host header must name the loopback address (DNS rebinding); a
@@ -53,6 +59,40 @@ export const PROTOCOL = 2;
 
 /** How long a tokenless editor waits for the user's answer before it is told nobody answered. */
 const APPROVAL_TIMEOUT_MS = 120_000;
+
+/** The longest a call may run in all, however much progress it reports (a large download, a long bake). */
+export const MAX_CALL_MS = 30 * 60_000;
+
+/**
+ * What a call's progress frame says, as the agent is told it: `message` (what Studio is doing), `progress` and
+ * `total` (bytes, probes...) when it counts something.
+ * @typedef {{ message?: string, progress?: number, total?: number }} CallProgress
+ */
+
+/** The fields of a progress frame worth passing on, checked: a frame is Studio's word, not to be trusted blindly. @param {any} msg @returns {CallProgress} */
+export function progressOf(msg) {
+    /** @type {CallProgress} */
+    const out = {};
+    if (typeof msg?.message === 'string' && msg.message) out.message = msg.message.slice(0, 200);
+    if (typeof msg?.progress === 'number' && Number.isFinite(msg.progress)) out.progress = msg.progress;
+    if (typeof msg?.total === 'number' && Number.isFinite(msg.total) && msg.total > 0) out.total = msg.total;
+    return out;
+}
+
+/**
+ * Why a call was given up on. A call that went quiet after reporting progress may still be working (a model's import
+ * after its download), and Studio was not told to stop, so what it does may still land.
+ * @param {string} method @param {number} timeoutMs @param {boolean} progressed @param {boolean} capped
+ */
+export function timeoutText(method, timeoutMs, progressed, capped) {
+    const s = Math.round(timeoutMs / 1000);
+    const still = 'Studio was not told to stop, so it may still finish: check before running it again '
+        + '(asset_list shows an import that landed, logs_read what went wrong).';
+    if (capped) return `"${method}" ran past ${Math.round(MAX_CALL_MS / 60000)} minutes in all and was given up on here. ${still}`;
+    if (progressed) return `Studio stopped reporting progress on "${method}" for ${s} s. ${still}`;
+    return `Studio did not answer "${method}" within ${s} s. `
+        + 'It may be busy (a long import or bake), or its tab may be hidden and throttled. ' + still;
+}
 
 export class BridgeError extends Error {
     /** @param {string} code @param {string} message */
@@ -150,7 +190,7 @@ export class EditorBridge extends EventEmitter {
         /** An `ask` from Studio being put to the user. */
         this.asking = false;
         this.nextId = 1;
-        /** @type {Map<number, {resolve: (v: any) => void, reject: (e: Error) => void, timer: NodeJS.Timeout, method: string}>} */
+        /** @type {Map<number, {resolve: (v: any) => void, reject: (e: Error) => void, timer: NodeJS.Timeout, method: string, progress?: (msg: any) => void}>} */
         this.pending = new Map();
         /** Connected peer processes (see the header). */
         /** @type {Set<import('ws').WebSocket>} */
@@ -212,9 +252,12 @@ export class EditorBridge extends EventEmitter {
     /**
      * Run `method` in Studio and resolve with what it returns. `signal` cancels it: the call rejects
      * at once and Studio is told to stop the work (a play run stops, a queued change never starts).
+     * `timeoutMs` is how long it may go without a sign of life: each progress frame Studio sends for it starts that
+     * wait again (and is handed to `onProgress`), up to `maxMs` in all (see the header's TIMEOUTS).
      * @param {string} method
      * @param {unknown} params
-     * @param {{ timeoutMs?: number, waitForEditorMs?: number, signal?: AbortSignal }} [opts]
+     * @param {{ timeoutMs?: number, maxMs?: number, waitForEditorMs?: number, signal?: AbortSignal,
+     *           onProgress?: (p: CallProgress) => void }} [opts]
      */
     async call(method, params, opts = {}) {
         if (opts.signal?.aborted) throw new BridgeError('cancelled', `"${method}" was cancelled.`);
@@ -224,6 +267,8 @@ export class EditorBridge extends EventEmitter {
         const socket = /** @type {import('ws').WebSocket} */ (this.socket);
         const id = this.nextId++;
         const timeoutMs = opts.timeoutMs ?? 30000;
+        const maxMs = Math.max(timeoutMs, opts.maxMs ?? MAX_CALL_MS);
+        const startedAt = Date.now();
         const signal = opts.signal;
         return new Promise((resolve, reject) => {
             const onAbort = () => {
@@ -235,13 +280,24 @@ export class EditorBridge extends EventEmitter {
                 reject(new BridgeError('cancelled', `"${method}" was cancelled; Studio was told to stop it.`));
             };
             const settle = (/** @type {(v: any) => void} */ fn) => (/** @type {any} */ v) => { signal?.removeEventListener('abort', onAbort); fn(v); };
-            const timer = setTimeout(() => {
+            let progressed = false;
+            /** Give up after `ms` more without a sign of life; `capped`: the wait is the call's last. */
+            const arm = (/** @type {number} */ ms, /** @type {boolean} */ capped) => setTimeout(() => {
                 this.pending.delete(id);
                 signal?.removeEventListener('abort', onAbort);
-                reject(new BridgeError('timeout', `Studio did not answer "${method}" within ${Math.round(timeoutMs / 1000)} s. `
-                    + 'It may be busy (a long import or bake), or its tab may be hidden and throttled.'));
-            }, timeoutMs);
-            this.pending.set(id, { resolve: settle(resolve), reject: settle(reject), timer, method });
+                reject(new BridgeError('timeout', timeoutText(method, timeoutMs, progressed, capped)));
+            }, ms);
+            const entry = {
+                resolve: settle(resolve), reject: settle(reject), timer: arm(timeoutMs, timeoutMs >= maxMs), method,
+                progress: (/** @type {any} */ msg) => {
+                    progressed = true;
+                    clearTimeout(entry.timer);
+                    const left = maxMs - (Date.now() - startedAt);
+                    entry.timer = arm(Math.max(0, Math.min(timeoutMs, left)), left <= timeoutMs);
+                    try { opts.onProgress?.(progressOf(msg)); } catch { /* a listener's failure is not the call's */ }
+                },
+            };
+            this.pending.set(id, entry);
             signal?.addEventListener('abort', onAbort, { once: true });
             socket.send(JSON.stringify({ type: 'call', id, method, params: params ?? {} }));
         });
@@ -303,6 +359,9 @@ export class EditorBridge extends EventEmitter {
                 clearTimeout(entry.timer);
                 if (msg.ok) entry.resolve(msg.result);
                 else entry.reject(new BridgeError(msg.error?.code ?? 'editor_error', msg.error?.message ?? 'Studio reported an error.'));
+            } else if (msg?.type === 'progress') {
+                // Only the editor's own calls: an old socket's frames are not this link's.
+                if (this.socket === ws) this.pending.get(msg.id)?.progress?.(msg);
             } else if (msg?.type === 'status') {
                 // The origin stays the header's: a Studio cannot rename itself into another site's grant.
                 if (this.socket === ws) this.client = { ...this.client, ...(msg.client ?? {}), origin: this.client?.origin };
@@ -462,7 +521,11 @@ export class EditorBridge extends EventEmitter {
             const reply = (/** @type {object} */ body) => { if (ws.readyState === 1) ws.send(JSON.stringify({ type: 'result', id: msg.id, ...body })); };
             const controller = new AbortController();
             running.set(msg.id, controller);
-            this.call(String(msg.method), msg.params, { timeoutMs: msg.timeoutMs, waitForEditorMs: msg.waitForEditorMs, signal: controller.signal })
+            // Studio's progress, on to the peer under ITS id: its own wait starts again with it.
+            const onProgress = (/** @type {CallProgress} */ p) => { if (ws.readyState === 1) ws.send(JSON.stringify({ type: 'progress', id: msg.id, ...p })); };
+            this.call(String(msg.method), msg.params, {
+                timeoutMs: msg.timeoutMs, maxMs: msg.maxMs, waitForEditorMs: msg.waitForEditorMs, signal: controller.signal, onProgress,
+            })
                 .then(result => reply({ ok: true, result }),
                     err => reply({ ok: false, error: { code: err?.code ?? 'editor_error', message: err?.message ?? String(err) } }))
                 .finally(() => running.delete(msg.id));

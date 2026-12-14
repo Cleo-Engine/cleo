@@ -39,7 +39,7 @@ export default function AgentBridgeHost() {
   useEffect(() => {
     attachAgentLogs()
     agentBridge.setHost(
-      (method, params, signal) => runCommand(method, params, () => hostRef.current, signal),
+      (method, params, signal, progress) => runCommand(method, params, () => hostRef.current, signal, progress),
       async () => ({
         app: 'cleo-studio',
         version: APP_VERSION,

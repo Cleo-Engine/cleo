@@ -326,7 +326,13 @@ server and the smoke script with `CLEO_AGENT_BRIDGE_FILE` and `CLEO_MCP_PORT` po
 - **Missing:** custom (shader) materials and screen materials, lightmap bakes.
 - **Asset sources:** only those whose addon the user turned on. A source whose downloads need an account (Sketchfab)
   downloads only once the user has signed in from its tab; the agent never opens the sign-in. A desktop-only source
-  (ambientCG) is not reachable from web Studio.
+  (ambientCG) is not reachable from web Studio. A download lands under its source's own folder (`/Sketchfab/...`), as
+  Studio's downloads do; `asset_files` moves it into the game's folders.
+- **Long calls:** a call's timeout is how long it may go without progress, not its whole length. Studio reports
+  progress on a download, a model import and a GI capture (`{type:'progress', id}` frames; MCP
+  `notifications/progress` to a client that sent a `progressToken`), which keeps the call waiting for up to 30 minutes
+  in all. A call that goes quiet past its timeout is given up on in the server only: Studio is not told to stop, so
+  what it was doing may still land (`asset_list` shows it).
 - **One hosted Claude Code at a time**, per host. It runs in the engine checkout (the companion: in its engine
   mirror), not in a folder of the project (projects live in IndexedDB).
 - **Protocol version.** The stdio server is on MCP SDK v2 (`@modelcontextprotocol/server`); `serveStdio`

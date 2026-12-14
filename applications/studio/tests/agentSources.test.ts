@@ -178,6 +178,46 @@ describe('asset_import source', () => {
     expect(res.text).toMatch(/Licence: CC Attribution by Maker \(https:\/\/example.com\/gargoyle\)/)
   })
 
+  it('lands a download in its source\'s own folder, whatever folder the call names, and says so', async () => {
+    on(stony())
+    const ingest = vi.fn(async () => modelResult)
+    const res = await importFromSource(host({ ingest: ingest as any }), () => host(), { source: { from: 'stone-src', id: 'gargoyle' }, folder: '/Props' })
+    expect((ingest.mock.calls[0] as any[])[1].folder).toBeUndefined()
+    expect(res.text).toMatch(/left in Stone Library's own folder, as downloads are/)
+    expect(res.text).toMatch(/asset_files \{action:"move"\}/)
+    const plain = await importFromSource(host({ ingest: ingest as any }), () => host(), { source: { from: 'stone-src', id: 'gargoyle' } })
+    expect(plain.text).not.toMatch(/left in/)
+    // Where it was filed, from the explorer's index (none here: Studio's VfsProvider is not mounted).
+    expect(plain.text).toMatch(/filed \(the explorer indexes it in a moment\)/)
+  })
+
+  it('reports the download\'s progress to the agent\'s server as it moves', async () => {
+    on(stony())
+    const progress = vi.fn()
+    const ingest = vi.fn(async (_payload: unknown, options: any) => {
+      options.onProgress({ stage: 'Downloading', loaded: 1048576, total: 4194304 })
+      options.onProgress({ stage: 'Importing' })
+      return modelResult
+    })
+    await importFromSource(host({ ingest: ingest as any }), () => host(), { source: { from: 'stone-src', id: 'gargoyle' } }, undefined, progress)
+    expect(progress.mock.calls.map(c => c[0])).toEqual([
+      { message: 'Downloading: 1.0 MB of 4.0 MB', progress: 1048576, total: 4194304 },
+      { message: 'Importing', progress: undefined, total: undefined },
+    ])
+  })
+
+  it('refuses a model while a review window waits in Studio, unless the project has it already', async () => {
+    on(stony())
+    const ingest = vi.fn(async () => modelResult)
+    const waiting = () => { const h = host({ ingest: ingest as any }); (h.engine as any).pendingModelImport = { files: [] }; return h }
+    await expect(importFromSource(waiting(), () => waiting(), { source: { from: 'stone-src', id: 'gargoyle' } }))
+      .rejects.toThrow(/waiting for its review in Studio/)
+    expect(ingest).not.toHaveBeenCalled()
+    // A material needs no model import.
+    await importFromSource(waiting(), () => waiting(), { source: { from: 'stone-src', id: 'castle-wall', kind: 'material' } })
+    expect(ingest).toHaveBeenCalledOnce()
+  })
+
   it('leaves normalize to the source when the call does not say', async () => {
     on(stony())
     const ingest = vi.fn(async () => modelResult)

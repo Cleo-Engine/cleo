@@ -31,6 +31,16 @@ export interface SceneEffectsInput {
   scenes?: readonly { id: string; name: string; refs?: { templateIds?: string[] } }[]
   /** Variants of the edited template. */
   variants?: readonly string[]
+  /** The scene's GI Volumes that have a saved bake, and whether it still fits (giBakeStates). */
+  giBakes?: readonly GiBakeState[]
+}
+
+/** A GI Volume with a saved bake, for the Effects: whether the scene's static geometry still fits it. */
+export interface GiBakeState {
+  path: string
+  stale: boolean
+  /** First seen stale this session (for this bake): said once, not after every edit that follows. */
+  fresh: boolean
 }
 
 const isDynamic = (n: Node) => n.nodeType === 'collider' && (n as any).mass > 0 && (n as any).simulatePhysics !== false
@@ -198,6 +208,8 @@ export function sceneEffects(input: SceneEffectsInput): Effect[] {
     if (empty.length) out.push(warn(`${asset.name} on ${path(n)}: ${empty.join(', ')} ${empty.length === 1 ? 'is' : 'are'} empty (scene_edit scriptFields sets ${empty.length === 1 ? 'it' : 'them'}).`))
   }
 
+  out.push(...giBakeEffects(input.giBakes ?? []))
+
   // A template's change reaches every placement and variant.
   if (input.template) {
     const placed = (input.scenes ?? []).filter(s => s.refs?.templateIds?.includes(input.template!.id)).map(s => s.name)
@@ -208,6 +220,38 @@ export function sceneEffects(input: SceneEffectsInput): Effect[] {
     }
   }
   return out
+}
+
+/**
+ * A saved GI bake the change has put out of step with the geometry round its volume: the volume captures again at every
+ * reopen and Play until a new one is saved. Said the first time it is seen stale, with how to save a new one.
+ */
+export function giBakeEffects(states: readonly GiBakeState[]): Effect[] {
+  return states.filter(s => s.stale && s.fresh).map(s => note(
+    `GI Volume ${s.path}: its saved bake no longer fits the static geometry round it, so it captures again when the scene reopens or plays. `
+    + `Once the scenery is placed, world_edit {node:"${s.path}", bake:"gi"} saves a new one (scene_save keeps it).`))
+}
+
+/** Bakes said stale already, by `<volume id>:<bake id>`: a later edit near the same volume says nothing new. */
+const toldStale = new Set<string>()
+
+/**
+ * The open scene's GI Volumes with a saved bake, each checked against the geometry round it now (GiSystem.bakeStatus).
+ * Empty when the renderer has none to check, or the scene has no baked volume.
+ */
+export function giBakeStates(getHost: GetHost, scene: Scene): GiBakeState[] {
+  const gi = getHost().engine.instance?.renderer?.gi
+  const volumes = [...(scene.giVolumes ?? [])].filter(v => v.bakeId)
+  if (!gi || !volumes.length) return []
+  // World matrices catch up with an edit only in the next frame's update: the check reads them now.
+  scene.root.updateTransforms(null)
+  return volumes.map(v => {
+    const stale = gi.bakeStatus(v, scene) === 'stale'
+    const key = `${v.id}:${v.bakeId}`
+    const fresh = stale && !toldStale.has(key)
+    if (fresh) toldStale.add(key)
+    return { path: nodePath(v, scene.root), stale, fresh }
+  })
 }
 
 function isUnder(n: Node, ancestor: Node): boolean {
@@ -233,5 +277,6 @@ export function sceneEffectsInput(getHost: GetHost, scene: Scene, touched: reado
     template: templateId ? { id: templateId, name: e.templates.find(t => t.id === templateId)?.name ?? tab!.title } : null,
     scenes: e.sceneList,
     variants: templateId ? e.templates.filter(t => t.variant?.baseTemplateId === templateId).map(t => t.name) : [],
+    giBakes: giBakeStates(getHost, scene),
   }
 }

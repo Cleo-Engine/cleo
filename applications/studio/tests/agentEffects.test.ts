@@ -124,6 +124,42 @@ const script = (over: Partial<ScriptAsset>): ScriptAsset => ({
   id: 'p1', name: 'Player', baseType: 'node', source: '', variables: [], kind: 'class', ...over,
 } as ScriptAsset)
 
+describe('GI bake Effects', () => {
+  it('says once that a saved bake went stale, and how to save a new one', () => {
+    const scene = sceneWith(collider('Floor', 0, [0, -0.5, 0], [10, 1, 10]))
+    const out = texts(sceneEffects({
+      scene, touched: [], dimension: '3D', scripts: [],
+      giBakes: [
+        { path: '/Hall GI', stale: true, fresh: true },
+        { path: '/Cellar GI', stale: true, fresh: false },
+        { path: '/Yard GI', stale: false, fresh: false },
+      ],
+    }))
+    expect(out).toMatch(/GI Volume \/Hall GI: its saved bake no longer fits the static geometry round it/)
+    expect(out).toMatch(/world_edit \{node:"\/Hall GI", bake:"gi"\}/)
+    expect(out).not.toMatch(/Cellar GI|Yard GI/)
+  })
+
+  it('reads each baked volume\'s state from the renderer, stale ones fresh only the first time', async () => {
+    const { giBakeStates } = await import('../src/features/agentBridge/effects/sceneEffects')
+    const { GIVolumeNode } = await import('cleo')
+    const hall = new GIVolumeNode('Hall GI', { bakeId: 'gi-hall' })
+    const yard = new GIVolumeNode('Yard GI', { bakeId: 'gi-yard' })
+    const bare = new GIVolumeNode('Bare GI')
+    const scene = sceneWith(hall, yard, bare)
+    const status = new Map([[hall, 'stale'], [yard, 'matches']])
+    const host = { engine: { instance: { renderer: { gi: { bakeStatus: (v: unknown) => status.get(v as any) ?? 'none' } } } } } as any
+    expect(giBakeStates(() => host, scene)).toEqual([
+      { path: '/Hall GI', stale: true, fresh: true },
+      { path: '/Yard GI', stale: false, fresh: false },
+    ])
+    expect(giBakeStates(() => host, scene)[0]).toEqual({ path: '/Hall GI', stale: true, fresh: false })
+    // A new bake that goes stale is news again.
+    hall.bakeId = 'gi-hall-2'
+    expect(giBakeStates(() => host, scene)[0].fresh).toBe(true)
+  })
+})
+
 describe('script Effects', () => {
   it('names its users, the field changes, the actions the project lacks and the events nobody sends', () => {
     const user = new Node('Hero')

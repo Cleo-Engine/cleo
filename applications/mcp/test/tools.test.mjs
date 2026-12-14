@@ -125,3 +125,23 @@ test('type errors about the engine API come back with what was probably meant', 
     const clean = { text: 'Type check: no errors.', isError: false };
     assert.equal(await withApiHints(clean, /** @type {any} */ (api)), clean);
 });
+
+test('Studio\'s progress becomes notifications/progress only when the client sent a progressToken', async () => {
+    const sent = [];
+    const call = async (_m, _p, opts) => {
+        opts.onProgress?.({ message: 'Downloading', progress: 5, total: 10 });
+        opts.onProgress?.({ message: 'Importing' });
+        return { text: 'ok' };
+    };
+    const tool = toolDefinitions({ call }).find(d => d.name === 'asset_import');
+    await tool.handler({ source: { from: 'x', id: 'y' } }, { mcpReq: { signal: new AbortController().signal, _meta: { progressToken: 't1' }, notify: async n => { sent.push(n); } } });
+    assert.deepEqual(sent.map(n => n.params.progress), [1, 2], 'progress only grows');
+    assert.equal(sent[0].method, 'notifications/progress');
+    assert.equal(sent[0].params.progressToken, 't1');
+    assert.equal(sent[0].params.message, 'Downloading (50%)');
+    assert.equal(sent[1].params.message, 'Importing');
+
+    const quiet = [];
+    await tool.handler({ source: { from: 'x', id: 'y' } }, { mcpReq: { signal: new AbortController().signal, notify: async n => { quiet.push(n); } } });
+    assert.deepEqual(quiet, [], 'no token: no notifications');
+});

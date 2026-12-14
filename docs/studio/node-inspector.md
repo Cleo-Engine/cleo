@@ -399,6 +399,17 @@ capturing again, and a published game carries it. A bake taken for another grid,
 round the volume changed, is refused and the volume captures again; save a new one. **Capture again**
 drops the saved bake and captures every probe again, after the static geometry inside the volume changed.
 
+What counts as a change is the static scenery the probes' rays can reach: the models within the box and
+**Max Ray Distance** round it (moved, added, removed, or given another kind of material), the ground's
+heights there, and the Instanced Models' props and the landscape's plants there. A prop placed or a meadow
+painted farther away changes nothing. (A bake saved before this rule counts the props and plants of the
+whole scene, as it did; Save bake again to take the narrower rule.)
+
+A volume captures only once for each change: the capture it takes in place of a stale bake is kept until
+Studio closes, and lights it again when you press Play, stop, switch tabs or reopen the scene, as long as
+the scenery is still the same. Nothing is written until you **Save bake**: the line under the fields says
+when a volume is lit by that kept capture.
+
 **Baked maps** bake ambient occlusion, texel by texel, for the static models inside the box: the foot of
 a wall, the floor under a crate, the joints between stones, the probes' grid is too coarse for. They darken
 only the light that comes from round about (the probes, the ambient, the sky, the screen-space bounce), never

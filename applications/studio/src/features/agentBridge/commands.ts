@@ -5,7 +5,7 @@ import { MODEL_ID_VAR } from '../../utils/models'
 import { getMaterialIdOf, MATERIAL_ID_VAR, applyMaterialAsset } from '../../utils/materials'
 import { BASE_CLASS, buildScriptAsset, getScriptIdOf, type ScriptAsset, applyScriptAsset, unlinkScript } from '../../utils/scripts'
 import { buildScriptGraphCtx, deriveBaseType, moduleIdOfVfsPath } from '../../utils/scriptGraph'
-import { agentBridge } from './bridgeClient'
+import { agentBridge, type ProgressReporter } from './bridgeClient'
 import {
   CancelledError, byName, editScene, inSceneTab, notFound, readScene, ready, refIn, sleep, vec,
   type BridgeHost, type CommandResult, type GetHost,
@@ -48,7 +48,8 @@ import { sceneEffects, sceneEffectsInput } from './effects/sceneEffects'
 export type { BridgeHost, GetHost } from './bridgeHost'
 export { projectInfo } from './status'
 
-type Command = (params: any, getHost: GetHost, signal?: AbortSignal) => Promise<CommandResult>
+/** `progress` tells the agent's server the call is still moving (a download): bridgeClient.ts ProgressReporter. */
+type Command = (params: any, getHost: GetHost, signal?: AbortSignal, progress?: ProgressReporter) => Promise<CommandResult>
 
 /**
  * Methods that only read Studio: no history, no renderer, no camera, no selection. The bridge runs them
@@ -402,7 +403,7 @@ export const COMMAND_METHODS = Object.keys(commands)
 let warmScheduled = false
 
 /** Run one relayed tool call. Unknown methods and thrown errors come back as the call's error. */
-export async function runCommand(method: string, params: unknown, getHost: GetHost, signal?: AbortSignal): Promise<CommandResult> {
+export async function runCommand(method: string, params: unknown, getHost: GetHost, signal?: AbortSignal, progress?: ProgressReporter): Promise<CommandResult> {
   const command = commands[method]
   if (!command) throw new Error(`This Studio does not know the command "${method}". Is it older than the MCP server? Reload Studio.`)
   // An agent is at work: load the script type checker in the background, so its first script_write does not
@@ -417,7 +418,7 @@ export async function runCommand(method: string, params: unknown, getHost: GetHo
     }, 1500)
   }
   try {
-    return await command(params ?? {}, getHost, signal)
+    return await command(params ?? {}, getHost, signal, progress)
   } catch (err) {
     // A bad node reference is the agent's to fix, not a crash: answer it as a tool error with the hint.
     if (err instanceof NodeRefError || err instanceof CancelledError) return { text: err.message, isError: true }

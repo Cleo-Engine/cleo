@@ -7,14 +7,18 @@ import { canReachWithoutCors } from '../addons/addonFetch'
 import { addonById } from '../addons/registry'
 import { setSceneSky } from '../viewportPlacement'
 import { CancelledError, editScene, inSceneTab, ready, throwIfAborted, type BridgeHost, type CommandResult, type GetHost } from './bridgeHost'
-import { folderFor } from './placement'
+import { filedNote } from './placement'
+import { committedVfs } from '../assets/VfsContext'
+import type { ProgressReporter } from './bridgeClient'
 import { placeForAgent, prefabImportLines, prefabSearchLines, projectPrefabs } from './prefabs'
 
 // The asset-source addons, for the agent: asset_search finds models, materials, HDRI skies and prefabs in every source
 // whose addon the project has on (the registry holds only those: AddonHost registers a source when its addon starts),
 // and asset_import's `source` brings one in through the browser's own ingest (assetSources/useSourceIngest.ts), with no
 // window: the model review is answered by the call, a sign-in is never asked for (the user signs in from the source's
-// tab), and the progress card still shows. Everything goes through the AssetSource contract, so a source addon added
+// tab), and the progress card still shows. A download lands where the browser's do, under the source's own root
+// (`/Sketchfab/Models/<Name>`): what is not the game's own stays out of its folders until someone moves it in. While it
+// downloads, the call reports progress, so the agent's server keeps waiting for as long as it moves. Everything goes through the AssetSource contract, so a source addon added
 // later is the agent's too with nothing written here.
 //
 // Licences: the agent keeps to ones a game may be sold with and changed in (no non-commercial, no-derivatives or
@@ -232,8 +236,26 @@ function modelDecision(p: any) {
   return { ...normalize, separate: !!p.separate, merge: !!p.merge }
 }
 
+/** What the agent is told while a download moves: the stage, and how far, in MB, when the source says. */
+export function progressText(stage: string, loaded?: number, total?: number): string {
+  if (loaded === undefined) return stage
+  return total ? `${stage}: ${mb(loaded)} of ${mb(total)}` : `${stage}: ${mb(loaded)}`
+}
+
+/** The folder of an explorer path (`/Sketchfab/Models/Crate/Crate.model` → `/Sketchfab/Models/Crate`). */
+const folderOfPath = (path: string) => path.slice(0, Math.max(1, path.lastIndexOf('/')))
+
+/** "filed under /X" for the reply, from where the explorer indexed `id`, or its note that it has not yet. */
+async function filedUnder(kind: string, id: string): Promise<string> {
+  // No explorer index at all (a Studio still starting): nothing to wait for.
+  if (!committedVfs()) return 'filed (the explorer indexes it in a moment)'
+  const note = await filedNote(kind, id)
+  const m = /^filed as (.+)$/.exec(note)
+  return m ? `filed under ${folderOfPath(m[1])}` : note
+}
+
 /** asset_import's `source`: download one asset of a source the project has on, and import it as its browser does. */
-export async function importFromSource(h: BridgeHost, getHost: GetHost, p: any, signal?: AbortSignal): Promise<CommandResult> {
+export async function importFromSource(h: BridgeHost, getHost: GetHost, p: any, signal?: AbortSignal, progress?: ProgressReporter): Promise<CommandResult> {
   const s = p.source
   const source = resolveSource(s.from)
   const kind = (s.kind ?? (source.kinds.length === 1 ? source.kinds[0] : 'model')) as SourceAssetKind
@@ -243,6 +265,10 @@ export async function importFromSource(h: BridgeHost, getHost: GetHost, p: any, 
   if (s.sky && kind !== 'hdri') throw new Error('sky is for an hdri: it makes the download the scene\'s sky.')
   if ((s.place !== undefined || s.entry !== undefined) && kind !== 'prefab') throw new Error('place and entry are for a prefab.')
   if (!h.ingest) throw new Error('Studio cannot download from asset sources here.')
+  // Model imports run one at a time: behind a review window the user has open, this one would wait unseen (one the
+  // project holds already is reused, with no import).
+  if (kind === 'model' && h.engine.pendingModelImport && !findSourceAssets(librariesOf(h), { sourceId: source.id, kind, assetId: s.id }))
+    throw new Error('A model import is waiting for its review in Studio: the user finishes or cancels it first.')
   if (source.account && !(await sourceToken(source.id)))
     throw new Error(signInText(source))
 
@@ -257,14 +283,16 @@ export async function importFromSource(h: BridgeHost, getHost: GetHost, p: any, 
     throw new Error(`The ${variant.id} download of "${details.name}" is ${mb(variant.bytes)}, over the agent's ${mb(AGENT_DOWNLOAD_CAP)}: `
       + `pick a smaller variant (${variantList(details)}).`)
   }
-  const folderKind = kind === 'model' ? 'model' : kind === 'material' ? 'material' : 'texture'
-  const folder = p.folder && kind !== 'prefab' ? { folder: folderFor(folderKind, p.folder) } : {}
+  // No folder: a download lands under its source's root, as the browser's do (the call's `folder` is for files).
+  const onProgress = progress
+    ? (u: { stage: string; loaded?: number; total?: number }) => progress({ message: progressText(u.stage, u.loaded, u.total), progress: u.loaded, total: u.total })
+    : undefined
 
   let res: Awaited<ReturnType<NonNullable<BridgeHost['ingest']>>>
   try {
     res = await h.ingest(
       { sourceId: source.id, kind, itemId: s.id, variant: variant.id, name: details.name, ...(s.entry ? { entry: String(s.entry) } : {}) },
-      { ...folder, decision: kind === 'model' ? modelDecision(p) : undefined, signal, prompt: false, throwErrors: true },
+      { decision: kind === 'model' ? modelDecision(p) : undefined, signal, prompt: false, throwErrors: true, ...(onProgress ? { onProgress } : {}) },
     )
   } catch (e) {
     if (signal?.aborted) throw new CancelledError('The download')
@@ -288,13 +316,17 @@ export async function importFromSource(h: BridgeHost, getHost: GetHost, p: any, 
   if (res.kind === 'model') {
     for (const m of res.models) lines.push(`model "${m.name}" (id ${m.id}): scene_edit {op:"create", model:"${m.name}"} places it`)
     if (res.materials.length) lines.push(`${res.materials.length} material${res.materials.length === 1 ? '' : 's'}: ${res.materials.slice(0, 8).map(m => `"${m.name}"`).join(', ')}`)
+    if (res.models[0]) lines.push(await filedUnder('model', res.models[0].id))
   } else if (res.kind === 'material') {
     lines.push(`material "${res.material.name}" (id ${res.material.id}): scene_edit {op:"update", node, material:"${res.material.name}"} applies it`)
+    lines.push(await filedUnder('material', res.material.id))
   } else {
     lines.push(`sky "${res.name}" (six face textures: ${res.faceTextureIds.join(', ')})`)
+    if (res.faceTextureIds[0]) lines.push(await filedUnder('texture', res.faceTextureIds[0]))
     if (s.sky) lines.push(await makeSky(getHost, res.name, res.faces))
     else lines.push('source.sky: true makes it the scene\'s sky')
   }
+  if (p.folder) lines.push(`left in ${source.name}'s own folder, as downloads are (folder is for imported files): asset_files {action:"move"} moves it into a game folder when the game needs it there`)
   return { text: `${verb} from ${source.name} (${variant.id}):\n  ${lines.join('\n  ')}\n${licence}` }
 }
 
