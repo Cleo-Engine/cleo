@@ -1,6 +1,6 @@
 {
   "name": "cleo-mcp",
-  "version": "0.11.0",
+  "version": "0.11.1",
   "private": true,
   "description": "The Cleo agent host and MCP server: lets AI agents (Claude Code and Codex hosted in Studio, Claude Code anywhere, Claude Desktop) drive a running Cleo Studio.",
   "type": "module",
