@@ -20,7 +20,7 @@ import { detectIslands } from '../../utils/spriteSheets'
 import { changeTerrainKind, terrainColour } from '../../utils/terrainPeering'
 import { TILE_SHAPE_PRESETS } from '../../utils/tileShapes'
 import { useTileset } from './TilesetContext'
-import { useAtlasTileSize } from './atlasGrid'
+import { atlasTileSize, useAtlasTileSize } from './atlasGrid'
 import TextureSlotPicker from '../texture/TextureSlotPicker'
 import { TilePreview, TileThumb, useAtlasImage, useAtlasSrc } from './TileThumb'
 import { atlasPixels } from './emptyTiles'
@@ -113,7 +113,10 @@ function AtlasCard({ asset }: { asset: TilesetAsset }) {
       Logger.warn(`"${id}" is not a usable image — it may still be loading, or may have failed to decode`, 'Studio')
       return
     }
-    patch({ textureId: id, imageWidth: image.naturalWidth, imageHeight: image.naturalHeight })
+    // A tileset's first atlas (one made empty with + Add) is cut by the grid read from its pixels, as an uploaded
+    // one is (TilesetContext `importAtlas`); a replaced one keeps its cut.
+    const tile = asset.textureId ? undefined : atlasTileSize(id, image.naturalWidth, image.naturalHeight)
+    patch({ textureId: id, imageWidth: image.naturalWidth, imageHeight: image.naturalHeight, ...(tile ?? {}) })
   }
 
   const setTileSize = ([w, h]: number[]) => {

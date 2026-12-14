@@ -10,10 +10,10 @@ existing scene switches in [Scene settings](scene-authoring.md#scene-settings). 
 
 ## Tilesets
 
-A **tileset** (`.tileset`) is a sliced atlas plus per-tile metadata. Create one with
-**+ Add ▸ Tileset** and pick an atlas image: it is cut by the grid read from the image (see **Guess** below)
-and lands in Assets, where a double-click opens it. In the 2D view, [importing an image](#importing-images) as a
-sprite or a sheet makes one too.
+A **tileset** (`.tileset`) is a sliced atlas plus per-tile metadata. **+ Add ▸ Tileset** makes an empty one in the
+open folder and opens it: give it any image as its atlas in the **Atlas** card's **Image** slot (drop a texture on it,
+pick one, or upload an image), and the first atlas is cut by the grid read from the image (see **Guess** below). In
+the 2D view, [importing an image](#importing-images) as a sprite or a sheet makes one too.
 
 Tileset mode shows the atlas with its slicing grid in the main area, and the tileset's settings in the
 Properties panel, card by card. Every edit is undoable (**Ctrl+Z**), and dragging a value is one step.

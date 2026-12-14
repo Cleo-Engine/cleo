@@ -81,7 +81,7 @@ export default function AssetsExplorer({ active = true }: { active?: boolean }) 
 
 function AssetsExplorerHost({ active }: { active: boolean }) {
   const {
-    enterMaterialEditor, enterFoliageMaterialEditor, enterTerrainMaterialEditor, enterTemplateEditor, enterScriptEditor, createScriptModule, createTilesetFromImage, importAnimationFiles,
+    enterMaterialEditor, enterFoliageMaterialEditor, enterTerrainMaterialEditor, enterTemplateEditor, enterScriptEditor, createScriptModule, enterTilesetEditor, importAnimationFiles,
     enterAiBrainEditor, enterParticleSystemEditor, enterSpriteEffectEditor, enterSequenceEditor, enterSurfaceEditor, enterFaceEditor, enterMusicEditor, enterDialogueEditor, enterSpriteAnimEditor, addAnimController,
     importModelFiles, addTemplate, createScene, editorScene, scripts, eventEmitter, scriptAssets,
     createMaterialInstance, viewDimension,
@@ -497,7 +497,8 @@ function AssetsExplorerHost({ active }: { active: boolean }) {
     // Shared code — functions, constants, enums, a base class — that other scripts import by its path
     // ('@/Folder/Name'). It lands in the current folder like any new asset; the path IS its import name.
     { label: 'Script Module', icon: <img src={iconFor('script')} className='w-3.5 h-3.5' alt='' draggable={false} />, run: () => createScriptModule(), title: 'Create shared code other scripts import, e.g. import { clamp01 } from \'@/Shared/Math\'' },
-    { label: 'Tileset', icon: <img src={iconFor('tileset')} className='w-3.5 h-3.5' alt='' draggable={false} />, run: () => document.getElementById('tileset-atlas-import')?.click(), title: 'Pick an atlas image and slice it into a tileset for tilemap layers' },
+    // Made empty and opened at once: its atlas is any image, picked or uploaded in its Atlas slot, which slices it.
+    { label: 'Tileset', icon: <img src={iconFor('tileset')} className='w-3.5 h-3.5' alt='' draggable={false} />, run: () => enterTilesetEditor(), title: 'Create a tileset for tilemap layers and sprites, then give it any image as its atlas' },
     // Two entries for ONE kind: a brain is either a machine or a goal graph, and the choice is made at
     // creation because it decides which canvas the asset opens on. Asking afterwards would mean a modal.
     { label: 'AI Brain (Machine)', icon: <img src={iconFor('aiBrain')} className='w-3.5 h-3.5' alt='' draggable={false} />, run: () => enterAiBrainEditor(undefined, 'behavior'), title: 'Create a behaviour state machine an AI controller can run' },
@@ -557,19 +558,7 @@ function AssetsExplorerHost({ active }: { active: boolean }) {
           accept='.wav,.mp3,.ogg,.m4a,.flac,.aac,.opus,.webm,audio/*'
           onChange={onPick} />
 
-        {/* "+ Add > Tileset" picks the atlas first and builds the tileset around it, so the new asset opens
-            already sliced. Its own input rather than the general importer's: this one takes exactly one
-            image and its result is a tileset, not a texture sitting loose in the library. */}
-        <input id='tileset-atlas-import' className='hidden' type='file'
-          accept='.png,.jpg,.jpeg,.bmp,.gif,.webp'
-          onChange={(e) => {
-            const file = e.target.files?.item(0)
-            // Reset first: picking the same file twice in a row fires no change event otherwise.
-            e.target.value = ''
-            if (file) void createTilesetFromImage(file)
-          }} />
-
-        {/* Animation clips. Its own input, like the tileset one above: the result is a shared animation
+        {/* Animation clips. Its own input: the result is a shared animation
             asset, not a model, and the flow asks which rig to retarget onto rather than placing anything. */}
         <input id='animation-clip-import' className='hidden' type='file' multiple
           accept='.fbx,.glb,.gltf,.bin'

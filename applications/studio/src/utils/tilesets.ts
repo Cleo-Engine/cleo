@@ -123,7 +123,8 @@ export function buildTilesetAsset(
     terrains: [],
     variantSets: [],
     ...patch,
-    textureIds: [textureId],
+    // A new tileset made empty (+ Add > Tileset) has no atlas yet: no id to keep alive.
+    textureIds: textureId ? [textureId] : [],
   }
 }
 
@@ -138,7 +139,7 @@ export function normalizeTilesetAsset(asset: TilesetAsset): TilesetAsset {
     tiles: asset.tiles ?? {},
     terrains: asset.terrains ?? [],
     variantSets: asset.variantSets ?? [],
-    textureIds: asset.textureIds?.length ? asset.textureIds : [asset.textureId],
+    textureIds: asset.textureIds?.length ? asset.textureIds : tilesetTextureIds(asset),
   }
 }
 
@@ -406,7 +407,7 @@ export type TilesetLightingMap = typeof TILESET_LIGHTING_MAPS[number]
 
 /** `textureIds` for an asset: its atlas, then every lighting map it has (what reference scans read). */
 export function tilesetTextureIds(asset: Pick<TilesetAsset, 'textureId' | TilesetLightingMap>): string[] {
-  const ids = [asset.textureId]
+  const ids = asset.textureId ? [asset.textureId] : []
   for (const key of TILESET_LIGHTING_MAPS) { const id = asset[key]; if (id && !ids.includes(id)) ids.push(id) }
   return ids
 }
