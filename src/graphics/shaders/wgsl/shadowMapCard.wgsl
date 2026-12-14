@@ -7,9 +7,9 @@
 // shows on the ground as a screen of dots or stripes, which no filter that size averages out. Two cells are read and
 // mixed by weight: two views of a multi-view bake round the light's direction, or a frame and the next.
 //
-// The card passes through the effect's centre. The effect's own pixels take the sun's shadow from a point pushed
-// toward the sun by its extent (chunks/particleDraw.wgsl `particleSunVisibility`), so it never shades itself with
-// this card; its self-shadow is baked into its lightmaps.
+// The card passes through the effect's centre, square to the sun. The effect's own pixels behind it take the sun's
+// shadow from on its plane (chunks/particleDraw.wgsl `particleSunVisibility`), so it never shades itself with this
+// card, while a model nearer the sun still shades it; its self-shadow is baked into its lightmaps.
 
 // The atlas whose alpha is the coverage. Not `u_card_*`: in GLSL ES the pair is one sampler named by its stem, and a
 // sampler named as the uniform block's member below (`u_card`) fails to link.

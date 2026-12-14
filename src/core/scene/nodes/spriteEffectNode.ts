@@ -10,7 +10,7 @@ import {
     cloneSpriteEffect, parseSpriteEffect, serializeSpriteEffect, spriteEffectDuration, SpriteEffect, type SpriteEffectDef,
 } from "../../../particles/spriteEffect";
 import { spriteEffectSystem } from "../../../particles/spriteEffectSystem";
-import { spriteEffectSelfShadowReach, spriteEffectShadowCard } from "../../../particles/spriteEffectShadow";
+import { spriteEffectShadowCard, spriteEffectShadowPlane } from "../../../particles/spriteEffectShadow";
 import { seedSalt } from "../../../particles/particleRuntime";
 import type { ShadowCard, ShadowCardCaster } from "../../../graphics/shadowCard";
 
@@ -156,9 +156,9 @@ export class SpriteEffectNode extends ParticleSystemNode implements ShadowCardCa
                                       this.tint[3] * this.effectiveFade, out);
     }
 
-    /** While it casts a shadow, its pixels take the sun's from beyond its own card (see spriteEffectSelfShadowReach). */
-    public get sunShadowReach(): number {
-        return this.castsShadow ? spriteEffectSelfShadowReach(this._effect, this.worldTransform) : 0;
+    /** While it casts a shadow, the plane its card lies in: its pixels behind it take the sun's from on it (spriteEffectShadowPlane). */
+    public sunShadowPlane(toSun: ArrayLike<number>): number | null {
+        return this.castsShadow ? spriteEffectShadowPlane(this._effect, this.worldTransform, toSun) : null;
     }
 
     // -----------------------------------------------------------------------------------------------

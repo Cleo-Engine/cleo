@@ -552,7 +552,7 @@ export class CreatorSync {
   private async upsertFx(meta: CreatorAssetMeta, files: CreatorFile[], prev: CreatorLink | undefined): Promise<CreatorLink | null> {
     const output = (meta.sidecar?.output ?? {}) as {
       particleFlipbook?: Record<string, unknown>; outputs?: Record<string, unknown>; medium?: string
-      views?: { octahedral?: number }
+      views?: { octahedral?: number; anchor?: number[] }
     }
     // The colour atlas: `<name>_flipbook.png`, not one of the other atlases that share the suffix.
     const atlas = files.find(f => /_flipbook\.png$/i.test(f.name) && !/_(albedo|normal|orm|decal|decal_normal|decal_orm)_flipbook\.png$/i.test(f.name))

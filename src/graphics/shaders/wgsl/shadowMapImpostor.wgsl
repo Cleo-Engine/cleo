@@ -92,12 +92,18 @@ fn frameCardUv(cell: vec2<f32>, q: vec3<f32>, view: vec3<f32>, cardRight: vec3<f
     let n = u_depth.u_impostor.x - 1.0;
     let d = hemiOctDecode(cell / n);
     let t = frameRight(d);
-    var r = t - view * dot(t, view);
-    if (dot(r, r) < 1e-6) { r = cardRight; }
-    r = normalize(r);
-    let b = cross(view, r);
+    let fb = cross(d, t);
+    let rc = normalize(cardRight);
+    let uc = cross(view, rc);
+    let w = vec3<f32>(1.0, 4.0, 1.0);
+    let a = dot(rc * w, t) + dot(uc * w, fb);
+    let b = dot(uc * w, t) - dot(rc * w, fb);
+    let l = length(vec2<f32>(a, b));
+    let cs = select(vec2<f32>(1.0, 0.0), vec2<f32>(a, b) / max(l, 1e-6), l > 1e-6);
+    let r = rc * cs.x + uc * cs.y;
+    let u = uc * cs.x - rc * cs.y;
     let r2 = 2.0 * u_depth.u_impostor.y;
-    return vec2<f32>(dot(q, r) / r2 + 0.5, dot(q, b) / r2 + 0.5);
+    return vec2<f32>(dot(q, r) / r2 + 0.5, dot(q, u) / r2 + 0.5);
 }
 
 @vertex

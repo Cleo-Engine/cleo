@@ -565,6 +565,27 @@ export function gridLine(c0: number, r0: number, c1: number, r1: number): [numbe
 
 
 /**
+ * A baked view's image axes (`right`, `up`: unit, square to the view's direction) turned onto a card square to
+ * `toEye` (`cardRight`: the card's right, unit and square to `toEye`; the card's up is `toEye x cardRight`): the
+ * turn in the card's plane that best carries the view's image onto the card's, with height (+Y) counting `upright`
+ * times as much as breadth, so an upright subject (a plume, a trunk) stays upright in every view. The card's own axes
+ * for the view the camera looks along; near the top, views turn with the world. The CPU twin of the multi-view
+ * particle and impostor shaders (`particleViewCardUv`, `frameCardUv`), operation for operation.
+ */
+export function viewAxesOnCard(right: ArrayLike<number>, up: ArrayLike<number>, toEye: ArrayLike<number>, cardRight: ArrayLike<number>,
+                               upright = 1): [[number, number, number], [number, number, number]] {
+    const rl = Math.hypot(cardRight[0], cardRight[1], cardRight[2]) || 1;
+    const rcx = cardRight[0] / rl, rcy = cardRight[1] / rl, rcz = cardRight[2] / rl;
+    // uc = toEye x rc
+    const ucx = toEye[1] * rcz - toEye[2] * rcy, ucy = toEye[2] * rcx - toEye[0] * rcz, ucz = toEye[0] * rcy - toEye[1] * rcx;
+    const a = rcx * right[0] + upright * rcy * right[1] + rcz * right[2] + ucx * up[0] + upright * ucy * up[1] + ucz * up[2];
+    const b = ucx * right[0] + upright * ucy * right[1] + ucz * right[2] - (rcx * up[0] + upright * rcy * up[1] + rcz * up[2]);
+    const l = Math.hypot(a, b);
+    const c = l > 1e-6 ? a / l : 1, s = l > 1e-6 ? b / l : 0;
+    return [[c * rcx + s * ucx, c * rcy + s * ucy, c * rcz + s * ucz], [c * ucx - s * rcx, c * ucy - s * rcy, c * ucz - s * rcz]];
+}
+
+/**
  * Whether a polygon (flat xy pairs, either winding) is convex: at least three corners, every corner turning the same
  * way (a straight one is allowed), and going round once, so a star that turns one way twice is not.
  */

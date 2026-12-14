@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
-    hasViews, hemiOctDecode, hemiOctEncode, pickDirection, viewBasisOf, viewCardUv, viewCount, viewDirection, viewWeights,
+    fitViewAnchor, hasViews, hemiOctDecode, hemiOctEncode, parseViewAnchor, pickDirection, viewBasisOf, viewCardUv, viewCount, viewDirection,
+    VIEW_UPRIGHT, viewWeights,
     type ParticleViews,
 } from '../src/particles/particleViews';
 import { parseEmitter, parseViews } from '../src/particles/particleSystemAsset';
@@ -154,6 +155,79 @@ describe('one card for every view', () => {
         }
     });
 
+    it('keeps an upright effect upright in every view it blends, seen from above or below', () => {
+        // A plume stands along +Y: the card's up must land on each view's up, or the views it blends show the
+        // plume leaning in different ways (two pale lobes either side of it from below).
+        const v = oct(6);
+        for (const [yaw, pitch] of [[20, -35], [75, 30], [-140, 20], [5, -60]]) {
+            const toEye = eyeOf(yaw, pitch);
+            const { r, u } = cardOf(toEye);
+            for (const { index } of viewWeights(v, toEye)) {
+                const o = viewCardUv(v, index, [0, 0, 0], toEye, r, 1);
+                const up = viewCardUv(v, index, u, toEye, r, 1);
+                const roll = Math.atan2(up[0] - o[0], up[1] - o[1]) * 180 / Math.PI;
+                expect(Math.abs(roll), `camera ${yaw}/${pitch}, view ${index}`).toBeLessThan(pitch === -60 ? 10 : 6);
+            }
+        }
+    });
+
+    it('turns the views with the world near the top, so a top view does not spin as the camera goes round', () => {
+        const v = oct(6);
+        const top = Array.from({ length: 36 }, (_, k) => k).reduce((a, k) => (viewDirection(v, k).pitch > viewDirection(v, a).pitch ? k : a), 0);
+        const at = (yaw: number) => {
+            const toEye = eyeOf(yaw, 88);
+            const { r } = cardOf(toEye);
+            // A point fixed in the effect, on the card.
+            const p = [0.8, 0, 0.3], along = p[0] * toEye[0] + p[1] * toEye[1] + p[2] * toEye[2];
+            return viewCardUv(v, top, p.map((x, i) => x - toEye[i] * along), toEye, r, 1);
+        };
+        const a = at(0);
+        for (const yaw of [60, 135, -100]) {
+            const b = at(yaw);
+            expect(Math.hypot(a[0] - b[0], a[1] - b[1]), `yaw ${yaw}`).toBeLessThan(0.05);
+        }
+    });
+
+    it('lines every blended view up on the anchor: where the camera sees it, each view shows it', () => {
+        const v: ParticleViews = { ...oct(6), anchor: [0.08, -0.32, -0.05] };
+        const half = 1.7;
+        const p = v.anchor!.map(x => x * 2 * half);
+        for (const [yaw, pitch] of [[30, 12], [-110, 50], [160, -40], [0, 85]]) {
+            const toEye = eyeOf(yaw, pitch);
+            const { r } = cardOf(toEye);
+            const along = p[0] * toEye[0] + p[1] * toEye[1] + p[2] * toEye[2];
+            const onCard = p.map((x, i) => x - toEye[i] * along);
+            for (const { index } of viewWeights(v, toEye)) {
+                const d = viewDirection(v, index);
+                const b = viewBasisOf(d.yaw, d.pitch);
+                const a = v.anchor!;
+                close(viewCardUv(v, index, onCard, toEye, r, half),
+                      [0.5 + a[0] * b.right[0] + a[1] * b.right[1] + a[2] * b.right[2], 0.5 + a[0] * b.up[0] + a[1] * b.up[1] + a[2] * b.up[2]]);
+            }
+        }
+    });
+
+    it('finds the anchor from where each view shows the effect, and none from a single view', () => {
+        const v = oct(4);
+        const truth = [0.06, -0.28, 0.11];
+        const offsets = Array.from({ length: 16 }, (_, k) => {
+            const d = viewDirection(v, k);
+            const b = viewBasisOf(d.yaw, d.pitch);
+            return { x: truth[0] * b.right[0] + truth[1] * b.right[1] + truth[2] * b.right[2],
+                     y: truth[0] * b.up[0] + truth[1] * b.up[1] + truth[2] * b.up[2], weight: 1 + (k % 3) };
+        });
+        close(fitViewAnchor(v, offsets)!, truth);
+        // Views that show nothing are left out; one view alone cannot place a point.
+        expect(fitViewAnchor(v, offsets.map((o, k) => ({ ...o, weight: k === 5 ? 1 : 0 })))).toBeNull();
+        expect(parseViewAnchor([0.1, -0.9, 0])).toEqual([0.1, -0.5, 0]);
+        expect(parseViewAnchor([0, 0, 0])).toBeUndefined();
+        expect(parseViewAnchor([0, 'x', 0])).toBeUndefined();
+        expect(parseViews({ octahedral: 4, anchor: [0, -0.3, 0.02] })).toEqual({ octahedral: 4, randomYaw: 0, anchor: [0, -0.3, 0.02] });
+        const e = defaultEmitter();
+        e.render = { ...e.render, mode: 'billboard', alignment: 'camera', views: { octahedral: 4, randomYaw: 0, anchor: [0.01, -0.3, 0.02] } };
+        expect(packEmitter(e).draw.u_pivot).toEqual([0.01, -0.3, 0.02, 0]);
+    });
+
     it('is what the particle shader draws: no view re-projected onto its own plane', () => {
         const wgsl = join(__dirname, '..', 'src', 'graphics', 'shaders', 'wgsl');
         const draw = readFileSync(join(wgsl, 'chunks', 'particleDraw.wgsl'), 'utf-8');
@@ -161,6 +235,10 @@ describe('one card for every view', () => {
         expect(draw).not.toMatch(/particleViewUv\(|particleViewTier|along = max\(dot\(toEye, -dir\)/);
         expect(draw).toMatch(/particleHemiOctEncode\(particlePickDirection\(toEye\)\)/);
         expect(billboard).toMatch(/particleViewCardUv\(pick\.ids\.x, q, toEye, qr, half\)/);
+        // viewAxesOnCard, operation for operation, at the same weight.
+        expect(VIEW_UPRIGHT).toBe(4);
+        expect(draw).toMatch(/let p = u_draw\.u_pivot\.xyz;\s+return vec2<f32>\(dot\(q, r\), dot\(q, u\)\) \/ \(2\.0 \* max\(half, 1e-6\)\) \+ 0\.5 \+ vec2<f32>\(dot\(p, right - r\), dot\(p, up - u\)\);/);
+        expect(draw).toMatch(/let w = vec3<f32>\(1\.0, 4\.0, 1\.0\);\s+let a = dot\(rc \* w, right\) \+ dot\(uc \* w, up\);\s+let b = dot\(uc \* w, right\) - dot\(rc \* w, up\);/);
     });
 });
 

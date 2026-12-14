@@ -18,12 +18,30 @@
 // views read as three crossing cards. Below the horizon the views are picked as from the horizon (nothing is baked from
 // underneath), so a plume seen from below shows its side, upright, on the same card.
 
+import { viewAxesOnCard } from '../core/math';
+
 /** A flipbook's views, as a particle emitter's render settings carry them (`RenderSettings.views`). */
 export interface ParticleViews {
     /** Views per side: N x N views from every angle above the horizon (OCTAHEDRAL_VIEW_SIDES). */
     octahedral: number;
     /** Each particle turns its views by a random angle within ±this (degrees), so a puff of plumes is not one plume. */
     randomYaw: number;
+    /**
+     * Where the effect's body sits, in tiles from the middle of the card, in the effect's frame (+Y up, the front view
+     * looking along +Z): each view is shifted so this point lies where the camera sees it, so the views agree where
+     * they blend (one point of parallax, as an impostor's depth gives each pixel). A plume rising from the floor of its
+     * box sits low; the bake finds it ({@link fitViewAnchor}). Absent: the middle.
+     */
+    anchor?: readonly [number, number, number];
+}
+
+/** A view set's anchor read from a file: three finite numbers, each within half a tile, or undefined (the middle). */
+export function parseViewAnchor(raw: unknown): [number, number, number] | undefined {
+    if (!Array.isArray(raw) || raw.length !== 3) return undefined;
+    const a = raw.map(x => Number(x));
+    if (!a.every(Number.isFinite)) return undefined;
+    const c = a.map(x => Math.min(0.5, Math.max(-0.5, x))) as [number, number, number];
+    return c.some(x => Math.abs(x) > 1e-4) ? c : undefined;
 }
 
 /** The sets a bake makes: views per side. */
@@ -118,22 +136,55 @@ export function viewWeights(v: Pick<ParticleViews, 'octahedral'>, toEye: readonl
 }
 
 /**
- * Where the card point `q` (in the effect's frame, from the card's centre, square to `toEye`) samples view `index`'s
- * tile, 0..1: the card's own position, turned to the view's image axes as they lie on the card. No re-projection and no
- * foreshortening, so every blended view shares the one card; the view the camera looks along is the card itself.
- * `cardRight` stands in where the view's right is edge-on to the card. `half` is the tile's half-size.
+ * How much an effect's height outweighs its breadth when a view is turned onto the card (core/math.ts
+ * `viewAxesOnCard`): an effect stands upright, so its views keep their uprights in line where they blend.
  */
-export function viewCardUv(v: Pick<ParticleViews, 'octahedral'>, index: number, q: readonly number[],
+export const VIEW_UPRIGHT = 4;
+
+/**
+ * Where the card point `q` (in the effect's frame, from the card's centre, square to `toEye`) samples view `index`'s
+ * tile, 0..1: the card's own position, turned by the view's image axes as they best lie on the card (`viewAxesOnCard`).
+ * No re-projection and no foreshortening, so every blended view shares the one card; the view the camera looks along
+ * is the card itself. `cardRight` is the card's right; `half` is the tile's half-size.
+ */
+export function viewCardUv(v: Pick<ParticleViews, 'octahedral' | 'anchor'>, index: number, q: readonly number[],
                            toEye: readonly number[], cardRight: readonly number[], half: number): [number, number] {
     const d = viewDirection(v, index);
-    const { right } = viewBasisOf(d.yaw, d.pitch);
-    const along = right[0] * toEye[0] + right[1] * toEye[1] + right[2] * toEye[2];
-    let rx = right[0] - toEye[0] * along, ry = right[1] - toEye[1] * along, rz = right[2] - toEye[2] * along;
-    let l = Math.hypot(rx, ry, rz);
-    if (l < 1e-3) { rx = cardRight[0]; ry = cardRight[1]; rz = cardRight[2]; l = Math.hypot(rx, ry, rz) || 1; }
-    rx /= l; ry /= l; rz /= l;
-    // up' = toEye x right'
-    const ux = toEye[1] * rz - toEye[2] * ry, uy = toEye[2] * rx - toEye[0] * rz, uz = toEye[0] * ry - toEye[1] * rx;
+    const { right, up } = viewBasisOf(d.yaw, d.pitch);
+    const [r, u] = viewAxesOnCard(right, up, toEye, cardRight, VIEW_UPRIGHT);
     const s = 1 / (2 * Math.max(half, 1e-6));
-    return [(q[0] * rx + q[1] * ry + q[2] * rz) * s + 0.5, (q[0] * ux + q[1] * uy + q[2] * uz) * s + 0.5];
+    // The anchor: where the camera sees it on the card goes where the view shows it.
+    const p = v.anchor ?? [0, 0, 0];
+    const dx = p[0] * (right[0] - r[0]) + p[1] * (right[1] - r[1]) + p[2] * (right[2] - r[2]);
+    const dy = p[0] * (up[0] - u[0]) + p[1] * (up[1] - u[1]) + p[2] * (up[2] - u[2]);
+    return [(q[0] * r[0] + q[1] * r[1] + q[2] * r[2]) * s + 0.5 + dx, (q[0] * u[0] + q[1] * u[1] + q[2] * u[2]) * s + 0.5 + dy];
+}
+
+/**
+ * Where an effect's body sits (`ParticleViews.anchor`), from where each view shows it: `offsets[k]` is view k's image
+ * centre of mass, in tiles from the tile's middle (x right, y up), with its weight (the view's coverage; 0 leaves it
+ * out). The point whose projection into every view lies closest to them, least squares; null when the views cannot
+ * place it (fewer than two that show anything).
+ */
+export function fitViewAnchor(v: Pick<ParticleViews, 'octahedral'>, offsets: readonly { x: number; y: number; weight: number }[]): [number, number, number] | null {
+    // Normal equations: sum w (r r^T + u u^T) P = sum w (r x + u y).
+    const m = [0, 0, 0, 0, 0, 0, 0, 0, 0], b = [0, 0, 0];
+    let used = 0;
+    offsets.forEach((o, k) => {
+        if (!(o.weight > 0) || !Number.isFinite(o.x) || !Number.isFinite(o.y)) return;
+        used++;
+        const d = viewDirection(v, k);
+        const { right, up } = viewBasisOf(d.yaw, d.pitch);
+        for (let i = 0; i < 3; i++) {
+            for (let j = 0; j < 3; j++) m[i * 3 + j] += o.weight * (right[i] * right[j] + up[i] * up[j]);
+            b[i] += o.weight * (right[i] * o.x + up[i] * o.y);
+        }
+    });
+    if (used < 2) return null;
+    const det = m[0] * (m[4] * m[8] - m[5] * m[7]) - m[1] * (m[3] * m[8] - m[5] * m[6]) + m[2] * (m[3] * m[7] - m[4] * m[6]);
+    if (Math.abs(det) < 1e-9) return null;
+    // Cramer's rule.
+    const col = (c: number) => { const t = m.slice(); for (let i = 0; i < 3; i++) t[i * 3 + c] = b[i]; return t; };
+    const det3 = (t: number[]) => t[0] * (t[4] * t[8] - t[5] * t[7]) - t[1] * (t[3] * t[8] - t[5] * t[6]) + t[2] * (t[3] * t[7] - t[4] * t[6]);
+    return [det3(col(0)) / det, det3(col(1)) / det, det3(col(2)) / det];
 }

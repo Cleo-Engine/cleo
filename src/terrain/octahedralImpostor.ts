@@ -23,8 +23,10 @@
  *   never re-projected onto each frame's plane, which made three frames read as three crossing cards. Below
  *   the horizon the frames are picked as from the horizon ({@link pickDirection}).
  *
- * Pure and dependency-free so the conventions are unit-testable without a GPU.
+ * Pure (only core/math.ts) so the conventions are unit-testable without a GPU.
  */
+
+import { viewAxesOnCard } from '../core/math';
 
 export type V3 = [number, number, number];
 
@@ -87,23 +89,20 @@ export function pickDirection(view: V3): V3 {
     return l > 1e-4 ? [x / l, y / l, z / l] : [0, 0, -1];
 }
 
+/** How much a plant's height outweighs its breadth when a frame is turned onto the card (core/math.ts `viewAxesOnCard`). */
+export const FRAME_UPRIGHT = 4;
+
 /**
  * Where the card point `q` (model space, from the centre, square to the unit `view`) samples frame `d`: the card's
- * own position turned to the frame's image axes as they lie on the card, at one scale for every frame (uv in
- * [0, 1]², v = 0 at the BOTTOM). The frame the camera looks along gives exactly {@link frameUv}. `cardRight` stands in
- * where the frame's right is edge-on to the card.
+ * own position turned by the frame's image axes as they best lie on the card (`viewAxesOnCard`: a plant's trunk stays
+ * in line from frame to frame), at one scale for every frame (uv in [0, 1]², v = 0 at the BOTTOM). The frame the
+ * camera looks along gives exactly {@link frameUv}. `cardRight` is the card's right.
  */
 export function frameCardUv(q: V3, view: V3, cardRight: V3, radius: number, d: V3): [number, number] {
-    const { t } = frameBasis(d);
-    const along = t[0] * view[0] + t[1] * view[1] + t[2] * view[2];
-    let rx = t[0] - view[0] * along, ry = t[1] - view[1] * along, rz = t[2] - view[2] * along;
-    let l = Math.hypot(rx, ry, rz);
-    if (l < 1e-3) { rx = cardRight[0]; ry = cardRight[1]; rz = cardRight[2]; l = Math.hypot(rx, ry, rz) || 1; }
-    rx /= l; ry /= l; rz /= l;
-    // b' = view x r'
-    const bx = view[1] * rz - view[2] * ry, by = view[2] * rx - view[0] * rz, bz = view[0] * ry - view[1] * rx;
+    const { t, b } = frameBasis(d);
+    const [r, u] = viewAxesOnCard(t, b, view, cardRight, FRAME_UPRIGHT);
     const r2 = 2 * Math.max(radius, 1e-6);
-    return [(q[0] * rx + q[1] * ry + q[2] * rz) / r2 + 0.5, (q[0] * bx + q[1] * by + q[2] * bz) / r2 + 0.5];
+    return [(q[0] * r[0] + q[1] * r[1] + q[2] * r[2]) / r2 + 0.5, (q[0] * u[0] + q[1] * u[1] + q[2] * u[2]) / r2 + 0.5];
 }
 
 /**

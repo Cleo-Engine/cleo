@@ -157,10 +157,11 @@ export class ParticleSystemNode extends Node {
     public get followedLight(): LightNode | null { return this._followed.resolve(this, this._followLight); }
 
     /**
-     * How far toward the sun its particles take the sun's shadow from, metres: 0, where they are. A system that casts
-     * its own shadow card (SpriteEffectNode) lifts its pixels out of it, so it never shades itself.
+     * The plane (`dot(point, toSun)`, metres) its own shadow card lies in, or null when it casts none: its particles
+     * take the sun's shadow where they are. A system that casts its own card (SpriteEffectNode) takes it from no
+     * further back than that plane, so it never shades itself while anything nearer the sun still shades it.
      */
-    public get sunShadowReach(): number { return 0; }
+    public sunShadowPlane(_toSun: ArrayLike<number>): number | null { return null; }
 
     // -----------------------------------------------------------------------------------------------
     // Definition
@@ -309,6 +310,18 @@ export class ParticleSystemNode extends Node {
     /** Freeze the simulation in place. */
     public pause(): void { this._paused = true; }
     public resume(): void { this._paused = false; }
+
+    /**
+     * @internal The renderer freed this system's particles (it went unseen for a while: another tab's scene, or
+     * hidden): what was alive is born again, every playing emitter spawning from the start of its cycle, so a system
+     * that spawned once (a sprite effect's one particle) does not come back empty. Its own clock (a sprite effect's
+     * age) runs on; stopped emitters stay stopped.
+     */
+    public replayLostParticles(): void {
+        if (!this._playing) return;
+        for (const emitter of this._runtime.emitters) emitter.rewind();
+        this._runtime.prewarm(this.worldTransform);
+    }
 
     /** Clear and play from the start. */
     public restart(): void {

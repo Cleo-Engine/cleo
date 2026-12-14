@@ -8,11 +8,13 @@ Most sprite effects come from [Cleo Creator's FX workspace](../creator/fx.md): e
 project becomes a sprite effect under `/Creator/FX/<name>`, set up from what the bake holds, with nothing to set by hand:
 
 - a bake with **six-way lightmaps** is lit by the scene's lights from every side, darkened by the sun's shadow and by the
-  shadows of point and spot lights, and casts a soft shadow of its own (unless it glows, like a fire);
+  shadows of point and spot lights, and casts a soft shadow of its own (unless it glows, like a fire). A model's shadow
+  falls through the smoke softly, as through a volume, up to the effect itself;
 - a liquid's **surface maps** shade it as a lit, glossy surface, and its **floor decal** becomes its stain;
 - a bake from **every angle** is drawn as an octahedral impostor is: one card facing the camera, showing the views
   nearest the camera blended, so the effect turns smoothly through every yaw and elevation, and from below shows
-  its side;
+  its side. The views are lined up on where the effect's body sits (the bake finds it), so where they blend they
+  show one plume, not two;
 - a one-view bake stands on its foot on a card facing the camera, and leans back from it as the camera rises;
 - the effect stands at the size it was simulated at, its foot where the region's floor was.
 
@@ -78,7 +80,7 @@ see a multi-view bake turn. Its settings are in Properties; every change is an u
 | **Glow** | Multiplies what it draws: above 1 a fire burns brighter than white and blooms. |
 | **Blend** | **Alpha** layers it over what is behind; **Additive** only adds light. |
 | **Softness** | Metres over which it fades where it meets a surface. |
-| **Cast shadow** | It casts a sun shadow from its silhouette: smoke shades the ground under it. The shadow is the playing frame on a card turned to the sun: where the frame is dense it casts, its thin haze does not, and the shadow's edge is as soft as the scene's shadows. A bake seen only from the side casts the outline a column of it would, long at sunset and short at noon; a bake with a view from above casts that view. The effect is never shadowed by its own card. |
+| **Cast shadow** | It casts a sun shadow from its silhouette: smoke shades the ground under it. The shadow is the playing frame on a card turned to the sun: where the frame is dense it casts, its thin haze does not, and the shadow's edge is as soft as the scene's shadows. A bake seen only from the side casts the outline a column of it would, long at sunset and short at noon; a bake with a view from above casts that view. The effect is never shadowed by its own card, while a model between it and the sun still shades it. |
 | **Roughness** | Surface maps: multiplies the maps' roughness. |
 | **Metallic** | Surface maps: multiplies the maps' metal. |
 

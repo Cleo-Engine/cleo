@@ -69,6 +69,9 @@ describe('a bake as a sprite effect', () => {
   it('takes a bake from every angle as its views, on a card facing the camera, as an impostor\'s', () => {
     const e = spriteEffectFromBake('o', { ...smokeBake, output: { ...smokeBake.output, views: { octahedral: 4, framesPerView: 4 } } })
     expect(e.views).toEqual({ octahedral: 4 })
+    // The point its views are lined up on comes with them.
+    const anchored = spriteEffectFromBake('o', { ...smokeBake, output: { ...smokeBake.output, views: { octahedral: 4, framesPerView: 4, anchor: [0.02, -0.31, 0] } } })
+    expect(anchored.views).toEqual({ octahedral: 4, anchor: [0.02, -0.31, 0] })
     expect(e.frames).toBe(4) // 64 cells over 16 views
     expect(e.facing).toBe('camera')
   })

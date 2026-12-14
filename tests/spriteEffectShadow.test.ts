@@ -9,7 +9,7 @@ import { translateWgsl } from '../tools/wgslTranslate.mjs';
 import { resolveIncludes, listVariants } from '../tools/shaderIncludes.mjs';
 import { parseSpriteEffect } from '../src/particles/spriteEffect';
 import { spriteEffectExtent } from '../src/particles/spriteEffectSystem';
-import { spriteEffectCoverageTexture, spriteEffectSelfShadowReach, spriteEffectShadowCard } from '../src/particles/spriteEffectShadow';
+import { spriteEffectCoverageTexture, spriteEffectShadowCard, spriteEffectShadowPlane } from '../src/particles/spriteEffectShadow';
 import { viewDirection } from '../src/particles/particleViews';
 import { makeShadowCard, castsShadowCards } from '../src/graphics/shadowCard';
 import { SpriteEffectNode } from '../src/core/scene/nodes/spriteEffectNode';
@@ -127,18 +127,22 @@ describe('the card a sprite effect casts', () => {
         expect(spriteEffectCoverageTexture(smoke())).toBe('fx_pos');
         expect(spriteEffectCoverageTexture(smoke({ lighting: 'surface', albedoTextureId: 'fx_albedo' }))).toBe('fx_albedo');
         expect(spriteEffectCoverageTexture(smoke({ lighting: 'unlit' }))).toBe('fx_flipbook');
-        const [w, h] = spriteEffectExtent(smoke());
-        expect(spriteEffectSelfShadowReach(smoke(), at())).toBeCloseTo(Math.hypot(w, h) / 2, 6);
+        const [, h] = spriteEffectExtent(smoke());
         const big = mat4.fromScaling(mat4.create(), [2, 2, 2]);
-        expect(spriteEffectSelfShadowReach(smoke(), big)).toBeCloseTo(Math.hypot(w, h), 6);
         const card = makeShadowCard();
         spriteEffectShadowCard(smoke(), big, [1, 0, 0], 0, 0, 1, card);
         expect(len(card.up)).toBeCloseTo(h, 5);
+        // Its own card's plane: square to the sun through the card's centre, wherever the node stands.
+        const toSun = [0.6, 0.64, -0.48];
+        const moved = mat4.fromTranslation(mat4.create(), [3, 1, -2]);
+        spriteEffectShadowCard(smoke(), moved, toSun, 0, 0, 1, card);
+        const c = card.centre;
+        expect(spriteEffectShadowPlane(smoke(), moved, toSun)).toBeCloseTo(c[0] * toSun[0] + c[1] * toSun[1] + c[2] * toSun[2], 6);
     });
 });
 
 describe('the sprite effect node', () => {
-    it('casts its card while it plays, and lifts its own pixels out of it', () => {
+    it('casts its card while it plays, and takes the sun\'s shadow no further back than it', () => {
         const fx = new SpriteEffectNode('Smoke', { effect: smoke(), autoplay: false });
         const card = makeShadowCard();
         expect(castsShadowCards(fx)).toBe(true);
@@ -146,13 +150,13 @@ describe('the sprite effect node', () => {
         expect(fx.shadowCard([0, 1, 0], card)).toBe(false);
         fx.restart();
         expect(fx.shadowCard([0, 1, 0], card)).toBe(true);
-        expect(fx.sunShadowReach).toBeGreaterThan(0);
+        expect(fx.sunShadowPlane([0, 1, 0])).toBeCloseTo(card.centre[1], 6);
         // A glowing flame casts none, and takes the sun's shadow where it is.
         fx.setEffect(smoke({ castShadow: false }));
         fx.restart();
         expect(fx.shadowCard([0, 1, 0], card)).toBe(false);
-        expect(fx.sunShadowReach).toBe(0);
-        expect(new ParticleSystemNode('Sparks').sunShadowReach).toBe(0);
+        expect(fx.sunShadowPlane([0, 1, 0])).toBeNull();
+        expect(new ParticleSystemNode('Sparks').sunShadowPlane([0, 1, 0])).toBeNull();
     });
 
     it('ships the card program with an effect that casts, where the game casts shadows at all', () => {
@@ -185,9 +189,13 @@ describe('the shaders', () => {
         expect(read('chunks/particleDraw.wgsl')).toContain('(rows - row - 1.0 + uv.y) / rows');
     });
 
-    it('lift a casting particle out of its own card, along the sun', () => {
-        expect(read('chunks/particleDraw.wgsl'))
-            .toContain('shadowVisibility(worldPos + u_frag.u_sunDir.xyz * u_frag.u_lightParams.y, viewDepth)');
+    it('lift a casting particle onto its own card\'s plane along the sun, and no further: a model nearer still shades it', () => {
+        const src = read('chunks/particleDraw.wgsl');
+        expect(src).toContain('let lift = select(0.0, max(0.0, u_frag.u_lightParams.y - dot(p, toSun) + 0.05), casts);');
+        expect(src).toContain('sum += shadowVisibility(p + toSun * lift, viewDepth);');
+        // Through the particle's body, not at its card: eight taps over a ball as wide as it (one for a mesh).
+        expect(src).toContain('let taps = select(1, 8, ball > 1e-3);');
+        expect(src).toContain('particleSunVisibility(in.worldPos, in.viewDepth, in.position.xy, in.axisU.w)');
     });
 
     it('take each point and spot light through its shadow map, in lit particles and lit sprites', async () => {

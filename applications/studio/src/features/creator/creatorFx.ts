@@ -19,8 +19,9 @@ type Sidecar = {
     tileWidth?: number; tileHeight?: number; glows?: boolean
     particleFlipbook?: { columns?: number; rows?: number; frames?: number; mode?: string; fps?: number }
     frame?: { size?: [number, number]; pivot?: [number, number] }
-    // `octahedral`: views from every angle. An older bake's rings (`ring`, `ring45`, `top`) play as their first view.
-    views?: { octahedral?: number; framesPerView?: number }
+    // `octahedral`: views from every angle, lined up on `anchor` (where the effect's body sits, tiles from the middle).
+    // An older bake's rings (`ring`, `ring45`, `top`) play as their first view.
+    views?: { octahedral?: number; framesPerView?: number; anchor?: number[] }
     outputs?: {
       sixWay?: { positive?: string; negative?: string }
       surface?: { albedo?: string; normal?: string; orm?: string }
@@ -60,7 +61,9 @@ export function spriteEffectFromBake(cid: string, sidecar: Sidecar | undefined):
   const hasSixWay = !!(sixWay?.positive && sixWay?.negative)
   const hasSurface = !!(surface?.albedo && surface?.normal && surface?.orm)
   const octahedral = num(out.views?.octahedral, 0)
-  const views = (SPRITE_EFFECT_VIEW_SIDES as readonly number[]).includes(octahedral) ? { octahedral } : null
+  // The anchor is read (and held within half a tile) by parseSpriteEffect.
+  const views = (SPRITE_EFFECT_VIEW_SIDES as readonly number[]).includes(octahedral)
+    ? { octahedral, ...(Array.isArray(out.views?.anchor) ? { anchor: out.views!.anchor } : {}) } : null
 
   // The tile in the world: the sidecar says; an older bake is framed round its region.
   let width: number, height: number, pivot: [number, number]

@@ -5,7 +5,7 @@
 // unknown modules are dropped, missing params take their defaults, and nothing in an old or hand-edited
 // file can make an emitter the GPU cannot run.
 
-import { OCTAHEDRAL_VIEW_SIDES, type ParticleViews } from './particleViews';
+import { OCTAHEDRAL_VIEW_SIDES, parseViewAnchor, type ParticleViews } from './particleViews';
 import { v4 as uuidv4 } from 'uuid';
 import { billboardAspect, moduleDefinition, defaultRenderSettings, type ParticleStage, type RenderSettings } from './particleModules';
 import { parseParticleMesh } from './particleMesh';
@@ -161,7 +161,8 @@ export function parseViews(raw: any): ParticleViews | null {
     if (!raw || typeof raw !== 'object') return null;
     const side = Math.round(Number(raw.octahedral));
     if (!(OCTAHEDRAL_VIEW_SIDES as readonly number[]).includes(side)) return null;
-    return { octahedral: side, randomYaw: Math.min(180, Math.max(0, finiteOr(raw.randomYaw, 0))) };
+    const anchor = parseViewAnchor(raw.anchor);
+    return { octahedral: side, randomYaw: Math.min(180, Math.max(0, finiteOr(raw.randomYaw, 0))), ...(anchor ? { anchor } : {}) };
 }
 
 function parseRender(raw: any): RenderSettings {

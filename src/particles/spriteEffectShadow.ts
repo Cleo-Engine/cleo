@@ -29,12 +29,17 @@ function scaleOf(matrix: ArrayLike<number>): number {
 }
 
 /**
- * How far toward the sun the effect's own pixels take the sun's shadow from (metres, world): its card passes through
- * its centre, and no pixel of the drawn quad lies further from the centre than this, so none is shadowed by its card.
+ * The plane the effect's own shadow card lies in, as `dot(point, toSun)` (metres): square to the sun through the drawn
+ * quad's centre, where {@link spriteEffectShadowCard} puts it. A pixel of the effect behind it (further from the sun)
+ * takes the sun's shadow from on it, so the effect never shades itself, while a model nearer the sun than the plane
+ * still does -- right up to the effect.
  */
-export function spriteEffectSelfShadowReach(def: SpriteEffectDef, matrix: ArrayLike<number>): number {
-    const [w, h] = spriteEffectExtent(def);
-    return Math.hypot(w, h) * 0.5 * scaleOf(matrix);
+export function spriteEffectShadowPlane(def: SpriteEffectDef, matrix: ArrayLike<number>, toSun: ArrayLike<number>): number {
+    const [cx, cy] = spriteEffectCentre(def);
+    const x = matrix[0] * cx + matrix[4] * cy + matrix[12];
+    const y = matrix[1] * cx + matrix[5] * cy + matrix[13];
+    const z = matrix[2] * cx + matrix[6] * cy + matrix[14];
+    return x * toSun[0] + y * toSun[1] + z * toSun[2];
 }
 
 /**

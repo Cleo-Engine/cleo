@@ -271,7 +271,10 @@ export function packEmitter(def: EmitterDef, flat2D = false): PackedEmitter {
     draw.stretch = [render.stretch];
     // A single-view billboard's pivot, as its offset from the tile's middle in half-tiles (0, 0: the middle).
     const pivot = render.mode === 'billboard' && !views && render.pivot ? render.pivot : null;
-    draw.u_pivot = pivot ? [(0.5 - pivot[0]) * 2, (0.5 - pivot[1]) * 2, 0, 0] : [0, 0, 0, 0];
+    // A multi-view billboard's pivot is the point its views are lined up on (particleViews.ts `anchor`), in tiles.
+    const anchor = views?.anchor;
+    draw.u_pivot = anchor ? [anchor[0], anchor[1], anchor[2], 0]
+        : pivot ? [(0.5 - pivot[0]) * 2, (0.5 - pivot[1]) * 2, 0, 0] : [0, 0, 0, 0];
     // Width over height of a billboard's quad (its tiles' shape); a multi-view one is square.
     draw.aspect = [render.mode === 'billboard' && !views ? billboardAspect(render) : 1];
     frag.u_fragParams = [BLEND[render.blend] ?? 0, render.cutoff, render.softness, render.emissive];

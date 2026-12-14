@@ -243,6 +243,17 @@ export class EmitterRuntime {
         this._random = seededRandom(this.seed ^ 0x9E3779B9);
     }
 
+    /**
+     * Its particles were lost (the GPU state that held them was freed): a playing emitter spawns again from the start
+     * of its cycle, from an empty pool. Anything else is left as it is.
+     */
+    public rewind(): void {
+        if (this._state !== 'playing') return;
+        this.clear();
+        this._state = 'idle';
+        this.play();
+    }
+
     /** Stop spawning; live particles finish their lives. */
     public stop(): void {
         if (this._state === 'playing') this._state = 'stopping';

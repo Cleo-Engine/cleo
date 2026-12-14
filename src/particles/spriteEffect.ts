@@ -24,6 +24,12 @@ export type SpriteEffectFacing = 'upright' | 'camera';
 export interface SpriteEffectViews {
     /** Views per side: N x N from every angle above the horizon, view-major in the atlas. */
     octahedral: number;
+    /**
+     * Where the effect's body sits, in tiles from the tile's middle, in its own frame (+Y up, the front view looking
+     * along +Z): the views are lined up on it where they blend (particleViews.ts `ParticleViews.anchor`). Absent: the
+     * middle.
+     */
+    anchor?: [number, number, number];
 }
 
 /** The sets a bake makes, views per side (particleViews.ts OCTAHEDRAL_VIEW_SIDES), here so this module needs no particle code. */
@@ -126,7 +132,11 @@ const pair = (v: unknown, fallback: [number, number]): [number, number] =>
 function parseViews(raw: any): SpriteEffectViews | null {
     if (!raw || typeof raw !== 'object') return null;
     const side = Math.round(Number(raw.octahedral));
-    return OCTAHEDRAL_SIDES.includes(side) ? { octahedral: side } : null;
+    if (!OCTAHEDRAL_SIDES.includes(side)) return null;
+    // As particleViews.ts parseViewAnchor: three finite numbers within half a tile.
+    const a = Array.isArray(raw.anchor) && raw.anchor.length === 3 ? raw.anchor.map((x: unknown) => Number(x)) : null;
+    const anchor = a && a.every(Number.isFinite) ? a.map((x: number) => Math.min(0.5, Math.max(-0.5, x))) as [number, number, number] : null;
+    return anchor && anchor.some(x => Math.abs(x) > 1e-4) ? { octahedral: side, anchor } : { octahedral: side };
 }
 
 /** How many views an effect's atlas holds (1 without `views`). */

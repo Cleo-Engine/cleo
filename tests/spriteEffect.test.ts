@@ -101,6 +101,10 @@ describe('drawn as one particle', () => {
         const e = parseParticleSystem(spriteEffectSystem(d)).emitters[0];
         expect(e.render.alignment).toBe('camera');
         expect(e.render.views).toEqual({ octahedral: 4, randomYaw: 0 });
+        // The point the views are lined up on goes with them; out of range, it is held within half a tile.
+        const anchored = parseSpriteEffect({ textureId: 't', columns: 8, rows: 8, frames: 4, views: { octahedral: 4, anchor: [0, -0.7, 0.05] } });
+        expect(anchored.views).toEqual({ octahedral: 4, anchor: [0, -0.5, 0.05] });
+        expect(parseParticleSystem(spriteEffectSystem(anchored)).emitters[0].render.views).toEqual({ octahedral: 4, randomYaw: 0, anchor: [0, -0.5, 0.05] });
     });
 
     it('draws nothing in the air when it is the stain alone', () => {
@@ -110,6 +114,30 @@ describe('drawn as one particle', () => {
 });
 
 describe('the node', () => {
+    it('spawns its one particle again when the renderer freed it (another tab shown a while), its clock running on', () => {
+        const fx = new SpriteEffectNode('Smoke', { effect: { textureId: 't', columns: 4, rows: 4, frames: 16, loop: true } });
+        fx.restart();
+        const at = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]) as any;
+        const spawned = () => fx.runtime.drain(0).reduce((sum, step) => sum + step.spawnCount, 0);
+        fx.runtime.advance(0.1, at);
+        expect(spawned()).toBe(1);
+        fx.runtime.advance(0.1, at);
+        expect(spawned()).toBe(0);
+        const age = fx.age;
+        fx.replayLostParticles();
+        fx.runtime.advance(0.1, at);
+        const steps = fx.runtime.drain(0);
+        expect(steps.some(s => s.reset)).toBe(true);
+        expect(steps.reduce((sum, step) => sum + step.spawnCount, 0)).toBe(1);
+        expect(fx.age).toBe(age);
+        // A stopped system stays stopped.
+        fx.stop(true);
+        fx.runtime.drain(0);
+        fx.replayLostParticles();
+        fx.runtime.advance(0.1, at);
+        expect(spawned()).toBe(0);
+    });
+
     it('is a particle system of the scene, saved as a sprite effect', async () => {
         const scene = new Scene();
         const node = new SpriteEffectNode('Smoke', { effect: smoke(), spriteEffectId: 'fx1', speed: 0.5 });

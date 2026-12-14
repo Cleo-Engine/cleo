@@ -2,9 +2,9 @@ import { describe, it, expect } from 'vitest';
 import { blackbodyRgb } from '../src/fx/blackbody';
 import { FluidCpu, fluidDims } from '../src/fx/fluidCpu';
 import { DEFAULT_FX, FX_SCHEMA, isMultiView, normaliseFx, type FxParams } from '../src/fx/fxParams';
-import { viewDirection } from 'cleo/particles/particleViews';
+import { viewBasisOf, viewDirection } from 'cleo/particles/particleViews';
 import { BAKE_PRESETS } from '../src/fx/fxPresets';
-import { bakeFrame, exportFx, generateFx, litFrom } from '../src/fx/generateFx';
+import { bakeFrame, exportFx, generateFx, litFrom, viewAnchorOf } from '../src/fx/generateFx';
 import { bakeFireLut, renderTile, viewBasis } from '../src/fx/volumeRender';
 import { planViewAtlas } from '../src/fx/flipbook';
 
@@ -173,6 +173,31 @@ describe('multi-view bakes', () => {
     expect(meta.output.particleFlipbook.frames).toBe(2);
     expect(meta.output.views).toMatchObject({ octahedral: 4, count: 16, framesPerView: 2, order: 'view-major' });
     expect('ring' in meta.output.views).toBe(false);
+    // Where the effect's body sits, for the engine to line the views up on: what the bake found.
+    expect(meta.output.views.anchor).toEqual(out.views!.set.anchor);
+    expect(meta.output.views.anchor).toHaveLength(3);
+  });
+
+  it('find where the effect sits from where each view shows it', () => {
+    const set = { octahedral: 4 };
+    const tile = 64, truth = [0.06, -0.27, 0.1];
+    const perView = Array.from({ length: 16 }, (_, k) => {
+      const d = viewDirection(set, k);
+      const b = viewBasisOf(d.yaw, d.pitch);
+      const ox = truth[0] * b.right[0] + truth[1] * b.right[1] + truth[2] * b.right[2];
+      const oy = truth[0] * b.up[0] + truth[1] * b.up[1] + truth[2] * b.up[2];
+      // A small opaque blob at the point's projection (rows top first).
+      const t = new Uint8Array(tile * tile * 4);
+      const cx = (0.5 + ox) * tile, cy = (0.5 - oy) * tile;
+      for (let y = Math.floor(cy) - 1; y <= Math.floor(cy); y++) {
+        for (let x = Math.floor(cx) - 1; x <= Math.floor(cx); x++) t[(y * tile + x) * 4 + 3] = 255;
+      }
+      return [t];
+    });
+    const a = viewAnchorOf(set, perView, tile)!;
+    a.forEach((x, i) => expect(Math.abs(x - truth[i])).toBeLessThan(0.02));
+    // Nothing shown anywhere: no anchor.
+    expect(viewAnchorOf(set, perView.map(() => [new Uint8Array(tile * tile * 4)]), tile)).toBeUndefined();
   });
 
   it('render each view exactly as a one-view bake of the same camera and framing', async () => {

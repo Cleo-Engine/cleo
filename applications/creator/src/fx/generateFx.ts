@@ -7,7 +7,7 @@ import { SILENT_CONTEXT, sidecar, yieldToUi, GenerationCancelled, type ExportFil
 import { FluidCpu, fluidDims, type FluidDims, type SceneWind } from './fluidCpu';
 import { atlasLayout, blitTile, fadeEdges, loopBlend, particleFlipbook, planViewAtlas, tilesetJson, VIEW_ATLAS_MAX, type AtlasLayout } from './flipbook';
 import { isMultiView, liquidVoxelSize, MAX_VOXELS, normaliseFx, octahedralSideOf, tileDims, type FxParams } from './fxParams';
-import { viewCount, viewDirection, type ParticleViews } from 'cleo/particles/particleViews';
+import { fitViewAnchor, parseViewAnchor, viewCount, viewDirection, type ParticleViews } from 'cleo/particles/particleViews';
 import { bakeFireLut, cropTile, renderTile, tileAspectOf, viewBasis, type RenderMode } from './volumeRender';
 import { LiquidCpu } from './liquidCpu';
 import {
@@ -137,6 +137,30 @@ export interface FxViewsInfo {
   reducedTile?: number;
 }
 
+/**
+ * Where the effect's body sits (particles/particleViews.ts `anchor`, tiles from the middle, the effect's frame), found
+ * from where each view shows it: the centre of mass of its frames' coverage, a point fitted to all of them. Every view
+ * is framed on the region's middle, so a plume low in its box shows low from the side and nearer the middle from
+ * above; lined up on this point, the views agree where the engine blends them. Undefined: nothing to place.
+ */
+export function viewAnchorOf(set: Omit<ParticleViews, 'randomYaw'>, perView: readonly (readonly Uint8Array[])[], tile: number): [number, number, number] | undefined {
+  const offsets = perView.map(frames => {
+    let sx = 0, sy = 0, sa = 0;
+    for (const t of frames) {
+      for (let y = 0; y < tile; y++) {
+        for (let x = 0; x < tile; x++) {
+          const a = t[(y * tile + x) * 4 + 3];
+          sx += a * (x + 0.5); sy += a * (y + 0.5); sa += a;
+        }
+      }
+    }
+    // Rows run top first: image up is the tile's -y.
+    return sa > 0 ? { x: sx / sa / tile - 0.5, y: 0.5 - sy / sa / tile, weight: sa } : { x: 0, y: 0, weight: 0 };
+  });
+  const p = fitViewAnchor(set, offsets);
+  return p ? parseViewAnchor(p) : undefined;
+}
+
 /** The views a bake of `p` from every angle renders: N x N over the upper hemisphere (particles/particleViews.ts). */
 export function fxViewSet(p: Pick<FxParams, 'viewOctahedral'>): Omit<ParticleViews, 'randomYaw'> {
   return { octahedral: octahedralSideOf(p) };
@@ -250,9 +274,10 @@ async function generateViews(p0: FxParams, ctx: GenerateContext, opts: GenerateF
       outputs[kind] = { atlas, frames };
     }
     const color = outputs.color!;
+    const anchor = viewAnchorOf(set, perView.map(o => o.color!.frames), tile);
     return {
       layout: plan.layout, atlas: color.atlas, frames: color.frames, outputs, backend: sim.kind, dims, fps: Math.round(1 / p.frameTime),
-      views: { set, count, framesPerView: p.frames, ...(plan.reduced ? { reducedTile: plan.tile } : {}) },
+      views: { set: anchor ? { ...set, anchor } : set, count, framesPerView: p.frames, ...(plan.reduced ? { reducedTile: plan.tile } : {}) },
     };
   } finally {
     sim.dispose();
@@ -537,8 +562,9 @@ export async function exportFx(out: FxOutput, params: FxParams, name = 'fx'): Pr
     particleFlipbook: particleFlipbook(out.layout, framesPerView, out.fps, params.loopBlend > 0),
     ...(Object.keys(extras).length ? { outputs: extras } : {}),
     ...(out.views ? { views: {
-      convention: 'View-major blocks of `frames` cells: `octahedral` (N) x N views from every angle, view k at cell (k mod N, k div N) of a hemi-octahedral map of the upper hemisphere (the front view looks along +Z, +Y up). Every atlas (six-way included, each view lit from its own sides) in the same cells. Drawn on one card facing the camera, the views nearest it blended (Cleo engine particles/particleViews.ts).',
+      convention: 'View-major blocks of `frames` cells: `octahedral` (N) x N views from every angle, view k at cell (k mod N, k div N) of a hemi-octahedral map of the upper hemisphere (the front view looks along +Z, +Y up). Every atlas (six-way included, each view lit from its own sides) in the same cells. Drawn on one card facing the camera, the views nearest it blended (Cleo engine particles/particleViews.ts), lined up on `anchor`: where the effect\'s body sits, in tiles from the tile\'s middle (x, y, z in the effect\'s frame).',
       octahedral: out.views.set.octahedral,
+      ...(out.views.set.anchor ? { anchor: out.views.set.anchor } : {}),
       count: out.views.count, framesPerView: out.views.framesPerView, order: 'view-major',
     } } : {}),
   });

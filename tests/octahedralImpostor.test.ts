@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-    frameBasis, frameBlend, frameCardUv, frameDirection, frameUv, hemiOctDecode, hemiOctEncode, parseOctahedralInfo, pickDirection,
+    FRAME_UPRIGHT, frameBasis, frameBlend, frameCardUv, frameDirection, frameUv, hemiOctDecode, hemiOctEncode, parseOctahedralInfo, pickDirection,
 } from '../src/terrain/octahedralImpostor';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -115,6 +115,23 @@ describe('drawn as one card', () => {
         }
     });
 
+    it('keeps a trunk upright in every frame it blends, so a tree seen from above or below does not split', () => {
+        for (const view of [norm([0.5, 0.45, -0.6]), norm([-0.2, -0.5, 0.7]), norm([0.9, 0.15, 0.1])]) {
+            const { r, u } = card(view);
+            for (const [i, j] of frameBlend(view, 8).cells) {
+                const d = frameDirection(i, j, 8);
+                const o = frameCardUv([0, 0, 0], view, r, 1, d), up = frameCardUv(u, view, r, 1, d);
+                const roll = Math.abs(Math.atan2(up[0] - o[0], up[1] - o[1]) * 180 / Math.PI);
+                // Laying the frame's right axis on the card would roll it further (a frame high above turns with the
+                // world, as it must; nearer the horizon the trunk stays in line).
+                const { t } = frameBasis(d);
+                const tr = dot(t, r), tu = dot(t, u);
+                expect(roll, `frame ${i},${j}`).toBeLessThanOrEqual(Math.abs(Math.atan2(tu, tr) * 180 / Math.PI) + 1e-6);
+                if (d[1] < Math.sin(40 * Math.PI / 180)) expect(roll, `frame ${i},${j}`).toBeLessThan(6);
+            }
+        }
+    });
+
     it('picks frames from below the horizon as from the horizon, never the view from above', () => {
         expect(pickDirection(norm([0.6, -0.5, 0.2]))[1]).toBe(0);
         expect(pickDirection([0, -1, 0])).toEqual([0, 0, -1]);
@@ -129,7 +146,10 @@ describe('drawn as one card', () => {
             expect(src, f).not.toMatch(/frameUvOf|along = max\(dot\(view, d\)/);
             expect(src, f).toMatch(/frameCardUv\(c0, q, view, cardRight\)/);
             expect(src, f).toMatch(/hemiOctEncode\(pickDirection\(view\)\)/);
+            // core/math.ts viewAxesOnCard, operation for operation, at FRAME_UPRIGHT.
+            expect(src, f).toMatch(/let w = vec3<f32>\(1\.0, 4\.0, 1\.0\);\s+let a = dot\(rc \* w, t\) \+ dot\(uc \* w, fb\);\s+let b = dot\(uc \* w, t\) - dot\(rc \* w, fb\);/);
         }
+        expect(FRAME_UPRIGHT).toBe(4);
     });
 });
 
