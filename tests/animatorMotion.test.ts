@@ -153,6 +153,19 @@ describe('Animator — motion matching', () => {
         expect(Math.hypot(hipsWorld(r.animator)[0], hipsWorld(r.animator)[2])).toBeLessThan(5);
     });
 
+    it('starts once its character has the clips, when a scene was parsed before they were added', () => {
+        const model = { skin: SKIN, animations: [] as Animation[], clipsVersion: 0 };
+        const animator = new Animator(model as unknown as AnimatedModel);
+        (animator as unknown as { _node: unknown })._node = rig(motionMachine({ database: DB })).node;
+        animator.setStateMachine(motionMachine({ database: DB }));
+        run(animator, 0.1);
+        expect(animator.motionDebug).toBeNull();
+        model.animations.push(...CLIPS);
+        model.clipsVersion++;
+        run(animator, 0.1);
+        expect(animator.motionDebug?.clip).toBe('Idle');
+    });
+
     it('says so, and holds the bind pose, when the database has nothing to play', () => {
         const { animator } = rig(motionMachine({ database: { entries: [{ clip: 'Missing' }] } }), 150);
         run(animator, 0.2);

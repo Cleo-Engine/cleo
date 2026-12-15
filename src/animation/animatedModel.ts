@@ -207,6 +207,7 @@ export class AnimatedModel {
     
     // Animation data
     private readonly _animations: Animation[] = [];
+    private _clipsVersion = 0;
     
     /**
      * The parts of this mesh that are cloth (physics/cloth/skinnedCloth.ts): which vertices, and how
@@ -782,6 +783,12 @@ export class AnimatedModel {
     }
     public get animations(): Animation[] { return this._animations; }
 
+    /**
+     * Counts every clip added, removed or renamed. A state that looked its clips up before they were all there (a
+     * scene parsed first, its model's clips added after) compares it to know when to look again.
+     */
+    public get clipsVersion(): number { return this._clipsVersion; }
+
     /** This mesh's morphs, or null. Set to replace them; entries naming a vertex the mesh lacks are dropped. */
     public get morphTargets(): MorphTargets | null { return this._morphs; }
     public set morphTargets(morphs: MorphTargets | null) {
@@ -818,6 +825,7 @@ export class AnimatedModel {
         }
         const stored: Animation = { ...clip, name };
         this._animations.push(stored);
+        this._clipsVersion++;
         return stored;
     }
 
@@ -834,6 +842,7 @@ export class AnimatedModel {
         const i = this._animations.findIndex(a => a.name === name);
         if (i < 0) return false;
         this._animations.splice(i, 1);
+        this._clipsVersion++;
         return true;
     }
 
@@ -850,6 +859,7 @@ export class AnimatedModel {
                 name = `${name} (${n})`;
             }
         }
+        if (clip.name !== name) this._clipsVersion++;
         clip.name = name;
         return name;
     }

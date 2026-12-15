@@ -2858,6 +2858,12 @@ export class Animator {
         if (this._fieldDef) this._refreshFieldWeights();
         // Motion matching: switch frames (when the path asks for it) before the clock moves, so the events and the
         // travel read below are those of the frame that plays.
+        // A motion state entered before its character had the database's clips (a scene parsed, the clips added after)
+        // looks again once they change.
+        if (this._motionClips !== null && this._animatedModel && this._motionClips !== this._animatedModel.clipsVersion) {
+            const state = this._currentState;
+            if (state?.motion?.database) this._startMotion(state);
+        }
         if (this._motion) this._stepMotion(deltaTime);
 
         // Get animation duration (assuming it's the max timestamp in samplers)
@@ -2994,6 +3000,8 @@ export class Animator {
 
     private _motion: MotionPlayer | null = null;
     private _motionState: AnimationMotionState | null = null;
+    /** The character's `clipsVersion` when the motion state it is in last looked its clips up; null out of one. */
+    private _motionClips: number | null = null;
     /** Bone maps of the clips the player has switched to, kept so a switch back does not rebuild one. */
     private readonly _motionBones = new Map<Animation, Map<string, Bone>>();
     private _motionRootParentInv: mat4 | null = null;
@@ -3023,7 +3031,14 @@ export class Animator {
         const m = state.motion!;
         const db = m.database!;
         if (!this._skin || !this._animatedModel) return false;
+        this._motionClips = this._animatedModel.clipsVersion;
         const table = motionTableFor(db, this._animatedModel.animations, this._skin);
+        // None of its clips yet: a character whose clips are still to be added (see _motionClips). Said once they are.
+        const none = table.missing.length > 0 && table.missing.length === new Set((db.entries ?? []).map(e => e.clip)).size;
+        if (none) {
+            if (this._motion) this._leaveMotion();
+            return false;
+        }
         if (table.missing.length) {
             const key = `${state.name}:${table.missing.join(',')}`;
             if (!this._motionWarned.has(key)) {
@@ -5246,6 +5261,7 @@ export class Animator {
         }
 
         // A motion-matching state plays its database (base layer only); one it cannot play holds the bind pose below.
+        if (!this._isOverlay) this._motionClips = null;
         if (!this._isOverlay && state?.motion?.database && this._startMotion(state, blendOverride)) return;
 
         // A field state blends several clips instead of playing one; _startField arms the cross-fade itself.
