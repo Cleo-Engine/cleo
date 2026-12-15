@@ -63,6 +63,19 @@ export function steerClear(
 }
 
 /**
+ * Whether what a ray at the hips met is a wall, or the riser of a step on stairs it can walk up: a ray `rise` lower
+ * down (above a step) meets a stair's lower riser much nearer (`lowDistance`), so the two lie on a line no steeper
+ * than `slopeLimit` degrees; a wall stands as near at both heights. Nothing met lower down (`null`): something at the
+ * hips over open ground, a wall to the body all the same.
+ */
+export function isWallAhead(rise: number, hipDistance: number, lowDistance: number | null, slopeLimit: number): boolean {
+    if (lowDistance === null) return true;
+    const run = hipDistance - lowDistance;
+    if (run <= 1e-6) return true;
+    return Math.atan2(rise, run) * 180 / Math.PI > slopeLimit;
+}
+
+/**
  * How far along (`dirX`, `dirZ`) from (`x`, `z`) a body of `radius` gets before it touches a circle (a person standing
  * there, `r` round): `Infinity` when it passes clear.
  */

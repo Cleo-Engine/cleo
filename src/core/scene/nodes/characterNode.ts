@@ -18,7 +18,10 @@ import type { RigidBody } from "../../../physics/body";
 import type { ColliderNode, ColliderShape } from "./colliderNode";
 import { finiteOr, shortestAngle } from "../../math";
 import { predictLocomotionPath, type PredictedPath } from "../../../animation/motion/trajectory";
-import { clearOfCircle, steerClear, STEER_CLEAR_DEFAULTS } from "../../control/avoidance";
+import { clearOfCircle, isWallAhead, steerClear, STEER_CLEAR_DEFAULTS } from "../../control/avoidance";
+
+/** Heights over its feet it looks for walls at (the hips), and for the stairs those may be (above a step). */
+const AVOID_HIP = 1, AVOID_LOW = 0.4;
 
 /** Seconds a turn under way takes to ease off when a reaction holds the character (CharacterNode.reactionHold). */
 const HOLD_TURN_EASE = 0.06;
@@ -374,11 +377,16 @@ export class CharacterNode extends Node {
             // Three rays a body wide, at the hips: walls and posts, not the stairs or the ramp it walks up.
             for (const side of [0, 1, -1]) {
                 const ox = -dz * radius * side, oz = dx * radius * side;
-                vec3.set(from, px + ox, fy + 1, pz + oz);
+                vec3.set(from, px + ox, fy + AVOID_HIP, pz + oz);
                 vec3.set(to, from[0] + dx * (reach + radius), from[1], from[2] + dz * (reach + radius));
                 const hit = physics.raycast(from, to, { ignore, groundOnly: true });
                 // A surface that faces up is ground to walk on, not a wall.
-                if (hit && hit.normal[1] < 0.5) clear = Math.min(clear, Math.max(0, hit.distance - radius));
+                if (!hit || hit.normal[1] >= 0.5) continue;
+                // Nor a riser of stairs: lower down, one much nearer.
+                from[1] = to[1] = fy + AVOID_LOW;
+                const low = physics.raycast(from, to, { ignore, groundOnly: true });
+                if (!isWallAhead(AVOID_HIP - AVOID_LOW, hit.distance, low && low.normal[1] < 0.5 ? low.distance : null, this.slopeLimit)) continue;
+                clear = Math.min(clear, Math.max(0, hit.distance - radius));
             }
             for (const p of people) clear = Math.min(clear, clearOfCircle(px, pz, dx, dz, radius, p.x, p.z, p.r));
             return clear;

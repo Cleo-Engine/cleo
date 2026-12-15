@@ -56,10 +56,24 @@ function climbBvh(drift = 0): string {
     return lines.join('\n');
 }
 const climb = { ...parseBvh(climbBvh(), 'Climb').animations[0], name: 'Climb' };
+/** A vault: walking on at 150 a second, the body up 40 by 1.25 s and down by 1.5, landing on a floor 10 higher. */
+function vaultBvh(): string {
+    const lines = takeBvh(3, 150).split('\n');
+    const at = lines.findIndex(l => l.startsWith('Frame Time'));
+    for (let f = at + 1; f < lines.length; f++) {
+        const t = (f - at - 1) / 60;
+        const up = t < 1 ? 0 : t < 1.25 ? 40 * (t - 1) / 0.25 : t < 1.5 ? 40 - 30 * (t - 1.25) / 0.25 : 10;
+        const v = lines[f].split(' ');
+        v[1] = String(90 + up);
+        lines[f] = v.join(' ');
+    }
+    return lines.join('\n');
+}
+const vault = { ...parseBvh(vaultBvh(), 'Vault').animations[0], name: 'Vault' };
 const climbAslant = { ...parseBvh(climbBvh(100), 'Climb Aslant').animations[0], name: 'Climb Aslant' };
 
 const planted: Animation = { ...walk.animations[0], name: 'Walk Planted', footLocks: { 'foot.L': [[0, 6]] } };
-const CLIPS: Animation[] = [walk.animations[0], idle.animations[0], planted, climb, climbAslant, { name: 'Wave', samplers: [{ input: [0, 1], output: [0, 0, 0, 1, 0, 0, 0, 1], interpolation: 'LINEAR' }], channels: [{ samplerIndex: 0, targetNodeIndex: 1, targetPath: 'rotation' }] }];
+const CLIPS: Animation[] = [walk.animations[0], idle.animations[0], planted, climb, climbAslant, vault, { name: 'Wave', samplers: [{ input: [0, 1], output: [0, 0, 0, 1, 0, 0, 0, 1], interpolation: 'LINEAR' }], channels: [{ samplerIndex: 0, targetNodeIndex: 1, targetPath: 'rotation' }] }];
 const HIPS = 0;
 
 const DB: MotionDatabase = { entries: [{ clip: 'Walk', tags: ['walk'] }, { clip: 'Idle', tags: ['idle'] }] };
@@ -307,6 +321,36 @@ describe('Animator — motion matching', () => {
         expect(asCaptured - asked).toBeGreaterThan(80);
         expect(asked).toBeGreaterThan(240);
         expect(asked).toBeLessThan(280);
+    });
+
+    it('lands a vault on the floor it left, whatever floor the performer landed on', () => {
+        const database: MotionDatabase = { entries: [{ clip: 'Walk', tags: ['walk'] }, { clip: 'Vault', tags: ['vault'], traverse: { contact: 1, height: 40, depth: 30 } }] };
+        const machine: AnimationStateMachine = {
+            parameters: [{ name: 'vault', type: 'trigger', default: false }, { name: 'vaulted', type: 'trigger', default: false }],
+            states: [
+                { name: 'Move', clipName: '', loop: true, speed: 1, isEntry: true, motion: { database, tags: ['walk'] } },
+                { name: 'Vault', clipName: '', loop: false, speed: 1, motion: { database, tags: ['vault'], drive: 'traverse', doneTrigger: 'vaulted' } },
+            ],
+            transitions: [
+                { from: 'Move', to: 'Vault', conditions: [{ param: 'vault', op: 'trigger' }], blendTime: 0.1 } as any,
+                { from: 'Vault', to: 'Move', conditions: [{ param: 'vaulted', op: 'trigger' }], blendTime: 0.1 } as any,
+            ],
+        };
+        const { animator, node, character } = rig(machine, 150);
+        (character as any).animationHold = false;
+        (character as any).traverseHold = false;
+        run(animator, 0.3);
+        animator.setMotionTarget({ distance: 60, height: 40, yaw: 0 });
+        animator.setTrigger('vault');
+        let held = 0, last = 0;
+        run(animator, 2.5, () => {
+            if (!(character as any).traverseHold) return;
+            held++;
+            last = node.worldPosition[1];
+        });
+        // Over, and down on the floor it left, not on the step the performer landed on.
+        expect(held).toBeGreaterThan(30);
+        expect(Math.abs(last)).toBeLessThan(2);
     });
 
     it('says so, and holds the bind pose, when the database has nothing to play', () => {

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { clearOfCircle, steerClear, STEER_CLEAR_DEFAULTS } from '../src/core/control/avoidance';
+import { clearOfCircle, isWallAhead, steerClear, STEER_CLEAR_DEFAULTS } from '../src/core/control/avoidance';
 import { predictLocomotionPath } from '../src/animation/motion/trajectory';
 import { createLocomotionState, locomotionTuning } from '../src/core/control/locomotion';
 import { setMoveWorld, createIntent } from '../src/core/control/intent';
@@ -71,5 +71,17 @@ describe('a steered path prediction', () => {
         expect(straight.positions[0]).toBeCloseTo(0, 6);
         expect(steered.positions[0]).toBeGreaterThan(0.3);
         expect(steered.positions[1]).toBeLessThan(straight.positions[1]);
+    });
+});
+
+describe('isWallAhead', () => {
+    it('tells a wall from the stairs it can walk up', () => {
+        // Stairs rising 0.2 in 0.3: the hips' ray (0.6 higher) meets a riser 0.9 further on than the low one.
+        expect(isWallAhead(0.6, 1.5, 0.6, 45)).toBe(false);
+        // A wall stands as near at both heights; steeper stairs than it climbs count as one too.
+        expect(isWallAhead(0.6, 1.2, 1.2, 45)).toBe(true);
+        expect(isWallAhead(0.6, 1.2, 0.9, 45)).toBe(true);
+        // Something at the hips over open ground.
+        expect(isWallAhead(0.6, 1.2, null, 45)).toBe(true);
     });
 });

@@ -3055,7 +3055,7 @@ export class Animator {
     /** A vault or climb under way: where it started and how its frames are bent to the obstacle. */
     private _traverse: {
         range: number; start: vec3; turn: number; root0: number[]; contact: number; facing: number; scale: number;
-        after: number; lift: number; floor0: number; done: boolean;
+        after: number; lift: number; floor0: number; land: number; done: boolean;
     } | null = null;
     private readonly _motionAlign = mat4.create();
     private readonly _motionWarned = new Set<string>();
@@ -3232,7 +3232,8 @@ export class Animator {
                 rootAt(table, i, Math.min(contact, t + 0.1), a2);
                 const vClip = Math.hypot(a2[0] - a[0], a2[1] - a[1]) / 0.1;
                 const turned = wrapSpan(a[2] - c[2] - off, 2 * Math.PI);
-                const cost = 4 * dh * dh + (along - wantD) ** 2 + aside * aside + 0.25 * (vClip - speed) ** 2 + turned * turned + rest;
+                // The height weighs most: nothing bends a vault's own clearance to a higher wall.
+                const cost = 25 * dh * dh + (along - wantD) ** 2 + aside * aside + 0.25 * (vClip - speed) ** 2 + turned * turned + rest;
                 if (!best || cost < best.cost) best = { range: i, time: t, cost };
             }
         }
@@ -3250,11 +3251,16 @@ export class Animator {
         const stretch = along > 1e-3 ? Math.max(0.6, Math.min(1.6, wantD / along)) : 1;
         const after = wantAfter !== null && on > 1e-3 ? Math.max(0.5, Math.min(1.6, wantAfter / on)) : 1;
         const lift = r.traverse!.height > 1e-3 ? Math.max(0.5, Math.min(1.6, wantH / r.traverse!.height)) : 1;
+        // Where it ends: on top of a climb (its floor ends near its height), else back on the floor it left; the
+        // capture's own end floor (a performer landing a little lower or higher) is eased there past the contact.
+        const floor0 = floorAt(table, best.range, best.time);
+        const floorEnd = Math.max(0, floorAt(table, best.range, r.end) - floor0);
+        const land = (floorEnd > 0.5 * r.traverse!.height ? wantH : 0) - floorEnd * lift;
         const fromRange = player.range, fromTime = player.time;
         const switched = player.lock(best.range, best.time);
         this._traverse = {
             range: best.range, start: vec3.clone(body.worldPosition), turn, root0, contact, facing: c[2], scale: stretch, after, lift,
-            floor0: floorAt(table, best.range, best.time), done: false,
+            floor0, land, done: false,
         };
         this._motionTarget = null;
         if (switched) this._afterMotionSwitch(fromRange, fromTime, switching);
@@ -3306,10 +3312,15 @@ export class Animator {
         const dx = along * fx + aside * fz, dz = along * fz - aside * fx;
         const cs = Math.cos(tr.turn), sn = Math.sin(tr.turn);
         const wx = dx * cs + dz * sn, wz = -dx * sn + dz * cs;
-        const up = (floorAt(table, player.range, t) - tr.floor0) * tr.lift;
+        const r = table.ranges[player.range];
+        // Never below the floor it left: the capture's floor before the obstacle is that floor.
+        let up = Math.max(0, floorAt(table, player.range, t) - tr.floor0) * tr.lift;
+        if (t > tr.contact && r.end > tr.contact) {
+            const u = Math.min(1, (t - tr.contact) / (r.end - tr.contact));
+            up += tr.land * u * u * (3 - 2 * u);
+        }
         body.setWorldPosition([tr.start[0] + wx * scale, tr.start[1] + up * scale, tr.start[2] + wz * scale]);
         body.setWorldQuaternion(quat.setAxisAngle(quat.create(), [0, 1, 0], tr.turn + at[2]));
-        const r = table.ranges[player.range];
         if (!tr.done && t >= r.end - 1e-3) {
             tr.done = true;
             const trigger = this._motionState?.doneTrigger;

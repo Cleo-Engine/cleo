@@ -126,9 +126,11 @@ state. On entering, the state picks the stretch, among its tags, whose obstacle 
 about that far and turns least once over, and the frame whose distance to the edge, speed and facing fit; then it
 plays it through without searching. The character is carried by the frames, up and over: turned so it faces the
 obstacle square as the hands meet the edge, their travel toward it stretched so the hands meet it and on past it to
-`after`, their floor (the feet's own height, measured when the database is) raised to the obstacle's height. Its body
-is out of the way of collisions meanwhile. At the stretch's end the state fires **Done**. Give the state no foot
-placement (**ikWeight** 0) and no foot locking: the feet are on the obstacle, not the ground.
+`after`, their floor (the feet's own height, measured when the database is) raised to the obstacle's height, and
+set down on top of a climb, or back on the floor it left after a vault. Its body is out of the way of collisions
+meanwhile. At the stretch's end the state fires **Done**. Give the state no foot placement (**ikWeight** 0) and no
+foot locking: the feet are on the obstacle, not the ground. The obstacle's height weighs most in the pick: a vault
+captured over a lower wall clears a higher one no better.
 
 Pick the stretches with care: one that comes at the obstacle aslant, from behind or already on it, or that turns away
 once over, plays as it was captured, and the character does the same.
