@@ -10,7 +10,7 @@ import type { AssetAuthor, AssetLicense } from '../assetSources/types'
 import {
   PREFABS_ROOT, PREFAB_FORMAT, validatePrefabManifest,
   type PrefabCategory, type PrefabCompanion, type PrefabContent, type PrefabControl, type PrefabCredit, type PrefabEntry,
-  type PrefabInputMap, type PrefabManifest, type PrefabPlacement, type PrefabRequirement,
+  type PrefabInputMap, type PrefabManifest, type PrefabPlacement, type PrefabRequirement, type RigLinkPosture,
 } from './manifest'
 import {
   KIND_FOLDER_NAME, LIBRARY_OF, PACK_KINDS, REMAP_OF, assetKeyOf, emptyRemaps, fallbackFileName, recordsOf, remapRecord,
@@ -91,7 +91,10 @@ export interface PrefabClosure {
   /** Modules imported that no script provides. */
   readonly missingModules: readonly string[]
   /** Its own clips linked to a skeleton a kit it builds on installed, by that skeleton (see PrefabRigLink). */
-  readonly rigLinks: readonly { readonly prefab: string; readonly rig: string; readonly rigId: string; readonly animations: readonly string[] }[]
+  readonly rigLinks: readonly {
+    readonly prefab: string; readonly rig: string; readonly rigId: string; readonly animations: readonly string[]
+    readonly postures?: Readonly<Record<string, RigLinkPosture>>
+  }[]
 }
 
 /** A record's content, for hashing: what installing it writes, without the stamps saying where it came from. */
@@ -162,20 +165,30 @@ export function prefabClosure(project: PackProject, seeds: readonly (string | Cl
   drain()
 
   // Clips the prefab plays on a kit's skeleton: its own animations linked to a rig a kit it builds on installed (a
-  // kit's rig is not walked, so nothing above reaches them). They go with it, and the installer links them again.
-  const links = new Map<string, { prefab: string; rig: string; rigId: string; animations: string[] }>()
+  // kit's rig is not walked, so nothing above reaches them). They go with it, and the installer links them again. So
+  // do the postures the skeleton adds to clips from the prefab's own source skeletons, and their poses.
+  const links = new Map<string, { prefab: string; rig: string; rigId: string; animations: string[]; postures?: Record<string, RigLinkPosture> }>()
+  const ownRecord = (kind: PackKind, id: string) => { const r = records.get(assetKeyOf(kind, id)); return r && (!r.prefab || r.prefab.id === packId) ? r : undefined }
   for (let grew = true; grew;) {
     grew = false
     for (const rig of recordsOf(libs, 'rig')) {
       const stamp = rig.prefab
       if (!stamp || stamp.id === packId || !requires.has(stamp.id)) continue
+      const linkOf = () => { const l = links.get(rig.id) ?? { prefab: stamp.id, rig: stamp.key, rigId: rig.id, animations: [] }; links.set(rig.id, l); return l }
+      const want = (kind: PackKind, id: string) => { if (!seen.has(assetKeyOf(kind, id))) { queue.push({ kind, id }); grew = true } }
       for (const id of (rig.animationIds ?? []) as string[]) {
-        const anim = records.get(assetKeyOf('animation', id))
-        if (!anim || (anim.prefab && anim.prefab.id !== packId)) continue
-        const link = links.get(rig.id) ?? { prefab: stamp.id, rig: stamp.key, rigId: rig.id, animations: [] }
-        links.set(rig.id, link)
+        if (!ownRecord('animation', id)) continue
+        const link = linkOf()
         if (!link.animations.includes(id)) link.animations.push(id)
-        if (!seen.has(assetKeyOf('animation', id))) { queue.push({ kind: 'animation', id }); grew = true }
+        want('animation', id)
+      }
+      for (const [source, posture] of Object.entries((rig.retargetPostures ?? {}) as Record<string, { assetId?: string; poseId: string; weight?: number }>)) {
+        const pose = posture.assetId
+        if (!pose || !ownRecord('rig', source) || !ownRecord('pose', pose)) continue
+        const link = linkOf()
+        link.postures = { ...(link.postures ?? {}), [source]: { pose, poseId: posture.poseId, ...(posture.weight !== undefined ? { weight: posture.weight } : {}) } }
+        want('rig', source)
+        want('pose', pose)
       }
     }
     if (grew) drain()
@@ -465,7 +478,9 @@ export function buildPrefabPack(project: PackProject, draft: PrefabDraft, opts: 
     ...(features.size ? { features: [...features].sort() } : {}),
     ...(draft.controls?.length ? { controls: draft.controls } : {}),
     ...(credits.length ? { credits } : {}),
-    ...(closure.rigLinks.length ? { rigLinks: closure.rigLinks.map(l => ({ prefab: l.prefab, rig: l.rig, animations: [...l.animations] })) } : {}),
+    ...(closure.rigLinks.length ? { rigLinks: closure.rigLinks.map(l => ({
+      prefab: l.prefab, rig: l.rig, animations: [...l.animations], ...(l.postures ? { postures: { ...l.postures } } : {}),
+    })) } : {}),
     contents,
   }
   errors.push(...validatePrefabManifest(manifest))

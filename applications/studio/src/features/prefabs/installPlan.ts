@@ -215,10 +215,20 @@ export function renameTemplateDefaults(source: string, names: ReadonlyMap<string
 
 type Op = 'add' | 'update' | 'same' | 'kept' | 'reuse'
 
-/** A skeleton as its kit installed it: only the clips the kit itself put on it (`prefabId`'s), the rest unlinked. */
+/**
+ * A skeleton as its kit installed it: only the clips the kit itself put on it (`prefabId`'s), and only the postures for
+ * its own source skeletons; the rest unlinked.
+ */
 function withKitClipsOnly(rig: AnyRecord, prefabId: string, records: ReadonlyMap<string, AnyRecord>): AnyRecord {
   const ids = (rig.animationIds ?? []) as string[]
-  return { ...rig, animationIds: ids.filter(a => records.get(assetKeyOf('animation', a))?.prefab?.id === prefabId) }
+  const out: AnyRecord = { ...rig, animationIds: ids.filter(a => records.get(assetKeyOf('animation', a))?.prefab?.id === prefabId) }
+  if (rig.retargetPostures) {
+    const kept = Object.fromEntries(Object.entries(rig.retargetPostures as Record<string, unknown>)
+      .filter(([source]) => records.get(assetKeyOf('rig', source))?.prefab?.id === prefabId))
+    if (Object.keys(kept).length) out.retargetPostures = kept
+    else delete out.retargetPostures
+  }
+  return out
 }
 
 /**
@@ -416,6 +426,12 @@ export function planPrefabInstall(packs: readonly PackToInstall[], target: Insta
           if (clip && clip.prefab?.id !== m.id && !ids.includes(a)) ids.push(a)
         }
         rec.animationIds = ids
+        // And the postures it gives clips from other source skeletons than the kit's own.
+        for (const [source, posture] of Object.entries((existing.retargetPostures ?? {}) as Record<string, unknown>)) {
+          const src = records.get(assetKeyOf('rig', source))
+          if (src && src.prefab?.id !== m.id && !(rec.retargetPostures && source in rec.retargetPostures))
+            rec.retargetPostures = { ...(rec.retargetPostures ?? {}), [source]: posture }
+        }
       }
       if (kind === 'script') rec.source = renameTemplateDefaults(rewrite(rec.source, id), names)
       if (kind === 'script' && names.size) rec.variables = (rec.variables ?? []).map((v: ScriptVarSchema) =>
@@ -484,8 +500,19 @@ export function planPrefabInstall(packs: readonly PackToInstall[], target: Insta
       if (!where || !base) { out.warnings.push(`${m.name} plays clips on a skeleton of ${link.prefab} the project does not have.`); continue }
       const have: string[] = base.animationIds ?? []
       const add = link.animations.map(k => ops.get(`animation:${k}`)?.id).filter((a): a is string => !!a && !have.includes(a))
-      if (!add.length) continue
-      const rec: AnyRecord = { ...base, animationIds: [...have, ...add] }
+      // Its postures for clips from this prefab's own source skeletons, on the ids those got here.
+      const postures: Record<string, { assetId: string; poseId: string; weight?: number }> = {}
+      for (const [source, p] of Object.entries(link.postures ?? {})) {
+        const rigId = ops.get(`rig:${source}`)?.id, poseAsset = ops.get(`pose:${p.pose}`)?.id
+        if (rigId && poseAsset) postures[rigId] = { assetId: poseAsset, poseId: p.poseId, ...(p.weight !== undefined ? { weight: p.weight } : {}) }
+      }
+      const havePostures = (base.retargetPostures ?? {}) as Record<string, unknown>
+      const newPostures = Object.keys(postures).filter(k => JSON.stringify(havePostures[k]) !== JSON.stringify(postures[k]))
+      if (!add.length && !newPostures.length) continue
+      const rec: AnyRecord = {
+        ...base, animationIds: [...have, ...add],
+        ...(newPostures.length ? { retargetPostures: { ...havePostures, ...postures } } : {}),
+      }
       // The skeleton is the kit's. A link the installer makes is no edit of the project's, so a kit update still
       // replaces it (keeping the link, above); a skeleton the project HAD edited stays edited.
       if (rec.prefab && contentHash('rig', base) === rec.prefab.installed) rec.prefab = { ...rec.prefab, installed: contentHash('rig', rec) }

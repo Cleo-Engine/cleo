@@ -120,6 +120,18 @@ export interface PrefabRigLink {
   readonly rig: string
   /** The prefab's own animations (their `contents` keys) the skeleton plays. */
   readonly animations: readonly string[]
+  /**
+   * The postures the skeleton adds to clips from the prefab's own source skeletons (`RigAsset.retargetPostures`), by
+   * the source skeleton's `contents` key: a pose of the prefab's (`pose`, its key) and the pose in it.
+   */
+  readonly postures?: Readonly<Record<string, RigLinkPosture>>
+}
+
+/** One posture of a {@link PrefabRigLink}. */
+export interface RigLinkPosture {
+  readonly pose: string
+  readonly poseId: string
+  readonly weight?: number
 }
 
 export interface PrefabControl {
@@ -311,6 +323,10 @@ export function validatePrefabManifest(raw: unknown): string[] {
     if (!str(l?.rig) || !Array.isArray(l?.animations)) { errors.push('A skeleton link of the prefab is incomplete.'); continue }
     if (!(m.requires ?? []).some(r => r.id === l.prefab)) errors.push(`A skeleton link is to "${String(l.prefab)}", which the prefab does not build on.`)
     for (const a of l.animations) if (!keys.has(`animation:${a}`)) errors.push(`A skeleton link names the animation "${String(a)}", which the prefab does not carry.`)
+    for (const [source, p] of Object.entries(l.postures ?? {})) {
+      if (!keys.has(`rig:${source}`)) errors.push(`A skeleton link gives a posture for the skeleton "${source}", which the prefab does not carry.`)
+      if (!str(p?.poseId) || !keys.has(`pose:${String(p?.pose)}`)) errors.push(`A skeleton link's posture names the pose "${String(p?.pose)}", which the prefab does not carry.`)
+    }
   }
   return errors
 

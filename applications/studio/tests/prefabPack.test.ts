@@ -311,6 +311,41 @@ describe('prefab install plan', () => {
     expect(rigAfter.record.animationIds).toEqual([hex(91), walk])
   })
 
+  it('carries the posture a kit\'s skeleton gives clips from its own source skeleton, and installs it', () => {
+    const p = onKitSkeleton()
+    ;(p.libraries as any).rigs.push({ id: hex(85), name: 'Performer', animationIds: [] })
+    ;(p.libraries as any).animations.find((a: any) => a.id === KIT.ownAnim).rigId = hex(85)
+    ;(p.libraries as any).poseAssets = [{ id: hex(86), name: 'Upright', rigId: KIT.rig, poses: [{ id: 'up', name: 'Up', bones: [] }] }]
+    ;(p.libraries as any).rigs[0].retargetPostures = { [hex(85)]: { assetId: hex(86), poseId: 'up' } }
+    p.vfs.entries.push({ path: '/Game/Player/Performer.rig', kind: 'rig', assetId: hex(85) }, { path: '/Game/Player/Upright.pose', kind: 'pose', assetId: hex(86) })
+    const pack = buildPrefabPack(p, draft())
+    expect(pack.errors).toEqual([])
+    expect(pack.manifest.rigLinks).toEqual([{ prefab: 'cleo.core', rig: 'k-rig', animations: [KIT.ownAnim], postures: { [hex(85)]: { pose: hex(86), poseId: 'up' } } }])
+    expect(pack.manifest.contents.some(c => c.kind === 'pose' && c.key === hex(86))).toBe(true)
+    expect(pack.manifest.contents.some(c => c.kind === 'rig' && c.key === hex(85))).toBe(true)
+
+    const rig = { id: hex(90), name: 'Mannequin', animationIds: [hex(91)], prefab: { ...kitStamp('k-rig', '/Prefabs/Core/Mannequin.rig') } } as any
+    rig.prefab.installed = contentHash('rig', rig)
+    const target = emptyTarget({
+      libraries: {
+        templates: [], materials: [],
+        scripts: [{ id: hex(77), name: 'Interactable', baseType: 'node', source: 'export default class Interactable extends Node {}', variables: [], prefab: kitStamp('k-interactable', '/Prefabs/Core/Interactable.script') } as any],
+        rigs: [rig], animations: [{ id: hex(91), name: 'Jump', rigId: hex(90), clips: [], prefab: kitStamp('k-jump', '/Prefabs/Core/Jump.anim') } as any],
+      },
+      vfs: { version: 1, folders: ['/Prefabs/Core'], entries: [
+        { path: '/Prefabs/Core/Interactable.script', kind: 'script', assetId: hex(77) },
+        { path: '/Prefabs/Core/Mannequin.rig', kind: 'rig', assetId: hex(90) },
+        { path: '/Prefabs/Core/Jump.anim', kind: 'animation', assetId: hex(91) },
+      ] },
+    })
+    const plan = planPrefabInstall([pack], target)
+    const linked = plan.assets.find(a => a.kind === 'rig' && a.record.id === hex(90))!
+    const source = plannedIdOf(plan, 'test.player', hex(85), 'rig')!, pose = plannedIdOf(plan, 'test.player', hex(86), 'pose')!
+    expect(linked.record.retargetPostures).toEqual({ [source]: { assetId: pose, poseId: 'up' } })
+    // Still the kit's own, unedited: its next update replaces it.
+    expect(linked.record.prefab.installed).toBe(contentHash('rig', linked.record))
+  })
+
   it('updates a kit\'s skeleton the project linked its own clips to, keeping them, and keeps one it edited', () => {
     // The kit's next version, its skeleton playing Jump only (as in the test above).
     const kitProject = onKitSkeleton()
@@ -325,13 +360,14 @@ describe('prefab install plan', () => {
       const rig = { id: hex(90), name: 'Mannequin', animationIds: [hex(91)], prefab: { ...kitStamp('k-rig', '/Prefabs/Core/Mannequin.rig') } } as any
       rig.prefab.installed = contentHash('rig', rig)
       rig.animationIds = [hex(91), hex(92)]
+      rig.retargetPostures = { [hex(95)]: { assetId: hex(96), poseId: 'up' } }
       edit?.(rig)
       return emptyTarget({
         libraries: {
           templates: [], materials: [], scripts: [],
-          rigs: [rig], animations: [
+          rigs: [rig, { id: hex(95), name: 'Performer', animationIds: [] } as any], animations: [
             { id: hex(91), name: 'Jump', rigId: hex(90), clips: [], prefab: kitStamp('k-jump', '/Prefabs/Core/Jump.anim') } as any,
-            { id: hex(92), name: 'Walk', rigId: hex(90), clips: [] } as any,
+            { id: hex(92), name: 'Walk', rigId: hex(95), clips: [] } as any,
           ],
         },
         vfs: { version: 1, folders: ['/Prefabs/Core', '/Game'], entries: [
@@ -346,6 +382,7 @@ describe('prefab install plan', () => {
     expect(rig.op).toBe('update')
     expect(rig.record.skin).toEqual({ v: 2 })
     expect(rig.record.animationIds).toEqual([hex(91), hex(92)])
+    expect(rig.record.retargetPostures).toEqual({ [hex(95)]: { assetId: hex(96), poseId: 'up' } })
     expect(rig.record.prefab.installed).toBe(contentHash('rig', rig.record))
     expect(linked.kept.some(k => k.kind === 'rig')).toBe(false)
 
