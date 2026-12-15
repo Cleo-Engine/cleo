@@ -1,0 +1,49 @@
+{
+  "id": "c285e0c819fa8094ebb02d01af6b785d",
+  "name": "Sign Material · Sign",
+  "material": {
+    "type": "pbr",
+    "baseColor": [0.85, 0.79, 0.62],
+    "metallic": 0,
+    "roughness": 0.8,
+    "reflectance": 0.5,
+    "factorsScaleMaps": true,
+    "opacity": 1,
+    "alphaCutoff": 0,
+    "emissiveFactor": [0, 0, 0],
+    "emissiveIntensity": 1,
+    "displacementScale": 0.05,
+    "depthSpace": "world",
+    "invertHeight": false,
+    "clipSilhouette": false,
+    "textures": {},
+    "config": {
+      "side": "front",
+      "wireframe": false,
+      "transparent": false,
+      "castShadow": true,
+      "probeable": true
+    }
+  },
+  "textureIds": [],
+  "thumbnail": "",
+  "instance": {
+    "parentMaterialId": "49f973ef38ebbeab071427667e590941",
+    "overrides": {},
+    "owner": {
+      "kind": "node",
+      "id": "ca7f03b5-1eba-44c4-b737-6cc98ad029bc",
+      "name": "Sign"
+    }
+  },
+  "prefab": {
+    "id": "cleo.gameplay-core",
+    "name": "Gameplay Core",
+    "version": "1.0.0",
+    "key": "c285e0c819fa8094ebb02d01af6b785d",
+    "path": "/Prefabs/Gameplay Core/Interaction/MaterialInstances/Sign Material · Sign.mati",
+    "hash": "96f89417",
+    "installed": "96f89417",
+    "sourceId": "cleo-prefabs"
+  }
+}
