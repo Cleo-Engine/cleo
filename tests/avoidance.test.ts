@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { avoidanceReach, clearOfCircle, isWallAhead, steerClear, whereTheyWillBe, STEER_CLEAR_DEFAULTS } from '../src/core/control/avoidance';
+import { avoidanceReach, clearOfCircle, clearOfMovingCircle, isWallAhead, steerClear, STEER_CLEAR_DEFAULTS } from '../src/core/control/avoidance';
 import { predictLocomotionPath } from '../src/animation/motion/trajectory';
 import { createLocomotionState, locomotionTuning } from '../src/core/control/locomotion';
 import { setMoveWorld, createIntent } from '../src/core/control/intent';
@@ -67,17 +67,29 @@ describe('looking ahead', () => {
     });
 
     it('meets a moving person where they will be, not where they stand', () => {
-        // Someone 3 m ahead walking across from the right at 1.2 m/s, met by a run at 4 m/s: 0.75 s to get there.
-        const p = { x: -1, z: 3, r: 0.35, vx: 1.2, vz: 0 };
-        const at = whereTheyWillBe(p, 0, 0, 4, 0);
-        expect(at.x).toBeCloseTo(-1 + 1.2 * Math.hypot(1, 3) / 4, 6);
-        // Half a second along the path, half a second further on.
-        expect(whereTheyWillBe(p, 0, 0, 4, 0.5).x - at.x).toBeCloseTo(0.6, 6);
-        // Standing still, they stay put.
-        expect(whereTheyWillBe({ ...p, vx: 0 }, 0, 0, 4, 1)).toEqual({ x: -1, z: 3, r: 0.35 });
-        // Their crossing now puts them in the way: a path straight on is blocked where it was clear.
+        // Someone 3 m ahead and a metre to the right, walking across at 1.2 m/s: standing there they are no obstacle to a
+        // run straight on (4 m/s), but walking on they step into its way as it gets there.
+        const p = { x: -1, z: 3, r: 0.45, vx: 1.2, vz: 0 };
         expect(clearOfCircle(0, 0, 0, 1, 0.3, p.x, p.z, p.r)).toBe(Infinity);
-        expect(clearOfCircle(0, 0, 0, 1, 0.3, at.x, at.z, at.r)).toBeLessThan(3);
+        const met = clearOfMovingCircle(0, 0, 0, 1, 4, 0.3, p);
+        expect(met).toBeGreaterThan(1.5);
+        expect(met).toBeLessThan(3);
+        // Already past the way by the time it gets there: clear.
+        expect(clearOfMovingCircle(0, 0, 0, 1, 4, 0.3, { ...p, x: 0.2 })).toBe(Infinity);
+        // Half a second along the path, they have walked on half a second more.
+        expect(clearOfMovingCircle(0, 0, 0, 1, 4, 0.3, p, 0.5)).not.toBe(met);
+    });
+
+    it('is blocked by someone crossing close in front, not by one walking off ahead, and meets one coming sooner', () => {
+        // A metre in front, crossing: still in the way when it gets there at a walk.
+        const ahead = { x: 0, z: 1, r: 0.45, vx: 1.5, vz: 0 };
+        expect(clearOfMovingCircle(0, 0, 0, 1, 1.35, 0.3, ahead)).toBeLessThan(1);
+        // Walking away ahead faster than it goes: never caught up with.
+        expect(clearOfMovingCircle(0, 0, 0, 1, 1.35, 0.3, { x: 0, z: 2, r: 0.45, vx: 0, vz: 2 })).toBe(Infinity);
+        // Coming straight at it: met sooner than where they stand.
+        expect(clearOfMovingCircle(0, 0, 0, 1, 1.35, 0.3, { x: 0, z: 4, r: 0.45, vx: 0, vz: -1.35 })).toBeCloseTo((4 - 0.75) / 2, 6);
+        // Standing still, as to where they are now.
+        expect(clearOfMovingCircle(0, 0, 0, 1, 0, 0.3, { x: 0, z: 2, r: 0.45, vx: 0, vz: 0 })).toBeCloseTo(1.25, 6);
     });
 
     it('passes a thin post that three rays a body wide would miss', () => {

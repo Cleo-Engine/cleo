@@ -18,7 +18,7 @@ import type { RigidBody } from "../../../physics/body";
 import type { ColliderNode, ColliderShape } from "./colliderNode";
 import { finiteOr, shortestAngle } from "../../math";
 import { predictLocomotionPath, type PredictedPath } from "../../../animation/motion/trajectory";
-import { avoidanceReach, clearOfCircle, isWallAhead, steerClear, whereTheyWillBe, STEER_CLEAR_DEFAULTS, type MovingCircle } from "../../control/avoidance";
+import { avoidanceReach, clearOfMovingCircle, isWallAhead, steerClear, STEER_CLEAR_DEFAULTS, type MovingCircle } from "../../control/avoidance";
 
 /** Heights over its feet it looks for walls at (the hips), and for the stairs those may be (above a step). */
 const AVOID_HIP = 1, AVOID_LOW = 0.4;
@@ -26,6 +26,11 @@ const AVOID_HIP = 1, AVOID_LOW = 0.4;
 const AVOID_RAYS = [0, 0.5, -0.5, 1, -1] as const;
 /** Seconds the side it went round something by is kept once the way ahead is clear again. */
 const AVOID_SIDE_HOLD = 0.6;
+/**
+ * Metres round a person it keeps clear of: their shoulders and a hand's breadth more, so it passes someone with room
+ * to spare rather than brushing them (and their capsule, rounder than they are, is not touched).
+ */
+const AVOID_PERSON_RADIUS = 0.45;
 
 /** Seconds a turn under way takes to ease off when a reaction holds the character (CharacterNode.reactionHold). */
 const HOLD_TURN_EASE = 0.06;
@@ -422,10 +427,9 @@ export class CharacterNode extends Node {
         const speed = (intent.sprint ? this.runSpeed : this.walkSpeed) * magnitude * finiteOr(intent.speedScale, 1);
         // The clear way it wants grows with its speed: at a run it starts round a post metres out.
         const reach = avoidanceReach(speed, this.avoidReach, finiteOr(this.avoidLookAhead, 0));
-        // People where they will be when it gets to them: `t` along the path, then the time to cover the gap.
-        const people = speed < this.avoidPeopleBelow
-            ? this._peopleNear(fx, fz, reach + speed + 1.5).map(p => whereTheyWillBe(p, px, pz, speed, t))
-            : [];
+        // People walking on as they are: met where they will be when it gets to them (`t` along the path, then the
+        // time to close the gap), and one walking out of the way blocks only until they are clear of it.
+        const people = speed < this.avoidPeopleBelow ? this._peopleNear(fx, fz, reach + speed + 1.5) : [];
         const ignore = body;
         const from = vec3.create(), to = vec3.create();
         const probe = (dx: number, dz: number): number => {
@@ -445,7 +449,7 @@ export class CharacterNode extends Node {
                 if (!isWallAhead(AVOID_HIP - AVOID_LOW, hit.distance, low && low.normal[1] < 0.5 ? low.distance : null, this.slopeLimit)) continue;
                 clear = Math.min(clear, Math.max(0, hit.distance - radius));
             }
-            for (const p of people) clear = Math.min(clear, clearOfCircle(px, pz, dx, dz, radius, p.x, p.z, p.r));
+            for (const p of people) clear = Math.min(clear, clearOfMovingCircle(px, pz, dx, dz, speed, radius, p, t));
             return clear;
         };
         // The prediction keeps to the side the live steering took, so the path it shows and the way it goes agree.
@@ -504,7 +508,7 @@ export class CharacterNode extends Node {
             const isPerson = n instanceof CharacterNode || n.children.some(c => c instanceof CharacterNode);
             if (!isPerson) continue;
             const p = n.worldPosition, v = n.velocity;
-            this._avoidPeople.push({ x: p[0], z: p[2], r: 0.35, vx: finiteOr(v[0], 0), vz: finiteOr(v[2], 0) });
+            this._avoidPeople.push({ x: p[0], z: p[2], r: AVOID_PERSON_RADIUS, vx: finiteOr(v[0], 0), vz: finiteOr(v[2], 0) });
         }
         return this._avoidPeople;
     }

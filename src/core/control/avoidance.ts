@@ -103,10 +103,29 @@ export function avoidanceReach(speed: number, reach: number, lookAhead: number):
 export interface MovingCircle { x: number; z: number; r: number; vx: number; vz: number }
 
 /**
- * Where a moving person will be when a character `t` seconds along its path, at (`x`, `z`) and going at `speed`, gets to
- * them: `t`, then the time to cover the gap between them (at least walking pace, at most 1.5 s on).
+ * How far along (`dirX`, `dirZ`) from (`x`, `z`) a body of `radius` going at `speed` gets before it touches a person who
+ * keeps walking as they are (`p`), the body being there `t` seconds from now (a path's point: the person has walked on
+ * by then): `Infinity` when the two pass clear. A person crossing ahead is met where they will be when the body gets
+ * there, and one already in the way, walking out of it, blocks only until they are clear. Standing (`speed` near 0),
+ * the way is as clear as it is to them now.
  */
-export function whereTheyWillBe(p: Readonly<MovingCircle>, x: number, z: number, speed: number, t: number): { x: number; z: number; r: number } {
-    const ahead = Math.max(0, t) + Math.min(1.5, Math.hypot(p.x - x, p.z - z) / Math.max(0.5, speed));
-    return { x: p.x + p.vx * ahead, z: p.z + p.vz * ahead, r: p.r };
+export function clearOfMovingCircle(
+    x: number, z: number, dirX: number, dirZ: number, speed: number, radius: number, p: Readonly<MovingCircle>, t = 0,
+): number {
+    const ox = p.x + p.vx * Math.max(0, t) - x, oz = p.z + p.vz * Math.max(0, t) - z;
+    if (speed < 0.1) return clearOfCircle(0, 0, dirX, dirZ, radius, ox, oz, p.r);
+    // Relative to the body: the person at (ox, oz), closing at w.
+    const wx = p.vx - dirX * speed, wz = p.vz - dirZ * speed;
+    const reach = radius + p.r;
+    const a = wx * wx + wz * wz, b = 2 * (ox * wx + oz * wz), c = ox * ox + oz * oz - reach * reach;
+    if (c < 0) {
+        // Touching now: clear only if the gap is opening.
+        return b >= 0 ? Infinity : 0;
+    }
+    if (a < 1e-9) return Infinity;
+    const disc = b * b - 4 * a * c;
+    if (disc < 0) return Infinity;
+    const first = (-b - Math.sqrt(disc)) / (2 * a);
+    // Their paths meet only behind it: clear.
+    return first < 0 ? Infinity : speed * first;
 }
