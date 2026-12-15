@@ -41,6 +41,19 @@ describe('a motion database asset', () => {
     expect(read.database.sampleRate).toBe(30)
   })
 
+  it('keeps the stamp of the prefab that installed it, and its jumps', () => {
+    // Read back without it, an installed database looked like someone else's file in the prefab's folder, and the
+    // next update of that prefab moved the whole of it to "<folder> (2)".
+    const stamp = { id: 'cleo.example', name: 'Example', version: '1.0.0', key: 'k', path: '/Prefabs/Example/A.motiondb', hash: 'h', installed: 'h' }
+    const read = parseMotionDatabaseAsset({
+      id: 'a', name: 'A', rigId: 'r', prefab: stamp,
+      database: { entries: [{ clip: 'Jump', ranges: [[0, 2]], tags: ['jump'], jump: { takeoff: 0.5, land: 1 } }] },
+    })!
+    expect(read.prefab).toEqual(stamp)
+    expect(read.database.entries[0].jump).toEqual({ takeoff: 0.5, land: 1 })
+    expect(parseMotionDatabaseAsset({ id: 'b', name: 'B', rigId: 'r', database: { entries: [] } })!.prefab).toBeUndefined()
+  })
+
   it('lists the tags its clips use, once each', () => {
     expect(databaseTags(db().database)).toEqual(['walk', 'idle'])
   })

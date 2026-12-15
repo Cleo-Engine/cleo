@@ -1,4 +1,5 @@
 import { SpriteEffectNode, cloneSpriteEffect, defaultSpriteEffect, parseSpriteEffect, spriteEffectTextureIds } from 'cleo'
+import type { PrefabStamp } from '../features/prefabs/manifest'
 import type { Scene, SpriteEffectDef } from 'cleo'
 import { cryptoRandomId } from './ids'
 
@@ -24,6 +25,8 @@ export interface SpriteEffectAsset {
   thumbnail?: string
   /** The values the Creator's last sync set, by field (see the header). */
   creatorDefaults?: Partial<Record<keyof SpriteEffectDef, unknown>>
+  /** The prefab that installed it, if one did. */
+  prefab?: PrefabStamp
 }
 
 /** The drag MIME a sprite effect is dragged from the explorer under. */
@@ -94,5 +97,6 @@ export function parseSpriteEffectAsset(raw: any): SpriteEffectAsset | null {
     effect: parseSpriteEffect(raw.effect),
     ...(typeof raw.thumbnail === 'string' && raw.thumbnail ? { thumbnail: raw.thumbnail } : {}),
     ...(raw.creatorDefaults && typeof raw.creatorDefaults === 'object' ? { creatorDefaults: raw.creatorDefaults } : {}),
+    ...(raw.prefab && typeof raw.prefab === 'object' ? { prefab: raw.prefab as PrefabStamp } : {}),
   }
 }

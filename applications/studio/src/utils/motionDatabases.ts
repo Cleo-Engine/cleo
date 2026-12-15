@@ -1,5 +1,6 @@
 import type { MotionDatabase, MotionDatabaseEntry, MotionFeatureBone, MotionTrajectory } from 'cleo'
 import { cryptoRandomId } from './ids'
+import type { PrefabStamp } from '../features/prefabs/manifest'
 
 // A Motion Database asset (`.motiondb`): the clips (and stretches of them) a motion-matching state may play, what
 // it compares to choose a frame, and how fast it re-chooses. Like a blend space it belongs to a RIG, whose skeleton
@@ -16,6 +17,8 @@ export type MotionDatabaseAsset = {
   /** The RIG whose skeleton and clips the database is written against. */
   rigId: string
   database: MotionDatabase
+  /** The prefab that installed it, if one did: what an update of that prefab recognises it by. */
+  prefab?: PrefabStamp
 }
 
 export function buildMotionDatabaseAsset(name: string, rigId: string, id?: string): MotionDatabaseAsset {
@@ -39,7 +42,11 @@ export function parseMotionDatabaseAsset(raw: unknown): MotionDatabaseAsset | nu
       ...(isJump(e.jump) ? { jump: { takeoff: e.jump.takeoff, land: e.jump.land } } : {}),
     }))
     : []
-  return { id: r.id, name: r.name, rigId: typeof r.rigId === 'string' ? r.rigId : '', database: { ...db, entries } }
+  return {
+    id: r.id, name: r.name, rigId: typeof r.rigId === 'string' ? r.rigId : '', database: { ...db, entries },
+    // Kept, or an installed database reads back as someone else's and an update of its prefab moves house.
+    ...(r.prefab && typeof r.prefab === 'object' ? { prefab: r.prefab as PrefabStamp } : {}),
+  }
 }
 
 const isTraverse = (t: any): t is { contact: number; height: number; depth?: number } =>
