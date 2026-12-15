@@ -19772,6 +19772,7 @@
                   "blendTime": 0.2
                 }
               ],
+              "controllerId": "2cfe25dd90a8d6177f8cd90fd2e6b10a",
               "layers": [
                 {
                   "name": "Crouch",
@@ -20111,8 +20112,7 @@
                     "spine_03": 1
                   }
                 }
-              ],
-              "controllerId": "2cfe25dd90a8d6177f8cd90fd2e6b10a"
+              ]
             }
           }
         }

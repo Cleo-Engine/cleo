@@ -95,7 +95,7 @@ export default class FineMotionPlayerNode extends CharacterNode {
       if (!best || dist < best.dist) best = { node: person, side, dist }
     }
     if (!best) return
-    const trigger = best.side > 0.25 ? 'ShoveLeft' : best.side < -0.25 ? 'ShoveRight' : 'ShoveBoth'
+    const trigger = best.side > 0.12 ? 'ShoveLeft' : best.side < -0.12 ? 'ShoveRight' : 'ShoveBoth'
     // Which of that side's pushes: at random, never the one played last.
     const count = Math.max(1, Math.round(trigger === 'ShoveLeft' ? this.shoveLeftVariants : trigger === 'ShoveRight' ? this.shoveRightVariants : this.shoveBothVariants))
     let variant = 1 + Math.floor(Math.random() * count)
