@@ -1,8 +1,8 @@
 {
   "id": "cleo.third-person-fine-motion",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "name": "Third Person Fine Motion",
-  "summary": "Third Person on motion matching: the mannequin plays whichever moment of over an hour of captured walking, running and sprinting fits where you steer it, crouches, steers round walls, posts and people, shoves people out of its way at a run, and vaults and climbs what is in front of it.",
+  "summary": "Third Person on motion matching: the mannequin plays whichever moment of over an hour of captured walking, running and sprinting fits where you steer it, jumps and lands on captured jumps, crouches, steers round walls, posts and people, shoves people out of its way at a run, and vaults and climbs what is in front of it.",
   "category": "player",
   "tags": ["third person", "player", "explore", "character", "animated", "motion matching", "motion capture", "vault", "climb"],
   "author": { "name": "Cleo", "url": "https://cleoengine.com" },
@@ -53,10 +53,15 @@
         "/Prefabs/Third Person Fine Motion/Motion Capture/Run 2-4.anim",
         "/Prefabs/Third Person Fine Motion/Motion Capture/Sprint 1-2.anim",
         "/Prefabs/Third Person Fine Motion/Motion Capture/Sprint 1-4.anim",
+        "/Prefabs/Third Person Fine Motion/Motion Capture/Shove Left 1.anim",
+        "/Prefabs/Third Person Fine Motion/Motion Capture/Shove Left 2.anim",
         "/Prefabs/Third Person Fine Motion/Motion Capture/Shove Left 3.anim",
+        "/Prefabs/Third Person Fine Motion/Motion Capture/Shove Right 1.anim",
         "/Prefabs/Third Person Fine Motion/Motion Capture/Shove Right 2.anim",
+        "/Prefabs/Third Person Fine Motion/Motion Capture/Shove Right 3.anim",
         "/Prefabs/Third Person Fine Motion/Motion Capture/Shove Both 1.anim",
-        "/Prefabs/Third Person Fine Motion/Motion Capture/Obstacles",
+        "/Prefabs/Third Person Fine Motion/Motion Capture/Shove Both 2.anim",
+        "/Prefabs/Third Person Fine Motion/Motion Capture/Courses",
         "/Prefabs/Third Person Fine Motion/Motion Capture/Skeletons"
       ]
     },

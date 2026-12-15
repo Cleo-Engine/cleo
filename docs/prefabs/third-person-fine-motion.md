@@ -4,8 +4,8 @@
 the mannequin plays whichever moment of over an hour of captured walking, running and sprinting best fits its pose and
 the path you steer it along, chosen again several times a second. It leans into turns, plants a foot to stop or to
 turn back, strafes and backpedals while it faces where you look, and steps out of a stand the way the performers did.
-It also steers itself round walls, posts and people, shoves people out of its way when it runs into them, and vaults
-low walls and climbs onto ledges when you press Jump in front of them.
+It jumps, falls and lands on captured jumps, steers itself round walls, posts and people, shoves people out of its
+way when it runs into them, and vaults low walls and climbs onto ledges when you press Jump in front of them.
 
 Drag **Third Person Fine Motion** from the [Prefabs](../studio/prefabs.md) tab onto the floor of a level that has
 colliders. A Player Spawn appears where you dropped it; press **Play** and click the view to take the mouse.
@@ -91,53 +91,71 @@ the way you steer (or the way it faces, standing still), for a static wall:
 Pressed a little early, with such a wall up to 0.6 seconds further on at the speed it is going, Jump waits for it to
 come within reach and goes over then (or does nothing, if you turn away meanwhile).
 
-The **Vault** or **Climb** state then picks, among the captured vaults and climbs, the one that best fits the
-obstacle's height, how far it is and how fast the character is going, and plays it through: the hands meet the edge,
-the character goes up and over (its body out of the way of collisions meanwhile) and ends standing past the wall or
-on the ledge, then moves on as you steer. See [Vaulting and climbing](../studio/motion-matching.md#vaulting-and-climbing).
+It goes over the way you run, square to the wall or up to 55° off it (**Traverse Max Slant**); more oblique, it
+jumps. The **Vault** or **Climb** state then picks, among the captured vaults and climbs, the one that best fits the
+obstacle's height, how far it is, how fast the character is going and the angle it meets the wall at, and plays it
+through: the character turns into the capture's own facing over the first moments, the hands meet the edge, it goes up
+and over the way it was running (its body out of the way of collisions meanwhile) and ends standing past the wall or
+on the ledge. Then it moves on as you steer, turning back to where the camera looks over half a second. See
+[Vaulting and climbing](../studio/motion-matching.md#vaulting-and-climbing).
 
 The captures climb onto ledges up to about 1.1 m: higher ones play a capture lifted to fit, which looks it.
 
 ## The animator
 
-**Fine Motion Animator** has four motion-matching states and Third Person's jump clips:
+**Fine Motion Animator** has five motion-matching states:
 
 | State | Plays |
 |---|---|
 | **Stand** | The **Fine Motion** database's frames tagged `walk`, `run` or `sprint` |
 | **Crouch** | The same frames: the **Crouch** layer bends the legs |
 | **Vault**, **Climb** | A capture tagged `vault` or `climb`, picked for the obstacle (**Moves Over**) |
-| **Jump**, **Fall**, **Land** | Third Person's jump clips, as in Third Person |
+| **Air** | A captured jump tagged `jump`, as it jumps or walks off an edge (**Moves Air**) |
 
 Stand and Crouch move the Character by its controls, the mesh following the captures' own steps within a short reach
 (**Moves Both**), and ask the Character where its controls are taking it over the next second, which is what the
-search matches. Leaving the ground moves to Jump or Fall; the script's triggers move to Vault or Climb, and each goes
-back to Stand when it is done.
+search matches. Jumping or leaving the ground moves to Air, which picks a captured jump by the pose, the speed and the
+time in the air, paces its flight to the Character's own jump, holds its last moment through a long fall and plays its
+landing as it touches down (see [Jumping and falling](../studio/motion-matching.md#jumping-and-falling)). The
+script's triggers move to Vault or Climb. Each goes back to Stand when it is done.
 
 Two layers play over them:
 
 - **Crouch** (override, mask **Crouch Legs**: the hips, spine and legs) plays the blend space **Crouch Move** while
   crouched: a crouched stand, a crouched walk forward, the same walk played backward, and it sideways. The arms and
   head stay motion-matched.
-- **Shove** (override, mask **Shove Arms**: the chest, arms, neck and head) plays **Shove Left 3**, **Shove Right 2**
-  or **Shove Both 1** when the script fires its trigger, and fades back out. Each carries a **Shove** event where the
-  hands land.
+- **Shove** (override, mask **Shove Arms**: the chest, arms, neck and head) has a state for each captured push: four
+  with the left hand (**Shove Left 1** to **4**), four with the right and three with both, each entered on its own
+  trigger (`ShoveLeft1`...). The script picks one of the side's at random, never the one it played last, and it fades
+  back out. Each carries a **Shove** event where the hands land.
 
 ## The motion database
 
-**Fine Motion** (`Fine Motion.motiondb`) holds 18 long takes in `Motion Capture`, five performers walking, running
-and sprinting every way with stops, starts and sharp turns, tagged `walk`, `run` and `sprint`, and 34 vaults and
-climbs in `Motion Capture/Obstacles`, tagged `vault` and `climb`, each with where its hands meet the edge and how high
-it is. Each is mirrored, so a turn captured to the left is also one to the right: about 265,000 frames to search. Open
-it with a double-click to see the clips, the tags and the matching settings, and to **Drive** the mannequin with the
-keys and watch what it picks (see [Motion matching](../studio/motion-matching.md)).
+**Fine Motion** (`Fine Motion.motiondb`) holds, in `Motion Capture`:
+
+- 18 long takes of five performers walking, running and sprinting every way, with stops, starts and sharp turns,
+  tagged `walk`, `run` and `sprint`;
+- the walking and running between the obstacles of 17 obstacle courses and 3 takes of mixed actions
+  (`Motion Capture/Courses`), stretch by stretch: only on the floor, upright, hands clear of the ground;
+- 33 vaults and climbs in the same courses, tagged `vault` and `climb`, each cut from where its approach runs
+  straight at the obstacle to before it turns away, with where its hands meet the edge and how high it is;
+- 14 jumps, running and standing, tagged `jump`, with when the feet leave the ground and touch it again.
+
+The takes also hold stretches of walking in a style: crouched, hunched over, arms held up or out. Those are left out of
+`walk`, `run` and `sprint` and tagged by what sets them apart (`styled-crouch`, `styled-hunch`, `styled-arms`), so
+the search never wanders into them, and a state of your own can play them by giving it those tags. Two takes are styled
+all through and play only that way.
+
+Each stretch is mirrored, so a turn captured to the left is also one to the right: about 330,000 frames to search.
+Open it with a double-click to see the clips, the tags and the matching settings, and to **Drive** the mannequin with
+the keys and watch what it picks (see [Motion matching](../studio/motion-matching.md)).
 
 Each take has its own skeleton in `Motion Capture/Skeletons` (the performers differ in size), and the
 **Performer Posture** pose stands the mannequin as the performers stood, shoulders back, whichever skeleton a clip
 comes from.
 
-The game reads the database as the character starts: a few seconds when the game starts, once. A search then takes
-about a millisecond.
+The game reads the database as the character starts: about six seconds when the game starts, once. A search then
+takes about a millisecond.
 
 With the eye menu's **Animation cards** switched on for **Runtime**, the mannequin draws the path it wants and the path
 its frames take on the ground as the game runs (see
@@ -156,6 +174,7 @@ Its fields, in the Character's inspector:
 | **Shove Cooldown** | 0.9 | Seconds before it shoves again. |
 | **Shove Push** | 1.2 | Metres a second a shove sends a person off at, from a runner going 3 m/s: enough to stagger them. Much more and they fall. |
 | **Shove Slowdown** | 0.15 | The share of its speed the runner loses to a shove. |
+| **Shove Left Variants**, **Shove Right Variants**, **Shove Both Variants** | 4, 4, 3 | How many pushes the Shove layer has for each side (triggers `ShoveLeft1`...): one is picked at random each time. |
 | **Traverse Reach** | 1.4 | Metres ahead it looks for something to vault or climb. |
 | **Traverse Lead** | 0.5 | Seconds ahead, at the speed it is going, it looks further: running, Jump can come sooner. |
 | **Traverse Lowest** | 0.45 | The lowest wall worth vaulting; lower, it jumps. |
@@ -163,6 +182,7 @@ Its fields, in the Character's inspector:
 | **Climb Height** | 1.15 | The highest ledge it climbs onto. |
 | **Contact Offset** | 0.4 | Metres between its middle and the wall as the hands meet the top. |
 | **Climb On** | 0.6 | Metres onto a ledge it climbs before it stands up. |
+| **Traverse Max Slant** | 55 | Degrees off square to a wall it still goes over, the way it runs. More oblique, it jumps. |
 | **Traverse Buffer** | 0.6 | Seconds a Jump pressed a little early waits for the wall ahead to come within reach, instead of jumping. |
 
 ## Making it your own
