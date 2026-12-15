@@ -96,7 +96,8 @@ Every asset a prefab installs remembers which prefab and which version it came f
 card shows a download arrow. Dropping it updates the project:
 
 - an asset you have not edited is replaced by the new version's;
-- an asset you edited is **kept as you left it**. A notice names it, so you can compare it with the new version;
+- an asset you edited is **kept as you left it**. A notice names it, so you can compare it with the new version.
+  Clips you linked to a prefab's skeleton are no edit of it: the skeleton is updated and keeps them;
 - assets the new version adds are added; none is ever removed.
 
 The easiest edits to keep through updates are the ones that do not touch the prefab's own files. Make a **variant** of

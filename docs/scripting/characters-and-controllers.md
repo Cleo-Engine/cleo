@@ -126,7 +126,8 @@ onUpdate() {
 The inspector's **Character** section sets these fields, in groups; the table below gives each one's
 script name and default.
 
-- **Speed** — **Walk** and **Run** speeds, **Acceleration** (`0` snaps to full speed; see
+- **Speed** — **Walk** and **Run** speeds, a strafing character's **Sideways** and **Backward** shares of them,
+  **Acceleration** (`0` snaps to full speed; see
   [on slopes](#acceleration-on-slopes)), **Turn Friction**, **Air Control** and **Slope Limit**, the steepest
   ground the character stands on without sliding down it.
 - **Facing** — **Aim** turns the body toward where the controller is looking (a strafe character),
@@ -148,6 +149,8 @@ The **Turn in place** group is [below](#turn-in-place), and **Animator outputs**
 |---|---|---|---|
 | **Walk** | `walkSpeed` | `1.5` | Units per second at a walk. |
 | **Run** | `runSpeed` | `4` | Units per second while the controller sprints. |
+| **Sideways** | `sideSpeed` | `1` | With **Face** set to **Aim**: the speed going sideways, as a share (10% to 100%) of the speed going ahead. A person steps sideways slower than they walk forward. Between ahead, sideways and back the speed follows an ellipse through the three. Shown only for **Aim**. |
+| **Backward** | `backSpeed` | `1` | With **Face** set to **Aim**: the speed going backward, as a share of the speed going ahead. Shown only for **Aim**. |
 | **Acceleration** | `acceleration` | `0` | Units/s^2, measured **along the ground**. `0` snaps to full speed, which is what a keyboard character usually wants; above `0` makes the `isAccelerating` / `isDecelerating` animation built-ins meaningful. See [on slopes](#acceleration-on-slopes). |
 | **Turn Friction** | `turnFriction` | `0` | Per second: how fast a moving body's velocity turns toward a new direction, keeping its speed (8 is a common value). `0` leaves turning to Acceleration, which is slower and loses speed through the turn. A reversal is braked through, never turned. Needs an Acceleration. See [Turning](#turning). |
 | **Air Control** | `airControl` | `1` | Steering while airborne, as the share of the gap to the steered velocity closed per **second**: `1` steers freely, `0` keeps the launch velocity, `0.5` halves the gap in a second at any frame rate. |

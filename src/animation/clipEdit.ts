@@ -430,7 +430,16 @@ export function mirrorClip(clip: Animation, skin: Skin, axis?: MirrorAxis, topo?
             'own rest, which is correct, but a pose authored against one side will not match the other exactly.');
     }
 
-    return withChannels(clip, samplers, channels);
+    const out = withChannels(clip, samplers, channels);
+    // The left foot's planted spans are the right foot's in the mirror (footLockWindows.ts keys them by side).
+    return clip.footLocks ? { ...out, footLocks: mirrorFootLocks(clip.footLocks) } : out;
+}
+
+/** Foot-lock windows with left and right swapped, as the mirrored clip plants them. */
+function mirrorFootLocks(windows: NonNullable<Animation['footLocks']>): NonNullable<Animation['footLocks']> {
+    const out: NonNullable<Animation['footLocks']> = {};
+    for (const [key, spans] of Object.entries(windows)) out[mirrorBoneName(key) ?? key] = spans.map(([a, b]) => [a, b] as [number, number]);
+    return out;
 }
 
 // ---------------------------------------------------------------------------

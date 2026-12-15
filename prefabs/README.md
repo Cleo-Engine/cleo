@@ -33,7 +33,8 @@ names the kit as a requirement instead. Change a kit in its own folder, never in
 One kit asset is the exception: a prefab may add clips to a skeleton a kit installed (Third Person Fine Motion plays
 its own captures on Third Person's mannequin). Link them to the skeleton in the prefab's project as usual; the
 packer carries them and records the link (`rigLinks` in its manifest), and installing the prefab links them to the
-project's copy of that skeleton again. An update of the kit keeps clips other prefabs linked to its skeleton.
+project's copy of that skeleton again. Linking clips is no edit of the skeleton: an update of the kit replaces it
+and keeps the clips linked to it that are not the kit's own (other prefabs', and those linked in the project).
 
 ## Binary data
 

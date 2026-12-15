@@ -194,8 +194,9 @@ export type FootLockStep = 'plant' | 'hold' | 'release' | 'drop';
  *   drop     forget it, alpha 0 (faded out, or a planted foot strayed past twice the limit: a teleport).
  *
  * With a blend-in, a foot planted again while its last lock is still fading keeps that lock and rises again from
- * where it is: the foot is shown part-way to that point, so any other point would make it jump. Without one (the
- * default) it re-plants where it is shown, at full weight, as foot locking always has.
+ * where it is ('hold'); the Animator moves the kept spot to where the foot is shown at the weight it rises to, so
+ * nothing jumps and the foot is not dragged back to a spot the body has left. Without one (the default) it
+ * re-plants where it is shown, at full weight, as foot locking always has.
  */
 export function stepFootLock(
     lock: { alpha: number; planted?: boolean },

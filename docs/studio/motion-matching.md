@@ -95,11 +95,16 @@ In the Animator, select a state on the base layer and set **Plays** to **Motion*
 The path it matches comes from the Character the model is under: its locomotion run forward from now, so the path
 is the one the body will take. Anything else (a body moved by a script, an agent) has its measured motion carried
 on. A motion state plays its frames at the speed they were captured, so match the Character's walk and run speeds
-to the captures, or the feet slide (**Both** hides much of the difference).
+to the captures, or the feet slide (**Both** hides much of the difference). With
+[foot locking](animation.md#foot-placement) on the skeleton, a planted foot holds its spot as the frames change under
+it; give the clips [foot-lock windows](animation.md#foot-lock-windows) (**Detect** on each) and they say when each foot
+is planted, which holds feet far better than the animator can guess on its own.
 
 A character that faces where the camera looks (its Character's **Face** set to **Aim**) strafes: its path keeps its
-facing while it moves sideways or back, and the state picks the side and back steps the captures have. Standing, it
-turns toward the camera with the steps of a turn when its Character's **Turn by itself** is above 0 (see
+facing while it moves sideways or back, and the state picks the side and back steps the captures have. People step
+sideways and backpedal slower than they go forward, and so do the captures: set the Character's **Sideways** and
+**Backward** shares to match them, or those steps slide. Standing, it turns toward the camera with the steps of a
+turn when its Character's **Turn by itself** is above 0 (see
 [Characters and controllers](../scripting/characters-and-controllers.md)): a motion-matched character has no
 turn-in-place clips to do it.
 

@@ -1096,6 +1096,8 @@ function curveNodesOf(bones: Map<string, Bone>): number[] {
 const IDENTITY: mat4 = mat4.create();
 /** The most a 'blend' drive's mesh turns off its Character (radians). */
 const MOTION_ADJUST_TURN = Math.PI / 6;
+/** Times its reach (`adjustDistance`) the body may move in one frame before a `'blend'` drive takes it for a teleport. */
+const MOTION_ADJUST_TELEPORT = 3;
 
 /** A curve value as a local transform (translation x), from the pose arena. */
 function curveLocal(value: number): mat4 {
@@ -3171,6 +3173,15 @@ export class Animator {
             this._motionLastYaw = yaw;
             return;
         }
+        // Nothing walks that far in one frame: a teleport or a respawn. The mesh goes with the body, not after it.
+        const m = this._motionState;
+        const limit = Math.max(0, m?.adjustDistance ?? 0.3);
+        if (Math.hypot(pos[0] - this._motionLastPos[0], pos[2] - this._motionLastPos[2]) > MOTION_ADJUST_TELEPORT * limit) {
+            adj.fill(0);
+            vec3.copy(this._motionLastPos, pos);
+            this._motionLastYaw = yaw;
+            return;
+        }
         // The frames' step, in the model's frame (as `_driveMotion` reads it), into the world.
         const a = rootAt(player.table, player.range, before, [0, 0, 0]);
         const b = rootAt(player.table, player.range, after, [0, 0, 0]);
@@ -3184,10 +3195,8 @@ export class Animator {
         vec3.copy(this._motionLastPos, pos);
         this._motionLastYaw = yaw;
         // Drawn back to the Character, and never further than the limits.
-        const m = this._motionState;
         const k = Math.exp(-Math.LN2 * Math.max(0, dt) / Math.max(1e-3, m?.adjustHalfLife ?? 0.2));
         adj[0] *= k; adj[1] *= k; adj[2] *= k;
-        const limit = Math.max(0, m?.adjustDistance ?? 0.3);
         const d = Math.hypot(adj[0], adj[1]);
         if (d > limit) { adj[0] *= limit / d; adj[1] *= limit / d; }
         adj[2] = Math.max(-MOTION_ADJUST_TURN, Math.min(MOTION_ADJUST_TURN, adj[2]));
@@ -4734,7 +4743,10 @@ export class Animator {
         const f = this._isBlending
             ? (this._activeBlendTime > 0 ? Math.min(this._currentBlendTime / this._activeBlendTime, 1) : 1)
             : 1;
-        if (this._fieldEntries) addField(this._fieldEntries, this._fieldPhase, f);
+        // A motion-matching state: the frames it plays, from their clip (a mirrored clip carries its windows swapped).
+        const motion = this._motion;
+        if (motion) add(motion.clip, motion.time, f);
+        else if (this._fieldEntries) addField(this._fieldEntries, this._fieldPhase, f);
         else add(this._currentAnimation, this._currentTime, f);
         if (this._isBlending && f < 1) {
             if (this._frozenPrevious) total += 1 - f;
@@ -4807,14 +4819,14 @@ export class Animator {
         if (dt > 0) {
             let prevAlpha = lock.alpha;
             let lockable = false;
-            let slide = 0;
+            let slide = 0, rise = 0;
             // The clips' own word, where they have it: inside a foot-lock window the foot is planted, outside it
             // is not, whatever it looks like.
             const authored = this._footLockWindow(key);
             if (lock.hasPrev) {
                 const d = vec3.sub(IK_LOCK_D, point, lock.prevPoint);
                 // How fast the CLIP lifts or lowers the foot (model space, so a body climbing a ramp is not it).
-                const rise = Math.abs(vec3.dot(d, up)) / dt;
+                rise = Math.abs(vec3.dot(d, up)) / dt;
                 vec3.transformMat3(d, d, IK_LOCK_M3);
                 const body = vec3.sub(IK_LOCK_D2, origin, lock.prevOrigin);
                 vec3.add(d, d, body);
@@ -4841,7 +4853,11 @@ export class Animator {
                 // Nothing walks that far in one frame: a teleport or a respawn. Let go at once, not over lockRelease.
                 if (vec3.length(d) > tuning.lockDistance) { lock.alpha = 0; lock.planted = false; prevAlpha = 0; }
             }
-            if (authored !== null) lockable = allowed && authored >= 0.5;
+            // A window plants the foot once it is SHOWN still up and down: a switch's blend (a motion-matching search,
+            // a cross-fade) can still be bringing it down from the frame before, and a lock caught then would hold it
+            // in the air until the window ended. Not on its first frame, before there is a frame to measure that by.
+            // Held, the window alone decides.
+            if (authored !== null) lockable = allowed && authored >= 0.5 && (lock.planted || (lock.hasPrev && rise < tuning.lockSpeed));
             // Not caught sliding fast while the pose still blends in a clip without windows (see `lockCatchSpeed`):
             // it plants once it has slowed. A held foot stays held; a blend space catching up with a turn, all of
             // it windowed, still catches the foot it slides, which is the foot to hold.
@@ -4854,7 +4870,17 @@ export class Animator {
                 // turns with the animation (a strafe turns its feet out) while its spot stays held.
                 stray = vec3.length(off) / tuning.lockDistance;
             }
-            if (stepFootLock(lock, lockable, stray, dt, tuning) === 'plant') {
+            const wasPlanted = lock.planted;
+            const lockStep = stepFootLock(lock, lockable, stray, dt, tuning);
+            if (lockStep === 'hold' && !wasPlanted && prevAlpha > 0) {
+                // Planted again while the last lock is still fading out (with a blend-in, which keeps that lock): its
+                // spot moves to where the foot is SHOWN at the weight it rises to, between the animation and the old
+                // spot. Kept where it was, the rising weight would drag the foot back to a spot the body may have
+                // left half a stride behind, and the leg would snap after it.
+                const before = footLockWeight(prevAlpha, tuning.lockBlendCurve), now = footLockWeight(lock.alpha, tuning.lockBlendCurve);
+                if (now > 1e-6) vec3.lerp(lock.point, freeWorld, lock.point, Math.min(1, before / now));
+            }
+            if (lockStep === 'plant') {
                 // Planted where the foot is SHOWN: a re-plant while the last lock is still fading out starts
                 // from there, not from the animation, or the foot would pop.
                 const shown = footLockWeight(prevAlpha, tuning.lockBlendCurve) * tuning.footLock;

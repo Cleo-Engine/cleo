@@ -916,7 +916,9 @@ The Timeline shows one **Lock L** / **Lock R** row per foot, under the Events tr
   always did. A row with every span removed is different: that foot never locks in this clip.
 
 While a blend space plays, the samples that weigh most decide. While two states cross-fade, the two sides count by
-the blend. Each change is written to the clip's `.anim` at once and can be undone. Windows are in the clip's time as
+the blend. A [motion-matching](motion-matching.md) state reads the windows of the frames it plays (a mirrored clip's
+with left and right swapped). A window plants a foot once the foot is still: one a blend is still bringing down
+plants as it lands, not in the air. Each change is written to the clip's `.anim` at once and can be undone. Windows are in the clip's time as
 it plays, and they work on any character the clip is retargeted onto.
 
 ### Event actions
@@ -1052,7 +1054,8 @@ feet round with it and looks as if it is on ice. **Lock** is the strength, 0 to 
 | **Out** | Seconds a lifted foot takes to blend back to the animation. |
 | **Curve** | The shape of both: **Linear**, or **Smooth**, which starts and ends gently so neither shows as a kink in the foot's path. |
 
-A foot that plants again while it is still being let go keeps its spot and blends back in from where it is.
+A foot that plants again while it is still being let go blends back in from where it is shown, not from its old
+spot, which the body may have left behind.
 
 Locking follows foot placement: a state with no foot placement locks nothing, and a state's **lock** switch turns
 it off there (Idle, typically).

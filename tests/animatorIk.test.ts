@@ -972,6 +972,40 @@ describe('Animator — foot locking', () => {
         expect(vec3.distance(r.world(FOOT_R), free.world(FOOT_R)), 'let go').toBeLessThan(1e-3);
     });
 
+    it('plants a windowed foot only once it is shown still, not while it is still coming down', () => {
+        // The clip lowers the body half a metre over its first 0.3 s, both feet inside their windows throughout: the
+        // frames a switch's blend (a motion-matching search, a cross-fade) brings a foot down from the frame before.
+        const dropping: Animation = {
+            name: 'drop', footLocks: { 'foot.R': [[0, 2]], 'foot.L': [[0, 2]] },
+            samplers: [{ input: [0, 0.3, 2], output: [0, 2.5, 0, 0, 2, 0, 0, 2, 0], interpolation: 'LINEAR' }],
+            channels: [{ samplerIndex: 0, targetNodeIndex: HIPS, targetPath: 'translation' }],
+        };
+        const r = lockRig(LOCK, dropping);
+        const planted = () => [...(r.a as unknown as { _ikFootLocks: Map<number, { planted: boolean }> })._ikFootLocks.values()].some(l => l.planted);
+        for (let t = 0; t < 0.2; t += 1 / 60) { r.place(0); step(r.a); }
+        expect(planted(), 'coming down').toBe(false);
+        for (let t = 0; t < 0.4; t += 1 / 60) { r.place(0); step(r.a); }
+        expect(planted(), 'still').toBe(true);
+    });
+
+    it('planted again while fading out, holds the foot where it is shown rather than dragging it back', () => {
+        // Held for 0.5 s, let go for a tenth, planted again with the old lock still fading: the body has walked on
+        // meanwhile, so rising back to the old spot would pull the foot back half a stride.
+        const r = lockRig({ ...LOCK, lockBlendIn: 0.1, lockRelease: 0.5, lockDistance: 2 }, windowed('w', { 'foot.R': [[0, 0.5], [0.6, 2]], 'foot.L': [[0, 2]] }));
+        let x = 0, t = 0, last: vec3 | null = null, biggest = 0;
+        for (; t < 1; t += 1 / 60) {
+            x += 1 / 60;
+            r.place(0, x, 0); step(r.a);
+            const at = r.world(FOOT_R);
+            // The foot's own step, less the body's: what a pop is.
+            if (last && t > 0.55) biggest = Math.max(biggest, Math.abs(at[0] - last[0] - 1 / 60));
+            last = at;
+        }
+        // A letting-go foot catches up with the animation a little faster than the body walks; dragged back to its
+        // old spot it jumped 12 cm in a frame.
+        expect(biggest).toBeLessThan(0.04);
+    });
+
     it('never locks a foot whose clip lists no window for it', () => {
         const r = lockRig(LOCK, windowed('w', { 'foot.R': [] })), free = lockRig(RIG2, windowed('w', {}));
         for (let f = 0; f < 40; f++) {

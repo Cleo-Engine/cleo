@@ -169,6 +169,25 @@ describe('speed', () => {
         expect(Math.hypot(...instant.velocity)).toBeCloseTo(10, 5);
     });
 
+    it('slows a strafing character sideways and backward by its shares, on an ellipse between', () => {
+        const t = tuning({ walkSpeed: 2, sideSpeed: 0.5, backSpeed: 0.25, facingMode: 'aim' });
+        const speed = (x: number, z: number, over: Partial<ControlIntent> = {}, tt = t) =>
+            Math.hypot(...stepLocomotion(moving(x, z, over), sense(), tt, createLocomotionState()).velocity);
+        expect(speed(0, 1)).toBeCloseTo(2, 5);
+        expect(speed(1, 0)).toBeCloseTo(1, 5);    // left
+        expect(speed(-1, 0)).toBeCloseTo(1, 5);   // right
+        expect(speed(0, -1)).toBeCloseTo(0.5, 5); // back
+        const d = Math.SQRT1_2;
+        expect(speed(d, d)).toBeCloseTo(2 / Math.hypot(d, d / 0.5), 5);
+        // The shares are of the AIM's frame: aiming along +X, going +X is ahead and +Z is to the side.
+        expect(speed(1, 0, { aimYaw: 90 })).toBeCloseTo(2, 5);
+        expect(speed(0, 1, { aimYaw: 90 })).toBeCloseTo(1, 5);
+        // A character that faces its travel goes every way at full speed.
+        expect(speed(0, -1, {}, tuning({ walkSpeed: 2, sideSpeed: 0.5, backSpeed: 0.25, facingMode: 'velocity' }))).toBeCloseTo(2, 5);
+        // Clamped to a share: never 0, never above 1.
+        expect(tuning({ sideSpeed: 0, backSpeed: 4 })).toMatchObject({ sideSpeed: 0.1, backSpeed: 1 });
+    });
+
     it('decelerates to a stop under acceleration instead of cutting out', () => {
         const t = tuning({ walkSpeed: 4, acceleration: 20 });
         const out = stepLocomotion(createIntent(), sense({ velocity: [0, 0, 4] }), t, createLocomotionState());

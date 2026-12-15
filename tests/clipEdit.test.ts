@@ -134,6 +134,12 @@ describe('mirrorClip', () => {
         expect(t[2]).toBeCloseTo(0.1, 5);  // untouched
     });
 
+    it('moves the left foot\'s foot-lock windows onto the right foot', () => {
+        const skin = skinOf(SYMMETRIC);
+        const clip = { ...clipOf('step', [{ node: NODE.hips, path: 'translation', output: [0, 1, 0] }]), footLocks: { 'foot.L': [[0, 0.4]] as [number, number][], 'foot.R': [[0.5, 0.9]] as [number, number][] } };
+        expect(mirrorClip(clip, skin, 'x').footLocks).toEqual({ 'foot.R': [[0, 0.4]], 'foot.L': [[0.5, 0.9]] });
+    });
+
     it('is its own inverse', () => {
         const skin = skinOf(SYMMETRIC);
         const clip = clipOf('wave', [

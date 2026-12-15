@@ -5,7 +5,7 @@ import { Node } from "./node";
 import { CHARACTER_PRESETS, type CharacterPreset } from "./characterPresets";
 import { applyPreset } from "../../presets";
 import {
-    createLocomotionState, locomotionTuning, stepLocomotion, FACING_MODES, MOVE_DIR_SOURCES,
+    createLocomotionState, locomotionTuning, stepLocomotion, FACING_MODES, MOVE_DIR_SOURCES, MIN_DIRECTION_SPEED,
 } from "../../control/locomotion";
 import type {
     FacingMode, LocomotionSense, LocomotionState, LocomotionTuning, MoveDirSource,
@@ -159,6 +159,12 @@ export class CharacterNode extends Node {
      * turns by this.
      */
     public turnInPlaceSpeed: number = 0;
+    /**
+     * With `facingMode` 'aim': sideways and backward speed as shares (0.1..1) of the speed ahead. A strafing person
+     * steps sideways and backpedals slower than they go forward. 1 (the default) goes every way at the same speed.
+     */
+    public sideSpeed: number = 1;
+    public backSpeed: number = 1;
     /** Seconds of smoothing on {@link moveDir}, so a blend probe glides between strafes. */
     public directionSmoothing: number = 0.12;
     /** Units/s² the planar speed ramps at. 0 snaps, which is what a keyboard controller usually wants. */
@@ -281,6 +287,8 @@ export class CharacterNode extends Node {
             turnSettleSeconds: this.turnSettleSeconds,
             turnSettleFarSeconds: this.turnSettleFarSeconds,
             turnInPlaceSpeed: this.turnInPlaceSpeed,
+            sideSpeed: this.sideSpeed,
+            backSpeed: this.backSpeed,
             directionSmoothing: this.directionSmoothing,
             acceleration: this.acceleration,
             turnFriction: this.turnFriction,
@@ -675,7 +683,9 @@ export class CharacterNode extends Node {
             turnReleaseAngle: this.turnReleaseAngle,
             turnSettleSeconds: this.turnSettleSeconds,
             turnSettleFarSeconds: this.turnSettleFarSeconds,
-            turnInPlaceSpeed: this.turnInPlaceSpeed,
+            // Written only when set, so every scene saved before them reads back the same.
+            ...(this.turnInPlaceSpeed > 0 ? { turnInPlaceSpeed: this.turnInPlaceSpeed } : {}),
+            ...(this.sideSpeed < 1 || this.backSpeed < 1 ? { sideSpeed: this.sideSpeed, backSpeed: this.backSpeed } : {}),
             directionSmoothing: this.directionSmoothing,
             acceleration: this.acceleration,
             turnFriction: this.turnFriction,
@@ -704,6 +714,8 @@ export class CharacterNode extends Node {
         node.turnSettleSeconds = finiteOr(json.turnSettleSeconds, node.turnSettleSeconds);
         node.turnSettleFarSeconds = finiteOr(json.turnSettleFarSeconds, node.turnSettleFarSeconds);
         node.turnInPlaceSpeed = Math.max(0, finiteOr(json.turnInPlaceSpeed, node.turnInPlaceSpeed));
+        node.sideSpeed = Math.min(1, Math.max(MIN_DIRECTION_SPEED, finiteOr(json.sideSpeed, node.sideSpeed)));
+        node.backSpeed = Math.min(1, Math.max(MIN_DIRECTION_SPEED, finiteOr(json.backSpeed, node.backSpeed)));
         node.directionSmoothing = finiteOr(json.directionSmoothing, node.directionSmoothing);
         node.acceleration = finiteOr(json.acceleration, node.acceleration);
         node.turnFriction = finiteOr(json.turnFriction, node.turnFriction);

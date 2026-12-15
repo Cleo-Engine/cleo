@@ -20,6 +20,7 @@ import { declareProperties, nodeIdAccess, type PropertyDeclaration } from './dec
 
 const whole = (v: number) => v.toFixed(0);
 const tenths = (v: number) => v.toFixed(1);
+const share = (v: number) => `${Math.round(v * 100)}%`;
 /** 'velocity': Velocity. */
 const capitalised = (values: readonly string[]) => values.map(v => v[0].toUpperCase() + v.slice(1));
 
@@ -27,6 +28,8 @@ declareProperties(CharacterNode, 'Character', [
     { title: 'Speed', props: [
         { key: 'walkSpeed', label: 'Walk', type: Number, min: 0, max: 20, step: 0.1 },
         { key: 'runSpeed', label: 'Run', type: Number, min: 0, max: 30, step: 0.1 },
+        { key: 'sideSpeed', label: 'Sideways', type: Number, min: 0.1, max: 1, step: 0.01, readout: share, when: n => n.facingMode === 'aim' },
+        { key: 'backSpeed', label: 'Backward', type: Number, min: 0.1, max: 1, step: 0.01, readout: share, when: n => n.facingMode === 'aim' },
         { key: 'acceleration', type: Number, min: 0, max: 100, step: 0.5, readout: tenths },
         { key: 'turnFriction', label: 'Turn Friction', type: Number, min: 0, max: 30, step: 0.5, readout: tenths },
         { key: 'airControl', label: 'Air Control', type: Number, min: 0, max: 1, step: 0.01 },

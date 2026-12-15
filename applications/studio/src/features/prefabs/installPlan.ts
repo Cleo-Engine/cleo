@@ -215,6 +215,12 @@ export function renameTemplateDefaults(source: string, names: ReadonlyMap<string
 
 type Op = 'add' | 'update' | 'same' | 'kept' | 'reuse'
 
+/** A skeleton as its kit installed it: only the clips the kit itself put on it (`prefabId`'s), the rest unlinked. */
+function withKitClipsOnly(rig: AnyRecord, prefabId: string, records: ReadonlyMap<string, AnyRecord>): AnyRecord {
+  const ids = (rig.animationIds ?? []) as string[]
+  return { ...rig, animationIds: ids.filter(a => records.get(assetKeyOf('animation', a))?.prefab?.id === prefabId) }
+}
+
 /**
  * The plan for installing `packs` (kits first: each pack's requirements must come before it in the list or be in the
  * project already). Throws when a pack's manifest is broken or a requirement is missing.
@@ -272,10 +278,14 @@ export function planPrefabInstall(packs: readonly PackToInstall[], target: Insta
       const where = stamps.get(stampKeyOf(m.id, kind, c.key))
       if (where) {
         const ex = records.get(assetKeyOf(where.kind, where.id))!
-        // An edit that is what the new version has (the fix made in the project first) is no edit to keep.
+        // An edit that is what the new version has (the fix made in the project first) is no edit to keep. Nor are
+        // clips linked to a kit's skeleton, by the user, by another prefab or in the project a prefab is made in:
+        // without them it is as installed, so the update replaces it and keeps them (below).
         const now = contentHash(kind, ex)
+        const untouched = now === ex.prefab!.installed
+          || (kind === 'rig' && contentHash(kind, withKitClipsOnly(ex, m.id, records)) === ex.prefab!.installed)
         const op: Op = newer || ex.prefab!.hash === c.hash ? 'same'
-          : now !== ex.prefab!.installed && now !== c.hash ? 'kept' : 'update'
+          : !untouched && now !== c.hash ? 'kept' : 'update'
         ops.set(`${kind}:${c.key}`, { op, id: where.id })
         if (op === 'kept') out.kept.push({ kind, id: where.id, name: ex.name ?? where.id, prefab: m.name })
         continue
@@ -397,13 +407,13 @@ export function planPrefabInstall(packs: readonly PackToInstall[], target: Insta
       rec.id = id
       remapRecord(kind, rec, r)
       const existing = op === 'update' ? records.get(assetKeyOf(kind, id)) : undefined
-      // A skeleton keeps the clips other prefabs linked to it (their rigLinks): an update of the kit is no reason to
-      // take them away.
+      // A skeleton keeps the clips linked to it that are not the kit's own (other prefabs' rigLinks, the user's): an
+      // update of the kit is no reason to take them away. The kit's own are its new list.
       if (kind === 'rig' && existing) {
         const ids: string[] = [...(rec.animationIds ?? [])]
         for (const a of (existing.animationIds ?? []) as string[]) {
-          const by = records.get(assetKeyOf('animation', a))?.prefab?.id
-          if (by && by !== m.id && !ids.includes(a)) ids.push(a)
+          const clip = records.get(assetKeyOf('animation', a))
+          if (clip && clip.prefab?.id !== m.id && !ids.includes(a)) ids.push(a)
         }
         rec.animationIds = ids
       }

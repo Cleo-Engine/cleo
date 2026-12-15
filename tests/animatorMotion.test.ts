@@ -38,7 +38,8 @@ function takeBvh(seconds: number, speed: number, swing = 30, fps = 60): string {
 const walk = parseBvh(takeBvh(6, 150), 'Walk');
 const idle = parseBvh(takeBvh(6, 0, 3), 'Idle');
 const SKIN = walk.skin;
-const CLIPS: Animation[] = [walk.animations[0], idle.animations[0], { name: 'Wave', samplers: [{ input: [0, 1], output: [0, 0, 0, 1, 0, 0, 0, 1], interpolation: 'LINEAR' }], channels: [{ samplerIndex: 0, targetNodeIndex: 1, targetPath: 'rotation' }] }];
+const planted: Animation = { ...walk.animations[0], name: 'Walk Planted', footLocks: { 'foot.L': [[0, 6]] } };
+const CLIPS: Animation[] = [walk.animations[0], idle.animations[0], planted, { name: 'Wave', samplers: [{ input: [0, 1], output: [0, 0, 0, 1, 0, 0, 0, 1], interpolation: 'LINEAR' }], channels: [{ samplerIndex: 0, targetNodeIndex: 1, targetPath: 'rotation' }] }];
 const HIPS = 0;
 
 const DB: MotionDatabase = { entries: [{ clip: 'Walk', tags: ['walk'] }, { clip: 'Idle', tags: ['idle'] }] };
@@ -179,6 +180,13 @@ describe('Animator — motion matching', () => {
         const kept = rig(motionMachine({ database: DB, drive: 'blend', adjustDistance: 30, adjustHalfLife: 100 }), 150);
         run(kept.animator, 0.5, () => { kept.node.worldPosition[2] += 150 / 60; });
         expect(Math.abs(hipsWorld(kept.animator)[2])).toBeLessThan(6);
+        // A teleport takes the mesh with it at once: no reach left behind to slide back over.
+        const moved = rig(motionMachine({ database: DB, drive: 'blend', adjustDistance: 30, adjustHalfLife: 100 }), 150);
+        run(moved.animator, 0.5);
+        expect(hipsWorld(moved.animator)[2]).toBeGreaterThan(20);
+        moved.node.worldPosition[0] += 500;
+        run(moved.animator, 1 / 60);
+        expect(Math.hypot(hipsWorld(moved.animator)[0], hipsWorld(moved.animator)[2])).toBeLessThan(6);
     });
 
     it('tells a debugger where the character wants to go and where its frames would take it', () => {
@@ -191,6 +199,17 @@ describe('Animator — motion matching', () => {
         expect(end[1]).toBeGreaterThan(100);
         expect(tr.animation.directions.slice(-2)).toEqual([expect.closeTo(0, 3), expect.closeTo(1, 3)]);
         expect(rig(motionMachine({ database: { entries: [{ clip: 'Missing' }] } }), 150).animator.motionTrajectories()).toBeNull();
+    });
+
+    it('plants feet by the foot-lock windows of the frames it plays', () => {
+        const { animator } = rig(motionMachine({ database: { entries: [{ clip: 'Walk Planted' }] } }), 150);
+        run(animator, 0.3);
+        expect(animator.motionDebug?.clip).toBe('Walk Planted');
+        const nodeOf = (name: string) => [...SKIN.nodeNames!].find(([, n]) => n === name)![0];
+        const shares = (n: number) => (animator as unknown as { _footLockShares(n: number): { total: number; withData: number; inside: number } })._footLockShares(n);
+        expect(shares(nodeOf('LeftAnkle'))).toEqual({ total: 1, withData: 1, inside: 1 });
+        // The right foot has no windows in this clip: the animator decides for it, as for any clip without.
+        expect(shares(nodeOf('RightAnkle')).withData).toBe(0);
     });
 
     it('says so, and holds the bind pose, when the database has nothing to play', () => {

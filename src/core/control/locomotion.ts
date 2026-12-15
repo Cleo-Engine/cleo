@@ -88,6 +88,13 @@ export interface LocomotionTuning {
      * predicts, so the turn must be in the prediction.
      */
     turnInPlaceSpeed: number;
+    /**
+     * With `facingMode` 'aim': the speed going sideways and going backward, as shares (0.1..1) of the speed ahead
+     * of the aim. A person strafes and backpedals slower than they go forward; between the directions the speed
+     * follows an ellipse through the three. 1, the default, is the same speed every way.
+     */
+    sideSpeed: number;
+    backSpeed: number;
     /** Time constant, seconds, smoothing `moveDir` so a blend probe glides between strafes. */
     directionSmoothing: number;
     /**
@@ -136,6 +143,8 @@ export const LOCOMOTION_DEFAULTS: LocomotionTuning = {
     turnSettleSeconds: 0.12,
     turnSettleFarSeconds: 0,
     turnInPlaceSpeed: 0,
+    sideSpeed: 1,
+    backSpeed: 1,
     directionSmoothing: 0.12,
     acceleration: 0,
     turnFriction: 0,
@@ -145,6 +154,27 @@ export const LOCOMOTION_DEFAULTS: LocomotionTuning = {
     jumpLockoutSeconds: 0.15,
     facingMode: 'aim',
 };
+
+/** The least share `sideSpeed` and `backSpeed` take: at 0 the ellipse they draw would divide by zero. */
+export const MIN_DIRECTION_SPEED = 0.1;
+
+/**
+ * The share of the speed a strafing character (`facingMode` 'aim') goes at in world direction `dirX`, `dirZ` (unit),
+ * aiming at `aimYaw` degrees: 1 straight ahead of the aim, `sideSpeed` square to it, `backSpeed` straight behind, and
+ * on the ellipse through them between. 1 for any other facing.
+ */
+export function directionSpeed(tuning: Pick<LocomotionTuning, 'facingMode' | 'sideSpeed' | 'backSpeed'>, dirX: number, dirZ: number, aimYaw: number): number {
+    if (tuning.facingMode !== 'aim' || (tuning.sideSpeed >= 1 && tuning.backSpeed >= 1)) return 1;
+    const a = aimYaw * Math.PI / 180;
+    const sinA = Math.sin(a), cosA = Math.cos(a);
+    // The direction in the aim's own frame: ahead, and across (the module header's handedness: right is -X at yaw 0).
+    const ahead = dirX * sinA + dirZ * cosA;
+    const across = -dirX * cosA + dirZ * sinA;
+    const along = ahead >= 0 ? 1 : Math.max(MIN_DIRECTION_SPEED, tuning.backSpeed);
+    const side = Math.max(MIN_DIRECTION_SPEED, tuning.sideSpeed);
+    const r = Math.hypot(ahead / along, across / side);
+    return r > 1e-9 ? Math.min(1, 1 / r) : 1;
+}
 
 /** Every field defaulted and clamped, so a partial, stale or junk record passes. Mirrors `motionConfig`. */
 export function locomotionTuning(over?: Partial<LocomotionTuning> | null): LocomotionTuning {
@@ -162,6 +192,8 @@ export function locomotionTuning(over?: Partial<LocomotionTuning> | null): Locom
         turnSettleSeconds: clamp(finiteOr(o.turnSettleSeconds, d.turnSettleSeconds), 0, 5),
         turnSettleFarSeconds: clamp(finiteOr(o.turnSettleFarSeconds, d.turnSettleFarSeconds), 0, 5),
         turnInPlaceSpeed: Math.max(0, finiteOr(o.turnInPlaceSpeed, d.turnInPlaceSpeed)),
+        sideSpeed: clamp(finiteOr(o.sideSpeed, d.sideSpeed), MIN_DIRECTION_SPEED, 1),
+        backSpeed: clamp(finiteOr(o.backSpeed, d.backSpeed), MIN_DIRECTION_SPEED, 1),
         directionSmoothing: Math.max(0, finiteOr(o.directionSmoothing, d.directionSmoothing)),
         acceleration: Math.max(0, finiteOr(o.acceleration, d.acceleration)),
         turnFriction: Math.max(0, finiteOr(o.turnFriction, d.turnFriction)),
@@ -287,7 +319,7 @@ export function stepLocomotion(
 
     const speedScale = clamp(finiteOr(intent.speedScale, 1), 0, 1);
     const baseSpeed = intent.sprint ? tuning.runSpeed : tuning.walkSpeed;
-    const speed = moving ? baseSpeed * magnitude * speedScale : 0;
+    const speed = moving ? baseSpeed * magnitude * speedScale * directionSpeed(tuning, dirX, dirZ, intent.aimYaw) : 0;
 
     let targetX = dirX * speed;
     let targetZ = dirZ * speed;
