@@ -43,6 +43,7 @@ export const KEYS = {
   spriteAnimAssets: 'cleo_spriteanim',
   faces: 'cleo_faces',
   spriteEffects: 'cleo_sprite_effects',
+  motionDatabases: 'cleo_motion_databases',
   /**
    * The two halves of the image/texture split. Metadata only — image BYTES stay in the `textures`
    * IndexedDB object store, keyed by image id (see textureStore.ts), never in these arrays.
@@ -68,12 +69,12 @@ export const KEYS = {
 } as const;
 
 /** The asset libraries, as `usePersistedLibrary` and the bundle importer address them. */
-export type LibName = 'materials' | 'terrainMaterials' | 'templates' | 'models' | 'scripts' | 'animationFields' | 'animations' | 'rigs' | 'tilesets' | 'aiBrains' | 'animControllers' | 'boneMasks' | 'poseAssets' | 'images' | 'textures' | 'audioSources' | 'soundSamples' | 'particleSystems' | 'sequences' | 'surfaces' | 'musicAssets' | 'dialogueAssets' | 'spriteAnimAssets' | 'landscapeGeometries' | 'faces' | 'spriteEffects';
+export type LibName = 'materials' | 'terrainMaterials' | 'templates' | 'models' | 'scripts' | 'animationFields' | 'animations' | 'rigs' | 'tilesets' | 'aiBrains' | 'animControllers' | 'boneMasks' | 'poseAssets' | 'images' | 'textures' | 'audioSources' | 'soundSamples' | 'particleSystems' | 'sequences' | 'surfaces' | 'musicAssets' | 'dialogueAssets' | 'spriteAnimAssets' | 'landscapeGeometries' | 'faces' | 'spriteEffects' | 'motionDatabases';
 
 export const LIB_NAMES: readonly LibName[] = [
   'materials', 'terrainMaterials', 'templates', 'models', 'scripts', 'animationFields', 'animations', 'rigs', 'tilesets',
   'aiBrains', 'animControllers', 'boneMasks', 'poseAssets', 'images', 'textures', 'audioSources', 'soundSamples',
-  'particleSystems', 'sequences', 'surfaces', 'musicAssets', 'dialogueAssets', 'spriteAnimAssets', 'landscapeGeometries', 'faces', 'spriteEffects',
+  'particleSystems', 'sequences', 'surfaces', 'musicAssets', 'dialogueAssets', 'spriteAnimAssets', 'landscapeGeometries', 'faces', 'spriteEffects', 'motionDatabases',
 ];
 
 /**

@@ -74,6 +74,8 @@ export function useSaving(deps: {
   const registerParticleSystemApply = (reg: { tabId: string; apply: () => void } | null) => { particleSystemApplyRef.current = reg; };
   const spriteEffectApplyRef = useRef<{ tabId: string; apply: () => void } | null>(null);
   const registerSpriteEffectApply = (reg: { tabId: string; apply: () => void } | null) => { spriteEffectApplyRef.current = reg; };
+  const motionDatabaseApplyRef = useRef<{ tabId: string; apply: () => void } | null>(null);
+  const registerMotionDatabaseApply = (reg: { tabId: string; apply: () => void } | null) => { motionDatabaseApplyRef.current = reg; };
 
   // ...and the Sequencer. Its provider keeps EVERY open sequence tab's working copy (a tab switch must not
   // drop keys), so it registers one saver for all of them and no tab has to be made live first.
@@ -159,6 +161,12 @@ export function useSaving(deps: {
         session.apply();
         break;
       }
+      case 'motionDatabase': {
+        const session = motionDatabaseApplyRef.current;
+        if (!session || session.tabId !== tabId) return false;
+        session.apply();
+        break;
+      }
       case 'rig': {
         const session = rigApplyRef.current;
         if (!session || session.tabId !== tabId) return false;
@@ -208,6 +216,7 @@ export function useSaving(deps: {
       case 'spriteAnim': return spriteAnimApplyRef;
       case 'particleSystem': return particleSystemApplyRef;
       case 'spriteEffect': return spriteEffectApplyRef;
+      case 'motionDatabase': return motionDatabaseApplyRef;
       default: return null;
     }
   };
@@ -328,6 +337,8 @@ export function useSaving(deps: {
       particleSystem: 0,
       // Leaf too: a sprite effect names textures, and re-embeds into the scene before it is written.
       spriteEffect: 0,
+      // Leaf too: a motion database names clips on a rig, and re-embeds into the machines playing it before the scene is written.
+      motionDatabase: 0,
       // Leaf too: a sequence names nodes and templates, and re-embeds into the scene before it is written.
       sequence: 0,
       model: 1, template: 2, scene: 3,
@@ -344,7 +355,7 @@ export function useSaving(deps: {
 
   return {
     registerAnimationApply, registerTilesetApply, registerTextureApply, registerSoundApply,
-    registerAiBrainApply, registerSurfaceApply, registerFaceApply, registerMusicApply, registerDialogueApply, registerSpriteAnimApply, registerParticleSystemApply, registerSpriteEffectApply, registerRigApply, registerSequenceApply, saveTabById, runSave,
+    registerAiBrainApply, registerSurfaceApply, registerFaceApply, registerMusicApply, registerDialogueApply, registerSpriteAnimApply, registerParticleSystemApply, registerSpriteEffectApply, registerMotionDatabaseApply, registerRigApply, registerSequenceApply, saveTabById, runSave,
     saveActiveTab, saveAll, saveProjectToStorage,
   };
 }

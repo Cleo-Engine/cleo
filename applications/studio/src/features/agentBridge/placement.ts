@@ -34,6 +34,7 @@ export const DEFAULT_FOLDERS: Record<string, string> = {
   terrainMaterial: '/Landscape',
   animController: '/Animation',
   animationField: '/Animation',
+  motionDatabase: '/Animation',
   animation: '/Animation',
   face: '/Animation/Faces',
 }

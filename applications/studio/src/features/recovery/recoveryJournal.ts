@@ -28,7 +28,7 @@ export const RECOVERY_WEIGHT: Record<TabKind, RecoveryWeight> = {
   scene: 'heavy', template: 'heavy', model: 'heavy', material: 'heavy', terrainMaterial: 'heavy',
   script: 'light', tileset: 'light', texture: 'light', soundSample: 'light', aiBrain: 'light', rig: 'light',
   particleSystem: 'light', sequence: 'light', surface: 'light', music: 'light', dialogue: 'light',
-  spriteAnim: 'light', face: 'light', spriteEffect: 'light', stateMachine: 'light', animationField: 'light',
+  spriteAnim: 'light', face: 'light', spriteEffect: 'light', stateMachine: 'light', animationField: 'light', motionDatabase: 'light',
   animation: 'light',
 };
 

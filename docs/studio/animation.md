@@ -1,7 +1,7 @@
 # Animation
 
 Everything about how a character moves lives in one place: its **Character Animation workspace**,
-one tab per skeleton. It has five parts, switched from the bar under the tab strip:
+one tab per skeleton. It has six parts, switched from the bar under the tab strip:
 
 | Part | For |
 |---|---|
@@ -9,13 +9,14 @@ one tab per skeleton. It has five parts, switched from the bar under the tab str
 | **Clips** | The [clip player](#the-clip-player): every clip on the skeleton, played on the character, with their [events](#events-on-the-clip) and root motion. |
 | **Animator** | The graph that decides which clip plays (states, transitions, parameters, layers and action slots), beside the character it runs on. |
 | **Blend Spaces** | Clips mixed by speed, direction or any other parameter — see [Blend spaces](#blend-spaces). |
+| **Motion Matching** | Long captures played by whichever frame fits where the character is going: the skeleton's motion databases, each driven on the character. See [Motion matching](motion-matching.md). |
 | **Skeleton** | The bones: humanoid mapping, [sockets](#sockets), [bone masks](#bone-masks), [poses](#poses), [foot placement](#foot-placement), ragdoll and retargeting ([the bone mapper](models-and-materials.md#the-bone-mapper)). |
 
 Every part is laid out the same way: **what is in it** on the left (the clips, the parameters, the
 bones), **the work surface beside the character** in the middle (the graph, the plot, the timeline),
 and **Properties** — whatever is selected — on the right. The character plays in every part.
 
-Opening any of these — double-clicking a `.rig`, `.anim`, `.animator` or `.blendspace`, the ✎ on a
+Opening any of these — double-clicking a `.rig`, `.anim`, `.animator`, `.blendspace` or `.motiondb`, the ✎ on a
 character's Skeleton card or **Animator** row (its inspector's Skeleton section) — opens that skeleton's
 workspace on the right part. A `.rig` opens on the Overview. The workspace is **one document**: its tab
 shows ● while anything in it is unsaved, and **Save** (the button on the bar, or Ctrl+S) saves every
@@ -489,7 +490,7 @@ Every field:
 |---|---|
 | **Name** | |
 | **Enter on trigger** | Triggers that start this state directly, by name, from whatever state its layer is in — a script's `setTrigger('Roll')` plays the state listing Roll. Each with its own **blend** in, and **restart**: on, firing it while the state plays starts it over (a second hit replays the flinch); off, the trigger waits. A name that is not a parameter yet becomes a trigger. |
-| **Plays** | **Clip**; **Blend Space** — a [blend space](#blend-spaces) with per-axis parameter bindings; or **Pose** — a static pose from a [pose asset](#poses). On the base layer also **Ragdoll** (the falling-figure icon) and **Get up** (the rising figure): the body's own states, see [Ragdoll and Get Up states](#ragdoll-and-get-up-states). |
+| **Plays** | **Clip**; **Blend Space** — a [blend space](#blend-spaces) with per-axis parameter bindings; or **Pose** — a static pose from a [pose asset](#poses). On the base layer also **Motion** — a [motion database](motion-matching.md#the-state), played by whichever frame fits the path the character asks for; **Ragdoll** (the falling-figure icon) and **Get up** (the rising figure): the body's own states, see [Ragdoll and Get Up states](#ragdoll-and-get-up-states). |
 | **Starts** | A Ragdoll state: what entering it does to a character on its feet — **Fall** (it falls the way it was moving), **Trip** (its feet are taken from under it) or **Limp** (it drops out cold). Entered when a hit has already knocked it down, it adds nothing. |
 | **Without a body** | A Ragdoll state: the clip under the body, and what shows where no body can be made. None holds the pose it was entered with. |
 | **On back**, **On front** | A Get Up state: the clip it rises on lying on its back, and on its front. Empty uses the rig's own get-up clips (its [Reactions tab](reactions.md#get-up)). |

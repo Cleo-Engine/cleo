@@ -1,0 +1,89 @@
+import type { MotionDatabase, MotionDatabaseEntry, MotionFeatureBone, MotionTrajectory } from 'cleo'
+import { cryptoRandomId } from './ids'
+
+// A Motion Database asset (`.motiondb`): the clips (and stretches of them) a motion-matching state may play, what
+// it compares to choose a frame, and how fast it re-chooses. Like a blend space it belongs to a RIG, whose skeleton
+// and clip names it is written against, and like one it is embedded: an AnimationState stores `motion.databaseId`
+// AND a copy in `motion.database`, written on Apply and refreshed when the asset is saved, so a state carries what it
+// plays through scene saves, templates and the published game. What is derived from the clips (the feature table)
+// is baked where it plays and never stored.
+
+export type { MotionDatabase, MotionDatabaseEntry, MotionFeatureBone, MotionTrajectory }
+
+export type MotionDatabaseAsset = {
+  id: string
+  name: string
+  /** The RIG whose skeleton and clips the database is written against. */
+  rigId: string
+  database: MotionDatabase
+}
+
+export function buildMotionDatabaseAsset(name: string, rigId: string, id?: string): MotionDatabaseAsset {
+  return { id: id ?? cryptoRandomId(), name, rigId, database: { entries: [] } }
+}
+
+/** A stored record read back, or null when it is not one. Every optional field is kept only when it is sound. */
+export function parseMotionDatabaseAsset(raw: unknown): MotionDatabaseAsset | null {
+  if (!raw || typeof raw !== 'object') return null
+  const r = raw as Record<string, any>
+  if (typeof r.id !== 'string' || typeof r.name !== 'string') return null
+  const db = r.database && typeof r.database === 'object' ? r.database : {}
+  const entries: MotionDatabaseEntry[] = Array.isArray(db.entries)
+    ? db.entries.filter((e: any) => e && typeof e.clip === 'string').map((e: any) => ({
+      clip: e.clip,
+      ...(Array.isArray(e.ranges) ? { ranges: e.ranges.filter(isSpan) } : {}),
+      ...(Array.isArray(e.exclude) ? { exclude: e.exclude.filter(isSpan) } : {}),
+      ...(Array.isArray(e.tags) ? { tags: e.tags.filter((t: unknown) => typeof t === 'string' && t) } : {}),
+      ...(e.mirror ? { mirror: true } : {}),
+    }))
+    : []
+  return { id: r.id, name: r.name, rigId: typeof r.rigId === 'string' ? r.rigId : '', database: { ...db, entries } }
+}
+
+const isSpan = (s: unknown): s is [number, number] =>
+  Array.isArray(s) && s.length === 2 && s.every(v => typeof v === 'number' && Number.isFinite(v))
+
+/** The engine-facing copy a state embeds: the database, detached from the asset. */
+export function toRuntimeMotionDatabase(asset: MotionDatabaseAsset): MotionDatabase {
+  return JSON.parse(JSON.stringify(asset.database))
+}
+
+/** Every tag a database's entries use, in first-seen order. */
+export function databaseTags(db: Pick<MotionDatabase, 'entries'>): string[] {
+  const out: string[] = []
+  for (const e of db.entries ?? []) for (const t of e.tags ?? []) if (!out.includes(t)) out.push(t)
+  return out
+}
+
+type MachineLike = { states: any[]; layers?: { states: any[] }[] }
+
+/**
+ * Re-embed every motion state's database from the library, returning a NEW machine (or the same one when nothing
+ * changed). Only the base layer plays motion states. A state whose database asset is gone has its copy CLEARED: it
+ * then plays nothing and holds the bind pose, as a blend-space state does whose field is gone.
+ */
+export function reembedMotionDatabases<T extends MachineLike>(sm: T, dbs: MotionDatabaseAsset[]): T {
+  if (!sm?.states) return sm
+  let changed = false
+  const states = sm.states.map(s => {
+    const id = s.motion?.databaseId
+    if (!id) return s
+    const asset = dbs.find(d => d.id === id)
+    const next = asset ? toRuntimeMotionDatabase(asset) : undefined
+    if (JSON.stringify(next ?? null) === JSON.stringify(s.motion.database ?? null)) return s
+    changed = true
+    const { database: _old, ...rest } = s.motion
+    return { ...s, motion: next ? { ...rest, database: next } : rest }
+  })
+  return changed ? { ...sm, states } : sm
+}
+
+/** True when any state of a machine plays the given database. Decides who needs re-embedding. */
+export function machineUsesMotionDatabase(sm: { states?: any[] } | null | undefined, id: string): boolean {
+  return !!sm?.states?.some(s => s.motion?.databaseId === id)
+}
+
+/** True when any state of a machine is a motion state linking a database asset. */
+export function machineHasMotionLinks(sm: { states?: any[] } | null | undefined): boolean {
+  return !!sm?.states?.some(s => typeof s.motion?.databaseId === 'string')
+}

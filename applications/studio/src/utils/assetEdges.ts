@@ -107,6 +107,8 @@ export function walkRefs(obj: any, out: EdgeSpec[]): void {
     // An animation state's link to its blend space. Its EMBEDDED copy of the field beside it is inline
     // data, not a reference.
     if (key === 'fieldId') { push(out, 'animationField', val, key); continue }
+    // A motion state's link to its motion database; the embedded `database` beside it is inline data.
+    if (key === 'databaseId') { push(out, 'motionDatabase', val, key); continue }
     // A controller's link to the brain asset it copied. Only the link: the machine/goals/fuzzy beside it
     // are the embedded copy.
     if (key === 'brainId') { push(out, 'aiBrain', val, key); continue }
@@ -398,6 +400,10 @@ export function edgesOfAsset(kind: AssetKind, asset: any): EdgeSpec[] {
       for (const key of ['sixWayPositiveTextureId', 'sixWayNegativeTextureId', 'normalTextureId', 'ormTextureId'] as const)
         push(out, 'texture', asset[key], key)
       break
+    case 'motionDatabase':
+      // Written against a skeleton and its clip names, like a blend space: it points at the RIG.
+      push(out, 'rig', asset.rigId, 'rigId')
+      break
     case 'animationField':
       // A blend space is defined by a skeleton and clip names, so it points at the RIG, not at one of the
       // characters built on it; and at the pose asset of every pose sample.
@@ -516,6 +522,7 @@ const SCENE_LINK_FIELD: Record<AssetKind, string> = {
   spriteAnim: 'animationSetId',
   landscapeGeometry: 'terrain.link.landscapeGeometryId',
   animationField: 'state.fieldId',
+  motionDatabase: 'state.motion.databaseId',
   animController: 'stateMachine.controllerId',
   boneMask: 'layer.maskId',
   pose: 'state.poseRef.assetId',

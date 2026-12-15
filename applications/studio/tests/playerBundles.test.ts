@@ -110,9 +110,10 @@ describe.skipIf(!built)('the published player build', () => {
       const code = readFileSync(path.join(PLAYER, f), 'utf8');
       for (const sample of samples) expect(code.includes(JSON.stringify(sample).slice(1, -1)), `${f} carries shader text`).toBe(false);
     }
-    // All the engine's code, with no shader text: the boot chunk alone was 19 MB with it.
+    // All the engine's code, with no shader text: the boot chunk alone was 19 MB with it. The ceiling is about shader
+    // text, not a budget the code grows against: 4 MB was crossed by the animator's motion matching (2026-12-14).
     const codeBytes = Object.values(report).reduce((sum, c) => sum + c.bytes, 0) - build.features['physics-rapier'].bytes - build.features['physics-jolt'].bytes;
-    expect(codeBytes).toBeLessThan(4e6);
+    expect(codeBytes).toBeLessThan(4.25e6);
     expect(Object.keys(library).length).toBeGreaterThan(100);
     expect(Object.keys(build.shaders!.modules).sort()).toEqual(Object.keys(library).sort());
     expect(library['wgsl/pbr.wgsl'].variants.pcf.wgsl).toMatch(/@fragment/);

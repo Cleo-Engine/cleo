@@ -59,6 +59,8 @@ export async function readBundle(src: BundleSource): Promise<ReadBundleResult> {
     particleSystems: (await src.json(`${BUNDLE_PATHS.librariesDir}particleSystems.json`)) ?? [],
     // Absent in a bundle written before sprite effects existed.
     spriteEffects: (await src.json(`${BUNDLE_PATHS.librariesDir}spriteEffects.json`)) ?? [],
+    // Absent in a bundle written before motion databases existed.
+    motionDatabases: (await src.json(`${BUNDLE_PATHS.librariesDir}motionDatabases.json`)) ?? [],
     sequences: (await src.json(`${BUNDLE_PATHS.librariesDir}sequences.json`)) ?? [],
     surfaces: (await src.json(`${BUNDLE_PATHS.librariesDir}surfaces.json`)) ?? [],
     // Absent in a bundle written before faces were assets, or with none.
@@ -199,6 +201,7 @@ export async function bundleEntries(bundle: BundleData): Promise<BundleEntry[]> 
     json(`${BUNDLE_PATHS.librariesDir}aiBrains.json`, libraries.aiBrains ?? []),
     json(`${BUNDLE_PATHS.librariesDir}particleSystems.json`, libraries.particleSystems ?? []),
     json(`${BUNDLE_PATHS.librariesDir}spriteEffects.json`, libraries.spriteEffects ?? []),
+    json(`${BUNDLE_PATHS.librariesDir}motionDatabases.json`, libraries.motionDatabases ?? []),
     json(`${BUNDLE_PATHS.librariesDir}sequences.json`, libraries.sequences ?? []),
     json(`${BUNDLE_PATHS.librariesDir}surfaces.json`, libraries.surfaces ?? []),
     json(`${BUNDLE_PATHS.librariesDir}musicAssets.json`, libraries.musicAssets ?? []),

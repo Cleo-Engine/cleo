@@ -8,6 +8,7 @@ import type { ScriptAsset } from '../../utils/scripts'
 import type { AnimationAsset } from '../../utils/animationAssets'
 import type { RigAsset } from '../../utils/rigAssets'
 import type { AnimationFieldAsset } from '../../utils/animationFields'
+import type { MotionDatabaseAsset } from '../../utils/motionDatabases'
 import type { TilesetAsset } from '../../utils/tilesets'
 import type { AiBrainAsset } from '../../utils/aiBrains'
 import type { AnimControllerAsset } from '../../utils/animationControllers'
@@ -54,6 +55,7 @@ export type AssetDeps = {
   models: ModelAsset[]
   scripts: ScriptAsset[]
   animationFields: AnimationFieldAsset[]
+  motionDatabases: MotionDatabaseAsset[]
   animations: AnimationAsset[]
   rigs: RigAsset[]
   tilesets: TilesetAsset[]
@@ -94,6 +96,9 @@ export type AssetDeps = {
   addAnimationField: (f: AnimationFieldAsset) => void
   updateAnimationField: (id: string, f: AnimationFieldAsset) => void
   removeAnimationField: (id: string) => void
+  addMotionDatabase: (d: MotionDatabaseAsset) => void
+  updateMotionDatabase: (id: string, d: MotionDatabaseAsset) => void
+  removeMotionDatabase: (id: string) => void
   addAnimation: (a: AnimationAsset) => void
   updateAnimation: (id: string, a: AnimationAsset) => void
   removeAnimation: (id: string) => void
@@ -177,6 +182,7 @@ export type AssetDeps = {
   enterSoundEditor: (id?: string) => void
   enterParticleSystemEditor: (id?: string) => void
   enterSpriteEffectEditor: (id?: string) => void
+  enterMotionDatabaseEditor: (id?: string) => void
   enterSequenceEditor: (id?: string) => void
   enterSurfaceEditor: (id?: string) => void
   enterMusicEditor: (id?: string) => void
@@ -187,7 +193,7 @@ export type AssetDeps = {
   emit: (event: string, payload?: any) => void
 }
 
-type AnyAsset = MaterialAsset | TerrainMaterialAsset | Template | ModelAsset | ScriptAsset | AnimationFieldAsset | AnimationAsset | RigAsset | TilesetAsset | AiBrainAsset | AnimControllerAsset | BoneMaskAsset | PoseAsset | SceneMeta | ImageAsset | TextureAsset | AudioSourceAsset | SoundSampleAsset | ParticleSystemAsset | SequenceAsset | SurfaceAsset | MusicAsset | DialogueAsset | SpriteAnimAsset | LandscapeGeometryAsset | FaceAsset | SpriteEffectAsset
+type AnyAsset = MaterialAsset | TerrainMaterialAsset | Template | ModelAsset | ScriptAsset | AnimationFieldAsset | MotionDatabaseAsset | AnimationAsset | RigAsset | TilesetAsset | AiBrainAsset | AnimControllerAsset | BoneMaskAsset | PoseAsset | SceneMeta | ImageAsset | TextureAsset | AudioSourceAsset | SoundSampleAsset | ParticleSystemAsset | SequenceAsset | SurfaceAsset | MusicAsset | DialogueAsset | SpriteAnimAsset | LandscapeGeometryAsset | FaceAsset | SpriteEffectAsset
 
 /** The asset record behind an entry, or undefined. Every kind has one now, textures included. */
 export function findAsset(kind: AssetKind, id: string, deps: AssetDeps): AnyAsset | undefined {
@@ -198,6 +204,7 @@ export function findAsset(kind: AssetKind, id: string, deps: AssetDeps): AnyAsse
     case 'model': return deps.models.find(m => m.id === id)
     case 'script': return deps.scripts.find(s => s.id === id)
     case 'animationField': return deps.animationFields.find(f => f.id === id)
+    case 'motionDatabase': return deps.motionDatabases.find(d => d.id === id)
     case 'animation': return deps.animations.find(a => a.id === id)
     case 'rig': return deps.rigs.find(r => r.id === id)
     case 'tileset': return deps.tilesets.find(t => t.id === id)
@@ -323,6 +330,11 @@ export function renameAsset(kind: AssetKind, id: string, stem: string, deps: Ass
       if (a) deps.updateAnimationField(id, { ...a, name: stem })
       break
     }
+    case 'motionDatabase': {
+      const a = deps.motionDatabases.find(d => d.id === id)
+      if (a) deps.updateMotionDatabase(id, { ...a, name: stem })
+      break
+    }
     case 'animation': {
       const a = deps.animations.find(x => x.id === id)
       if (a) deps.updateAnimation(id, { ...a, name: stem })
@@ -441,6 +453,7 @@ export function deleteAsset(kind: AssetKind, id: string, deps: AssetDeps): void 
     case 'model': deps.removeModel(id); break
     case 'script': deps.removeScriptAsset(id); break
     case 'animationField': deps.removeAnimationField(id); break
+    case 'motionDatabase': deps.removeMotionDatabase(id); break
     case 'animation': deps.removeAnimation(id); break
     case 'rig': deps.removeRig(id); break
     case 'tileset': deps.removeTileset(id); break
@@ -580,6 +593,13 @@ export function duplicateAsset(kind: AssetKind, id: string, stem: string, deps: 
       if (!a) return null
       // modelId is deliberately carried over: a duplicated field blends the same character's clips.
       deps.addAnimationField({ ...copyOf(a), id: newId, name: stem })
+      return newId
+    }
+    case 'motionDatabase': {
+      const a = deps.motionDatabases.find(d => d.id === id)
+      if (!a) return null
+      // The copy is written against the same rig and clips.
+      deps.addMotionDatabase({ ...copyOf(a), id: newId, name: stem })
       return newId
     }
     case 'animation': {
@@ -830,6 +850,8 @@ export async function regenerateThumbnail(
     case 'pose':
     // A field's card shows its kind icon: its content is a 2D plot, not a posed model.
     case 'animationField':
+    // A motion database is a list of clips on a rig: its card shows the kind glyph.
+    case 'motionDatabase':
     // Clips in source-rig space, with no character attached — there is nothing to pose for a picture.
     case 'animation':
     // A skeleton with no mesh on it. Its editor previews it through a character, but there is no single
@@ -871,6 +893,7 @@ export function openAsset(kind: AssetKind, id: string, deps: AssetDeps): boolean
     case 'model': deps.enterModelEditor(id); return true
     case 'script': deps.enterScriptEditor(id); return true
     case 'animationField': deps.enterAnimationFieldEditor(id); return true
+    case 'motionDatabase': deps.enterMotionDatabaseEditor(id); return true
     case 'tileset': deps.enterTilesetEditor(id); return true
     case 'aiBrain': deps.enterAiBrainEditor(id); return true
     case 'scene': void deps.openScene(id); return true
@@ -926,6 +949,7 @@ export function deleteConsequence(kind: AssetKind): string {
     case 'model': return 'placed copies stay in the scene'
     case 'script': return 'nodes using it lose their script and its variables'
     case 'animationField': return 'animation states playing it fall back to no clip'
+    case 'motionDatabase': return 'motion-matching states playing it fall back to the bind pose'
     case 'animation': return 'models using it lose those clips'
     case 'rig': return 'models and animations using it fall back to their embedded skeleton'
     case 'tileset': return 'tilemap layers painted with it, and sprites drawing from it, are cleared'
@@ -966,6 +990,7 @@ export function dragPayload(kind: AssetKind, assetId: string): [string, string][
     case 'terrainMaterial': return [['text/cleo-terrain-material', assetId]]
     case 'script': return [['text/cleo-script', assetId]]
     case 'animationField': return [['text/cleo-animation-field', assetId]]
+    case 'motionDatabase': return [['text/cleo-motion-database', assetId]]
     case 'animation': return [['text/cleo-animation', assetId]]
     case 'rig': return [['text/cleo-rig', assetId]]
     case 'tileset': return [['text/cleo-tileset', assetId]]
@@ -1035,7 +1060,7 @@ export const ASSET_CATEGORY: Record<AssetKind, IconCategory> = {
   particleSystem: 'effects', spriteEffect: 'effects',
   script: 'gameplay', aiBrain: 'gameplay',
   sequence: 'cinematics',
-  animation: 'animation', animationField: 'animation', animController: 'animation', rig: 'animation',
+  animation: 'animation', animationField: 'animation', motionDatabase: 'animation', animController: 'animation', rig: 'animation',
   boneMask: 'animation', pose: 'animation', face: 'animation',
   tileset: 'twoD', spriteAnim: 'twoD',
   scene: 'template', template: 'template',
@@ -1061,6 +1086,8 @@ const GLYPHS: Record<AssetKind | 'folder', Glyph> = {
   script: glyph('gameplay', c => `<rect x="4" y="3" width="16" height="18" rx="2" fill="${c}" fill-opacity=".18"/><path d="M10 9 8 12l2 3M14 9l2 3-2 3"/>`),
   // A blend space: two axes with sample points scattered across them.
   animationField: glyph('animation', c => `<rect x="3.5" y="3.5" width="17" height="17" rx="2" fill="${c}" fill-opacity=".18"/><path d="M3.5 16.5h17M8 20.5v-17" stroke-opacity=".5"/><circle cx="8" cy="16.5" r="1.5"/><circle cx="13" cy="10" r="1.5"/><circle cx="18" cy="7" r="1.5"/>`),
+  // A motion database: a stack of takes, a path picked out across them.
+  motionDatabase: glyph('animation', c => `<rect x="3.5" y="4" width="17" height="4" rx="1" fill="${c}" fill-opacity=".18"/><rect x="3.5" y="10" width="17" height="4" rx="1" fill="${c}" fill-opacity=".18"/><rect x="3.5" y="16" width="17" height="4" rx="1" fill="${c}" fill-opacity=".18"/><path d="M6 6l5 6 4-6 3 12" stroke-opacity=".8"/>`),
   // A clip: a keyframe track, with its keys marked on it.
   animation: glyph('animation', c => `<rect x="3.5" y="6" width="17" height="12" rx="2" fill="${c}" fill-opacity=".18"/><path d="M3.5 12h17" stroke-opacity=".5"/><path d="M7 12V8.5M12 12v-2M17 12v-4" stroke-opacity=".7"/><circle cx="7" cy="8.5" r="1.4"/><circle cx="12" cy="10" r="1.4"/><circle cx="17" cy="8.5" r="1.4"/>`),
   // A skeleton: two bones meeting at a joint, with the joints picked out.

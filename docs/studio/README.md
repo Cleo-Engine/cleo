@@ -44,6 +44,7 @@ If you are new, read [Core concepts](../concepts.md) first, then
 | Page | Covers |
 |---|---|
 | [Animation](animation.md) | Clips, state machines and controllers, layers and bone masks, poses, action slots, blend spaces, foot IK, sockets, events, root motion |
+| [Motion matching](motion-matching.md) | Motion databases of long captures, and the motion state that plays whichever frame fits where the character goes |
 | [Faces](faces.md) | Face controls, face assets shared by heads, the Face node that drives a composed character, the Face tab, look and life |
 | [Sequencer](sequencer.md) | Cinematics: sequence assets, Sequencer mode and its auto-key, slots, tracks, the timeline, previewing, export |
 | [AI brains](ai-brains.md) | The `.brain` asset and the Behaviour / Goals / Fuzzy canvases |

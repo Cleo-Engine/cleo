@@ -13,6 +13,7 @@ import { buildTilesetAsset, normalizeTilesetAsset, resliceTileset, toRuntimeTile
 import { buildTerrainMaterialAsset, parseTerrainMaterialAsset, type TerrainMaterialAsset } from '../../utils/terrainMaterials'
 import { buildControllerAsset, controllerMachineOf, type AnimControllerAsset } from '../../utils/animationControllers'
 import { buildAnimationFieldAsset, type AnimationFieldAsset } from '../../utils/animationFields'
+import { buildMotionDatabaseAsset, type MotionDatabaseAsset } from '../../utils/motionDatabases'
 import { DEFAULT_TEXTURE_SETTINGS, fromTextureConfig, toTextureConfig, type TextureAsset, type TextureSettings } from '../../utils/textureAssets'
 import type { SoundSampleAsset } from '../../utils/soundSamples'
 import { atlasTileSize } from '../tileset/atlasGrid'
@@ -121,6 +122,12 @@ const machineLayers = (m: cleo.AnimationStateMachine): { name: string; states: c
 function controllerData(e: Engine, a: AnimControllerAsset) {
   const machine = clone(a.machine)
   for (const layer of machineLayers(machine)) for (const st of layer.states) {
+    // A motion state names its database, and carries no embedded copy either.
+    if (st.motion?.databaseId) {
+      const db = e.motionDatabases.find(d => d.id === st.motion!.databaseId)
+      if (db) st.motion.databaseId = db.name
+      delete st.motion.database
+    }
     const field = st.fieldId ? e.animationFields.find(f => f.id === st.fieldId) : undefined
     if (!field) continue
     st.fieldId = field.name
@@ -144,6 +151,15 @@ function controllerWith(e: Engine, a: AnimControllerAsset, raw: unknown): AnimCo
       if (!st || typeof st.name !== 'string' || !st.name) throw new Error('Every state has a name (and a clipName: the clip it plays, or fieldId: the blend space).')
       if (names.has(st.name)) throw new Error(`Two states are named "${st.name}" on the ${layer.name}.`)
       names.add(st.name)
+      // A motion state by its database's name (or id): the state keeps the id, and its copy is embedded when applied.
+      if (st.motion) {
+        if (layer.name !== 'base layer') throw new Error(`State "${st.name}": motion matching plays on the base layer only.`)
+        if (st.motion.database) throw new Error(`State "${st.name}": \`motion.database\` is the copy Studio embeds; name the database in motion.databaseId and leave database out.`)
+        const db = e.motionDatabases.find(d => d.id === st.motion!.databaseId) ?? byName(e.motionDatabases, String(st.motion.databaseId ?? ''))
+        if (!db) throw notFound('motion database', String(st.motion.databaseId ?? ''), e.motionDatabases)
+        if (rigId && db.rigId && db.rigId !== rigId) throw new Error(`State "${st.name}": motion database "${db.name}" is written for another rig's clips.`)
+        st.motion.databaseId = db.id
+      }
       if (st.fieldId === undefined || st.fieldId === null) continue
       // A blend space by its name (or id): the state keeps the id, and its copy is embedded when the animator is applied.
       if (st.field) throw new Error(`State "${st.name}": \`field\` is the copy Studio embeds; name the blend space in fieldId and leave field out.`)
@@ -262,6 +278,48 @@ function fieldWith(e: Engine, a: AnimationFieldAsset, raw: unknown): AnimationFi
 }
 
 /** A blend space as the agent reads and writes it: its rig by name. */
+/** A motion database as the agent writes it: a rig by name, entries naming that rig's clips, optional settings. */
+function motionDatabaseWith(e: Engine, a: MotionDatabaseAsset, raw: unknown): MotionDatabaseAsset {
+  const d = obj(raw)
+  const rigId = d.rig !== undefined && d.rig !== null ? rigRef(e, d.rig) : a.rigId
+  if (!rigId) throw new Error('A motion database plays one rig\'s clips: give rig, the rig\'s name (asset_list {kind:"rig"}).')
+  const rawEntries = d.entries ?? a.database.entries
+  if (!Array.isArray(rawEntries)) throw new Error('entries is a list: [{clip, ranges?, exclude?, tags?, mirror?}].')
+  const clips = rigClipNames(e, rigId)
+  const span = (v: unknown, at: string): [number, number][] | undefined => {
+    if (v === undefined || v === null) return undefined
+    if (!Array.isArray(v)) throw new Error(`${at} is a list of [start, end] seconds.`)
+    return v.map((p, i) => {
+      if (!Array.isArray(p) || p.length !== 2) throw new Error(`${at}.${i} is [start, end] in seconds.`)
+      const s0 = finite(p[0], `${at}.${i}.0`), s1 = finite(p[1], `${at}.${i}.1`)
+      if (!(s1 > s0)) throw new Error(`${at}.${i}: the end comes after the start.`)
+      return [s0, s1] as [number, number]
+    })
+  }
+  const entries = rawEntries.map((raw, i) => {
+    const en = obj(raw)
+    const at = `entries.${i}`
+    const clip = String(en.clip ?? '')
+    if (!clips.has(clip)) { const all = [...clips]; throw new Error(`${at}.clip "${clip}" is not a clip of that rig. Its clips: ${all.slice(0, 40).join(', ')}${all.length > 40 ? ', ...' : ''}.`) }
+    const ranges = span(en.ranges, `${at}.ranges`), exclude = span(en.exclude, `${at}.exclude`)
+    const tags = en.tags === undefined ? undefined : (Array.isArray(en.tags) ? en.tags.map(String).filter(Boolean) : (() => { throw new Error(`${at}.tags is a list of words.`) })())
+    return { clip, ...(ranges?.length ? { ranges } : {}), ...(exclude?.length ? { exclude } : {}), ...(tags?.length ? { tags } : {}), ...(en.mirror ? { mirror: true } : {}) }
+  })
+  const database: cleo.MotionDatabase = { ...a.database, entries }
+  for (const key of ['hipsVelocity', 'sampleRate', 'searchInterval', 'blendHalfLife'] as const)
+    if (d[key] !== undefined) database[key] = finite(d[key], key)
+  if (d.trajectory !== undefined) database.trajectory = obj(d.trajectory) as cleo.MotionDatabase['trajectory']
+  if (d.bones !== undefined) {
+    if (!Array.isArray(d.bones)) throw new Error('bones is a list: [{slot, position?, velocity?}], slot a humanoid slot such as "foot.L".')
+    database.bones = d.bones.map((b: unknown) => { const x = obj(b); return { slot: String(x.slot ?? ''), ...(x.position !== undefined ? { position: finite(x.position, 'bones.position') } : {}), ...(x.velocity !== undefined ? { velocity: finite(x.velocity, 'bones.velocity') } : {}) } })
+  }
+  return { ...a, rigId, database }
+}
+
+function motionDatabaseData(e: Engine, a: MotionDatabaseAsset) {
+  return { rig: e.rigs.find(r => r.id === a.rigId)?.name ?? a.rigId, ...clone(a.database) }
+}
+
 function fieldData(e: Engine, a: AnimationFieldAsset) {
   return {
     rig: e.rigs.find(r => r.id === a.rigId)?.name ?? a.rigId,
@@ -503,6 +561,22 @@ export const CODECS: Record<string, AssetCodec> = {
     save: (e, a) => e.saveAnimationField(a),
     remove: (e, id) => e.removeAnimationField(id),
   } satisfies AssetCodec<AnimationFieldAsset>,
+  motionDatabase: {
+    label: 'motion database',
+    list: e => e.motionDatabases,
+    data: (e, a: MotionDatabaseAsset) => motionDatabaseData(e, a),
+    example: () => ({
+      rig: '<rig name>',
+      entries: [{ clip: 'Walk Take', tags: ['walk'], mirror: true }, { clip: 'Idle Take', tags: ['idle'], ranges: [[1, 30]] }],
+    }),
+    build: (e, name, data) => motionDatabaseWith(e, buildMotionDatabaseAsset(name, ''), data),
+    with: (e, a: MotionDatabaseAsset, data) => motionDatabaseWith(e, a, data),
+    rename: (a, name) => ({ ...a, name }),
+    add: (e, a) => e.addMotionDatabase(a),
+    // As the tab saves: every state playing it takes the new copy through the library change.
+    save: (e, a) => e.saveMotionDatabase(a),
+    remove: (e, id) => e.removeMotionDatabase(id),
+  } satisfies AssetCodec<MotionDatabaseAsset>,
   texture: {
     label: 'texture',
     importOnly: true,

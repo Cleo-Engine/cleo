@@ -8,6 +8,7 @@ import { useReactionsSupported } from '../rig/reactions/reactionsSupport'
 import { AccessibleVariable, UNSIGNED_BUILTINS, bindingSummary, builtinHint } from './skeleton'
 import FieldDebugReadout from './FieldDebugReadout'
 import type { AnimationFieldAsset } from '../../utils/animationFields'
+import { databaseTags, type MotionDatabaseAsset } from '../../utils/motionDatabases'
 import { useStateMachine, ANY_STATE, linkKey } from './StateMachineContext'
 import { entryOf, transitionsBetween } from './stateGroups'
 import { transitionLabel } from './StateGraph'
@@ -254,16 +255,75 @@ function PoseSection() {
   )
 }
 
+// ---- Motion matching state rows -------------------------------------------------------------------
+/** A motion state's database, the tags it plays, what moves the character, and how fast it searches and eases. */
+function MotionRows({ state, databases, onChange }: {
+  state: AnimationState; databases: MotionDatabaseAsset[]; onChange: (patch: Partial<AnimationState>) => void
+}) {
+  const motion = state.motion ?? {}
+  const db = databases.find(d => d.id === motion.databaseId)
+  const tags = db ? databaseTags(db.database) : []
+  const set = (patch: Partial<NonNullable<AnimationState['motion']>>) => onChange({ motion: { ...motion, ...patch } })
+  if (!databases.length) return <p className='text-ui-xs text-warning'>No motion databases yet: create one from <b>Motion Matching</b> in the bar at the top.</p>
+  return (
+    <div className='flex flex-col gap-1'>
+      <Select className={cn(tight, 'flex-1 min-w-0')} value={motion.databaseId ?? ''} title='The motion database this state plays'
+        onChange={e => onChange({ motion: { ...motion, databaseId: e.target.value, database: undefined } })}>
+        <option value=''>(no database)</option>
+        {!db && motion.databaseId && <option value={motion.databaseId}>{motion.databaseId}: missing</option>}
+        {databases.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}
+      </Select>
+      {tags.length > 0 && (
+        <div className='flex flex-wrap items-center gap-1' title='Only frames with one of the tags ticked; none ticked plays every frame'>
+          <span className='text-ui-xs text-muted w-[42px] shrink-0'>Tags</span>
+          {tags.map(t => {
+            const on = !!motion.tags?.includes(t)
+            return <Toggle key={t} label={t} checked={on} className='text-ui-sm'
+              onChange={c => { const next = c ? [...(motion.tags ?? []), t] : (motion.tags ?? []).filter(x => x !== t); set({ tags: next.length ? next : undefined }) }} />
+          })}
+        </div>
+      )}
+      <div className='flex items-center gap-1'>
+        <span className='text-ui-xs text-muted w-[42px] shrink-0'>Moves</span>
+        <SegmentedControl<'character' | 'animation'> size='sm' value={motion.drive ?? 'character'}
+          onChange={v => set({ drive: v === 'character' ? undefined : v })}
+          options={[
+            { value: 'character', label: 'Character', title: 'The Character moves by its own locomotion; the mesh stays on it' },
+            { value: 'animation', label: 'Animation', title: 'The frames’ own travel moves the character, as root motion does; it stops steering meanwhile' },
+          ]} />
+      </div>
+      <div className='flex items-center gap-2 text-ui-sm text-muted'>
+        <label className='flex items-center gap-1' title='Seconds between searches; empty uses the database’s'>
+          Search
+          <OptionalNumberInput className='w-14' value={motion.searchInterval} step={0.01} min={0.02} placeholder='db'
+            onChange={v => set({ searchInterval: v })} />
+        </label>
+        <label className='flex items-center gap-1' title='Seconds for a switch’s difference to halve; empty uses the database’s'>
+          Ease
+          <OptionalNumberInput className='w-14' value={motion.blendHalfLife} step={0.01} min={0} placeholder='db'
+            onChange={v => set({ blendHalfLife: v })} />
+        </label>
+      </div>
+      {!motion.databaseId && <p className='text-ui-xs text-warning'>Pick a database, or the state holds the bind pose.</p>}
+    </div>
+  )
+}
+
 // ---- Selected state details -----------------------------------------------------------------------
 function SelectedState() {
   const {
     sm, selection, setSelection, clips, setState, removeState, stateIndex, links, animationFields, fieldOf, poseAssets,
-    activeLayer, addTriggerParam, groups, groupOf, moveToGroup, fullSm, target,
+    activeLayer, addTriggerParam, groups, groupOf, moveToGroup, fullSm, target, modelId,
   } = useStateMachine()
+  const { motionDatabases: allMotionDatabases, models } = useAssetLibrary()
+  // The databases written for this character's skeleton, when it is known: one for another rig names clips it lacks.
+  const rigIdOfTarget = modelId ? models.find(m => m.id === modelId)?.rigId : undefined
+  const motionDatabasesOfRig = rigIdOfTarget ? allMotionDatabases.filter(d => d.rigId === rigIdOfTarget) : allMotionDatabases
   if (selection?.kind !== 'state') return null
   const i = stateIndex(selection.name)
   if (i < 0) return null
   const s = sm.states[i]
+  const motionDatabases = motionDatabasesOfRig
 
   // Only a numeric parameter can be a rate; a trigger is momentary. The same set drives a field's axes,
   // variable-bound parameters included.
@@ -278,12 +338,22 @@ function SelectedState() {
   const playsRagdoll = onBase && !!s.ragdoll
   const playsGetUp = onBase && !playsRagdoll && !!s.getUp
   const reactionKind = playsRagdoll || playsGetUp
-  const playsField = !reactionKind && !!s.fieldId
-  const playsPose = !reactionKind && !playsField && !!(s.poseRef || s.pose)
+  // Motion matching (base layer only) plays a database instead of a clip, a field or a pose.
+  const playsMotion = onBase && !reactionKind && !!s.motion
+  const playsField = !reactionKind && !playsMotion && !!s.fieldId
+  const playsPose = !reactionKind && !playsMotion && !playsField && !!(s.poseRef || s.pose)
   const field = fieldOf(s.fieldId)
   const allPoses = poseAssets.flatMap(a => a.poses.map(p => ({ asset: a, pose: p })))
-  const noKind = { ragdoll: undefined, getUp: undefined }
-  const setPlays = (kind: 'clip' | 'field' | 'pose' | 'ragdoll' | 'getUp') => {
+  const noKind = { ragdoll: undefined, getUp: undefined, motion: undefined }
+  const setPlays = (kind: 'clip' | 'field' | 'pose' | 'motion' | 'ragdoll' | 'getUp') => {
+    // A database's frames play at their own speed and pick their own clips: no clip, no field, no speed parameter.
+    if (kind === 'motion') {
+      setState(i, {
+        ragdoll: undefined, getUp: undefined, clipName: '', fieldId: undefined, field: undefined, fieldInputs: undefined,
+        speedParam: undefined, poseRef: undefined, pose: undefined, motion: { databaseId: motionDatabases[0]?.id ?? '' },
+      })
+      return
+    }
     if (kind === 'clip') setState(i, { ...noKind, fieldId: undefined, field: undefined, fieldInputs: undefined, poseRef: undefined, pose: undefined })
     // Switching to a field drops any speed PARAMETER: the blend already matches speed, so keeping the
     // binding applies it twice. The fixed `speed` is kept.
@@ -291,11 +361,11 @@ function SelectedState() {
     // The body: no clip of its own (a Ragdoll holds the pose it is entered with), no blend space, no pose.
     else if (kind === 'ragdoll') setState(i, {
       ragdoll: { start: 'fall' }, getUp: undefined, clipName: '', fieldId: undefined, field: undefined, fieldInputs: undefined,
-      speedParam: undefined, poseRef: undefined, pose: undefined,
+      speedParam: undefined, poseRef: undefined, pose: undefined, motion: undefined,
     })
     else if (kind === 'getUp') setState(i, {
       getUp: {}, ragdoll: undefined, clipName: '', loop: false, fieldId: undefined, field: undefined, fieldInputs: undefined,
-      speedParam: undefined, poseRef: undefined, pose: undefined,
+      speedParam: undefined, poseRef: undefined, pose: undefined, motion: undefined,
     })
     // A pose is held, not played: no clip, no field. It is embedded from its asset on Apply.
     else {
@@ -344,7 +414,7 @@ function SelectedState() {
   if (home) grouping.push(`in ${home.name}`)
   if (s.syncGroup) grouping.push(`sync ${s.syncGroup}`)
   if (s.meshSpace) grouping.push(`steady ${s.meshSpace}`)
-  const playsName = reactionKind ? (playsRagdoll ? 'Ragdoll' : 'Get up') : playsField ? (field?.name ?? 'Blend space') : playsPose ? 'Pose' : (s.clipName || 'nothing')
+  const playsName = reactionKind ? (playsRagdoll ? 'Ragdoll' : 'Get up') : playsMotion ? (motionDatabases.find(d => d.id === s.motion?.databaseId)?.name ?? 'Motion matching') : playsField ? (field?.name ?? 'Blend space') : playsPose ? 'Pose' : (s.clipName || 'nothing')
 
   return (
     // Keyed by the state, so each one opens its groups by what IT has set.
@@ -370,14 +440,15 @@ function SelectedState() {
           })
         }}>
         <span className='text-ui-xs text-muted w-[42px] shrink-0'>Plays</span>
-        <SegmentedControl<'clip' | 'field' | 'pose' | 'ragdoll' | 'getUp'>
-          size='sm' value={playsRagdoll ? 'ragdoll' : playsGetUp ? 'getUp' : playsField ? 'field' : playsPose ? 'pose' : 'clip'} onChange={setPlays}
+        <SegmentedControl<'clip' | 'field' | 'pose' | 'motion' | 'ragdoll' | 'getUp'>
+          size='sm' value={playsRagdoll ? 'ragdoll' : playsGetUp ? 'getUp' : playsMotion ? 'motion' : playsField ? 'field' : playsPose ? 'pose' : 'clip'} onChange={setPlays}
           options={[
             { value: 'clip', label: 'Clip', title: 'Play a single animation clip' },
             { value: 'field', label: 'Blend Space', title: 'Blend several clips by speed, direction or any parameter' },
             { value: 'pose', label: 'Pose', title: 'Hold a static pose from a Pose asset: on a masked layer, a hand grip over locomotion' },
-            // The body's own states: base layer only.
+            // The body's own states, and motion matching: base layer only.
             ...(onBase ? [
+              { value: 'motion' as const, label: 'Motion', title: 'Motion matching: play whichever frame of a motion database fits where the character is going' },
               { value: 'ragdoll' as const, label: <span className='inline-block w-3.5 h-3.5 align-[-2px]'><FallIcon /></span>,
                 title: 'Ragdoll: while the graph is here the body is the physics’ (the character’s reactions). Entered on its feet it falls; entered when a hit has already knocked it down it holds the body, which never gets up by itself.' },
               { value: 'getUp' as const, label: <span className='inline-block w-3.5 h-3.5 align-[-2px]'><GetUpIcon /></span>,
@@ -386,6 +457,7 @@ function SelectedState() {
           ]} />
       </AssetDropRow>
 
+      {playsMotion && <MotionRows state={s} databases={motionDatabases} onChange={patch => setState(i, patch)} />}
       {playsRagdoll && <RagdollRows state={s} clips={clips} onChange={patch => setState(i, patch)} />}
       {playsGetUp && <GetUpRows state={s} clips={clips} rigClips={rigGetUpClips(target)} onChange={patch => setState(i, patch)} />}
       {reactionKind && <ReactionStateLints state={s} />}
@@ -408,7 +480,7 @@ function SelectedState() {
         <p className={hintClass}>No clip on a layer means this state adds nothing: the layer fades out while it is here.</p>
       )}
 
-      {!playsField && !playsPose && !reactionKind && (
+      {!playsField && !playsPose && !playsMotion && !reactionKind && (
         <Select className={cn(tight, 'flex-1 min-w-0')} title='The clip this state plays (or drag one from the Clips panel onto the graph)' value={s.clipName} onChange={e => setState(i, { clipName: e.target.value })}>
           <option value=''>(no clip)</option>
           {s.clipName && !clips.includes(s.clipName) && <option value={s.clipName}>{s.clipName}: missing</option>}
@@ -445,8 +517,9 @@ function SelectedState() {
           </>}
         </>)}
 
-      {/* The two settings every state has: does it loop, and how fast. The rest is in the groups below. */}
-      {!reactionKind && (
+      {/* The two settings every state has: does it loop, and how fast. The rest is in the groups below. A motion state
+          plays its frames at their own speed, and searches on instead of looping. */}
+      {!reactionKind && !playsMotion && (
         <div className='flex items-center gap-3'>
           <Toggle label='Loop' checked={s.loop} onChange={c => setState(i, { loop: c })} className='text-ui-sm' />
           {!byParam && (

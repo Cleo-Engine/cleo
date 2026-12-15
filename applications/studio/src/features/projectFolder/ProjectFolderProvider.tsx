@@ -125,7 +125,7 @@ function ProjectFolderLink({ children }: { children: ReactNode }) {
         materials: lib.materials, terrainMaterials: lib.terrainMaterials, templates: lib.templates, models: lib.models,
         scripts: lib.scriptAssets, animationFields: lib.animationFields, animations: lib.animations, rigs: lib.rigs,
         tilesets: lib.tilesets, aiBrains: lib.aiBrains, animControllers: lib.animControllers, boneMasks: lib.boneMasks,
-        poseAssets: lib.poseAssets, particleSystems: lib.particleSystems, spriteEffects: lib.spriteEffects, sequences: lib.sequences, surfaces: lib.surfaces, faces: lib.faces, musicAssets: lib.musicAssets, dialogueAssets: lib.dialogueAssets, spriteAnimAssets: lib.spriteAnimAssets,
+        poseAssets: lib.poseAssets, particleSystems: lib.particleSystems, spriteEffects: lib.spriteEffects, motionDatabases: lib.motionDatabases, sequences: lib.sequences, surfaces: lib.surfaces, faces: lib.faces, musicAssets: lib.musicAssets, dialogueAssets: lib.dialogueAssets, spriteAnimAssets: lib.spriteAnimAssets,
         landscapeGeometries: lib.landscapeGeometries,
         audioSources: lib.audioSources, soundSamples: lib.soundSamples, images: lib.images, textures: lib.textures,
       },

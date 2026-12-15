@@ -87,6 +87,16 @@ describe('partOfTab', () => {
   })
 
   it('orders the bar from what the character has to the bones underneath', () => {
-    expect(WORKSPACE_PARTS).toEqual(['overview', 'clips', 'animator', 'blendSpace', 'skeleton'])
+    expect(WORKSPACE_PARTS).toEqual(['overview', 'clips', 'animator', 'blendSpace', 'motion', 'skeleton'])
+  })
+
+  it('puts a motion database in its rig\'s workspace, as the Motion Matching part', () => {
+    expect(partOfTab({ kind: 'motionDatabase' })).toBe('motion')
+    const libs: WorkspaceLibs = { rigs: [{ id: 'r', name: 'Hero' }], animations: [], animationFields: [], motionDatabases: [{ id: 'm', rigId: 'r' }] }
+    const strip = groupTabStrip([
+      { id: 'a', kind: 'rig', title: 'Hero', rigId: 'r' },
+      { id: 'b', kind: 'motionDatabase', title: 'Hero Motion', motionDatabaseId: 'm' },
+    ], libs)
+    expect(strip).toEqual([{ type: 'workspace', rigId: 'r', title: 'Hero', memberIds: ['a', 'b'] }])
   })
 })

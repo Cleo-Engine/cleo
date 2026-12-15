@@ -45,7 +45,7 @@ export function addTypesText() {
 
 /** The asset libraries asset_list reads, by the names it takes as `kind`. */
 export const ASSET_KINDS = [
-    'template', 'model', 'material', 'terrainMaterial', 'script', 'animation', 'animationField', 'animController',
+    'template', 'model', 'material', 'terrainMaterial', 'script', 'animation', 'animationField', 'motionDatabase', 'animController',
     'rig', 'aiBrain', 'particleSystem', 'spriteEffect', 'sequence', 'surface', 'music', 'dialogue', 'sound', 'texture', 'tileset',
     'spriteAnim', 'face',
 ];
@@ -56,7 +56,7 @@ export const ASSET_KINDS = [
  */
 export const WRITABLE_KINDS = [
     'music', 'dialogue', 'aiBrain', 'particleSystem', 'spriteEffect', 'sequence', 'spriteAnim', 'surface', 'tileset', 'terrainMaterial',
-    'animController', 'animationField', 'texture', 'sound', 'face',
+    'animController', 'animationField', 'motionDatabase', 'texture', 'sound', 'face',
 ];
 
 /** What a node links by kind: scene_edit `assets` and asset_write `assignTo` (Studio: assetCodecs.ts LINKS). */

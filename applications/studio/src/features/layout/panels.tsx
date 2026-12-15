@@ -18,6 +18,7 @@ import ClipInspector from '../clip/ClipInspector';
 import ClipTimeline from '../clip/ClipTimeline';
 import ParticleStackPanel from '../particles/ParticleStackPanel';
 import SpriteEffectPanel from '../spriteEffects/SpriteEffectPanel';
+import MotionDatabasePanel from '../motionDatabase/MotionDatabasePanel';
 import ParticleTransportPanel from '../particles/ParticleTransportPanel';
 import SequencerPanel from '../sequencer/SequencerPanel';
 import SequenceProperties from '../sequencer/SequenceProperties';
@@ -216,6 +217,8 @@ function PropertiesPanel(_: IDockviewPanelProps) {
   if (editorMode === 'particleSystem') return <SidePanel><ParticleStackPanel /></SidePanel>;
   // A sprite effect tab's Properties is the effect, never its editor-owned preview node.
   if (editorMode === 'spriteEffect') return <SidePanel><SpriteEffectPanel /></SidePanel>;
+  // A motion database tab's Properties is the database (and its Drive test), never its preview character.
+  if (editorMode === 'motionDatabase') return <SidePanel><MotionDatabasePanel /></SidePanel>;
   // Sequencer mode: the node inspector over the open scene, every change a key (see SequenceProperties).
   if (editorMode === 'sequence') return <SidePanel><SequenceProperties node={node} /></SidePanel>;
   // Model mode keeps the model's own controls (name, LOD levels, cull) above what is selected in it: the model or a

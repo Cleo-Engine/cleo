@@ -34,6 +34,7 @@ export type EditorSessionsContextValue = Pick<EngineValue,
   | 'scriptAssetOf' | 'createScriptForNode' | 'attachScriptToNode' | 'detachScriptFromNode'
   // Animation field (blend space)
   | 'enterAnimationFieldEditor' | 'createAnimationFieldForModel' | 'saveAnimationField'
+  | 'enterMotionDatabaseEditor' | 'createMotionDatabaseForRig' | 'saveMotionDatabase' | 'editingMotionDatabaseId' | 'registerMotionDatabaseApply'
   | 'editingAnimationFieldId' | 'animationFieldTargetId'
   // Sound sample
   | 'enterSoundEditor' | 'saveSoundSample' | 'previewSoundSettings' | 'editingSoundId'

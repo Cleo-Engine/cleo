@@ -57,6 +57,7 @@ const ID_FIELD: Partial<Record<TabKind, keyof EditorTab>> = {
   spriteAnim: 'spriteAnimId',
   face: 'faceId',
   spriteEffect: 'spriteEffectId',
+  motionDatabase: 'motionDatabaseId',
 };
 
 /** The `EditorTab` field naming the asset a restorable kind edits (`materialId`, `modelId`...), if it has one. */

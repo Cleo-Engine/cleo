@@ -31,6 +31,7 @@ import { RigProvider } from './rig/RigContext';
 import { ClipProvider } from './clip/ClipContext';
 import { ParticleEditorProvider } from './particles/ParticleEditorContext';
 import { SpriteEffectEditorProvider } from './spriteEffects/SpriteEffectEditorContext';
+import { MotionDatabaseProvider } from './motionDatabase/MotionDatabaseContext';
 import { SequenceEditorProvider } from './sequencer/SequenceEditorContext';
 import RenderMovieHost from './sequencer/movie/RenderMovieHost';
 import { HistoryProvider, useHistory } from "./HistoryContext";
@@ -45,7 +46,7 @@ import { AddonHost, AddonSlot } from "./addons/AddonHost";
 // and would otherwise swallow it.
 function useSaveShortcuts() {
   const { saveActiveTab, saveAll, saveTabs, tabs, activeTabId, dirtyTabs } = useDocument();
-  const { rigs, animations, animationFields } = useAssetLibrary();
+  const { rigs, animations, animationFields, motionDatabases } = useAssetLibrary();
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key.toLowerCase() !== 's' || !(e.ctrlKey || e.metaKey)) return;
@@ -56,7 +57,7 @@ function useSaveShortcuts() {
       if (e.shiftKey) { void saveAll(); return; }
       // Inside a Character Animation workspace the document is the whole workspace, so Save covers every
       // unsaved part of it — the same as its Save button.
-      const ws = groupTabStrip(tabs, { rigs, animations, animationFields })
+      const ws = groupTabStrip(tabs, { rigs, animations, animationFields, motionDatabases })
         .find(en => en.type === 'workspace' && en.memberIds.includes(activeTabId));
       const dirty = ws?.type === 'workspace' ? ws.memberIds.filter(id => dirtyTabs[id]) : [];
       if (ws?.type === 'workspace' && dirty.length) void saveTabs(dirty, `Saving ${ws.title}`);
@@ -109,14 +110,14 @@ function Shell() {
             <TextureProvider>
               <SoundProvider>
                 <AiEditorProvider>
-                  <RigProvider><ClipProvider><ParticleEditorProvider><SpriteEffectEditorProvider><SequenceEditorProvider><SurfaceEditorProvider><MusicEditorProvider><DialogueEditorProvider><SpriteAnimProvider><FaceEditorProvider>
+                  <RigProvider><ClipProvider><ParticleEditorProvider><SpriteEffectEditorProvider><MotionDatabaseProvider><SequenceEditorProvider><SurfaceEditorProvider><MusicEditorProvider><DialogueEditorProvider><SpriteAnimProvider><FaceEditorProvider>
                   <MotionPreference />
                   <TabBar />
                   {/* A skeleton's animation editors read as one document: its part switcher and Save. */}
                   <WorkspaceBar />
                   <DockLayout />
                   <RenderMovieHost />
-                  </FaceEditorProvider></SpriteAnimProvider></DialogueEditorProvider></MusicEditorProvider></SurfaceEditorProvider></SequenceEditorProvider></SpriteEffectEditorProvider></ParticleEditorProvider></ClipProvider></RigProvider>
+                  </FaceEditorProvider></SpriteAnimProvider></DialogueEditorProvider></MusicEditorProvider></SurfaceEditorProvider></SequenceEditorProvider></MotionDatabaseProvider></SpriteEffectEditorProvider></ParticleEditorProvider></ClipProvider></RigProvider>
                 </AiEditorProvider>
               </SoundProvider>
             </TextureProvider>

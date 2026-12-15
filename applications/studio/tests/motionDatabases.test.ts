@@ -1,0 +1,79 @@
+import { describe, it, expect } from 'vitest'
+import {
+  buildMotionDatabaseAsset, databaseTags, machineHasMotionLinks, machineUsesMotionDatabase, parseMotionDatabaseAsset,
+  reembedMotionDatabases, type MotionDatabaseAsset,
+} from '../src/utils/motionDatabases'
+import { reembedMachine, resolveMachineLinks } from '../src/utils/animationControllers'
+import { KIND_EXT, kindOfExt } from '../src/utils/vfs'
+
+// The Motion Database asset kind: what a stored record reads back as, and the embed rule that makes a motion state
+// self-contained (its copy written from the library, cleared when the asset is gone), through every path that
+// resolves a machine's links (Apply, the live re-embed, resync, publish).
+
+const db = (over: Partial<MotionDatabaseAsset> = {}): MotionDatabaseAsset => ({
+  ...buildMotionDatabaseAsset('Hero Motion', 'rig1', 'db1'),
+  database: { entries: [{ clip: 'Walk Take', tags: ['walk'], mirror: true }, { clip: 'Idle Take', tags: ['idle', 'walk'] }] },
+  ...over,
+})
+
+const machine = (motion?: Record<string, unknown>) => ({
+  parameters: [], transitions: [],
+  states: [
+    { name: 'Move', clipName: '', loop: true, speed: 1, isEntry: true, ...(motion ? { motion } : {}) },
+    { name: 'Jump', clipName: 'Jump', loop: false, speed: 1 },
+  ],
+}) as any
+
+describe('a motion database asset', () => {
+  it('is a .motiondb in the explorer', () => {
+    expect(KIND_EXT.motionDatabase).toBe('.motiondb')
+    expect(kindOfExt('.motiondb')).toBe('motionDatabase')
+  })
+
+  it('reads back only what is sound', () => {
+    expect(parseMotionDatabaseAsset(null)).toBeNull()
+    expect(parseMotionDatabaseAsset({ name: 'x' })).toBeNull()
+    const read = parseMotionDatabaseAsset({
+      id: 'a', name: 'A', rigId: 'r',
+      database: { entries: [{ clip: 'Walk', ranges: [[0, 2], ['x', 3]], tags: ['walk', 3, ''] }, { nope: true }], sampleRate: 30 },
+    })!
+    expect(read.database.entries).toEqual([{ clip: 'Walk', ranges: [[0, 2]], tags: ['walk'] }])
+    expect(read.database.sampleRate).toBe(30)
+  })
+
+  it('lists the tags its clips use, once each', () => {
+    expect(databaseTags(db().database)).toEqual(['walk', 'idle'])
+  })
+})
+
+describe('embedding into motion states', () => {
+  it('writes the library copy into a state that links it, and leaves the rest alone', () => {
+    const out = reembedMotionDatabases(machine({ databaseId: 'db1', tags: ['walk'] }), [db()])
+    expect(out.states[0].motion).toEqual({ databaseId: 'db1', tags: ['walk'], database: db().database })
+    expect(out.states[0].motion.database).not.toBe(db().database)
+    expect(out.states[1]).toEqual(machine().states[1])
+  })
+
+  it('returns the same machine when nothing changed, and clears the copy of a database that is gone', () => {
+    const once = reembedMotionDatabases(machine({ databaseId: 'db1' }), [db()])
+    expect(reembedMotionDatabases(once, [db()])).toBe(once)
+    const gone = reembedMotionDatabases(once, [])
+    expect(gone.states[0].motion).toEqual({ databaseId: 'db1' })
+  })
+
+  it('says which machines play a database', () => {
+    expect(machineUsesMotionDatabase(machine({ databaseId: 'db1' }), 'db1')).toBe(true)
+    expect(machineUsesMotionDatabase(machine(), 'db1')).toBe(false)
+    expect(machineHasMotionLinks(machine({ databaseId: 'db1' }))).toBe(true)
+  })
+
+  it('is part of resolving a machine\'s links, and of the re-embed a library change runs', () => {
+    const libs = { animationFields: [], boneMasks: [], poses: [], motionDatabases: [db()] }
+    expect(resolveMachineLinks(machine({ databaseId: 'db1' }), libs).states[0].motion?.database).toEqual(db().database)
+    // A plain machine (no controller, layers or poses) is still re-embedded when it links a database.
+    const next = reembedMachine(machine({ databaseId: 'db1' }), { ...libs, controllers: [] })
+    expect(next?.states[0].motion?.database).toEqual(db().database)
+    // A caller with no database library leaves motion states as they are.
+    expect(resolveMachineLinks(machine({ databaseId: 'db1' }), { animationFields: [], boneMasks: [], poses: [] }).states[0].motion).toEqual({ databaseId: 'db1' })
+  })
+})

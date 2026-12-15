@@ -17,6 +17,7 @@ import type { TilesetAsset } from './tilesets'
 import type { AiBrainAsset } from './aiBrains'
 import type { ParticleSystemAsset } from './particleSystems'
 import type { SpriteEffectAsset } from './spriteEffects'
+import type { MotionDatabaseAsset } from './motionDatabases'
 import type { SequenceAsset } from './sequenceAssets'
 import type { SurfaceAsset } from './surfaces'
 import type { FaceAsset } from './faces'
@@ -50,6 +51,8 @@ export interface LocalState {
   particleSystemIds: Set<string>
   /** Optional: a caller from before sprite effects has none, and nothing re-mints. */
   spriteEffectIds?: Set<string>
+  /** Optional: a caller from before motion databases has none, and nothing re-mints. */
+  motionDatabaseIds?: Set<string>
   sequenceIds: Set<string>
   surfaceIds: Set<string>
   /** Optional: a caller from before faces were assets has none, and nothing re-mints. */
@@ -88,6 +91,7 @@ export interface MergeResult {
   aiBrains: AiBrainAsset[]
   particleSystems: ParticleSystemAsset[]
   spriteEffects: SpriteEffectAsset[]
+  motionDatabases: MotionDatabaseAsset[]
   sequences: SequenceAsset[]
   surfaces: SurfaceAsset[]
   faces: FaceAsset[]
@@ -125,6 +129,7 @@ export type Remaps = {
   brain: Map<string, string>
   vfx: Map<string, string>
   sfx: Map<string, string>
+  mdb: Map<string, string>
   seq: Map<string, string>
   surface: Map<string, string>
   face: Map<string, string>
@@ -196,6 +201,8 @@ export function remapDeep(obj: any, r: Remaps): void {
     if (key === 'particleSystemId') { obj[key] = sub(r.vfx, val); continue }
     // A Sprite Effect node's link to the `.spritefx` it copied; its embedded effect is walked on for its textures.
     if (key === 'spriteEffectId') { obj[key] = sub(r.sfx, val); continue }
+    // A motion state's link to the `.motiondb` it embeds.
+    if (key === 'databaseId') { obj[key] = sub(r.mdb, val); continue }
     // A Sequence node's link to the `.sequence` asset it copied. The `sequence` beside it is the embedded
     // copy: its slots name scene nodes, not assets, so nothing in it is remapped here.
     if (key === 'sequenceId') { obj[key] = sub(r.seq, val); continue }
@@ -364,7 +371,7 @@ export function planMerge(bundle: BundleData, local: LocalState): MergeResult {
     manifest: bundle.manifest, scenes: bundle.scenes, libraries: bundle.libraries, vfs: bundle.vfs,
   }) as Omit<BundleData, 'textures'>
   // Textures are deliberately left out of that clone; keep the originals and remap their ids apart.
-  const r: Remaps = { tex: new Map(), mat: new Map(), tmat: new Map(), tpl: new Map(), model: new Map(), script: new Map(), afield: new Map(), anim: new Map(), rig: new Map(), tileset: new Map(), brain: new Map(), vfx: new Map(), sfx: new Map(), seq: new Map(), surface: new Map(), face: new Map(), music: new Map(), dialogue: new Map(), landscapeGeometry: new Map(), spriteAnim: new Map(), ctrl: new Map(), mask: new Map(), pose: new Map(), audio: new Map(), sound: new Map() }
+  const r: Remaps = { tex: new Map(), mat: new Map(), tmat: new Map(), tpl: new Map(), model: new Map(), script: new Map(), afield: new Map(), anim: new Map(), rig: new Map(), tileset: new Map(), brain: new Map(), vfx: new Map(), sfx: new Map(), mdb: new Map(), seq: new Map(), surface: new Map(), face: new Map(), music: new Map(), dialogue: new Map(), landscapeGeometry: new Map(), spriteAnim: new Map(), ctrl: new Map(), mask: new Map(), pose: new Map(), audio: new Map(), sound: new Map() }
 
   // 1) Textures first, so their remaps are known before rewriting references.
   const textures: BundleTexture[] = []
@@ -398,6 +405,7 @@ export function planMerge(bundle: BundleData, local: LocalState): MergeResult {
   for (const b of data.libraries.aiBrains ?? []) if (local.aiBrainIds.has(b.id)) r.brain.set(b.id, cryptoRandomId())
   for (const p of data.libraries.particleSystems ?? []) if (local.particleSystemIds.has(p.id)) r.vfx.set(p.id, cryptoRandomId())
   for (const e of data.libraries.spriteEffects ?? []) if (local.spriteEffectIds?.has(e.id)) r.sfx.set(e.id, cryptoRandomId())
+  for (const d of data.libraries.motionDatabases ?? []) if (local.motionDatabaseIds?.has(d.id)) r.mdb.set(d.id, cryptoRandomId())
   for (const q of data.libraries.sequences ?? []) if (local.sequenceIds.has(q.id)) r.seq.set(q.id, cryptoRandomId())
   for (const s of data.libraries.surfaces ?? []) if (local.surfaceIds.has(s.id)) r.surface.set(s.id, cryptoRandomId())
   for (const f of data.libraries.faces ?? []) if (local.faceIds?.has(f.id)) r.face.set(f.id, cryptoRandomId())
@@ -430,6 +438,7 @@ export function planMerge(bundle: BundleData, local: LocalState): MergeResult {
   const aiBrains = (data.libraries.aiBrains ?? []).map(b => ({ ...b, id: sub(r.brain, b.id) }))
   const particleSystems = (data.libraries.particleSystems ?? []).map(p => ({ ...p, id: sub(r.vfx, p.id) }))
   const spriteEffects = (data.libraries.spriteEffects ?? []).map(e => ({ ...e, id: sub(r.sfx, e.id) }))
+  const motionDatabases = (data.libraries.motionDatabases ?? []).map(d => ({ ...d, id: sub(r.mdb, d.id) }))
   const sequences = (data.libraries.sequences ?? []).map(q => ({ ...q, id: sub(r.seq, q.id) }))
   // A surface's footstep and impact samples follow their re-mints through remapDeep's `sampleId` branch.
   const surfaces = (data.libraries.surfaces ?? []).map(s => ({ ...s, id: sub(r.surface, s.id) }))
@@ -470,6 +479,7 @@ export function planMerge(bundle: BundleData, local: LocalState): MergeResult {
   // Each emitter's renderer names a sprite texture and a mesh model; both follow their libraries' re-mints.
   for (const p of particleSystems) remapDeep(p, r)
   for (const e of spriteEffects) remapDeep(e, r)
+  for (const d of motionDatabases) remapDeep(d, r) // its rigId follows the rig library's re-mints
   // Rigs carry references two ways. `animationIds` is a value list, which `remapDeep` handles; but
   // `retargets` is keyed BY SOURCE RIG ID, and remapDeep only ever rewrites values — so a merged bundle
   // would keep every correction under a key naming a rig that no longer exists, silently losing them.
@@ -531,6 +541,7 @@ export function planMerge(bundle: BundleData, local: LocalState): MergeResult {
       : e.kind === 'aiBrain' ? r.brain
       : e.kind === 'particleSystem' ? r.vfx
       : e.kind === 'spriteEffect' ? r.sfx
+      : e.kind === 'motionDatabase' ? r.mdb
       : e.kind === 'sequence' ? r.seq
       : e.kind === 'surface' ? r.surface
       : e.kind === 'face' ? r.face
@@ -555,5 +566,5 @@ export function planMerge(bundle: BundleData, local: LocalState): MergeResult {
     vfsEntries.push({ ...e, path, assetId })
   }
 
-  return { materials, terrainMaterials, templates, models, scripts, animationFields, animations, rigs, tilesets, aiBrains, particleSystems, spriteEffects, sequences, surfaces, faces, musicAssets, dialogueAssets, spriteAnimAssets, landscapeGeometries, animControllers, boneMasks, poseAssets, scenes, textures, audio, audioSources, soundSamples, vfsFolders, vfsEntries }
+  return { materials, terrainMaterials, templates, models, scripts, animationFields, animations, rigs, tilesets, aiBrains, particleSystems, spriteEffects, motionDatabases, sequences, surfaces, faces, musicAssets, dialogueAssets, spriteAnimAssets, landscapeGeometries, animControllers, boneMasks, poseAssets, scenes, textures, audio, audioSources, soundSamples, vfsFolders, vfsEntries }
 }

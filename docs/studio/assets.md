@@ -68,6 +68,7 @@ between them. Search covers the root you are browsing.
 | **Bone Mask** | `.mask` | The rig editor's **Bone Masks** tab | Rig mode, **Bone Masks** tab | controller layers and action slots |
 | **Pose Asset** | `.pose` | [Cleo Creator ▸ Motion](../creator/motion.md#saved-poses), synced into `/Creator/Poses` | Rig mode, **Poses** section | controller pose states |
 | **Blend Space** | `.blendspace` | The workspace's **Blend Spaces ▾ → + New Blend Space** | The Character Animation workspace | a state in an animator |
+| **Motion Database** | `.motiondb` | The workspace's **Motion Matching ▾ → + New motion database** | The Character Animation workspace ([Motion matching](motion-matching.md)) | a motion state in an animator |
 | **AI Brain** | `.brain` | **+ Add ▸ AI Brain (Machine \| Goals)** | [AI Brain mode](ai-brains.md) | linked from a Controller |
 | **Particle System** | `.vfx` | **+ Add ▸ Particle System**, or **Create asset from this effect** on a Particle System node | [Particle System mode](modes.md) | linked from a Particle System node, which embeds a copy |
 | **Sprite Effect** | `.spritefx` | **+ Add ▸ Sprite Effect**, or a bake from the [FX Creator](../creator/fx.md) | [Its tab](sprite-effects.md): the effect playing on a stage, its playback, placement, lighting and stain | linked from a Sprite Effect node, which embeds a copy; a script field of type `SpriteEffect` |

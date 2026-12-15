@@ -786,6 +786,8 @@ export function hiddenPanelIds(
     // the emitter/module stack (see PropertiesPanel) rather than a node inspector.
     case 'particleSystem':
     case 'spriteEffect':
+    // A motion database tab drives an editor-owned character: no tree to browse, and Properties hosts the database.
+    case 'motionDatabase':
       hide(...ADD_PANELS, 'scene', 'scripts');
       break;
     // A script tab is a code editor rendered over the viewport. The Scene panel stays: a node dragged from it

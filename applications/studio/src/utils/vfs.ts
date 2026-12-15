@@ -17,6 +17,7 @@ import type { AudioSourceAsset } from './audioSources'
 import type { SoundSampleAsset } from './soundSamples'
 import type { ParticleSystemAsset } from './particleSystems'
 import type { SpriteEffectAsset } from './spriteEffects'
+import type { MotionDatabaseAsset } from './motionDatabases'
 import type { SequenceAsset } from './sequenceAssets'
 import type { SurfaceAsset } from './surfaces'
 import type { MusicAsset } from './musicAssets'
@@ -33,7 +34,7 @@ import { MATERIAL_INSTANCE_EXT, isMaterialInstance } from './materialInstances'
 // FileTree.normalizeFile, the extension is everything after the LAST dot.
 
 export type AssetKind = 'image' | 'texture' | 'audioSource' | 'soundSample' | 'material' | 'terrainMaterial' | 'template' | 'model' | 'scene' | 'script' | 'animationField' | 'animation' | 'rig' | 'tileset' | 'aiBrain'
-  | 'animController' | 'boneMask' | 'pose' | 'particleSystem' | 'sequence' | 'surface' | 'music' | 'dialogue' | 'spriteAnim' | 'landscapeGeometry' | 'face' | 'spriteEffect'
+  | 'animController' | 'boneMask' | 'pose' | 'particleSystem' | 'sequence' | 'surface' | 'music' | 'dialogue' | 'spriteAnim' | 'landscapeGeometry' | 'face' | 'spriteEffect' | 'motionDatabase'
 
 /**
  * The BYTE kinds — image and audioSource — keep their real file extensions; every other kind carries a
@@ -70,6 +71,7 @@ export const KIND_EXT: Record<Exclude<AssetKind, RawByteKind>, string> = {
   spriteAnim: '.spriteanim',
   face: '.face',
   spriteEffect: '.spritefx',
+  motionDatabase: '.motiondb',
 }
 
 /**
@@ -114,6 +116,7 @@ export const KIND_LABEL: Record<AssetKind, string> = {
   spriteAnim: 'sprite animation',
   face: 'face',
   spriteEffect: 'sprite effect',
+  motionDatabase: 'motion database',
 }
 
 export type VfsEntry = {
@@ -169,6 +172,8 @@ export type LibSnapshot = {
   faces?: FaceAsset[]
   /** Optional: a snapshot from before sprite effects has none. */
   spriteEffects?: SpriteEffectAsset[]
+  /** Optional: a snapshot from before motion databases has none. */
+  motionDatabases?: MotionDatabaseAsset[]
   /**
    * Every live TextureManager id. No longer drives entries — `textures` does — but bundle export and the
    * missing-asset audit still ask what is actually registered, which is not the same question.
@@ -237,6 +242,7 @@ export function kindOfExt(ext: string): AssetKind {
     case '.spriteanim': return 'spriteAnim'
     case '.face': return 'face'
     case '.spritefx': return 'spriteEffect'
+    case '.motiondb': return 'motionDatabase'
     default: return 'image'
   }
 }
@@ -675,6 +681,7 @@ export function reconcileVfs(prev: VfsIndex, libs: LibSnapshot, opts: ReconcileO
   for (const a of libs.spriteAnimAssets ?? []) visit('spriteAnim', a.id, a.name)
   for (const f of libs.faces ?? []) visit('face', f.id, f.name)
   for (const e of libs.spriteEffects ?? []) visit('spriteEffect', e.id, e.name)
+  for (const d of libs.motionDatabases ?? []) visit('motionDatabase', d.id, d.name)
   for (const s of libs.scenes) visit('scene', s.id, s.name)
   // Both halves of the image/texture split are ordinary libraries now — the entries no longer come from
   // whatever happens to be registered in the TextureManager.
@@ -779,6 +786,7 @@ export function findMissingFromExplorer(vfs: VfsIndex, libs: LibSnapshot, treeId
   for (const a of libs.spriteAnimAssets ?? []) check('spriteAnim', a.id, a.name)
   for (const f of libs.faces ?? []) check('face', f.id, f.name)
   for (const e of libs.spriteEffects ?? []) check('spriteEffect', e.id, e.name)
+  for (const d of libs.motionDatabases ?? []) check('motionDatabase', d.id, d.name)
   for (const s of libs.scenes) check('scene', s.id, s.name)
   for (const i of libs.images) check('image', i.id, i.name)
   for (const t of libs.textures) check('texture', t.id, t.name)
@@ -840,6 +848,7 @@ function aliveIds(libs: LibSnapshot): Record<AssetKind, Set<string>> {
     spriteAnim: new Set((libs.spriteAnimAssets ?? []).map(a => a.id)),
     face: new Set((libs.faces ?? []).map(f => f.id)),
     spriteEffect: new Set((libs.spriteEffects ?? []).map(e => e.id)),
+    motionDatabase: new Set((libs.motionDatabases ?? []).map(d => d.id)),
     scene: new Set(libs.scenes.map(s => s.id)),
     image: new Set(libs.images.map(i => i.id)),
     // The RECORD, not the live registration: a texture whose image failed to decode is still an asset the

@@ -19,6 +19,7 @@ import type { AnimationLayer, AnimationState, AnimationStateMachine } from 'cleo
 import { cryptoRandomId } from './ids'
 import type { AnimationFieldAsset } from './animationFields'
 import { machineHasPoseSamples, reembedFields } from './animationFields'
+import { machineHasMotionLinks, reembedMotionDatabases, type MotionDatabaseAsset } from './motionDatabases'
 import type { BoneMaskAsset } from './boneMasks'
 import { fieldPoseTable, poseSampleKey, resolvedPoseFor, type PoseAsset } from './poseAssets'
 
@@ -89,6 +90,8 @@ export type MachineLibs = {
   animationFields: AnimationFieldAsset[]
   boneMasks: BoneMaskAsset[]
   poses: PoseAsset[]
+  /** Motion databases a motion state links. Absent: a caller that has none leaves those states as they are. */
+  motionDatabases?: MotionDatabaseAsset[]
 }
 
 /**
@@ -102,7 +105,8 @@ function poseFor(state: AnimationState, poses: PoseAsset[]): AnimationState['pos
 
 function resolveStates(states: AnimationState[], libs: MachineLibs): AnimationState[] {
   const withFields = reembedFields({ states }, libs.animationFields, libs.poses).states
-  return withFields.map(s => {
+  const withMotion = libs.motionDatabases ? reembedMotionDatabases({ states: withFields }, libs.motionDatabases).states : withFields
+  return withMotion.map(s => {
     if (!s.poseRef) return s
     const pose = poseFor(s, libs.poses)
     return JSON.stringify(pose ?? null) === JSON.stringify(s.pose ?? null) ? s : { ...s, pose }
@@ -261,7 +265,7 @@ export function reembedMachine(
     const asset = libs.controllers.find(c => c.id === sm.controllerId)
     if (!asset) return null
     next = instantiateController(asset, libs, sm.clipOverrides)
-  } else if (sm.layers?.length || sm.slots?.length || sm.states.some(s => s.poseRef) || machineHasPoseSamples(sm)) {
+  } else if (sm.layers?.length || sm.slots?.length || sm.states.some(s => s.poseRef) || machineHasPoseSamples(sm) || machineHasMotionLinks(sm)) {
     next = resolveMachineLinks(sm, libs)
   } else {
     return null

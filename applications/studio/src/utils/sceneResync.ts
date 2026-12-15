@@ -346,6 +346,7 @@ export function resyncScene(
     const machineLibs = {
       controllers: libs.animControllers, boneMasks: libs.boneMasks, poses: libs.poseAssets,
       animationFields: libs.animationFields ?? [],
+      ...(libs.motionDatabases ? { motionDatabases: libs.motionDatabases } : {}),
     }
     for (const node of Array.from(scene.nodes)) {
       if (!(node instanceof ModelNode) || !node.animator) continue

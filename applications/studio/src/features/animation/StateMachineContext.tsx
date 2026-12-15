@@ -310,7 +310,7 @@ export function StateMachineProvider({ children }: { children: ReactNode }) {
     scriptAssets, markTabDirty, clearTabDirty, registerAnimationApply, editSharedClip,
     adoptModelAsset, resolveModelAssetId,
   } = useCleoEngine()
-  const { animations, animationFields, boneMasks, poseAssets, animControllers, addAnimController, updateAnimController, models } = useAssetLibrary()
+  const { animations, animationFields, boneMasks, poseAssets, motionDatabases, animControllers, addAnimController, updateAnimController, models } = useAssetLibrary()
 
   const target = getAnimationTarget(editorScene, stateMachineTargetId)
   const hasBoneNames = !!(target && target.skin.nodeNames && target.skin.nodeNames.size > 0)
@@ -488,7 +488,7 @@ export function StateMachineProvider({ children }: { children: ReactNode }) {
     // the machine self-contained through scene saves, templates, bundles and publish. A state whose field
     // asset is gone has its copy cleared, degrading to "no clip".
     // Masks and poses are resolved here too, on every layer and slot — see `resolveMachineLinks`.
-    const libs = { animationFields, boneMasks, poses: poseAssets }
+    const libs = { animationFields, boneMasks, poses: poseAssets, motionDatabases }
     let applied = resolveMachineLinks(clone(fullSm), libs)
     const linked = fullSm.controllerId ? animControllers.find(c => c.id === fullSm.controllerId) : undefined
     if (linked) {
@@ -513,7 +513,7 @@ export function StateMachineProvider({ children }: { children: ReactNode }) {
    */
   const previewWorkingCopy = () => {
     if (!target) return
-    const libs = { animationFields, boneMasks, poses: poseAssets }
+    const libs = { animationFields, boneMasks, poses: poseAssets, motionDatabases }
     let machine = resolveMachineLinks(clone(fullSm), libs)
     const linked = fullSm.controllerId ? animControllers.find(c => c.id === fullSm.controllerId) : undefined
     if (linked) {

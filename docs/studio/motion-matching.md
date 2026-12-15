@@ -1,0 +1,96 @@
+# Motion matching
+
+Motion matching plays long, unedited motion captures without cutting them into clips. Several times a second the
+character asks what to show next. It looks at the pose on screen, how it is moving, and where it wants to be a third
+of a second, two thirds and a whole second from now. It then plays the frame of the captures that fits all of that
+best. Switching to that frame is eased, so nothing pops. A start, a stop, a turn on the spot or a change of pace
+plays the way the actor did it, with the feet planted where they planted, because it is the capture itself playing.
+
+Two things do it:
+
+- a **motion database** (`.motiondb`): the captures it may play, and how it compares them;
+- a **motion state** in an animator: a state that plays a database instead of a clip or a blend space.
+
+The animator still decides everything else. A jump, an attack, a hit, a ragdoll or a crouch can each be a state of
+its own, or its own motion state on another subset of the same database. Layers, foot placement, sockets and
+actions work on top of a motion state as they do on any state.
+
+## Making a database
+
+In the skeleton's Character Animation workspace, open **Motion Matching ▾ → + New motion database**. Its tab shows
+the skeleton's character on a ground, and Properties holds the database.
+
+What it needs is motion: long takes of the actor walking and running in every direction, setting off and stopping,
+turning on the spot and while moving, stepping aside. Import them like any clip; a `.bvh` motion capture imports
+straight onto the skeleton (see [Animation import](models-and-materials.md#animation-import-and-retargeting)).
+Short loops work too, but motion matching shines with the in-between motion that loops leave out.
+
+## Motion database
+
+The database's name, how many clips it holds and the tags they use, and **Save**. Saving writes the `.motiondb`, and
+every motion state playing it takes the new copy.
+
+## Clips
+
+The clips the database plays, one card each.
+
+- **Clip** — one of the skeleton's clips. A clip the skeleton no longer has is marked; it is left out where it plays.
+- **Tags** — what its frames are, comma separated (`walk`, `crouched`, a style). A motion state can play only the
+  frames with the tags it picks: a Stand state and a Crouch state on one database.
+- **Ranges** — the stretches used, in seconds (`0-12.5, 20-40`). Blank uses the whole clip.
+- **Exclude** — stretches never used, in seconds: a capture's calibration pose at its start and end, a stumble.
+- **Mirror** — also use the clip mirrored left to right, with the same tags: a take that only ever turned left
+  turns right as well. Twice the frames to search.
+
+**Add a clip…** adds one; **Add all** adds every clip of the skeleton not in yet. **Remove** takes one out.
+
+## Matching
+
+How frames are compared. Each weight says how much one thing counts against the others; the defaults suit most
+locomotion.
+
+- **Feet position** — where the feet are, under the hips. Higher keeps the stride's phase more strictly.
+- **Feet velocity** — how the feet move. Higher keeps a planted foot planted through a switch.
+- **Hips velocity** — how the body moves.
+- **Path position** — where the character will be a third, two thirds and a whole second on. Higher follows the
+  stick more closely; lower lets the motion finish what it is doing.
+- **Path direction** — which way it will face then. Higher turns sooner and harder.
+- **Frames per second** — how often the clips are measured. 30 is plenty; more frames cost more to search.
+- **Search interval** — seconds between searches while the current frame still fits. Shorter answers the stick
+  sooner and switches more.
+- **Blend half-life** — seconds for a switch's difference in pose to halve. Shorter is snappier, longer smoother.
+
+## Drive
+
+**Drive** steers the tab's character with the keyboard through a motion state playing the database as it is now,
+saved or not: **W**/**S** ahead and back, **A**/**D** turn, **Q**/**E** step aside, **Shift** runs. The character
+stays on the spot and its feet carry it, as it would on a Character that moves by its own locomotion.
+
+- **Play tags** — with tags in the database, only the frames with these (comma separated); blank plays all.
+- **Walk speed** — units a second the walk asks for.
+- **Run speed** — units a second the run asks for.
+- **Turn speed** — degrees a second **A**/**D** turn.
+
+Under them: how many frames the database has, its size, how long it took to measure, and how long a search takes.
+While it drives, the clip and time playing, how many switches a second, and what the last search compared, thing
+by thing. A switch every few tenths of a second is normal. Many more means the database is thin where the character
+is going, or the path weights are too high.
+
+## The state
+
+In the Animator, select a state on the base layer and set **Plays** to **Motion**:
+
+- the **database** it plays;
+- **Tags** — only frames with one of the ticked tags; none ticked plays every frame;
+- **Moves** — **Character** (the default): the Character moves by its own locomotion and the mesh stays on it.
+  **Animation**: the frames' own travel moves the character, as root motion does, and the Character stops
+  steering while it plays;
+- **Search** and **Ease** — this state's search interval and blend half-life; empty uses the database's.
+
+The path it matches comes from the Character the model is under: its locomotion run forward from now, so the path
+is the one the body will take. Anything else (a body moved by a script, an agent) has its measured motion carried
+on. A motion state plays its frames at the speed they were captured, so match the Character's walk and run speeds
+to the captures, or the feet slide.
+
+The database is measured on the character the first time it loads, from the clips it has. A large database takes a
+moment, once per skeleton and clip set, while the scene loads.
