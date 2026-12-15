@@ -27,10 +27,11 @@ function toLocal(x: number, z: number, yaw: number): [number, number] {
 }
 
 /**
- * What the walk would be steered to at a point of the path: (`x`, `z`) the world offset from where it starts, `intent`
- * as held. Returns the intent to walk on from there (see CharacterNode's obstacle avoidance).
+ * What the walk would be steered to at a point of the path: (`x`, `z`) the world offset from where it starts, `t` the
+ * seconds from now it gets there (what moves, people, is met where it will be then), `intent` as held. Returns the
+ * intent to walk on from there (see CharacterNode's obstacle avoidance).
  */
-export type PathSteer = (x: number, z: number, intent: Readonly<ControlIntent>) => Readonly<ControlIntent>;
+export type PathSteer = (x: number, z: number, intent: Readonly<ControlIntent>, t: number) => Readonly<ControlIntent>;
 
 /** Seconds of path between two steerings in a prediction: a steer probes the world, so not every tick. */
 export const PATH_STEER_EVERY = 0.2;
@@ -65,7 +66,7 @@ export function predictLocomotionPath(
     while (next < times.length && times[next] <= 0) { record(); next++; }
     const end = times.length ? times[times.length - 1] : 0;
     while (next < times.length && t < end + 1e-9) {
-        if (steer && sinceSteer >= PATH_STEER_EVERY - 1e-9) { held = steer(x, z, base); sinceSteer = 0; }
+        if (steer && sinceSteer >= PATH_STEER_EVERY - 1e-9) { held = steer(x, z, base, t); sinceSteer = 0; }
         sinceSteer += step;
         const out = stepLocomotion(held, { ...sense, dt: step, bodyYaw: yaw, velocity: [vx, 0, vz], grounded: true }, tuning, st);
         st = out.next;

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { clearOfCircle, isWallAhead, steerClear, STEER_CLEAR_DEFAULTS } from '../src/core/control/avoidance';
+import { avoidanceReach, clearOfCircle, isWallAhead, steerClear, whereTheyWillBe, STEER_CLEAR_DEFAULTS } from '../src/core/control/avoidance';
 import { predictLocomotionPath } from '../src/animation/motion/trajectory';
 import { createLocomotionState, locomotionTuning } from '../src/core/control/locomotion';
 import { setMoveWorld, createIntent } from '../src/core/control/intent';
@@ -58,8 +58,49 @@ describe('clearOfCircle', () => {
     });
 });
 
+describe('looking ahead', () => {
+    it('wants more clear way the faster it goes, so a run starts round a post metres out', () => {
+        expect(avoidanceReach(1.2, 1.2, 0.8)).toBe(1.2);
+        expect(avoidanceReach(4.5, 1.2, 0.8)).toBeCloseTo(3.6, 6);
+        // No look-ahead: the reach alone, at any speed.
+        expect(avoidanceReach(6, 1.2, 0)).toBe(1.2);
+    });
+
+    it('meets a moving person where they will be, not where they stand', () => {
+        // Someone 3 m ahead walking across from the right at 1.2 m/s, met by a run at 4 m/s: 0.75 s to get there.
+        const p = { x: -1, z: 3, r: 0.35, vx: 1.2, vz: 0 };
+        const at = whereTheyWillBe(p, 0, 0, 4, 0);
+        expect(at.x).toBeCloseTo(-1 + 1.2 * Math.hypot(1, 3) / 4, 6);
+        // Half a second along the path, half a second further on.
+        expect(whereTheyWillBe(p, 0, 0, 4, 0.5).x - at.x).toBeCloseTo(0.6, 6);
+        // Standing still, they stay put.
+        expect(whereTheyWillBe({ ...p, vx: 0 }, 0, 0, 4, 1)).toEqual({ x: -1, z: 3, r: 0.35 });
+        // Their crossing now puts them in the way: a path straight on is blocked where it was clear.
+        expect(clearOfCircle(0, 0, 0, 1, 0.3, p.x, p.z, p.r)).toBe(Infinity);
+        expect(clearOfCircle(0, 0, 0, 1, 0.3, at.x, at.z, at.r)).toBeLessThan(3);
+    });
+
+    it('passes a thin post that three rays a body wide would miss', () => {
+        // A post 0.12 m wide straight ahead, between rays at 0 and a whole radius: five rays (half a radius apart) meet it.
+        const radius = 0.3, post = { x: 0.15, z: 2, r: 0.06 };
+        const ray = (side: number) => Math.abs(side * radius - post.x) <= post.r;
+        expect([0, 1, -1].some(ray)).toBe(false);
+        expect([0, 0.5, -0.5, 1, -1].some(ray)).toBe(true);
+    });
+});
+
 describe('a steered path prediction', () => {
     const sense: LocomotionSense = { dt: 1 / 60, bodyYaw: 0, velocity: [0, 0, 0], grounded: true, groundNormal: [0, 1, 0], up: [0, 1, 0] };
+
+    it('tells the steer how far along the path each point is', () => {
+        const intent = setMoveWorld(createIntent(), 0, 1);
+        const tuning = locomotionTuning({ walkSpeed: 1.5, facingMode: 'aim' });
+        const asked: number[] = [];
+        predictLocomotionPath(intent, sense, tuning, createLocomotionState(), [1], 1 / 60, (_x, _z, held, t) => { asked.push(t); return held; });
+        expect(asked[0]).toBe(0);
+        expect(asked[1]).toBeCloseTo(0.2, 2);
+        expect(asked.at(-1)!).toBeGreaterThan(0.75);
+    });
 
     it('bends where the steer turns it', () => {
         const intent = setMoveWorld(createIntent(), 0, 1);

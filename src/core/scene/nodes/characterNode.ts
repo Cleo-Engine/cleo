@@ -18,10 +18,14 @@ import type { RigidBody } from "../../../physics/body";
 import type { ColliderNode, ColliderShape } from "./colliderNode";
 import { finiteOr, shortestAngle } from "../../math";
 import { predictLocomotionPath, type PredictedPath } from "../../../animation/motion/trajectory";
-import { clearOfCircle, isWallAhead, steerClear, STEER_CLEAR_DEFAULTS } from "../../control/avoidance";
+import { avoidanceReach, clearOfCircle, isWallAhead, steerClear, whereTheyWillBe, STEER_CLEAR_DEFAULTS, type MovingCircle } from "../../control/avoidance";
 
 /** Heights over its feet it looks for walls at (the hips), and for the stairs those may be (above a step). */
 const AVOID_HIP = 1, AVOID_LOW = 0.4;
+/** Where across its width (in radii) the hip rays go: five, so a thin post does not slip between them. */
+const AVOID_RAYS = [0, 0.5, -0.5, 1, -1] as const;
+/** Seconds the side it went round something by is kept once the way ahead is clear again. */
+const AVOID_SIDE_HOLD = 0.6;
 
 /** Seconds a turn under way takes to ease off when a reaction holds the character (CharacterNode.reactionHold). */
 const HOLD_TURN_EASE = 0.06;
@@ -191,6 +195,12 @@ export class CharacterNode extends Node {
     public avoidObstacles: boolean = false;
     /** Metres of clear way ahead it wants before it stops steering. */
     public avoidReach: number = STEER_CLEAR_DEFAULTS.reach;
+    /**
+     * Seconds ahead it looks at the speed it goes: the clear way it wants grows to its speed times this, so a run
+     * starts bending round a post or a person metres out, a curve to run (and for motion matching to match) rather
+     * than a swerve at the last step. 0: {@link avoidReach} alone, at every speed.
+     */
+    public avoidLookAhead: number = 0.8;
     /** Below this speed (m/s) it steers round other characters as round posts; faster, it goes at them. */
     public avoidPeopleBelow: number = 2;
     /** Seconds of smoothing on {@link moveDir}, so a blend probe glides between strafes. */
@@ -369,7 +379,7 @@ export class CharacterNode extends Node {
         const intent: Readonly<ControlIntent> = this.crouched
             ? { ...this._intent, sprint: false, speedScale: this._intent.speedScale * Math.max(0, this.crouchSpeed) }
             : this._intent;
-        const steer = this.avoidObstacles ? (x: number, z: number, held: Readonly<ControlIntent>) => this._steerClear(held, x, z, false, 0) : undefined;
+        const steer = this.avoidObstacles ? (x: number, z: number, held: Readonly<ControlIntent>, t: number) => this._steerClear(held, x, z, false, 0, t) : undefined;
         return predictLocomotionPath(intent, this._sense(1 / 60), this.tuning, this._locomotion, times, 1 / 60, steer);
     }
 
@@ -377,19 +387,23 @@ export class CharacterNode extends Node {
 
     /** The side it turned to last (+1 left, -1 right), so it keeps to it in front of a post. */
     private _avoidSide: -1 | 0 | 1 = 0;
+    /** Seconds since the way ahead was last blocked: the side is kept a moment past it, until the thing is passed. */
+    private _avoidClearFor = 0;
     /** The steered direction it walks on now (world XZ, unit), eased toward each frame's choice. */
     private _avoidDir: [number, number] | null = null;
-    /** Other characters near it this frame: where they stand and how wide. */
-    private _avoidPeople: { x: number; z: number; r: number }[] = [];
+    /** Other characters near it this frame: where they stand, how wide, and how they move (world, per second). */
+    private _avoidPeople: MovingCircle[] = [];
     private _avoidPeopleFrame = -1;
     /** Counts frames, for what is gathered once a frame. */
     private _avoidTick = 0;
 
     /**
-     * `intent` steered clear of what is in the way, from `x`, `z` metres (world) off where the body stands. `live`: the
-     * frame's own steering, eased over 0.12 s and remembered; else a path prediction's, taken as it is.
+     * `intent` steered clear of what is in the way, from `x`, `z` metres (world) off where the body stands, `t` seconds
+     * from now (a path prediction's point: people are met where they will be by then). `live`: the frame's own
+     * steering, eased over 0.12 s and remembered; else a path prediction's, taken as it is, on the side the live
+     * steering keeps.
      */
-    private _steerClear(intent: Readonly<ControlIntent>, x: number, z: number, live: boolean, delta: number): Readonly<ControlIntent> {
+    private _steerClear(intent: Readonly<ControlIntent>, x: number, z: number, live: boolean, delta: number, t = 0): Readonly<ControlIntent> {
         const physics = this._scene?.physics, body = this.body;
         const magnitude = Math.min(1, Math.hypot(intent.move[0], intent.move[1]));
         if (!physics || !body || magnitude < 1e-3) { if (live) this._avoidDir = null; return intent; }
@@ -401,14 +415,19 @@ export class CharacterNode extends Node {
         const [fx, fy, fz, radius] = foot;
         const px = fx + x, pz = fz + z;
         const speed = (intent.sprint ? this.runSpeed : this.walkSpeed) * magnitude * finiteOr(intent.speedScale, 1);
-        const people = speed < this.avoidPeopleBelow ? this._peopleNear(px, pz) : [];
-        const reach = Math.max(0.1, this.avoidReach);
+        // The clear way it wants grows with its speed: at a run it starts round a post metres out.
+        const reach = avoidanceReach(speed, this.avoidReach, finiteOr(this.avoidLookAhead, 0));
+        // People where they will be when it gets to them: `t` along the path, then the time to cover the gap.
+        const people = speed < this.avoidPeopleBelow
+            ? this._peopleNear(fx, fz, reach + speed + 1.5).map(p => whereTheyWillBe(p, px, pz, speed, t))
+            : [];
         const ignore = body;
         const from = vec3.create(), to = vec3.create();
         const probe = (dx: number, dz: number): number => {
             let clear = Infinity;
-            // Three rays a body wide, at the hips: walls and posts, not the stairs or the ramp it walks up.
-            for (const side of [0, 1, -1]) {
+            // Five rays a body wide, at the hips: walls and posts (a lamp post fits between three), not the stairs or
+            // the ramp it walks up.
+            for (const side of AVOID_RAYS) {
                 const ox = -dz * radius * side, oz = dx * radius * side;
                 vec3.set(from, px + ox, fy + AVOID_HIP, pz + oz);
                 vec3.set(to, from[0] + dx * (reach + radius), from[1], from[2] + dz * (reach + radius));
@@ -424,11 +443,17 @@ export class CharacterNode extends Node {
             for (const p of people) clear = Math.min(clear, clearOfCircle(px, pz, dx, dz, radius, p.x, p.z, p.r));
             return clear;
         };
-        const steered = steerClear(dirX, dirZ, probe, { ...STEER_CLEAR_DEFAULTS, reach }, live ? this._avoidSide : 0);
+        // The prediction keeps to the side the live steering took, so the path it shows and the way it goes agree.
+        const steered = steerClear(dirX, dirZ, probe, { ...STEER_CLEAR_DEFAULTS, reach }, this._avoidSide);
         let sx = steered.x, sz = steered.z;
         if (live) {
-            if (steered.side !== 0) this._avoidSide = steered.side;
-            else if (steered.scale === 1) this._avoidSide = 0;
+            if (steered.side !== 0) { this._avoidSide = steered.side; this._avoidClearFor = 0; }
+            else if (steered.scale === 1) {
+                // Clear ahead: the side is kept a moment, until what it went round is behind it, so a post passed
+                // close is not then passed on the other side.
+                this._avoidClearFor += delta;
+                if (this._avoidClearFor > AVOID_SIDE_HOLD) this._avoidSide = 0;
+            }
             // Eased: a choice made 15 degrees at a time would otherwise jerk the walk.
             const prev = this._avoidDir;
             if (prev && delta > 0) {
@@ -455,22 +480,26 @@ export class CharacterNode extends Node {
         return [m[0] * lx + m[4] * ly + m[8] * lz + m[12], m[1] * lx + m[5] * ly + m[9] * lz + m[13], m[2] * lx + m[6] * ly + m[10] * lz + m[14], radius];
     }
 
-    /** Other characters within a few metres, gathered once a frame. */
-    private _peopleNear(x: number, z: number): { x: number; z: number; r: number }[] {
+    /**
+     * Other characters within `range` metres of (`x`, `z`), where they stand and how they move, gathered once a frame
+     * (the first ask of the frame sets the range: the live steering's, from where the body stands, which covers the
+     * path it predicts).
+     */
+    private _peopleNear(x: number, z: number, range: number): MovingCircle[] {
         const physics = this._scene?.physics;
         if (this._avoidTick === this._avoidPeopleFrame) return this._avoidPeople;
         this._avoidPeopleFrame = this._avoidTick;
         this._avoidPeople = [];
         if (!physics) return this._avoidPeople;
         const own = this.collider;
-        const hits = physics.overlapSphere([x, this.worldPosition[1] + 1, z], this.avoidReach + 1.5, { ignore: own ?? this });
+        const hits = physics.overlapSphere([x, this.worldPosition[1] + 1, z], range, { ignore: own ?? this });
         for (const h of hits) {
             const n = h.node;
             if (!n || n === own) continue;
             const isPerson = n instanceof CharacterNode || n.children.some(c => c instanceof CharacterNode);
             if (!isPerson) continue;
-            const p = n.worldPosition;
-            this._avoidPeople.push({ x: p[0], z: p[2], r: 0.35 });
+            const p = n.worldPosition, v = n.velocity;
+            this._avoidPeople.push({ x: p[0], z: p[2], r: 0.35, vx: finiteOr(v[0], 0), vz: finiteOr(v[2], 0) });
         }
         return this._avoidPeople;
     }
@@ -927,7 +956,7 @@ export class CharacterNode extends Node {
             // Written only when set, so every scene saved before them reads back the same.
             ...(this.turnInPlaceSpeed > 0 ? { turnInPlaceSpeed: this.turnInPlaceSpeed } : {}),
             ...(this.sideSpeed < 1 || this.backSpeed < 1 ? { sideSpeed: this.sideSpeed, backSpeed: this.backSpeed } : {}),
-            ...(this.avoidObstacles ? { avoidObstacles: true, avoidReach: this.avoidReach, avoidPeopleBelow: this.avoidPeopleBelow } : {}),
+            ...(this.avoidObstacles ? { avoidObstacles: true, avoidReach: this.avoidReach, avoidLookAhead: this.avoidLookAhead, avoidPeopleBelow: this.avoidPeopleBelow } : {}),
             directionSmoothing: this.directionSmoothing,
             acceleration: this.acceleration,
             turnFriction: this.turnFriction,
@@ -962,6 +991,7 @@ export class CharacterNode extends Node {
         node.backSpeed = Math.min(1, Math.max(MIN_DIRECTION_SPEED, finiteOr(json.backSpeed, node.backSpeed)));
         node.avoidObstacles = json.avoidObstacles === true;
         node.avoidReach = Math.max(0.1, finiteOr(json.avoidReach, node.avoidReach));
+        node.avoidLookAhead = Math.max(0, finiteOr(json.avoidLookAhead, node.avoidLookAhead));
         node.avoidPeopleBelow = Math.max(0, finiteOr(json.avoidPeopleBelow, node.avoidPeopleBelow));
         node.directionSmoothing = finiteOr(json.directionSmoothing, node.directionSmoothing);
         node.acceleration = finiteOr(json.acceleration, node.acceleration);

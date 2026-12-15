@@ -38,6 +38,7 @@ declareProperties(CharacterNode, 'Character', [
     { title: 'Avoiding', props: [
         { key: 'avoidObstacles', label: 'Avoid obstacles', type: Boolean },
         { key: 'avoidReach', label: 'Reach', type: Number, min: 0.1, max: 5, step: 0.05, readout: v => `${v.toFixed(2)} m`, when: n => n.avoidObstacles },
+        { key: 'avoidLookAhead', label: 'Look ahead', type: Number, min: 0, max: 3, step: 0.05, readout: v => `${v.toFixed(2)} s`, when: n => n.avoidObstacles },
         { key: 'avoidPeopleBelow', label: 'People below', type: Number, min: 0, max: 10, step: 0.1, readout: v => `${v.toFixed(1)} m/s`, when: n => n.avoidObstacles },
     ] },
     { title: 'Facing', props: [

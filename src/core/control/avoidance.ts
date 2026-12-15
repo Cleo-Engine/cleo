@@ -90,3 +90,23 @@ export function clearOfCircle(x: number, z: number, dirX: number, dirZ: number, 
     if (hit < 0) return along > 0 ? 0 : Infinity;
     return hit;
 }
+
+/**
+ * The clear way a character going at `speed` wants ahead: `reach`, or as far as it goes in `lookAhead` seconds when that
+ * is further, so the faster it goes the sooner it starts round what is in the way.
+ */
+export function avoidanceReach(speed: number, reach: number, lookAhead: number): number {
+    return Math.max(0.1, reach, Math.max(0, speed) * Math.max(0, lookAhead));
+}
+
+/** A person to steer round: where they stand (world XZ), how wide, and how they move (units a second). */
+export interface MovingCircle { x: number; z: number; r: number; vx: number; vz: number }
+
+/**
+ * Where a moving person will be when a character `t` seconds along its path, at (`x`, `z`) and going at `speed`, gets to
+ * them: `t`, then the time to cover the gap between them (at least walking pace, at most 1.5 s on).
+ */
+export function whereTheyWillBe(p: Readonly<MovingCircle>, x: number, z: number, speed: number, t: number): { x: number; z: number; r: number } {
+    const ahead = Math.max(0, t) + Math.min(1.5, Math.hypot(p.x - x, p.z - z) / Math.max(0.5, speed));
+    return { x: p.x + p.vx * ahead, z: p.z + p.vz * ahead, r: p.r };
+}
