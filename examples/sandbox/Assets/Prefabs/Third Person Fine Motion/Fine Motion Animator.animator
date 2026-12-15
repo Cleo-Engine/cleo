@@ -101,46 +101,6 @@
         "default": false
       },
       {
-        "name": "ShoveLeft1",
-        "type": "trigger",
-        "default": false
-      },
-      {
-        "name": "ShoveLeft2",
-        "type": "trigger",
-        "default": false
-      },
-      {
-        "name": "ShoveLeft3",
-        "type": "trigger",
-        "default": false
-      },
-      {
-        "name": "ShoveRight1",
-        "type": "trigger",
-        "default": false
-      },
-      {
-        "name": "ShoveRight2",
-        "type": "trigger",
-        "default": false
-      },
-      {
-        "name": "ShoveRight3",
-        "type": "trigger",
-        "default": false
-      },
-      {
-        "name": "ShoveBoth1",
-        "type": "trigger",
-        "default": false
-      },
-      {
-        "name": "ShoveBoth2",
-        "type": "trigger",
-        "default": false
-      },
-      {
         "name": "Turn",
         "type": "variable",
         "default": 0,
@@ -1032,183 +992,6 @@
         ]
       },
       {
-        "name": "Shove",
-        "blend": "override",
-        "weight": 1,
-        "maskId": "68f37c4df9f4a5edd3fd2ee2f73f4e95",
-        "states": [
-          {
-            "name": "Off",
-            "clipName": "",
-            "loop": true,
-            "speed": 1,
-            "isEntry": true
-          },
-          {
-            "name": "Shove Left 1",
-            "clipName": "Shove Left 1",
-            "loop": false,
-            "speed": 1,
-            "triggers": [
-              {
-                "trigger": "ShoveLeft1",
-                "blendTime": 0.12
-              }
-            ]
-          },
-          {
-            "name": "Shove Left 2",
-            "clipName": "Shove Left 2",
-            "loop": false,
-            "speed": 1,
-            "triggers": [
-              {
-                "trigger": "ShoveLeft2",
-                "blendTime": 0.12
-              }
-            ]
-          },
-          {
-            "name": "Shove Left 3",
-            "clipName": "Shove Left 3",
-            "loop": false,
-            "speed": 1,
-            "triggers": [
-              {
-                "trigger": "ShoveLeft3",
-                "blendTime": 0.12
-              }
-            ]
-          },
-          {
-            "name": "Shove Right 1",
-            "clipName": "Shove Right 1",
-            "loop": false,
-            "speed": 1,
-            "triggers": [
-              {
-                "trigger": "ShoveRight1",
-                "blendTime": 0.12
-              }
-            ]
-          },
-          {
-            "name": "Shove Right 2",
-            "clipName": "Shove Right 2",
-            "loop": false,
-            "speed": 1,
-            "triggers": [
-              {
-                "trigger": "ShoveRight2",
-                "blendTime": 0.12
-              }
-            ]
-          },
-          {
-            "name": "Shove Right 3",
-            "clipName": "Shove Right 3",
-            "loop": false,
-            "speed": 1,
-            "triggers": [
-              {
-                "trigger": "ShoveRight3",
-                "blendTime": 0.12
-              }
-            ]
-          },
-          {
-            "name": "Shove Both 1",
-            "clipName": "Shove Both 1",
-            "loop": false,
-            "speed": 1,
-            "triggers": [
-              {
-                "trigger": "ShoveBoth1",
-                "blendTime": 0.12
-              }
-            ]
-          },
-          {
-            "name": "Shove Both 2",
-            "clipName": "Shove Both 2",
-            "loop": false,
-            "speed": 1,
-            "triggers": [
-              {
-                "trigger": "ShoveBoth2",
-                "blendTime": 0.12
-              }
-            ]
-          }
-        ],
-        "transitions": [
-          {
-            "from": "Shove Left 1",
-            "to": "Off",
-            "conditions": [],
-            "hasExitTime": true,
-            "exitTime": 0.85,
-            "blendTime": 0.18
-          },
-          {
-            "from": "Shove Left 2",
-            "to": "Off",
-            "conditions": [],
-            "hasExitTime": true,
-            "exitTime": 0.85,
-            "blendTime": 0.18
-          },
-          {
-            "from": "Shove Left 3",
-            "to": "Off",
-            "conditions": [],
-            "hasExitTime": true,
-            "exitTime": 0.85,
-            "blendTime": 0.18
-          },
-          {
-            "from": "Shove Right 1",
-            "to": "Off",
-            "conditions": [],
-            "hasExitTime": true,
-            "exitTime": 0.85,
-            "blendTime": 0.18
-          },
-          {
-            "from": "Shove Right 2",
-            "to": "Off",
-            "conditions": [],
-            "hasExitTime": true,
-            "exitTime": 0.85,
-            "blendTime": 0.18
-          },
-          {
-            "from": "Shove Right 3",
-            "to": "Off",
-            "conditions": [],
-            "hasExitTime": true,
-            "exitTime": 0.85,
-            "blendTime": 0.18
-          },
-          {
-            "from": "Shove Both 1",
-            "to": "Off",
-            "conditions": [],
-            "hasExitTime": true,
-            "exitTime": 0.85,
-            "blendTime": 0.18
-          },
-          {
-            "from": "Shove Both 2",
-            "to": "Off",
-            "conditions": [],
-            "hasExitTime": true,
-            "exitTime": 0.85,
-            "blendTime": 0.18
-          }
-        ]
-      },
-      {
         "name": "Look",
         "blend": "additive",
         "weightParam": "LookWeight",
@@ -1256,11 +1039,11 @@
   "prefab": {
     "id": "cleo.third-person-fine-motion",
     "name": "Third Person Fine Motion",
-    "version": "1.4.0",
+    "version": "1.5.0",
     "key": "2cfe25dd90a8d6177f8cd90fd2e6b10a",
     "path": "/Prefabs/Third Person Fine Motion/Fine Motion Animator.animator",
-    "hash": "269eeb4b",
-    "installed": "e1afc50b",
+    "hash": "e51e3932",
+    "installed": "915e6186",
     "sourceId": "cleo-prefabs"
   }
 }

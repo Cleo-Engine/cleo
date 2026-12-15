@@ -2,7 +2,7 @@
   "cleo": 1,
   "guid": "806c108ace49998142e4b7d3a3df9137",
   "kind": "script",
-  "created": 1797360067964,
+  "created": 1797374833647,
   "record": {
     "id": "806c108ace49998142e4b7d3a3df9137",
     "name": "Fine Motion Player",
@@ -13,126 +13,6 @@
     "kind": "class",
     "variables": [
       {
-        "name": "shoveSpeed",
-        "type": {
-          "kind": "number"
-        },
-        "access": "public",
-        "default": 1.8,
-        "hidden": false,
-        "attribute": {
-          "tooltip": "Metres a second it must be going to shove someone out of the way. Slower, it walks round them."
-        }
-      },
-      {
-        "name": "shoveLead",
-        "type": {
-          "kind": "number"
-        },
-        "access": "public",
-        "default": 0.5,
-        "hidden": false,
-        "attribute": {
-          "tooltip": "Seconds from deciding to shove until the hands meet them: the Shove layer's clips up to their Shove event."
-        }
-      },
-      {
-        "name": "shoveContact",
-        "type": {
-          "kind": "number"
-        },
-        "access": "public",
-        "default": 0.8,
-        "hidden": false,
-        "attribute": {
-          "tooltip": "Metres between its middle and theirs when the hands meet them."
-        }
-      },
-      {
-        "name": "shoveAngle",
-        "type": {
-          "kind": "number"
-        },
-        "access": "public",
-        "default": 50,
-        "hidden": false,
-        "attribute": {
-          "tooltip": "Degrees either side of the way it goes a person must be in to be shoved."
-        }
-      },
-      {
-        "name": "shoveCooldown",
-        "type": {
-          "kind": "number"
-        },
-        "access": "public",
-        "default": 0.9,
-        "hidden": false,
-        "attribute": {
-          "tooltip": "Seconds before it shoves again."
-        }
-      },
-      {
-        "name": "shovePush",
-        "type": {
-          "kind": "number"
-        },
-        "access": "public",
-        "default": 1.2,
-        "hidden": false,
-        "attribute": {
-          "tooltip": "Metres a second the shove sends a person off at, from a runner going 3 m/s: enough to stagger them. Much more and they fall."
-        }
-      },
-      {
-        "name": "shoveSlowdown",
-        "type": {
-          "kind": "number"
-        },
-        "access": "public",
-        "default": 0.15,
-        "hidden": false,
-        "attribute": {
-          "tooltip": "The share of its speed the runner loses to a shove."
-        }
-      },
-      {
-        "name": "shoveLeftVariants",
-        "type": {
-          "kind": "number"
-        },
-        "access": "public",
-        "default": 3,
-        "hidden": false,
-        "attribute": {
-          "tooltip": "How many left-hand pushes the Shove layer has (triggers ShoveLeft1, ShoveLeft2...): one is picked at random each time."
-        }
-      },
-      {
-        "name": "shoveRightVariants",
-        "type": {
-          "kind": "number"
-        },
-        "access": "public",
-        "default": 3,
-        "hidden": false,
-        "attribute": {
-          "tooltip": "How many right-hand pushes the Shove layer has (ShoveRight1...), picked the same way."
-        }
-      },
-      {
-        "name": "shoveBothVariants",
-        "type": {
-          "kind": "number"
-        },
-        "access": "public",
-        "default": 2,
-        "hidden": false,
-        "attribute": {
-          "tooltip": "How many two-handed pushes the Shove layer has (ShoveBoth1...), picked the same way."
-        }
-      },
-      {
         "name": "traverseReach",
         "type": {
           "kind": "number"
@@ -141,7 +21,7 @@
         "default": 1.4,
         "hidden": false,
         "attribute": {
-          "tooltip": "Metres ahead it looks for something to vault or climb when Jump is pressed."
+          "tooltip": "Metres ahead it looks for something to vault or climb."
         }
       },
       {
@@ -153,7 +33,7 @@
         "default": 0.5,
         "hidden": false,
         "attribute": {
-          "tooltip": "Seconds ahead, at the speed it is going, it looks further: running, Jump can come sooner."
+          "tooltip": "Seconds ahead, at the speed it is going, it looks further: running, it goes over from further back."
         }
       },
       {
@@ -165,7 +45,43 @@
         "default": 0.35,
         "hidden": false,
         "attribute": {
-          "tooltip": "Metres: the lowest thing worth vaulting. Lower, it jumps over it."
+          "tooltip": "Metres: the lowest thing worth going over. Lower, it steps or jumps over it."
+        }
+      },
+      {
+        "name": "autoTraverseBelow",
+        "type": {
+          "kind": "number"
+        },
+        "access": "public",
+        "default": 0.5,
+        "hidden": false,
+        "attribute": {
+          "tooltip": "Metres: lower than this, it goes over what it moves into by itself, with no Jump."
+        }
+      },
+      {
+        "name": "autoTraverseSpeed",
+        "type": {
+          "kind": "number"
+        },
+        "access": "public",
+        "default": 0.5,
+        "hidden": false,
+        "attribute": {
+          "tooltip": "Metres a second it must be going, the stick held, to go over a low obstacle by itself."
+        }
+      },
+      {
+        "name": "autoTraverseCheck",
+        "type": {
+          "kind": "number"
+        },
+        "access": "public",
+        "default": 0.1,
+        "hidden": false,
+        "attribute": {
+          "tooltip": "Seconds between its looks ahead for a low obstacle to go over by itself."
         }
       },
       {
@@ -193,6 +109,30 @@
         }
       },
       {
+        "name": "standDepth",
+        "type": {
+          "kind": "number"
+        },
+        "access": "public",
+        "default": 0.6,
+        "hidden": false,
+        "attribute": {
+          "tooltip": "Metres deep a top must be to stand on it: deeper, it climbs onto it; thinner, it vaults it."
+        }
+      },
+      {
+        "name": "dropLimit",
+        "type": {
+          "kind": "number"
+        },
+        "access": "public",
+        "default": 1.5,
+        "hidden": false,
+        "attribute": {
+          "tooltip": "Metres the ground beyond a wall may be lower than here for a vault to drop down to it. Further down, no vault."
+        }
+      },
+      {
         "name": "contactOffset",
         "type": {
           "kind": "number"
@@ -214,6 +154,18 @@
         "hidden": false,
         "attribute": {
           "tooltip": "Metres onto a ledge it climbs before it stands up on it."
+        }
+      },
+      {
+        "name": "edgeMargin",
+        "type": {
+          "kind": "number"
+        },
+        "access": "public",
+        "default": 0.25,
+        "hidden": false,
+        "attribute": {
+          "tooltip": "Metres it stops short of the far edge of a top it climbs onto over a drop."
         }
       },
       {
@@ -322,53 +274,6 @@
         "hidden": true
       },
       {
-        "name": "_fmpCool",
-        "type": {
-          "kind": "number"
-        },
-        "access": "private",
-        "default": 0,
-        "hidden": true
-      },
-      {
-        "name": "_fmpTarget",
-        "type": {
-          "kind": "node",
-          "className": "Node"
-        },
-        "access": "private",
-        "default": null,
-        "hidden": true
-      },
-      {
-        "name": "_fmpTargetAge",
-        "type": {
-          "kind": "number"
-        },
-        "access": "private",
-        "default": 0,
-        "hidden": true
-      },
-      {
-        "name": "_fmpWay",
-        "type": {
-          "kind": "vector",
-          "size": 2
-        },
-        "access": "private",
-        "default": [0, 1],
-        "hidden": true
-      },
-      {
-        "name": "_fmpSpeed",
-        "type": {
-          "kind": "number"
-        },
-        "access": "private",
-        "default": 0,
-        "hidden": true
-      },
-      {
         "name": "_fmpPending",
         "type": {
           "kind": "number"
@@ -378,7 +283,7 @@
         "hidden": true
       },
       {
-        "name": "_fmpLastVariant",
+        "name": "_fmpAutoIn",
         "type": {
           "kind": "number"
         },
@@ -409,11 +314,11 @@
     "prefab": {
       "id": "cleo.third-person-fine-motion",
       "name": "Third Person Fine Motion",
-      "version": "1.3.0",
+      "version": "1.5.0",
       "key": "806c108ace49998142e4b7d3a3df9137",
       "path": "/Prefabs/Third Person Fine Motion/Scripts/Fine Motion Player.script",
-      "hash": "186ce953",
-      "installed": "186ce953",
+      "hash": "2a5cb3e4",
+      "installed": "2a5cb3e4",
       "sourceId": "cleo-prefabs"
     }
   }
