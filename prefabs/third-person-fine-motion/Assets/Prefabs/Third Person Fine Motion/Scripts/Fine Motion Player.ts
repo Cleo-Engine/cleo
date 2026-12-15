@@ -18,12 +18,14 @@ export default class FineMotionPlayerNode extends CharacterNode {
   @attribute shoveAngle = 50
   /** Seconds before it shoves again. */
   @attribute shoveCooldown = 0.9
-  /** Metres a second the shove sends a person off at, from a runner going 3 m/s. */
-  @attribute shovePush = 3
+  /** Metres a second the shove sends a person off at, from a runner going 3 m/s: enough to stagger them. Much more and they fall. */
+  @attribute shovePush = 1.2
   /** The share of its speed the runner loses to a shove. */
   @attribute shoveSlowdown = 0.15
   /** Metres ahead it looks for something to vault or climb when Jump is pressed. */
   @attribute traverseReach = 1.4
+  /** Seconds ahead, at the speed it is going, it looks further: running, Jump can come sooner. */
+  @attribute traverseLead = 0.25
   /** Metres: the lowest thing worth vaulting. Lower, it jumps over it. */
   @attribute traverseLowest = 0.45
   /** Metres: the highest wall it vaults. */
@@ -115,12 +117,13 @@ export default class FineMotionPlayerNode extends CharacterNode {
       const b = it.basisYaw * Math.PI / 180, f = it.move[1] / m, r = it.move[0] / m
       dx = Math.sin(b) * f - Math.cos(b) * r; dz = Math.cos(b) * f + Math.sin(b) * r
     } else { const fw = this.worldForward; const l = Math.hypot(fw[0], fw[2]) || 1; dx = fw[0] / l; dz = fw[2] / l }
+    const v = this.velocity, reach = this.traverseReach + Math.hypot(v[0], v[2]) * this.traverseLead
     const ground = physics.raycast([p[0], p[1] + 1, p[2]], [p[0], p[1] - 1, p[2]], { ignore: body, groundOnly: true })
     const feet = ground ? ground.point[1] : p[1]
     // The wall: the nearest of rays at the knees, the waist and the chest.
     let wall: { d: number; x: number; z: number; nx: number; nz: number } | null = null
     for (const h of [0.35, 0.8, 1.2]) {
-      const hit = physics.raycast([p[0], feet + h, p[2]], [p[0] + dx * this.traverseReach, feet + h, p[2] + dz * this.traverseReach], { ignore: body, groundOnly: true })
+      const hit = physics.raycast([p[0], feet + h, p[2]], [p[0] + dx * reach, feet + h, p[2] + dz * reach], { ignore: body, groundOnly: true })
       if (!hit || hit.normal[1] > 0.5) continue
       if (!wall || hit.distance < wall.d) wall = { d: hit.distance, x: hit.point[0], z: hit.point[2], nx: hit.normal[0], nz: hit.normal[2] }
     }

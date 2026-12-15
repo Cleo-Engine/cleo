@@ -78,10 +78,10 @@
           "kind": "number"
         },
         "access": "public",
-        "default": 3,
+        "default": 1.2,
         "hidden": false,
         "attribute": {
-          "tooltip": "Metres a second the shove sends a person off at, from a runner going 3 m/s."
+          "tooltip": "Metres a second the shove sends a person off at, from a runner going 3 m/s: enough to stagger them. Much more and they fall."
         }
       },
       {
@@ -106,6 +106,18 @@
         "hidden": false,
         "attribute": {
           "tooltip": "Metres ahead it looks for something to vault or climb when Jump is pressed."
+        }
+      },
+      {
+        "name": "traverseLead",
+        "type": {
+          "kind": "number"
+        },
+        "access": "public",
+        "default": 0.25,
+        "hidden": false,
+        "attribute": {
+          "tooltip": "Seconds ahead, at the speed it is going, it looks further: running, Jump can come sooner."
         }
       },
       {

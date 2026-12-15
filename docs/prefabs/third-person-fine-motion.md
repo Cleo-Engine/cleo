@@ -65,22 +65,23 @@ the way it goes bends round it: past a post on the clearer side, along a wall it
 meets square, stopping short of it. You still choose where it goes; it only bends that way. The path it predicts bends the same way,
 so motion matching picks the sidestep or the turn before it is there.
 
-People are walked round only below 2 m/s (**Avoid people below**): running, it goes at them, and the script shoves
-them out of the way.
+It steers round people at any speed (**Avoid people below** 10 m/s). Running, it also shoves them aside as it goes
+by.
 
 ## Shoving
 
 Running faster than 1.8 m/s at someone (a Character within 50° of the way it goes), the Character starts a shove early
 enough that the hands meet them as it gets to them: with the left hand if they are on its left, the right if they
 are on its right, both if they are straight ahead. The **Shove** layer plays a captured push over the arms and chest
-while the legs run on. As the hands land, the person is sent off sideways and on, harder the faster the runner was
-going; a person with [reactions](../scripting/reactions.md) stumbles by them. The runner loses a little of its speed.
-It shoves at most once every 0.9 seconds, and no one who got out of the way meanwhile.
+while the legs run on and the path bends past them. As the hands land, the person is sent off sideways and on,
+harder the faster the runner was going: a person with [reactions](../scripting/reactions.md) staggers and catches
+themself. The runner loses a little of its speed. It shoves at most once every 0.9 seconds, and no one who got out of
+the way meanwhile.
 
 ## Vaulting and climbing
 
-Pressing Jump, the script looks up to 1.4 m ahead, along the way you steer (or the way it faces, standing still), for
-a static wall:
+Pressing Jump, the script looks up to 1.4 m ahead, and a quarter of a second further at the speed it is going, along
+the way you steer (or the way it faces, standing still), for a static wall:
 
 - lower than 0.45 m: it jumps over it;
 - a wall up to 1.25 m high with ground on the other side: it **vaults** it;
@@ -150,9 +151,10 @@ Its fields, in the Character's inspector:
 | **Shove Contact** | 0.8 | Metres between the two when the hands meet them. |
 | **Shove Angle** | 50 | Degrees either side of the way it goes a person must be in. |
 | **Shove Cooldown** | 0.9 | Seconds before it shoves again. |
-| **Shove Push** | 3 | Metres a second a shove sends a person off at, from a runner going 3 m/s. |
+| **Shove Push** | 1.2 | Metres a second a shove sends a person off at, from a runner going 3 m/s: enough to stagger them. Much more and they fall. |
 | **Shove Slowdown** | 0.15 | The share of its speed the runner loses to a shove. |
 | **Traverse Reach** | 1.4 | Metres ahead it looks for something to vault or climb. |
+| **Traverse Lead** | 0.25 | Seconds ahead, at the speed it is going, it looks further: running, Jump can come sooner. |
 | **Traverse Lowest** | 0.45 | The lowest wall worth vaulting; lower, it jumps. |
 | **Vault Height** | 1.25 | The highest wall it vaults. |
 | **Climb Height** | 1.15 | The highest ledge it climbs onto. |
