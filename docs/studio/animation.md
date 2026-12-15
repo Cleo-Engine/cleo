@@ -192,6 +192,11 @@ Cleo Creator.
   stride stay, which is what keeps the feet from sliding. The steady turn goes the same way, so a stride cut from a
   gently curving path loops facing where it began.
 - **Keep turning** — with **In place**, keeps the turn instead, for a clip that is meant to turn.
+- **Face forward** — on by default: stands the cut on the spot the character stands on, facing the way the skeleton
+  faces at rest. A take starts wherever the performer was in the capture space, facing anywhere; cut as it is, the
+  body would stand metres off the character and walk sideways. An in-place cut is lined up by its average facing
+  and centred on its average spot; one that travels or keeps turning, by its first frame. Only the hips move:
+  height and everything above them stay as captured.
 - **Keys per second** — the new clip's key rate: as the source, 60 or 30. A capture at 60 or 120 keys a second
   rarely needs more than 30 once it is a loop, and half the keys is half the file.
 - **Extract** — makes the clip.

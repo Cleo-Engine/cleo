@@ -446,9 +446,9 @@ export type { BvhParseResult } from "./animation/bvh";
 export {
     applyClipEdits, mirrorClip, bakeInPlace, applyPoseOffset, trimClip, timeScaleClip,
     mirrorPairs, mirrorAxisOf, rootMotionNodeOf, rootParentRotation, clipDuration, resetClipEditWarnings,
-    resampleClip, extractClip,
+    resampleClip, extractClip, faceClipForward,
 } from "./animation/clipEdit";
-export type { ClipEdit, ClipEditContext, PoseBone, MirrorAxis, InPlaceMode, ExtractClipOptions } from "./animation/clipEdit";
+export type { ClipEdit, ClipEditContext, PoseBone, MirrorAxis, InPlaceMode, ExtractClipOptions, FaceForwardAnchor } from "./animation/clipEdit";
 export { findLoop } from "./animation/loopFinder";
 export type { LoopFit, LoopSearchOptions } from "./animation/loopFinder";
 export { swingReleaseWeight, stepFootLock, footLockWeight, FOOT_LOCK_MAX_TWIST, FOOT_LOCK_CURVES } from "./animation/ik";

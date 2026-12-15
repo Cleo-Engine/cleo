@@ -10,7 +10,8 @@ import type { LoopFit } from 'cleo'
 
 // The Clip Player's one authoring tool: cut a range of the clip on screen into a clip of its own, beside it on the
 // same skeleton. Made for long captures, where one take holds dozens of strides and a game wants one: pick the
-// range, snap its end to where the stride closes, take the travel away, and keep 30 keys a second.
+// range, snap its end to where the stride closes, take the travel away, stand it on the spot facing forward (a take
+// starts wherever the performer was), and keep 30 keys a second.
 
 const KEY_RATES = [
   { value: 0, label: 'As the source' },
@@ -26,6 +27,7 @@ export default function ExtractClipSection({ asset, clip, length }: { asset: Ani
   const [to, setTo] = useState(0)
   const [inPlace, setInPlace] = useState(true)
   const [keepTurn, setKeepTurn] = useState(false)
+  const [faceForward, setFaceForward] = useState(true)
   const [fps, setFps] = useState(30)
   const [fit, setFit] = useState<LoopFit | null>(null)
   const [snapFailed, setSnapFailed] = useState(false)
@@ -54,6 +56,7 @@ export default function ExtractClipSection({ asset, clip, length }: { asset: Ani
       ...(fps ? { fps } : {}),
       inPlace: inPlace ? 'average' : false,
       ...(inPlace && keepTurn ? { keepYaw: true } : {}),
+      ...(faceForward ? { faceForward: true } : {}),
     })
     if (!id) return
     // Show the new clip, in this workspace's Clips tab.
@@ -94,6 +97,7 @@ export default function ExtractClipSection({ asset, clip, length }: { asset: Ani
         {snapFailed && <Hint>This skeleton has no humanoid hips and legs to measure a loop by.</Hint>}
         <Toggle checked={inPlace} onChange={setInPlace} label='In place' />
         {inPlace && <Toggle checked={keepTurn} onChange={setKeepTurn} label='Keep turning' />}
+        <Toggle checked={faceForward} onChange={setFaceForward} label='Face forward' />
         <Field label='Keys per second'>
           <Select value={String(fps)} onChange={e => setFps(Number(e.target.value))}>
             {KEY_RATES.map(r => <option key={r.value} value={r.value}>{r.label}</option>)}

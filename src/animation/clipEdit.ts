@@ -705,6 +705,99 @@ function bakeInPlaceAverage(
     return { ...rest, samplers, channels };
 }
 
+/** Which moment of a clip {@link faceClipForward} lines up: its first key, or its average over the whole clip. */
+export type FaceForwardAnchor = 'start' | 'mean';
+
+/**
+ * The clip turned about up and slid along the ground so the character stands where its rest pose stands, facing
+ * the way its rest pose faces. A loop cut out of a long capture starts wherever the take was in the capture
+ * volume, facing anywhere: played as it is, the body stands metres off its capsule and walks sideways.
+ *
+ * Only the root-motion bone changes. Its facing is its model-space turn about up away from its rest rotation;
+ * `facing` lines up that turn at the first key or its average, `position` the root's ground position likewise
+ * (the average suits a clip already in place: its sway centres on the spot). Height is untouched.
+ */
+export function faceClipForward(
+    clip: Animation, skin: Skin,
+    opts: { facing?: FaceForwardAnchor; position?: FaceForwardAnchor; upAxis?: MirrorAxis } = {},
+    topo?: SkeletonTopology,
+): Animation {
+    const t = topoOf(skin, topo);
+    const root = rootMotionNodeOf(clip, skin, t);
+    if (root === null) return clip;
+    const up = vec3.create();
+    up[AXIS_INDEX[opts.upAxis ?? 'y']] = 1;
+    const parent = rootParentRotation(skin, root, t);
+    const parentInv = quat.invert(quat.create(), parent);
+    const duration = clipDuration(clip);
+    const rotCh = clip.channels.find(c => c.targetNodeIndex === root && c.targetPath === 'rotation');
+    const posCh = clip.channels.find(c => c.targetNodeIndex === root && c.targetPath === 'translation');
+    const rotS = rotCh ? clip.samplers[rotCh.samplerIndex] : undefined;
+    const posS = posCh ? clip.samplers[posCh.samplerIndex] : undefined;
+    if (!rotS?.input.length && !posS?.input.length) return clip;
+
+    // Times the averages are read at: evenly spread, so a clip keyed unevenly is not weighted by its keys.
+    const STEPS = 64;
+    const times = (anchor: FaceForwardAnchor) => anchor === 'start' || duration <= EPS
+        ? [0] : Array.from({ length: STEPS }, (_, k) => (k + 0.5) * duration / STEPS);
+
+    // Facing: the yaw of P·q(t)·(P·q_rest)⁻¹, averaged as directions (a circular mean, so ±180° does not cancel).
+    let yaw = 0;
+    if (rotS?.input.length) {
+        const restModel = quat.multiply(quat.create(), parent, localBindRotation(skin, root));
+        const restInv = quat.invert(quat.create(), restModel);
+        const d = quat.create();
+        let sx = 0, sy = 0;
+        for (const time of times(opts.facing ?? 'mean')) {
+            quat.multiply(d, parent, sampleQuat(rotS, time));
+            quat.multiply(d, d, restInv);
+            const a = twistAngle(quat.normalize(d, d), up);
+            sx += Math.cos(a); sy += Math.sin(a);
+        }
+        yaw = Math.atan2(sy, sx);
+    }
+    const turn = quat.setAxisAngle(quat.create(), up, -yaw);
+    // The turn in the root's own (parent) frame: q' = P⁻¹·R·P·q, t' = P⁻¹·R·P·t.
+    const turnLocal = quat.multiply(quat.create(), parentInv, quat.multiply(quat.create(), turn, parent));
+
+    // Ground position after the turn, against the rest pose's (usually the origin), in model space.
+    const shift = vec3.create();
+    if (posS?.input.length) {
+        const rest = vec3.transformQuat(vec3.create(), localRestTranslation(skin, root), parent);
+        const at = vec3.create(), sum = vec3.create();
+        const ts = times(opts.position ?? 'start');
+        for (const time of ts) {
+            vec3.transformQuat(at, sampleVec3(posS, time), parent);
+            vec3.add(sum, sum, vec3.transformQuat(at, at, turn));
+        }
+        vec3.scale(sum, sum, 1 / ts.length);
+        vec3.sub(shift, rest, sum);
+        vec3.scaleAndAdd(shift, shift, up, -vec3.dot(shift, up)); // along the ground only
+        vec3.transformQuat(shift, shift, parentInv);
+    }
+
+    const samplers = clip.samplers.map(s => ({ input: s.input.slice(), output: s.output.slice(), interpolation: s.interpolation }));
+    if (rotCh && rotS?.input.length) {
+        const s = samplers[rotCh.samplerIndex];
+        const q = quat.create();
+        for (let k = 0; k * 4 < s.output.length; k++) {
+            quat.set(q, s.output[k * 4], s.output[k * 4 + 1], s.output[k * 4 + 2], s.output[k * 4 + 3]);
+            quat.normalize(q, quat.multiply(q, turnLocal, q));
+            s.output[k * 4] = q[0]; s.output[k * 4 + 1] = q[1]; s.output[k * 4 + 2] = q[2]; s.output[k * 4 + 3] = q[3];
+        }
+    }
+    if (posCh && posS?.input.length) {
+        const s = samplers[posCh.samplerIndex];
+        const v = vec3.create();
+        for (let k = 0; k * 3 < s.output.length; k++) {
+            vec3.set(v, s.output[k * 3], s.output[k * 3 + 1], s.output[k * 3 + 2]);
+            vec3.add(v, vec3.transformQuat(v, v, turnLocal), shift);
+            s.output[k * 3] = v[0]; s.output[k * 3 + 1] = v[1]; s.output[k * 3 + 2] = v[2];
+        }
+    }
+    return { ...clip, samplers, channels: clip.channels.map(c => ({ ...c })) };
+}
+
 /**
  * The clip keyed at a steady `fps`, from 0 to its length: every channel sampled as it plays (LINEAR), and a STEP
  * channel keeps its keys' values at the new times. Long captures arrive at 60 or 120 keys a second; a loop cut out of
@@ -769,6 +862,12 @@ export interface ExtractClipOptions {
     inPlace?: InPlaceMode | false;
     /** For `inPlace`: keep the root's turn instead of taking its steady part away. */
     keepYaw?: boolean;
+    /**
+     * Stand the cut where the rest pose stands, facing the way it faces (see {@link faceClipForward}): a range out of
+     * a long capture starts wherever the take was. Its average facing is lined up, or its first frame's when it
+     * travels or keeps turning; its average spot when in place, else its first.
+     */
+    faceForward?: boolean;
 }
 
 /**
@@ -783,6 +882,10 @@ export function extractClip(clip: Animation, skin: Skin, opts: ExtractClipOption
     const b = Math.max(a, Math.min(opts.end, duration));
     let out = trimClip(bakeClipCubicSplines(clip), a, b, true);
     if (opts.inPlace) out = bakeInPlace(out, skin, { mode: opts.inPlace, keepYaw: opts.keepYaw }, topo);
+    if (opts.faceForward) {
+        const still = !!opts.inPlace;
+        out = faceClipForward(out, skin, { facing: still && !opts.keepYaw ? 'mean' : 'start', position: still ? 'mean' : 'start' }, topo);
+    }
     if (opts.fps) out = resampleClip(out, opts.fps);
     const events = (clip.events ?? []).filter(e => e.time >= a - EPS && e.time <= b + EPS).map(e => ({ ...e, time: Math.max(0, e.time - a) }));
     const footLocks = clip.footLocks

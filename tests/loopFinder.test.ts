@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { quat, vec3 } from 'gl-matrix';
 import { parseBvh } from '../src/animation/bvh';
 import { findLoop } from '../src/animation/loopFinder';
-import { bakeInPlace, clipDuration, extractClip, resampleClip } from '../src/animation/clipEdit';
+import { bakeInPlace, clipDuration, extractClip, faceClipForward, resampleClip } from '../src/animation/clipEdit';
 import { sampleQuat, sampleVec3 } from '../src/animation/samplerSample';
 import type { Animation } from '../src/animation/animatedModel';
 
@@ -14,7 +14,8 @@ const STRIDE = 1;
 const SPEED = 100;
 const SURGE = 3;
 
-function walkBvh(seconds: number, fps = 60, turnDegPerSec = 0): string {
+// `place` puts the take where a capture leaves it: started at (x, z), heading `heading` degrees about up.
+function walkBvh(seconds: number, fps = 60, turnDegPerSec = 0, place = { heading: 0, x: 0, z: 0 }): string {
     const joints: { name: string; parent: number; offset: string }[] = [];
     const add = (name: string, parent: number, offset: string) => (joints.push({ name, parent, offset }), joints.length - 1);
     const hips = add('Hips', -1, '0 0 0');
@@ -51,7 +52,9 @@ function walkBvh(seconds: number, fps = 60, turnDegPerSec = 0): string {
         for (let i = 0; i < joints.length; i++) {
             const name = joints[i].name;
             if (i === hips) {
-                row.push(0, 90, SPEED * t + SURGE * Math.sin(2 * phase), 0, 0, turnDegPerSec * t);
+                const along = SPEED * t + SURGE * Math.sin(2 * phase);
+                const h = place.heading * Math.PI / 180;
+                row.push(place.x + along * Math.sin(h), 90, place.z + along * Math.cos(h), 0, 0, place.heading + turnDegPerSec * t);
                 continue;
             }
             const sign = name.startsWith('Left') ? 1 : -1;
@@ -152,5 +155,52 @@ describe('extractClip and resampleClip', () => {
         expect(out.events).toEqual([{ time: expect.closeTo(0.3, 9), name: 'step' }]);
         expect(out.footLocks!['foot.L'].map(s => s.map(v => +v.toFixed(6)))).toEqual([[0, 0.1], [0.4, 0.7]]);
         expect(clipDuration(out)).toBeCloseTo(0.7, 9);
+    });
+});
+
+describe('face forward', () => {
+    const PLACE = { heading: 133, x: -55, z: 186 };
+    const yawOf = (clip: Animation, t: number) => {
+        const ch = clip.channels.find(c => c.targetNodeIndex === 0 && c.targetPath === 'rotation')!;
+        const f = vec3.transformQuat(vec3.create(), [0, 0, 1], sampleQuat(clip.samplers[ch.samplerIndex], t));
+        return Math.atan2(f[0], f[2]) * 180 / Math.PI;
+    };
+
+    it('stands an in-place cut from anywhere in the take on the spot, facing forward', () => {
+        const { skin, animations } = parseBvh(walkBvh(3, 60, 0, PLACE));
+        const loop = extractClip(animations[0], skin, { start: 1.25, end: 2.25, name: 'Walk', inPlace: 'average', faceForward: true });
+        const s = hipsTranslation(loop);
+        for (const t of [0, 0.3, 0.7]) expect(yawOf(loop, t)).toBeCloseTo(0, 3);
+        // Centred on its sway: the average spot is the origin, and the surge runs along forward (Z), not across.
+        let mx = 0, mz = 0;
+        for (let k = 0; k < 100; k++) { const p = sampleVec3(s as any, (k + 0.5) / 100); mx += p[0] / 100; mz += p[2] / 100; }
+        expect(mx).toBeCloseTo(0, 3);
+        expect(mz).toBeCloseTo(0, 1);
+        for (const t of [0.1, 0.4, 0.8]) expect(sampleVec3(s as any, t)[0]).toBeCloseTo(0, 3);
+        expect(sampleVec3(s as any, 0.5)[1]).toBeCloseTo(90, 6);
+    });
+
+    it('starts a travelling cut at the origin, facing and travelling forward', () => {
+        const { skin, animations } = parseBvh(walkBvh(3, 60, 0, PLACE));
+        const cut = extractClip(animations[0], skin, { start: 1, end: 2, name: 'Walk', faceForward: true });
+        const s = hipsTranslation(cut);
+        const p0 = sampleVec3(s as any, 0), p1 = sampleVec3(s as any, 1);
+        expect(p0[0]).toBeCloseTo(0, 4);
+        expect(p0[2]).toBeCloseTo(0, 4);
+        expect(p1[0]).toBeCloseTo(0, 3);
+        expect(p1[2] - p0[2]).toBeCloseTo(SPEED * STRIDE, 3);
+        expect(yawOf(cut, 0)).toBeCloseTo(0, 3);
+    });
+
+    it('lines up a turning cut by its first frame, and leaves a clip already facing forward as it is', () => {
+        const { skin, animations } = parseBvh(walkBvh(2, 60, 40, PLACE));
+        const turn = extractClip(animations[0], skin, { start: 0.5, end: 1.5, name: 'Turn', inPlace: 'average', keepYaw: true, faceForward: true });
+        expect(yawOf(turn, 0)).toBeCloseTo(0, 3);
+        expect(yawOf(turn, 1)).toBeCloseTo(40, 2);
+
+        const straight = parseBvh(walkBvh(1));
+        const same = faceClipForward(straight.animations[0], straight.skin, { facing: 'start', position: 'start' });
+        const a = hipsTranslation(straight.animations[0]), b = hipsTranslation(same);
+        for (let k = 0; k < a.output.length; k++) expect(b.output[k]).toBeCloseTo(a.output[k], 4);
     });
 });
