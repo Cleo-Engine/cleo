@@ -3272,7 +3272,8 @@ export class Animator {
         const wantSlant = (target.slant ?? 0) * Math.PI / 180;
         const wrap = (x: number) => wrapSpan(x, 2 * Math.PI);
         // How far the character faces off the way over now, for the frame to start from to face as far off its own.
-        const fw = body.worldForward;
+        // The way the mesh faces is its Character's (which turns by itself, under a Collider that does not), else the body's.
+        const fw = (this._facingNode() ?? body).worldForward;
         const off = Math.hypot(fw[0], fw[2]) > 1e-6 ? wrap(Math.atan2(fw[0], fw[2]) - yaw) : 0;
         const a = [0, 0, 0], c = [0, 0, 0], e = [0, 0, 0], a2 = [0, 0, 0], w = [0, 0, 0];
         // Its way across: where its root goes past the contact, from a little after it (the root track is smoothed, so
@@ -3422,7 +3423,8 @@ export class Animator {
         const span = Math.max(1e-3, Math.min(TRAVERSE_TURN_IN, tr.contact - tr.time0));
         const u = Math.min(1, Math.max(0, (t - tr.time0) / span));
         const facingOff = tr.yaw0 * (1 - u * u * (3 - 2 * u));
-        body.setWorldQuaternion(quat.setAxisAngle(quat.create(), [0, 1, 0], tr.turn + at[2] + facingOff));
+        // On the node that faces: turning the Collider under a Character that faces its own way would add that way on.
+        (this._facingNode() ?? body).setWorldQuaternion(quat.setAxisAngle(quat.create(), [0, 1, 0], tr.turn + at[2] + facingOff));
         if (!tr.done && t >= r.end - 1e-3) {
             tr.done = true;
             const trigger = this._motionState?.doneTrigger;
@@ -6067,6 +6069,17 @@ export class Animator {
 
     // This node or the nearest ancestor with a rigid body — whatever is actually being moved. An
     // animator lives on the skinned ModelNode, but the body sits on the root above it.
+    /**
+     * The node whose facing the mesh shows: the Character above this model, which faces its own way under a Collider
+     * that does not turn; null when there is none (the body's owner faces, then).
+     */
+    private _facingNode(): Node | null {
+        for (let n: Node | null = this._node?.parent ?? null; n; n = n.parent) {
+            if (n.nodeType === 'character') return n;
+        }
+        return null;
+    }
+
     private _nearestBodiedNode(): Node | null {
         let n: Node | null = this._node;
         while (n) {

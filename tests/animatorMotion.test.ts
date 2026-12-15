@@ -397,6 +397,55 @@ describe('Animator — motion matching', () => {
         expect(asked).toBeLessThan(280);
     });
 
+    it('faces the way over on its Character, not on the Collider it stands in, which does not turn', () => {
+        const database: MotionDatabase = { entries: [{ clip: 'Walk', tags: ['walk'] }, { clip: 'Climb', tags: ['climb'], traverse: { contact: 1, height: 50 } }] };
+        const machine: AnimationStateMachine = {
+            parameters: [{ name: 'climb', type: 'trigger', default: false }, { name: 'climbed', type: 'trigger', default: false }],
+            states: [
+                { name: 'Move', clipName: '', loop: true, speed: 1, isEntry: true, motion: { database, tags: ['walk'] } },
+                { name: 'Climb', clipName: '', loop: false, speed: 1, motion: { database, tags: ['climb'], drive: 'traverse', doneTrigger: 'climbed' } },
+            ],
+            transitions: [
+                { from: 'Move', to: 'Climb', conditions: [{ param: 'climb', op: 'trigger' }], blendTime: 0.1 } as any,
+                { from: 'Climb', to: 'Move', conditions: [{ param: 'climbed', op: 'trigger' }], blendTime: 0.1 } as any,
+            ],
+        };
+        const yawQ = (deg: number) => quat.setAxisAngle(quat.create(), [0, 1, 0], deg * Math.PI / 180);
+        const yawOf = (q: quat) => 2 * Math.atan2(q[1], q[3]) * 180 / Math.PI;
+        // A Collider that never turns, a Character in it facing 40 degrees round (as it does, by itself), the model in that.
+        const collider: any = {
+            parent: null, ownBody: {}, worldPosition: vec3.create(), worldQuaternion: quat.create(), worldForward: vec3.fromValues(0, 0, 1),
+            currentVelocity: vec3.fromValues(0, 0, 0), turnRate: 0,
+            setWorldPosition(p: vec3) { vec3.copy(this.worldPosition, p); },
+            setWorldQuaternion(q: quat) { quat.copy(this.worldQuaternion, q); },
+        };
+        const character: any = {
+            nodeType: 'character', parent: collider, ownBody: null, predictMotionPath: straight(150), animationHold: false, traverseHold: false,
+            worldQuaternion: yawQ(40),
+            get worldForward() { return vec3.transformQuat(vec3.create(), [0, 0, 1], this.worldQuaternion); },
+            setWorldQuaternion(q: quat) { quat.copy(this.worldQuaternion, q); },
+        };
+        const animator = new Animator({ skin: SKIN, animations: CLIPS } as unknown as AnimatedModel);
+        const node: any = {
+            parent: character, ownBody: null, position: vec3.create(), worldTransform: mat4.create(), worldQuaternion: quat.create(),
+            worldPosition: vec3.create(), worldForward: vec3.fromValues(0, 0, 1), currentVelocity: vec3.create(), turnRate: 0,
+            setWorldPosition(p: vec3) { vec3.copy(this.worldPosition, p); },
+            setWorldQuaternion(q: quat) { quat.copy(this.worldQuaternion, q); },
+        };
+        (animator as unknown as { _node: unknown })._node = node;
+        animator.setStateMachine(machine);
+        run(animator, 0.3);
+        // Over the wall the way it runs: 40 degrees round, where it faces.
+        animator.setMotionTarget({ distance: 60, height: 50, yaw: 40 });
+        animator.setTrigger('climb');
+        const yaws: number[] = [];
+        run(animator, 2.5, () => { if (character.traverseHold) yaws.push(yawOf(character.worldQuaternion)); });
+        expect(yaws.length).toBeGreaterThan(30);
+        // It faces 40 round all the way over (the capture comes at it straight on), and the Collider never turned.
+        for (const y of yaws) expect(Math.abs(y - 40)).toBeLessThan(6);
+        expect(Math.abs(yawOf(collider.worldQuaternion))).toBeLessThan(1e-3);
+    });
+
     it('picks the capture that crossed its obstacle at the slant asked for', () => {
         const database: MotionDatabase = { entries: [
             { clip: 'Walk', tags: ['walk'] },
