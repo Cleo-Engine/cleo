@@ -247,7 +247,16 @@
           "targetNodeIndex": 26,
           "targetPath": "rotation"
         }
-      ]
+      ],
+      "footLocks": {
+        "foot.L": [
+          [0, 0.1166385542168671],
+          [0.8497951807228888, 1.3829999999999956]
+        ],
+        "foot.R": [
+          [0.14996385542168628, 0.7664819277108409]
+        ]
+      }
     }
   ],
   "sourceSkin": null,
@@ -258,7 +267,7 @@
     "kind": "prefab",
     "assetId": "cleo.third-person/100style",
     "name": "100STYLE locomotion dataset",
-    "variant": "1.1.0",
+    "variant": "1.2.0",
     "pageUrl": "https://www.ianxmason.com/100style/",
     "license": {
       "id": "CC-BY-4.0",
@@ -278,17 +287,17 @@
         "name": "Taku Komura"
       }
     ],
-    "downloadedAt": 1797298841234,
+    "downloadedAt": 1797310843591,
     "part": "100style"
   },
   "prefab": {
     "id": "cleo.third-person",
     "name": "Third Person",
-    "version": "1.1.0",
+    "version": "1.2.0",
     "key": "6246507c90763e33de735f9a42e3b6c6",
     "path": "/Prefabs/Third Person/Motion Capture/Walk.anim",
-    "hash": "6cf5ad78",
-    "installed": "6cf5ad78",
+    "hash": "03b9cadc",
+    "installed": "03b9cadc",
     "sourceId": "cleo-prefabs"
   }
 }

@@ -66,6 +66,20 @@ skeleton it was recorded on, which they are retargeted from. Beside them are the
 either side, which [Third Person Shooter](third-person-shooter.md) blends while aiming. The mannequin also carries
 the pistol, hit and death clips that Third Person Shooter uses.
 
+The performer stood with relaxed, rounded shoulders, which on the mannequin's longer collarbones read as a hunch.
+The mannequin's skeleton straightens every clip from Capture Skeleton with **Capture Posture**, a pose beside the
+clips that draws the collarbones back and down and lifts the chest and the head (its **Retargeting** section,
+**Posture**: see [The Skeleton part](../studio/animation.md#the-skeleton-part)). Clips you add from the same
+capture get it too; set the posture to **None** to see them as recorded.
+
+## Feet on the ground
+
+The mannequin's skeleton has [foot placement](../studio/animation.md#foot-placement) with foot locking on: its feet
+stand on the ground under them, on slopes and steps too, and a planted foot holds its spot while the body moves or
+turns over it instead of sliding. The moving capture clips say when each foot is planted, with
+[foot-lock windows](../studio/animation.md#foot-lock-windows). A character of your own gets foot placement once its
+skeleton has it: open the skeleton's **Foot Placement** tab and fill it from the bone names.
+
 ## Interacting
 
 The HUD names the nearest usable thing in front of the mannequin: "E  Read". To make something usable, give it a

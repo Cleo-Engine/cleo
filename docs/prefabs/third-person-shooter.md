@@ -54,7 +54,8 @@ Aiming, the mannequin faces the camera's way and steps whichever way it moves: *
 either side by the Character's speed along its facing (`forward`, the body's `forwardSpeed`) and across it (`left`,
 its `lateralSpeed`, positive to the left). Each clip sits at the speed and direction its feet move, so a step in
 between blends the two nearest and the feet keep to the ground. The sideways and backward clips were captured
-slower than the forward ones, which is why aiming moves at 1.2 m/s.
+slower than the forward ones, which is why aiming moves at 1.2 m/s. Third Person's
+[foot locking](third-person.md#feet-on-the-ground) holds each planted foot while the blend steps over it.
 
 ## Something to shoot
 

@@ -247,7 +247,15 @@
           "targetNodeIndex": 26,
           "targetPath": "rotation"
         }
-      ]
+      ],
+      "footLocks": {
+        "foot.L": [
+          [0.5166666666666667, 0.7166666666666667]
+        ],
+        "foot.R": [
+          [0.38, 0.5383333333333333]
+        ]
+      }
     }
   ],
   "sourceSkin": null,
@@ -258,7 +266,7 @@
     "kind": "prefab",
     "assetId": "cleo.third-person/100style",
     "name": "100STYLE locomotion dataset",
-    "variant": "1.1.0",
+    "variant": "1.2.0",
     "pageUrl": "https://www.ianxmason.com/100style/",
     "license": {
       "id": "CC-BY-4.0",
@@ -278,17 +286,17 @@
         "name": "Taku Komura"
       }
     ],
-    "downloadedAt": 1797298841234,
+    "downloadedAt": 1797310843591,
     "part": "100style"
   },
   "prefab": {
     "id": "cleo.third-person",
     "name": "Third Person",
-    "version": "1.1.0",
+    "version": "1.2.0",
     "key": "6ed4ac4fe9d4f56f66d50870338156f4",
     "path": "/Prefabs/Third Person/Motion Capture/Jog Left.anim",
-    "hash": "1e83144d",
-    "installed": "1e83144d",
+    "hash": "5fac1ac3",
+    "installed": "5fac1ac3",
     "sourceId": "cleo-prefabs"
   }
 }

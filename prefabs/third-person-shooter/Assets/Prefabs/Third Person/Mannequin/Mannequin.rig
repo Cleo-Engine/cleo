@@ -965,13 +965,49 @@
     "451d60f5af75d4beb3ffec5ad0863c87",
     "f8e27654793b7f434d0c3ad86842d847"
   ],
+  "retargetPostures": {
+    "1e4a0979486d8431dd9cbef09f15b69f": {
+      "assetId": "02d1ff27ffb6a8fbaeaf45073739f572",
+      "poseId": "bbf96aa5ef554a4c0f6481c790f88d65"
+    }
+  },
+  "ikRig": {
+    "feet": [
+      {
+        "thigh": 57,
+        "shin": 56,
+        "foot": 55,
+        "toe": 54
+      },
+      {
+        "thigh": 62,
+        "shin": 61,
+        "foot": 60,
+        "toe": 59
+      }
+    ],
+    "hips": 63,
+    "footHeight": 0.122,
+    "traceUp": 0.5,
+    "traceDown": 0.45,
+    "maxHipDrop": 0.35,
+    "maxSlopeDeg": 40,
+    "swingRelease": 0.02,
+    "smoothing": 0.1,
+    "footLock": 1,
+    "lockBlendIn": 0.04,
+    "lockRelease": 0.2,
+    "lockBlendCurve": "smooth",
+    "lockCatchSpeed": 0.6,
+    "lockDistance": 0.5
+  },
   "provenance": {
     "sourceId": "cleo-prefabs",
     "sourceName": "Third Person",
     "kind": "prefab",
     "assetId": "cleo.third-person/quaternius-ual",
     "name": "Universal Animation Library (Standard)",
-    "variant": "1.1.0",
+    "variant": "1.2.0",
     "pageUrl": "https://quaternius.com/packs/universalanimationlibrary.html",
     "license": {
       "id": "CC0-1.0",
@@ -986,17 +1022,17 @@
         "url": "https://quaternius.com"
       }
     ],
-    "downloadedAt": 1797298841234,
+    "downloadedAt": 1797310843591,
     "part": "quaternius-ual"
   },
   "prefab": {
     "id": "cleo.third-person",
     "name": "Third Person",
-    "version": "1.1.0",
+    "version": "1.2.0",
     "key": "c0518b7a00286f9e646c769c86ea59c2",
     "path": "/Prefabs/Third Person/Mannequin/Mannequin.rig",
-    "hash": "fc1c9ef1",
-    "installed": "fc1c9ef1",
+    "hash": "2199e578",
+    "installed": "2199e578",
     "sourceId": "cleo-prefabs"
   }
 }

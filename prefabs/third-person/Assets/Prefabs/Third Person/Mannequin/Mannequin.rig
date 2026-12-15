@@ -964,5 +964,41 @@
     "8005f9743d2b7c93515d846ec07daf68",
     "451d60f5af75d4beb3ffec5ad0863c87",
     "f8e27654793b7f434d0c3ad86842d847"
-  ]
+  ],
+  "retargetPostures": {
+    "1e4a0979486d8431dd9cbef09f15b69f": {
+      "assetId": "02d1ff27ffb6a8fbaeaf45073739f572",
+      "poseId": "bbf96aa5ef554a4c0f6481c790f88d65"
+    }
+  },
+  "ikRig": {
+    "feet": [
+      {
+        "thigh": 57,
+        "shin": 56,
+        "foot": 55,
+        "toe": 54
+      },
+      {
+        "thigh": 62,
+        "shin": 61,
+        "foot": 60,
+        "toe": 59
+      }
+    ],
+    "hips": 63,
+    "footHeight": 0.122,
+    "traceUp": 0.5,
+    "traceDown": 0.45,
+    "maxHipDrop": 0.35,
+    "maxSlopeDeg": 40,
+    "swingRelease": 0.02,
+    "smoothing": 0.1,
+    "footLock": 1,
+    "lockBlendIn": 0.04,
+    "lockRelease": 0.2,
+    "lockBlendCurve": "smooth",
+    "lockCatchSpeed": 0.6,
+    "lockDistance": 0.5
+  }
 }

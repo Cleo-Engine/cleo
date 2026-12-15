@@ -1,6 +1,6 @@
 {
   "id": "cleo.third-person-shooter",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "name": "Third Person Shooter",
   "summary": "Third Person with a gun: aim over the shoulder, shoot where the crosshair is, reload, and a HUD.",
   "category": "player",

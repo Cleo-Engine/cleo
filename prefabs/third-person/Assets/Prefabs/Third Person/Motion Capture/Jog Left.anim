@@ -247,7 +247,15 @@
           "targetNodeIndex": 26,
           "targetPath": "rotation"
         }
-      ]
+      ],
+      "footLocks": {
+        "foot.L": [
+          [0.5166666666666667, 0.7166666666666667]
+        ],
+        "foot.R": [
+          [0.38, 0.5383333333333333]
+        ]
+      }
     }
   ],
   "sourceSkin": null,

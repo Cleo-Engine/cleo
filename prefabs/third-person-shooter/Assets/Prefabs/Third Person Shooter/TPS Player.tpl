@@ -1699,7 +1699,36 @@
                     "Armature"
                   ]
                 ],
-                "ikRig": null
+                "ikRig": {
+                  "feet": [
+                    {
+                      "thigh": 57,
+                      "shin": 56,
+                      "foot": 55,
+                      "toe": 54
+                    },
+                    {
+                      "thigh": 62,
+                      "shin": 61,
+                      "foot": 60,
+                      "toe": 59
+                    }
+                  ],
+                  "hips": 63,
+                  "footHeight": 0.122,
+                  "traceUp": 0.5,
+                  "traceDown": 0.45,
+                  "maxHipDrop": 0.35,
+                  "maxSlopeDeg": 40,
+                  "swingRelease": 0.02,
+                  "smoothing": 0.1,
+                  "footLock": 1,
+                  "lockBlendIn": 0.04,
+                  "lockRelease": 0.2,
+                  "lockBlendCurve": "smooth",
+                  "lockCatchSpeed": 0.6,
+                  "lockDistance": 0.5
+                }
               },
               "jointIndices": {
                 "$idx": {
@@ -3499,6 +3528,7 @@
         "turnReleaseAngle": 10,
         "turnSettleSeconds": 0.12,
         "turnSettleFarSeconds": 0,
+        "turnInPlaceSpeed": 0,
         "directionSmoothing": 0.1,
         "acceleration": 20,
         "turnFriction": 0,
