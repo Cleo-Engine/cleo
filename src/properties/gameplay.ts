@@ -59,6 +59,7 @@ declareProperties(CharacterNode, 'Character', [
         { key: 'coyoteSeconds', label: 'Coyote', type: Number, min: 0, max: 0.5, step: 0.01 },
         { key: 'jumpBufferSeconds', label: 'Buffer', type: Number, min: 0, max: 0.5, step: 0.01 },
         { key: 'jumpLockoutSeconds', label: 'Lockout', type: Number, min: 0, max: 1, step: 0.01 },
+        { key: 'jumpWindup', label: 'Wind-up', type: Number, min: 0, max: 1, step: 0.01 },
     ] },
     { title: 'Crouch', props: [
         { key: 'crouchCapsuleHeight', label: 'Height', type: Number, min: 0, max: 3, step: 0.01 },

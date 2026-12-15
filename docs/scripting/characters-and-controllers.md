@@ -168,6 +168,7 @@ The **Turn in place** group is [below](#turn-in-place), and **Animator outputs**
 | **Coyote** | `coyoteSeconds` | `0.12` | Seconds after walking off an edge that a jump still counts as from the ground. |
 | **Buffer** | `jumpBufferSeconds` | `0.15` | Seconds a jump pressed just before landing is remembered for. |
 | **Lockout** | `jumpLockoutSeconds` | `0.15` | Seconds after take-off the ground projection is suppressed, so it cannot flatten the jump. |
+| **Wind-up** | `jumpWindup` | `0` | Seconds from a jump being asked for to the feet leaving the ground, for the animation to crouch and push off in. The character reads `isJumping` from the start and keeps going the way it went. A [motion-matched](../studio/motion-matching.md#jumping-and-falling) **Air** state plays a captured wind-up and may cut it shorter, to leave the ground when its capture does (`takeOffIn`). `0` leaves at once. |
 | **Height** | `crouchCapsuleHeight` | `0` | Metres: the Collider's capsule's whole height while the character crouches. `0`: it never crouches and its capsule never changes. |
 | **Crouch speed** | `crouchSpeed` | `0.5` | Its speed crouching, as a share of the walk it would go at. A crouch never sprints. |
 | **Drive without a Controller** | `driveWithoutController` | `false` | Run locomotion with nothing controlling this character. Off, an uncontrolled character is inert and cannot fight physics for its own velocity. |
@@ -264,7 +265,7 @@ check that a prototype getter fails.
 | Field | Meaning |
 |---|---|
 | `moveDir` | Strafe angle relative to facing: `0` ahead, **`-90` right**, **`+90` left**, `±180` back. |
-| `isJumping` | True from take-off until the feet land. |
+| `isJumping` | True from take-off until the feet land, and through a jump's wind-up before it (`jumpWindup`). |
 | `turnRequest` | Turn clip selector: `0` none, `±1` 90°, `±2` 180°. |
 | `crouched` | True while it crouches (see [Crouching](#crouching)). |
 

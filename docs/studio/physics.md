@@ -24,7 +24,7 @@ one Collider holding its wall boxes.
 | **Damping** / **Angular Damping** | Velocity bleed per second. |
 | **Friction** | Default `0.3`. Combines between two bodies with **min**. |
 | **Restitution** | Bounce. Default `0`. Combines with **max**. |
-| **Ground probe** | Distance a downward probe reaches, which is what makes `groundDistance` and `slopeAngle` readable. |
+| **Ground probe** | Distance a downward probe reaches, which is what makes `groundDistance` and `slopeAngle` readable. A Character in this Collider that comes down within its reach while it walks or runs (a landing, a step down) is put down on the ground at once. |
 | **Motion smoothing** | Filters the measured speed that feeds animation blends. |
 | **Simulation** | How far from the camera the body keeps simulating before it freezes in place: **Project range** (the range in Options ▸ Engine ▸ Runtime), **Always** (never frozen) or **Custom range** (its own, in metres). See [Simulation range](#simulation-range). |
 | **Range** | With **Custom range**: metres from the camera past which this body freezes. `0` is unlimited. |

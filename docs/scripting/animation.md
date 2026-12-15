@@ -522,7 +522,9 @@ animator.setTrigger('Climb')
 edge), the state picks the entry with `jump` (among its tags) whose pose, speed and time in the air fit, plays its
 flight paced to land when the Character does, holds its last moment in the air while the fall goes on, plays its
 landing as the Character touches down, and fires `doneTrigger` at its end. The Character's own jump carries it: the
-capture's height is taken off the pose. See [Jumping and falling](../studio/motion-matching.md#jumping-and-falling).
+capture's height is taken off the pose. A Character with a `jumpWindup` enters it before leaving the ground: the state
+plays the capture's wind-up up to its take-off and sets the Character's `takeOffIn` so the two leave together. See
+[Jumping and falling](../studio/motion-matching.md#jumping-and-falling).
 
 **Where the path comes from.** A model under a Character asks it (`CharacterNode.predictMotionPath`): its locomotion
 step run forward from now with its intent as it is, so the path the state matches is the one the body will take.

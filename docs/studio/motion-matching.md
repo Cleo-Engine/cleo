@@ -133,7 +133,9 @@ its root goes past the contact) is turned onto it, the travel toward the edge st
 past it to `after`, the floor (the feet's own height, measured when the database is) raised to the obstacle's height,
 and set down on top of a climb, or back on the floor it left after a vault. The body keeps the capture's facing about
 that way, so a vault done side on still goes where it was sent, and it turns into that facing over the first moments
-rather than at once. Its body is out of the way of collisions meanwhile. At the stretch's end the state fires
+rather than at once. Coming in faster than the capture ran up, its run-up plays faster at first (up to 1.4 times) and
+slows to its own pace by the contact, so a sprinter does not brake the moment it starts over. Its body is out of the
+way of collisions meanwhile. At the stretch's end the state fires
 **Done**, and a Character's turning eases back in over half a second, so it turns back to where it is aimed instead of
 spinning. Give the state no foot placement (**ikWeight** 0) and no foot locking: the feet are on the obstacle, not the
 ground. The obstacle's height weighs most in the pick: a vault captured over a lower wall clears a higher one no
@@ -149,13 +151,22 @@ it stands again after landing, with **jump** set: when the last foot leaves the 
 again, in the clip's seconds. Tag the jumps apart (`jump`).
 
 A motion state that **Moves Air** plays them, entered as the Character jumps or walks off an edge (its **jumping** and
-**grounded** parameters). On entering, it picks among its tags the jump whose pose, speed at take-off and time in the
-air fit: jumping, from as its feet leave the ground; falling off an edge, from the top of its flight. The Character's
+**grounded** parameters). On entering, it picks among its tags the jump whose pose, speed at take-off, speed as it
+lands (going on, or stopping) and time in the air fit: jumping, from as its feet leave the ground; falling off an edge, from the top of its flight. The Character's
 own jump carries it, up and along, as it always does; the capture's flight (how high its hips rose over the line from
 take-off to landing) is taken off the pose, so the two do not add up. The flight plays slower or faster, down to 0.6
 and up to 1.6 of its speed, so it comes down when the Character will, from how fast it is going up or down, gravity and
-the ground under it; through a longer fall, its last moment in the air is held. As the Character touches down it goes
-to its landing (eased there if the flight had not ended) and plays it through, then fires **Done**.
+the ground under it; through a longer fall, its last moment in the air is held. As the Character touches down (on the
+ground and no longer going up) it goes to its landing (eased there if the flight had not ended) and plays it through,
+then fires **Done**.
+
+A real jump crouches and pushes off before the feet leave the ground. Give the Character a **Wind-up** (`jumpWindup`,
+see [Characters and controllers](../scripting/characters-and-controllers.md)) and it waits that long between Jump and
+leaving the ground, jumping meanwhile, so the state is entered first: it then plays the capture's own wind-up, from
+as long before its take-off as the Character has left to wait, or less where an earlier pose fits the one on screen
+better (a tenth of a second at the least), and the Character leaves the ground when the capture does. Make the jump
+entries' stretches start at least the wind-up before their take-off. Match the Character's **Speed** (`jumpSpeed`) to
+the captures too: a jump much higher than the captured ones holds their last moment in the air for longer.
 
 ## Seeing what it picks
 

@@ -30,6 +30,11 @@ const HOLD_TURN_EASE = 0.06;
  * from TURN_EASE_FROM of its turn speed: it turns back to where it is aimed instead of spinning there.
  */
 const TURN_EASE_AFTER_HOLD = 0.5, TURN_EASE_FROM = 0.15;
+/**
+ * Come down within reach of its ground probe while it walks (a landing at a run, a step down), it is put down on the
+ * ground when further over it than GROUND_SNAP_GAP (world units), at no more than GROUND_SNAP_SPEED a second.
+ */
+const GROUND_SNAP_GAP = 0.02, GROUND_SNAP_SPEED = 4;
 
 /**
  * What a character's reactions leave it of its control while a hit has its body (CharacterNode.reactionHold): the share
@@ -128,7 +133,10 @@ export class CharacterNode extends Node {
      */
     public moveDir: number = 0;
 
-    /** True from take-off until the feet are back down. Bind to a `Jumping` bool parameter. */
+    /**
+     * True from take-off until the feet are back down, and through a jump's wind-up before it. Bind to a `Jumping` bool
+     * parameter.
+     */
     public isJumping: boolean = false;
 
     /**
@@ -234,6 +242,14 @@ export class CharacterNode extends Node {
     public jumpBufferSeconds: number = 0.15;
     /** Seconds after take-off during which the slope projection is suppressed. */
     public jumpLockoutSeconds: number = 0.15;
+    /**
+     * Seconds from a jump being asked for to the feet leaving the ground, for its animation to crouch and push off in:
+     * it reads {@link isJumping} from the moment it starts winding up, and keeps going the way it went meanwhile. An
+     * animation playing a captured wind-up may cut it shorter ({@link takeOffIn}). 0 (the default) leaves at once.
+     */
+    public jumpWindup: number = 0;
+    /** Seconds left of a jump's wind-up (see {@link jumpWindup}); 0 when none is under way. */
+    private _windup = 0;
     /** `aim` turns toward the intent's aim (a strafe character), `velocity` toward travel, `none` never. */
     public facingMode: FacingMode = 'aim';
     /**
@@ -331,6 +347,16 @@ export class CharacterNode extends Node {
 
     /** Live locomotion state — coyote time left, whether a turn is in progress. For the inspector readout. */
     public get locomotionState(): Readonly<LocomotionState> { return this._locomotion; }
+
+    /**
+     * Seconds until it leaves the ground on the jump it is winding up for ({@link jumpWindup}); 0 when none is. An
+     * animation playing a captured wind-up sets it, shorter only, to leave the ground when its capture does. Runtime
+     * only.
+     */
+    public get takeOffIn(): number { return this._windup; }
+    public set takeOffIn(seconds: number) {
+        if (this._windup > 0) this._windup = Math.max(1e-4, Math.min(this._windup, finiteOr(seconds, this._windup)));
+    }
 
     /**
      * Where this character means to go, `times` seconds ahead: its locomotion step run forward on a copy of its
@@ -536,6 +562,7 @@ export class CharacterNode extends Node {
         }
         if (this.traverseHold) {
             if (body0) this.velocity = [0, 0, 0] as [number, number, number];
+            this._windup = 0;
             return;
         }
         // Carried with its body out of the world (a seat in a car): it neither walks nor falls, and nothing it was
@@ -547,6 +574,7 @@ export class CharacterNode extends Node {
                 clearIntent(this._intent);
                 for (const kind of INTENT_REQUESTS) this._intent.requests[kind] = 0;
                 this.isJumping = false;
+                this._windup = 0;
                 this.turnRequest = 0;
                 this._setCrouched(false);
             }
@@ -594,6 +622,8 @@ export class CharacterNode extends Node {
 
         // Crouching or standing up, before the step: a crouch is slower, never sprints, and stands for a jump.
         this._stepCrouch();
+        // A jump wound up for: the step sees no request until the wind-up is over, then one it launches.
+        const windup = this._stepWindup(delta);
 
         // Held by the animation: no move, stopped at once, facing left alone. The intent itself is untouched, so
         // a jump request still waits in it for when the hold ends.
@@ -601,6 +631,7 @@ export class CharacterNode extends Node {
         let intent: Readonly<ControlIntent> = held ? { ...this._intent, move: [0, 0] as [number, number], sprint: false }
             : this.crouched ? { ...this._intent, sprint: false, speedScale: this._intent.speedScale * Math.max(0, this.crouchSpeed) }
             : this._intent;
+        if (windup !== 'none') intent = { ...intent, requests: { ...intent.requests, jump: windup === 'go' ? 1 : 0 } };
         let tuning = held ? { ...this.tuning, acceleration: 0, facingMode: 'none' as const } : this.tuning;
         // Held by its reactions (a flinch after a hit, a stagger): its walk and its turning scaled down to what it has
         // of them, its own braking bringing it to a stop. The intent itself is untouched: what it was asked to do it
@@ -657,6 +688,7 @@ export class CharacterNode extends Node {
         // moves it.
         const follow = this._bodyFollowVelocity();
         if (follow) this.velocity = [follow[0], this.velocity[1], follow[1]] as [number, number, number];
+        if (!out.jumped && out.next.jumpLockout <= 0 && delta > 0) this._snapToGround(delta, sense.up);
         // On walkable ground, held there over the next step: never in the air, and not as it takes off (the jump
         // lockout), when gravity must have it all.
         if (this.slopeLimit > 0 && this.isGrounded && !out.jumped && out.next.jumpLockout <= 0)
@@ -667,7 +699,7 @@ export class CharacterNode extends Node {
         if (yaw !== null) this.setWorldQuaternion(quat.fromEuler(CharacterNode._yawQ, 0, yaw, 0));
 
         this.moveDir = out.moveDir;
-        this.isJumping = out.isJumping;
+        this.isJumping = out.isJumping || this._windup > 0;
         this.turnRequest = turnRequest;
 
         // The step never consumes the request — it only reports that it launched — so that it can stay a
@@ -677,6 +709,55 @@ export class CharacterNode extends Node {
     }
 
     private static _yawQ = quat.create();
+
+    /**
+     * Put down on the ground it reads within its probe (its Collider's `groundProbeDistance`) but is still over: the
+     * step walks it ALONG the ground, which on the flat takes away the fall it came down with, so a character landing
+     * at a run would hang there, sinking by a frame's gravity a frame. Never while it goes up (a jump). A capsule
+     * standing on a slope touches it off its middle, its lowest point over the ground below by r (1/cos - 1): only
+     * a gap past that is one to come down.
+     */
+    private _snapToGround(delta: number, up: readonly [number, number, number]): void {
+        if (!this.isGrounded) return;
+        const gap = this.groundDistance;
+        if (!(gap > GROUND_SNAP_GAP)) return;
+        const collider = this.collider as ColliderNode | null;
+        const capsule = collider?.shapes.find(s => s.type === 'capsule');
+        if (!capsule) return;
+        const n = this.groundNormal;
+        const cos = Math.abs(n[0] * up[0] + n[1] * up[1] + n[2] * up[2]);
+        if (cos < 0.5) return;
+        // The radius as it is in the world: the Collider's own scale across.
+        const w = collider!.worldTransform, scale = Math.hypot(w[0], w[1], w[2]) || 1;
+        const rest = Math.max(0, finiteOr(capsule.radius, 0)) * scale * (1 / cos - 1);
+        if (!(gap > rest + GROUND_SNAP_GAP)) return;
+        const v = this.velocity;
+        const along = v[0] * up[0] + v[1] * up[1] + v[2] * up[2];
+        const want = -Math.min(GROUND_SNAP_SPEED, (gap - rest) / delta);
+        if (along > 1e-3 || along <= want) return;
+        const k = want - along;
+        this.velocity = [v[0] + up[0] * k, v[1] + up[1] * k, v[2] + up[2] * k] as [number, number, number];
+    }
+
+    /**
+     * The jump's wind-up ({@link jumpWindup}), before the step: 'wait' while it winds up (a jump asked for where it
+     * could leave the ground starts one, the request taken), 'go' on the frame it is over, 'none' otherwise. A jump
+     * that can no longer leave by then (it walked off an edge meanwhile, past its coyote time) is dropped by the step.
+     */
+    private _stepWindup(delta: number): 'none' | 'wait' | 'go' {
+        if (this._windup > 0) {
+            this._windup -= Math.max(0, delta);
+            if (this._windup > 1e-6) return 'wait';
+            this._windup = 0;
+            return 'go';
+        }
+        if (!(this.jumpWindup > 0) || !(this._intent.requests.jump > 0)) return 'none';
+        const state = this._locomotion;
+        if (!(this.isGrounded || state.coyote > 0) || state.jumpLockout > 0) return 'none';
+        consumeRequest(this._intent, 'jump');
+        this._windup = this.jumpWindup;
+        return 'wait';
+    }
 
     /** Turn its facing toward `heading` (world yaw, degrees) by no more than its turn speed over `delta`. */
     private _faceHeldHeading(heading: number, delta: number): void {
@@ -856,6 +937,8 @@ export class CharacterNode extends Node {
             coyoteSeconds: this.coyoteSeconds,
             jumpBufferSeconds: this.jumpBufferSeconds,
             jumpLockoutSeconds: this.jumpLockoutSeconds,
+            // Written only when set, so every scene saved before it reads back the same.
+            ...(this.jumpWindup > 0 ? { jumpWindup: this.jumpWindup } : {}),
             facingMode: this.facingMode,
             driveWithoutController: this.driveWithoutController,
             // Written only by a character that crouches, so every scene saved before it reads back the same.
@@ -889,6 +972,7 @@ export class CharacterNode extends Node {
         node.coyoteSeconds = finiteOr(json.coyoteSeconds, node.coyoteSeconds);
         node.jumpBufferSeconds = finiteOr(json.jumpBufferSeconds, node.jumpBufferSeconds);
         node.jumpLockoutSeconds = finiteOr(json.jumpLockoutSeconds, node.jumpLockoutSeconds);
+        node.jumpWindup = Math.min(2, Math.max(0, finiteOr(json.jumpWindup, node.jumpWindup)));
         if ((FACING_MODES as readonly string[]).includes(json.facingMode)) node.facingMode = json.facingMode;
         node.driveWithoutController = readDriveWithoutController(json) ?? node.driveWithoutController;
         node.crouchCapsuleHeight = Math.max(0, finiteOr(json.crouchCapsuleHeight, node.crouchCapsuleHeight));

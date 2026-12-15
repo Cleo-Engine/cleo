@@ -297,13 +297,14 @@ The body a controller drives: it turns a control intent into velocity and facing
 | Field | Meaning |
 |---|---|
 | `moveDir: number` | Strafe angle in degrees relative to facing. `0` ahead, **`-90` right**, **`+90` left**, `±180` back. |
-| `isJumping: boolean` | True from take-off until the feet land. |
+| `isJumping: boolean` | True from take-off until the feet land, and through a jump's wind-up before it (`jumpWindup`). |
+| `takeOffIn: number` | Seconds until it leaves the ground on the jump it winds up for; `0` when none. An animation may set it, shorter only. A getter, not bindable. |
 | `turnRequest: number` | Turn-in-place clip selector: `0` none, `±1` 90°, `±2` 180°. **Opposite sign to `moveDir`** — it is a selector, not an angle. |
 | `crouched: boolean` | True while it crouches: its capsule is `crouchCapsuleHeight` tall. |
 
 **Tuning:** `walkSpeed = 1.5`, `runSpeed = 4`, `jumpSpeed = 4`, `turnSpeed = 540`,
 `turnThreshold = 90`, `turnReleaseAngle = 10`, `directionSmoothing = 0.12`, `acceleration = 0`,
-`turnFriction = 0`, `moveDirSource` (`'input' | 'velocity'`, default `'input'`), `airControl = 1`, `slopeLimit = 45` (degrees: the steepest ground it stands on without sliding; `0` off), `coyoteSeconds = 0.12`, `jumpBufferSeconds = 0.15`, `jumpLockoutSeconds = 0.15`,
+`turnFriction = 0`, `moveDirSource` (`'input' | 'velocity'`, default `'input'`), `airControl = 1`, `slopeLimit = 45` (degrees: the steepest ground it stands on without sliding; `0` off), `coyoteSeconds = 0.12`, `jumpBufferSeconds = 0.15`, `jumpLockoutSeconds = 0.15`, `jumpWindup = 0` (seconds from a jump asked for to leaving the ground),
 `facingMode` (`'aim' | 'velocity' | 'none'`), `crouchCapsuleHeight = 0` (metres: the capsule's height while crouching; `0` never crouches), `crouchSpeed = 0.5`, `driveWithoutController = false`.
 
 ```ts
