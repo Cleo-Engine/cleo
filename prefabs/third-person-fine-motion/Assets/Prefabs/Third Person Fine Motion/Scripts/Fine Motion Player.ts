@@ -33,7 +33,7 @@ export default class FineMotionPlayerNode extends CharacterNode {
   /** Seconds ahead, at the speed it is going, it looks further: running, Jump can come sooner. */
   @attribute traverseLead = 0.5
   /** Metres: the lowest thing worth vaulting. Lower, it jumps over it. */
-  @attribute traverseLowest = 0.45
+  @attribute traverseLowest = 0.35
   /** Metres: the highest wall it vaults. */
   @attribute vaultHeight = 1.25
   /** Metres: the highest ledge it climbs onto. */

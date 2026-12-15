@@ -46,9 +46,11 @@ set: before you sell a game, or share one built on these clips, replace them wit
 Controller, with
 
 - **Mannequin** running the **Fine Motion Animator**;
-- the **Character** tuned to the captures: it faces where the camera looks (**Facing** Aim), walks at 1 m/s and runs
-  at 2.5 (Sprint), strafes at 0.75 of that and backpedals at 0.7, crouches at 0.66, reaches its speed at 8 m/s²,
-  turns at up to 540° a second and turns on the spot at 300 when you look more than 30° away;
+- the **Character** tuned to the captures: it faces where the camera looks (**Facing** Aim), walks at 1 m/s and
+  sprints at 4.5 (Sprint), strafes at 0.67 of that and backpedals at 0.6, crouches at 0.66, reaches its speed at
+  8 m/s², turns at up to 540° a second and turns on the spot at 300 when you look more than 30° away, and jumps as
+  the captured people did: 2.6 m/s up (about a third of a metre, half a second in the air), after a wind-up of up to
+  0.3 seconds (**Wind-up**) for the crouch and push-off;
 - **Avoid obstacles** on (see below);
 - the **Fine Motion Player** script on the Character, for shoving and for vaulting and climbing.
 
@@ -83,7 +85,7 @@ the way meanwhile.
 Pressing Jump, the script looks up to 1.4 m ahead, and half a second further at the speed it is going, along
 the way you steer (or the way it faces, standing still), for a static wall:
 
-- lower than 0.45 m: it jumps over it;
+- lower than 0.35 m: it jumps over it;
 - a wall up to 1.25 m high with ground on the other side: it **vaults** it;
 - a ledge up to 1.15 m high, deep enough to stand on and with room above: it **climbs** onto it;
 - higher, or anything else: it jumps.
@@ -114,9 +116,11 @@ The captures climb onto ledges up to about 1.1 m: higher ones play a capture lif
 
 Stand and Crouch move the Character by its controls, the mesh following the captures' own steps within a short reach
 (**Moves Both**), and ask the Character where its controls are taking it over the next second, which is what the
-search matches. Jumping or leaving the ground moves to Air, which picks a captured jump by the pose, the speed and the
-time in the air, paces its flight to the Character's own jump, holds its last moment through a long fall and plays its
-landing as it touches down (see [Jumping and falling](../studio/motion-matching.md#jumping-and-falling)). The
+search matches. Jumping or leaving the ground moves to Air, which picks a captured jump by the pose, the speed at
+take-off and as it lands and the time in the air. On Jump it plays the capture's own crouch and push-off while the
+Character winds up, and the Character leaves the ground when the capture does; then the flight is paced to the
+Character's own jump, its last moment held through a long fall, and its landing played as it touches down (see
+[Jumping and falling](../studio/motion-matching.md#jumping-and-falling)). The
 script's triggers move to Vault or Climb. Each goes back to Stand when it is done.
 
 Two layers play over them:
@@ -177,7 +181,7 @@ Its fields, in the Character's inspector:
 | **Shove Left Variants**, **Shove Right Variants**, **Shove Both Variants** | 4, 4, 3 | How many pushes the Shove layer has for each side (triggers `ShoveLeft1`...): one is picked at random each time. |
 | **Traverse Reach** | 1.4 | Metres ahead it looks for something to vault or climb. |
 | **Traverse Lead** | 0.5 | Seconds ahead, at the speed it is going, it looks further: running, Jump can come sooner. |
-| **Traverse Lowest** | 0.45 | The lowest wall worth vaulting; lower, it jumps. |
+| **Traverse Lowest** | 0.35 | The lowest wall worth vaulting; lower, it jumps. |
 | **Vault Height** | 1.25 | The highest wall it vaults. |
 | **Climb Height** | 1.15 | The highest ledge it climbs onto. |
 | **Contact Offset** | 0.4 | Metres between its middle and the wall as the hands meet the top. |

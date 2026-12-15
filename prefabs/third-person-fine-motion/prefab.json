@@ -1,6 +1,6 @@
 {
   "id": "cleo.third-person-fine-motion",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "name": "Third Person Fine Motion",
   "summary": "Third Person on motion matching: the mannequin plays whichever moment of over an hour of captured walking, running and sprinting fits where you steer it, jumps and lands on captured jumps, crouches, steers round walls, posts and people, shoves people out of its way at a run, and vaults and climbs what is in front of it.",
   "category": "player",

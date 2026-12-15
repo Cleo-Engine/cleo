@@ -162,7 +162,7 @@
           "kind": "number"
         },
         "access": "public",
-        "default": 0.45,
+        "default": 0.35,
         "hidden": false,
         "attribute": {
           "tooltip": "Metres: the lowest thing worth vaulting. Lower, it jumps over it."
