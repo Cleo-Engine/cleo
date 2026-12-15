@@ -1,0 +1,108 @@
+{
+  "id": "10d64c5a5e151cd1d9a0fd5c356cfacb",
+  "name": "Head Look",
+  "rigId": "c0518b7a00286f9e646c769c86ea59c2",
+  "mode": "2d",
+  "xAxis": {
+    "name": "Yaw",
+    "min": -90,
+    "max": 90,
+    "smoothing": 0.08
+  },
+  "yAxis": {
+    "name": "Pitch",
+    "min": -45,
+    "max": 45,
+    "smoothing": 0.08
+  },
+  "weightSmoothing": 0.05,
+  "samples": [
+    {
+      "clipName": "HeadLookC",
+      "x": 0,
+      "y": 0,
+      "phaseOffset": 0.5
+    },
+    {
+      "clipName": "HeadLookL",
+      "x": 90,
+      "y": 0,
+      "phaseOffset": 0.5
+    },
+    {
+      "clipName": "HeadLookR",
+      "x": -90,
+      "y": 0,
+      "phaseOffset": 0.5
+    },
+    {
+      "clipName": "HeadLookU",
+      "x": 0,
+      "y": -45,
+      "phaseOffset": 0.5
+    },
+    {
+      "clipName": "HeadLookD",
+      "x": 0,
+      "y": 45,
+      "phaseOffset": 0.5
+    },
+    {
+      "clipName": "HeadLookUL",
+      "x": 90,
+      "y": -45,
+      "phaseOffset": 0.5
+    },
+    {
+      "clipName": "HeadLookUR",
+      "x": -90,
+      "y": -45,
+      "phaseOffset": 0.5
+    },
+    {
+      "clipName": "HeadLookDL",
+      "x": 90,
+      "y": 45,
+      "phaseOffset": 0.5
+    },
+    {
+      "clipName": "HeadLookDR",
+      "x": -90,
+      "y": 45,
+      "phaseOffset": 0.5
+    }
+  ],
+  "provenance": {
+    "sourceId": "cleo-prefabs",
+    "sourceName": "Third Person Fine Motion",
+    "kind": "prefab",
+    "assetId": "cleo.third-person-fine-motion/mixamo",
+    "name": "Mixamo animations",
+    "variant": "1.4.0",
+    "pageUrl": "https://www.mixamo.com",
+    "license": {
+      "id": "Mixamo",
+      "name": "Mixamo terms of use",
+      "url": "https://helpx.adobe.com/creative-cloud/faq/mixamo-faq.html",
+      "attributionRequired": false,
+      "commercialUse": true
+    },
+    "authors": [
+      {
+        "name": "Adobe"
+      }
+    ],
+    "downloadedAt": 1797366610769,
+    "part": "mixamo"
+  },
+  "prefab": {
+    "id": "cleo.third-person-fine-motion",
+    "name": "Third Person Fine Motion",
+    "version": "1.4.0",
+    "key": "c6e6924447ad076a198c9b126cd20ce2",
+    "path": "/Prefabs/Third Person Fine Motion/Standing/Head Look.blendspace",
+    "hash": "fce05641",
+    "installed": "6a1fa1c0",
+    "sourceId": "cleo-prefabs"
+  }
+}

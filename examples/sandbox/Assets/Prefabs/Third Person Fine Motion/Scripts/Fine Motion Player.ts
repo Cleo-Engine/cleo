@@ -5,7 +5,9 @@ import { attribute, eventListener } from 'cleo/decorators'
  * Fine Motion's player, on its Character: it shoves people out of its way when it runs into them, and on Jump it
  * vaults or climbs what is in front of it. Walking, its Character steers round people and posts by itself (Avoid
  * obstacles); running, it goes at people, and its animator's Shove layer plays a captured push while the legs keep
- * running. A vault or a climb is the animator's Vault or Climb state, told about the obstacle first.
+ * running. A vault or a climb is the animator's Vault or Climb state, told about the obstacle first. Standing, it looks
+ * where the camera looks (the animator's Look layers read lookYaw, lookPitch and the weights), and turns on the spot
+ * with its turn clips once the camera is far enough round.
  */
 export default class FineMotionPlayerNode extends CharacterNode {
   /** Metres a second it must be going to shove someone out of the way. Slower, it walks round them. */
@@ -46,6 +48,19 @@ export default class FineMotionPlayerNode extends CharacterNode {
   @attribute traverseBuffer = 0.6
   /** Degrees off square to a wall it still goes over, the way it runs. More oblique, it jumps. */
   @attribute traverseMaxSlant = 55
+  /** How fast the look comes and goes: the share of the way it closes in a second. */
+  @attribute lookSpeed = 5
+  /** Degrees the camera may look off the body while it looks round; further, the body turns and the look fades. */
+  @attribute lookReach = 110
+  /** Degrees the head looks up with the camera level: where it rests. */
+  @attribute lookPitchRest = 12
+
+  // Read by the animator (Linked parameters): the move input, and the look the Look layers turn the trunk and head by.
+  public hasMoveInput = false
+  public lookYaw = 0
+  public lookPitch = 0
+  public lookWeight = 0
+  public lookHeadWeight = 0
 
   // Distinct names: a script's fields are the node's own properties, beside the engine's.
   private _fmpCool = 0
@@ -55,8 +70,11 @@ export default class FineMotionPlayerNode extends CharacterNode {
   private _fmpSpeed = 0
   private _fmpPending = 0
   private _fmpLastVariant: Record<string, number> = {}
+  private _fmpLook = 0
+  private _fmpLookCrouch = 0
 
   onUpdate(delta: number) {
+    this.fmpLook(delta)
     this._fmpCool = Math.max(0, this._fmpCool - delta)
     if (this._fmpTarget) { this._fmpTargetAge += delta; if (this._fmpTargetAge > 1.5) this._fmpTarget = null }
     this.fmpLookForSomeone()
@@ -69,6 +87,34 @@ export default class FineMotionPlayerNode extends CharacterNode {
       const speed = Math.hypot(this.velocity[0], this.velocity[2])
       if (this.fmpGoOver(speed * this.traverseBuffer) === 'later') this._fmpPending = this.traverseBuffer
     }
+  }
+
+  /**
+   * The look: toward where the camera looks, at full weight standing still and faded out once it moves. Straight
+   * behind, it keeps looking round the side it was (flipped across, the trunk would whip from one shoulder to the
+   * other); held by its reactions, the look stays where it was. Crouched, the head alone turns (Look Head).
+   */
+  private fmpLook(delta: number): void {
+    const it = this.intent
+    this.hasMoveInput = Math.hypot(it.move[0], it.move[1]) > 0.1
+    const f = this.worldForward
+    const wrap = (d: number) => ((d + 180) % 360 + 360) % 360 - 180
+    let off = wrap(it.aimYaw - Math.atan2(f[0], f[2]) * 180 / Math.PI)
+    if (Math.abs(off) > 150 && this.lookYaw !== 0 && Math.sign(off) !== Math.sign(this.lookYaw)) off = Math.sign(this.lookYaw) * Math.abs(off)
+    const hold = this.reactionHold
+    if (!hold || !(hold.turn < 1)) {
+      this.lookYaw = Math.max(-90, Math.min(90, off))
+      this.lookPitch = Math.max(-45, Math.min(45, it.aimPitch - this.lookPitchRest))
+    }
+    const v = this.velocity
+    const still = !this.hasMoveInput && this.isGrounded && !this.traverseHold && Math.hypot(v[0], v[2]) < 0.3 && Math.abs(off) <= this.lookReach
+    if (delta > 0) {
+      this._fmpLook += ((still ? 1 : 0) - this._fmpLook) * (1 - Math.exp(-this.lookSpeed * delta))
+      this._fmpLookCrouch = Math.max(0, Math.min(1, this._fmpLookCrouch + (this.crouched ? delta : -delta) / 0.25))
+    }
+    const c = this._fmpLookCrouch * this._fmpLookCrouch * (3 - 2 * this._fmpLookCrouch)
+    this.lookWeight = this._fmpLook * (1 - c)
+    this.lookHeadWeight = this._fmpLook * c
   }
 
   /** Running at someone: the push from the side they are on (both hands, straight ahead). */

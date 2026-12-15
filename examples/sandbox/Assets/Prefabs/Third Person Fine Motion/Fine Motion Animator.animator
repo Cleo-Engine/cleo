@@ -139,9 +139,83 @@
         "name": "ShoveBoth2",
         "type": "trigger",
         "default": false
+      },
+      {
+        "name": "Turn",
+        "type": "variable",
+        "default": 0,
+        "variable": {
+          "nodeRef": "parent",
+          "varName": "turnRequest",
+          "varType": "number",
+          "source": "variable"
+        }
+      },
+      {
+        "name": "MoveInput",
+        "type": "variable",
+        "default": false,
+        "variable": {
+          "nodeRef": "parent",
+          "varName": "hasMoveInput",
+          "varType": "boolean",
+          "source": "variable"
+        }
+      },
+      {
+        "name": "LookYaw",
+        "type": "variable",
+        "default": 0,
+        "variable": {
+          "nodeRef": "parent",
+          "varName": "lookYaw",
+          "varType": "number",
+          "source": "variable"
+        }
+      },
+      {
+        "name": "LookPitch",
+        "type": "variable",
+        "default": 0,
+        "variable": {
+          "nodeRef": "parent",
+          "varName": "lookPitch",
+          "varType": "number",
+          "source": "variable"
+        }
+      },
+      {
+        "name": "LookWeight",
+        "type": "variable",
+        "default": 0,
+        "variable": {
+          "nodeRef": "parent",
+          "varName": "lookWeight",
+          "varType": "number",
+          "source": "variable"
+        }
+      },
+      {
+        "name": "LookHeadWeight",
+        "type": "variable",
+        "default": 0,
+        "variable": {
+          "nodeRef": "parent",
+          "varName": "lookHeadWeight",
+          "varType": "number",
+          "source": "variable"
+        }
       }
     ],
     "states": [
+      {
+        "name": "Idle",
+        "clipName": "Standing Idle",
+        "loop": true,
+        "speed": 1,
+        "footLock": false,
+        "isEntry": true
+      },
       {
         "name": "Stand",
         "clipName": "",
@@ -232,6 +306,48 @@
           "drive": "air",
           "doneTrigger": "Landed"
         }
+      },
+      {
+        "name": "Turn90L",
+        "clipName": "Turn90L",
+        "loop": false,
+        "speed": 1,
+        "footLock": false
+      },
+      {
+        "name": "Turn90R",
+        "clipName": "Turn90R",
+        "loop": false,
+        "speed": 1,
+        "footLock": false
+      },
+      {
+        "name": "Turn180L",
+        "clipName": "Turn180L",
+        "loop": false,
+        "speed": 1,
+        "footLock": false
+      },
+      {
+        "name": "Turn180R",
+        "clipName": "Turn180R",
+        "loop": false,
+        "speed": 1,
+        "footLock": false
+      },
+      {
+        "name": "Crouch Turn L",
+        "clipName": "CrouchTurn90L",
+        "loop": false,
+        "speed": 1,
+        "footLock": false
+      },
+      {
+        "name": "Crouch Turn R",
+        "clipName": "CrouchTurn90R",
+        "loop": false,
+        "speed": 1,
+        "footLock": false
       }
     ],
     "transitions": [
@@ -343,6 +459,499 @@
           }
         ],
         "blendTime": 0.2
+      },
+      {
+        "from": "Stand",
+        "to": "Idle",
+        "conditions": [],
+        "condition": {
+          "op": "and",
+          "children": [
+            {
+              "param": "MoveInput",
+              "op": "false"
+            },
+            {
+              "param": "speed",
+              "op": "lt",
+              "value": 0.15,
+              "hysteresis": 0.1
+            }
+          ]
+        },
+        "blendTime": 0.35,
+        "minDwell": 0.15
+      },
+      {
+        "from": "Idle",
+        "to": "Stand",
+        "conditions": [],
+        "condition": {
+          "op": "and",
+          "children": [
+            {
+              "param": "MoveInput",
+              "op": "true"
+            }
+          ]
+        },
+        "blendTime": 0.25
+      },
+      {
+        "from": "Idle",
+        "to": "Crouch",
+        "conditions": [],
+        "condition": {
+          "op": "and",
+          "children": [
+            {
+              "param": "crouched",
+              "op": "true"
+            }
+          ]
+        },
+        "blendTime": 0.3
+      },
+      {
+        "from": "Idle",
+        "to": "Air",
+        "conditions": [],
+        "condition": {
+          "op": "and",
+          "children": [
+            {
+              "param": "jumping",
+              "op": "true"
+            }
+          ]
+        },
+        "blendTime": 0.1
+      },
+      {
+        "from": "Idle",
+        "to": "Air",
+        "conditions": [],
+        "condition": {
+          "op": "and",
+          "children": [
+            {
+              "param": "grounded",
+              "op": "false"
+            },
+            {
+              "param": "airTime",
+              "op": "gt",
+              "value": 0.25
+            }
+          ]
+        },
+        "blendTime": 0.2
+      },
+      {
+        "from": "Idle",
+        "to": "Turn90L",
+        "conditions": [],
+        "condition": {
+          "op": "and",
+          "children": [
+            {
+              "param": "Turn",
+              "op": "eq",
+              "value": -1
+            }
+          ]
+        },
+        "blendTime": 0.25
+      },
+      {
+        "from": "Idle",
+        "to": "Turn90R",
+        "conditions": [],
+        "condition": {
+          "op": "and",
+          "children": [
+            {
+              "param": "Turn",
+              "op": "eq",
+              "value": 1
+            }
+          ]
+        },
+        "blendTime": 0.25
+      },
+      {
+        "from": "Idle",
+        "to": "Turn180L",
+        "conditions": [],
+        "condition": {
+          "op": "and",
+          "children": [
+            {
+              "param": "Turn",
+              "op": "eq",
+              "value": -2
+            }
+          ]
+        },
+        "blendTime": 0.25
+      },
+      {
+        "from": "Idle",
+        "to": "Turn180R",
+        "conditions": [],
+        "condition": {
+          "op": "and",
+          "children": [
+            {
+              "param": "Turn",
+              "op": "eq",
+              "value": 2
+            }
+          ]
+        },
+        "blendTime": 0.25
+      },
+      {
+        "from": "Turn90L",
+        "to": "Idle",
+        "conditions": [],
+        "condition": {
+          "op": "and",
+          "children": []
+        },
+        "blendTime": 0.25,
+        "hasExitTime": true,
+        "exitTime": 0.99
+      },
+      {
+        "from": "Turn90L",
+        "to": "Stand",
+        "conditions": [],
+        "condition": {
+          "op": "and",
+          "children": [
+            {
+              "param": "MoveInput",
+              "op": "true"
+            }
+          ]
+        },
+        "blendTime": 0.2
+      },
+      {
+        "from": "Turn90L",
+        "to": "Air",
+        "conditions": [],
+        "condition": {
+          "op": "and",
+          "children": [
+            {
+              "param": "jumping",
+              "op": "true"
+            }
+          ]
+        },
+        "blendTime": 0.1
+      },
+      {
+        "from": "Turn90L",
+        "to": "Air",
+        "conditions": [],
+        "condition": {
+          "op": "and",
+          "children": [
+            {
+              "param": "grounded",
+              "op": "false"
+            },
+            {
+              "param": "airTime",
+              "op": "gt",
+              "value": 0.25
+            }
+          ]
+        },
+        "blendTime": 0.2
+      },
+      {
+        "from": "Turn90R",
+        "to": "Idle",
+        "conditions": [],
+        "condition": {
+          "op": "and",
+          "children": []
+        },
+        "blendTime": 0.25,
+        "hasExitTime": true,
+        "exitTime": 0.9286
+      },
+      {
+        "from": "Turn90R",
+        "to": "Stand",
+        "conditions": [],
+        "condition": {
+          "op": "and",
+          "children": [
+            {
+              "param": "MoveInput",
+              "op": "true"
+            }
+          ]
+        },
+        "blendTime": 0.2
+      },
+      {
+        "from": "Turn90R",
+        "to": "Air",
+        "conditions": [],
+        "condition": {
+          "op": "and",
+          "children": [
+            {
+              "param": "jumping",
+              "op": "true"
+            }
+          ]
+        },
+        "blendTime": 0.1
+      },
+      {
+        "from": "Turn90R",
+        "to": "Air",
+        "conditions": [],
+        "condition": {
+          "op": "and",
+          "children": [
+            {
+              "param": "grounded",
+              "op": "false"
+            },
+            {
+              "param": "airTime",
+              "op": "gt",
+              "value": 0.25
+            }
+          ]
+        },
+        "blendTime": 0.2
+      },
+      {
+        "from": "Turn180L",
+        "to": "Idle",
+        "conditions": [],
+        "condition": {
+          "op": "and",
+          "children": []
+        },
+        "blendTime": 0.25,
+        "hasExitTime": true,
+        "exitTime": 0.9388
+      },
+      {
+        "from": "Turn180L",
+        "to": "Stand",
+        "conditions": [],
+        "condition": {
+          "op": "and",
+          "children": [
+            {
+              "param": "MoveInput",
+              "op": "true"
+            }
+          ]
+        },
+        "blendTime": 0.2
+      },
+      {
+        "from": "Turn180L",
+        "to": "Air",
+        "conditions": [],
+        "condition": {
+          "op": "and",
+          "children": [
+            {
+              "param": "jumping",
+              "op": "true"
+            }
+          ]
+        },
+        "blendTime": 0.1
+      },
+      {
+        "from": "Turn180L",
+        "to": "Air",
+        "conditions": [],
+        "condition": {
+          "op": "and",
+          "children": [
+            {
+              "param": "grounded",
+              "op": "false"
+            },
+            {
+              "param": "airTime",
+              "op": "gt",
+              "value": 0.25
+            }
+          ]
+        },
+        "blendTime": 0.2
+      },
+      {
+        "from": "Turn180R",
+        "to": "Idle",
+        "conditions": [],
+        "condition": {
+          "op": "and",
+          "children": []
+        },
+        "blendTime": 0.25,
+        "hasExitTime": true,
+        "exitTime": 0.9388
+      },
+      {
+        "from": "Turn180R",
+        "to": "Stand",
+        "conditions": [],
+        "condition": {
+          "op": "and",
+          "children": [
+            {
+              "param": "MoveInput",
+              "op": "true"
+            }
+          ]
+        },
+        "blendTime": 0.2
+      },
+      {
+        "from": "Turn180R",
+        "to": "Air",
+        "conditions": [],
+        "condition": {
+          "op": "and",
+          "children": [
+            {
+              "param": "jumping",
+              "op": "true"
+            }
+          ]
+        },
+        "blendTime": 0.1
+      },
+      {
+        "from": "Turn180R",
+        "to": "Air",
+        "conditions": [],
+        "condition": {
+          "op": "and",
+          "children": [
+            {
+              "param": "grounded",
+              "op": "false"
+            },
+            {
+              "param": "airTime",
+              "op": "gt",
+              "value": 0.25
+            }
+          ]
+        },
+        "blendTime": 0.2
+      },
+      {
+        "from": "Crouch",
+        "to": "Crouch Turn R",
+        "conditions": [],
+        "condition": {
+          "op": "and",
+          "children": [
+            {
+              "param": "Turn",
+              "op": "gt",
+              "value": 0
+            },
+            {
+              "param": "MoveInput",
+              "op": "false"
+            }
+          ]
+        },
+        "blendTime": 0.2
+      },
+      {
+        "from": "Crouch",
+        "to": "Crouch Turn L",
+        "conditions": [],
+        "condition": {
+          "op": "and",
+          "children": [
+            {
+              "param": "Turn",
+              "op": "lt",
+              "value": 0
+            },
+            {
+              "param": "MoveInput",
+              "op": "false"
+            }
+          ]
+        },
+        "blendTime": 0.2
+      },
+      {
+        "from": "Crouch Turn L",
+        "to": "Crouch",
+        "conditions": [],
+        "condition": {
+          "op": "and",
+          "children": []
+        },
+        "blendTime": 0.25,
+        "hasExitTime": true,
+        "exitTime": 0.95
+      },
+      {
+        "from": "Crouch Turn L",
+        "to": "Crouch",
+        "conditions": [],
+        "condition": {
+          "op": "and",
+          "children": [
+            {
+              "param": "MoveInput",
+              "op": "true"
+            }
+          ]
+        },
+        "blendTime": 0.2
+      },
+      {
+        "from": "Crouch Turn R",
+        "to": "Crouch",
+        "conditions": [],
+        "condition": {
+          "op": "and",
+          "children": []
+        },
+        "blendTime": 0.25,
+        "hasExitTime": true,
+        "exitTime": 0.95
+      },
+      {
+        "from": "Crouch Turn R",
+        "to": "Crouch",
+        "conditions": [],
+        "condition": {
+          "op": "and",
+          "children": [
+            {
+              "param": "MoveInput",
+              "op": "true"
+            }
+          ]
+        },
+        "blendTime": 0.2
       }
     ],
     "events": [],
@@ -376,13 +985,22 @@
           {
             "from": "Standing",
             "to": "Crouched",
-            "conditions": [
-              {
-                "param": "crouched",
-                "op": "true"
-              }
-            ],
-            "blendTime": 0.25
+            "conditions": [],
+            "blendTime": 0.25,
+            "condition": {
+              "op": "and",
+              "children": [
+                {
+                  "param": "crouched",
+                  "op": "true"
+                },
+                {
+                  "param": "Turn",
+                  "op": "eq",
+                  "value": 0
+                }
+              ]
+            }
           },
           {
             "from": "Crouched",
@@ -394,6 +1012,22 @@
               }
             ],
             "blendTime": 0.25
+          },
+          {
+            "from": "Crouched",
+            "to": "Standing",
+            "conditions": [],
+            "condition": {
+              "op": "and",
+              "children": [
+                {
+                  "param": "Turn",
+                  "op": "neq",
+                  "value": 0
+                }
+              ]
+            },
+            "blendTime": 0.15
           }
         ]
       },
@@ -573,6 +1207,48 @@
             "blendTime": 0.18
           }
         ]
+      },
+      {
+        "name": "Look",
+        "blend": "additive",
+        "weightParam": "LookWeight",
+        "maskId": "fbfd87b8393fa0e745f8547f919e4490",
+        "states": [
+          {
+            "name": "Look",
+            "clipName": "",
+            "fieldId": "a735362ea865c9dd604e12a446a1999b",
+            "fieldInputs": {
+              "x": "LookYaw",
+              "y": "LookPitch"
+            },
+            "loop": true,
+            "speed": 0,
+            "isEntry": true
+          }
+        ],
+        "transitions": []
+      },
+      {
+        "name": "Look Head",
+        "blend": "additive",
+        "weightParam": "LookHeadWeight",
+        "maskId": "764a026870c8259a02b7beba33be84f9",
+        "states": [
+          {
+            "name": "Look",
+            "clipName": "",
+            "fieldId": "10d64c5a5e151cd1d9a0fd5c356cfacb",
+            "fieldInputs": {
+              "x": "LookYaw",
+              "y": "LookPitch"
+            },
+            "loop": true,
+            "speed": 0,
+            "isEntry": true
+          }
+        ],
+        "transitions": []
       }
     ]
   },
@@ -580,11 +1256,11 @@
   "prefab": {
     "id": "cleo.third-person-fine-motion",
     "name": "Third Person Fine Motion",
-    "version": "1.2.0",
+    "version": "1.4.0",
     "key": "2cfe25dd90a8d6177f8cd90fd2e6b10a",
     "path": "/Prefabs/Third Person Fine Motion/Fine Motion Animator.animator",
-    "hash": "e5ca86dc",
-    "installed": "e5ca86dc",
+    "hash": "269eeb4b",
+    "installed": "e1afc50b",
     "sourceId": "cleo-prefabs"
   }
 }
