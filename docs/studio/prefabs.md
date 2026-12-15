@@ -130,6 +130,7 @@ the server starts: see `prefabs/README.md` there.
 ## See also
 
 - [First Person](../prefabs/first-person.md), [First Person Shooter](../prefabs/first-person-shooter.md),
-  [Third Person](../prefabs/third-person.md), [Third Person Shooter](../prefabs/third-person-shooter.md)
+  [Third Person](../prefabs/third-person.md), [Third Person Shooter](../prefabs/third-person-shooter.md),
+  [Third Person Fine Motion](../prefabs/third-person-fine-motion.md)
 - The kits: [Gameplay Core](../prefabs/gameplay-core.md), [Shooter Core](../prefabs/shooter-core.md)
 - [Asset sources](asset-sources.md), [Addons](addons.md), [Templates](scene-authoring.md)

@@ -1,0 +1,177 @@
+{
+  "id": "171ce39442e2461b35f0168fec9af25d",
+  "name": "Fine Motion",
+  "rigId": "c0518b7a00286f9e646c769c86ea59c2",
+  "database": {
+    "entries": [
+      {
+        "clip": "Neutral Back Run",
+        "tags": [
+          "neutral"
+        ],
+        "mirror": true
+      },
+      {
+        "clip": "Neutral Back Walk",
+        "tags": [
+          "neutral"
+        ],
+        "mirror": true
+      },
+      {
+        "clip": "Neutral Run",
+        "tags": [
+          "neutral"
+        ],
+        "mirror": true
+      },
+      {
+        "clip": "Neutral Walk",
+        "tags": [
+          "neutral"
+        ],
+        "mirror": true
+      },
+      {
+        "clip": "Neutral Idle",
+        "tags": [
+          "neutral"
+        ],
+        "mirror": true
+      },
+      {
+        "clip": "Neutral Side Run",
+        "tags": [
+          "neutral"
+        ],
+        "mirror": true
+      },
+      {
+        "clip": "Neutral Side Walk",
+        "tags": [
+          "neutral"
+        ],
+        "mirror": true
+      },
+      {
+        "clip": "Neutral Turns",
+        "tags": [
+          "neutral"
+        ],
+        "mirror": true
+      },
+      {
+        "clip": "Start Stop Back Run",
+        "tags": [
+          "startstop"
+        ],
+        "mirror": true
+      },
+      {
+        "clip": "Start Stop Back Walk",
+        "tags": [
+          "startstop"
+        ],
+        "mirror": true
+      },
+      {
+        "clip": "Start Stop Run",
+        "tags": [
+          "startstop"
+        ],
+        "mirror": true
+      },
+      {
+        "clip": "Start Stop Walk",
+        "tags": [
+          "startstop"
+        ],
+        "mirror": true
+      },
+      {
+        "clip": "Start Stop Idle",
+        "tags": [
+          "startstop"
+        ],
+        "mirror": true
+      },
+      {
+        "clip": "Start Stop Side Run",
+        "tags": [
+          "startstop"
+        ],
+        "mirror": true
+      },
+      {
+        "clip": "Start Stop Side Walk",
+        "tags": [
+          "startstop"
+        ],
+        "mirror": true
+      },
+      {
+        "clip": "Start Stop Turns",
+        "tags": [
+          "startstop"
+        ],
+        "mirror": true
+      },
+      {
+        "clip": "Crouched Back Run",
+        "tags": [
+          "crouched"
+        ],
+        "mirror": true
+      },
+      {
+        "clip": "Crouched Back Walk",
+        "tags": [
+          "crouched"
+        ],
+        "mirror": true
+      },
+      {
+        "clip": "Crouched Run",
+        "tags": [
+          "crouched"
+        ],
+        "mirror": true
+      },
+      {
+        "clip": "Crouched Walk",
+        "tags": [
+          "crouched"
+        ],
+        "mirror": true
+      },
+      {
+        "clip": "Crouched Idle",
+        "tags": [
+          "crouched"
+        ],
+        "mirror": true
+      },
+      {
+        "clip": "Crouched Side Run",
+        "tags": [
+          "crouched"
+        ],
+        "mirror": true
+      },
+      {
+        "clip": "Crouched Side Walk",
+        "tags": [
+          "crouched"
+        ],
+        "mirror": true
+      },
+      {
+        "clip": "Crouched Turns",
+        "tags": [
+          "crouched"
+        ],
+        "mirror": true
+      }
+    ]
+  }
+}

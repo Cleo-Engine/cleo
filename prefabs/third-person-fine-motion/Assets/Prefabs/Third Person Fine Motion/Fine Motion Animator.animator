@@ -1,0 +1,281 @@
+{
+  "id": "2cfe25dd90a8d6177f8cd90fd2e6b10a",
+  "name": "Fine Motion Animator",
+  "machine": {
+    "parameters": [
+      {
+        "name": "speed",
+        "type": "variable",
+        "default": 0,
+        "variable": {
+          "nodeRef": "bodied",
+          "varName": "planarSpeed",
+          "varType": "number",
+          "source": "builtin"
+        }
+      },
+      {
+        "name": "grounded",
+        "type": "variable",
+        "default": false,
+        "variable": {
+          "nodeRef": "bodied",
+          "varName": "isGrounded",
+          "varType": "boolean",
+          "source": "builtin"
+        }
+      },
+      {
+        "name": "airTime",
+        "type": "variable",
+        "default": 0,
+        "variable": {
+          "nodeRef": "bodied",
+          "varName": "airTime",
+          "varType": "number",
+          "source": "builtin"
+        }
+      },
+      {
+        "name": "crouched",
+        "type": "variable",
+        "default": false,
+        "variable": {
+          "nodeRef": "parent",
+          "varName": "crouched",
+          "varType": "boolean",
+          "source": "variable"
+        }
+      },
+      {
+        "name": "jumping",
+        "type": "variable",
+        "default": false,
+        "variable": {
+          "nodeRef": "parent",
+          "varName": "isJumping",
+          "varType": "boolean",
+          "source": "variable"
+        }
+      }
+    ],
+    "states": [
+      {
+        "name": "Stand",
+        "clipName": "",
+        "loop": true,
+        "speed": 1,
+        "motion": {
+          "databaseId": "171ce39442e2461b35f0168fec9af25d",
+          "tags": [
+            "neutral",
+            "startstop"
+          ]
+        }
+      },
+      {
+        "name": "Crouch",
+        "clipName": "",
+        "loop": true,
+        "speed": 1,
+        "motion": {
+          "databaseId": "171ce39442e2461b35f0168fec9af25d",
+          "tags": [
+            "crouched"
+          ]
+        }
+      },
+      {
+        "name": "Jump",
+        "clipName": "Jump_Start",
+        "loop": false,
+        "speed": 1,
+        "startTime": 0.05
+      },
+      {
+        "name": "Fall",
+        "clipName": "Jump_Loop",
+        "loop": true,
+        "speed": 1
+      },
+      {
+        "name": "Land",
+        "clipName": "Jump_Land",
+        "loop": false,
+        "speed": 1.2
+      }
+    ],
+    "transitions": [
+      {
+        "from": "Stand",
+        "to": "Jump",
+        "conditions": [
+          {
+            "param": "jumping",
+            "op": "true"
+          }
+        ],
+        "blendTime": 0.1
+      },
+      {
+        "from": "Stand",
+        "to": "Fall",
+        "conditions": [
+          {
+            "param": "grounded",
+            "op": "false"
+          },
+          {
+            "param": "airTime",
+            "op": "gt",
+            "value": 0.25
+          }
+        ],
+        "blendTime": 0.25
+      },
+      {
+        "from": "Stand",
+        "to": "Crouch",
+        "conditions": [
+          {
+            "param": "crouched",
+            "op": "true"
+          }
+        ],
+        "blendTime": 0.3
+      },
+      {
+        "from": "Crouch",
+        "to": "Jump",
+        "conditions": [
+          {
+            "param": "jumping",
+            "op": "true"
+          }
+        ],
+        "blendTime": 0.1
+      },
+      {
+        "from": "Crouch",
+        "to": "Fall",
+        "conditions": [
+          {
+            "param": "grounded",
+            "op": "false"
+          },
+          {
+            "param": "airTime",
+            "op": "gt",
+            "value": 0.25
+          }
+        ],
+        "blendTime": 0.25
+      },
+      {
+        "from": "Crouch",
+        "to": "Stand",
+        "conditions": [
+          {
+            "param": "crouched",
+            "op": "false"
+          }
+        ],
+        "blendTime": 0.3
+      },
+      {
+        "from": "Jump",
+        "to": "Land",
+        "conditions": [
+          {
+            "param": "grounded",
+            "op": "true"
+          },
+          {
+            "param": "jumping",
+            "op": "false"
+          }
+        ],
+        "blendTime": 0.08
+      },
+      {
+        "from": "Jump",
+        "to": "Fall",
+        "conditions": [],
+        "blendTime": 0.3,
+        "exitTime": 0.4,
+        "hasExitTime": true
+      },
+      {
+        "from": "Fall",
+        "to": "Land",
+        "conditions": [
+          {
+            "param": "grounded",
+            "op": "true"
+          }
+        ],
+        "blendTime": 0.08
+      },
+      {
+        "from": "Land",
+        "to": "Jump",
+        "conditions": [
+          {
+            "param": "jumping",
+            "op": "true"
+          }
+        ],
+        "blendTime": 0.1
+      },
+      {
+        "from": "Land",
+        "to": "Fall",
+        "conditions": [
+          {
+            "param": "grounded",
+            "op": "false"
+          },
+          {
+            "param": "airTime",
+            "op": "gt",
+            "value": 0.25
+          }
+        ],
+        "blendTime": 0.25
+      },
+      {
+        "from": "Land",
+        "to": "Crouch",
+        "conditions": [
+          {
+            "param": "crouched",
+            "op": "true"
+          }
+        ],
+        "blendTime": 0.2
+      },
+      {
+        "from": "Land",
+        "to": "Stand",
+        "conditions": [
+          {
+            "param": "speed",
+            "op": "gt",
+            "value": 0.3
+          }
+        ],
+        "blendTime": 0.25
+      },
+      {
+        "from": "Land",
+        "to": "Stand",
+        "conditions": [],
+        "blendTime": 0.3,
+        "exitTime": 0.5,
+        "hasExitTime": true
+      }
+    ],
+    "events": []
+  },
+  "rigId": "c0518b7a00286f9e646c769c86ea59c2"
+}

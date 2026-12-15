@@ -1,0 +1,10 @@
+{
+  "cleo": 1,
+  "format": 1,
+  "uid": "65c8cf246123ec87a07625dde8f0774d",
+  "name": "Third Person Fine Motion",
+  "mainScene": "5032b4e3d8fa020dc7fb10bd3215854c",
+  "prefs": {
+    "dimension": "3D"
+  }
+}

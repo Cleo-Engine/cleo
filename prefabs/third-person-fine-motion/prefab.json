@@ -1,0 +1,40 @@
+{
+  "id": "cleo.third-person-fine-motion",
+  "version": "1.0.0",
+  "name": "Third Person Fine Motion",
+  "summary": "Third Person on motion matching: the mannequin plays whichever moment of forty minutes of captured walking, jogging, starting, stopping, turning and crouching fits where you steer it.",
+  "category": "player",
+  "tags": ["third person", "player", "explore", "character", "animated", "motion matching", "motion capture"],
+  "author": { "name": "Cleo", "url": "https://cleoengine.com" },
+  "license": {
+    "id": "CC0-1.0", "name": "CC0 1.0 Universal", "url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "attributionRequired": false, "commercialUse": true
+  },
+  "folder": "Third Person Fine Motion",
+  "minStudio": "1.3.1",
+  "order": 5,
+  "docsPage": "prefabs/third-person-fine-motion",
+  "entries": [
+    { "template": "TPFM Player", "label": "Third Person Fine Motion Player", "summary": "Dropped as a Player Spawn: you start there.", "placement": "spawn", "primary": true }
+  ],
+  "controls": [
+    { "action": "Move", "does": "Walk, relative to the camera" },
+    { "action": "Look", "does": "Orbit the camera" },
+    { "action": "Sprint", "does": "Jog while held" },
+    { "action": "Jump", "does": "Jump" },
+    { "action": "Crouch", "does": "Crouch while held" },
+    { "action": "Interact", "does": "Use what the HUD names" }
+  ],
+  "credits": [
+    {
+      "id": "100style", "title": "100STYLE locomotion dataset",
+      "authors": [{ "name": "Ian Mason" }, { "name": "Sebastian Starke" }, { "name": "Taku Komura" }],
+      "license": {
+        "id": "CC-BY-4.0", "name": "Creative Commons Attribution 4.0 International", "url": "https://creativecommons.org/licenses/by/4.0/",
+        "attributionRequired": true, "commercialUse": true
+      },
+      "url": "https://www.ianxmason.com/100style/",
+      "assets": ["/Prefabs/Third Person Fine Motion/Motion Capture"]
+    }
+  ]
+}

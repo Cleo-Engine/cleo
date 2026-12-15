@@ -13,6 +13,7 @@ for its author.
 | `first-person-shooter` | First Person Shooter | First Person, Shooter Core |
 | `third-person` | Third Person | Gameplay Core |
 | `third-person-shooter` | Third Person Shooter | Third Person, Shooter Core |
+| `third-person-fine-motion` | Third Person Fine Motion | Third Person |
 
 Beside the project, each folder holds:
 
@@ -28,6 +29,11 @@ A prefab that uses a kit (First Person uses Gameplay Core) has the kit installed
 it: from the Prefabs tab, or the agent's `asset_import {source:{from:"cleo-prefabs", kind:"prefab", id:"cleo.gameplay-core"}}`
 against a Studio that serves the local catalogue. Installed assets carry the kit's stamp, so packing leaves them out and
 names the kit as a requirement instead. Change a kit in its own folder, never in a prefab that installed it.
+
+One kit asset is the exception: a prefab may add clips to a skeleton a kit installed (Third Person Fine Motion plays
+its own captures on Third Person's mannequin). Link them to the skeleton in the prefab's project as usual; the
+packer carries them and records the link (`rigLinks` in its manifest), and installing the prefab links them to the
+project's copy of that skeleton again. An update of the kit keeps clips other prefabs linked to its skeleton.
 
 ## Binary data
 
