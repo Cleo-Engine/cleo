@@ -1699,7 +1699,36 @@
                     "Armature"
                   ]
                 ],
-                "ikRig": null
+                "ikRig": {
+                  "feet": [
+                    {
+                      "thigh": 57,
+                      "shin": 56,
+                      "foot": 55,
+                      "toe": 54
+                    },
+                    {
+                      "thigh": 62,
+                      "shin": 61,
+                      "foot": 60,
+                      "toe": 59
+                    }
+                  ],
+                  "hips": 63,
+                  "footHeight": 0.122,
+                  "traceUp": 0.5,
+                  "traceDown": 0.45,
+                  "maxHipDrop": 0.35,
+                  "maxSlopeDeg": 40,
+                  "swingRelease": 0.02,
+                  "smoothing": 0.1,
+                  "footLock": 1,
+                  "lockBlendIn": 0.04,
+                  "lockRelease": 0.2,
+                  "lockBlendCurve": "smooth",
+                  "lockCatchSpeed": 0.6,
+                  "lockDistance": 0.5
+                }
               },
               "jointIndices": {
                 "$idx": {
@@ -1825,6 +1854,58 @@
                     "varType": "boolean",
                     "source": "variable"
                   }
+                },
+                {
+                  "name": "forward",
+                  "type": "variable",
+                  "default": 0,
+                  "variable": {
+                    "nodeRef": "bodied",
+                    "varName": "forwardSpeed",
+                    "varType": "number",
+                    "source": "builtin"
+                  }
+                },
+                {
+                  "name": "left",
+                  "type": "variable",
+                  "default": 0,
+                  "variable": {
+                    "nodeRef": "bodied",
+                    "varName": "lateralSpeed",
+                    "varType": "number",
+                    "source": "builtin"
+                  }
+                },
+                {
+                  "name": "Vault",
+                  "type": "trigger",
+                  "default": false
+                },
+                {
+                  "name": "Climb",
+                  "type": "trigger",
+                  "default": false
+                },
+                {
+                  "name": "Traversed",
+                  "type": "trigger",
+                  "default": false
+                },
+                {
+                  "name": "ShoveLeft",
+                  "type": "trigger",
+                  "default": false
+                },
+                {
+                  "name": "ShoveRight",
+                  "type": "trigger",
+                  "default": false
+                },
+                {
+                  "name": "ShoveBoth",
+                  "type": "trigger",
+                  "default": false
                 }
               ],
               "states": [
@@ -1836,180 +1917,552 @@
                   "motion": {
                     "databaseId": "171ce39442e2461b35f0168fec9af25d",
                     "tags": [
-                      "neutral",
-                      "startstop"
+                      "walk",
+                      "run",
+                      "sprint"
                     ],
+                    "drive": "blend",
                     "database": {
                       "entries": [
                         {
-                          "clip": "Neutral Back Run",
+                          "clip": "Run 1-2",
                           "tags": [
-                            "neutral"
+                            "run"
                           ],
                           "mirror": true
                         },
                         {
-                          "clip": "Neutral Back Walk",
+                          "clip": "Run 1-5",
                           "tags": [
-                            "neutral"
+                            "run"
                           ],
                           "mirror": true
                         },
                         {
-                          "clip": "Neutral Run",
+                          "clip": "Run 2-1",
                           "tags": [
-                            "neutral"
+                            "run"
                           ],
                           "mirror": true
                         },
                         {
-                          "clip": "Neutral Walk",
+                          "clip": "Run 2-4",
                           "tags": [
-                            "neutral"
+                            "run"
                           ],
                           "mirror": true
                         },
                         {
-                          "clip": "Neutral Idle",
+                          "clip": "Sprint 1-2",
                           "tags": [
-                            "neutral"
+                            "sprint"
                           ],
                           "mirror": true
                         },
                         {
-                          "clip": "Neutral Side Run",
+                          "clip": "Sprint 1-4",
                           "tags": [
-                            "neutral"
+                            "sprint"
                           ],
                           "mirror": true
                         },
                         {
-                          "clip": "Neutral Side Walk",
+                          "clip": "Walk 1-1",
                           "tags": [
-                            "neutral"
+                            "walk"
                           ],
                           "mirror": true
                         },
                         {
-                          "clip": "Neutral Turns",
+                          "clip": "Walk 1-2",
                           "tags": [
-                            "neutral"
+                            "walk"
                           ],
                           "mirror": true
                         },
                         {
-                          "clip": "Start Stop Back Run",
+                          "clip": "Walk 1-5",
                           "tags": [
-                            "startstop"
+                            "walk"
                           ],
                           "mirror": true
                         },
                         {
-                          "clip": "Start Stop Back Walk",
+                          "clip": "Walk 2-1",
                           "tags": [
-                            "startstop"
+                            "walk"
                           ],
                           "mirror": true
                         },
                         {
-                          "clip": "Start Stop Run",
+                          "clip": "Walk 2-3",
                           "tags": [
-                            "startstop"
+                            "walk"
                           ],
                           "mirror": true
                         },
                         {
-                          "clip": "Start Stop Walk",
+                          "clip": "Walk 2-4",
                           "tags": [
-                            "startstop"
+                            "walk"
                           ],
                           "mirror": true
                         },
                         {
-                          "clip": "Start Stop Idle",
+                          "clip": "Walk 3-1",
                           "tags": [
-                            "startstop"
+                            "walk"
                           ],
                           "mirror": true
                         },
                         {
-                          "clip": "Start Stop Side Run",
+                          "clip": "Walk 3-2",
                           "tags": [
-                            "startstop"
+                            "walk"
                           ],
                           "mirror": true
                         },
                         {
-                          "clip": "Start Stop Side Walk",
+                          "clip": "Walk 3-3",
                           "tags": [
-                            "startstop"
+                            "walk"
                           ],
                           "mirror": true
                         },
                         {
-                          "clip": "Start Stop Turns",
+                          "clip": "Walk 3-4",
                           "tags": [
-                            "startstop"
+                            "walk"
                           ],
                           "mirror": true
                         },
                         {
-                          "clip": "Crouched Back Run",
+                          "clip": "Walk 3-5",
                           "tags": [
-                            "crouched"
+                            "walk"
                           ],
                           "mirror": true
                         },
                         {
-                          "clip": "Crouched Back Walk",
+                          "clip": "Walk 4-1",
                           "tags": [
-                            "crouched"
+                            "walk"
                           ],
                           "mirror": true
                         },
                         {
-                          "clip": "Crouched Run",
+                          "clip": "Climb 1",
                           "tags": [
-                            "crouched"
+                            "climb"
                           ],
-                          "mirror": true
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.93,
+                            "depth": 1
+                          }
                         },
                         {
-                          "clip": "Crouched Walk",
+                          "clip": "Vault 1",
                           "tags": [
-                            "crouched"
+                            "vault"
                           ],
-                          "mirror": true
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.88,
+                            "depth": 0.3
+                          }
                         },
                         {
-                          "clip": "Crouched Idle",
+                          "clip": "Vault 2",
                           "tags": [
-                            "crouched"
+                            "vault"
                           ],
-                          "mirror": true
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.64,
+                            "depth": 0.3
+                          }
                         },
                         {
-                          "clip": "Crouched Side Run",
+                          "clip": "Vault 3",
                           "tags": [
-                            "crouched"
+                            "vault"
                           ],
-                          "mirror": true
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.96,
+                            "depth": 0.3
+                          }
                         },
                         {
-                          "clip": "Crouched Side Walk",
+                          "clip": "Vault 4",
                           "tags": [
-                            "crouched"
+                            "vault"
                           ],
-                          "mirror": true
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 1.15,
+                            "depth": 0.3
+                          }
                         },
                         {
-                          "clip": "Crouched Turns",
+                          "clip": "Vault 5",
                           "tags": [
-                            "crouched"
+                            "vault"
                           ],
-                          "mirror": true
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 1.14,
+                            "depth": 0.3
+                          }
+                        },
+                        {
+                          "clip": "Climb 4",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 1.07,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 6",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.92,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 10",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.53,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 14",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.96,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Vault 10",
+                          "tags": [
+                            "vault"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 1.2,
+                            "depth": 0.3
+                          }
+                        },
+                        {
+                          "clip": "Climb 15",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.94,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 16",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.52,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 21",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.52,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 22",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.5,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 23",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.52,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 24",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.52,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Vault 12",
+                          "tags": [
+                            "vault"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 1.08,
+                            "depth": 0.3
+                          }
+                        },
+                        {
+                          "clip": "Climb 29",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.87,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 35",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.53,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 40",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 1.01,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 41",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.84,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 43",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.76,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 44",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.81,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 52",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 1.02,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 53",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 1.05,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 57",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.95,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 59",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.52,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 60",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.51,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 62",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.54,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Vault 21",
+                          "tags": [
+                            "vault"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.5,
+                            "depth": 0.3
+                          }
+                        },
+                        {
+                          "clip": "Climb 64",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.52,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 65",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 1.05,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 66",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.52,
+                            "depth": 1
+                          }
                         }
-                      ]
+                      ],
+                      "trajectory": {
+                        "position": 1,
+                        "direction": 2.5
+                      }
                     }
                   }
                 },
@@ -2021,181 +2474,555 @@
                   "motion": {
                     "databaseId": "171ce39442e2461b35f0168fec9af25d",
                     "tags": [
-                      "crouched"
+                      "walk",
+                      "run",
+                      "sprint"
                     ],
+                    "drive": "blend",
                     "database": {
                       "entries": [
                         {
-                          "clip": "Neutral Back Run",
+                          "clip": "Run 1-2",
                           "tags": [
-                            "neutral"
+                            "run"
                           ],
                           "mirror": true
                         },
                         {
-                          "clip": "Neutral Back Walk",
+                          "clip": "Run 1-5",
                           "tags": [
-                            "neutral"
+                            "run"
                           ],
                           "mirror": true
                         },
                         {
-                          "clip": "Neutral Run",
+                          "clip": "Run 2-1",
                           "tags": [
-                            "neutral"
+                            "run"
                           ],
                           "mirror": true
                         },
                         {
-                          "clip": "Neutral Walk",
+                          "clip": "Run 2-4",
                           "tags": [
-                            "neutral"
+                            "run"
                           ],
                           "mirror": true
                         },
                         {
-                          "clip": "Neutral Idle",
+                          "clip": "Sprint 1-2",
                           "tags": [
-                            "neutral"
+                            "sprint"
                           ],
                           "mirror": true
                         },
                         {
-                          "clip": "Neutral Side Run",
+                          "clip": "Sprint 1-4",
                           "tags": [
-                            "neutral"
+                            "sprint"
                           ],
                           "mirror": true
                         },
                         {
-                          "clip": "Neutral Side Walk",
+                          "clip": "Walk 1-1",
                           "tags": [
-                            "neutral"
+                            "walk"
                           ],
                           "mirror": true
                         },
                         {
-                          "clip": "Neutral Turns",
+                          "clip": "Walk 1-2",
                           "tags": [
-                            "neutral"
+                            "walk"
                           ],
                           "mirror": true
                         },
                         {
-                          "clip": "Start Stop Back Run",
+                          "clip": "Walk 1-5",
                           "tags": [
-                            "startstop"
+                            "walk"
                           ],
                           "mirror": true
                         },
                         {
-                          "clip": "Start Stop Back Walk",
+                          "clip": "Walk 2-1",
                           "tags": [
-                            "startstop"
+                            "walk"
                           ],
                           "mirror": true
                         },
                         {
-                          "clip": "Start Stop Run",
+                          "clip": "Walk 2-3",
                           "tags": [
-                            "startstop"
+                            "walk"
                           ],
                           "mirror": true
                         },
                         {
-                          "clip": "Start Stop Walk",
+                          "clip": "Walk 2-4",
                           "tags": [
-                            "startstop"
+                            "walk"
                           ],
                           "mirror": true
                         },
                         {
-                          "clip": "Start Stop Idle",
+                          "clip": "Walk 3-1",
                           "tags": [
-                            "startstop"
+                            "walk"
                           ],
                           "mirror": true
                         },
                         {
-                          "clip": "Start Stop Side Run",
+                          "clip": "Walk 3-2",
                           "tags": [
-                            "startstop"
+                            "walk"
                           ],
                           "mirror": true
                         },
                         {
-                          "clip": "Start Stop Side Walk",
+                          "clip": "Walk 3-3",
                           "tags": [
-                            "startstop"
+                            "walk"
                           ],
                           "mirror": true
                         },
                         {
-                          "clip": "Start Stop Turns",
+                          "clip": "Walk 3-4",
                           "tags": [
-                            "startstop"
+                            "walk"
                           ],
                           "mirror": true
                         },
                         {
-                          "clip": "Crouched Back Run",
+                          "clip": "Walk 3-5",
                           "tags": [
-                            "crouched"
+                            "walk"
                           ],
                           "mirror": true
                         },
                         {
-                          "clip": "Crouched Back Walk",
+                          "clip": "Walk 4-1",
                           "tags": [
-                            "crouched"
+                            "walk"
                           ],
                           "mirror": true
                         },
                         {
-                          "clip": "Crouched Run",
+                          "clip": "Climb 1",
                           "tags": [
-                            "crouched"
+                            "climb"
                           ],
-                          "mirror": true
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.93,
+                            "depth": 1
+                          }
                         },
                         {
-                          "clip": "Crouched Walk",
+                          "clip": "Vault 1",
                           "tags": [
-                            "crouched"
+                            "vault"
                           ],
-                          "mirror": true
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.88,
+                            "depth": 0.3
+                          }
                         },
                         {
-                          "clip": "Crouched Idle",
+                          "clip": "Vault 2",
                           "tags": [
-                            "crouched"
+                            "vault"
                           ],
-                          "mirror": true
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.64,
+                            "depth": 0.3
+                          }
                         },
                         {
-                          "clip": "Crouched Side Run",
+                          "clip": "Vault 3",
                           "tags": [
-                            "crouched"
+                            "vault"
                           ],
-                          "mirror": true
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.96,
+                            "depth": 0.3
+                          }
                         },
                         {
-                          "clip": "Crouched Side Walk",
+                          "clip": "Vault 4",
                           "tags": [
-                            "crouched"
+                            "vault"
                           ],
-                          "mirror": true
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 1.15,
+                            "depth": 0.3
+                          }
                         },
                         {
-                          "clip": "Crouched Turns",
+                          "clip": "Vault 5",
                           "tags": [
-                            "crouched"
+                            "vault"
                           ],
-                          "mirror": true
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 1.14,
+                            "depth": 0.3
+                          }
+                        },
+                        {
+                          "clip": "Climb 4",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 1.07,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 6",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.92,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 10",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.53,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 14",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.96,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Vault 10",
+                          "tags": [
+                            "vault"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 1.2,
+                            "depth": 0.3
+                          }
+                        },
+                        {
+                          "clip": "Climb 15",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.94,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 16",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.52,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 21",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.52,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 22",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.5,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 23",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.52,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 24",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.52,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Vault 12",
+                          "tags": [
+                            "vault"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 1.08,
+                            "depth": 0.3
+                          }
+                        },
+                        {
+                          "clip": "Climb 29",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.87,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 35",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.53,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 40",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 1.01,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 41",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.84,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 43",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.76,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 44",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.81,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 52",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 1.02,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 53",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 1.05,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 57",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.95,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 59",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.52,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 60",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.51,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 62",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.54,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Vault 21",
+                          "tags": [
+                            "vault"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.5,
+                            "depth": 0.3
+                          }
+                        },
+                        {
+                          "clip": "Climb 64",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.52,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 65",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 1.05,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 66",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.52,
+                            "depth": 1
+                          }
                         }
-                      ]
+                      ],
+                      "trajectory": {
+                        "position": 1,
+                        "direction": 2.5
+                      }
                     }
-                  }
+                  },
+                  "footLock": false
                 },
                 {
                   "name": "Jump",
@@ -2215,6 +3042,1134 @@
                   "clipName": "Jump_Land",
                   "loop": false,
                   "speed": 1.2
+                },
+                {
+                  "name": "Vault",
+                  "clipName": "",
+                  "loop": false,
+                  "speed": 1,
+                  "ikWeight": 0,
+                  "footLock": false,
+                  "triggers": [
+                    {
+                      "trigger": "Vault",
+                      "blendTime": 0.15
+                    }
+                  ],
+                  "motion": {
+                    "databaseId": "171ce39442e2461b35f0168fec9af25d",
+                    "tags": [
+                      "vault"
+                    ],
+                    "drive": "traverse",
+                    "doneTrigger": "Traversed",
+                    "database": {
+                      "entries": [
+                        {
+                          "clip": "Run 1-2",
+                          "tags": [
+                            "run"
+                          ],
+                          "mirror": true
+                        },
+                        {
+                          "clip": "Run 1-5",
+                          "tags": [
+                            "run"
+                          ],
+                          "mirror": true
+                        },
+                        {
+                          "clip": "Run 2-1",
+                          "tags": [
+                            "run"
+                          ],
+                          "mirror": true
+                        },
+                        {
+                          "clip": "Run 2-4",
+                          "tags": [
+                            "run"
+                          ],
+                          "mirror": true
+                        },
+                        {
+                          "clip": "Sprint 1-2",
+                          "tags": [
+                            "sprint"
+                          ],
+                          "mirror": true
+                        },
+                        {
+                          "clip": "Sprint 1-4",
+                          "tags": [
+                            "sprint"
+                          ],
+                          "mirror": true
+                        },
+                        {
+                          "clip": "Walk 1-1",
+                          "tags": [
+                            "walk"
+                          ],
+                          "mirror": true
+                        },
+                        {
+                          "clip": "Walk 1-2",
+                          "tags": [
+                            "walk"
+                          ],
+                          "mirror": true
+                        },
+                        {
+                          "clip": "Walk 1-5",
+                          "tags": [
+                            "walk"
+                          ],
+                          "mirror": true
+                        },
+                        {
+                          "clip": "Walk 2-1",
+                          "tags": [
+                            "walk"
+                          ],
+                          "mirror": true
+                        },
+                        {
+                          "clip": "Walk 2-3",
+                          "tags": [
+                            "walk"
+                          ],
+                          "mirror": true
+                        },
+                        {
+                          "clip": "Walk 2-4",
+                          "tags": [
+                            "walk"
+                          ],
+                          "mirror": true
+                        },
+                        {
+                          "clip": "Walk 3-1",
+                          "tags": [
+                            "walk"
+                          ],
+                          "mirror": true
+                        },
+                        {
+                          "clip": "Walk 3-2",
+                          "tags": [
+                            "walk"
+                          ],
+                          "mirror": true
+                        },
+                        {
+                          "clip": "Walk 3-3",
+                          "tags": [
+                            "walk"
+                          ],
+                          "mirror": true
+                        },
+                        {
+                          "clip": "Walk 3-4",
+                          "tags": [
+                            "walk"
+                          ],
+                          "mirror": true
+                        },
+                        {
+                          "clip": "Walk 3-5",
+                          "tags": [
+                            "walk"
+                          ],
+                          "mirror": true
+                        },
+                        {
+                          "clip": "Walk 4-1",
+                          "tags": [
+                            "walk"
+                          ],
+                          "mirror": true
+                        },
+                        {
+                          "clip": "Climb 1",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.93,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Vault 1",
+                          "tags": [
+                            "vault"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.88,
+                            "depth": 0.3
+                          }
+                        },
+                        {
+                          "clip": "Vault 2",
+                          "tags": [
+                            "vault"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.64,
+                            "depth": 0.3
+                          }
+                        },
+                        {
+                          "clip": "Vault 3",
+                          "tags": [
+                            "vault"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.96,
+                            "depth": 0.3
+                          }
+                        },
+                        {
+                          "clip": "Vault 4",
+                          "tags": [
+                            "vault"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 1.15,
+                            "depth": 0.3
+                          }
+                        },
+                        {
+                          "clip": "Vault 5",
+                          "tags": [
+                            "vault"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 1.14,
+                            "depth": 0.3
+                          }
+                        },
+                        {
+                          "clip": "Climb 4",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 1.07,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 6",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.92,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 10",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.53,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 14",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.96,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Vault 10",
+                          "tags": [
+                            "vault"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 1.2,
+                            "depth": 0.3
+                          }
+                        },
+                        {
+                          "clip": "Climb 15",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.94,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 16",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.52,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 21",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.52,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 22",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.5,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 23",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.52,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 24",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.52,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Vault 12",
+                          "tags": [
+                            "vault"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 1.08,
+                            "depth": 0.3
+                          }
+                        },
+                        {
+                          "clip": "Climb 29",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.87,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 35",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.53,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 40",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 1.01,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 41",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.84,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 43",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.76,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 44",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.81,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 52",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 1.02,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 53",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 1.05,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 57",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.95,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 59",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.52,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 60",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.51,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 62",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.54,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Vault 21",
+                          "tags": [
+                            "vault"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.5,
+                            "depth": 0.3
+                          }
+                        },
+                        {
+                          "clip": "Climb 64",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.52,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 65",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 1.05,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 66",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.52,
+                            "depth": 1
+                          }
+                        }
+                      ],
+                      "trajectory": {
+                        "position": 1,
+                        "direction": 2.5
+                      }
+                    }
+                  }
+                },
+                {
+                  "name": "Climb",
+                  "clipName": "",
+                  "loop": false,
+                  "speed": 1,
+                  "ikWeight": 0,
+                  "footLock": false,
+                  "triggers": [
+                    {
+                      "trigger": "Climb",
+                      "blendTime": 0.15
+                    }
+                  ],
+                  "motion": {
+                    "databaseId": "171ce39442e2461b35f0168fec9af25d",
+                    "tags": [
+                      "climb"
+                    ],
+                    "drive": "traverse",
+                    "doneTrigger": "Traversed",
+                    "database": {
+                      "entries": [
+                        {
+                          "clip": "Run 1-2",
+                          "tags": [
+                            "run"
+                          ],
+                          "mirror": true
+                        },
+                        {
+                          "clip": "Run 1-5",
+                          "tags": [
+                            "run"
+                          ],
+                          "mirror": true
+                        },
+                        {
+                          "clip": "Run 2-1",
+                          "tags": [
+                            "run"
+                          ],
+                          "mirror": true
+                        },
+                        {
+                          "clip": "Run 2-4",
+                          "tags": [
+                            "run"
+                          ],
+                          "mirror": true
+                        },
+                        {
+                          "clip": "Sprint 1-2",
+                          "tags": [
+                            "sprint"
+                          ],
+                          "mirror": true
+                        },
+                        {
+                          "clip": "Sprint 1-4",
+                          "tags": [
+                            "sprint"
+                          ],
+                          "mirror": true
+                        },
+                        {
+                          "clip": "Walk 1-1",
+                          "tags": [
+                            "walk"
+                          ],
+                          "mirror": true
+                        },
+                        {
+                          "clip": "Walk 1-2",
+                          "tags": [
+                            "walk"
+                          ],
+                          "mirror": true
+                        },
+                        {
+                          "clip": "Walk 1-5",
+                          "tags": [
+                            "walk"
+                          ],
+                          "mirror": true
+                        },
+                        {
+                          "clip": "Walk 2-1",
+                          "tags": [
+                            "walk"
+                          ],
+                          "mirror": true
+                        },
+                        {
+                          "clip": "Walk 2-3",
+                          "tags": [
+                            "walk"
+                          ],
+                          "mirror": true
+                        },
+                        {
+                          "clip": "Walk 2-4",
+                          "tags": [
+                            "walk"
+                          ],
+                          "mirror": true
+                        },
+                        {
+                          "clip": "Walk 3-1",
+                          "tags": [
+                            "walk"
+                          ],
+                          "mirror": true
+                        },
+                        {
+                          "clip": "Walk 3-2",
+                          "tags": [
+                            "walk"
+                          ],
+                          "mirror": true
+                        },
+                        {
+                          "clip": "Walk 3-3",
+                          "tags": [
+                            "walk"
+                          ],
+                          "mirror": true
+                        },
+                        {
+                          "clip": "Walk 3-4",
+                          "tags": [
+                            "walk"
+                          ],
+                          "mirror": true
+                        },
+                        {
+                          "clip": "Walk 3-5",
+                          "tags": [
+                            "walk"
+                          ],
+                          "mirror": true
+                        },
+                        {
+                          "clip": "Walk 4-1",
+                          "tags": [
+                            "walk"
+                          ],
+                          "mirror": true
+                        },
+                        {
+                          "clip": "Climb 1",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.93,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Vault 1",
+                          "tags": [
+                            "vault"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.88,
+                            "depth": 0.3
+                          }
+                        },
+                        {
+                          "clip": "Vault 2",
+                          "tags": [
+                            "vault"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.64,
+                            "depth": 0.3
+                          }
+                        },
+                        {
+                          "clip": "Vault 3",
+                          "tags": [
+                            "vault"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.96,
+                            "depth": 0.3
+                          }
+                        },
+                        {
+                          "clip": "Vault 4",
+                          "tags": [
+                            "vault"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 1.15,
+                            "depth": 0.3
+                          }
+                        },
+                        {
+                          "clip": "Vault 5",
+                          "tags": [
+                            "vault"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 1.14,
+                            "depth": 0.3
+                          }
+                        },
+                        {
+                          "clip": "Climb 4",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 1.07,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 6",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.92,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 10",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.53,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 14",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.96,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Vault 10",
+                          "tags": [
+                            "vault"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 1.2,
+                            "depth": 0.3
+                          }
+                        },
+                        {
+                          "clip": "Climb 15",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.94,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 16",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.52,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 21",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.52,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 22",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.5,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 23",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.52,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 24",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.52,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Vault 12",
+                          "tags": [
+                            "vault"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 1.08,
+                            "depth": 0.3
+                          }
+                        },
+                        {
+                          "clip": "Climb 29",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.87,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 35",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.53,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 40",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 1.01,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 41",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.84,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 43",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.76,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 44",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.81,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 52",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 1.02,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 53",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 1.05,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 57",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.95,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 59",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.52,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 60",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.51,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 62",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.54,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Vault 21",
+                          "tags": [
+                            "vault"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.5,
+                            "depth": 0.3
+                          }
+                        },
+                        {
+                          "clip": "Climb 64",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.52,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 65",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 1.05,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 66",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.52,
+                            "depth": 1
+                          }
+                        }
+                      ],
+                      "trajectory": {
+                        "position": 1,
+                        "direction": 2.5
+                      }
+                    }
+                  }
                 }
               ],
               "transitions": [
@@ -2385,10 +4340,272 @@
                   "blendTime": 0.3,
                   "exitTime": 0.5,
                   "hasExitTime": true
+                },
+                {
+                  "from": "Vault",
+                  "to": "Stand",
+                  "conditions": [
+                    {
+                      "param": "Traversed",
+                      "op": "trigger"
+                    }
+                  ],
+                  "blendTime": 0.2
+                },
+                {
+                  "from": "Climb",
+                  "to": "Stand",
+                  "conditions": [
+                    {
+                      "param": "Traversed",
+                      "op": "trigger"
+                    }
+                  ],
+                  "blendTime": 0.2
                 }
               ],
               "events": [],
-              "controllerId": "2cfe25dd90a8d6177f8cd90fd2e6b10a"
+              "controllerId": "2cfe25dd90a8d6177f8cd90fd2e6b10a",
+              "layers": [
+                {
+                  "name": "Crouch",
+                  "blend": "override",
+                  "weight": 1,
+                  "maskId": "ea216bb0fabac3a462bd40d06546d945",
+                  "states": [
+                    {
+                      "name": "Standing",
+                      "clipName": "",
+                      "loop": true,
+                      "speed": 1,
+                      "isEntry": true
+                    },
+                    {
+                      "name": "Crouched",
+                      "clipName": "",
+                      "loop": true,
+                      "speed": 1,
+                      "fieldId": "95c1cec92522a638c04cdb99daba19b6",
+                      "fieldInputs": {
+                        "x": "left",
+                        "y": "forward"
+                      },
+                      "field": {
+                        "mode": "2d",
+                        "xAxis": {
+                          "name": "Left",
+                          "min": -0.66,
+                          "max": 0.66
+                        },
+                        "samples": [
+                          {
+                            "clipName": "Crouched Stand",
+                            "x": 0,
+                            "y": 0
+                          },
+                          {
+                            "clipName": "Crouched Walk Forward",
+                            "x": 0,
+                            "y": 0.66
+                          },
+                          {
+                            "clipName": "Crouched Walk Back",
+                            "x": 0,
+                            "y": -0.66
+                          },
+                          {
+                            "clipName": "Crouched Walk Left",
+                            "x": 0.66,
+                            "y": 0
+                          },
+                          {
+                            "clipName": "Crouched Walk Right",
+                            "x": -0.66,
+                            "y": 0
+                          }
+                        ],
+                        "yAxis": {
+                          "name": "Forward",
+                          "min": -0.66,
+                          "max": 0.66,
+                          "wrap": false
+                        }
+                      }
+                    }
+                  ],
+                  "transitions": [
+                    {
+                      "from": "Standing",
+                      "to": "Crouched",
+                      "conditions": [
+                        {
+                          "param": "crouched",
+                          "op": "true"
+                        }
+                      ],
+                      "blendTime": 0.25
+                    },
+                    {
+                      "from": "Crouched",
+                      "to": "Standing",
+                      "conditions": [
+                        {
+                          "param": "crouched",
+                          "op": "false"
+                        }
+                      ],
+                      "blendTime": 0.25
+                    }
+                  ],
+                  "mask": {
+                    "spine_03": 1,
+                    "spine_02": 1,
+                    "spine_01": 1,
+                    "ball_leaf_l": 1,
+                    "ball_l": 1,
+                    "foot_l": 1,
+                    "calf_l": 1,
+                    "thigh_l": 1,
+                    "ball_leaf_r": 1,
+                    "ball_r": 1,
+                    "foot_r": 1,
+                    "calf_r": 1,
+                    "thigh_r": 1,
+                    "pelvis": 1
+                  }
+                },
+                {
+                  "name": "Shove",
+                  "blend": "override",
+                  "weight": 1,
+                  "maskId": "68f37c4df9f4a5edd3fd2ee2f73f4e95",
+                  "states": [
+                    {
+                      "name": "Off",
+                      "clipName": "",
+                      "loop": true,
+                      "speed": 1,
+                      "isEntry": true
+                    },
+                    {
+                      "name": "Shove Left",
+                      "clipName": "Shove Left 3",
+                      "loop": false,
+                      "speed": 1,
+                      "triggers": [
+                        {
+                          "trigger": "ShoveLeft",
+                          "blendTime": 0.12
+                        }
+                      ]
+                    },
+                    {
+                      "name": "Shove Right",
+                      "clipName": "Shove Right 2",
+                      "loop": false,
+                      "speed": 1,
+                      "triggers": [
+                        {
+                          "trigger": "ShoveRight",
+                          "blendTime": 0.12
+                        }
+                      ]
+                    },
+                    {
+                      "name": "Shove Both",
+                      "clipName": "Shove Both 1",
+                      "loop": false,
+                      "speed": 1,
+                      "triggers": [
+                        {
+                          "trigger": "ShoveBoth",
+                          "blendTime": 0.12
+                        }
+                      ]
+                    }
+                  ],
+                  "transitions": [
+                    {
+                      "from": "Shove Left",
+                      "to": "Off",
+                      "conditions": [],
+                      "hasExitTime": true,
+                      "exitTime": 0.85,
+                      "blendTime": 0.18
+                    },
+                    {
+                      "from": "Shove Right",
+                      "to": "Off",
+                      "conditions": [],
+                      "hasExitTime": true,
+                      "exitTime": 0.85,
+                      "blendTime": 0.18
+                    },
+                    {
+                      "from": "Shove Both",
+                      "to": "Off",
+                      "conditions": [],
+                      "hasExitTime": true,
+                      "exitTime": 0.85,
+                      "blendTime": 0.18
+                    }
+                  ],
+                  "mask": {
+                    "spine_02": 1,
+                    "Head": 1,
+                    "neck_01": 1,
+                    "index_04_leaf_l": 1,
+                    "index_03_l": 1,
+                    "index_02_l": 1,
+                    "index_01_l": 1,
+                    "middle_04_leaf_l": 1,
+                    "middle_03_l": 1,
+                    "middle_02_l": 1,
+                    "middle_01_l": 1,
+                    "pinky_04_leaf_l": 1,
+                    "pinky_03_l": 1,
+                    "pinky_02_l": 1,
+                    "pinky_01_l": 1,
+                    "ring_04_leaf_l": 1,
+                    "ring_03_l": 1,
+                    "ring_02_l": 1,
+                    "ring_01_l": 1,
+                    "thumb_04_leaf_l": 1,
+                    "thumb_03_l": 1,
+                    "thumb_02_l": 1,
+                    "thumb_01_l": 1,
+                    "hand_l": 1,
+                    "lowerarm_l": 1,
+                    "upperarm_l": 1,
+                    "clavicle_l": 1,
+                    "index_04_leaf_r": 1,
+                    "index_03_r": 1,
+                    "index_02_r": 1,
+                    "index_01_r": 1,
+                    "middle_04_leaf_r": 1,
+                    "middle_03_r": 1,
+                    "middle_02_r": 1,
+                    "middle_01_r": 1,
+                    "pinky_04_leaf_r": 1,
+                    "pinky_03_r": 1,
+                    "pinky_02_r": 1,
+                    "pinky_01_r": 1,
+                    "ring_04_leaf_r": 1,
+                    "ring_03_r": 1,
+                    "ring_02_r": 1,
+                    "ring_01_r": 1,
+                    "thumb_04_leaf_r": 1,
+                    "thumb_03_r": 1,
+                    "thumb_02_r": 1,
+                    "thumb_01_r": 1,
+                    "hand_r": 1,
+                    "lowerarm_r": 1,
+                    "upperarm_r": 1,
+                    "clavicle_r": 1,
+                    "spine_03": 1
+                  }
+                }
+              ]
             },
             "ragdoll": {
               "jointType": "coneTwist",
@@ -2694,29 +4911,56 @@
             "brain": "machine"
           }
         ],
-        "variables": {},
+        "variables": {
+          "__scriptId": {
+            "type": "string",
+            "value": "806c108ace49998142e4b7d3a3df9137",
+            "access": "public"
+          }
+        },
         "spawnOnStart": true,
-        "walkSpeed": 0.8,
-        "runSpeed": 1.7,
+        "walkSpeed": 1,
+        "runSpeed": 2.5,
         "jumpSpeed": 4.5,
-        "turnSpeed": 360,
-        "turnThreshold": 90,
+        "turnSpeed": 540,
+        "turnThreshold": 30,
         "turnReleaseAngle": 10,
         "turnSettleSeconds": 0.12,
         "turnSettleFarSeconds": 0,
+        "turnInPlaceSpeed": 300,
         "directionSmoothing": 0.1,
-        "acceleration": 5,
-        "turnFriction": 0,
+        "acceleration": 8,
+        "turnFriction": 8,
         "moveDirSource": "input",
         "slopeLimit": 45,
         "airControl": 0.5,
         "coyoteSeconds": 0.12,
         "jumpBufferSeconds": 0.15,
         "jumpLockoutSeconds": 0.15,
-        "facingMode": "velocity",
+        "facingMode": "aim",
         "driveWithoutController": false,
         "crouchCapsuleHeight": 1.2,
-        "crouchSpeed": 0.75
+        "crouchSpeed": 0.66,
+        "sideSpeed": 0.75,
+        "backSpeed": 0.7,
+        "avoidObstacles": true,
+        "avoidReach": 1.2,
+        "avoidPeopleBelow": 2,
+        "scriptVars": {
+          "shoveSpeed": 1.8,
+          "shoveLead": 0.5,
+          "shoveContact": 0.8,
+          "shoveAngle": 50,
+          "shoveCooldown": 0.9,
+          "shovePush": 3,
+          "shoveSlowdown": 0.15,
+          "traverseReach": 1.4,
+          "traverseLowest": 0.45,
+          "vaultHeight": 1.25,
+          "climbHeight": 1.15,
+          "contactOffset": 0.4,
+          "climbOn": 0.6
+        }
       }
     ],
     "variables": {},
@@ -2768,11 +5012,42 @@
         },
         "Character": {
           "merge": {
-            "walkSpeed": 0.8,
-            "runSpeed": 1.7,
-            "turnSpeed": 360,
-            "acceleration": 5,
-            "crouchSpeed": 0.75
+            "variables": {
+              "__scriptId": {
+                "type": "string",
+                "value": "806c108ace49998142e4b7d3a3df9137",
+                "access": "public"
+              }
+            },
+            "walkSpeed": 1,
+            "runSpeed": 2.5,
+            "turnSpeed": 540,
+            "turnThreshold": 30,
+            "turnInPlaceSpeed": 300,
+            "sideSpeed": 0.75,
+            "backSpeed": 0.7,
+            "avoidObstacles": true,
+            "avoidReach": 1.2,
+            "avoidPeopleBelow": 2,
+            "acceleration": 8,
+            "turnFriction": 8,
+            "facingMode": "aim",
+            "crouchSpeed": 0.66,
+            "scriptVars": {
+              "shoveSpeed": 1.8,
+              "shoveLead": 0.5,
+              "shoveContact": 0.8,
+              "shoveAngle": 50,
+              "shoveCooldown": 0.9,
+              "shovePush": 3,
+              "shoveSlowdown": 0.15,
+              "traverseReach": 1.4,
+              "traverseLowest": 0.45,
+              "vaultHeight": 1.25,
+              "climbHeight": 1.15,
+              "contactOffset": 0.4,
+              "climbOn": 0.6
+            }
           }
         },
         "Character/Mannequin": {
@@ -2824,6 +5099,115 @@
               ]
             },
             "stateMachine": {
+              "parameters": [
+                {
+                  "name": "speed",
+                  "type": "variable",
+                  "default": 0,
+                  "variable": {
+                    "nodeRef": "bodied",
+                    "varName": "planarSpeed",
+                    "varType": "number",
+                    "source": "builtin"
+                  }
+                },
+                {
+                  "name": "grounded",
+                  "type": "variable",
+                  "default": false,
+                  "variable": {
+                    "nodeRef": "bodied",
+                    "varName": "isGrounded",
+                    "varType": "boolean",
+                    "source": "builtin"
+                  }
+                },
+                {
+                  "name": "airTime",
+                  "type": "variable",
+                  "default": 0,
+                  "variable": {
+                    "nodeRef": "bodied",
+                    "varName": "airTime",
+                    "varType": "number",
+                    "source": "builtin"
+                  }
+                },
+                {
+                  "name": "crouched",
+                  "type": "variable",
+                  "default": false,
+                  "variable": {
+                    "nodeRef": "parent",
+                    "varName": "crouched",
+                    "varType": "boolean",
+                    "source": "variable"
+                  }
+                },
+                {
+                  "name": "jumping",
+                  "type": "variable",
+                  "default": false,
+                  "variable": {
+                    "nodeRef": "parent",
+                    "varName": "isJumping",
+                    "varType": "boolean",
+                    "source": "variable"
+                  }
+                },
+                {
+                  "name": "forward",
+                  "type": "variable",
+                  "default": 0,
+                  "variable": {
+                    "nodeRef": "bodied",
+                    "varName": "forwardSpeed",
+                    "varType": "number",
+                    "source": "builtin"
+                  }
+                },
+                {
+                  "name": "left",
+                  "type": "variable",
+                  "default": 0,
+                  "variable": {
+                    "nodeRef": "bodied",
+                    "varName": "lateralSpeed",
+                    "varType": "number",
+                    "source": "builtin"
+                  }
+                },
+                {
+                  "name": "Vault",
+                  "type": "trigger",
+                  "default": false
+                },
+                {
+                  "name": "Climb",
+                  "type": "trigger",
+                  "default": false
+                },
+                {
+                  "name": "Traversed",
+                  "type": "trigger",
+                  "default": false
+                },
+                {
+                  "name": "ShoveLeft",
+                  "type": "trigger",
+                  "default": false
+                },
+                {
+                  "name": "ShoveRight",
+                  "type": "trigger",
+                  "default": false
+                },
+                {
+                  "name": "ShoveBoth",
+                  "type": "trigger",
+                  "default": false
+                }
+              ],
               "states": [
                 {
                   "name": "Stand",
@@ -2833,180 +5217,552 @@
                   "motion": {
                     "databaseId": "171ce39442e2461b35f0168fec9af25d",
                     "tags": [
-                      "neutral",
-                      "startstop"
+                      "walk",
+                      "run",
+                      "sprint"
                     ],
+                    "drive": "blend",
                     "database": {
                       "entries": [
                         {
-                          "clip": "Neutral Back Run",
+                          "clip": "Run 1-2",
                           "tags": [
-                            "neutral"
+                            "run"
                           ],
                           "mirror": true
                         },
                         {
-                          "clip": "Neutral Back Walk",
+                          "clip": "Run 1-5",
                           "tags": [
-                            "neutral"
+                            "run"
                           ],
                           "mirror": true
                         },
                         {
-                          "clip": "Neutral Run",
+                          "clip": "Run 2-1",
                           "tags": [
-                            "neutral"
+                            "run"
                           ],
                           "mirror": true
                         },
                         {
-                          "clip": "Neutral Walk",
+                          "clip": "Run 2-4",
                           "tags": [
-                            "neutral"
+                            "run"
                           ],
                           "mirror": true
                         },
                         {
-                          "clip": "Neutral Idle",
+                          "clip": "Sprint 1-2",
                           "tags": [
-                            "neutral"
+                            "sprint"
                           ],
                           "mirror": true
                         },
                         {
-                          "clip": "Neutral Side Run",
+                          "clip": "Sprint 1-4",
                           "tags": [
-                            "neutral"
+                            "sprint"
                           ],
                           "mirror": true
                         },
                         {
-                          "clip": "Neutral Side Walk",
+                          "clip": "Walk 1-1",
                           "tags": [
-                            "neutral"
+                            "walk"
                           ],
                           "mirror": true
                         },
                         {
-                          "clip": "Neutral Turns",
+                          "clip": "Walk 1-2",
                           "tags": [
-                            "neutral"
+                            "walk"
                           ],
                           "mirror": true
                         },
                         {
-                          "clip": "Start Stop Back Run",
+                          "clip": "Walk 1-5",
                           "tags": [
-                            "startstop"
+                            "walk"
                           ],
                           "mirror": true
                         },
                         {
-                          "clip": "Start Stop Back Walk",
+                          "clip": "Walk 2-1",
                           "tags": [
-                            "startstop"
+                            "walk"
                           ],
                           "mirror": true
                         },
                         {
-                          "clip": "Start Stop Run",
+                          "clip": "Walk 2-3",
                           "tags": [
-                            "startstop"
+                            "walk"
                           ],
                           "mirror": true
                         },
                         {
-                          "clip": "Start Stop Walk",
+                          "clip": "Walk 2-4",
                           "tags": [
-                            "startstop"
+                            "walk"
                           ],
                           "mirror": true
                         },
                         {
-                          "clip": "Start Stop Idle",
+                          "clip": "Walk 3-1",
                           "tags": [
-                            "startstop"
+                            "walk"
                           ],
                           "mirror": true
                         },
                         {
-                          "clip": "Start Stop Side Run",
+                          "clip": "Walk 3-2",
                           "tags": [
-                            "startstop"
+                            "walk"
                           ],
                           "mirror": true
                         },
                         {
-                          "clip": "Start Stop Side Walk",
+                          "clip": "Walk 3-3",
                           "tags": [
-                            "startstop"
+                            "walk"
                           ],
                           "mirror": true
                         },
                         {
-                          "clip": "Start Stop Turns",
+                          "clip": "Walk 3-4",
                           "tags": [
-                            "startstop"
+                            "walk"
                           ],
                           "mirror": true
                         },
                         {
-                          "clip": "Crouched Back Run",
+                          "clip": "Walk 3-5",
                           "tags": [
-                            "crouched"
+                            "walk"
                           ],
                           "mirror": true
                         },
                         {
-                          "clip": "Crouched Back Walk",
+                          "clip": "Walk 4-1",
                           "tags": [
-                            "crouched"
+                            "walk"
                           ],
                           "mirror": true
                         },
                         {
-                          "clip": "Crouched Run",
+                          "clip": "Climb 1",
                           "tags": [
-                            "crouched"
+                            "climb"
                           ],
-                          "mirror": true
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.93,
+                            "depth": 1
+                          }
                         },
                         {
-                          "clip": "Crouched Walk",
+                          "clip": "Vault 1",
                           "tags": [
-                            "crouched"
+                            "vault"
                           ],
-                          "mirror": true
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.88,
+                            "depth": 0.3
+                          }
                         },
                         {
-                          "clip": "Crouched Idle",
+                          "clip": "Vault 2",
                           "tags": [
-                            "crouched"
+                            "vault"
                           ],
-                          "mirror": true
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.64,
+                            "depth": 0.3
+                          }
                         },
                         {
-                          "clip": "Crouched Side Run",
+                          "clip": "Vault 3",
                           "tags": [
-                            "crouched"
+                            "vault"
                           ],
-                          "mirror": true
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.96,
+                            "depth": 0.3
+                          }
                         },
                         {
-                          "clip": "Crouched Side Walk",
+                          "clip": "Vault 4",
                           "tags": [
-                            "crouched"
+                            "vault"
                           ],
-                          "mirror": true
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 1.15,
+                            "depth": 0.3
+                          }
                         },
                         {
-                          "clip": "Crouched Turns",
+                          "clip": "Vault 5",
                           "tags": [
-                            "crouched"
+                            "vault"
                           ],
-                          "mirror": true
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 1.14,
+                            "depth": 0.3
+                          }
+                        },
+                        {
+                          "clip": "Climb 4",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 1.07,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 6",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.92,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 10",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.53,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 14",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.96,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Vault 10",
+                          "tags": [
+                            "vault"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 1.2,
+                            "depth": 0.3
+                          }
+                        },
+                        {
+                          "clip": "Climb 15",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.94,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 16",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.52,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 21",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.52,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 22",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.5,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 23",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.52,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 24",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.52,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Vault 12",
+                          "tags": [
+                            "vault"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 1.08,
+                            "depth": 0.3
+                          }
+                        },
+                        {
+                          "clip": "Climb 29",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.87,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 35",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.53,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 40",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 1.01,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 41",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.84,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 43",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.76,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 44",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.81,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 52",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 1.02,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 53",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 1.05,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 57",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.95,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 59",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.52,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 60",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.51,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 62",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.54,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Vault 21",
+                          "tags": [
+                            "vault"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.5,
+                            "depth": 0.3
+                          }
+                        },
+                        {
+                          "clip": "Climb 64",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.52,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 65",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 1.05,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 66",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.52,
+                            "depth": 1
+                          }
                         }
-                      ]
+                      ],
+                      "trajectory": {
+                        "position": 1,
+                        "direction": 2.5
+                      }
                     }
                   }
                 },
@@ -3018,181 +5774,555 @@
                   "motion": {
                     "databaseId": "171ce39442e2461b35f0168fec9af25d",
                     "tags": [
-                      "crouched"
+                      "walk",
+                      "run",
+                      "sprint"
                     ],
+                    "drive": "blend",
                     "database": {
                       "entries": [
                         {
-                          "clip": "Neutral Back Run",
+                          "clip": "Run 1-2",
                           "tags": [
-                            "neutral"
+                            "run"
                           ],
                           "mirror": true
                         },
                         {
-                          "clip": "Neutral Back Walk",
+                          "clip": "Run 1-5",
                           "tags": [
-                            "neutral"
+                            "run"
                           ],
                           "mirror": true
                         },
                         {
-                          "clip": "Neutral Run",
+                          "clip": "Run 2-1",
                           "tags": [
-                            "neutral"
+                            "run"
                           ],
                           "mirror": true
                         },
                         {
-                          "clip": "Neutral Walk",
+                          "clip": "Run 2-4",
                           "tags": [
-                            "neutral"
+                            "run"
                           ],
                           "mirror": true
                         },
                         {
-                          "clip": "Neutral Idle",
+                          "clip": "Sprint 1-2",
                           "tags": [
-                            "neutral"
+                            "sprint"
                           ],
                           "mirror": true
                         },
                         {
-                          "clip": "Neutral Side Run",
+                          "clip": "Sprint 1-4",
                           "tags": [
-                            "neutral"
+                            "sprint"
                           ],
                           "mirror": true
                         },
                         {
-                          "clip": "Neutral Side Walk",
+                          "clip": "Walk 1-1",
                           "tags": [
-                            "neutral"
+                            "walk"
                           ],
                           "mirror": true
                         },
                         {
-                          "clip": "Neutral Turns",
+                          "clip": "Walk 1-2",
                           "tags": [
-                            "neutral"
+                            "walk"
                           ],
                           "mirror": true
                         },
                         {
-                          "clip": "Start Stop Back Run",
+                          "clip": "Walk 1-5",
                           "tags": [
-                            "startstop"
+                            "walk"
                           ],
                           "mirror": true
                         },
                         {
-                          "clip": "Start Stop Back Walk",
+                          "clip": "Walk 2-1",
                           "tags": [
-                            "startstop"
+                            "walk"
                           ],
                           "mirror": true
                         },
                         {
-                          "clip": "Start Stop Run",
+                          "clip": "Walk 2-3",
                           "tags": [
-                            "startstop"
+                            "walk"
                           ],
                           "mirror": true
                         },
                         {
-                          "clip": "Start Stop Walk",
+                          "clip": "Walk 2-4",
                           "tags": [
-                            "startstop"
+                            "walk"
                           ],
                           "mirror": true
                         },
                         {
-                          "clip": "Start Stop Idle",
+                          "clip": "Walk 3-1",
                           "tags": [
-                            "startstop"
+                            "walk"
                           ],
                           "mirror": true
                         },
                         {
-                          "clip": "Start Stop Side Run",
+                          "clip": "Walk 3-2",
                           "tags": [
-                            "startstop"
+                            "walk"
                           ],
                           "mirror": true
                         },
                         {
-                          "clip": "Start Stop Side Walk",
+                          "clip": "Walk 3-3",
                           "tags": [
-                            "startstop"
+                            "walk"
                           ],
                           "mirror": true
                         },
                         {
-                          "clip": "Start Stop Turns",
+                          "clip": "Walk 3-4",
                           "tags": [
-                            "startstop"
+                            "walk"
                           ],
                           "mirror": true
                         },
                         {
-                          "clip": "Crouched Back Run",
+                          "clip": "Walk 3-5",
                           "tags": [
-                            "crouched"
+                            "walk"
                           ],
                           "mirror": true
                         },
                         {
-                          "clip": "Crouched Back Walk",
+                          "clip": "Walk 4-1",
                           "tags": [
-                            "crouched"
+                            "walk"
                           ],
                           "mirror": true
                         },
                         {
-                          "clip": "Crouched Run",
+                          "clip": "Climb 1",
                           "tags": [
-                            "crouched"
+                            "climb"
                           ],
-                          "mirror": true
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.93,
+                            "depth": 1
+                          }
                         },
                         {
-                          "clip": "Crouched Walk",
+                          "clip": "Vault 1",
                           "tags": [
-                            "crouched"
+                            "vault"
                           ],
-                          "mirror": true
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.88,
+                            "depth": 0.3
+                          }
                         },
                         {
-                          "clip": "Crouched Idle",
+                          "clip": "Vault 2",
                           "tags": [
-                            "crouched"
+                            "vault"
                           ],
-                          "mirror": true
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.64,
+                            "depth": 0.3
+                          }
                         },
                         {
-                          "clip": "Crouched Side Run",
+                          "clip": "Vault 3",
                           "tags": [
-                            "crouched"
+                            "vault"
                           ],
-                          "mirror": true
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.96,
+                            "depth": 0.3
+                          }
                         },
                         {
-                          "clip": "Crouched Side Walk",
+                          "clip": "Vault 4",
                           "tags": [
-                            "crouched"
+                            "vault"
                           ],
-                          "mirror": true
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 1.15,
+                            "depth": 0.3
+                          }
                         },
                         {
-                          "clip": "Crouched Turns",
+                          "clip": "Vault 5",
                           "tags": [
-                            "crouched"
+                            "vault"
                           ],
-                          "mirror": true
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 1.14,
+                            "depth": 0.3
+                          }
+                        },
+                        {
+                          "clip": "Climb 4",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 1.07,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 6",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.92,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 10",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.53,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 14",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.96,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Vault 10",
+                          "tags": [
+                            "vault"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 1.2,
+                            "depth": 0.3
+                          }
+                        },
+                        {
+                          "clip": "Climb 15",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.94,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 16",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.52,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 21",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.52,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 22",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.5,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 23",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.52,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 24",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.52,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Vault 12",
+                          "tags": [
+                            "vault"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 1.08,
+                            "depth": 0.3
+                          }
+                        },
+                        {
+                          "clip": "Climb 29",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.87,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 35",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.53,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 40",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 1.01,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 41",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.84,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 43",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.76,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 44",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.81,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 52",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 1.02,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 53",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 1.05,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 57",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.95,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 59",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.52,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 60",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.51,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 62",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.54,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Vault 21",
+                          "tags": [
+                            "vault"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.5,
+                            "depth": 0.3
+                          }
+                        },
+                        {
+                          "clip": "Climb 64",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.52,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 65",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 1.05,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 66",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.52,
+                            "depth": 1
+                          }
                         }
-                      ]
+                      ],
+                      "trajectory": {
+                        "position": 1,
+                        "direction": 2.5
+                      }
                     }
-                  }
+                  },
+                  "footLock": false
                 },
                 {
                   "name": "Jump",
@@ -3212,6 +6342,1134 @@
                   "clipName": "Jump_Land",
                   "loop": false,
                   "speed": 1.2
+                },
+                {
+                  "name": "Vault",
+                  "clipName": "",
+                  "loop": false,
+                  "speed": 1,
+                  "ikWeight": 0,
+                  "footLock": false,
+                  "triggers": [
+                    {
+                      "trigger": "Vault",
+                      "blendTime": 0.15
+                    }
+                  ],
+                  "motion": {
+                    "databaseId": "171ce39442e2461b35f0168fec9af25d",
+                    "tags": [
+                      "vault"
+                    ],
+                    "drive": "traverse",
+                    "doneTrigger": "Traversed",
+                    "database": {
+                      "entries": [
+                        {
+                          "clip": "Run 1-2",
+                          "tags": [
+                            "run"
+                          ],
+                          "mirror": true
+                        },
+                        {
+                          "clip": "Run 1-5",
+                          "tags": [
+                            "run"
+                          ],
+                          "mirror": true
+                        },
+                        {
+                          "clip": "Run 2-1",
+                          "tags": [
+                            "run"
+                          ],
+                          "mirror": true
+                        },
+                        {
+                          "clip": "Run 2-4",
+                          "tags": [
+                            "run"
+                          ],
+                          "mirror": true
+                        },
+                        {
+                          "clip": "Sprint 1-2",
+                          "tags": [
+                            "sprint"
+                          ],
+                          "mirror": true
+                        },
+                        {
+                          "clip": "Sprint 1-4",
+                          "tags": [
+                            "sprint"
+                          ],
+                          "mirror": true
+                        },
+                        {
+                          "clip": "Walk 1-1",
+                          "tags": [
+                            "walk"
+                          ],
+                          "mirror": true
+                        },
+                        {
+                          "clip": "Walk 1-2",
+                          "tags": [
+                            "walk"
+                          ],
+                          "mirror": true
+                        },
+                        {
+                          "clip": "Walk 1-5",
+                          "tags": [
+                            "walk"
+                          ],
+                          "mirror": true
+                        },
+                        {
+                          "clip": "Walk 2-1",
+                          "tags": [
+                            "walk"
+                          ],
+                          "mirror": true
+                        },
+                        {
+                          "clip": "Walk 2-3",
+                          "tags": [
+                            "walk"
+                          ],
+                          "mirror": true
+                        },
+                        {
+                          "clip": "Walk 2-4",
+                          "tags": [
+                            "walk"
+                          ],
+                          "mirror": true
+                        },
+                        {
+                          "clip": "Walk 3-1",
+                          "tags": [
+                            "walk"
+                          ],
+                          "mirror": true
+                        },
+                        {
+                          "clip": "Walk 3-2",
+                          "tags": [
+                            "walk"
+                          ],
+                          "mirror": true
+                        },
+                        {
+                          "clip": "Walk 3-3",
+                          "tags": [
+                            "walk"
+                          ],
+                          "mirror": true
+                        },
+                        {
+                          "clip": "Walk 3-4",
+                          "tags": [
+                            "walk"
+                          ],
+                          "mirror": true
+                        },
+                        {
+                          "clip": "Walk 3-5",
+                          "tags": [
+                            "walk"
+                          ],
+                          "mirror": true
+                        },
+                        {
+                          "clip": "Walk 4-1",
+                          "tags": [
+                            "walk"
+                          ],
+                          "mirror": true
+                        },
+                        {
+                          "clip": "Climb 1",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.93,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Vault 1",
+                          "tags": [
+                            "vault"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.88,
+                            "depth": 0.3
+                          }
+                        },
+                        {
+                          "clip": "Vault 2",
+                          "tags": [
+                            "vault"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.64,
+                            "depth": 0.3
+                          }
+                        },
+                        {
+                          "clip": "Vault 3",
+                          "tags": [
+                            "vault"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.96,
+                            "depth": 0.3
+                          }
+                        },
+                        {
+                          "clip": "Vault 4",
+                          "tags": [
+                            "vault"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 1.15,
+                            "depth": 0.3
+                          }
+                        },
+                        {
+                          "clip": "Vault 5",
+                          "tags": [
+                            "vault"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 1.14,
+                            "depth": 0.3
+                          }
+                        },
+                        {
+                          "clip": "Climb 4",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 1.07,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 6",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.92,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 10",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.53,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 14",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.96,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Vault 10",
+                          "tags": [
+                            "vault"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 1.2,
+                            "depth": 0.3
+                          }
+                        },
+                        {
+                          "clip": "Climb 15",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.94,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 16",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.52,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 21",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.52,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 22",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.5,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 23",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.52,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 24",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.52,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Vault 12",
+                          "tags": [
+                            "vault"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 1.08,
+                            "depth": 0.3
+                          }
+                        },
+                        {
+                          "clip": "Climb 29",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.87,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 35",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.53,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 40",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 1.01,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 41",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.84,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 43",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.76,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 44",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.81,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 52",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 1.02,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 53",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 1.05,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 57",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.95,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 59",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.52,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 60",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.51,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 62",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.54,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Vault 21",
+                          "tags": [
+                            "vault"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.5,
+                            "depth": 0.3
+                          }
+                        },
+                        {
+                          "clip": "Climb 64",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.52,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 65",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 1.05,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 66",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.52,
+                            "depth": 1
+                          }
+                        }
+                      ],
+                      "trajectory": {
+                        "position": 1,
+                        "direction": 2.5
+                      }
+                    }
+                  }
+                },
+                {
+                  "name": "Climb",
+                  "clipName": "",
+                  "loop": false,
+                  "speed": 1,
+                  "ikWeight": 0,
+                  "footLock": false,
+                  "triggers": [
+                    {
+                      "trigger": "Climb",
+                      "blendTime": 0.15
+                    }
+                  ],
+                  "motion": {
+                    "databaseId": "171ce39442e2461b35f0168fec9af25d",
+                    "tags": [
+                      "climb"
+                    ],
+                    "drive": "traverse",
+                    "doneTrigger": "Traversed",
+                    "database": {
+                      "entries": [
+                        {
+                          "clip": "Run 1-2",
+                          "tags": [
+                            "run"
+                          ],
+                          "mirror": true
+                        },
+                        {
+                          "clip": "Run 1-5",
+                          "tags": [
+                            "run"
+                          ],
+                          "mirror": true
+                        },
+                        {
+                          "clip": "Run 2-1",
+                          "tags": [
+                            "run"
+                          ],
+                          "mirror": true
+                        },
+                        {
+                          "clip": "Run 2-4",
+                          "tags": [
+                            "run"
+                          ],
+                          "mirror": true
+                        },
+                        {
+                          "clip": "Sprint 1-2",
+                          "tags": [
+                            "sprint"
+                          ],
+                          "mirror": true
+                        },
+                        {
+                          "clip": "Sprint 1-4",
+                          "tags": [
+                            "sprint"
+                          ],
+                          "mirror": true
+                        },
+                        {
+                          "clip": "Walk 1-1",
+                          "tags": [
+                            "walk"
+                          ],
+                          "mirror": true
+                        },
+                        {
+                          "clip": "Walk 1-2",
+                          "tags": [
+                            "walk"
+                          ],
+                          "mirror": true
+                        },
+                        {
+                          "clip": "Walk 1-5",
+                          "tags": [
+                            "walk"
+                          ],
+                          "mirror": true
+                        },
+                        {
+                          "clip": "Walk 2-1",
+                          "tags": [
+                            "walk"
+                          ],
+                          "mirror": true
+                        },
+                        {
+                          "clip": "Walk 2-3",
+                          "tags": [
+                            "walk"
+                          ],
+                          "mirror": true
+                        },
+                        {
+                          "clip": "Walk 2-4",
+                          "tags": [
+                            "walk"
+                          ],
+                          "mirror": true
+                        },
+                        {
+                          "clip": "Walk 3-1",
+                          "tags": [
+                            "walk"
+                          ],
+                          "mirror": true
+                        },
+                        {
+                          "clip": "Walk 3-2",
+                          "tags": [
+                            "walk"
+                          ],
+                          "mirror": true
+                        },
+                        {
+                          "clip": "Walk 3-3",
+                          "tags": [
+                            "walk"
+                          ],
+                          "mirror": true
+                        },
+                        {
+                          "clip": "Walk 3-4",
+                          "tags": [
+                            "walk"
+                          ],
+                          "mirror": true
+                        },
+                        {
+                          "clip": "Walk 3-5",
+                          "tags": [
+                            "walk"
+                          ],
+                          "mirror": true
+                        },
+                        {
+                          "clip": "Walk 4-1",
+                          "tags": [
+                            "walk"
+                          ],
+                          "mirror": true
+                        },
+                        {
+                          "clip": "Climb 1",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.93,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Vault 1",
+                          "tags": [
+                            "vault"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.88,
+                            "depth": 0.3
+                          }
+                        },
+                        {
+                          "clip": "Vault 2",
+                          "tags": [
+                            "vault"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.64,
+                            "depth": 0.3
+                          }
+                        },
+                        {
+                          "clip": "Vault 3",
+                          "tags": [
+                            "vault"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.96,
+                            "depth": 0.3
+                          }
+                        },
+                        {
+                          "clip": "Vault 4",
+                          "tags": [
+                            "vault"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 1.15,
+                            "depth": 0.3
+                          }
+                        },
+                        {
+                          "clip": "Vault 5",
+                          "tags": [
+                            "vault"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 1.14,
+                            "depth": 0.3
+                          }
+                        },
+                        {
+                          "clip": "Climb 4",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 1.07,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 6",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.92,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 10",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.53,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 14",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.96,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Vault 10",
+                          "tags": [
+                            "vault"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 1.2,
+                            "depth": 0.3
+                          }
+                        },
+                        {
+                          "clip": "Climb 15",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.94,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 16",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.52,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 21",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.52,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 22",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.5,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 23",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.52,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 24",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.52,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Vault 12",
+                          "tags": [
+                            "vault"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 1.08,
+                            "depth": 0.3
+                          }
+                        },
+                        {
+                          "clip": "Climb 29",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.87,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 35",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.53,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 40",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 1.01,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 41",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.84,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 43",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.76,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 44",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.81,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 52",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 1.02,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 53",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 1.05,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 57",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.95,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 59",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.52,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 60",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.51,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 62",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.54,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Vault 21",
+                          "tags": [
+                            "vault"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.5,
+                            "depth": 0.3
+                          }
+                        },
+                        {
+                          "clip": "Climb 64",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.52,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 65",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 1.05,
+                            "depth": 1
+                          }
+                        },
+                        {
+                          "clip": "Climb 66",
+                          "tags": [
+                            "climb"
+                          ],
+                          "mirror": true,
+                          "traverse": {
+                            "contact": 1.2,
+                            "height": 0.52,
+                            "depth": 1
+                          }
+                        }
+                      ],
+                      "trajectory": {
+                        "position": 1,
+                        "direction": 2.5
+                      }
+                    }
+                  }
                 }
               ],
               "transitions": [
@@ -3382,9 +7640,271 @@
                   "blendTime": 0.3,
                   "exitTime": 0.5,
                   "hasExitTime": true
+                },
+                {
+                  "from": "Vault",
+                  "to": "Stand",
+                  "conditions": [
+                    {
+                      "param": "Traversed",
+                      "op": "trigger"
+                    }
+                  ],
+                  "blendTime": 0.2
+                },
+                {
+                  "from": "Climb",
+                  "to": "Stand",
+                  "conditions": [
+                    {
+                      "param": "Traversed",
+                      "op": "trigger"
+                    }
+                  ],
+                  "blendTime": 0.2
                 }
               ],
-              "controllerId": "2cfe25dd90a8d6177f8cd90fd2e6b10a"
+              "controllerId": "2cfe25dd90a8d6177f8cd90fd2e6b10a",
+              "layers": [
+                {
+                  "name": "Crouch",
+                  "blend": "override",
+                  "weight": 1,
+                  "maskId": "ea216bb0fabac3a462bd40d06546d945",
+                  "states": [
+                    {
+                      "name": "Standing",
+                      "clipName": "",
+                      "loop": true,
+                      "speed": 1,
+                      "isEntry": true
+                    },
+                    {
+                      "name": "Crouched",
+                      "clipName": "",
+                      "loop": true,
+                      "speed": 1,
+                      "fieldId": "95c1cec92522a638c04cdb99daba19b6",
+                      "fieldInputs": {
+                        "x": "left",
+                        "y": "forward"
+                      },
+                      "field": {
+                        "mode": "2d",
+                        "xAxis": {
+                          "name": "Left",
+                          "min": -0.66,
+                          "max": 0.66
+                        },
+                        "samples": [
+                          {
+                            "clipName": "Crouched Stand",
+                            "x": 0,
+                            "y": 0
+                          },
+                          {
+                            "clipName": "Crouched Walk Forward",
+                            "x": 0,
+                            "y": 0.66
+                          },
+                          {
+                            "clipName": "Crouched Walk Back",
+                            "x": 0,
+                            "y": -0.66
+                          },
+                          {
+                            "clipName": "Crouched Walk Left",
+                            "x": 0.66,
+                            "y": 0
+                          },
+                          {
+                            "clipName": "Crouched Walk Right",
+                            "x": -0.66,
+                            "y": 0
+                          }
+                        ],
+                        "yAxis": {
+                          "name": "Forward",
+                          "min": -0.66,
+                          "max": 0.66,
+                          "wrap": false
+                        }
+                      }
+                    }
+                  ],
+                  "transitions": [
+                    {
+                      "from": "Standing",
+                      "to": "Crouched",
+                      "conditions": [
+                        {
+                          "param": "crouched",
+                          "op": "true"
+                        }
+                      ],
+                      "blendTime": 0.25
+                    },
+                    {
+                      "from": "Crouched",
+                      "to": "Standing",
+                      "conditions": [
+                        {
+                          "param": "crouched",
+                          "op": "false"
+                        }
+                      ],
+                      "blendTime": 0.25
+                    }
+                  ],
+                  "mask": {
+                    "spine_03": 1,
+                    "spine_02": 1,
+                    "spine_01": 1,
+                    "ball_leaf_l": 1,
+                    "ball_l": 1,
+                    "foot_l": 1,
+                    "calf_l": 1,
+                    "thigh_l": 1,
+                    "ball_leaf_r": 1,
+                    "ball_r": 1,
+                    "foot_r": 1,
+                    "calf_r": 1,
+                    "thigh_r": 1,
+                    "pelvis": 1
+                  }
+                },
+                {
+                  "name": "Shove",
+                  "blend": "override",
+                  "weight": 1,
+                  "maskId": "68f37c4df9f4a5edd3fd2ee2f73f4e95",
+                  "states": [
+                    {
+                      "name": "Off",
+                      "clipName": "",
+                      "loop": true,
+                      "speed": 1,
+                      "isEntry": true
+                    },
+                    {
+                      "name": "Shove Left",
+                      "clipName": "Shove Left 3",
+                      "loop": false,
+                      "speed": 1,
+                      "triggers": [
+                        {
+                          "trigger": "ShoveLeft",
+                          "blendTime": 0.12
+                        }
+                      ]
+                    },
+                    {
+                      "name": "Shove Right",
+                      "clipName": "Shove Right 2",
+                      "loop": false,
+                      "speed": 1,
+                      "triggers": [
+                        {
+                          "trigger": "ShoveRight",
+                          "blendTime": 0.12
+                        }
+                      ]
+                    },
+                    {
+                      "name": "Shove Both",
+                      "clipName": "Shove Both 1",
+                      "loop": false,
+                      "speed": 1,
+                      "triggers": [
+                        {
+                          "trigger": "ShoveBoth",
+                          "blendTime": 0.12
+                        }
+                      ]
+                    }
+                  ],
+                  "transitions": [
+                    {
+                      "from": "Shove Left",
+                      "to": "Off",
+                      "conditions": [],
+                      "hasExitTime": true,
+                      "exitTime": 0.85,
+                      "blendTime": 0.18
+                    },
+                    {
+                      "from": "Shove Right",
+                      "to": "Off",
+                      "conditions": [],
+                      "hasExitTime": true,
+                      "exitTime": 0.85,
+                      "blendTime": 0.18
+                    },
+                    {
+                      "from": "Shove Both",
+                      "to": "Off",
+                      "conditions": [],
+                      "hasExitTime": true,
+                      "exitTime": 0.85,
+                      "blendTime": 0.18
+                    }
+                  ],
+                  "mask": {
+                    "spine_02": 1,
+                    "Head": 1,
+                    "neck_01": 1,
+                    "index_04_leaf_l": 1,
+                    "index_03_l": 1,
+                    "index_02_l": 1,
+                    "index_01_l": 1,
+                    "middle_04_leaf_l": 1,
+                    "middle_03_l": 1,
+                    "middle_02_l": 1,
+                    "middle_01_l": 1,
+                    "pinky_04_leaf_l": 1,
+                    "pinky_03_l": 1,
+                    "pinky_02_l": 1,
+                    "pinky_01_l": 1,
+                    "ring_04_leaf_l": 1,
+                    "ring_03_l": 1,
+                    "ring_02_l": 1,
+                    "ring_01_l": 1,
+                    "thumb_04_leaf_l": 1,
+                    "thumb_03_l": 1,
+                    "thumb_02_l": 1,
+                    "thumb_01_l": 1,
+                    "hand_l": 1,
+                    "lowerarm_l": 1,
+                    "upperarm_l": 1,
+                    "clavicle_l": 1,
+                    "index_04_leaf_r": 1,
+                    "index_03_r": 1,
+                    "index_02_r": 1,
+                    "index_01_r": 1,
+                    "middle_04_leaf_r": 1,
+                    "middle_03_r": 1,
+                    "middle_02_r": 1,
+                    "middle_01_r": 1,
+                    "pinky_04_leaf_r": 1,
+                    "pinky_03_r": 1,
+                    "pinky_02_r": 1,
+                    "pinky_01_r": 1,
+                    "ring_04_leaf_r": 1,
+                    "ring_03_r": 1,
+                    "ring_02_r": 1,
+                    "ring_01_r": 1,
+                    "thumb_04_leaf_r": 1,
+                    "thumb_03_r": 1,
+                    "thumb_02_r": 1,
+                    "thumb_01_r": 1,
+                    "hand_r": 1,
+                    "lowerarm_r": 1,
+                    "upperarm_r": 1,
+                    "clavicle_r": 1,
+                    "spine_03": 1
+                  }
+                }
+              ]
             }
           }
         }

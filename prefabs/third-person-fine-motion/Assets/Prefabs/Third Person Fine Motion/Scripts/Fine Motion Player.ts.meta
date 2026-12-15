@@ -1,0 +1,221 @@
+{
+  "cleo": 1,
+  "guid": "806c108ace49998142e4b7d3a3df9137",
+  "kind": "script",
+  "created": 1797320712607,
+  "record": {
+    "id": "806c108ace49998142e4b7d3a3df9137",
+    "name": "Fine Motion Player",
+    "baseType": "character",
+    "source": {
+      "$file": 1
+    },
+    "kind": "class",
+    "variables": [
+      {
+        "name": "shoveSpeed",
+        "type": {
+          "kind": "number"
+        },
+        "access": "public",
+        "default": 1.8,
+        "hidden": false,
+        "attribute": {
+          "tooltip": "Metres a second it must be going to shove someone out of the way. Slower, it walks round them."
+        }
+      },
+      {
+        "name": "shoveLead",
+        "type": {
+          "kind": "number"
+        },
+        "access": "public",
+        "default": 0.5,
+        "hidden": false,
+        "attribute": {
+          "tooltip": "Seconds from deciding to shove until the hands meet them: the Shove layer's clips up to their Shove event."
+        }
+      },
+      {
+        "name": "shoveContact",
+        "type": {
+          "kind": "number"
+        },
+        "access": "public",
+        "default": 0.8,
+        "hidden": false,
+        "attribute": {
+          "tooltip": "Metres between its middle and theirs when the hands meet them."
+        }
+      },
+      {
+        "name": "shoveAngle",
+        "type": {
+          "kind": "number"
+        },
+        "access": "public",
+        "default": 50,
+        "hidden": false,
+        "attribute": {
+          "tooltip": "Degrees either side of the way it goes a person must be in to be shoved."
+        }
+      },
+      {
+        "name": "shoveCooldown",
+        "type": {
+          "kind": "number"
+        },
+        "access": "public",
+        "default": 0.9,
+        "hidden": false,
+        "attribute": {
+          "tooltip": "Seconds before it shoves again."
+        }
+      },
+      {
+        "name": "shovePush",
+        "type": {
+          "kind": "number"
+        },
+        "access": "public",
+        "default": 3,
+        "hidden": false,
+        "attribute": {
+          "tooltip": "Metres a second the shove sends a person off at, from a runner going 3 m/s."
+        }
+      },
+      {
+        "name": "shoveSlowdown",
+        "type": {
+          "kind": "number"
+        },
+        "access": "public",
+        "default": 0.15,
+        "hidden": false,
+        "attribute": {
+          "tooltip": "The share of its speed the runner loses to a shove."
+        }
+      },
+      {
+        "name": "traverseReach",
+        "type": {
+          "kind": "number"
+        },
+        "access": "public",
+        "default": 1.4,
+        "hidden": false,
+        "attribute": {
+          "tooltip": "Metres ahead it looks for something to vault or climb when Jump is pressed."
+        }
+      },
+      {
+        "name": "traverseLowest",
+        "type": {
+          "kind": "number"
+        },
+        "access": "public",
+        "default": 0.45,
+        "hidden": false,
+        "attribute": {
+          "tooltip": "Metres: the lowest thing worth vaulting. Lower, it jumps over it."
+        }
+      },
+      {
+        "name": "vaultHeight",
+        "type": {
+          "kind": "number"
+        },
+        "access": "public",
+        "default": 1.25,
+        "hidden": false,
+        "attribute": {
+          "tooltip": "Metres: the highest wall it vaults."
+        }
+      },
+      {
+        "name": "climbHeight",
+        "type": {
+          "kind": "number"
+        },
+        "access": "public",
+        "default": 1.15,
+        "hidden": false,
+        "attribute": {
+          "tooltip": "Metres: the highest ledge it climbs onto."
+        }
+      },
+      {
+        "name": "contactOffset",
+        "type": {
+          "kind": "number"
+        },
+        "access": "public",
+        "default": 0.4,
+        "hidden": false,
+        "attribute": {
+          "tooltip": "Metres between the hips and the wall as the hands meet its top."
+        }
+      },
+      {
+        "name": "climbOn",
+        "type": {
+          "kind": "number"
+        },
+        "access": "public",
+        "default": 0.6,
+        "hidden": false,
+        "attribute": {
+          "tooltip": "Metres onto a ledge it climbs before it stands up on it."
+        }
+      },
+      {
+        "name": "_fmpCool",
+        "type": {
+          "kind": "number"
+        },
+        "access": "private",
+        "default": 0,
+        "hidden": true
+      },
+      {
+        "name": "_fmpTarget",
+        "type": {
+          "kind": "node",
+          "className": "Node"
+        },
+        "access": "private",
+        "default": null,
+        "hidden": true
+      },
+      {
+        "name": "_fmpTargetAge",
+        "type": {
+          "kind": "number"
+        },
+        "access": "private",
+        "default": 0,
+        "hidden": true
+      },
+      {
+        "name": "_fmpWay",
+        "type": {
+          "kind": "vector",
+          "size": 2
+        },
+        "access": "private",
+        "default": [0, 1],
+        "hidden": true
+      },
+      {
+        "name": "_fmpSpeed",
+        "type": {
+          "kind": "number"
+        },
+        "access": "private",
+        "default": 0,
+        "hidden": true
+      }
+    ],
+    "reflect": 3
+  }
+}

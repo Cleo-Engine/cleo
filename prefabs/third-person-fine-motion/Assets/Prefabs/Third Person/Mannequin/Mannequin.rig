@@ -964,38 +964,104 @@
     "8005f9743d2b7c93515d846ec07daf68",
     "451d60f5af75d4beb3ffec5ad0863c87",
     "f8e27654793b7f434d0c3ad86842d847",
-    "52a4bc79953302ea0ba96f34d4ecfe84",
-    "5567af73788ffb6afbf4a2013e7b8ef0",
-    "73c82046b69d98148850cf18b1df5f86",
-    "c5a5a3114807855dc50fcbe20fc6e4d2",
-    "e8e5c5d289ee209da27ce97e9d4af659",
-    "a241801d646b29b89ad1c75b2cc052ef",
-    "af12db69129976390a46cf1e5c50a4cb",
-    "f64383117ea0b674c33e275447a8f966",
-    "c81db789d8154bc858ed9783b6ce56ec",
-    "0270333e0edfc6f5abc18d5ce30a58b1",
-    "586d7dae179b23e0612f1ad24e24730d",
-    "741dd4386bec57e39861c73a01515a04",
-    "4f9e3003449b37ed596df74a323fde5a",
-    "f694261a55b64a15f453e4cab1d74781",
-    "ef2da160016825589b2369ee60baec5f",
-    "ac0f0c2b964d211de1eed18a9cfdc595",
-    "97f0c796dd7b4dccce11a55a000d5d85",
-    "3a6a42844830d58294a396421c4fa9ca",
-    "48acd6b477907a4f49d7515706b9da2f",
-    "7d0726a1fe68954799fd2d6901e9aab5",
-    "83391b2964848af8ded710089f6c151d",
-    "f4f295a7a048c67b8931413115ae1e2d",
-    "b964b8ce59a45fd8429d3ef88668a0af",
-    "ef277c91daf048f9085394a1e2332002"
+    "664fdc50684754f2e43405ddff24cd4c",
+    "45c30c2cf80a809238e98352b9f7cc87",
+    "8f8d1e0431a730b375f7871efdd19ba2",
+    "ad83a5e950991933bdbf13ff275bba72",
+    "b6fda8cce71a32af42ec4edb3ecd3305",
+    "38827115a887fda152eee265e21f1996",
+    "ba36daf382c29b77b07f0eeff5d84d60",
+    "69c688cf07b354be3307a0b9bea439f4",
+    "1e2cd4834a6ebec25e13c45ebde679b7",
+    "8835b1b14778f9a58d843c61490df04a",
+    "b1abc4d6dc8d429262d50dc5276d949d",
+    "04bcfa9cea83b942b5512e40e30f6e51",
+    "a3aab737ad1277a9c436129f5d95b70f",
+    "2732c1cb6dd9bfd728f81958d703d595",
+    "6bb70d1ed7f5232d22b125ea11b3a45b",
+    "05c0626b3203e1e25e38aa05db5c7567",
+    "459c75836accfd396c0505582c8106a0",
+    "fca493cb22c7a272892516af17ff61d8",
+    "d4c539a5d051b09de6e637772e41e7f1",
+    "f0533a3830de6172fdd648ec9e2c07f0",
+    "7988a5ef9655c9c8526f961cc0a352ca",
+    "363205f14ded36272c316d15b0b50c26",
+    "5132b8d62cabe8074fb51fa77d9a739a",
+    "33e8101acdcc32b9321bf49da1406e44",
+    "4e27f54724f8a5b4b54629d1fd513ad4",
+    "28d8e7cb4d37a053bce8902b00b9f7ca",
+    "cea3b89d6f08e774c18c21d817e9fff0",
+    "2a31e1073d115e22cec6ab0705cc8b62",
+    "7fe26237805a30e9c102dea859732a0b",
+    "48ca504ebd51cfa3cdce3dadb4bf7c28",
+    "ae25f684f537e353aab95ae0fa7f122d",
+    "ba99e92f221569cf2e4b5371aeaac7a5",
+    "c996e19af3dfbd944af91412d26499f9",
+    "684e68763b630e2e82ab5881dd4ef392",
+    "4250a68492c24d9370d66eb6e3828d4c",
+    "db72bb12dd46a62a3453fc0649bbb70a",
+    "77d0ff0e79e68169dfc9f868df7da263",
+    "93340af78afbc17719aed4062d8cebde",
+    "58004d235368ab65f6d77faf7cd088e3",
+    "825588257802a9bff38658cd820c624c",
+    "36170136d3efaff97a900e480a5690e7",
+    "09c0f4f88e928508c4308d51b1c17f2d",
+    "d961305a119581fc616c7eb2535b118a",
+    "4b18c0afaa57cb005b141afb1370aa7d",
+    "0ccfb3ffc9cae85719962e3ba05b36ed",
+    "2aa1bb3f9f08a663f5d408f11d0a3af8",
+    "4f83421c2136bf93834aaeab3f905369",
+    "8aa972afd67f425a29614b14617d765e",
+    "d41a238a9fbd33a0a4bfe9cff452aa22",
+    "74c5633fdd008c84734b9b596d7756ef",
+    "88d6bbc136a4d40dde7c89b6389777bb",
+    "6e47086beb8fac76d17ffcbde16c7b7c",
+    "16dc43b69e50e73cba69b9275fa6deb0",
+    "90411d1948f482ea007d4c2056a95f52",
+    "da4a5fe0597ca58664694108a001042f",
+    "f4cd4930d55ec8b982b21597600da379",
+    "9c684fbef37d62ad3b612e11b2d757b1",
+    "91576bbcf9fed901461057cebf43324f",
+    "f5bea27599cbc95651a06f41fee7dc03",
+    "161515f7260b02381120c3ad2529bc05"
   ],
+  "ikRig": {
+    "feet": [
+      {
+        "thigh": 57,
+        "shin": 56,
+        "foot": 55,
+        "toe": 54
+      },
+      {
+        "thigh": 62,
+        "shin": 61,
+        "foot": 60,
+        "toe": 59
+      }
+    ],
+    "hips": 63,
+    "footHeight": 0.122,
+    "traceUp": 0.5,
+    "traceDown": 0.45,
+    "maxHipDrop": 0.35,
+    "maxSlopeDeg": 40,
+    "swingRelease": 0.02,
+    "smoothing": 0.1,
+    "footLock": 1,
+    "lockBlendIn": 0.04,
+    "lockRelease": 0.2,
+    "lockBlendCurve": "smooth",
+    "lockCatchSpeed": 0.6,
+    "lockDistance": 0.5
+  },
   "provenance": {
     "sourceId": "cleo-prefabs",
     "sourceName": "Third Person",
     "kind": "prefab",
     "assetId": "cleo.third-person/quaternius-ual",
     "name": "Universal Animation Library (Standard)",
-    "variant": "1.1.0",
+    "variant": "1.2.0",
     "pageUrl": "https://quaternius.com/packs/universalanimationlibrary.html",
     "license": {
       "id": "CC0-1.0",
@@ -1010,17 +1076,155 @@
         "url": "https://quaternius.com"
       }
     ],
-    "downloadedAt": 1797300516798,
+    "downloadedAt": 1797316361141,
     "part": "quaternius-ual"
   },
   "prefab": {
     "id": "cleo.third-person",
     "name": "Third Person",
-    "version": "1.1.0",
+    "version": "1.2.0",
     "key": "c0518b7a00286f9e646c769c86ea59c2",
     "path": "/Prefabs/Third Person/Mannequin/Mannequin.rig",
-    "hash": "fc1c9ef1",
-    "installed": "fc1c9ef1",
+    "hash": "2199e578",
+    "installed": "d0f10827",
     "sourceId": "cleo-prefabs"
+  },
+  "retargetPostures": {
+    "1e4a0979486d8431dd9cbef09f15b69f": {
+      "assetId": "02d1ff27ffb6a8fbaeaf45073739f572",
+      "poseId": "bbf96aa5ef554a4c0f6481c790f88d65"
+    },
+    "5ec877e93331bac515f4b20b5302c707": {
+      "assetId": "d1a97e3d48d875d23ca600fbb1e03652",
+      "poseId": "9fb92d3eff692f06e9f3814e763d51a4"
+    },
+    "edcf8069fdf3776457e069f6ce35efe4": {
+      "assetId": "d1a97e3d48d875d23ca600fbb1e03652",
+      "poseId": "9fb92d3eff692f06e9f3814e763d51a4"
+    },
+    "40b4da9298efd74067c2506cabc8520b": {
+      "assetId": "d1a97e3d48d875d23ca600fbb1e03652",
+      "poseId": "9fb92d3eff692f06e9f3814e763d51a4"
+    },
+    "1274bf955f669930787e529748d4d849": {
+      "assetId": "d1a97e3d48d875d23ca600fbb1e03652",
+      "poseId": "9fb92d3eff692f06e9f3814e763d51a4"
+    },
+    "372db6af61128c2f67936a57eb440bff": {
+      "assetId": "d1a97e3d48d875d23ca600fbb1e03652",
+      "poseId": "9fb92d3eff692f06e9f3814e763d51a4"
+    },
+    "9ae32867073a90287c29d6dd5161659c": {
+      "assetId": "d1a97e3d48d875d23ca600fbb1e03652",
+      "poseId": "9fb92d3eff692f06e9f3814e763d51a4"
+    },
+    "25a1972107cfdb73604bc3af567262d2": {
+      "assetId": "d1a97e3d48d875d23ca600fbb1e03652",
+      "poseId": "9fb92d3eff692f06e9f3814e763d51a4"
+    },
+    "c2c1717aaa4cbc9087e095810cfc651b": {
+      "assetId": "d1a97e3d48d875d23ca600fbb1e03652",
+      "poseId": "9fb92d3eff692f06e9f3814e763d51a4"
+    },
+    "fedf72be4e06941edac7dbef1bc85088": {
+      "assetId": "d1a97e3d48d875d23ca600fbb1e03652",
+      "poseId": "9fb92d3eff692f06e9f3814e763d51a4"
+    },
+    "f6cbd530236443c5615aece166d9958f": {
+      "assetId": "d1a97e3d48d875d23ca600fbb1e03652",
+      "poseId": "9fb92d3eff692f06e9f3814e763d51a4"
+    },
+    "551e49277edcedf31204a9099cedc71a": {
+      "assetId": "d1a97e3d48d875d23ca600fbb1e03652",
+      "poseId": "9fb92d3eff692f06e9f3814e763d51a4"
+    },
+    "c4dd5ac9a54541ac43f2d6a9c9c53a4d": {
+      "assetId": "d1a97e3d48d875d23ca600fbb1e03652",
+      "poseId": "9fb92d3eff692f06e9f3814e763d51a4"
+    },
+    "6ec99f4f6a079e566610ce64172ccaea": {
+      "assetId": "d1a97e3d48d875d23ca600fbb1e03652",
+      "poseId": "9fb92d3eff692f06e9f3814e763d51a4"
+    },
+    "5117c0e21a6f4f79b02cd098afbdf259": {
+      "assetId": "d1a97e3d48d875d23ca600fbb1e03652",
+      "poseId": "9fb92d3eff692f06e9f3814e763d51a4"
+    },
+    "0b2d77aba0fb8e1e04b7207e9212d6e3": {
+      "assetId": "d1a97e3d48d875d23ca600fbb1e03652",
+      "poseId": "9fb92d3eff692f06e9f3814e763d51a4"
+    },
+    "0b6e8c92bd69a4e3cb3e713b9288d514": {
+      "assetId": "d1a97e3d48d875d23ca600fbb1e03652",
+      "poseId": "9fb92d3eff692f06e9f3814e763d51a4"
+    },
+    "91b6cf0c7b4f0013278737df9f937487": {
+      "assetId": "d1a97e3d48d875d23ca600fbb1e03652",
+      "poseId": "9fb92d3eff692f06e9f3814e763d51a4"
+    },
+    "9c01d37d365e96707f3fa96b3844a8f2": {
+      "assetId": "d1a97e3d48d875d23ca600fbb1e03652",
+      "poseId": "9fb92d3eff692f06e9f3814e763d51a4"
+    },
+    "754ae10c1fa31648c0e4eadfe88d99b8": {
+      "assetId": "d1a97e3d48d875d23ca600fbb1e03652",
+      "poseId": "9fb92d3eff692f06e9f3814e763d51a4"
+    },
+    "84e238b38e6437707159883fd2c97e0c": {
+      "assetId": "d1a97e3d48d875d23ca600fbb1e03652",
+      "poseId": "9fb92d3eff692f06e9f3814e763d51a4"
+    },
+    "174e978a187fef87b6d2889ebee30119": {
+      "assetId": "d1a97e3d48d875d23ca600fbb1e03652",
+      "poseId": "9fb92d3eff692f06e9f3814e763d51a4"
+    },
+    "c28b412842422acc67e38767fc40d0bc": {
+      "assetId": "d1a97e3d48d875d23ca600fbb1e03652",
+      "poseId": "9fb92d3eff692f06e9f3814e763d51a4"
+    },
+    "df67cdcbaa5ee9e85d3b7cf4a37a7ca4": {
+      "assetId": "d1a97e3d48d875d23ca600fbb1e03652",
+      "poseId": "9fb92d3eff692f06e9f3814e763d51a4"
+    },
+    "b7b76a0b8fe6c4ab579b20bafca6cf12": {
+      "assetId": "d1a97e3d48d875d23ca600fbb1e03652",
+      "poseId": "9fb92d3eff692f06e9f3814e763d51a4"
+    },
+    "730d658962b02e36f5a638774a98dd6d": {
+      "assetId": "d1a97e3d48d875d23ca600fbb1e03652",
+      "poseId": "9fb92d3eff692f06e9f3814e763d51a4"
+    },
+    "ed3d4aa1ebb25770588f3a1a1bf5159c": {
+      "assetId": "d1a97e3d48d875d23ca600fbb1e03652",
+      "poseId": "9fb92d3eff692f06e9f3814e763d51a4"
+    },
+    "87046ea30ee747d9fe22640ef513ceb9": {
+      "assetId": "d1a97e3d48d875d23ca600fbb1e03652",
+      "poseId": "9fb92d3eff692f06e9f3814e763d51a4"
+    },
+    "12ac1fa6a4b6448ebbc8eb3e3364d50f": {
+      "assetId": "d1a97e3d48d875d23ca600fbb1e03652",
+      "poseId": "9fb92d3eff692f06e9f3814e763d51a4"
+    },
+    "bf11e59816241498a646be5d6057b078": {
+      "assetId": "d1a97e3d48d875d23ca600fbb1e03652",
+      "poseId": "9fb92d3eff692f06e9f3814e763d51a4"
+    },
+    "124c6064368ba9cc460fbe04e4ed27a8": {
+      "assetId": "d1a97e3d48d875d23ca600fbb1e03652",
+      "poseId": "9fb92d3eff692f06e9f3814e763d51a4"
+    },
+    "2fc176c2c42b9f35a51b434301e26666": {
+      "assetId": "d1a97e3d48d875d23ca600fbb1e03652",
+      "poseId": "9fb92d3eff692f06e9f3814e763d51a4"
+    },
+    "8d7dd4662035bb24720a23f68b140f51": {
+      "assetId": "d1a97e3d48d875d23ca600fbb1e03652",
+      "poseId": "9fb92d3eff692f06e9f3814e763d51a4"
+    },
+    "a35c4d3c6cda1f643ee75a430cd31f08": {
+      "assetId": "d1a97e3d48d875d23ca600fbb1e03652",
+      "poseId": "9fb92d3eff692f06e9f3814e763d51a4"
+    }
   }
 }

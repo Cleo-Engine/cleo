@@ -57,6 +57,58 @@
           "varType": "boolean",
           "source": "variable"
         }
+      },
+      {
+        "name": "forward",
+        "type": "variable",
+        "default": 0,
+        "variable": {
+          "nodeRef": "bodied",
+          "varName": "forwardSpeed",
+          "varType": "number",
+          "source": "builtin"
+        }
+      },
+      {
+        "name": "left",
+        "type": "variable",
+        "default": 0,
+        "variable": {
+          "nodeRef": "bodied",
+          "varName": "lateralSpeed",
+          "varType": "number",
+          "source": "builtin"
+        }
+      },
+      {
+        "name": "Vault",
+        "type": "trigger",
+        "default": false
+      },
+      {
+        "name": "Climb",
+        "type": "trigger",
+        "default": false
+      },
+      {
+        "name": "Traversed",
+        "type": "trigger",
+        "default": false
+      },
+      {
+        "name": "ShoveLeft",
+        "type": "trigger",
+        "default": false
+      },
+      {
+        "name": "ShoveRight",
+        "type": "trigger",
+        "default": false
+      },
+      {
+        "name": "ShoveBoth",
+        "type": "trigger",
+        "default": false
       }
     ],
     "states": [
@@ -68,9 +120,11 @@
         "motion": {
           "databaseId": "171ce39442e2461b35f0168fec9af25d",
           "tags": [
-            "neutral",
-            "startstop"
-          ]
+            "walk",
+            "run",
+            "sprint"
+          ],
+          "drive": "blend"
         }
       },
       {
@@ -81,9 +135,13 @@
         "motion": {
           "databaseId": "171ce39442e2461b35f0168fec9af25d",
           "tags": [
-            "crouched"
-          ]
-        }
+            "walk",
+            "run",
+            "sprint"
+          ],
+          "drive": "blend"
+        },
+        "footLock": false
       },
       {
         "name": "Jump",
@@ -103,6 +161,50 @@
         "clipName": "Jump_Land",
         "loop": false,
         "speed": 1.2
+      },
+      {
+        "name": "Vault",
+        "clipName": "",
+        "loop": false,
+        "speed": 1,
+        "ikWeight": 0,
+        "footLock": false,
+        "triggers": [
+          {
+            "trigger": "Vault",
+            "blendTime": 0.15
+          }
+        ],
+        "motion": {
+          "databaseId": "171ce39442e2461b35f0168fec9af25d",
+          "tags": [
+            "vault"
+          ],
+          "drive": "traverse",
+          "doneTrigger": "Traversed"
+        }
+      },
+      {
+        "name": "Climb",
+        "clipName": "",
+        "loop": false,
+        "speed": 1,
+        "ikWeight": 0,
+        "footLock": false,
+        "triggers": [
+          {
+            "trigger": "Climb",
+            "blendTime": 0.15
+          }
+        ],
+        "motion": {
+          "databaseId": "171ce39442e2461b35f0168fec9af25d",
+          "tags": [
+            "climb"
+          ],
+          "drive": "traverse",
+          "doneTrigger": "Traversed"
+        }
       }
     ],
     "transitions": [
@@ -273,9 +375,160 @@
         "blendTime": 0.3,
         "exitTime": 0.5,
         "hasExitTime": true
+      },
+      {
+        "from": "Vault",
+        "to": "Stand",
+        "conditions": [
+          {
+            "param": "Traversed",
+            "op": "trigger"
+          }
+        ],
+        "blendTime": 0.2
+      },
+      {
+        "from": "Climb",
+        "to": "Stand",
+        "conditions": [
+          {
+            "param": "Traversed",
+            "op": "trigger"
+          }
+        ],
+        "blendTime": 0.2
       }
     ],
-    "events": []
+    "events": [],
+    "layers": [
+      {
+        "name": "Crouch",
+        "blend": "override",
+        "weight": 1,
+        "maskId": "ea216bb0fabac3a462bd40d06546d945",
+        "states": [
+          {
+            "name": "Standing",
+            "clipName": "",
+            "loop": true,
+            "speed": 1,
+            "isEntry": true
+          },
+          {
+            "name": "Crouched",
+            "clipName": "",
+            "loop": true,
+            "speed": 1,
+            "fieldId": "95c1cec92522a638c04cdb99daba19b6",
+            "fieldInputs": {
+              "x": "left",
+              "y": "forward"
+            }
+          }
+        ],
+        "transitions": [
+          {
+            "from": "Standing",
+            "to": "Crouched",
+            "conditions": [
+              {
+                "param": "crouched",
+                "op": "true"
+              }
+            ],
+            "blendTime": 0.25
+          },
+          {
+            "from": "Crouched",
+            "to": "Standing",
+            "conditions": [
+              {
+                "param": "crouched",
+                "op": "false"
+              }
+            ],
+            "blendTime": 0.25
+          }
+        ]
+      },
+      {
+        "name": "Shove",
+        "blend": "override",
+        "weight": 1,
+        "maskId": "68f37c4df9f4a5edd3fd2ee2f73f4e95",
+        "states": [
+          {
+            "name": "Off",
+            "clipName": "",
+            "loop": true,
+            "speed": 1,
+            "isEntry": true
+          },
+          {
+            "name": "Shove Left",
+            "clipName": "Shove Left 3",
+            "loop": false,
+            "speed": 1,
+            "triggers": [
+              {
+                "trigger": "ShoveLeft",
+                "blendTime": 0.12
+              }
+            ]
+          },
+          {
+            "name": "Shove Right",
+            "clipName": "Shove Right 2",
+            "loop": false,
+            "speed": 1,
+            "triggers": [
+              {
+                "trigger": "ShoveRight",
+                "blendTime": 0.12
+              }
+            ]
+          },
+          {
+            "name": "Shove Both",
+            "clipName": "Shove Both 1",
+            "loop": false,
+            "speed": 1,
+            "triggers": [
+              {
+                "trigger": "ShoveBoth",
+                "blendTime": 0.12
+              }
+            ]
+          }
+        ],
+        "transitions": [
+          {
+            "from": "Shove Left",
+            "to": "Off",
+            "conditions": [],
+            "hasExitTime": true,
+            "exitTime": 0.85,
+            "blendTime": 0.18
+          },
+          {
+            "from": "Shove Right",
+            "to": "Off",
+            "conditions": [],
+            "hasExitTime": true,
+            "exitTime": 0.85,
+            "blendTime": 0.18
+          },
+          {
+            "from": "Shove Both",
+            "to": "Off",
+            "conditions": [],
+            "hasExitTime": true,
+            "exitTime": 0.85,
+            "blendTime": 0.18
+          }
+        ]
+      }
+    ]
   },
   "rigId": "c0518b7a00286f9e646c769c86ea59c2"
 }

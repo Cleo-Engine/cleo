@@ -1,10 +1,10 @@
 {
   "id": "cleo.third-person-fine-motion",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "name": "Third Person Fine Motion",
-  "summary": "Third Person on motion matching: the mannequin plays whichever moment of forty minutes of captured walking, jogging, starting, stopping, turning and crouching fits where you steer it.",
+  "summary": "Third Person on motion matching: the mannequin plays whichever moment of over an hour of captured walking, running and sprinting fits where you steer it, crouches, steers round walls, posts and people, shoves people out of its way at a run, and vaults and climbs what is in front of it.",
   "category": "player",
-  "tags": ["third person", "player", "explore", "character", "animated", "motion matching", "motion capture"],
+  "tags": ["third person", "player", "explore", "character", "animated", "motion matching", "motion capture", "vault", "climb"],
   "author": { "name": "Cleo", "url": "https://cleoengine.com" },
   "license": {
     "id": "CC0-1.0", "name": "CC0 1.0 Universal", "url": "https://creativecommons.org/publicdomain/zero/1.0/",
@@ -18,14 +18,48 @@
     { "template": "TPFM Player", "label": "Third Person Fine Motion Player", "summary": "Dropped as a Player Spawn: you start there.", "placement": "spawn", "primary": true }
   ],
   "controls": [
-    { "action": "Move", "does": "Walk, relative to the camera" },
-    { "action": "Look", "does": "Orbit the camera" },
-    { "action": "Sprint", "does": "Jog while held" },
-    { "action": "Jump", "does": "Jump" },
+    { "action": "Move", "does": "Walk or strafe, relative to the camera" },
+    { "action": "Look", "does": "Turn and orbit the camera" },
+    { "action": "Sprint", "does": "Run while held" },
+    { "action": "Jump", "does": "Jump, or vault and climb what is in front" },
     { "action": "Crouch", "does": "Crouch while held" },
     { "action": "Interact", "does": "Use what the HUD names" }
   ],
   "credits": [
+    {
+      "id": "lafan1", "title": "Ubisoft La Forge Animation Dataset (LAFAN1)",
+      "authors": [{ "name": "Ubisoft La Forge" }, { "name": "Félix G. Harvey" }, { "name": "Mike Yurick" }, { "name": "Derek Nowrouzezahrai" }, { "name": "Christopher Pal" }],
+      "license": {
+        "id": "CC-BY-NC-ND-4.0", "name": "Creative Commons Attribution-NonCommercial-NoDerivatives 4.0 International", "url": "https://creativecommons.org/licenses/by-nc-nd/4.0/",
+        "attributionRequired": true, "commercialUse": false, "noDerivatives": true
+      },
+      "url": "https://github.com/ubisoft/ubisoft-laforge-animation-dataset",
+      "assets": [
+        "/Prefabs/Third Person Fine Motion/Motion Capture/Walk 1-1.anim",
+        "/Prefabs/Third Person Fine Motion/Motion Capture/Walk 1-2.anim",
+        "/Prefabs/Third Person Fine Motion/Motion Capture/Walk 1-5.anim",
+        "/Prefabs/Third Person Fine Motion/Motion Capture/Walk 2-1.anim",
+        "/Prefabs/Third Person Fine Motion/Motion Capture/Walk 2-3.anim",
+        "/Prefabs/Third Person Fine Motion/Motion Capture/Walk 2-4.anim",
+        "/Prefabs/Third Person Fine Motion/Motion Capture/Walk 3-1.anim",
+        "/Prefabs/Third Person Fine Motion/Motion Capture/Walk 3-2.anim",
+        "/Prefabs/Third Person Fine Motion/Motion Capture/Walk 3-3.anim",
+        "/Prefabs/Third Person Fine Motion/Motion Capture/Walk 3-4.anim",
+        "/Prefabs/Third Person Fine Motion/Motion Capture/Walk 3-5.anim",
+        "/Prefabs/Third Person Fine Motion/Motion Capture/Walk 4-1.anim",
+        "/Prefabs/Third Person Fine Motion/Motion Capture/Run 1-2.anim",
+        "/Prefabs/Third Person Fine Motion/Motion Capture/Run 1-5.anim",
+        "/Prefabs/Third Person Fine Motion/Motion Capture/Run 2-1.anim",
+        "/Prefabs/Third Person Fine Motion/Motion Capture/Run 2-4.anim",
+        "/Prefabs/Third Person Fine Motion/Motion Capture/Sprint 1-2.anim",
+        "/Prefabs/Third Person Fine Motion/Motion Capture/Sprint 1-4.anim",
+        "/Prefabs/Third Person Fine Motion/Motion Capture/Shove Left 3.anim",
+        "/Prefabs/Third Person Fine Motion/Motion Capture/Shove Right 2.anim",
+        "/Prefabs/Third Person Fine Motion/Motion Capture/Shove Both 1.anim",
+        "/Prefabs/Third Person Fine Motion/Motion Capture/Obstacles",
+        "/Prefabs/Third Person Fine Motion/Motion Capture/Skeletons"
+      ]
+    },
     {
       "id": "100style", "title": "100STYLE locomotion dataset",
       "authors": [{ "name": "Ian Mason" }, { "name": "Sebastian Starke" }, { "name": "Taku Komura" }],
@@ -34,7 +68,13 @@
         "attributionRequired": true, "commercialUse": true
       },
       "url": "https://www.ianxmason.com/100style/",
-      "assets": ["/Prefabs/Third Person Fine Motion/Motion Capture"]
+      "assets": [
+        "/Prefabs/Third Person Fine Motion/Motion Capture/Crouched Stand.anim",
+        "/Prefabs/Third Person Fine Motion/Motion Capture/Crouched Walk Forward.anim",
+        "/Prefabs/Third Person Fine Motion/Motion Capture/Crouched Walk Back.anim",
+        "/Prefabs/Third Person Fine Motion/Motion Capture/Crouched Walk Left.anim",
+        "/Prefabs/Third Person Fine Motion/Motion Capture/Crouched Walk Right.anim"
+      ]
     }
   ]
 }

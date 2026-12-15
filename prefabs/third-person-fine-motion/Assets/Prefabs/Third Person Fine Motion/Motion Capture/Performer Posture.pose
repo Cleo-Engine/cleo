@@ -1,0 +1,37 @@
+{
+  "id": "d1a97e3d48d875d23ca600fbb1e03652",
+  "name": "Performer Posture",
+  "rigId": "c0518b7a00286f9e646c769c86ea59c2",
+  "poses": [
+    {
+      "id": "9fb92d3eff692f06e9f3814e763d51a4",
+      "name": "Upright",
+      "bones": [
+        {
+          "name": "clavicle_l",
+          "rotation": [-0.020307, 0.255431, 0.084103, 0.962948]
+        },
+        {
+          "name": "clavicle_r",
+          "rotation": [-0.020307, -0.255431, -0.084103, 0.962948]
+        },
+        {
+          "name": "upperarm_l",
+          "rotation": [-0.02451, 0.164496, -0.247684, 0.954459]
+        },
+        {
+          "name": "upperarm_r",
+          "rotation": [-0.02451, -0.164496, 0.247684, 0.954459]
+        },
+        {
+          "name": "spine_03",
+          "rotation": [-0.026177, 0, 0, 0.999657]
+        },
+        {
+          "name": "neck_01",
+          "rotation": [-0.078459, 0, 0, 0.996917]
+        }
+      ]
+    }
+  ]
+}

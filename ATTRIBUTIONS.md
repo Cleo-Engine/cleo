@@ -344,12 +344,17 @@ uses too, are from Quaternius's [Universal Animation Library](https://quaternius
 (Standard edition), [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) (no attribution required; credited
 here gladly). Fifteen of its clips are kept: sprint, the jump, crouching, interact, a hit, a death and the pistol set.
 
-### Prefabs: Third Person's walking, jogging and idle clips
+### Prefabs: Third Person's walking, jogging and idle clips, Fine Motion's crouched clips
 
 The idle, walk and jog clips in the Third Person prefab (`prefabs/third-person`, `/Prefabs/Third Person/Motion Capture`),
 forward, backward and to either side, are loops cut from the Neutral takes of the 100STYLE dataset and retargeted onto
 the mannequin, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Each prefab that carries them
 credits the dataset in its `prefab.json`, and a game that ships them lists it in its `CREDITS.txt`.
+
+The crouched clips in the Third Person Fine Motion prefab (`prefabs/third-person-fine-motion`, `Crouched Stand` and
+`Crouched Walk Forward`, `Back`, `Left` and `Right` in `/Prefabs/Third Person Fine Motion/Motion Capture`) are cut from
+the same dataset's Crouched takes, the backward one played in reverse, retargeted onto the mannequin, under the same
+license and credited the same way.
 
 Mason, I., Starke, S., & Komura, T. (2022). *100STYLE dataset* [Data set]. Zenodo.
 https://doi.org/10.5281/zenodo.8127870
