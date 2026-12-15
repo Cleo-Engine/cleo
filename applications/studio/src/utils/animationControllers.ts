@@ -64,6 +64,8 @@ export function machineClipNames(sm: AnimationStateMachine | null | undefined): 
     if (s.getUp?.faceUp) names.add(s.getUp.faceUp)
     if (s.getUp?.faceDown) names.add(s.getUp.faceDown)
   }
+  // The clips its styles play in place of those.
+  for (const st of sm.styles ?? []) for (const clip of Object.values(st.clips ?? {})) if (clip) names.add(clip)
   return Array.from(names)
 }
 
@@ -78,10 +80,15 @@ export function applyClipOverrides(sm: AnimationStateMachine, overrides: Record<
     }
     return next
   })
+  // A style's swaps follow: the clip it replaces is the one the states now name, and its own is overridden too.
+  const styles = sm.styles?.map(st => st.clips
+    ? { ...st, clips: Object.fromEntries(Object.entries(st.clips).map(([from, into]) => [to(from)!, to(into)!])) }
+    : st)
   return {
     ...sm,
     states: swap(sm.states),
     ...(sm.layers ? { layers: sm.layers.map(l => ({ ...l, states: swap(l.states) })) } : {}),
+    ...(styles ? { styles } : {}),
   }
 }
 

@@ -19,6 +19,7 @@ import ConditionTree from './ConditionTree'
 import { Disclosure } from './Disclosure'
 import { AssetDropRow, LayerSection, SlotsSection } from './LayerPanels'
 import { EventActionsSection } from './EventActionsPanel'
+import { StylesSection } from './StylesPanel'
 import AnimationAssetPicker from './AnimationAssetPicker'
 import PoseLibrary from '../rig/PoseLibrary'
 import Collapsable from '@cleo/app-kit/ui/Collapsable'
@@ -107,6 +108,7 @@ export function VariablesPanel() {
       {scripted.map(({ p, i }) => <ParameterRow key={`${i}:${p.name}`} index={i} open={editing === p.name} onOpen={o => setEditing(o ? p.name : null)} />)}
 
       <div className='mt-2'>
+        <StylesSection />
         <SlotsSection />
         <EventActionsSection />
       </div>

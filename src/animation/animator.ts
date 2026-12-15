@@ -567,6 +567,35 @@ export interface AnimationEventMarker {
     eventName: string;
 }
 
+/**
+ * A style: another set of animations the whole graph plays while its conditions hold (a character injured, tired,
+ * carrying something). It swaps a motion database's tags and clips for others, wherever the states use them, with no
+ * states or transitions of its own. See {@link AnimationStateMachine.styles}.
+ */
+export interface AnimationStyle {
+    name: string;
+    /**
+     * When it plays: flat, implicitly-ANDed conditions over the machine's parameters, as a transition's. Superseded by
+     * `condition`. A trigger reads as raised or not; a style never takes one. Neither: it always holds.
+     */
+    conditions?: AnimationCondition[];
+    /** Compound condition tree. When present it is the only thing consulted; `conditions` is ignored. */
+    condition?: AnimationConditionGroup;
+    /**
+     * A motion database tag -> the tags searched in its place, in every motion state that asks for it ('walk' ->
+     * ['hurt-walk']). A tag it does not name is searched as it is. Where none of the tags it swaps in has frames in the
+     * database, the state keeps its own.
+     */
+    tags?: Record<string, string[]>;
+    /**
+     * A clip -> the clip played in its place: by clip states, and by the blend spaces' and fields' samples ('Idle' ->
+     * 'Hurt Idle'). One this character does not have is left as it is.
+     */
+    clips?: Record<string, string>;
+    /** Seconds a switch into it (or, for the one left, out of it) blends over. Default the animator's blend time. */
+    blendTime?: number;
+}
+
 export interface AnimationStateMachine {
     parameters: AnimationParameter[];
     /** The BASE layer's states. */
@@ -594,6 +623,12 @@ export interface AnimationStateMachine {
     layers?: AnimationLayer[];
     /** Action slots a script plays one-shots into — see {@link Animator.playAction}. */
     slots?: AnimationSlotDef[];
+    /**
+     * Styles, in order: the first whose conditions hold plays, its tags and clips in place of the ones the states name,
+     * on every layer; none holding, the graph plays as authored. A switch blends: a motion state searches the new tags
+     * (inertialized), a clip state cross-fades to its clip at the same point of its cycle. See {@link AnimationStyle}.
+     */
+    styles?: AnimationStyle[];
     /** The Animation Controller asset this machine was resolved from. Authoring-side only. */
     controllerId?: string;
     /**
@@ -1706,6 +1741,12 @@ export class Animator {
     private _unbindCommands: (() => void) | null = null;
     /** A layer's or slot's animator: the character's animator it plays for, and its layer's name. */
     private _overlayOwner: Animator | null = null;
+    /** The style playing (an index into the machine's `styles`), -1 for none. The base animator's; layers read it. */
+    private _styleIndex = -1;
+    /** A style played whatever its conditions (forceStyle): its name, null for none, undefined to follow them. */
+    private _styleForced: string | null | undefined = undefined;
+    /** Style swaps already reported as unplayable, so each is said once. */
+    private readonly _styleWarned = new Set<string>();
     private _overlayName: string | null = null;
     private _prevEventTime: number = 0;
     /** A clip just started: the next event window opens before time 0, so a marker at 0 fires (see _fireDueEvents). */
@@ -2204,7 +2245,9 @@ export class Animator {
             this._fieldBoneCache.set(clipName, entry);
             return entry;
         }
-        const animation = this._animatedModel?.animations.find(a => a.name === clipName);
+        // The style's clip in its place, if it swaps this one (cached under the sample's own name).
+        const styled = this._styledClipName(clipName);
+        const animation = this._animatedModel?.animations.find(a => a.name === styled);
         if (!animation) return null;
 
         // Keyed by NAME, so the cached entry must be checked against the clip that name resolves to now:
@@ -3115,7 +3158,7 @@ export class Animator {
 
     /** What the playing motion-matching state is doing, for a debugger; null when none plays. */
     public get motionDebug(): {
-        clip: string; time: number; range: number; frames: number; tags: string[];
+        clip: string; time: number; range: number; frames: number; tags: string[]; style: string | null;
         switchesPerSecond: number; inertializing: boolean;
         search: MotionPlayer['lastSearch']; path: PredictedPath | null;
     } | null {
@@ -3125,6 +3168,7 @@ export class Animator {
         return {
             clip: p.clip.name, time: p.time, range: p.range, frames: p.table.frames,
             tags: p.table.tags.filter((_, i) => r.tags & (1 << i)),
+            style: this.styleName,
             switchesPerSecond: p.switchesPerSecond, inertializing: p.inertia.active,
             search: p.lastSearch, path: p.lastPath,
         };
@@ -3182,7 +3226,7 @@ export class Animator {
             }
         }
         const opts = {
-            tagMask: motionTagMask(table, m.tags),
+            tagMask: this._styledTagMask(table, state),
             searchInterval: m.searchInterval ?? table.settings.searchInterval,
             blendHalfLife: m.blendHalfLife ?? table.settings.blendHalfLife,
         };
@@ -5601,10 +5645,14 @@ export class Animator {
         // And the ping-pong report, for the same reason.
         this._stateFlips.length = 0;
         this._warnedPingPong = false;
+        this._styleWarned.clear();
         this._overlays = [];
         this._setWhileClipsPending = false;
+        this._styleIndex = -1;
         if (!sm) return;
         for (const p of sm.parameters) this._paramValues.set(p.name, p.default);
+        // The style the defaults pick, so the entry state starts in it.
+        this._styleIndex = this._pickStyle();
         this._setWhileClipsPending = !this._isOverlay && this._clipsPending();
         this._buildOverlays(sm);
         this.resetStateMachine();
@@ -5905,7 +5953,7 @@ export class Animator {
         // A layer clip the model does not have plays nothing: say so once, and fade out as an empty state
         // would rather than keep the previous clip running under this state's name.
         const missingOnLayer = this._isOverlay && !!state?.clipName
-            && !this._animatedModel?.animations.some(a => a.name === state.clipName);
+            && !this._animatedModel?.animations.some(a => a.name === this._styledClipName(state.clipName));
         if (missingOnLayer) this._warnMissingLayerClip(state!);
         if (this._isOverlay && (!state || !state.clipName || missingOnLayer)) {
             // An empty state on a LAYER means "add nothing": fade the layer out, holding its last pose
@@ -5935,10 +5983,10 @@ export class Animator {
             // A layer coming out of an empty state fades in through its presence; cross-fading from whatever
             // stale clip it last held would replay that clip first. Re-entering the SAME clip (a second hit
             // restarting the flinch, a combo going back to its first swing) cross-fades from where it was.
-            const clip = this._animatedModel!.animations.find(a => a.name === state.clipName)!;
+            const clip = this._animatedModel!.animations.find(a => a.name === this._styledClipName(state.clipName))!;
             this._playClip(clip, state.loop, !wasEmpty, true);
         } else {
-            this.playAnimationByName(state.clipName, state.loop, true);
+            this.playAnimationByName(this._styledClipName(state.clipName), state.loop, true);
         }
         // playAnimation just armed the blend with the animator-wide default; the transition gets the last word.
         if (blendOverride !== undefined) this._activeBlendTime = Math.max(0, blendOverride);
@@ -6222,6 +6270,8 @@ export class Animator {
         if (!sm) return;
         this._refreshVariableParams(); // variable-bound params track their node variable each frame
         this._refreshConditionLatches();
+        // The style first: a state entered below starts in it.
+        if (!this._isOverlay) this._updateStyle();
         // Before any transition is considered, and for EVERY transition: a band that only advances while
         // its own state is active does not work.
         if (!this._currentStateName) { this.resetStateMachine(); return; }
@@ -6408,6 +6458,118 @@ export class Animator {
         return { values: this._paramValues, latches: this._condLatch };
     }
 
+    // ---- Styles ------------------------------------------------------------------------------------
+
+    /**
+     * The style playing (see {@link AnimationStateMachine.styles}): the first whose conditions hold, or the one forced
+     * by {@link forceStyle}; null for none.
+     */
+    public get styleName(): string | null {
+        const style = this._activeStyle();
+        return style ? style.name : null;
+    }
+
+    /**
+     * Play a style whatever its conditions (a preview, a cutscene): its name, or null for none. Undefined follows the
+     * conditions again. Takes at the next check, blended as any switch is.
+     */
+    public forceStyle(name: string | null | undefined): void {
+        (this._overlayOwner ?? this)._styleForced = name;
+    }
+
+    /** The style the base animator plays now, which its layers play too. */
+    private _activeStyle(): AnimationStyle | null {
+        const owner = this._overlayOwner ?? this;
+        const list = owner._stateMachine?.styles;
+        return list && owner._styleIndex >= 0 ? list[owner._styleIndex] ?? null : null;
+    }
+
+    /** Which style should play: the forced one, else the first whose conditions hold; -1 for none. */
+    private _pickStyle(): number {
+        const list = this._stateMachine?.styles;
+        if (!list?.length) return -1;
+        if (this._styleForced !== undefined) return this._styleForced === null ? -1 : list.findIndex(st => st.name === this._styleForced);
+        return list.findIndex(st => gateMet(this._conditionCtx, st.condition, st.conditions ?? []));
+    }
+
+    /** A style starting or ending: what plays now (here and on every layer) switches over, blended. */
+    private _updateStyle(): void {
+        const next = this._pickStyle();
+        if (next === this._styleIndex) return;
+        const list = this._stateMachine?.styles ?? [];
+        const from = this._styleIndex >= 0 ? list[this._styleIndex] : undefined, to = next >= 0 ? list[next] : undefined;
+        this._styleIndex = next;
+        const blend = to?.blendTime ?? from?.blendTime;
+        this._restyle(blend);
+        for (const o of this._overlays) if (o.kind === 'layer') o.animator._restyle(blend);
+    }
+
+    /**
+     * The state playing, in the style now playing: a searching motion state searches its tags (inertialized at the
+     * switch), a clip state cross-fades to its clip at the same point of its cycle, a blend space or field cross-fades to
+     * its samples' clips keeping its phase. A vault, climb or jump under way plays on as it started.
+     */
+    private _restyle(blendOverride?: number): void {
+        const state = this._currentState;
+        if (!state) return;
+        const motion = state.motion;
+        if (motion?.database) {
+            if (!this._isOverlay && this._motion && motion.drive !== 'traverse' && motion.drive !== 'air') this._startMotion(state, blendOverride);
+            return;
+        }
+        if (state.field) {
+            if (this._fieldDef === state.field) this._startField(state.field, state.fieldInputs, state.loop, true, blendOverride, this._fieldPhase);
+            return;
+        }
+        if (!state.clipName || state.pose || !this._currentAnimation) return;
+        const clip = this._animatedModel?.animations.find(a => a.name === this._styledClipName(state.clipName));
+        if (!clip || clip === this._currentAnimation) return;
+        const before = this._getAnimationDuration(), phase = before > 0 ? this._currentTime / before : 0;
+        const playing = this._playing, played = this._loopsPlayed, limit = this._loopLimit, fps = this._fps;
+        this._playClip(clip, state.loop, true);
+        if (blendOverride !== undefined) this._activeBlendTime = Math.max(0, blendOverride);
+        const after = this._getAnimationDuration();
+        this._currentTime = playing ? Math.min(after, phase * after) : after;
+        this._prevEventTime = this._currentTime;
+        this._eventFromStart = false;
+        this._playing = playing;
+        this._loopsPlayed = played;
+        this._loopLimit = limit;
+        this._fps = fps;
+    }
+
+    /** The clip played for `name` in the style playing: its swap, where the style has one this character has. */
+    private _styledClipName(name: string): string {
+        const style = this._activeStyle();
+        const swap = style?.clips?.[name];
+        if (!style || !swap || swap === name) return name;
+        if (this._animatedModel?.animations.some(a => a.name === swap)) return swap;
+        const key = `${style.name}:${name}`;
+        if (!this._styleWarned.has(key) && !this._clipsPending()) {
+            this._styleWarned.add(key);
+            Logger.warn(`Style "${style.name}" plays "${swap}" for "${name}", a clip this character does not have: it plays "${name}".`, 'Animation');
+        }
+        return name;
+    }
+
+    /** A motion state's tag mask in the style playing: its tags swapped as the style says, else its own. */
+    private _styledTagMask(table: MotionTable, state: AnimationState): number {
+        const tags = state.motion?.tags;
+        const own = motionTagMask(table, tags);
+        const style = this._activeStyle(), map = style?.tags;
+        if (!style || !map || !tags?.length || !tags.some(t => map[t])) return own;
+        const swapped = motionTagMask(table, [...new Set(tags.flatMap(t => map[t] ?? [t]))]);
+        // Tags with no frames at all: the state's own (a mask of nothing would search everything).
+        const swappedIn = tags.flatMap(t => map[t] ?? []);
+        if (motionTagMask(table, swappedIn) !== 0) return swapped;
+        const key = `${style.name}:${state.name}:tags`;
+        if (!this._styleWarned.has(key)) {
+            this._styleWarned.add(key);
+            Logger.warn(`Style "${style.name}" searches ${swappedIn.join(', ')} in motion state "${state.name}", tags its database has no frames with: it searches its own.`, 'Animation');
+        }
+        return own;
+    }
+
     /** A transition's gate: the compound tree when present, else the legacy flat (implicitly ANDed) list. */
     private _transitionMet(t: AnimationTransition): boolean {
         return gateMet(this._conditionCtx, t.condition, t.conditions);
@@ -6423,6 +6585,7 @@ export class Animator {
         const ctx = this._conditionCtx;
         for (const t of sm.transitions)
             forEachCondition(t.condition, t.conditions, c => updateLatch(ctx, c));
+        if (!this._isOverlay) for (const st of sm.styles ?? []) forEachCondition(st.condition, st.conditions ?? [], c => updateLatch(ctx, c));
     }
 
     /**

@@ -141,6 +141,20 @@ describe('blend spaces', () => {
   })
 })
 
+describe('animator styles', () => {
+  it('keeps styles whose conditions name parameters, and says what is wrong with one that does not', () => {
+    const anim = CODECS.animController
+    const machine = { parameters: [{ name: 'Injured', type: 'bool', default: false }], states: [{ name: 'Idle', clipName: 'Idle', loop: true, speed: 1 }], transitions: [], events: [] }
+    const withStyle = (st: any) => ({ ...machine, styles: [st] })
+    const hurt = { name: 'Hurt', conditions: [{ param: 'Injured', op: 'true' }], tags: { walk: ['hurt-walk'] }, clips: { Idle: 'Hurt Idle' } }
+    const out = anim.build(engine, 'Hero', { machine: withStyle(hurt) }) as any
+    expect(out.machine.styles).toEqual([hurt])
+    expect(() => anim.build(engine, 'X', { machine: withStyle({ ...hurt, conditions: [{ param: 'Hurt', op: 'true' }] }) })).toThrow(/condition on "Hurt", which is no parameter/)
+    expect(() => anim.build(engine, 'Y', { machine: withStyle({ name: 'Hurt', conditions: [] }) })).toThrow(/swaps nothing/)
+    expect(() => anim.build(engine, 'Z', { machine: withStyle({ ...hurt, tags: { walk: 'hurt-walk' } }) })).toThrow(/tags.walk is the list/)
+  })
+})
+
 describe('set: dotted paths into data', () => {
   it('sets, appends, reaches into lists and deletes', () => {
     const data = { a: 1, list: [{ x: 1 }, { x: 2 }], nested: { keep: true, drop: 1 } }

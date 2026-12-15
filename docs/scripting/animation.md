@@ -269,6 +269,35 @@ interface AnimationTriggerInfo {
 - **A trigger waiting** for a combo segment's end stays raised if the swing is interrupted; reset it
   (`resetTrigger`), or it fires the next time that segment ends.
 
+## Styles
+
+A machine's `styles` are other sets of animations the whole graph plays while their conditions hold (an injured
+character, a tired one): each swaps motion database tags and clips for others, wherever the states use them, with no
+states or transitions of its own. The first whose conditions hold plays; none holding, the graph plays as authored.
+Authored in Studio (see [Styles](../studio/animation.md#styles)); a script usually only sets the parameter they ask
+about.
+
+```ts
+interface AnimationStyle {
+  name: string
+  conditions?: AnimationCondition[]   // as a transition's; or condition: a compound tree. None: always
+  tags?: Record<string, string[]>     // motion database tag -> the tags searched in its place
+  clips?: Record<string, string>      // clip -> the clip played in its place (clip states, blend space samples)
+  blendTime?: number                  // seconds a switch into it blends over
+}
+
+animator.setBool('Injured', this.health < 30)   // the style asking about Injured plays
+animator.styleName                               // 'Injured', or null when none plays
+animator.forceStyle('Injured')                   // play it whatever its conditions (a cutscene)
+animator.forceStyle(null)                        // play none
+animator.forceStyle(undefined)                   // follow the conditions again
+```
+
+A switch blends: a searching motion state searches the new tags at its next search (inertialized), a clip state
+cross-fades to its swapped clip at the same point of its cycle, a blend space keeps its phase; a vault, climb or jump
+under way plays on as it started. Every layer plays the base's style. A swap the character cannot play is left as it
+was, said once in the Console.
+
 ## Actions
 
 An action is a clip played **once over whatever the machine is doing**, with no state or transition

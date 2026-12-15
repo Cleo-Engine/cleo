@@ -480,6 +480,7 @@ export type {
 export type {
     AnimationMapping,
     AnimationStateMachine,
+    AnimationStyle,
     AnimationState,
     AnimationStateTrigger,
     AnimationTriggerInfo,

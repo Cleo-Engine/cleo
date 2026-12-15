@@ -236,8 +236,8 @@ Clips belong to the model's **rig**, so every character built on that skeleton i
 
 ## The Parameters panel
 
-The Animator part's **Parameters** panel, above the Clips list, holds the machine's parameters, its action slots
-and its event actions. Events are not the animator's — they belong [on the clip](#events-on-the-clip).
+The Animator part's **Parameters** panel, above the Clips list, holds the machine's parameters, its styles, its
+action slots and its event actions. Events are not the animator's — they belong [on the clip](#events-on-the-clip).
 
 **Parameters** — **Number**, **Toggle**, **Trigger** or **Linked**, added from **+ Add**, in two groups:
 
@@ -269,6 +269,9 @@ off its feet. A raise nothing takes that frame is dropped, so a flinch never pla
 > so a character jammed against a wall reads 0 and drops to idle instead of running on the spot; it
 > ignores falling, so a jump never reads as a sprint; and it lets a blend-space axis be in real
 > world units.
+
+**Styles** — other sets of animations the whole graph plays while their conditions hold: injured, tired, carrying
+something. See [Styles](#styles).
 
 **Action slots** — named places a script plays one-shots into, without wiring them into the graph.
 See [Action slots](#action-slots).
@@ -830,6 +833,43 @@ The **Built-in · Reactions** values, read from the character's reactions whatev
 | `knockCount` | number | Staggers and falls from its feet so far: what a Trigger set to **Each knock** fires on. |
 | `lying` | number | Off its feet, how it lies: `1` on its back, `−1` on its front, `0` on its side. |
 | `pain` | number | How much it hurts now, `0`–`1`, rising with each hit and easing off over seconds: a pain layer's weight. |
+
+## Styles
+
+A **style** is another way of playing the same graph: while its conditions hold, every state plays the style's
+animations in place of its own, and nothing else changes. No extra states, no transitions: an injured character walks,
+runs, stands and turns through the graph it always uses, on the injured captures and clips. Styles are listed in the
+Parameters panel's **Styles** section; **+ Style** adds one, and a click on its card opens it:
+
+| Field | Meaning |
+|---|---|
+| **Name** | What scripts and the debugger call it (`animator.styleName`). |
+| **Plays while** | Its conditions, on the machine's parameters, written as a transition's. None: it always plays. |
+| **Searches instead** | For a [motion-matching](motion-matching.md) state: a tag it searches, and the tags searched in its place (`walk` → `hurt-walk`). |
+| **Plays instead** | A clip, and the clip played in its place, by clip states and by the samples of blend spaces (`Idle` → `Hurt Idle`). |
+| **Blend** | Seconds a switch into it blends over. Empty uses the animator's blend time. |
+
+The first style in the list whose conditions hold is the one that plays (▲ ▼ order them); none holding, the graph plays
+as it is authored. When the style changes, what plays switches over at once, blended: a motion-matching state searches
+the new tags at its next search (inertialized, as any switch is), a clip state cross-fades to its new clip at the same
+point of its cycle, a blend space keeps its phase. A vault, climb or jump under way plays on as it started. A swap the
+character cannot play (a clip it does not have, tags with no frames in the database) is left as it was, and the
+Console says so once. A state a style plays otherwise shows two passing arrows in the graph.
+
+While [testing](#testing), the card of the style playing says so, and **Try** plays one whatever its conditions (**↺
+Follow conditions** lets go).
+
+**An injured walk, step by step:**
+
+1. Tag the injured captures in the motion database `hurt-walk` and `hurt-run` (and import an injured idle, say
+   `Hurt Idle`).
+2. Add a **Toggle** parameter `Injured` (or a **Linked** one following a script's `injured` field).
+3. **+ Style**, name it `Injured`, give it the condition **Injured is on**, swap `walk` → `hurt-walk`, `run` →
+   `hurt-run`, and the clip `Idle` → `Hurt Idle`.
+4. A script sets it: `animator.setBool('Injured', health < 30)`.
+
+A script can also play a style whatever its conditions, for a cutscene: `animator.forceStyle('Injured')`, and
+`animator.forceStyle(undefined)` to follow them again. See [Styles](../scripting/animation.md#styles).
 
 ## Action slots
 

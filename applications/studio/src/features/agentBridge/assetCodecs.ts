@@ -189,6 +189,27 @@ function controllerWith(e: Engine, a: AnimControllerAsset, raw: unknown): AnimCo
       })
     }
   }
+  // Styles: a name each, conditions on parameters (as a transition's), and what they swap: tags for tags, clips for clips.
+  if (machine.styles !== undefined) {
+    if (!Array.isArray(machine.styles)) throw new Error('machine.styles is a list.')
+    const seen = new Set<string>()
+    for (const st of machine.styles) {
+      if (!st || typeof st.name !== 'string' || !st.name) throw new Error('Every style has a name, conditions, and tags and/or clips it swaps.')
+      if (seen.has(st.name)) throw new Error(`Two styles are named "${st.name}".`)
+      seen.add(st.name)
+      if (st.conditions !== undefined && !Array.isArray(st.conditions)) throw new Error(`Style "${st.name}": conditions is a list.`)
+      cleo.forEachCondition(st.condition, st.conditions ?? [], c => {
+        if (!c || typeof c.param !== 'string') throw new Error(`Style "${st.name}": a condition is {param, op, value}, not ${JSON.stringify(c)}.`)
+        if (!params.has(c.param)) throw new Error(`Style "${st.name}": condition on "${c.param}", which is no parameter: ${paramList()}.`)
+        if (!(cleo.CONDITION_OPS as readonly string[]).includes(c.op)) throw new Error(`Style "${st.name}": op "${String(c.op)}" is none of ${cleo.CONDITION_OPS.join(', ')}.`)
+      })
+      for (const [tag, into] of Object.entries(st.tags ?? {}))
+        if (!Array.isArray(into) || into.some(x => typeof x !== 'string' || !x)) throw new Error(`Style "${st.name}": tags.${tag} is the list of tags searched in its place.`)
+      for (const [clip, into] of Object.entries(st.clips ?? {}))
+        if (typeof into !== 'string' || !into) throw new Error(`Style "${st.name}": clips.${clip} is the name of the clip played in its place.`)
+      if (!st.tags && !st.clips) throw new Error(`Style "${st.name}" swaps nothing: give it tags {tag: [tags]} and/or clips {clip: clip}.`)
+    }
+  }
   const full = { ...{ parameters: [], states: [], transitions: [], events: [] }, ...machine } as cleo.AnimationStateMachine
   const out: AnimControllerAsset = { ...a, machine: controllerMachineOf(full) }
   if (rigId) out.rigId = rigId

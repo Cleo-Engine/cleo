@@ -113,6 +113,13 @@ turn-in-place clips to do it.
 The database is measured on the character the first time it loads, from the clips it has. A large database takes a
 moment, once per skeleton and clip set, while the scene loads.
 
+## Styles of moving
+
+Tag stretches that move another way (injured, tired, crouched, stylised) apart in the database, and an animator
+[style](animation.md#styles) searches them in place of the usual tags while its conditions hold: `walk` → `hurt-walk`
+while **Injured** is on, say. The motion states stay as they are; the next search moves to the style's frames,
+inertialized as any switch is, and back when the style ends.
+
 ## Vaulting and climbing
 
 A clip that vaults or climbs an obstacle goes in the database as an entry of its own: one stretch, from a second
