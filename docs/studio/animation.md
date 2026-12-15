@@ -224,7 +224,9 @@ Double-click a clip, in any part, to open it in the Clips part. Right-click for 
 **Unlink** its `.anim` (every character on the skeleton stops playing its clips; the asset stays).
 
 - **Import…** — glTF, GLB, FBX or BVH motion capture, through the retargeting flow described in
-  [Models and materials](models-and-materials.md#animation-import-and-retargeting).
+  [Models and materials](models-and-materials.md#animation-import-and-retargeting). A BVH whose skeleton is
+  written lying flat (every bone along one axis, the rotations doing all the work) is stood on its first frame,
+  which a capture opens with (its calibration pose), and turned to face forward, so it retargets upright.
 - **Link…** — plays the clips of a `.anim` already in the library; dropping one on the list from Assets does
   the same.
 - In the Animator, a character's **own clips** (stored on the model rather than in a linked asset) follow the

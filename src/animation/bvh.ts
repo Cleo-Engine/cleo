@@ -1,5 +1,6 @@
 import { mat4, quat, vec3 } from 'gl-matrix';
 import type { Animation, AnimationChannel, AnimationSampler, Joint, Skin } from './animatedModel';
+import { humanoidSlotOf } from './boneNames';
 
 // ---------------------------------------------------------------------------
 // BVH motion capture: a skeleton (HIERARCHY) and its frames (MOTION) in one text file.
@@ -12,6 +13,10 @@ import type { Animation, AnimationChannel, AnimationSampler, Joint, Skin } from 
 // relative to, so it is the bind the retarget measures the motion against, and each joint gets a real
 // inverse bind matrix from it. Without one the retarget has nothing to bridge a non-root bone against and
 // copies its curve through raw, which only works between identical rigs.
+//
+// Unless the zero pose is no standing figure. Some capture pipelines write every bone along one axis and leave
+// the rotations all the work: measured against that, a spine bends over by a right angle on any other skeleton.
+// Such a skeleton is rebound to its FIRST FRAME (a capture opens on its calibration pose), turned to face +Z.
 // ---------------------------------------------------------------------------
 
 /** One channel of a joint: a translation or a rotation about one axis. */
@@ -177,35 +182,40 @@ function build(nodes: BvhNode[], values: Float64Array, channelCount: number, fra
     const nodeTransforms = new Map<number, mat4>();
 
     const rest = nodes.map(n => vec3.clone(n.offset));
-    // A root whose OFFSET is zero carries its whole placement in its position channels, which leaves the
-    // retarget no rest height to scale the hips travel by. Its rest is put where it stands in the zero pose
-    // instead: straight up, as high as the lowest point of the skeleton below it (the feet).
+    const restRot = nodes.map(() => quat.create());
     const restPos = restPositions(nodes);
-    for (let i = 0; i < nodes.length; i++) {
-        const n = nodes[i];
-        if (n.parent >= 0 || n.endSite || vec3.length(n.offset) > 1e-6) continue;
-        let lowest = 0;
-        for (let k = 0; k < nodes.length; k++) if (rootOf(nodes, k) === i) lowest = Math.min(lowest, restPos[k][1]);
-        if (lowest < 0) vec3.set(rest[i], 0, -lowest, 0);
+    if (frameCount > 0 && !standsUp(restPos)) {
+        rebindToFirstFrame(nodes, values, rest, restRot);
+    } else {
+        // A root whose OFFSET is zero carries its whole placement in its position channels, which leaves the
+        // retarget no rest height to scale the hips travel by. Its rest is put where it stands in the zero pose
+        // instead: straight up, as high as the lowest point of the skeleton below it (the feet).
+        for (let i = 0; i < nodes.length; i++) {
+            const n = nodes[i];
+            if (n.parent >= 0 || n.endSite || vec3.length(n.offset) > 1e-6) continue;
+            let lowest = 0;
+            for (let k = 0; k < nodes.length; k++) if (rootOf(nodes, k) === i) lowest = Math.min(lowest, restPos[k][1]);
+            if (lowest < 0) vec3.set(rest[i], 0, -lowest, 0);
+        }
     }
 
     for (let i = 0; i < nodes.length; i++) {
         const n = nodes[i];
         nodeNames.set(i, n.name);
         if (n.parent >= 0) nodeParents.set(i, n.parent);
-        nodeTransforms.set(i, mat4.fromTranslation(mat4.create(), rest[i]));
+        nodeTransforms.set(i, mat4.fromRotationTranslation(mat4.create(), restRot[i], rest[i]));
     }
 
-    // World rest (pure translations, since the zero pose has no rotation) and the bind it gives each joint.
-    const world: vec3[] = [];
+    // World rest and the bind it gives each joint.
+    const world: mat4[] = [];
     for (let i = 0; i < nodes.length; i++) {
         const p = nodes[i].parent;
-        world[i] = p >= 0 ? vec3.add(vec3.create(), world[p], rest[i]) : vec3.clone(rest[i]);
+        world[i] = p >= 0 ? mat4.multiply(mat4.create(), world[p], nodeTransforms.get(i)!) : mat4.clone(nodeTransforms.get(i)!);
     }
     const joints: Joint[] = [];
     for (let i = 0; i < nodes.length; i++) {
         if (nodes[i].endSite) continue;
-        const bind = mat4.fromTranslation(mat4.create(), world[i]);
+        const bind = world[i];
         joints.push({
             nodeIndex: i,
             inverseBindMatrix: mat4.invert(mat4.create(), bind) ?? mat4.create(),
@@ -233,17 +243,7 @@ function build(nodes: BvhNode[], values: Float64Array, channelCount: number, fra
             const out = new Array<number>(frameCount * 4);
             for (let f = 0; f < frameCount; f++) {
                 const base = f * channelCount + first;
-                quat.identity(q);
-                // In the order the channels are listed: `Zrotation Xrotation Yrotation` is Rz·Rx·Ry.
-                for (let c = 0; c < n.channels.length; c++) {
-                    const ch = n.channels[c];
-                    if (ch.position) continue;
-                    const rad = values[base + c] * Math.PI / 180;
-                    if (ch.axis === 0) quat.rotateX(q, q, rad);
-                    else if (ch.axis === 1) quat.rotateY(q, q, rad);
-                    else quat.rotateZ(q, q, rad);
-                }
-                quat.normalize(q, q);
+                frameRotation(n, values, base, q);
                 // Keep consecutive keys in one hemisphere, so a lerp between them never takes the long way.
                 if (f > 0 && q[0] * out[(f - 1) * 4] + q[1] * out[(f - 1) * 4 + 1] + q[2] * out[(f - 1) * 4 + 2] + q[3] * out[(f - 1) * 4 + 3] < 0) {
                     quat.scale(q, q, -1);
@@ -283,6 +283,68 @@ function build(nodes: BvhNode[], values: Float64Array, channelCount: number, fra
         nodeNames,
     };
     return { animations: [{ name, samplers, channels }], skin };
+}
+
+/** A joint's rotation in one frame: its channels in the order they are listed (`Zrotation Xrotation Yrotation` is Rz·Rx·Ry). */
+function frameRotation(n: BvhNode, values: Float64Array, base: number, out: quat): quat {
+    quat.identity(out);
+    for (let c = 0; c < n.channels.length; c++) {
+        const ch = n.channels[c];
+        if (ch.position) continue;
+        const rad = values[base + c] * Math.PI / 180;
+        if (ch.axis === 0) quat.rotateX(out, out, rad);
+        else if (ch.axis === 1) quat.rotateY(out, out, rad);
+        else quat.rotateZ(out, out, rad);
+    }
+    return quat.normalize(out, out);
+}
+
+/**
+ * Whether the zero pose is a standing figure: at least 0.6 as tall (Y) as it is wide or deep. A T-pose is about as
+ * tall as wide; a skeleton written along one axis lies flat.
+ */
+function standsUp(restPos: vec3[]): boolean {
+    if (restPos.length < 2) return true;
+    const min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity];
+    for (const p of restPos) for (let a = 0; a < 3; a++) { min[a] = Math.min(min[a], p[a]); max[a] = Math.max(max[a], p[a]); }
+    const height = max[1] - min[1], spread = Math.max(max[0] - min[0], max[2] - min[2]);
+    return spread <= 1e-6 || height >= 0.6 * spread;
+}
+
+/**
+ * Rest every joint as the first frame has it (the root standing where it stands, at its height), the root turned
+ * about up so the hips face +Z, the way a standing skeleton faces: the left hip to +X, as the engine's characters
+ * have it. Rotations are written in place into `restRot`, the root's rest spot into `rest`.
+ */
+function rebindToFirstFrame(nodes: BvhNode[], values: Float64Array, rest: vec3[], restRot: quat[]): void {
+    let column = 0;
+    for (let i = 0; i < nodes.length; i++) {
+        const n = nodes[i];
+        if (n.channels.some(c => !c.position)) frameRotation(n, values, column, restRot[i]);
+        if (n.parent < 0) {
+            const at = vec3.clone(n.offset);
+            for (let c = 0; c < n.channels.length; c++) if (n.channels[c].position) at[n.channels[c].axis] = values[column + c];
+            vec3.set(rest[i], 0, at[1], 0);
+        }
+        column += n.channels.length;
+    }
+    // Where each joint stands in that pose, to face the hips forward by.
+    const worldRot: quat[] = [], worldPos: vec3[] = [];
+    for (let i = 0; i < nodes.length; i++) {
+        const p = nodes[i].parent;
+        worldRot[i] = p >= 0 ? quat.multiply(quat.create(), worldRot[p], restRot[i]) : quat.clone(restRot[i]);
+        worldPos[i] = p >= 0 ? vec3.add(vec3.create(), worldPos[p], vec3.transformQuat(vec3.create(), rest[i], worldRot[p])) : vec3.clone(rest[i]);
+    }
+    const slot = (s: string) => nodes.findIndex(n => !n.endSite && humanoidSlotOf(n.name) === s);
+    const left = slot('upLeg.L'), right = slot('upLeg.R');
+    if (left < 0 || right < 0) return;
+    const lat = vec3.sub(vec3.create(), worldPos[left], worldPos[right]);
+    // Facing = left × up.
+    const fx = -lat[2], fz = lat[0];
+    if (Math.hypot(fx, fz) < 1e-9) return;
+    const yaw = Math.atan2(fx, fz);
+    const turn = quat.setAxisAngle(quat.create(), [0, 1, 0], -yaw);
+    for (let i = 0; i < nodes.length; i++) if (nodes[i].parent < 0) quat.multiply(restRot[i], turn, restRot[i]);
 }
 
 // Every node's position in the zero pose, relative to its own root.

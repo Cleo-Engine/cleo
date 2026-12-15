@@ -200,6 +200,97 @@ function nodeNamed(skin: Skin, name: string): number {
     throw new Error(`no ${name}`);
 }
 
+// Every bone written along +X, the rotations doing all the work: its zero pose lies flat. Frame 0 stands it up
+// facing +X (its left hip at -Z): the root turns +X to up, each hip turns its leg round to point down.
+const LYING = `HIERARCHY
+ROOT Hips
+{
+  OFFSET 0 0 0
+  CHANNELS 6 Xposition Yposition Zposition Zrotation Yrotation Xrotation
+  JOINT LeftUpLeg
+  {
+    OFFSET 0 0 -10
+    CHANNELS 3 Zrotation Yrotation Xrotation
+    JOINT LeftLeg
+    {
+      OFFSET 45 0 0
+      CHANNELS 3 Zrotation Yrotation Xrotation
+      End Site
+      {
+        OFFSET 45 0 0
+      }
+    }
+  }
+  JOINT RightUpLeg
+  {
+    OFFSET 0 0 10
+    CHANNELS 3 Zrotation Yrotation Xrotation
+    JOINT RightLeg
+    {
+      OFFSET 45 0 0
+      CHANNELS 3 Zrotation Yrotation Xrotation
+      End Site
+      {
+        OFFSET 45 0 0
+      }
+    }
+  }
+  JOINT Spine
+  {
+    OFFSET 10 0 0
+    CHANNELS 3 Zrotation Yrotation Xrotation
+    JOINT Head
+    {
+      OFFSET 50 0 0
+      CHANNELS 3 Zrotation Yrotation Xrotation
+      End Site
+      {
+        OFFSET 20 0 0
+      }
+    }
+  }
+}
+MOTION
+Frames: 2
+Frame Time: 0.0333333
+3 90 4 90 0 0 180 0 0 0 0 0 180 0 0 0 0 0 0 0 0 0 0 0
+3 90 4 90 0 0 180 0 0 0 0 0 180 0 0 0 0 0 0 0 0 0 0 0
+`;
+
+describe('a skeleton written lying flat', () => {
+    const restWorld = (skin: Skin, node: number): vec3 => {
+        const chain: number[] = [];
+        for (let n: number | undefined = node; n !== undefined; n = skin.nodeParents!.get(n)) chain.unshift(n);
+        const m = mat4.create();
+        for (const n of chain) mat4.multiply(m, m, skin.nodeTransforms!.get(n) as mat4);
+        return mat4.getTranslation(vec3.create(), m);
+    };
+    const nodeOf = (skin: Skin, name: string) => [...skin.nodeNames!].find(([, n]) => n === name)![0];
+
+    it('rests on its first frame, standing at its height, facing +Z', () => {
+        const { skin } = parseBvh(LYING);
+        const at = (name: string) => restWorld(skin, nodeOf(skin, name));
+        const hips = at('Hips'), head = at('Head'), left = at('LeftLeg'), right = at('RightLeg');
+        expect(hips[1]).toBeCloseTo(90, 4);
+        expect([hips[0], hips[2]]).toEqual([expect.closeTo(0, 4), expect.closeTo(0, 4)]);
+        expect(head[1]).toBeGreaterThan(hips[1] + 50);
+        expect(left[1]).toBeLessThan(hips[1] - 40);
+        // Turned to face +Z: the left hip on +X.
+        expect(at('LeftUpLeg')[0]).toBeCloseTo(10, 4);
+        expect(at('RightUpLeg')[0]).toBeCloseTo(-10, 4);
+        expect(right[1]).toBeCloseTo(left[1], 4);
+        // Each joint's bind is its rest.
+        const j = skin.joints.find(j => j.nodeIndex === nodeOf(skin, 'Head'))!;
+        const bind = mat4.invert(mat4.create(), j.inverseBindMatrix as mat4)!;
+        expect(Array.from(mat4.getTranslation(vec3.create(), bind)).map(v => +v.toFixed(4))).toEqual(Array.from(head).map(v => +v.toFixed(4)));
+    });
+
+    it('leaves a standing skeleton resting on its zero pose', () => {
+        const { skin } = parseBvh(LEG);
+        expect(Array.from(mat4.getRotation(quat.create(), skin.nodeTransforms!.get(0) as mat4))).toEqual([0, 0, 0, 1]);
+    });
+});
+
 describe('a skeleton with collar and shoulder bones', () => {
     it('reads the child of a collar named "shoulder" as the upper arm', () => {
         const slots = humanoidSlotsOfSkeleton(['Hips', 'LeftCollar', 'LeftShoulder', 'LeftElbow'], [-1, 0, 1, 2]);
