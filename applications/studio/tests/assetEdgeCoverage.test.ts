@@ -67,7 +67,9 @@ describe('asset edge coverage', () => {
     expect(canonical.size).toBeGreaterThan(10)
     expect(canonical).toContain('materialId')
 
-    const covered = branchKeys(edges)
+    // A key read where its record is handled (`asset.retargetPostures` in the rig case) is covered as well as one
+    // the generic walker branches on.
+    const covered = new Set([...branchKeys(edges), ...[...edges.matchAll(/\basset\.([A-Za-z]+)/g)].map(m => m[1])])
     const missing = [...canonical].filter(k => !covered.has(k) && !NOT_REFERENCES.has(k))
     expect(missing, `assetEdges.ts must branch on these keys from bundleMerge's remapDeep: ${missing.join(', ')}`)
       .toEqual([])
