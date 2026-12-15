@@ -3,7 +3,7 @@
 // projectWorker.ts or inline. Scene.serialize() and buildScriptsSource() stay with the caller.
 
 import JSZip from 'jszip';
-import { packGameBin, packGameBinCompressed } from '../features/publish/pack';
+import { packGameBinCompressed, packGameBinForPlay } from '../features/publish/pack';
 import { encodeChunk } from '../features/publish/chunkCodec';
 import { convertTexturesToWebp, type WebpCache } from '../features/publish/losslessTextures';
 import { obfuscateScripts } from '../features/publish/obfuscate';
@@ -321,9 +321,9 @@ export async function runJob(job: ProjectJob, progress?: JobProgress): Promise<J
 
     case 'playPack': {
       // Scripts stay in the data as source (no extractScripts): the game window compiles them, as editor
-      // Play does. packGameBin mutates `data`, which is safe on the worker's own structured-clone copy; on
+      // Play does. Packing mutates `data`, which is safe on the worker's own structured-clone copy; on
       // the inline fallback it is the caller's throwaway build.
-      const { buffer } = packGameBin(job.data);
+      const { buffer } = await packGameBinForPlay(job.data);
       await putPlaySession(job.sessionId, new Blob([buffer]));
       return { result: { kind: 'playPack', bytes: buffer.byteLength }, transfer: [] };
     }

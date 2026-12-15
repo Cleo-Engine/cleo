@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { packGameBin, packGameBinCompressed, PACK_VERSION_COMPRESSED } from '../src/features/publish/pack';
+import { packGameBin, packGameBinCompressed, packGameBinForPlay, PACK_VERSION_COMPRESSED } from '../src/features/publish/pack';
 import { encodeChunk } from '../src/features/publish/chunkCodec';
 import { decodeChunk } from '../src/player/chunkDecode';
 import { convertTexturesToWebp, pngConvertible, pngKey, type WebpCache } from '../src/features/publish/losslessTextures';
@@ -159,6 +159,23 @@ describe('a compressed game.bin', () => {
   it('is refused by the whole-file reader, which cannot wait for DEFLATE', async () => {
     const { buffer } = await packGameBinCompressed(await game(), encodeChunk);
     expect(() => unpackGameBin(buffer)).toThrow(/readGameHeader/);
+  });
+
+  it("is what Play in window writes, every chunk stored as it is and the numbers out of the manifest", async () => {
+    const v1 = packGameBin(await game()).buffer;
+    const { buffer } = await packGameBinForPlay(await game());
+    expect(new DataView(buffer).getUint32(8, true)).toBe(PACK_VERSION_COMPRESSED);
+    // The manifest as stored (DEFLATEd) and as read: the clip's numbers are in the payloads chunk, not its JSON,
+    // whose one string would pass the engine's limit on a project with long clips.
+    const storedLength = (b: ArrayBuffer) => new DataView(b).getUint32(12, true);
+    const json = new TextDecoder().decode(await new Response(new Blob([new Uint8Array(buffer, 16, storedLength(buffer)) as BlobPart])
+      .stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer());
+    expect(json.length).toBeLessThan(storedLength(v1) / 4);
+    const header = await readGameHeader(bufferSource(buffer));
+    const whole = unpackGameBin(v1.slice(0));
+    expect(header.manifest.animations).toEqual(whole.manifest.animations);
+    for (const g of Object.values(header.manifest.geometries)) for (const ref of Object.values(g as Record<string, any>))
+      if (ref && typeof ref === 'object' && 'o' in ref) expect(ref.c).toBeUndefined();
   });
 
   it('packs the same game to the same bytes', async () => {

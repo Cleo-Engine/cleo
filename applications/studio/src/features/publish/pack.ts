@@ -32,8 +32,10 @@ export type ChunkEncoder = (view: ArrayBufferView, how: ChunkKind) => Promise<En
  * thumbnails, skybox faces) move into ONE chunk, `payloads`, behind the payload markers of utils/payloads.ts
  * (their references are offsets into that chunk), and each chunk is compressed on its own (publish/chunkCodec.ts),
  * saying how on its reference. The player puts every marker back as it reads the manifest, so what the engine sees
- * is exactly what version 1 carries. Version 1 (packGameBin) is Play in window's: no time spent compressing what
- * is read once from a local Blob.
+ * is exactly what version 1 carries. Play in window writes version 2 with every chunk stored as it is
+ * (packGameBinForPlay): the payloads must leave the manifest, which as one JSON string would pass the engine's
+ * string limit on a project with long clips, but nothing read once from a local Blob is worth compressing.
+ * Version 1 (packGameBin) is the tools' and tests'.
  *
  * New optional manifest fields are added without a version bump; a reader that does not know a field
  * ignores it and an older file simply lacks it.
@@ -346,6 +348,18 @@ export async function packGameBinCompressed(data: any, encode: ChunkEncoder): Pr
   const out = writeContainer(manifest, blobBytes, packed, PACK_VERSION_COMPRESSED, counter);
   out.stats.decodedBytes = decodedBytes + json.byteLength;
   return out;
+}
+
+/** Keeps a chunk's bytes as they are: version 2's layout with nothing compressed but the manifest. */
+const storeChunk: ChunkEncoder = async view => ({ bytes: new Uint8Array(view.buffer, view.byteOffset, view.byteLength) });
+
+/**
+ * Pack `data` for Play in window: version 2 (see the layout above), its chunks stored as they are. The payloads
+ * leave the manifest as they do in a publish: written as JSON, a project's clips alone can pass the engine's limit on
+ * one string (about 537 million characters; a float is about 20 of them). Mutates `data` as packGameBin does.
+ */
+export function packGameBinForPlay(data: any): Promise<{ buffer: ArrayBuffer; stats: PackStats }> {
+  return packGameBinCompressed(data, storeChunk);
 }
 
 /** The parts of a manifest whose payloads a compressed pack moves into its `payloads` chunk; unpack.ts restores them. */
