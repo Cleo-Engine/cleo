@@ -127,6 +127,11 @@ export interface PackManifest {
    */
   retargets?: Record<string, Record<string, { sourceName: string; targetName: string | null }[]>>;
   /**
+   * Rig postures, flattened like `retargets` to model id -> animation id -> the pose added after the retarget
+   * (sharedAnimations.ts), as player/animations.ts reads them. From contract 91.
+   */
+  postures?: Record<string, Record<string, { bones: { name: string; rotation?: number[]; translation?: number[] }[]; weight: number }>>;
+  /**
    * Script module SOURCES by module id, only in a pack whose scripts were NOT extracted (Play in window: the
    * scene JSON keeps each node's `script` source and the engine compiles it). A published game moves them
    * into game.scripts.js (extractScripts), so it never carries this; the only reader is Studio's own
@@ -594,6 +599,7 @@ function assemble(data: any): { manifest: PackManifest; writer: PackWriter; fini
     animations: data?.animations,
     modelAnimations: data?.modelAnimations,
     ...(data?.retargets ? { retargets: data.retargets } : {}),
+    ...(data?.postures ? { postures: data.postures } : {}),
     ...(data?.modules ? { modules: data.modules } : {}),
     ...(data?.assets ? { assets: data.assets } : {}),
     ...(data?.shaderLibrary ? { shaders: data.shaderLibrary } : {}),

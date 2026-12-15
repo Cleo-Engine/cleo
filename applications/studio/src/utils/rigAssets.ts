@@ -76,6 +76,13 @@ export type RigAsset = {
    * retarget someone reviewed, where `retargets` alone is empty for a pair that needed no corrections.
    */
   retargetTargets?: string[]
+  /**
+   * A POSTURE for the clips of each OTHER skeleton, keyed by its rig id like `retargets`: a pose of THIS skeleton
+   * (a pose asset on it) added to every clip retargeted from that one, after the retarget, in this skeleton's own
+   * bones. For a source whose stance does not read right on this body: a performer's relaxed shoulders on a
+   * character with longer collarbones hunch it, and a pose that draws them back fixes every clip at once.
+   */
+  retargetPostures?: Record<string, RetargetPosture>
   /** The ragdoll profile; see {@link RigRagdollProfile}. */
   ragdoll?: RigRagdollProfile
   /**
@@ -304,6 +311,24 @@ export function withRetargetTarget(rig: RigAsset, sourceRigId: string): RigAsset
 // ---------------------------------------------------------------------------------------------------
 // Retarget overrides
 // ---------------------------------------------------------------------------------------------------
+
+/** A posture (see `RigAsset.retargetPostures`): the pose, and how much of it (0..1, default 1). */
+export type RetargetPosture = { assetId: string; poseId: string; weight?: number }
+
+/** The posture added to `sourceRigId`'s clips on `rig`, if it has one. */
+export function postureFor(rig: RigAsset | null | undefined, sourceRigId: string | undefined): RetargetPosture | null {
+  if (!rig || !sourceRigId) return null
+  return rig.retargetPostures?.[sourceRigId] ?? null
+}
+
+/** A copy of `rig` with `sourceRigId`'s posture set, or taken away with null. */
+export function withPosture(rig: RigAsset, sourceRigId: string, posture: RetargetPosture | null): RigAsset {
+  const all = { ...(rig.retargetPostures ?? {}) }
+  if (posture) all[sourceRigId] = posture
+  else delete all[sourceRigId]
+  const { retargetPostures: _old, ...rest } = rig
+  return Object.keys(all).length ? { ...rest, retargetPostures: all } : rest
+}
 
 /** The corrections stored for retargeting `sourceRigId`'s clips onto `rig`. Never undefined. */
 export function overridesFor(rig: RigAsset | null | undefined, sourceRigId: string | undefined): RetargetOverride[] {

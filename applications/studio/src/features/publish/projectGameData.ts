@@ -64,6 +64,7 @@ export function projectGameData(bundle: any, options: ProjectGameOptions = {}): 
     data.animations = shared.animations
     data.modelAnimations = shared.modelAnimations
     if (shared.retargets) data.retargets = shared.retargets
+    if (shared.postures) data.postures = shared.postures
   }
   const config: Record<string, any> = {}
   // The project's own settings, as Publish writes them (physics, online play…), when it carries any.

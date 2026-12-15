@@ -265,8 +265,9 @@ export async function buildMultiSceneGameData(src: MultiSceneSources): Promise<a
   }
   if (modules) out.modules = modules
   if (assets) out.assets = assets
-  const { animations, modelAnimations, retargets } = sharedAnimationData(src.libs)
+  const { animations, modelAnimations, retargets, postures } = sharedAnimationData(src.libs)
   if (retargets) out.retargets = retargets
+  if (postures) out.postures = postures
 
   if (soundBytes.length) out.soundBytes = soundBytes
   // GI Volume bakes, narrowed like the sounds: the ones the serialized scenes' volumes name. A volume

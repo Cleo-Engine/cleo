@@ -106,6 +106,11 @@ up in the **Foot Placement** tab beside Properties, with the tree still up. Prop
   from…*, then **Map bones…** opens the [bone mapper](models-and-materials.md#the-bone-mapper). Fix a
   bone once and every clip from that skeleton retargets onto this one the same way, permanently.
   Corrections are kept per source skeleton; **Reset** discards that source's.
+  - **Posture** — one of this skeleton's [poses](#poses), added to every clip from that skeleton after the
+    retarget, at the strength beside it (in percent). For clips whose stance does not read right on this body: a
+    performer's relaxed shoulders carried onto a character with longer collarbones hunch it, and a pose that draws
+    the collarbones back and lifts the chest fixes every clip from that source at once. **None** plays them as
+    retargeted.
 
 Its clips and blend spaces are the Overview's, and the Clips and Blend Spaces parts'. Its ragdoll, its reactions
 and its bone masks each have a tab of their own beside Properties: **Ragdoll** (see

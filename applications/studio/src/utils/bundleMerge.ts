@@ -241,6 +241,14 @@ export function remapDeep(obj: any, r: Remaps): void {
     if (key === 'controllerId') { obj[key] = sub(r.ctrl, val); continue }
     // A machine layer's or slot's bone mask asset.
     if (key === 'maskId') { obj[key] = sub(r.mask, val); continue }
+    // A rig's postures (RigAsset.retargetPostures): keyed BY SOURCE RIG ID, each naming a pose asset. Keys and
+    // values both follow their re-mints, or the posture is silently lost (or applied to a stranger's pose).
+    if (key === 'retargetPostures' && val && typeof val === 'object' && !Array.isArray(val)) {
+      obj[key] = Object.fromEntries(Object.entries(val).map(([source, posture]: [string, any]) => [
+        sub(r.rig, source), posture && typeof posture === 'object' ? { ...posture, assetId: sub(r.pose, posture.assetId) } : posture,
+      ]))
+      continue
+    }
     // A state's stored pose: `{ assetId, poseId }`. Only `assetId` names an asset (the pose asset);
     // `poseId` is local to it. Handled as a pair because a bare `assetId` key means something else
     // elsewhere (an animation clip's shared `.anim` link) and must not be remapped as a pose.

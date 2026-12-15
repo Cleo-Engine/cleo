@@ -3,7 +3,7 @@
 // (`data.modelAnimations`), and are retargeted onto each character at scene load, memoised per model.
 
 import {
-  AnimatedModel, ModelNode, buildBoneMapping, applyManualMapping, retargetAnimation, applyClipEdits, Logger,
+  AnimatedModel, ModelNode, buildBoneMapping, applyManualMapping, retargetAnimation, applyClipEdits, applyPoseOffset, Logger,
   type Animation, type ClipEdit, type Node, type PoseBone, type Scene, type Skin,
 } from 'cleo';
 import { mat4 } from 'gl-matrix';
@@ -34,6 +34,12 @@ export type PublishedAnimations = {
    * which is what it did before corrections could be saved at all.
    */
   retargets?: Record<string, Record<string, { sourceName: string; targetName: string | null }[]>>;
+  /**
+   * Postures, resolved at pack time like `retargets`: model asset id -> animation asset id -> the pose (bones as
+   * deltas from rest, in the TARGET skeleton's bones) added to each clip after the retarget, and how much of it.
+   * Studio stores them on the target rig keyed by source rig (`RigAsset.retargetPostures`).
+   */
+  postures?: Record<string, Record<string, { bones: PoseBone[]; weight?: number }>>;
 };
 
 /** A skin's node index for a bone name. Overrides are stored by NAME — see RigAsset.retargets. */
@@ -111,7 +117,12 @@ function resolveFor(
         if (tn === undefined) continue;
         mapping = applyManualMapping(mapping, sn, tn);
       }
-      for (const c of edited) clips.push(retargetAnimation(c, sourceSkin, targetSkin, mapping));
+      // ...and the posture the author set for this source, in the target's own bones (animationResolve.ts).
+      const posture = data.postures?.[modelId]?.[id];
+      for (const c of edited) {
+        const clip = retargetAnimation(c, sourceSkin, targetSkin, mapping);
+        clips.push(posture?.bones.length ? applyPoseOffset(clip, targetSkin, posture.bones, { weight: posture.weight ?? 1 }) : clip);
+      }
     } catch (e) {
       Logger.warn(`Could not retarget "${asset.name}" onto model ${modelId}: ${e}`, 'Player');
     }

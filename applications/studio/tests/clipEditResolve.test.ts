@@ -4,8 +4,10 @@ import { join } from 'path'
 import { mat4, quat } from 'gl-matrix'
 import { buildBoneMapping, resetClipEditWarnings } from 'cleo'
 import type { Skin } from 'cleo'
-import { registerRigResolver, resolveAnimationAsset, invalidateAnimationCache } from '../src/utils/animationResolve'
-import { buildRigAsset } from '../src/utils/rigAssets'
+import { registerRigResolver, registerPoseAssetResolver, resolveAnimationAsset, invalidateAnimationCache, postureBonesFor } from '../src/utils/animationResolve'
+import { buildRigAsset, withPosture } from '../src/utils/rigAssets'
+import { edgesOfAsset } from '../src/utils/assetEdges'
+import { remapDeep, type Remaps } from '../src/utils/bundleMerge'
 import type { AnimationAsset, StoredClip, StoredSkin } from '../src/utils/animationAssets'
 
 // A clip's edit stack is applied at RESOLVE, in source-rig space, and the exact point it runs at is the
@@ -184,3 +186,43 @@ describe('Studio and the player apply the stack identically', () => {
     expect(read('src', 'features', 'publish', 'sharedAnimations.ts')).toContain('posesForRig(rig, libs.poseAssets')
   })
 })
+
+describe('a skeleton\'s posture for another skeleton\'s clips', () => {
+  const target = () => withPosture(buildRigAsset('hero', STORED_SKIN, undefined, 'rig-2'), 'rig-1', { assetId: 'pa', poseId: 'up', weight: 0.5 })
+  const poses = [{ id: 'pa', name: 'Postures', rigId: 'rig-2', poses: [{ id: 'up', name: 'Upright', bones: [{ name: 'RightArm', rotation: qz(40) }] }] }]
+  const rotationAt = (clips: any[], node: number) => {
+    const ch = chanFor(clips, node)
+    return ch ? clips[0].samplers[ch.samplerIndex].output.slice(0, 4) : null
+  }
+  const angle = (q: number[] | null) => q ? 2 * Math.atan2(Math.hypot(q[0], q[1], q[2]), q[3]) * 180 / Math.PI : 0
+
+  it('adds its pose to every clip from that skeleton, after the retarget, at its strength', () => {
+    registerRigResolver(id => (id === 'rig-2' ? target() : { ...buildRigAsset('source', STORED_SKIN, undefined, 'rig-1') }) as any)
+    registerPoseAssetResolver(() => poses as any)
+    const out = resolveAnimationAsset(assetOf([leftArmClip()]), liveSkin(), undefined, 'rig-2')
+    expect(angle(rotationAt(out, 3))).toBeCloseTo(20, 3)
+    // The clip's own bone is untouched.
+    const own = out[0].samplers[chanFor(out, 2).samplerIndex].output.slice(4)
+    qz(30).forEach((v, i) => expect(own[i]).toBeCloseTo(v, 6))
+  })
+
+  it('leaves clips from any other skeleton, and a posture whose pose is gone, as they were', () => {
+    registerRigResolver(id => (id === 'rig-2' ? target() : buildRigAsset('other', STORED_SKIN, undefined, id)) as any)
+    registerPoseAssetResolver(() => poses as any)
+    const other = resolveAnimationAsset({ ...assetOf([leftArmClip()]), rigId: 'rig-9' }, liveSkin(), undefined, 'rig-2')
+    expect(chanFor(other, 3)).toBeFalsy()
+    expect(postureBonesFor(target(), 'rig-1', [])).toBeNull()
+    expect(postureBonesFor(withPosture(target(), 'rig-1', null), 'rig-1', poses as any)).toBeNull()
+  })
+
+  it('names its pose asset as a dependency, and follows the re-mints when a bundle merges', () => {
+    expect(edgesOfAsset('rig', target()).some(e => e.to.kind === 'pose' && e.to.id === 'pa')).toBe(true)
+    const rec: any = target()
+    const r = { rig: new Map([['rig-1', 'rig-1b']]), pose: new Map([['pa', 'pa2']]) } as unknown as Remaps
+    for (const k of ['tex', 'mat', 'tmat', 'tpl', 'model', 'script', 'afield', 'anim', 'tileset', 'brain', 'vfx', 'sfx', 'mdb', 'seq', 'surface', 'face', 'music', 'dialogue', 'landscapeGeometry', 'spriteAnim', 'ctrl', 'mask', 'audio', 'sound'])
+      (r as any)[k] = new Map()
+    remapDeep(rec, r)
+    expect(rec.retargetPostures).toEqual({ 'rig-1b': { assetId: 'pa2', poseId: 'up', weight: 0.5 } })
+  })
+})
+

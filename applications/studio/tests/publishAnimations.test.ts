@@ -1,7 +1,8 @@
 import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'fs'
 import { join } from 'path'
-import { buildRigAsset, sourceSkinFor } from '../src/utils/rigAssets'
+import { buildRigAsset, sourceSkinFor, withPosture } from '../src/utils/rigAssets'
+import { sharedAnimationData } from '../src/features/publish/sharedAnimations'
 import { buildPoseAsset, posesForRig } from '../src/utils/poseAssets'
 import type { StoredSkin } from '../src/utils/animationAssets'
 
@@ -182,8 +183,36 @@ describe('publishing retarget corrections', () => {
 
   // Additive and optional: a build with no corrections must not grow the field at all.
   it('omits the table entirely when nothing was corrected', () => {
-    expect(src('sharedAnimations.ts')).toContain('return Object.keys(retargets).length ? { animations, modelAnimations, retargets } : { animations, modelAnimations }')
+    expect(src('sharedAnimations.ts')).toContain('...(Object.keys(retargets).length ? { retargets } : {})')
     expect(src()).toContain('if (retargets) out.retargets = retargets')
+    const rig = buildRigAsset('mannequin', skin('Armature'), undefined, 'rig-1')
+    const shared = sharedAnimationData({ rigs: [rig], models: [], animations: [] } as any)
+    expect('retargets' in shared).toBe(false)
+    expect('postures' in shared).toBe(false)
+  })
+})
+
+// A skeleton's posture for another skeleton's clips (RigAsset.retargetPostures) is added after the retarget, in
+// Studio by animationResolve.ts and in the published game by player/animations.ts, from what publish flattens.
+describe('publishing postures', () => {
+  const target = withPosture({ ...buildRigAsset('hero', skin('Hero'), undefined, 'rig-2'), animationIds: ['walk'] }, 'rig-1', { assetId: 'pa', poseId: 'up', weight: 0.6 })
+  const poseAssets = [{ ...buildPoseAsset('Postures', 'rig-2', [{ id: 'up', name: 'Upright', bones: [{ name: 'Hips', rotation: [0.1, 0, 0, 0.995] }] }]), id: 'pa' }]
+  const libs = {
+    rigs: [buildRigAsset('source', skin('Source'), undefined, 'rig-1'), target],
+    models: [{ id: 'model-1', name: 'Hero', rigId: 'rig-2' }],
+    animations: [{ id: 'walk', name: 'Walk', clips: [], sourceSkin: null, rigId: 'rig-1' }],
+    poseAssets,
+  } as any
+
+  it('flattens each posture to the (model, animation) pairs it applies to, the pose resolved', () => {
+    expect(sharedAnimationData(libs).postures).toEqual({ 'model-1': { walk: { bones: [{ name: 'Hips', rotation: [0.1, 0, 0, 0.995] }], weight: 0.6 } } })
+  })
+
+  it('reaches the game file, and the player adds it after the retarget', () => {
+    expect(readFileSync(join(__dirname, '..', 'src', 'features', 'publish', 'buildMultiSceneGameData.ts'), 'utf-8')).toContain('out.postures = postures')
+    const player = readFileSync(join(__dirname, '..', 'src', 'player', 'animations.ts'), 'utf-8')
+    expect(player).toContain('data.postures')
+    expect(player).toContain('applyPoseOffset')
   })
 })
 

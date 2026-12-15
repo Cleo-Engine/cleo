@@ -9,12 +9,12 @@
 
 import { mat4 } from 'gl-matrix'
 import {
-  AnimatedModel, buildBoneMapping, retargetAnimation, applyManualMapping, applyClipEdits, Logger,
+  AnimatedModel, buildBoneMapping, retargetAnimation, applyManualMapping, applyClipEdits, applyPoseOffset, Logger,
   type Animation, type BoneMapping, type ClipEdit, type Node, type PoseBone, type Skin,
 } from 'cleo'
 import { loadSkin, type AnimationAsset, type StoredClip } from './animationAssets'
-import { nodeByName, overridesFor, type RetargetOverride, type RigAsset } from './rigAssets'
-import { posesForRig, type PoseAsset } from './poseAssets'
+import { nodeByName, overridesFor, postureFor, type RetargetOverride, type RigAsset } from './rigAssets'
+import { posesForRig, resolvedPoseFor, type PoseAsset } from './poseAssets'
 import { skinnedModelJsonOf } from './modelClips'
 import { onProjectClose } from '../utils/projectLifecycle';
 
@@ -136,6 +136,19 @@ function posesOfRig(rig: RigAsset | null): Map<string, PoseBone[]> | undefined {
   return new Map(all.map(p => [p.id, p.bones as PoseBone[]]))
 }
 
+/**
+ * The bones and weight of the posture `rig` adds to `sourceRigId`'s clips, resolved against the pose assets (a
+ * variant through its base); null when it has none, or its pose is gone.
+ */
+export function postureBonesFor(rig: RigAsset | null, sourceRigId: string | undefined, assets?: PoseAsset[]): { bones: PoseBone[]; weight: number } | null {
+  const posture = postureFor(rig, sourceRigId)
+  if (!posture) return null
+  const pose = resolvedPoseFor(assets ?? poseAssetResolver?.() ?? [], { assetId: posture.assetId, poseId: posture.poseId })
+  if (!pose?.bones.length) return null
+  const weight = Math.max(0, Math.min(1, posture.weight ?? 1))
+  return weight > 0 ? { bones: pose.bones as PoseBone[], weight } : null
+}
+
 /** A per-session cache: the retarget is deterministic, so the same pair never needs computing twice. */
 const cache = new Map<string, Animation[]>()
 
@@ -200,6 +213,10 @@ export function resolveAnimationAsset(
       mapping = applyRetargetOverrides(mapping, overrides, sourceSkin, targetSkin, `${asset.id}:${targetRigId}`)
     }
     out = edited.map(c => retargetAnimation(c, sourceSkin, targetSkin, mapping))
+    // ...and the target's posture for this source, in its own bones (RigAsset.retargetPostures). The player does
+    // the same at load (player/animations.ts), from what publish flattens (sharedAnimations.ts).
+    const posture = postureBonesFor(rigById(targetRigId), asset.rigId)
+    if (posture) out = out.map(c => applyPoseOffset(c, targetSkin, posture.bones, { weight: posture.weight }))
   }
   // Stamp the origin: AnimatedModel.serialize drops a clip carrying one, so a resolved clip plays but is
   // never written into a scene, a template or the published game.

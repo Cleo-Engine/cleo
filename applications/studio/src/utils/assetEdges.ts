@@ -337,6 +337,9 @@ export function edgesOfAsset(kind: AssetKind, asset: any): EdgeSpec[] {
       // The face a model on the skeleton follows when it names none of its own. Only an id: a project from before
       // faces were assets may hold an embedded face here, which names nothing.
       push(out, 'face', asset.face, 'face')
+      // The pose asset each posture for another skeleton's clips adds (RigAsset.retargetPostures).
+      for (const [source, posture] of Object.entries(asset.retargetPostures ?? {}))
+        push(out, 'pose', (posture as { assetId?: string } | null)?.assetId, `retargetPostures.${source}.assetId`)
       break
 
     // --- the two byte splits -------------------------------------------------------------------------
