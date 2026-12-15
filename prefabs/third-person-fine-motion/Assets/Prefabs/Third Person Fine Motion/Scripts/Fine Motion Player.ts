@@ -36,6 +36,8 @@ export default class FineMotionPlayerNode extends CharacterNode {
   @attribute contactOffset = 0.4
   /** Metres onto a ledge it climbs before it stands up on it. */
   @attribute climbOn = 0.6
+  /** Seconds a Jump pressed a little early waits for the wall ahead to come within reach, instead of jumping. */
+  @attribute traverseBuffer = 0.6
 
   // Distinct names: a script's fields are the node's own properties, beside the engine's.
   private _fmpCool = 0
@@ -43,12 +45,21 @@ export default class FineMotionPlayerNode extends CharacterNode {
   private _fmpTargetAge = 0
   private _fmpWay: [number, number] = [0, 1]
   private _fmpSpeed = 0
+  private _fmpPending = 0
 
   onUpdate(delta: number) {
     this._fmpCool = Math.max(0, this._fmpCool - delta)
     if (this._fmpTarget) { this._fmpTargetAge += delta; if (this._fmpTargetAge > 1.5) this._fmpTarget = null }
     this.fmpLookForSomeone()
-    if (isRequested(this.intent, 'jump') && this.isGrounded && !this.crouched) this.fmpGoOver()
+    const ready = this.isGrounded && !this.crouched && !this.traverseHold
+    // A Jump held back for a wall still a little ahead: over it once in reach, or nothing if it is gone.
+    if (this._fmpPending > 0) {
+      this._fmpPending = ready && this.fmpGoOver(0) === 'go' ? 0 : Math.max(0, this._fmpPending - delta)
+    }
+    if (isRequested(this.intent, 'jump') && ready) {
+      const speed = Math.hypot(this.velocity[0], this.velocity[2])
+      if (this.fmpGoOver(speed * this.traverseBuffer) === 'later') this._fmpPending = this.traverseBuffer
+    }
   }
 
   /** Running at someone: the push from the side they are on (both hands, straight ahead). */
@@ -104,11 +115,14 @@ export default class FineMotionPlayerNode extends CharacterNode {
     this.knockback([-wx * this._fmpSpeed * this.shoveSlowdown, 0, -wz * this._fmpSpeed * this.shoveSlowdown])
   }
 
-  /** On Jump: what is in front, if anything is to be vaulted or climbed, and the animator told to. */
-  private fmpGoOver(): void {
+  /**
+   * On Jump: what is in front, if anything is to be vaulted or climbed, and the animator told to ('go'). Looking
+   * `further` than its reach, a wall that far takes the Jump and is gone over once in reach ('later').
+   */
+  private fmpGoOver(further: number): 'go' | 'later' | null {
     const physics = this.scene?.physics, body = this.body
     const animator = this.fmpModel()?.animator
-    if (!physics || !body || !animator) return
+    if (!physics || !body || !animator) return null
     const p = this.worldPosition
     // Which way: where it is being driven, else where it faces.
     const it = this.intent, m = Math.hypot(it.move[0], it.move[1])
@@ -118,24 +132,25 @@ export default class FineMotionPlayerNode extends CharacterNode {
       dx = Math.sin(b) * f - Math.cos(b) * r; dz = Math.cos(b) * f + Math.sin(b) * r
     } else { const fw = this.worldForward; const l = Math.hypot(fw[0], fw[2]) || 1; dx = fw[0] / l; dz = fw[2] / l }
     const v = this.velocity, reach = this.traverseReach + Math.hypot(v[0], v[2]) * this.traverseLead
+    const look = reach + further
     const ground = physics.raycast([p[0], p[1] + 1, p[2]], [p[0], p[1] - 1, p[2]], { ignore: body, groundOnly: true })
     const feet = ground ? ground.point[1] : p[1]
     // The wall: the nearest of rays at the knees, the waist and the chest.
     let wall: { d: number; x: number; z: number; nx: number; nz: number } | null = null
     for (const h of [0.35, 0.8, 1.2]) {
-      const hit = physics.raycast([p[0], feet + h, p[2]], [p[0] + dx * reach, feet + h, p[2] + dz * reach], { ignore: body, groundOnly: true })
+      const hit = physics.raycast([p[0], feet + h, p[2]], [p[0] + dx * look, feet + h, p[2] + dz * look], { ignore: body, groundOnly: true })
       if (!hit || hit.normal[1] > 0.5) continue
       if (!wall || hit.distance < wall.d) wall = { d: hit.distance, x: hit.point[0], z: hit.point[2], nx: hit.normal[0], nz: hit.normal[2] }
     }
-    if (!wall) return
+    if (!wall) return null
     const nl = Math.hypot(wall.nx, wall.nz) || 1
     const ix = -wall.nx / nl, iz = -wall.nz / nl
     const down = (ahead: number, from: number) => physics.raycast(
       [wall!.x + ix * ahead, from, wall!.z + iz * ahead], [wall!.x + ix * ahead, feet - 0.5, wall!.z + iz * ahead], { ignore: body, groundOnly: true })
     const topHit = down(0.15, feet + this.vaultHeight + this.climbHeight + 0.5)
-    if (!topHit) return
+    if (!topHit) return null
     const top = topHit.point[1], height = top - feet
-    if (height < this.traverseLowest) return
+    if (height < this.traverseLowest) return null
     const far = down(0.9, top + 0.5)
     const deep = !!far && Math.abs(far.point[1] - top) < 0.15
     let kind: 'Vault' | 'Climb' | null = null
@@ -147,14 +162,16 @@ export default class FineMotionPlayerNode extends CharacterNode {
       const land = down(1.3, top + 0.5)
       if (land && Math.abs(land.point[1] - feet) < 0.4) kind = 'Vault'
     }
-    if (!kind) return
+    if (!kind) return null
     consumeRequest(this.intent as ControlIntent, 'jump')
+    if (wall.d > reach) return 'later'
     animator.setMotionTarget({
       distance: Math.max(0.15, wall.d - this.contactOffset), height,
       yaw: Math.atan2(ix, iz) * 180 / Math.PI, depth: deep ? 1 : 0.3,
       ...(kind === 'Climb' ? { after: this.contactOffset + this.climbOn } : {}),
     })
     animator.setTrigger(kind)
+    return 'go'
   }
 
   /** A Character among what a query met: the node itself, or one a Collider carries. */

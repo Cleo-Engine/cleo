@@ -88,6 +88,9 @@ the way you steer (or the way it faces, standing still), for a static wall:
 - a ledge up to 1.15 m high, deep enough to stand on and with room above: it **climbs** onto it;
 - higher, or anything else: it jumps.
 
+Pressed a little early, with such a wall up to 0.6 seconds further on at the speed it is going, Jump waits for it to
+come within reach and goes over then (or does nothing, if you turn away meanwhile).
+
 The **Vault** or **Climb** state then picks, among the captured vaults and climbs, the one that best fits the
 obstacle's height, how far it is and how fast the character is going, and plays it through: the hands meet the edge,
 the character goes up and over (its body out of the way of collisions meanwhile) and ends standing past the wall or
@@ -160,6 +163,7 @@ Its fields, in the Character's inspector:
 | **Climb Height** | 1.15 | The highest ledge it climbs onto. |
 | **Contact Offset** | 0.4 | Metres between its middle and the wall as the hands meet the top. |
 | **Climb On** | 0.6 | Metres onto a ledge it climbs before it stands up. |
+| **Traverse Buffer** | 0.6 | Seconds a Jump pressed a little early waits for the wall ahead to come within reach, instead of jumping. |
 
 ## Making it your own
 

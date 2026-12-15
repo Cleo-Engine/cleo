@@ -4960,7 +4960,8 @@
           "vaultHeight": 1.25,
           "climbHeight": 1.15,
           "contactOffset": 0.4,
-          "climbOn": 0.6
+          "climbOn": 0.6,
+          "traverseBuffer": 0.6
         }
       }
     ],
@@ -5048,7 +5049,8 @@
               "vaultHeight": 1.25,
               "climbHeight": 1.15,
               "contactOffset": 0.4,
-              "climbOn": 0.6
+              "climbOn": 0.6,
+              "traverseBuffer": 0.6
             }
           }
         },

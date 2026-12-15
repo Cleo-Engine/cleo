@@ -181,6 +181,18 @@
         }
       },
       {
+        "name": "traverseBuffer",
+        "type": {
+          "kind": "number"
+        },
+        "access": "public",
+        "default": 0.6,
+        "hidden": false,
+        "attribute": {
+          "tooltip": "Seconds a Jump pressed a little early waits for the wall ahead to come within reach, instead of jumping."
+        }
+      },
+      {
         "name": "_fmpCool",
         "type": {
           "kind": "number"
@@ -220,6 +232,15 @@
       },
       {
         "name": "_fmpSpeed",
+        "type": {
+          "kind": "number"
+        },
+        "access": "private",
+        "default": 0,
+        "hidden": true
+      },
+      {
+        "name": "_fmpPending",
         "type": {
           "kind": "number"
         },
