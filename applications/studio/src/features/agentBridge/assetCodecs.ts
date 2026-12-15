@@ -213,7 +213,11 @@ const finite = (v: unknown, what: string): number => {
 
 /** One axis, with only the fields an axis has (anything else is reported as not a field). */
 function fieldAxis(raw: unknown, fallback: cleo.AnimationFieldAxis, which: string): cleo.AnimationFieldAxis {
-  const d = { ...fallback, ...obj(raw) } as Record<string, unknown>
+  // An axis given is the whole axis: what it leaves out is off, not the old one's (a new 2D blend space's Forward
+  // axis would otherwise wrap like the default Direction axis it replaced). Its name and range still fall back.
+  const given = raw !== undefined && raw !== null
+  const { name: fbName, min: fbMin, max: fbMax } = fallback
+  const d = (given ? { name: fbName, min: fbMin, max: fbMax, ...obj(raw) } : { ...fallback }) as Record<string, unknown>
   const name = typeof d.name === 'string' && d.name.trim() ? d.name.trim() : fallback.name
   const min = finite(d.min, `${which}.min`), max = finite(d.max, `${which}.max`)
   if (!(max > min)) throw new Error(`${which}: max (${max}) must be above min (${min}).`)

@@ -103,6 +103,11 @@ describe('blend spaces', () => {
     const turned = field.with(e, made, applySet(field.data(e, made), { mode: '2d', 'samples.0.y': 90, 'samples.1.rateScale': 0.8 })) as any
     expect(turned.samples.map((s: any) => s.y)).toEqual([90, 0, 0])
     expect(turned.samples[1].rateScale).toBe(0.8)
+    // Its axes stay as they were when a change leaves them out (the y axis still wraps)...
+    expect(turned.yAxis.wrap).toBe(true)
+    // ...but an axis given is taken whole: one that does not say it wraps does not.
+    const strafe = field.build(e, 'Strafe', { rig: 'Mannequin', mode: '2d', xAxis: { name: 'Left', min: -2, max: 2 }, yAxis: { name: 'Forward', min: -2, max: 2 }, samples: [{ clipName: 'Walk', x: 0, y: 1 }] }) as any
+    expect(strafe.yAxis).toEqual({ name: 'Forward', min: -2, max: 2 })
   })
 
   it('refuses a clip the rig does not have, a rig there is not, axes the wrong way round and fields it does not have', () => {
