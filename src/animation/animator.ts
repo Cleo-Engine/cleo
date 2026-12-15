@@ -384,9 +384,16 @@ export interface AnimationMotionState {
     /**
      * What moves the character. 'character' (the default): the Character steps by its own locomotion and the mesh
      * stays on it, its clips' travel kept off. 'animation': the frames' own travel moves it, as root motion does,
-     * and the Character stops steering (as `holdMovement`) while still saying where it wants to go.
+     * and the Character stops steering (as `holdMovement`) while still saying where it wants to go. 'blend': the
+     * Character steps by its locomotion (its control and collisions stay its own) while the mesh follows the frames'
+     * own travel, drifting off the Character by at most `adjustDistance` and drawn back to it over `adjustHalfLife`,
+     * so a planted foot stays planted while the body keeps the lead.
      */
-    drive?: 'character' | 'animation';
+    drive?: 'character' | 'animation' | 'blend';
+    /** For 'blend': seconds for the mesh's drift off the Character to halve. Default 0.2. */
+    adjustHalfLife?: number;
+    /** For 'blend': world units the mesh may drift off the Character at most (and turn at most 30 degrees). Default 0.3. */
+    adjustDistance?: number;
     /** Seconds between searches; the database's own when absent. */
     searchInterval?: number;
     /** Seconds for a switch's difference to halve; the database's own when absent. */
@@ -1087,6 +1094,8 @@ function curveNodesOf(bones: Map<string, Bone>): number[] {
 
 /** Read-only identity, for a node with neither a pose source nor a rest transform. */
 const IDENTITY: mat4 = mat4.create();
+/** The most a 'blend' drive's mesh turns off its Character (radians). */
+const MOTION_ADJUST_TURN = Math.PI / 6;
 
 /** A curve value as a local transform (translation x), from the pose arena. */
 function curveLocal(value: number): mat4 {
@@ -2903,7 +2912,9 @@ export class Animator {
             const before = this._motion.time;
             this._motion.advance(this._deltaTime);
             this._currentTime = this._motion.time;
-            if (this._motionState?.drive === 'animation') this._driveMotion(before, this._motion.time);
+            const drive = this._motionState?.drive;
+            if (drive === 'animation') this._driveMotion(before, this._motion.time);
+            else if (drive === 'blend') this._adjustMotion(before, this._motion.time, this._deltaTime);
         } else {
             this._currentTime += this._deltaTime;
 
@@ -3000,6 +3011,10 @@ export class Animator {
 
     private _motion: MotionPlayer | null = null;
     private _motionState: AnimationMotionState | null = null;
+    /** The 'blend' drive's drift of the mesh off the Character: world x, z and a yaw (radians). */
+    private readonly _motionAdjust = new Float64Array(3);
+    private _motionLastPos: vec3 | null = null;
+    private _motionLastYaw = 0;
     /** The character's `clipsVersion` when the motion state it is in last looked its clips up; null out of one. */
     private _motionClips: number | null = null;
     /** Bone maps of the clips the player has switched to, kept so a switch back does not rebuild one. */
@@ -3024,6 +3039,37 @@ export class Animator {
             switchesPerSecond: p.switchesPerSecond, inertializing: p.inertia.active,
             search: p.lastSearch, path: p.lastPath,
         };
+    }
+
+    /**
+     * Where the motion-matching state is going, for a debugger to draw (null out of one): the path the character
+     * WANTS (asked of it now, at the database's trajectory times) and the path the frames playing would TAKE from
+     * here (their own travel, every `step` seconds as far as the last trajectory time, ending early where the
+     * stretch ends). Both in the model's frame and units, from where it stands now: `positions` x (across), z
+     * (ahead) pairs and `directions` its facing at each, as unit x, z pairs.
+     */
+    public motionTrajectories(step = 1 / 15): { times: readonly number[]; wanted: PredictedPath | null; animation: PredictedPath & { times: number[] } } | null {
+        const p = this._motion;
+        if (!p) return null;
+        const table = p.table;
+        const times = table.settings.trajectory.times;
+        const horizon = times.length ? times[times.length - 1] : 1;
+        const r = table.ranges[p.range];
+        const at = rootAt(table, p.range, p.time, [0, 0, 0]);
+        const c = Math.cos(at[2]), s = Math.sin(at[2]);
+        const animation = { positions: [] as number[], directions: [] as number[], times: [] as number[] };
+        const q = [0, 0, 0];
+        for (let t = 0; t <= horizon + 1e-6; t += Math.max(1e-3, step)) {
+            const time = Math.min(r.end, p.time + t);
+            rootAt(table, p.range, time, q);
+            const dx = q[0] - at[0], dz = q[1] - at[1];
+            animation.positions.push(dx * c - dz * s, dx * s + dz * c);
+            const turn = q[2] - at[2];
+            animation.directions.push(Math.sin(turn), Math.cos(turn));
+            animation.times.push(time - p.time);
+            if (time >= r.end) break;
+        }
+        return { times, wanted: this._motionPath(table), animation };
     }
 
     /** Start (or re-aim) a motion state's player. False when the database has nothing this character can play. */
@@ -3071,6 +3117,7 @@ export class Animator {
         }
         player.start(this._motionPath(table));
         if (this._motion) this._leaveMotion();
+        this._resetMotionAdjust();
         this._motion = player;
         this._motionState = m;
         this._motionRootParentInv = mat4.invert(mat4.create(), table.rootParent) ?? mat4.create();
@@ -3096,6 +3143,54 @@ export class Animator {
         this._motion = null;
         this._motionState = null;
         this._motionBones.clear();
+        this._resetMotionAdjust();
+    }
+
+    /** The 'blend' drive's drift back to none: the mesh on the Character. */
+    private _resetMotionAdjust(): void {
+        this._motionAdjust.fill(0);
+        this._motionLastPos = null;
+    }
+
+    /**
+     * `drive: 'blend'`: the frames' own travel between two of their times minus what the Character moved, added to
+     * the mesh's drift (held in the world, so the Character turning does not swing it), drawn back toward none and
+     * kept inside its limits. `_motionAligned` shows the mesh that far off the Character.
+     */
+    private _adjustMotion(before: number, after: number, dt: number): void {
+        const node = this._node;
+        const player = this._motion!;
+        if (!node) return;
+        const world = node.worldTransform as mat4;
+        const scale = Math.cbrt(Math.abs(mat4.determinant(world))) || 1;
+        const pos = node.worldPosition, f = node.worldForward;
+        const yaw = Math.atan2(f[0], f[2]);
+        const adj = this._motionAdjust;
+        if (!this._motionLastPos) {
+            this._motionLastPos = vec3.clone(pos);
+            this._motionLastYaw = yaw;
+            return;
+        }
+        // The frames' step, in the model's frame (as `_driveMotion` reads it), into the world.
+        const a = rootAt(player.table, player.range, before, [0, 0, 0]);
+        const b = rootAt(player.table, player.range, after, [0, 0, 0]);
+        const dx = b[0] - a[0], dz = b[1] - a[1], c = Math.cos(a[2]), s = Math.sin(a[2]);
+        const step = vec3.fromValues(dx * c - dz * s, 0, dx * s + dz * c);
+        vec3.transformQuat(step, vec3.scale(step, step, scale), node.worldQuaternion);
+        const wrap = (x: number) => (x > Math.PI ? x - 2 * Math.PI : x < -Math.PI ? x + 2 * Math.PI : x);
+        adj[0] += step[0] - (pos[0] - this._motionLastPos[0]);
+        adj[1] += step[2] - (pos[2] - this._motionLastPos[2]);
+        adj[2] += wrap(b[2] - a[2]) - wrap(yaw - this._motionLastYaw);
+        vec3.copy(this._motionLastPos, pos);
+        this._motionLastYaw = yaw;
+        // Drawn back to the Character, and never further than the limits.
+        const m = this._motionState;
+        const k = Math.exp(-Math.LN2 * Math.max(0, dt) / Math.max(1e-3, m?.adjustHalfLife ?? 0.2));
+        adj[0] *= k; adj[1] *= k; adj[2] *= k;
+        const limit = Math.max(0, m?.adjustDistance ?? 0.3);
+        const d = Math.hypot(adj[0], adj[1]);
+        if (d > limit) { adj[0] *= limit / d; adj[1] *= limit / d; }
+        adj[2] = Math.max(-MOTION_ADJUST_TURN, Math.min(MOTION_ADJUST_TURN, adj[2]));
     }
 
     /** Let the last switch ease off, and switch again if the player asks. */
@@ -3155,12 +3250,26 @@ export class Animator {
         return out;
     }
 
-    /** The root bone's local `local` with the stretch's travel and heading at `time` taken off, into `out`. */
+    /**
+     * The root bone's local `local` with the stretch's travel and heading at `time` taken off, into `out` (and, for
+     * the 'blend' drive, put back by the mesh's drift off the Character).
+     */
     private _motionAligned(out: mat4, local: mat4, range: number, time: number): mat4 {
         const table = this._motion!.table;
         const root = rootAt(table, range, time, this._motionRoot);
         const A = this._motionAlign;
-        mat4.fromYRotation(A, -root[2]);
+        const adj = this._motionAdjust;
+        if (this._motionState?.drive === 'blend' && this._node && (adj[0] || adj[1] || adj[2])) {
+            // The drift is held in the world: into the model's frame, in its units.
+            const world = this._node.worldTransform as mat4;
+            const scale = Math.cbrt(Math.abs(mat4.determinant(world))) || 1;
+            const d = vec3.fromValues(adj[0] / scale, 0, adj[1] / scale);
+            vec3.transformQuat(d, d, quat.invert(quat.create(), this._node.worldQuaternion));
+            mat4.fromTranslation(A, d);
+            mat4.rotateY(A, A, adj[2] - root[2]);
+        } else {
+            mat4.fromYRotation(A, -root[2]);
+        }
         mat4.translate(A, A, [-root[0], 0, -root[1]]);
         mat4.multiply(out, table.rootParent, local);
         mat4.multiply(out, A, out);
@@ -4975,6 +5084,7 @@ export class Animator {
         this._motion = null;
         this._motionState = null;
         this._motionBones.clear();
+        this._resetMotionAdjust();
         // Bands belong to the machine that authored them; an old latch would hold past a new release point.
         this._condLatch.clear();
         // Re-arm the dangling-binding reports: a re-apply is when someone has just fixed one.

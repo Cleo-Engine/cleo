@@ -285,13 +285,28 @@ function MotionRows({ state, databases, onChange }: {
       )}
       <div className='flex items-center gap-1'>
         <span className='text-ui-xs text-muted w-[42px] shrink-0'>Moves</span>
-        <SegmentedControl<'character' | 'animation'> size='sm' value={motion.drive ?? 'character'}
+        <SegmentedControl<'character' | 'animation' | 'blend'> size='sm' value={motion.drive ?? 'character'}
           onChange={v => set({ drive: v === 'character' ? undefined : v })}
           options={[
             { value: 'character', label: 'Character', title: 'The Character moves by its own locomotion; the mesh stays on it' },
             { value: 'animation', label: 'Animation', title: 'The frames’ own travel moves the character, as root motion does; it stops steering meanwhile' },
+            { value: 'blend', label: 'Both', title: 'The Character moves by its locomotion, and the mesh follows the frames’ own travel a little way off it, so planted feet stay planted' },
           ]} />
       </div>
+      {motion.drive === 'blend' && (
+        <div className='flex items-center gap-2 text-ui-sm text-muted'>
+          <label className='flex items-center gap-1' title='Seconds for the mesh’s drift off the Character to halve; empty is 0.2'>
+            Adjust
+            <OptionalNumberInput className='w-14' value={motion.adjustHalfLife} step={0.01} min={0.01} placeholder='0.2'
+              onChange={v => set({ adjustHalfLife: v })} />
+          </label>
+          <label className='flex items-center gap-1' title='The farthest the mesh may drift off the Character, in metres; empty is 0.3'>
+            Reach
+            <OptionalNumberInput className='w-14' value={motion.adjustDistance} step={0.05} min={0} placeholder='0.3'
+              onChange={v => set({ adjustDistance: v })} />
+          </label>
+        </div>
+      )}
       <div className='flex items-center gap-2 text-ui-sm text-muted'>
         <label className='flex items-center gap-1' title='Seconds between searches; empty uses the database’s'>
           Search

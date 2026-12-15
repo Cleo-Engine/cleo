@@ -166,6 +166,33 @@ describe('Animator — motion matching', () => {
         expect(animator.motionDebug?.clip).toBe('Idle');
     });
 
+    it('lets the mesh follow the frames\' own travel in blend drive, within its reach of the character', () => {
+        const pinned = rig(motionMachine({ database: DB }), 150);
+        run(pinned.animator, 0.5);
+        expect(Math.abs(hipsWorld(pinned.animator)[2])).toBeLessThan(5);
+        // The character stands still: the mesh walks on, as far as its reach.
+        const left = rig(motionMachine({ database: DB, drive: 'blend', adjustDistance: 30, adjustHalfLife: 100 }), 150);
+        run(left.animator, 0.5);
+        expect(hipsWorld(left.animator)[2]).toBeGreaterThan(20);
+        expect(Math.hypot(hipsWorld(left.animator)[0], hipsWorld(left.animator)[2])).toBeLessThan(30.5);
+        // The character keeps up: the mesh stays on it.
+        const kept = rig(motionMachine({ database: DB, drive: 'blend', adjustDistance: 30, adjustHalfLife: 100 }), 150);
+        run(kept.animator, 0.5, () => { kept.node.worldPosition[2] += 150 / 60; });
+        expect(Math.abs(hipsWorld(kept.animator)[2])).toBeLessThan(6);
+    });
+
+    it('tells a debugger where the character wants to go and where its frames would take it', () => {
+        const { animator } = rig(motionMachine({ database: DB }), 150);
+        run(animator, 0.2);
+        const tr = animator.motionTrajectories()!;
+        expect(tr.wanted!.positions.slice(-2)).toEqual([expect.closeTo(0, 3), expect.closeTo(150, 3)]);
+        const end = tr.animation.positions.slice(-2);
+        expect(Math.abs(end[0])).toBeLessThan(2);
+        expect(end[1]).toBeGreaterThan(100);
+        expect(tr.animation.directions.slice(-2)).toEqual([expect.closeTo(0, 3), expect.closeTo(1, 3)]);
+        expect(rig(motionMachine({ database: { entries: [{ clip: 'Missing' }] } }), 150).animator.motionTrajectories()).toBeNull();
+    });
+
     it('says so, and holds the bind pose, when the database has nothing to play', () => {
         const { animator } = rig(motionMachine({ database: { entries: [{ clip: 'Missing' }] } }), 150);
         run(animator, 0.2);

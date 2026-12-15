@@ -27,6 +27,31 @@ export interface MotionPlayOptions {
 const SWITCH_BIAS = 0.05;
 /** Seconds either side of the frame playing that do not count as a switch: carrying on is already that. */
 const CONTINUATION = 0.2;
+/**
+ * Between searches the wanted path is looked at this often (seconds), and a search runs at once when it has moved
+ * off the one last searched for by more than {@link REACT_DISTANCE} (model units) at any of its points, or turned
+ * a facing by more than {@link REACT_ANGLE}: a stick flicked the other way, a stop, or a camera swung round is
+ * answered on the frame it happens instead of up to a search interval later.
+ */
+const REACT_EVERY = 1 / 30;
+const REACT_DISTANCE = 0.2;
+const REACT_ANGLE = 20 * Math.PI / 180;
+
+/** Whether `next` asks for something else than `last`: a point moved or a facing turned past the reaction limits. */
+export function pathChanged(last: PredictedPath, next: PredictedPath, distance = REACT_DISTANCE, angle = REACT_ANGLE): boolean {
+    const n = Math.min(last.positions.length, next.positions.length);
+    for (let i = 0; i + 1 < n; i += 2) {
+        if (Math.hypot(next.positions[i] - last.positions[i], next.positions[i + 1] - last.positions[i + 1]) > distance) return true;
+    }
+    const cos = Math.cos(angle);
+    const m = Math.min(last.directions.length, next.directions.length);
+    for (let i = 0; i + 1 < m; i += 2) {
+        const a = Math.hypot(last.directions[i], last.directions[i + 1]), b = Math.hypot(next.directions[i], next.directions[i + 1]);
+        if (a < 1e-6 || b < 1e-6) continue;
+        if ((last.directions[i] * next.directions[i] + last.directions[i + 1] * next.directions[i + 1]) / (a * b) < cos) return true;
+    }
+    return false;
+}
 
 /** What the last search saw, for a debugger. */
 export interface MotionSearchReport {
@@ -46,6 +71,10 @@ export class MotionPlayer {
     readonly inertia = new Inertializer();
     /** Seconds since the last search. */
     private sinceSearch = Infinity;
+    /** Seconds since the wanted path was last looked at between searches. */
+    private sinceReact = 0;
+    /** Searches run early because the wanted path changed (for a debugger). */
+    reactions = 0;
     /** Times (on `clock`) of recent switches, for a rate. */
     private switches: number[] = [];
     private clock = 0;
@@ -75,6 +104,7 @@ export class MotionPlayer {
         const t = this.table;
         this.query.fill(0);
         if (path) setQueryTrajectory(t, this.query, path.positions, path.directions);
+        this.lastPath = path;
         const m = searchMotion(t, this.query, { tagMask: this.opts.tagMask });
         const f = m.frame >= 0 ? m.frame : this.firstAllowedFrame();
         this.range = t.frameRange[f];
@@ -98,15 +128,25 @@ export class MotionPlayer {
         this.clock += Math.max(0, dt);
         while (this.switches.length && this.switches[0] < this.clock - 1) this.switches.shift();
         this.sinceSearch += Math.max(0, dt);
+        this.sinceReact += Math.max(0, dt);
         const r = t.ranges[this.range];
         const runningOut = this.time + Math.max(dt, 1 / t.settings.sampleRate) >= r.end - 1e-4;
         const allowed = !this.opts.tagMask || (r.tags & this.opts.tagMask) !== 0;
-        if (!runningOut && allowed && this.sinceSearch < this.opts.searchInterval) return false;
+        let fresh: PredictedPath | null | undefined;
+        if (!runningOut && allowed && this.sinceSearch < this.opts.searchInterval) {
+            // Not due: search early only when what the character is asked to do has changed.
+            if (!this.lastPath || this.sinceReact < REACT_EVERY) return false;
+            this.sinceReact = 0;
+            fresh = path();
+            if (!fresh || !pathChanged(this.lastPath, fresh)) return false;
+            this.reactions++;
+        }
         this.sinceSearch = 0;
+        this.sinceReact = 0;
 
         const cur = frameAt(t, this.range, this.time);
         this.query.set(t.features.subarray(cur * t.dims, (cur + 1) * t.dims));
-        const p = path();
+        const p = fresh !== undefined ? fresh : path();
         this.lastPath = p;
         if (p) setQueryTrajectory(t, this.query, p.positions, p.directions);
         const carryOn = runningOut || !allowed ? Infinity : frameCost(t, this.query, cur);

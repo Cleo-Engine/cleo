@@ -9,6 +9,7 @@ import { predictLocomotionPath, extrapolatePath } from '../src/animation/motion/
 import { Inertializer, angularVelocity, decaySpring, quatToScaledAxis, scaledAxisToQuat, type BoneMotion } from '../src/animation/motion/inertialize';
 import { createLocomotionState, locomotionTuning } from '../src/core/control/locomotion';
 import { createIntent } from '../src/core/control/intent';
+import { MotionPlayer, pathChanged } from '../src/animation/motion/motionPlayer';
 
 // Motion matching's pure core: the bake measures what a frame looks like (pose, motion, path ahead), the search finds
 // the nearest frame and must agree with an exhaustive one, the path predictor runs the locomotion step forward, and
@@ -209,6 +210,32 @@ describe('the path ahead', () => {
         expect(path.directions[4]).toBeCloseTo(1, 3);
     });
 
+    it('keeps facing the aim while it strafes, with the body turned to face it', () => {
+        const intent = createIntent();
+        intent.move = [0, 1];
+        intent.basisYaw = 90; // off to world +X, the character's left, while the aim stays ahead
+        const path = predictLocomotionPath(intent,
+            { dt: 1 / 60, bodyYaw: 0, velocity: [0, 0, 0], grounded: true, groundNormal: [0, 1, 0], up: [0, 1, 0] },
+            locomotionTuning({ walkSpeed: 1.5, facingMode: 'aim' }), createLocomotionState(), times);
+        expect(path.positions[4]).toBeCloseTo(1.5, 1);
+        expect(path.directions.slice(4)).toEqual([expect.closeTo(0, 4), expect.closeTo(1, 4)]);
+    });
+
+    it('turns standing toward the aim by itself only when it is given a rate to', () => {
+        const intent = createIntent();
+        intent.aimYaw = 120;
+        const sense = { dt: 1 / 60, bodyYaw: 0, velocity: [0, 0, 0] as [number, number, number], grounded: true, groundNormal: [0, 1, 0] as [number, number, number], up: [0, 1, 0] as [number, number, number] };
+        const still = predictLocomotionPath(intent, sense, locomotionTuning({ facingMode: 'aim', turnThreshold: 30, turnSettleSeconds: 0 }), createLocomotionState(), times);
+        expect(still.directions.slice(4)).toEqual([expect.closeTo(0, 4), expect.closeTo(1, 4)]);
+        const turning = predictLocomotionPath(intent, sense,
+            locomotionTuning({ facingMode: 'aim', turnThreshold: 30, turnReleaseAngle: 2, turnSettleSeconds: 0, turnInPlaceSpeed: 180 }), createLocomotionState(), times);
+        // A third of a second at 180 degrees a second: 60 degrees round toward the aim, then on until it is within
+        // the release angle of it.
+        expect(Math.atan2(turning.directions[0], turning.directions[1]) * 180 / Math.PI).toBeCloseTo(60, 0);
+        expect(Math.atan2(turning.directions[4], turning.directions[5]) * 180 / Math.PI).toBeGreaterThan(117);
+        expect(turning.positions.slice(4)).toEqual([expect.closeTo(0, 6), expect.closeTo(0, 6)]);
+    });
+
     it('carries measured motion on, turning on a circle', () => {
         const straight = extrapolatePath([0, 2], 0, 0, times);
         expect(straight.positions.slice(4)).toEqual([expect.closeTo(0, 6), expect.closeTo(2, 6)]);
@@ -259,5 +286,31 @@ describe('inertialization', () => {
         // Gone after many half-lives.
         for (let i = 0; i < 100; i++) inert.update(0.05, 0.1);
         expect(inert.active).toBe(false);
+    });
+});
+
+describe('the player', () => {
+    const { clips, skin } = source();
+    const table = bakeMotionTable(DB, { clips, skin });
+    const ahead = (speed: number, sideways = 0) => ({ positions: [1, 2, 3].flatMap(k => [sideways * k / 3, speed * k / 3]), directions: [0, 1, 0, 1, 0, 1] });
+
+    it('tells a wanted path that changed from one that did not', () => {
+        expect(pathChanged(ahead(150), ahead(150))).toBe(false);
+        expect(pathChanged(ahead(150), ahead(150, 0.1))).toBe(false);
+        expect(pathChanged(ahead(150), ahead(0))).toBe(true);
+        const turned = { ...ahead(150), directions: [0, 1, 0, 1, Math.sin(0.6), Math.cos(0.6)] };
+        expect(pathChanged(ahead(150), turned)).toBe(true);
+    });
+
+    it('searches as soon as the wanted path changes, without waiting for the interval', () => {
+        const player = new MotionPlayer(table, { tagMask: 0, searchInterval: 10, blendHalfLife: 0.1 });
+        player.start(ahead(150));
+        let want = ahead(150);
+        for (let i = 0; i < 6; i++) player.update(1 / 60, () => want);
+        expect(player.reactions).toBe(0);
+        want = ahead(0);
+        for (let i = 0; i < 3; i++) player.update(1 / 60, () => want);
+        expect(player.reactions).toBe(1);
+        expect(player.lastPath).toBe(want);
     });
 });

@@ -56,8 +56,9 @@ locomotion.
   stick more closely; lower lets the motion finish what it is doing.
 - **Path direction** — which way it will face then. Higher turns sooner and harder.
 - **Frames per second** — how often the clips are measured. 30 is plenty; more frames cost more to search.
-- **Search interval** — seconds between searches while the current frame still fits. Shorter answers the stick
-  sooner and switches more.
+- **Search interval** — seconds between searches while the current frame still fits. Shorter switches more. A
+  change in what the character is asked to do (the stick flicked another way, a stop, the camera swung round) is
+  searched for at once, whatever the interval.
 - **Blend half-life** — seconds for a switch's difference in pose to halve. Shorter is snappier, longer smoother.
 
 ## Drive
@@ -84,13 +85,23 @@ In the Animator, select a state on the base layer and set **Plays** to **Motion*
 - **Tags** — only frames with one of the ticked tags; none ticked plays every frame;
 - **Moves** — **Character** (the default): the Character moves by its own locomotion and the mesh stays on it.
   **Animation**: the frames' own travel moves the character, as root motion does, and the Character stops
-  steering while it plays;
+  steering while it plays. **Both**: the Character moves by its locomotion, so control and collisions stay its own,
+  while the mesh follows the frames' own travel a little way off it and is drawn back to it, so a planted foot stays
+  planted while the body keeps the lead. **Adjust** is the seconds the mesh's drift takes to halve (0.2), **Reach**
+  the farthest it may drift in metres (0.3; it turns at most 30°). A longer Adjust or a longer Reach lets the feet
+  slide less and the mesh lag more;
 - **Search** and **Ease** — this state's search interval and blend half-life; empty uses the database's.
 
 The path it matches comes from the Character the model is under: its locomotion run forward from now, so the path
 is the one the body will take. Anything else (a body moved by a script, an agent) has its measured motion carried
 on. A motion state plays its frames at the speed they were captured, so match the Character's walk and run speeds
-to the captures, or the feet slide.
+to the captures, or the feet slide (**Both** hides much of the difference).
+
+A character that faces where the camera looks (its Character's **Face** set to **Aim**) strafes: its path keeps its
+facing while it moves sideways or back, and the state picks the side and back steps the captures have. Standing, it
+turns toward the camera with the steps of a turn when its Character's **Turn by itself** is above 0 (see
+[Characters and controllers](../scripting/characters-and-controllers.md)): a motion-matched character has no
+turn-in-place clips to do it.
 
 The database is measured on the character the first time it loads, from the clips it has. A large database takes a
 moment, once per skeleton and clip set, while the scene loads.

@@ -81,6 +81,13 @@ export interface LocomotionTuning {
      * once, as it always did; a look-at character waits a little here too, so its head is seen to turn first.
      */
     turnSettleFarSeconds: number;
+    /**
+     * Degrees per second a STANDING body turns toward the aim itself once a turn-in-place engages (`facingMode`
+     * 'aim'). **0 (the default) leaves it to a turn-in-place clip's root motion**, which is what rotates it then.
+     * For a character with no such clips: one whose motion-matching state picks its turning steps from what this
+     * predicts, so the turn must be in the prediction.
+     */
+    turnInPlaceSpeed: number;
     /** Time constant, seconds, smoothing `moveDir` so a blend probe glides between strafes. */
     directionSmoothing: number;
     /**
@@ -128,6 +135,7 @@ export const LOCOMOTION_DEFAULTS: LocomotionTuning = {
     turnReleaseAngle: 10,
     turnSettleSeconds: 0.12,
     turnSettleFarSeconds: 0,
+    turnInPlaceSpeed: 0,
     directionSmoothing: 0.12,
     acceleration: 0,
     turnFriction: 0,
@@ -153,6 +161,7 @@ export function locomotionTuning(over?: Partial<LocomotionTuning> | null): Locom
         turnReleaseAngle: clamp(finiteOr(o.turnReleaseAngle, d.turnReleaseAngle), 0, turnThreshold - 0.5),
         turnSettleSeconds: clamp(finiteOr(o.turnSettleSeconds, d.turnSettleSeconds), 0, 5),
         turnSettleFarSeconds: clamp(finiteOr(o.turnSettleFarSeconds, d.turnSettleFarSeconds), 0, 5),
+        turnInPlaceSpeed: Math.max(0, finiteOr(o.turnInPlaceSpeed, d.turnInPlaceSpeed)),
         directionSmoothing: Math.max(0, finiteOr(o.directionSmoothing, d.directionSmoothing)),
         acceleration: Math.max(0, finiteOr(o.acceleration, d.acceleration)),
         turnFriction: Math.max(0, finiteOr(o.turnFriction, d.turnFriction)),
@@ -553,6 +562,11 @@ export function stepLocomotion(
             next.turning = false;
             next.turnCode = 0;
             turnRequest = 0;
+        }
+        // A body that turns itself standing: the engaged turn swings it toward the aim at its own rate.
+        if (next.turning && tuning.turnInPlaceSpeed > 0) {
+            const maxStep = tuning.turnInPlaceSpeed * dt;
+            yaw = shortestAngle(sense.bodyYaw + (Math.abs(diff) > maxStep ? Math.sign(diff) * maxStep : diff));
         }
     } else {
         next.turning = false;

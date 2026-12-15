@@ -44,6 +44,7 @@ declareProperties(CharacterNode, 'Character', [
         { key: 'turnReleaseAngle', label: 'Release', type: Number, min: 0, max: n => Math.max(1, n.turnThreshold - 1), step: 1, readout: whole },
         { key: 'turnSettleSeconds', label: 'Settle', type: Number, min: 0, max: 3, step: 0.01 },
         { key: 'turnSettleFarSeconds', label: 'Settle past 135', type: Number, min: 0, max: 3, step: 0.01 },
+        { key: 'turnInPlaceSpeed', label: 'Turn by itself', type: Number, min: 0, max: 1440, step: 10, readout: whole },
     ] },
     { title: 'Jump', props: [
         { key: 'jumpSpeed', label: 'Speed', type: Number, min: 0, max: 20, step: 0.1 },

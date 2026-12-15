@@ -207,6 +207,7 @@ turn chatter.
 | **Release** | `turnReleaseAngle` | `10` | The deadzone, inside the threshold, at which the turn is done. |
 | **Settle** | `turnSettleSeconds` | `0.12` | Seconds the aim must stay past the threshold before a 90° turn engages, up to 5 s, so a camera swept round to the back plays the 180 instead. Longer lets a look-at layer turn the head before the body follows. |
 | **Settle past 135** | `turnSettleFarSeconds` | `0` | Seconds the aim must stay past 135° before the 180° turn engages; `0` engages it at once. |
+| **Turn by itself** | `turnInPlaceSpeed` | `0` | Degrees a second the standing body turns toward the aim itself once a turn engages, until it releases. `0` leaves the turn to a turn-in-place clip's root motion. For a character without such clips, a [motion-matched](../studio/motion-matching.md) one say: its turning steps are picked from the turn this predicts. |
 
 - **The choice of clip waits for the aim to settle.** A camera swept round to the back crosses 90°
   long before it reaches 180°; picking the clip at that crossing would always play the 90. So a turn

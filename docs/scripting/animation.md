@@ -474,7 +474,9 @@ interface AnimationMotionState {
   databaseId?: string            // the Motion Database asset (Studio)
   database?: MotionDatabase      // its copy, embedded on Apply: what plays
   tags?: string[]                // only frames with one of these tags; absent: all
-  drive?: 'character' | 'animation'
+  drive?: 'character' | 'animation' | 'blend'
+  adjustHalfLife?: number        // 'blend': seconds for the mesh's drift off the Character to halve (0.2)
+  adjustDistance?: number        // 'blend': the farthest it may drift, world units (0.3; and 30 degrees)
   searchInterval?: number        // seconds between searches (the database's by default)
   blendHalfLife?: number         // seconds for a switch's difference to halve
 }
@@ -487,7 +489,9 @@ interface MotionDatabase {
   searchInterval?: number        // 0.1
   blendHalfLife?: number         // 0.1
 }
-get motionDebug   // the clip and time playing, its tags, switches a second, the last search's costs and path
+get motionDebug   // the clip and time playing, its tags, switches a second, the last search's costs and path,
+                  // and how many searches ran early because what the character was asked to do changed
+motionTrajectories(step?: number)   // where it wants to go, and where the frames playing would take it (model frame)
 ```
 
 **Where the path comes from.** A model under a Character asks it (`CharacterNode.predictMotionPath`): its locomotion
@@ -497,7 +501,13 @@ Anything else carries its body's measured motion on: its speed and its rate of t
 **What moves the character.** With `drive: 'character'` (the default) the Character moves by its own locomotion and the
 mesh stays on it: the travel and heading of the frames are taken off the bone that carries them. With `'animation'`
 the frames' own travel moves the character (its body, if it has one), as root motion does, and the Character stops
-steering while the state plays, still saying where it wants to go.
+steering while the state plays, still saying where it wants to go. With `'blend'` the Character moves by its
+locomotion and the mesh follows the frames' own travel, drifting off the Character by up to `adjustDistance` and drawn
+back to it with a half-life of `adjustHalfLife`: the feet stay planted while the body leads.
+
+**When it searches.** Every `searchInterval` while the frame playing still fits, and at once (between searches, looked
+at 30 times a second) when the path wanted moves by more than 0.2 units at any point or turns a facing by more than
+20°: a stick flicked another way or a camera swung round is answered on the frame it happens.
 
 **The database is baked where it plays**, from the clips the character has (retargeted onto its skeleton), the
 first time a state needs it, and shared by every character with the same skeleton and clips. Clips it names that the

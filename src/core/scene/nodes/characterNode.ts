@@ -153,6 +153,12 @@ export class CharacterNode extends Node {
     public turnSettleSeconds: number = 0.12;
     /** Seconds the aim must hold past 135 degrees before the 180 turn engages. 0 engages it at once. */
     public turnSettleFarSeconds: number = 0;
+    /**
+     * Degrees a second a standing body turns toward the aim itself once a turn in place engages. 0 (the default)
+     * leaves the turn to a turn-in-place clip's root motion; a motion-matched character, which has no such clips,
+     * turns by this.
+     */
+    public turnInPlaceSpeed: number = 0;
     /** Seconds of smoothing on {@link moveDir}, so a blend probe glides between strafes. */
     public directionSmoothing: number = 0.12;
     /** Units/s² the planar speed ramps at. 0 snaps, which is what a keyboard controller usually wants. */
@@ -274,6 +280,7 @@ export class CharacterNode extends Node {
             turnReleaseAngle: this.turnReleaseAngle,
             turnSettleSeconds: this.turnSettleSeconds,
             turnSettleFarSeconds: this.turnSettleFarSeconds,
+            turnInPlaceSpeed: this.turnInPlaceSpeed,
             directionSmoothing: this.directionSmoothing,
             acceleration: this.acceleration,
             turnFriction: this.turnFriction,
@@ -668,6 +675,7 @@ export class CharacterNode extends Node {
             turnReleaseAngle: this.turnReleaseAngle,
             turnSettleSeconds: this.turnSettleSeconds,
             turnSettleFarSeconds: this.turnSettleFarSeconds,
+            turnInPlaceSpeed: this.turnInPlaceSpeed,
             directionSmoothing: this.directionSmoothing,
             acceleration: this.acceleration,
             turnFriction: this.turnFriction,
@@ -695,6 +703,7 @@ export class CharacterNode extends Node {
         node.turnReleaseAngle = finiteOr(json.turnReleaseAngle, node.turnReleaseAngle);
         node.turnSettleSeconds = finiteOr(json.turnSettleSeconds, node.turnSettleSeconds);
         node.turnSettleFarSeconds = finiteOr(json.turnSettleFarSeconds, node.turnSettleFarSeconds);
+        node.turnInPlaceSpeed = Math.max(0, finiteOr(json.turnInPlaceSpeed, node.turnInPlaceSpeed));
         node.directionSmoothing = finiteOr(json.directionSmoothing, node.directionSmoothing);
         node.acceleration = finiteOr(json.acceleration, node.acceleration);
         node.turnFriction = finiteOr(json.turnFriction, node.turnFriction);
