@@ -1,0 +1,79 @@
+// ---------------------------------------------------------------------------------------------------
+// Steering a walking character clear of what is in its way: the wanted direction if it is clear, else the nearest
+// clear one either side, so a post is passed on its open side and a wall met at a slant is walked along. Pure: the
+// caller says how far each direction is clear (its rays, its people), so this runs inside a path prediction as well
+// as on the frame, and is tested without physics.
+// ---------------------------------------------------------------------------------------------------
+
+/** How far the way in world direction (`dirX`, `dirZ`, unit) is clear, in world units; `Infinity` for all of it. */
+export type ClearanceProbe = (dirX: number, dirZ: number) => number;
+
+export interface SteerClearTuning {
+    /** How far ahead a direction must be clear to be taken as it is. */
+    reach: number;
+    /** Degrees between the directions tried. */
+    step: number;
+    /** The most, in degrees, it turns off the wanted direction. Past it, it slows instead. */
+    turnLimit: number;
+    /** Below this much clear way the speed is down to nothing (the body's own reach: it stops short). */
+    stopDistance: number;
+}
+
+export const STEER_CLEAR_DEFAULTS: SteerClearTuning = { reach: 1.2, step: 15, turnLimit: 75, stopDistance: 0.25 };
+
+export interface SteerClearResult {
+    x: number;
+    z: number;
+    /** The share of the speed to go at, 0..1: the wanted way's part of the way taken, less when none is clear. */
+    scale: number;
+    /** The side it turned to: +1 left, -1 right, 0 none. */
+    side: -1 | 0 | 1;
+}
+
+/**
+ * The direction to go instead of (`dirX`, `dirZ`). The wanted one when it is clear for `reach`; else the nearest clear
+ * one either side, `step` degrees at a time up to `turnLimit`, trying the `prefer` side first at each angle (the side
+ * it turned to last, so it does not dither in front of a post), at the part of its speed that still goes the wanted
+ * way. When none is clear it takes the one clear furthest and slows by how short that is too.
+ */
+export function steerClear(
+    dirX: number, dirZ: number, probe: ClearanceProbe, t: SteerClearTuning = STEER_CLEAR_DEFAULTS, prefer: -1 | 0 | 1 = 0,
+): SteerClearResult {
+    const ahead = probe(dirX, dirZ);
+    if (!(ahead < t.reach)) return { x: dirX, z: dirZ, scale: 1, side: 0 };
+    let best = { x: dirX, z: dirZ, clear: ahead, side: 0 as -1 | 0 | 1, angle: 0 };
+    const step = Math.max(1, t.step), limit = Math.max(0, t.turnLimit);
+    const first: -1 | 1 = prefer === -1 ? -1 : 1;
+    for (let angle = step; angle <= limit + 1e-6; angle += step) {
+        for (const side of [first, -first as -1 | 1]) {
+            const a = side * angle * Math.PI / 180;
+            // A positive angle turns LEFT: from +Z toward +X, the engine's yaw sense (+X is a character's left).
+            const c = Math.cos(a), s = Math.sin(a);
+            const x = dirX * c + dirZ * s, z = -dirX * s + dirZ * c;
+            const clear = probe(x, z);
+            // Turned away, it keeps only the part of its speed that still goes the wanted way: along a wall met head on
+            // it drifts, past a post it hardly slows.
+            if (!(clear < t.reach)) return { x, z, scale: Math.cos(angle * Math.PI / 180), side };
+            if (clear > best.clear) best = { x, z, clear, side, angle };
+        }
+    }
+    const span = Math.max(1e-6, t.reach - t.stopDistance);
+    const scale = Math.max(0, Math.min(1, (best.clear - t.stopDistance) / span)) * Math.cos(best.angle * Math.PI / 180);
+    return { x: best.x, z: best.z, scale, side: best.side };
+}
+
+/**
+ * How far along (`dirX`, `dirZ`) from (`x`, `z`) a body of `radius` gets before it touches a circle (a person standing
+ * there, `r` round): `Infinity` when it passes clear.
+ */
+export function clearOfCircle(x: number, z: number, dirX: number, dirZ: number, radius: number, cx: number, cz: number, r: number): number {
+    const ox = cx - x, oz = cz - z;
+    const along = ox * dirX + oz * dirZ;
+    const reach = radius + r;
+    const across2 = ox * ox + oz * oz - along * along;
+    if (across2 >= reach * reach) return Infinity;
+    const hit = along - Math.sqrt(reach * reach - across2);
+    // Already touching it: only the way away from it is clear.
+    if (hit < 0) return along > 0 ? 0 : Infinity;
+    return hit;
+}

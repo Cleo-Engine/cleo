@@ -35,6 +35,11 @@ declareProperties(CharacterNode, 'Character', [
         { key: 'airControl', label: 'Air Control', type: Number, min: 0, max: 1, step: 0.01 },
         { key: 'slopeLimit', label: 'Slope Limit', type: Number, min: 0, max: 89, step: 1, readout: whole },
     ] },
+    { title: 'Avoiding', props: [
+        { key: 'avoidObstacles', label: 'Avoid obstacles', type: Boolean },
+        { key: 'avoidReach', label: 'Reach', type: Number, min: 0.1, max: 5, step: 0.05, readout: v => `${v.toFixed(2)} m`, when: n => n.avoidObstacles },
+        { key: 'avoidPeopleBelow', label: 'People below', type: Number, min: 0, max: 10, step: 0.1, readout: v => `${v.toFixed(1)} m/s`, when: n => n.avoidObstacles },
+    ] },
     { title: 'Facing', props: [
         { key: 'facingMode', label: 'Face', type: Choice(FACING_MODES, capitalised(FACING_MODES)) },
         { key: 'turnSpeed', label: 'Turn Speed', type: Number, min: 0, max: 1440, step: 10, readout: whole },

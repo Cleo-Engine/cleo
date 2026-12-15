@@ -130,6 +130,8 @@ script name and default.
   **Acceleration** (`0` snaps to full speed; see
   [on slopes](#acceleration-on-slopes)), **Turn Friction**, **Air Control** and **Slope Limit**, the steepest
   ground the character stands on without sliding down it.
+- **Avoiding** — **Avoid obstacles** steers the walk clear of static walls and posts, and of other characters at a
+  walk; see the table.
 - **Facing** — **Aim** turns the body toward where the controller is looking (a strafe character),
   **Velocity** toward where it travels (a face-your-movement character), and **None** leaves rotation
   alone. **Turn Speed** is how fast the body swings while moving; **Direction Smooth** glides the
@@ -153,6 +155,9 @@ The **Turn in place** group is [below](#turn-in-place), and **Animator outputs**
 | **Backward** | `backSpeed` | `1` | With **Face** set to **Aim**: the speed going backward, as a share of the speed going ahead. Shown only for **Aim**. |
 | **Acceleration** | `acceleration` | `0` | Units/s^2, measured **along the ground**. `0` snaps to full speed, which is what a keyboard character usually wants; above `0` makes the `isAccelerating` / `isDecelerating` animation built-ins meaningful. See [on slopes](#acceleration-on-slopes). |
 | **Turn Friction** | `turnFriction` | `0` | Per second: how fast a moving body's velocity turns toward a new direction, keeping its speed (8 is a common value). `0` leaves turning to Acceleration, which is slower and loses speed through the turn. A reversal is braked through, never turned. Needs an Acceleration. See [Turning](#turning). |
+| **Avoid obstacles** | `avoidObstacles` | `false` | Steers the walk clear of what is in its way: static bodies (walls, posts; not loose props) and, below **People below**, other characters. It keeps the way it is driven while that is clear for **Reach**; else it takes the nearest clear way either side, 15° at a time up to 75°, at the part of its speed still going the wanted way. So it passes a post on its open side, walks along a wall met at a slant, and slows to a stop against one met head on. A [motion-matched](../studio/motion-matching.md) character's predicted path bends the same way, so it steps round before it gets there. |
+| **Reach** | `avoidReach` | `1.2` | Metres of clear way it wants ahead before it stops steering. |
+| **People below** | `avoidPeopleBelow` | `2` | Metres a second: below it, other characters are passed like posts; faster, it goes at them (a game shoves them aside). |
 | **Air Control** | `airControl` | `1` | Steering while airborne, as the share of the gap to the steered velocity closed per **second**: `1` steers freely, `0` keeps the launch velocity, `0.5` halves the gap in a second at any frame rate. |
 | **Slope Limit** | `slopeLimit` | `45` | Degrees: the steepest ground the character stands on without sliding down it. On ground up to this steep, gravity only presses it into the ground, so it stands still, sets off, brakes and climbs as on the flat. Steeper ground it slides down. `0` turns it off. See [on slopes](#acceleration-on-slopes). |
 | **Face** | `facingMode` | `'aim'` | What the body turns toward: **Aim** (`'aim'`, a strafe character), **Velocity** (`'velocity'`, a face-your-movement character) or **None** (`'none'`, rotation left alone). |
