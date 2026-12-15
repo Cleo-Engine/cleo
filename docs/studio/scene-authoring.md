@@ -875,6 +875,10 @@ model now:
 - a warning, only while it is true: a state machine switching back and forth between two states (more than one
   change in the last second, naming the pair), or a state whose blend space is missing.
 
+A character playing a motion-matching state also draws its trails on the ground: where it has been, the path it
+wants with its predicted position a second on, and where the frames playing would take it (see
+[Seeing what it picks](motion-matching.md#seeing-what-it-picks)).
+
 Every parameter and how much each value moved is the State Machine inspector's readout, in the animation tab.
 
 **Wind field** samples the wind itself every frame, on the clock the foliage sways by, so it shows the

@@ -8458,8 +8458,9 @@ export function EngineProvider(props: { children: React.ReactNode }) {
           const playScene = instanceRef.current?.scene;
           // Triggers come from the physics world, not the authored nodes: a game makes most of its own
           // (hitboxes, hurtboxes on spawned enemies) and switches them many times a second.
+          // Motion-matching trails ride the Animation cards' Runtime switch, in Play and Simulate alike (as the cards do).
           if (playScene) reconcileEditorHelpers(playScene, vis,
-            isSimulating ? 'editor' : 'runtime', selectedNodeRef.current, { liveTriggers: true });
+            isSimulating ? 'editor' : 'runtime', selectedNodeRef.current, { liveTriggers: true, motionTrails: !!vis.animation?.runtime });
         } else if (activeScene) {
           // withoutDirty as well as suppressReconcileRef: the latter only stops the reconciler re-triggering
           // ITSELF, while the helpers it splices in emit SCENE_CHANGED like any other node edit.

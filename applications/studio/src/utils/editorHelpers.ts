@@ -59,6 +59,7 @@ import { shapeScaleFactors } from '../features/gizmo/collisionGizmoMath';
 import { selectedCollisionShape, type CollisionChannel } from '../features/gizmo/collisionSelection';
 import { ensureLiveTriggerOverlay, dropLiveTriggerOverlay, LIVE_TRIGGERS, type LiveTriggerSource } from './liveTriggerOverlay';
 import { ensureWindFieldOverlay, dropWindFieldOverlay, windOverlayWanted, WIND_FIELD_OVERLAY } from './windFieldOverlay';
+import { ensureMotionTrails, dropMotionTrails } from './motionTrailsOverlay';
 import { inHullSources, type HullSourceEntry } from './hullSources';
 import { dropPlayerSpawnMarkerNode, ensurePlayerSpawnMarker, playerSpawnMarkerOwner, type MarkerTemplateOf } from './playerSpawnMarker';
 import { iconTextureId, viewportIconKindOf, viewportIconTint, type ViewportIconKind } from './viewportIconKinds';
@@ -1971,6 +1972,11 @@ export function reconcileEditorHelpers(
     editedTemplateRootId?: string | null;
     /** Every selected node, `selectedId` among them: a selected directional light shows its direction arrow. */
     selectedIds?: ReadonlySet<string>;
+    /**
+     * Draw each motion-matched character's trails (motionTrailsOverlay.ts): while the game runs, with the eye menu's
+     * Animation cards switch.
+     */
+    motionTrails?: boolean;
   } = {},
 ) {
   // With no settings supplied (or a category missing): everything on in Studio, off at runtime.
@@ -2133,6 +2139,9 @@ export function reconcileEditorHelpers(
   // selecting one is the request to see the air it makes. Off with no settings supplied: it is opt-in.
   const windWanted = windOverlayWanted(!!visibility?.windField?.[channel], selected ?? null, scene);
   if (windWanted) ensureWindFieldOverlay(scene);
+  // 4g. Motion-matching trails (motionTrailsOverlay.ts): drawn every frame while asked for, gone otherwise.
+  if (options.motionTrails) ensureMotionTrails(scene);
+  else dropMotionTrails(scene);
 
   // 5. Trigger wireframes (green), following each Trigger's world transform. While the game runs, the live
   // overlay draws every trigger in the physics world instead — the authored ones included.

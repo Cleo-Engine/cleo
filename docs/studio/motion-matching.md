@@ -105,3 +105,17 @@ turn-in-place clips to do it.
 
 The database is measured on the character the first time it loads, from the clips it has. A large database takes a
 moment, once per skeleton and clip set, while the scene loads.
+
+## Seeing what it picks
+
+With the eye menu's **Animation cards** switched on for **Runtime**, a motion-matched character draws its trails on
+the ground as the game runs (Play or Simulate), beside its card:
+
+- **grey**: where it has been over the last two seconds, with a short tick across it where it switched to another
+  stretch of the captures;
+- **cyan**: the path its Character wants, a third, two thirds and a whole second on, with a tick for the way it
+  will face at each point and a cross at the last, its predicted position;
+- **orange**: where the frames playing would take it over the same second.
+
+Orange following cyan is a good match. Orange bending away is the database lacking what the character is asked to
+do there: more captures of it, or lower path weights. Characters playing anything else draw no trails.
