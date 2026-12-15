@@ -25,7 +25,7 @@ export const PANEL_TITLES: Record<string, string> = {
 };
 
 /** Every title `panelTitle` can return beyond PANEL_TITLES, for the coverage test. */
-export const MODE_PANEL_TITLES = ['Skeleton', 'Parts', 'Material', 'Landscape Material', 'Tileset', 'Brain', 'Particle System', 'Texture', 'Sound', 'Surface', 'Music', 'Dialogue', 'Sprite Animation'] as const;
+export const MODE_PANEL_TITLES = ['Skeleton', 'Parts', 'Material', 'Landscape Material', 'Tileset', 'Brain', 'Particle System', 'Texture', 'Sound', 'Surface', 'Music', 'Dialogue', 'Sprite Animation', 'Motion Database'] as const;
 
 export function panelTitle(id: string, mode: EditorMode): string {
   if (id === 'scene' && (mode === 'stateMachine' || mode === 'rig' || mode === 'animation')) return 'Skeleton';

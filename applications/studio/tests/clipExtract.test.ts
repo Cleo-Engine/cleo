@@ -51,6 +51,8 @@ describe('Extract clip', () => {
     const out = cut.samplers[hips.samplerIndex].output
     expect(out[out.length - 1]).toBeCloseTo(out[2], 4)
     expect(cut.rootMotion).toBeUndefined()
+    // Single precision, so the project folder stores its keys in 4 bytes each.
+    for (const s of cut.samplers) for (const v of [...s.input, ...s.output]) expect(Math.fround(v)).toBe(v)
   })
 
   it('snaps the end of a range to a whole stride after its start', () => {

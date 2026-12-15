@@ -11,7 +11,7 @@ import { buildSurfaceAsset, type SurfaceAsset } from '../../utils/surfaces'
 import { buildFaceAsset, readFaceAsset, type FaceAsset } from '../../utils/faces'
 import { buildTilesetAsset, normalizeTilesetAsset, resliceTileset, toRuntimeTileset, type TilesetAsset } from '../../utils/tilesets'
 import { buildTerrainMaterialAsset, parseTerrainMaterialAsset, type TerrainMaterialAsset } from '../../utils/terrainMaterials'
-import { buildControllerAsset, controllerMachineOf, type AnimControllerAsset } from '../../utils/animationControllers'
+import { buildControllerAsset, controllerMachineOf, instantiateController, type AnimControllerAsset } from '../../utils/animationControllers'
 import { buildAnimationFieldAsset, type AnimationFieldAsset } from '../../utils/animationFields'
 import { buildMotionDatabaseAsset, type MotionDatabaseAsset } from '../../utils/motionDatabases'
 import { DEFAULT_TEXTURE_SETTINGS, fromTextureConfig, toTextureConfig, type TextureAsset, type TextureSettings } from '../../utils/textureAssets'
@@ -691,6 +691,26 @@ export const LINKS: Record<string, AssetLink> = {
     fits: n => 'surface' in (n as any) && (n instanceof cleo.ColliderNode || n instanceof cleo.Body2DNode),
     list: e => e.surfaces,
     apply: (_e, node, asset) => { (node as any).surface = asset?.id ?? null; return `surface=${asset?.name ?? 'default'}` },
+  },
+  // A character's animator, as the inspector's Animator picker sets it: the node runs the shared one's copy (with every
+  // blend space, mask, pose and motion database it names) and follows its edits. Unlinking keeps what it runs, as its
+  // own machine.
+  animController: {
+    takes: 'a character (a model with a skeleton)',
+    fits: n => n instanceof cleo.ModelNode && !!n.animator,
+    list: e => e.animControllers,
+    apply: (e, node, asset) => {
+      const animator = (node as cleo.ModelNode).animator!
+      const sm = animator.getStateMachine()
+      const full = asset ? e.animControllers.find(c => c.id === asset.id) : undefined
+      if (!full) {
+        if (sm?.controllerId) { const { controllerId: _c, clipOverrides: _o, ...own } = sm; animator.setStateMachine(own) }
+        return 'animator=own'
+      }
+      const libs = { animationFields: e.animationFields, boneMasks: e.boneMasks, poses: e.poseAssets, motionDatabases: e.motionDatabases }
+      animator.setStateMachine(instantiateController(full, libs, sm?.controllerId === full.id ? sm.clipOverrides : undefined))
+      return `animator=${full.name}`
+    },
   },
   // Named by id like a surface: unlinking a Face node sets it back to Automatic (the face its models link).
   face: {

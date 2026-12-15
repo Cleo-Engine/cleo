@@ -19,11 +19,16 @@ function playedClip(asset: AnimationAsset, clip: StoredClip): { clip: Animation;
   return { clip: played, skin }
 }
 
-/** Plain arrays and no engine-only fields: what an `.anim` stores. */
-export function toStoredClip(clip: Animation): StoredClip {
+/**
+ * Plain arrays and no engine-only fields: what an `.anim` stores. `single` rounds the keys to single precision, all
+ * a pose is played at: the project folder then writes each run of keys in 4 bytes a number rather than 8 (it keeps
+ * the narrowest width that holds the values exactly), which halves a long cut on disk.
+ */
+export function toStoredClip(clip: Animation, single = false): StoredClip {
+  const nums = (v: ArrayLike<number>) => (single ? Array.from(v, Math.fround) : Array.from(v))
   return {
     name: clip.name,
-    samplers: clip.samplers.map(s => ({ input: Array.from(s.input), output: Array.from(s.output), interpolation: s.interpolation })),
+    samplers: clip.samplers.map(s => ({ input: nums(s.input), output: nums(s.output), interpolation: s.interpolation })),
     channels: clip.channels.map(c => ({ samplerIndex: c.samplerIndex, targetNodeIndex: c.targetNodeIndex, targetPath: c.targetPath })),
     ...(clip.rootMotion ? { rootMotion: true } : {}),
     ...(clip.events?.length ? { events: clip.events.map(e => ({ time: e.time, name: e.name })) } : {}),
@@ -39,7 +44,7 @@ export function toStoredClip(clip: Animation): StoredClip {
 export function cutStoredClip(asset: AnimationAsset, clip: StoredClip, opts: ExtractClipOptions): StoredClip | null {
   const played = playedClip(asset, clip)
   if (!played) return null
-  return toStoredClip(extractClip(played.clip, played.skin, opts))
+  return toStoredClip(extractClip(played.clip, played.skin, opts), true)
 }
 
 /** Where `[start, end]` of the clip closes into a seamless loop, near `end`; null when it cannot be measured. */

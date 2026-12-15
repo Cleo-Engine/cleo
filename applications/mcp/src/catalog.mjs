@@ -61,7 +61,7 @@ export const WRITABLE_KINDS = [
 
 /** What a node links by kind: scene_edit `assets` and asset_write `assignTo` (Studio: assetCodecs.ts LINKS). */
 export const LINK_KINDS = [
-    'tileset', 'sequence', 'particleSystem', 'spriteEffect', 'spriteAnim', 'music', 'dialogue', 'aiBrain', 'surface', 'model', 'playerTemplate', 'face',
+    'tileset', 'sequence', 'particleSystem', 'spriteEffect', 'spriteAnim', 'music', 'dialogue', 'aiBrain', 'surface', 'model', 'playerTemplate', 'face', 'animController',
 ];
 
 /**
