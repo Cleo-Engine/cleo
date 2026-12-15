@@ -7,8 +7,11 @@ to take the mouse.
 
 It builds on [Gameplay Core](gameplay-core.md), which comes with it. Its files are in `/Prefabs/Third Person`.
 
-The mannequin and its animations are under CC0: free for any use, no credit required. A published game credits
-their author anyway (see [Credits](../studio/publishing.md#credits)).
+The mannequin and most of its clips are under CC0: free for any use, no credit required. Its idle, walking and
+jogging clips are motion capture under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/): free for any use,
+commercial too, as long as the people who recorded it are credited. A published game does that for you: it lists
+both in its credits (see [Credits](../studio/publishing.md#credits)), and the prefab's details name them before you
+install it.
 
 ## Controls
 
@@ -28,7 +31,7 @@ already has keeps your bindings.
 
 ```
 TP Player              Collider: a capsule 1.8 m tall, in the player group
-└── Character          Character: jogs at 4.5 m/s, sprints at 7, faces the way it moves
+└── Character          Character: jogs at 2.2 m/s, sprints at 7, faces the way it moves
     ├── Mannequin      the model, running the Mannequin Animator
     ├── Camera Rig     Camera Rig, Third-Person style: orbits, pulls in at walls
     │   └── Camera
@@ -52,14 +55,16 @@ through parameters bound to it, so no script feeds it:
 | `grounded`, `airTime` | the body's `isGrounded` and `airTime` |
 | `crouched`, `jumping` | the Character's `crouched` and `isJumping` |
 
-Its states are **Idle**, **Walk**, **Jog** and **Sprint** (by speed: walk below 2.5 m/s, sprint above 5.8),
+Its states are **Idle**, **Walk**, **Jog** and **Sprint** (by speed: walk below 1.3 m/s, sprint above 4),
 **Crouch Idle** and **Crouch Walk**, and **Jump**, **Fall** and **Land**. Each moving state plays its clip at the
 Character's speed over the speed the clip was animated at, so the feet keep to the ground whatever **Walk Speed** and
 **Run Speed** you give the Character. Open it with a double-click to see or change the graph (see
 [The Animator](../studio/animation.md#the-animator)).
 
-The mannequin also carries the library's pistol, hit and death clips, which
-[Third Person Shooter](third-person-shooter.md) uses.
+Idle, Walk and Jog play motion capture, in `/Prefabs/Third Person/Motion Capture` with **Capture Skeleton**, the
+skeleton it was recorded on, which they are retargeted from. Beside them are the same walk and jog backward and to
+either side, which [Third Person Shooter](third-person-shooter.md) blends while aiming. The mannequin also carries
+the pistol, hit and death clips that Third Person Shooter uses.
 
 ## Interacting
 

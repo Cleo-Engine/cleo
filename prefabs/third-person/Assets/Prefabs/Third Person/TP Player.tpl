@@ -2,7 +2,7 @@
   "id": "0f83cfb69e125c43f5619694e88b69ea",
   "name": "TP Player",
   "nodeJson": {
-    "id": "73e34f8f52d009c0011d216bf36d7233",
+    "id": "6d69b5df3dfe2d257b910e7d75d389bf",
     "name": "TP Player",
     "type": "collider",
     "position": [0, 0.05000000074505806, 0],
@@ -10,7 +10,7 @@
     "scale": [1, 1, 1],
     "children": [
       {
-        "id": "7e038fc108a7f1845546d42b6b993c7e",
+        "id": "4c39c1412acf4f50801b4b239b79ff32",
         "name": "Character",
         "type": "character",
         "position": [0, 0, 0],
@@ -18,7 +18,7 @@
         "scale": [1, 1, 1],
         "children": [
           {
-            "id": "e86a5e4e77be63ff7f3e7f08e73137e1",
+            "id": "96a7dbce0a3c4c139c41cd8067deef5d",
             "name": "Mannequin",
             "type": "model",
             "position": [0, 0, 0],
@@ -1830,29 +1830,29 @@
               "states": [
                 {
                   "name": "Idle",
-                  "clipName": "Idle_Loop",
+                  "clipName": "Idle",
                   "loop": true,
                   "speed": 1
                 },
                 {
                   "name": "Walk",
-                  "clipName": "Walk_Loop",
+                  "clipName": "Walk",
                   "loop": true,
-                  "speed": 1.0204081632653061,
+                  "speed": 1.2642,
                   "speedScaleParam": "speed"
                 },
                 {
                   "name": "Jog",
-                  "clipName": "Jog_Fwd_Loop",
+                  "clipName": "Jog",
                   "loop": true,
-                  "speed": 0.17857142857142858,
+                  "speed": 0.579,
                   "speedScaleParam": "speed"
                 },
                 {
                   "name": "Sprint",
                   "clipName": "Sprint_Loop",
                   "loop": true,
-                  "speed": 0.11764705882352941,
+                  "speed": 0.1176,
                   "speedScaleParam": "speed"
                 },
                 {
@@ -1865,7 +1865,7 @@
                   "name": "Crouch Walk",
                   "clipName": "Crouch_Fwd_Loop",
                   "loop": true,
-                  "speed": 1.3333333333333333,
+                  "speed": 1.3333,
                   "speedScaleParam": "speed"
                 },
                 {
@@ -2131,7 +2131,7 @@
                     {
                       "param": "speed",
                       "op": "gt",
-                      "value": 2.5
+                      "value": 1.3
                     }
                   ],
                   "blendTime": 0.25,
@@ -2267,7 +2267,7 @@
                     {
                       "param": "speed",
                       "op": "gt",
-                      "value": 2.5
+                      "value": 1.3
                     }
                   ],
                   "blendTime": 0.2
@@ -2291,8 +2291,8 @@
                     {
                       "param": "speed",
                       "op": "gt",
-                      "value": 2.5,
-                      "hysteresis": 0.4
+                      "value": 1.3,
+                      "hysteresis": 0.2
                     }
                   ],
                   "blendTime": 0.25
@@ -2304,8 +2304,8 @@
                     {
                       "param": "speed",
                       "op": "lt",
-                      "value": 2.5,
-                      "hysteresis": 0.4
+                      "value": 1.3,
+                      "hysteresis": 0.2
                     }
                   ],
                   "blendTime": 0.25
@@ -2317,7 +2317,7 @@
                     {
                       "param": "speed",
                       "op": "gt",
-                      "value": 5.8,
+                      "value": 4,
                       "hysteresis": 0.4
                     }
                   ],
@@ -2342,7 +2342,7 @@
                     {
                       "param": "speed",
                       "op": "lt",
-                      "value": 5.8,
+                      "value": 4,
                       "hysteresis": 0.4
                     }
                   ],
@@ -2380,7 +2380,7 @@
             }
           },
           {
-            "id": "737c8bb33116e340b8cb624511a2670a",
+            "id": "3e491c3349c103e4a838a05dbe99e5d6",
             "name": "Camera Rig",
             "type": "cameraRig",
             "position": [0, 1.600000023841858, 0],
@@ -2388,7 +2388,7 @@
             "scale": [1, 1, 1],
             "children": [
               {
-                "id": "99020373097933b68c9562adf94b7c10",
+                "id": "ee01b0f38b540f3a9c72b2151702f14c",
                 "name": "camera",
                 "type": "camera",
                 "position": [0, 0, -4],
@@ -2413,7 +2413,7 @@
             ],
             "variables": {},
             "spawnOnStart": true,
-            "followId": "7e038fc108a7f1845546d42b6b993c7e",
+            "followId": "4c39c1412acf4f50801b4b239b79ff32",
             "lookAtId": null,
             "cameraNodeId": null,
             "followOffset": [0, 1.600000023841858, 0],
@@ -2453,7 +2453,7 @@
             "shakeDecay": 1.4
           },
           {
-            "id": "44d367413527ab3a2380186fe141edf0",
+            "id": "0f9ff7c18ca049ae16ab2397c96e42cc",
             "name": "Interactor",
             "type": "node",
             "position": [0, 0, 0],
@@ -2482,7 +2482,7 @@
             }
           },
           {
-            "id": "4f8897d7e7275e6a492fe1cd08521ed8",
+            "id": "d9506157a3b03fee4e61f605992b7bb4",
             "name": "HUD",
             "type": "uiRoot",
             "position": [0, 0, 0],
@@ -2490,7 +2490,7 @@
             "scale": [1, 1, 1],
             "children": [
               {
-                "id": "44ef12dc699efbff87ac447ab7b381fd",
+                "id": "badcb1028d2dfea9f455baa4d8c1a673",
                 "name": "Prompt",
                 "type": "uiText",
                 "position": [0, 0, 0],
@@ -2529,7 +2529,7 @@
                 }
               },
               {
-                "id": "f1992a356959b9480925daeb145fff26",
+                "id": "e0298fb38bd8a092e6ab4ddd7f965d1c",
                 "name": "Message",
                 "type": "uiText",
                 "position": [0, 0, 0],
@@ -2610,7 +2610,7 @@
             }
           },
           {
-            "id": "868d05f239148cf5126be01c6ff793ef",
+            "id": "515996729689f1d986bcf1c4de1b1abb",
             "name": "Controller",
             "type": "controller",
             "position": [0, 0, 0],
@@ -2619,8 +2619,8 @@
             "children": [],
             "variables": {},
             "spawnOnStart": true,
-            "controlledId": "7e038fc108a7f1845546d42b6b993c7e",
-            "aimSourceId": "737c8bb33116e340b8cb624511a2670a",
+            "controlledId": "4c39c1412acf4f50801b4b239b79ff32",
+            "aimSourceId": "3e491c3349c103e4a838a05dbe99e5d6",
             "navMeshId": null,
             "controlSource": "player",
             "moveAction": "Move",
@@ -2670,7 +2670,7 @@
         ],
         "variables": {},
         "spawnOnStart": true,
-        "walkSpeed": 4.5,
+        "walkSpeed": 2.2,
         "runSpeed": 7,
         "jumpSpeed": 4.5,
         "turnSpeed": 720,
@@ -2690,7 +2690,7 @@
         "facingMode": "velocity",
         "driveWithoutController": false,
         "crouchCapsuleHeight": 1.2,
-        "crouchSpeed": 0.27
+        "crouchSpeed": 0.55
       }
     ],
     "variables": {},
@@ -2728,6 +2728,6 @@
   },
   "textureIds": [],
   "scripts": {
-    "44d367413527ab3a2380186fe141edf0": "import { CameraRigNode, Input, MathUtils, Node, type ActionName, type UITextNode } from 'cleo'\nimport { attribute, onEvent } from 'cleo/decorators'\nimport type InteractableNode from '@/Prefabs/Gameplay Core/Interaction/Scripts/Interactable'\n\n/**\n * The player's side of interacting: finds the interactable the player looks at (`aim`: the middle of the view, for\n * first person) or the nearest one in front of the character (`nearest`, for third person), names it on the HUD,\n * and uses it when the player presses Interact. A child of the player's Character.\n */\nexport default class InteractorNode extends Node {\n  /** aim: what the middle of the view is on. nearest: the closest interactable in front of the character. */\n  @attribute mode: 'aim' | 'nearest' = 'aim'\n  /** The farthest it looks, in metres. An interactable's own Range may be shorter. */\n  @attribute range = 3\n  /** The input action that uses what it finds. */\n  @attribute action: ActionName = 'Interact'\n  /** What the prompt says before what the action does: the key. */\n  @attribute key = 'E'\n  /** The HUD line naming what Interact would do. */\n  @attribute prompt: UITextNode = null\n  /** The HUD line an interactable's message shows on (a note's text). */\n  @attribute message: UITextNode = null\n\n  private target: InteractableNode | null = null\n  private clearMessage: (() => void) | null = null\n  private readonly dir = [0, 0, 1]\n\n  onUpdate() {\n    const target = this.mode === 'aim' ? this.aimed() : this.nearest()\n    this.target = target\n    const text = target ? `${this.key}  ${target.prompt}` : ''\n    if (this.prompt && this.prompt.text !== text) this.prompt.text = text\n    if (target && Input.started(this.action)) target.interact(this.user())\n  }\n\n  /** An interactable's message, on the HUD for `seconds`. */\n  @onEvent('interact:Message')\n  show(text: string, seconds = 4) {\n    if (!this.message) return\n    this.message.text = text\n    this.clearMessage?.()\n    this.clearMessage = this.after(seconds, () => { if (this.message) this.message.text = '' })\n  }\n\n  /** Who uses what it finds: the Character it belongs to. */\n  private user(): Node { return this.parent ?? this }\n\n  /** An interactable a node is, or belongs to. Scripts are told apart by what they have, not by their class. */\n  private interactableOf(node: Node | null): InteractableNode | null {\n    for (let n: Node | null = node; n; n = n.parent) {\n      const i = n as unknown as InteractableNode\n      if (typeof i.interact === 'function' && typeof i.canInteract === 'function' && typeof i.prompt === 'string') return i\n    }\n    return null\n  }\n\n  /** What the middle of the view is on, within range. */\n  private aimed(): InteractableNode | null {\n    const scene = this.scene\n    const rig = this.rig()\n    if (!scene || !rig) return null\n    const eyeNode = rig.children[0] ?? rig\n    const eye = eyeNode.worldPosition\n    MathUtils.directionFromAim(this.dir, rig.yaw, rig.pitch)\n    const to = [eye[0] + this.dir[0] * this.range, eye[1] + this.dir[1] * this.range, eye[2] + this.dir[2] * this.range]\n    const player = this.user()\n    const hit = scene.physics.raycast([eye[0], eye[1], eye[2]], to, {\n      reject: owner => !!owner && this.ofPlayer(owner, player),\n    })\n    if (!hit) return null\n    const found = this.interactableOf(hit.node)\n    return found && found.canInteract(player) && hit.distance <= found.range ? found : null\n  }\n\n  /** Whether `node` is the player or part of it (its Collider above the Character, anything under it). */\n  private ofPlayer(node: Node, player: Node): boolean {\n    if (node === player.parent) return true\n    for (let n: Node | null = node; n; n = n.parent) if (n === player) return true\n    return false\n  }\n\n  /** The closest interactable in front of the character, within range. */\n  private nearest(): InteractableNode | null {\n    const scene = this.scene\n    if (!scene) return null\n    const player = this.user()\n    const at = player.worldPosition\n    const forward = player.worldForward\n    let best: InteractableNode | null = null\n    let bestDistance = Infinity\n    for (const node of scene.nodesInGroup('interactable')) {\n      const i = this.interactableOf(node)\n      if (!i || !i.canInteract(player)) continue\n      const p = node.worldPosition\n      const dx = p[0] - at[0], dz = p[2] - at[2]\n      const distance = Math.hypot(dx, p[1] - at[1], dz)\n      if (distance > Math.min(this.range, i.range) || distance >= bestDistance) continue\n      const planar = Math.hypot(dx, dz)\n      if (planar > 0.3 && (dx * forward[0] + dz * forward[2]) / planar < 0.25) continue\n      best = i\n      bestDistance = distance\n    }\n    return best\n  }\n\n  /** The camera rig the player looks through: the first one under its Character. */\n  private rig(): CameraRigNode | null {\n    const walk = (n: Node): CameraRigNode | null => {\n      if (n instanceof CameraRigNode) return n\n      for (const c of n.children) { const r = walk(c); if (r) return r }\n      return null\n    }\n    return walk(this.user())\n  }\n}\n"
+    "0f9ff7c18ca049ae16ab2397c96e42cc": "import { CameraRigNode, Input, MathUtils, Node, type ActionName, type UITextNode } from 'cleo'\nimport { attribute, onEvent } from 'cleo/decorators'\nimport type InteractableNode from '@/Prefabs/Gameplay Core/Interaction/Scripts/Interactable'\n\n/**\n * The player's side of interacting: finds the interactable the player looks at (`aim`: the middle of the view, for\n * first person) or the nearest one in front of the character (`nearest`, for third person), names it on the HUD,\n * and uses it when the player presses Interact. A child of the player's Character.\n */\nexport default class InteractorNode extends Node {\n  /** aim: what the middle of the view is on. nearest: the closest interactable in front of the character. */\n  @attribute mode: 'aim' | 'nearest' = 'aim'\n  /** The farthest it looks, in metres. An interactable's own Range may be shorter. */\n  @attribute range = 3\n  /** The input action that uses what it finds. */\n  @attribute action: ActionName = 'Interact'\n  /** What the prompt says before what the action does: the key. */\n  @attribute key = 'E'\n  /** The HUD line naming what Interact would do. */\n  @attribute prompt: UITextNode = null\n  /** The HUD line an interactable's message shows on (a note's text). */\n  @attribute message: UITextNode = null\n\n  private target: InteractableNode | null = null\n  private clearMessage: (() => void) | null = null\n  private readonly dir = [0, 0, 1]\n\n  onUpdate() {\n    const target = this.mode === 'aim' ? this.aimed() : this.nearest()\n    this.target = target\n    const text = target ? `${this.key}  ${target.prompt}` : ''\n    if (this.prompt && this.prompt.text !== text) this.prompt.text = text\n    if (target && Input.started(this.action)) target.interact(this.user())\n  }\n\n  /** An interactable's message, on the HUD for `seconds`. */\n  @onEvent('interact:Message')\n  show(text: string, seconds = 4) {\n    if (!this.message) return\n    this.message.text = text\n    this.clearMessage?.()\n    this.clearMessage = this.after(seconds, () => { if (this.message) this.message.text = '' })\n  }\n\n  /** Who uses what it finds: the Character it belongs to. */\n  private user(): Node { return this.parent ?? this }\n\n  /** An interactable a node is, or belongs to. Scripts are told apart by what they have, not by their class. */\n  private interactableOf(node: Node | null): InteractableNode | null {\n    for (let n: Node | null = node; n; n = n.parent) {\n      const i = n as unknown as InteractableNode\n      if (typeof i.interact === 'function' && typeof i.canInteract === 'function' && typeof i.prompt === 'string') return i\n    }\n    return null\n  }\n\n  /** What the middle of the view is on, within range. */\n  private aimed(): InteractableNode | null {\n    const scene = this.scene\n    const rig = this.rig()\n    if (!scene || !rig) return null\n    const eyeNode = rig.children[0] ?? rig\n    const eye = eyeNode.worldPosition\n    MathUtils.directionFromAim(this.dir, rig.yaw, rig.pitch)\n    const to = [eye[0] + this.dir[0] * this.range, eye[1] + this.dir[1] * this.range, eye[2] + this.dir[2] * this.range]\n    const player = this.user()\n    const hit = scene.physics.raycast([eye[0], eye[1], eye[2]], to, {\n      reject: owner => !!owner && this.ofPlayer(owner, player),\n    })\n    if (!hit) return null\n    const found = this.interactableOf(hit.node)\n    return found && found.canInteract(player) && hit.distance <= found.range ? found : null\n  }\n\n  /** Whether `node` is the player or part of it (its Collider above the Character, anything under it). */\n  private ofPlayer(node: Node, player: Node): boolean {\n    if (node === player.parent) return true\n    for (let n: Node | null = node; n; n = n.parent) if (n === player) return true\n    return false\n  }\n\n  /** The closest interactable in front of the character, within range. */\n  private nearest(): InteractableNode | null {\n    const scene = this.scene\n    if (!scene) return null\n    const player = this.user()\n    const at = player.worldPosition\n    const forward = player.worldForward\n    let best: InteractableNode | null = null\n    let bestDistance = Infinity\n    for (const node of scene.nodesInGroup('interactable')) {\n      const i = this.interactableOf(node)\n      if (!i || !i.canInteract(player)) continue\n      const p = node.worldPosition\n      const dx = p[0] - at[0], dz = p[2] - at[2]\n      const distance = Math.hypot(dx, p[1] - at[1], dz)\n      if (distance > Math.min(this.range, i.range) || distance >= bestDistance) continue\n      const planar = Math.hypot(dx, dz)\n      if (planar > 0.3 && (dx * forward[0] + dz * forward[2]) / planar < 0.25) continue\n      best = i\n      bestDistance = distance\n    }\n    return best\n  }\n\n  /** The camera rig the player looks through: the first one under its Character. */\n  private rig(): CameraRigNode | null {\n    const walk = (n: Node): CameraRigNode | null => {\n      if (n instanceof CameraRigNode) return n\n      for (const c of n.children) { const r = walk(c); if (r) return r }\n      return null\n    }\n    return walk(this.user())\n  }\n}\n"
   }
 }

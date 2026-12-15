@@ -62,27 +62,49 @@
         "name": "aiming",
         "type": "bool",
         "default": false
+      },
+      {
+        "name": "forward",
+        "type": "variable",
+        "default": 0,
+        "variable": {
+          "nodeRef": "bodied",
+          "varName": "forwardSpeed",
+          "varType": "number",
+          "source": "builtin"
+        }
+      },
+      {
+        "name": "left",
+        "type": "variable",
+        "default": 0,
+        "variable": {
+          "nodeRef": "bodied",
+          "varName": "lateralSpeed",
+          "varType": "number",
+          "source": "builtin"
+        }
       }
     ],
     "states": [
       {
         "name": "Idle",
-        "clipName": "Idle_Loop",
+        "clipName": "Idle",
         "loop": true,
         "speed": 1
       },
       {
         "name": "Walk",
-        "clipName": "Walk_Loop",
+        "clipName": "Walk",
         "loop": true,
-        "speed": 1.0204,
+        "speed": 1.2642,
         "speedScaleParam": "speed"
       },
       {
         "name": "Jog",
-        "clipName": "Jog_Fwd_Loop",
+        "clipName": "Jog",
         "loop": true,
-        "speed": 0.1786,
+        "speed": 0.579,
         "speedScaleParam": "speed"
       },
       {
@@ -123,9 +145,64 @@
         "clipName": "Jump_Land",
         "loop": false,
         "speed": 1.2
+      },
+      {
+        "name": "Aim Move",
+        "clipName": "",
+        "fieldId": "63451aeec19ebffcde6a6a08d790e46e",
+        "fieldInputs": {
+          "x": "left",
+          "y": "forward"
+        },
+        "loop": true,
+        "speed": 1
       }
     ],
     "transitions": [
+      {
+        "from": "Idle",
+        "to": "Aim Move",
+        "conditions": [
+          {
+            "param": "aiming",
+            "op": "true"
+          }
+        ],
+        "blendTime": 0.2
+      },
+      {
+        "from": "Walk",
+        "to": "Aim Move",
+        "conditions": [
+          {
+            "param": "aiming",
+            "op": "true"
+          }
+        ],
+        "blendTime": 0.2
+      },
+      {
+        "from": "Jog",
+        "to": "Aim Move",
+        "conditions": [
+          {
+            "param": "aiming",
+            "op": "true"
+          }
+        ],
+        "blendTime": 0.2
+      },
+      {
+        "from": "Sprint",
+        "to": "Aim Move",
+        "conditions": [
+          {
+            "param": "aiming",
+            "op": "true"
+          }
+        ],
+        "blendTime": 0.2
+      },
       {
         "from": "Idle",
         "to": "Jump",
@@ -363,12 +440,23 @@
       },
       {
         "from": "Land",
+        "to": "Aim Move",
+        "conditions": [
+          {
+            "param": "aiming",
+            "op": "true"
+          }
+        ],
+        "blendTime": 0.2
+      },
+      {
+        "from": "Land",
         "to": "Jog",
         "conditions": [
           {
             "param": "speed",
             "op": "gt",
-            "value": 2.5
+            "value": 1.3
           }
         ],
         "blendTime": 0.25,
@@ -504,7 +592,7 @@
           {
             "param": "speed",
             "op": "gt",
-            "value": 2.5
+            "value": 1.3
           }
         ],
         "blendTime": 0.2
@@ -528,8 +616,8 @@
           {
             "param": "speed",
             "op": "gt",
-            "value": 2.5,
-            "hysteresis": 0.4
+            "value": 1.3,
+            "hysteresis": 0.2
           }
         ],
         "blendTime": 0.25
@@ -541,8 +629,8 @@
           {
             "param": "speed",
             "op": "lt",
-            "value": 2.5,
-            "hysteresis": 0.4
+            "value": 1.3,
+            "hysteresis": 0.2
           }
         ],
         "blendTime": 0.25
@@ -554,7 +642,7 @@
           {
             "param": "speed",
             "op": "gt",
-            "value": 5.8,
+            "value": 4,
             "hysteresis": 0.4
           }
         ],
@@ -579,7 +667,7 @@
           {
             "param": "speed",
             "op": "lt",
-            "value": 5.8,
+            "value": 4,
             "hysteresis": 0.4
           }
         ],
@@ -596,6 +684,55 @@
           }
         ],
         "blendTime": 0.3
+      },
+      {
+        "from": "Aim Move",
+        "to": "Jump",
+        "conditions": [
+          {
+            "param": "jumping",
+            "op": "true"
+          }
+        ],
+        "blendTime": 0.1
+      },
+      {
+        "from": "Aim Move",
+        "to": "Fall",
+        "conditions": [
+          {
+            "param": "grounded",
+            "op": "false"
+          },
+          {
+            "param": "airTime",
+            "op": "gt",
+            "value": 0.25
+          }
+        ],
+        "blendTime": 0.25
+      },
+      {
+        "from": "Aim Move",
+        "to": "Crouch Idle",
+        "conditions": [
+          {
+            "param": "crouched",
+            "op": "true"
+          }
+        ],
+        "blendTime": 0.2
+      },
+      {
+        "from": "Aim Move",
+        "to": "Idle",
+        "conditions": [
+          {
+            "param": "aiming",
+            "op": "false"
+          }
+        ],
+        "blendTime": 0.25
       }
     ],
     "events": [],
