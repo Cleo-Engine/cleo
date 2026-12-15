@@ -19,6 +19,7 @@ import ClipTimeline from '../clip/ClipTimeline';
 import ParticleStackPanel from '../particles/ParticleStackPanel';
 import SpriteEffectPanel from '../spriteEffects/SpriteEffectPanel';
 import MotionDatabasePanel from '../motionDatabase/MotionDatabasePanel';
+import MotionDatabaseTimeline from '../motionDatabase/MotionDatabaseTimeline';
 import ParticleTransportPanel from '../particles/ParticleTransportPanel';
 import SequencerPanel from '../sequencer/SequencerPanel';
 import SequenceProperties from '../sequencer/SequenceProperties';
@@ -362,7 +363,11 @@ function ClipInspectorPanel(_: IDockviewPanelProps) {
  * mid-clip.
  */
 function ClipTimelinePanel(_: IDockviewPanelProps) {
-  return <div className="flex flex-col h-full w-full overflow-hidden bg-surface-raised"><ClipTimeline /></div>;
+  const { editorMode } = useCleoEngine();
+  // A motion database tab shows its own timeline here: the entry it plays, and the stretches the search uses.
+  return <div className="flex flex-col h-full w-full overflow-hidden bg-surface-raised">
+    {editorMode === 'motionDatabase' ? <DocScope page='studio/motion-matching'><MotionDatabaseTimeline /></DocScope> : <ClipTimeline />}
+  </div>;
 }
 
 /**

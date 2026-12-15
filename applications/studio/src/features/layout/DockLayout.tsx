@@ -107,10 +107,12 @@ const OLD_DOCK_LAYOUT_KEYS = [
 // with the panel.
 // 40: the Shader Graph moved beside the preview (preview, graph and Material 1 : 3 : 1, the bottom strip under the
 // first two). A store at 32 to 39 is still read; only its Material tree is dropped again.
+// 41: the motion database tab shows the Timeline (clipTimeline: the entry it plays and its stretches) in the bottom
+// strip. A store at 32 to 40 is still read; only its Motion Database tree is dropped, rebuilding that mode with it.
 // Addon dock tabs (layout/addonPanels.ts) do NOT move it: they are added and closed at runtime, the way the
 // Debugger is (syncAddonPanels), and every one of them is the one `addonPanel` component, so a stored tree
 // holding one still resolves whether or not its addon is on.
-const LAYOUT_VERSION = 40;
+const LAYOUT_VERSION = 41;
 
 /**
  * One saved arrangement per editor mode. There is deliberately no key for play: play is a restriction
@@ -548,8 +550,10 @@ function loadLayouts(): LayoutStore['layouts'] {
     // differs in the Tilemap and Landscape trees and where Saves is; one at 33 in the last two; each of them, and one
     // at 34, in the Script tree's width; all of them, and one at 35, in the Music tree's Transitions tab; all of them,
     // and one at 36, in the Model tree's Parts panel; all of them, and one at 37, in the animation trees; all of them,
-    // and one at 38 or 39, in the Material tree's Shader Graph.
+    // and one at 38 or 39, in the Material tree's Shader Graph; all of them, and one at 40, in the Motion Database
+    // tree's Timeline.
     const version = saved.version as number;
+    if (version >= 32 && version < 41) delete saved.layouts.motionDatabase;
     if (version >= 32 && version < 37) delete saved.layouts.model;
     if (version >= 32 && version < 38) {
       delete saved.layouts.stateMachine;
@@ -570,7 +574,7 @@ function loadLayouts(): LayoutStore['layouts'] {
       return rest;
     }
     if (version === 36 || version === 37) return saved.layouts;
-    if (version === 38 || version === 39) return saved.layouts;
+    if (version === 38 || version === 39 || version === 40) return saved.layouts;
     if (version !== LAYOUT_VERSION) return {};
     return saved.layouts;
   } catch {
@@ -702,6 +706,8 @@ export function hiddenPanelIds(
   if (mode !== 'tilemap') for (const id of TILEMAP_PANELS) hidden.add(id);
   if (mode !== 'landscape') for (const id of LANDSCAPE_PANELS) hidden.add(id);
   if (mode !== 'animation') for (const id of CLIP_PANELS) hidden.add(id);
+  // The motion database tab's Timeline is the Clip Player's panel: the entry it plays, and its stretches.
+  if (mode === 'motionDatabase') hidden.delete('clipTimeline');
   if (mode !== 'particleSystem') for (const id of PARTICLE_PANELS) hidden.add(id);
   if (mode !== 'rig') for (const id of RIG_PANELS) hidden.add(id);
   if (mode !== 'music') for (const id of MUSIC_PANELS) hidden.add(id);
@@ -887,7 +893,7 @@ export default function DockLayout() {
    * as the Animator's graph is, not in the strip.)
    */
   const restoreBottomTab = useCallback((dock: DockviewApi) => {
-    const want = editorMode === 'animation' ? 'clipTimeline'
+    const want = editorMode === 'animation' || editorMode === 'motionDatabase' ? 'clipTimeline'
       : editorMode === 'particleSystem' ? 'particleTransport'
       // The timeline is Sequencer mode's work surface.
       : editorMode === 'sequence' ? 'sequencer'

@@ -1,73 +1,86 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
-  extrapolatePath, motionSettings, motionTableFor, searchMotion,
+  extrapolatePath, humanoidSlotOf, motionSettings, motionTableFor, searchMotion,
   type AnimatedModel, type Animator, type MotionDatabase, type MotionDatabaseEntry, type ModelNode, type PredictedPath,
 } from 'cleo'
-import { Button, Collapsable, DocScope, Field, Hint, NumberInput, Select, TextInput, Toggle } from '@cleo/app-kit/ui'
+import { Button, CloseIcon, Collapsable, ComboPanel, DocScope, Field, Hint, NumberInput, Popover, Select, TextInput, cn, type ComboChoice } from '@cleo/app-kit/ui'
 import { useCleoEngine } from '../EngineContext'
 import { useAssetLibrary } from '../AssetLibraryContext'
 import { firstSkinnedModelNode } from '../../utils/animationFields'
 import { databaseTags } from '../../utils/motionDatabases'
+import { machinesInNodeJson } from '../../utils/projectTriggers'
 import { useMotionDatabaseSession } from './MotionDatabaseContext'
+import TagChips from './TagChips'
+import { tagUse, tagUseText, unusedTagReason, type NamedMachine, type TagUse } from './tagUse'
+import { AddAllIcon, AddIcon, MirrorIcon, SaveDiskIcon, SteerIcon } from './motionDatabaseIcons'
 
-// The motion database tab's Properties: the clips it plays (and which stretches of them, with what tags, mirrored or
-// not), how it matches (the weight of each thing it compares, how often it searches, how fast a switch eases), and a
-// Drive test that steers the tab's character with the keyboard through a motion state playing the working copy.
-// Rows are documented in docs/studio/motion-matching.md.
+// The motion database tab's Properties: the clips it plays (picked here, played in the viewport and their stretches
+// marked on the Timeline below it), with what tags and mirrored or not; how it matches (the weight of each thing it
+// compares, how often it searches, how fast a switch eases); and a Drive test that steers the tab's character with
+// the keyboard through a motion state playing the working copy. Rows are documented in docs/studio/motion-matching.md.
 
 const card = 'w-full p-2 flex flex-col gap-1'
+const icon = 'block h-3.5 w-3.5'
 
-/** `0-12.5, 20-40` as stretches; blank as none. Malformed parts are left out. */
-function parseSpans(text: string): [number, number][] {
-  return text.split(',').map(p => p.trim()).filter(Boolean).flatMap(p => {
-    const m = p.match(/^(-?[\d.]+)\s*-\s*(-?[\d.]+)$/)
-    if (!m) return []
-    const a = Number(m[1]), b = Number(m[2])
-    return Number.isFinite(a) && Number.isFinite(b) && b > a ? [[a, b] as [number, number]] : []
-  })
-}
-const spansText = (spans?: [number, number][]) => (spans ?? []).map(([a, b]) => `${+a.toFixed(3)}-${+b.toFixed(3)}`).join(', ')
+/** A tag list with its key dropped when it is empty. */
+const withTags = (entry: MotionDatabaseEntry, tags: string[]): MotionDatabaseEntry =>
+  tags.length ? { ...entry, tags } : (({ tags: _t, ...r }) => r)(entry)
 
-/** A text field that commits on blur or Enter, so a half-typed value is not parsed on every key. */
-function LazyText({ value, onCommit, placeholder, title }: { value: string; onCommit: (v: string) => void; placeholder?: string; title?: string }) {
-  const [draft, setDraft] = useState(value)
-  useEffect(() => setDraft(value), [value])
-  return (
-    <TextInput value={draft} placeholder={placeholder} title={title} onChange={setDraft}
-      onBlur={() => { if (draft !== value) onCommit(draft) }}
-      onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }} />
-  )
+/** What an entry keeps of its clip, in a word: its ranges and cuts. */
+function stretchText(entry: MotionDatabaseEntry): string {
+  const r = entry.ranges?.length ?? 0, x = entry.exclude?.length ?? 0
+  return [r ? `${r} range${r === 1 ? '' : 's'}` : 'whole clip', x ? `${x} cut` : ''].filter(Boolean).join(' · ')
 }
 
-function EntryRow({ entry, clips, onChange, onRemove }: {
-  entry: MotionDatabaseEntry; clips: string[]; onChange: (e: MotionDatabaseEntry, label: string) => void; onRemove: () => void
+function EntryRow({ entry, index, selected, clips, use, suggestions, onSelect, onChange, onRemove }: {
+  entry: MotionDatabaseEntry; index: number; selected: boolean; clips: string[]; use: TagUse; suggestions: readonly ComboChoice[]
+  onSelect: () => void; onChange: (e: MotionDatabaseEntry, label: string) => void; onRemove: () => void
 }) {
   const missing = !clips.includes(entry.clip)
+  const kind = entry.traverse ? 'traversal' : entry.jump ? 'jump' : ''
   return (
-    <div className='flex flex-col gap-1 rounded border border-control p-1.5'>
+    <div className={cn('flex flex-col gap-1 rounded border p-1.5', selected ? 'border-accent/50 bg-accent/20' : 'border-control')}
+      onClick={e => { if (!(e.target as HTMLElement).closest('button, select, input')) onSelect() }}>
       <div className='flex items-center gap-1'>
-        <Select className='min-w-0 flex-1' value={entry.clip} onChange={e => onChange({ ...entry, clip: e.target.value }, 'Clip')}>
-          {missing && <option value={entry.clip}>{entry.clip} (not on this skeleton)</option>}
-          {clips.map(c => <option key={c} value={c}>{c}</option>)}
-        </Select>
-        <Button size='sm' variant='ghost' title='Take this clip out of the database' onClick={onRemove}>Remove</Button>
+        {selected ? (
+          <Select className='min-w-0 flex-1' value={entry.clip} title='The clip this entry plays'
+            onChange={e => onChange({ ...entry, clip: e.target.value }, 'Clip')}>
+            {missing && <option value={entry.clip}>{entry.clip} (not on this skeleton)</option>}
+            {clips.map(c => <option key={c} value={c}>{c}</option>)}
+          </Select>
+        ) : (
+          <button type='button' className={cn('min-w-0 flex-1 truncate text-left text-ui', missing && 'text-warning')}
+            title={missing ? `"${entry.clip}" is not on this skeleton` : `Play ${entry.clip} and mark its stretches on the Timeline`}
+            onClick={onSelect}>
+            {entry.clip}
+          </button>
+        )}
+        <span className='shrink-0 text-ui-2xs text-dim tabular-nums' title='Entry number, and what it keeps of the clip'>
+          {kind && `${kind} · `}{stretchText(entry)} · #{index + 1}
+        </span>
+        <Button size='icon' variant='ghost' active={!!entry.mirror} aria-pressed={!!entry.mirror}
+          title={entry.mirror ? 'Searched mirrored too: a turn to the left is also one to the right. Click to stop.' : 'Also search it mirrored left to right'}
+          onClick={() => onChange(entry.mirror ? (({ mirror: _m, ...r }) => r)(entry) : { ...entry, mirror: true }, 'Mirror')}>
+          <span className={icon}><MirrorIcon /></span>
+        </Button>
+        <Button size='icon' variant='ghost' title='Take this clip out of the database' onClick={onRemove}>
+          <span className={icon}><CloseIcon /></span>
+        </Button>
       </div>
-      <Field label='Tags'>
-        <LazyText value={(entry.tags ?? []).join(', ')} placeholder='walk, neutral'
-          onCommit={v => { const tags = v.split(',').map(t => t.trim()).filter(Boolean); onChange(tags.length ? { ...entry, tags } : (({ tags: _t, ...r }) => r)(entry), 'Tags') }} />
-      </Field>
-      <Field label='Ranges'>
-        <LazyText value={spansText(entry.ranges)} placeholder='whole clip'
-          onCommit={v => { const ranges = parseSpans(v); onChange(ranges.length ? { ...entry, ranges } : (({ ranges: _r, ...r }) => r)(entry), 'Ranges') }} />
-      </Field>
-      <Field label='Exclude'>
-        <LazyText value={spansText(entry.exclude)} placeholder='nothing'
-          onCommit={v => { const exclude = parseSpans(v); onChange(exclude.length ? { ...entry, exclude } : (({ exclude: _x, ...r }) => r)(entry), 'Exclude') }} />
-      </Field>
-      <Toggle checked={!!entry.mirror} label='Mirror'
-        onChange={on => onChange(on ? { ...entry, mirror: true } : (({ mirror: _m, ...r }) => r)(entry), 'Mirror')} />
+      <TagChips tags={entry.tags ?? []} suggestions={suggestions} what='these frames'
+        warning={t => unusedTagReason(t, use)} describe={t => tagUseText(t, use)}
+        onChange={tags => onChange(withTags(entry, tags), 'Tags')} />
     </div>
   )
+}
+
+/** A clip "Add a clip" offers: one of this skeleton's, or one of another skeleton's animation, linked when picked. */
+type Addable = { clip: string; animationId?: string; rigId?: string }
+
+/** Whether a skeleton is a person's (hips, a head, two feet): what a character's clips can retarget from. */
+function isHumanoidRig(rig: { skin?: { nodeNames?: [number, string][] } } | undefined): boolean {
+  const slots = new Set((rig?.skin?.nodeNames ?? []).map(([, n]) => humanoidSlotOf(n)))
+  return slots.has('hips') && slots.has('head') && slots.has('foot.L') && slots.has('foot.R')
 }
 
 /** Keys held for the Drive test. */
@@ -88,7 +101,7 @@ type Readout = NonNullable<Animator['motionDebug']>
  */
 function useDrive(database: MotionDatabase | null, tags: string[], speeds: { walk: number; run: number; turn: number }) {
   const { instance } = useCleoEngine()
-  const [driving, setDriving] = useState(false)
+  const { driving, setDriving } = useMotionDatabaseSession()
   const [stats, setStats] = useState<DriveStats | null>(null)
   const [readout, setReadout] = useState<Readout | null>(null)
   const keys = useRef<Keys>({ ...NO_KEYS })
@@ -163,8 +176,9 @@ function useDrive(database: MotionDatabase | null, tags: string[], speeds: { wal
 }
 
 export default function MotionDatabasePanel() {
-  const { asset, database, name, commit, rename, save, dirty } = useMotionDatabaseSession()
-  const { rigs, animations } = useAssetLibrary()
+  const { asset, database, name, commit, rename, save, dirty, selected, select } = useMotionDatabaseSession()
+  const { rigs, animations, animControllers, templates } = useAssetLibrary()
+  const { linkAnimationToRig } = useCleoEngine()
   const [testTags, setTestTags] = useState<string[]>([])
   const [walk, setWalk] = useState(1.2)
   const [run, setRun] = useState(3)
@@ -179,11 +193,54 @@ export default function MotionDatabasePanel() {
     return names.sort((a, b) => a.localeCompare(b))
   }, [asset, rigs, animations])
 
+  // Who searches this database's tags: every animator asset's machine and every template's.
+  const use = useMemo<TagUse>(() => {
+    const machines: NamedMachine[] = animControllers.map(c => ({ name: c.name, machine: c.machine }))
+    for (const t of templates) for (const m of machinesInNodeJson(t.nodeJson)) machines.push({ name: t.name, machine: m })
+    return tagUse(asset?.id ?? '', machines)
+  }, [asset?.id, animControllers, templates])
+
   if (!asset || !database) return <div className='p-3 text-ui text-muted'>Open a motion database to edit it.</div>
   const s = motionSettings(database)
   const tags = databaseTags(database)
   const setEntries = (entries: MotionDatabaseEntry[], label: string) => commit({ ...database, entries }, label)
   const unused = clips.filter(c => !database.entries.some(e => e.clip === c))
+  // The "+" chip offers the database's own tags first, then the ones animators search that no entry carries yet.
+  const suggestions: ComboChoice[] = [
+    ...tags.map(t => ({ value: t, group: 'In this database' })),
+    ...[...use.byTag.keys()].filter(t => !tags.includes(t)).sort().map(t => ({ value: t, group: 'Searched by animators' })),
+  ]
+  // Clips of other skeletons: picking one links its animation to this database's skeleton (it is retargeted).
+  const rig = rigs.find(r => r.id === asset.rigId)
+  const foreign: { choice: ComboChoice; add: Addable }[] = []
+  // Two skeletons of one name are told apart by a number.
+  const rigLabel = new Map<string, string>()
+  for (const r of rigs) {
+    const same = [...rigLabel.values()].filter(l => l === r.name || l.startsWith(`${r.name} (`)).length
+    rigLabel.set(r.id, same ? `${r.name} (${same + 1})` : r.name)
+  }
+  for (const a of animations) {
+    if (rig?.animationIds?.includes(a.id)) continue
+    const from = rigs.find(r => r.id === a.rigId)
+    if (!from || from.id === asset.rigId || !isHumanoidRig(from)) continue
+    for (const c of a.clips) {
+      // A clip of a name the skeleton already plays would be hidden behind it: clips are found by name.
+      if (clips.includes(c.name)) continue
+      foreign.push({ choice: { value: `${a.id}\u0000${c.name}`, label: c.name, group: `From ${rigLabel.get(from.id)}` }, add: { clip: c.name, animationId: a.id, rigId: a.rigId } })
+    }
+  }
+  foreign.sort((x, y) => (x.choice.group ?? '').localeCompare(y.choice.group ?? '') || (x.choice.label ?? '').localeCompare(y.choice.label ?? ''))
+  const addChoices: ComboChoice[] = [
+    ...unused.map(c => ({ value: c, group: 'On this skeleton' })),
+    ...foreign.map(f => f.choice),
+  ]
+  const add = (value: string) => {
+    const f = foreign.find(x => x.choice.value === value)
+    if (f?.add.animationId && asset.rigId) linkAnimationToRig(asset.rigId, f.add.animationId)
+    const clip = f?.add.clip ?? value
+    setEntries([...database.entries, { clip }], 'Add clip')
+    select(database.entries.length)
+  }
   const feet = (database.bones ?? s.bones).find(b => b.slot === 'foot.L') ?? s.bones[0]
   const setFeet = (key: 'position' | 'velocity', v: number) => {
     const base = (database.bones?.length ? database.bones : s.bones).map(b => ({ ...b }))
@@ -193,6 +250,7 @@ export default function MotionDatabasePanel() {
     commit({ ...database, [key]: v }, label, `mdb.${key}`)
   const setTrajectory = (key: 'position' | 'direction', v: number) =>
     commit({ ...database, trajectory: { ...database.trajectory, [key]: Math.max(0, v) } }, `Path ${key}`, `mdb.traj.${key}`)
+  const unusedTags = tags.filter(t => unusedTagReason(t, use))
 
   return (
     <DocScope page='studio/motion-matching'>
@@ -203,33 +261,45 @@ export default function MotionDatabasePanel() {
               <TextInput value={name} onChange={rename} />
             </Field>
             <div className='flex items-center gap-1'>
-              <span className='text-ui-sm text-muted'>{database.entries.length} clip{database.entries.length === 1 ? '' : 's'}{tags.length ? ` · tags: ${tags.join(', ')}` : ''}</span>
+              <span className='text-ui-sm text-muted'>{database.entries.length} clip{database.entries.length === 1 ? '' : 's'} · {tags.length} tag{tags.length === 1 ? '' : 's'}</span>
               <span className='flex-1' />
-              <Button size='sm' variant={dirty ? 'primary' : 'subtle'} onClick={save} title='Save the database and update every state that plays it'>Save</Button>
+              <Button size='icon' variant={dirty ? 'primary' : 'ghost'} onClick={save} title='Save the database and update every state that plays it (Ctrl+S)'>
+                <span className={icon}><SaveDiskIcon /></span>
+              </Button>
             </div>
+            {unusedTags.length > 0 && (
+              <Hint>Nothing searches {unusedTags.length === 1 ? 'the tag' : 'the tags'} {unusedTags.join(', ')}: frames tagged only that way never play.</Hint>
+            )}
           </div>
         </Collapsable>
 
         <Collapsable title='Clips' persistKey='motionDatabase.clips'>
           <div className={card}>
             {database.entries.map((e, i) => (
-              <EntryRow key={i} entry={e} clips={clips}
+              <EntryRow key={i} entry={e} index={i} selected={selected === i} clips={clips} use={use} suggestions={suggestions}
+                onSelect={() => select(i)}
                 onChange={(next, label) => setEntries(database.entries.map((x, j) => (j === i ? next : x)), label)}
-                onRemove={() => setEntries(database.entries.filter((_, j) => j !== i), 'Remove clip')} />
+                onRemove={() => { setEntries(database.entries.filter((_, j) => j !== i), 'Remove clip'); if (selected === i) select(null) }} />
             ))}
             {!database.entries.length && <Hint>Add the long captures this character moves by: walking, running, setting off, stopping, turning.</Hint>}
             <div className='flex items-center gap-1'>
-              <Select className='min-w-0 flex-1' value='' disabled={!unused.length}
-                onChange={e => { if (e.target.value) setEntries([...database.entries, { clip: e.target.value }], 'Add clip') }}>
-                <option value=''>{unused.length ? 'Add a clip…' : 'Every clip is in'}</option>
-                {unused.map(c => <option key={c} value={c}>{c}</option>)}
-              </Select>
-              <Button size='sm' variant='subtle' disabled={!unused.length} title='Add every clip of the skeleton not in yet'
-                onClick={() => setEntries([...database.entries, ...unused.map(clip => ({ clip }))], 'Add all clips')}>Add all</Button>
+              <Popover
+                trigger={<><span className={icon}><AddIcon /></span><span>Add a clip</span></>}
+                triggerClassName='inline-flex h-6 items-center gap-1 rounded bg-control px-2 text-ui-sm hover:bg-control-hover'
+                title='Add a clip of this skeleton, or of another one (its animation is linked to this skeleton and retargeted)'
+                className='p-0' disabled={!addChoices.length}>
+                {close => (
+                  <ComboPanel value='' choices={addChoices} noun='clip' allowEmpty={false} allowCustom={false}
+                    onPick={v => { add(v); close() }} />
+                )}
+              </Popover>
+              <Button size='icon' variant='ghost' disabled={!unused.length} title='Add every clip of the skeleton not in yet'
+                onClick={() => setEntries([...database.entries, ...unused.map(clip => ({ clip }))], 'Add all clips')}>
+                <span className={icon}><AddAllIcon /></span>
+              </Button>
             </div>
           </div>
         </Collapsable>
-
         <Collapsable title='Matching' persistKey='motionDatabase.matching' defaultOpen={false}>
           <div className={card}>
             <Field label='Feet position'><NumberInput value={feet.position ?? 0} step={0.05} min={0} onChange={v => setFeet('position', v)} /></Field>
@@ -246,17 +316,17 @@ export default function MotionDatabasePanel() {
         <Collapsable title='Drive' persistKey='motionDatabase.drive'>
           <div className={card}>
             <div className='flex items-center gap-1'>
-              <Button size='sm' variant={drive.driving ? 'primary' : 'subtle'} disabled={!database.entries.length}
+              <Button size='icon' variant='ghost' active={drive.driving} aria-pressed={drive.driving} disabled={!database.entries.length}
                 onClick={() => drive.setDriving(!drive.driving)}
-                title='Steer the character with the keys: W/S ahead and back, A/D turn, Q/E step aside, Shift runs'>
-                {drive.driving ? 'Stop' : 'Drive'}
+                title={drive.driving ? 'Stop driving' : 'Steer the character with the keys: W/S ahead and back, A/D turn, Q/E step aside, Shift runs'}>
+                <span className={icon}><SteerIcon /></span>
               </Button>
               <span className='text-ui-sm text-muted'>W/S · A/D turn · Q/E aside · Shift run</span>
             </div>
             {tags.length > 0 && (
               <Field label='Play tags'>
-                <LazyText value={testTags.join(', ')} placeholder='all'
-                  onCommit={v => setTestTags(v.split(',').map(t => t.trim()).filter(Boolean))} />
+                <TagChips tags={testTags} suggestions={tags.map(t => ({ value: t }))} what='what Drive plays (none: every frame)'
+                  onChange={setTestTags} />
               </Field>
             )}
             <Field label='Walk speed'><NumberInput value={walk} step={0.1} min={0} onChange={setWalk} /></Field>

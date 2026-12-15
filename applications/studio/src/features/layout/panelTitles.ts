@@ -123,5 +123,7 @@ export function panelDocPage(id: string, mode: EditorMode): string {
   // Scene-like modes show the node inspector; PropertyEditor declares that page itself, so a model tab's
   // mesh controls (models-and-materials) and its node inspector each resolve where they are documented.
   if (id === 'properties') return MODE_DOC_PAGE[mode];
+  // The motion database tab's Timeline is the Clip Player's panel, documented with the database.
+  if (id === 'clipTimeline' && mode === 'motionDatabase') return MODE_DOC_PAGE[mode];
   return PANEL_DOC_PAGE[id] ?? MODE_DOC_PAGE[mode];
 }

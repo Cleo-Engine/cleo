@@ -81,8 +81,8 @@ export { VisibilityMenu, EyeIcon, EYE_TRIGGER_CLASS } from './VisibilityMenu';
 export type { VisibilityMenuProps, VisibilityItem } from './VisibilityMenu';
 export type { PresetMenuProps, PresetMenuEntry } from './PresetMenu';
 
-export { ComboSelect } from './ComboSelect';
-export type { ComboSelectProps, ComboChoice } from './ComboSelect';
+export { ComboSelect, ComboPanel } from './ComboSelect';
+export type { ComboSelectProps, ComboChoice, ComboPanelProps } from './ComboSelect';
 
 export { TypeSelect } from './TypeSelect';
 export type { TypeSelectProps } from './TypeSelect';

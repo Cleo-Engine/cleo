@@ -27,22 +27,63 @@ Short loops work too, but motion matching shines with the in-between motion that
 
 ## Motion database
 
-The database's name, how many clips it holds and the tags they use, and **Save**. Saving writes the `.motiondb`, and
-every motion state playing it takes the new copy.
+The database's name, how many clips and tags it holds, and **Save** (the disk). Saving writes the `.motiondb`, and
+every motion state playing it takes the new copy. A tag that nothing searches is named under them (see **Tags**
+below).
 
 ## Clips
 
-The clips the database plays, one card each.
+The clips the database plays, one row each. A clip can be in several rows: each row is its own **entry**, with its
+own stretches and tags (a take's plain walking tagged `walk` in one, its hunched stretches tagged `styled-hunch` in
+another). Click a row to select it: its clip plays in the viewport, and its stretches show on the
+[Timeline](#timeline) under it.
 
-- **Clip** — one of the skeleton's clips. A clip the skeleton no longer has is marked; it is left out where it plays.
-- **Tags** — what its frames are, comma separated (`walk`, `crouched`, a style). A motion state can play only the
-  frames with the tags it picks: a Stand state and a Crouch state on one database.
-- **Ranges** — the stretches used, in seconds (`0-12.5, 20-40`). Blank uses the whole clip.
-- **Exclude** — stretches never used, in seconds: a capture's calibration pose at its start and end, a stumble.
-- **Mirror** — also use the clip mirrored left to right, with the same tags: a take that only ever turned left
-  turns right as well. Twice the frames to search.
+- **Clip** — the selected row's clip, one of the skeleton's. A clip the skeleton no longer has is marked; it is left
+  out where it plays. Beside it, whether the row is a vault, a climb or a jump, how many ranges and cuts it has, and
+  its number.
+- **Mirror** (the figure and its reflection) — also use the clip mirrored left to right, with the same tags: a take
+  that only ever turned left turns right as well. Twice the frames to search. On, it is tinted, and the Timeline
+  plays the mirror image.
+- **Tags** — what its frames are (`walk`, `crouched`, a style), as chips. A motion state can play only the frames
+  with the tags it picks: a Stand state and a Crouch state on one database. A chip's **×** takes the tag off; the
+  **+** chip lists the tags the database already has and the ones animators search, filtered as you type, and
+  **New tag** makes the one typed.
+- **Unused tag** — a warning sign on a chip whose tag no motion state or [style](animation.md#styles) that plays this
+  database searches, in any animator or template of the project. Frames tagged only that way never play. Its
+  tooltip says which states search a tag that is used. A state that searches with no tags plays every frame, so
+  while one does, no tag is unused.
+- **Remove** (the ×) — takes the row out.
 
-**Add a clip…** adds one; **Add all** adds every clip of the skeleton not in yet. **Remove** takes one out.
+**Add a clip** (the +) lists the skeleton's clips not in yet, then the clips of the project's other human
+skeletons, by skeleton. Picking one of another skeleton's links its animation to this one, so it is retargeted onto
+the character (as linking it in the Skeleton does), and adds it. A clip whose name the skeleton already plays is not
+offered: clips are found by name. **Add all** (the + beside the rows) adds every clip of the skeleton not in yet.
+
+## Timeline
+
+The Timeline, in the bottom strip, plays the selected row's clip on the tab's character and shows its stretches.
+
+- **Transport** — play and pause (**Space**), back to the start or to the end, a frame back or on, and the speed.
+  The clip loops.
+- **Frame** — the preview's three-quarter view, on the character wherever the capture has walked to (**F**). The
+  camera follows the hips as the clip plays, at the angle and distance you leave it, and the ground moves under the
+  feet, so a long take never walks off the view.
+- **Ruler** — click or drag to put the clip at that time. **Ctrl** + wheel zooms about the pointer, the wheel
+  scrolls, and the zoom buttons and **Fit** (the arrows) set the zoom.
+- **Searched** — what the search uses of the clip: the ranges (or the whole clip) with the exclusions cut out, and
+  no stretch shorter than two frames. The heading says how many seconds of the clip that is.
+- **Ranges** (green) — the stretches used. Drag across the lane to mark one; drag one to move it, or its edges to
+  resize it. Edges snap to the clip's frames, and overlapping ranges merge when you let go. With none, the whole
+  clip is used.
+- **Exclude** (red) — stretches never used, cut out of the ranges: a capture's calibration pose at its start and
+  end, a stumble, a pose held between takes. Made and moved the same way.
+- **Marks** — where a vault's or climb's hands meet the obstacle, and where a jump leaves the ground and lands, on a
+  row that has them.
+
+Click a stretch to select it; **Delete** takes it off, as does **Delete** in its right-click menu, where **Play from
+its start** puts the clip there. Every change is one step of **Undo**; a drag is one step, however far it went.
+
+Drive and the Timeline share the character: while Drive steers it, the Timeline waits.
 
 ## Matching
 
@@ -63,11 +104,11 @@ locomotion.
 
 ## Drive
 
-**Drive** steers the tab's character with the keyboard through a motion state playing the database as it is now,
+**Drive** (the steering wheel) steers the tab's character with the keyboard through a motion state playing the database as it is now,
 saved or not: **W**/**S** ahead and back, **A**/**D** turn, **Q**/**E** step aside, **Shift** runs. The character
 stays on the spot and its feet carry it, as it would on a Character that moves by its own locomotion.
 
-- **Play tags** — with tags in the database, only the frames with these (comma separated); blank plays all.
+- **Play tags** — with tags in the database, only the frames with these chips; none plays all.
 - **Walk speed** — units a second the walk asks for.
 - **Run speed** — units a second the run asks for.
 - **Turn speed** — degrees a second **A**/**D** turn.

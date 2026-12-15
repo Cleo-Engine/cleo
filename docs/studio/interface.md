@@ -363,7 +363,7 @@ can always see, and close, what you are in.
 | **Graph** | The animator's state graph, beside the character it runs on (Animator part). |
 | **Blend Space** | The blend-space plot, its transport and its axis sliders, beside the character (Blend Space part). |
 | **Motion Database** | The motion database the tab edits: its clips with their tags, ranges and mirroring, how it matches, and Drive, which steers the character with the keys to watch what it picks (Motion Matching part). See [Motion matching](motion-matching.md). |
-| **Timeline** | The clip's transport, scrubber, Events track and foot-lock rows. It drives the preview, so it keeps running while another tab of its group is shown. |
+| **Timeline** | The clip's transport, scrubber, Events track and foot-lock rows. It drives the preview, so it keeps running while another tab of its group is shown. In a motion database's tab, the selected clip's transport and the stretches the search uses (see [Motion matching](motion-matching.md#timeline)). |
 | **Particle Preview** | Play, pause and restart for the particle effect being edited. |
 | **Tilemap Tools** | The brush's tools, how it turns what it places, and the tile palette (tilemap mode). See [Tilemap mode](tilemap-2d.md#tilemap-mode). |
 | **Tilemap Layers** | The tilemap's layer stack and the painted layer's settings (tilemap mode). See [Layers](tilemap-2d.md#layers). |

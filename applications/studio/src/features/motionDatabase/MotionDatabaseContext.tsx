@@ -21,10 +21,17 @@ interface MotionDatabaseSession {
   rename: (name: string) => void
   save: () => void
   dirty: boolean
+  /** The entry shown on the Timeline and played in the viewport, by index (a clip can be in several entries). */
+  selected: number | null
+  select: (index: number | null) => void
+  /** Drive is steering the character: the Timeline's player leaves it alone until it stops. */
+  driving: boolean
+  setDriving: (on: boolean) => void
 }
 
 const EMPTY: MotionDatabaseSession = {
   asset: null, database: null, name: '', commit: () => {}, rename: () => {}, save: () => {}, dirty: false,
+  selected: null, select: () => {}, driving: false, setDriving: () => {},
 }
 
 const MotionDatabaseContext = createContext<MotionDatabaseSession>(EMPTY)
@@ -42,6 +49,8 @@ export function MotionDatabaseProvider({ children }: { children: React.ReactNode
 
   const [database, setDatabase] = useState<MotionDatabase | null>(null)
   const [name, setName] = useState('')
+  const [selected, setSelected] = useState<number | null>(null)
+  const [driving, setDriving] = useState(false)
   const loadedIdRef = useRef<string | null>(null)
   const [loadedId, setLoadedId] = useState<string | null>(null)
   const dbRef = useRef<MotionDatabase | null>(null)
@@ -51,9 +60,11 @@ export function MotionDatabaseProvider({ children }: { children: React.ReactNode
   const tabId = activeTab.kind === 'motionDatabase' ? activeTab.id : null
 
   useEffect(() => {
-    if (!asset) { loadedIdRef.current = null; dbRef.current = null; setDatabase(null); setLoadedId(null); return }
+    if (!asset) { loadedIdRef.current = null; dbRef.current = null; setDatabase(null); setLoadedId(null); setSelected(null); setDriving(false); return }
     if (loadedIdRef.current === asset.id) return
     loadedIdRef.current = asset.id
+    setSelected(null)
+    setDriving(false)
     // Its unsaved working copy when it has one (left by a tab switch, or brought back after a crash).
     const adopted = adoptDraft<MotionDatabaseDraft>('motionDatabase', asset.id, () => ({ database: clone(asset.database), name: asset.name }))
     dbRef.current = adopted.database
@@ -94,9 +105,13 @@ export function MotionDatabaseProvider({ children }: { children: React.ReactNode
     return () => registerMotionDatabaseApply(null)
   }, [tabId, asset, save, registerMotionDatabaseApply])
 
+  // An undo that takes entries away leaves no selection past the end.
+  const shown = selected !== null && database && selected < database.entries.length ? selected : null
+
   const value = useMemo<MotionDatabaseSession>(() => ({
     asset, database, name, commit, rename, save, dirty: !!(tabId && dirtyTabs[tabId]),
-  }), [asset, database, name, commit, rename, save, tabId, dirtyTabs])
+    selected: shown, select: setSelected, driving, setDriving,
+  }), [asset, database, name, commit, rename, save, tabId, dirtyTabs, shown, driving])
 
   return <MotionDatabaseContext.Provider value={value}>{children}</MotionDatabaseContext.Provider>
 }
