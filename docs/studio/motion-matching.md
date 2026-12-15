@@ -169,23 +169,30 @@ or so before the hands meet the obstacle to when the character stands again, wit
 on, and how deep it is. Tag vaults and climbs apart (`vault`, `climb`).
 
 A motion state that **Moves Over** plays them. A script tells the animator about the obstacle first,
-`animator.setMotionTarget({ distance, height, yaw, slant, after })` (how far ahead its near edge is along the way to go
-over it, how high, that way, how far it is off square to the wall, and, if it matters, how far on past the edge to be
-when it is over), then fires the trigger into the state. On entering, the state picks the stretch, among its tags,
-whose obstacle is nearest that height, that crossed its own obstacle at about that slant, goes on about that far and
-turns least once over, and the frame whose distance to the edge, speed and facing fit; then it plays it through
-without searching.
+`animator.setMotionTarget({ distance, height, yaw, slant, depth, land, after })` (how far ahead its near edge is along
+the way to go over it, how high, that way, how far it is off square to the wall, how deep it is from its near edge to
+its far one, how high the ground beyond stands over the floor the character is on, and, if it matters, how far on
+past the edge to be when it is over), then fires the trigger into the state. On entering, the state picks the
+stretch, among its tags, whose obstacle is nearest that height, that crossed its own obstacle at about that slant,
+came at it about as fast as the character comes (a run vault at a run, a step over at a walk), lands about as low as
+the ground beyond, goes on about that far and turns least once over, and the frame whose distance to the edge, speed
+and facing fit; then it plays it through without searching.
 
 The character is carried by the frames, up and over, along the way it was sent: the stretch's own way across (where
 its root goes past the contact) is turned onto it, the travel toward the edge stretched so the hands meet it and on
 past it to `after`, the floor (the feet's own height, measured when the database is) raised to the obstacle's height,
-and set down on top of a climb, or back on the floor it left after a vault. The body keeps the capture's facing about
-that way, so a vault done side on still goes where it was sent, and it turns into that facing over the first moments
-rather than at once. Coming in faster than the capture ran up, its run-up plays faster at first (up to 1.4 times) and
-slows to its own pace by the contact, so a sprinter does not brake the moment it starts over. Its body is out of the
-way of collisions meanwhile. At the stretch's end the state fires
+and set down on top of a climb, or after a vault on the ground beyond: the floor it left, or a little lower when
+`land` says so. Over a bigger drop (the ground beyond more than 0.35 m lower) the vault lets go once the hips are past
+the far edge (`depth` on from the near one): the state fires **Done** there, the body is the Character's again with
+the frames' speed, and it falls the rest of the way, the state after it (an **Air** one) playing the fall and the
+landing. The body keeps the capture's facing about that way, so a vault done side on still goes where it was sent,
+and it turns into that facing over the first moments rather than at once. Coming in faster than the capture ran up,
+its run-up plays faster at first (up to 1.4 times), and coming in slower, slower (down to 0.7 times), easing to its
+own pace by the contact, so a sprinter does not brake the moment it starts over. Its body is out of the way of
+collisions meanwhile. At the stretch's end the state fires
 **Done**, and a Character's turning eases back in over half a second, so it turns back to where it is aimed instead of
-spinning. Give the state no foot placement (**ikWeight** 0) and no foot locking: the feet are on the obstacle, not the
+spinning. With no obstacle given, or none of its stretches fitting it, the state fires **Done** at once, so its way
+out is taken. Give the state no foot placement (**ikWeight** 0) and no foot locking: the feet are on the obstacle, not the
 ground. The obstacle's height weighs most in the pick: a vault captured over a lower wall clears a higher one no
 better.
 

@@ -72,6 +72,21 @@ function vaultBvh(): string {
     return lines.join('\n');
 }
 const vault = { ...parseBvh(vaultBvh(), 'Vault').animations[0], name: 'Vault' };
+/** A vault run up to at `speed` a second (the same body path over the wall as {@link vaultBvh}'s, the floor level). */
+function vaultAtBvh(speed: number): string {
+    const lines = takeBvh(3, speed).split('\n');
+    const at = lines.findIndex(l => l.startsWith('Frame Time'));
+    for (let f = at + 1; f < lines.length; f++) {
+        const t = (f - at - 1) / 60;
+        const up = t < 1 ? 0 : t < 1.25 ? 40 * (t - 1) / 0.25 : t < 1.5 ? 40 - 40 * (t - 1.25) / 0.25 : 0;
+        const v = lines[f].split(' ');
+        v[1] = String(90 + up);
+        lines[f] = v.join(' ');
+    }
+    return lines.join('\n');
+}
+const vaultWalked = { ...parseBvh(vaultAtBvh(120), 'Vault Walked').animations[0], name: 'Vault Walked' };
+const vaultRun = { ...parseBvh(vaultAtBvh(420), 'Vault Run').animations[0], name: 'Vault Run' };
 /**
  * A jump: going on at `speed` a second, the body (feet and all) up 40 and down again between 1 and 1.5 s; `stops`:
  * brought to a stop over the 0.3 s after it lands.
@@ -97,7 +112,7 @@ const climbAslant = { ...parseBvh(climbBvh(100), 'Climb Aslant').animations[0], 
 const climbSideOn = { ...parseBvh(climbBvh(0, 60), 'Climb Side On').animations[0], name: 'Climb Side On' };
 
 const planted: Animation = { ...walk.animations[0], name: 'Walk Planted', footLocks: { 'foot.L': [[0, 6]] } };
-const CLIPS: Animation[] = [walk.animations[0], idle.animations[0], planted, climb, climbAslant, climbSideOn, vault, jumpRun, jumpStand, jumpStop, { name: 'Wave', samplers: [{ input: [0, 1], output: [0, 0, 0, 1, 0, 0, 0, 1], interpolation: 'LINEAR' }], channels: [{ samplerIndex: 0, targetNodeIndex: 1, targetPath: 'rotation' }] }];
+const CLIPS: Animation[] = [walk.animations[0], idle.animations[0], planted, climb, climbAslant, climbSideOn, vault, vaultWalked, vaultRun, jumpRun, jumpStand, jumpStop, { name: 'Wave', samplers: [{ input: [0, 1], output: [0, 0, 0, 1, 0, 0, 0, 1], interpolation: 'LINEAR' }], channels: [{ samplerIndex: 0, targetNodeIndex: 1, targetPath: 'rotation' }] }];
 const HIPS = 0;
 
 const DB: MotionDatabase = { entries: [{ clip: 'Walk', tags: ['walk'] }, { clip: 'Idle', tags: ['idle'] }] };
@@ -474,6 +489,81 @@ describe('Animator — motion matching', () => {
         expect(picked(0)).toBe('Climb');
         // Its face-on way 60 degrees left of the way it goes: the one done side on, hips 60 degrees off its way.
         expect(picked(60)).toBe('Climb Side On');
+    });
+
+    describe('vaults picked by the way over', () => {
+        const database: MotionDatabase = { entries: [
+            { clip: 'Walk', tags: ['walk'] },
+            { clip: 'Vault Walked', tags: ['vault'], traverse: { contact: 1, height: 40, depth: 30 } },
+            { clip: 'Vault Run', tags: ['vault'], traverse: { contact: 1, height: 40, depth: 30 } },
+        ] };
+        const machine: AnimationStateMachine = {
+            parameters: [{ name: 'vault', type: 'trigger', default: false }, { name: 'vaulted', type: 'trigger', default: false }],
+            states: [
+                { name: 'Move', clipName: '', loop: true, speed: 1, isEntry: true, motion: { database, tags: ['walk'] } },
+                { name: 'Vault', clipName: '', loop: false, speed: 1, motion: { database, tags: ['vault'], drive: 'traverse', doneTrigger: 'vaulted' } },
+            ],
+            transitions: [
+                { from: 'Move', to: 'Vault', conditions: [{ param: 'vault', op: 'trigger' }], blendTime: 0.1 } as any,
+                { from: 'Vault', to: 'Move', conditions: [{ param: 'vaulted', op: 'trigger' }], blendTime: 0.1 } as any,
+            ],
+        };
+        const vaulting = (speed: number) => {
+            const r = rig(machine, speed);
+            (r.character as any).animationHold = false;
+            (r.character as any).traverseHold = false;
+            r.node.currentVelocity = vec3.fromValues(0, 0, speed);
+            run(r.animator, 0.3);
+            return r;
+        };
+
+        it('takes the capture that came at its wall as fast as the character comes', () => {
+            for (const [speed, clip] of [[120, 'Vault Walked'], [420, 'Vault Run']] as const) {
+                const { animator } = vaulting(speed);
+                animator.setMotionTarget({ distance: speed * 0.6, height: 40, yaw: 0 });
+                animator.setTrigger('vault');
+                run(animator, 0.1);
+                expect(animator.motionDebug?.clip, `at ${speed}`).toBe(clip);
+            }
+        });
+
+        it('lets go once past the far edge of a wall with a drop behind it, at the speed its frames went', () => {
+            const { animator, node, character } = vaulting(420);
+            const z0 = node.worldPosition[2];
+            animator.setMotionTarget({ distance: 250, height: 40, yaw: 0, depth: 30, land: -150 });
+            animator.setTrigger('vault');
+            let released = -1, held = 0;
+            run(animator, 1.6, () => {
+                const c = character as any;
+                if (c.traverseHold) held++;
+                else if (held && released < 0) released = node.worldPosition[2] - z0;
+            });
+            const c = character as any;
+            // Held over the wall, let go before the capture's own landing, past the far edge (250 to the near one, 30
+            // deep), give or take the frame it lets go in (about 7 at this speed).
+            expect(held).toBeGreaterThan(10);
+            expect(released).toBeGreaterThan(250 + 30 - 8);
+            expect(released).toBeLessThan(250 + 30 + 40);
+            expect(c.traverseExitVelocity?.[2]).toBeGreaterThan(200);
+            expect(animator.currentStateName).toBe('Move');
+        });
+
+        it('lands a small drop where the ground is, without letting go', () => {
+            const { animator, node, character } = vaulting(420);
+            animator.setMotionTarget({ distance: 250, height: 40, yaw: 0, depth: 30, land: -0.2 });
+            animator.setTrigger('vault');
+            let last = 0, held = 0;
+            run(animator, 2.5, () => { if ((character as any).traverseHold) { held++; last = node.worldPosition[1]; } });
+            expect(held).toBeGreaterThan(30);
+            expect(last).toBeCloseTo(-0.2, 1);
+        });
+
+        it('leaves a traverse state at once when it has nothing to go over, rather than sticking in it', () => {
+            const { animator } = vaulting(150);
+            animator.setTrigger('vault');
+            run(animator, 0.1);
+            expect(animator.currentStateName).toBe('Move');
+        });
     });
 
     it('lands a vault on the floor it left, whatever floor the performer landed on', () => {

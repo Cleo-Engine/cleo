@@ -237,6 +237,11 @@ export class CharacterNode extends Node {
      * the way of collisions, at rest, placed by the frames. Runtime only, never saved.
      */
     public traverseHold: boolean = false;
+    /**
+     * The velocity (world) it leaves a traversal with, set by the animator as it lets go over a drop (a vault onto
+     * lower ground): taken once as {@link traverseHold} ends, instead of standing still.
+     */
+    public traverseExitVelocity: [number, number, number] | null = null;
     /** Whether `traverseHold` has its body ghosted now, so letting go puts it back once. */
     private _traverseGhost = false;
     /** Seconds left of its turning coming back after a hold (see TURN_EASE_AFTER_HOLD). */
@@ -586,7 +591,9 @@ export class CharacterNode extends Node {
         if (this.traverseHold !== this._traverseGhost && body0) {
             this._traverseGhost = this.traverseHold;
             body0.simulatePhysics = !this.traverseHold;
-            this.velocity = [0, 0, 0] as [number, number, number];
+            const exit = !this.traverseHold ? this.traverseExitVelocity : null;
+            this.traverseExitVelocity = null;
+            this.velocity = (exit ? [exit[0], exit[1], exit[2]] : [0, 0, 0]) as [number, number, number];
             if (!this.traverseHold) this.easeTurning();
         }
         if (this.traverseHold) {

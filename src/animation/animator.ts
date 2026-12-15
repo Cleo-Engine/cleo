@@ -387,8 +387,18 @@ export interface MotionTarget {
      * own obstacle at about that angle, so the hands still meet the edge square. Absent: 0.
      */
     slant?: number;
-    /** World units deep: a wall to vault, or a ledge to climb onto. */
+    /**
+     * World units deep, from its near edge to its far one: a wall to vault is thin, a ledge to climb onto deep. A vault
+     * that drops down beyond it (`land` well below) lets go once the hips are past its far edge.
+     */
     depth?: number;
+    /**
+     * World units the ground beyond stands over the floor the character is on: 0 (the default) lands where it took
+     * off, below 0 lands lower. A vault picks the capture that lands about that way and eases its landing there; past
+     * {@link TRAVERSE_DROP_FALL} lower it lets go over the far side and the character falls, the state's way out
+     * playing the fall and the landing (an 'air' state).
+     */
+    land?: number;
     /**
      * World units it goes on along `yaw` from the contact until it is over: onto a ledge far enough to stand, or past
      * the wall it vaults. Picks the vault or climb that goes about that far, and bends its travel there. Absent: as
@@ -1176,6 +1186,16 @@ const TRAVERSE_TURN_IN = 0.3;
  * came: from there it slows to the capture's own pace by the contact.
  */
 const TRAVERSE_RATE_MAX = 1.4;
+/** The slowest a vault's or climb's run-up plays (times its own pace), for a character coming in slower than it did. */
+const TRAVERSE_RATE_MIN = 0.7;
+/**
+ * World units: a vault whose ground beyond is more than this below where it took off lets go once its hips are past the
+ * far edge (by {@link TRAVERSE_CLEAR}), and the character falls the rest of the way; a smaller drop is eased into the
+ * landing.
+ */
+export const TRAVERSE_DROP_FALL = 0.35;
+/** World units past the far edge the hips go before a vault that drops lets go. */
+const TRAVERSE_CLEAR = 0.3;
 /** A jump ('air' drive): seconds before its feet leave the ground it starts from (the Character is off already). */
 const AIR_LEAD = 0.05;
 /** The shortest a Character's jump wind-up is cut to (seconds), to fit a captured one: a crouch and a push-off show. */
@@ -3152,7 +3172,15 @@ export class Animator {
     private _traverse: {
         range: number; start: vec3; turn: number; root0: number[]; time0: number; contact: number; facing: number;
         scale: number; after: number; lift: number; floor0: number; land: number; yaw0: number; rate0: number; done: boolean;
+        /** Model units from the contact on to where it lets go (a vault that drops: past the far edge); else null. */
+        dropPast: number | null;
+        /** Where the body was a frame ago (world), for the velocity it leaves with when it lets go. */
+        last: vec3;
+        /** Let go over a drop: the body is the Character's again, falling. */
+        released: boolean;
     } | null = null;
+    /** The velocity (world) a vault that let go over a drop leaves the body with, handed to its Character once. */
+    private _traverseExit: [number, number, number] | null = null;
     private readonly _motionAlign = mat4.create();
     private readonly _motionWarned = new Set<string>();
 
@@ -3237,6 +3265,9 @@ export class Animator {
             this._motionState = m;
             if (m.drive === 'traverse' && this._startTraverse(this._motion)) return true;
             if (m.drive === 'air' && this._startAir(this._motion)) return true;
+            // Nothing to go over (no target, or no vault or climb fits it): the state says so at once, so its way out
+            // is taken rather than the state searching on with no way out.
+            if (m.drive === 'traverse' && m.doneTrigger) this.setTrigger(m.doneTrigger);
             this._motion.unlock();
             // A vault, climb or jump just done keeps its floor under the frames on screen until the search moves off them.
             if (this._traverse && this._traverse.range !== this._motion.range) this._traverse = null;
@@ -3262,7 +3293,7 @@ export class Animator {
         this._motion = player;
         this._motionState = m;
         this._motionRootParentInv = mat4.invert(mat4.create(), table.rootParent) ?? mat4.create();
-        if (m.drive === 'traverse') this._startTraverse(player, false);
+        if (m.drive === 'traverse') { if (!this._startTraverse(player, false) && m.doneTrigger) this.setTrigger(m.doneTrigger); }
         else if (m.drive === 'air') this._startAir(player, false);
         this._playClip(player.clip, false, true);
         this._motionBones.clear();
@@ -3287,7 +3318,8 @@ export class Animator {
     public setMotionTarget(target: MotionTarget | null): void {
         this._motionTarget = target ? {
             distance: Math.max(0, target.distance), height: target.height, yaw: target.yaw,
-            ...(target.depth !== undefined ? { depth: target.depth } : {}),
+            ...(target.depth !== undefined ? { depth: Math.max(0, target.depth) } : {}),
+            ...(target.land !== undefined && Number.isFinite(target.land) ? { land: target.land } : {}),
             ...(target.after !== undefined ? { after: Math.max(0, target.after) } : {}),
             ...(target.slant !== undefined ? { slant: target.slant } : {}),
         } : null;
@@ -3312,6 +3344,10 @@ export class Animator {
         const v = body.currentVelocity, speed = Math.hypot(v[0], v[2]) / scale;
         const wantD = target.distance / scale, wantH = target.height / scale;
         const wantAfter = target.after !== undefined ? target.after / scale : null;
+        const wantLand = (target.land ?? 0) / scale;
+        // How much a speed off the capture's counts: as a share of the speed it comes in at, so a walk and a sprint
+        // each pick from their own kind of capture.
+        const speedOff = (v: number) => (v - speed) / Math.max(1, speed);
         const yaw = target.yaw * Math.PI / 180;
         const wantSlant = (target.slant ?? 0) * Math.PI / 180;
         const wrap = (x: number) => wrapSpan(x, 2 * Math.PI);
@@ -3348,6 +3384,15 @@ export class Animator {
             // Past the contact: how far on it goes, and how far it turns away before it is done.
             let rest = 0.25 * wrap(e[2] - c[2]) ** 2 + slanted * slanted;
             if (wantAfter !== null) { const on = (e[0] - c[0]) * fx + (e[1] - c[1]) * fz - wantAfter; rest += on * on; }
+            // Coming at it as fast as the character comes: the capture's speed over its last half second before the
+            // contact (a run vault for a run, a step over for a walk).
+            rootAt(table, i, Math.max(r.start, contact - 0.5), a);
+            rootAt(table, i, Math.max(r.start, contact - 0.1), a2);
+            const approach = Math.hypot(a2[0] - a[0], a2[1] - a[1]) / Math.max(0.1, Math.min(0.4, contact - 0.1 - r.start));
+            rest += 2 * speedOff(approach) ** 2;
+            // Landing as low as the ground beyond (a vault): the capture's own end floor against the drop asked.
+            const floorStart = floorAt(table, i, r.start), endFloor = floorAt(table, i, r.end) - floorStart;
+            if (endFloor < 0.5 * r.traverse.height) rest += (endFloor - Math.max(-1, wantLand)) ** 2;
             for (let t = r.start; t <= contact - 0.2; t += 1 / 30) {
                 rootAt(table, i, t, a);
                 const dx = c[0] - a[0], dz = c[1] - a[1];
@@ -3358,7 +3403,7 @@ export class Animator {
                 const vClip = Math.hypot(a2[0] - a[0], a2[1] - a[1]) / 0.1;
                 const turned = wrap(a[2] - way - off);
                 // The height weighs most: nothing bends a vault's own clearance to a higher wall.
-                const cost = 25 * dh * dh + (along - wantD) ** 2 + aside * aside + bend * bend + 0.25 * (vClip - speed) ** 2
+                const cost = 25 * dh * dh + (along - wantD) ** 2 + aside * aside + bend * bend + 2 * speedOff(vClip) ** 2
                     + 0.5 * turned * turned + rest;
                 if (!best || cost < best.cost) best = { range: i, time: t, cost };
             }
@@ -3382,19 +3427,23 @@ export class Animator {
         // capture's own end floor (a performer landing a little lower or higher) is eased there past the contact.
         const floor0 = floorAt(table, best.range, best.time);
         const floorEnd = Math.max(0, floorAt(table, best.range, r.end) - floor0);
-        const land = (floorEnd > 0.5 * r.traverse!.height ? wantH : 0) - floorEnd * lift;
+        const climbs = floorEnd > 0.5 * r.traverse!.height;
+        // A vault lands on the ground beyond: where it took off, or a little lower (a bigger drop is fallen, below).
+        const drops = !climbs && wantLand < -TRAVERSE_DROP_FALL / scale;
+        const land = (climbs ? wantH : drops ? 0 : wantLand) - floorEnd * lift;
         // The body turns from the way it faces now to the frames' facing over the first moments, not at once.
         const yaw0 = Math.hypot(fw[0], fw[2]) > 1e-6 ? wrap(Math.atan2(fw[0], fw[2]) - (turn + root0[2])) : 0;
         // Coming in faster than the run-up goes (stretched to the edge), the run-up plays faster at first.
         rootAt(table, best.range, Math.min(contact, best.time + 0.1), a2);
         const runUpSpan = Math.max(1e-3, Math.min(contact, best.time + 0.1) - best.time);
         const vRunUp = Math.hypot(a2[0] - root0[0], a2[1] - root0[1]) / runUpSpan * stretch;
-        const rate0 = vRunUp > 1e-3 ? Math.max(1, Math.min(TRAVERSE_RATE_MAX, speed / vRunUp)) : 1;
+        const rate0 = vRunUp > 1e-3 ? Math.max(TRAVERSE_RATE_MIN, Math.min(TRAVERSE_RATE_MAX, speed / vRunUp)) : 1;
         const fromRange = player.range, fromTime = player.time;
         const switched = player.lock(best.range, best.time);
         this._traverse = {
             range: best.range, start: vec3.clone(body.worldPosition), turn, root0, time0: best.time, contact, facing: way,
             scale: stretch, after, lift, floor0, land, yaw0, rate0, done: false,
+            dropPast: drops ? ((target.depth ?? 0) + TRAVERSE_CLEAR) / scale : null, last: vec3.clone(body.worldPosition), released: false,
         };
         this._motionTarget = null;
         if (switched) this._afterMotionSwitch(fromRange, fromTime, switching);
@@ -3427,9 +3476,9 @@ export class Animator {
     private _traverseStep(before: number): void {
         const player = this._motion!, tr = this._traverse!, node = this._node;
         const body = this._nearestBodiedNode() ?? node;
-        if (!node || !body) return;
+        if (!node || !body || tr.released) return;
         const table = player.table;
-        if (tr.rate0 > 1 && before < tr.contact) {
+        if (tr.rate0 !== 1 && before < tr.contact) {
             const u = Math.min(1, Math.max(0, (before - tr.time0) / Math.max(1e-3, tr.contact - tr.time0)));
             const rate = tr.rate0 + (1 - tr.rate0) * u * u * (3 - 2 * u);
             const r0 = table.ranges[player.range];
@@ -3462,6 +3511,23 @@ export class Animator {
             const u = Math.min(1, (t - tr.contact) / (r.end - tr.contact));
             up += tr.land * u * u * (3 - 2 * u);
         }
+        // Let go over a drop: once the hips are past the far edge, the character falls the rest of the way, carrying
+        // the frames' speed on, and the state's way out plays the fall and the landing.
+        if (tr.dropPast !== null && !tr.done && t > tr.contact) {
+            const c = rootAt(table, player.range, tr.contact, [0, 0, 0]);
+            const toContact = (c[0] - tr.root0[0]) * fx + (c[1] - tr.root0[1]) * fz;
+            if (along - toContact * tr.scale >= tr.dropPast) {
+                tr.done = true;
+                tr.released = true;
+                const dt = Math.max(1e-3, this._deltaTime), p = body.worldPosition;
+                this._traverseExit = [(p[0] - tr.last[0]) / dt, 0, (p[2] - tr.last[2]) / dt];
+                this._publishMovementHold();
+                const trigger = this._motionState?.doneTrigger;
+                if (trigger) this.setTrigger(trigger);
+                return;
+            }
+        }
+        vec3.copy(tr.last, body.worldPosition);
         body.setWorldPosition([tr.start[0] + wx * scale, tr.start[1] + up * scale, tr.start[2] + wz * scale]);
         // Facing: the frames', from the way it faced as it started, eased over TRAVERSE_TURN_IN (by the contact at most).
         const span = Math.max(1e-3, Math.min(TRAVERSE_TURN_IN, tr.contact - tr.time0));
@@ -4779,14 +4845,19 @@ export class Animator {
         const state = sm && this._currentStateName ? this._stateByName(sm, this._currentStateName) : null;
         // A Ragdoll or Get Up state holds it too: the body (the reactions) has it.
         // So does a motion-matching state whose frames move the character.
-        const traversing = state?.motion?.drive === 'traverse' && !!this._traverse;
+        const traversing = state?.motion?.drive === 'traverse' && !!this._traverse && !this._traverse.released;
         const hold = !!state?.holdMovement || !!state?.ragdoll || !!state?.getUp || state?.motion?.drive === 'animation' || traversing;
         let n: Node | null = this._node.parent;
         while (n && typeof (n as { animationHold?: unknown }).animationHold !== 'boolean') n = n.parent;
         if (n) {
             (n as unknown as { animationHold: boolean }).animationHold = hold;
             // Over an obstacle its body is out of the way of collisions and of gravity: the frames place it.
-            if (typeof (n as { traverseHold?: unknown }).traverseHold === 'boolean') (n as unknown as { traverseHold: boolean }).traverseHold = traversing;
+            if (typeof (n as { traverseHold?: unknown }).traverseHold === 'boolean') {
+                const character = n as unknown as { traverseHold: boolean; traverseExitVelocity?: [number, number, number] | null };
+                // Let go over a drop: it leaves at the frames' speed, to fall on from there.
+                if (!traversing && character.traverseHold && this._traverseExit) { character.traverseExitVelocity = this._traverseExit; this._traverseExit = null; }
+                character.traverseHold = traversing;
+            }
         }
     }
 

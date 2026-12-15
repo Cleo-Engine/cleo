@@ -528,10 +528,12 @@ interface MotionDatabase {
 get motionDebug   // the clip and time playing, its tags, switches a second, the last search's costs and path,
                   // and how many searches ran early because what the character was asked to do changed
 motionTrajectories(step?: number)   // where it wants to go, and where the frames playing would take it (model frame)
-setMotionTarget(t: { distance: number; height: number; yaw: number; slant?: number; depth?: number; after?: number } | null)
+setMotionTarget(t: { distance: number; height: number; yaw: number; slant?: number; depth?: number; land?: number; after?: number } | null)
                   // the obstacle the next 'traverse' state goes over: world units ahead and high, the yaw to go
-                  // over it by, degrees that is off square to the wall, and how far on past the contact to be when
-                  // it is over (onto a ledge far enough to stand)
+                  // over it by, degrees that is off square to the wall, how deep it is (near edge to far), how high
+                  // the ground beyond is over the floor here (below 0: lower; past 0.35 lower a vault lets go over
+                  // the far edge and the character falls), and how far on past the contact to be when it is over
+                  // (onto a ledge far enough to stand)
 ```
 
 **Over an obstacle.** `drive: 'traverse'` vaults or climbs: entering, the state picks the entry with `traverse`
@@ -545,6 +547,9 @@ animator.setTrigger('Vault')
 // A ledge as high: on until a metre past where the hands meet it, standing on it.
 animator.setMotionTarget({ distance: 0.8, height: 1.0, yaw: 0, after: 1 })
 animator.setTrigger('Climb')
+// A wall 0.3 m thick with the ground 1.2 m lower behind it: over, then a fall to the ground.
+animator.setMotionTarget({ distance: 0.8, height: 0.9, yaw: 0, depth: 0.3, land: -1.2 })
+animator.setTrigger('Vault')
 ```
 
 **In the air.** `drive: 'air'` jumps and falls on captured jumps: entering (the Character jumping, or walking off an
