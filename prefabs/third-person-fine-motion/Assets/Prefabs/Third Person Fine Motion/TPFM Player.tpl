@@ -1898,46 +1898,6 @@
                   "default": false
                 },
                 {
-                  "name": "ShoveLeft1",
-                  "type": "trigger",
-                  "default": false
-                },
-                {
-                  "name": "ShoveLeft2",
-                  "type": "trigger",
-                  "default": false
-                },
-                {
-                  "name": "ShoveLeft3",
-                  "type": "trigger",
-                  "default": false
-                },
-                {
-                  "name": "ShoveRight1",
-                  "type": "trigger",
-                  "default": false
-                },
-                {
-                  "name": "ShoveRight2",
-                  "type": "trigger",
-                  "default": false
-                },
-                {
-                  "name": "ShoveRight3",
-                  "type": "trigger",
-                  "default": false
-                },
-                {
-                  "name": "ShoveBoth1",
-                  "type": "trigger",
-                  "default": false
-                },
-                {
-                  "name": "ShoveBoth2",
-                  "type": "trigger",
-                  "default": false
-                },
-                {
                   "name": "Turn",
                   "type": "variable",
                   "default": 0,
@@ -13647,237 +13607,6 @@
                   }
                 },
                 {
-                  "name": "Shove",
-                  "blend": "override",
-                  "weight": 1,
-                  "maskId": "68f37c4df9f4a5edd3fd2ee2f73f4e95",
-                  "states": [
-                    {
-                      "name": "Off",
-                      "clipName": "",
-                      "loop": true,
-                      "speed": 1,
-                      "isEntry": true
-                    },
-                    {
-                      "name": "Shove Left 1",
-                      "clipName": "Shove Left 1",
-                      "loop": false,
-                      "speed": 1,
-                      "triggers": [
-                        {
-                          "trigger": "ShoveLeft1",
-                          "blendTime": 0.12
-                        }
-                      ]
-                    },
-                    {
-                      "name": "Shove Left 2",
-                      "clipName": "Shove Left 2",
-                      "loop": false,
-                      "speed": 1,
-                      "triggers": [
-                        {
-                          "trigger": "ShoveLeft2",
-                          "blendTime": 0.12
-                        }
-                      ]
-                    },
-                    {
-                      "name": "Shove Left 3",
-                      "clipName": "Shove Left 3",
-                      "loop": false,
-                      "speed": 1,
-                      "triggers": [
-                        {
-                          "trigger": "ShoveLeft3",
-                          "blendTime": 0.12
-                        }
-                      ]
-                    },
-                    {
-                      "name": "Shove Right 1",
-                      "clipName": "Shove Right 1",
-                      "loop": false,
-                      "speed": 1,
-                      "triggers": [
-                        {
-                          "trigger": "ShoveRight1",
-                          "blendTime": 0.12
-                        }
-                      ]
-                    },
-                    {
-                      "name": "Shove Right 2",
-                      "clipName": "Shove Right 2",
-                      "loop": false,
-                      "speed": 1,
-                      "triggers": [
-                        {
-                          "trigger": "ShoveRight2",
-                          "blendTime": 0.12
-                        }
-                      ]
-                    },
-                    {
-                      "name": "Shove Right 3",
-                      "clipName": "Shove Right 3",
-                      "loop": false,
-                      "speed": 1,
-                      "triggers": [
-                        {
-                          "trigger": "ShoveRight3",
-                          "blendTime": 0.12
-                        }
-                      ]
-                    },
-                    {
-                      "name": "Shove Both 1",
-                      "clipName": "Shove Both 1",
-                      "loop": false,
-                      "speed": 1,
-                      "triggers": [
-                        {
-                          "trigger": "ShoveBoth1",
-                          "blendTime": 0.12
-                        }
-                      ]
-                    },
-                    {
-                      "name": "Shove Both 2",
-                      "clipName": "Shove Both 2",
-                      "loop": false,
-                      "speed": 1,
-                      "triggers": [
-                        {
-                          "trigger": "ShoveBoth2",
-                          "blendTime": 0.12
-                        }
-                      ]
-                    }
-                  ],
-                  "transitions": [
-                    {
-                      "from": "Shove Left 1",
-                      "to": "Off",
-                      "conditions": [],
-                      "hasExitTime": true,
-                      "exitTime": 0.85,
-                      "blendTime": 0.18
-                    },
-                    {
-                      "from": "Shove Left 2",
-                      "to": "Off",
-                      "conditions": [],
-                      "hasExitTime": true,
-                      "exitTime": 0.85,
-                      "blendTime": 0.18
-                    },
-                    {
-                      "from": "Shove Left 3",
-                      "to": "Off",
-                      "conditions": [],
-                      "hasExitTime": true,
-                      "exitTime": 0.85,
-                      "blendTime": 0.18
-                    },
-                    {
-                      "from": "Shove Right 1",
-                      "to": "Off",
-                      "conditions": [],
-                      "hasExitTime": true,
-                      "exitTime": 0.85,
-                      "blendTime": 0.18
-                    },
-                    {
-                      "from": "Shove Right 2",
-                      "to": "Off",
-                      "conditions": [],
-                      "hasExitTime": true,
-                      "exitTime": 0.85,
-                      "blendTime": 0.18
-                    },
-                    {
-                      "from": "Shove Right 3",
-                      "to": "Off",
-                      "conditions": [],
-                      "hasExitTime": true,
-                      "exitTime": 0.85,
-                      "blendTime": 0.18
-                    },
-                    {
-                      "from": "Shove Both 1",
-                      "to": "Off",
-                      "conditions": [],
-                      "hasExitTime": true,
-                      "exitTime": 0.85,
-                      "blendTime": 0.18
-                    },
-                    {
-                      "from": "Shove Both 2",
-                      "to": "Off",
-                      "conditions": [],
-                      "hasExitTime": true,
-                      "exitTime": 0.85,
-                      "blendTime": 0.18
-                    }
-                  ],
-                  "mask": {
-                    "spine_02": 1,
-                    "Head": 1,
-                    "neck_01": 1,
-                    "index_04_leaf_l": 1,
-                    "index_03_l": 1,
-                    "index_02_l": 1,
-                    "index_01_l": 1,
-                    "middle_04_leaf_l": 1,
-                    "middle_03_l": 1,
-                    "middle_02_l": 1,
-                    "middle_01_l": 1,
-                    "pinky_04_leaf_l": 1,
-                    "pinky_03_l": 1,
-                    "pinky_02_l": 1,
-                    "pinky_01_l": 1,
-                    "ring_04_leaf_l": 1,
-                    "ring_03_l": 1,
-                    "ring_02_l": 1,
-                    "ring_01_l": 1,
-                    "thumb_04_leaf_l": 1,
-                    "thumb_03_l": 1,
-                    "thumb_02_l": 1,
-                    "thumb_01_l": 1,
-                    "hand_l": 1,
-                    "lowerarm_l": 1,
-                    "upperarm_l": 1,
-                    "clavicle_l": 1,
-                    "index_04_leaf_r": 1,
-                    "index_03_r": 1,
-                    "index_02_r": 1,
-                    "index_01_r": 1,
-                    "middle_04_leaf_r": 1,
-                    "middle_03_r": 1,
-                    "middle_02_r": 1,
-                    "middle_01_r": 1,
-                    "pinky_04_leaf_r": 1,
-                    "pinky_03_r": 1,
-                    "pinky_02_r": 1,
-                    "pinky_01_r": 1,
-                    "ring_04_leaf_r": 1,
-                    "ring_03_r": 1,
-                    "ring_02_r": 1,
-                    "ring_01_r": 1,
-                    "thumb_04_leaf_r": 1,
-                    "thumb_03_r": 1,
-                    "thumb_02_r": 1,
-                    "thumb_01_r": 1,
-                    "hand_r": 1,
-                    "lowerarm_r": 1,
-                    "upperarm_r": 1,
-                    "clavicle_r": 1,
-                    "spine_03": 1
-                  }
-                },
-                {
                   "name": "Look",
                   "blend": "additive",
                   "weightParam": "LookWeight",
@@ -14413,26 +14142,23 @@
         "backSpeed": 0.6,
         "avoidObstacles": true,
         "avoidReach": 1.2,
+        "avoidLookAhead": 0.8,
         "avoidPeopleBelow": 10,
         "jumpWindup": 0.3,
         "scriptVars": {
-          "shoveSpeed": 1.8,
-          "shoveLead": 0.5,
-          "shoveContact": 0.8,
-          "shoveAngle": 50,
-          "shoveCooldown": 0.9,
-          "shovePush": 1.2,
-          "shoveSlowdown": 0.15,
-          "shoveLeftVariants": 3,
-          "shoveRightVariants": 3,
-          "shoveBothVariants": 2,
           "traverseReach": 1.4,
           "traverseLead": 0.5,
           "traverseLowest": 0.35,
+          "autoTraverseBelow": 0.5,
+          "autoTraverseSpeed": 0.5,
+          "autoTraverseCheck": 0.1,
           "vaultHeight": 1.25,
           "climbHeight": 1.15,
+          "standDepth": 0.6,
+          "dropLimit": 1.5,
           "contactOffset": 0.4,
           "climbOn": 0.6,
+          "edgeMargin": 0.25,
           "traverseBuffer": 0.6,
           "traverseMaxSlant": 55,
           "lookSpeed": 5,
@@ -14509,6 +14235,7 @@
             "backSpeed": 0.6,
             "avoidObstacles": true,
             "avoidReach": 1.2,
+            "avoidLookAhead": 0.8,
             "avoidPeopleBelow": 10,
             "acceleration": 8,
             "turnFriction": 8,
@@ -14516,23 +14243,19 @@
             "facingMode": "aim",
             "crouchSpeed": 0.66,
             "scriptVars": {
-              "shoveSpeed": 1.8,
-              "shoveLead": 0.5,
-              "shoveContact": 0.8,
-              "shoveAngle": 50,
-              "shoveCooldown": 0.9,
-              "shovePush": 1.2,
-              "shoveSlowdown": 0.15,
-              "shoveLeftVariants": 3,
-              "shoveRightVariants": 3,
-              "shoveBothVariants": 2,
               "traverseReach": 1.4,
               "traverseLead": 0.5,
               "traverseLowest": 0.35,
+              "autoTraverseBelow": 0.5,
+              "autoTraverseSpeed": 0.5,
+              "autoTraverseCheck": 0.1,
               "vaultHeight": 1.25,
               "climbHeight": 1.15,
+              "standDepth": 0.6,
+              "dropLimit": 1.5,
               "contactOffset": 0.4,
               "climbOn": 0.6,
+              "edgeMargin": 0.25,
               "traverseBuffer": 0.6,
               "traverseMaxSlant": 55,
               "lookSpeed": 5,
@@ -14690,46 +14413,6 @@
                 },
                 {
                   "name": "Landed",
-                  "type": "trigger",
-                  "default": false
-                },
-                {
-                  "name": "ShoveLeft1",
-                  "type": "trigger",
-                  "default": false
-                },
-                {
-                  "name": "ShoveLeft2",
-                  "type": "trigger",
-                  "default": false
-                },
-                {
-                  "name": "ShoveLeft3",
-                  "type": "trigger",
-                  "default": false
-                },
-                {
-                  "name": "ShoveRight1",
-                  "type": "trigger",
-                  "default": false
-                },
-                {
-                  "name": "ShoveRight2",
-                  "type": "trigger",
-                  "default": false
-                },
-                {
-                  "name": "ShoveRight3",
-                  "type": "trigger",
-                  "default": false
-                },
-                {
-                  "name": "ShoveBoth1",
-                  "type": "trigger",
-                  "default": false
-                },
-                {
-                  "name": "ShoveBoth2",
                   "type": "trigger",
                   "default": false
                 },
@@ -26438,237 +26121,6 @@
                     "calf_r": 1,
                     "thigh_r": 1,
                     "pelvis": 1
-                  }
-                },
-                {
-                  "name": "Shove",
-                  "blend": "override",
-                  "weight": 1,
-                  "maskId": "68f37c4df9f4a5edd3fd2ee2f73f4e95",
-                  "states": [
-                    {
-                      "name": "Off",
-                      "clipName": "",
-                      "loop": true,
-                      "speed": 1,
-                      "isEntry": true
-                    },
-                    {
-                      "name": "Shove Left 1",
-                      "clipName": "Shove Left 1",
-                      "loop": false,
-                      "speed": 1,
-                      "triggers": [
-                        {
-                          "trigger": "ShoveLeft1",
-                          "blendTime": 0.12
-                        }
-                      ]
-                    },
-                    {
-                      "name": "Shove Left 2",
-                      "clipName": "Shove Left 2",
-                      "loop": false,
-                      "speed": 1,
-                      "triggers": [
-                        {
-                          "trigger": "ShoveLeft2",
-                          "blendTime": 0.12
-                        }
-                      ]
-                    },
-                    {
-                      "name": "Shove Left 3",
-                      "clipName": "Shove Left 3",
-                      "loop": false,
-                      "speed": 1,
-                      "triggers": [
-                        {
-                          "trigger": "ShoveLeft3",
-                          "blendTime": 0.12
-                        }
-                      ]
-                    },
-                    {
-                      "name": "Shove Right 1",
-                      "clipName": "Shove Right 1",
-                      "loop": false,
-                      "speed": 1,
-                      "triggers": [
-                        {
-                          "trigger": "ShoveRight1",
-                          "blendTime": 0.12
-                        }
-                      ]
-                    },
-                    {
-                      "name": "Shove Right 2",
-                      "clipName": "Shove Right 2",
-                      "loop": false,
-                      "speed": 1,
-                      "triggers": [
-                        {
-                          "trigger": "ShoveRight2",
-                          "blendTime": 0.12
-                        }
-                      ]
-                    },
-                    {
-                      "name": "Shove Right 3",
-                      "clipName": "Shove Right 3",
-                      "loop": false,
-                      "speed": 1,
-                      "triggers": [
-                        {
-                          "trigger": "ShoveRight3",
-                          "blendTime": 0.12
-                        }
-                      ]
-                    },
-                    {
-                      "name": "Shove Both 1",
-                      "clipName": "Shove Both 1",
-                      "loop": false,
-                      "speed": 1,
-                      "triggers": [
-                        {
-                          "trigger": "ShoveBoth1",
-                          "blendTime": 0.12
-                        }
-                      ]
-                    },
-                    {
-                      "name": "Shove Both 2",
-                      "clipName": "Shove Both 2",
-                      "loop": false,
-                      "speed": 1,
-                      "triggers": [
-                        {
-                          "trigger": "ShoveBoth2",
-                          "blendTime": 0.12
-                        }
-                      ]
-                    }
-                  ],
-                  "transitions": [
-                    {
-                      "from": "Shove Left 1",
-                      "to": "Off",
-                      "conditions": [],
-                      "hasExitTime": true,
-                      "exitTime": 0.85,
-                      "blendTime": 0.18
-                    },
-                    {
-                      "from": "Shove Left 2",
-                      "to": "Off",
-                      "conditions": [],
-                      "hasExitTime": true,
-                      "exitTime": 0.85,
-                      "blendTime": 0.18
-                    },
-                    {
-                      "from": "Shove Left 3",
-                      "to": "Off",
-                      "conditions": [],
-                      "hasExitTime": true,
-                      "exitTime": 0.85,
-                      "blendTime": 0.18
-                    },
-                    {
-                      "from": "Shove Right 1",
-                      "to": "Off",
-                      "conditions": [],
-                      "hasExitTime": true,
-                      "exitTime": 0.85,
-                      "blendTime": 0.18
-                    },
-                    {
-                      "from": "Shove Right 2",
-                      "to": "Off",
-                      "conditions": [],
-                      "hasExitTime": true,
-                      "exitTime": 0.85,
-                      "blendTime": 0.18
-                    },
-                    {
-                      "from": "Shove Right 3",
-                      "to": "Off",
-                      "conditions": [],
-                      "hasExitTime": true,
-                      "exitTime": 0.85,
-                      "blendTime": 0.18
-                    },
-                    {
-                      "from": "Shove Both 1",
-                      "to": "Off",
-                      "conditions": [],
-                      "hasExitTime": true,
-                      "exitTime": 0.85,
-                      "blendTime": 0.18
-                    },
-                    {
-                      "from": "Shove Both 2",
-                      "to": "Off",
-                      "conditions": [],
-                      "hasExitTime": true,
-                      "exitTime": 0.85,
-                      "blendTime": 0.18
-                    }
-                  ],
-                  "mask": {
-                    "spine_02": 1,
-                    "Head": 1,
-                    "neck_01": 1,
-                    "index_04_leaf_l": 1,
-                    "index_03_l": 1,
-                    "index_02_l": 1,
-                    "index_01_l": 1,
-                    "middle_04_leaf_l": 1,
-                    "middle_03_l": 1,
-                    "middle_02_l": 1,
-                    "middle_01_l": 1,
-                    "pinky_04_leaf_l": 1,
-                    "pinky_03_l": 1,
-                    "pinky_02_l": 1,
-                    "pinky_01_l": 1,
-                    "ring_04_leaf_l": 1,
-                    "ring_03_l": 1,
-                    "ring_02_l": 1,
-                    "ring_01_l": 1,
-                    "thumb_04_leaf_l": 1,
-                    "thumb_03_l": 1,
-                    "thumb_02_l": 1,
-                    "thumb_01_l": 1,
-                    "hand_l": 1,
-                    "lowerarm_l": 1,
-                    "upperarm_l": 1,
-                    "clavicle_l": 1,
-                    "index_04_leaf_r": 1,
-                    "index_03_r": 1,
-                    "index_02_r": 1,
-                    "index_01_r": 1,
-                    "middle_04_leaf_r": 1,
-                    "middle_03_r": 1,
-                    "middle_02_r": 1,
-                    "middle_01_r": 1,
-                    "pinky_04_leaf_r": 1,
-                    "pinky_03_r": 1,
-                    "pinky_02_r": 1,
-                    "pinky_01_r": 1,
-                    "ring_04_leaf_r": 1,
-                    "ring_03_r": 1,
-                    "ring_02_r": 1,
-                    "ring_01_r": 1,
-                    "thumb_04_leaf_r": 1,
-                    "thumb_03_r": 1,
-                    "thumb_02_r": 1,
-                    "thumb_01_r": 1,
-                    "hand_r": 1,
-                    "lowerarm_r": 1,
-                    "upperarm_r": 1,
-                    "clavicle_r": 1,
-                    "spine_03": 1
                   }
                 },
                 {

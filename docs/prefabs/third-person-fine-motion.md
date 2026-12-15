@@ -4,9 +4,10 @@
 the mannequin plays whichever moment of over an hour of captured walking, running and sprinting best fits its pose and
 the path you steer it along, chosen again several times a second. It leans into turns, plants a foot to stop or to
 turn back, strafes and backpedals while it faces where you look, and steps out of a stand the way the performers did.
-It jumps, falls and lands on captured jumps, steers itself round walls, posts and people, shoves people out of its
-way when it runs into them, and vaults low walls and climbs onto ledges when you press Jump in front of them. Standing
-still it idles, looks where the camera looks, and turns on the spot with turning steps once the camera is far round.
+It jumps, falls and lands on captured jumps, and steers itself early round walls, posts and people, leaning and
+sidestepping past them as the captures did. It goes over anything under half a metre it walks into, and on Jump vaults
+walls (dropping down beyond them when the ground is lower) and climbs onto ledges. Standing still it idles, looks
+where the camera looks, and turns on the spot with turning steps once the camera is far round.
 
 Drag **Third Person Fine Motion** from the [Prefabs](../studio/prefabs.md) tab onto the floor of a level that has
 colliders. A Player Spawn appears where you dropped it; press **Play** and click the view to take the mouse.
@@ -19,7 +20,7 @@ Its files are in `/Prefabs/Third Person Fine Motion`.
 Its own files (templates, scripts, the animator, the database, masks and the posture) are under CC0. Its clips are
 not:
 
-- the walking, running, sprinting, shoving, vaulting and climbing clips are motion capture under
+- the walking, running, sprinting, jumping, vaulting and climbing clips are motion capture under
   [CC BY-NC-ND 4.0](https://creativecommons.org/licenses/by-nc-nd/4.0/): for non-commercial use only, crediting the
   people who recorded it, and no changed version of them may be shared;
 - the crouched clips are motion capture under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/): free for any
@@ -39,7 +40,7 @@ set: before you sell a game, or share one built on these clips, replace them wit
 | **Move** | W A S D | Left stick | Walk or strafe, relative to the camera. A light push on the stick walks slower. |
 | **Look** | Mouse (click the view first) | Right stick | Turn and orbit the camera: the mannequin faces where you look |
 | **Sprint** | Shift | Left stick press | Run while held |
-| **Jump** | Space | A | Jump; in front of a low wall, vault it; in front of a ledge, climb onto it |
+| **Jump** | Space | A | Jump; in front of a wall, vault it; in front of a ledge, climb onto it. Anything under half a metre is gone over by walking into it. |
 | **Crouch** | C | B | Crouch while held |
 | **Interact** | E | X | Use what the HUD names |
 
@@ -56,7 +57,7 @@ Controller, with
   the captured people did: 2.6 m/s up (about a third of a metre, half a second in the air), after a wind-up of up to
   0.3 seconds (**Wind-up**) for the crouch and push-off;
 - **Avoid obstacles** on (see below);
-- the **Fine Motion Player** script on the Character, for shoving, for vaulting and climbing, and for the look.
+- the **Fine Motion Player** script on the Character, for vaulting and climbing, and for the look.
 
 An update of Third Person reaches it, since it is a variant.
 
@@ -67,45 +68,48 @@ Faster than they went, or snappier than a person can start and turn, and the fee
 
 The Character's **Avoid obstacles** looks ahead along the way you steer it, at hip height, for walls and posts that
 do not move (static colliders: a crate that can be pushed is left out) and for other characters. With one in the way,
-the way it goes bends round it: past a post on the clearer side, along a wall it meets at a slant, and slowly along one it
-meets square, stopping short of it. You still choose where it goes; it only bends that way. The path it predicts bends the same way,
-so motion matching picks the sidestep or the turn before it is there.
+the way it goes bends round it: past a post on the clearer side, along a wall it meets at a slant, and slowly along one
+it meets square, stopping short of it. You still choose where it goes; it only bends that way.
 
-It steers round people at any speed (**Avoid people below** 10 m/s). Running, it also shoves them aside as it goes
-by.
+How far ahead it looks grows with its speed (**Look ahead** 0.8 s): walking, about a metre and a half; sprinting,
+3.6 m. So at every pace it starts round early, a curve to run rather than a swerve at the last step. People are met
+where they will be when it gets to them, their own walk carried on, so it passes behind someone crossing in front of
+it rather than into them. It steers round people at any speed (**Avoid people below** 10 m/s).
 
-## Shoving
-
-Running faster than 1.8 m/s at someone (a Character within 50° of the way it goes), the Character starts a shove early
-enough that the hands meet them as it gets to them: with the left hand if they are on its left, the right if they
-are on its right, both if they are straight ahead. The **Shove** layer plays a captured push over the arms and chest
-while the legs run on and the path bends past them. As the hands land, the person is sent off sideways and on,
-harder the faster the runner was going: a person with [reactions](../scripting/reactions.md) staggers and catches
-themself. The runner loses a little of its speed. It shoves at most once every 0.9 seconds, and no one who got out of
-the way meanwhile.
+The path it predicts bends the same way, so motion matching picks what the performers did on such a path: a
+sidestep, a lean into a curve, a shoulder turned past someone. Nothing is played on top of the captures for it.
 
 ## Vaulting and climbing
 
-Pressing Jump, the script looks up to 1.4 m ahead, and half a second further at the speed it is going, along
-the way you steer (or the way it faces, standing still), for a static wall:
+The script looks ahead along the way you steer, 1.4 m and half a second further at the speed it is going, for a
+static wall, and measures it: how high it is, how deep its top is (how far its top goes on before the ground drops
+away), and where the ground beyond it is. What it does follows from that:
 
-- lower than 0.35 m: it jumps over it;
-- a wall up to 1.25 m high with ground on the other side: it **vaults** it;
-- a ledge up to 1.15 m high, deep enough to stand on and with room above: it **climbs** onto it;
-- higher, or anything else: it jumps.
+| What is there | What it does |
+|---|---|
+| Lower than 0.35 m | Nothing: it steps or jumps over it |
+| A top at least 0.6 m deep, up to 1.15 m high, with room above | **Climbs** onto it, and on 0.6 m (or to 0.25 m short of its far edge) |
+| A thinner wall up to 1.25 m high, the ground beyond level or up to 1.5 m lower | **Vaults** it, landing on that ground: a small drop eased into the landing, a bigger one let go over the far edge to fall the rest |
+| A wall over a drop deeper than 1.5 m, its top at least 0.3 m deep | **Climbs** onto it and stops 0.25 m short of the far edge |
+| Higher, too thin over a big drop, or anything else | Nothing: Jump jumps |
 
-Pressed a little early, with such a wall up to 0.6 seconds further on at the speed it is going, Jump waits for it to
-come within reach and goes over then (or does nothing, if you turn away meanwhile).
+Anything under half a metre (**Auto Traverse Below**) is gone over by walking or running into it, the stick held,
+with no Jump. Taller things need Jump. Pressed a little early, with such a wall up to 0.6 seconds further on at the
+speed it is going, Jump waits for it to come within reach and goes over then (or does nothing, if you turn away
+meanwhile). Stairs and slopes are never taken for a wall: the floor in front of the face rises with them.
 
 It goes over the way you run, square to the wall or up to 55° off it (**Traverse Max Slant**); more oblique, it
 jumps. The **Vault** or **Climb** state then picks, among the captured vaults and climbs, the one that best fits the
-obstacle's height, how far it is, how fast the character is going and the angle it meets the wall at, and plays it
-through: the character turns into the capture's own facing over the first moments, the hands meet the edge, it goes up
-and over the way it was running (its body out of the way of collisions meanwhile) and ends standing past the wall or
-on the ledge. Then it moves on as you steer, turning back to where the camera looks over half a second. See
-[Vaulting and climbing](../studio/motion-matching.md#vaulting-and-climbing).
+obstacle's height, how fast the character comes (a run vault when running, a careful one walking), how low the ground
+beyond is, how far it is and the angle it meets the wall at, and plays it through: the character turns into the
+capture's own facing over the first moments, the run-up plays a little faster or slower to meet its pace, the hands
+meet the edge, it goes up and over the way it was running (its body out of the way of collisions meanwhile) and ends
+standing past the wall or on the ledge. Then it moves on as you steer, turning back to where the camera looks over
+half a second. See [Vaulting and climbing](../studio/motion-matching.md#vaulting-and-climbing).
 
-The captures climb onto ledges up to about 1.1 m: higher ones play a capture lifted to fit, which looks it.
+The captures climb onto ledges up to about 1.1 m and vault walls from half a metre to 1.2 m: lower and higher ones play
+a capture lifted to fit, which looks it. Most of the captured vaults come in at a walk or a jog; a sprinting character
+plays the quickest of them, its run-up hurried to its pace.
 
 ## The animator
 
@@ -130,15 +134,11 @@ Character's own jump, its last moment held through a long fall, and its landing 
 [Jumping and falling](../studio/motion-matching.md#jumping-and-falling)). The
 script's triggers move to Vault or Climb. Each goes back to Stand when it is done.
 
-Four layers play over them:
+Three layers play over them:
 
 - **Crouch** (override, mask **Crouch Legs**: the hips, spine and legs) plays the blend space **Crouch Move** while
   crouched: a crouched stand, a crouched walk forward, the same walk played backward, and it sideways. The arms and
   head stay motion-matched.
-- **Shove** (override, mask **Shove Arms**: the chest, arms, neck and head) has a state for each captured push: four
-  with the left hand (**Shove Left 1** to **4**), four with the right and three with both, each entered on its own
-  trigger (`ShoveLeft1`...). The script picks one of the side's at random, never the one it played last, and it fades
-  back out. Each carries a **Shove** event where the hands land.
 - **Look** (additive, mask **Look Trunk**: the spine, neck and head) and **Look Head** (additive, mask **Look Head**)
   turn the trunk and head toward where the camera looks, from blend spaces of nine look poses each, by the script's
   `lookYaw` and `lookPitch`: at full weight standing still, faded out as it moves, the head alone while crouched.
@@ -186,38 +186,41 @@ Its fields, in the Character's inspector:
 
 | Field | Default | What it does |
 |---|---|---|
-| **Shove Speed** | 1.8 | Metres a second it must be going to shove someone. Slower, it walks round them. |
-| **Shove Lead** | 0.5 | Seconds from starting a shove until the hands meet them: the shove clips up to their Shove event. |
-| **Shove Contact** | 0.8 | Metres between the two when the hands meet them. |
-| **Shove Angle** | 50 | Degrees either side of the way it goes a person must be in. |
-| **Shove Cooldown** | 0.9 | Seconds before it shoves again. |
-| **Shove Push** | 1.2 | Metres a second a shove sends a person off at, from a runner going 3 m/s: enough to stagger them. Much more and they fall. |
-| **Shove Slowdown** | 0.15 | The share of its speed the runner loses to a shove. |
-| **Shove Left Variants**, **Shove Right Variants**, **Shove Both Variants** | 4, 4, 3 | How many pushes the Shove layer has for each side (triggers `ShoveLeft1`...): one is picked at random each time. |
 | **Traverse Reach** | 1.4 | Metres ahead it looks for something to vault or climb. |
-| **Traverse Lead** | 0.5 | Seconds ahead, at the speed it is going, it looks further: running, Jump can come sooner. |
-| **Traverse Lowest** | 0.35 | The lowest wall worth vaulting; lower, it jumps. |
+| **Traverse Lead** | 0.5 | Seconds ahead, at the speed it is going, it looks further: running, it goes over from further back. |
+| **Traverse Lowest** | 0.35 | The lowest thing worth going over; lower, it steps or jumps over it. |
+| **Auto Traverse Below** | 0.5 | Lower than this, it goes over what it moves into by itself, with no Jump. |
+| **Auto Traverse Speed** | 0.5 | Metres a second it must be going, the stick held, to go over a low obstacle by itself. |
+| **Auto Traverse Check** | 0.1 | Seconds between its looks ahead for a low obstacle. |
 | **Vault Height** | 1.25 | The highest wall it vaults. |
 | **Climb Height** | 1.15 | The highest ledge it climbs onto. |
+| **Stand Depth** | 0.6 | Metres deep a top must be to climb onto and stand on; thinner, it is vaulted. |
+| **Drop Limit** | 1.5 | Metres lower the ground beyond a wall may be for a vault to drop down to it. |
 | **Contact Offset** | 0.4 | Metres between its middle and the wall as the hands meet the top. |
 | **Climb On** | 0.6 | Metres onto a ledge it climbs before it stands up. |
+| **Edge Margin** | 0.25 | Metres it stops short of the far edge of a top it climbs onto. |
 | **Traverse Max Slant** | 55 | Degrees off square to a wall it still goes over, the way it runs. More oblique, it jumps. |
 | **Traverse Buffer** | 0.6 | Seconds a Jump pressed a little early waits for the wall ahead to come within reach, instead of jumping. |
+| **Look Speed** | 5 | How fast the look comes and goes: the share of the way it closes in a second. |
+| **Look Reach** | 110 | Degrees the camera may look off the body while it looks round; further, the body turns and the look fades. |
+| **Look Pitch Rest** | 12 | Degrees the head looks up with the camera level: where it rests. |
 
 ## Making it your own
 
 - **Your own character**: as for [Third Person](third-person.md#your-own-character). The clips are retargeted to
   your skeleton; set the character's **Animator** to **Fine Motion Animator**.
 - **Fewer moves**: take a tag off a state's **Tags**, or remove clips from the database, and it searches less.
-- **No avoiding, shoving or vaulting**: turn off the Character's **Avoid obstacles**, or take the **Fine Motion
-  Player** script off it.
+- **No avoiding**: turn off the Character's **Avoid obstacles**. **No vaulting**: take the **Fine Motion Player**
+  script off it, or raise **Traverse Lowest** above the walls of your level (and **Auto Traverse Below** to 0 for
+  only Jump to go over).
+- **More clips**: see [Adding your project's clips](../studio/motion-matching.md#adding-your-projects-clips).
 
 ### Your own captures
 
 Import them (BVH or FBX), add them to the database with the tags of the moves they hold, and take the clips you
 replace out of it. A vault or climb gets an entry of its own, from a second before the hands meet the edge to when it
 stands again, with where its hands meet the edge and how high it is; one that comes at the wall aslant, or turns away
-once over, plays that way. A shove clip needs a **Shove** event where its hands land.
+once over, plays that way.
 
 ## See also
 

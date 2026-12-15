@@ -118,6 +118,39 @@ While it drives, the clip and time playing, how many switches a second, and what
 by thing. A switch every few tenths of a second is normal. Many more means the database is thin where the character
 is going, or the path weights are too high.
 
+## Adding your project's clips
+
+A database grows from the clips already in your project, a step at a time. Here with a third person character on
+motion matching (such as [Third Person Fine Motion](../prefabs/third-person-fine-motion.md)) and a few walking clips
+of your own:
+
+1. **Pick clips that travel.** Motion matching compares where the frames take the character with where the player
+   steers it: a clip that walks on the spot ("in place") has no path to compare, and only fits standing still. Open
+   the clip in the **Clips** part and play it: the character must walk off across the ground. Long takes with
+   starts, stops and turns in them are worth more than short loops.
+2. **Open the database.** In the character's Character Animation workspace, **Motion Matching**, or double-click the
+   `.motiondb` in Assets.
+3. **Add the clip.** **Add a clip** (the + under the rows) lists the skeleton's clips, then the clips of your other
+   human skeletons, by skeleton; type to filter. A clip of another skeleton is linked to the database's own and
+   retargeted onto it, as linking it in the Skeleton part does. The new row is selected and plays in the viewport.
+4. **Keep the good stretches.** On the [Timeline](#timeline), drag across **Ranges** over each stretch the
+   character should be able to play, and across **Exclude** over what it should never play: a pose held at the start
+   or end, a stumble, a stretch in a manner you do not want (feet placed in line, arms out). With no range at all,
+   the whole clip is searched. **Searched** shows the result.
+5. **Tag it.** With the row's **+** chip, give it the tags of what it is: `walk`, `run` or `sprint` to join the plain
+   locomotion the states search, or a tag of its own (`rifle-walk`, `hurt-walk`) for moving another way. A warning on
+   a chip means no state or style searches that tag yet.
+6. **Mirror it** (the figure and its reflection) if it turns or steps one way only: its mirror image joins too.
+7. **Make the animator use a new tag.** In the Animator, either add the tag to a motion state's **Tags** (it is then
+   searched with the rest), or add a [style](animation.md#styles) that swaps `walk` for it while a parameter holds
+   (an `injured` bool, a weapon drawn), so it plays only then.
+8. **Try it.** **Save**, then **Drive** with **Play tags** set to the new tag to steer through it alone, and Play the
+   game with the eye menu's **Animation cards** on to see when it is picked (see
+   [Seeing what it picks](#seeing-what-it-picks)).
+
+Each second of clip adds about 30 frames to search, twice that mirrored, and the database takes a little longer to
+measure when the game starts. A clip keeps its own terms: one under another licence is credited as that licence asks.
+
 ## The state
 
 In the Animator, select a state on the base layer and set **Plays** to **Motion**:
