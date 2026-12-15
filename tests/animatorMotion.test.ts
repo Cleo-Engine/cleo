@@ -72,11 +72,26 @@ function vaultBvh(): string {
     return lines.join('\n');
 }
 const vault = { ...parseBvh(vaultBvh(), 'Vault').animations[0], name: 'Vault' };
+/** A jump: going on at `speed` a second, the body (feet and all) up 40 and down again between 1 and 1.5 s. */
+function jumpBvh(speed: number): string {
+    const lines = takeBvh(3, speed).split('\n');
+    const at = lines.findIndex(l => l.startsWith('Frame Time'));
+    for (let f = at + 1; f < lines.length; f++) {
+        const t = (f - at - 1) / 60;
+        const u = (t - 1) / 0.5;
+        const v = lines[f].split(' ');
+        v[1] = String(90 + (u > 0 && u < 1 ? 160 * u * (1 - u) : 0));
+        lines[f] = v.join(' ');
+    }
+    return lines.join('\n');
+}
+const jumpRun = { ...parseBvh(jumpBvh(150), 'Jump Run').animations[0], name: 'Jump Run' };
+const jumpStand = { ...parseBvh(jumpBvh(0), 'Jump Stand').animations[0], name: 'Jump Stand' };
 const climbAslant = { ...parseBvh(climbBvh(100), 'Climb Aslant').animations[0], name: 'Climb Aslant' };
 const climbSideOn = { ...parseBvh(climbBvh(0, 60), 'Climb Side On').animations[0], name: 'Climb Side On' };
 
 const planted: Animation = { ...walk.animations[0], name: 'Walk Planted', footLocks: { 'foot.L': [[0, 6]] } };
-const CLIPS: Animation[] = [walk.animations[0], idle.animations[0], planted, climb, climbAslant, climbSideOn, vault, { name: 'Wave', samplers: [{ input: [0, 1], output: [0, 0, 0, 1, 0, 0, 0, 1], interpolation: 'LINEAR' }], channels: [{ samplerIndex: 0, targetNodeIndex: 1, targetPath: 'rotation' }] }];
+const CLIPS: Animation[] = [walk.animations[0], idle.animations[0], planted, climb, climbAslant, climbSideOn, vault, jumpRun, jumpStand, { name: 'Wave', samplers: [{ input: [0, 1], output: [0, 0, 0, 1, 0, 0, 0, 1], interpolation: 'LINEAR' }], channels: [{ samplerIndex: 0, targetNodeIndex: 1, targetPath: 'rotation' }] }];
 const HIPS = 0;
 
 const DB: MotionDatabase = { entries: [{ clip: 'Walk', tags: ['walk'] }, { clip: 'Idle', tags: ['idle'] }] };
@@ -399,6 +414,81 @@ describe('Animator — motion matching', () => {
         // Over, and down on the floor it left, not on the step the performer landed on.
         expect(held).toBeGreaterThan(30);
         expect(Math.abs(last)).toBeLessThan(2);
+    });
+
+    describe('in the air', () => {
+        const database: MotionDatabase = { entries: [
+            { clip: 'Walk', tags: ['walk'] }, { clip: 'Idle', tags: ['walk'] },
+            { clip: 'Jump Run', tags: ['jump'], ranges: [[0.6, 2.2]], jump: { takeoff: 1, land: 1.5 } },
+            { clip: 'Jump Stand', tags: ['jump'], ranges: [[0.6, 2.2]], jump: { takeoff: 1, land: 1.5 } },
+        ] };
+        const machine: AnimationStateMachine = {
+            parameters: [{ name: 'air', type: 'bool', default: false }, { name: 'landed', type: 'trigger', default: false }],
+            states: [
+                { name: 'Move', clipName: '', loop: true, speed: 1, isEntry: true, motion: { database, tags: ['walk'] } },
+                { name: 'Air', clipName: '', loop: false, speed: 1, motion: { database, tags: ['jump'], drive: 'air', doneTrigger: 'landed' } },
+            ],
+            transitions: [
+                { from: 'Move', to: 'Air', conditions: [{ param: 'air', op: 'true' }], blendTime: 0.1 } as any,
+                { from: 'Air', to: 'Move', conditions: [{ param: 'landed', op: 'trigger' }], blendTime: 0.1 } as any,
+            ],
+        };
+        /**
+         * The character in metres (the capture in centimetres): going on at `speed`, it jumps up at `up` m/s, or walks
+         * off a ledge `drop` high; the stand-in falls by 9.81 and lands on the floor.
+         */
+        const leap = (speed: number, up: number, drop = 0) => {
+            const { animator, node, character } = rig(machine, speed);
+            node.worldTransform = mat4.fromScaling(mat4.create(), [0.01, 0.01, 0.01]);
+            const ch = character as any;
+            ch.isGrounded = true; ch.velocity = [0, 0, speed];
+            run(animator, 0.4);
+            node.worldPosition[1] = drop;
+            ch.velocity = [0, up, speed]; ch.isGrounded = false;
+            animator.setBool('air', true);
+            const seen: { clip?: string; time: number; grounded: boolean; hips: number }[] = [];
+            run(animator, 2.5, () => {
+                if (!ch.isGrounded) {
+                    ch.velocity[1] -= 9.81 / 60;
+                    node.worldPosition[1] += ch.velocity[1] / 60;
+                    if (node.worldPosition[1] <= 0) { node.worldPosition[1] = 0; ch.velocity[1] = 0; ch.isGrounded = true; animator.setBool('air', false); }
+                }
+                seen.push({ clip: animator.motionDebug?.clip, time: animator.motionDebug?.time ?? 0, grounded: ch.isGrounded, hips: hipsWorld(animator)[1] });
+            });
+            const down = seen.findIndex(s => s.grounded);
+            return { seen, down, animator };
+        };
+
+        it('picks a running jump on the run and a standing one standing still', () => {
+            expect(leap(1.5, 3).seen[5].clip).toBe('Jump Run');
+            expect(leap(0, 3).seen[5].clip).toBe('Jump Stand');
+        });
+
+        it('paces its flight to land as the character does, with no height of its own on top of the jump', () => {
+            // Up at 3 m/s: 0.61 s in the air, against 0.5 s captured.
+            const { seen, down } = leap(1.5, 3);
+            expect(down).toBeGreaterThan(30);
+            // As it touches down the frames are at their landing (1.5 s), not long before or after, and they got
+            // there moving all the way: slowed to the longer flight, not run ahead and held.
+            expect(seen[down - 1].time).toBeGreaterThan(1.38);
+            expect(seen[down - 1].time).toBeLessThan(1.52);
+            let still = 0, longest = 0;
+            for (let k = 6; k < down; k++) { still = seen[k].time - seen[k - 1].time < 1e-4 ? still + 1 : 0; longest = Math.max(longest, still); }
+            expect(longest).toBeLessThan(4);
+            // The hips over the character stay where they stand: the captured 40 is the character's own jump.
+            const flying = seen.slice(5, down - 2);
+            expect(Math.max(...flying.map(s => s.hips))).toBeLessThan(100);
+        });
+
+        it('holds its last moment in the air through a long fall, lands, and walks on', () => {
+            // Off a 3 m ledge: almost 0.8 s down, from the top of the captured flight.
+            const { seen, down, animator } = leap(1.5, 0, 3);
+            const held = seen.slice(Math.floor(down / 2), down - 1).map(s => s.time);
+            expect(Math.max(...held) - Math.min(...held)).toBeLessThan(0.02);
+            expect(held[held.length - 1]).toBeLessThan(1.5);
+            expect(seen[down + 3].time).toBeGreaterThanOrEqual(1.5);
+            expect(animator.currentStateName).toBe('Move');
+        });
     });
 
     it('says so, and holds the bind pose, when the database has nothing to play', () => {

@@ -288,7 +288,7 @@ function motionDatabaseWith(e: Engine, a: MotionDatabaseAsset, raw: unknown): Mo
   const rigId = d.rig !== undefined && d.rig !== null ? rigRef(e, d.rig) : a.rigId
   if (!rigId) throw new Error('A motion database plays one rig\'s clips: give rig, the rig\'s name (asset_list {kind:"rig"}).')
   const rawEntries = d.entries ?? a.database.entries
-  if (!Array.isArray(rawEntries)) throw new Error('entries is a list: [{clip, ranges?, exclude?, tags?, mirror?, traverse?: {contact, height, depth?}}].')
+  if (!Array.isArray(rawEntries)) throw new Error('entries is a list: [{clip, ranges?, exclude?, tags?, mirror?, traverse?: {contact, height, depth?}, jump?: {takeoff, land}}].')
   const clips = rigClipNames(e, rigId)
   const span = (v: unknown, at: string): [number, number][] | undefined => {
     if (v === undefined || v === null) return undefined
@@ -312,7 +312,12 @@ function motionDatabaseWith(e: Engine, a: MotionDatabaseAsset, raw: unknown): Mo
       const t = obj(en.traverse)
       traverse = { contact: finite(t.contact, `${at}.traverse.contact`), height: finite(t.height, `${at}.traverse.height`), ...(t.depth !== undefined ? { depth: finite(t.depth, `${at}.traverse.depth`) } : {}) }
     }
-    return { clip, ...(ranges?.length ? { ranges } : {}), ...(exclude?.length ? { exclude } : {}), ...(tags?.length ? { tags } : {}), ...(en.mirror ? { mirror: true } : {}), ...(traverse ? { traverse } : {}) }
+    let jump: cleo.MotionJump | undefined
+    if (en.jump !== undefined && en.jump !== null) {
+      const j = obj(en.jump)
+      jump = { takeoff: finite(j.takeoff, `${at}.jump.takeoff`), land: finite(j.land, `${at}.jump.land`) }
+    }
+    return { clip, ...(ranges?.length ? { ranges } : {}), ...(exclude?.length ? { exclude } : {}), ...(tags?.length ? { tags } : {}), ...(en.mirror ? { mirror: true } : {}), ...(traverse ? { traverse } : {}), ...(jump ? { jump } : {}) }
   })
   const database: cleo.MotionDatabase = { ...a.database, entries }
   for (const key of ['hipsVelocity', 'sampleRate', 'searchInterval', 'blendHalfLife'] as const)

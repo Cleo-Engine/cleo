@@ -36,6 +36,7 @@ export function parseMotionDatabaseAsset(raw: unknown): MotionDatabaseAsset | nu
       ...(Array.isArray(e.tags) ? { tags: e.tags.filter((t: unknown) => typeof t === 'string' && t) } : {}),
       ...(e.mirror ? { mirror: true } : {}),
       ...(isTraverse(e.traverse) ? { traverse: { contact: e.traverse.contact, height: e.traverse.height, ...(Number.isFinite(e.traverse.depth) ? { depth: e.traverse.depth } : {}) } } : {}),
+      ...(isJump(e.jump) ? { jump: { takeoff: e.jump.takeoff, land: e.jump.land } } : {}),
     }))
     : []
   return { id: r.id, name: r.name, rigId: typeof r.rigId === 'string' ? r.rigId : '', database: { ...db, entries } }
@@ -43,6 +44,8 @@ export function parseMotionDatabaseAsset(raw: unknown): MotionDatabaseAsset | nu
 
 const isTraverse = (t: any): t is { contact: number; height: number; depth?: number } =>
   !!t && typeof t === 'object' && Number.isFinite(t.contact) && Number.isFinite(t.height)
+const isJump = (j: any): j is { takeoff: number; land: number } =>
+  !!j && typeof j === 'object' && Number.isFinite(j.takeoff) && Number.isFinite(j.land)
 
 const isSpan = (s: unknown): s is [number, number] =>
   Array.isArray(s) && s.length === 2 && s.every(v => typeof v === 'number' && Number.isFinite(v))

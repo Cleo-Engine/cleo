@@ -285,17 +285,18 @@ function MotionRows({ state, databases, triggers, onChange }: {
       )}
       <div className='flex items-center gap-1'>
         <span className='text-ui-xs text-muted w-[42px] shrink-0'>Moves</span>
-        <SegmentedControl<'character' | 'animation' | 'blend' | 'traverse'> size='sm' value={motion.drive ?? 'character'}
+        <SegmentedControl<'character' | 'animation' | 'blend' | 'traverse' | 'air'> size='sm' value={motion.drive ?? 'character'}
           onChange={v => set({ drive: v === 'character' ? undefined : v })}
           options={[
             { value: 'character', label: 'Character', title: 'The Character moves by its own locomotion; the mesh stays on it' },
             { value: 'animation', label: 'Animation', title: 'The frames’ own travel moves the character, as root motion does; it stops steering meanwhile' },
             { value: 'blend', label: 'Both', title: 'The Character moves by its locomotion, and the mesh follows the frames’ own travel a little way off it, so planted feet stay planted' },
             { value: 'traverse', label: 'Over', title: 'Vault or climb the obstacle a script gave (setMotionTarget): the best-fitting vault or climb of the database, played through, carrying the character up and over' },
+            { value: 'air', label: 'Air', title: 'Jump and fall: the database jump that best fits as the character leaves the ground, paced to land when it does, its landing played as it touches down' },
           ]} />
       </div>
-      {motion.drive === 'traverse' && (
-        <div className='flex items-center gap-1' title='The trigger fired when the vault or climb has played through: give the state a way out on it'>
+      {(motion.drive === 'traverse' || motion.drive === 'air') && (
+        <div className='flex items-center gap-1' title='The trigger fired when the vault, climb or landing has played through: give the state a way out on it'>
           <span className='text-ui-xs text-muted w-[42px] shrink-0'>Done</span>
           <Select className={cn(tight, 'flex-1 min-w-0')} value={motion.doneTrigger ?? ''}
             onChange={e => set({ doneTrigger: e.target.value || undefined })}>

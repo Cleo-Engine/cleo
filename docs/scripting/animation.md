@@ -478,8 +478,8 @@ interface AnimationMotionState {
   databaseId?: string            // the Motion Database asset (Studio)
   database?: MotionDatabase      // its copy, embedded on Apply: what plays
   tags?: string[]                // only frames with one of these tags; absent: all
-  drive?: 'character' | 'animation' | 'blend' | 'traverse'
-  doneTrigger?: string           // 'traverse': fired when the vault or climb has played through
+  drive?: 'character' | 'animation' | 'blend' | 'traverse' | 'air'
+  doneTrigger?: string           // 'traverse', 'air': fired when the vault, climb or landing has played through
   adjustHalfLife?: number        // 'blend': seconds for the mesh's drift off the Character to halve (0.2)
   adjustDistance?: number        // 'blend': the farthest it may drift, world units (0.3; and 30 degrees)
   searchInterval?: number        // seconds between searches (the database's by default)
@@ -487,7 +487,8 @@ interface AnimationMotionState {
 }
 interface MotionDatabase {
   entries: { clip: string; ranges?: [number, number][]; exclude?: [number, number][]; tags?: string[]; mirror?: boolean
-             traverse?: { contact: number; height: number; depth?: number } }[]   // a vault or a climb: see below
+             traverse?: { contact: number; height: number; depth?: number }   // a vault or a climb: see below
+             jump?: { takeoff: number; land: number } }[]                       // a jump: see below
   bones?: { slot: string; position?: number; velocity?: number }[]   // default: both feet
   hipsVelocity?: number
   trajectory?: { times?: number[]; position?: number; direction?: number }   // default 1/3, 2/3 and 1 s ahead
@@ -516,6 +517,12 @@ animator.setTrigger('Vault')
 animator.setMotionTarget({ distance: 0.8, height: 1.0, yaw: 0, after: 1 })
 animator.setTrigger('Climb')
 ```
+
+**In the air.** `drive: 'air'` jumps and falls on captured jumps: entering (the Character jumping, or walking off an
+edge), the state picks the entry with `jump` (among its tags) whose pose, speed and time in the air fit, plays its
+flight paced to land when the Character does, holds its last moment in the air while the fall goes on, plays its
+landing as the Character touches down, and fires `doneTrigger` at its end. The Character's own jump carries it: the
+capture's height is taken off the pose. See [Jumping and falling](../studio/motion-matching.md#jumping-and-falling).
 
 **Where the path comes from.** A model under a Character asks it (`CharacterNode.predictMotionPath`): its locomotion
 step run forward from now with its intent as it is, so the path the state matches is the one the body will take.

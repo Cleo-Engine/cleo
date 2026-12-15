@@ -89,8 +89,9 @@ In the Animator, select a state on the base layer and set **Plays** to **Motion*
   while the mesh follows the frames' own travel a little way off it and is drawn back to it, so a planted foot stays
   planted while the body keeps the lead. **Adjust** is the seconds the mesh's drift takes to halve (0.2), **Reach**
   the farthest it may drift in metres (0.3; it turns at most 30°). A longer Adjust or a longer Reach lets the feet
-  slide less and the mesh lag more. **Over**: a vault or a climb (see [Vaulting and climbing](#vaulting-and-climbing));
-  **Done** is the trigger it fires when it has played through, for the way back to walking;
+  slide less and the mesh lag more. **Over**: a vault or a climb (see [Vaulting and climbing](#vaulting-and-climbing)).
+  **Air**: a jump or a fall (see [Jumping and falling](#jumping-and-falling)). For both, **Done** is the trigger it
+  fires when it has played through, for the way back to walking;
 - **Search** and **Ease** — this state's search interval and blend half-life; empty uses the database's.
 
 The path it matches comes from the Character the model is under: its locomotion run forward from now, so the path
@@ -140,6 +141,21 @@ better.
 
 Pick the stretches with care: one that comes at the obstacle aslant, from behind or already on it, or that turns away
 once over, plays as it was captured, and the character does the same.
+
+## Jumping and falling
+
+A clip that jumps goes in the database as an entry of its own, from a little before its feet leave the ground to when
+it stands again after landing, with **jump** set: when the last foot leaves the ground and when the first touches it
+again, in the clip's seconds. Tag the jumps apart (`jump`).
+
+A motion state that **Moves Air** plays them, entered as the Character jumps or walks off an edge (its **jumping** and
+**grounded** parameters). On entering, it picks among its tags the jump whose pose, speed at take-off and time in the
+air fit: jumping, from as its feet leave the ground; falling off an edge, from the top of its flight. The Character's
+own jump carries it, up and along, as it always does; the capture's flight (how high its hips rose over the line from
+take-off to landing) is taken off the pose, so the two do not add up. The flight plays slower or faster, down to 0.6
+and up to 1.6 of its speed, so it comes down when the Character will, from how fast it is going up or down, gravity and
+the ground under it; through a longer fall, its last moment in the air is held. As the Character touches down it goes
+to its landing (eased there if the flight had not ended) and plays it through, then fires **Done**.
 
 ## Seeing what it picks
 

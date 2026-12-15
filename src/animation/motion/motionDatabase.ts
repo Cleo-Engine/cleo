@@ -28,6 +28,19 @@ export interface MotionDatabaseEntry {
      * moves by `'traverse'` picks among such stretches by how well they fit the obstacle it is given.
      */
     traverse?: MotionTraverse;
+    /**
+     * The clip jumps in this stretch (one stretch: its `ranges`' first): leaves the ground and lands. A motion state
+     * that moves by `'air'` picks among such stretches as the character leaves the ground.
+     */
+    jump?: MotionJump;
+}
+
+/** A jump a stretch of capture makes: when its feet leave the ground and when they touch it again. */
+export interface MotionJump {
+    /** Clip seconds at which the last foot leaves the ground. */
+    takeoff: number;
+    /** Clip seconds at which the first foot touches it again. */
+    land: number;
 }
 
 /** An obstacle a stretch of capture vaults or climbs. */
@@ -157,7 +170,7 @@ export function entrySpans(entry: Pick<MotionDatabaseEntry, 'ranges' | 'exclude'
 export function motionDatabaseKey(db: MotionDatabase): string {
     const s = motionSettings(db);
     return JSON.stringify({
-        e: (db.entries ?? []).map(e => [e.clip, e.ranges ?? null, e.exclude ?? null, e.tags ?? [], !!e.mirror, ...(e.traverse ? [e.traverse] : [])]),
+        e: (db.entries ?? []).map(e => [e.clip, e.ranges ?? null, e.exclude ?? null, e.tags ?? [], !!e.mirror, ...(e.traverse ? [e.traverse] : []), ...(e.jump ? [{ j: e.jump }] : [])]),
         b: s.bones.map(b => [b.slot, b.position, b.velocity]),
         h: s.hipsVelocity,
         t: [s.trajectory.times, s.trajectory.position, s.trajectory.direction],

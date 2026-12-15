@@ -27,7 +27,7 @@ import { socketModelMatrix } from './sockets';
 import { footLockAt, footLockKey } from './footLockWindows';
 import { clipRiseStart } from './clipRiseStart';
 import { MotionPlayer, motionTableFor } from './motion/motionPlayer';
-import { floorAt, rootAt, type MotionTable } from './motion/motionBake';
+import { floorAt, frameAt, rootAt, type MotionTable } from './motion/motionBake';
 import { motionTagMask } from './motion/motionSearch';
 import { extrapolatePath, type PredictedPath } from './motion/trajectory';
 import { angularVelocity, type BoneMotion } from './motion/inertialize';
@@ -414,12 +414,16 @@ export interface AnimationMotionState {
      * so a planted foot stays planted while the body keeps the lead. 'traverse': on entering, it picks the database's
      * vault or climb (entries with `traverse`, among the state's tags) that best fits the obstacle it was given
      * (`setMotionTarget`) and plays it through without searching, moving the character by its frames, up and over,
-     * warped so the hands meet the edge, the character's body out of the way of collisions meanwhile.
+     * warped so the hands meet the edge, the character's body out of the way of collisions meanwhile. 'air': on
+     * entering (a jump, or walking off an edge), it picks the database's jump (entries with `jump`) that best fits the
+     * pose, the speed and the time in the air, and plays it through while the Character's own jump carries it: its
+     * flight slowed or hurried to land as the Character does, its last moment in the air held through a long fall,
+     * its landing played as the Character touches down.
      */
-    drive?: 'character' | 'animation' | 'blend' | 'traverse';
+    drive?: 'character' | 'animation' | 'blend' | 'traverse' | 'air';
     /**
-     * For 'traverse': the trigger fired when the vault or climb has played through, for a transition back to
-     * walking. See {@link Animator.setMotionTarget}.
+     * For 'traverse' and 'air': the trigger fired when the vault, climb or landing has played through, for a
+     * transition back to walking. See {@link Animator.setMotionTarget}.
      */
     doneTrigger?: string;
     /** For 'blend': seconds for the mesh's drift off the Character to halve. Default 0.2. */
@@ -1132,6 +1136,16 @@ const MOTION_ADJUST_TURN = Math.PI / 6;
 const MOTION_ADJUST_TELEPORT = 3;
 /** Seconds over which a vault or climb turns the body from the way it faced to the frames' own facing. */
 const TRAVERSE_TURN_IN = 0.3;
+/** A jump ('air' drive): seconds before its feet leave the ground it starts from (the Character is off already). */
+const AIR_LEAD = 0.05;
+/** Seconds before its landing it holds while the Character keeps falling. */
+const AIR_HOLD = 0.08;
+/** How much slower or faster its flight may play to land with the Character. */
+const AIR_RATE_MIN = 0.6, AIR_RATE_MAX = 1.6;
+/** Gravity with no physics to ask (metres a second squared), until it has seen the Character fall. */
+const AIR_GRAVITY = 9.81;
+/** Seconds after which a jump that never left the ground (a ceiling, a blocked jump) lands. */
+const AIR_NEVER_LEFT = 0.3;
 
 /** A curve value as a local transform (translation x), from the pose arena. */
 function curveLocal(value: number): mat4 {
@@ -2952,6 +2966,7 @@ export class Animator {
             if (drive === 'animation') this._driveMotion(before, this._motion.time);
             else if (drive === 'blend') this._adjustMotion(before, this._motion.time, this._deltaTime);
             else if (drive === 'traverse' && this._traverse) this._traverseStep();
+            else if (drive === 'air' && this._air) this._airStep(before);
         } else {
             this._currentTime += this._deltaTime;
 
@@ -3060,6 +3075,15 @@ export class Animator {
     private readonly _motionRoot: number[] = [0, 0, 0];
     /** The obstacle the next 'traverse' state is for (see `setMotionTarget`). */
     private _motionTarget: MotionTarget | null = null;
+    /**
+     * A jump under way ('air' drive): its stretch, when it leaves the ground and lands in it, where the clock is
+     * ('flight' paced to the Character's own jump, 'hold' on its last moment in the air, 'land' playing the landing),
+     * whether the Character has left the ground yet, and its fall: the ground under it and gravity, as seen.
+     */
+    private _air: {
+        range: number; takeoff: number; land: number; phase: 'flight' | 'hold' | 'land'; airborne: boolean; since: number;
+        ground: number; vy: number | null; g: number; probe: number; done: boolean;
+    } | null = null;
     /** A vault or climb under way: where it started and how its frames are bent to the obstacle. */
     private _traverse: {
         range: number; start: vec3; turn: number; root0: number[]; time0: number; contact: number; facing: number;
@@ -3147,9 +3171,11 @@ export class Animator {
             this._motion.opts = opts;
             this._motionState = m;
             if (m.drive === 'traverse' && this._startTraverse(this._motion)) return true;
+            if (m.drive === 'air' && this._startAir(this._motion)) return true;
             this._motion.unlock();
-            // A vault or climb just done keeps its floor under the frames on screen until the search moves off them.
+            // A vault, climb or jump just done keeps its floor under the frames on screen until the search moves off them.
             if (this._traverse && this._traverse.range !== this._motion.range) this._traverse = null;
+            if (this._air && this._air.range !== this._motion.range) this._air = null;
             this._motion.requestSearch();
             return true;
         }
@@ -3166,11 +3192,13 @@ export class Animator {
         player.start(this._motionPath(table));
         if (this._motion) this._leaveMotion();
         this._traverse = null;
+        this._air = null;
         this._resetMotionAdjust();
         this._motion = player;
         this._motionState = m;
         this._motionRootParentInv = mat4.invert(mat4.create(), table.rootParent) ?? mat4.create();
         if (m.drive === 'traverse') this._startTraverse(player, false);
+        else if (m.drive === 'air') this._startAir(player, false);
         this._playClip(player.clip, false, true);
         this._motionBones.clear();
         this._motionBones.set(player.clip, this._bones);
@@ -3315,6 +3343,7 @@ export class Animator {
         this._prevEventTime = player.time;
         // Off a vault or climb done: the frames switched to stand on the character's floor again.
         if (this._traverse && this._motionState?.drive !== 'traverse' && player.range !== this._traverse.range) this._traverse = null;
+        if (this._air && this._motionState?.drive !== 'air' && player.range !== this._air.range) this._air = null;
         if (from) player.inertia.begin(from, this._motionCapture(player.range, player.time, false));
     }
 
@@ -3367,6 +3396,139 @@ export class Animator {
         }
     }
 
+    /** How hard the scene pulls down (world units a second squared): its physics', else AIR_GRAVITY. */
+    private _airGravity(body: Node): number {
+        const gravity = (body as unknown as { scene?: { physics?: { gravity?: ArrayLike<number> } } }).scene?.physics?.gravity;
+        const g = gravity ? Math.hypot(gravity[0], gravity[1], gravity[2]) : 0;
+        return g > 1e-3 ? g : AIR_GRAVITY;
+    }
+
+    /** The Character carrying this model in the air: whether it is on the ground and how it is moving. */
+    private _airCharacter(): { isGrounded: boolean; velocity: ArrayLike<number> } | null {
+        for (let n: Node | null = this._node?.parent ?? null; n; n = n.parent) {
+            const c = n as unknown as { isGrounded?: unknown; velocity?: unknown };
+            if (typeof c.isGrounded === 'boolean' && Array.isArray(c.velocity)) return c as { isGrounded: boolean; velocity: number[] };
+        }
+        return null;
+    }
+
+    /**
+     * Pick the jump that fits the character leaving the ground and lock the player on it; `switching`: inertialized
+     * from what plays. Jumping (going up), from as its feet leave the ground, for the one whose pose, speed and time in
+     * the air fit; falling off an edge, from the top of its flight, for the one whose pose and speed fit. False (and
+     * nothing done) when the database has no jump among the state's tags.
+     */
+    private _startAir(player: MotionPlayer, switching = true): boolean {
+        const table = player.table;
+        const body = this._nearestBodiedNode() ?? this._node;
+        if (!body) return false;
+        const ch = this._airCharacter();
+        const world = this._node?.worldTransform as mat4 | undefined;
+        const scale = world ? Math.cbrt(Math.abs(mat4.determinant(world))) || 1 : 1;
+        const v = ch?.velocity ?? body.currentVelocity;
+        const speed = Math.hypot(v[0], v[2]) / scale, vy = v[1];
+        // Going up: a jump, its time in the air as the Character's would be on flat ground (world units throughout).
+        const g = this._airGravity(body);
+        const jumping = vy > 0.05;
+        const flight = jumping ? 2 * vy / g : 0;
+        const mask = player.opts.tagMask;
+        const dims = table.trajectoryOffset, F = table.features;
+        const now = frameAt(table, player.range, player.time) * table.dims;
+        const a = [0, 0, 0], b = [0, 0, 0];
+        let best: { range: number; time: number; cost: number } | null = null;
+        for (let i = 0; i < table.ranges.length; i++) {
+            const r = table.ranges[i];
+            if (!r.jump || (mask && !(r.tags & mask))) continue;
+            const takeoff = Math.max(r.start, Math.min(r.end, r.jump.takeoff)), land = Math.max(takeoff, Math.min(r.end, r.jump.land));
+            // Falling off an edge: from the top of its flight (its highest hips), where it starts coming down.
+            let start = Math.max(r.start, takeoff - AIR_LEAD);
+            if (!jumping) {
+                let high = -1;
+                for (let t = takeoff; t <= land; t += 1 / table.settings.sampleRate) {
+                    const h = floorAt(table, i, t);
+                    if (h > high) { high = h; start = t; }
+                }
+            }
+            const f = frameAt(table, i, start) * table.dims;
+            let pose = 0;
+            for (let d = 0; d < dims; d++) { const x = F[f + d] - F[now + d]; pose += x * x; }
+            rootAt(table, i, Math.max(r.start, takeoff - 0.1), a);
+            rootAt(table, i, Math.min(r.end, takeoff + 0.1), b);
+            const vClip = Math.hypot(b[0] - a[0], b[1] - a[1]) / Math.max(1e-3, Math.min(r.end, takeoff + 0.1) - Math.max(r.start, takeoff - 0.1));
+            const cost = pose + 0.5 * (vClip - speed) ** 2 + (jumping ? 10 * (land - takeoff - flight) ** 2 : 0);
+            if (!best || cost < best.cost) best = { range: i, time: start, cost };
+        }
+        if (!best) return false;
+        const r = table.ranges[best.range];
+        const takeoff = Math.max(r.start, Math.min(r.end, r.jump!.takeoff));
+        const fromRange = player.range, fromTime = player.time;
+        const switched = player.lock(best.range, best.time);
+        this._air = {
+            range: best.range, takeoff, land: Math.max(takeoff, Math.min(r.end, r.jump!.land)), phase: 'flight',
+            airborne: !(ch?.isGrounded ?? false), since: 0, ground: body.worldPosition[1], vy: null, g,
+            probe: 0, done: false,
+        };
+        if (switched) this._afterMotionSwitch(fromRange, fromTime, switching);
+        return true;
+    }
+
+    /**
+     * 'air': the clock of the jump under way. In the air its flight is paced to land when the Character will (from
+     * how fast it is going up or down, gravity as seen and the ground under it), and its last moment held while the
+     * fall goes on; touching down, it goes to its landing (eased there if the flight had not ended) and plays it
+     * through, and at the stretch's end the state's `doneTrigger` fires.
+     */
+    private _airStep(before: number): void {
+        const player = this._motion!, air = this._air!, table = player.table;
+        const dt = this._deltaTime;
+        const ch = this._airCharacter();
+        const body = this._nearestBodiedNode() ?? this._node;
+        const grounded = ch ? ch.isGrounded : true;
+        air.since += dt;
+        if (!grounded) air.airborne = true;
+        const r = table.ranges[player.range];
+        let t = before;
+        if (air.phase !== 'land' && grounded && (air.airborne || air.since > AIR_NEVER_LEFT)) {
+            air.phase = 'land';
+            if (before < air.land) {
+                const fromRange = player.range;
+                if (player.lock(player.range, air.land)) this._afterMotionSwitch(fromRange, before, true);
+                t = air.land;
+            }
+        } else if (air.phase === 'flight') {
+            const vy = ch ? ch.velocity[1] : 0;
+            // Gravity as the Character falls by it (whatever its units), and the ground under it, now and then.
+            if (air.vy !== null && dt > 0 && !grounded) {
+                const seen = (air.vy - vy) / dt;
+                if (seen > 0) air.g += (seen - air.g) * Math.min(1, dt / 0.1);
+            }
+            air.vy = vy;
+            const y = body?.worldPosition[1] ?? air.ground;
+            air.probe -= dt;
+            if (air.probe <= 0 && body) {
+                air.probe = 0.1;
+                const physics = (body as unknown as { scene?: { physics?: { raycast?: (a: number[], b: number[], o: object) => { point: ArrayLike<number> } | null } } }).scene?.physics;
+                const hit = physics?.raycast?.([body.worldPosition[0], y + 0.2, body.worldPosition[2]], [body.worldPosition[0], y - 50, body.worldPosition[2]], { ignore: body, groundOnly: true });
+                if (hit) air.ground = hit.point[1];
+            }
+            const h = Math.max(0, y - air.ground), g = Math.max(1e-3, air.g);
+            const left = (vy + Math.sqrt(Math.max(0, vy * vy + 2 * g * h))) / g;
+            const clipLeft = air.land - AIR_HOLD - before;
+            const rate = left > 1e-3 ? Math.max(AIR_RATE_MIN, Math.min(AIR_RATE_MAX, clipLeft / left)) : AIR_RATE_MAX;
+            t = Math.min(air.land - AIR_HOLD, before + dt * rate);
+            if (t >= air.land - AIR_HOLD - 1e-6) air.phase = 'hold';
+        } else if (air.phase === 'land') {
+            t = Math.min(r.end, before + dt);
+        }
+        player.time = Math.max(r.start, Math.min(r.end, t));
+        this._currentTime = player.time;
+        if (air.phase === 'land' && !air.done && player.time >= r.end - 1e-3) {
+            air.done = true;
+            const trigger = this._motionState?.doneTrigger;
+            if (trigger) this.setTrigger(trigger);
+        }
+    }
+
     /** Out of motion matching: what is on screen is frozen for the next state to fade out of. */
     private _leaveMotion(): void {
         this._freezeOutgoingPose();
@@ -3374,6 +3536,7 @@ export class Animator {
         this._motion = null;
         this._motionState = null;
         this._traverse = null;
+        this._air = null;
         this._motionBones.clear();
         this._resetMotionAdjust();
     }
@@ -3502,8 +3665,9 @@ export class Animator {
             mat4.fromYRotation(A, -root[2]);
         }
         // Over a vault or a climb the character itself goes up by the floor: the pose comes down by it.
-        const tr = this._traverse;
-        const floor = tr && tr.range === range ? floorAt(table, range, time) - tr.floor0 : 0;
+        const tr = this._traverse, air = this._air;
+        const floor = tr && tr.range === range ? floorAt(table, range, time) - tr.floor0
+            : air && air.range === range ? floorAt(table, range, time) : 0;
         mat4.translate(A, A, [-root[0], -floor, -root[1]]);
         mat4.multiply(out, table.rootParent, local);
         mat4.multiply(out, A, out);

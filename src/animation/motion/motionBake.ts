@@ -3,7 +3,7 @@ import type { Animation, AnimationSampler, Skin } from '../animatedModel';
 import { humanoidRigOf } from '../animationRetarget';
 import { clipDuration, mirrorClip, rootMotionNodeOf } from '../clipEdit';
 import { findKey } from '../keyframes';
-import { entrySpans, motionDatabaseKey, motionSettings, motionTags, type MotionDatabase, type MotionSettings, type MotionTraverse } from './motionDatabase';
+import { entrySpans, motionDatabaseKey, motionSettings, motionTags, type MotionDatabase, type MotionJump, type MotionSettings, type MotionTraverse } from './motionDatabase';
 
 // ---------------------------------------------------------------------------
 // Baking a motion database: every frame of every stretch it names, measured on the skeleton that plays it.
@@ -38,6 +38,8 @@ export interface MotionRange {
     mirrored: boolean;
     /** The obstacle it vaults or climbs, from its database entry. */
     traverse?: MotionTraverse;
+    /** The jump it makes, from its database entry. */
+    jump?: MotionJump;
 }
 
 export interface MotionTable {
@@ -64,7 +66,9 @@ export interface MotionTable {
     root: Float32Array;
     /**
      * Per frame, the floor the character stands on, over the floor its stretch starts on (model units): what a
-     * vault or a climb lifts it by, measured from its feet. 0 in every stretch with no obstacle.
+     * vault or a climb lifts it by, measured from its feet. In a jump's stretch, how high its hips are over the line
+     * from where they left the ground to where they come down: its flight, which the character's own jump carries.
+     * 0 in every other stretch.
      */
     floor: Float32Array;
     tags: string[];
@@ -309,12 +313,18 @@ export function bakeMotionTable(db: MotionDatabase, source: MotionBakeSource): M
                 if (rootNode === null) rootNode = rootMotionNodeOf(v.clip, skin);
                 const feet = entry.traverse && footL !== undefined && footR !== undefined ? [footL, footR] : [];
                 const poser = new ChainPoser(skin, v.clip, [hips, legL, legR, ...bones.map(b => b.node!), ...feet]);
-                for (const [start, end] of entry.traverse ? spans.slice(0, 1) : spans) {
+                const single = !!(entry.traverse || entry.jump);
+                for (const [start, end] of single ? spans.slice(0, 1) : spans) {
                     const count = Math.floor((end - start) * rate + 1e-6) + 1;
                     const rangeIndex = ranges.length;
-                    ranges.push({ clip: indexOf(v.clip), start, end, first: frames, count, tags: tagMask, mirrored: v.mirrored, ...(entry.traverse ? { traverse: { ...entry.traverse } } : {}) });
-                    const row = bakeRange(poser, { start, count, rate, end, tail }, { hips, legL, legR, bones: bones.map(b => ({ node: b.node!, position: b.position > 0, velocity: b.velocity > 0 })), hipsVelocity: settings.hipsVelocity > 0, times, dims, trajectoryOffset }, rangeIndex);
-                    rows.push(feet.length ? { ...row, floor: bakeFloor(poser, feet, { start, count, rate, end, tail }) } : row);
+                    ranges.push({
+                        clip: indexOf(v.clip), start, end, first: frames, count, tags: tagMask, mirrored: v.mirrored,
+                        ...(entry.traverse ? { traverse: { ...entry.traverse } } : {}), ...(entry.jump ? { jump: { ...entry.jump } } : {}),
+                    });
+                    const spec = { start, count, rate, end, tail };
+                    const row = bakeRange(poser, spec, { hips, legL, legR, bones: bones.map(b => ({ node: b.node!, position: b.position > 0, velocity: b.velocity > 0 })), hipsVelocity: settings.hipsVelocity > 0, times, dims, trajectoryOffset }, rangeIndex);
+                    rows.push(feet.length ? { ...row, floor: bakeFloor(poser, feet, spec) }
+                        : entry.jump ? { ...row, floor: bakeFlight(poser, hips, spec, entry.jump) } : row);
                     frames += count;
                 }
             }
@@ -476,6 +486,26 @@ function bakeFloor(poser: ChainPoser, feet: number[], r: RangeSpec): Float32Arra
     }
     const eased = smoothed(low, ease), out = new Float32Array(n);
     for (let k = 0; k < n; k++) out[k] = eased[k];
+    return out;
+}
+
+/**
+ * A jump's flight, per frame of its stretch: how high the hips are over the line from their height as it leaves the
+ * ground to their height as it comes down (never below it), 0 on the ground. What the character's own jump stands in
+ * for, so the pose comes down by it.
+ */
+function bakeFlight(poser: ChainPoser, hips: number, r: RangeSpec, jump: MotionJump): Float32Array {
+    const out = new Float32Array(r.count), p = vec3.create();
+    const takeoff = Math.max(r.start, Math.min(r.end, jump.takeoff)), land = Math.max(takeoff, Math.min(r.end, jump.land));
+    if (land - takeoff < 1e-3) return out;
+    poser.pose(takeoff); poser.position(hips, p); const y0 = p[1];
+    poser.pose(land); poser.position(hips, p); const y1 = p[1];
+    for (let k = 0; k < r.count; k++) {
+        const t = Math.min(r.end, r.start + k / r.rate);
+        if (t <= takeoff || t >= land) continue;
+        poser.pose(t); poser.position(hips, p);
+        out[k] = Math.max(0, p[1] - (y0 + (y1 - y0) * (t - takeoff) / (land - takeoff)));
+    }
     return out;
 }
 
