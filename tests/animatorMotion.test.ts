@@ -40,9 +40,10 @@ const idle = parseBvh(takeBvh(6, 0, 3), 'Idle');
 const SKIN = walk.skin;
 /**
  * A climb: walking on at 150 a second, the body (and so the feet) rising 50 between 1 and 1.5 s, then on top.
- * `drift`: sideways too until the hands meet the edge at 1 s, a second, still facing ahead (+Z).
+ * `drift`: sideways too until the hands meet the edge at 1 s, a second, still facing ahead (+Z). `facing`: degrees
+ * the hips are turned off the way it goes, all along (a climb done side on).
  */
-function climbBvh(drift = 0): string {
+function climbBvh(drift = 0, facing = 0): string {
     const lines = takeBvh(3, 150).split('\n');
     const at = lines.findIndex(l => l.startsWith('Frame Time'));
     for (let f = at + 1; f < lines.length; f++) {
@@ -51,6 +52,7 @@ function climbBvh(drift = 0): string {
         const v = lines[f].split(' ');
         v[0] = String(drift * Math.min(1, t));
         v[1] = String(90 + 50 * u * u * (3 - 2 * u));
+        v[5] = String(facing);
         lines[f] = v.join(' ');
     }
     return lines.join('\n');
@@ -71,9 +73,10 @@ function vaultBvh(): string {
 }
 const vault = { ...parseBvh(vaultBvh(), 'Vault').animations[0], name: 'Vault' };
 const climbAslant = { ...parseBvh(climbBvh(100), 'Climb Aslant').animations[0], name: 'Climb Aslant' };
+const climbSideOn = { ...parseBvh(climbBvh(0, 60), 'Climb Side On').animations[0], name: 'Climb Side On' };
 
 const planted: Animation = { ...walk.animations[0], name: 'Walk Planted', footLocks: { 'foot.L': [[0, 6]] } };
-const CLIPS: Animation[] = [walk.animations[0], idle.animations[0], planted, climb, climbAslant, vault, { name: 'Wave', samplers: [{ input: [0, 1], output: [0, 0, 0, 1, 0, 0, 0, 1], interpolation: 'LINEAR' }], channels: [{ samplerIndex: 0, targetNodeIndex: 1, targetPath: 'rotation' }] }];
+const CLIPS: Animation[] = [walk.animations[0], idle.animations[0], planted, climb, climbAslant, climbSideOn, vault, { name: 'Wave', samplers: [{ input: [0, 1], output: [0, 0, 0, 1, 0, 0, 0, 1], interpolation: 'LINEAR' }], channels: [{ samplerIndex: 0, targetNodeIndex: 1, targetPath: 'rotation' }] }];
 const HIPS = 0;
 
 const DB: MotionDatabase = { entries: [{ clip: 'Walk', tags: ['walk'] }, { clip: 'Idle', tags: ['idle'] }] };
@@ -282,7 +285,7 @@ describe('Animator — motion matching', () => {
         expect(hipsHighest).toBeLessThan(100);
     });
 
-    it('faces a climb square to the edge however its frames came at it, and goes on past it as far as asked', () => {
+    it('goes over the way it is sent however its frames came at it or faced, and on past it as far as asked', () => {
         const climbing = (clip: string): AnimationStateMachine => {
             const database: MotionDatabase = { entries: [{ clip: 'Walk', tags: ['walk'] }, { clip, tags: ['climb'], traverse: { contact: 1, height: 50 } }] };
             return {
@@ -297,30 +300,75 @@ describe('Animator — motion matching', () => {
                 ],
             };
         };
-        const climbOnce = (clip: string, after?: number) => {
+        const yawOf = (q: quat) => 2 * Math.atan2(q[1], q[3]) * 180 / Math.PI;
+        const climbOnce = (clip: string, after?: number, facing = 0) => {
             const { animator, node, character } = rig(climbing(clip), 150);
             (character as any).animationHold = false;
             (character as any).traverseHold = false;
+            node.worldForward = vec3.fromValues(Math.sin(facing * Math.PI / 180), 0, Math.cos(facing * Math.PI / 180));
             run(animator, 0.3);
             animator.setMotionTarget({ distance: 60, height: 50, yaw: 0, ...(after !== undefined ? { after } : {}) });
             animator.setTrigger('climb');
-            let turned = 0, last = vec3.create();
+            const yaws: number[] = [], path: vec3[] = [];
             run(animator, 2.5, () => {
                 if (!(character as any).traverseHold) return;
-                const q = node.worldQuaternion as quat;
-                turned = Math.max(turned, Math.abs(2 * Math.atan2(q[1], q[3])) * 180 / Math.PI);
-                last = vec3.clone(node.worldPosition);
+                yaws.push(yawOf(node.worldQuaternion as quat));
+                path.push(vec3.clone(node.worldPosition));
             });
-            return { turned, last };
+            // Sideways past the contact (60 on): how far off the way it was sent.
+            const half = path.filter(p => p[2] >= 65);
+            return { yaws, last: path[path.length - 1], drift: Math.abs(half[half.length - 1][0] - half[0][0]), on: half[half.length - 1][2] - half[0][2] };
         };
-        // Its frames go at the edge aslant (sideways 100 a second while 150 ahead), facing it all the way: so does
-        // the character, instead of turning to make the slant straight.
-        expect(climbOnce('Climb Aslant').turned).toBeLessThan(3);
+        // Its frames come at the edge aslant (sideways 100 a second while 150 ahead): it goes over straight on, its
+        // face as captured.
+        const aslant = climbOnce('Climb Aslant');
+        expect(aslant.drift).toBeLessThan(0.05 * aslant.on);
+        expect(Math.max(...aslant.yaws.map(Math.abs))).toBeLessThan(6);
+        // Done side on (the hips 60 degrees off its way): it still goes the way it is sent, side on as captured.
+        const sideOn = climbOnce('Climb Side On');
+        expect(sideOn.on).toBeGreaterThan(50);
+        expect(sideOn.drift).toBeLessThan(0.05 * sideOn.on);
+        expect(sideOn.yaws[sideOn.yaws.length - 1]).toBeCloseTo(60, -1);
+        // Facing 50 degrees off as it starts: it turns to the frames' facing over a few frames, never at once.
+        const turning = climbOnce('Climb', undefined, 50);
+        expect(Math.abs(turning.yaws[0] - 50)).toBeLessThan(10);
+        for (let k = 1; k < turning.yaws.length; k++) expect(Math.abs(turning.yaws[k] - turning.yaws[k - 1])).toBeLessThan(8);
+        expect(Math.abs(turning.yaws[turning.yaws.length - 1])).toBeLessThan(3);
         // Captured, it walks on 300 past the contact; asked for 200, it stops about there.
         const asCaptured = climbOnce('Climb').last[2], asked = climbOnce('Climb', 200).last[2];
         expect(asCaptured - asked).toBeGreaterThan(80);
         expect(asked).toBeGreaterThan(240);
         expect(asked).toBeLessThan(280);
+    });
+
+    it('picks the capture that crossed its obstacle at the slant asked for', () => {
+        const database: MotionDatabase = { entries: [
+            { clip: 'Walk', tags: ['walk'] },
+            { clip: 'Climb', tags: ['climb'], traverse: { contact: 1, height: 50 } },
+            { clip: 'Climb Side On', tags: ['climb'], traverse: { contact: 1, height: 50 } },
+        ] };
+        const machine: AnimationStateMachine = {
+            parameters: [{ name: 'climb', type: 'trigger', default: false }],
+            states: [
+                { name: 'Move', clipName: '', loop: true, speed: 1, isEntry: true, motion: { database, tags: ['walk'] } },
+                { name: 'Climb', clipName: '', loop: false, speed: 1, motion: { database, tags: ['climb'], drive: 'traverse' } },
+            ],
+            transitions: [{ from: 'Move', to: 'Climb', conditions: [{ param: 'climb', op: 'trigger' }], blendTime: 0.1 } as any],
+        };
+        const picked = (slant: number) => {
+            const { animator, character } = rig(machine, 150);
+            (character as any).animationHold = false;
+            (character as any).traverseHold = false;
+            run(animator, 0.3);
+            animator.setMotionTarget({ distance: 60, height: 50, yaw: 0, slant });
+            animator.setTrigger('climb');
+            run(animator, 0.2);
+            return animator.motionDebug?.clip;
+        };
+        // A wall met square: the capture whose hips met its own square on its way across.
+        expect(picked(0)).toBe('Climb');
+        // Its face-on way 60 degrees left of the way it goes: the one done side on, hips 60 degrees off its way.
+        expect(picked(60)).toBe('Climb Side On');
     });
 
     it('lands a vault on the floor it left, whatever floor the performer landed on', () => {

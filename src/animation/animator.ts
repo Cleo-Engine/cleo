@@ -379,8 +379,14 @@ export interface MotionTarget {
     distance: number;
     /** World units the obstacle stands over the floor the character is on. */
     height: number;
-    /** World degrees: the way to face to go over it (the engine's yaw, 0 faces +Z). */
+    /** World degrees: the way to go over it (the engine's yaw, 0 is +Z), square to it or not. */
     yaw: number;
+    /**
+     * Degrees from that way to the obstacle's face-on direction (its inward normal), signed like yaw: 0 goes over square,
+     * 40 has the wall's face-on direction 40 degrees to the left of the way it goes. Picks a capture that crossed its
+     * own obstacle at about that angle, so the hands still meet the edge square. Absent: 0.
+     */
+    slant?: number;
     /** World units deep: a wall to vault, or a ledge to climb onto. */
     depth?: number;
     /**
@@ -1124,6 +1130,8 @@ const IDENTITY: mat4 = mat4.create();
 const MOTION_ADJUST_TURN = Math.PI / 6;
 /** Times its reach (`adjustDistance`) the body may move in one frame before a `'blend'` drive takes it for a teleport. */
 const MOTION_ADJUST_TELEPORT = 3;
+/** Seconds over which a vault or climb turns the body from the way it faced to the frames' own facing. */
+const TRAVERSE_TURN_IN = 0.3;
 
 /** A curve value as a local transform (translation x), from the pose arena. */
 function curveLocal(value: number): mat4 {
@@ -3054,8 +3062,8 @@ export class Animator {
     private _motionTarget: MotionTarget | null = null;
     /** A vault or climb under way: where it started and how its frames are bent to the obstacle. */
     private _traverse: {
-        range: number; start: vec3; turn: number; root0: number[]; contact: number; facing: number; scale: number;
-        after: number; lift: number; floor0: number; land: number; done: boolean;
+        range: number; start: vec3; turn: number; root0: number[]; time0: number; contact: number; facing: number;
+        scale: number; after: number; lift: number; floor0: number; land: number; yaw0: number; done: boolean;
     } | null = null;
     private readonly _motionAlign = mat4.create();
     private readonly _motionWarned = new Set<string>();
@@ -3188,14 +3196,17 @@ export class Animator {
             distance: Math.max(0, target.distance), height: target.height, yaw: target.yaw,
             ...(target.depth !== undefined ? { depth: target.depth } : {}),
             ...(target.after !== undefined ? { after: Math.max(0, target.after) } : {}),
+            ...(target.slant !== undefined ? { slant: target.slant } : {}),
         } : null;
     }
 
     /**
      * Pick the vault or climb that fits the target best and lock the player on it from the frame whose distance to the
      * edge fits; `switching`: inertialized from what plays. False (and nothing done) with no target or none to pick.
-     * A range is laid on the target by its facing at the contact (the hands on the edge, square to it): the frames'
-     * travel toward the edge and on past it is measured along that facing, and their sideways drift kept as it is.
+     * A range is laid on the target by its way across: where its root goes from the contact on (over the wall, onto
+     * the ledge), turned to the target's yaw. Its travel toward the edge and past it is measured along that way and
+     * its sideways drift kept as it is; the body keeps the capture's own facing about it, so a vault the performer
+     * crossed side on still goes where the character was going.
      */
     private _startTraverse(player: MotionPlayer, switching = true): boolean {
         const target = this._motionTarget;
@@ -3209,45 +3220,67 @@ export class Animator {
         const wantD = target.distance / scale, wantH = target.height / scale;
         const wantAfter = target.after !== undefined ? target.after / scale : null;
         const yaw = target.yaw * Math.PI / 180;
+        const wantSlant = (target.slant ?? 0) * Math.PI / 180;
+        const wrap = (x: number) => wrapSpan(x, 2 * Math.PI);
         // How far the character faces off the way over now, for the frame to start from to face as far off its own.
         const fw = body.worldForward;
-        const off = Math.hypot(fw[0], fw[2]) > 1e-6 ? wrapSpan(Math.atan2(fw[0], fw[2]) - yaw, 2 * Math.PI) : 0;
-        const a = [0, 0, 0], c = [0, 0, 0], e = [0, 0, 0], a2 = [0, 0, 0];
+        const off = Math.hypot(fw[0], fw[2]) > 1e-6 ? wrap(Math.atan2(fw[0], fw[2]) - yaw) : 0;
+        const a = [0, 0, 0], c = [0, 0, 0], e = [0, 0, 0], a2 = [0, 0, 0], w = [0, 0, 0];
+        // Its way across: where its root goes past the contact, from a little after it (the root track is smoothed, so
+        // the approach still shows just after the contact) for a while on.
+        const across = (i: number, contact: number, end: number): number => {
+            const from = Math.min(end, contact + 0.2), to = Math.min(end, contact + 0.8);
+            rootAt(table, i, from, c);
+            rootAt(table, i, to, w);
+            const dx = w[0] - c[0], dz = w[1] - c[1];
+            // Not moving on at all, or the stretch ending at the contact: its facing at the contact is the way.
+            if (to - from > 0.15 && Math.hypot(dx, dz) > 1e-4) return Math.atan2(dx, dz);
+            rootAt(table, i, contact, c);
+            return c[2];
+        };
         let best: { range: number; time: number; cost: number } | null = null;
         for (let i = 0; i < table.ranges.length; i++) {
             const r = table.ranges[i];
             if (!r.traverse || (mask && !(r.tags & mask))) continue;
             const contact = Math.min(r.end, Math.max(r.start, r.traverse.contact));
+            const way = across(i, contact, r.end);
             rootAt(table, i, contact, c);
             rootAt(table, i, r.end, e);
-            const fx = Math.sin(c[2]), fz = Math.cos(c[2]);
+            const fx = Math.sin(way), fz = Math.cos(way);
             const dh = r.traverse.height - wantH;
+            // Its hips square to its obstacle at the contact: how far that face-on way is off its way across, against
+            // the target's (so the body, turned onto the target, meets this wall square too).
+            const slanted = wrap(c[2] - way - wantSlant);
             // Past the contact: how far on it goes, and how far it turns away before it is done.
-            let rest = 0.25 * wrapSpan(e[2] - c[2], 2 * Math.PI) ** 2;
+            let rest = 0.25 * wrap(e[2] - c[2]) ** 2 + slanted * slanted;
             if (wantAfter !== null) { const on = (e[0] - c[0]) * fx + (e[1] - c[1]) * fz - wantAfter; rest += on * on; }
             for (let t = r.start; t <= contact - 0.2; t += 1 / 30) {
                 rootAt(table, i, t, a);
                 const dx = c[0] - a[0], dz = c[1] - a[1];
                 const along = dx * fx + dz * fz, aside = dx * fz - dz * fx;
+                // Coming at it the way it goes over, not into it from the side.
+                const bend = along > 0.05 ? Math.atan2(aside, along) : 0;
                 rootAt(table, i, Math.min(contact, t + 0.1), a2);
                 const vClip = Math.hypot(a2[0] - a[0], a2[1] - a[1]) / 0.1;
-                const turned = wrapSpan(a[2] - c[2] - off, 2 * Math.PI);
+                const turned = wrap(a[2] - way - off);
                 // The height weighs most: nothing bends a vault's own clearance to a higher wall.
-                const cost = 25 * dh * dh + (along - wantD) ** 2 + aside * aside + 0.25 * (vClip - speed) ** 2 + turned * turned + rest;
+                const cost = 25 * dh * dh + (along - wantD) ** 2 + aside * aside + bend * bend + 0.25 * (vClip - speed) ** 2
+                    + 0.5 * turned * turned + rest;
                 if (!best || cost < best.cost) best = { range: i, time: t, cost };
             }
         }
         if (!best) return false;
         const r = table.ranges[best.range];
         const contact = Math.min(r.end, Math.max(r.start, r.traverse!.contact));
+        const way = across(best.range, contact, r.end);
         const root0 = rootAt(table, best.range, best.time, [0, 0, 0]) as number[];
         rootAt(table, best.range, contact, c);
         rootAt(table, best.range, r.end, e);
-        const fx = Math.sin(c[2]), fz = Math.cos(c[2]);
+        const fx = Math.sin(way), fz = Math.cos(way);
         const along = (c[0] - root0[0]) * fx + (c[1] - root0[1]) * fz;
         const on = (e[0] - c[0]) * fx + (e[1] - c[1]) * fz;
-        // Turned so it faces the way over at the contact; stretched so it gets to the edge, and on as far as asked.
-        const turn = yaw - c[2];
+        // Turned so its way across is the way over; stretched so it gets to the edge, and on as far as asked.
+        const turn = yaw - way;
         const stretch = along > 1e-3 ? Math.max(0.6, Math.min(1.6, wantD / along)) : 1;
         const after = wantAfter !== null && on > 1e-3 ? Math.max(0.5, Math.min(1.6, wantAfter / on)) : 1;
         const lift = r.traverse!.height > 1e-3 ? Math.max(0.5, Math.min(1.6, wantH / r.traverse!.height)) : 1;
@@ -3256,11 +3289,13 @@ export class Animator {
         const floor0 = floorAt(table, best.range, best.time);
         const floorEnd = Math.max(0, floorAt(table, best.range, r.end) - floor0);
         const land = (floorEnd > 0.5 * r.traverse!.height ? wantH : 0) - floorEnd * lift;
+        // The body turns from the way it faces now to the frames' facing over the first moments, not at once.
+        const yaw0 = Math.hypot(fw[0], fw[2]) > 1e-6 ? wrap(Math.atan2(fw[0], fw[2]) - (turn + root0[2])) : 0;
         const fromRange = player.range, fromTime = player.time;
         const switched = player.lock(best.range, best.time);
         this._traverse = {
-            range: best.range, start: vec3.clone(body.worldPosition), turn, root0, contact, facing: c[2], scale: stretch, after, lift,
-            floor0, land, done: false,
+            range: best.range, start: vec3.clone(body.worldPosition), turn, root0, time0: best.time, contact, facing: way,
+            scale: stretch, after, lift, floor0, land, yaw0, done: false,
         };
         this._motionTarget = null;
         if (switched) this._afterMotionSwitch(fromRange, fromTime, switching);
@@ -3320,7 +3355,11 @@ export class Animator {
             up += tr.land * u * u * (3 - 2 * u);
         }
         body.setWorldPosition([tr.start[0] + wx * scale, tr.start[1] + up * scale, tr.start[2] + wz * scale]);
-        body.setWorldQuaternion(quat.setAxisAngle(quat.create(), [0, 1, 0], tr.turn + at[2]));
+        // Facing: the frames', from the way it faced as it started, eased over TRAVERSE_TURN_IN (by the contact at most).
+        const span = Math.max(1e-3, Math.min(TRAVERSE_TURN_IN, tr.contact - tr.time0));
+        const u = Math.min(1, Math.max(0, (t - tr.time0) / span));
+        const facingOff = tr.yaw0 * (1 - u * u * (3 - 2 * u));
+        body.setWorldQuaternion(quat.setAxisAngle(quat.create(), [0, 1, 0], tr.turn + at[2] + facingOff));
         if (!tr.done && t >= r.end - 1e-3) {
             tr.done = true;
             const trigger = this._motionState?.doneTrigger;

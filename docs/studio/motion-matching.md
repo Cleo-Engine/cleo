@@ -120,17 +120,23 @@ or so before the hands meet the obstacle to when the character stands again, wit
 on, and how deep it is. Tag vaults and climbs apart (`vault`, `climb`).
 
 A motion state that **Moves Over** plays them. A script tells the animator about the obstacle first,
-`animator.setMotionTarget({ distance, height, yaw, after })` (how far ahead its near edge is, how high, the way to face
-to go over it, and, if it matters, how far on past the edge to be when it is over), then fires the trigger into the
-state. On entering, the state picks the stretch, among its tags, whose obstacle is nearest that height, that goes on
-about that far and turns least once over, and the frame whose distance to the edge, speed and facing fit; then it
-plays it through without searching. The character is carried by the frames, up and over: turned so it faces the
-obstacle square as the hands meet the edge, their travel toward it stretched so the hands meet it and on past it to
-`after`, their floor (the feet's own height, measured when the database is) raised to the obstacle's height, and
-set down on top of a climb, or back on the floor it left after a vault. Its body is out of the way of collisions
-meanwhile. At the stretch's end the state fires **Done**. Give the state no foot placement (**ikWeight** 0) and no
-foot locking: the feet are on the obstacle, not the ground. The obstacle's height weighs most in the pick: a vault
-captured over a lower wall clears a higher one no better.
+`animator.setMotionTarget({ distance, height, yaw, slant, after })` (how far ahead its near edge is along the way to go
+over it, how high, that way, how far it is off square to the wall, and, if it matters, how far on past the edge to be
+when it is over), then fires the trigger into the state. On entering, the state picks the stretch, among its tags,
+whose obstacle is nearest that height, that crossed its own obstacle at about that slant, goes on about that far and
+turns least once over, and the frame whose distance to the edge, speed and facing fit; then it plays it through
+without searching.
+
+The character is carried by the frames, up and over, along the way it was sent: the stretch's own way across (where
+its root goes past the contact) is turned onto it, the travel toward the edge stretched so the hands meet it and on
+past it to `after`, the floor (the feet's own height, measured when the database is) raised to the obstacle's height,
+and set down on top of a climb, or back on the floor it left after a vault. The body keeps the capture's facing about
+that way, so a vault done side on still goes where it was sent, and it turns into that facing over the first moments
+rather than at once. Its body is out of the way of collisions meanwhile. At the stretch's end the state fires
+**Done**, and a Character's turning eases back in over half a second, so it turns back to where it is aimed instead of
+spinning. Give the state no foot placement (**ikWeight** 0) and no foot locking: the feet are on the obstacle, not the
+ground. The obstacle's height weighs most in the pick: a vault captured over a lower wall clears a higher one no
+better.
 
 Pick the stretches with care: one that comes at the obstacle aslant, from behind or already on it, or that turns away
 once over, plays as it was captured, and the character does the same.

@@ -25,6 +25,11 @@ const AVOID_HIP = 1, AVOID_LOW = 0.4;
 
 /** Seconds a turn under way takes to ease off when a reaction holds the character (CharacterNode.reactionHold). */
 const HOLD_TURN_EASE = 0.06;
+/**
+ * Seconds over which its turning comes back after the animation carried it (a vault, a climb, a captured landing),
+ * from TURN_EASE_FROM of its turn speed: it turns back to where it is aimed instead of spinning there.
+ */
+const TURN_EASE_AFTER_HOLD = 0.5, TURN_EASE_FROM = 0.15;
 
 /**
  * What a character's reactions leave it of its control while a hit has its body (CharacterNode.reactionHold): the share
@@ -216,6 +221,8 @@ export class CharacterNode extends Node {
     public traverseHold: boolean = false;
     /** Whether `traverseHold` has its body ghosted now, so letting go puts it back once. */
     private _traverseGhost = false;
+    /** Seconds left of its turning coming back after a hold (see TURN_EASE_AFTER_HOLD). */
+    private _turnEase = 0;
     /** 0..1 of steering authority while airborne. */
     public airControl: number = 1;
     /** Seconds after walking off an edge during which a jump still launches. */
@@ -510,6 +517,14 @@ export class CharacterNode extends Node {
         if (Math.hypot(k[0], k[2]) < 0.02) { k[0] = 0; k[2] = 0; }
     }
 
+    /**
+     * Its turning eases back in over half a second, from a little of its turn speed: after something else turned it
+     * (a vault, a climb, a captured landing), it turns back to where it is aimed instead of spinning there at once.
+     */
+    public easeTurning(): void {
+        this._turnEase = TURN_EASE_AFTER_HOLD;
+    }
+
     private _stepLocomotionInner(delta: number): void {
         // Carried over an obstacle by its animation: no walking, no falling, nothing to bump into on the way.
         const body0 = this.body;
@@ -517,6 +532,7 @@ export class CharacterNode extends Node {
             this._traverseGhost = this.traverseHold;
             body0.simulatePhysics = !this.traverseHold;
             this.velocity = [0, 0, 0] as [number, number, number];
+            if (!this.traverseHold) this.easeTurning();
         }
         if (this.traverseHold) {
             if (body0) this.velocity = [0, 0, 0] as [number, number, number];
@@ -595,6 +611,12 @@ export class CharacterNode extends Node {
         const heading = hold && hold.heading !== null && Number.isFinite(hold.heading) ? hold.heading : null;
         if (move < 1) intent = { ...intent, speedScale: finiteOr(intent.speedScale, 1) * move };
         if (turn < 1 || heading !== null) tuning = { ...tuning, turnSpeed: tuning.turnSpeed * turn };
+        // Just let go by the animation: its turning comes back over a moment.
+        if (this._turnEase > 0) {
+            const u = 1 - this._turnEase / TURN_EASE_AFTER_HOLD, k = TURN_EASE_FROM + (1 - TURN_EASE_FROM) * u * u * (3 - 2 * u);
+            tuning = { ...tuning, turnSpeed: tuning.turnSpeed * k, turnInPlaceSpeed: tuning.turnInPlaceSpeed * k };
+            this._turnEase = Math.max(0, this._turnEase - Math.max(0, delta));
+        }
         // The shove: taken out of the velocity the walk senses, put back on the one it gives.
         const k = this._knock, applied = this._knockApplied;
         let sense = this._sense(delta);

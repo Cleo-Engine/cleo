@@ -118,6 +118,10 @@ root motion still moves it. A hard landing that crouches where it came down, wha
 case. The animator reaches the Character as root motion reaches its body: the first ancestor with an
 `animationHold` field (`CharacterNode.animationHold`, set each frame, read-only to scripts).
 
+After a vault or a climb (the `'traverse'` drive) lets the Character go, its turning eases back in over half a second
+(`CharacterNode.easeTurning()`, which a script can call too after turning it itself), so it turns back to where it is
+aimed instead of spinning there.
+
 **Sync groups.** States that share a `syncGroup` hand over in step:
 
 ```ts
@@ -494,9 +498,10 @@ interface MotionDatabase {
 get motionDebug   // the clip and time playing, its tags, switches a second, the last search's costs and path,
                   // and how many searches ran early because what the character was asked to do changed
 motionTrajectories(step?: number)   // where it wants to go, and where the frames playing would take it (model frame)
-setMotionTarget(t: { distance: number; height: number; yaw: number; depth?: number; after?: number } | null)
-                  // the obstacle the next 'traverse' state goes over: world units ahead and high, the yaw to face,
-                  // and how far on past the contact to be when it is over (onto a ledge far enough to stand)
+setMotionTarget(t: { distance: number; height: number; yaw: number; slant?: number; depth?: number; after?: number } | null)
+                  // the obstacle the next 'traverse' state goes over: world units ahead and high, the yaw to go
+                  // over it by, degrees that is off square to the wall, and how far on past the contact to be when
+                  // it is over (onto a ledge far enough to stand)
 ```
 
 **Over an obstacle.** `drive: 'traverse'` vaults or climbs: entering, the state picks the entry with `traverse`
