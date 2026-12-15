@@ -114,7 +114,7 @@
           "kind": "number"
         },
         "access": "public",
-        "default": 0.25,
+        "default": 0.5,
         "hidden": false,
         "attribute": {
           "tooltip": "Seconds ahead, at the speed it is going, it looks further: running, Jump can come sooner."

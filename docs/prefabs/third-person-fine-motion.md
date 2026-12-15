@@ -80,7 +80,7 @@ the way meanwhile.
 
 ## Vaulting and climbing
 
-Pressing Jump, the script looks up to 1.4 m ahead, and a quarter of a second further at the speed it is going, along
+Pressing Jump, the script looks up to 1.4 m ahead, and half a second further at the speed it is going, along
 the way you steer (or the way it faces, standing still), for a static wall:
 
 - lower than 0.45 m: it jumps over it;
@@ -154,7 +154,7 @@ Its fields, in the Character's inspector:
 | **Shove Push** | 1.2 | Metres a second a shove sends a person off at, from a runner going 3 m/s: enough to stagger them. Much more and they fall. |
 | **Shove Slowdown** | 0.15 | The share of its speed the runner loses to a shove. |
 | **Traverse Reach** | 1.4 | Metres ahead it looks for something to vault or climb. |
-| **Traverse Lead** | 0.25 | Seconds ahead, at the speed it is going, it looks further: running, Jump can come sooner. |
+| **Traverse Lead** | 0.5 | Seconds ahead, at the speed it is going, it looks further: running, Jump can come sooner. |
 | **Traverse Lowest** | 0.45 | The lowest wall worth vaulting; lower, it jumps. |
 | **Vault Height** | 1.25 | The highest wall it vaults. |
 | **Climb Height** | 1.15 | The highest ledge it climbs onto. |

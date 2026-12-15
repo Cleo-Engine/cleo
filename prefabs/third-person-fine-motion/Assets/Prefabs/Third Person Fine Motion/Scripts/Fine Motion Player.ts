@@ -25,7 +25,7 @@ export default class FineMotionPlayerNode extends CharacterNode {
   /** Metres ahead it looks for something to vault or climb when Jump is pressed. */
   @attribute traverseReach = 1.4
   /** Seconds ahead, at the speed it is going, it looks further: running, Jump can come sooner. */
-  @attribute traverseLead = 0.25
+  @attribute traverseLead = 0.5
   /** Metres: the lowest thing worth vaulting. Lower, it jumps over it. */
   @attribute traverseLowest = 0.45
   /** Metres: the highest wall it vaults. */
