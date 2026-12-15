@@ -5,7 +5,8 @@ the mannequin plays whichever moment of over an hour of captured walking, runnin
 the path you steer it along, chosen again several times a second. It leans into turns, plants a foot to stop or to
 turn back, strafes and backpedals while it faces where you look, and steps out of a stand the way the performers did.
 It jumps, falls and lands on captured jumps, steers itself round walls, posts and people, shoves people out of its
-way when it runs into them, and vaults low walls and climbs onto ledges when you press Jump in front of them.
+way when it runs into them, and vaults low walls and climbs onto ledges when you press Jump in front of them. Standing
+still it idles, looks where the camera looks, and turns on the spot with turning steps once the camera is far round.
 
 Drag **Third Person Fine Motion** from the [Prefabs](../studio/prefabs.md) tab onto the floor of a level that has
 colliders. A Player Spawn appears where you dropped it; press **Play** and click the view to take the mouse.
@@ -22,7 +23,9 @@ not:
   [CC BY-NC-ND 4.0](https://creativecommons.org/licenses/by-nc-nd/4.0/): for non-commercial use only, crediting the
   people who recorded it, and no changed version of them may be shared;
 - the crouched clips are motion capture under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/): free for any
-  use, commercial too, crediting the people who recorded it.
+  use, commercial too, crediting the people who recorded it;
+- the standing idle, the turns on the spot and the look poses (`Standing`) come from the Sandbox example's own
+  animations, under that service's terms: for use in your games, not to be shared as animations on their own.
 
 The prefab's details name them before you install it, and a published game lists them in its credits (see
 [Credits](../studio/publishing.md#credits)). They are here to show what motion matching does with a large capture
@@ -46,13 +49,14 @@ set: before you sell a game, or share one built on these clips, replace them wit
 Controller, with
 
 - **Mannequin** running the **Fine Motion Animator**;
-- the **Character** tuned to the captures: it faces where the camera looks (**Facing** Aim), walks at 1 m/s and
+- the **Character** tuned to the captures: it faces where the camera looks (**Facing** Aim), walks at 1.35 m/s and
   sprints at 4.5 (Sprint), strafes at 0.67 of that and backpedals at 0.6, crouches at 0.66, reaches its speed at
-  8 m/s², turns at up to 540° a second and turns on the spot at 300 when you look more than 30° away, and jumps as
+  8 m/s², turns at up to 540° a second, and standing turns on the spot by its turn clips (**Turn by itself** 0) when you
+  look more than 70° away for a second (at once past 135°), and jumps as
   the captured people did: 2.6 m/s up (about a third of a metre, half a second in the air), after a wind-up of up to
   0.3 seconds (**Wind-up**) for the crouch and push-off;
 - **Avoid obstacles** on (see below);
-- the **Fine Motion Player** script on the Character, for shoving and for vaulting and climbing.
+- the **Fine Motion Player** script on the Character, for shoving, for vaulting and climbing, and for the look.
 
 An update of Third Person reaches it, since it is a variant.
 
@@ -105,10 +109,13 @@ The captures climb onto ledges up to about 1.1 m: higher ones play a capture lif
 
 ## The animator
 
-**Fine Motion Animator** has five motion-matching states:
+**Fine Motion Animator** has five motion-matching states, and the idle with its turns:
 
 | State | Plays |
 |---|---|
+| **Idle** | **Standing Idle**, standing still: entered once the controls let go and it has stopped |
+| **Turn90L**, **Turn90R**, **Turn180L**, **Turn180R** | Turning on the spot, picked by the Character's turn request (its **Turn** parameter), each turning the body by its own steps |
+| **Crouch Turn L**, **Crouch Turn R** | A quarter turn on the spot, crouched |
 | **Stand** | The **Fine Motion** database's frames tagged `walk`, `run` or `sprint` |
 | **Crouch** | The same frames: the **Crouch** layer bends the legs |
 | **Vault**, **Climb** | A capture tagged `vault` or `climb`, picked for the obstacle (**Moves Over**) |
@@ -123,7 +130,7 @@ Character's own jump, its last moment held through a long fall, and its landing 
 [Jumping and falling](../studio/motion-matching.md#jumping-and-falling)). The
 script's triggers move to Vault or Climb. Each goes back to Stand when it is done.
 
-Two layers play over them:
+Four layers play over them:
 
 - **Crouch** (override, mask **Crouch Legs**: the hips, spine and legs) plays the blend space **Crouch Move** while
   crouched: a crouched stand, a crouched walk forward, the same walk played backward, and it sideways. The arms and
@@ -132,25 +139,33 @@ Two layers play over them:
   with the left hand (**Shove Left 1** to **4**), four with the right and three with both, each entered on its own
   trigger (`ShoveLeft1`...). The script picks one of the side's at random, never the one it played last, and it fades
   back out. Each carries a **Shove** event where the hands land.
+- **Look** (additive, mask **Look Trunk**: the spine, neck and head) and **Look Head** (additive, mask **Look Head**)
+  turn the trunk and head toward where the camera looks, from blend spaces of nine look poses each, by the script's
+  `lookYaw` and `lookPitch`: at full weight standing still, faded out as it moves, the head alone while crouched.
 
 ## The motion database
 
 **Fine Motion** (`Fine Motion.motiondb`) holds, in `Motion Capture`:
 
-- 18 long takes of five performers walking, running and sprinting every way, with stops, starts and sharp turns,
-  tagged `walk`, `run` and `sprint`;
+- plain walking, running and sprinting every way, with stops, starts and sharp turns, from the walking, running and
+  sprinting takes of five performers, tagged `walk`, `run` and `sprint`;
 - the walking and running between the obstacles of 17 obstacle courses and 3 takes of mixed actions
-  (`Motion Capture/Courses`), stretch by stretch: only on the floor, upright, hands clear of the ground;
+  (`Motion Capture/Courses`), stretch by stretch;
+- the other walking takes, walked in a manner of their own, tagged `walk-varied`, which the states do not search;
 - 33 vaults and climbs in the same courses, tagged `vault` and `climb`, each cut from where its approach runs
   straight at the obstacle to before it turns away, with where its hands meet the edge and how high it is;
-- 14 jumps, running and standing, tagged `jump`, with when the feet leave the ground and touch it again.
+- 12 jumps, running and standing, tagged `jump`, with when the feet leave the ground and touch it again, some from the
+  run-ups of `Jumps 1-1`.
 
-The takes also hold stretches of walking in a style: crouched, hunched over, arms held up or out. Those are left out of
-`walk`, `run` and `sprint` and tagged by what sets them apart (`styled-crouch`, `styled-hunch`, `styled-arms`), so
-the search never wanders into them, and a state of your own can play them by giving it those tags. Two takes are styled
-all through and play only that way.
+Only neutral stretches are searched as `walk`, `run` and `sprint`: arms by the sides, feet under the hips (not placed
+in line, not spread wide), the trunk and head upright, on the floor and not hopping, measured half a second at a time
+against the plainest walking and running of the set.
 
-Each stretch is mirrored, so a turn captured to the left is also one to the right: about 330,000 frames to search.
+The takes also hold stretches of walking in a style: crouched, hunched over, arms held up or out. Those are tagged by
+what sets them apart (`styled-crouch`, `styled-hunch`, `styled-arms`), so the search never wanders into them, and an
+animator [style](../studio/animation.md#styles) can play them in place of `walk` while its conditions hold.
+
+Each stretch is mirrored, so a turn captured to the left is also one to the right: about 280,000 frames to search.
 Open it with a double-click to see the clips, the tags and the matching settings, and to **Drive** the mannequin with
 the keys and watch what it picks (see [Motion matching](../studio/motion-matching.md)).
 
