@@ -96,17 +96,47 @@
         "default": false
       },
       {
-        "name": "ShoveLeft",
+        "name": "Landed",
         "type": "trigger",
         "default": false
       },
       {
-        "name": "ShoveRight",
+        "name": "ShoveLeft1",
         "type": "trigger",
         "default": false
       },
       {
-        "name": "ShoveBoth",
+        "name": "ShoveLeft2",
+        "type": "trigger",
+        "default": false
+      },
+      {
+        "name": "ShoveLeft3",
+        "type": "trigger",
+        "default": false
+      },
+      {
+        "name": "ShoveRight1",
+        "type": "trigger",
+        "default": false
+      },
+      {
+        "name": "ShoveRight2",
+        "type": "trigger",
+        "default": false
+      },
+      {
+        "name": "ShoveRight3",
+        "type": "trigger",
+        "default": false
+      },
+      {
+        "name": "ShoveBoth1",
+        "type": "trigger",
+        "default": false
+      },
+      {
+        "name": "ShoveBoth2",
         "type": "trigger",
         "default": false
       }
@@ -142,25 +172,6 @@
           "drive": "blend"
         },
         "footLock": false
-      },
-      {
-        "name": "Jump",
-        "clipName": "Jump_Start",
-        "loop": false,
-        "speed": 1,
-        "startTime": 0.05
-      },
-      {
-        "name": "Fall",
-        "clipName": "Jump_Loop",
-        "loop": true,
-        "speed": 1
-      },
-      {
-        "name": "Land",
-        "clipName": "Jump_Land",
-        "loop": false,
-        "speed": 1.2
       },
       {
         "name": "Vault",
@@ -205,38 +216,27 @@
           "drive": "traverse",
           "doneTrigger": "Traversed"
         }
+      },
+      {
+        "name": "Air",
+        "clipName": "",
+        "loop": false,
+        "speed": 1,
+        "ikWeight": 0,
+        "footLock": false,
+        "motion": {
+          "databaseId": "171ce39442e2461b35f0168fec9af25d",
+          "tags": [
+            "jump"
+          ],
+          "drive": "air",
+          "doneTrigger": "Landed"
+        }
       }
     ],
     "transitions": [
       {
         "from": "Stand",
-        "to": "Jump",
-        "conditions": [
-          {
-            "param": "jumping",
-            "op": "true"
-          }
-        ],
-        "blendTime": 0.1
-      },
-      {
-        "from": "Stand",
-        "to": "Fall",
-        "conditions": [
-          {
-            "param": "grounded",
-            "op": "false"
-          },
-          {
-            "param": "airTime",
-            "op": "gt",
-            "value": 0.25
-          }
-        ],
-        "blendTime": 0.25
-      },
-      {
-        "from": "Stand",
         "to": "Crouch",
         "conditions": [
           {
@@ -248,33 +248,6 @@
       },
       {
         "from": "Crouch",
-        "to": "Jump",
-        "conditions": [
-          {
-            "param": "jumping",
-            "op": "true"
-          }
-        ],
-        "blendTime": 0.1
-      },
-      {
-        "from": "Crouch",
-        "to": "Fall",
-        "conditions": [
-          {
-            "param": "grounded",
-            "op": "false"
-          },
-          {
-            "param": "airTime",
-            "op": "gt",
-            "value": 0.25
-          }
-        ],
-        "blendTime": 0.25
-      },
-      {
-        "from": "Crouch",
         "to": "Stand",
         "conditions": [
           {
@@ -283,98 +256,6 @@
           }
         ],
         "blendTime": 0.3
-      },
-      {
-        "from": "Jump",
-        "to": "Land",
-        "conditions": [
-          {
-            "param": "grounded",
-            "op": "true"
-          },
-          {
-            "param": "jumping",
-            "op": "false"
-          }
-        ],
-        "blendTime": 0.08
-      },
-      {
-        "from": "Jump",
-        "to": "Fall",
-        "conditions": [],
-        "blendTime": 0.3,
-        "exitTime": 0.4,
-        "hasExitTime": true
-      },
-      {
-        "from": "Fall",
-        "to": "Land",
-        "conditions": [
-          {
-            "param": "grounded",
-            "op": "true"
-          }
-        ],
-        "blendTime": 0.08
-      },
-      {
-        "from": "Land",
-        "to": "Jump",
-        "conditions": [
-          {
-            "param": "jumping",
-            "op": "true"
-          }
-        ],
-        "blendTime": 0.1
-      },
-      {
-        "from": "Land",
-        "to": "Fall",
-        "conditions": [
-          {
-            "param": "grounded",
-            "op": "false"
-          },
-          {
-            "param": "airTime",
-            "op": "gt",
-            "value": 0.25
-          }
-        ],
-        "blendTime": 0.25
-      },
-      {
-        "from": "Land",
-        "to": "Crouch",
-        "conditions": [
-          {
-            "param": "crouched",
-            "op": "true"
-          }
-        ],
-        "blendTime": 0.2
-      },
-      {
-        "from": "Land",
-        "to": "Stand",
-        "conditions": [
-          {
-            "param": "speed",
-            "op": "gt",
-            "value": 0.3
-          }
-        ],
-        "blendTime": 0.25
-      },
-      {
-        "from": "Land",
-        "to": "Stand",
-        "conditions": [],
-        "blendTime": 0.3,
-        "exitTime": 0.5,
-        "hasExitTime": true
       },
       {
         "from": "Vault",
@@ -393,6 +274,71 @@
         "conditions": [
           {
             "param": "Traversed",
+            "op": "trigger"
+          }
+        ],
+        "blendTime": 0.2
+      },
+      {
+        "from": "Stand",
+        "to": "Air",
+        "conditions": [
+          {
+            "param": "jumping",
+            "op": "true"
+          }
+        ],
+        "blendTime": 0.1
+      },
+      {
+        "from": "Stand",
+        "to": "Air",
+        "conditions": [
+          {
+            "param": "grounded",
+            "op": "false"
+          },
+          {
+            "param": "airTime",
+            "op": "gt",
+            "value": 0.25
+          }
+        ],
+        "blendTime": 0.2
+      },
+      {
+        "from": "Crouch",
+        "to": "Air",
+        "conditions": [
+          {
+            "param": "jumping",
+            "op": "true"
+          }
+        ],
+        "blendTime": 0.1
+      },
+      {
+        "from": "Crouch",
+        "to": "Air",
+        "conditions": [
+          {
+            "param": "grounded",
+            "op": "false"
+          },
+          {
+            "param": "airTime",
+            "op": "gt",
+            "value": 0.25
+          }
+        ],
+        "blendTime": 0.2
+      },
+      {
+        "from": "Air",
+        "to": "Stand",
+        "conditions": [
+          {
+            "param": "Landed",
             "op": "trigger"
           }
         ],
@@ -465,37 +411,97 @@
             "isEntry": true
           },
           {
-            "name": "Shove Left",
+            "name": "Shove Left 1",
+            "clipName": "Shove Left 1",
+            "loop": false,
+            "speed": 1,
+            "triggers": [
+              {
+                "trigger": "ShoveLeft1",
+                "blendTime": 0.12
+              }
+            ]
+          },
+          {
+            "name": "Shove Left 2",
+            "clipName": "Shove Left 2",
+            "loop": false,
+            "speed": 1,
+            "triggers": [
+              {
+                "trigger": "ShoveLeft2",
+                "blendTime": 0.12
+              }
+            ]
+          },
+          {
+            "name": "Shove Left 3",
             "clipName": "Shove Left 3",
             "loop": false,
             "speed": 1,
             "triggers": [
               {
-                "trigger": "ShoveLeft",
+                "trigger": "ShoveLeft3",
                 "blendTime": 0.12
               }
             ]
           },
           {
-            "name": "Shove Right",
+            "name": "Shove Right 1",
+            "clipName": "Shove Right 1",
+            "loop": false,
+            "speed": 1,
+            "triggers": [
+              {
+                "trigger": "ShoveRight1",
+                "blendTime": 0.12
+              }
+            ]
+          },
+          {
+            "name": "Shove Right 2",
             "clipName": "Shove Right 2",
             "loop": false,
             "speed": 1,
             "triggers": [
               {
-                "trigger": "ShoveRight",
+                "trigger": "ShoveRight2",
                 "blendTime": 0.12
               }
             ]
           },
           {
-            "name": "Shove Both",
+            "name": "Shove Right 3",
+            "clipName": "Shove Right 3",
+            "loop": false,
+            "speed": 1,
+            "triggers": [
+              {
+                "trigger": "ShoveRight3",
+                "blendTime": 0.12
+              }
+            ]
+          },
+          {
+            "name": "Shove Both 1",
             "clipName": "Shove Both 1",
             "loop": false,
             "speed": 1,
             "triggers": [
               {
-                "trigger": "ShoveBoth",
+                "trigger": "ShoveBoth1",
+                "blendTime": 0.12
+              }
+            ]
+          },
+          {
+            "name": "Shove Both 2",
+            "clipName": "Shove Both 2",
+            "loop": false,
+            "speed": 1,
+            "triggers": [
+              {
+                "trigger": "ShoveBoth2",
                 "blendTime": 0.12
               }
             ]
@@ -503,7 +509,7 @@
         ],
         "transitions": [
           {
-            "from": "Shove Left",
+            "from": "Shove Left 1",
             "to": "Off",
             "conditions": [],
             "hasExitTime": true,
@@ -511,7 +517,7 @@
             "blendTime": 0.18
           },
           {
-            "from": "Shove Right",
+            "from": "Shove Left 2",
             "to": "Off",
             "conditions": [],
             "hasExitTime": true,
@@ -519,7 +525,47 @@
             "blendTime": 0.18
           },
           {
-            "from": "Shove Both",
+            "from": "Shove Left 3",
+            "to": "Off",
+            "conditions": [],
+            "hasExitTime": true,
+            "exitTime": 0.85,
+            "blendTime": 0.18
+          },
+          {
+            "from": "Shove Right 1",
+            "to": "Off",
+            "conditions": [],
+            "hasExitTime": true,
+            "exitTime": 0.85,
+            "blendTime": 0.18
+          },
+          {
+            "from": "Shove Right 2",
+            "to": "Off",
+            "conditions": [],
+            "hasExitTime": true,
+            "exitTime": 0.85,
+            "blendTime": 0.18
+          },
+          {
+            "from": "Shove Right 3",
+            "to": "Off",
+            "conditions": [],
+            "hasExitTime": true,
+            "exitTime": 0.85,
+            "blendTime": 0.18
+          },
+          {
+            "from": "Shove Both 1",
+            "to": "Off",
+            "conditions": [],
+            "hasExitTime": true,
+            "exitTime": 0.85,
+            "blendTime": 0.18
+          },
+          {
+            "from": "Shove Both 2",
             "to": "Off",
             "conditions": [],
             "hasExitTime": true,
@@ -534,11 +580,11 @@
   "prefab": {
     "id": "cleo.third-person-fine-motion",
     "name": "Third Person Fine Motion",
-    "version": "1.1.0",
+    "version": "1.2.0",
     "key": "2cfe25dd90a8d6177f8cd90fd2e6b10a",
     "path": "/Prefabs/Third Person Fine Motion/Fine Motion Animator.animator",
-    "hash": "a5cff4cd",
-    "installed": "a5cff4cd",
+    "hash": "e5ca86dc",
+    "installed": "e5ca86dc",
     "sourceId": "cleo-prefabs"
   }
 }

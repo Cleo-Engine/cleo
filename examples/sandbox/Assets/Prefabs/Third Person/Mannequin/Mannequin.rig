@@ -990,40 +990,31 @@
     "33e8101acdcc32b9321bf49da1406e44",
     "4e27f54724f8a5b4b54629d1fd513ad4",
     "28d8e7cb4d37a053bce8902b00b9f7ca",
-    "cea3b89d6f08e774c18c21d817e9fff0",
-    "2a31e1073d115e22cec6ab0705cc8b62",
-    "7fe26237805a30e9c102dea859732a0b",
-    "48ca504ebd51cfa3cdce3dadb4bf7c28",
-    "ae25f684f537e353aab95ae0fa7f122d",
-    "ba99e92f221569cf2e4b5371aeaac7a5",
-    "c996e19af3dfbd944af91412d26499f9",
-    "684e68763b630e2e82ab5881dd4ef392",
-    "4250a68492c24d9370d66eb6e3828d4c",
-    "db72bb12dd46a62a3453fc0649bbb70a",
-    "77d0ff0e79e68169dfc9f868df7da263",
-    "93340af78afbc17719aed4062d8cebde",
-    "58004d235368ab65f6d77faf7cd088e3",
-    "825588257802a9bff38658cd820c624c",
-    "36170136d3efaff97a900e480a5690e7",
-    "09c0f4f88e928508c4308d51b1c17f2d",
-    "d961305a119581fc616c7eb2535b118a",
-    "4b18c0afaa57cb005b141afb1370aa7d",
-    "0ccfb3ffc9cae85719962e3ba05b36ed",
-    "2aa1bb3f9f08a663f5d408f11d0a3af8",
-    "4f83421c2136bf93834aaeab3f905369",
-    "8aa972afd67f425a29614b14617d765e",
-    "d41a238a9fbd33a0a4bfe9cff452aa22",
-    "74c5633fdd008c84734b9b596d7756ef",
-    "88d6bbc136a4d40dde7c89b6389777bb",
-    "6e47086beb8fac76d17ffcbde16c7b7c",
-    "16dc43b69e50e73cba69b9275fa6deb0",
-    "90411d1948f482ea007d4c2056a95f52",
-    "da4a5fe0597ca58664694108a001042f",
-    "f4cd4930d55ec8b982b21597600da379",
-    "9c684fbef37d62ad3b612e11b2d757b1",
-    "91576bbcf9fed901461057cebf43324f",
-    "f5bea27599cbc95651a06f41fee7dc03",
-    "161515f7260b02381120c3ad2529bc05"
+    "f627746fbeb7e14fbc3972c3674cc086",
+    "53a2b20b509ad1ee2999a05d6cdeb90b",
+    "6de441b4f5ecadaab054fc0d2fc92477",
+    "4be4907328546c5729db9c9b27a9e072",
+    "342579dad8cc08b5dc8342261dcc56f6",
+    "7e3b192f540873c775407d3ff5645fb8",
+    "40edbb42eca4804060ffcb88eb948711",
+    "48f32fd67d16c574e652029cd08083e1",
+    "0168e10684deae0ccc2f8652ffc54187",
+    "d75251fa3efe7fee014f2d606ffa6d75",
+    "d196b425158eddc000924b46952a3ae9",
+    "0868adb1d3cf8128f91789bde41d0c76",
+    "b40c4cff01ff00ae307516d266c0b43c",
+    "0412ad364984a27eb536c51f0f0caf64",
+    "916861c813f97eb72cd9fd208df066d9",
+    "98f2261818850958b718a82f577783b2",
+    "bc43df598f89c528f31a7f7b3277de35",
+    "d52ecacd3502689829a0bee1fbbd05ad",
+    "b72a785ec96f9782eed0b5f9ca18f67a",
+    "9f10ccd2d966c6d235bb5d6aaa9566bc",
+    "cb14971cfdc9edcf1671f3e764b292cf",
+    "1bf142ccbf01b42f8eb94eced4c63387",
+    "35f2affc30af5514fa24639f97b7d09b",
+    "452ecdd68ddfd0fb771fead48ef5ece9",
+    "e192a4ea9957df518c3dccb7b48bb9a5"
   ],
   "retargetPostures": {
     "1e4a0979486d8431dd9cbef09f15b69f": {
@@ -1161,6 +1152,38 @@
     "a35c4d3c6cda1f643ee75a430cd31f08": {
       "assetId": "d1a97e3d48d875d23ca600fbb1e03652",
       "poseId": "9fb92d3eff692f06e9f3814e763d51a4"
+    },
+    "67b5b5771921867fd9037577974335bf": {
+      "assetId": "d1a97e3d48d875d23ca600fbb1e03652",
+      "poseId": "9fb92d3eff692f06e9f3814e763d51a4"
+    },
+    "013fb0c3dcd66c26969aa89656ea7ba8": {
+      "assetId": "d1a97e3d48d875d23ca600fbb1e03652",
+      "poseId": "9fb92d3eff692f06e9f3814e763d51a4"
+    },
+    "9a0c82010d5f871eae94d4812a49f0da": {
+      "assetId": "d1a97e3d48d875d23ca600fbb1e03652",
+      "poseId": "9fb92d3eff692f06e9f3814e763d51a4"
+    },
+    "9e778b6cd7486a1d95c0b5e53d3ef39c": {
+      "assetId": "d1a97e3d48d875d23ca600fbb1e03652",
+      "poseId": "9fb92d3eff692f06e9f3814e763d51a4"
+    },
+    "e78ca5549bac311bc844f6549077ae01": {
+      "assetId": "d1a97e3d48d875d23ca600fbb1e03652",
+      "poseId": "9fb92d3eff692f06e9f3814e763d51a4"
+    },
+    "17a8b385325b8c05f79176f04c27c640": {
+      "assetId": "d1a97e3d48d875d23ca600fbb1e03652",
+      "poseId": "9fb92d3eff692f06e9f3814e763d51a4"
+    },
+    "35ec856adefafc7999f6f9e24e1b2013": {
+      "assetId": "d1a97e3d48d875d23ca600fbb1e03652",
+      "poseId": "9fb92d3eff692f06e9f3814e763d51a4"
+    },
+    "13e89a793e6a2d0ea601e7f0cdd57d5c": {
+      "assetId": "d1a97e3d48d875d23ca600fbb1e03652",
+      "poseId": "9fb92d3eff692f06e9f3814e763d51a4"
     }
   },
   "ikRig": {
@@ -1224,7 +1247,7 @@
     "key": "c0518b7a00286f9e646c769c86ea59c2",
     "path": "/Prefabs/Third Person/Mannequin/Mannequin.rig",
     "hash": "2199e578",
-    "installed": "a1879fb0",
+    "installed": "8c77719e",
     "sourceId": "cleo-prefabs"
   }
 }

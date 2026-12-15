@@ -6,8 +6,27 @@
     "entries": [
       {
         "clip": "Run 1-2",
+        "exclude": [
+          [7.47, 27.47],
+          [96.47, 107.47],
+          [197.47, 202.47],
+          [218.47, 223.47]
+        ],
         "tags": [
           "run"
+        ],
+        "mirror": true
+      },
+      {
+        "clip": "Run 1-2",
+        "ranges": [
+          [7.47, 27.47],
+          [96.47, 107.47],
+          [197.47, 202.47],
+          [218.47, 223.47]
+        ],
+        "tags": [
+          "styled-arms"
         ],
         "mirror": true
       },
@@ -20,6 +39,32 @@
       },
       {
         "clip": "Run 2-1",
+        "exclude": [
+          [139.5, 143.5]
+        ],
+        "tags": [
+          "run"
+        ],
+        "mirror": true
+      },
+      {
+        "clip": "Run 2-1",
+        "ranges": [
+          [139.5, 143.5]
+        ],
+        "tags": [
+          "styled-hunch"
+        ],
+        "mirror": true
+      },
+      {
+        "clip": "Run 2-4",
+        "exclude": [
+          [144.5, 148.5],
+          [151.5, 155.5],
+          [160.5, 167.5],
+          [183.5, 189.5]
+        ],
         "tags": [
           "run"
         ],
@@ -27,13 +72,73 @@
       },
       {
         "clip": "Run 2-4",
+        "ranges": [
+          [144.5, 148.5],
+          [151.5, 155.5],
+          [160.5, 167.5],
+          [183.5, 189.5]
+        ],
         "tags": [
-          "run"
+          "styled-arms"
         ],
         "mirror": true
       },
       {
         "clip": "Sprint 1-2",
+        "exclude": [
+          [88.5, 92.5],
+          [132.5, 136.5],
+          [167.49, 175.49],
+          [179.49, 183.49],
+          [192.49, 196.49],
+          [201.49, 208.49]
+        ],
+        "tags": [
+          "sprint"
+        ],
+        "mirror": true
+      },
+      {
+        "clip": "Sprint 1-2",
+        "ranges": [
+          [88.5, 92.5],
+          [132.5, 136.5],
+          [167.49, 175.49],
+          [192.49, 196.49],
+          [201.49, 208.49]
+        ],
+        "tags": [
+          "styled-hunch"
+        ],
+        "mirror": true
+      },
+      {
+        "clip": "Sprint 1-2",
+        "ranges": [
+          [179.49, 183.49]
+        ],
+        "tags": [
+          "styled-arms"
+        ],
+        "mirror": true
+      },
+      {
+        "clip": "Sprint 1-4",
+        "exclude": [
+          [10.5, 14.5],
+          [30.5, 34.5],
+          [61.5, 67.5],
+          [82.5, 97.5],
+          [109.5, 117.5],
+          [130.5, 145.5],
+          [154.5, 159.5],
+          [168.5, 179.5],
+          [188.5, 195.5],
+          [204.5, 212.5],
+          [216.5, 222.5],
+          [227.5, 238.5],
+          [249.5, 255.5]
+        ],
         "tags": [
           "sprint"
         ],
@@ -41,13 +146,63 @@
       },
       {
         "clip": "Sprint 1-4",
+        "ranges": [
+          [10.5, 14.5],
+          [30.5, 34.5],
+          [61.5, 67.5],
+          [216.5, 222.5]
+        ],
         "tags": [
-          "sprint"
+          "styled-crouch"
+        ],
+        "mirror": true
+      },
+      {
+        "clip": "Sprint 1-4",
+        "ranges": [
+          [82.5, 97.5],
+          [109.5, 117.5],
+          [130.5, 145.5],
+          [154.5, 159.5],
+          [168.5, 179.5],
+          [188.5, 195.5],
+          [204.5, 212.5],
+          [227.5, 238.5],
+          [249.5, 255.5]
+        ],
+        "tags": [
+          "styled-hunch"
         ],
         "mirror": true
       },
       {
         "clip": "Walk 1-1",
+        "exclude": [
+          [120.5, 144.5],
+          [212.49, 257.13]
+        ],
+        "tags": [
+          "walk"
+        ],
+        "mirror": true
+      },
+      {
+        "clip": "Walk 1-1",
+        "ranges": [
+          [120.5, 144.5],
+          [212.49, 257.13]
+        ],
+        "tags": [
+          "styled-arms"
+        ],
+        "mirror": true
+      },
+      {
+        "clip": "Walk 1-2",
+        "exclude": [
+          [47.5, 51.5],
+          [234.5, 238.5]
+        ],
         "tags": [
           "walk"
         ],
@@ -55,8 +210,21 @@
       },
       {
         "clip": "Walk 1-2",
+        "ranges": [
+          [47.5, 51.5]
+        ],
         "tags": [
-          "walk"
+          "styled-arms"
+        ],
+        "mirror": true
+      },
+      {
+        "clip": "Walk 1-2",
+        "ranges": [
+          [234.5, 238.5]
+        ],
+        "tags": [
+          "styled-hunch"
         ],
         "mirror": true
       },
@@ -69,6 +237,70 @@
       },
       {
         "clip": "Walk 2-1",
+        "exclude": [
+          [40.47, 70.47],
+          [95.47, 101.47],
+          [103.47, 111.47],
+          [120.47, 125.47],
+          [133.47, 138.47],
+          [139.47, 151.47],
+          [164.47, 168.47],
+          [169.47, 205.47],
+          [206.47, 215.47]
+        ],
+        "tags": [
+          "walk"
+        ],
+        "mirror": true
+      },
+      {
+        "clip": "Walk 2-1",
+        "ranges": [
+          [40.47, 70.47],
+          [95.47, 101.47],
+          [103.47, 111.47],
+          [120.47, 125.47],
+          [139.47, 151.47]
+        ],
+        "tags": [
+          "styled-hunch"
+        ],
+        "mirror": true
+      },
+      {
+        "clip": "Walk 2-1",
+        "ranges": [
+          [133.47, 138.47],
+          [164.47, 168.47],
+          [206.47, 215.47]
+        ],
+        "tags": [
+          "styled-arms"
+        ],
+        "mirror": true
+      },
+      {
+        "clip": "Walk 2-1",
+        "ranges": [
+          [169.47, 205.47]
+        ],
+        "tags": [
+          "styled-crouch"
+        ],
+        "mirror": true
+      },
+      {
+        "clip": "Walk 2-3",
+        "exclude": [
+          [0, 4.5],
+          [40.5, 69.5],
+          [112.5, 120.5],
+          [124.5, 129.5],
+          [136.5, 144.5],
+          [169.5, 201.5],
+          [206.5, 212.5],
+          [217.5, 230.5]
+        ],
         "tags": [
           "walk"
         ],
@@ -76,6 +308,49 @@
       },
       {
         "clip": "Walk 2-3",
+        "ranges": [
+          [0, 4.5],
+          [206.5, 212.5],
+          [217.5, 230.5]
+        ],
+        "tags": [
+          "styled-arms"
+        ],
+        "mirror": true
+      },
+      {
+        "clip": "Walk 2-3",
+        "ranges": [
+          [40.5, 69.5],
+          [112.5, 120.5],
+          [124.5, 129.5],
+          [136.5, 144.5]
+        ],
+        "tags": [
+          "styled-hunch"
+        ],
+        "mirror": true
+      },
+      {
+        "clip": "Walk 2-3",
+        "ranges": [
+          [169.5, 201.5]
+        ],
+        "tags": [
+          "styled-crouch"
+        ],
+        "mirror": true
+      },
+      {
+        "clip": "Walk 2-4",
+        "exclude": [
+          [20.47, 30.47],
+          [76.47, 80.47],
+          [174.47, 179.47],
+          [181.47, 194.47],
+          [208.47, 215.47],
+          [216.47, 224.47]
+        ],
         "tags": [
           "walk"
         ],
@@ -83,6 +358,48 @@
       },
       {
         "clip": "Walk 2-4",
+        "ranges": [
+          [20.47, 30.47],
+          [76.47, 80.47],
+          [208.47, 215.47]
+        ],
+        "tags": [
+          "styled-arms"
+        ],
+        "mirror": true
+      },
+      {
+        "clip": "Walk 2-4",
+        "ranges": [
+          [174.47, 179.47]
+        ],
+        "tags": [
+          "styled-crouch"
+        ],
+        "mirror": true
+      },
+      {
+        "clip": "Walk 2-4",
+        "ranges": [
+          [181.47, 194.47],
+          [216.47, 224.47]
+        ],
+        "tags": [
+          "styled-hunch"
+        ],
+        "mirror": true
+      },
+      {
+        "clip": "Walk 3-1",
+        "exclude": [
+          [76.47, 112.47],
+          [113.47, 135.47],
+          [150.47, 185.47],
+          [186.47, 194.47],
+          [196.47, 202.47],
+          [204.47, 212.47],
+          [213.47, 218.47]
+        ],
         "tags": [
           "walk"
         ],
@@ -90,6 +407,38 @@
       },
       {
         "clip": "Walk 3-1",
+        "ranges": [
+          [76.47, 112.47],
+          [113.47, 135.47],
+          [150.47, 185.47]
+        ],
+        "tags": [
+          "styled-arms"
+        ],
+        "mirror": true
+      },
+      {
+        "clip": "Walk 3-1",
+        "ranges": [
+          [186.47, 194.47],
+          [196.47, 202.47],
+          [204.47, 212.47],
+          [213.47, 218.47]
+        ],
+        "tags": [
+          "styled-crouch"
+        ],
+        "mirror": true
+      },
+      {
+        "clip": "Walk 3-2",
+        "exclude": [
+          [5.47, 24.47],
+          [94.47, 107.47],
+          [110.47, 119.47],
+          [211.47, 215.47],
+          [226.47, 230.47]
+        ],
         "tags": [
           "walk"
         ],
@@ -97,6 +446,25 @@
       },
       {
         "clip": "Walk 3-2",
+        "ranges": [
+          [5.47, 24.47],
+          [94.47, 107.47],
+          [110.47, 119.47],
+          [211.47, 215.47],
+          [226.47, 230.47]
+        ],
+        "tags": [
+          "styled-arms"
+        ],
+        "mirror": true
+      },
+      {
+        "clip": "Walk 3-3",
+        "exclude": [
+          [125.5, 129.5],
+          [148.5, 165.5],
+          [168.49, 242.49]
+        ],
         "tags": [
           "walk"
         ],
@@ -104,6 +472,42 @@
       },
       {
         "clip": "Walk 3-3",
+        "ranges": [
+          [125.5, 129.5]
+        ],
+        "tags": [
+          "styled-hunch"
+        ],
+        "mirror": true
+      },
+      {
+        "clip": "Walk 3-3",
+        "ranges": [
+          [148.5, 165.5]
+        ],
+        "tags": [
+          "styled-arms"
+        ],
+        "mirror": true
+      },
+      {
+        "clip": "Walk 3-3",
+        "ranges": [
+          [168.49, 242.49]
+        ],
+        "tags": [
+          "styled-crouch"
+        ],
+        "mirror": true
+      },
+      {
+        "clip": "Walk 3-4",
+        "exclude": [
+          [17.5, 22.5],
+          [102.5, 119.5],
+          [123.5, 130.5],
+          [160.5, 219.5]
+        ],
         "tags": [
           "walk"
         ],
@@ -111,429 +515,1127 @@
       },
       {
         "clip": "Walk 3-4",
+        "ranges": [
+          [17.5, 22.5]
+        ],
         "tags": [
-          "walk"
+          "styled-hunch"
+        ],
+        "mirror": true
+      },
+      {
+        "clip": "Walk 3-4",
+        "ranges": [
+          [102.5, 119.5],
+          [123.5, 130.5],
+          [160.5, 219.5]
+        ],
+        "tags": [
+          "styled-arms"
         ],
         "mirror": true
       },
       {
         "clip": "Walk 3-5",
+        "ranges": [
+          [0, 241.39]
+        ],
         "tags": [
-          "walk"
+          "styled-crouch"
         ],
         "mirror": true
       },
       {
         "clip": "Walk 4-1",
+        "ranges": [
+          [0, 158.7]
+        ],
+        "tags": [
+          "styled-hunch"
+        ],
+        "mirror": true
+      },
+      {
+        "clip": "Course 1-1",
+        "ranges": [
+          [0.25, 3.75],
+          [13.25, 19.75],
+          [38.25, 43.75],
+          [52.25, 59.75],
+          [63.25, 72.75],
+          [79.25, 82.75],
+          [87.25, 94.75],
+          [101.25, 104.75],
+          [130.25, 135.75],
+          [145.25, 162.75],
+          [165.25, 175.75]
+        ],
         "tags": [
           "walk"
         ],
         "mirror": true
       },
       {
-        "clip": "Climb 1",
+        "clip": "Course 1-2",
+        "ranges": [
+          [29.25, 32.75],
+          [56.25, 59.75],
+          [85.25, 88.75],
+          [94.25, 100.75],
+          [106.25, 109.75],
+          [122.25, 125.75],
+          [141.25, 144.75],
+          [171.25, 175.75]
+        ],
+        "tags": [
+          "walk"
+        ],
+        "mirror": true
+      },
+      {
+        "clip": "Course 1-5",
+        "ranges": [
+          [0.25, 7.75],
+          [33.25, 39.75],
+          [46.25, 49.75],
+          [63.25, 66.75],
+          [79.25, 83.75],
+          [106.25, 113.75],
+          [133.25, 145.75]
+        ],
+        "tags": [
+          "walk"
+        ],
+        "mirror": true
+      },
+      {
+        "clip": "Course 2-1",
+        "ranges": [
+          [0.25, 19.75],
+          [21.25, 30.75],
+          [34.25, 39.75],
+          [77.25, 84.75],
+          [98.25, 103.75],
+          [111.25, 137.75],
+          [140.25, 147.75],
+          [157.25, 164.75],
+          [173.25, 185.75],
+          [208.25, 212.75],
+          [220.25, 237.75]
+        ],
+        "tags": [
+          "walk"
+        ],
+        "mirror": true
+      },
+      {
+        "clip": "Course 2-2",
+        "ranges": [
+          [40.25, 43.75],
+          [94.25, 111.75],
+          [133.25, 137.75],
+          [139.25, 144.75],
+          [146.25, 153.75],
+          [168.25, 172.75],
+          [187.25, 191.75],
+          [193.25, 207.75],
+          [232.25, 236.75]
+        ],
+        "tags": [
+          "walk"
+        ],
+        "mirror": true
+      },
+      {
+        "clip": "Course 2-2",
+        "ranges": [
+          [31.25, 34.75],
+          [156.25, 164.75]
+        ],
+        "tags": [
+          "run"
+        ],
+        "mirror": true
+      },
+      {
+        "clip": "Course 2-5",
+        "ranges": [
+          [73.25, 78.75],
+          [122.25, 133.75],
+          [220.25, 223.75]
+        ],
+        "tags": [
+          "walk"
+        ],
+        "mirror": true
+      },
+      {
+        "clip": "Course 2-5",
+        "ranges": [
+          [0.25, 4.75]
+        ],
+        "tags": [
+          "run"
+        ],
+        "mirror": true
+      },
+      {
+        "clip": "Course 3-3",
+        "ranges": [
+          [0.25, 7.75],
+          [16.25, 47.75],
+          [97.25, 103.75],
+          [106.25, 113.75],
+          [122.25, 126.75]
+        ],
+        "tags": [
+          "walk"
+        ],
+        "mirror": true
+      },
+      {
+        "clip": "Course 3-4",
+        "ranges": [
+          [29.25, 35.75],
+          [58.25, 62.75]
+        ],
+        "tags": [
+          "walk"
+        ],
+        "mirror": true
+      },
+      {
+        "clip": "Course 3-4",
+        "ranges": [
+          [40.25, 44.75],
+          [73.25, 76.75],
+          [87.25, 93.75],
+          [97.25, 107.75],
+          [115.25, 119.75]
+        ],
+        "tags": [
+          "run"
+        ],
+        "mirror": true
+      },
+      {
+        "clip": "Course 4-2",
+        "ranges": [
+          [2.25, 8.75],
+          [100.25, 179.75],
+          [197.25, 202.75],
+          [229.25, 233.75]
+        ],
+        "tags": [
+          "walk"
+        ],
+        "mirror": true
+      },
+      {
+        "clip": "Course 4-3",
+        "ranges": [
+          [24.25, 31.75],
+          [50.25, 54.75],
+          [78.25, 81.75],
+          [84.25, 88.75],
+          [103.25, 108.75],
+          [165.25, 169.75],
+          [174.25, 178.75],
+          [211.25, 227.75],
+          [235.25, 240.75]
+        ],
+        "tags": [
+          "walk"
+        ],
+        "mirror": true
+      },
+      {
+        "clip": "Course 4-4",
+        "ranges": [
+          [1.25, 8.75],
+          [18.25, 21.75],
+          [76.25, 79.75],
+          [93.25, 96.75],
+          [117.25, 120.75],
+          [130.25, 139.75],
+          [150.25, 154.75],
+          [162.25, 168.75],
+          [172.25, 178.75],
+          [186.25, 189.75],
+          [204.25, 209.75]
+        ],
+        "tags": [
+          "walk"
+        ],
+        "mirror": true
+      },
+      {
+        "clip": "Course 4-4",
+        "ranges": [
+          [82.25, 85.75],
+          [196.25, 200.75]
+        ],
+        "tags": [
+          "run"
+        ],
+        "mirror": true
+      },
+      {
+        "clip": "Course 5-2",
+        "ranges": [
+          [112.25, 115.75],
+          [167.25, 171.75],
+          [185.25, 192.75]
+        ],
+        "tags": [
+          "walk"
+        ],
+        "mirror": true
+      },
+      {
+        "clip": "Course 5-3",
+        "ranges": [
+          [0.25, 9.75],
+          [20.25, 27.75],
+          [56.25, 66.75],
+          [99.25, 108.75],
+          [118.25, 121.75],
+          [160.25, 163.75],
+          [178.25, 184.75],
+          [191.25, 199.75],
+          [201.25, 210.75],
+          [217.25, 227.75]
+        ],
+        "tags": [
+          "walk"
+        ],
+        "mirror": true
+      },
+      {
+        "clip": "Course 5-3",
+        "ranges": [
+          [110.25, 116.75],
+          [123.25, 157.75]
+        ],
+        "tags": [
+          "run"
+        ],
+        "mirror": true
+      },
+      {
+        "clip": "Course 5-4",
+        "ranges": [
+          [89.25, 93.75],
+          [107.25, 113.75],
+          [117.25, 130.75],
+          [134.25, 137.75],
+          [153.25, 163.75],
+          [182.25, 188.75],
+          [190.25, 197.75]
+        ],
+        "tags": [
+          "walk"
+        ],
+        "mirror": true
+      },
+      {
+        "clip": "Course 5-4",
+        "ranges": [
+          [203.25, 206.75]
+        ],
+        "tags": [
+          "run"
+        ],
+        "mirror": true
+      },
+      {
+        "clip": "Course 6-1",
+        "ranges": [
+          [152.25, 160.75],
+          [224.25, 245.75]
+        ],
+        "tags": [
+          "walk"
+        ],
+        "mirror": true
+      },
+      {
+        "clip": "Course 6-1",
+        "ranges": [
+          [140.25, 147.75]
+        ],
+        "tags": [
+          "run"
+        ],
+        "mirror": true
+      },
+      {
+        "clip": "Course 6-4",
+        "ranges": [
+          [170.25, 173.75],
+          [182.25, 192.75]
+        ],
+        "tags": [
+          "walk"
+        ],
+        "mirror": true
+      },
+      {
+        "clip": "Actions 1-1",
+        "ranges": [
+          [34.25, 43.75],
+          [47.25, 56.75],
+          [58.25, 71.75],
+          [84.25, 92.75]
+        ],
+        "tags": [
+          "walk"
+        ],
+        "mirror": true
+      },
+      {
+        "clip": "Actions 1-1",
+        "ranges": [
+          [130.25, 135.75]
+        ],
+        "tags": [
+          "run"
+        ],
+        "mirror": true
+      },
+      {
+        "clip": "Actions 1-2",
+        "ranges": [
+          [0.25, 3.75],
+          [6.25, 9.75],
+          [59.25, 66.75],
+          [68.25, 78.75],
+          [82.25, 85.75],
+          [92.25, 98.75],
+          [101.25, 105.75],
+          [120.25, 129.75],
+          [136.25, 142.75]
+        ],
+        "tags": [
+          "walk"
+        ],
+        "mirror": true
+      },
+      {
+        "clip": "Actions 1-2",
+        "ranges": [
+          [107.25, 116.75]
+        ],
+        "tags": [
+          "run"
+        ],
+        "mirror": true
+      },
+      {
+        "clip": "Actions 1-4",
+        "ranges": [
+          [0.25, 4.75],
+          [8.25, 12.75],
+          [26.25, 30.75],
+          [35.25, 38.75],
+          [47.25, 51.75],
+          [59.25, 72.75],
+          [92.25, 98.75],
+          [134.25, 137.75],
+          [139.25, 142.75]
+        ],
+        "tags": [
+          "walk"
+        ],
+        "mirror": true
+      },
+      {
+        "clip": "Course 2-1",
+        "ranges": [
+          [46, 47.699]
+        ],
+        "tags": [
+          "jump"
+        ],
+        "mirror": true,
+        "jump": {
+          "takeoff": 46.4,
+          "land": 46.899
+        }
+      },
+      {
+        "clip": "Course 2-1",
+        "ranges": [
+          [51.033, 52.699]
+        ],
+        "tags": [
+          "jump"
+        ],
+        "mirror": true,
+        "jump": {
+          "takeoff": 51.433,
+          "land": 51.899
+        }
+      },
+      {
+        "clip": "Course 2-2",
+        "ranges": [
+          [131.032, 132.599]
+        ],
+        "tags": [
+          "jump"
+        ],
+        "mirror": true,
+        "jump": {
+          "takeoff": 131.432,
+          "land": 131.799
+        }
+      },
+      {
+        "clip": "Course 2-2",
+        "ranges": [
+          [165.865, 167.598]
+        ],
+        "tags": [
+          "jump"
+        ],
+        "mirror": true,
+        "jump": {
+          "takeoff": 166.265,
+          "land": 166.798
+        }
+      },
+      {
+        "clip": "Course 3-3",
+        "ranges": [
+          [94.232, 95.899]
+        ],
+        "tags": [
+          "jump"
+        ],
+        "mirror": true,
+        "jump": {
+          "takeoff": 94.632,
+          "land": 95.099
+        }
+      },
+      {
+        "clip": "Course 4-2",
+        "ranges": [
+          [234.798, 236.364]
+        ],
+        "tags": [
+          "jump"
+        ],
+        "mirror": true,
+        "jump": {
+          "takeoff": 235.198,
+          "land": 235.564
+        }
+      },
+      {
+        "clip": "Course 4-4",
+        "ranges": [
+          [183.565, 185.165]
+        ],
+        "tags": [
+          "jump"
+        ],
+        "mirror": true,
+        "jump": {
+          "takeoff": 183.965,
+          "land": 184.365
+        }
+      },
+      {
+        "clip": "Course 5-3",
+        "ranges": [
+          [48.999, 50.566]
+        ],
+        "tags": [
+          "jump"
+        ],
+        "mirror": true,
+        "jump": {
+          "takeoff": 49.399,
+          "land": 49.766
+        }
+      },
+      {
+        "clip": "Actions 1-1",
+        "ranges": [
+          [104.532, 106.199]
+        ],
+        "tags": [
+          "jump"
+        ],
+        "mirror": true,
+        "jump": {
+          "takeoff": 104.932,
+          "land": 105.399
+        }
+      },
+      {
+        "clip": "Actions 1-1",
+        "ranges": [
+          [110.466, 112.099]
+        ],
+        "tags": [
+          "jump"
+        ],
+        "mirror": true,
+        "jump": {
+          "takeoff": 110.866,
+          "land": 111.299
+        }
+      },
+      {
+        "clip": "Actions 1-1",
+        "ranges": [
+          [115.999, 117.699]
+        ],
+        "tags": [
+          "jump"
+        ],
+        "mirror": true,
+        "jump": {
+          "takeoff": 116.399,
+          "land": 116.899
+        }
+      },
+      {
+        "clip": "Actions 1-1",
+        "ranges": [
+          [121.699, 123.365]
+        ],
+        "tags": [
+          "jump"
+        ],
+        "mirror": true,
+        "jump": {
+          "takeoff": 122.099,
+          "land": 122.565
+        }
+      },
+      {
+        "clip": "Actions 1-1",
+        "ranges": [
+          [128.165, 129.865]
+        ],
+        "tags": [
+          "jump"
+        ],
+        "mirror": true,
+        "jump": {
+          "takeoff": 128.565,
+          "land": 129.065
+        }
+      },
+      {
+        "clip": "Actions 1-1",
+        "ranges": [
+          [140.965, 142.665]
+        ],
+        "tags": [
+          "jump"
+        ],
+        "mirror": true,
+        "jump": {
+          "takeoff": 141.365,
+          "land": 141.865
+        }
+      },
+      {
+        "clip": "Course 1-1",
+        "ranges": [
+          [30.067, 32.867]
+        ],
         "tags": [
           "climb"
         ],
         "mirror": true,
         "traverse": {
-          "contact": 1.2,
+          "contact": 31.267,
           "height": 0.93,
           "depth": 1
         }
       },
       {
-        "clip": "Vault 1",
-        "tags": [
-          "vault"
+        "clip": "Course 1-1",
+        "ranges": [
+          [45.167, 46.8]
         ],
-        "mirror": true,
-        "traverse": {
-          "contact": 1.2,
-          "height": 0.88,
-          "depth": 0.3
-        }
-      },
-      {
-        "clip": "Vault 2",
-        "tags": [
-          "vault"
-        ],
-        "mirror": true,
-        "traverse": {
-          "contact": 1.2,
-          "height": 0.64,
-          "depth": 0.3
-        }
-      },
-      {
-        "clip": "Vault 3",
-        "tags": [
-          "vault"
-        ],
-        "mirror": true,
-        "traverse": {
-          "contact": 1.2,
-          "height": 0.96,
-          "depth": 0.3
-        }
-      },
-      {
-        "clip": "Vault 4",
-        "tags": [
-          "vault"
-        ],
-        "mirror": true,
-        "traverse": {
-          "contact": 1.2,
-          "height": 1.15,
-          "depth": 0.3
-        }
-      },
-      {
-        "clip": "Vault 5",
-        "tags": [
-          "vault"
-        ],
-        "mirror": true,
-        "traverse": {
-          "contact": 1.2,
-          "height": 1.14,
-          "depth": 0.3
-        }
-      },
-      {
-        "clip": "Climb 4",
         "tags": [
           "climb"
         ],
         "mirror": true,
         "traverse": {
-          "contact": 1.2,
-          "height": 1.07,
-          "depth": 1
-        }
-      },
-      {
-        "clip": "Climb 6",
-        "tags": [
-          "climb"
-        ],
-        "mirror": true,
-        "traverse": {
-          "contact": 1.2,
-          "height": 0.92,
-          "depth": 1
-        }
-      },
-      {
-        "clip": "Climb 10",
-        "tags": [
-          "climb"
-        ],
-        "mirror": true,
-        "traverse": {
-          "contact": 1.2,
-          "height": 0.53,
-          "depth": 1
-        }
-      },
-      {
-        "clip": "Climb 14",
-        "tags": [
-          "climb"
-        ],
-        "mirror": true,
-        "traverse": {
-          "contact": 1.2,
-          "height": 0.96,
-          "depth": 1
-        }
-      },
-      {
-        "clip": "Vault 10",
-        "tags": [
-          "vault"
-        ],
-        "mirror": true,
-        "traverse": {
-          "contact": 1.2,
-          "height": 1.2,
-          "depth": 0.3
-        }
-      },
-      {
-        "clip": "Climb 15",
-        "tags": [
-          "climb"
-        ],
-        "mirror": true,
-        "traverse": {
-          "contact": 1.2,
-          "height": 0.94,
-          "depth": 1
-        }
-      },
-      {
-        "clip": "Climb 16",
-        "tags": [
-          "climb"
-        ],
-        "mirror": true,
-        "traverse": {
-          "contact": 1.2,
-          "height": 0.52,
-          "depth": 1
-        }
-      },
-      {
-        "clip": "Climb 21",
-        "tags": [
-          "climb"
-        ],
-        "mirror": true,
-        "traverse": {
-          "contact": 1.2,
-          "height": 0.52,
-          "depth": 1
-        }
-      },
-      {
-        "clip": "Climb 22",
-        "tags": [
-          "climb"
-        ],
-        "mirror": true,
-        "traverse": {
-          "contact": 1.2,
-          "height": 0.5,
-          "depth": 1
-        }
-      },
-      {
-        "clip": "Climb 23",
-        "tags": [
-          "climb"
-        ],
-        "mirror": true,
-        "traverse": {
-          "contact": 1.2,
-          "height": 0.52,
-          "depth": 1
-        }
-      },
-      {
-        "clip": "Climb 24",
-        "tags": [
-          "climb"
-        ],
-        "mirror": true,
-        "traverse": {
-          "contact": 1.2,
-          "height": 0.52,
-          "depth": 1
-        }
-      },
-      {
-        "clip": "Vault 12",
-        "tags": [
-          "vault"
-        ],
-        "mirror": true,
-        "traverse": {
-          "contact": 1.2,
-          "height": 1.08,
-          "depth": 0.3
-        }
-      },
-      {
-        "clip": "Climb 29",
-        "tags": [
-          "climb"
-        ],
-        "mirror": true,
-        "traverse": {
-          "contact": 1.2,
-          "height": 0.87,
-          "depth": 1
-        }
-      },
-      {
-        "clip": "Climb 35",
-        "tags": [
-          "climb"
-        ],
-        "mirror": true,
-        "traverse": {
-          "contact": 1.2,
-          "height": 0.53,
-          "depth": 1
-        }
-      },
-      {
-        "clip": "Climb 40",
-        "tags": [
-          "climb"
-        ],
-        "mirror": true,
-        "traverse": {
-          "contact": 1.2,
-          "height": 1.01,
-          "depth": 1
-        }
-      },
-      {
-        "clip": "Climb 41",
-        "tags": [
-          "climb"
-        ],
-        "mirror": true,
-        "traverse": {
-          "contact": 1.2,
-          "height": 0.84,
-          "depth": 1
-        }
-      },
-      {
-        "clip": "Climb 43",
-        "tags": [
-          "climb"
-        ],
-        "mirror": true,
-        "traverse": {
-          "contact": 1.2,
-          "height": 0.76,
-          "depth": 1
-        }
-      },
-      {
-        "clip": "Climb 44",
-        "tags": [
-          "climb"
-        ],
-        "mirror": true,
-        "traverse": {
-          "contact": 1.2,
-          "height": 0.81,
-          "depth": 1
-        }
-      },
-      {
-        "clip": "Climb 52",
-        "tags": [
-          "climb"
-        ],
-        "mirror": true,
-        "traverse": {
-          "contact": 1.2,
-          "height": 1.02,
-          "depth": 1
-        }
-      },
-      {
-        "clip": "Climb 53",
-        "tags": [
-          "climb"
-        ],
-        "mirror": true,
-        "traverse": {
-          "contact": 1.2,
-          "height": 1.05,
-          "depth": 1
-        }
-      },
-      {
-        "clip": "Climb 57",
-        "tags": [
-          "climb"
-        ],
-        "mirror": true,
-        "traverse": {
-          "contact": 1.2,
+          "contact": 45.967,
           "height": 0.95,
           "depth": 1
         }
       },
       {
-        "clip": "Climb 59",
-        "tags": [
-          "climb"
+        "clip": "Course 1-1",
+        "ranges": [
+          [83.5, 86.3]
         ],
-        "mirror": true,
-        "traverse": {
-          "contact": 1.2,
-          "height": 0.52,
-          "depth": 1
-        }
-      },
-      {
-        "clip": "Climb 60",
-        "tags": [
-          "climb"
-        ],
-        "mirror": true,
-        "traverse": {
-          "contact": 1.2,
-          "height": 0.51,
-          "depth": 1
-        }
-      },
-      {
-        "clip": "Climb 62",
-        "tags": [
-          "climb"
-        ],
-        "mirror": true,
-        "traverse": {
-          "contact": 1.2,
-          "height": 0.54,
-          "depth": 1
-        }
-      },
-      {
-        "clip": "Vault 21",
         "tags": [
           "vault"
         ],
         "mirror": true,
         "traverse": {
-          "contact": 1.2,
-          "height": 0.5,
+          "contact": 84.7,
+          "height": 0.88,
           "depth": 0.3
         }
       },
       {
-        "clip": "Climb 64",
+        "clip": "Course 1-1",
+        "ranges": [
+          [136.033, 138.667]
+        ],
+        "tags": [
+          "vault"
+        ],
+        "mirror": true,
+        "traverse": {
+          "contact": 137,
+          "height": 0.64,
+          "depth": 0.3
+        }
+      },
+      {
+        "clip": "Course 1-2",
+        "ranges": [
+          [4.1, 6.567]
+        ],
+        "tags": [
+          "vault"
+        ],
+        "mirror": true,
+        "traverse": {
+          "contact": 4.867,
+          "height": 0.96,
+          "depth": 0.3
+        }
+      },
+      {
+        "clip": "Course 1-2",
+        "ranges": [
+          [7.633, 10.567]
+        ],
+        "tags": [
+          "vault"
+        ],
+        "mirror": true,
+        "traverse": {
+          "contact": 8.833,
+          "height": 1.15,
+          "depth": 0.3
+        }
+      },
+      {
+        "clip": "Course 1-2",
+        "ranges": [
+          [44, 46.567]
+        ],
         "tags": [
           "climb"
         ],
         "mirror": true,
         "traverse": {
-          "contact": 1.2,
+          "contact": 45.2,
+          "height": 1.07,
+          "depth": 1
+        }
+      },
+      {
+        "clip": "Course 1-2",
+        "ranges": [
+          [80.634, 83.033]
+        ],
+        "tags": [
+          "climb"
+        ],
+        "mirror": true,
+        "traverse": {
+          "contact": 81.467,
+          "height": 0.92,
+          "depth": 1
+        }
+      },
+      {
+        "clip": "Course 1-2",
+        "ranges": [
+          [90.367, 92.034]
+        ],
+        "tags": [
+          "climb"
+        ],
+        "mirror": true,
+        "traverse": {
+          "contact": 90.967,
+          "height": 0.96,
+          "depth": 1
+        }
+      },
+      {
+        "clip": "Course 1-2",
+        "ranges": [
+          [137.2, 139.333]
+        ],
+        "tags": [
+          "vault"
+        ],
+        "mirror": true,
+        "traverse": {
+          "contact": 138.4,
+          "height": 1.2,
+          "depth": 0.3
+        }
+      },
+      {
+        "clip": "Course 1-5",
+        "ranges": [
+          [68.8, 71.2]
+        ],
+        "tags": [
+          "climb"
+        ],
+        "mirror": true,
+        "traverse": {
+          "contact": 70,
+          "height": 0.53,
+          "depth": 1
+        }
+      },
+      {
+        "clip": "Course 2-2",
+        "ranges": [
+          [227.967, 230.7]
+        ],
+        "tags": [
+          "climb"
+        ],
+        "mirror": true,
+        "traverse": {
+          "contact": 229.1,
+          "height": 0.96,
+          "depth": 1
+        }
+      },
+      {
+        "clip": "Course 2-5",
+        "ranges": [
+          [20.8, 23.3]
+        ],
+        "tags": [
+          "vault"
+        ],
+        "mirror": true,
+        "traverse": {
+          "contact": 22,
+          "height": 1.2,
+          "depth": 0.3
+        }
+      },
+      {
+        "clip": "Course 2-5",
+        "ranges": [
+          [155.566, 158.4]
+        ],
+        "tags": [
+          "climb"
+        ],
+        "mirror": true,
+        "traverse": {
+          "contact": 156.733,
           "height": 0.52,
           "depth": 1
         }
       },
       {
-        "clip": "Climb 65",
+        "clip": "Course 3-4",
+        "ranges": [
+          [2.4, 4.667]
+        ],
         "tags": [
           "climb"
         ],
         "mirror": true,
         "traverse": {
-          "contact": 1.2,
-          "height": 1.05,
+          "contact": 3.6,
+          "height": 0.5,
           "depth": 1
         }
       },
       {
-        "clip": "Climb 66",
+        "clip": "Course 3-4",
+        "ranges": [
+          [11.634, 13.467]
+        ],
         "tags": [
           "climb"
         ],
         "mirror": true,
         "traverse": {
-          "contact": 1.2,
+          "contact": 12.367,
+          "height": 0.52,
+          "depth": 1
+        }
+      },
+      {
+        "clip": "Course 3-4",
+        "ranges": [
+          [82.1, 84.3]
+        ],
+        "tags": [
+          "vault"
+        ],
+        "mirror": true,
+        "traverse": {
+          "contact": 83.3,
+          "height": 1.08,
+          "depth": 0.3
+        }
+      },
+      {
+        "clip": "Course 4-2",
+        "ranges": [
+          [215.133, 218.1]
+        ],
+        "tags": [
+          "climb"
+        ],
+        "mirror": true,
+        "traverse": {
+          "contact": 216.333,
+          "height": 0.87,
+          "depth": 1
+        }
+      },
+      {
+        "clip": "Course 4-3",
+        "ranges": [
+          [195.8, 197.767]
+        ],
+        "tags": [
+          "climb"
+        ],
+        "mirror": true,
+        "traverse": {
+          "contact": 196.567,
+          "height": 1.04,
+          "depth": 1
+        }
+      },
+      {
+        "clip": "Course 5-2",
+        "ranges": [
+          [143.3, 145.6]
+        ],
+        "tags": [
+          "climb"
+        ],
+        "mirror": true,
+        "traverse": {
+          "contact": 144.5,
+          "height": 0.99,
+          "depth": 1
+        }
+      },
+      {
+        "clip": "Course 5-2",
+        "ranges": [
+          [152.667, 155.333]
+        ],
+        "tags": [
+          "climb"
+        ],
+        "mirror": true,
+        "traverse": {
+          "contact": 153.867,
+          "height": 1.01,
+          "depth": 1
+        }
+      },
+      {
+        "clip": "Course 5-2",
+        "ranges": [
+          [193.033, 195.767]
+        ],
+        "tags": [
+          "climb"
+        ],
+        "mirror": true,
+        "traverse": {
+          "contact": 194.233,
+          "height": 0.84,
+          "depth": 1
+        }
+      },
+      {
+        "clip": "Course 5-2",
+        "ranges": [
+          [198.4, 200.433]
+        ],
+        "tags": [
+          "climb"
+        ],
+        "mirror": true,
+        "traverse": {
+          "contact": 198.933,
+          "height": 0.76,
+          "depth": 1
+        }
+      },
+      {
+        "clip": "Course 5-3",
+        "ranges": [
+          [90.2, 91.733]
+        ],
+        "tags": [
+          "climb"
+        ],
+        "mirror": true,
+        "traverse": {
+          "contact": 90.867,
+          "height": 0.86,
+          "depth": 1
+        }
+      },
+      {
+        "clip": "Course 5-3",
+        "ranges": [
+          [228.934, 231.4]
+        ],
+        "tags": [
+          "climb"
+        ],
+        "mirror": true,
+        "traverse": {
+          "contact": 229.967,
+          "height": 1.02,
+          "depth": 1
+        }
+      },
+      {
+        "clip": "Course 6-1",
+        "ranges": [
+          [182.5, 185.133]
+        ],
+        "tags": [
+          "climb"
+        ],
+        "mirror": true,
+        "traverse": {
+          "contact": 183.7,
+          "height": 0.95,
+          "depth": 1
+        }
+      },
+      {
+        "clip": "Course 6-4",
+        "ranges": [
+          [60.233, 63.367]
+        ],
+        "tags": [
+          "climb"
+        ],
+        "mirror": true,
+        "traverse": {
+          "contact": 61.433,
+          "height": 0.52,
+          "depth": 1
+        }
+      },
+      {
+        "clip": "Course 6-4",
+        "ranges": [
+          [103.133, 106.367]
+        ],
+        "tags": [
+          "climb"
+        ],
+        "mirror": true,
+        "traverse": {
+          "contact": 104.333,
+          "height": 0.51,
+          "depth": 1
+        }
+      },
+      {
+        "clip": "Course 6-4",
+        "ranges": [
+          [174.6, 177.9]
+        ],
+        "tags": [
+          "climb"
+        ],
+        "mirror": true,
+        "traverse": {
+          "contact": 175.8,
+          "height": 0.54,
+          "depth": 1
+        }
+      },
+      {
+        "clip": "Course 6-5",
+        "ranges": [
+          [36.433, 39.5]
+        ],
+        "tags": [
+          "vault"
+        ],
+        "mirror": true,
+        "traverse": {
+          "contact": 37.633,
+          "height": 0.72,
+          "depth": 0.3
+        }
+      },
+      {
+        "clip": "Course 6-5",
+        "ranges": [
+          [43.833, 46.733]
+        ],
+        "tags": [
+          "vault"
+        ],
+        "mirror": true,
+        "traverse": {
+          "contact": 45.033,
+          "height": 0.5,
+          "depth": 0.3
+        }
+      },
+      {
+        "clip": "Course 6-5",
+        "ranges": [
+          [69.867, 72.5]
+        ],
+        "tags": [
+          "climb"
+        ],
+        "mirror": true,
+        "traverse": {
+          "contact": 71.067,
+          "height": 0.52,
+          "depth": 1
+        }
+      },
+      {
+        "clip": "Course 6-5",
+        "ranges": [
+          [227.367, 230.234]
+        ],
+        "tags": [
+          "climb"
+        ],
+        "mirror": true,
+        "traverse": {
+          "contact": 228.567,
           "height": 0.52,
           "depth": 1
         }
@@ -547,11 +1649,11 @@
   "prefab": {
     "id": "cleo.third-person-fine-motion",
     "name": "Third Person Fine Motion",
-    "version": "1.1.0",
+    "version": "1.2.0",
     "key": "171ce39442e2461b35f0168fec9af25d",
     "path": "/Prefabs/Third Person Fine Motion/Fine Motion.motiondb",
-    "hash": "7731024b",
-    "installed": "7731024b",
+    "hash": "6e2f115b",
+    "installed": "6e2f115b",
     "sourceId": "cleo-prefabs"
   }
 }

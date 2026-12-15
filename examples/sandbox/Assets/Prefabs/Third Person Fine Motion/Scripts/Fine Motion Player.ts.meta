@@ -97,6 +97,42 @@
         }
       },
       {
+        "name": "shoveLeftVariants",
+        "type": {
+          "kind": "number"
+        },
+        "access": "public",
+        "default": 3,
+        "hidden": false,
+        "attribute": {
+          "tooltip": "How many left-hand pushes the Shove layer has (triggers ShoveLeft1, ShoveLeft2...): one is picked at random each time."
+        }
+      },
+      {
+        "name": "shoveRightVariants",
+        "type": {
+          "kind": "number"
+        },
+        "access": "public",
+        "default": 3,
+        "hidden": false,
+        "attribute": {
+          "tooltip": "How many right-hand pushes the Shove layer has (ShoveRight1...), picked the same way."
+        }
+      },
+      {
+        "name": "shoveBothVariants",
+        "type": {
+          "kind": "number"
+        },
+        "access": "public",
+        "default": 2,
+        "hidden": false,
+        "attribute": {
+          "tooltip": "How many two-handed pushes the Shove layer has (ShoveBoth1...), picked the same way."
+        }
+      },
+      {
         "name": "traverseReach",
         "type": {
           "kind": "number"
@@ -193,6 +229,18 @@
         }
       },
       {
+        "name": "traverseMaxSlant",
+        "type": {
+          "kind": "number"
+        },
+        "access": "public",
+        "default": 55,
+        "hidden": false,
+        "attribute": {
+          "tooltip": "Degrees off square to a wall it still goes over, the way it runs. More oblique, it jumps."
+        }
+      },
+      {
         "name": "_fmpCool",
         "type": {
           "kind": "number"
@@ -241,6 +289,15 @@
       },
       {
         "name": "_fmpPending",
+        "type": {
+          "kind": "number"
+        },
+        "access": "private",
+        "default": 0,
+        "hidden": true
+      },
+      {
+        "name": "_fmpLastVariant",
         "type": {
           "kind": "number"
         },

@@ -22,6 +22,12 @@ export default class FineMotionPlayerNode extends CharacterNode {
   @attribute shovePush = 1.2
   /** The share of its speed the runner loses to a shove. */
   @attribute shoveSlowdown = 0.15
+  /** How many left-hand pushes the Shove layer has (triggers ShoveLeft1, ShoveLeft2...): one is picked at random each time. */
+  @attribute shoveLeftVariants = 3
+  /** How many right-hand pushes the Shove layer has (ShoveRight1...), picked the same way. */
+  @attribute shoveRightVariants = 3
+  /** How many two-handed pushes the Shove layer has (ShoveBoth1...), picked the same way. */
+  @attribute shoveBothVariants = 2
   /** Metres ahead it looks for something to vault or climb when Jump is pressed. */
   @attribute traverseReach = 1.4
   /** Seconds ahead, at the speed it is going, it looks further: running, Jump can come sooner. */
@@ -38,6 +44,8 @@ export default class FineMotionPlayerNode extends CharacterNode {
   @attribute climbOn = 0.6
   /** Seconds a Jump pressed a little early waits for the wall ahead to come within reach, instead of jumping. */
   @attribute traverseBuffer = 0.6
+  /** Degrees off square to a wall it still goes over, the way it runs. More oblique, it jumps. */
+  @attribute traverseMaxSlant = 55
 
   // Distinct names: a script's fields are the node's own properties, beside the engine's.
   private _fmpCool = 0
@@ -46,6 +54,7 @@ export default class FineMotionPlayerNode extends CharacterNode {
   private _fmpWay: [number, number] = [0, 1]
   private _fmpSpeed = 0
   private _fmpPending = 0
+  private _fmpLastVariant: Record<string, number> = {}
 
   onUpdate(delta: number) {
     this._fmpCool = Math.max(0, this._fmpCool - delta)
@@ -86,7 +95,13 @@ export default class FineMotionPlayerNode extends CharacterNode {
       if (!best || dist < best.dist) best = { node: person, side, dist }
     }
     if (!best) return
-    animator.setTrigger(best.side > 0.25 ? 'ShoveLeft' : best.side < -0.25 ? 'ShoveRight' : 'ShoveBoth')
+    const trigger = best.side > 0.12 ? 'ShoveLeft' : best.side < -0.12 ? 'ShoveRight' : 'ShoveBoth'
+    // Which of that side's pushes: at random, never the one played last.
+    const count = Math.max(1, Math.round(trigger === 'ShoveLeft' ? this.shoveLeftVariants : trigger === 'ShoveRight' ? this.shoveRightVariants : this.shoveBothVariants))
+    let variant = 1 + Math.floor(Math.random() * count)
+    if (count > 1 && variant === this._fmpLastVariant[trigger]) variant = variant % count + 1
+    this._fmpLastVariant[trigger] = variant
+    animator.setTrigger(`${trigger}${variant}`)
     this._fmpTarget = best.node
     this._fmpTargetAge = 0
     this._fmpWay = [wx, wz]
@@ -143,10 +158,16 @@ export default class FineMotionPlayerNode extends CharacterNode {
       if (!wall || hit.distance < wall.d) wall = { d: hit.distance, x: hit.point[0], z: hit.point[2], nx: hit.normal[0], nz: hit.normal[2] }
     }
     if (!wall) return null
+    // It goes over the way it runs: how far that is off square to the wall (degrees, + with the wall's face-on way to
+    // the left), and too oblique, no vault or climb.
     const nl = Math.hypot(wall.nx, wall.nz) || 1
     const ix = -wall.nx / nl, iz = -wall.nz / nl
+    const slant = Math.atan2(ix * dz - iz * dx, dx * ix + dz * iz) * 180 / Math.PI
+    if (Math.abs(slant) > this.traverseMaxSlant) return null
+    const square = Math.max(0.5, Math.cos(slant * Math.PI / 180))
+    // Probes along its way, past the face.
     const down = (ahead: number, from: number) => physics.raycast(
-      [wall!.x + ix * ahead, from, wall!.z + iz * ahead], [wall!.x + ix * ahead, feet - 0.5, wall!.z + iz * ahead], { ignore: body, groundOnly: true })
+      [wall!.x + dx * ahead, from, wall!.z + dz * ahead], [wall!.x + dx * ahead, feet - 0.5, wall!.z + dz * ahead], { ignore: body, groundOnly: true })
     const topHit = down(0.15, feet + this.vaultHeight + this.climbHeight + 0.5)
     if (!topHit) return null
     const top = topHit.point[1], height = top - feet
@@ -156,7 +177,7 @@ export default class FineMotionPlayerNode extends CharacterNode {
     let kind: 'Vault' | 'Climb' | null = null
     if (deep && height <= this.climbHeight) {
       // Room to stand on it.
-      const clear = !physics.raycast([wall.x + ix * 0.6, top + 0.1, wall.z + iz * 0.6], [wall.x + ix * 0.6, top + 1.8, wall.z + iz * 0.6], { ignore: body })
+      const clear = !physics.raycast([wall.x + dx * 0.6, top + 0.1, wall.z + dz * 0.6], [wall.x + dx * 0.6, top + 1.8, wall.z + dz * 0.6], { ignore: body })
       if (clear) kind = 'Climb'
     } else if (!deep && height <= this.vaultHeight) {
       const land = down(1.3, top + 0.5)
@@ -165,10 +186,11 @@ export default class FineMotionPlayerNode extends CharacterNode {
     if (!kind) return null
     consumeRequest(this.intent as ControlIntent, 'jump')
     if (wall.d > reach) return 'later'
+    // Its hips stand off the wall by contactOffset as the hands meet the top: further along a slanted way.
     animator.setMotionTarget({
-      distance: Math.max(0.15, wall.d - this.contactOffset), height,
-      yaw: Math.atan2(ix, iz) * 180 / Math.PI, depth: deep ? 1 : 0.3,
-      ...(kind === 'Climb' ? { after: this.contactOffset + this.climbOn } : {}),
+      distance: Math.max(0.15, wall.d - this.contactOffset / square), height,
+      yaw: Math.atan2(dx, dz) * 180 / Math.PI, slant, depth: deep ? 1 : 0.3,
+      ...(kind === 'Climb' ? { after: this.contactOffset / square + this.climbOn } : {}),
     })
     animator.setTrigger(kind)
     return 'go'
