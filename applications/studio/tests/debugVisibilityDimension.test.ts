@@ -1,18 +1,18 @@
 import { describe, it, expect } from 'vitest';
 import { Scene, CharacterBody2DNode, Body2DNode, TriggerNode } from 'cleo';
 import {
-    DEBUG_CATEGORIES, debugCategoryApplies, defaultDebugVisibility, effectiveDebugVisibility,
+    DEBUG_CATEGORIES, debugCategoryApplies, debugCategoryShown, defaultDebugVisibility, effectiveDebugVisibility, switchesFor,
 } from '../src/features/DebugVisibilityContext';
 import type { DebugCategory, DebugVisibility } from '../src/features/DebugVisibilityContext';
 import { overlayDimensionOf } from '../src/utils/sceneDimension';
 import { box2DCategory } from '../src/utils/editorHelpers';
 
 // The viewport's eye menu offers the rows that mean something for the scene on screen. A 2D scene drawn by
-// the flat 2D frame has no skeletons, animation blends, foliage, GI probes or wind; everything else (collision,
-// triggers, icons, bounds, navigation, particles, game UI, the grid) is shared. A 3D scene has no tile collision
+// the flat 2D frame has no skeletons, animation cards, foliage or wind; everything else (collision, triggers, icons,
+// bounds, particles, game UI, the grid) is shared. A 3D scene has no tile collision
 // or light occluders (its tilemaps are drawn by the 3D pipeline and collide in 3D; it has no 2D shadows).
 
-const THREE_D_ONLY: DebugCategory[] = ['skeleton', 'animation', 'foliageColliders', 'giProbes', 'windField'];
+const THREE_D_ONLY: DebugCategory[] = ['skeleton', 'animation', 'foliageColliders', 'windField'];
 const TWO_D_ONLY: DebugCategory[] = ['tileCollision', 'lightOccluders'];
 const allOn = (): DebugVisibility => {
     const v = defaultDebugVisibility();
@@ -26,7 +26,13 @@ describe('debug overlay rows by dimension', () => {
         const in3D = DEBUG_CATEGORIES.filter(c => debugCategoryApplies(c.key, '3D')).map(c => c.key);
         expect(DEBUG_CATEGORIES.map(c => c.key).filter(k => !in3D.includes(k))).toEqual(TWO_D_ONLY);
         expect(DEBUG_CATEGORIES.map(c => c.key).filter(k => !in2D.includes(k)).sort()).toEqual([...THREE_D_ONLY].sort());
-        expect(in2D).toEqual(['colliders', 'triggers', 'icons', 'boundingBoxes', 'navMesh', 'tileCollision', 'lightOccluders', 'particles', 'gameUi', 'grid']);
+        expect(in2D).toEqual(['colliders', 'triggers', 'icons', 'boundingBoxes', 'tileCollision', 'lightOccluders', 'particles', 'gameUi', 'grid']);
+    });
+
+    it('has no navigation mesh or GI probe rows: a selected Nav Mesh or GI Volume shows its own', () => {
+        const keys = DEBUG_CATEGORIES.map(c => c.key as string);
+        expect(keys).not.toContain('navMesh');
+        expect(keys).not.toContain('giProbes');
     });
 
     it('turns the rows that do not apply off in both channels, without touching the stored switches', () => {
@@ -36,7 +42,7 @@ describe('debug overlay rows by dimension', () => {
         for (const key of ['colliders', 'triggers', 'icons', 'grid'] as DebugCategory[]) expect(in2D[key], key).toEqual({ editor: true, runtime: true });
         expect(in2D.tileCollision).toEqual({ editor: true, runtime: true });
         expect(effectiveDebugVisibility(stored, '3D').tileCollision).toEqual({ editor: false, runtime: false });
-        expect(stored.giProbes).toEqual({ editor: true, runtime: true });
+        expect(stored.windField).toEqual({ editor: true, runtime: true });
         expect(stored.tileCollision).toEqual({ editor: true, runtime: true });
         // When nothing that does not apply is on, the stored object itself.
         const defaults = defaultDebugVisibility();
@@ -71,5 +77,30 @@ describe('2D physics boxes in the eye menu', () => {
         const wall = new Body2DNode('Ledge', [2, 0.5]);
         const area = new TriggerNode('Pickup');
         expect([box2DCategory(body), box2DCategory(wall), box2DCategory(area)]).toEqual(['colliders', 'colliders', 'triggers']);
+    });
+});
+
+// Animations play only while the game runs: the Animation cards row has no Studio switch, and its Runtime one can be
+// set at any time. Every other row is as it was.
+describe('rows of a running game alone', () => {
+    const meta = (key: DebugCategory) => DEBUG_CATEGORIES.find(c => c.key === key)!;
+    it('offers Animation cards no Studio switch, and its Runtime switch always', () => {
+        expect(meta('animation').label).toBe('Animation cards');
+        expect(switchesFor(meta('animation'))).toEqual({ editor: false, runtime: true });
+    });
+    it('leaves the other rows both switches, but Runtime where it means nothing', () => {
+        expect(switchesFor(meta('colliders'))).toEqual({ editor: true, runtime: true });
+        expect(switchesFor(meta('particles'))).toEqual({ editor: true, runtime: false });
+    });
+});
+
+// There is no wind field without a Wind node: the menu lists the row only in a scene that has one.
+describe('the Wind field row', () => {
+    it('is listed only when the scene has a Wind node, and never in a flat 2D scene', () => {
+        expect(debugCategoryShown('windField', '3D', { wind: null })).toBe(false);
+        expect(debugCategoryShown('windField', '3D', null)).toBe(false);
+        expect(debugCategoryShown('windField', '3D', { wind: {} })).toBe(true);
+        expect(debugCategoryShown('windField', '2D', { wind: {} })).toBe(false);
+        expect(debugCategoryShown('colliders', '3D', { wind: null })).toBe(true);
     });
 });

@@ -2516,14 +2516,6 @@ export class Renderer {
         this._overlays.gridEnabled = visible;
     }
 
-    /**
-     * Show every GI Volume's probes in Studio's overlay (the debug visibility menu's GI Probes). A
-     * selected volume shows its own regardless. Off by default; a published build never draws it.
-     */
-    public setGiProbesVisible(visible: boolean): void {
-        this._overlays.giProbesVisible = !!visible;
-    }
-
     /** Orient the grid: 'xz' = ground plane (3D perspective), 'xy' = front plane (2D orthographic). */
     public setGridPlane(plane: 'xz' | 'xy'): void {
         this._overlays.gridPlane = plane === 'xy' ? 1 : 0;

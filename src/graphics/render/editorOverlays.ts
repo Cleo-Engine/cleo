@@ -259,8 +259,6 @@ export class EditorOverlays {
     /** A reference picture behind the scene (Renderer.setReferenceBackdrop): its texture, placed and faded. */
     public referenceBackdrop: { texture: Texture; rect: [number, number, number, number]; opacity: number; flipX: boolean } | null = null;
 
-    /** Every GI Volume's probes shown (Renderer.setGiProbesVisible); a selected volume shows its own anyway. */
-    public giProbesVisible: boolean = false;
     private readonly _giProbeNodes: GIVolumeNode[] = [];
     private _overlaySphereMesh: Mesh | null = null;
     private _overlayBoneMesh: Mesh | null = null;
@@ -839,14 +837,14 @@ export class EditorOverlays {
         return z >= x ? 1 : 2;
     }
 
-    /** The GI Volumes whose probes show: all of them with the menu's switch on, else the selected one. */
+    /** The GI Volume whose probes show: the selected one, if it is on. Selecting a volume is how its probes are seen. */
     private _giProbeVolumes(scene: Scene): GIVolumeNode[] {
         const out = this._giProbeNodes;
         out.length = 0;
         const selected = this._host.selectedNodeId;
+        if (!selected) return out;
         for (const node of scene.giVolumes) {
-            if (!node.enabled) continue;
-            if (this.giProbesVisible || node.id === selected) out.push(node);
+            if (node.enabled && node.id === selected) out.push(node);
         }
         return out;
     }

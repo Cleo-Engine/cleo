@@ -8432,7 +8432,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
       // (Terrain-)material preview scenes want no editor helper icons (light sprites/gizmos) cluttering the sphere.
       if (editorMode === 'material' || editorMode === 'terrainMaterial') return;
       // The switches in force for the scene on screen: a 2D scene drawn flat has none of the 3D-only rows
-      // (GI probes, navmesh, foliage colliders, wind), which the eye menu does not offer there either.
+      // (skeletons, foliage colliders, wind), which the eye menu does not offer there either.
       const vis = effectiveDebugVisibility(debugVisibilityRef.current,
         overlayDimensionOf(instanceRef.current?.scene, instanceRef.current?.renderer));
       // The reference grid is editor CHROME -- global renderer state, not a scene node -- so its visibility
@@ -8440,9 +8440,6 @@ export function EngineProvider(props: { children: React.ReactNode }) {
       // is in force. Skipped in options mode, where Engine > Renderer owns its own grid switch.
       if (editorMode !== 'options')
         instanceRef.current?.renderer.setGridVisible(isPlayMode && !isSimulating ? vis.grid.runtime : vis.grid.editor);
-      // The GI Volumes' probes: renderer chrome like the grid, asserted the same way. A selected volume shows
-      // its own probes whatever this says (the renderer knows the selection).
-      instanceRef.current?.renderer.setGiProbesVisible(isPlayMode && !isSimulating ? vis.giProbes.runtime : vis.giProbes.editor);
       // Particle preview is a property of the authored scene; the particle editor's own stage always
       // previews (that is its whole job), and play mode always simulates regardless of the flag.
       const liveScene = instanceRef.current?.scene;

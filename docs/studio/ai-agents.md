@@ -276,18 +276,21 @@ What does not carve:
 
 ### The preview
 
-While a navmesh node is selected you get two overlays:
+While a navmesh node is selected, and only then, you get three overlays:
 
 - a **wireframe box** showing the bake volume — cyan when bounded, dimmed and covering the whole
   level when unbounded,
-- a **cyan translucent surface** showing what is currently walkable.
+- a **light-blue translucent surface** showing what is walkable now, which is what a bake would keep,
+- the **bake** itself, a translucent **orange** surface over the light blue (no wireframe).
+
+Where the bake covers the floor it hides the light blue, so after the level changes, the light blue that
+still shows is exactly what is walkable but not baked yet: a new floor, a moved wall's old footprint.
+Re-bake and it turns orange. Orange with nothing walkable under it is baked floor that is gone or
+blocked now. There is no eye-menu entry for any of this: selecting the node is how you see it.
 
 The preview runs the **same walkability test the bake does**, so it cannot disagree with the result.
-Above a triangle cap it switches off and the panel says how many triangles it skipped — the box is
-still drawn.
-
-The separate **Navigation mesh** entry in the debug eye menu controls the *baked* wireframe, which
-is independent of this selection-time preview.
+Above a triangle cap it switches off and the panel says how many triangles it skipped — the box and the
+bake are still drawn.
 
 ### 2D navigation
 
@@ -302,9 +305,9 @@ flier); **Clear** discards the graph; **Fit** sizes the box round the level's ti
 for jumps. With no box (a width or height of 0) the bake covers the whole level. The panel says when the tiles, the
 colliders, the box or the agent have changed since the bake: re-bake then.
 
-In the 2D view the selected box has grips to size it, and the **Navigation mesh** entry in the eye menu draws the
-baked graph: a tick on every point an agent can stand on, the walks along the surfaces (cyan), the jumps as arcs
-(amber) and the drops off ledges (violet), or a flier's open air as its outline.
+In the 2D view the selected box has grips to size it, and the selected node draws its baked graph: a tick on
+every point an agent can stand on, the walks along the surfaces (cyan), the jumps as arcs (amber) and the drops
+off ledges (violet), or a flier's open air as its outline.
 
 | Field | Meaning |
 |---|---|

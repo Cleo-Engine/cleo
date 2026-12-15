@@ -823,15 +823,19 @@ The animator tab records its own edits, its graph's included: see [Animation ▸
 
 The eye menu in the viewport toggles helpers, each with **two independent switches: Studio and
 Runtime**. That separation is the point — you can leave collision wireframes on while authoring and
-off in Play, or turn navmesh display on *during* Play to see what an agent is walking on.
+off in Play, or turn the animation cards on *during* Play to see what each character is playing.
 
 - **Overlay** — the helper the row switches.
 - **Studio** — whether it draws while you author, and while you Simulate (Simulate is watched through
   Studio's eyes).
 - **Runtime** — whether it draws in Play. Greyed out for the rows that mean nothing in a running game.
 
+A selected Nav Mesh or GI Volume shows its own overlays whatever the menu says, and only then: its bake and
+what a bake would keep now ([Navigation meshes](ai-agents.md#the-preview)), or its probes. Selecting the node
+is how you see them.
+
 The menu lists only the rows that mean something for the scene on screen. A 2D scene has no skeletons,
-animation blends, navigation meshes, foliage, GI probes or wind, so it shows none of those rows, and they
+animation cards, foliage or wind, so it shows none of those rows, and they
 draw nothing there whatever they were set to in a 3D scene (which gets its settings back). **Tile collision**
 and **Light occluders** are the other way round: a 2D scene's rows only. A 2D scene on the
 **Full 3D** pipeline (**Renderer › 2D Scenes**) draws 3D content, so it shows every row, as do the model,
@@ -844,11 +848,9 @@ animation and template tabs.
 | Studio icons | on — the markers of nodes that draw nothing of their own, and what those nodes are picked by: lights, sounds, the volumes (light probes, GI, exposure, occlusion and fog volumes, water, fluids, navmeshes, decals, 3D triggers), the environment (sky atmosphere, skybox, sky light, clouds, wind, weather), particle systems, force fields and cameras, and a 2D world's rooms and Camera 2D frames |
 | Bounding boxes | off |
 | Skeletons | off |
-| Animation blend | off |
-| Navigation mesh | off |
+| Animation cards | off — Runtime only: animations play only while the game runs |
 | Foliage colliders | on |
-| GI probes | off — every GI Volume's probes; a selected GI Volume shows its own with this off |
-| Wind field | off — the scene's wind: arrows of the air round the camera, streaks it carries and the Force Fields that move it; shown anyway while the Wind node or such a field is selected |
+| Wind field | off — listed only in a scene with a Wind node: the scene's wind: arrows of the air round the camera, streaks it carries and the Force Fields that move it; shown anyway while the Wind node or such a field is selected |
 | Tile collision | off — 2D only: each tilemap as the 2D physics reads it, the outline of its solid regions in red, one-way platforms' tops in amber and slopes' floor lines in cyan; it follows the brush as you paint |
 | Light occluders | on — 2D only: the outline of each [Light Occluder 2D](tilemap-2d.md#light-occluder-2d), in lilac; they draw nothing in the game, so this is how they are seen and picked |
 | Preview particles | on — whether particle effects simulate while you author; editor only, since a running game always simulates them |
@@ -859,11 +861,21 @@ An icon grows as the camera nears it until it is 64 pixels tall, then stays that
 a blurred close-up of its picture, and it never shrinks below 28 pixels, so it can be found across the
 whole scene; the same holds when zooming in 2D.
 
-**Animation blend** shows, in a corner of the viewport, every link from an animated model's
-parameters to its pose, sampled live, with how much each value moved over the last second (a settled
-value reads 0, a buzzing one its amplitude) and the last few state changes — so a state machine
-ping-ponging between two states names the pair. Turn its **Runtime** switch on to read it in Play: a
-blend driven by measured motion reads 0 in Studio, which has no physics.
+**Animation cards** puts a small card over each model that plays an animation, the six nearest on screen,
+following it as it moves, in Play and Simulate. Animations play only while the game runs, so the row has no
+Studio switch; turn its **Runtime** switch on before Play or during it. A card says only what applies to the
+model now:
+
+- the state it is in and the seconds in it (or, with no state machine, the clip and how far through it is),
+  the clip the state plays when it is named otherwise, and **blending** while it cross-fades;
+- while a blend space plays, the parameters on its axes with their values, and the clips that weigh something,
+  heaviest first, each with a bar;
+- the layers over the base that play something, with their state, and the actions playing in their slots;
+- **Ragdoll** or **Getting up** during a physical reaction;
+- a warning, only while it is true: a state machine switching back and forth between two states (more than one
+  change in the last second, naming the pair), or a state whose blend space is missing.
+
+Every parameter and how much each value moved is the State Machine inspector's readout, in the animation tab.
 
 **Wind field** samples the wind itself every frame, on the clock the foliage sways by, so it shows the
 air the grass is in. The arrows sit on a grid round the camera, spaced to its height and fixed in the

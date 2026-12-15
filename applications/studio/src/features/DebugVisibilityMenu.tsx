@@ -1,5 +1,5 @@
 import { EyeIcon, EYE_TRIGGER_CLASS, Popover, SectionTitle, Toggle } from '@cleo/app-kit/ui';
-import { useDebugVisibility, DEBUG_CATEGORIES, debugCategoryApplies } from './DebugVisibilityContext';
+import { useDebugVisibility, DEBUG_CATEGORIES, debugCategoryShown, switchesFor } from './DebugVisibilityContext';
 import { useCleoEngine } from './EngineContext';
 import { MODE_SKELETON_OWNER } from './engineContextTypes';
 import { overlayDimensionOf } from '../utils/sceneDimension';
@@ -9,8 +9,8 @@ import { overlayDimensionOf } from '../utils/sceneDimension';
  * category with independent Editor and Runtime switches; state lives in DebugVisibilityContext. Shown in
  * play mode as well as edit mode, so Runtime toggles can be flipped live during a playtest.
  *
- * Only the rows that mean something for the scene on screen: a 2D scene drawn flat has no skeletons, GI
- * probes, navmesh, foliage or wind to show (`only` on each row, `overlayDimensionOf`).
+ * Only the rows that mean something for the scene on screen: a 2D scene drawn flat has no skeletons, animation
+ * cards, foliage or wind to show (`only` on each row, `overlayDimensionOf`), and a scene without a Wind node no wind.
  */
 export default function DebugVisibilityMenu() {
     const { visibility, setCategory } = useDebugVisibility();
@@ -33,24 +33,27 @@ export default function DebugVisibilityMenu() {
                     <SectionTitle title='Overlay' doc='studio/scene-authoring#debug-overlays::Overlay' className='px-1' />
                     <SectionTitle title='Studio' doc='studio/scene-authoring#debug-overlays::Studio' className='text-center' />
                     <SectionTitle title='Runtime' doc='studio/scene-authoring#debug-overlays::Runtime' className='text-center' />
-                    {DEBUG_CATEGORIES.filter(cat => debugCategoryApplies(cat.key, dim)).map(cat => {
+                    {DEBUG_CATEGORIES.filter(cat => debugCategoryShown(cat.key, dim, instance?.scene)).map(cat => {
                         const locked = isLocked(cat.key);
+                        const can = switchesFor(cat);
+                        const title = locked ? 'Always shown in this Studio'
+                            : cat.whileRunning ? 'Animations play only while the game runs: the cards show in Play' : undefined;
                         return (
                         <div key={cat.key} className='contents'>
-                            <div className='text-ui text-fg px-1 py-0.5' title={locked ? 'Always shown in this Studio' : undefined}>
+                            <div className='text-ui text-fg px-1 py-0.5' title={title}>
                                 {cat.label}{locked && <span className='text-muted'> · always on here</span>}
                             </div>
                             <div className='flex justify-center'>
                                 <Toggle
-                                    checked={locked || visibility[cat.key].editor}
-                                    disabled={locked}
+                                    checked={locked || (can.editor && visibility[cat.key].editor)}
+                                    disabled={locked || !can.editor}
                                     onChange={v => setCategory(cat.key, 'editor', v)}
                                 />
                             </div>
                             <div className='flex justify-center'>
                                 <Toggle
                                     checked={cat.runtimeAvailable && visibility[cat.key].runtime}
-                                    disabled={!cat.runtimeAvailable}
+                                    disabled={!can.runtime}
                                     onChange={v => setCategory(cat.key, 'runtime', v)}
                                 />
                             </div>

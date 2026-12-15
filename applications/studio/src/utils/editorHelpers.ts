@@ -1447,8 +1447,20 @@ function ensureTerrainDebug(scene: Scene, landscape: any) {
   };
 }
 
+/** The baked navmesh's colour: orange, against the light-blue preview of what a bake would keep now. */
+const NAV_BAKED_COLOR: [number, number, number] = [1, 0.55, 0.1];
+
 /**
- * Wireframe of a baked navigation mesh.
+ * How far the bake is pulled toward the camera: further than the preview (COPLANAR_NUDGE), so it sits over the
+ * light-blue surface it was made from even where its welded points lie a few millimetres off it.
+ */
+const NAV_BAKED_NUDGE = COPLANAR_NUDGE * 4;
+
+/**
+ * A baked navigation mesh, in orange: a translucent fill of its regions, no wireframe. Shown with the
+ * selected node's light-blue preview (what a bake would keep now): the fill writes depth and draws before the other
+ * helpers, so the light blue under a baked floor is hidden and shows only where the level is walkable but not baked
+ * yet -- the part that changed since the bake.
  *
  * Drawn at the WORLD ORIGIN with an identity transform, unlike the terrain wireframe which follows its
  * landscape: navmesh data is baked in world space precisely so that moving the node cannot invalidate
@@ -1457,16 +1469,16 @@ function ensureTerrainDebug(scene: Scene, landscape: any) {
  * Each stored region is a convex contour, so a fan from its first vertex is a valid triangulation --
  * the same property that lets the funnel cross one in a straight line.
  */
-function buildNavMeshDebugMesh(navMesh: any): ModelNode | null {
+function buildNavMeshDebugMesh(navMesh: NavMeshNode, name: string): ModelNode | null {
   const data = navMesh.data;
-  const counts: Uint32Array = data.counts;
-  const verts: Float32Array = data.vertices;
+  const counts = data.counts;
+  const verts = data.vertices;
   if (!counts || counts.length === 0) return null;
 
   const positions: [number, number, number][] = [];
   const normals: [number, number, number][] = [];
   const uvs: [number, number][] = [];
-  const indices: number[] = [];
+  const fill: number[] = [];
 
   let read = 0;
   for (let r = 0; r < counts.length; r++) {
@@ -1479,24 +1491,31 @@ function buildNavMeshDebugMesh(navMesh: any): ModelNode | null {
       normals.push([0, 1, 0]);
       uvs.push([0, 0]);
     }
-    for (let i = 1; i + 1 < count; i++) indices.push(base, base + i, base + i + 1);
+    for (let i = 1; i + 1 < count; i++) fill.push(base, base + i, base + i + 1);
     read += count;
   }
-  if (indices.length === 0) return null;
+  if (fill.length === 0) return null;
 
-  const geometry = new Geometry(positions, normals, uvs, undefined, undefined, indices);
   // `depthNudge` instead of a world-space lift: this mesh and the floor it was baked from are the same
   // plane by construction, and a fixed lift only separates them near the camera.
-  return chrome(new ModelNode(NAVMESH_PREFIX, new Model(
-    geometry, Material.Basic({ color: [0.1, 0.85, 0.75] },
-      { wireframe: true, castShadow: false, depthNudge: COPLANAR_NUDGE }))));
+  return chrome(new ModelNode(name, new Model(
+    new Geometry(positions, normals, uvs, undefined, undefined, fill, false),
+    Material.Basic({ color: NAV_BAKED_COLOR, opacity: 0.5 },
+      { castShadow: false, side: 'double', depthNudge: NAV_BAKED_NUDGE, overlayDepthWrite: true }))));
 }
 
-/** Cheap identity of a bake, so the wireframe is rebuilt only when the mesh actually changes. */
-function navMeshSignature(navMesh: any): string {
+/** Take a navmesh overlay (the bake, or its preview) out of the scene, its buffers with it: each is built here. */
+function dropNavOverlay(scene: Scene, node: Node): void {
+  scene.removeNode(node);
+  if (node instanceof ModelNode) node.dispose();
+  for (const child of node.children) if (child instanceof ModelNode) child.dispose();
+}
+
+/** Cheap identity of a bake, so the overlay is rebuilt only when the mesh actually changes. */
+function navMeshSignature(navMesh: NavMeshNode): string {
   const data = navMesh.data;
-  const counts: Uint32Array = data.counts;
-  const verts: Float32Array = data.vertices;
+  const counts = data.counts;
+  const verts = data.vertices;
   if (!counts || counts.length === 0) return 'empty';
   // Length plus a few sampled coordinates: a re-bake that produced identical geometry should not
   // churn the mesh, and one that moved a region will differ in at least one of these.
@@ -1505,7 +1524,7 @@ function navMeshSignature(navMesh: any): string {
   return counts.length + '|' + verts.length + '|' + hash.toFixed(3);
 }
 
-/** The colours of a baked 2D graph's lines: walks as the 3D mesh's cyan, jumps amber, drops violet, open air cyan. */
+/** The colours of a baked 2D graph's lines: walks cyan, jumps amber, drops violet, open air cyan. */
 const NAV2D_COLORS = {
   walk: [0.1, 0.85, 0.75] as [number, number, number],
   jump: [0.95, 0.75, 0.25] as [number, number, number],
@@ -1530,11 +1549,8 @@ function ensureNavGraph2DDebug(scene: Scene, navMesh: NavMeshNode) {
   const cache = sigMapFor(scene);
   const existing = scene.getNodesByName(name)[0];
   if (existing && cache.get(name) === sig) return;
-  if (existing) {
-    scene.removeNode(existing);
-    // Its lines are built here and owned outright: their buffers go with it.
-    for (const child of existing.children) if (child instanceof ModelNode) child.dispose();
-  }
+  // Its lines are built here and owned outright: their buffers go with it.
+  if (existing) dropNavOverlay(scene, existing);
   if (!navMesh.isBaked) { cache.delete(name); return; }
   const lines = navGraph2DLines(navMesh.graph2DData, navMesh.worldPosition[2]);
   const holder = chrome(new Node(name));
@@ -1546,7 +1562,8 @@ function ensureNavGraph2DDebug(scene: Scene, navMesh: NavMeshNode) {
   cache.set(name, sig);
 }
 
-function ensureNavMeshDebug(scene: Scene, navMesh: any) {
+/** The selected navmesh's bake: the orange mesh in 3D (buildNavMeshDebugMesh), the graph's lines in 2D. */
+function ensureNavMeshDebug(scene: Scene, navMesh: NavMeshNode) {
   if (navMesh.space === '2D') return ensureNavGraph2DDebug(scene, navMesh);
   const name = NAVMESH_PREFIX + navMesh.id;
   const sig = navMeshSignature(navMesh);
@@ -1554,11 +1571,10 @@ function ensureNavMeshDebug(scene: Scene, navMesh: any) {
 
   const existing = scene.getNodesByName(name)[0];
   if (existing && cache.get(name) === sig) return;
-  if (existing) scene.removeNode(existing);
+  if (existing) dropNavOverlay(scene, existing);
 
-  const mesh = buildNavMeshDebugMesh(navMesh);
+  const mesh = buildNavMeshDebugMesh(navMesh, name);
   if (!mesh) { cache.delete(name); return; }
-  mesh.name = name;
   scene.addNode(mesh);
   cache.set(name, sig);
 }
@@ -1921,7 +1937,7 @@ function ensureNavPreview(scene: Scene, navMesh: NavMeshNode, plan: NavOverlayPl
 
   const existing = scene.getNodesByName(name)[0];
   if (existing && cache.get(name) === sig) return;
-  if (existing) scene.removeNode(existing);
+  if (existing) dropNavOverlay(scene, existing);
 
   const mesh = plan.preview ? buildNavPreviewMesh(plan.preview) : null;
   if (!mesh) { cache.delete(name); return; }
@@ -2079,19 +2095,14 @@ export function reconcileEditorHelpers(
     }
   }
 
-  // 4b. Navigation meshes. The BAKED wireframe is independently toggled from colliders: a navmesh is
-  // DERIVED from them, and the interesting question is usually where the two disagree.
-  if (show('navMesh')) {
-    for (const navMesh of scene.navMeshes) ensureNavMeshDebug(scene, navMesh);
-  }
-
-  // 4c. The bake volume and its cyan preview, for the SELECTED navmesh only.
+  // 4b. Navigation meshes, for the SELECTED navmesh only: its bake volume, the light-blue surface a bake would keep
+  // now, and its bake in orange over it (a 2D one's baked graph), so light blue alone shows what is not baked yet.
   //
-  // Deliberately NOT behind `show('navMesh')`, unlike the wireframe above. These are authoring aids
-  // for the node being placed — the same category as the selection outline and the transform gizmo,
-  // neither of which is in the eye menu either. Selecting the node IS the request to see them, and
-  // the first version of this shipped invisible precisely because it hid a feature's only feedback
-  // behind a toggle that is off by default and that an author has to already know exists.
+  // None of it is in the eye menu. These are authoring aids for the node being placed — the same category
+  // as the selection outline and the transform gizmo, neither of which is in the eye menu either. Selecting
+  // the node IS the request to see them, and the first version of this shipped invisible precisely because
+  // it hid a feature's only feedback behind a toggle that is off by default and that an author has to
+  // already know exists.
   for (const navMesh of scene.navMeshes) {
     // The soup only when the plan will use it: re-gathering the whole level's colliders for an UNSELECTED
     // navmesh — on every structural change, which in play mode is every spawned effect — was pure waste.
@@ -2101,10 +2112,11 @@ export function reconcileEditorHelpers(
     const plan = planNavOverlays(navMesh, gathered.soup, selected, gathered.obstacles);
     if (plan.box) ensureNavVolumeBox(scene, navMesh, plan.box);
     ensureNavPreview(scene, navMesh, plan);
+    if (plan.baked) ensureNavMeshDebug(scene, navMesh);
   }
 
   // 4d. The SELECTED decal's volume and projection arrow. Selection-scoped and outside the eye menu for
-  // the reason 4c is: the box is the only way to see what a decal covers, and selecting the node is the
+  // the reason 4b is: the box is the only way to see what a decal covers, and selecting the node is the
   // request to see it. The menu's `decals` switch governs the icon billboards above.
   const selected = selectedId ? scene.getNodeById(selectedId) : null;
   const decalFrame = planDecalBox(selected);
@@ -2189,10 +2201,12 @@ export function reconcileEditorHelpers(
     } else if (node.name.startsWith(NAVVOLUME_PREFIX) || node.name.startsWith(NAVPREVIEW_PREFIX)) {
       const prefix = node.name.startsWith(NAVVOLUME_PREFIX) ? NAVVOLUME_PREFIX : NAVPREVIEW_PREFIX;
       const id = node.name.slice(prefix.length);
-      // Selection is the only gate, matching 4c — NOT `show('navMesh')`, which governs the baked
-      // wireframe. Dropped the moment the selection moves on or the node goes away; a box left behind
-      // reads as a second volume that is quietly baking nothing.
-      if (id !== selectedId || !(scene.getNodeById(id) instanceof NavMeshNode)) drop();
+      // Selection is the only gate, matching 4b. Dropped the moment the selection moves on or the node goes
+      // away; a box left behind reads as a second volume that is quietly baking nothing.
+      if (id !== selectedId || !(scene.getNodeById(id) instanceof NavMeshNode)) {
+        // The preview is built for each selection: its buffers go with it.
+        if (prefix === NAVPREVIEW_PREFIX) { dropNavOverlay(scene, node); cache.delete(node.name); } else drop();
+      }
     } else if (node.name.startsWith(DECALBOX_PREFIX)) {
       // Selection-gated like 4d: gone the moment the decal is deselected, deleted or converted.
       const id = node.name.slice(DECALBOX_PREFIX.length);
@@ -2209,9 +2223,9 @@ export function reconcileEditorHelpers(
     } else if (node.name.startsWith(NAVMESH_PREFIX)) {
       const id = node.name.slice(NAVMESH_PREFIX.length);
       const owner = scene.getNodeById(id);
-      // Dropped when hidden, when its node is gone, or when the bake was cleared -- otherwise a
-      // stale wireframe outlives the mesh it described and reads as a navmesh that still works.
-      if (!show('navMesh') || !owner || !(owner as any).isBaked) drop();
+      // The bake, selection-gated like 4b: dropped when its node is deselected or gone, or when the bake was
+      // cleared -- otherwise a stale mesh outlives the bake it described and reads as a navmesh that still works.
+      if (id !== selectedId || !(owner instanceof NavMeshNode) || !owner.isBaked) { dropNavOverlay(scene, node); cache.delete(node.name); }
     } else if (node.name.startsWith(AABB_PREFIX)) {
       const id = node.name.slice(AABB_PREFIX.length);
       const owner = scene.getNodeById(id);

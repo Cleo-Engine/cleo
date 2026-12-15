@@ -41,7 +41,7 @@ import DebugVisibilityMenu from "./DebugVisibilityMenu";
 import PlayFullscreenButton, { canPlayFullscreen } from "./PlayFullscreenButton";
 import PreviewShapeSwitch from './PreviewShapeSwitch';
 import DebugSkeletonOverlay from "./DebugSkeletonOverlay";
-import DebugAnimationOverlay from "./DebugAnimationOverlay";
+import AnimationCardsOverlay from "./AnimationCardsOverlay";
 
 import { Select, useContextMenu } from "@cleo/app-kit/ui";
 import { useSceneNodeActions } from "./sceneInspector/useSceneNodeActions";
@@ -1244,10 +1244,9 @@ export default function EngineViewport() {
                 Skeletons debug toggle is on (self-gates off in animation mode, where AnimationSkeletonTool
                 owns the overlay). Renders nothing itself. */}
             <DebugSkeletonOverlay />
-            {/* Live blend readout, bottom-right, behind the Animation blend toggle. Self-gates. Unlike the
-                State Machine inspector's copy this one runs in Play, which is the only place a blend driven
-                by measured motion has real inputs. */}
-            <DebugAnimationOverlay />
+            {/* A card over each model that plays an animation, while the game runs and the eye menu's
+                Animation cards Runtime switch is on. Self-gates. */}
+            <AnimationCardsOverlay />
             {/* Floating top-right overlays: the debug-visibility menu + gizmo-mode toggle sit to the
                 left of the 2D/3D switch. Hidden during play; options mode holds the perf HUD instead.
                 The container is gated on `overRender`, so a mode that owns the whole panel shows none of

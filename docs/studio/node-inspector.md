@@ -370,7 +370,7 @@ neighbouring probes see it differently, and the difference shows as squares of l
 Selecting the volume shows its probes in the viewport, each a small sphere lit by the light it holds,
 from the direction each side of the sphere faces: a probe by a sunlit wall is bright on that side. A
 small red probe is inside geometry and switched off; a small grey one is not captured yet; a probe under
-the ground is not drawn. The debug visibility menu's **GI probes** shows every volume's probes at once.
+the ground is not drawn. Only the selected volume shows its probes.
 
 What a capture sees is the static geometry: models, the landscape, and the trees and bushes painted on it
 (each at its simplest level). Anything a script or a dynamic body moves is left out, and so is grass unless

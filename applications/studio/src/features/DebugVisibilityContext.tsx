@@ -14,9 +14,7 @@ export type DebugCategory =
   | 'boundingBoxes'
   | 'skeleton'
   | 'animation'
-  | 'navMesh'
   | 'foliageColliders'
-  | 'giProbes'
   | 'windField'
   | 'tileCollision'
   | 'lightOccluders'
@@ -46,6 +44,8 @@ export interface DebugCategoryMeta {
    * of the menu and treated as off (`effectiveDebugVisibility`), whatever its stored switches say.
    */
   only?: OverlayDimension;
+  /** Means something only while the game runs (Play or Simulate): it has no Studio switch. See `switchesFor`. */
+  whileRunning?: boolean;
 }
 
 /** Menu order + labels; grid last. */
@@ -61,22 +61,16 @@ export const DEBUG_CATEGORIES: DebugCategoryMeta[] = [
   { key: 'icons', label: 'Studio icons', runtimeAvailable: true },
   { key: 'boundingBoxes', label: 'Bounding boxes', runtimeAvailable: true },
   { key: 'skeleton', label: 'Skeletons', runtimeAvailable: true, only: '3D' },
-  // Runtime is the point of this one: a blend driven by MEASURED motion reads 0 everywhere in Studio,
-  // because Studio has no physics. Play is the only place its inputs are real.
-  { key: 'animation', label: 'Animation blend', runtimeAvailable: true, only: '3D' },
-  // Worth having at runtime as well as in Studio: a bake can look right standing still and be
-  // wrong the moment an agent tries to cross a seam, and the overlay is how you see which. In 2D, a 2D Nav
-  // Mesh's baked graph: its points, walks, jumps and drops (or a flier's open air).
-  { key: 'navMesh', label: 'Navigation mesh', runtimeAvailable: true },
+  // A card over each model playing an animation (AnimationCardsOverlay.tsx): what it plays, and its blend while a
+  // blend space plays. Animations play only while the game runs, so only its Runtime switch does anything; it can be
+  // set beforehand.
+  { key: 'animation', label: 'Animation cards', runtimeAvailable: true, only: '3D', whileRunning: true },
   // The colliders foliage props get in Play, drawn on the scattered instances near the camera — the same
   // disc and cap the physics uses — so a trunk collider can be checked against the trunks it stands on.
   { key: 'foliageColliders', label: 'Foliage colliders', runtimeAvailable: true, only: '3D' },
-  // Every GI Volume's probes, lit by the light each holds. Renderer chrome (asserted from EngineContext's
-  // reconcile, like the grid); a selected volume shows its own probes with this off.
-  { key: 'giProbes', label: 'GI probes', runtimeAvailable: true, only: '3D' },
   // The scene's wind field (utils/windFieldOverlay.ts): arrows of the air round the camera, tracers carried
   // by it, and the Force Fields that move it. Off by default, and shown anyway while the Wind node or such a
-  // field is selected, like a selected GI Volume's probes.
+  // field is selected. Only in a scene with a Wind node (debugCategoryShown).
   { key: 'windField', label: 'Wind field', runtimeAvailable: true, only: '3D' },
   // A 2D scene's tilemaps as the 2D physics reads them: the outline of their solid regions, one-way platforms' tops and
   // slopes' floor lines (utils/editorHelpers.ts ensureTileCollision). Off by default: over a painted level it is a lot
@@ -97,6 +91,21 @@ export const DEBUG_CATEGORIES: DebugCategoryMeta[] = [
 ];
 
 const META = new Map(DEBUG_CATEGORIES.map(m => [m.key, m]));
+
+/** Which of a row's switches can be changed: the Studio one unless the row means something only while the game runs. */
+export function switchesFor(meta: DebugCategoryMeta): { editor: boolean; runtime: boolean } {
+  return { editor: !meta.whileRunning, runtime: meta.runtimeAvailable };
+}
+
+/**
+ * Whether the menu lists a row for `scene`, drawn as `dim`: one that applies to that kind of scene, and the Wind field
+ * only when the scene has a Wind node (there is no wind field without one).
+ */
+export function debugCategoryShown(key: DebugCategory, dim: OverlayDimension, scene: { wind?: unknown } | null | undefined): boolean {
+  if (!debugCategoryApplies(key, dim)) return false;
+  if (key === 'windField') return !!scene?.wind;
+  return true;
+}
 
 /** Whether a row means something in a scene that draws as `dim`: shown in the menu, and drawn. */
 export function debugCategoryApplies(key: DebugCategory, dim: OverlayDimension): boolean {

@@ -49,9 +49,14 @@ export interface NavOverlayPlan {
    * on big levels is the same class of bug this module exists to prevent.
    */
   previewSkipped: number | null
+  /**
+   * Draw the bake itself: the 3D mesh in orange over the light-blue preview, so light blue alone is what is walkable
+   * now and not yet baked; a 2D node's baked graph. Set while the node is selected and holds a bake.
+   */
+  baked: boolean
 }
 
-const EMPTY_PLAN: NavOverlayPlan = { box: null, preview: null, previewSkipped: null }
+const EMPTY_PLAN: NavOverlayPlan = { box: null, preview: null, previewSkipped: null, baked: false }
 
 /**
  * World AABB of a triangle soup, or null when it holds no triangles.
@@ -101,20 +106,20 @@ function previewSoup(navMesh: NavMeshNode, soup: TriangleSoup, obstacles: readon
 }
 
 /**
- * Decide both overlays for one nav-mesh node.
+ * Decide the overlays for one nav-mesh node: its box, the walkable surface a bake would keep, and the bake.
  *
  * `isSelected` is the whole gate. These are authoring aids for the node being placed, not scene
- * furniture — which is also why they are NOT behind the eye menu's "Navigation mesh" toggle: that
- * switch governs the persistent baked wireframe, and hiding a feature's only feedback behind a menu
- * the author has to already know about is how the first version of this shipped invisible.
+ * furniture, so there is no eye-menu switch for them: selecting the node is the request to see them, and
+ * hiding a feature's only feedback behind a menu the author has to already know about is how the first
+ * version of this shipped invisible.
  */
 export function planNavOverlays(
   navMesh: NavMeshNode, soup: TriangleSoup, isSelected: boolean, obstacles: readonly NavObstacle[] = [],
 ): NavOverlayPlan {
   if (!isSelected) return EMPTY_PLAN
-  // A 2D one bakes from the 2D collision world: its box, and no 3D walkable surface to paint (its baked graph is
-  // the eye menu's to draw).
-  if (navMesh.space === '2D') return { box: navMesh.bounded ? boundedBox(navMesh) : null, preview: null, previewSkipped: null }
+  const baked = navMesh.isBaked
+  // A 2D one bakes from the 2D collision world: its box and its baked graph, and no 3D walkable surface to paint.
+  if (navMesh.space === '2D') return { box: navMesh.bounded ? boundedBox(navMesh) : null, preview: null, previewSkipped: null, baked }
 
   const box = navMesh.bounded ? boundedBox(navMesh) : unboundedBox(soup)
 
@@ -125,11 +130,11 @@ export function planNavOverlays(
   const walkable = previewSoup(navMesh, soup, obstacles)
   const triangles = walkable.positions.length / 9
 
-  if (triangles < 1) return { box, preview: null, previewSkipped: null }
+  if (triangles < 1) return { box, preview: null, previewSkipped: null, baked }
   if (triangles > NAV_PREVIEW_TRIANGLE_CAP) {
-    return { box, preview: null, previewSkipped: triangles }
+    return { box, preview: null, previewSkipped: triangles, baked }
   }
-  return { box, preview: walkable, previewSkipped: null }
+  return { box, preview: walkable, previewSkipped: null, baked }
 }
 
 /**

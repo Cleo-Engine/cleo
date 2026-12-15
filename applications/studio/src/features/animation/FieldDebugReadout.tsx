@@ -3,7 +3,7 @@ import type { Animator } from 'cleo'
 
 // Every link in the chain from a machine parameter to the pose, sampled live, with the spread each value
 // covered over the last second — a settled value reads 0.000, a buzzing one reads its amplitude.
-// Shared by the State Machine inspector and the in-Play viewport overlay.
+// The State Machine inspector's readout. In a running game the viewport's animation cards say what applies (animationCards.ts).
 
 /** How long a value's history is kept, in ms. The window the ± column reports over. */
 const WINDOW_MS = 1000

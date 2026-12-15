@@ -2502,6 +2502,8 @@ export class Animator {
         active: boolean;
         /** Straight from the machine parameters, before any filtering. Null when an axis is unbound. */
         rawX: number | null; rawY: number | null;
+        /** The machine parameters bound to the two axes, by name, or null for an unbound axis. */
+        inputs: { x: string | null; y: string | null };
         /** After the axis deadband: what the damping is currently heading towards. */
         targetX: number; targetY: number;
         /** After damping: where the field is actually being sampled. */
@@ -2537,6 +2539,7 @@ export class Animator {
             active: this._fieldEntries !== null,
             rawX: raw(this._fieldInputs?.x),
             rawY: raw(this._fieldInputs?.y),
+            inputs: { x: this._fieldInputs?.x || null, y: this._fieldInputs?.y || null },
             targetX: this._fieldTargetX, targetY: this._fieldTargetY,
             probeX: this._fieldX, probeY: this._fieldY,
             weights: (this._fieldEntries ?? []).map(e => ({
@@ -6340,6 +6343,13 @@ export class Animator {
         return this._overlays.some(o => o.kind === 'slot' && (!slot || o.name === slot) && !!o.action);
     }
 
+    /** The actions playing (or fading) now, each with its slot and clip, in slot order: for a debug readout. */
+    public get playingActions(): { slot: string; clipName: string }[] {
+        const out: { slot: string; clipName: string }[] = [];
+        for (const o of this._overlays) if (o.kind === 'slot' && o.action) out.push({ slot: o.name, clipName: o.action.clipName });
+        return out;
+    }
+
     /** Set a layer's weight (0..1) from a script. A weight parameter, when the layer has one, wins. */
     public setLayerWeight(layer: string, weight: number): void {
         const o = this._overlays.find(x => x.kind === 'layer' && x.name === layer);
@@ -6368,6 +6378,16 @@ export class Animator {
     public layerPhase(layer: string): number | null {
         const o = this._overlays.find(x => x.kind === 'layer' && x.name === layer);
         return o && !o.animator._overlayEmpty ? o.animator._cyclePhase() : null;
+    }
+
+    /**
+     * How much a layer shows in the pose this frame, 0..1: its weight (its weight parameter's, when it has one) times
+     * how far it has faded in, muted under a reaction it does not play over. 0 for an unknown layer, or one in an
+     * empty state.
+     */
+    public layerInfluence(layer: string): number {
+        const o = this._overlays.find(x => x.kind === 'layer' && x.name === layer);
+        return o && !o.animator._overlayEmpty ? o.presence * this._overlayWeight(o) : 0;
     }
 
     /** Length in clip seconds of the clip a layer's current state plays, or 0 (see layerStateTime). */
