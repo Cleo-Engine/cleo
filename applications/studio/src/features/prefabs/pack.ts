@@ -90,6 +90,8 @@ export interface PrefabClosure {
   readonly nodeTypes: ReadonlySet<string>
   /** Modules imported that no script provides. */
   readonly missingModules: readonly string[]
+  /** Its own clips linked to a skeleton a kit it builds on installed, by that skeleton (see PrefabRigLink). */
+  readonly rigLinks: readonly { readonly prefab: string; readonly rig: string; readonly rigId: string; readonly animations: readonly string[] }[]
 }
 
 /** A record's content, for hashing: what installing it writes, without the stamps saying where it came from. */
@@ -157,49 +159,73 @@ export function prefabClosure(project: PackProject, seeds: readonly (string | Cl
   const seen = new Set<string>()
 
   const queue: ClosureAsset[] = seeds.map(s => (typeof s === 'string' ? { kind: 'template' as const, id: s } : s))
-  while (queue.length) {
-    const { kind, id } = queue.shift()!
-    const key = assetKeyOf(kind, id)
-    if (seen.has(key)) continue
-    seen.add(key)
-    const rec = records.get(key)
-    if (!rec) {
-      if ((kind === 'texture' || kind === 'image') && payloadIds.has(id)) bareTextures.push(id)
-      else missing.push({ kind, id })
-      continue
-    }
-    if (rec.prefab && rec.prefab.id !== packId) {
-      const p = rec.prefab
-      if (!requires.has(p.id)) requires.set(p.id, { version: p.version, name: p.name })
-      kitAssets.set(key, { packId: p.id, packKey: p.key, packPath: p.path })
-      continue
-    }
-    own.push({ kind, id })
-    for (const e of edgesOfAsset(kind, rec)) queue.push({ kind: e.to.kind as PackKind, id: e.to.id })
+  drain()
 
-    if (kind === 'script') {
-      const { modules, missing: lost } = importClosure([{ source: rec.source, path: ctx.pathOf(rec.id) }], ctx)
-      for (const m of modules.values()) queue.push({ kind: 'script', id: m.id })
-      for (const m of lost) missingModules.add(m)
-      for (const a of actionsInSource(rec.source)) actions.add(a)
-      // A field's default names a template (`flash: TemplateName = 'Muzzle Flash'`), whichever node runs it.
-      for (const v of (rec.variables ?? []) as ScriptVarSchema[]) nameRefs(v, v.default)
+  // Clips the prefab plays on a kit's skeleton: its own animations linked to a rig a kit it builds on installed (a
+  // kit's rig is not walked, so nothing above reaches them). They go with it, and the installer links them again.
+  const links = new Map<string, { prefab: string; rig: string; rigId: string; animations: string[] }>()
+  for (let grew = true; grew;) {
+    grew = false
+    for (const rig of recordsOf(libs, 'rig')) {
+      const stamp = rig.prefab
+      if (!stamp || stamp.id === packId || !requires.has(stamp.id)) continue
+      for (const id of (rig.animationIds ?? []) as string[]) {
+        const anim = records.get(assetKeyOf('animation', id))
+        if (!anim || (anim.prefab && anim.prefab.id !== packId)) continue
+        const link = links.get(rig.id) ?? { prefab: stamp.id, rig: stamp.key, rigId: rig.id, animations: [] }
+        links.set(rig.id, link)
+        if (!link.animations.includes(id)) link.animations.push(id)
+        if (!seen.has(assetKeyOf('animation', id))) { queue.push({ kind: 'animation', id }); grew = true }
+      }
     }
-    if (kind === 'template' || kind === 'model') {
-      forEachNode(rec.nodeJson, n => {
-        if (typeof n.type === 'string') nodeTypes.add(n.type)
-        if (n.type === 'controller') for (const k of CONTROLLER_ACTION_KEYS) if (typeof n[k] === 'string' && n[k]) actions.add(n[k])
-        const script = scriptById.get(n.variables?.__scriptId?.value)
-        if (script && n.scriptVars && typeof n.scriptVars === 'object')
-          for (const v of script.variables ?? []) if (v.name in n.scriptVars) nameRefs(v, n.scriptVars[v.name])
-      })
-      for (const source of Object.values(rec.scripts ?? {})) if (typeof source === 'string') for (const a of actionsInSource(source)) actions.add(a)
-    }
+    if (grew) drain()
   }
 
   return {
     own, requires, kitAssets, bareTextures, missing, unknownTemplateNames: [...unknownTemplateNames], actions, nodeTypes,
-    missingModules: [...missingModules],
+    missingModules: [...missingModules], rigLinks: [...links.values()],
+  }
+
+  function drain(): void {
+    while (queue.length) {
+      const { kind, id } = queue.shift()!
+      const key = assetKeyOf(kind, id)
+      if (seen.has(key)) continue
+      seen.add(key)
+      const rec = records.get(key)
+      if (!rec) {
+        if ((kind === 'texture' || kind === 'image') && payloadIds.has(id)) bareTextures.push(id)
+        else missing.push({ kind, id })
+        continue
+      }
+      if (rec.prefab && rec.prefab.id !== packId) {
+        const p = rec.prefab
+        if (!requires.has(p.id)) requires.set(p.id, { version: p.version, name: p.name })
+        kitAssets.set(key, { packId: p.id, packKey: p.key, packPath: p.path })
+        continue
+      }
+      own.push({ kind, id })
+      for (const e of edgesOfAsset(kind, rec)) queue.push({ kind: e.to.kind as PackKind, id: e.to.id })
+
+      if (kind === 'script') {
+        const { modules, missing: lost } = importClosure([{ source: rec.source, path: ctx.pathOf(rec.id) }], ctx)
+        for (const m of modules.values()) queue.push({ kind: 'script', id: m.id })
+        for (const m of lost) missingModules.add(m)
+        for (const a of actionsInSource(rec.source)) actions.add(a)
+        // A field's default names a template (`flash: TemplateName = 'Muzzle Flash'`), whichever node runs it.
+        for (const v of (rec.variables ?? []) as ScriptVarSchema[]) nameRefs(v, v.default)
+      }
+      if (kind === 'template' || kind === 'model') {
+        forEachNode(rec.nodeJson, n => {
+          if (typeof n.type === 'string') nodeTypes.add(n.type)
+          if (n.type === 'controller') for (const k of CONTROLLER_ACTION_KEYS) if (typeof n[k] === 'string' && n[k]) actions.add(n[k])
+          const script = scriptById.get(n.variables?.__scriptId?.value)
+          if (script && n.scriptVars && typeof n.scriptVars === 'object')
+            for (const v of script.variables ?? []) if (v.name in n.scriptVars) nameRefs(v, n.scriptVars[v.name])
+        })
+        for (const source of Object.values(rec.scripts ?? {})) if (typeof source === 'string') for (const a of actionsInSource(source)) actions.add(a)
+      }
+    }
   }
 
   function nameRefs(v: ScriptVarSchema, value: unknown): void {
@@ -439,6 +465,7 @@ export function buildPrefabPack(project: PackProject, draft: PrefabDraft, opts: 
     ...(features.size ? { features: [...features].sort() } : {}),
     ...(draft.controls?.length ? { controls: draft.controls } : {}),
     ...(credits.length ? { credits } : {}),
+    ...(closure.rigLinks.length ? { rigLinks: closure.rigLinks.map(l => ({ prefab: l.prefab, rig: l.rig, animations: [...l.animations] })) } : {}),
     contents,
   }
   errors.push(...validatePrefabManifest(manifest))

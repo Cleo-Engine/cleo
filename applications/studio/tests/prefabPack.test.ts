@@ -235,6 +235,82 @@ describe('prefab install plan', () => {
     expect(() => planPrefabInstall([pack], emptyTarget())).toThrow(/needs Core/)
   })
 
+  // A prefab built on a kit that plays more clips on the kit's skeleton (a motion-matching player on a kit's mannequin).
+  const KIT = { rig: hex(80), kitAnim: hex(81), ownAnim: hex(82) }
+  const kitStamp = (key: string, path: string) => ({ id: 'cleo.core', name: 'Core', version: '1.2.0', key, path, hash: 'h', installed: 'h' })
+  const onKitSkeleton = () => {
+    const p = project()
+    ;(p.libraries.scripts.find(s => s.id === ID.interactable) as any).prefab = kitStamp('k-interactable', '/Prefabs/Core/Interactable.script')
+    ;(p.libraries as any).rigs = [{ id: KIT.rig, name: 'Mannequin', animationIds: [KIT.kitAnim, KIT.ownAnim], prefab: kitStamp('k-rig', '/Prefabs/Core/Mannequin.rig') }]
+    ;(p.libraries as any).animations = [
+      { id: KIT.kitAnim, name: 'Jump', rigId: KIT.rig, clips: [], prefab: kitStamp('k-jump', '/Prefabs/Core/Jump.anim') },
+      { id: KIT.ownAnim, name: 'Walk', rigId: KIT.rig, clips: [] },
+    ]
+    p.vfs.entries.push(
+      { path: '/Kit/Mannequin.rig', kind: 'rig', assetId: KIT.rig },
+      { path: '/Kit/Jump.anim', kind: 'animation', assetId: KIT.kitAnim },
+      { path: '/Game/Player/Walk.anim', kind: 'animation', assetId: KIT.ownAnim },
+    )
+    return p
+  }
+
+  it('carries the clips it links to a kit\'s skeleton, and names the link', () => {
+    const { manifest, errors } = buildPrefabPack(onKitSkeleton(), draft())
+    expect(errors).toEqual([])
+    expect(manifest.rigLinks).toEqual([{ prefab: 'cleo.core', rig: 'k-rig', animations: [KIT.ownAnim] }])
+    expect(manifest.contents.some(c => c.kind === 'animation' && c.key === KIT.ownAnim)).toBe(true)
+    expect(manifest.contents.some(c => c.key === KIT.kitAnim || c.key === KIT.rig)).toBe(false)
+    expect(validatePrefabManifest({ ...manifest, rigLinks: [{ prefab: 'cleo.core', rig: 'k-rig', animations: ['nope'] }] })
+      .some(e => /does not carry/.test(e))).toBe(true)
+  })
+
+  it('links its clips to the kit\'s skeleton on install, and a kit update keeps them', () => {
+    const pack = buildPrefabPack(onKitSkeleton(), draft())
+    const rig = { id: hex(90), name: 'Mannequin', animationIds: [hex(91)], prefab: { ...kitStamp('k-rig', '/Prefabs/Core/Mannequin.rig') } } as any
+    rig.prefab.installed = contentHash('rig', rig)
+    const target = emptyTarget({
+      libraries: {
+        templates: [], materials: [],
+        scripts: [{ id: hex(77), name: 'Interactable', baseType: 'node', source: 'export default class Interactable extends Node {}', variables: [], prefab: kitStamp('k-interactable', '/Prefabs/Core/Interactable.script') } as any],
+        rigs: [rig], animations: [{ id: hex(91), name: 'Jump', rigId: hex(90), clips: [], prefab: kitStamp('k-jump', '/Prefabs/Core/Jump.anim') } as any],
+      },
+      vfs: { version: 1, folders: ['/Prefabs/Core'], entries: [
+        { path: '/Prefabs/Core/Interactable.script', kind: 'script', assetId: hex(77) },
+        { path: '/Prefabs/Core/Mannequin.rig', kind: 'rig', assetId: hex(90) },
+        { path: '/Prefabs/Core/Jump.anim', kind: 'animation', assetId: hex(91) },
+      ] },
+    })
+    const plan = planPrefabInstall([pack], target)
+    const walk = plannedIdOf(plan, 'test.player', KIT.ownAnim, 'animation')!
+    const linked = plan.assets.find(a => a.kind === 'rig')!
+    expect(linked.op).toBe('update')
+    expect(linked.path).toBe('/Prefabs/Core/Mannequin.rig')
+    expect(linked.record.animationIds).toEqual([hex(91), walk])
+    // After the clip it names; and it still reads as the kit's own, unedited, so the kit's next update replaces it.
+    expect(plan.assets.indexOf(linked)).toBeGreaterThan(plan.assets.findIndex(a => a.record.id === walk))
+    expect(linked.record.prefab.installed).toBe(contentHash('rig', linked.record))
+
+    // The kit's next version: its skeleton plays Jump only. The update keeps the clip the player linked.
+    const kitProject = onKitSkeleton()
+    ;(kitProject.libraries as any).rigs = [{ id: 'k-rig', name: 'Mannequin', animationIds: ['k-jump'], skin: { v: 2 } }]
+    ;(kitProject.libraries as any).animations = [{ id: 'k-jump', name: 'Jump', rigId: 'k-rig', clips: [] }]
+    kitProject.vfs.entries.push({ path: '/Kit/Core.rig', kind: 'rig', assetId: 'k-rig' }, { path: '/Kit/Core Jump.anim', kind: 'animation', assetId: 'k-jump' })
+    ;(kitProject.libraries.scripts.find(s => s.id === ID.interactable) as any).prefab = undefined
+    const kit = buildPrefabPack(kitProject, draft({ id: 'cleo.core', name: 'Core', version: '1.3.0', folder: 'Core', include: ['/Kit'] }))
+    const after = { ...target, libraries: { ...target.libraries } } as InstallTarget
+    const added = new Map(plan.assets.map(a => [`${a.kind}:${a.record.id}`, a.record]))
+    for (const [lib, kind] of [['rigs', 'rig'], ['animations', 'animation']] as const) {
+      const have = ((target.libraries as any)[lib] ?? []).map((r: any) => added.get(`${kind}:${r.id}`) ?? r)
+      for (const a of plan.assets) if (a.kind === kind && a.op === 'add') have.push(a.record)
+      ;(after.libraries as any)[lib] = have
+    }
+    const update = planPrefabInstall([kit], after)
+    const rigAfter = update.assets.find(a => a.kind === 'rig' && a.record.id === hex(90))!
+    expect(rigAfter.op).toBe('update')
+    expect(rigAfter.record.skin).toEqual({ v: 2 })
+    expect(rigAfter.record.animationIds).toEqual([hex(91), walk])
+  })
+
   it('merges input actions without touching the project\'s own', () => {
     const mine = withAction(cloneInputMap(DEFAULT_INPUT_MAP as InputMap), 'Gameplay', ['Crouch', 'axis', 'KeyX'])
     const { next, added, conflicts, warnings } = mergeInputActions(mine, [{ map: 'Gameplay', actions: [

@@ -109,6 +109,19 @@ export interface PrefabContent {
   readonly hash: string
 }
 
+/**
+ * Clips the prefab adds to a skeleton one of its kits installed: a prefab built on Third Person that plays more clips
+ * on its mannequin. The installer links them to that skeleton (rig `animationIds`), as the author's project had them.
+ */
+export interface PrefabRigLink {
+  /** The kit the skeleton is from (one of `requires`). */
+  readonly prefab: string
+  /** The skeleton's key in that kit. */
+  readonly rig: string
+  /** The prefab's own animations (their `contents` keys) the skeleton plays. */
+  readonly animations: readonly string[]
+}
+
 export interface PrefabControl {
   /** The action ('Jump'). */
   readonly action: string
@@ -142,6 +155,7 @@ export interface PrefabManifest {
   /** The controls its docs list, for the browser's details. */
   readonly controls?: readonly PrefabControl[]
   readonly credits?: readonly PrefabCredit[]
+  readonly rigLinks?: readonly PrefabRigLink[]
   readonly contents: readonly PrefabContent[]
 }
 
@@ -292,6 +306,11 @@ export function validatePrefabManifest(raw: unknown): string[] {
   }
   for (const c of m.credits ?? []) {
     if (!str(c?.id) || !str(c?.title) || !isLicense(c?.license) || !Array.isArray(c?.assets)) errors.push(`The credit "${String(c?.title ?? c?.id)}" is incomplete.`)
+  }
+  for (const l of m.rigLinks ?? []) {
+    if (!str(l?.rig) || !Array.isArray(l?.animations)) { errors.push('A skeleton link of the prefab is incomplete.'); continue }
+    if (!(m.requires ?? []).some(r => r.id === l.prefab)) errors.push(`A skeleton link is to "${String(l.prefab)}", which the prefab does not build on.`)
+    for (const a of l.animations) if (!keys.has(`animation:${a}`)) errors.push(`A skeleton link names the animation "${String(a)}", which the prefab does not carry.`)
   }
   return errors
 

@@ -397,6 +397,16 @@ export function planPrefabInstall(packs: readonly PackToInstall[], target: Insta
       rec.id = id
       remapRecord(kind, rec, r)
       const existing = op === 'update' ? records.get(assetKeyOf(kind, id)) : undefined
+      // A skeleton keeps the clips other prefabs linked to it (their rigLinks): an update of the kit is no reason to
+      // take them away.
+      if (kind === 'rig' && existing) {
+        const ids: string[] = [...(rec.animationIds ?? [])]
+        for (const a of (existing.animationIds ?? []) as string[]) {
+          const by = records.get(assetKeyOf('animation', a))?.prefab?.id
+          if (by && by !== m.id && !ids.includes(a)) ids.push(a)
+        }
+        rec.animationIds = ids
+      }
       if (kind === 'script') rec.source = renameTemplateDefaults(rewrite(rec.source, id), names)
       if (kind === 'script' && names.size) rec.variables = (rec.variables ?? []).map((v: ScriptVarSchema) =>
         isTemplateNameField(v) ? { ...v, default: renameIn(v.default, names) } : v)
@@ -455,6 +465,25 @@ export function planPrefabInstall(packs: readonly PackToInstall[], target: Insta
       stamps.set(stampKeyOf(m.id, kind, c.key), { kind, id })
       pathOf.set(assetKeyOf(kind, id), path)
       ownerOfPath.set(path, assetKeyOf(kind, id))
+    }
+    // --- clips it plays on a kit's skeleton: linked to that skeleton, as its author's project had them --------------
+    for (const link of m.rigLinks ?? []) {
+      const where = stamps.get(stampKeyOf(link.prefab, 'rig', link.rig))
+      const key = where ? assetKeyOf('rig', where.id) : ''
+      const base = where ? records.get(key) : undefined
+      if (!where || !base) { out.warnings.push(`${m.name} plays clips on a skeleton of ${link.prefab} the project does not have.`); continue }
+      const have: string[] = base.animationIds ?? []
+      const add = link.animations.map(k => ops.get(`animation:${k}`)?.id).filter((a): a is string => !!a && !have.includes(a))
+      if (!add.length) continue
+      const rec: AnyRecord = { ...base, animationIds: [...have, ...add] }
+      // The skeleton is the kit's. A link the installer makes is no edit of the project's, so a kit update still
+      // replaces it (keeping the link, above); a skeleton the project HAD edited stays edited.
+      if (rec.prefab && contentHash('rig', base) === rec.prefab.installed) rec.prefab = { ...rec.prefab, installed: contentHash('rig', rec) }
+      // After the clips it names, whichever pack planned it first.
+      const at = out.assets.findIndex(x => x.kind === 'rig' && x.record.id === where.id)
+      const earlier = at >= 0 ? out.assets.splice(at, 1)[0] : undefined
+      out.assets.push({ kind: 'rig', op: earlier?.op ?? 'update', record: rec, path: earlier?.path ?? pathOf.get(key) ?? rec.prefab?.path ?? '' })
+      records.set(key, rec)
     }
     versions.set(m.id, previous && compareVersions(previous, m.version) > 0 ? previous : m.version)
     out.packs.push({ id: m.id, name: m.name, version: m.version, status, ...(previous ? { previous } : {}), root })
