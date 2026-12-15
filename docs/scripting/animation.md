@@ -494,8 +494,9 @@ interface MotionDatabase {
 get motionDebug   // the clip and time playing, its tags, switches a second, the last search's costs and path,
                   // and how many searches ran early because what the character was asked to do changed
 motionTrajectories(step?: number)   // where it wants to go, and where the frames playing would take it (model frame)
-setMotionTarget(t: { distance: number; height: number; yaw: number; depth?: number } | null)
-                  // the obstacle the next 'traverse' state goes over: world units ahead and high, the yaw to face
+setMotionTarget(t: { distance: number; height: number; yaw: number; depth?: number; after?: number } | null)
+                  // the obstacle the next 'traverse' state goes over: world units ahead and high, the yaw to face,
+                  // and how far on past the contact to be when it is over (onto a ledge far enough to stand)
 ```
 
 **Over an obstacle.** `drive: 'traverse'` vaults or climbs: entering, the state picks the entry with `traverse`
@@ -506,6 +507,9 @@ over and firing `doneTrigger` at its end. See [Vaulting and climbing](../studio/
 // Jump in front of a waist-high wall 0.8 m ahead, facing +Z:
 animator.setMotionTarget({ distance: 0.8, height: 1.0, yaw: 0 })
 animator.setTrigger('Vault')
+// A ledge as high: on until a metre past where the hands meet it, standing on it.
+animator.setMotionTarget({ distance: 0.8, height: 1.0, yaw: 0, after: 1 })
+animator.setTrigger('Climb')
 ```
 
 **Where the path comes from.** A model under a Character asks it (`CharacterNode.predictMotionPath`): its locomotion

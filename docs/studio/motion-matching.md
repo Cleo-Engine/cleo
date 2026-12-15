@@ -120,13 +120,18 @@ or so before the hands meet the obstacle to when the character stands again, wit
 on, and how deep it is. Tag vaults and climbs apart (`vault`, `climb`).
 
 A motion state that **Moves Over** plays them. A script tells the animator about the obstacle first,
-`animator.setMotionTarget({ distance, height, yaw })` (how far ahead its near edge is, how high, and the way to face to
-go over it), then fires the trigger into the state. On entering, the state picks the stretch, among its tags, whose
-obstacle is nearest that height and the frame whose distance to the edge and speed fit, and plays it through
-without searching. The character is carried by the frames, up and over: their travel turned toward the obstacle and
-stretched so the hands meet the edge, their floor (the feet's own height, measured when the database is) raised to the
-obstacle's height. Its body is out of the way of collisions meanwhile. At the stretch's end the state fires **Done**.
-Give the state no foot placement (**ikWeight** 0) and no foot locking: the feet are on the obstacle, not the ground.
+`animator.setMotionTarget({ distance, height, yaw, after })` (how far ahead its near edge is, how high, the way to face
+to go over it, and, if it matters, how far on past the edge to be when it is over), then fires the trigger into the
+state. On entering, the state picks the stretch, among its tags, whose obstacle is nearest that height, that goes on
+about that far and turns least once over, and the frame whose distance to the edge, speed and facing fit; then it
+plays it through without searching. The character is carried by the frames, up and over: turned so it faces the
+obstacle square as the hands meet the edge, their travel toward it stretched so the hands meet it and on past it to
+`after`, their floor (the feet's own height, measured when the database is) raised to the obstacle's height. Its body
+is out of the way of collisions meanwhile. At the stretch's end the state fires **Done**. Give the state no foot
+placement (**ikWeight** 0) and no foot locking: the feet are on the obstacle, not the ground.
+
+Pick the stretches with care: one that comes at the obstacle aslant, from behind or already on it, or that turns away
+once over, plays as it was captured, and the character does the same.
 
 ## Seeing what it picks
 

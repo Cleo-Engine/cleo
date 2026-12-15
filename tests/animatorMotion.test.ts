@@ -38,23 +38,28 @@ function takeBvh(seconds: number, speed: number, swing = 30, fps = 60): string {
 const walk = parseBvh(takeBvh(6, 150), 'Walk');
 const idle = parseBvh(takeBvh(6, 0, 3), 'Idle');
 const SKIN = walk.skin;
-/** A climb: walking on at 150 a second, the body (and so the feet) rising 50 between 1 and 1.5 s, then on top. */
-function climbBvh(): string {
+/**
+ * A climb: walking on at 150 a second, the body (and so the feet) rising 50 between 1 and 1.5 s, then on top.
+ * `drift`: sideways too until the hands meet the edge at 1 s, a second, still facing ahead (+Z).
+ */
+function climbBvh(drift = 0): string {
     const lines = takeBvh(3, 150).split('\n');
     const at = lines.findIndex(l => l.startsWith('Frame Time'));
     for (let f = at + 1; f < lines.length; f++) {
         const t = (f - at - 1) / 60;
         const u = Math.max(0, Math.min(1, (t - 1) / 0.5));
         const v = lines[f].split(' ');
+        v[0] = String(drift * Math.min(1, t));
         v[1] = String(90 + 50 * u * u * (3 - 2 * u));
         lines[f] = v.join(' ');
     }
     return lines.join('\n');
 }
 const climb = { ...parseBvh(climbBvh(), 'Climb').animations[0], name: 'Climb' };
+const climbAslant = { ...parseBvh(climbBvh(100), 'Climb Aslant').animations[0], name: 'Climb Aslant' };
 
 const planted: Animation = { ...walk.animations[0], name: 'Walk Planted', footLocks: { 'foot.L': [[0, 6]] } };
-const CLIPS: Animation[] = [walk.animations[0], idle.animations[0], planted, climb, { name: 'Wave', samplers: [{ input: [0, 1], output: [0, 0, 0, 1, 0, 0, 0, 1], interpolation: 'LINEAR' }], channels: [{ samplerIndex: 0, targetNodeIndex: 1, targetPath: 'rotation' }] }];
+const CLIPS: Animation[] = [walk.animations[0], idle.animations[0], planted, climb, climbAslant, { name: 'Wave', samplers: [{ input: [0, 1], output: [0, 0, 0, 1, 0, 0, 0, 1], interpolation: 'LINEAR' }], channels: [{ samplerIndex: 0, targetNodeIndex: 1, targetPath: 'rotation' }] }];
 const HIPS = 0;
 
 const DB: MotionDatabase = { entries: [{ clip: 'Walk', tags: ['walk'] }, { clip: 'Idle', tags: ['idle'] }] };
@@ -256,6 +261,52 @@ describe('Animator — motion matching', () => {
         // Through, and back to walking.
         expect(animator.currentStateName).toBe('Move');
         expect((character as any).traverseHold).toBe(false);
+        // Walking on from up there eases from the pose shown, standing on the character: not from the capture's
+        // hips, 50 higher on the floor it climbed.
+        let hipsHighest = 0;
+        run(animator, 0.5, () => { hipsHighest = Math.max(hipsHighest, hipsWorld(animator)[1]); });
+        expect(hipsHighest).toBeLessThan(100);
+    });
+
+    it('faces a climb square to the edge however its frames came at it, and goes on past it as far as asked', () => {
+        const climbing = (clip: string): AnimationStateMachine => {
+            const database: MotionDatabase = { entries: [{ clip: 'Walk', tags: ['walk'] }, { clip, tags: ['climb'], traverse: { contact: 1, height: 50 } }] };
+            return {
+                parameters: [{ name: 'climb', type: 'trigger', default: false }, { name: 'climbed', type: 'trigger', default: false }],
+                states: [
+                    { name: 'Move', clipName: '', loop: true, speed: 1, isEntry: true, motion: { database, tags: ['walk'] } },
+                    { name: 'Climb', clipName: '', loop: false, speed: 1, motion: { database, tags: ['climb'], drive: 'traverse', doneTrigger: 'climbed' } },
+                ],
+                transitions: [
+                    { from: 'Move', to: 'Climb', conditions: [{ param: 'climb', op: 'trigger' }], blendTime: 0.1 } as any,
+                    { from: 'Climb', to: 'Move', conditions: [{ param: 'climbed', op: 'trigger' }], blendTime: 0.1 } as any,
+                ],
+            };
+        };
+        const climbOnce = (clip: string, after?: number) => {
+            const { animator, node, character } = rig(climbing(clip), 150);
+            (character as any).animationHold = false;
+            (character as any).traverseHold = false;
+            run(animator, 0.3);
+            animator.setMotionTarget({ distance: 60, height: 50, yaw: 0, ...(after !== undefined ? { after } : {}) });
+            animator.setTrigger('climb');
+            let turned = 0, last = vec3.create();
+            run(animator, 2.5, () => {
+                if (!(character as any).traverseHold) return;
+                const q = node.worldQuaternion as quat;
+                turned = Math.max(turned, Math.abs(2 * Math.atan2(q[1], q[3])) * 180 / Math.PI);
+                last = vec3.clone(node.worldPosition);
+            });
+            return { turned, last };
+        };
+        // Its frames go at the edge aslant (sideways 100 a second while 150 ahead), facing it all the way: so does
+        // the character, instead of turning to make the slant straight.
+        expect(climbOnce('Climb Aslant').turned).toBeLessThan(3);
+        // Captured, it walks on 300 past the contact; asked for 200, it stops about there.
+        const asCaptured = climbOnce('Climb').last[2], asked = climbOnce('Climb', 200).last[2];
+        expect(asCaptured - asked).toBeGreaterThan(80);
+        expect(asked).toBeGreaterThan(240);
+        expect(asked).toBeLessThan(280);
     });
 
     it('says so, and holds the bind pose, when the database has nothing to play', () => {

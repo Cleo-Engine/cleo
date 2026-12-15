@@ -373,7 +373,6 @@ export interface AnimationState {
     y?: number;
 }
 
-/** How a motion-matching state plays (see {@link AnimationState.motion}). */
 /** The obstacle a 'traverse' motion state goes over: see {@link Animator.setMotionTarget}. */
 export interface MotionTarget {
     /** World units from the character to the obstacle's near edge. */
@@ -384,8 +383,15 @@ export interface MotionTarget {
     yaw: number;
     /** World units deep: a wall to vault, or a ledge to climb onto. */
     depth?: number;
+    /**
+     * World units it goes on along `yaw` from the contact until it is over: onto a ledge far enough to stand, or past
+     * the wall it vaults. Picks the vault or climb that goes about that far, and bends its travel there. Absent: as
+     * far as its frames go.
+     */
+    after?: number;
 }
 
+/** How a motion-matching state plays (see {@link AnimationState.motion}). */
 export interface AnimationMotionState {
     /** Link to the Motion Database asset. Authoring-side only; the runtime reads `database`. */
     databaseId?: string;
@@ -3048,7 +3054,8 @@ export class Animator {
     private _motionTarget: MotionTarget | null = null;
     /** A vault or climb under way: where it started and how its frames are bent to the obstacle. */
     private _traverse: {
-        start: vec3; turn: number; root0: number[]; contact: number; scale: number; lift: number; floor0: number; done: boolean;
+        range: number; start: vec3; turn: number; root0: number[]; contact: number; facing: number; scale: number;
+        after: number; lift: number; floor0: number; done: boolean;
     } | null = null;
     private readonly _motionAlign = mat4.create();
     private readonly _motionWarned = new Set<string>();
@@ -3133,7 +3140,8 @@ export class Animator {
             this._motionState = m;
             if (m.drive === 'traverse' && this._startTraverse(this._motion)) return true;
             this._motion.unlock();
-            this._traverse = null;
+            // A vault or climb just done keeps its floor under the frames on screen until the search moves off them.
+            if (this._traverse && this._traverse.range !== this._motion.range) this._traverse = null;
             this._motion.requestSearch();
             return true;
         }
@@ -3176,12 +3184,18 @@ export class Animator {
      * character stands on, both in world units. Cleared once a traverse state has used it; null clears it.
      */
     public setMotionTarget(target: MotionTarget | null): void {
-        this._motionTarget = target ? { distance: Math.max(0, target.distance), height: target.height, yaw: target.yaw, ...(target.depth !== undefined ? { depth: target.depth } : {}) } : null;
+        this._motionTarget = target ? {
+            distance: Math.max(0, target.distance), height: target.height, yaw: target.yaw,
+            ...(target.depth !== undefined ? { depth: target.depth } : {}),
+            ...(target.after !== undefined ? { after: Math.max(0, target.after) } : {}),
+        } : null;
     }
 
     /**
      * Pick the vault or climb that fits the target best and lock the player on it from the frame whose distance to the
      * edge fits; `switching`: inertialized from what plays. False (and nothing done) with no target or none to pick.
+     * A range is laid on the target by its facing at the contact (the hands on the edge, square to it): the frames'
+     * travel toward the edge and on past it is measured along that facing, and their sideways drift kept as it is.
      */
     private _startTraverse(player: MotionPlayer, switching = true): boolean {
         const target = this._motionTarget;
@@ -3193,20 +3207,32 @@ export class Animator {
         const mask = player.opts.tagMask;
         const v = body.currentVelocity, speed = Math.hypot(v[0], v[2]) / scale;
         const wantD = target.distance / scale, wantH = target.height / scale;
-        const a = [0, 0, 0], c = [0, 0, 0], a2 = [0, 0, 0];
+        const wantAfter = target.after !== undefined ? target.after / scale : null;
+        const yaw = target.yaw * Math.PI / 180;
+        // How far the character faces off the way over now, for the frame to start from to face as far off its own.
+        const fw = body.worldForward;
+        const off = Math.hypot(fw[0], fw[2]) > 1e-6 ? wrapSpan(Math.atan2(fw[0], fw[2]) - yaw, 2 * Math.PI) : 0;
+        const a = [0, 0, 0], c = [0, 0, 0], e = [0, 0, 0], a2 = [0, 0, 0];
         let best: { range: number; time: number; cost: number } | null = null;
         for (let i = 0; i < table.ranges.length; i++) {
             const r = table.ranges[i];
             if (!r.traverse || (mask && !(r.tags & mask))) continue;
             const contact = Math.min(r.end, Math.max(r.start, r.traverse.contact));
             rootAt(table, i, contact, c);
+            rootAt(table, i, r.end, e);
+            const fx = Math.sin(c[2]), fz = Math.cos(c[2]);
             const dh = r.traverse.height - wantH;
+            // Past the contact: how far on it goes, and how far it turns away before it is done.
+            let rest = 0.25 * wrapSpan(e[2] - c[2], 2 * Math.PI) ** 2;
+            if (wantAfter !== null) { const on = (e[0] - c[0]) * fx + (e[1] - c[1]) * fz - wantAfter; rest += on * on; }
             for (let t = r.start; t <= contact - 0.2; t += 1 / 30) {
                 rootAt(table, i, t, a);
-                const d = Math.hypot(c[0] - a[0], c[1] - a[1]);
+                const dx = c[0] - a[0], dz = c[1] - a[1];
+                const along = dx * fx + dz * fz, aside = dx * fz - dz * fx;
                 rootAt(table, i, Math.min(contact, t + 0.1), a2);
                 const vClip = Math.hypot(a2[0] - a[0], a2[1] - a[1]) / 0.1;
-                const cost = 4 * dh * dh + (d - wantD) * (d - wantD) + 0.25 * (vClip - speed) * (vClip - speed);
+                const turned = wrapSpan(a[2] - c[2] - off, 2 * Math.PI);
+                const cost = 4 * dh * dh + (along - wantD) ** 2 + aside * aside + 0.25 * (vClip - speed) ** 2 + turned * turned + rest;
                 if (!best || cost < best.cost) best = { range: i, time: t, cost };
             }
         }
@@ -3215,15 +3241,19 @@ export class Animator {
         const contact = Math.min(r.end, Math.max(r.start, r.traverse!.contact));
         const root0 = rootAt(table, best.range, best.time, [0, 0, 0]) as number[];
         rootAt(table, best.range, contact, c);
-        const dx = c[0] - root0[0], dz = c[1] - root0[1], d = Math.hypot(dx, dz);
-        // Turned so the way the frames go to the edge is the way to the obstacle; stretched so they get there.
-        const turn = target.yaw * Math.PI / 180 - Math.atan2(dx, dz);
-        const stretch = d > 1e-3 ? Math.max(0.6, Math.min(1.6, wantD / d)) : 1;
+        rootAt(table, best.range, r.end, e);
+        const fx = Math.sin(c[2]), fz = Math.cos(c[2]);
+        const along = (c[0] - root0[0]) * fx + (c[1] - root0[1]) * fz;
+        const on = (e[0] - c[0]) * fx + (e[1] - c[1]) * fz;
+        // Turned so it faces the way over at the contact; stretched so it gets to the edge, and on as far as asked.
+        const turn = yaw - c[2];
+        const stretch = along > 1e-3 ? Math.max(0.6, Math.min(1.6, wantD / along)) : 1;
+        const after = wantAfter !== null && on > 1e-3 ? Math.max(0.5, Math.min(1.6, wantAfter / on)) : 1;
         const lift = r.traverse!.height > 1e-3 ? Math.max(0.5, Math.min(1.6, wantH / r.traverse!.height)) : 1;
         const fromRange = player.range, fromTime = player.time;
         const switched = player.lock(best.range, best.time);
         this._traverse = {
-            start: vec3.clone(body.worldPosition), turn, root0, contact, scale: stretch, lift,
+            range: best.range, start: vec3.clone(body.worldPosition), turn, root0, contact, facing: c[2], scale: stretch, after, lift,
             floor0: floorAt(table, best.range, best.time), done: false,
         };
         this._motionTarget = null;
@@ -3242,6 +3272,8 @@ export class Animator {
         this._bones = bones;
         this._currentTime = player.time;
         this._prevEventTime = player.time;
+        // Off a vault or climb done: the frames switched to stand on the character's floor again.
+        if (this._traverse && this._motionState?.drive !== 'traverse' && player.range !== this._traverse.range) this._traverse = null;
         if (from) player.inertia.begin(from, this._motionCapture(player.range, player.time, false));
     }
 
@@ -3259,14 +3291,19 @@ export class Animator {
         const scale = Math.cbrt(Math.abs(mat4.determinant(world))) || 1;
         const t = player.time;
         const at = rootAt(table, player.range, t, [0, 0, 0]);
-        let dx = at[0] - tr.root0[0], dz = at[1] - tr.root0[1];
-        // Stretched up to the contact; past it, the frames' own travel on from there.
-        if (t <= tr.contact) { dx *= tr.scale; dz *= tr.scale; }
+        // In the frame of its facing at the contact: on toward the edge (stretched to it, then as far on as asked) and
+        // aside (as captured).
+        const fx = Math.sin(tr.facing), fz = Math.cos(tr.facing);
+        const ox = at[0] - tr.root0[0], oz = at[1] - tr.root0[1];
+        let along = ox * fx + oz * fz;
+        const aside = ox * fz - oz * fx;
+        if (t <= tr.contact) along *= tr.scale;
         else {
             const c = rootAt(table, player.range, tr.contact, [0, 0, 0]);
-            dx = (c[0] - tr.root0[0]) * tr.scale + (at[0] - c[0]);
-            dz = (c[1] - tr.root0[1]) * tr.scale + (at[1] - c[1]);
+            const toContact = (c[0] - tr.root0[0]) * fx + (c[1] - tr.root0[1]) * fz;
+            along = toContact * tr.scale + (along - toContact) * tr.after;
         }
+        const dx = along * fx + aside * fz, dz = along * fz - aside * fx;
         const cs = Math.cos(tr.turn), sn = Math.sin(tr.turn);
         const wx = dx * cs + dz * sn, wz = -dx * sn + dz * cs;
         const up = (floorAt(table, player.range, t) - tr.floor0) * tr.lift;
@@ -3415,7 +3452,8 @@ export class Animator {
             mat4.fromYRotation(A, -root[2]);
         }
         // Over a vault or a climb the character itself goes up by the floor: the pose comes down by it.
-        const floor = this._traverse ? floorAt(table, range, time) - this._traverse.floor0 : 0;
+        const tr = this._traverse;
+        const floor = tr && tr.range === range ? floorAt(table, range, time) - tr.floor0 : 0;
         mat4.translate(A, A, [-root[0], -floor, -root[1]]);
         mat4.multiply(out, table.rootParent, local);
         mat4.multiply(out, A, out);
