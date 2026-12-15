@@ -257,8 +257,8 @@ function PoseSection() {
 
 // ---- Motion matching state rows -------------------------------------------------------------------
 /** A motion state's database, the tags it plays, what moves the character, and how fast it searches and eases. */
-function MotionRows({ state, databases, onChange }: {
-  state: AnimationState; databases: MotionDatabaseAsset[]; onChange: (patch: Partial<AnimationState>) => void
+function MotionRows({ state, databases, triggers, onChange }: {
+  state: AnimationState; databases: MotionDatabaseAsset[]; triggers: string[]; onChange: (patch: Partial<AnimationState>) => void
 }) {
   const motion = state.motion ?? {}
   const db = databases.find(d => d.id === motion.databaseId)
@@ -285,14 +285,26 @@ function MotionRows({ state, databases, onChange }: {
       )}
       <div className='flex items-center gap-1'>
         <span className='text-ui-xs text-muted w-[42px] shrink-0'>Moves</span>
-        <SegmentedControl<'character' | 'animation' | 'blend'> size='sm' value={motion.drive ?? 'character'}
+        <SegmentedControl<'character' | 'animation' | 'blend' | 'traverse'> size='sm' value={motion.drive ?? 'character'}
           onChange={v => set({ drive: v === 'character' ? undefined : v })}
           options={[
             { value: 'character', label: 'Character', title: 'The Character moves by its own locomotion; the mesh stays on it' },
             { value: 'animation', label: 'Animation', title: 'The frames’ own travel moves the character, as root motion does; it stops steering meanwhile' },
             { value: 'blend', label: 'Both', title: 'The Character moves by its locomotion, and the mesh follows the frames’ own travel a little way off it, so planted feet stay planted' },
+            { value: 'traverse', label: 'Over', title: 'Vault or climb the obstacle a script gave (setMotionTarget): the best-fitting vault or climb of the database, played through, carrying the character up and over' },
           ]} />
       </div>
+      {motion.drive === 'traverse' && (
+        <div className='flex items-center gap-1' title='The trigger fired when the vault or climb has played through: give the state a way out on it'>
+          <span className='text-ui-xs text-muted w-[42px] shrink-0'>Done</span>
+          <Select className={cn(tight, 'flex-1 min-w-0')} value={motion.doneTrigger ?? ''}
+            onChange={e => set({ doneTrigger: e.target.value || undefined })}>
+            <option value=''>(none)</option>
+            {motion.doneTrigger && !triggers.includes(motion.doneTrigger) && <option value={motion.doneTrigger}>{motion.doneTrigger}: missing</option>}
+            {triggers.map(t => <option key={t} value={t}>{t}</option>)}
+          </Select>
+        </div>
+      )}
       {motion.drive === 'blend' && (
         <div className='flex items-center gap-2 text-ui-sm text-muted'>
           <label className='flex items-center gap-1' title='Seconds for the mesh’s drift off the Character to halve; empty is 0.2'>
@@ -472,7 +484,7 @@ function SelectedState() {
           ]} />
       </AssetDropRow>
 
-      {playsMotion && <MotionRows state={s} databases={motionDatabases} onChange={patch => setState(i, patch)} />}
+      {playsMotion && <MotionRows state={s} databases={motionDatabases} triggers={(sm.parameters ?? []).filter(p => p.type === 'trigger').map(p => p.name)} onChange={patch => setState(i, patch)} />}
       {playsRagdoll && <RagdollRows state={s} clips={clips} onChange={patch => setState(i, patch)} />}
       {playsGetUp && <GetUpRows state={s} clips={clips} rigClips={rigGetUpClips(target)} onChange={patch => setState(i, patch)} />}
       {reactionKind && <ReactionStateLints state={s} />}

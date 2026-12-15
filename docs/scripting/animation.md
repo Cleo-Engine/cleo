@@ -474,14 +474,16 @@ interface AnimationMotionState {
   databaseId?: string            // the Motion Database asset (Studio)
   database?: MotionDatabase      // its copy, embedded on Apply: what plays
   tags?: string[]                // only frames with one of these tags; absent: all
-  drive?: 'character' | 'animation' | 'blend'
+  drive?: 'character' | 'animation' | 'blend' | 'traverse'
+  doneTrigger?: string           // 'traverse': fired when the vault or climb has played through
   adjustHalfLife?: number        // 'blend': seconds for the mesh's drift off the Character to halve (0.2)
   adjustDistance?: number        // 'blend': the farthest it may drift, world units (0.3; and 30 degrees)
   searchInterval?: number        // seconds between searches (the database's by default)
   blendHalfLife?: number         // seconds for a switch's difference to halve
 }
 interface MotionDatabase {
-  entries: { clip: string; ranges?: [number, number][]; exclude?: [number, number][]; tags?: string[]; mirror?: boolean }[]
+  entries: { clip: string; ranges?: [number, number][]; exclude?: [number, number][]; tags?: string[]; mirror?: boolean
+             traverse?: { contact: number; height: number; depth?: number } }[]   // a vault or a climb: see below
   bones?: { slot: string; position?: number; velocity?: number }[]   // default: both feet
   hipsVelocity?: number
   trajectory?: { times?: number[]; position?: number; direction?: number }   // default 1/3, 2/3 and 1 s ahead
@@ -492,6 +494,18 @@ interface MotionDatabase {
 get motionDebug   // the clip and time playing, its tags, switches a second, the last search's costs and path,
                   // and how many searches ran early because what the character was asked to do changed
 motionTrajectories(step?: number)   // where it wants to go, and where the frames playing would take it (model frame)
+setMotionTarget(t: { distance: number; height: number; yaw: number; depth?: number } | null)
+                  // the obstacle the next 'traverse' state goes over: world units ahead and high, the yaw to face
+```
+
+**Over an obstacle.** `drive: 'traverse'` vaults or climbs: entering, the state picks the entry with `traverse`
+(among its tags) that best fits what `setMotionTarget` gave it and plays it through, carrying the character up and
+over and firing `doneTrigger` at its end. See [Vaulting and climbing](../studio/motion-matching.md#vaulting-and-climbing).
+
+```ts
+// Jump in front of a waist-high wall 0.8 m ahead, facing +Z:
+animator.setMotionTarget({ distance: 0.8, height: 1.0, yaw: 0 })
+animator.setTrigger('Vault')
 ```
 
 **Where the path comes from.** A model under a Character asks it (`CharacterNode.predictMotionPath`): its locomotion

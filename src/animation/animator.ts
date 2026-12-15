@@ -27,7 +27,7 @@ import { socketModelMatrix } from './sockets';
 import { footLockAt, footLockKey } from './footLockWindows';
 import { clipRiseStart } from './clipRiseStart';
 import { MotionPlayer, motionTableFor } from './motion/motionPlayer';
-import { rootAt, type MotionTable } from './motion/motionBake';
+import { floorAt, rootAt, type MotionTable } from './motion/motionBake';
 import { motionTagMask } from './motion/motionSearch';
 import { extrapolatePath, type PredictedPath } from './motion/trajectory';
 import { angularVelocity, type BoneMotion } from './motion/inertialize';
@@ -374,6 +374,18 @@ export interface AnimationState {
 }
 
 /** How a motion-matching state plays (see {@link AnimationState.motion}). */
+/** The obstacle a 'traverse' motion state goes over: see {@link Animator.setMotionTarget}. */
+export interface MotionTarget {
+    /** World units from the character to the obstacle's near edge. */
+    distance: number;
+    /** World units the obstacle stands over the floor the character is on. */
+    height: number;
+    /** World degrees: the way to face to go over it (the engine's yaw, 0 faces +Z). */
+    yaw: number;
+    /** World units deep: a wall to vault, or a ledge to climb onto. */
+    depth?: number;
+}
+
 export interface AnimationMotionState {
     /** Link to the Motion Database asset. Authoring-side only; the runtime reads `database`. */
     databaseId?: string;
@@ -387,9 +399,17 @@ export interface AnimationMotionState {
      * and the Character stops steering (as `holdMovement`) while still saying where it wants to go. 'blend': the
      * Character steps by its locomotion (its control and collisions stay its own) while the mesh follows the frames'
      * own travel, drifting off the Character by at most `adjustDistance` and drawn back to it over `adjustHalfLife`,
-     * so a planted foot stays planted while the body keeps the lead.
+     * so a planted foot stays planted while the body keeps the lead. 'traverse': on entering, it picks the database's
+     * vault or climb (entries with `traverse`, among the state's tags) that best fits the obstacle it was given
+     * (`setMotionTarget`) and plays it through without searching, moving the character by its frames, up and over,
+     * warped so the hands meet the edge, the character's body out of the way of collisions meanwhile.
      */
-    drive?: 'character' | 'animation' | 'blend';
+    drive?: 'character' | 'animation' | 'blend' | 'traverse';
+    /**
+     * For 'traverse': the trigger fired when the vault or climb has played through, for a transition back to
+     * walking. See {@link Animator.setMotionTarget}.
+     */
+    doneTrigger?: string;
     /** For 'blend': seconds for the mesh's drift off the Character to halve. Default 0.2. */
     adjustHalfLife?: number;
     /** For 'blend': world units the mesh may drift off the Character at most (and turn at most 30 degrees). Default 0.3. */
@@ -2917,6 +2937,7 @@ export class Animator {
             const drive = this._motionState?.drive;
             if (drive === 'animation') this._driveMotion(before, this._motion.time);
             else if (drive === 'blend') this._adjustMotion(before, this._motion.time, this._deltaTime);
+            else if (drive === 'traverse' && this._traverse) this._traverseStep();
         } else {
             this._currentTime += this._deltaTime;
 
@@ -3023,6 +3044,12 @@ export class Animator {
     private readonly _motionBones = new Map<Animation, Map<string, Bone>>();
     private _motionRootParentInv: mat4 | null = null;
     private readonly _motionRoot: number[] = [0, 0, 0];
+    /** The obstacle the next 'traverse' state is for (see `setMotionTarget`). */
+    private _motionTarget: MotionTarget | null = null;
+    /** A vault or climb under way: where it started and how its frames are bent to the obstacle. */
+    private _traverse: {
+        start: vec3; turn: number; root0: number[]; contact: number; scale: number; lift: number; floor0: number; done: boolean;
+    } | null = null;
     private readonly _motionAlign = mat4.create();
     private readonly _motionWarned = new Set<string>();
 
@@ -3103,8 +3130,11 @@ export class Animator {
         // Another subset of the database already playing (Stand to Crouch): the next search moves there, inertialized.
         if (this._motion && this._motion.table === table) {
             this._motion.opts = opts;
-            this._motion.requestSearch();
             this._motionState = m;
+            if (m.drive === 'traverse' && this._startTraverse(this._motion)) return true;
+            this._motion.unlock();
+            this._traverse = null;
+            this._motion.requestSearch();
             return true;
         }
         const player = new MotionPlayer(table, opts);
@@ -3119,10 +3149,12 @@ export class Animator {
         }
         player.start(this._motionPath(table));
         if (this._motion) this._leaveMotion();
+        this._traverse = null;
         this._resetMotionAdjust();
         this._motion = player;
         this._motionState = m;
         this._motionRootParentInv = mat4.invert(mat4.create(), table.rootParent) ?? mat4.create();
+        if (m.drive === 'traverse') this._startTraverse(player, false);
         this._playClip(player.clip, false, true);
         this._motionBones.clear();
         this._motionBones.set(player.clip, this._bones);
@@ -3138,12 +3170,123 @@ export class Animator {
         return true;
     }
 
+    /**
+     * The obstacle a 'traverse' motion state vaults or climbs next: `distance` from the character (the bodied node) to
+     * its near edge along `yaw` (world degrees, the way to face to go over it), and its `height` over the floor the
+     * character stands on, both in world units. Cleared once a traverse state has used it; null clears it.
+     */
+    public setMotionTarget(target: MotionTarget | null): void {
+        this._motionTarget = target ? { distance: Math.max(0, target.distance), height: target.height, yaw: target.yaw, ...(target.depth !== undefined ? { depth: target.depth } : {}) } : null;
+    }
+
+    /**
+     * Pick the vault or climb that fits the target best and lock the player on it from the frame whose distance to the
+     * edge fits; `switching`: inertialized from what plays. False (and nothing done) with no target or none to pick.
+     */
+    private _startTraverse(player: MotionPlayer, switching = true): boolean {
+        const target = this._motionTarget;
+        const body = this._nearestBodiedNode() ?? this._node;
+        if (!target || !body) return false;
+        const table = player.table;
+        const world = this._node?.worldTransform as mat4 | undefined;
+        const scale = world ? Math.cbrt(Math.abs(mat4.determinant(world))) || 1 : 1;
+        const mask = player.opts.tagMask;
+        const v = body.currentVelocity, speed = Math.hypot(v[0], v[2]) / scale;
+        const wantD = target.distance / scale, wantH = target.height / scale;
+        const a = [0, 0, 0], c = [0, 0, 0], a2 = [0, 0, 0];
+        let best: { range: number; time: number; cost: number } | null = null;
+        for (let i = 0; i < table.ranges.length; i++) {
+            const r = table.ranges[i];
+            if (!r.traverse || (mask && !(r.tags & mask))) continue;
+            const contact = Math.min(r.end, Math.max(r.start, r.traverse.contact));
+            rootAt(table, i, contact, c);
+            const dh = r.traverse.height - wantH;
+            for (let t = r.start; t <= contact - 0.2; t += 1 / 30) {
+                rootAt(table, i, t, a);
+                const d = Math.hypot(c[0] - a[0], c[1] - a[1]);
+                rootAt(table, i, Math.min(contact, t + 0.1), a2);
+                const vClip = Math.hypot(a2[0] - a[0], a2[1] - a[1]) / 0.1;
+                const cost = 4 * dh * dh + (d - wantD) * (d - wantD) + 0.25 * (vClip - speed) * (vClip - speed);
+                if (!best || cost < best.cost) best = { range: i, time: t, cost };
+            }
+        }
+        if (!best) return false;
+        const r = table.ranges[best.range];
+        const contact = Math.min(r.end, Math.max(r.start, r.traverse!.contact));
+        const root0 = rootAt(table, best.range, best.time, [0, 0, 0]) as number[];
+        rootAt(table, best.range, contact, c);
+        const dx = c[0] - root0[0], dz = c[1] - root0[1], d = Math.hypot(dx, dz);
+        // Turned so the way the frames go to the edge is the way to the obstacle; stretched so they get there.
+        const turn = target.yaw * Math.PI / 180 - Math.atan2(dx, dz);
+        const stretch = d > 1e-3 ? Math.max(0.6, Math.min(1.6, wantD / d)) : 1;
+        const lift = r.traverse!.height > 1e-3 ? Math.max(0.5, Math.min(1.6, wantH / r.traverse!.height)) : 1;
+        const fromRange = player.range, fromTime = player.time;
+        const switched = player.lock(best.range, best.time);
+        this._traverse = {
+            start: vec3.clone(body.worldPosition), turn, root0, contact, scale: stretch, lift,
+            floor0: floorAt(table, best.range, best.time), done: false,
+        };
+        this._motionTarget = null;
+        if (switched) this._afterMotionSwitch(fromRange, fromTime, switching);
+        return true;
+    }
+
+    /** The bone maps and the inertialization of a switch the player made (a search's, or a lock's). */
+    private _afterMotionSwitch(fromRange: number, fromTime: number, inertialize: boolean): void {
+        const player = this._motion!;
+        const from = inertialize ? this._motionCapture(fromRange, fromTime, true) : null;
+        const clip = player.clip;
+        let bones = this._motionBones.get(clip);
+        if (!bones) { bones = this._buildBoneMapFor(clip); this._motionBones.set(clip, bones); }
+        this._currentAnimation = clip;
+        this._bones = bones;
+        this._currentTime = player.time;
+        this._prevEventTime = player.time;
+        if (from) player.inertia.begin(from, this._motionCapture(player.range, player.time, false));
+    }
+
+    /**
+     * 'traverse': the character where the frames have it, up and over: the frames' travel since the start (turned
+     * toward the obstacle, stretched up to the edge) and their floor (lifted to the obstacle's height), from where it
+     * stood. At the stretch's end the state's `doneTrigger` fires.
+     */
+    private _traverseStep(): void {
+        const player = this._motion!, tr = this._traverse!, node = this._node;
+        const body = this._nearestBodiedNode() ?? node;
+        if (!node || !body) return;
+        const table = player.table;
+        const world = node.worldTransform as mat4;
+        const scale = Math.cbrt(Math.abs(mat4.determinant(world))) || 1;
+        const t = player.time;
+        const at = rootAt(table, player.range, t, [0, 0, 0]);
+        let dx = at[0] - tr.root0[0], dz = at[1] - tr.root0[1];
+        // Stretched up to the contact; past it, the frames' own travel on from there.
+        if (t <= tr.contact) { dx *= tr.scale; dz *= tr.scale; }
+        else {
+            const c = rootAt(table, player.range, tr.contact, [0, 0, 0]);
+            dx = (c[0] - tr.root0[0]) * tr.scale + (at[0] - c[0]);
+            dz = (c[1] - tr.root0[1]) * tr.scale + (at[1] - c[1]);
+        }
+        const cs = Math.cos(tr.turn), sn = Math.sin(tr.turn);
+        const wx = dx * cs + dz * sn, wz = -dx * sn + dz * cs;
+        const up = (floorAt(table, player.range, t) - tr.floor0) * tr.lift;
+        body.setWorldPosition([tr.start[0] + wx * scale, tr.start[1] + up * scale, tr.start[2] + wz * scale]);
+        body.setWorldQuaternion(quat.setAxisAngle(quat.create(), [0, 1, 0], tr.turn + at[2]));
+        const r = table.ranges[player.range];
+        if (!tr.done && t >= r.end - 1e-3) {
+            tr.done = true;
+            const trigger = this._motionState?.doneTrigger;
+            if (trigger) this.setTrigger(trigger);
+        }
+    }
+
     /** Out of motion matching: what is on screen is frozen for the next state to fade out of. */
     private _leaveMotion(): void {
         this._freezeOutgoingPose();
         this._currentBlendTime = 0;
         this._motion = null;
         this._motionState = null;
+        this._traverse = null;
         this._motionBones.clear();
         this._resetMotionAdjust();
     }
@@ -3209,15 +3352,7 @@ export class Animator {
         const fromRange = player.range, fromTime = player.time;
         if (!player.update(deltaTime, () => this._motionPath(player.table))) return;
         // Capture the pose on screen BEFORE the bones change, then the pose switched to, and ease between.
-        const from = this._motionCapture(fromRange, fromTime, true);
-        const clip = player.clip;
-        let bones = this._motionBones.get(clip);
-        if (!bones) { bones = this._buildBoneMapFor(clip); this._motionBones.set(clip, bones); }
-        this._currentAnimation = clip;
-        this._bones = bones;
-        this._currentTime = player.time;
-        this._prevEventTime = player.time;
-        player.inertia.begin(from, this._motionCapture(player.range, player.time, false));
+        this._afterMotionSwitch(fromRange, fromTime, true);
     }
 
     /** Each bone of a stretch at a time, as shown (on the character), and how it is moving; with the switch's offset when asked. */
@@ -3279,7 +3414,9 @@ export class Animator {
         } else {
             mat4.fromYRotation(A, -root[2]);
         }
-        mat4.translate(A, A, [-root[0], 0, -root[1]]);
+        // Over a vault or a climb the character itself goes up by the floor: the pose comes down by it.
+        const floor = this._traverse ? floorAt(table, range, time) - this._traverse.floor0 : 0;
+        mat4.translate(A, A, [-root[0], -floor, -root[1]]);
         mat4.multiply(out, table.rootParent, local);
         mat4.multiply(out, A, out);
         return mat4.multiply(out, this._motionRootParentInv!, out);
@@ -4258,10 +4395,15 @@ export class Animator {
         const state = sm && this._currentStateName ? this._stateByName(sm, this._currentStateName) : null;
         // A Ragdoll or Get Up state holds it too: the body (the reactions) has it.
         // So does a motion-matching state whose frames move the character.
-        const hold = !!state?.holdMovement || !!state?.ragdoll || !!state?.getUp || state?.motion?.drive === 'animation';
+        const traversing = state?.motion?.drive === 'traverse' && !!this._traverse;
+        const hold = !!state?.holdMovement || !!state?.ragdoll || !!state?.getUp || state?.motion?.drive === 'animation' || traversing;
         let n: Node | null = this._node.parent;
         while (n && typeof (n as { animationHold?: unknown }).animationHold !== 'boolean') n = n.parent;
-        if (n) (n as unknown as { animationHold: boolean }).animationHold = hold;
+        if (n) {
+            (n as unknown as { animationHold: boolean }).animationHold = hold;
+            // Over an obstacle its body is out of the way of collisions and of gravity: the frames place it.
+            if (typeof (n as { traverseHold?: unknown }).traverseHold === 'boolean') (n as unknown as { traverseHold: boolean }).traverseHold = traversing;
+        }
     }
 
     /** Whether the current base-layer state allows foot locking (a cross-fade's TARGET decides). */

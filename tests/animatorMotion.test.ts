@@ -38,8 +38,23 @@ function takeBvh(seconds: number, speed: number, swing = 30, fps = 60): string {
 const walk = parseBvh(takeBvh(6, 150), 'Walk');
 const idle = parseBvh(takeBvh(6, 0, 3), 'Idle');
 const SKIN = walk.skin;
+/** A climb: walking on at 150 a second, the body (and so the feet) rising 50 between 1 and 1.5 s, then on top. */
+function climbBvh(): string {
+    const lines = takeBvh(3, 150).split('\n');
+    const at = lines.findIndex(l => l.startsWith('Frame Time'));
+    for (let f = at + 1; f < lines.length; f++) {
+        const t = (f - at - 1) / 60;
+        const u = Math.max(0, Math.min(1, (t - 1) / 0.5));
+        const v = lines[f].split(' ');
+        v[1] = String(90 + 50 * u * u * (3 - 2 * u));
+        lines[f] = v.join(' ');
+    }
+    return lines.join('\n');
+}
+const climb = { ...parseBvh(climbBvh(), 'Climb').animations[0], name: 'Climb' };
+
 const planted: Animation = { ...walk.animations[0], name: 'Walk Planted', footLocks: { 'foot.L': [[0, 6]] } };
-const CLIPS: Animation[] = [walk.animations[0], idle.animations[0], planted, { name: 'Wave', samplers: [{ input: [0, 1], output: [0, 0, 0, 1, 0, 0, 0, 1], interpolation: 'LINEAR' }], channels: [{ samplerIndex: 0, targetNodeIndex: 1, targetPath: 'rotation' }] }];
+const CLIPS: Animation[] = [walk.animations[0], idle.animations[0], planted, climb, { name: 'Wave', samplers: [{ input: [0, 1], output: [0, 0, 0, 1, 0, 0, 0, 1], interpolation: 'LINEAR' }], channels: [{ samplerIndex: 0, targetNodeIndex: 1, targetPath: 'rotation' }] }];
 const HIPS = 0;
 
 const DB: MotionDatabase = { entries: [{ clip: 'Walk', tags: ['walk'] }, { clip: 'Idle', tags: ['idle'] }] };
@@ -210,6 +225,37 @@ describe('Animator — motion matching', () => {
         expect(shares(nodeOf('LeftAnkle'))).toEqual({ total: 1, withData: 1, inside: 1 });
         // The right foot has no windows in this clip: the animator decides for it, as for any clip without.
         expect(shares(nodeOf('RightAnkle')).withData).toBe(0);
+    });
+
+    it('climbs the obstacle it is given: picked by height, warped to its edge, the floor lifting the character', () => {
+        const machine: AnimationStateMachine = {
+            parameters: [{ name: 'climb', type: 'trigger', default: false }, { name: 'climbed', type: 'trigger', default: false }],
+            states: [
+                { name: 'Move', clipName: '', loop: true, speed: 1, isEntry: true, motion: { database: { entries: [{ clip: 'Walk', tags: ['walk'] }, { clip: 'Climb', tags: ['climb'], traverse: { contact: 1, height: 50 } }] }, tags: ['walk'] } },
+                { name: 'Climb', clipName: '', loop: false, speed: 1, motion: { database: { entries: [{ clip: 'Walk', tags: ['walk'] }, { clip: 'Climb', tags: ['climb'], traverse: { contact: 1, height: 50 } }] }, tags: ['climb'], drive: 'traverse', doneTrigger: 'climbed' } },
+            ],
+            transitions: [
+                { from: 'Move', to: 'Climb', conditions: [{ param: 'climb', op: 'trigger' }], blendTime: 0.1 } as any,
+                { from: 'Climb', to: 'Move', conditions: [{ param: 'climbed', op: 'trigger' }], blendTime: 0.1 } as any,
+            ],
+        };
+        const { animator, node, character } = rig(machine, 150);
+        (character as any).animationHold = false;
+        (character as any).traverseHold = false;
+        run(animator, 0.3);
+        // The edge 60 ahead along +Z, 60 high: a little higher than captured (50).
+        animator.setMotionTarget({ distance: 60, height: 60, yaw: 0 });
+        animator.setTrigger('climb');
+        const holds: boolean[] = [];
+        let heighest = 0;
+        run(animator, 2.5, () => { holds.push((character as any).traverseHold); heighest = Math.max(heighest, node.worldPosition[1]); });
+        expect(holds.some(Boolean)).toBe(true);
+        // On top: lifted by the obstacle's height, not the capture's.
+        expect(heighest).toBeGreaterThan(55);
+        expect(heighest).toBeLessThan(65);
+        // Through, and back to walking.
+        expect(animator.currentStateName).toBe('Move');
+        expect((character as any).traverseHold).toBe(false);
     });
 
     it('says so, and holds the bind pose, when the database has nothing to play', () => {

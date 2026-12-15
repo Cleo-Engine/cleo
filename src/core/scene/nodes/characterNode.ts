@@ -206,6 +206,13 @@ export class CharacterNode extends Node {
      * flinch, before it can act) and while it steps, then hands it back. Null: its own. Runtime only, never saved.
      */
     public reactionHold: ReactionHold | null = null;
+    /**
+     * Set by the animator while a motion-matched vault or climb carries it (a 'traverse' motion state): its body out of
+     * the way of collisions, at rest, placed by the frames. Runtime only, never saved.
+     */
+    public traverseHold: boolean = false;
+    /** Whether `traverseHold` has its body ghosted now, so letting go puts it back once. */
+    private _traverseGhost = false;
     /** 0..1 of steering authority while airborne. */
     public airControl: number = 1;
     /** Seconds after walking off an edge during which a jump still launches. */
@@ -496,6 +503,17 @@ export class CharacterNode extends Node {
     }
 
     private _stepLocomotionInner(delta: number): void {
+        // Carried over an obstacle by its animation: no walking, no falling, nothing to bump into on the way.
+        const body0 = this.body;
+        if (this.traverseHold !== this._traverseGhost && body0) {
+            this._traverseGhost = this.traverseHold;
+            body0.simulatePhysics = !this.traverseHold;
+            this.velocity = [0, 0, 0] as [number, number, number];
+        }
+        if (this.traverseHold) {
+            if (body0) this.velocity = [0, 0, 0] as [number, number, number];
+            return;
+        }
         // Carried with its body out of the world (a seat in a car): it neither walks nor falls, and nothing it was
         // asked before it sat down (a buffered jump) waits for it to stand up.
         if (this.collider?._bodySuspended) {

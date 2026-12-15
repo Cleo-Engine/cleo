@@ -23,6 +23,21 @@ export interface MotionDatabaseEntry {
      * Its frames carry the same tags.
      */
     mirror?: boolean;
+    /**
+     * The clip vaults or climbs an obstacle in this stretch (one stretch: its `ranges`' first). A motion state that
+     * moves by `'traverse'` picks among such stretches by how well they fit the obstacle it is given.
+     */
+    traverse?: MotionTraverse;
+}
+
+/** An obstacle a stretch of capture vaults or climbs. */
+export interface MotionTraverse {
+    /** Clip seconds at which the hands (or the leading foot) meet the obstacle's edge. */
+    contact: number;
+    /** The obstacle's height above the floor the stretch starts on, in model units. */
+    height: number;
+    /** How deep it is, in model units: a wall to vault (thin) or a ledge to climb onto (deep). */
+    depth?: number;
 }
 
 /** One bone the search compares, by humanoid slot (`foot.L`, `hand.R`), and how much each of its measures counts. */
@@ -142,7 +157,7 @@ export function entrySpans(entry: Pick<MotionDatabaseEntry, 'ranges' | 'exclude'
 export function motionDatabaseKey(db: MotionDatabase): string {
     const s = motionSettings(db);
     return JSON.stringify({
-        e: (db.entries ?? []).map(e => [e.clip, e.ranges ?? null, e.exclude ?? null, e.tags ?? [], !!e.mirror]),
+        e: (db.entries ?? []).map(e => [e.clip, e.ranges ?? null, e.exclude ?? null, e.tags ?? [], !!e.mirror, ...(e.traverse ? [e.traverse] : [])]),
         b: s.bones.map(b => [b.slot, b.position, b.velocity]),
         h: s.hipsVelocity,
         t: [s.trajectory.times, s.trajectory.position, s.trajectory.direction],

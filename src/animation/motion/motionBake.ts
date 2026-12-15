@@ -3,7 +3,7 @@ import type { Animation, AnimationSampler, Skin } from '../animatedModel';
 import { humanoidRigOf } from '../animationRetarget';
 import { clipDuration, mirrorClip, rootMotionNodeOf } from '../clipEdit';
 import { findKey } from '../keyframes';
-import { entrySpans, motionDatabaseKey, motionSettings, motionTags, type MotionDatabase, type MotionSettings } from './motionDatabase';
+import { entrySpans, motionDatabaseKey, motionSettings, motionTags, type MotionDatabase, type MotionSettings, type MotionTraverse } from './motionDatabase';
 
 // ---------------------------------------------------------------------------
 // Baking a motion database: every frame of every stretch it names, measured on the skeleton that plays it.
@@ -36,6 +36,8 @@ export interface MotionRange {
     tags: number;
     /** Whether it is the mirror image of its clip. */
     mirrored: boolean;
+    /** The obstacle it vaults or climbs, from its database entry. */
+    traverse?: MotionTraverse;
 }
 
 export interface MotionTable {
@@ -60,6 +62,11 @@ export interface MotionTable {
     searchable: Uint8Array;
     /** Per frame, the smoothed character frame in model space: x, z, yaw (radians, 0 faces +Z). */
     root: Float32Array;
+    /**
+     * Per frame, the floor the character stands on, over the floor its stretch starts on (model units): what a
+     * vault or a climb lifts it by, measured from its feet. 0 in every stretch with no obstacle.
+     */
+    floor: Float32Array;
     tags: string[];
     /** The node carrying the clips' travel, and the static model transform of the nodes above it. */
     rootNode: number | null;
@@ -275,7 +282,8 @@ export function bakeMotionTable(db: MotionDatabase, source: MotionBakeSource): M
     const clips: Animation[] = [];
     const ranges: MotionRange[] = [];
     const missing: string[] = [];
-    const rows: { raw: Float32Array; root: Float32Array; range: number; searchable: Uint8Array }[] = [];
+    const rows: { raw: Float32Array; root: Float32Array; floor?: Float32Array; range: number; searchable: Uint8Array }[] = [];
+    const footL = rig.get('foot.L'), footR = rig.get('foot.R');
     let frames = 0;
     let rootNode: number | null = null;
 
@@ -299,12 +307,14 @@ export function bakeMotionTable(db: MotionDatabase, source: MotionBakeSource): M
             }
             for (const v of variants) {
                 if (rootNode === null) rootNode = rootMotionNodeOf(v.clip, skin);
-                const poser = new ChainPoser(skin, v.clip, [hips, legL, legR, ...bones.map(b => b.node!)]);
-                for (const [start, end] of spans) {
+                const feet = entry.traverse && footL !== undefined && footR !== undefined ? [footL, footR] : [];
+                const poser = new ChainPoser(skin, v.clip, [hips, legL, legR, ...bones.map(b => b.node!), ...feet]);
+                for (const [start, end] of entry.traverse ? spans.slice(0, 1) : spans) {
                     const count = Math.floor((end - start) * rate + 1e-6) + 1;
                     const rangeIndex = ranges.length;
-                    ranges.push({ clip: indexOf(v.clip), start, end, first: frames, count, tags: tagMask, mirrored: v.mirrored });
-                    rows.push(bakeRange(poser, { start, count, rate, end, tail }, { hips, legL, legR, bones: bones.map(b => ({ node: b.node!, position: b.position > 0, velocity: b.velocity > 0 })), hipsVelocity: settings.hipsVelocity > 0, times, dims, trajectoryOffset }, rangeIndex));
+                    ranges.push({ clip: indexOf(v.clip), start, end, first: frames, count, tags: tagMask, mirrored: v.mirrored, ...(entry.traverse ? { traverse: { ...entry.traverse } } : {}) });
+                    const row = bakeRange(poser, { start, count, rate, end, tail }, { hips, legL, legR, bones: bones.map(b => ({ node: b.node!, position: b.position > 0, velocity: b.velocity > 0 })), hipsVelocity: settings.hipsVelocity > 0, times, dims, trajectoryOffset }, rangeIndex);
+                    rows.push(feet.length ? { ...row, floor: bakeFloor(poser, feet, { start, count, rate, end, tail }) } : row);
                     frames += count;
                 }
             }
@@ -314,6 +324,7 @@ export function bakeMotionTable(db: MotionDatabase, source: MotionBakeSource): M
     // Gather, then centre and scale each group by its spread over the whole database.
     const features = new Float32Array(frames * dims);
     const root = new Float32Array(frames * 3);
+    const floor = new Float32Array(frames);
     const frameRange = new Uint32Array(frames);
     const frameTags = new Uint32Array(frames);
     const searchable = new Uint8Array(frames);
@@ -322,6 +333,7 @@ export function bakeMotionTable(db: MotionDatabase, source: MotionBakeSource): M
         const range = ranges[row.range];
         features.set(row.raw, at * dims);
         root.set(row.root, at * 3);
+        if (row.floor) floor.set(row.floor, at);
         searchable.set(row.searchable, at);
         frameRange.fill(row.range, at, at + range.count);
         frameTags.fill(range.tags, at, at + range.count);
@@ -351,7 +363,7 @@ export function bakeMotionTable(db: MotionDatabase, source: MotionBakeSource): M
 
     return {
         key: motionDatabaseKey(db), settings, dims, frames, features, mean, scale, groups, trajectoryOffset,
-        clips, ranges, frameRange, frameTags, searchable, root, tags,
+        clips, ranges, frameRange, frameTags, searchable, root, floor, tags,
         rootNode, rootParent: rootNode !== null ? restParentTransform(skin, rootNode) : mat4.create(),
         missing, boxes: buildBoxes(features, dims, frames, frameTags, searchable),
     };
@@ -437,6 +449,43 @@ function bakeRange(poser: ChainPoser, r: RangeSpec, l: Layout, range: number): {
         searchable[k] = r.end - (r.start + k / r.rate) >= r.tail ? 1 : 0;
     }
     return { raw, root, range, searchable };
+}
+
+/**
+ * A vault's or a climb's floor, frame by frame: the lower foot's height over where the feet stand as the stretch
+ * starts, kept at its lowest over a fifth of a second either side (a foot lifting in a stride does not raise it) and
+ * then eased over a tenth. Both feet up on a ledge raise it to the ledge.
+ */
+function bakeFloor(poser: ChainPoser, feet: number[], r: RangeSpec): Float32Array {
+    const n = r.count, raw = new Float64Array(n), p = vec3.create();
+    for (let k = 0; k < n; k++) {
+        poser.pose(Math.min(r.end, r.start + k / r.rate));
+        let low = Infinity;
+        for (const f of feet) { poser.position(f, p); low = Math.min(low, p[1]); }
+        raw[k] = low;
+    }
+    const settle = Math.max(1, Math.round(0.3 * r.rate));
+    let base = Infinity;
+    for (let k = 0; k < Math.min(n, settle); k++) base = Math.min(base, raw[k]);
+    const hold = Math.max(1, Math.round(0.2 * r.rate)), ease = Math.max(0, Math.round(0.1 * r.rate));
+    const low = new Float64Array(n);
+    for (let k = 0; k < n; k++) {
+        let m = Infinity;
+        for (let j = Math.max(0, k - hold); j <= Math.min(n - 1, k + hold); j++) m = Math.min(m, raw[j]);
+        low[k] = Math.max(0, m - base);
+    }
+    const eased = smoothed(low, ease), out = new Float32Array(n);
+    for (let k = 0; k < n; k++) out[k] = eased[k];
+    return out;
+}
+
+/** The floor of range `rangeIndex` at clip time `time`, interpolated between frames (see {@link MotionTable.floor}). */
+export function floorAt(table: MotionTable, rangeIndex: number, time: number): number {
+    const r = table.ranges[rangeIndex];
+    const u = Math.max(0, Math.min(r.count - 1, (time - r.start) * table.settings.sampleRate));
+    const k0 = Math.floor(u), k1 = Math.min(r.count - 1, k0 + 1), f = u - k0;
+    const F = table.floor;
+    return F ? F[r.first + k0] + (F[r.first + k1] - F[r.first + k0]) * f : 0;
 }
 
 function buildBoxes(features: Float32Array, dims: number, frames: number, tags: Uint32Array, searchable: Uint8Array): MotionBoxes {

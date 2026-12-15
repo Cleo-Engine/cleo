@@ -89,7 +89,8 @@ In the Animator, select a state on the base layer and set **Plays** to **Motion*
   while the mesh follows the frames' own travel a little way off it and is drawn back to it, so a planted foot stays
   planted while the body keeps the lead. **Adjust** is the seconds the mesh's drift takes to halve (0.2), **Reach**
   the farthest it may drift in metres (0.3; it turns at most 30°). A longer Adjust or a longer Reach lets the feet
-  slide less and the mesh lag more;
+  slide less and the mesh lag more. **Over**: a vault or a climb (see [Vaulting and climbing](#vaulting-and-climbing));
+  **Done** is the trigger it fires when it has played through, for the way back to walking;
 - **Search** and **Ease** — this state's search interval and blend half-life; empty uses the database's.
 
 The path it matches comes from the Character the model is under: its locomotion run forward from now, so the path
@@ -110,6 +111,22 @@ turn-in-place clips to do it.
 
 The database is measured on the character the first time it loads, from the clips it has. A large database takes a
 moment, once per skeleton and clip set, while the scene loads.
+
+## Vaulting and climbing
+
+A clip that vaults or climbs an obstacle goes in the database as an entry of its own: one stretch, from a second
+or so before the hands meet the obstacle to when the character stands again, with **traverse** set: when the hands
+(or the leading foot) meet the edge, in the clip's seconds, how high the obstacle is over the floor the stretch starts
+on, and how deep it is. Tag vaults and climbs apart (`vault`, `climb`).
+
+A motion state that **Moves Over** plays them. A script tells the animator about the obstacle first,
+`animator.setMotionTarget({ distance, height, yaw })` (how far ahead its near edge is, how high, and the way to face to
+go over it), then fires the trigger into the state. On entering, the state picks the stretch, among its tags, whose
+obstacle is nearest that height and the frame whose distance to the edge and speed fit, and plays it through
+without searching. The character is carried by the frames, up and over: their travel turned toward the obstacle and
+stretched so the hands meet the edge, their floor (the feet's own height, measured when the database is) raised to the
+obstacle's height. Its body is out of the way of collisions meanwhile. At the stretch's end the state fires **Done**.
+Give the state no foot placement (**ikWeight** 0) and no foot locking: the feet are on the obstacle, not the ground.
 
 ## Seeing what it picks
 

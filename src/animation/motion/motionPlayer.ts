@@ -125,6 +125,7 @@ export class MotionPlayer {
      */
     update(dt: number, path: () => PredictedPath | null): boolean {
         const t = this.table;
+        if (this.locked) return false;
         this.clock += Math.max(0, dt);
         while (this.switches.length && this.switches[0] < this.clock - 1) this.switches.shift();
         this.sinceSearch += Math.max(0, dt);
@@ -186,6 +187,27 @@ export class MotionPlayer {
     requestSearch(): void {
         this.sinceSearch = Infinity;
     }
+
+    /**
+     * Play `range` from `time` to its end without searching (a vault or a climb, picked for an obstacle). Returns true
+     * when that is a switch from what was playing (the caller inertializes). `unlock` hands it back to the search.
+     */
+    lock(range: number, time: number): boolean {
+        this.locked = true;
+        if (range === this.range && Math.abs(time - this.time) < 1e-6) return false;
+        this.range = range;
+        this.time = time;
+        this.switches.push(this.clock);
+        return true;
+    }
+
+    unlock(): void {
+        this.locked = false;
+        this.sinceSearch = Infinity;
+    }
+
+    /** Playing a locked stretch through (see {@link lock}): no search, and the clock stops at its end. */
+    locked = false;
 
     /** Move the clock on, held at the stretch's end (a search moves it on from there). */
     advance(dt: number): void {

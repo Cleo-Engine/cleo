@@ -35,10 +35,14 @@ export function parseMotionDatabaseAsset(raw: unknown): MotionDatabaseAsset | nu
       ...(Array.isArray(e.exclude) ? { exclude: e.exclude.filter(isSpan) } : {}),
       ...(Array.isArray(e.tags) ? { tags: e.tags.filter((t: unknown) => typeof t === 'string' && t) } : {}),
       ...(e.mirror ? { mirror: true } : {}),
+      ...(isTraverse(e.traverse) ? { traverse: { contact: e.traverse.contact, height: e.traverse.height, ...(Number.isFinite(e.traverse.depth) ? { depth: e.traverse.depth } : {}) } } : {}),
     }))
     : []
   return { id: r.id, name: r.name, rigId: typeof r.rigId === 'string' ? r.rigId : '', database: { ...db, entries } }
 }
+
+const isTraverse = (t: any): t is { contact: number; height: number; depth?: number } =>
+  !!t && typeof t === 'object' && Number.isFinite(t.contact) && Number.isFinite(t.height)
 
 const isSpan = (s: unknown): s is [number, number] =>
   Array.isArray(s) && s.length === 2 && s.every(v => typeof v === 'number' && Number.isFinite(v))

@@ -288,7 +288,7 @@ function motionDatabaseWith(e: Engine, a: MotionDatabaseAsset, raw: unknown): Mo
   const rigId = d.rig !== undefined && d.rig !== null ? rigRef(e, d.rig) : a.rigId
   if (!rigId) throw new Error('A motion database plays one rig\'s clips: give rig, the rig\'s name (asset_list {kind:"rig"}).')
   const rawEntries = d.entries ?? a.database.entries
-  if (!Array.isArray(rawEntries)) throw new Error('entries is a list: [{clip, ranges?, exclude?, tags?, mirror?}].')
+  if (!Array.isArray(rawEntries)) throw new Error('entries is a list: [{clip, ranges?, exclude?, tags?, mirror?, traverse?: {contact, height, depth?}}].')
   const clips = rigClipNames(e, rigId)
   const span = (v: unknown, at: string): [number, number][] | undefined => {
     if (v === undefined || v === null) return undefined
@@ -307,7 +307,12 @@ function motionDatabaseWith(e: Engine, a: MotionDatabaseAsset, raw: unknown): Mo
     if (!clips.has(clip)) { const all = [...clips]; throw new Error(`${at}.clip "${clip}" is not a clip of that rig. Its clips: ${all.slice(0, 40).join(', ')}${all.length > 40 ? ', ...' : ''}.`) }
     const ranges = span(en.ranges, `${at}.ranges`), exclude = span(en.exclude, `${at}.exclude`)
     const tags = en.tags === undefined ? undefined : (Array.isArray(en.tags) ? en.tags.map(String).filter(Boolean) : (() => { throw new Error(`${at}.tags is a list of words.`) })())
-    return { clip, ...(ranges?.length ? { ranges } : {}), ...(exclude?.length ? { exclude } : {}), ...(tags?.length ? { tags } : {}), ...(en.mirror ? { mirror: true } : {}) }
+    let traverse: cleo.MotionTraverse | undefined
+    if (en.traverse !== undefined && en.traverse !== null) {
+      const t = obj(en.traverse)
+      traverse = { contact: finite(t.contact, `${at}.traverse.contact`), height: finite(t.height, `${at}.traverse.height`), ...(t.depth !== undefined ? { depth: finite(t.depth, `${at}.traverse.depth`) } : {}) }
+    }
+    return { clip, ...(ranges?.length ? { ranges } : {}), ...(exclude?.length ? { exclude } : {}), ...(tags?.length ? { tags } : {}), ...(en.mirror ? { mirror: true } : {}), ...(traverse ? { traverse } : {}) }
   })
   const database: cleo.MotionDatabase = { ...a.database, entries }
   for (const key of ['hipsVelocity', 'sampleRate', 'searchInterval', 'blendHalfLife'] as const)
