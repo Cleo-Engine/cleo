@@ -202,6 +202,8 @@ Cleo Creator.
   body would stand metres off the character and walk sideways. An in-place cut is lined up by its average facing
   and centred on its average spot; one that travels or keeps turning, by its first frame. Only the hips move:
   height and everything above them stay as captured.
+- **Reverse** — plays the cut backward: a walk forward becomes a walk backward, a sit-down a stand-up. Its events
+  and foot-lock windows run backward with it.
 - **Keys per second** — the new clip's key rate: as the source, 60 or 30. A capture at 60 or 120 keys a second
   rarely needs more than 30 once it is a loop, and half the keys is half the file.
 - **Extract** — makes the clip.

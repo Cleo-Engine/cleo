@@ -877,6 +877,8 @@ export interface ExtractClipOptions {
      * travels or keeps turning; its average spot when in place, else its first.
      */
     faceForward?: boolean;
+    /** Play the cut backward (see {@link reverseClip}): a walk forward becomes a walk backward. */
+    reverse?: boolean;
 }
 
 /**
@@ -890,18 +892,23 @@ export function extractClip(clip: Animation, skin: Skin, opts: ExtractClipOption
     const a = Math.max(0, Math.min(opts.start, duration));
     const b = Math.max(a, Math.min(opts.end, duration));
     let out = trimClip(bakeClipCubicSplines(clip), a, b, true);
+    if (opts.reverse) out = reverseClip(out);
     if (opts.inPlace) out = bakeInPlace(out, skin, { mode: opts.inPlace, keepYaw: opts.keepYaw }, topo);
     if (opts.faceForward) {
         const still = !!opts.inPlace;
         out = faceClipForward(out, skin, { facing: still && !opts.keepYaw ? 'mean' : 'start', position: still ? 'mean' : 'start' }, topo);
     }
     if (opts.fps) out = resampleClip(out, opts.fps);
-    const events = (clip.events ?? []).filter(e => e.time >= a - EPS && e.time <= b + EPS).map(e => ({ ...e, time: Math.max(0, e.time - a) }));
-    const footLocks = clip.footLocks
+    let events = (clip.events ?? []).filter(e => e.time >= a - EPS && e.time <= b + EPS).map(e => ({ ...e, time: Math.max(0, e.time - a) }));
+    let footLocks = clip.footLocks
         ? Object.fromEntries(Object.entries(clip.footLocks).map(([foot, spans]) => [foot, spans
             .filter(([s, e]) => e > a && s < b)
             .map(([s, e]) => [Math.max(0, s - a), Math.min(b, e) - a] as [number, number])]))
         : undefined;
+    if (opts.reverse) {
+        events = reverseEvents(events, b - a);
+        if (footLocks) footLocks = reverseFootLocks(footLocks, b - a);
+    }
     const { events: _e, footLocks: _f, ...rest } = out;
     return {
         ...rest,
@@ -1140,6 +1147,51 @@ export function trimClip(clip: Animation, start: number, end: number, rebase = t
  *
  * Duration is derived from the samplers (`Animator._getAnimationDuration`), so nothing else has to be told.
  */
+/**
+ * The clip played backward: every key at `duration - t`, in order, so a walk forward becomes a walk backward and a
+ * sit-down a stand-up. Splines are baked first (a cubic's tangents would have to swap and change sign); a STEP key
+ * then holds over the interval before it rather than after. Events, foot-lock windows and curves run backward too.
+ */
+export function reverseClip(clip: Animation): Animation {
+    const baked = bakeClipCubicSplines(clip);
+    const duration = clipDuration(baked);
+    if (!(duration > EPS)) return baked;
+    const reverseKeys = (input: ArrayLike<number>, output: ArrayLike<number>) => {
+        const n = input.length;
+        const stride = n > 0 ? Math.round(output.length / n) : 0;
+        const ins: number[] = new Array(n), outs: number[] = new Array(n * stride);
+        for (let k = 0; k < n; k++) {
+            const from = n - 1 - k;
+            ins[k] = duration - input[from];
+            for (let c = 0; c < stride; c++) outs[k * stride + c] = output[from * stride + c];
+        }
+        return { input: ins, output: outs };
+    };
+    const samplers = baked.samplers.map(s => ({ ...reverseKeys(s.input, s.output), interpolation: s.interpolation }));
+    const curves = baked.curves?.map(c => ({ name: c.name, ...reverseKeys(c.input, c.output), interpolation: c.interpolation }));
+    const { events, footLocks, curves: _c, ...rest } = baked;
+    return {
+        ...rest,
+        samplers,
+        channels: baked.channels.map(c => ({ ...c })),
+        ...(curves ? { curves } : {}),
+        ...(events?.length ? { events: reverseEvents(events, duration) } : {}),
+        ...(footLocks ? { footLocks: reverseFootLocks(footLocks, duration) } : {}),
+    };
+}
+
+function reverseEvents<E extends { time: number }>(events: E[], duration: number): E[] {
+    return events.map(e => ({ ...e, time: Math.max(0, duration - e.time) })).sort((x, y) => x.time - y.time);
+}
+
+function reverseFootLocks(windows: NonNullable<Animation['footLocks']>, duration: number): NonNullable<Animation['footLocks']> {
+    const out: NonNullable<Animation['footLocks']> = {};
+    for (const [key, spans] of Object.entries(windows)) {
+        out[key] = spans.map(([s, e]) => [Math.max(0, duration - e), Math.max(0, duration - s)] as [number, number]).sort((x, y) => x[0] - y[0]);
+    }
+    return out;
+}
+
 export function timeScaleClip(clip: Animation, scale: number): Animation {
     if (!(scale > EPS) || Math.abs(scale - 1) < EPS) return clip;
     const samplers = clip.samplers.map(s => ({ input: s.input.map(t => t * scale), output: s.output.slice(), interpolation: s.interpolation }));

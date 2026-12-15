@@ -28,6 +28,7 @@ export default function ExtractClipSection({ asset, clip, length }: { asset: Ani
   const [inPlace, setInPlace] = useState(true)
   const [keepTurn, setKeepTurn] = useState(false)
   const [faceForward, setFaceForward] = useState(true)
+  const [reverse, setReverse] = useState(false)
   const [fps, setFps] = useState(30)
   const [fit, setFit] = useState<LoopFit | null>(null)
   const [snapFailed, setSnapFailed] = useState(false)
@@ -57,6 +58,7 @@ export default function ExtractClipSection({ asset, clip, length }: { asset: Ani
       inPlace: inPlace ? 'average' : false,
       ...(inPlace && keepTurn ? { keepYaw: true } : {}),
       ...(faceForward ? { faceForward: true } : {}),
+      ...(reverse ? { reverse: true } : {}),
     })
     if (!id) return
     // Show the new clip, in this workspace's Clips tab.
@@ -98,6 +100,7 @@ export default function ExtractClipSection({ asset, clip, length }: { asset: Ani
         <Toggle checked={inPlace} onChange={setInPlace} label='In place' />
         {inPlace && <Toggle checked={keepTurn} onChange={setKeepTurn} label='Keep turning' />}
         <Toggle checked={faceForward} onChange={setFaceForward} label='Face forward' />
+        <Toggle checked={reverse} onChange={setReverse} label='Reverse' />
         <Field label='Keys per second'>
           <Select value={String(fps)} onChange={e => setFps(Number(e.target.value))}>
             {KEY_RATES.map(r => <option key={r.value} value={r.value}>{r.label}</option>)}

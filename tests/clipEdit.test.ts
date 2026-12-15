@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { mat4, quat, vec3 } from 'gl-matrix';
 import {
-    applyClipEdits, mirrorClip, bakeInPlace, applyPoseOffset, trimClip, timeScaleClip,
+    applyClipEdits, mirrorClip, bakeInPlace, applyPoseOffset, trimClip, timeScaleClip, reverseClip, extractClip,
     mirrorPairs, mirrorAxisOf, rootMotionNodeOf, clipDuration, resetClipEditWarnings,
     type ClipEdit,
 } from '../src/animation/clipEdit';
@@ -356,6 +356,43 @@ describe('trimClip', () => {
 
     it('clamps a range that runs past the end of the clip', () => {
         expect(clipDuration(trimClip(ramp(), 0.5, 99))).toBeCloseTo(0.5, 6);
+    });
+});
+
+describe('reverseClip', () => {
+    it('plays every key backward, with its events, windows and curves', () => {
+        const clip: Animation = {
+            ...clipOf('step', [
+                { node: NODE.hips, path: 'translation', input: [0, 0.5, 2], output: [0, 1, 0, 0, 1, 1, 0, 1, 4] },
+                { node: NODE.lArm, path: 'rotation', input: [0, 2], output: [...qz(0), ...qz(40)] },
+            ]),
+            events: [{ time: 0.5, name: 'Plant' }],
+            footLocks: { 'foot.L': [[0, 0.5]], 'foot.R': [[1.2, 2]] },
+            curves: [{ name: 'Blink', input: [0, 2], output: [0, 1], interpolation: 'LINEAR' }],
+        };
+        const out = reverseClip(clip);
+        const hips = out.samplers[out.channels.find(c => c.targetNodeIndex === NODE.hips)!.samplerIndex];
+        expect(Array.from(hips.input)).toEqual([0, 1.5, 2]);
+        expect(Array.from(hips.output)).toEqual([0, 1, 4, 0, 1, 1, 0, 1, 0]);
+        expectQuat(outputFor(out, NODE.lArm, 'rotation').slice(0, 4), qz(40));
+        expect(out.events).toEqual([{ time: 1.5, name: 'Plant' }]);
+        expect(out.footLocks).toEqual({ 'foot.L': [[1.5, 2]], 'foot.R': [[0, expect.closeTo(0.8, 6)]] });
+        expect(out.curves![0].output).toEqual([1, 0]);
+        // Backward twice is the clip again.
+        const back = reverseClip(out);
+        expect(Array.from(back.samplers[back.channels.find(c => c.targetNodeIndex === NODE.hips)!.samplerIndex].output)).toEqual([0, 1, 0, 0, 1, 1, 0, 1, 4]);
+        expect(back.footLocks).toEqual({ 'foot.L': [[0, 0.5]], 'foot.R': [[expect.closeTo(1.2, 6), 2]] });
+    });
+
+    it('cuts a range and plays it backward when extracting with reverse', () => {
+        const skin = skinOf(SYMMETRIC);
+        const clip: Animation = { ...clipOf('walk', [{ node: NODE.hips, path: 'translation', input: [0, 4], output: [0, 1, 0, 0, 1, 4] }]), events: [{ time: 1.5, name: 'Step' }] };
+        const out = extractClip(clip, skin, { start: 1, end: 3, name: 'walk back', reverse: true });
+        const hips = out.samplers[out.channels.find(c => c.targetNodeIndex === NODE.hips)!.samplerIndex];
+        // From 3 m back to 1 m over its two seconds.
+        expect(hips.output[2]).toBeCloseTo(3, 5);
+        expect(hips.output[hips.output.length - 1]).toBeCloseTo(1, 5);
+        expect(out.events).toEqual([{ time: 1.5, name: 'Step' }]);
     });
 });
 
