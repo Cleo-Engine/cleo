@@ -25,8 +25,8 @@ export interface InstallHost {
   readonly deps: AssetDeps
   /** The template save path (cascade to variants, sync placed copies). Without it, an update is a plain record update. */
   readonly commitTemplate?: (t: Template) => void
-  /** The script save path (re-derive dependents, hot reload). */
-  readonly saveScriptSource?: (id: string, source: string) => void
+  /** The script save path (re-derive dependents, hot reload), with the stamp the update gives the script. */
+  readonly saveScriptSource?: (id: string, source: string, stamp?: AnyRecord['prefab']) => void
   readonly setInputMap: (map: InputMap) => void
   /** Turn disabled project features back on. */
   readonly enableFeatures: (ids: readonly string[]) => void
@@ -141,7 +141,7 @@ export async function applyPrefabInstall(plan: PrefabInstallPlan, host: InstallH
   // The updated scripts once the library holds their new sources: dependents re-derive, a running game reloads.
   if (updatedScripts.length && host.saveScriptSource) {
     await Promise.resolve()
-    for (const s of updatedScripts) host.saveScriptSource(s.id, s.source)
+    for (const s of updatedScripts) host.saveScriptSource(s.id, s.source, s.prefab)
   }
 
   function apply(item: PlannedAsset): void {

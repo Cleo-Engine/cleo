@@ -487,7 +487,8 @@ const EngineContext = createContext<{
   /** Detach a node's script asset and drop its script-owned fields. */
   detachScriptFromNode: (node: Node) => void;
   /** Persist an edited script asset's source and propagate the change to every linked node. */
-  saveScriptSource: (id: string, source: string) => void;
+  /** `stamp`: the prefab stamp the saved asset carries (a prefab update's), else the one it has. */
+  saveScriptSource: (id: string, source: string, stamp?: ScriptAsset['prefab']) => void;
   /** Called by the VFS provider whenever the asset index changes: asset id -> VFS path, for script modules. */
   syncScriptPaths: (paths: ReadonlyMap<string, string>) => void;
   /** The VFS path of every script asset (see syncScriptPaths). Read-only. */
@@ -2946,7 +2947,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
   // Scripts can import each other, so a save re-derives more than its own asset: a class that extends
   // this one (`Hollow extends EnemyBase`) inherits its fields, and may only now resolve to a specific
   // engine base type. Every dependent is rebuilt and its nodes re-seeded in the same pass.
-  const saveScriptSource = (id: string, source: string) => {
+  const saveScriptSource = (id: string, source: string, stamp?: ScriptAsset['prefab']) => {
     const existing = scriptAssetsRef.current.find(a => a.id === id);
     if (!existing) return;
     // Re-derive against a library that already holds the NEW source.
@@ -2963,7 +2964,10 @@ export function EngineProvider(props: { children: React.ReactNode }) {
       library = library.map(a => a.id === asset.id ? next : a);
       return next;
     };
-    const next = rebuild(existing, source);
+    // A prefab update saves its script with the stamp of the version it installs: the library this reads may not
+    // hold the updated record yet, and keeping the old stamp made the next update take the script for one the user
+    // had edited, and keep it.
+    const next = rebuild(stamp ? { ...existing, prefab: stamp } : existing, source);
     const dependents = dependentsOf(id, library, buildScriptGraphCtx(scriptPathsRef.current, library))
       .map(dep => rebuild(dep, dep.source));
     const changed = new Map([next, ...dependents].map(a => [a.id, a]));

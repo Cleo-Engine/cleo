@@ -99,7 +99,9 @@ export interface PrefabClosure {
 
 /** A record's content, for hashing: what installing it writes, without the stamps saying where it came from. */
 export function contentHash(kind: PackKind, rec: AnyRecord): string {
-  if (kind === 'script') return hashAsset({ source: rec.source })
+  // A script's line endings are not an edit: a project folder checked out or written on Windows holds CRLF where the
+  // prefab packed LF, and an update took every script of it for one the user had changed, and kept the old.
+  if (kind === 'script') return hashAsset({ source: typeof rec.source === 'string' ? rec.source.replace(/\r\n?/g, '\n') : rec.source })
   const { provenance: _p, prefab: _s, created: _c, updatedAt: _u, ...rest } = rec
   return hashAsset(rest)
 }

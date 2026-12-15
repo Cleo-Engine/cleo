@@ -171,6 +171,18 @@ describe('prefab install plan', () => {
     expect(plan.kept).toEqual([{ kind: 'template', id: ID.flash, name: 'Muzzle Flash', prefab: 'Test Player' }])
   })
 
+  it('takes a script whose line endings alone changed (a Windows checkout) as untouched, and updates it', () => {
+    const target = targetAfter(planPrefabInstall([packed()], emptyTarget()))
+    const mine = target.libraries.scripts!.find(x => x.id === ID.interactor)!
+    mine.source = mine.source.replace(/\n/g, '\r\n')
+    const p = project()
+    const s = p.libraries.scripts.find(x => x.id === ID.interactor)!
+    s.source = s.source.replace('onUpdate()', 'onUpdate(): void')
+    const plan = planPrefabInstall([buildPrefabPack(p, draft({ version: '1.1.0' }))], target)
+    expect(plan.kept).toEqual([])
+    expect(plan.assets.map(a => `${a.op}:${a.kind}:${a.record.id}`)).toEqual([`update:script:${ID.interactor}`])
+  })
+
   it('takes a new version over an edit that already is what it has', () => {
     const target = targetAfter(planPrefabInstall([packed()], emptyTarget()))
     // The fix is made in the project first, and then the same fix ships as 1.1.0.
