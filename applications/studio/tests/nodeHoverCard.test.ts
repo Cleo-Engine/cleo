@@ -195,13 +195,13 @@ describe('where the hover card opens', () => {
 })
 
 describe('the hover card option', () => {
-  it('is on with a two-second delay by default, and the delay stays between half a second and five', () => {
+  it('is on with a one-second delay by default, and the delay stays between half a second and five', () => {
     expect(DEFAULT_EDITOR_PREFS.hoverCards).toBe(true)
-    expect(DEFAULT_EDITOR_PREFS.hoverCardDelay).toBe(2)
+    expect(DEFAULT_EDITOR_PREFS.hoverCardDelay).toBe(1)
     expect(parseEditorPrefs({}).hoverCards).toBe(true)
     expect(parseEditorPrefs({ hoverCards: false }).hoverCards).toBe(false)
-    expect(parseEditorPrefs({ hoverCardDelay: 1 }).hoverCardDelay).toBe(1)
-    expect(parseEditorPrefs({ hoverCardDelay: 0.1 }).hoverCardDelay).toBe(2)
-    expect(parseEditorPrefs({ hoverCardDelay: 30 }).hoverCardDelay).toBe(2)
+    expect(parseEditorPrefs({ hoverCardDelay: 2.5 }).hoverCardDelay).toBe(2.5)
+    expect(parseEditorPrefs({ hoverCardDelay: 0.1 }).hoverCardDelay).toBe(1)
+    expect(parseEditorPrefs({ hoverCardDelay: 30 }).hoverCardDelay).toBe(1)
   })
 })

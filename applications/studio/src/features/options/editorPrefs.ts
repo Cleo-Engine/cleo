@@ -115,7 +115,7 @@ export const DEFAULT_EDITOR_PREFS: EditorPrefs = {
   gridSnap2D: false,
   pixelSnap2D: true,
   hoverCards: true,
-  hoverCardDelay: 2,
+  hoverCardDelay: 1,
   keyBindings: {},
   pinPerformanceInPlay: false,
   pinMixerInPlay: false,

@@ -17,7 +17,7 @@ import { setViewportHover } from './hoverStore'
 import { HOVER_STILL_PX, hoverCardOf, placeHoverCard, type HoverCard, type HoverCardContext } from './hoverCardContent'
 
 // The scene and template viewport's hover card: the pointer resting still on a node (Options ▸ Studio ▸ Viewport ▸
-// Hover cards ▸ Delay, 2 s by default) outlines it thin, as a model tab outlines the part under its pointer, and opens
+// Hover cards ▸ Delay, 1 s by default) outlines it thin, as a model tab outlines the part under its pointer, and opens
 // a card beside the cursor saying what it is (hoverCardContent.ts). It names what a click there would select
 // (pickNodeAt.ts). Any move, button, wheel or key closes it; it never takes a click (pointer-events none).
 //

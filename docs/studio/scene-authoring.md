@@ -415,7 +415,7 @@ a template made of two models is outlined as one shape. Terrain and tilemaps use
 tilemap only registers a hit where a tile is actually painted — and a sprite is picked only where its image
 is drawn, so a click on its empty corners goes through to what is behind it.
 
-**Hover cards:** rest the pointer still on something in the scene or a template for 2 s, and what a click there would
+**Hover cards:** rest the pointer still on something in the scene or a template for 1 s, and what a click there would
 select is outlined thin, with a card beside the cursor. The card shows:
 
 - its name, with its type in the colour of its icon;

@@ -138,7 +138,7 @@ A card on the node the pointer rests on, in the scene and a template (see [Hover
 
 - **Show cards** — the pointer resting still on a node outlines it and opens a card beside the cursor: its name
   and type, the template it is a copy of, its script, its parent and how many children it has. On by default.
-- **Delay** — how long the pointer rests still before the card opens: 2 s by default, from 0.5 to 5 s.
+- **Delay** — how long the pointer rests still before the card opens: 1 s by default, from 0.5 to 5 s.
 
 **Play**
 
