@@ -1,0 +1,39 @@
+{
+  "id": "1631aac8cf94af8b5a99bca3c7a58441",
+  "name": "Column White · Column Mesh",
+  "material": {
+    "type": "pbr",
+    "baseColor": [0.85, 0.85, 0.82],
+    "metallic": 0,
+    "roughness": 0.6,
+    "reflectance": 0.5,
+    "factorsScaleMaps": true,
+    "opacity": 1,
+    "alphaCutoff": 0,
+    "emissiveFactor": [0, 0, 0],
+    "emissiveIntensity": 1,
+    "displacementScale": 0.05,
+    "depthSpace": "world",
+    "invertHeight": false,
+    "clipSilhouette": false,
+    "textures": {},
+    "config": {
+      "side": "front",
+      "wireframe": false,
+      "transparent": false,
+      "castShadow": true,
+      "probeable": true
+    }
+  },
+  "textureIds": [],
+  "thumbnail": "",
+  "instance": {
+    "parentMaterialId": "27f6d459d8f3a8c292022d092dbee87e",
+    "overrides": {},
+    "owner": {
+      "kind": "node",
+      "id": "f238c774-5b90-454c-bdec-188027787dae",
+      "name": "Column Mesh"
+    }
+  }
+}

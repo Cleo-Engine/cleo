@@ -1,0 +1,39 @@
+{
+  "id": "00e71ae8e4ce4343be2fa0e2a15bc0c0",
+  "name": "Floor Grey · Floor Slab",
+  "material": {
+    "type": "pbr",
+    "baseColor": [0.35, 0.36, 0.38],
+    "metallic": 0,
+    "roughness": 0.8,
+    "reflectance": 0.5,
+    "factorsScaleMaps": true,
+    "opacity": 1,
+    "alphaCutoff": 0,
+    "emissiveFactor": [0, 0, 0],
+    "emissiveIntensity": 1,
+    "displacementScale": 0.05,
+    "depthSpace": "world",
+    "invertHeight": false,
+    "clipSilhouette": false,
+    "textures": {},
+    "config": {
+      "side": "front",
+      "wireframe": false,
+      "transparent": false,
+      "castShadow": true,
+      "probeable": true
+    }
+  },
+  "textureIds": [],
+  "thumbnail": "",
+  "instance": {
+    "parentMaterialId": "9b09a7a60bd7d88acfdb4c1360f92faa",
+    "overrides": {},
+    "owner": {
+      "kind": "node",
+      "id": "1bd11875-5bc6-4b3a-8991-452f680a9a7c",
+      "name": "Floor Slab"
+    }
+  }
+}

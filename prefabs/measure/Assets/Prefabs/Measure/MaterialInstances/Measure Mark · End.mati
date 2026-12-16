@@ -1,0 +1,32 @@
+{
+  "id": "1c4c43ceb51d90c88fb7776539f4d650",
+  "name": "Measure Mark · End",
+  "material": {
+    "type": "basic",
+    "color": [1, 0.72, 0.1],
+    "opacity": 1,
+    "alphaCutoff": 0,
+    "displacementScale": 0.05,
+    "invertHeight": false,
+    "clipSilhouette": false,
+    "textures": {},
+    "config": {
+      "side": "front",
+      "wireframe": false,
+      "transparent": false,
+      "castShadow": false,
+      "probeable": true
+    }
+  },
+  "textureIds": [],
+  "thumbnail": "",
+  "instance": {
+    "parentMaterialId": "999ed3a5c21f9bca3d6c7d23c6f91abe",
+    "overrides": {},
+    "owner": {
+      "kind": "node",
+      "id": "5a616338-9875-472b-b129-66e3d86c7cb9",
+      "name": "End"
+    }
+  }
+}

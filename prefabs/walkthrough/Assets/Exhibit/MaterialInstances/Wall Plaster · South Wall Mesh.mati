@@ -1,0 +1,39 @@
+{
+  "id": "3093be1a65887ab33d9b3039bf6a87e7",
+  "name": "Wall Plaster · South Wall Mesh",
+  "material": {
+    "type": "pbr",
+    "baseColor": [0.78, 0.76, 0.72],
+    "metallic": 0,
+    "roughness": 0.9,
+    "reflectance": 0.5,
+    "factorsScaleMaps": true,
+    "opacity": 1,
+    "alphaCutoff": 0,
+    "emissiveFactor": [0, 0, 0],
+    "emissiveIntensity": 1,
+    "displacementScale": 0.05,
+    "depthSpace": "world",
+    "invertHeight": false,
+    "clipSilhouette": false,
+    "textures": {},
+    "config": {
+      "side": "front",
+      "wireframe": false,
+      "transparent": false,
+      "castShadow": true,
+      "probeable": true
+    }
+  },
+  "textureIds": [],
+  "thumbnail": "",
+  "instance": {
+    "parentMaterialId": "beab312202ddf3231bca2b56d29688f5",
+    "overrides": {},
+    "owner": {
+      "kind": "node",
+      "id": "268838be-a7c8-4f2b-93f2-9006c82418aa",
+      "name": "South Wall Mesh"
+    }
+  }
+}

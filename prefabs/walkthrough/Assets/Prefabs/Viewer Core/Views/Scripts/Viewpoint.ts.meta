@@ -1,0 +1,80 @@
+{
+  "cleo": 1,
+  "guid": "b4bc98217d812c5546136dd50c5e42c6",
+  "kind": "script",
+  "created": 1797424142881,
+  "record": {
+    "id": "b4bc98217d812c5546136dd50c5e42c6",
+    "name": "Viewpoint",
+    "baseType": "camera",
+    "source": {
+      "$file": 1
+    },
+    "kind": "class",
+    "variables": [
+      {
+        "name": "label",
+        "type": {
+          "kind": "string"
+        },
+        "access": "public",
+        "default": "",
+        "hidden": false,
+        "attribute": {
+          "tooltip": "The name its button shows. Empty: the node's name."
+        }
+      },
+      {
+        "name": "order",
+        "type": {
+          "kind": "number"
+        },
+        "access": "public",
+        "default": 0,
+        "hidden": false,
+        "attribute": {
+          "tooltip": "Its place among the viewpoints in a bar, lowest first. Equal ones keep the scene's order."
+        }
+      },
+      {
+        "name": "seconds",
+        "type": {
+          "kind": "number"
+        },
+        "access": "public",
+        "default": 1.2,
+        "hidden": false,
+        "attribute": {
+          "min": 0,
+          "max": 10,
+          "step": 0.1,
+          "tooltip": "Seconds the flight to it takes."
+        }
+      },
+      {
+        "name": "focusDistance",
+        "type": {
+          "kind": "number"
+        },
+        "access": "public",
+        "default": 6,
+        "hidden": false,
+        "attribute": {
+          "min": 0.1,
+          "tooltip": "How far ahead of it lies the point a camera turns about once there, in metres."
+        }
+      }
+    ],
+    "reflect": 3,
+    "prefab": {
+      "id": "cleo.viewer-core",
+      "name": "Viewer Core",
+      "version": "1.0.0",
+      "key": "b4bc98217d812c5546136dd50c5e42c6",
+      "path": "/Prefabs/Viewer Core/Views/Scripts/Viewpoint.script",
+      "hash": "5b7f0e2b",
+      "installed": "5b7f0e2b",
+      "sourceId": "cleo-prefabs"
+    }
+  }
+}

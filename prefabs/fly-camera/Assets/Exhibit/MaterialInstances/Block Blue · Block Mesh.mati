@@ -1,0 +1,39 @@
+{
+  "id": "7e2aa2d17e1ee00077629023d88123b9",
+  "name": "Block Blue · Block Mesh",
+  "material": {
+    "type": "pbr",
+    "baseColor": [0.15, 0.35, 0.8],
+    "metallic": 0,
+    "roughness": 0.4,
+    "reflectance": 0.5,
+    "factorsScaleMaps": true,
+    "opacity": 1,
+    "alphaCutoff": 0,
+    "emissiveFactor": [0, 0, 0],
+    "emissiveIntensity": 1,
+    "displacementScale": 0.05,
+    "depthSpace": "world",
+    "invertHeight": false,
+    "clipSilhouette": false,
+    "textures": {},
+    "config": {
+      "side": "front",
+      "wireframe": false,
+      "transparent": false,
+      "castShadow": true,
+      "probeable": true
+    }
+  },
+  "textureIds": [],
+  "thumbnail": "",
+  "instance": {
+    "parentMaterialId": "4fd7df9f98e22445c225090a92fc30b7",
+    "overrides": {},
+    "owner": {
+      "kind": "node",
+      "id": "70647907-8ba1-433f-93eb-5e8177be5b20",
+      "name": "Block Mesh"
+    }
+  }
+}

@@ -1,0 +1,314 @@
+{
+  "cleo": 1,
+  "guid": "eed8d2d123e93f065f1fcc307dca22ba",
+  "kind": "script",
+  "created": 1797425427842,
+  "record": {
+    "id": "eed8d2d123e93f065f1fcc307dca22ba",
+    "name": "Viewpoints Bar",
+    "baseType": "uiRoot",
+    "source": {
+      "$file": 1
+    },
+    "kind": "class",
+    "variables": [
+      {
+        "name": "showViewpoints",
+        "type": {
+          "kind": "boolean"
+        },
+        "access": "public",
+        "default": true,
+        "hidden": false,
+        "attribute": {
+          "group": "Bar",
+          "tooltip": "List the scene's viewpoints."
+        }
+      },
+      {
+        "name": "showCameras",
+        "type": {
+          "kind": "boolean"
+        },
+        "access": "public",
+        "default": true,
+        "hidden": false,
+        "attribute": {
+          "group": "Bar",
+          "tooltip": "A button for each viewer camera, when there are two or more."
+        }
+      },
+      {
+        "name": "showProjection",
+        "type": {
+          "kind": "boolean"
+        },
+        "access": "public",
+        "default": true,
+        "hidden": false,
+        "attribute": {
+          "group": "Bar",
+          "tooltip": "The perspective or orthographic button."
+        }
+      },
+      {
+        "name": "showFullscreen",
+        "type": {
+          "kind": "boolean"
+        },
+        "access": "public",
+        "default": true,
+        "hidden": false,
+        "attribute": {
+          "group": "Bar",
+          "tooltip": "The fullscreen button."
+        }
+      },
+      {
+        "name": "homeHint",
+        "type": {
+          "kind": "string"
+        },
+        "access": "public",
+        "default": "Home",
+        "hidden": false,
+        "attribute": {
+          "group": "Words"
+        }
+      },
+      {
+        "name": "fitHint",
+        "type": {
+          "kind": "string"
+        },
+        "access": "public",
+        "default": "Fit everything in view",
+        "hidden": false,
+        "attribute": {
+          "group": "Words"
+        }
+      },
+      {
+        "name": "perspectiveHint",
+        "type": {
+          "kind": "string"
+        },
+        "access": "public",
+        "default": "Perspective: click for orthographic",
+        "hidden": false,
+        "attribute": {
+          "group": "Words"
+        }
+      },
+      {
+        "name": "orthographicHint",
+        "type": {
+          "kind": "string"
+        },
+        "access": "public",
+        "default": "Orthographic: click for perspective",
+        "hidden": false,
+        "attribute": {
+          "group": "Words"
+        }
+      },
+      {
+        "name": "measureHint",
+        "type": {
+          "kind": "string"
+        },
+        "access": "public",
+        "default": "Measure (M)",
+        "hidden": false,
+        "attribute": {
+          "group": "Words"
+        }
+      },
+      {
+        "name": "fullscreenHint",
+        "type": {
+          "kind": "string"
+        },
+        "access": "public",
+        "default": "Fullscreen",
+        "hidden": false,
+        "attribute": {
+          "group": "Words"
+        }
+      },
+      {
+        "name": "leaveFullscreenHint",
+        "type": {
+          "kind": "string"
+        },
+        "access": "public",
+        "default": "Leave fullscreen",
+        "hidden": false,
+        "attribute": {
+          "group": "Words"
+        }
+      },
+      {
+        "name": "cameraHint",
+        "type": {
+          "kind": "string"
+        },
+        "access": "public",
+        "default": "Look with the {name} camera",
+        "hidden": false,
+        "attribute": {
+          "group": "Words"
+        }
+      },
+      {
+        "name": "viewList",
+        "type": {
+          "kind": "node",
+          "className": "UIListNode"
+        },
+        "access": "private",
+        "default": null,
+        "hidden": true,
+        "ref": {
+          "kind": "child",
+          "name": "Views"
+        }
+      },
+      {
+        "name": "cameraList",
+        "type": {
+          "kind": "node",
+          "className": "UIListNode"
+        },
+        "access": "private",
+        "default": null,
+        "hidden": true,
+        "ref": {
+          "kind": "child",
+          "name": "Cameras"
+        }
+      },
+      {
+        "name": "hintText",
+        "type": {
+          "kind": "node",
+          "className": "UITextNode"
+        },
+        "access": "private",
+        "default": null,
+        "hidden": true,
+        "ref": {
+          "kind": "child",
+          "name": "Hint"
+        }
+      },
+      {
+        "name": "projectionButton",
+        "type": {
+          "kind": "node",
+          "className": "UIButtonNode"
+        },
+        "access": "private",
+        "default": null,
+        "hidden": true,
+        "ref": {
+          "kind": "child",
+          "name": "Projection"
+        }
+      },
+      {
+        "name": "measureButton",
+        "type": {
+          "kind": "node",
+          "className": "UIButtonNode"
+        },
+        "access": "private",
+        "default": null,
+        "hidden": true,
+        "ref": {
+          "kind": "child",
+          "name": "Measure"
+        }
+      },
+      {
+        "name": "fullscreenButton",
+        "type": {
+          "kind": "node",
+          "className": "UIButtonNode"
+        },
+        "access": "private",
+        "default": null,
+        "hidden": true,
+        "ref": {
+          "kind": "child",
+          "name": "Fullscreen"
+        }
+      },
+      {
+        "name": "_barViews",
+        "type": {
+          "kind": "list",
+          "of": {
+            "kind": "node",
+            "className": "ViewpointNode",
+            "script": true
+          }
+        },
+        "access": "private",
+        "default": [],
+        "hidden": true
+      },
+      {
+        "name": "_barCameras",
+        "type": {
+          "kind": "list",
+          "of": {
+            "kind": "node",
+            "className": "ViewerCameraLike",
+            "script": true
+          }
+        },
+        "access": "private",
+        "default": [],
+        "hidden": true
+      },
+      {
+        "name": "_barKey",
+        "type": {
+          "kind": "string"
+        },
+        "access": "private",
+        "default": "",
+        "hidden": true
+      },
+      {
+        "name": "_barSince",
+        "type": {
+          "kind": "number"
+        },
+        "access": "private",
+        "default": 1,
+        "hidden": true
+      },
+      {
+        "name": "_barOrtho",
+        "type": {
+          "kind": "boolean"
+        },
+        "access": "private",
+        "default": false,
+        "hidden": true
+      },
+      {
+        "name": "_barTool",
+        "type": {
+          "kind": "string"
+        },
+        "access": "private",
+        "default": "",
+        "hidden": true
+      }
+    ],
+    "reflect": 3
+  }
+}

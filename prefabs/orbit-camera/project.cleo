@@ -1,0 +1,10 @@
+{
+  "cleo": 1,
+  "format": 1,
+  "uid": "6bdc7627a0701433d8fb06a684c5afd9",
+  "name": "Orbit Camera",
+  "mainScene": "9bfb6db612a911a7b85bbc61ef49bf4f",
+  "prefs": {
+    "dimension": "3D"
+  }
+}

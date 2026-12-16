@@ -235,6 +235,13 @@ export function prefabClosure(project: PackProject, seeds: readonly (string | Cl
         forEachNode(rec.nodeJson, n => {
           if (typeof n.type === 'string') nodeTypes.add(n.type)
           if (n.type === 'controller') for (const k of CONTROLLER_ACTION_KEYS) if (typeof n[k] === 'string' && n[k]) actions.add(n[k])
+          // A List makes its entries from the template it names (its Item template): that template goes too.
+          const item = n.type === 'uiList' ? (n.ui?.itemTemplate ?? n.itemTemplate) : undefined
+          if (typeof item === 'string' && item) {
+            const t = templatesByName.get(item)
+            if (t) queue.push({ kind: 'template', id: t.id })
+            else unknownTemplateNames.add(item)
+          }
           const script = scriptById.get(n.variables?.__scriptId?.value)
           if (script && n.scriptVars && typeof n.scriptVars === 'object')
             for (const v of script.variables ?? []) if (v.name in n.scriptVars) nameRefs(v, n.scriptVars[v.name])
@@ -332,7 +339,7 @@ export function buildPrefabPack(project: PackProject, draft: PrefabDraft, opts: 
 
   const closure = prefabClosure(project, seeds, draft.id)
   for (const m of closure.missing) warnings.push(`A ${m.kind} it uses (${m.id}) is not in the project.`)
-  for (const n of closure.unknownTemplateNames) warnings.push(`A script field names the template "${n}", which the project does not have.`)
+  for (const n of closure.unknownTemplateNames) warnings.push(`A script field or a List names the template "${n}", which the project does not have.`)
   for (const m of closure.missingModules) warnings.push(`A script imports "${m}", which no script provides.`)
 
   // --- paths: the prefab's own assets, re-rooted under /Prefabs/<folder> ----------------------------

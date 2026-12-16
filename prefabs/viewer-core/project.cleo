@@ -1,0 +1,10 @@
+{
+  "cleo": 1,
+  "format": 1,
+  "uid": "060e9df402bc6b431167dd5564a0d37f",
+  "name": "Viewer Core",
+  "mainScene": "654e2d8e2f4ae4c4d8ac3988b0f34bc5",
+  "prefs": {
+    "dimension": "3D"
+  }
+}

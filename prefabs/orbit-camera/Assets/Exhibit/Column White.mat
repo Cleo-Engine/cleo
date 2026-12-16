@@ -1,0 +1,30 @@
+{
+  "id": "3f69a4e8f8d8daec3cd8026e6b46e6ff",
+  "name": "Column White",
+  "material": {
+    "type": "pbr",
+    "baseColor": [0.85, 0.85, 0.82],
+    "metallic": 0,
+    "roughness": 0.6,
+    "reflectance": 0.5,
+    "factorsScaleMaps": true,
+    "opacity": 1,
+    "alphaCutoff": 0,
+    "emissiveFactor": [0, 0, 0],
+    "emissiveIntensity": 1,
+    "displacementScale": 0.05,
+    "depthSpace": "world",
+    "invertHeight": false,
+    "clipSilhouette": false,
+    "textures": {},
+    "config": {
+      "side": "front",
+      "wireframe": false,
+      "transparent": false,
+      "castShadow": true,
+      "probeable": true
+    }
+  },
+  "textureIds": [],
+  "thumbnail": ""
+}

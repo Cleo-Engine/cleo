@@ -1,0 +1,26 @@
+{
+  "cleoData": 1,
+  "repo": "arielriveros/cleo",
+  "buckets": 1,
+  "packs": [
+    ["viewpoints.0.3f8d9d6de082c005.pack","prefab-data",null,null]
+  ],
+  "files": {
+    "Assets/Prefabs/Viewpoints/Icons/Source/Fit.png": ["c1a22ee4f46729a6bc24ef32993430697f9211f429c2715c2b4c09ec10e5b114",1891,0],
+    "Assets/Prefabs/Viewpoints/Icons/Source/Fly.png": ["55319cd9e3a5df97614fc70d8aed8491204e193ac332d94aa8e7006a1d921800",2571,0],
+    "Assets/Prefabs/Viewpoints/Icons/Source/Fullscreen.png": ["69debaf290c075e99361b2a33bb22d50f3bd6bb00d68d419af65ea9376a19b1d",1517,0],
+    "Assets/Prefabs/Viewpoints/Icons/Source/Home.png": ["bb69049e4e506ce416e1765fb9a49984a5c758932059dfa33b0a43fdd7d3a48f",1895,0],
+    "Assets/Prefabs/Viewpoints/Icons/Source/Leave Fullscreen.png": ["6a41cd4f9f41ca360a481105c37b317f35f1d82b9b464bf3ada5a3a58b8eba5c",1468,0],
+    "Assets/Prefabs/Viewpoints/Icons/Source/Map.png": ["485da076dbed9cc3bd463c76e924c7979abc0d9f13d5fd395f604558eee65e4a",2001,0],
+    "Assets/Prefabs/Viewpoints/Icons/Source/Measure.png": ["b1743762f818141e420b7ecb8efc245ebcfd1bd666830523aa17385a0ad3db78",2031,0],
+    "Assets/Prefabs/Viewpoints/Icons/Source/Orbit.png": ["10a9b27270d2926fd327286e016006cf52e0c4ca06378dcee6f1c07707e81fb9",2866,0],
+    "Assets/Prefabs/Viewpoints/Icons/Source/Orthographic.png": ["ecabbc84716bf179a2d09ea6659c33b02a832269d117aa57c5be001cce872f4b",1437,0],
+    "Assets/Prefabs/Viewpoints/Icons/Source/Perspective.png": ["b3dcee7eeb23b1053ce5285f42a448eefa048d702d8fa060e628aac994399c26",2375,0],
+    "Assets/Prefabs/Viewpoints/Icons/Source/Walk.png": ["7728559087e274964ed65c3b8e00422d9cc6efa22a2ae6c4da85dbc23c3fd3be",2309,0],
+    "Blobs/02/024f4b9c823b6e286b36fca9d74741dc0368bfb4c920cc4aa287c774895af139.bin": ["024f4b9c823b6e286b36fca9d74741dc0368bfb4c920cc4aa287c774895af139",13068,0],
+    "Blobs/32/32eb18c03e77305d86e895478d233a5eefbda5cadb78ef2e6c45bb49a9faf5de.bin": ["32eb18c03e77305d86e895478d233a5eefbda5cadb78ef2e6c45bb49a9faf5de",13068,0],
+    "Blobs/5e/5e2148ed05ced6c9570ce6b52056da65bee2b353e9c389d379454de1d083a318.bin": ["5e2148ed05ced6c9570ce6b52056da65bee2b353e9c389d379454de1d083a318",13068,0],
+    "Blobs/6e/6e3a827aa2de6dfe6ae53ab93a1ca8ac17040c862f68610e227c170b20b99a01.bin": ["6e3a827aa2de6dfe6ae53ab93a1ca8ac17040c862f68610e227c170b20b99a01",12288,0],
+    "Blobs/ec/ec2f1af7ecabfe8a87e78173b83537606ac9b4ed36ef4c2b95a0b34b9a452fee.bin": ["ec2f1af7ecabfe8a87e78173b83537606ac9b4ed36ef4c2b95a0b34b9a452fee",8712,0]
+  }
+}

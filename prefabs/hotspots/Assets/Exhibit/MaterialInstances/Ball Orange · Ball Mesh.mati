@@ -1,0 +1,39 @@
+{
+  "id": "7d72876ba72630f1550c1ef5dc67407a",
+  "name": "Ball Orange · Ball Mesh",
+  "material": {
+    "type": "pbr",
+    "baseColor": [0.9, 0.45, 0.1],
+    "metallic": 0,
+    "roughness": 0.3,
+    "reflectance": 0.5,
+    "factorsScaleMaps": true,
+    "opacity": 1,
+    "alphaCutoff": 0,
+    "emissiveFactor": [0, 0, 0],
+    "emissiveIntensity": 1,
+    "displacementScale": 0.05,
+    "depthSpace": "world",
+    "invertHeight": false,
+    "clipSilhouette": false,
+    "textures": {},
+    "config": {
+      "side": "front",
+      "wireframe": false,
+      "transparent": false,
+      "castShadow": true,
+      "probeable": true
+    }
+  },
+  "textureIds": [],
+  "thumbnail": "",
+  "instance": {
+    "parentMaterialId": "a72819d1d59b695e89ca9bd09020f6b2",
+    "overrides": {},
+    "owner": {
+      "kind": "node",
+      "id": "699ce8db-a6a6-4e22-ac72-1c9ad3a0af36",
+      "name": "Ball Mesh"
+    }
+  }
+}

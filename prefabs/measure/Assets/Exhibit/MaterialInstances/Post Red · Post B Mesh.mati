@@ -1,0 +1,39 @@
+{
+  "id": "344476acf0a4e393115931050b32ff7e",
+  "name": "Post Red · Post B Mesh",
+  "material": {
+    "type": "pbr",
+    "baseColor": [0.8, 0.15, 0.12],
+    "metallic": 0,
+    "roughness": 1,
+    "reflectance": 0.5,
+    "factorsScaleMaps": true,
+    "opacity": 1,
+    "alphaCutoff": 0,
+    "emissiveFactor": [0, 0, 0],
+    "emissiveIntensity": 1,
+    "displacementScale": 0.05,
+    "depthSpace": "world",
+    "invertHeight": false,
+    "clipSilhouette": false,
+    "textures": {},
+    "config": {
+      "side": "front",
+      "wireframe": false,
+      "transparent": false,
+      "castShadow": true,
+      "probeable": true
+    }
+  },
+  "textureIds": [],
+  "thumbnail": "",
+  "instance": {
+    "parentMaterialId": "8107d5e5fa267790a469ca97769eb68e",
+    "overrides": {},
+    "owner": {
+      "kind": "node",
+      "id": "21ba1fdc-be63-435b-9ab9-bac7d7614858",
+      "name": "Post B Mesh"
+    }
+  }
+}

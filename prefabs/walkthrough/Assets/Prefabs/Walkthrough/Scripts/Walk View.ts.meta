@@ -1,0 +1,51 @@
+{
+  "cleo": 1,
+  "guid": "8dfdb825c6329b297f18d63d14d1ed44",
+  "kind": "script",
+  "created": 1797424143361,
+  "record": {
+    "id": "8dfdb825c6329b297f18d63d14d1ed44",
+    "name": "Walk View",
+    "baseType": "cameraRig",
+    "source": {
+      "$file": 1
+    },
+    "kind": "class",
+    "variables": [
+      {
+        "name": "label",
+        "type": {
+          "kind": "string"
+        },
+        "access": "public",
+        "default": "Walk",
+        "hidden": false,
+        "attribute": {
+          "tooltip": "The name its button shows."
+        }
+      },
+      {
+        "name": "liveOnStart",
+        "type": {
+          "kind": "boolean"
+        },
+        "access": "public",
+        "default": false,
+        "hidden": false,
+        "attribute": {
+          "tooltip": "Look through it when the scene starts. Off: a viewer camera stays the view until this is chosen."
+        }
+      },
+      {
+        "name": "viewerKind",
+        "type": {
+          "kind": "string"
+        },
+        "access": "public",
+        "default": "walk",
+        "hidden": true
+      }
+    ],
+    "reflect": 3
+  }
+}

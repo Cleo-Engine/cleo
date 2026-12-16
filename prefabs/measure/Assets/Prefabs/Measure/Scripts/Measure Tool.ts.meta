@@ -1,0 +1,215 @@
+{
+  "cleo": 1,
+  "guid": "3f7dd09e6a83cddf62416723df7c6d8a",
+  "kind": "script",
+  "created": 1797427241566,
+  "record": {
+    "id": "3f7dd09e6a83cddf62416723df7c6d8a",
+    "name": "Measure Tool",
+    "baseType": "node",
+    "source": {
+      "$file": 1
+    },
+    "kind": "class",
+    "variables": [
+      {
+        "name": "unit",
+        "type": {
+          "kind": "choice",
+          "values": [
+            "m",
+            "cm",
+            "mm",
+            "ft"
+          ]
+        },
+        "access": "public",
+        "default": "m",
+        "hidden": false,
+        "attribute": {
+          "tooltip": "The unit the length is shown in."
+        }
+      },
+      {
+        "name": "decimals",
+        "type": {
+          "kind": "number"
+        },
+        "access": "public",
+        "default": 2,
+        "hidden": false,
+        "attribute": {
+          "min": 0,
+          "max": 4,
+          "tooltip": "Decimal places shown."
+        }
+      },
+      {
+        "name": "screenSize",
+        "type": {
+          "kind": "number"
+        },
+        "access": "public",
+        "default": 0.008,
+        "hidden": false,
+        "attribute": {
+          "min": 0.001,
+          "max": 0.05,
+          "step": 0.001,
+          "tooltip": "The ends' and the line's size on screen, as a share of the distance to the camera."
+        }
+      },
+      {
+        "name": "toggleAction",
+        "type": {
+          "kind": "name",
+          "name": "action"
+        },
+        "access": "public",
+        "default": "View Measure",
+        "hidden": false,
+        "attribute": {
+          "group": "Input",
+          "tooltip": "Turns the tool on and off."
+        }
+      },
+      {
+        "name": "tapAction",
+        "type": {
+          "kind": "name",
+          "name": "action"
+        },
+        "access": "public",
+        "default": "View Select",
+        "hidden": false,
+        "attribute": {
+          "group": "Input",
+          "tooltip": "A tap places an end."
+        }
+      },
+      {
+        "name": "cancelAction",
+        "type": {
+          "kind": "name",
+          "name": "action"
+        },
+        "access": "public",
+        "default": "Cancel",
+        "hidden": false,
+        "attribute": {
+          "group": "Input",
+          "tooltip": "Clears the measurement, then turns the tool off."
+        }
+      },
+      {
+        "name": "startMarker",
+        "type": {
+          "kind": "node",
+          "className": "Node"
+        },
+        "access": "private",
+        "default": null,
+        "hidden": true,
+        "ref": {
+          "kind": "child",
+          "name": "Start"
+        }
+      },
+      {
+        "name": "endMarker",
+        "type": {
+          "kind": "node",
+          "className": "Node"
+        },
+        "access": "private",
+        "default": null,
+        "hidden": true,
+        "ref": {
+          "kind": "child",
+          "name": "End"
+        }
+      },
+      {
+        "name": "lineNode",
+        "type": {
+          "kind": "node",
+          "className": "Node"
+        },
+        "access": "private",
+        "default": null,
+        "hidden": true,
+        "ref": {
+          "kind": "child",
+          "name": "Line"
+        }
+      },
+      {
+        "name": "labelRoot",
+        "type": {
+          "kind": "node",
+          "className": "Node"
+        },
+        "access": "private",
+        "default": null,
+        "hidden": true,
+        "ref": {
+          "kind": "child",
+          "name": "Label"
+        }
+      },
+      {
+        "name": "lengthText",
+        "type": {
+          "kind": "node",
+          "className": "UITextNode"
+        },
+        "access": "private",
+        "default": null,
+        "hidden": true,
+        "ref": {
+          "kind": "child",
+          "name": "Length"
+        }
+      },
+      {
+        "name": "_measureOn",
+        "type": {
+          "kind": "boolean"
+        },
+        "access": "private",
+        "default": false,
+        "hidden": true
+      },
+      {
+        "name": "_measureFrom",
+        "type": {
+          "kind": "number"
+        },
+        "access": "private",
+        "default": 0,
+        "hidden": true
+      },
+      {
+        "name": "_measureTo",
+        "type": {
+          "kind": "number"
+        },
+        "access": "private",
+        "default": 0,
+        "hidden": true
+      },
+      {
+        "name": "_measurePointer",
+        "type": {
+          "kind": "node",
+          "className": "PointerGesture",
+          "script": true
+        },
+        "access": "private",
+        "default": null,
+        "hidden": true
+      }
+    ],
+    "reflect": 3
+  }
+}

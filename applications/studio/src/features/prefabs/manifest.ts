@@ -22,10 +22,14 @@ export const PREFAB_FILES = { manifest: 'prefab.json', readme: 'README.md', thum
 export const PREFABS_ROOT = '/Prefabs'
 export const PREFAB_FORMAT = 1
 
-export type PrefabCategory = 'player' | 'gameplay' | 'ui' | 'ai' | 'fx' | 'kit'
+export type PrefabCategory = 'player' | 'camera' | 'tool' | 'gameplay' | 'ui' | 'ai' | 'fx' | 'kit'
 
 export const PREFAB_CATEGORIES: readonly { id: PrefabCategory; label: string }[] = [
   { id: 'player', label: 'Players' },
+  // How a view is moved (orbit, fly, map, walk) and what is done in it (inspect, measure, viewpoints, hotspots).
+  // An older Studio lists neither: its catalogue skips a category it does not know.
+  { id: 'camera', label: 'Cameras' },
+  { id: 'tool', label: 'Tools' },
   // Logic: the id stays 'gameplay', since published prefab manifests carry it.
   { id: 'gameplay', label: 'Logic' },
   { id: 'ai', label: 'AI' },

@@ -121,6 +121,15 @@ Ready-made gameplay from Studio's [Prefabs](studio/prefabs.md) tab, each page pa
 | [Third Person Fine Motion](prefabs/third-person-fine-motion.md) | Third Person on motion matching: walking, running, strafing, turns, stops and jumps as they were captured; steers early round obstacles and people, vaults, climbs and drops by what is there |
 | [Gameplay Core](prefabs/gameplay-core.md) | The kit the players share: interactables, the interactor, health |
 | [Shooter Core](prefabs/shooter-core.md) | The kit the shooters share: weapons, targets, the HUD and a game manager |
+| [Orbit Camera](prefabs/orbit-camera.md) | Turn round a point, slide it, zoom toward the pointer: products, buildings, machines |
+| [Fly Camera](prefabs/fly-camera.md) | Fly where you look, with WASD and a drag: sites, scans, whole levels |
+| [Map Camera](prefabs/map-camera.md) | Slide, turn and tilt the ground like a map: sites, plans, cities |
+| [Walkthrough](prefabs/walkthrough.md) | Walk through at eye height, dragging to look, clicking the floor to go there |
+| [Inspector](prefabs/inspector.md) | Point to outline and name, click to select: a card with a node's details, focus, hide and isolate |
+| [Viewpoints](prefabs/viewpoints.md) | Saved views and a bar: home, fit, viewpoints, cameras, orthographic, fullscreen |
+| [Hotspots](prefabs/hotspots.md) | Numbered pins on points, each with a card and a view, stepped through as a tour |
+| [Measure](prefabs/measure.md) | Click two surfaces to measure the distance between them |
+| [Viewer Core](prefabs/viewer-core.md) | The kit the viewer cameras and tools share |
 
 ## Worked examples
 

@@ -21,7 +21,7 @@ A typical first hour:
 
 The tab is the asset-source browser (see [The browser](asset-sources.md#the-browser)), with prefabs as its cards.
 
-- **Category** — Players, Logic, AI, UI, Effects, and Kits (what other prefabs build on).
+- **Category** — Players, Cameras, Tools, Logic, AI, UI, Effects, and Kits (what other prefabs build on).
 - **Order** — Featured (Cleo's own order), by name, or newest first.
 - A card with a tick is in the project. A card with a download arrow is in the project at an older version: dropping it
   updates the project's copy (see [Updating](#updating)).
@@ -119,6 +119,25 @@ how each is placed, the kits it builds on, the input actions it reads and the ar
 `README.md`; and its picture as `thumbnail.png`. Studio checks every file a pack holds before it reads it, and checks
 the download of a Cleo prefab against the checksum its catalogue lists.
 
+## Viewers
+
+The **Cameras** and **Tools** prefabs make an application for looking at something rather than playing it: a product
+shown from every side, a building walked through, a site seen from above. A camera moves the view; tools work in it;
+they share the [Viewer Core](../prefabs/viewer-core.md) kit, so any of them goes with any other. What each kind of
+viewer usually puts together:
+
+| Viewer | Camera | Tools |
+|---|---|---|
+| A product, a configurator | [Orbit Camera](../prefabs/orbit-camera.md), turning by itself when left alone, panning off | [Hotspots](../prefabs/hotspots.md), [Viewpoints](../prefabs/viewpoints.md) for its best views |
+| A building, a machine, a model to inspect | [Orbit Camera](../prefabs/orbit-camera.md), with a [Walkthrough](../prefabs/walkthrough.md) to go inside | [Inspector](../prefabs/inspector.md), [Measure](../prefabs/measure.md), [Viewpoints](../prefabs/viewpoints.md) |
+| An interior to walk through | [Walkthrough](../prefabs/walkthrough.md), with an [Orbit Camera](../prefabs/orbit-camera.md) for an overview | [Viewpoints](../prefabs/viewpoints.md) as a tour, [Hotspots](../prefabs/hotspots.md) |
+| A site, a plan, a city | [Map Camera](../prefabs/map-camera.md) | [Inspector](../prefabs/inspector.md), [Viewpoints](../prefabs/viewpoints.md) |
+| A large scan or level | [Fly Camera](../prefabs/fly-camera.md) | [Measure](../prefabs/measure.md), [Viewpoints](../prefabs/viewpoints.md) |
+
+Drop one camera, then the tools; with two cameras or more, the viewpoints bar switches between them. Every camera fits
+what the scene draws when it starts, goes home, flies to a viewpoint, and answers the same touch gestures: one finger
+turns, a pinch zooms, two fingers slide.
+
 ## Network
 
 The tab reads Cleo's prefab catalogue: in the desktop app through its own connection to Cleo's releases, on the web
@@ -133,5 +152,10 @@ the server starts: see `prefabs/README.md` there.
 - [First Person](../prefabs/first-person.md), [First Person Shooter](../prefabs/first-person-shooter.md),
   [Third Person](../prefabs/third-person.md), [Third Person Shooter](../prefabs/third-person-shooter.md),
   [Third Person Fine Motion](../prefabs/third-person-fine-motion.md)
-- The kits: [Gameplay Core](../prefabs/gameplay-core.md), [Shooter Core](../prefabs/shooter-core.md)
+- [Orbit Camera](../prefabs/orbit-camera.md), [Fly Camera](../prefabs/fly-camera.md), [Map Camera](../prefabs/map-camera.md),
+  [Walkthrough](../prefabs/walkthrough.md)
+- [Inspector](../prefabs/inspector.md), [Viewpoints](../prefabs/viewpoints.md), [Hotspots](../prefabs/hotspots.md),
+  [Measure](../prefabs/measure.md)
+- The kits: [Gameplay Core](../prefabs/gameplay-core.md), [Shooter Core](../prefabs/shooter-core.md),
+  [Viewer Core](../prefabs/viewer-core.md)
 - [Asset sources](asset-sources.md), [Addons](addons.md), [Templates](scene-authoring.md)

@@ -1,0 +1,30 @@
+{
+  "id": "a72819d1d59b695e89ca9bd09020f6b2",
+  "name": "Ball Orange",
+  "material": {
+    "type": "pbr",
+    "baseColor": [0.9, 0.45, 0.1],
+    "metallic": 0,
+    "roughness": 0.3,
+    "reflectance": 0.5,
+    "factorsScaleMaps": true,
+    "opacity": 1,
+    "alphaCutoff": 0,
+    "emissiveFactor": [0, 0, 0],
+    "emissiveIntensity": 1,
+    "displacementScale": 0.05,
+    "depthSpace": "world",
+    "invertHeight": false,
+    "clipSilhouette": false,
+    "textures": {},
+    "config": {
+      "side": "front",
+      "wireframe": false,
+      "transparent": false,
+      "castShadow": true,
+      "probeable": true
+    }
+  },
+  "textureIds": [],
+  "thumbnail": ""
+}

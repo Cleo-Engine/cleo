@@ -1,0 +1,504 @@
+{
+  "cleo": 1,
+  "guid": "91d724d762f048243fb3b66bf8de4825",
+  "kind": "script",
+  "created": 1797424022887,
+  "record": {
+    "id": "91d724d762f048243fb3b66bf8de4825",
+    "name": "Orbit Camera",
+    "baseType": "cameraRig",
+    "source": {
+      "$file": 1
+    },
+    "kind": "class",
+    "variables": [
+      {
+        "name": "startView",
+        "type": {
+          "kind": "choice",
+          "values": [
+            "fit",
+            "placed"
+          ]
+        },
+        "access": "public",
+        "default": "fit",
+        "hidden": false,
+        "attribute": {
+          "group": "View",
+          "tooltip": "Where it starts: `fit` turns to fit everything drawn in the view, `placed` keeps the pose it was placed with."
+        }
+      },
+      {
+        "name": "liveOnStart",
+        "type": {
+          "kind": "boolean"
+        },
+        "access": "public",
+        "default": true,
+        "hidden": false,
+        "attribute": {
+          "group": "View",
+          "tooltip": "Look through this camera when the scene starts. With several viewer cameras, leave it on for one."
+        }
+      },
+      {
+        "name": "label",
+        "type": {
+          "kind": "string"
+        },
+        "access": "public",
+        "default": "",
+        "hidden": false,
+        "attribute": {
+          "group": "View",
+          "tooltip": "The name its button shows in a viewpoints bar. Empty: the node's name."
+        }
+      },
+      {
+        "name": "minDistance",
+        "type": {
+          "kind": "number"
+        },
+        "access": "public",
+        "default": 0.3,
+        "hidden": false,
+        "attribute": {
+          "group": "Limits",
+          "min": 0,
+          "tooltip": "The closest it comes to the point it turns about, in metres."
+        }
+      },
+      {
+        "name": "maxDistance",
+        "type": {
+          "kind": "number"
+        },
+        "access": "public",
+        "default": 2000,
+        "hidden": false,
+        "attribute": {
+          "group": "Limits",
+          "min": 0,
+          "tooltip": "The farthest it goes from it, in metres."
+        }
+      },
+      {
+        "name": "smoothing",
+        "type": {
+          "kind": "number"
+        },
+        "access": "public",
+        "default": 0.12,
+        "hidden": false,
+        "attribute": {
+          "group": "Feel",
+          "min": 0,
+          "max": 1,
+          "step": 0.01,
+          "tooltip": "Seconds the view takes to settle after a move: a little glides on, 0 stops dead."
+        }
+      },
+      {
+        "name": "flightSeconds",
+        "type": {
+          "kind": "number"
+        },
+        "access": "public",
+        "default": 0.8,
+        "hidden": false,
+        "attribute": {
+          "group": "Feel",
+          "min": 0,
+          "max": 5,
+          "step": 0.05,
+          "tooltip": "Seconds a flight takes: home, a fit, a viewpoint."
+        }
+      },
+      {
+        "name": "fitPadding",
+        "type": {
+          "kind": "number"
+        },
+        "access": "public",
+        "default": 1.15,
+        "hidden": false,
+        "attribute": {
+          "group": "Feel",
+          "min": 1,
+          "max": 3,
+          "step": 0.05,
+          "tooltip": "Room a fit leaves round what it fits: 1 touches the edges of the view."
+        }
+      },
+      {
+        "name": "fasterMultiplier",
+        "type": {
+          "kind": "number"
+        },
+        "access": "public",
+        "default": 4,
+        "hidden": false,
+        "attribute": {
+          "group": "Feel",
+          "min": 1,
+          "max": 20,
+          "tooltip": "How many times faster it moves while View Faster (Shift) is held."
+        }
+      },
+      {
+        "name": "zoomToCursor",
+        "type": {
+          "kind": "boolean"
+        },
+        "access": "public",
+        "default": true,
+        "hidden": false,
+        "attribute": {
+          "group": "Feel",
+          "tooltip": "Zoom toward what is under the pointer, rather than toward the middle of the view."
+        }
+      },
+      {
+        "name": "fitAction",
+        "type": {
+          "kind": "name",
+          "name": "action"
+        },
+        "access": "public",
+        "default": "View Fit",
+        "hidden": false,
+        "attribute": {
+          "group": "Input",
+          "tooltip": "Fits everything drawn in the view."
+        }
+      },
+      {
+        "name": "homeAction",
+        "type": {
+          "kind": "name",
+          "name": "action"
+        },
+        "access": "public",
+        "default": "View Home",
+        "hidden": false,
+        "attribute": {
+          "group": "Input",
+          "tooltip": "Flies back to where it started."
+        }
+      },
+      {
+        "name": "focusAction",
+        "type": {
+          "kind": "name",
+          "name": "action"
+        },
+        "access": "public",
+        "default": "View Focus",
+        "hidden": false,
+        "attribute": {
+          "group": "Input",
+          "tooltip": "Turns to the point under the finger (a double tap; a double click does it with the mouse)."
+        }
+      },
+      {
+        "name": "fasterAction",
+        "type": {
+          "kind": "name",
+          "name": "action"
+        },
+        "access": "public",
+        "default": "View Faster",
+        "hidden": false,
+        "attribute": {
+          "group": "Input",
+          "tooltip": "Held: everything moves `fasterMultiplier` times faster."
+        }
+      },
+      {
+        "name": "viewerKind",
+        "type": {
+          "kind": "string"
+        },
+        "access": "public",
+        "default": "orbit",
+        "hidden": true
+      },
+      {
+        "name": "viewGoal",
+        "type": {
+          "kind": "node",
+          "className": "ViewPose",
+          "script": true
+        },
+        "access": "protected",
+        "default": null,
+        "hidden": true
+      },
+      {
+        "name": "viewHome",
+        "type": {
+          "kind": "node",
+          "className": "ViewPose",
+          "script": true
+        },
+        "access": "protected",
+        "default": null,
+        "hidden": true
+      },
+      {
+        "name": "viewPointer",
+        "type": {
+          "kind": "node",
+          "className": "PointerGesture",
+          "script": true
+        },
+        "access": "protected",
+        "default": null,
+        "hidden": true
+      },
+      {
+        "name": "viewIdle",
+        "type": {
+          "kind": "number"
+        },
+        "access": "protected",
+        "default": 0,
+        "hidden": true
+      },
+      {
+        "name": "_viewWasLive",
+        "type": {
+          "kind": "boolean"
+        },
+        "access": "private",
+        "default": false,
+        "hidden": true
+      },
+      {
+        "name": "_viewOrthographic",
+        "type": {
+          "kind": "boolean"
+        },
+        "access": "private",
+        "default": false,
+        "hidden": true
+      },
+      {
+        "name": "_viewWasFlying",
+        "type": {
+          "kind": "boolean"
+        },
+        "access": "private",
+        "default": false,
+        "hidden": true
+      },
+      {
+        "name": "turnSpeed",
+        "type": {
+          "kind": "number"
+        },
+        "access": "public",
+        "default": 0.3,
+        "hidden": false,
+        "attribute": {
+          "group": "Orbit",
+          "min": 0.01,
+          "max": 2,
+          "step": 0.01,
+          "tooltip": "Degrees it turns for each pixel dragged."
+        }
+      },
+      {
+        "name": "zoomSpeed",
+        "type": {
+          "kind": "number"
+        },
+        "access": "public",
+        "default": 1,
+        "hidden": false,
+        "attribute": {
+          "group": "Orbit",
+          "min": 0.1,
+          "max": 5,
+          "step": 0.1,
+          "tooltip": "How fast the wheel and a pinch zoom."
+        }
+      },
+      {
+        "name": "panSpeed",
+        "type": {
+          "kind": "number"
+        },
+        "access": "public",
+        "default": 1,
+        "hidden": false,
+        "attribute": {
+          "group": "Orbit",
+          "min": 0.1,
+          "max": 5,
+          "step": 0.1,
+          "tooltip": "How fast a drag slides it, 1 keeping what is dragged under the pointer."
+        }
+      },
+      {
+        "name": "canPan",
+        "type": {
+          "kind": "boolean"
+        },
+        "access": "public",
+        "default": true,
+        "hidden": false,
+        "attribute": {
+          "group": "Orbit",
+          "tooltip": "Whether it can slide at all: off keeps it turning about one point (a product on a turntable)."
+        }
+      },
+      {
+        "name": "stickTurnSpeed",
+        "type": {
+          "kind": "number"
+        },
+        "access": "public",
+        "default": 120,
+        "hidden": false,
+        "attribute": {
+          "group": "Orbit",
+          "min": 10,
+          "max": 360,
+          "tooltip": "Degrees a second a stick turns it."
+        }
+      },
+      {
+        "name": "keyPanSpeed",
+        "type": {
+          "kind": "number"
+        },
+        "access": "public",
+        "default": 6,
+        "hidden": false,
+        "attribute": {
+          "group": "Orbit",
+          "min": 0,
+          "max": 50,
+          "tooltip": "Metres a second the move keys (WASD) slide it along the ground, at a distance of 10 m (it scales with it)."
+        }
+      },
+      {
+        "name": "idleTurnSpeed",
+        "type": {
+          "kind": "number"
+        },
+        "access": "public",
+        "default": 0,
+        "hidden": false,
+        "attribute": {
+          "group": "Idle turn",
+          "min": -90,
+          "max": 90,
+          "tooltip": "Degrees a second it turns by itself once left alone. 0: never. Negative turns the other way."
+        }
+      },
+      {
+        "name": "idleTurnAfter",
+        "type": {
+          "kind": "number"
+        },
+        "access": "public",
+        "default": 4,
+        "hidden": false,
+        "attribute": {
+          "group": "Idle turn",
+          "min": 0,
+          "max": 60,
+          "tooltip": "Seconds without input before it starts turning by itself."
+        }
+      },
+      {
+        "name": "turnAction",
+        "type": {
+          "kind": "name",
+          "name": "action"
+        },
+        "access": "public",
+        "default": "View Drag",
+        "hidden": false,
+        "attribute": {
+          "group": "Input",
+          "tooltip": "Drag: turn. The left button, one finger."
+        }
+      },
+      {
+        "name": "panAction",
+        "type": {
+          "kind": "name",
+          "name": "action"
+        },
+        "access": "public",
+        "default": "View Drag Alt",
+        "hidden": false,
+        "attribute": {
+          "group": "Input",
+          "tooltip": "Drag: slide. The right or middle button, two fingers."
+        }
+      },
+      {
+        "name": "zoomAction",
+        "type": {
+          "kind": "name",
+          "name": "action"
+        },
+        "access": "public",
+        "default": "View Zoom",
+        "hidden": false,
+        "attribute": {
+          "group": "Input",
+          "tooltip": "Zoom: the wheel."
+        }
+      },
+      {
+        "name": "pinchAction",
+        "type": {
+          "kind": "name",
+          "name": "action"
+        },
+        "access": "public",
+        "default": "View Pinch",
+        "hidden": false,
+        "attribute": {
+          "group": "Input",
+          "tooltip": "Zoom: a pinch."
+        }
+      },
+      {
+        "name": "stickAction",
+        "type": {
+          "kind": "name",
+          "name": "action"
+        },
+        "access": "public",
+        "default": "View Look",
+        "hidden": false,
+        "attribute": {
+          "group": "Input",
+          "tooltip": "Turn with a stick."
+        }
+      },
+      {
+        "name": "moveAction",
+        "type": {
+          "kind": "name",
+          "name": "action"
+        },
+        "access": "public",
+        "default": "View Move",
+        "hidden": false,
+        "attribute": {
+          "group": "Input",
+          "tooltip": "Slide along the ground with keys or a stick."
+        }
+      }
+    ],
+    "reflect": 3
+  }
+}

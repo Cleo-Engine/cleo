@@ -1,0 +1,15 @@
+{
+  "cleoData": 1,
+  "repo": "arielriveros/cleo",
+  "buckets": 1,
+  "packs": [
+    ["map-camera.0.c463dbe4755b4a60.pack","prefab-data",null,null]
+  ],
+  "files": {
+    "Blobs/02/024f4b9c823b6e286b36fca9d74741dc0368bfb4c920cc4aa287c774895af139.bin": ["024f4b9c823b6e286b36fca9d74741dc0368bfb4c920cc4aa287c774895af139",13068,0],
+    "Blobs/32/32eb18c03e77305d86e895478d233a5eefbda5cadb78ef2e6c45bb49a9faf5de.bin": ["32eb18c03e77305d86e895478d233a5eefbda5cadb78ef2e6c45bb49a9faf5de",13068,0],
+    "Blobs/5e/5e2148ed05ced6c9570ce6b52056da65bee2b353e9c389d379454de1d083a318.bin": ["5e2148ed05ced6c9570ce6b52056da65bee2b353e9c389d379454de1d083a318",13068,0],
+    "Blobs/6e/6e3a827aa2de6dfe6ae53ab93a1ca8ac17040c862f68610e227c170b20b99a01.bin": ["6e3a827aa2de6dfe6ae53ab93a1ca8ac17040c862f68610e227c170b20b99a01",12288,0],
+    "Blobs/ec/ec2f1af7ecabfe8a87e78173b83537606ac9b4ed36ef4c2b95a0b34b9a452fee.bin": ["ec2f1af7ecabfe8a87e78173b83537606ac9b4ed36ef4c2b95a0b34b9a452fee",8712,0]
+  }
+}
