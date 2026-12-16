@@ -15,7 +15,7 @@
   "order": 5,
   "docsPage": "prefabs/third-person-fine-motion",
   "entries": [
-    { "template": "TPFM Player", "label": "Third Person Fine Motion Player", "summary": "Dropped as a Player Spawn: you start there.", "placement": "spawn", "primary": true }
+    { "template": "TPFM Player", "label": "Third Person Fine Motion Player", "summary": "Dropped as a Start Point: you start there.", "placement": "spawn", "primary": true }
   ],
   "controls": [
     { "action": "Move", "does": "Walk or strafe, relative to the camera" },
