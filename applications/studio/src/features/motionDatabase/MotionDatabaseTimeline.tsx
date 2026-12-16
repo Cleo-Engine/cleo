@@ -1,14 +1,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
-  CameraNode, entrySpans, humanoidSlotsOfSkeleton, mirrorClip, motionSettings,
+  CameraNode, InputSystem, entrySpans, humanoidSlotsOfSkeleton, mirrorClip, motionSettings,
   type AnimatedModel, type Animation, type MotionDatabaseEntry, type ModelNode, type Node,
 } from 'cleo'
 import { Button, cn, useContextMenu } from '@cleo/app-kit/ui'
+import { boostFactor, withMiddleDrag } from '@cleo/app-kit/engine/viewCamera'
+import { cancelCursorZoom } from '@cleo/app-kit/engine/cursorZoom'
 import {
   MarkerLane, RegionLane, TimeRuler, TransportBar, clampZoom, isAdditive, pressSelection, startPointerDrag, useTimelineNavigation,
   zoomStep, type LaneMarker, type LaneRegion,
 } from '@cleo/app-kit/timeline'
-import { useCleoEngine } from '../EngineContext'
+import { useCleoEngine, viewCameraPrefs } from '../EngineContext'
 import { firstSkinnedModelNode } from '../../utils/animationFields'
 import { useTransportKeys } from '../animation/transportKeys'
 import { FrameCharacterIcon } from '../animation/groupIcons'
@@ -20,14 +22,15 @@ import {
   type Lane, type Picked, type ValueLane,
 } from './spans'
 import { FitSpanIcon, MirrorIcon, ZoomIcon } from './motionDatabaseIcons'
+import { clampOrbit, orbitFromCamera, orbitLimits, orbitPose, stepFollowOrbit, type FollowOrbit, type Vec3 } from './followOrbit'
 
 // The motion database tab's Timeline, in the bottom strip where the Clip Player's is: the entry picked in the Clips
-// list plays in the viewport, the camera holding on its hips wherever the capture walks, and its stretches are drawn
-// on lanes under a ruler: Ranges (what is searched; none is the whole clip), Exclude (cut out of them), Bias (a cost),
-// No entry (never switched to), Play through (never left early) and one lane per attribute the database has, its
-// stretches carrying their values. A stretch is made by dragging across a lane, moved and resized by dragging, its
-// value edited with a double-click, and taken off with Delete or a right-click; Ctrl + click picks several, which
-// move and go together. The wheel zooms, a right-drag pans. The Searched strip shows what the search will actually
+// list plays in the viewport, the camera a turntable about its hips wherever the capture walks (followOrbit.ts), and
+// its stretches are drawn on lanes under a ruler: Ranges (what is searched; none is the whole clip), Exclude (cut out
+// of them), Bias (a cost), No entry (never switched to), Play through (never left early) and one lane per attribute
+// the database has, its stretches carrying their values. A stretch is made by dragging across a lane, moved and
+// resized by dragging, its value edited with a double-click, and taken off with Delete or a right-click; Ctrl + click
+// picks several, which move and go together. The wheel zooms, a right-drag pans. The Searched strip shows what the search will actually
 // use, the Marks lane where a vault's hands meet its obstacle and a jump leaves and lands (dragged to set them).
 // Documented in docs/studio/motion-matching.md (Timeline).
 
@@ -106,10 +109,10 @@ export default function MotionDatabaseTimeline() {
   const [renameReq, setRenameReq] = useState<{ lane: Lane; id: string } | null>(null)
 
   const rigRef = useRef<Rig | null>(null)
-  // The hips now, the character's size at rest, and the camera's offset from the hips when the last clip stopped.
+  // The hips now, the character's size at rest, and the turntable the camera stands on (kept from clip to clip).
   const hipsRef = useRef<[number, number, number] | null>(null)
   const homeRef = useRef<ReturnType<typeof previewBounds>>(null)
-  const camOffsetRef = useRef<[number, number, number] | null>(null)
+  const orbitRef = useRef<FollowOrbit | null>(null)
   const timeRef = useRef(0)
   const playingRef = useRef(playing)
   playingRef.current = playing
@@ -168,27 +171,54 @@ export default function MotionDatabaseTimeline() {
     if (!playingRef.current) animator.pause()
     timeRef.current = animator.currentTime
 
-    // The camera keeps its angle and distance and moves with the hips: across, and up and down smoothed, so a
-    // stride's bob does not shake the view but a climb is followed. It starts where it stood from the last clip's
-    // hips (the character's middle, the first time), so picking another entry keeps the view the user set.
+    // The camera is a turntable about the hips (followOrbit.ts): it turns around them, tilts, moves nearer or
+    // farther, and pans no farther from them than the character's own size. The point it turns about follows the
+    // hips across, and up and down smoothed, so a stride's bob does not shake the view but a climb is followed. Its
+    // angle, distance and pan carry over from the last clip (from where the preview framed the character, the first
+    // time), so picking another entry keeps the view the user set.
     let last = jointWorld(rig, rig.hips)
-    if (cam) {
-      const offset = camOffsetRef.current ?? (home ? [cam.position[0] - home.center[0], cam.position[1] - home.center[1], cam.position[2] - home.center[2]] : null)
-      if (offset) cam.setPosition([last[0] + offset[0], last[1] + offset[1], last[2] + offset[2]])
+    const focus: Vec3 = [last[0], last[1], last[2]]
+    const limits = orbitLimits(home?.radius ?? 1)
+    const orbit: FollowOrbit = orbitRef.current ?? orbitFromCamera(cam ? cam.position : [0, 1.5, -3], home?.center ?? last, limits)
+    clampOrbit(orbit, limits)
+    orbitRef.current = orbit
+    const place = () => {
+      if (!cam) return
+      const pose = orbitPose(orbit, focus)
+      cam.setPosition(pose.position)
+      cam.setRotation(pose.rotation)
     }
-    let lift = 0
+    // In place of the free view camera while the clip plays, put back when it stops. A view switch that installs the
+    // free one again (a dimension change) is undone on the next frame.
+    let freeUpdate = cam?.onUpdate
+    const turntable = (dt: number) => {
+      if (!cam) return
+      // Only the view being worked in takes the drags (a split viewport navigates its focused pane).
+      if (scene.activeCamera === cam) {
+        const input = InputSystem.instance
+        const prefs = viewCameraPrefs()
+        const { look, pan } = withMiddleDrag(input.vector('EditorCamera/Look'), input.vector('EditorCamera/Pan'), input.vector('EditorCamera/MiddleDrag'), prefs)
+        const r = instance?.renderer
+        stepFollowOrbit(orbit, { look, pan, wheel: input.value('EditorCamera/Zoom') }, {
+          dt, lookSensitivity: prefs.lookSensitivity, boost: boostFactor(prefs),
+          heightPx: r?.editingPaneRect?.h ?? r?.canvas.clientHeight ?? 600, fov: cam.camera.fov,
+        }, limits)
+      }
+      place()
+    }
+    if (cam) { cancelCursorZoom(cam); cam.onUpdate = turntable }
     const follow = (to: [number, number, number], dt: number) => {
-      const dx = to[0] - last[0], dz = to[2] - last[2]
+      if (!Number.isFinite(to[0] + to[1] + to[2])) return
       const k = dt > 0 ? 1 - Math.exp(-dt / 0.35) : 1
-      const dy = (to[1] - last[1]) + lift
-      const moveY = dy * k
-      lift = dy - moveY
-      if (cam && Number.isFinite(dx + dz + moveY)) cam.setPosition([cam.position[0] + dx, cam.position[1] + moveY, cam.position[2] + dz])
+      focus[0] = to[0]
+      focus[1] += (to[1] - focus[1]) * k
+      focus[2] = to[2]
       // The ground goes under the feet, so a long take never walks off it.
       if (ground) ground.setPosition([Math.round(to[0] * 2) / 2, groundHome[1], Math.round(to[2] * 2) / 2])
       last = to
     }
     if (ground) ground.setPosition([Math.round(last[0] * 2) / 2, groundHome[1], Math.round(last[2] * 2) / 2])
+    place()
     hipsRef.current = last
 
     let raf = 0, prev = performance.now()
@@ -204,6 +234,8 @@ export default function MotionDatabaseTimeline() {
       timeRef.current = animator.currentTime
       follow(jointWorld(rig, rig.hips), dt)
       hipsRef.current = last
+      if (cam && cam.onUpdate !== turntable) { freeUpdate = cam.onUpdate; cam.onUpdate = turntable }
+      place()
       raf = requestAnimationFrame(tick)
     }
     raf = requestAnimationFrame(tick)
@@ -216,11 +248,14 @@ export default function MotionDatabaseTimeline() {
       returnPreviewHome(rig.node)
       if (clip.added) rig.model.animations.splice(rig.model.animations.indexOf(clip.added), 1)
       if (ground) ground.setPosition(groundHome)
-      // Back over the character at rest, at the same angle and distance, remembered for the next clip.
+      // The free view camera back, over the character at rest, at the same angle, distance and pan.
       if (cam) {
-        const offset: [number, number, number] = [cam.position[0] - last[0], cam.position[1] - last[1], cam.position[2] - last[2]]
-        camOffsetRef.current = offset
-        if (home) cam.setPosition([home.center[0] + offset[0], home.center[1] + offset[1], home.center[2] + offset[2]])
+        if (cam.onUpdate === turntable && freeUpdate) cam.onUpdate = freeUpdate
+        if (home) {
+          const pose = orbitPose(orbit, home.center)
+          cam.setPosition(pose.position)
+          cam.setRotation(pose.rotation)
+        }
       }
     }
   }, [clipKey, scene])
@@ -245,11 +280,13 @@ export default function MotionDatabaseTimeline() {
     if (playing) a.pause(); else a.play()
     setPlaying(!playing)
   }
-  // Frame: the preview's own three-quarter view, on the hips wherever the capture has walked to.
+  // Frame: the preview's own three-quarter view, on the hips wherever the capture has walked to, the pan undone.
   const frame = () => {
     const cam = scene?.getNodesByName('__editor__Camera').find((n): n is CameraNode => n instanceof CameraNode)
     const h = hipsRef.current, home = homeRef.current
-    if (cam && h && home) framePreviewCamera(cam, h, home.radius)
+    if (!cam || !h || !home) return
+    framePreviewCamera(cam, h, home.radius)
+    if (orbitRef.current) Object.assign(orbitRef.current, orbitFromCamera(cam.position, h, orbitLimits(home.radius)))
   }
   useTransportKeys({ toggle, frame }, editorMode === 'motionDatabase' && !!entry && !driving)
 

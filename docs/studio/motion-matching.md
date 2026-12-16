@@ -78,11 +78,18 @@ The Timeline, in the bottom strip, plays the selected row's clip on the tab's ch
 
 - **Transport** — play and pause (**Space**), back to the start or to the end, a frame back or on, and the speed.
   The clip loops.
-- **Frame** — the preview's three-quarter view, on the character wherever the capture has walked to (**F**). The
-  camera follows the hips as the clip plays, at the angle and distance you leave it, and the ground moves under the
-  feet, so a long take never walks off the view.
-- **Ruler** — click or drag to put the clip at that time. **Ctrl** + wheel zooms about the pointer, the wheel
-  scrolls, and the zoom buttons and **Fit** (the arrows) set the zoom.
+- **The view** — while a clip plays, the viewport's camera is a turntable about the character's hips, and follows
+  them wherever the capture walks:
+  - a left-drag turns the view around the character and tilts it, never over the top;
+  - the wheel moves the camera nearer or farther;
+  - a right- or middle-drag pans, no farther from the hips than the character is tall from its middle, so it stays
+    in view.
+
+  The angle, distance and pan carry over to the next clip, and the ground moves under the feet, so a long take never
+  walks off the view.
+- **Frame** — the preview's three-quarter view, on the character wherever the capture has walked to, the pan undone
+  (**F**).
+- **Ruler** — click or drag to put the clip at that time. The zoom buttons and **Fit** (the arrows) set the zoom.
 - **Searched** — what the search uses of the clip: the ranges (or the whole clip) with the exclusions cut out, and
   no stretch shorter than two frames. The heading says how many seconds of the clip that is.
 - **Navigation** — the wheel zooms about the pointer, a right-drag pans (a right-click that does not move still
