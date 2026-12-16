@@ -85,6 +85,7 @@ After that the two halves are independent, and you can read either first:
 | [Math and utilities](scripting/math-and-utils.md) | Vectors, easing, raycasting, logging |
 | [Patterns](scripting/patterns.md) | Common recipes, and a consolidated list of gotchas |
 | [Multiplayer](scripting/multiplayer.md) | `this.net`, `@synced`, `@netcall`, `Net.emit`, `Game.random` |
+| [Embedding](scripting/embedding.md) | A web page that embeds the game and drives it: `cleo-embed.js`, the `page` event channel |
 
 ## Reference
 

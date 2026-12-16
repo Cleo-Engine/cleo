@@ -44,7 +44,11 @@ async function boot(): Promise<void> {
   if (header.manifest.shaders) installShaderLibrary(header.manifest.shaders);
   setBootProgress('download', 0.85, 'Loading the engine');
   const { bootPlayer } = await import('./boot');
-  await bootPlayer({
+  const config = header.manifest.config ?? {};
+  // A game published with Options ▸ Project ▸ Embedding on, inside a frame, answers the page around it
+  // (./embed/bridge.ts, a part of the player only such a game ships).
+  let embed: { sceneStarted(name: string): void } | null = null;
+  const handle = await bootPlayer({
     source,
     header,
     loadFeatures,
@@ -53,7 +57,12 @@ async function boot(): Promise<void> {
     physicsWorkerFactory: createPhysicsWorker,
     // Online when the address says which host to join (netsyncJoin.ts).
     netsync: netsyncFromUrl() ?? await netsyncFromAllocator(header.manifest.config) ?? undefined,
+    onSceneStarted: name => embed?.sceneStarted(name),
   });
+  if (config.embed?.enabled && window.parent !== window) {
+    const { startEmbedBridge } = await import('./embed/bridge');
+    embed = startEmbedBridge(handle, config.embed);
+  }
   hideLoadingWhenSmooth();
 }
 

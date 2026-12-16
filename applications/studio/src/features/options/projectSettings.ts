@@ -5,6 +5,7 @@
 // Pure data + tolerant parsing, so the player, the publish builders and the tests can share it.
 
 import type { UITheme, UIStringTables } from 'cleo';
+import { DEFAULT_EMBED_CONFIG, parseEmbedConfig, type EmbedConfig } from '../../player/embed/protocol';
 
 export interface EngineRuntimeSettings {
   /** World gravity, m/s². */
@@ -236,7 +237,16 @@ export interface ProjectSettings {
    * absent by the parse when the file does not say it: read it through {@link twoDOf}.
    */
   twoD?: ProjectTwoDSettings;
+  /**
+   * Whether a web page may embed the published game and drive it, which pages, and what they may do (Options ▸
+   * Project ▸ Embedding; the player's embed/ folder). Absent until it is turned on once, and kept absent by the parse
+   * when the file does not say it: read it through {@link embedOf}.
+   */
+  embed?: EmbedConfig;
 }
+
+/** The project's embedding settings (see ProjectSettings.embed): off, with no page allowed, until set. */
+export const embedOf = (s: { embed?: EmbedConfig }): EmbedConfig => s.embed ?? DEFAULT_EMBED_CONFIG;
 
 /** The project's 2D defaults (see ProjectSettings.twoD). */
 export interface ProjectTwoDSettings {
@@ -555,6 +565,8 @@ export function parseProjectSettings(raw: unknown): ProjectSettings {
     ...(o.uiTheme !== undefined ? { uiTheme: (o.uiTheme && typeof o.uiTheme === 'object' ? o.uiTheme : {}) as UITheme } : {}),
     // Likewise (setUIStrings).
     ...(o.strings !== undefined ? { strings: (o.strings && typeof o.strings === 'object' ? o.strings : {}) as UIStringTables } : {}),
+    // Only when the file has it (see ProjectSettings.embed).
+    ...(o.embed !== undefined ? { embed: parseEmbedConfig(o.embed) } : {}),
   };
 }
 
@@ -596,6 +608,10 @@ export function projectSettingsConfig(s: ProjectSettings): Record<string, any> {
     ...(s.uiTheme ? { uiTheme: s.uiTheme } : {}),
     // The string tables: the player picks the language closest to the player's own.
     ...(s.strings?.locales?.length ? { strings: s.strings } : {}),
+    // Embedding (the player's embed/bridge.ts): only in a game that allows it, so others ship none of the bridge.
+    ...(s.embed?.enabled ? { embed: {
+      enabled: true, allowedOrigins: [...s.embed.allowedOrigins], permissions: { ...s.embed.permissions },
+    } } : {}),
     ...(s.netsync.enabled ? { netsync: {
       tickRate: s.netsync.tickRate, maxPeers: s.netsync.maxPeers, spawn: [...s.netsync.spawn], trust: s.netsync.trust,
       ...(s.netsync.playerTemplate ? { playerTemplate: s.netsync.playerTemplate } : {}),

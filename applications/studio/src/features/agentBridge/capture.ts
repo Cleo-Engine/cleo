@@ -99,7 +99,3 @@ export function encode(canvas: HTMLCanvasElement, format: 'jpeg' | 'png'): Captu
 export async function captureViewport(renderer: Renderer, opts: { maxSize: number; format: 'jpeg' | 'png'; skipFrames?: number; crop?: CropRect | null }): Promise<Capture> {
   return encode(await grabFrame(renderer, opts), opts.format)
 }
-
-// Framing a node moved to features/viewport/frameNode.ts (View ▸ Frame Selected uses it too); kept
-// importable from here for the agent's commands.
-export { frameNode, frameOrtho, subtreeBounds, type SubtreeBounds } from '../viewport/frameNode'

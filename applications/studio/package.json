@@ -12,8 +12,8 @@
     "dev": "vite",
     "build": "vite build",
     "build:creator": "cd ../creator && npx vite build",
-    "build:player": "vite build --config vite.player.config.ts",
-    "build:player:only": "vite build --config vite.player.config.ts",
+    "build:player": "vite build --config vite.player.config.ts && vite build --config vite.embed.config.ts",
+    "build:player:only": "vite build --config vite.player.config.ts && vite build --config vite.embed.config.ts",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage"

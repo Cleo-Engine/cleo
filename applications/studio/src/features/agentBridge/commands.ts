@@ -12,7 +12,7 @@ import {
 } from './bridgeHost'
 import { NodeRefError, isHiddenNode, nodePath, userChildren, walkUserNodes } from './nodeRefs'
 import { elide, inspectorRows, outline, round, settableProps, simpleValue } from './inspect'
-import { subtreeBounds } from './capture'
+import { subtreeBounds } from '../viewport/frameNode'
 import { formatLogs, logCursor, readLogs } from './agentLogs'
 import { typecheckScript, warmTypecheck } from './scriptCheck'
 import { describeMaterial, formatMaterial, linkMaterialForAgent, materialKind, upsertInstance, upsertMaterial } from './materials'

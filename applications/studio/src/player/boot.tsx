@@ -274,8 +274,10 @@ export async function bootPlayer(options: PlayerBootOptions): Promise<PlayerHand
   engine.setViewport(viewport);
   engine.input.preventDefault = true;
   // As Studio's Play does: a click on the game captures the mouse (mouse-look is gated on the lock),
-  // and the UI/Cancel action lets it go again.
-  InputSystem.instance.pointerLockOnClick = takesInput;
+  // and the UI/Cancel action lets it go again. Not inside a page that embeds the game (Options ▸ Project ▸
+  // Embedding): there a click picks, and the page keeps its pointer.
+  const embedded = data?.config?.embed?.enabled === true && window.parent !== window;
+  InputSystem.instance.pointerLockOnClick = takesInput && !embedded;
   InputSystem.instance.onAction('UI/Cancel', state => {
     if (state.started) InputSystem.instance.releasePointerLock();
   });

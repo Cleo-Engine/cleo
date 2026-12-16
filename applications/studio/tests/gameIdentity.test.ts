@@ -104,9 +104,9 @@ describe('the game in game.bin', () => {
     // with occlusion, their own shadows and the GI Volumes; 84 a piece of music's tempo and meter changes, its event tracks and the sound nodes' own channels;
     // 85 a music section's loop bars; 86 Instanced Models and the Foliage & instancing feature chunk; 87 Joint nodes
     // (the Joints feature chunk) and physical vehicle wheels; 88 morphs; 89 faces and lip sync; 90 face poses, corrective
-    // shapes, in-between shapes and wrinkle maps; 91 motion matching, animator styles and a rig's postures. The game's
-    // identity itself bumped nothing.
-    expect(PLAYER_CONTRACT).toBe(91);
+    // shapes, in-between shapes and wrinkle maps; 91 motion matching, animator styles and a rig's postures; 92 a page that
+    // embeds the game (config.embed and the embed part). The game's identity itself bumped nothing.
+    expect(PLAYER_CONTRACT).toBe(92);
   });
 
   it('is absent from a pack built without it (Play in window), and changes the content hash', () => {

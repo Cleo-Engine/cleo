@@ -215,7 +215,7 @@ export class CleoEngine {
         report?.('device', 1, 1);
 
         InputSystem.initialize(renderer.canvas);
-        window.addEventListener('resize', this.onResize.bind(this));
+        window.addEventListener('resize', this._onWindowResize);
 
         // With someone watching, compile in slices so the page can repaint between them; without, the
         // plain synchronous path every embedder has always taken.
@@ -319,6 +319,8 @@ export class CleoEngine {
     Logger.info('Shutting down');
     this._ready = false;
 
+    // Headless engines (a test, the dedicated host) never added it, and may have no window at all.
+    if (typeof window !== 'undefined') window.removeEventListener('resize', this._onWindowResize);
     InputSystem.instance.dispose();
     this._physicsSystem.clear();
     this._aiSystem.clear();
@@ -486,6 +488,9 @@ export class CleoEngine {
   public onResize(): void {
     this._renderer?.resize();
   }
+
+  /** The window's resize listener, one function so shutdown can take it off again. */
+  private readonly _onWindowResize = () => this.onResize();
 
   public get scene(): Scene { return this._scene; }
   public get viewport(): HTMLElement { return this._viewport; }

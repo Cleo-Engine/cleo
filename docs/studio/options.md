@@ -188,7 +188,7 @@ What Studio keeps of edits you have not saved yet, should it close without askin
 ## Project
 
 What belongs to this game and travels with it in a project bundle: its name, its saves, its published game,
-online play, the input map and the names of its collision layers.
+online play, embedding in a web page, the input map and the names of its collision layers.
 
 ### General
 
@@ -356,6 +356,26 @@ The host reads these from the published game; its own flags and environment vari
 - **Allocator** — the address of the game's allocator (`cleo-allocator`): the published page asks it for a host
   to join. Empty: the page joins only a host named in its address (`?join=…`).
 - **Game mode** — the mode the page asks the allocator for, when its address names none (`?mode=`).
+
+### Embedding
+
+Whether a web page may put the published web game in a frame and drive it: a dashboard that shows a building, moves
+its camera, colours a room when a reading comes in and hears which part the user clicked. The page loads
+`cleo-embed.js`, which Publish writes beside the game; [Embedding](../scripting/embedding.md) shows the page's side
+and how a game's scripts talk to it.
+
+- **Embedding** — answer the page around the game. Off, the game ignores every page, as always, and ships none of the
+  code that answers one.
+- **Allowed pages** — the web addresses (origins: scheme, host and port, as `https://dashboard.example.com`) whose
+  pages may drive the game. A page from anywhere else gets no answer, only a note saying why. `*` lets any page in:
+  for testing, never for a game you share.
+- **Switch scenes** — the page may load and preload the game's scenes.
+- **Change the scene** — the page may set nodes' properties, show and hide nodes, pause the game and scale its clock.
+  Reading the scene, finding nodes and picking are always allowed.
+- **Move the camera** — the page may place the active camera, glide it, and look through another camera.
+- **Send events** — the page may send events the game's scripts hear on the `page` channel.
+- **Send data** — the page may hand records to the game's live data sources and sign them in.
+- **Capture the view** — the page may take an image of what the player sees.
 
 ### Input
 

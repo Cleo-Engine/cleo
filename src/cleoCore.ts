@@ -655,7 +655,7 @@ export {
     registerAssetTable, clearAssetTable, registerAssetParser, holdsFieldRef, storedValueFits,
 } from "./core/properties/fieldRefs";
 export type { AssetFieldRef, NodePathRef, AssetTable, AssetResolver } from "./core/properties/fieldRefs";
-export { relativeNodePath, nodeAtRelativePath } from "./core/save/nodePaths";
+export { relativeNodePath, nodeAtRelativePath, livePathOf, liveNodeAtPath } from "./core/save/nodePaths";
 export {
     compilePropertyPath, isTransformPath, captureVisibility, snapshotValue, type PropertyAccessor,
 } from "./core/properties/propertyPath";

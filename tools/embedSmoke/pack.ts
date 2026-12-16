@@ -1,0 +1,133 @@
+// Writes the game and the page tools/embedSmoke.mjs serves: a tiny web game published with embedding on (the way
+// Publish writes one: the prebuilt player's files for its parts, cleo-embed.js beside them, index.html with its
+// preload links, game.bin from packGameBin), and a page that embeds it from another origin, drives it through
+// cleo-embed.js and writes what happened to window.EMBED_RESULT.
+//
+// Run through vite-node with Studio's vitest config (its aliases): see embedSmoke.mjs.
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { packGameBin } from '../../applications/studio/src/features/publish/pack';
+import { playerFeaturesFor, playerFilesFor, withModulePreloads, type PlayerBuild } from '../../applications/studio/src/features/publish/playerManifest';
+import { selectShaders } from '../../applications/studio/src/features/publish/shaderSelection';
+import { programModules } from '../../src/graphics/render/programs';
+import { enabledFeatures } from '../../src/modules/catalog';
+import { Geometry } from '../../src/core/geometry';
+import { Material } from '../../src/graphics/material';
+import { serializeGeometry } from '../../src/graphics/model';
+import { CLEO_BRAND_FONT, CLEO_LOGO_FILES, fillGamePage } from '../../src/core/screens/cleoPage';
+
+const ROOT = path.resolve(__dirname, '../..');
+const PLAYER = path.join(ROOT, 'applications/studio/public/player');
+const BRAND = path.join(ROOT, 'applications/studio/public/brand');
+
+const node = (extra: any) => ({ position: [0, 0, 0], rotation: [0, 0, 0], scale: [1, 1, 1], children: [], ...extra });
+
+/** The game's one script: it answers the page's Ping with a Pong, on the page channel. */
+const RELAY = `function(__cleoImport, __cleoExports) {
+  const cleo = __cleoImport('cleo');
+  this.onStart = function () {
+    cleo.Events.on('page:Ping', function (payload) { cleo.Events.emit('page:Pong', { got: payload, from: 'relay' }); });
+  };
+}`;
+
+/** The page: embeds the game from another origin, drives it, and reports each step. */
+function hostPage(gameUrl: string): string {
+  return `<!doctype html>
+<html><head><meta charset="utf-8"><title>Embed smoke</title>
+<style>html,body{margin:0;background:#222}#game{width:640px;height:360px}</style></head>
+<body><div id="game"></div>
+<script type="module">
+  const result = { steps: {} };
+  const step = (name, value) => { result.steps[name] = value; };
+  try {
+    const { CleoPlayer } = await import('${gameUrl}cleo-embed.js');
+    const player = await CleoPlayer.mount(document.getElementById('game'), { src: '${gameUrl}index.html', timeoutMs: 150000 });
+    step('ready', { scenes: player.info.scenes, scene: player.info.scene, contract: player.info.contract });
+    step('find', await player.find({ group: 'boxes' }));
+    await player.set('Box', 'position', [0, 0.5, 0]);
+    step('get', await player.get('Box', 'position', 'name'));
+    step('camera', await player.camera.set({ position: [0, 1.5, 5], target: [0, 0.5, 0] }));
+    await new Promise(r => setTimeout(r, 300));
+    // The middle of the frame, where the box now is.
+    step('pick', await player.pick(320, 180));
+    step('pickMiss', await player.pick(5, 5));
+    const pong = new Promise(resolve => player.on('Pong', resolve));
+    await player.emit('Ping', { n: 7 });
+    step('pong', await Promise.race([pong, new Promise(r => setTimeout(() => r('no answer'), 5000))]));
+    const shot = await player.capture({ maxSize: 256, format: 'png' });
+    step('capture', { width: shot.width, height: shot.height, bytes: shot.data.length });
+    try { await player.get('Nowhere', 'name'); step('refusal', 'none'); } catch (e) { step('refusal', String(e.message)); }
+    await player.setVisible('Box', false);
+    step('hidden', await player.pick(320, 180));
+    result.ok = true;
+  } catch (e) {
+    result.error = String(e && e.message || e);
+  }
+  window.EMBED_RESULT = result;
+</script></body></html>`;
+}
+
+/** Write the game into `out/game` and the page into `out/page`; `gameUrl` is where the page will find the game. */
+export function writeEmbedSmoke(out: string, gameUrl: string, pageOrigin: string) {
+  const build: PlayerBuild = JSON.parse(readFileSync(path.join(PLAYER, 'build.json'), 'utf8'));
+  const indexHtml = readFileSync(path.join(PLAYER, 'index.html'), 'utf8');
+  const library = JSON.parse(readFileSync(path.join(PLAYER, build.shaders!.file), 'utf8')).modules;
+  rmSync(out, { recursive: true, force: true });
+  const dir = path.join(out, 'game');
+  mkdirSync(dir, { recursive: true });
+
+  const box = {
+    geometry: serializeGeometry(Geometry.Cube(1, 1, 1)),
+    material: Material.PBR({ baseColor: [0.8, 0.3, 0.2] }).serialize(),
+  };
+  const enabled = enabledFeatures([]);
+  const data: any = {
+    version: 2,
+    entry: 'main',
+    scenes: {
+      main: {
+        name: 'Main',
+        scene: node({
+          name: 'root', type: 'node', id: 'root',
+          children: [
+            node({ type: 'model', name: 'Box', id: 'box', position: [3, 0.5, 0], groups: ['boxes'], model: box }),
+            node({ type: 'camera', name: 'Camera', id: 'camera', position: [0, 1, 6], rotation: [0, 180, 0],
+              camera: { type: 'perspective', fov: 60, near: 0.1, far: 100 }, active: true }),
+            node({ type: 'node', name: 'Relay', id: 'relay' }),
+          ],
+        }),
+      },
+      site: { name: 'Site', scene: node({ name: 'root', type: 'node', id: 'root-site', children: [] }) },
+    },
+    config: {
+      graphics: { clearColor: [0.1, 0.1, 0.12, 1] },
+      render: { exposure: 1 },
+      physics: { gravity: [0, -9.81, 0], backend: 'cannon', worker: 'off' },
+      features: [...enabled].sort(),
+      embed: { enabled: true, allowedOrigins: [pageOrigin], permissions: { scenes: true, write: true, camera: true, events: true, data: true, capture: true } },
+    },
+  };
+  data.shaderLibrary = selectShaders(library, { programs: undefined, programModules: programModules(), webgl2: true, leaveOut: new Set() });
+  const parts = playerFeaturesFor(data.config, build);
+  if (!parts.includes('embed')) throw new Error('The player build has no embed part: run "npm run build:player".');
+  const files = [...playerFilesFor(build, parts), 'cleo-embed.js'];
+  for (const f of files) {
+    mkdirSync(path.dirname(path.join(dir, f)), { recursive: true });
+    writeFileSync(path.join(dir, f), readFileSync(path.join(PLAYER, f)));
+  }
+  writeFileSync(path.join(dir, 'index.html'), fillGamePage(withModulePreloads(indexHtml, build, files.filter(f => f !== 'cleo-embed.js')), { name: 'Embed Smoke', version: '1.0.0' }));
+  mkdirSync(path.join(dir, 'cleo'), { recursive: true });
+  writeFileSync(path.join(dir, CLEO_LOGO_FILES.logo), readFileSync(path.join(BRAND, 'logo.png')));
+  writeFileSync(path.join(dir, CLEO_LOGO_FILES.logoPixels), readFileSync(path.join(BRAND, 'logo-pixel.png')));
+  writeFileSync(path.join(dir, CLEO_BRAND_FONT.font), readFileSync(path.join(BRAND, 'outfit.ttf')));
+  writeFileSync(path.join(dir, 'game.bin'), Buffer.from(packGameBin(data).buffer));
+  writeFileSync(path.join(dir, 'game.scripts.js'), `window.CLEO_GAME_SCRIPTS = { relay: ${RELAY} };\nwindow.CLEO_GAME_MODULES = {};\n`);
+
+  mkdirSync(path.join(out, 'page'), { recursive: true });
+  writeFileSync(path.join(out, 'page', 'index.html'), hostPage(gameUrl));
+  return { parts, files: files.length };
+}
+
+// vite-node runs this file as the script: <out> <gameUrl> <pageOrigin>
+const [out, gameUrl, pageOrigin] = process.argv.slice(2);
+if (out && gameUrl && pageOrigin) console.log(JSON.stringify(writeEmbedSmoke(out, gameUrl, pageOrigin)));

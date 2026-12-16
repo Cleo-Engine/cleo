@@ -68,6 +68,9 @@ export function isDesktop(): boolean {
   return !!getDesktopBridge();
 }
 
+/** The embedding page's script, beside a game published with embedding on (docs/scripting/embedding.md). */
+export const EMBED_SDK_FILE = 'cleo-embed.js';
+
 const STALE_PLAYER_HINT =
   'Run "npm run build:player" (repo root), then reload Studio.';
 
@@ -103,7 +106,10 @@ async function loadPlayerTemplates(config: any): Promise<PlayerTemplates & { bui
   const wanted = playerFilesFor(build, playerFeaturesFor(config, build));
   const unsafe = wanted.find(f => !isSafePlayerPath(f));
   if (unsafe) throw new Error(`The player's build.json names an unexpected file "${unsafe}". ${STALE_PLAYER_HINT}`);
-  const texts = await Promise.all(wanted.map(async file => {
+  // A game published with Options ▸ Project ▸ Embedding on also ships the script its embedding page loads
+  // (src/player/embed/sdk.ts, built beside the player by vite.embed.config.ts).
+  const shipped = config?.embed?.enabled === true ? [...wanted, EMBED_SDK_FILE] : wanted;
+  const texts = await Promise.all(shipped.map(async file => {
     const res = await fetch(`player/${file}`).catch(() => null);
     if (!res?.ok) throw new Error(`Player bundle is incomplete: player/${file} is missing. ${STALE_PLAYER_HINT}`);
     return [file, await res.text()] as const;
