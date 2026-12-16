@@ -7,7 +7,8 @@
 //   player.emit('Highlight', { id: 'P-3' })
 //
 // No dependencies, no engine: it only creates the frame and speaks the protocol. Built by vite.embed.config.ts into
-// public/player/cleo-embed.js, which Publish copies beside a game published with Options ▸ Project ▸ Embedding on.
+// public/player/cleo-embed.js, which Publish copies beside an application published with Options ▸ Project ▸ Embedding
+// on.
 
 import {
   EMBED_PROTOCOL, isGameMessage,
@@ -18,9 +19,9 @@ import {
 export type { CameraState, CaptureResult, ElementInfo, ElementSelector, EmbedPermission, NodeInfo, NodeSelector, PickHit, ReadyInfo, Vec3 };
 
 export interface MountOptions {
-  /** The game's page: the index.html Publish wrote, by URL. */
+  /** The application's page: the index.html Publish wrote, by URL. */
   src: string;
-  /** How long to wait for the game to load and answer, in milliseconds. Default 120000. */
+  /** How long to wait for the application to load and answer, in milliseconds. Default 120000. */
   timeoutMs?: number;
   /** The frame's title, for screen readers. Default "Cleo game". */
   title?: string;
@@ -29,9 +30,9 @@ export interface MountOptions {
 }
 
 export interface ConnectOptions {
-  /** How long to wait for the game to answer, in milliseconds. Default 120000. */
+  /** How long to wait for the application to answer, in milliseconds. Default 120000. */
   timeoutMs?: number;
-  /** The game's origin, when it cannot be read off the frame's `src`. */
+  /** The application's origin, when it cannot be read off the frame's `src`. */
   origin?: string;
 }
 
@@ -40,9 +41,9 @@ type Listener<T> = (value: T) => void;
 const DEFAULT_TIMEOUT = 120_000;
 const HELLO_EVERY_MS = 400;
 
-/** A game in a frame of this page, and everything the page may ask of it. */
+/** An application in a frame of this page, and everything the page may ask of it. */
 export class CleoPlayer {
-  /** What the game said when it answered: its scenes, the running one, the protocol, what the page may do. */
+  /** What the application said when it answered: its scenes, the running one, the protocol, what the page may do. */
   readonly info: ReadyInfo;
 
   private _nextId = 1;
@@ -55,7 +56,7 @@ export class CleoPlayer {
   private _destroyed = false;
 
   private constructor(
-    /** The frame the game runs in. */
+    /** The frame the application runs in. */
     readonly frame: HTMLIFrameElement,
     private readonly _origin: string,
     info: ReadyInfo,
@@ -65,7 +66,7 @@ export class CleoPlayer {
     window.addEventListener('message', this._onMessage);
   }
 
-  /** Create a frame for the game inside `container`, load it, and resolve once the game answers. */
+  /** Create a frame for the application inside `container`, load it, and resolve once the application answers. */
   static async mount(container: HTMLElement, options: MountOptions): Promise<CleoPlayer> {
     const frame = document.createElement('iframe');
     frame.src = options.src;
@@ -81,7 +82,7 @@ export class CleoPlayer {
     }
   }
 
-  /** Drive a game already in `frame` (a frame the page made itself). */
+  /** Drive an application already in `frame` (a frame the page made itself). */
   static connect(frame: HTMLIFrameElement, options: ConnectOptions = {}): Promise<CleoPlayer> {
     return CleoPlayer._handshake(frame, options.origin ?? originOf(frame.src), options.timeoutMs ?? DEFAULT_TIMEOUT, false);
   }
@@ -105,11 +106,11 @@ export class CleoPlayer {
         }
       };
       window.addEventListener('message', onMessage);
-      // The game answers only once it has booted; until then hello goes unheard, so it is said again.
+      // The application answers only once it has booted; until then hello goes unheard, so it is said again.
       const ticker = window.setInterval(hello, HELLO_EVERY_MS);
       const timer = window.setTimeout(() => {
         finish();
-        reject(new Error(`The game did not answer within ${Math.round(timeoutMs / 1000)} s. Was it published with Options ▸ Project ▸ Embedding on?`));
+        reject(new Error(`The application did not answer within ${Math.round(timeoutMs / 1000)} s. Was it published with Options ▸ Project ▸ Embedding on?`));
       }, timeoutMs);
       hello();
     });
@@ -117,7 +118,7 @@ export class CleoPlayer {
 
   // ---- Scenes ----------------------------------------------------------------------------------------
 
-  /** Every scene the game ships. */
+  /** Every scene the application ships. */
   scenes(): Promise<string[]> { return this._ask({ type: 'scene.list' }) as Promise<string[]>; }
   /** The running scene's name. */
   scene(): Promise<string> { return this._ask({ type: 'scene.current' }) as Promise<string>; }
@@ -166,7 +167,7 @@ export class CleoPlayer {
   /** What is under (`x`, `y`), in CSS pixels from the frame's top left. */
   pick(x: number, y: number): Promise<PickHit | null> { return this._ask({ type: 'pick', x, y }) as Promise<PickHit | null>; }
 
-  /** Called with what a click on the game hit (null for nothing). Returns the function that stops it. */
+  /** Called with what a click on the application hit (null for nothing). Returns the function that stops it. */
   onPick(fn: Listener<PickHit | null>): () => void { return this._watch(this._picks, fn); }
 
   /** Called whenever what is under the pointer changes (null when nothing is). Returns the function that stops it. */
@@ -174,7 +175,7 @@ export class CleoPlayer {
 
   // ---- Events ----------------------------------------------------------------------------------------
 
-  /** Send `name` to the game's scripts: they hear it as `page:<name>` (`@onEvent('page:Highlight')`). */
+  /** Send `name` to the application's scripts: they hear it as `page:<name>` (`@onEvent('page:Highlight')`). */
   emit(name: string, payload?: unknown): Promise<true> {
     return this._ask({ type: 'events.emit', name, payload: payload ?? null }) as Promise<true>;
   }
@@ -193,11 +194,11 @@ export class CleoPlayer {
     return () => { this._scenes.delete(fn); };
   }
 
-  // ---- The game clock, the view, data ----------------------------------------------------------------
+  // ---- The application clock, the view, data ----------------------------------------------------------------
 
   pause(): Promise<true> { return this._ask({ type: 'game.pause' }) as Promise<true>; }
   resume(): Promise<true> { return this._ask({ type: 'game.resume' }) as Promise<true>; }
-  /** Scale the game's clock: 0.5 is half speed, 0 stops it. */
+  /** Scale the application's clock: 0.5 is half speed, 0 stops it. */
   setTimeScale(value: number): Promise<number> { return this._ask({ type: 'game.timeScale', value }) as Promise<number>; }
 
   /** An image of the view, base64 `data` of `mimeType`. */
@@ -228,13 +229,13 @@ export class CleoPlayer {
   };
 
   readonly data = {
-    /** Hand records to one of the game's data sources whose transport is "Page" (the Live data feature). */
+    /** Hand records to one of the application's data sources whose transport is "Page" (the Live data feature). */
     push: (source: string, records: unknown): Promise<true> => this._ask({ type: 'data.push', source, records }) as Promise<true>,
-    /** The token a source signs in with: never published with the game, only handed over by the page. */
+    /** The token a source signs in with: never published with the application, only handed over by the page. */
     auth: (source: string, token: string): Promise<true> => this._ask({ type: 'data.auth', source, token }) as Promise<true>,
   };
 
-  /** Stop talking to the game; a frame {@link mount} made is removed. */
+  /** Stop talking to the application; a frame {@link mount} made is removed. */
   destroy(): void {
     if (this._destroyed) return;
     this._destroyed = true;
@@ -261,7 +262,7 @@ export class CleoPlayer {
     return () => { set.delete(fn); this._syncWatch(); };
   }
 
-  /** Ask the game for pick and hover notices only while someone listens. */
+  /** Ask the application for pick and hover notices only while someone listens. */
   private _syncWatch(): void {
     const click = this._picks.size > 0, hover = this._hovers.size > 0;
     if (click === this._watching.click && hover === this._watching.hover) return;

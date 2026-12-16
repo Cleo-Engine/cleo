@@ -4,9 +4,9 @@ import { startEmbedBridge, type EmbedBridge } from '../src/player/embed/bridge'
 import { CleoPlayer } from '../src/player/embed/sdk'
 import type { PlayerHandle } from '../src/player/boot'
 
-// A page and an embedded game, end to end: cleo-embed.js (src/player/embed/sdk.ts) on one side, the game's bridge
-// (src/player/embed/bridge.ts) on the other, joined by two fake windows that deliver postMessage the way a browser
-// does (later, with the sender's origin and window).
+// A page and an embedded application, end to end: cleo-embed.js (src/player/embed/sdk.ts) on one side, the
+// application's bridge (src/player/embed/bridge.ts) on the other, joined by two fake windows that deliver postMessage
+// the way a browser does (later, with the sender's origin and window).
 
 const PAGE = 'https://dash.example'
 const GAME = 'https://game.example'
@@ -43,7 +43,7 @@ beforeEach(() => {
     setInterval, clearInterval, setTimeout, clearTimeout,
   }
   ;(globalThis as any).location = { href: `${PAGE}/`, origin: PAGE }
-  // What the game calls its parent: posting to it reaches the page, from the frame.
+  // What the application calls its parent: posting to it reaches the page, from the frame.
   parentSeenByGame = {
     postMessage(data, target) {
       posted.push({ to: target, data })
@@ -51,7 +51,7 @@ beforeEach(() => {
     },
   }
   gameWindow = Object.assign(fakeWindow(), { parent: parentSeenByGame as unknown })
-  // What the page holds: posting into the frame reaches the game, from the page.
+  // What the page holds: posting into the frame reaches the application, from the page.
   frame = {
     contentWindow: { postMessage(data, target) { if (target === GAME || target === '*') gameWindow.deliver(parentSeenByGame, PAGE, data) } },
     src: `${GAME}/index.html`,

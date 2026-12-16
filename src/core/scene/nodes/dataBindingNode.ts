@@ -49,7 +49,7 @@ const MATCH_REFRESH = 1;
  * thresholds, looked up by name, or as text with its unit. `smoothing` eases toward each new value; a reading older
  * than the source's Stale after writes `staleValue` instead (or nothing new).
  *
- * It runs in Play and in a published game, not while the scene is being edited (unless {@link previewInStudio}).
+ * It runs in Play and in a published application, not while the scene is being edited (unless {@link previewInStudio}).
  */
 export class DataBindingNode extends Node {
     /** The data source, by id (or name). */

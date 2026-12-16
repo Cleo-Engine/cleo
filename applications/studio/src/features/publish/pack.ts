@@ -196,7 +196,7 @@ export interface PackedScan {
   parts: ChunkRef[];
 }
 
-/** A scan as the game data hands it to the packer: the stored payload, still a Blob (utils/scanStore.ts). */
+/** A scan as the application data hands it to the packer: the stored payload, still a Blob (utils/scanStore.ts). */
 export interface ScanPayloadSource {
   kind: 'pointCloud' | 'splats';
   id: string;

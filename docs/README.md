@@ -90,7 +90,7 @@ After that the two halves are independent, and you can read either first:
 | [Patterns](scripting/patterns.md) | Common recipes, and a consolidated list of gotchas |
 | [Multiplayer](scripting/multiplayer.md) | `this.net`, `@synced`, `@netcall`, `Net.emit`, `App.random` |
 | [Live data](scripting/data.md) | `Data`: data sources, latest readings, new ones as they arrive |
-| [Embedding](scripting/embedding.md) | A web page that embeds the game and drives it: `cleo-embed.js`, the `page` event channel |
+| [Embedding](scripting/embedding.md) | A web page that embeds the application and drives it: `cleo-embed.js`, the `page` event channel |
 
 ## Reference
 

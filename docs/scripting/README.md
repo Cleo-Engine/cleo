@@ -28,7 +28,7 @@ Read [Getting started](getting-started.md) first — it is short and everything 
 | [Saving and loading](save-game.md) | Save slots, checkpoints, Continue, and scenes that remember the player |
 | [Multiplayer](multiplayer.md) | `this.net`, `@synced` fields, `@netcall` methods, `Net.emit`, `App.random`: scripts in a multiplayer application |
 | [Live data](data.md) | `Data`: the application's data sources, their latest readings, each new one as it arrives |
-| [Embedding](embedding.md) | A web page that embeds the game and drives it: `cleo-embed.js`, the `page` event channel |
+| [Embedding](embedding.md) | A web page that embeds the application and drives it: `cleo-embed.js`, the `page` event channel |
 | [Audio](audio.md) | Playing sound |
 | [Rendering](rendering.md) | Materials, lights, cameras, post-processing |
 | [Terrain and tilemaps](terrain-tilemap.md) | Querying and editing at runtime |

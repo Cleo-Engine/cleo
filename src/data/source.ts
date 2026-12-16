@@ -54,7 +54,7 @@ export interface DataSourceDef {
     staleAfter: number;
     /**
      * Messages captured from the source, each `{ t: seconds from the first, payload, topic? }`, which the source plays
-     * back on game time when {@link useRecording} is on (or its transport is `recording`).
+     * back on application time when {@link useRecording} is on (or its transport is `recording`).
      */
     recording?: { t: number; payload: unknown; topic?: string }[];
     /** Play the recording instead of connecting. */

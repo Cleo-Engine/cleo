@@ -3,7 +3,7 @@ import { Camera, CameraNode, App, Node, Scene, setGameHost, type CleoEngine } fr
 import { EmbedError, createEmbedCommands, selectNodes, type EmbedHost } from '../src/player/embed/commands'
 import { DEFAULT_EMBED_CONFIG, type EmbedPermission, type EmbedRequest } from '../src/player/embed/protocol'
 
-// What a page that embeds a game may ask of it (src/player/embed/commands.ts), answered from a live scene.
+// What a page that embeds an application may ask of it (src/player/embed/commands.ts), answered from a live scene.
 
 function world() {
   const scene = new Scene()

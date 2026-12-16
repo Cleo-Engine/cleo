@@ -1,5 +1,6 @@
 // What the Live data feature adds to the engine API (scripts' `import { ... } from 'cleo'`, and the full barrel
-// src/cleo.ts). The runtime barrel src/cleoCore.ts leaves these out: a published game loads the feature as a chunk.
+// src/cleo.ts). The runtime barrel src/cleoCore.ts leaves these out: a published application loads the feature as a
+// chunk.
 import { dataHub } from "../../data/hub";
 import type { DataRecord } from "../../data/source";
 import type { DataSourceStatus } from "../../data/transports";
@@ -20,8 +21,8 @@ export type { DataSourceStatus, DataTransport, TransportEnv, TransportSink } fro
 export { MqttReader, encodeConnect, encodeSubscribe, topicMatches } from "../../data/mqtt";
 
 /**
- * Live data from scripts: the game's data sources (Studio's Data Source assets), their latest readings, and each new
- * one as it arrives. A source is named as in Studio.
+ * Live data from scripts: the application's data sources (Studio's Data Source assets), their latest readings, and each
+ * new one as it arrives. A source is named as in Studio.
  *
  *   const temp = Data.get('Plant sensors', 'pump-3', 'temp')
  *   this.listen('data:Plant sensors', (record: DataRecord) => { ... })
@@ -62,7 +63,7 @@ export const Data = {
     push(source: string, records: unknown): void {
         dataHub().push(source, records);
     },
-    /** The token the source signs in with (its Auth is Token). Never written into the game: hand it over at run time. */
+    /** The token the source signs in with (its Auth is Token). Never written into the application: hand it over at run time. */
     auth(source: string, token: string): void {
         dataHub().auth(source, token);
     },

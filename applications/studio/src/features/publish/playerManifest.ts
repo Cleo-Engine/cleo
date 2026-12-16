@@ -48,7 +48,7 @@ export function playerFeaturesFor(config: any, build?: Pick<PlayerBuild, 'featur
     // The UI layer (React) draws the UI feature's nodes: a part of the player's own (src/player/uiHost.tsx).
     if (config.features.includes('gameUi') && build.features['ui-host']) out.push('ui-host');
   }
-  // The page bridge (src/player/embed/bridge.ts), for a game published with Options ▸ Project ▸ Embedding on.
+  // The page bridge (src/player/embed/bridge.ts), for an application published with Options ▸ Project ▸ Embedding on.
   if (build && config?.embed?.enabled === true && build.features['embed']) out.push('embed');
   return out;
 }

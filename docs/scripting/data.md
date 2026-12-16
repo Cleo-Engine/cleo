@@ -1,6 +1,6 @@
 # Live data from scripts
 
-The game's data sources (Studio's Data Source assets, see [Live data](../studio/data.md)) are open to scripts
+The application's data sources (Studio's Data Source assets, see [Live data](../studio/data.md)) are open to scripts
 through `Data`: the latest reading of every thing a source reports, each new reading as it arrives, and a way to
 feed a source yourself. Most twins need no script at all — a Data Binding writes readings into the scene — but a
 script decides what bindings cannot: raise an alarm, open a valve's panel, log a trend.
@@ -44,5 +44,5 @@ Each record is also an event on the `data` channel, named after its source: `thi
 or `@onEvent('data:Plant sensors')`. It arrives at the frame's event flush, after every node has updated.
 
 A source opens when something reads it and closes a few seconds after nothing does. A token is never written into
-the game: the page that embeds it hands it over (`player.data.auth(source, token)`), or a script does with
+the application: the page that embeds it hands it over (`player.data.auth(source, token)`), or a script does with
 `Data.auth`.

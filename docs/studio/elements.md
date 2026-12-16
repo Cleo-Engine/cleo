@@ -38,7 +38,7 @@ A script reaches an element by its GlobalId or name: `findElement('2O2Fr$t4X7Zf8
 `elementProperty(i, 'Pset_WallCommon.FireRating')` read it. A raycast hit on the model's batches names its element
 with `elementOfHit(hit.node, hit.triangle)`.
 
-A page that embeds the game gets the element in its picks (`hit.element`), and `player.elements.find`, `.properties`,
+A page that embeds the application gets the element in its picks (`hit.element`), and `player.elements.find`, `.properties`,
 `.color`, `.setVisible`, `.highlight`, `.isolate` and `.clear` ([Embedding](../scripting/embedding.md)).
 
 ## What is kept, and what is not

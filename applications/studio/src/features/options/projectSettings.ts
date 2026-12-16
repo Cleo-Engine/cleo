@@ -245,10 +245,10 @@ export interface ProjectSettings {
    */
   embed?: EmbedConfig;
   /**
-   * The game's live data sources (Options ▸ Project ▸ Data; the Live data feature, src/data in the engine): where each
-   * reads its readings from and how. Published as `config.data.sources`, minus nothing secret (a token is never kept
-   * here). Absent until one is made, and kept absent by the parse when the file does not say it: read it through
-   * {@link dataSourcesOf}.
+   * The application's live data sources (Options ▸ Project ▸ Data; the Live data feature, src/data in the engine):
+   * where each reads its readings from and how. Published as `config.data.sources`, minus nothing secret (a token is
+   * never kept here). Absent until one is made, and kept absent by the parse when the file does not say it: read it
+   * through {@link dataSourcesOf}.
    */
   data?: ProjectDataSettings;
 }

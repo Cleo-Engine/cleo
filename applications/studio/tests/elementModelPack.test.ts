@@ -5,7 +5,7 @@ import { bufferSource } from '../src/player/gameSource'
 import { elementModelDataOf } from '../src/features/elements/useIfcImport'
 import type { IfcReadResult } from '../src/utils/ifcRead'
 
-// An Element Model in a published game: its batches' geometry interned into game.bin's geometry table like any
+// An Element Model in a published application: its batches' geometry interned into game.bin's geometry table like any
 // model's (pack.ts), and put back by the player (unpack.ts), its element table and ranges riding as they went in.
 
 const read = (): IfcReadResult => ({

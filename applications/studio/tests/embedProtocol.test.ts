@@ -5,8 +5,8 @@ import {
 import { embedOf, parseProjectSettings, projectSettingsConfig } from '../src/features/options/projectSettings'
 import { playerFeaturesFor } from '../src/features/publish/playerManifest'
 
-// The embed protocol (src/player/embed/protocol.ts): what a page that embeds a published game and the game's bridge
-// say to each other, and the project setting that turns it on.
+// The embed protocol (src/player/embed/protocol.ts): what a page that embeds a published application and the
+// application's bridge say to each other, and the project setting that turns it on.
 
 describe('embed config', () => {
   it('reads nothing as off, with no page allowed and every permission on', () => {

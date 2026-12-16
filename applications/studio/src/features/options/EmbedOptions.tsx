@@ -7,7 +7,7 @@ import { DeleteIcon } from '../topbarIcons'
 import { embedOf } from './projectSettings'
 import { normalizeOrigin, type EmbedConfig, type EmbedPermission } from '../../player/embed/protocol'
 
-// Options ▸ Project ▸ Embedding: whether a web page may put the published game in a frame and drive it through
+// Options ▸ Project ▸ Embedding: whether a web page may put the published application in a frame and drive it through
 // cleo-embed.js (the player's embed/ folder), which pages, and what they may do. The explanations live in
 // docs/studio/options.md › Project › Embedding.
 
@@ -52,11 +52,11 @@ export default function EmbedOptions() {
       </Section>
       <Section title='Allowed pages'>
         <div className={cn('flex flex-col gap-1 py-1', off && 'pointer-events-none opacity-60')}>
-          <Hint>The web addresses whose pages may drive the game, as https://dashboard.example.com. A page from anywhere else gets no answer.</Hint>
+          <Hint>The web addresses whose pages may drive the application, as https://dashboard.example.com. A page from anywhere else gets no answer.</Hint>
           {embed.allowedOrigins.map(origin => (
             <div key={origin} className='flex items-center gap-2'>
               <span className='flex-1 truncate text-xs' title={origin}>{origin === '*' ? '* (any page)' : origin}</span>
-              <IconButton title={`Stop ${origin === '*' ? 'any page' : origin} from driving the game`}
+              <IconButton title={`Stop ${origin === '*' ? 'any page' : origin} from driving the application`}
                 onClick={() => set({ allowedOrigins: embed.allowedOrigins.filter(o => o !== origin) })}><DeleteIcon /></IconButton>
             </div>
           ))}
@@ -66,7 +66,7 @@ export default function EmbedOptions() {
             <IconButton title='Allow this page' onClick={addOrigin}><PlusIcon /></IconButton>
           </div>
           {embed.allowedOrigins.includes('*') && (
-            <Hint>Any page can drive this game. Keep that for testing: name the pages that embed it before you share it.</Hint>
+            <Hint>Any page can drive this application. Keep that for testing: name the pages that embed it before you share it.</Hint>
           )}
         </div>
       </Section>

@@ -1,30 +1,30 @@
-// What a web page that embeds a published game and the game's embed bridge say to each other.
+// What a web page that embeds a published application and the application's embed bridge say to each other.
 //
-// The page loads the game in an iframe and drives it through cleo-embed.js (sdk.ts). The game runs its bridge
-// (bridge.ts) when it was published with embedding on (Options ▸ Project ▸ Embedding). They talk with
+// The page loads the application in an iframe and drives it through cleo-embed.js (sdk.ts). The application runs its
+// bridge (bridge.ts) when it was published with embedding on (Options ▸ Project ▸ Embedding). They talk with
 // postMessage, every message tagged `cleo: EMBED_PROTOCOL` so the page's other traffic is told apart.
 //
-//   page ─ hello ──────────────▶ game       the game answers `ready` (or `refused`, for an origin it does not allow)
-//   page ─ request{id, request} ▶ game      the game answers `result{id, ok, value | error}`
-//   page ◀──────────── event ─── game       a script's Events.emit('host:Name', payload)
-//   page ◀──────────── notice ── game       a pick, a hover, a scene that started
+//   page ─ hello ──────────────▶ application       the application answers `ready` (or `refused`, for an origin it does
+//   not allow) page ─ request{id, request} ▶ application      the application answers `result{id, ok, value | error}`
+//   page ◀──────────── event ─── application       a script's Events.emit('host:Name', payload)
+//   page ◀──────────── notice ── application       a pick, a hover, a scene that started
 //
 // Pure: no DOM, no engine. The SDK, the bridge and the tests all import it.
 
-/** The protocol version. A page and a game that disagree still talk; each reads the other's from `hello` / `ready`. */
+/** The protocol version. A page and an application that disagree still talk; each reads the other's from `hello` / `ready`. */
 export const EMBED_PROTOCOL = 1;
 
-/** What the embedding page may ask of the game, each switched in Options ▸ Project ▸ Embedding. Reading is always allowed. */
+/** What the embedding page may ask of the application, each switched in Options ▸ Project ▸ Embedding. Reading is always allowed. */
 export type EmbedPermission = 'scenes' | 'write' | 'camera' | 'events' | 'data' | 'capture';
 
 export const EMBED_PERMISSIONS: readonly EmbedPermission[] = ['scenes', 'write', 'camera', 'events', 'data', 'capture'];
 
-/** `config.embed` in a published game: Options ▸ Project ▸ Embedding. */
+/** `config.embed` in a published application: Options ▸ Project ▸ Embedding. */
 export interface EmbedConfig {
   enabled: boolean;
   /**
-   * The origins of the pages that may drive the game (`https://dashboard.example.com`). `'*'` lets any page in;
-   * an empty list lets none (the game still runs inside a frame, undriven).
+   * The origins of the pages that may drive the application (`https://dashboard.example.com`). `'*'` lets any page in;
+   * an empty list lets none (the application still runs inside a frame, undriven).
    */
   allowedOrigins: string[];
   permissions: Record<EmbedPermission, boolean>;
@@ -57,7 +57,7 @@ export function normalizeOrigin(origin: string): string {
   try { return new URL(o).origin; } catch { return o.replace(/\/+$/, ''); }
 }
 
-/** Whether a page at `origin` may drive the game. */
+/** Whether a page at `origin` may drive the application. */
 export function originAllowed(origin: string, allowed: readonly string[]): boolean {
   return allowed.includes('*') || allowed.includes(origin);
 }
@@ -170,10 +170,10 @@ export type PageMessage =
   | { cleo: number; type: 'hello'; protocol: number }
   | { cleo: number; type: 'request'; id: number; request: EmbedRequest };
 
-/** The game's answer to `hello`: who it is. */
+/** The application's answer to `hello`: who it is. */
 export interface ReadyInfo {
   protocol: number;
-  /** The game data format its player reads (playerContract.json). */
+  /** The application data format its player reads (playerContract.json). */
   contract: number;
   scenes: string[];
   scene: string;
@@ -185,7 +185,7 @@ export type Notice =
   | { kind: 'hover'; hit: PickHit | null; x: number; y: number }
   | { kind: 'scene'; scene: string };
 
-/** What the game sends. */
+/** What the application sends. */
 export type GameMessage =
   | ({ cleo: number; type: 'ready' } & ReadyInfo)
   | { cleo: number; type: 'refused'; reason: string }

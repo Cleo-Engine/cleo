@@ -1,7 +1,7 @@
 // How a live data source gets its messages: a WebSocket, Server-Sent Events, polling over HTTP, an MQTT broker over a
-// WebSocket, the page that embeds the game, or a recording played back. Each one reconnects by itself, with a growing
-// pause, and says what it is doing (DataSourceStatus). The platform's sockets, EventSource, fetch and timers come in
-// through TransportEnv, so tests run every transport against fakes and a manual clock.
+// WebSocket, the page that embeds the application, or a recording played back. Each one reconnects by itself, with a
+// growing pause, and says what it is doing (DataSourceStatus). The platform's sockets, EventSource, fetch and timers
+// come in through TransportEnv, so tests run every transport against fakes and a manual clock.
 
 import type { Scheduler } from "../netsync/time";
 import { DISCONNECT, MqttReader, PINGREQ, encodeConnect, encodePuback, encodeSubscribe } from "./mqtt";

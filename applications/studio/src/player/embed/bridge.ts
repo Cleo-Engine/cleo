@@ -1,12 +1,12 @@
-// The game's side of embedding (protocol.ts): when a published game runs inside a frame and was published with
-// Options ▸ Project ▸ Embedding on, the page around it drives it through this bridge.
+// The application's side of embedding (protocol.ts): when a published application runs inside a frame and was published
+// with Options ▸ Project ▸ Embedding on, the page around it drives it through this bridge.
 //
 // - Only the parent window is heard, and only from an allowed origin. Every answer goes to the origin that said
 //   hello, never to '*'.
 // - The `page` event channel joins the two: the page's emit('Reset') arrives as `page:Reset`, and a script's
 //   Events.emit('page:Alarm', payload) reaches the page.
-// - A player part of its own (vite.player.config.ts PLAYER_FEATURES `embed`): a game without embedding ships none
-//   of it.
+// - A player part of its own (vite.player.config.ts PLAYER_FEATURES `embed`): an application without embedding ships
+//   none of it.
 
 import { Events, App, InputSystem, dataHubAccess } from 'cleo';
 import { encode, grabFrame } from '../../features/agentBridge/capture';
@@ -18,7 +18,7 @@ import {
   type EmbedConfig, type GameMessage, type Notice, type PageMessage, type PickHit,
 } from './protocol';
 
-/** The channel the page and the game's scripts share. */
+/** The channel the page and the application's scripts share. */
 export const PAGE_CHANNEL = 'page';
 
 /** A click is a press and release this close together, in CSS pixels; anything further is a drag (a camera orbit). */
@@ -31,15 +31,15 @@ export interface EmbedBridge {
 }
 
 export interface EmbedBridgeOptions {
-  /** The window the game runs in (tests pass a fake). */
+  /** The window the application runs in (tests pass a fake). */
   win?: Window;
-  /** What the Live data feature lends the page, when the game has it. */
+  /** What the Live data feature lends the page, when the application has it. */
   data?: EmbedHost['data'];
 }
 
 /**
- * Start answering the page, if the game is in a frame and allows it. `rawConfig` is the game's `config.embed`.
- * Returns a bridge that does nothing when the game is not embedded or embedding is off.
+ * Start answering the page, if the application is in a frame and allows it. `rawConfig` is the application's
+ * `config.embed`. Returns a bridge that does nothing when the application is not embedded or embedding is off.
  */
 export function startEmbedBridge(handle: PlayerHandle, rawConfig: unknown, options: EmbedBridgeOptions = {}): EmbedBridge {
   const win = options.win ?? window;
@@ -87,7 +87,7 @@ export function startEmbedBridge(handle: PlayerHandle, rawConfig: unknown, optio
       finally { echo = outer; }
     },
     watchPicks: (click, hover) => picks.watch(click, hover),
-    // The Live data feature's hub, when the game was built with it.
+    // The Live data feature's hub, when the application was built with it.
     data: options.data ?? dataHubAccess() ?? undefined,
   };
   const commands = createEmbedCommands(host, config.permissions);
@@ -106,7 +106,7 @@ export function startEmbedBridge(handle: PlayerHandle, rawConfig: unknown, optio
       const value = await commands.run(message.request);
       send({ cleo: EMBED_PROTOCOL, type: 'result', id: message.id, ok: true, value });
     } catch (err) {
-      const error = err instanceof EmbedError ? err.message : `The game failed to answer: ${err instanceof Error ? err.message : String(err)}`;
+      const error = err instanceof EmbedError ? err.message : `The application failed to answer: ${err instanceof Error ? err.message : String(err)}`;
       send({ cleo: EMBED_PROTOCOL, type: 'result', id: message.id, ok: false, error });
     }
   };
@@ -119,7 +119,7 @@ export function startEmbedBridge(handle: PlayerHandle, rawConfig: unknown, optio
         refusedOrigins.add(event.origin);
         parent.postMessage({
           cleo: EMBED_PROTOCOL, type: 'refused',
-          reason: `This game does not let ${event.origin} drive it: add the origin in Options ▸ Project ▸ Embedding and publish again.`,
+          reason: `This application does not let ${event.origin} drive it: add the origin in Options ▸ Project ▸ Embedding and publish again.`,
         } satisfies GameMessage, event.origin);
       }
       return;

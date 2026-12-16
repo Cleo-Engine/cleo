@@ -1,4 +1,4 @@
-// What the embedding page can ask of a running game (protocol.ts EmbedRequest): find nodes, read and write their
+// What the embedding page can ask of a running application (protocol.ts EmbedRequest): find nodes, read and write their
 // properties, move the camera, pick, switch scenes, emit events. Each request is answered from the live scene; a
 // refusal is an EmbedError whose message the page sees.
 //
@@ -16,7 +16,7 @@ import {
   type PickHit, type Vec3,
 } from './protocol';
 
-/** A request the game refuses, with the reason the page is told. */
+/** A request the application refuses, with the reason the page is told. */
 export class EmbedError extends Error {}
 
 /** What the commands need from around them. */
@@ -27,11 +27,11 @@ export interface EmbedHost {
   viewSize(): { width: number; height: number } | null;
   /** An image of the view as the player sees it. Absent: capture is refused. */
   capture?(maxSize: number, format: 'png' | 'jpeg'): Promise<CaptureResult>;
-  /** Emit `name` on the game's `host` channel, as `host:<name>`. */
+  /** Emit `name` on the application's `host` channel, as `host:<name>`. */
   emitEvent(name: string, payload: unknown): void;
   /** Turn the pick and hover notices on or off. */
   watchPicks?(click: boolean, hover: boolean): void;
-  /** The Live data feature's hub, when the game has it. */
+  /** The Live data feature's hub, when the application has it. */
   data?: { push(source: string, records: unknown): void; auth(source: string, token: string): void };
 }
 
@@ -226,7 +226,7 @@ export function createEmbedCommands(host: EmbedHost, permissions: Record<EmbedPe
     if (stopFlight && flightScene !== host.engine.scene) stopFlight();
     const needs = permissionFor(request.type);
     if (needs && !permissions[needs])
-      throw new EmbedError(`This game does not let the page ${PERMISSION_TEXT[needs]} (Options ▸ Project ▸ Embedding).`);
+      throw new EmbedError(`This application does not let the page ${PERMISSION_TEXT[needs]} (Options ▸ Project ▸ Embedding).`);
 
     switch (request.type) {
       case 'scene.list': return App.sceneNames();
@@ -234,7 +234,7 @@ export function createEmbedCommands(host: EmbedHost, permissions: Record<EmbedPe
       case 'scene.load':
       case 'scene.preload': {
         const name = String(request.name ?? '');
-        if (!App.sceneNames().includes(name)) throw new EmbedError(`The game has no scene '${name}'.`);
+        if (!App.sceneNames().includes(name)) throw new EmbedError(`The application has no scene '${name}'.`);
         if (request.type === 'scene.preload') return App.preloadScene(name);
         stopFlight?.();
         await App.loadScene(name, request.loadingScreen === undefined ? {} : { loadingScreen: !!request.loadingScreen });
@@ -350,7 +350,7 @@ export function createEmbedCommands(host: EmbedHost, permissions: Record<EmbedPe
 
       case 'data.push':
       case 'data.auth': {
-        if (!host.data) throw new EmbedError('This game was published without the Live data feature.');
+        if (!host.data) throw new EmbedError('This application was published without the Live data feature.');
         if (request.type === 'data.push') host.data.push(String(request.source ?? ''), request.records);
         else host.data.auth(String(request.source ?? ''), String(request.token ?? ''));
         return true;
@@ -388,7 +388,7 @@ function elementList(model: Elements, keys: ElementSelector): number[] {
 
 const PERMISSION_TEXT: Record<EmbedPermission, string> = {
   scenes: 'switch scenes',
-  write: 'change the scene or the game clock',
+  write: 'change the scene or the application clock',
   camera: 'move the camera',
   events: 'send events',
   data: 'send data',

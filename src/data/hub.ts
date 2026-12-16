@@ -1,9 +1,10 @@
-// The live data hub: the game's data sources (config.data.sources, src/core/data/dataConfig.ts), each opened while
-// something reads it and closed once nothing has for a while, and the latest reading of every thing each one reports.
+// The live data hub: the application's data sources (config.data.sources, src/core/data/dataConfig.ts), each opened
+// while something reads it and closed once nothing has for a while, and the latest reading of every thing each one
+// reports.
 //
 // - Data Binding nodes read it every frame (`use`), which keeps their source open; a script holds one open with
 //   `Data.hold`. A source nobody has read for `idleSeconds` closes.
-// - Records arrive from the source's transport (transports.ts), from the page that embeds the game (`push`, the
+// - Records arrive from the source's transport (transports.ts), from the page that embeds the application (`push`, the
 //   `page` transport), or from a script (`Data.push`). Each is read through the source's settings (source.ts).
 // - A script hears each record on the `data` channel: `data:<source name>`, the record its argument.
 //
@@ -134,7 +135,7 @@ export class DataHub implements DataHubAccess {
 
     /**
      * Hand a source records, as one of its messages would carry them (JSON text, a parsed object or list, CSV text):
-     * what the page that embeds the game does for a `page` source, and what a script may do for any.
+     * what the page that embeds the application does for a `page` source, and what a script may do for any.
      */
     public push(source: string, records: unknown): void {
         const e = this._find(source);
@@ -277,7 +278,7 @@ function isRecordList(v: unknown): v is DataRecord[] {
 
 let shared: DataHub | null = null;
 
-/** The engine's hub, made on first use and fed the game's sources (and again whenever they are set). */
+/** The engine's hub, made on first use and fed the application's sources (and again whenever they are set). */
 export function dataHub(): DataHub {
     if (shared) return shared;
     const hub = new DataHub();

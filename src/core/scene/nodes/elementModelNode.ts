@@ -41,7 +41,7 @@ interface Chunk {
  * saved; a look changes which ranges of their index buffers draw with which material, nothing is uploaded again.
  *
  * Import one from an IFC file (Studio); colour and pick its elements from scripts, a Data Binding matching elements,
- * or the page that embeds the game.
+ * or the page that embeds the application.
  */
 export class ElementModelNode extends Node {
     private _elementData: ElementModelData | null = null;

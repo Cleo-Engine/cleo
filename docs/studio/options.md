@@ -369,7 +369,7 @@ The host reads these from the published application; its own flags and environme
 
 Whether a web page may put the published web application in a frame and drive it: a dashboard that shows a building, moves
 its camera, colours a room when a reading comes in and hears which part the user clicked. The page loads
-`cleo-embed.js`, which Publish writes beside the game; [Embedding](../scripting/embedding.md) shows the page's side
+`cleo-embed.js`, which Publish writes beside the application; [Embedding](../scripting/embedding.md) shows the page's side
 and how an application's scripts talk to it.
 
 - **Embedding** — answer the page around the application. Off, the application ignores every page, as always, and ships none of the

@@ -11,9 +11,10 @@ import { DeleteIcon } from '../topbarIcons'
 import { activeProjectId } from '../../utils/projectScope'
 import { dataSourcesOf, type DataSourceSettings } from './projectSettings'
 
-// Options ▸ Project ▸ Data: the game's live data sources (the Live data feature; docs/studio/data.md). Each says where
-// its readings come from and how a message carries them; Connect shows what arrives, Record keeps it to play back. A
-// token a source signs in with is kept on this machine only, for Connect and Play: a published game never carries it.
+// Options ▸ Project ▸ Data: the application's live data sources (the Live data feature; docs/studio/data.md). Each says
+// where its readings come from and how a message carries them; Connect shows what arrives, Record keeps it to play
+// back. A token a source signs in with is kept on this machine only, for Connect and Play: a published application
+// never carries it.
 
 const PlusIcon = () => <Glyph><path d='M12 5v14M5 12h14' /></Glyph>
 
@@ -68,7 +69,7 @@ export default function DataSourcesOptions() {
       {/* The explanations live in docs/studio/data.md. */}
       <Section title='Data sources'>
         <div className='flex flex-col gap-1 py-1'>
-          {sources.length === 0 && <Hint>No data source yet. A source is where live readings come from: a WebSocket, a stream, an HTTP address, an MQTT broker, or the page that embeds the game.</Hint>}
+          {sources.length === 0 && <Hint>No data source yet. A source is where live readings come from: a WebSocket, a stream, an HTTP address, an MQTT broker, or the page that embeds the application.</Hint>}
           {sources.map(s => (
             <div key={s.id} className={cn('flex items-center gap-2 rounded px-1', s.id === selected?.id && ACTIVE_TINT)}>
               <button className='flex-1 truncate py-1 text-left text-xs' onClick={() => setSelectedId(s.id)} title={`Edit ${s.name}`}>{s.name}</button>

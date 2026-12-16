@@ -1,12 +1,12 @@
 # Live data
 
-Live data brings readings from outside the game into the scene while it runs: temperatures, pressures, levels,
+Live data brings readings from outside the application into the scene while it runs: temperatures, pressures, levels,
 states and positions from sensors, machines and services. A **data source** (Options ▸ Project ▸ Data) says where
 the readings come from and how to read them; a **Data Binding** node writes one value of them into a property of a node, every time a
 new reading arrives, with no script. One binding can colour a whole floor of rooms, each by its own sensor.
 
 It is the **Live data** feature (Project ▸ Features ▸ Data). The scripting side is in
-[Live data from scripts](../scripting/data.md); a page that embeds the game can feed it too
+[Live data from scripts](../scripting/data.md); a page that embeds the application can feed it too
 ([Embedding](../scripting/embedding.md)).
 
 1. **Make a data source** (Options ▸ Project ▸ Data ▸ +), give it the feed's address and say how its messages carry
@@ -14,7 +14,7 @@ It is the **Live data** feature (Project ▸ Features ▸ Data). The scripting s
 2. **Add ▸ Data ▸ Data Binding** under the node to change, pick the source, the **Field** and the **Property**.
 3. **Choose a Mapping**: a range, a gradient, steps, a lookup or text. Press Play.
 
-Bindings run in Play and in the published game. While you edit, the scene keeps the values you gave it, so what is
+Bindings run in Play and in the published application. While you edit, the scene keeps the values you gave it, so what is
 saved is never a reading.
 
 ## Readings and records
@@ -34,11 +34,11 @@ keeps the latest record of every thing it has heard of, and the last few of each
 
 | Setting | Meaning |
 |---|---|
-| **Transport** | How the readings arrive: **WebSocket** (each message a JSON or CSV text), **Server-Sent Events**, **HTTP** (polled), **MQTT** (a broker over a WebSocket), **Page** (handed over by the page that embeds the game), or **Recording** (played back from the asset). |
+| **Transport** | How the readings arrive: **WebSocket** (each message a JSON or CSV text), **Server-Sent Events**, **HTTP** (polled), **MQTT** (a broker over a WebSocket), **Page** (handed over by the page that embeds the application), or **Recording** (played back from the asset). |
 | **Address** | `wss://` for a WebSocket or an MQTT broker, `https://` for Server-Sent Events and polling. |
 | **Topics** | MQTT: the topics to subscribe to, one per line (`plant/+/temp`; `+` is one level, `#` the rest). |
 | **Poll every** | HTTP: seconds between two requests. A response the server marks unchanged is skipped. |
-| **Auth** | **None**; **Token**: a token the page that embeds the game hands over at run time, never published with the game (a bearer header over HTTP, the address's **Token parameter** over a WebSocket or SSE, the password over MQTT); **Cookies**: the page's own sign-in, for a feed on the same site. |
+| **Auth** | **None**; **Token**: a token the page that embeds the application hands over at run time, never published with the application (a bearer header over HTTP, the address's **Token parameter** over a WebSocket or SSE, the password over MQTT); **Cookies**: the page's own sign-in, for a feed on the same site. |
 | **Format** | **JSON**, or **CSV** with a first line naming the columns. |
 | **Records** | Where the list of records is in a message (`data.sensors`). Empty: the message itself is a record, or a list of them. |
 | **Key** | The field that names a record's thing (`id`). `$topic` uses the MQTT topic. Empty: the source reports one thing. |
